@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReadRight — System Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0F0F0E; --panel:#161513; --paper:#FAF8F4;
+    --copper:#C46A3D; --copper-hi:#D9803F; --muted:#7E776C; --muted-2:#5B554C;
+    --line-2:#3A372F;
+    --serif:'Source Serif 4',Georgia,serif; --body:'Inter',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--ink);color:var(--paper);font-family:var(--body);
+    -webkit-font-smoothing:antialiased;line-height:1.5;padding:64px 32px 96px}
+  .wrap{max-width:1180px;margin:0 auto}
+
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.32em;color:var(--muted);
+    text-transform:uppercase;margin-bottom:18px}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(30px,4vw,46px);
+    letter-spacing:-.015em;line-height:1.05;margin-bottom:14px}
+  h1 em{font-style:italic;color:var(--copper)}
+  .sub{color:var(--muted);font-size:16px;max-width:680px;margin-bottom:14px}
+  .legend{font-family:var(--mono);font-size:11.5px;color:var(--muted-2);
+    display:flex;gap:20px;flex-wrap:wrap;margin-bottom:54px}
+  .legend .dot{display:inline-block;width:9px;height:9px;border:1.5px solid var(--copper);
+    border-radius:2px;margin-right:7px;vertical-align:middle}
+  .legend .dot.plain{border-color:var(--line-2)}
+
+  .layer{display:flex;flex-direction:column;align-items:center}
+  .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.28em;color:var(--muted-2);
+    text-transform:uppercase;margin-bottom:16px}
+  .row{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;width:100%}
+  .flow{display:flex;gap:0;align-items:center;flex-wrap:wrap;justify-content:center;width:100%}
+  .miniflow{display:flex;align-items:center}
+  .arrow{font-family:var(--mono);color:var(--muted-2);font-size:18px;padding:0 12px}
+  .box.sm{min-width:138px;padding:24px 14px 14px}
+
+  .box{position:relative;border:1px solid var(--line-2);border-radius:8px;background:var(--panel);
+    padding:24px 20px 16px;min-width:172px;text-align:center}
+  .box .own{font-family:var(--mono);font-size:9px;letter-spacing:.18em;color:var(--muted-2);
+    text-transform:uppercase;position:absolute;top:8px;left:0;right:0;text-align:center}
+  .box .t{font-family:var(--mono);font-weight:500;font-size:14px;letter-spacing:.04em;color:var(--paper)}
+  .box .s{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.45}
+  .box.lock{border-color:var(--copper)}
+  .box.lock .t{color:var(--copper-hi)}
+  .box.lock .star{color:var(--copper)}
+  .box.ghost{border-style:dashed;opacity:.72}
+
+  .conn{width:1px;height:40px;background:var(--line-2);position:relative}
+  .conn.ipc{height:58px}
+  .conn .cap{position:absolute;left:14px;top:50%;transform:translateY(-50%);
+    font-family:var(--mono);font-size:10.5px;color:var(--muted-2);white-space:nowrap;letter-spacing:.05em}
+  .conn::after{content:"";position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+    width:6px;height:6px;border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2);
+    rotate:45deg;margin-bottom:1px}
+
+  /* converge: N sources -> 1 target */
+  .merge{display:flex;flex-direction:column;align-items:center;width:100%}
+  .merge .srcs{display:flex;justify-content:center;gap:60px}
+  .merge .bar{height:1px;background:var(--line-2);width:calc(60% );max-width:620px}
+  .merge .stem{width:1px;height:26px;background:var(--line-2);position:relative}
+  .merge .stem .cap{position:absolute;left:14px;top:50%;transform:translateY(-50%);
+    font-family:var(--mono);font-size:10.5px;color:var(--muted-2);white-space:nowrap}
+
+  /* fan-out: 1 -> N */
+  .tree{display:flex;flex-direction:column;align-items:center;width:100%}
+  .tree .stem{width:1px;height:26px;background:var(--line-2)}
+  .tree .bar{height:1px;background:var(--line-2);width:78%}
+  .tree .legs{display:flex;justify-content:space-between;width:78%}
+  .tree .leg{width:1px;height:22px;background:var(--line-2)}
+  .fan{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;width:100%}
+
+  .gate{border:1px solid var(--copper);border-radius:8px;background:var(--panel);
+    max-width:760px;margin:6px auto 0;padding:18px 22px}
+  .gate .gt{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--copper);
+    text-transform:uppercase;text-align:center;margin-bottom:14px}
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:10px 26px;font-family:var(--mono);font-size:12px}
+  .rules .r{display:flex;gap:10px;align-items:baseline}
+  .rules .k{color:var(--copper-hi);min-width:128px}
+  .rules .v{color:var(--muted)}
+
+  .callout{border:1px dashed var(--line-2);border-radius:8px;padding:20px 28px;
+    text-align:center;max-width:720px;margin:46px auto 0}
+  .callout .big{font-family:var(--serif);font-size:20px;letter-spacing:-.01em}
+  .callout .small{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:8px}
+
+  .tagline{text-align:center;margin-top:56px}
+  .tagline .big{font-family:var(--serif);font-size:clamp(22px,3vw,30px);letter-spacing:-.015em}
+  .tagline .big em{font-style:italic;color:var(--copper)}
+  .tagline .small{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-top:10px;letter-spacing:.04em}
+  .foot{font-family:var(--mono);font-size:11px;color:var(--muted-2);text-align:center;margin-top:64px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">ReadRight · System Architecture · V1 Wedge · Plan 2026-05-21</div>
+  <h1>How a file becomes a <em>document you trust</em></h1>
+  <p class="sub">A local document reader. Three open paths converge on the Rust backend, which
+  reads the file, owns persistence, and watches for external edits. The React webview routes
+  by format — but only one path is the product: <strong>markdown detected and rendered like a
+  premium document</strong>. Everything else is faithful display. Nothing leaves the device.</p>
+  <div class="legend">
+    <span><span class="dot"></span>The product · semantic markdown engine</span>
+    <span><span class="dot plain"></span>Commodity viewer / module</span>
+    <span>★ = V1 default · RUST / TS = which side owns it · dashed = V1.1 deferred</span>
+  </div>
+
+  <!-- OPEN: three paths converge -->
+  <div class="layer"><div class="lbl">Open · three paths converge</div></div>
+  <div class="merge">
+    <div class="srcs">
+      <div class="box"><div class="own">Tauri · Rust</div><div class="t">FILE DIALOG</div><div class="s">tauri-plugin-dialog</div></div>
+      <div class="box"><div class="own">Webview · TS</div><div class="t">DRAG &amp; DROP</div><div class="s">drop a file on the window</div></div>
+      <div class="box ghost"><div class="own">OS · V1.1</div><div class="t">FILE ASSOCIATION</div><div class="s">double-click .md / .pdf<br>single-instance reuse</div></div>
+    </div>
+    <div class="bar" style="margin-top:22px"></div>
+    <div class="stem"><span class="cap">open(path) → read + register recent</span></div>
+  </div>
+
+  <!-- RUST BACKEND -->
+  <div class="layer"><div class="lbl">Backend · Rust · owns files, state, watch</div></div>
+  <div class="row">
+    <div class="box"><div class="own">Rust</div><div class="t">commands.rs</div><div class="s">Tauri IPC surface</div></div>
+    <div class="box"><div class="own">Rust</div><div class="t">documents.rs</div><div class="s">read bytes + metadata<br>format sniff</div></div>
+    <div class="box"><div class="own">Rust</div><div class="t">persistence.rs</div><div class="s">SQLite · sqlx<br>pinned · recents · view state</div></div>
+    <div class="box"><div class="own">Rust</div><div class="t">watcher.rs</div><div class="s">notify · 100ms debounce<br>external edit → reload</div></div>
+  </div>
+
+  <div class="layer"><div class="conn ipc"><span class="cap">file payload — JSON over Tauri IPC</span></div></div>
+
+  <!-- WEBVIEW ROUTER -->
+  <div class="layer"><div class="lbl">Reader shell · React 18 + TS · Vite 5</div></div>
+  <div class="row">
+    <div class="box"><div class="own">Webview · TS</div><div class="t">READER SHELL</div><div class="s">sidebar · tabs · toolbar</div></div>
+    <div class="box"><div class="own">Webview · TS</div><div class="t">DocumentRouter</div><div class="s">picks renderer by format</div></div>
+  </div>
+
+  <!-- fan-out to 3 renderers -->
+  <div class="tree" style="margin-top:6px">
+    <div class="stem"></div>
+    <div class="bar"></div>
+    <div class="legs"><span class="leg"></span><span class="leg"></span><span class="leg"></span></div>
+    <div class="fan">
+      <div class="box"><div class="t">TXT VIEWER</div><div class="s">JetBrains Mono<br>typography only · no parse</div></div>
+      <div class="box lock"><div class="t">MARKDOWN ENGINE <span class="star">★</span></div><div class="s">the reason this app exists<br>semantic detection + render</div></div>
+      <div class="box"><div class="t">PDF VIEWER</div><div class="s">pdf.js · renders pages<br>text layer + annotate = V1.1</div></div>
+    </div>
+  </div>
+
+  <!-- MARKDOWN ENGINE detail -->
+  <div class="layer" style="margin-top:40px"><div class="lbl">★ Markdown engine · detectors run on the AST</div></div>
+  <div class="flow">
+    <div class="box"><div class="own">TS</div><div class="t">parseMarkdown</div><div class="s">unified · remark · remark-gfm</div></div>
+    <span class="arrow">→</span>
+    <div class="box lock"><div class="t">6 DETECTORS</div><div class="s">pure AST → node | null</div></div>
+    <span class="arrow">→</span>
+    <div class="box"><div class="own">TS</div><div class="t">CONFIDENCE GATE</div><div class="s">decides component vs plain</div></div>
+  </div>
+
+  <!-- detector fan -->
+  <div class="tree" style="margin-top:6px">
+    <div class="stem"></div>
+    <div class="bar" style="width:88%"></div>
+    <div class="legs" style="width:88%"><span class="leg"></span><span class="leg"></span><span class="leg"></span><span class="leg"></span><span class="leg"></span><span class="leg"></span></div>
+    <div class="fan">
+      <div class="box sm"><div class="t">frontmatter</div><div class="s">header card</div></div>
+      <div class="box sm"><div class="t">callout</div><div class="s">[!TIP] · [!WARNING]</div></div>
+      <div class="box sm"><div class="t">stepper</div><div class="s">numbered process</div></div>
+      <div class="box sm"><div class="t">comparison</div><div class="s">pros / cons cards</div></div>
+      <div class="box sm"><div class="t">faq</div><div class="s">### Q: accordion</div></div>
+      <div class="box sm"><div class="t">richTable</div><div class="s">sort · sticky · bars</div></div>
+    </div>
+  </div>
+
+  <!-- gate rules -->
+  <div class="gate">
+    <div class="gt">Confidence is internal — never a default UI element</div>
+    <div class="rules">
+      <div class="r"><span class="k">high confidence</span><span class="v">→ render semantic component</span></div>
+      <div class="r"><span class="k">low confidence</span><span class="v">→ plain markdown (silent fallback)</span></div>
+      <div class="r"><span class="k">explicit hint</span><span class="v">→ force component</span></div>
+      <div class="r"><span class="k">dev mode</span><span class="v">→ show detector / debug metadata</span></div>
+    </div>
+  </div>
+
+  <!-- STATE restore -->
+  <div class="layer" style="margin-top:46px"><div class="lbl">State · the Notepad-replacement promise</div></div>
+  <div class="row">
+    <div class="box"><div class="own">SQLite</div><div class="t">PINNED FILES</div><div class="s">survive restart<br>load on launch</div></div>
+    <div class="box"><div class="own">SQLite</div><div class="t">RECENTS</div><div class="s">opened_at index</div></div>
+    <div class="box"><div class="own">SQLite</div><div class="t">VIEW STATE</div><div class="s">last view mode<br>+ scroll position</div></div>
+    <div class="box"><div class="own">store</div><div class="t">SETTINGS</div><div class="s">theme · font · dev toggle<br>tauri-plugin-store</div></div>
+  </div>
+
+  <!-- DEFERRED -->
+  <div class="layer" style="margin-top:46px"><div class="lbl">Deferred · V1.1+ · gated on the reader loop being trusted</div></div>
+  <div class="row">
+    <div class="box ghost"><div class="t">DOCX</div><div class="s">mammoth · best-effort</div></div>
+    <div class="box ghost"><div class="t">HTML SANDBOX</div><div class="s">iframe · CSP · DOMPurify</div></div>
+    <div class="box ghost"><div class="t">PDF ANNOTATE</div><div class="s">pdf-lib · spike first</div></div>
+    <div class="box ghost"><div class="t">OCR</div><div class="s">tesseract → cleanup</div></div>
+    <div class="box ghost"><div class="t">BYOK AI</div><div class="s">classifier · summary</div></div>
+    <div class="box ghost"><div class="t">MCP SERVER</div><div class="s">localhost · read-only</div></div>
+  </div>
+
+  <div class="callout">
+    <div class="big">One engine matters. Markdown rendered like a document, not a wiki page.</div>
+    <div class="small">TXT and PDF are table stakes. The detectors are the wedge — and they fall back silently rather than guess.</div>
+  </div>
+
+  <div class="tagline">
+    <div class="big">Open. Render. Pin. <em>Restore. Trust it daily.</em></div>
+    <div class="small">Standalone Tauri 2 · React 18 + TS · Vite 5 — matches HeardRight. Shared packages extracted later, only from what survives use.</div>
+  </div>
+
+  <div class="foot">
+    V1 = markdown + 6 semantic detectors + pinned files + TXT + PDF viewing + restore last state.<br>
+    Deferred to V1.1+: DOCX · HTML · PDF annotation/form-fill · OCR · BYOK AI · MCP · monorepo extraction.<br>
+    No right-suite / right-ui / rightkit monorepo exists — that was a wrong assumption in the prior draft. Build standalone first. · Plan: readright-plan.md
+  </div>
+
+</div>
+</body>
+</html>

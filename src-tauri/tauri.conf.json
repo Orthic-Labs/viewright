@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ReadRight",
+  "version": "0.1.0",
+  "identifier": "app.readright",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1422",
+    "beforeDevCommand": "node ./node_modules/vite/bin/vite.js --host 127.0.0.1",
+    "beforeBuildCommand": "node ./node_modules/typescript/bin/tsc && node ./node_modules/vite/bin/vite.js build"
+  },
+  "app": {
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://localhost:1422 ws://localhost:1422; worker-src 'self' blob:"
+    },
+    "windows": [
+      {
+        "label": "main",
+        "title": "ReadRight",
+        "url": "/index.html",
+        "width": 1100,
+        "height": 750,
+        "minWidth": 720,
+        "minHeight": 520,
+        "resizable": true,
+        "visible": true,
+        "center": true,
+        "dragDropEnabled": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "fileAssociations": [
+      { "ext": ["md", "mdx", "markdown"], "name": "Markdown Document", "role": "Viewer" },
+      { "ext": ["txt"], "name": "Text Document", "role": "Viewer" },
+      { "ext": ["pdf"], "name": "PDF Document", "role": "Viewer" }
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Bundled fonts — served from /public/fonts, no CDN, fully offline.
+   Verify zero external font requests in DevTools Network on first launch. */
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("/fonts/SourceSerif4-Variable.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("/fonts/SourceSerif4-Italic-Variable.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Variable.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Theme tokens — inherits HeardRight's copper-on-dark default.
+   data-theme on <html> flips the surface set; data-primary picks the accent. */
+:root {
+  --ink: #0f0f0e;
+  --panel: #161513;
+  --paper: #faf8f4;
+  --copper: #c46a3d;
+  --copper-hi: #d9803f;
+  --muted: #7e776c;
+  --muted-2: #5b554c;
+  --line: #3a372f;
+}
+
+[data-theme="light"] {
+  --ink: #faf8f4;
+  --panel: #ffffff;
+  --paper: #0f0f0e;
+  --muted: #6b665e;
+  --muted-2: #8a8478;
+  --line: #e5e0d6;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

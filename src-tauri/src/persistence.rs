@@ -1,0 +1,123 @@
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::Connection;
+use serde::Serialize;
+
+const MIGRATION: &str = include_str!("../migrations/0001_init.sql");
+
+#[derive(Debug, Serialize, Clone)]
+pub struct FileEntry {
+    pub path: String,
+    pub display_name: String,
+    pub format: String,
+}
+
+#[derive(Debug, Serialize, Clone, Default)]
+pub struct ViewState {
+    pub last_view: Option<String>,
+    pub last_scroll_pos: i64,
+}
+
+pub struct Db(pub Mutex<Connection>);
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+
+pub fn db_path() -> PathBuf {
+    let mut dir = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    dir.push("ReadRight");
+    let _ = std::fs::create_dir_all(&dir);
+    dir.push("readright.db");
+    dir
+}
+
+impl Db {
+    pub fn open() -> rusqlite::Result<Self> {
+        let conn = Connection::open(db_path())?;
+        conn.execute_batch(MIGRATION)?;
+        Ok(Db(Mutex::new(conn)))
+    }
+
+    pub fn list_pinned(&self) -> rusqlite::Result<Vec<FileEntry>> {
+        let conn = self.0.lock().unwrap();
+        let mut stmt =
+            conn.prepare("SELECT path, display_name, format FROM pinned_files ORDER BY sort_order ASC")?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(FileEntry { path: r.get(0)?, display_name: r.get(1)?, format: r.get(2)? })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    pub fn list_recent(&self, limit: i64) -> rusqlite::Result<Vec<FileEntry>> {
+        let conn = self.0.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT path, display_name, format FROM recent_files ORDER BY opened_at DESC LIMIT ?1",
+        )?;
+        let rows = stmt
+            .query_map([limit], |r| {
+                Ok(FileEntry { path: r.get(0)?, display_name: r.get(1)?, format: r.get(2)? })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    pub fn is_pinned(&self, path: &str) -> rusqlite::Result<bool> {
+        let conn = self.0.lock().unwrap();
+        let count: i64 =
+            conn.query_row("SELECT COUNT(*) FROM pinned_files WHERE path = ?1", [path], |r| r.get(0))?;
+        Ok(count > 0)
+    }
+
+    pub fn toggle_pin(&self, path: &str, display_name: &str, format: &str) -> rusqlite::Result<bool> {
+        if self.is_pinned(path)? {
+            let conn = self.0.lock().unwrap();
+            conn.execute("DELETE FROM pinned_files WHERE path = ?1", [path])?;
+            Ok(false)
+        } else {
+            let conn = self.0.lock().unwrap();
+            let next: i64 = conn
+                .query_row("SELECT COALESCE(MAX(sort_order), 0) + 1 FROM pinned_files", [], |r| r.get(0))?;
+            conn.execute(
+                "INSERT INTO pinned_files (path, display_name, format, sort_order, pinned_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![path, display_name, format, next, now()],
+            )?;
+            Ok(true)
+        }
+    }
+
+    pub fn record_recent(&self, path: &str, display_name: &str, format: &str) -> rusqlite::Result<()> {
+        let conn = self.0.lock().unwrap();
+        conn.execute(
+            "INSERT INTO recent_files (path, display_name, format, opened_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(path) DO UPDATE SET opened_at = excluded.opened_at, display_name = excluded.display_name",
+            rusqlite::params![path, display_name, format, now()],
+        )?;
+        Ok(())
+    }
+
+    pub fn save_view_state(&self, path: &str, last_view: &str, last_scroll_pos: i64) -> rusqlite::Result<()> {
+        let conn = self.0.lock().unwrap();
+        conn.execute(
+            "UPDATE recent_files SET last_view = ?2, last_scroll_pos = ?3 WHERE path = ?1",
+            rusqlite::params![path, last_view, last_scroll_pos],
+        )?;
+        Ok(())
+    }
+
+    pub fn view_state(&self, path: &str) -> rusqlite::Result<ViewState> {
+        let conn = self.0.lock().unwrap();
+        let st = conn
+            .query_row(
+                "SELECT last_view, last_scroll_pos FROM recent_files WHERE path = ?1",
+                [path],
+                |r| Ok(ViewState { last_view: r.get(0)?, last_scroll_pos: r.get::<_, Option<i64>>(1)?.unwrap_or(0) }),
+            )
+            .unwrap_or_default();
+        Ok(st)
+    }
+}

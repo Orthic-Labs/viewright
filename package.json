@@ -1,0 +1,43 @@
+{
+  "name": "readright",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-dialog": "^2",
+    "@tauri-apps/plugin-store": "^2",
+    "pdfjs-dist": "^4.7.76",
+    "react": "^18",
+    "react-dom": "^18",
+    "remark-frontmatter": "^5",
+    "remark-gfm": "^4",
+    "remark-parse": "^11",
+    "unified": "^11",
+    "unist-util-visit": "^5"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "@types/mdast": "^4",
+    "@types/react": "^18",
+    "@types/react-dom": "^18",
+    "@vitejs/plugin-react": "^4",
+    "autoprefixer": "^10",
+    "postcss": "^8",
+    "tailwindcss": "^3.4.14",
+    "typescript": "^5",
+    "vite": "^5",
+    "vitest": "^2"
+  }
+}
