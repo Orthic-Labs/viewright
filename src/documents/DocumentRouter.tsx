@@ -1,10 +1,12 @@
 import { lazy, Suspense } from "react";
-import { MarkdownView } from "./markdown/MarkdownView";
 import { TextEditor } from "./txt/TxtEditor";
-import { HtmlViewer } from "./html/HtmlViewer";
 import type { LoadedDocument, ViewMode } from "./types";
 
-// Heavy viewers — load only when their format is actually opened (keeps startup fast).
+// Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
+// MarkdownView pulls the unified/remark engine; HtmlViewer pulls DOMPurify — both lazy so a
+// cold launch or opening a plain TXT never pays for them. Source views use the bare TextEditor.
+const MarkdownView = lazy(() => import("./markdown/MarkdownView").then((m) => ({ default: m.MarkdownView })));
+const HtmlViewer = lazy(() => import("./html/HtmlViewer").then((m) => ({ default: m.HtmlViewer })));
 const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.DocxPane })));
 const PdfViewer = lazy(() => import("./pdf/PdfViewer").then((m) => ({ default: m.PdfViewer })));
 
@@ -46,14 +48,18 @@ export function DocumentRouter({ doc, view, devMode, text, onChange, onSave, onD
       return view === "source" ? (
         <TextEditor mono text={text} onChange={onChange} onSave={onSave} />
       ) : (
-        <HtmlViewer content={text} />
+        <Suspense fallback={<Loading />}>
+          <HtmlViewer content={text} />
+        </Suspense>
       );
     default:
       // md / mdx
       return view === "source" ? (
         <TextEditor mono markdownToolbar text={text} onChange={onChange} onSave={onSave} />
       ) : (
-        <MarkdownView source={text} devMode={devMode} />
+        <Suspense fallback={<Loading />}>
+          <MarkdownView source={text} devMode={devMode} />
+        </Suspense>
       );
   }
 }
