@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
+import { CommandPalette, type PaletteItem } from "./CommandPalette";
 import { DocumentRouter } from "../documents/DocumentRouter";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import {
@@ -69,6 +70,7 @@ export function App() {
   const [pinnedPaths, setPinnedPaths] = useState<Set<string>>(() => new Set());
   const [recents, setRecents] = useState<FileEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const selfSaved = useRef<Set<string>>(new Set());
@@ -432,6 +434,30 @@ export function App() {
   const activeEditable = !!active && EDITABLE.has(active.format);
   const activeDirty = active ? isDirty(active) : false;
 
+  // Command palette entries: open tabs + recents + context-aware commands. Routes through
+  // existing handlers — the palette is just a uniform, cross-format way to reach them.
+  const paletteItems = useMemo<PaletteItem[]>(() => {
+    const tabs: PaletteItem[] = openDocs.map((d) => ({ id: `tab:${d.path}`, label: titleFor(d), hint: "open tab", run: () => void activate(d.path) }));
+    const recentItems: PaletteItem[] = recents.map((r) => ({ id: `recent:${r.path}`, label: displayTitle(r.displayName), hint: "recent", run: () => void openRecent(r) }));
+    const cmds: PaletteItem[] = [
+      { id: "cmd:new", label: "New text document", hint: "Ctrl+N", run: newDocument },
+      { id: "cmd:open", label: "Open file…", hint: "Ctrl+O", run: () => void onOpenDialog() },
+      { id: "cmd:settings", label: "Settings", run: () => setSettingsOpen(true) },
+    ];
+    if (active) {
+      if (activeEditable) {
+        cmds.push({ id: "cmd:save", label: "Save", hint: "Ctrl+S", run: () => void onSave(active) });
+        cmds.push({ id: "cmd:saveas", label: "Save As…", hint: "Ctrl+Shift+S", run: () => void onSaveAs(active) });
+      }
+      if (active.format !== "docx") cmds.push({ id: "cmd:print", label: "Print", hint: "Ctrl+P", run: () => onPrint(active) });
+      if (active.format === "md" || active.format === "mdx" || active.format === "html") {
+        cmds.push({ id: "cmd:view-rendered", label: "View: Rendered", run: () => void onChangeView("preview") });
+        cmds.push({ id: "cmd:view-source", label: "View: Source", run: () => void onChangeView("source") });
+      }
+    }
+    return [...tabs, ...recentItems, ...cmds];
+  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onSave, onSaveAs, onPrint, onChangeView]);
+
   // Keyboard: Ctrl/Cmd+N new, +O open (always); +S save, +Shift+S save as, +P print (active doc).
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -446,6 +472,11 @@ export function App() {
       if (k === "o") {
         e.preventDefault();
         void onOpenDialog();
+        return;
+      }
+      if (k === "p" && e.shiftKey) {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
         return;
       }
       if (!active) return;
@@ -515,8 +546,10 @@ export function App() {
             />
           )}
         </div>
+        {active && <StatusBar doc={active} text={activeText} />}
       </main>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {paletteOpen && <CommandPalette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
       {confirmClose && (
         <CloseConfirm
           title={titleFor(openDocs.find((d) => d.path === confirmClose) ?? { path: confirmClose, displayName: "", format: "txt", content: "" })}
@@ -571,6 +604,22 @@ function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: string; 
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Document stats — words / chars / reading time for text-bearing formats. Zero startup cost
+// (lives in the shell). PDF shows page count in its own toolbar; DOCX stats are editor-owned.
+function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) {
+  if (doc.format === "pdf" || doc.format === "docx") return null;
+  const trimmed = text.trim();
+  const words = trimmed ? trimmed.split(/\s+/).length : 0;
+  const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
+  return (
+    <div className="no-print flex shrink-0 items-center justify-end gap-3 border-t border-line px-4 py-1 font-mono text-[11px] text-muted-2">
+      <span>{words.toLocaleString()} words</span>
+      <span>{text.length.toLocaleString()} chars</span>
+      <span>~{mins} min read</span>
     </div>
   );
 }
