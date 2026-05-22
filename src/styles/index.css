@@ -2,69 +2,119 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Bundled fonts — served from /public/fonts, no CDN, fully offline.
-   Verify zero external font requests in DevTools Network on first launch. */
+/* Bundled fonts — served from /public/fonts, no CDN, fully offline. */
 @font-face {
   font-family: "Inter";
   src: url("/fonts/Inter-Variable.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
+  font-weight: 100 900; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: "Source Serif 4";
   src: url("/fonts/SourceSerif4-Variable.woff2") format("woff2");
-  font-weight: 200 900;
-  font-style: normal;
-  font-display: swap;
+  font-weight: 200 900; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: "Source Serif 4";
   src: url("/fonts/SourceSerif4-Italic-Variable.woff2") format("woff2");
-  font-weight: 200 900;
-  font-style: italic;
-  font-display: swap;
+  font-weight: 200 900; font-style: italic; font-display: swap;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("/fonts/Newsreader-Variable.woff2") format("woff2");
+  font-weight: 200 800; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("/fonts/Newsreader-Italic-Variable.woff2") format("woff2");
+  font-weight: 200 800; font-style: italic; font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: "JetBrains Mono";
   src: url("/fonts/JetBrainsMono-Variable.woff2") format("woff2");
-  font-weight: 100 800;
-  font-style: normal;
-  font-display: swap;
+  font-weight: 100 800; font-style: normal; font-display: swap;
 }
 
-/* Theme tokens — inherits HeardRight's copper-on-dark default.
-   data-theme on <html> flips the surface set; data-primary picks the accent. */
+/* Fallback tokens (Ink & Copper). The theme engine overrides these on <html> at runtime. */
 :root {
   --ink: #0f0f0e;
   --panel: #161513;
+  --panel-2: #1f1d1a;
   --paper: #faf8f4;
-  --copper: #c46a3d;
-  --copper-hi: #d9803f;
   --muted: #7e776c;
   --muted-2: #5b554c;
   --line: #3a372f;
+  --copper: #c46a3d;
+  --copper-hi: #d9803f;
+  --accent-2: #9db4a0;
+
+  --doc-font: "Source Serif 4", Georgia, serif;
+  --doc-size: 16px;
+  --doc-leading: 1.7;
+  --doc-fg: color-mix(in srgb, var(--paper) 90%, transparent);
 }
 
-[data-theme="light"] {
-  --ink: #faf8f4;
-  --panel: #ffffff;
-  --paper: #0f0f0e;
-  --muted: #6b665e;
-  --muted-2: #8a8478;
-  --line: #e5e0d6;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-}
+html, body, #root { height: 100%; margin: 0; }
 
 body {
   background: var(--ink);
   color: var(--paper);
   font-family: "Inter", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Quiet scrollbars — track-less, thumb is a border tone, accent on hover. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--copper);
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/* Reading column — driven by Settings (font / size / line-height / contrast). */
+.reading {
+  font-family: var(--doc-font);
+  font-size: var(--doc-size);
+  line-height: var(--doc-leading);
+  color: var(--doc-fg);
+}
+
+/* Shiki dual-theme: spans carry --shiki-light/--shiki-dark vars; switch on the app theme. */
+.shiki-host .shiki {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  background-color: var(--shiki-light-bg);
+}
+.shiki-host .shiki span {
+  color: var(--shiki-light);
+}
+[data-theme="dark"] .shiki-host .shiki {
+  background-color: var(--shiki-dark-bg);
+}
+[data-theme="dark"] .shiki-host .shiki span {
+  color: var(--shiki-dark);
+}
+
+/* Print — drop the app chrome, output only the document. */
+@media print {
+  .no-print { display: none !important; }
+  html, body, #root { height: auto; background: #fff; }
+  .reading { color: #111 !important; }
 }

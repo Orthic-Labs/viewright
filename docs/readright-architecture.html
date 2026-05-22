@@ -99,16 +99,17 @@
 <body>
 <div class="wrap">
 
-  <div class="eyebrow">ReadRight · System Architecture · V1 Wedge · Plan 2026-05-21</div>
+  <div class="eyebrow">ReadRight · System Architecture · As-built 2026-05-22</div>
   <h1>How a file becomes a <em>document you trust</em></h1>
-  <p class="sub">A local document reader. Three open paths converge on the Rust backend, which
-  reads the file, owns persistence, and watches for external edits. The React webview routes
-  by format — but only one path is the product: <strong>markdown detected and rendered like a
-  premium document</strong>. Everything else is faithful display. Nothing leaves the device.</p>
+  <p class="sub">A local document reader. Open paths converge on the Rust backend, which
+  reads (and writes) the file, owns persistence, and watches for external edits. The React webview
+  routes by format and theme — but only one path is the product: <strong>markdown detected and
+  rendered like a premium document</strong>. Text formats are editable; everything else is faithful
+  display/editing where supported. Nothing leaves the device.</p>
   <div class="legend">
     <span><span class="dot"></span>The product · semantic markdown engine</span>
-    <span><span class="dot plain"></span>Commodity viewer / module</span>
-    <span>★ = V1 default · RUST / TS = which side owns it · dashed = V1.1 deferred</span>
+    <span><span class="dot plain"></span>Shipped viewer / module</span>
+    <span>★ = the product · RUST / TS = which side owns it · dashed = deferred</span>
   </div>
 
   <!-- OPEN: three paths converge -->
@@ -117,7 +118,7 @@
     <div class="srcs">
       <div class="box"><div class="own">Tauri · Rust</div><div class="t">FILE DIALOG</div><div class="s">tauri-plugin-dialog</div></div>
       <div class="box"><div class="own">Webview · TS</div><div class="t">DRAG &amp; DROP</div><div class="s">drop a file on the window</div></div>
-      <div class="box ghost"><div class="own">OS · V1.1</div><div class="t">FILE ASSOCIATION</div><div class="s">double-click .md / .pdf<br>single-instance reuse</div></div>
+      <div class="box"><div class="own">OS</div><div class="t">ASSOCIATION / Ctrl+O/N</div><div class="s">.md .txt .pdf .html .docx<br>single-instance reuse</div></div>
     </div>
     <div class="bar" style="margin-top:22px"></div>
     <div class="stem"><span class="cap">open(path) → read + register recent</span></div>
@@ -126,9 +127,9 @@
   <!-- RUST BACKEND -->
   <div class="layer"><div class="lbl">Backend · Rust · owns files, state, watch</div></div>
   <div class="row">
-    <div class="box"><div class="own">Rust</div><div class="t">commands.rs</div><div class="s">Tauri IPC surface</div></div>
-    <div class="box"><div class="own">Rust</div><div class="t">documents.rs</div><div class="s">read bytes + metadata<br>format sniff</div></div>
-    <div class="box"><div class="own">Rust</div><div class="t">persistence.rs</div><div class="s">SQLite · sqlx<br>pinned · recents · view state</div></div>
+    <div class="box"><div class="own">Rust</div><div class="t">commands.rs</div><div class="s">IPC: read · write · pin<br>recent · view · watch</div></div>
+    <div class="box"><div class="own">Rust</div><div class="t">documents.rs</div><div class="s">read text (lossy UTF-8) + write<br>pdf/docx stream via asset protocol</div></div>
+    <div class="box"><div class="own">Rust</div><div class="t">persistence.rs</div><div class="s">SQLite · rusqlite<br>pinned · recents · view state</div></div>
     <div class="box"><div class="own">Rust</div><div class="t">watcher.rs</div><div class="s">notify · 100ms debounce<br>external edit → reload</div></div>
   </div>
 
@@ -137,19 +138,21 @@
   <!-- WEBVIEW ROUTER -->
   <div class="layer"><div class="lbl">Reader shell · React 18 + TS · Vite 5</div></div>
   <div class="row">
-    <div class="box"><div class="own">Webview · TS</div><div class="t">READER SHELL</div><div class="s">sidebar · tabs · toolbar</div></div>
+    <div class="box"><div class="own">Webview · TS</div><div class="t">READER SHELL</div><div class="s">sidebar (open list · pin /<br>auto-collapse · recents) · action bar</div></div>
     <div class="box"><div class="own">Webview · TS</div><div class="t">DocumentRouter</div><div class="s">picks renderer by format</div></div>
   </div>
 
-  <!-- fan-out to 3 renderers -->
+  <!-- fan-out to 5 renderers -->
   <div class="tree" style="margin-top:6px">
     <div class="stem"></div>
-    <div class="bar"></div>
-    <div class="legs"><span class="leg"></span><span class="leg"></span><span class="leg"></span></div>
+    <div class="bar" style="width:90%"></div>
+    <div class="legs" style="width:90%"><span class="leg"></span><span class="leg"></span><span class="leg"></span><span class="leg"></span><span class="leg"></span></div>
     <div class="fan">
-      <div class="box"><div class="t">TXT VIEWER</div><div class="s">JetBrains Mono<br>typography only · no parse</div></div>
-      <div class="box lock"><div class="t">MARKDOWN ENGINE <span class="star">★</span></div><div class="s">the reason this app exists<br>semantic detection + render</div></div>
-      <div class="box"><div class="t">PDF VIEWER</div><div class="s">pdf.js · renders pages<br>text layer + annotate = V1.1</div></div>
+      <div class="box sm"><div class="t">TXT EDITOR</div><div class="s">editable · Ctrl+S<br>+ drafts</div></div>
+      <div class="box lock"><div class="t">MARKDOWN <span class="star">★</span></div><div class="s">preview / source<br>(source editable)</div></div>
+      <div class="box sm"><div class="t">PDF</div><div class="s">pdf.js · DPR<br>crisp render</div></div>
+      <div class="box sm"><div class="t">HTML</div><div class="s">rendered / code<br>iframe · DOMPurify</div></div>
+      <div class="box sm"><div class="t">DOCX EDITOR</div><div class="s">Eigenpal editor<br>round-trip save</div></div>
     </div>
   </div>
 
@@ -194,16 +197,25 @@
   <div class="row">
     <div class="box"><div class="own">SQLite</div><div class="t">PINNED FILES</div><div class="s">survive restart<br>load on launch</div></div>
     <div class="box"><div class="own">SQLite</div><div class="t">RECENTS</div><div class="s">opened_at index</div></div>
-    <div class="box"><div class="own">SQLite</div><div class="t">VIEW STATE</div><div class="s">last view mode<br>+ scroll position</div></div>
-    <div class="box"><div class="own">store</div><div class="t">SETTINGS</div><div class="s">theme · font · dev toggle<br>tauri-plugin-store</div></div>
+    <div class="box"><div class="own">SQLite</div><div class="t">VIEW STATE</div><div class="s">last view mode<br>per document</div></div>
+    <div class="box"><div class="own">localStorage</div><div class="t">SESSION + DRAFTS</div><div class="s">reopen tabs · unsaved<br>text survives restart</div></div>
+    <div class="box"><div class="own">localStorage</div><div class="t">SETTINGS</div><div class="s">theme · accent · font<br>size · contrast · pin</div></div>
+  </div>
+
+  <!-- THEME + EDITING -->
+  <div class="layer" style="margin-top:46px"><div class="lbl">Appearance + editing</div></div>
+  <div class="row">
+    <div class="box"><div class="own">TS</div><div class="t">THEME ENGINE</div><div class="s">6 presets + custom<br>primary/secondary · light/dark/auto</div></div>
+    <div class="box"><div class="own">TS</div><div class="t">FONTS</div><div class="s">5 bundled woff2 + any<br>system family · size · leading</div></div>
+    <div class="box"><div class="own">TS → Rust</div><div class="t">EDIT → write_document</div><div class="s">txt · md source · html code<br>docx bytes · Ctrl+S</div></div>
+    <div class="box"><div class="own">TS</div><div class="t">SETTINGS PANEL</div><div class="s">Appearance · AI Providers<br>(v1.1) · About</div></div>
   </div>
 
   <!-- DEFERRED -->
-  <div class="layer" style="margin-top:46px"><div class="lbl">Deferred · V1.1+ · gated on the reader loop being trusted</div></div>
+  <div class="layer" style="margin-top:46px"><div class="lbl">Deferred · V1.1+</div></div>
   <div class="row">
-    <div class="box ghost"><div class="t">DOCX</div><div class="s">mammoth · best-effort</div></div>
-    <div class="box ghost"><div class="t">HTML SANDBOX</div><div class="s">iframe · CSP · DOMPurify</div></div>
     <div class="box ghost"><div class="t">PDF ANNOTATE</div><div class="s">pdf-lib · spike first</div></div>
+    <div class="box ghost"><div class="t">PDF TEXT LAYER</div><div class="s">positioned select / search</div></div>
     <div class="box ghost"><div class="t">OCR</div><div class="s">tesseract → cleanup</div></div>
     <div class="box ghost"><div class="t">BYOK AI</div><div class="s">classifier · summary</div></div>
     <div class="box ghost"><div class="t">MCP SERVER</div><div class="s">localhost · read-only</div></div>
@@ -211,18 +223,18 @@
 
   <div class="callout">
     <div class="big">One engine matters. Markdown rendered like a document, not a wiki page.</div>
-    <div class="small">TXT and PDF are table stakes. The detectors are the wedge — and they fall back silently rather than guess.</div>
+    <div class="small">The other formats are table stakes. The detectors are the wedge — and they fall back silently rather than guess.</div>
   </div>
 
   <div class="tagline">
-    <div class="big">Open. Render. Pin. <em>Restore. Trust it daily.</em></div>
+    <div class="big">Open. Render. Edit. Pin. <em>Restore. Trust it daily.</em></div>
     <div class="small">Standalone Tauri 2 · React 18 + TS · Vite 5 — matches HeardRight. Shared packages extracted later, only from what survives use.</div>
   </div>
 
   <div class="foot">
-    V1 = markdown + 6 semantic detectors + pinned files + TXT + PDF viewing + restore last state.<br>
-    Deferred to V1.1+: DOCX · HTML · PDF annotation/form-fill · OCR · BYOK AI · MCP · monorepo extraction.<br>
-    No right-suite / right-ui / rightkit monorepo exists — that was a wrong assumption in the prior draft. Build standalone first. · Plan: readright-plan.md
+    As-built: markdown + 6 semantic detectors · editable txt / md-source / html-code / docx · PDF (crisp) ·<br>
+    themes (6 presets + custom · light/dark/auto) · pinned files · session + draft restore · file-type icons.<br>
+    Deferred to V1.1+: PDF annotation/text-layer · OCR · BYOK AI · MCP · monorepo extraction. · Plan: readright-plan.md
   </div>
 
 </div>

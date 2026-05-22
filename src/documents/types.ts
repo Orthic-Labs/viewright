@@ -1,15 +1,16 @@
-export type DocFormat = "md" | "mdx" | "txt" | "pdf";
+export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx";
 
-export type ViewMode = "preview" | "source" | "split";
+export type ViewMode = "preview" | "source";
 
 export interface LoadedDocument {
   path: string;
   displayName: string;
   format: DocFormat;
-  /** UTF-8 text for md/mdx/txt. For pdf this is empty — the viewer reads bytes via the asset protocol. */
+  /** UTF-8 text for md/mdx/txt. Empty for pdf/docx — those stream via the asset protocol. */
   content: string;
-  /** Raw bytes (pdf only), base64-encoded by the backend. */
-  bytesBase64?: string;
+  /** Asset-protocol URL for binary formats (pdf/docx). The webview streams bytes from here
+   *  (range requests) instead of receiving base64 over IPC. Cache-busted per load. */
+  assetUrl?: string;
   lastView?: ViewMode;
   lastScrollPos?: number;
 }
@@ -24,6 +25,11 @@ export function formatFromPath(path: string): DocFormat {
       return "mdx";
     case "pdf":
       return "pdf";
+    case "html":
+    case "htm":
+      return "html";
+    case "docx":
+      return "docx";
     default:
       return "txt";
   }
@@ -31,4 +37,55 @@ export function formatFromPath(path: string): DocFormat {
 
 export function baseName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
+}
+
+/** New, never-saved documents use an `untitled:N` pseudo-path. */
+export function isUntitled(path: string): boolean {
+  return path.startsWith("untitled:");
+}
+
+export function docTitle(path: string): string {
+  return isUntitled(path) ? `Untitled ${path.split(":")[1]}` : baseName(path);
+}
+
+/** Display name with the recognized document extension stripped (the icon shows the type). */
+export function displayTitle(path: string): string {
+  return baseName(path).replace(/\.(md|mdx|markdown|txt|text|pdf|html?|docx)$/i, "");
+}
+
+/** Notepad-style: name an unsaved doc by its first 1-2 words. */
+export function untitledTitle(text: string): string {
+  const t = text.trim();
+  if (!t) return "Untitled";
+  const words = t.split(/\s+/).slice(0, 2).join(" ");
+  return (words.length > 28 ? words.slice(0, 28) + "…" : words) || "Untitled";
+}
+
+/** Format → chip text color (Tailwind). Distinct, readable on light + dark. */
+export function formatColor(format: DocFormat): string {
+  switch (format) {
+    case "md":
+      return "text-sky-500";
+    case "mdx":
+      return "text-violet-500";
+    case "html":
+      return "text-amber-500";
+    case "pdf":
+      return "text-rose-500";
+    default:
+      return "text-emerald-500"; // txt
+  }
+}
+
+const BINARY_EXTS = new Set([
+  "doc", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "rtf", "pages",
+  "zip", "rar", "7z", "tar", "gz", "exe", "dll", "bin",
+  "png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "ico", "tiff",
+  "mp3", "wav", "flac", "mp4", "mov", "avi", "mkv", "webm",
+]);
+
+/** True for known binary formats ReadRight can't open as text/pdf/html yet. */
+export function isUnsupportedBinary(path: string): boolean {
+  const ext = path.split(".").pop()?.toLowerCase() ?? "";
+  return BINARY_EXTS.has(ext);
 }

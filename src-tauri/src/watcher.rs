@@ -43,8 +43,8 @@ pub fn watch(app: &AppHandle, state: &WatcherState, path: &str) -> Result<(), St
         }
         loop {
             match rx.recv_timeout(DEBOUNCE) {
-                Ok(()) => continue,                          // more writes — keep waiting
-                Err(RecvTimeoutError::Timeout) => break,     // quiet — fire
+                Ok(()) => continue,                      // more writes — keep waiting
+                Err(RecvTimeoutError::Timeout) => break, // quiet — fire
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         }

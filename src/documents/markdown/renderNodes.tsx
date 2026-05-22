@@ -1,5 +1,11 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import type { RootContent, PhrasingContent } from "mdast";
+import { nodeText } from "./detectors/nodeText";
+import { FootnotesContext, slug } from "./footnotes";
+import { CodeBlock } from "./CodeBlock";
+import { Math } from "./Math";
+import { MermaidBlock } from "./MermaidBlock";
+import { openExternal } from "../../state/bridge";
 
 /** Minimal, dependency-free mdast → React renderer for plain (non-semantic) blocks. */
 export function renderNodes(nodes: RootContent[]): ReactNode {
@@ -15,14 +21,41 @@ function inline(nodes: PhrasingContent[]): ReactNode {
 }
 
 function RenderNode({ node }: { node: RootContent }): ReactNode {
+  const footnotes = useContext(FootnotesContext);
+  // remark-math nodes (inlineMath / math) aren't in the base mdast union — handle before the switch.
+  const t = node.type as string;
+  if (t === "inlineMath" || t === "math") {
+    return <Math value={(node as unknown as { value: string }).value} display={t === "math"} />;
+  }
   switch (node.type) {
     case "heading": {
       const Tag = (`h${node.depth}` as keyof JSX.IntrinsicElements);
-      const size = ["text-3xl", "text-2xl", "text-xl", "text-lg", "text-base", "text-sm"][node.depth - 1];
-      return <Tag className={`mt-6 mb-2 font-serif font-semibold tracking-tight ${size}`}>{inline(node.children)}</Tag>;
+      const size = ["text-2xl", "text-xl", "text-lg", "text-base", "text-sm", "text-sm"][node.depth - 1];
+      const id = slug(nodeText(node));
+      return (
+        <Tag id={id} className={`group/h relative mt-5 mb-2 text-balance font-serif font-semibold tracking-tight ${size}`}>
+          {inline(node.children)}
+          <a href={`#${id}`} aria-label="Link to this section" className="ml-2 text-muted-2 no-underline opacity-0 transition-opacity group-hover/h:opacity-100">
+            #
+          </a>
+        </Tag>
+      );
     }
     case "paragraph":
-      return <p className="my-3 leading-relaxed">{inline(node.children)}</p>;
+      return <p className="my-3 text-pretty leading-relaxed">{inline(node.children)}</p>;
+    case "footnoteReference": {
+      const id = node.identifier;
+      const num = footnotes?.get(id)?.num;
+      return (
+        <sup id={`fnref-${id}`} className="text-[0.7em]">
+          <a href={`#fn-${id}`} className="px-0.5 text-copper-hi no-underline">
+            [{num ?? "?"}]
+          </a>
+        </sup>
+      );
+    }
+    case "footnoteDefinition":
+      return null; // rendered in the footnotes section at the end of the document
     case "text":
       return node.value;
     case "strong":
@@ -35,12 +68,31 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
       return <code className="rounded bg-panel px-1 py-0.5 font-mono text-[0.9em] text-copper-hi">{node.value}</code>;
     case "break":
       return <br />;
-    case "link":
+    case "link": {
+      const url = node.url;
+      const external = /^(https?:|mailto:)/i.test(url);
+      const isAnchor = url.startsWith("#");
       return (
-        <a href={node.url} className="text-copper-hi underline decoration-copper/40 hover:decoration-copper">
+        <a
+          href={url}
+          // External → system browser; relative/other → no-op (don't navigate the webview away).
+          // Anchors keep default behavior (in-page scroll).
+          onClick={
+            external
+              ? (e) => {
+                  e.preventDefault();
+                  void openExternal(url);
+                }
+              : isAnchor
+                ? undefined
+                : (e) => e.preventDefault()
+          }
+          className="text-copper-hi underline decoration-copper/40 hover:decoration-copper"
+        >
           {inline(node.children)}
         </a>
       );
+    }
     case "image":
       return <img src={node.url} alt={node.alt ?? ""} className="my-4 max-w-full rounded" />;
     case "thematicBreak":
@@ -56,11 +108,7 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
     case "listItem":
       return <li>{children(node)}</li>;
     case "code":
-      return (
-        <pre className="my-4 overflow-auto rounded border border-line bg-panel p-3 font-mono text-sm">
-          <code>{node.value}</code>
-        </pre>
-      );
+      return node.lang === "mermaid" ? <MermaidBlock code={node.value} /> : <CodeBlock code={node.value} lang={node.lang ?? null} />;
     case "table":
       return (
         <table className="my-4 w-full border-collapse text-sm">

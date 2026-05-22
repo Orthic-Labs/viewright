@@ -15,18 +15,12 @@ export async function openFileDialog(): Promise<string | null> {
     console.warn("openFileDialog: not in Tauri — open a real document via `pnpm tauri dev`.");
     return null;
   }
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  const selected = await open({
-    multiple: false,
-    filters: [{ name: "Documents", extensions: ["md", "mdx", "markdown", "txt", "pdf"] }],
-  });
-  return typeof selected === "string" ? selected : null;
+  return invoke<string | null>("open_file_dialog");
 }
 
 interface RawDocument {
   path: string;
   content: string;
-  bytes_base64?: string;
   last_view?: LoadedDocument["lastView"];
   last_scroll_pos?: number;
 }
@@ -37,20 +31,71 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
     return { path, displayName: baseName(path), format, content: "" };
   }
   const raw = await invoke<RawDocument>("read_document", { path });
+  // PDF/DOCX stream from disk via the asset protocol (granted to the broker scope on open),
+  // instead of base64 over IPC. Cache-bust the URL so a reload after an on-disk change refetches.
+  let assetUrl: string | undefined;
+  if (format === "pdf" || format === "docx") {
+    const { convertFileSrc } = await import("@tauri-apps/api/core");
+    assetUrl = `${convertFileSrc(raw.path)}?t=${Date.now()}`;
+  }
   return {
     path: raw.path,
     displayName: baseName(raw.path),
     format,
     content: raw.content,
-    bytesBase64: raw.bytes_base64,
+    assetUrl,
     lastView: raw.last_view,
     lastScrollPos: raw.last_scroll_pos,
   };
 }
 
+export async function getInitialOpenPath(): Promise<string | null> {
+  if (!inTauri()) return null;
+  return invoke<string | null>("initial_open_path");
+}
+
 export async function watchFile(path: string): Promise<void> {
   if (!inTauri()) return;
   await invoke("watch_file", { path });
+}
+
+export async function writeDocument(path: string, content: string): Promise<void> {
+  if (!inTauri()) throw new Error("Saving requires the desktop app.");
+  await invoke("write_document", { path, content });
+}
+
+function arrayBufferToBase64(ab: ArrayBuffer): string {
+  const bytes = new Uint8Array(ab);
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)));
+  }
+  return btoa(bin);
+}
+
+export async function writeDocumentBytes(path: string, data: ArrayBuffer): Promise<void> {
+  if (!inTauri()) throw new Error("Saving requires the desktop app.");
+  await invoke("write_document_base64", { path, contentBase64: arrayBufferToBase64(data) });
+}
+
+/** Open a web/mail link in the system browser (never navigate the app webview away). */
+export async function openExternal(url: string): Promise<void> {
+  if (!inTauri()) {
+    window.open(url, "_blank", "noopener");
+    return;
+  }
+  await invoke("open_external", { url });
+}
+
+export async function saveFileDialog(defaultName?: string): Promise<string | null> {
+  if (!inTauri()) return null;
+  return invoke<string | null>("save_file_dialog", { defaultName });
+}
+
+export async function openKnownFile(token: string): Promise<string | null> {
+  if (!inTauri()) return null;
+  return invoke<string | null>("open_known_file", { token });
 }
 
 type Unlisten = () => void;

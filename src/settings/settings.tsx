@@ -1,0 +1,127 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { DEFAULT_DARK, DEFAULT_LIGHT, shade, themeById, type ThemePreset } from "./themes";
+import { fontStackFor } from "./fonts";
+
+export interface Settings {
+  /** A preset id, or "auto" to follow the system. */
+  themeId: string;
+  customPrimary: string | null;
+  customSecondary: string | null;
+  /** Bundled font id or a raw system family name. */
+  fontFamily: string;
+  fontSizePx: number;
+  lineHeight: number;
+  contrast: "normal" | "high";
+  /** Soft-wrap long lines in the text editor (Notepad's Word Wrap). */
+  wordWrap: boolean;
+}
+
+const DEFAULTS: Settings = {
+  themeId: DEFAULT_DARK,
+  customPrimary: null,
+  customSecondary: null,
+  fontFamily: "source-serif",
+  fontSizePx: 16,
+  lineHeight: 1.7,
+  contrast: "normal",
+  wordWrap: true,
+};
+
+const STORE_KEY = "rr.settings.v1";
+
+function load(): Settings {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) };
+  } catch {
+    /* ignore */
+  }
+  return DEFAULTS;
+}
+
+function prefersDark(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+}
+
+export function resolveTheme(settings: Settings): ThemePreset {
+  if (settings.themeId === "auto") return themeById(prefersDark() ? DEFAULT_DARK : DEFAULT_LIGHT);
+  return themeById(settings.themeId);
+}
+
+function applySettings(settings: Settings) {
+  const theme = resolveTheme(settings);
+  const t = theme.tokens;
+  const root = document.documentElement;
+
+  const primary = settings.customPrimary ?? t.primary;
+  const primaryHi = settings.customPrimary
+    ? shade(settings.customPrimary, theme.mode === "dark" ? 0.1 : -0.1)
+    : t.primaryHi;
+  const secondary = settings.customSecondary ?? t.secondary;
+
+  const vars: Record<string, string> = {
+    "--ink": t.ink,
+    "--panel": t.panel,
+    "--panel-2": t.panel2,
+    "--paper": t.paper,
+    "--muted": t.muted,
+    "--muted-2": t.muted2,
+    "--line": t.line,
+    "--copper": primary,
+    "--copper-hi": primaryHi,
+    "--accent-2": secondary,
+    "--doc-font": fontStackFor(settings.fontFamily),
+    "--doc-size": `${settings.fontSizePx}px`,
+    "--doc-leading": String(settings.lineHeight),
+    "--doc-fg":
+      settings.contrast === "high"
+        ? t.paper
+        : `color-mix(in srgb, ${t.paper} 90%, transparent)`,
+  };
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  root.setAttribute("data-theme", theme.mode);
+  // Remember the ink color so index.html can paint it before the bundle loads (no white flash).
+  try {
+    localStorage.setItem("rr.lastInk", t.ink);
+  } catch {
+    /* ignore */
+  }
+}
+
+interface Ctx {
+  settings: Settings;
+  update: (patch: Partial<Settings>) => void;
+  reset: () => void;
+}
+
+const SettingsContext = createContext<Ctx | null>(null);
+
+export function SettingsProvider({ children }: { children: React.ReactNode }) {
+  const [settings, setSettings] = useState<Settings>(load);
+
+  useEffect(() => {
+    applySettings(settings);
+    localStorage.setItem(STORE_KEY, JSON.stringify(settings));
+  }, [settings]);
+
+  // Re-apply when the OS theme flips and we're on "auto".
+  useEffect(() => {
+    if (settings.themeId !== "auto" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => applySettings(settings);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [settings]);
+
+  const update = useCallback((patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch })), []);
+  const reset = useCallback(() => setSettings(DEFAULTS), []);
+
+  const value = useMemo<Ctx>(() => ({ settings, update, reset }), [settings, update, reset]);
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+}
+
+export function useSettings(): Ctx {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) throw new Error("useSettings must be used within SettingsProvider");
+  return ctx;
+}

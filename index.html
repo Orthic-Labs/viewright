@@ -4,6 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ReadRight</title>
+    <!-- Paint the window background before the JS bundle loads, using the last theme's ink
+         color — avoids the bright white flash on cold start. -->
+    <style>
+      html,
+      body,
+      #root {
+        margin: 0;
+        height: 100%;
+        background: var(--rr-boot-bg, #0f0f0e);
+      }
+    </style>
+    <script>
+      try {
+        var ink = localStorage.getItem("rr.lastInk");
+        if (ink) document.documentElement.style.setProperty("--rr-boot-bg", ink);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -192,7 +192,7 @@ Ordered by independent value, each gated on the spike noted:
 
 | Feature | Note |
 |---|---|
-| DOCX (read-only) | `mammoth.js` → HTML. Lossy — drops complex tables/footnotes/tracked-changes. Display honestly as "best-effort", not "faithful". |
+| DOCX editing | Superseded by V1 implementation: `@eigenpal/docx-editor-react` editable client-side round-trip. Continue dogfooding with complex Word files for fidelity. |
 | HTML sandbox | sanitized render in sandboxed iframe, strict CSP (`default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src self`) + DOMPurify, view-source toggle. |
 | PDF annotation + form fill | `pdf-lib`, stored inside the PDF (portable). **Needs an early spike** — annotation fidelity across Acrobat/Preview is the riskiest deferred feature. |
 | Premium PDF export | Tauri webview print + custom print CSS. |

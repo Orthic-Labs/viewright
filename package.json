@@ -12,26 +12,39 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@eigenpal/docx-editor-react": "^1.0.2",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2",
-    "@tauri-apps/plugin-store": "^2",
+    "dompurify": "^3.4.5",
+    "github-slugger": "^2.0.0",
+    "katex": "^0.16.47",
+    "mermaid": "^11.15.0",
     "pdfjs-dist": "^4.7.76",
     "react": "^18",
     "react-dom": "^18",
+    "react-file-icon": "^1.6.0",
     "remark-frontmatter": "^5",
     "remark-gfm": "^4",
+    "remark-math": "^6.0.0",
     "remark-parse": "^11",
+    "remark-smartypants": "^3.0.2",
+    "shiki": "^4.1.0",
     "unified": "^11",
     "unist-util-visit": "^5"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"]
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
+    "@types/dompurify": "^3.2.0",
+    "@types/katex": "^0.16.8",
     "@types/mdast": "^4",
     "@types/react": "^18",
     "@types/react-dom": "^18",
+    "@types/react-file-icon": "^1.0.5",
     "@vitejs/plugin-react": "^4",
     "autoprefixer": "^10",
     "postcss": "^8",

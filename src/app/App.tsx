@@ -1,50 +1,157 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
+import { DocActionBar } from "./DocActionBar";
 import { DocumentRouter } from "../documents/DocumentRouter";
-import type { ViewMode } from "../documents/types";
-import { openFileDialog, readDocument, watchFile, onDragDropFile, onAppEvent } from "../state/bridge";
+import { SettingsPanel } from "../settings/SettingsPanel";
 import {
-  listPinned,
-  listRecent,
-  togglePin,
-  recordRecent,
-  saveViewState,
-  type FileEntry,
-} from "../state/library";
-import type { LoadedDocument } from "../documents/types";
+  baseName,
+  displayTitle,
+  docTitle,
+  formatFromPath,
+  isUnsupportedBinary,
+  isUntitled,
+  untitledTitle,
+  type DocFormat,
+  type LoadedDocument,
+  type ViewMode,
+} from "../documents/types";
+import {
+  openFileDialog,
+  readDocument,
+  watchFile,
+  writeDocument,
+  writeDocumentBytes,
+  saveFileDialog,
+  openKnownFile,
+  onAppEvent,
+  getInitialOpenPath,
+  inTauri,
+} from "../state/bridge";
+import { listRecent, togglePin as dbTogglePin, recordRecent, saveViewState, isPinnedPath, type FileEntry } from "../state/library";
+
+const draftKey = (path: string) => `rr.draft.${path}`;
+// Text formats edited via our textarea/source pane. DOCX edits inside its own embedded editor.
+const EDITABLE: ReadonlySet<DocFormat> = new Set<DocFormat>(["txt", "md", "mdx", "html"]);
+
+// Print streams the PDF bytes from the asset URL into a same-origin blob iframe — a cross-origin
+// asset.localhost frame would block contentWindow.print(). One transient load on explicit print only.
+async function printPdf(assetUrl: string) {
+  let objUrl: string;
+  try {
+    objUrl = URL.createObjectURL(await fetch(assetUrl).then((r) => r.blob()));
+  } catch {
+    return;
+  }
+  const iframe = document.createElement("iframe");
+  iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+  iframe.src = objUrl;
+  iframe.onload = () => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } catch {
+      /* ignore */
+    }
+    setTimeout(() => {
+      URL.revokeObjectURL(objUrl);
+      iframe.remove();
+    }, 60000);
+  };
+  document.body.appendChild(iframe);
+}
 
 export function App() {
-  const [doc, setDoc] = useState<LoadedDocument | null>(null);
-  const [view, setView] = useState<ViewMode>("preview");
-  const [pinned, setPinned] = useState<FileEntry[]>([]);
-  const [recent, setRecent] = useState<FileEntry[]>([]);
+  const [openDocs, setOpenDocs] = useState<LoadedDocument[]>([]);
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [views, setViews] = useState<Record<string, ViewMode>>({});
+  const [edits, setEdits] = useState<Record<string, string>>({}); // unsaved txt content per path
+  const [pinnedPaths, setPinnedPaths] = useState<Set<string>>(() => new Set());
+  const [recents, setRecents] = useState<FileEntry[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refreshLibrary = useCallback(async () => {
-    setPinned(await listPinned());
-    setRecent(await listRecent());
+  const selfSaved = useRef<Set<string>>(new Set());
+  const untitledSeq = useRef(1);
+  const hydrated = useRef(false); // becomes true once the launch restore has read the saved session
+  const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
+  const [docxDirty, setDocxDirty] = useState<Set<string>>(new Set());
+  const [confirmClose, setConfirmClose] = useState<string | null>(null);
+  const [confirmQuit, setConfirmQuit] = useState(false);
+
+  const markSelfSaved = useCallback((path: string) => {
+    selfSaved.current.add(path);
+    setTimeout(() => selfSaved.current.delete(path), 1500);
   }, []);
 
-  useEffect(() => {
-    void refreshLibrary();
-  }, [refreshLibrary]);
+  // DOCX: the embedded editor's File→Save hands us bytes; write them to the file in place.
+  const onDocxSave = useCallback(
+    async (path: string, buffer: ArrayBuffer) => {
+      try {
+        await writeDocumentBytes(path, buffer);
+        markSelfSaved(path);
+        setDocxDirty((s) => {
+          if (!s.has(path)) return s;
+          const n = new Set(s);
+          n.delete(path);
+          return n;
+        });
+      } catch (e) {
+        setError(String(e));
+      }
+    },
+    [markSelfSaved],
+  );
+
+  const onDocxChange = useCallback((path: string) => {
+    setDocxDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
+  }, []);
+
+  const refreshLibrary = useCallback(async () => {
+    setRecents(await listRecent());
+  }, []);
+
+  const activate = useCallback(async (path: string) => {
+    setActivePath(path);
+    if (!isUntitled(path)) await watchFile(path);
+  }, []);
 
   const open = useCallback(
     async (path: string) => {
       setError(null);
+      if (isUnsupportedBinary(path)) {
+        setError(`ReadRight can't open ${path.split(".").pop()?.toUpperCase()} files yet. Supported: Markdown, text, PDF, HTML.`);
+        return;
+      }
       try {
         const loaded = await readDocument(path);
-        setDoc(loaded);
-        setView(loaded.lastView ?? "preview");
+        setOpenDocs((prev) => (prev.some((d) => d.path === path) ? prev.map((d) => (d.path === path ? loaded : d)) : [...prev, loaded]));
+        setViews((v) => ({ ...v, [path]: v[path] ?? loaded.lastView ?? "preview" }));
+        await activate(path);
         await recordRecent(loaded);
-        await watchFile(path);
+        const pinnedNow = await isPinnedPath(loaded.path);
+        setPinnedPaths((prev) => {
+          const next = new Set(prev);
+          if (pinnedNow) next.add(loaded.path);
+          else next.delete(loaded.path);
+          return next;
+        });
         await refreshLibrary();
       } catch (e) {
         setError(String(e));
       }
     },
-    [refreshLibrary],
+    [activate, refreshLibrary],
+  );
+
+  const openRecent = useCallback(
+    async (entry: FileEntry) => {
+      const path = await openKnownFile(entry.path);
+      if (!path) return;
+      if (openDocs.some((d) => d.path === path)) return activate(path);
+      return open(path);
+    },
+    [openDocs, activate, open],
   );
 
   const onOpenDialog = useCallback(async () => {
@@ -52,71 +159,436 @@ export function App() {
     if (path) await open(path);
   }, [open]);
 
-  // Keep the open path in a ref so the on-disk watcher can reload without re-subscribing.
-  const openPath = useRef<string | null>(null);
-  useEffect(() => {
-    openPath.current = doc?.path ?? null;
-  }, [doc]);
+  const newDocument = useCallback(() => {
+    const path = `untitled:${untitledSeq.current++}`;
+    const doc: LoadedDocument = { path, displayName: docTitle(path), format: "txt", content: "" };
+    setOpenDocs((prev) => [...prev, doc]);
+    setEdits((e) => ({ ...e, [path]: "" }));
+    setViews((v) => ({ ...v, [path]: "preview" }));
+    setActivePath(path);
+  }, []);
 
-  useEffect(() => {
-    const uns: Array<() => void> = [];
-    void onDragDropFile((path) => void open(path)).then((u) => uns.push(u));
-    void onAppEvent("open-file", (path) => void open(path)).then((u) => uns.push(u));
-    void onAppEvent("file-changed", (path) => {
-      if (path === openPath.current) void open(path);
-    }).then((u) => uns.push(u));
-    return () => uns.forEach((u) => u());
-  }, [open]);
+  const doClose = useCallback(
+    (path: string) => {
+      const remaining = openDocs.filter((d) => d.path !== path);
+      setOpenDocs(remaining);
+      if (activePath === path) setActivePath(remaining.length ? remaining[remaining.length - 1].path : null);
+      // Closing an untitled buffer discards it (no backing file) — drop its cached draft.
+      if (isUntitled(path)) localStorage.removeItem(draftKey(path));
+      setDocxDirty((s) => {
+        if (!s.has(path)) return s;
+        const n = new Set(s);
+        n.delete(path);
+        return n;
+      });
+    },
+    [openDocs, activePath],
+  );
 
-  const onPin = useCallback(
-    async (entry: FileEntry) => {
-      await togglePin(entry);
+  const isDirty = useCallback(
+    (doc: LoadedDocument) => {
+      if (doc.format === "docx") return docxDirty.has(doc.path);
+      return (edits[doc.path] ?? doc.content) !== doc.content;
+    },
+    [edits, docxDirty],
+  );
+
+  // Closing a tab with unsaved changes prompts Save / Don't Save / Cancel (Notepad/Word-style).
+  const requestClose = useCallback(
+    (path: string) => {
+      const doc = openDocs.find((d) => d.path === path);
+      if (doc && isDirty(doc)) {
+        // A DOCX's live bytes exist only in its mounted editor — activate it so the dialog's Save works.
+        if (doc.format === "docx" && path !== activePath) setActivePath(path);
+        setConfirmClose(path);
+      } else doClose(path);
+    },
+    [openDocs, isDirty, doClose, activePath],
+  );
+
+  const onTogglePin = useCallback(
+    async (path: string) => {
+      if (isUntitled(path)) return; // can't pin an unsaved doc
+      const doc = openDocs.find((d) => d.path === path);
+      const entry: FileEntry = { path, displayName: baseName(path), format: doc?.format ?? formatFromPath(path) };
+      const pinnedNow = await dbTogglePin(entry);
+      setPinnedPaths((prev) => {
+        const next = new Set(prev);
+        if (pinnedNow) next.add(path);
+        else next.delete(path);
+        return next;
+      });
       await refreshLibrary();
     },
-    [refreshLibrary],
+    [openDocs, refreshLibrary],
   );
 
   const onChangeView = useCallback(
     async (next: ViewMode) => {
-      setView(next);
-      if (doc) await saveViewState(doc.path, next, 0);
+      if (!activePath) return;
+      setViews((v) => ({ ...v, [activePath]: next }));
+      if (!isUntitled(activePath)) await saveViewState(activePath, next, 0);
     },
-    [doc],
+    [activePath],
   );
+
+  // --- TXT editing -------------------------------------------------------
+
+  const onTxtChange = useCallback((path: string, content: string, text: string) => {
+    setEdits((e) => ({ ...e, [path]: text }));
+    // Persist only never-saved buffers. Existing file drafts contain document content and
+    // should not sit in renderer storage after the file has been closed.
+    if (!isUntitled(path)) return;
+    if (text === content) localStorage.removeItem(draftKey(path));
+    else localStorage.setItem(draftKey(path), text);
+  }, []);
+
+  const onSave = useCallback(
+    async (doc: LoadedDocument): Promise<string | null> => {
+      const text = edits[doc.path] ?? doc.content;
+      if (isUntitled(doc.path)) return onSaveAs(doc);
+      try {
+        await writeDocument(doc.path, text);
+        selfSaved.current.add(doc.path);
+        setTimeout(() => selfSaved.current.delete(doc.path), 1500);
+        localStorage.removeItem(draftKey(doc.path));
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? { ...d, content: text } : d)));
+        setEdits((e) => ({ ...e, [doc.path]: text }));
+        return doc.path;
+      } catch (e) {
+        setError(String(e));
+        return null;
+      }
+    },
+    [edits], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const onSaveAs = useCallback(
+    async (doc: LoadedDocument): Promise<string | null> => {
+      const text = edits[doc.path] ?? doc.content;
+      const target = await saveFileDialog(isUntitled(doc.path) ? "untitled.txt" : baseName(doc.path));
+      if (!target) return null;
+      try {
+        await writeDocument(target, text);
+        markSelfSaved(target); // suppress the watcher echo from our own write on the newly-watched target
+        const newDoc: LoadedDocument = { path: target, displayName: baseName(target), format: formatFromPath(target), content: text };
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? newDoc : d)));
+        setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
+        setEdits((e) => {
+          const n = { ...e };
+          delete n[doc.path];
+          n[target] = text;
+          return n;
+        });
+        localStorage.removeItem(draftKey(doc.path));
+        setActivePath(target);
+        await recordRecent(newDoc);
+        await watchFile(target);
+        await refreshLibrary();
+        return target;
+      } catch (e) {
+        setError(String(e));
+        return null;
+      }
+    },
+    [edits, refreshLibrary, markSelfSaved],
+  );
+
+  const onPrint = useCallback((doc: LoadedDocument | null) => {
+    if (doc?.format === "pdf" && doc.assetUrl) void printPdf(doc.assetUrl);
+    else window.print();
+  }, []);
+
+  // Close dialog: Save → persist then close; Don't Save → discard + close; Cancel → keep open.
+  const confirmSave = useCallback(async () => {
+    const path = confirmClose;
+    if (!path) return;
+    const doc = openDocs.find((d) => d.path === path);
+    if (!doc) {
+      setConfirmClose(null);
+      return;
+    }
+    if (doc.format === "docx") {
+      const ab = await docxSaver.current?.();
+      if (ab) {
+        await onDocxSave(path, ab);
+        doClose(path);
+      }
+      setConfirmClose(null);
+      return;
+    }
+    const saved = await onSave(doc); // resulting path, or null if the save dialog was cancelled
+    if (saved) doClose(saved);
+    setConfirmClose(null);
+  }, [confirmClose, openDocs, onSave, onDocxSave, doClose]);
+
+  const confirmDontSave = useCallback(() => {
+    if (confirmClose) doClose(confirmClose);
+    setConfirmClose(null);
+  }, [confirmClose, doClose]);
+
+  const reload = useCallback((path: string) => {
+    if (selfSaved.current.has(path)) return; // ignore our own write
+    void readDocument(path)
+      .then((loaded) => setOpenDocs((prev) => prev.map((d) => (d.path === path ? loaded : d))))
+      .catch(() => {});
+  }, []);
+
+  // Persist the open-tab session (all tabs incl. untitled, + active) so it restores on next launch.
+  // Guarded until after restore — otherwise the empty initial state would wipe the saved session.
+  useEffect(() => {
+    if (!hydrated.current) return;
+    const untitledPaths = openDocs.map((d) => d.path).filter(isUntitled);
+    localStorage.setItem("rr.session.open", JSON.stringify(untitledPaths));
+    if (activePath && isUntitled(activePath)) localStorage.setItem("rr.session.active", activePath);
+    else localStorage.removeItem("rr.session.active");
+  }, [openDocs, activePath]);
+
+  // Launch: restore only never-saved buffers. Real files must re-enter through an OS-level
+  // grant (dialog, drag/drop, file association, or confirmed recent).
+  useEffect(() => {
+    (async () => {
+      const initialOpenPath = await getInitialOpenPath();
+      setRecents(await listRecent());
+
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key?.startsWith("rr.draft.") && !key.startsWith("rr.draft.untitled:")) {
+          localStorage.removeItem(key);
+        }
+      }
+
+      let sessionPaths: string[] = [];
+      try {
+        const parsed = JSON.parse(localStorage.getItem("rr.session.open") ?? "[]");
+        sessionPaths = Array.isArray(parsed) ? parsed.filter(isUntitled) : [];
+      } catch {
+        /* ignore */
+      }
+      const savedActive = localStorage.getItem("rr.session.active");
+      const paths = [...new Set(sessionPaths)];
+
+      for (const path of paths) {
+        const draft = localStorage.getItem(draftKey(path)) ?? "";
+        setOpenDocs((prev) => (prev.some((x) => x.path === path) ? prev : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }]));
+        setEdits((e) => ({ ...e, [path]: draft }));
+        setViews((v) => ({ ...v, [path]: "preview" }));
+        const n = parseInt(path.split(":")[1] ?? "0", 10);
+        if (Number.isFinite(n) && n >= untitledSeq.current) untitledSeq.current = n + 1;
+      }
+      const toActivate = savedActive && isUntitled(savedActive) && paths.includes(savedActive) ? savedActive : paths[0];
+      if (toActivate) await activate(toActivate);
+      // Restore complete — now allow the persist effect to write future changes.
+      hydrated.current = true;
+      if (initialOpenPath) await open(initialOpenPath);
+    })();
+  }, [activate, open]);
+
+  // OS / drag-drop / watcher events.
+  useEffect(() => {
+    const uns: Array<() => void> = [];
+    void onAppEvent("open-file", (path) => void open(path)).then((u) => uns.push(u));
+    void onAppEvent("file-changed", (path) => reload(path)).then((u) => uns.push(u));
+    return () => uns.forEach((u) => u());
+  }, [open, reload]);
+
+  // Guard the window close: if any doc has unsaved changes, prompt instead of quitting.
+  useEffect(() => {
+    if (!inTauri()) return;
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
+      getCurrentWindow()
+        .onCloseRequested((event) => {
+          if (openDocs.some((d) => isDirty(d))) {
+            event.preventDefault();
+            setConfirmQuit(true);
+          }
+        })
+        .then((u) => {
+          if (disposed) u();
+          else unlisten = u;
+        });
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [openDocs, isDirty]);
+
+  const quitNow = useCallback(async () => {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().destroy();
+  }, []);
+
+  const titleFor = useCallback(
+    (doc: LoadedDocument) => (isUntitled(doc.path) ? untitledTitle(edits[doc.path] ?? "") : displayTitle(doc.path)),
+    [edits],
+  );
+
+  const active = openDocs.find((d) => d.path === activePath) ?? null;
+  const view = active ? views[active.path] ?? "preview" : "preview";
+  const activeText = active ? edits[active.path] ?? active.content : "";
+  const activeEditable = !!active && EDITABLE.has(active.format);
+  const activeDirty = active ? isDirty(active) : false;
+
+  // Keyboard: Ctrl/Cmd+N new, +O open (always); +S save, +Shift+S save as, +P print (active doc).
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      const k = e.key.toLowerCase();
+      if (k === "n") {
+        e.preventDefault();
+        newDocument();
+        return;
+      }
+      if (k === "o") {
+        e.preventDefault();
+        void onOpenDialog();
+        return;
+      }
+      if (!active) return;
+      if (k === "p") {
+        // DOCX handles print inside its own File menu.
+        if (active.format === "docx") return;
+        e.preventDefault();
+        onPrint(active);
+      } else if (k === "s" && active.format === "docx") {
+        // Let the embedded DOCX editor handle its own save shortcut/menu.
+        return;
+      } else if (k === "s" && e.shiftKey) {
+        e.preventDefault();
+        if (activeEditable) onSaveAs(active);
+      } else if (k === "s") {
+        e.preventDefault();
+        if (activeEditable) onSave(active);
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [active, activeEditable, newDocument, onOpenDialog, onPrint, onSave, onSaveAs]);
 
   return (
     <div className="flex h-full w-full bg-ink text-paper">
       <Sidebar
-        pinned={pinned}
-        recent={recent}
-        activePath={doc?.path ?? null}
-        onOpen={open}
-        onPin={onPin}
+        openDocs={openDocs}
+        activePath={activePath}
+        pinnedPaths={pinnedPaths}
+        recents={recents}
+        onActivate={activate}
+        onOpenRecent={openRecent}
+        onClose={requestClose}
+        onTogglePin={onTogglePin}
         onOpenDialog={onOpenDialog}
+        onNew={newDocument}
+        onOpenSettings={() => setSettingsOpen(true)}
+        titleFor={titleFor}
       />
       <main className="flex min-w-0 flex-1 flex-col">
-        <Toolbar doc={doc} view={view} onChangeView={onChangeView} onOpenDialog={onOpenDialog} />
+        <Toolbar doc={active} title={active ? titleFor(active) : "ReadRight"} view={view} onChangeView={onChangeView} />
+        {active && (
+          <DocActionBar
+            doc={active}
+            canSave={activeEditable}
+            canPrint={active.format !== "docx"}
+            dirty={activeDirty}
+            onSave={() => onSave(active)}
+            onSaveAs={() => onSaveAs(active)}
+            onPrint={() => onPrint(active)}
+            onClose={() => requestClose(active.path)}
+          />
+        )}
         <div className="min-h-0 flex-1 overflow-auto">
           {error && <div className="m-4 rounded border border-copper/40 p-3 font-mono text-sm text-copper-hi">{error}</div>}
-          {!doc && !error && <EmptyState onOpenDialog={onOpenDialog} />}
-          {doc && <DocumentRouter doc={doc} view={view} />}
+          {!active && !error && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} />}
+          {active && (
+            <DocumentRouter
+              doc={active}
+              view={view}
+              text={activeText}
+              onChange={(text) => onTxtChange(active.path, active.content, text)}
+              onSave={() => onSave(active)}
+              onDocxSave={(buf) => onDocxSave(active.path, buf)}
+              onDocxChange={() => onDocxChange(active.path)}
+              registerDocxSave={(fn) => (docxSaver.current = fn)}
+            />
+          )}
         </div>
       </main>
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {confirmClose && (
+        <CloseConfirm
+          title={titleFor(openDocs.find((d) => d.path === confirmClose) ?? { path: confirmClose, displayName: "", format: "txt", content: "" })}
+          onSave={confirmSave}
+          onDontSave={confirmDontSave}
+          onCancel={() => setConfirmClose(null)}
+        />
+      )}
+      {confirmQuit && <QuitConfirm onQuit={quitNow} onCancel={() => setConfirmQuit(false)} />}
     </div>
   );
 }
 
-function EmptyState({ onOpenDialog }: { onOpenDialog: () => void }) {
+function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
+      <div className="w-[440px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
+        <p className="mb-5 text-sm text-muted">
+          You have documents with unsaved changes. Untitled text drafts will be restored next launch; file-backed and Word edits will be lost. Quit anyway?
+        </p>
+        <div className="flex justify-end gap-2 font-mono text-xs">
+          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+            Cancel
+          </button>
+          <button onClick={onQuit} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+            Quit anyway
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: string; onSave: () => void; onDontSave: () => void; onCancel: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
+      <div className="w-[420px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <p className="mb-1 font-serif text-lg font-semibold text-paper">Save changes?</p>
+        <p className="mb-5 text-sm text-muted">
+          “{title}” has unsaved changes. Save before closing?
+        </p>
+        <div className="flex justify-end gap-2 font-mono text-xs">
+          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+            Cancel
+          </button>
+          <button onClick={onDontSave} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+            Don't save
+          </button>
+          <button onClick={onSave} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ onNew, onOpenDialog }: { onNew: () => void; onOpenDialog: () => void }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 text-muted">
       <p className="font-serif text-2xl">Open a document to read.</p>
-      <button
-        onClick={onOpenDialog}
-        className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi"
-      >
-        Open file…
-      </button>
-      <p className="font-mono text-xs text-muted-2">or drag a .md / .txt / .pdf onto the window</p>
+      <div className="flex gap-2">
+        <button onClick={onNew} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
+          New text
+        </button>
+        <button onClick={onOpenDialog} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
+          Open file…
+        </button>
+      </div>
+      <p className="font-mono text-xs text-muted-2">or drag a .md · .txt · .pdf · .html · .docx onto the window</p>
+      <p className="font-mono text-[11px] text-muted-2">Local-first · nothing leaves your device</p>
     </div>
   );
 }

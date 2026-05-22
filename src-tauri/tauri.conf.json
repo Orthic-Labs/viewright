@@ -11,7 +11,12 @@
   },
   "app": {
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://localhost:1422 ws://localhost:1422; worker-src 'self' blob:"
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      },
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost; worker-src 'self' blob:; frame-src 'self' asset: http://asset.localhost blob:",
+      "devCsp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://localhost:1422 ws://localhost:1422; worker-src 'self' blob:; frame-src 'self' asset: http://asset.localhost blob:"
     },
     "windows": [
       {
@@ -25,6 +30,7 @@
         "resizable": true,
         "visible": true,
         "center": true,
+        "decorations": false,
         "dragDropEnabled": true
       }
     ]
@@ -36,7 +42,14 @@
     "fileAssociations": [
       { "ext": ["md", "mdx", "markdown"], "name": "Markdown Document", "role": "Viewer" },
       { "ext": ["txt"], "name": "Text Document", "role": "Viewer" },
-      { "ext": ["pdf"], "name": "PDF Document", "role": "Viewer" }
-    ]
+      { "ext": ["pdf"], "name": "PDF Document", "role": "Viewer" },
+      { "ext": ["html", "htm"], "name": "HTML Document", "role": "Viewer" },
+      { "ext": ["docx"], "name": "Word Document", "role": "Viewer" }
+    ],
+    "windows": {
+      "nsis": {
+        "installerHooks": "./windows/hooks.nsi"
+      }
+    }
   }
 }

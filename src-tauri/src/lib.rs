@@ -1,10 +1,13 @@
 mod app_lifecycle;
 mod commands;
 mod documents;
+mod path_broker;
 mod persistence;
 mod watcher;
 
+use path_broker::PathBroker;
 use persistence::Db;
+use tauri::{DragDropEvent, Emitter, Manager, WebviewEvent};
 use watcher::WatcherState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -14,13 +17,39 @@ pub fn run() {
             app_lifecycle::on_second_instance(app, argv, cwd);
         }))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_store::Builder::default().build())
         .manage(Db::open().expect("failed to open ReadRight database"))
+        .manage(PathBroker::default())
         .manage(WatcherState::default())
+        .setup(|app| {
+            // Hand the asset-protocol scope to the broker so granted files become streamable by URL.
+            let scope = app.asset_protocol_scope();
+            app.state::<PathBroker>().inner().set_asset_scope(scope);
+            Ok(())
+        })
+        .on_webview_event(|webview, event| {
+            if let WebviewEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
+                let Some(path) = paths.first() else { return };
+                let app = webview.app_handle();
+                let Some(broker) = app.try_state::<PathBroker>() else {
+                    return;
+                };
+                if let Ok(path) = broker.grant_existing_file_path(path) {
+                    let _ = app.emit("open-file", path);
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
+            commands::initial_open_path,
+            commands::open_file_dialog,
+            commands::save_file_dialog,
+            commands::open_known_file,
             commands::read_document,
+            commands::write_document,
+            commands::write_document_base64,
+            commands::open_external,
             commands::list_pinned,
             commands::list_recent,
+            commands::is_pinned_path,
             commands::toggle_pin,
             commands::record_recent,
             commands::save_view_state,

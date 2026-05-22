@@ -2,6 +2,7 @@ import { baseName, formatFromPath, type DocFormat, type LoadedDocument, type Vie
 import { inTauri } from "./bridge";
 
 export interface FileEntry {
+  /** Opaque backend token for a known file. This is not a filesystem path. */
   path: string;
   displayName: string;
   format: DocFormat;
@@ -32,13 +33,18 @@ export async function listRecent(): Promise<FileEntry[]> {
   return map(await invoke<RawEntry[]>("list_recent", { limit: 20 }));
 }
 
-export async function togglePin(entry: FileEntry): Promise<void> {
-  if (!inTauri()) return;
-  await invoke("toggle_pin", {
+export async function togglePin(entry: FileEntry): Promise<boolean> {
+  if (!inTauri()) return false;
+  return invoke("toggle_pin", {
     path: entry.path,
     displayName: entry.displayName,
     format: entry.format,
   });
+}
+
+export async function isPinnedPath(path: string): Promise<boolean> {
+  if (!inTauri()) return false;
+  return invoke<boolean>("is_pinned_path", { path });
 }
 
 export async function recordRecent(doc: LoadedDocument): Promise<void> {
