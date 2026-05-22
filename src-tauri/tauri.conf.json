@@ -15,6 +15,7 @@
         "enable": true,
         "scope": []
       },
+      "dangerousDisableAssetCspModification": ["style-src"],
       "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost; worker-src 'self' blob:; frame-src 'self' asset: http://asset.localhost blob:",
       "devCsp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://localhost:1422 ws://localhost:1422; worker-src 'self' blob:; frame-src 'self' asset: http://asset.localhost blob:"
     },

@@ -6,7 +6,15 @@ let mermaidPromise: Promise<typeof import("mermaid").default> | null = null;
 function getMermaid() {
   if (!mermaidPromise) {
     mermaidPromise = import("mermaid").then((m) => {
-      m.default.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
+      // htmlLabels:false → labels render as SVG <text>, not <foreignObject> HTML. The SVG sanitizer
+      // profile strips foreignObject, which left every node an empty box. SVG text survives it.
+      m.default.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: "neutral",
+        htmlLabels: false,
+        flowchart: { htmlLabels: false },
+      });
       return m.default;
     });
   }
@@ -27,7 +35,10 @@ export function MermaidBlock({ code }: { code: string }) {
     getMermaid()
       .then((mermaid) => mermaid.render(`mmd-${counter++}`, code))
       .then(({ svg }) => {
-        if (!cancelled) setSvg(DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true } }));
+        // Keep the <style> block Mermaid injects (node fills, stroke, label colors) — without it
+        // the SVG profile strips it and every node renders as a solid black box. Safe: the SVG is
+        // our own mermaid output rendered with securityLevel:"strict" (no diagram-sourced HTML/JS).
+        if (!cancelled) setSvg(DOMPurify.sanitize(svg, { ADD_TAGS: ["style"], USE_PROFILES: { svg: true, svgFilters: true } }));
       })
       .catch((e) => {
         if (!cancelled) setErr(String(e?.message ?? e));

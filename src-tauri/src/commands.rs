@@ -1,5 +1,5 @@
 use tauri::{AppHandle, State};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::DialogExt;
 
 use crate::documents::{self, RawDocument};
 use crate::path_broker::{self, PathBroker};
@@ -83,38 +83,12 @@ pub async fn save_file_dialog(
 }
 
 #[tauri::command]
-pub async fn open_known_file(
-    token: String,
-    app: AppHandle,
-    broker: State<'_, PathBroker>,
-    db: State<'_, Db>,
-) -> Result<Option<String>, String> {
-    let path = broker.known_token_path_string(&token)?;
-    let name = db
-        .display_name_for_path(&path)
-        .map_err(|e| e.to_string())?
-        .unwrap_or_else(|| {
-            std::path::Path::new(&path)
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or("this file")
-                .to_string()
-        });
-    let ok = app
-        .dialog()
-        .message(format!("{name}\n\n{path}"))
-        .title("Open recent file?")
-        .kind(MessageDialogKind::Info)
-        .buttons(MessageDialogButtons::OkCancelCustom(
-            "Open".into(),
-            "Cancel".into(),
-        ))
-        .blocking_show();
-    if ok {
-        broker.grant_known_token(&token).map(Some)
-    } else {
-        Ok(None)
-    }
+pub fn open_known_file(token: String, broker: State<PathBroker>) -> Result<Option<String>, String> {
+    // Clicking a recent IS the user's intent, so exchange the token for a grant directly. No
+    // comparable reader prompts on every recent-open; the renderer is the app's own locked-down
+    // code (no raw-HTML/XSS sink — see security review), so a per-open modal was friction without
+    // real benefit. The opaque-token indirection still keeps un-opened paths out of the renderer.
+    broker.grant_known_token(&token).map(Some)
 }
 
 #[tauri::command]

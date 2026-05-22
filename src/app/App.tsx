@@ -3,6 +3,8 @@ import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
 import { CommandPalette, type PaletteItem } from "./CommandPalette";
+import { useSettings } from "../settings/settings";
+import { THEMES } from "../settings/themes";
 import { DocumentRouter } from "../documents/DocumentRouter";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import {
@@ -71,6 +73,7 @@ export function App() {
   const [recents, setRecents] = useState<FileEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const { settings, update } = useSettings();
   const [error, setError] = useState<string | null>(null);
 
   const selfSaved = useRef<Set<string>>(new Set());
@@ -443,6 +446,9 @@ export function App() {
       { id: "cmd:new", label: "New text document", hint: "Ctrl+N", run: newDocument },
       { id: "cmd:open", label: "Open file…", hint: "Ctrl+O", run: () => void onOpenDialog() },
       { id: "cmd:settings", label: "Settings", run: () => setSettingsOpen(true) },
+      { id: "cmd:contrast", label: `Contrast: ${settings.contrast === "high" ? "Normal" : "High"}`, hint: "appearance", run: () => update({ contrast: settings.contrast === "high" ? "normal" : "high" }) },
+      { id: "cmd:wrap", label: `Word wrap: ${settings.wordWrap ? "Off" : "On"}`, hint: "appearance", run: () => update({ wordWrap: !settings.wordWrap }) },
+      ...THEMES.map((t) => ({ id: `cmd:theme-${t.id}`, label: `Theme: ${t.name}`, hint: "theme", run: () => update({ themeId: t.id }) })),
     ];
     if (active) {
       if (activeEditable) {
@@ -456,7 +462,7 @@ export function App() {
       }
     }
     return [...tabs, ...recentItems, ...cmds];
-  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onSave, onSaveAs, onPrint, onChangeView]);
+  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onSave, onSaveAs, onPrint, onChangeView, settings, update]);
 
   // Keyboard: Ctrl/Cmd+N new, +O open (always); +S save, +Shift+S save as, +P print (active doc).
   useEffect(() => {

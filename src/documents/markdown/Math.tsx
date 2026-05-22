@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
+// Static side-effect import so Vite reliably injects KaTeX's stylesheet — a dynamic import() of the
+// CSS wasn't being injected, which left super/subscripts and fraction limits overlapping. This
+// loads with the (already lazy) markdown chunk, so cold launch / non-markdown opens don't pay for it.
+import "katex/dist/katex.min.css";
 
-// Lazy-load KaTeX (+ its CSS/fonts) only when a document actually contains math.
+// Lazy-load the KaTeX engine only when a document actually contains math.
 let katexPromise: Promise<typeof import("katex").default> | null = null;
 function getKatex() {
   if (!katexPromise) {
-    katexPromise = Promise.all([import("katex"), import("katex/dist/katex.min.css")]).then(([m]) => m.default);
+    katexPromise = import("katex").then((m) => m.default);
   }
   return katexPromise;
 }

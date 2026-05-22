@@ -48,11 +48,13 @@ export function MarkdownView({ source, devMode = false }: Props) {
               {[...footnotes.entries()]
                 .sort((a, b) => a[1].num - b[1].num)
                 .map(([id, fn]) => (
-                  <li key={id} id={`fn-${id}`} className="flex gap-2">
-                    <span className="font-mono text-xs text-muted-2">{fn.num}.</span>
-                    <div className="min-w-0 flex-1">
+                  <li key={id} id={`fn-${id}`} className="flex gap-2.5 leading-relaxed">
+                    <span className="shrink-0 font-mono text-xs text-muted-2">{fn.num}.</span>
+                    {/* [&_p]:my-0 strips the paragraph margin so the text top-aligns with the number
+                        and the back-link sits tight after it, instead of floating on its own line. */}
+                    <div className="min-w-0 flex-1 [&_p]:my-0 [&_p]:inline">
                       {renderNodes(fn.children)}
-                      <a href={`#fnref-${id}`} className="ml-1 text-copper-hi no-underline" aria-label="Back to reference">
+                      <a href={`#fnref-${id}`} className="ml-1.5 text-copper-hi no-underline" aria-label="Back to reference">
                         ↩
                       </a>
                     </div>
