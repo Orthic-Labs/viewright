@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-library/react";
+import { afterEach } from "vitest";
+import { SettingsProvider } from "../settings/settings";
+
+// Shell-level workflow tests: real App orchestration (open/save/dirty/close/routing) over a mocked
+// Tauri bridge + library and a lightweight DocumentRouter stub. jsdom is the right harness here —
+// we're asserting React/app state transitions, not browser-grade parsing.
+const h = vi.hoisted(() => ({
+  files: new Map<string, string>(),
+  writes: [] as Array<{ path: string; content: string }>,
+  openPath: "/test/note.md",
+  savePath: "/test/saved.txt",
+}));
+
+vi.mock("../state/bridge", () => {
+  const fmt = (p: string) => {
+    const e = p.split(".").pop()?.toLowerCase();
+    return e === "md" ? "md" : e === "html" ? "html" : e === "pdf" ? "pdf" : e === "docx" ? "docx" : "txt";
+  };
+  return {
+    inTauri: () => false, // skip the Tauri window-close listener (no @tauri-apps/api in jsdom)
+    installExternalLinkGuard: vi.fn(),
+    openFileDialog: vi.fn(async () => h.openPath),
+    saveFileDialog: vi.fn(async () => h.savePath),
+    readDocument: vi.fn(async (path: string) => ({
+      path,
+      displayName: path.split(/[\\/]/).pop(),
+      format: fmt(path),
+      content: h.files.get(path) ?? "",
+    })),
+    writeDocument: vi.fn(async (path: string, content: string) => {
+      h.files.set(path, content);
+      h.writes.push({ path, content });
+    }),
+    writeDocumentBytes: vi.fn(async () => {}),
+    watchFile: vi.fn(async () => {}),
+    openKnownFile: vi.fn(async (t: string) => t),
+    getInitialOpenPath: vi.fn(async () => null),
+    onAppEvent: vi.fn(async () => () => {}),
+    openExternal: vi.fn(),
+  };
+});
+
+vi.mock("../state/library", () => ({
+  listRecent: vi.fn(async () => []),
+  togglePin: vi.fn(async () => true),
+  recordRecent: vi.fn(async () => {}),
+  saveViewState: vi.fn(async () => {}),
+  isPinnedPath: vi.fn(async () => false),
+}));
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+vi.mock("../documents/DocumentRouter", () => ({
+  DocumentRouter: ({ doc, text, onChange, onSave }: any) => (
+    <div>
+      <div data-testid="active-format">{doc.format}</div>
+      <textarea data-testid="editor" value={text} onChange={(e) => onChange(e.target.value)} />
+      <button data-testid="router-save" onClick={onSave}>save</button>
+    </div>
+  ),
+}));
+
+import { App } from "./App";
+
+function renderApp() {
+  return render(
+    <SettingsProvider>
+      <App />
+    </SettingsProvider>,
+  );
+}
+
+const press = (key: string, opts: Partial<KeyboardEventInit> = {}) =>
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true, ...opts }));
+  });
+
+afterEach(() => {
+  cleanup(); // unmount between tests so window keydown listeners don't stack across App instances
+});
+
+beforeEach(() => {
+  h.files.clear();
+  h.writes.length = 0;
+  localStorage.clear();
+  vi.clearAllMocks();
+});
+
+describe("App shell workflows", () => {
+  it("opens a file via the brokered dialog and routes it by format", async () => {
+    h.files.set(h.openPath, "# hello");
+    renderApp();
+    press("o"); // Ctrl+O
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
+    expect(screen.getByTestId("editor")).toHaveValue("# hello");
+  });
+
+  it("marks dirty on edit and saves to the same path", async () => {
+    h.files.set(h.openPath, "original");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    fireEvent.change(editor, { target: { value: "edited" } });
+    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId("router-save"));
+    await waitFor(() => expect(h.writes).toEqual([{ path: h.openPath, content: "edited" }]));
+    // Dirty indicator clears after a successful save.
+    await waitFor(() => expect(screen.queryByText("unsaved")).not.toBeInTheDocument());
+  });
+
+  it("prompts before closing a dirty document and saves on confirm", async () => {
+    h.files.set(h.openPath, "x");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    fireEvent.change(editor, { target: { value: "dirty" } });
+    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    press("w"); // Ctrl+W close
+    await waitFor(() => expect(screen.getByText("Save changes?")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.openPath, content: "dirty" }));
+  });
+
+  it("creates a new untitled text document", async () => {
+    renderApp();
+    press("n"); // Ctrl+N
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
+    expect(screen.getByTestId("editor")).toHaveValue("");
+  });
+
+  it("save-as routes through the save dialog and switches the active path", async () => {
+    renderApp();
+    press("n"); // new untitled
+    const editor = await screen.findByTestId("editor");
+    fireEvent.change(editor, { target: { value: "draft body" } });
+    press("s", { shiftKey: true }); // Ctrl+Shift+S → Save As (untitled → save dialog)
+    await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "draft body" }));
+  });
+});
