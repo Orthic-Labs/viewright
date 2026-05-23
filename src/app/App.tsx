@@ -20,8 +20,6 @@ import {
   isUntitled,
   untitledTitle,
   type LoadedDocument,
-  type ViewMode,
-  type ViewMeta,
   type SearchProvider,
 } from "../documents/types";
 import {
@@ -36,9 +34,10 @@ import {
   getInitialOpenPath,
   inTauri,
 } from "../state/bridge";
-import { recordRecent, saveViewState, type FileEntry } from "../state/library";
+import { recordRecent, type FileEntry } from "../state/library";
 import { capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
+import { useViewState } from "./useViewState";
 
 const draftKey = (path: string) => `rr.draft.${path}`;
 
@@ -72,7 +71,9 @@ async function printPdf(assetUrl: string) {
 export function App() {
   const [openDocs, setOpenDocs] = useState<LoadedDocument[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
-  const [views, setViews] = useState<Record<string, ViewMode>>({});
+  // Per-format view mode + persisted scroll/PDF location (see useViewState).
+  const { views, setViews, viewsRef, viewMetaRef, persistViewMeta, contentScrollRef, onChangeView, onContentScroll, onPdfViewState } =
+    useViewState(activePath, openDocs);
   const [edits, setEdits] = useState<Record<string, string>>({}); // unsaved txt content per path
   // Synchronous mirror of `edits`. The rich TXT editor serializes on a 200ms debounce and onChange
   // sets state asynchronously, so a save/close firing in the same tick as the last keystroke would
@@ -84,21 +85,6 @@ export function App() {
     setEdits(editsRef.current);
   }, []);
 
-  // Per-format view state (text/markdown/html scroll, PDF page/zoom/fit), persisted per file so a
-  // reopen restores the visible location. contentScrollRef is the outer scroll container for the
-  // non-PDF viewers (PDF scrolls internally and reports page/zoom/fit through its own callback).
-  const contentScrollRef = useRef<HTMLDivElement>(null);
-  const viewMetaRef = useRef<Record<string, ViewMeta>>({});
-  const viewsRef = useRef<Record<string, ViewMode>>({});
-  const viewSaveTimer = useRef<number | null>(null);
-
-  const persistViewMeta = useCallback((path: string) => {
-    if (isUntitled(path)) return;
-    if (viewSaveTimer.current) window.clearTimeout(viewSaveTimer.current);
-    viewSaveTimer.current = window.setTimeout(() => {
-      void saveViewState(path, viewsRef.current[path] ?? "preview", viewMetaRef.current[path]);
-    }, 400);
-  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { settings, update } = useSettings();
@@ -123,19 +109,6 @@ export function App() {
     setReplaceMode(false);
   }, [activePath]);
 
-  // Restore the saved scroll position for the active non-PDF doc once its content is in the DOM.
-  // Best-effort for tall async-rendered content (e.g. Markdown); PDF restores page/zoom internally.
-  useEffect(() => {
-    const el = contentScrollRef.current;
-    if (!el || !activePath) return;
-    const doc = openDocs.find((d) => d.path === activePath);
-    if (!doc || doc.format === "pdf") return;
-    const target = viewMetaRef.current[activePath]?.scroll ?? 0;
-    const raf = requestAnimationFrame(() => {
-      el.scrollTop = target;
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [activePath, openDocs]);
 
   const markSelfSaved = useCallback((path: string) => {
     selfSaved.current.add(path);
@@ -258,36 +231,6 @@ export function App() {
       } else doClose(path);
     },
     [openDocs, isDirty, doClose, activePath],
-  );
-
-  const onChangeView = useCallback(
-    async (next: ViewMode) => {
-      if (!activePath) return;
-      setViews((v) => ({ ...v, [activePath]: next }));
-      viewsRef.current[activePath] = next;
-      if (!isUntitled(activePath)) await saveViewState(activePath, next, viewMetaRef.current[activePath]);
-    },
-    [activePath],
-  );
-
-  // Capture the non-PDF scroll position for the active doc (PDF reports its own page/zoom/fit).
-  const onContentScroll = useCallback(() => {
-    const el = contentScrollRef.current;
-    if (!el || !activePath || isUntitled(activePath)) return;
-    const doc = openDocs.find((d) => d.path === activePath);
-    if (!doc || doc.format === "pdf") return;
-    viewMetaRef.current[activePath] = { ...(viewMetaRef.current[activePath] ?? {}), scroll: el.scrollTop };
-    persistViewMeta(activePath);
-  }, [activePath, openDocs, persistViewMeta]);
-
-  // Merge PDF view state (page/zoom/fit) reported by the viewer, and persist it.
-  const onPdfViewState = useCallback(
-    (m: ViewMeta) => {
-      if (!activePath) return;
-      viewMetaRef.current[activePath] = { ...(viewMetaRef.current[activePath] ?? {}), ...m };
-      persistViewMeta(activePath);
-    },
-    [activePath, persistViewMeta],
   );
 
   // --- TXT editing -------------------------------------------------------
