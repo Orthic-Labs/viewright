@@ -38,7 +38,7 @@ describe("DOCX adapter boundary", () => {
     expect(pane).not.toContain("ctxRef.current?.open()");
     expect(bridge).not.toContain("ctx.open()");
     expect(actionBar).not.toContain("api.open()");
-    // The DOCX File menu's Open routes through ReadRight's brokered open.
-    expect(actionBar).toContain("onRun={() => { onOpen(); close(); }}");
+    // Opening is sidebar/Ctrl+O only — no Open menu item in any File menu (text or DOCX).
+    expect(actionBar).not.toContain("Open…</Item>");
   });
 });

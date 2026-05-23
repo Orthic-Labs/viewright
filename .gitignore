@@ -8,3 +8,6 @@ src-tauri/gen/
 $pdf
 vendor/docx-editor/node_modules/
 vendor/docx-editor/**/node_modules/
+
+# Local dogfood test fixtures (not shipped)
+dogfood-fixtures/

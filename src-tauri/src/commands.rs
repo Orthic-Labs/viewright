@@ -79,6 +79,8 @@ pub async fn save_file_dialog(
     dialog = match format.as_deref() {
         Some("md") | Some("mdx") => dialog.add_filter("Markdown", &["md", "mdx", "markdown"]),
         Some("html") => dialog.add_filter("HTML", &["html", "htm"]),
+        // DOCX Save As writes real .docx bytes from the editor — a Word filter is correct here.
+        Some("docx") => dialog.add_filter("Word", &["docx"]),
         _ => dialog.add_filter("Text", &["txt"]),
     };
     if let Some(name) = default_name {

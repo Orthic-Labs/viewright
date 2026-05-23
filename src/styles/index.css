@@ -94,6 +94,12 @@ body {
   color: var(--doc-fg);
 }
 
+/* Rich TXT (contentEditable) — the body text color (--doc-fg) is semi-transparent in normal
+   contrast, which makes the inherited caret nearly invisible. Pin a solid, on-brand caret. */
+.rr-wysiwyg {
+  caret-color: var(--copper-hi);
+}
+
 /* Shiki dual-theme: spans carry --shiki-light/--shiki-dark vars; switch on the app theme. */
 .shiki-host .shiki {
   margin: 0;

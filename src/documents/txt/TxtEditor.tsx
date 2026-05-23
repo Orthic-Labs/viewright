@@ -31,6 +31,16 @@ export function applyInlineWrap(v: string, s: number, e: number, before: string,
   return { value: v.slice(0, s) + lead + before + core + after + trail + v.slice(e), start: cs, end: cs + core.length };
 }
 
+/** Pure core of the link/image toolbar action. Inserts `[text](url)` (or `![alt](url)`) using the
+ *  current selection as the link text, and returns a selection over the `url` placeholder so the
+ *  user can type the real URL immediately — no popup, no stray `(url)` left behind. */
+export function applyLinkInsert(v: string, s: number, e: number, prefix: "[" | "![") {
+  const sel = v.slice(s, e) || (prefix === "![" ? "alt" : "text");
+  const head = v.slice(0, s) + prefix + sel + "](";
+  const value = head + "url)" + v.slice(e);
+  return { value, start: head.length, end: head.length + 3 }; // select "url"
+}
+
 export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false, registerSearchProvider }: Props) {
   const { settings } = useSettings();
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -46,6 +56,15 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
 
   useEffect(() => {
     textRef.current = text;
+  }, [text]);
+
+  // The textarea is UNCONTROLLED (defaultValue, not value) so the browser keeps a working native
+  // undo/redo stack — a controlled `value={text}` resets it on every keystroke, which is why Ctrl+Z
+  // did nothing. Sync the DOM only on EXTERNAL text changes (file open/reload/save-as/search-replace);
+  // a no-op when text already matches what the user typed, so typing undo history is preserved.
+  useEffect(() => {
+    const ta = ref.current;
+    if (ta && ta.value !== text) ta.value = text;
   }, [text]);
   useEffect(() => {
     matchesRef.current = matches;
@@ -158,25 +177,24 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
       wrapInline("*", "*");
     } else if (markdownToolbar && mod && e.key.toLowerCase() === "k") {
       e.preventDefault();
-      wrapInline("[", "](url)");
+      insertLink("[");
     }
   };
 
   const edit = (fn: (v: string, s: number, e: number) => { value: string; start: number; end: number }) => {
     const ta = ref.current;
     if (!ta) return;
-    const r = fn(text, ta.selectionStart, ta.selectionEnd);
-    onChange(r.value);
-    requestAnimationFrame(() => {
-      const t = ref.current;
-      if (t) {
-        t.focus();
-        t.setSelectionRange(r.start, r.end);
-      }
-    });
+    const r = fn(ta.value, ta.selectionStart, ta.selectionEnd);
+    ta.focus();
+    ta.select(); // select all, then replace via execCommand so the edit lands in the NATIVE undo stack
+    const ok = document.execCommand("insertText", false, r.value);
+    if (!ok) ta.value = r.value; // fallback if execCommand is unavailable
+    ta.setSelectionRange(r.start, r.end);
+    onChange(ta.value);
   };
 
   const wrapInline = (b: string, a: string) => edit((v, s, e) => applyInlineWrap(v, s, e, b, a));
+  const insertLink = (prefix: "[" | "![") => edit((v, s, e) => applyLinkInsert(v, s, e, prefix));
 
   const linePrefix = (p: string) =>
     edit((v, s, e) => {
@@ -237,8 +255,8 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
           </Group>
           <Sep />
           <Group>
-            <TBtn label="link" title="Link (Ctrl+K)" width={40} onRun={() => wrapInline("[", "](url)")} />
-            <TBtn label="img" title="Image" width={36} onRun={() => wrapInline("![", "](url)")} />
+            <TBtn label="link" title="Link (Ctrl+K)" width={40} onRun={() => insertLink("[")} />
+            <TBtn label="img" title="Image" width={36} onRun={() => insertLink("![")} />
           </Group>
           <Sep />
           <Group>
@@ -250,7 +268,7 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
       )}
       <textarea
         ref={ref}
-        value={text}
+        defaultValue={text}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
         spellCheck={false}

@@ -347,8 +347,30 @@ export function App() {
     [writeEdits], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  // DOCX Save As: grab the live bytes from the editor, write them to a chosen path, then open the
+  // saved copy (the save dialog grants the target, so the asset protocol can stream it back).
+  const onDocxSaveAs = useCallback(
+    async (doc: LoadedDocument): Promise<string | null> => {
+      const ab = await docxSaver.current?.();
+      if (!ab) return null;
+      const target = await saveFileDialog(baseName(doc.path), "docx");
+      if (!target) return null;
+      try {
+        await writeDocumentBytes(target, ab);
+        markSelfSaved(target);
+        await open(target);
+        return target;
+      } catch (e) {
+        setError(String(e));
+        return null;
+      }
+    },
+    [markSelfSaved, open],
+  );
+
   const onSaveAs = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
+      if (doc.format === "docx") return onDocxSaveAs(doc);
       const text = editsRef.current[doc.path] ?? doc.content;
       const target = await saveFileDialog(isUntitled(doc.path) ? "untitled.txt" : baseName(doc.path), doc.format);
       if (!target) return null;
@@ -375,7 +397,7 @@ export function App() {
         return null;
       }
     },
-    [refreshLibrary, markSelfSaved, writeEdits],
+    [refreshLibrary, markSelfSaved, writeEdits, onDocxSaveAs],
   );
 
   const onPrint = useCallback((doc: LoadedDocument | null) => {
@@ -610,7 +632,6 @@ export function App() {
             doc={active}
             dirty={activeDirty}
             view={view}
-            onOpen={onOpenDialog}
             onSave={() => onSave(active)}
             onSaveAs={() => onSaveAs(active)}
             onPrint={() => onPrint(active)}

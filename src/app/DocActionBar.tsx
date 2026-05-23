@@ -10,7 +10,6 @@ interface Props {
   doc: LoadedDocument;
   dirty: boolean;
   view: ViewMode;
-  onOpen: () => void;
   onSave: () => void;
   onSaveAs: () => void;
   onPrint: () => void;
@@ -23,7 +22,7 @@ interface Props {
 /** Per-document action bar (below the title bar). Consistent across formats: menus on the left,
  *  save · print · close on the right. docx routes save/print through the editor bridge; text
  *  formats through the app handlers; pdf is a read-only viewer (File + print/close only). */
-export function DocActionBar({ doc, dirty, view, onOpen, onSave, onSaveAs, onPrint, onClose, onChangeView, docxMenu }: Props) {
+export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onClose, onChangeView, docxMenu }: Props) {
   const isDocx = doc.format === "docx";
   const editable = EDITABLE_TEXT.has(doc.format);
   const showSave = editable || (isDocx && !!docxMenu);
@@ -34,9 +33,9 @@ export function DocActionBar({ doc, dirty, view, onOpen, onSave, onSaveAs, onPri
     <div className="no-print relative flex items-center justify-between border-b border-line px-4 py-1.5 font-mono text-[11px]">
       <div className="flex items-center">
         {isDocx && docxMenu ? (
-          <DocxMenus api={docxMenu} onOpen={onOpen} />
+          <DocxMenus api={docxMenu} onSaveAs={onSaveAs} />
         ) : (
-          <TextMenus doc={doc} view={view} onOpen={onOpen} onSave={onSave} onSaveAs={onSaveAs} onPrint={onPrint} onChangeView={onChangeView} />
+          <TextMenus doc={doc} view={view} onSave={onSave} onSaveAs={onSaveAs} onPrint={onPrint} onChangeView={onChangeView} />
         )}
       </div>
       {/* Unsaved status — centered under the (centered) document title. */}
@@ -59,20 +58,20 @@ export function DocActionBar({ doc, dirty, view, onOpen, onSave, onSaveAs, onPri
 }
 
 /** ReadRight's own DOCX menu bar (File/Format/Insert) — drives the lifted bridge API, no Eigenpal UI.
- *  Open routes through ReadRight's brokered open (onOpen), NOT Eigenpal's in-editor file picker —
- *  the vendor picker swaps the editor buffer without changing the active doc.path, so a later Save
- *  would write the new content over the original file. */
-function DocxMenus({ api, onOpen }: { api: DocxMenuApi; onOpen: () => void }) {
+ *  No "Open…" here: opening is the app-level brokered Open (DocActionBar/sidebar/Ctrl+O). The vendor's
+ *  in-editor picker is intentionally never surfaced — it swapped the editor buffer without changing
+ *  the active doc.path, so a later Save would write the new content over the original file. */
+function DocxMenus({ api, onSaveAs }: { api: DocxMenuApi; onSaveAs: () => void }) {
   const fmt = (a: Parameters<DocxMenuApi["format"]>[0]) => () => api.format(a);
   return (
     <div className="-ml-2 flex items-center text-[12px]">
       <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={150} accelerator="f">
         {(close) => (
           <>
-            <Item hint="Ctrl+O" onRun={() => { onOpen(); close(); }}>Open…</Item>
             <Item hint="Ctrl+S" onRun={() => { api.save(); close(); }}>Save</Item>
-            <Item hint="Ctrl+P" onRun={() => { api.print(); close(); }}>Print</Item>
+            <Item hint="Ctrl+Shift+S" onRun={() => { onSaveAs(); close(); }}>Save As…</Item>
             <Item onRun={() => { api.pageSetup(); close(); }}>Page setup…</Item>
+            <Item hint="Ctrl+P" onRun={() => { api.print(); close(); }}>Print</Item>
           </>
         )}
       </Dropdown>
@@ -108,7 +107,6 @@ function DocxMenus({ api, onOpen }: { api: DocxMenuApi; onOpen: () => void }) {
 function TextMenus({
   doc,
   view,
-  onOpen,
   onSave,
   onSaveAs,
   onPrint,
@@ -116,7 +114,6 @@ function TextMenus({
 }: {
   doc: LoadedDocument;
   view: ViewMode;
-  onOpen: () => void;
   onSave: () => void;
   onSaveAs: () => void;
   onPrint: () => void;
@@ -133,7 +130,7 @@ function TextMenus({
       <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={150} accelerator="f">
         {(close) => (
           <>
-            <Item hint="Ctrl+O" onRun={() => { onOpen(); close(); }}>Open…</Item>
+            {/* No "Open…" here — opening is always available from the sidebar / Ctrl+O. */}
             {editable && <Item hint="Ctrl+S" onRun={() => { onSave(); close(); }}>Save</Item>}
             {editable && <Item hint="Ctrl+Shift+S" onRun={() => { onSaveAs(); close(); }}>Save As…</Item>}
             <Item hint="Ctrl+P" onRun={() => { onPrint(); close(); }}>Print</Item>

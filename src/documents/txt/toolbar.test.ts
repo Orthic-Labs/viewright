@@ -1,28 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { applyInlineWrap } from "./TxtEditor";
+import { applyInlineWrap, applyLinkInsert } from "./TxtEditor";
 
-// Regression guard for the Markdown toolbar link/image bug: the buttons used to emit ")(url)",
-// producing "[text)(url)" instead of valid "[text](url)". Toolbar and the Ctrl+K shortcut share
-// applyInlineWrap, so testing it covers both. (Ctrl+K and the link button both pass "[", "](url)".)
-describe("applyInlineWrap (Markdown toolbar/shortcut)", () => {
-  it("wraps a selection as a valid Markdown link", () => {
-    const r = applyInlineWrap("see foo here", 4, 7, "[", "](url)");
+// Regression guard for the Markdown toolbar link/image bug: the buttons used to emit ")(url)".
+// Links/images now go through applyLinkInsert, which produces valid "[text](url)" and selects the
+// "url" placeholder so the user types the real URL inline. Bold/italic/etc still use applyInlineWrap.
+describe("applyLinkInsert (Markdown link/image)", () => {
+  it("wraps the selection as a valid link and selects the url placeholder", () => {
+    const r = applyLinkInsert("see foo here", 4, 7, "[");
     expect(r.value).toBe("see [foo](url) here");
     expect(r.value).not.toContain(")(url)");
+    expect(r.value.slice(r.start, r.end)).toBe("url"); // url is selected for immediate typing
   });
 
-  it("wraps a selection as a valid Markdown image", () => {
-    const r = applyInlineWrap("cat", 0, 3, "![", "](url)");
+  it("wraps the selection as a valid image", () => {
+    const r = applyLinkInsert("cat", 0, 3, "![");
     expect(r.value).toBe("![cat](url)");
+    expect(r.value.slice(r.start, r.end)).toBe("url");
   });
 
-  it("inserts an empty link with caret between brackets when nothing is selected", () => {
-    const r = applyInlineWrap("", 0, 0, "[", "](url)");
-    expect(r.value).toBe("[](url)");
-    expect(r.start).toBe(1); // caret sits just after "["
-    expect(r.end).toBe(1);
+  it("uses placeholder text when nothing is selected", () => {
+    expect(applyLinkInsert("", 0, 0, "[").value).toBe("[text](url)");
+    expect(applyLinkInsert("", 0, 0, "![").value).toBe("![alt](url)");
   });
+});
 
+describe("applyInlineWrap (bold/italic/etc.)", () => {
   it("keeps leading/trailing whitespace outside the markers", () => {
     const r = applyInlineWrap("a  foo  b", 1, 8, "**", "**");
     expect(r.value).toBe("a  **foo**  b");
