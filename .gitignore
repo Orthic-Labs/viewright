@@ -11,3 +11,6 @@ vendor/docx-editor/**/node_modules/
 
 # Local dogfood test fixtures (not shipped)
 dogfood-fixtures/
+
+# local scratch backup
+src/app/App.tsx.bak

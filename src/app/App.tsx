@@ -36,8 +36,9 @@ import {
   getInitialOpenPath,
   inTauri,
 } from "../state/bridge";
-import { listRecent, togglePin as dbTogglePin, recordRecent, saveViewState, isPinnedPath, type FileEntry } from "../state/library";
+import { recordRecent, saveViewState, type FileEntry } from "../state/library";
 import { capabilitiesFor } from "../documents/capabilities";
+import { useLibrary } from "./useLibrary";
 
 const draftKey = (path: string) => `rr.draft.${path}`;
 
@@ -98,8 +99,6 @@ export function App() {
       void saveViewState(path, viewsRef.current[path] ?? "preview", viewMetaRef.current[path]);
     }, 400);
   }, []);
-  const [pinnedPaths, setPinnedPaths] = useState<Set<string>>(() => new Set());
-  const [recents, setRecents] = useState<FileEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { settings, update } = useSettings();
@@ -166,9 +165,7 @@ export function App() {
     setDocxDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
   }, []);
 
-  const refreshLibrary = useCallback(async () => {
-    setRecents(await listRecent());
-  }, []);
+  const { recents, pinnedPaths, refreshLibrary, syncPinned, onTogglePin } = useLibrary(openDocs);
 
   const activate = useCallback(async (path: string) => {
     setActivePath(path);
@@ -190,19 +187,13 @@ export function App() {
         viewMetaRef.current[path] = loaded.viewMeta ?? {};
         await activate(path);
         await recordRecent(loaded);
-        const pinnedNow = await isPinnedPath(loaded.path);
-        setPinnedPaths((prev) => {
-          const next = new Set(prev);
-          if (pinnedNow) next.add(loaded.path);
-          else next.delete(loaded.path);
-          return next;
-        });
+        await syncPinned(loaded.path);
         await refreshLibrary();
       } catch (e) {
         setError(String(e));
       }
     },
-    [activate, refreshLibrary],
+    [activate, refreshLibrary, syncPinned],
   );
 
   const openRecent = useCallback(
@@ -267,23 +258,6 @@ export function App() {
       } else doClose(path);
     },
     [openDocs, isDirty, doClose, activePath],
-  );
-
-  const onTogglePin = useCallback(
-    async (path: string) => {
-      if (isUntitled(path)) return; // can't pin an unsaved doc
-      const doc = openDocs.find((d) => d.path === path);
-      const entry: FileEntry = { path, displayName: baseName(path), format: doc?.format ?? formatFromPath(path) };
-      const pinnedNow = await dbTogglePin(entry);
-      setPinnedPaths((prev) => {
-        const next = new Set(prev);
-        if (pinnedNow) next.add(path);
-        else next.delete(path);
-        return next;
-      });
-      await refreshLibrary();
-    },
-    [openDocs, refreshLibrary],
   );
 
   const onChangeView = useCallback(
@@ -490,7 +464,7 @@ export function App() {
   useEffect(() => {
     (async () => {
       const initialOpenPath = await getInitialOpenPath();
-      setRecents(await listRecent());
+      await refreshLibrary();
 
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
