@@ -67,6 +67,7 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
   const activeMarkRef = useRef<HTMLElement | null>(null);
   const searchSeqRef = useRef(0); // bumped per search; guards stale overlapping runSearch results
 
+  const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null); // reactive handle for child panels
   const [numPages, setNumPages] = useState(0);
   const [base, setBase] = useState<Size | null>(null); // first-page size @ scale 1 (placeholder)
   const [pageSizes, setPageSizes] = useState<Map<number, Size>>(new Map()); // measured per-page sizes
@@ -115,6 +116,7 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
     setMatches([]);
     setPwPrompt(null);
     setOutline(null);
+    setPdfDoc(null);
     // URL-based load lets pdf.js issue HTTP range requests against the Tauri asset protocol,
     // fetching pages on demand instead of pulling the whole file into memory up front.
     const task = pdfjs.getDocument({ url });
@@ -140,6 +142,7 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
         if (cancelled) return;
         setPwPrompt(null);
         pdfRef.current = doc;
+        setPdfDoc(doc);
         setNumPages(doc.numPages);
         // Outline (bookmarks) — null when the PDF has none; drives the outline side panel.
         doc.getOutline().then((o) => {
@@ -546,6 +549,13 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
       <div className="no-print flex items-center justify-between border-b border-line px-4 py-1.5 font-mono text-xs text-muted">
         <div className="flex items-center gap-1">
           <button
+            onClick={() => setPanel((p) => (p === "thumbs" ? null : "thumbs"))}
+            className={`rounded px-2 py-0.5 ${panel === "thumbs" ? "text-copper-hi" : "hover:text-paper"}`}
+            title="Page thumbnails"
+          >
+            pages
+          </button>
+          <button
             onClick={() => setPanel((p) => (p === "outline" ? null : "outline"))}
             disabled={!outline || outline.length === 0}
             className={`rounded px-2 py-0.5 ${panel === "outline" ? "text-copper-hi" : "hover:text-paper"} disabled:opacity-30`}
@@ -623,9 +633,16 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
 
       {/* Body: optional side panel + page scroll area */}
       <div className="flex min-h-0 flex-1">
-        {panel === "outline" && outline && outline.length > 0 && (
-          <aside className="no-print w-64 shrink-0 overflow-auto border-r border-line bg-panel py-2 font-mono text-xs">
-            <OutlineTree nodes={outline} onSelect={goToDest} />
+        {panel && (
+          <aside className={`no-print shrink-0 overflow-hidden border-r border-line bg-panel ${panel === "outline" ? "w-64" : "w-44"}`}>
+            {panel === "outline" && outline && outline.length > 0 && (
+              <div className="h-full overflow-auto py-2 font-mono text-xs">
+                <OutlineTree nodes={outline} onSelect={goToDest} />
+              </div>
+            )}
+            {panel === "thumbs" && pdfDoc && (
+              <Thumbnails pdf={pdfDoc} numPages={numPages} current={current} rotation={rotation} onSelect={goToPage} />
+            )}
           </aside>
         )}
 
@@ -656,6 +673,105 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
       </div>
 
       {pwPrompt && <PasswordPrompt retry={pwPrompt.retry} onSubmit={pwPrompt.onSubmit} onCancel={pwPrompt.onCancel} />}
+    </div>
+  );
+}
+
+const THUMB_W = 130; // CSS px width of a thumbnail canvas
+
+// Page-thumbnail rail. Lazily renders each page to a small canvas as it scrolls into the rail
+// (IntersectionObserver), caches the result, and re-renders when rotation changes. Clicking a
+// thumbnail navigates the main view; the current page is highlighted and scrolled into view.
+function Thumbnails({
+  pdf,
+  numPages,
+  current,
+  rotation,
+  onSelect,
+}: {
+  pdf: PDFDocumentProxy;
+  numPages: number;
+  current: number;
+  rotation: number;
+  onSelect: (n: number) => void;
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const slotRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const renderedRef = useRef<Set<number>>(new Set());
+
+  const renderThumb = useCallback(
+    async (n: number) => {
+      if (renderedRef.current.has(n)) return;
+      renderedRef.current.add(n);
+      const slot = slotRefs.current.get(n);
+      if (!slot) return;
+      try {
+        const page = await pdf.getPage(n);
+        const unit = page.getViewport({ scale: 1, rotation });
+        const scale = THUMB_W / unit.width;
+        const vp = page.getViewport({ scale, rotation });
+        const dpr = window.devicePixelRatio || 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.floor(vp.width * dpr);
+        canvas.height = Math.floor(vp.height * dpr);
+        canvas.style.width = `${vp.width}px`;
+        canvas.style.height = `${vp.height}px`;
+        const ctx = canvas.getContext("2d")!;
+        await page.render({ canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
+        slot.querySelector("canvas")?.remove();
+        slot.appendChild(canvas);
+      } catch {
+        renderedRef.current.delete(n); // allow a retry on the next intersection
+      }
+    },
+    [pdf, rotation],
+  );
+
+  // (Re)render visible thumbnails. Re-runs when rotation changes: clear the cache + existing
+  // canvases so each page re-rasterizes at the new orientation.
+  useEffect(() => {
+    renderedRef.current.clear();
+    slotRefs.current.forEach((el) => el.querySelector("canvas")?.remove());
+    const root = rootRef.current;
+    if (!root) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) void renderThumb(Number((e.target as HTMLElement).dataset.page));
+        }
+      },
+      { root, rootMargin: "200px 0px" },
+    );
+    slotRefs.current.forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, [renderThumb, numPages]);
+
+  // Keep the current page's thumbnail visible as the main view scrolls.
+  useEffect(() => {
+    slotRefs.current.get(current)?.parentElement?.scrollIntoView({ block: "nearest" });
+  }, [current]);
+
+  return (
+    <div ref={rootRef} className="h-full overflow-auto py-2 font-mono text-[11px]">
+      {Array.from({ length: numPages }, (_, i) => i + 1).map((n) => (
+        <button
+          key={n}
+          onClick={() => onSelect(n)}
+          className="flex w-full flex-col items-center gap-1 py-1.5"
+          title={`Page ${n}`}
+        >
+          <div
+            data-page={n}
+            ref={(el) => {
+              if (el) slotRefs.current.set(n, el);
+              else slotRefs.current.delete(n);
+            }}
+            className={`flex items-center justify-center overflow-hidden border bg-white ${n === current ? "border-copper" : "border-line"}`}
+            style={{ width: THUMB_W, minHeight: Math.round(THUMB_W * 1.3) }}
+          />
+          <span className={n === current ? "text-copper-hi" : "text-muted-2"}>{n}</span>
+        </button>
+      ))}
     </div>
   );
 }
