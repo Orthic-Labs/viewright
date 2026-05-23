@@ -1,7 +1,48 @@
 # ReadRight State
 
-Last updated: 2026-05-23
-Current commit: `b8d9aba` (deep-dive audit remediation + live dogfood polish; 28/35 audit tasks done). Tree clean.
+Last updated: 2026-05-24
+Current commit: `ba0dd8c` (PDF reader basics #21 + find unification #10-PDF + PdfViewer split #23 + jitter
+fix; all dogfooded live). 31/35 audit tasks done.
+
+## PDF + Find session (2026-05-24) — shipped, dogfooded live
+
+PDF reader basics (#21) and the find/replace unification (#10 PDF half + cross-format placement) are
+done and verified in the running app:
+
+- `6bee7c0` #21a — **rotate** (±90°, normalized 0/90/180/270): applied to render viewport, text layer,
+  fit-width/page math, and rotation-aware placeholders; persisted in `ViewMeta.rotation`.
+- `eef373a` #21b — **outline/bookmarks** side panel (`getOutline` + named/explicit dest → `getPageIndex`
+  nav, nested collapse). Toolbar `outline` toggle (disabled when the PDF has none).
+- `b9e9858` #21c — **thumbnail rail** (`pages` toggle): lazy per-page canvas render via IntersectionObserver,
+  rotation-aware, click-to-nav, current-page highlight + auto-scroll.
+- `03b2391` #10 (PDF half) — PDF find migrated onto the shared `FindBar` via a read-only `SearchProvider`
+  (removed the internal find bar + Ctrl+F handler).
+- `f94f7ab` #23 — **PdfViewer split** (660→467 lines): `pdfShared.ts` (types/constants/highlightSpan),
+  `usePdfSearch.ts` (find model + provider + active-match scroll), `PdfToolbar`, `PdfOutline`,
+  `PdfThumbnails`, `PdfPasswordPrompt`.
+- `7748588` find polish + **jitter fix** (jury-reviewed via `/review-code`, Approach A): FindBar floats as a
+  compact panel inside the PDF page area; provider registration race fixed (DocumentRouter reset is
+  cleanup-only; `usePdfSearch` re-registers on `url`); 180ms query debounce; active-match scroll only when
+  off-screen; translucent highlights (canvas glyph shows through); **dropped `committedQuery` from the
+  virtualization deps** so pages no longer tear down per keystroke (the jitter), re-highlighting rendered
+  text layers in place instead.
+- `ba0dd8c` find **in-page for all formats** + **WebView2 native find disabled** (Ctrl+F/H always
+  preventDefault'd). Scroll-owning viewers (PDF, rich-TXT, source editor) place the FindBar in their own
+  page area via a `findBar` prop; Markdown preview (no internal scroll) renders it at the content-region top.
+
+Restore page/zoom already shipped earlier (#11); rotation now persists too. PDF annotations still not done.
+
+### Next planned
+- **Full HTML reader** (greenlit): preview find + styling + internal link broker. Codex-validated approach —
+  `<iframe sandbox="allow-same-origin">` (NEVER `allow-scripts`) + strict CSP (keeps network blocked) +
+  CSS Custom Highlight API for find; inline local CSS/images/fonts via the path broker for styling; broker
+  relative-link clicks to open linked local files as tabs. Build in phases, each gated + dogfooded.
+- **#9** App.tsx extraction (still 732 lines — target <200 via hooks/capabilities).
+- **#10 (DOCX half)** find/replace bridge — LAST. DOCX toolbar/outline integration needs a re-look anyway.
+
+### Test-infra follow-up
+`vitest run` (full suite) intermittently reports 5 failures in `App.test.tsx` (passes 5/5 in isolation and on
+most full runs) — a cross-file isolation flake (timers/global leakage), not a product bug. Worth stabilizing.
 
 ## Audit Remediation (deep-dive audit, see `audit.md`)
 
@@ -39,14 +80,15 @@ for native undo/redo). External opening goes through `openExternal`/`toOpenableU
 
 **Remaining (the heavy features — best done in a focused chat with the app running):**
 
+- ✅ #21 PDF reader basics — DONE (rotate/outline/thumbnails; restore page/zoom in #11). See the
+  "PDF + Find session" block at the top.
+- ✅ #10 (PDF half) — DONE: PDF find on the shared FindBar. **DOCX half still open** (vendor find API
+  unconfirmed — do LAST; DOCX toolbar/outline needs a re-look anyway).
+- ✅ #23 Split PdfViewer into hooks/components — DONE.
 - #9 Finish App.tsx extraction (document IO / dirty / tabs-session / library / view-search hooks).
-  Step 1 done (chrome.tsx, capabilities map, useGlobalShortcuts); App.tsx ~700 lines. Continue as
+  Step 1 done (chrome.tsx, capabilities map, useGlobalShortcuts); **App.tsx is 732 lines**. Continue as
   small gated steps (tests-first) with runtime checks; target <200 lines.
-- #10 Migrate PDF find onto the shared FindBar; DOCX find/replace bridge (vendor find API
-  unconfirmed — may be infeasible without a vendor change).
-- #21 PDF reader basics: outline/bookmarks, thumbnails, rotate (restore page/zoom already shipped
-  in #11). Product work — needs real PDFs + visual dogfooding.
-- #23 Split PdfViewer into hooks/components (delicate search/highlight timing — wants runtime verify).
+- **Full HTML reader (NEW, greenlit)** — preview find + styling + internal link broker (see top block).
 - #29 Share more text-search provider scaffolding; #30 icon buttons (design-taste pass).
 
 **Open dogfood follow-ups (small):** the markdown Preview "outline" button reportedly still overlaps

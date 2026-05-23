@@ -585,3 +585,25 @@ Context:
 3. Fix text Save As filters so text cannot be written as fake DOCX.
 4. Add regression tests for the above.
 5. Re-run gates and then send the repo to an independent code review.
+
+## Resolution log — 2026-05-24 (PDF + Find)
+
+Shipped and dogfooded live (commits `6bee7c0`→`ba0dd8c`); see `state.md` "PDF + Find session" for detail:
+
+- **PDF default-reader gaps (P1)** — RESOLVED: rotate (±90°, persisted), outline/bookmarks panel,
+  thumbnail rail, current-page highlight. Restore page/zoom shipped earlier (#11); rotation now persists.
+  Annotations remain out of scope.
+- **Incomplete unified find/replace (P1)** — RESOLVED for PDF: PDF find runs through the shared
+  `SearchProvider`/`FindBar` (read-only). Find is now in-page for every scroll-owning viewer; the app-level
+  overlay is gone; WebView2's native find is suppressed. **DOCX find/replace bridge still open** (do last).
+- **PdfViewer large island (P1, #23)** — RESOLVED: split into `pdfShared.ts`, `usePdfSearch.ts`,
+  `PdfToolbar`, `PdfOutline`, `PdfThumbnails`, `PdfPasswordPrompt` (PdfViewer 660→467 lines).
+- **PDF find jitter** (found during dogfood) — RESOLVED via `/review-code` jury (Approach A): the
+  virtualization effect no longer re-renders all pages on query change; highlights re-apply in place.
+- **PDF `window.prompt` password (P1)** — already replaced earlier with the app-native modal
+  (`PdfPasswordPrompt`).
+
+Still open from this audit: **#9 App.tsx shell extraction** (732 lines), **DOCX Save As / find / fidelity**,
+TXT encoding/large-file modes, HTML rendered-asset behavior (being addressed by the planned Full HTML
+reader: sandboxed-same-origin preview + CSP + asset inlining + link broker), and the intermittent
+`App.test.tsx` full-suite flake.
