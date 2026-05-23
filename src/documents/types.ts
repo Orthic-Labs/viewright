@@ -13,6 +13,8 @@ export interface LoadedDocument {
   assetUrl?: string;
   lastView?: ViewMode;
   lastScrollPos?: number;
+  /** True when the file was not valid UTF-8 and was lossily decoded. Saving rewrites it as UTF-8. */
+  lossy?: boolean;
 }
 
 export function formatFromPath(path: string): DocFormat {

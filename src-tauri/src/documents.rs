@@ -13,6 +13,9 @@ pub struct RawDocument {
     pub content: String,
     pub last_view: Option<String>,
     pub last_scroll_pos: i64,
+    /// True when the file was not valid UTF-8 and was lossily decoded on read. Saving will rewrite
+    /// it as UTF-8, dropping the original encoding — the UI warns the user before that happens.
+    pub lossy: bool,
 }
 
 pub fn format_of(path: &str) -> &'static str {
@@ -70,22 +73,25 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             content: String::new(),
             last_view: None,
             last_scroll_pos: 0,
+            lossy: false,
         })
     } else {
         if meta.len() > MAX_TEXT_BYTES {
             return Err("text document is too large to open safely".into());
         }
-        // Tolerate non-UTF-8 text (Latin-1 / Windows-1252 etc.) via lossy decode instead of erroring.
+        // Tolerate non-UTF-8 text (Latin-1 / Windows-1252 etc.) via lossy decode instead of erroring,
+        // but flag it: a later UTF-8 save would silently drop the original encoding.
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-        let content = match String::from_utf8(bytes) {
-            Ok(s) => s,
-            Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
+        let (content, lossy) = match String::from_utf8(bytes) {
+            Ok(s) => (s, false),
+            Err(e) => (String::from_utf8_lossy(e.as_bytes()).into_owned(), true),
         };
         Ok(RawDocument {
             path: path.to_string(),
             content,
             last_view: None,
             last_scroll_pos: 0,
+            lossy,
         })
     }
 }

@@ -18,6 +18,13 @@ fn authorize_existing_for_read(path: &str, broker: &PathBroker) -> Result<String
     Err("path is not authorized; open it through ReadRight first".into())
 }
 
+/// Clamp a renderer-supplied recents limit to a sane range. The renderer is trusted code, but a
+/// negative value reaches SQLite as `LIMIT -1` (meaning "no limit" — the whole table), and an
+/// enormous value would pull every row. Bound it server-side regardless of caller.
+fn clamp_recent_limit(limit: Option<i64>) -> i64 {
+    limit.unwrap_or(20).clamp(1, 50)
+}
+
 fn tokenized_entries(entries: Vec<FileEntry>, broker: &PathBroker) -> Vec<FileEntry> {
     entries
         .into_iter()
@@ -62,15 +69,18 @@ pub async fn open_file_dialog(
 pub async fn save_file_dialog(
     app: AppHandle,
     default_name: Option<String>,
+    format: Option<String>,
     broker: State<'_, PathBroker>,
 ) -> Result<Option<String>, String> {
-    let mut dialog = app
-        .dialog()
-        .file()
-        .add_filter("Markdown", &["md"])
-        .add_filter("Text", &["txt"])
-        .add_filter("HTML", &["html"])
-        .add_filter("Word", &["docx"]);
+    // Scope the filter to the active text format. Save As is only ever invoked for editable text
+    // (DOCX saves in place through the editor bridge), so never offer a Word filter here — that let
+    // a .txt be written out as a fake .docx.
+    let mut dialog = app.dialog().file();
+    dialog = match format.as_deref() {
+        Some("md") | Some("mdx") => dialog.add_filter("Markdown", &["md", "mdx", "markdown"]),
+        Some("html") => dialog.add_filter("HTML", &["html", "htm"]),
+        _ => dialog.add_filter("Text", &["txt"]),
+    };
     if let Some(name) = default_name {
         dialog = dialog.set_file_name(name);
     }
@@ -144,7 +154,16 @@ pub fn open_external(url: String) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::external_scheme_allowed;
+    use super::{clamp_recent_limit, external_scheme_allowed};
+
+    #[test]
+    fn clamps_recent_limit_to_sane_range() {
+        assert_eq!(clamp_recent_limit(None), 20); // default
+        assert_eq!(clamp_recent_limit(Some(10)), 10); // in range
+        assert_eq!(clamp_recent_limit(Some(-1)), 1); // negative would be "no limit" in SQLite
+        assert_eq!(clamp_recent_limit(Some(0)), 1); // zero floored to 1
+        assert_eq!(clamp_recent_limit(Some(9999)), 50); // unbounded request capped
+    }
 
     #[test]
     fn allows_web_and_mail_any_case() {
@@ -177,7 +196,7 @@ pub fn list_recent(
     db: State<Db>,
     broker: State<PathBroker>,
 ) -> Result<Vec<FileEntry>, String> {
-    db.list_recent(limit.unwrap_or(20))
+    db.list_recent(clamp_recent_limit(limit))
         .map(|rows| tokenized_entries(rows, &broker))
         .map_err(|e| e.to_string())
 }
@@ -200,11 +219,9 @@ pub fn toggle_pin(
     db: State<Db>,
     broker: State<PathBroker>,
 ) -> Result<bool, String> {
-    if db.is_pinned(&path).map_err(|e| e.to_string())? {
-        return db
-            .toggle_pin(&path, &display_name, &format)
-            .map_err(|e| e.to_string());
-    }
+    // Authorize BEFORE any DB read/write — for both pin and unpin. Otherwise a compromised renderer
+    // could unpin a guessed path it never opened (DB mutation without proving a broker grant).
+    let _ = format; // format is derived from the authorized path, not trusted from the renderer
     let path = broker.require_existing_file(&path)?;
     let format = documents::format_of(&path).to_string();
     db.toggle_pin(&path, &display_name, &format)

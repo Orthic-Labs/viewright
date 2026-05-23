@@ -1,12 +1,23 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
+/// Upper bound on live recent-file tokens held in memory. list_recent re-mints tokens on every
+/// call, so old ones are disposable; evicting the oldest past this cap bounds the blast radius
+/// (and memory) without a timer. The renderer just re-lists to get fresh tokens.
+const KNOWN_TOKEN_CAP: usize = 256;
+
+#[derive(Default)]
+struct KnownTokens {
+    map: HashMap<String, PathBuf>,
+    order: VecDeque<String>,
+}
+
 #[derive(Default)]
 pub struct PathBroker {
     allowed: Mutex<HashSet<PathBuf>>,
-    known_tokens: Mutex<HashMap<String, PathBuf>>,
+    known_tokens: Mutex<KnownTokens>,
     token_seq: AtomicU64,
     /// The asset-protocol fs scope, injected at startup. Every broker grant is mirrored here so
     /// the webview can stream the exact granted file by URL — and only after a grant (fail-closed).
@@ -126,33 +137,32 @@ impl PathBroker {
         let normalized = normalize_existing_file(path)?;
         let n = self.token_seq.fetch_add(1, Ordering::Relaxed) + 1;
         let token = format!("known:{n:x}");
-        self.known_tokens
+        let mut tokens = self
+            .known_tokens
             .lock()
-            .map_err(|_| "path broker lock poisoned".to_string())?
-            .insert(token.clone(), normalized);
+            .map_err(|_| "path broker lock poisoned".to_string())?;
+        tokens.map.insert(token.clone(), normalized);
+        tokens.order.push_back(token.clone());
+        // Evict the oldest tokens past the cap so the map can't grow unbounded over a long session.
+        while tokens.order.len() > KNOWN_TOKEN_CAP {
+            if let Some(old) = tokens.order.pop_front() {
+                tokens.map.remove(&old);
+            }
+        }
         Ok(token)
     }
 
+    /// Exchange a recent-file token for a grant. One-shot: the token is consumed on use so it can't
+    /// be replayed. The renderer always holds fresh tokens from the most recent list_recent call.
     pub fn grant_known_token(&self, token: &str) -> Result<String, String> {
         let normalized = self
             .known_tokens
             .lock()
             .map_err(|_| "path broker lock poisoned".to_string())?
-            .get(token)
-            .cloned()
-            .ok_or_else(|| "unknown recent-file token".to_string())?;
+            .map
+            .remove(token)
+            .ok_or_else(|| "unknown or already-used recent-file token".to_string())?;
         self.grant_normalized(normalized)
-    }
-
-    pub fn known_token_path_string(&self, token: &str) -> Result<String, String> {
-        let normalized = self
-            .known_tokens
-            .lock()
-            .map_err(|_| "path broker lock poisoned".to_string())?
-            .get(token)
-            .cloned()
-            .ok_or_else(|| "unknown recent-file token".to_string())?;
-        Ok(path_to_string(&normalized))
     }
 }
 
@@ -233,5 +243,17 @@ mod tests {
                 .unwrap(),
             granted
         );
+    }
+
+    #[test]
+    fn known_token_is_one_shot() {
+        let path = fixture("one-shot-token.txt");
+        std::fs::write(&path, "ok").unwrap();
+        let broker = PathBroker::default();
+        let token = broker
+            .register_known_existing_path(path.to_str().unwrap())
+            .unwrap();
+        assert!(broker.grant_known_token(&token).is_ok()); // first use succeeds
+        assert!(broker.grant_known_token(&token).is_err()); // replay is rejected
     }
 }

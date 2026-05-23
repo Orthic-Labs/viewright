@@ -96,6 +96,7 @@ export function App() {
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
   const [confirmClose, setConfirmClose] = useState<string | null>(null);
   const [confirmQuit, setConfirmQuit] = useState(false);
+  const [conflict, setConflict] = useState<string | null>(null); // file changed on disk while dirty
 
   const [searchProvider, setSearchProvider] = useState<SearchProvider | null>(null);
   const [findBarOpen, setFindBarOpen] = useState(false);
@@ -295,7 +296,7 @@ export function App() {
   const onSaveAs = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
       const text = editsRef.current[doc.path] ?? doc.content;
-      const target = await saveFileDialog(isUntitled(doc.path) ? "untitled.txt" : baseName(doc.path));
+      const target = await saveFileDialog(isUntitled(doc.path) ? "untitled.txt" : baseName(doc.path), doc.format);
       if (!target) return null;
       try {
         await writeDocument(target, text);
@@ -356,12 +357,34 @@ export function App() {
     setConfirmClose(null);
   }, [confirmClose, doClose]);
 
-  const reload = useCallback((path: string) => {
-    if (selfSaved.current.has(path)) return; // ignore our own write
+  const applyReload = useCallback((path: string) => {
     void readDocument(path)
-      .then((loaded) => setOpenDocs((prev) => prev.map((d) => (d.path === path ? loaded : d))))
+      .then((loaded) => {
+        setOpenDocs((prev) => prev.map((d) => (d.path === path ? loaded : d)));
+        // Drop any cached edits for this path so the editor shows the on-disk content (clean).
+        writeEdits((e) => {
+          if (!(path in e)) return e;
+          const n = { ...e };
+          delete n[path];
+          return n;
+        });
+      })
       .catch(() => {});
-  }, []);
+  }, [writeEdits]);
+
+  const reload = useCallback(
+    (path: string) => {
+      if (selfSaved.current.has(path)) return; // ignore our own write
+      // If the user has unsaved edits, never silently overwrite them — prompt for a conflict choice.
+      const doc = openDocs.find((d) => d.path === path);
+      if (doc && isDirty(doc)) {
+        setConflict(path);
+        return;
+      }
+      applyReload(path);
+    },
+    [openDocs, isDirty, applyReload],
+  );
 
   // Persist the open-tab session (all tabs incl. untitled, + active) so it restores on next launch.
   // Guarded until after restore — otherwise the empty initial state would wipe the saved session.
@@ -601,6 +624,11 @@ export function App() {
         )}
         <div className="min-h-0 flex-1 overflow-auto">
           {error && <div className="m-4 rounded border border-copper/40 p-3 font-mono text-sm text-copper-hi">{error}</div>}
+          {active?.lossy && (
+            <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
+              This file isn’t valid UTF-8 and was decoded with replacement characters. Saving will rewrite it as UTF-8 and drop the original encoding — keep a backup if the exact bytes matter.
+            </div>
+          )}
           {!active && !error && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} />}
           {active && (
             <DocumentRouter
@@ -630,6 +658,40 @@ export function App() {
         />
       )}
       {confirmQuit && <QuitConfirm onQuit={quitNow} onCancel={() => setConfirmQuit(false)} />}
+      {conflict && (
+        <ConflictReload
+          name={baseName(conflict)}
+          onReload={() => {
+            applyReload(conflict);
+            setConflict(null);
+          }}
+          onKeep={() => setConflict(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+// The watched file changed on disk while the user had unsaved edits. Offer an explicit choice
+// instead of silently clobbering either side.
+function ConflictReload({ name, onReload, onKeep }: { name: string; onReload: () => void; onKeep: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onKeep}>
+      <div className="w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <p className="mb-1 font-serif text-lg font-semibold text-paper">File changed on disk</p>
+        <p className="mb-5 text-sm text-muted">
+          “{name}” changed outside ReadRight while you have unsaved edits. Reload from disk to discard your
+          edits, or keep your version and ignore the on-disk change.
+        </p>
+        <div className="flex justify-end gap-2 font-mono text-xs">
+          <button onClick={onKeep} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+            Keep my changes
+          </button>
+          <button onClick={onReload} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+            Reload from disk
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

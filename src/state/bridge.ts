@@ -23,6 +23,7 @@ interface RawDocument {
   content: string;
   last_view?: LoadedDocument["lastView"];
   last_scroll_pos?: number;
+  lossy?: boolean;
 }
 
 export async function readDocument(path: string): Promise<LoadedDocument> {
@@ -46,6 +47,7 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
     assetUrl,
     lastView: raw.last_view,
     lastScrollPos: raw.last_scroll_pos,
+    lossy: raw.lossy ?? false,
   };
 }
 
@@ -88,9 +90,27 @@ export async function openExternal(url: string): Promise<void> {
   await invoke("open_external", { url });
 }
 
-export async function saveFileDialog(defaultName?: string): Promise<string | null> {
+/** Route every window.open(url) through the brokered external-link allowlist. The vendored DOCX
+ *  editor opens hyperlinks via raw window.open(href), bypassing openExternal — and the editor runs
+ *  from a prebuilt package, so this app-level guard closes the bypass without forking the vendor.
+ *  Empty/about:blank opens (the DOCX print path creates a blank print window) pass through. In a
+ *  plain browser it falls back to native open; in Tauri it enforces the http/https/mailto allowlist
+ *  via the Rust command (rejecting file:/javascript:/data: etc.). Install once at startup. */
+export function installExternalLinkGuard(): void {
+  if (typeof window === "undefined") return;
+  const native = window.open.bind(window);
+  window.open = ((url?: string | URL, target?: string, features?: string): Window | null => {
+    const href = url == null ? "" : String(url);
+    if (href === "" || href === "about:blank") return native(url as string, target, features);
+    if (!inTauri()) return native(url as string, target, features);
+    void invoke("open_external", { url: href }).catch(() => {});
+    return null;
+  }) as typeof window.open;
+}
+
+export async function saveFileDialog(defaultName?: string, format?: string): Promise<string | null> {
   if (!inTauri()) return null;
-  return invoke<string | null>("save_file_dialog", { defaultName });
+  return invoke<string | null>("save_file_dialog", { defaultName, format });
 }
 
 export async function openKnownFile(token: string): Promise<string | null> {

@@ -32,7 +32,10 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu }: 
   // app-level File/Format/Insert/Help menus never hold a stale handler or re-render the app.
   const menuApi = useMemo<DocxMenuApi>(
     () => ({
-      save: () => void ctxRef.current?.save(),
+      // In-place save via the editor's imperative ref (handleSave → onSave → write to disk).
+      // NOT ctx.save: the host-toolbar ctx.save maps to the vendor's "download document" flow, which
+      // also drops a redundant .docx into the browser Downloads folder on every Ctrl+S.
+      save: () => void ref.current?.save(),
       print: () => ctxRef.current?.print(),
       pageSetup: () => ctxRef.current?.pageSetup(),
       format: (a) => ctxRef.current?.format(a),
@@ -74,7 +77,9 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu }: 
       if (!out) return null;
       if (out instanceof Blob) return await out.arrayBuffer();
       if (out instanceof ArrayBuffer) return out;
-      if (out instanceof Uint8Array) return out.buffer as ArrayBuffer;
+      // Slice to the view's own range — a pooled/sub-view Uint8Array's .buffer can be larger than
+      // the document bytes, which would otherwise write garbage past the end of the file.
+      if (out instanceof Uint8Array) return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
       return null;
     });
     return () => registerSave(null);

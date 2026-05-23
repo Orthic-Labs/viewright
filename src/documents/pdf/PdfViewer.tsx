@@ -63,6 +63,8 @@ export function PdfViewer({ url }: { url?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [fitMode, setFitMode] = useState<"width" | "page" | null>("width");
   const currentRaf = useRef<number | null>(null);
+  // Password prompt, lifted into React so it renders as an app-native modal (not window.prompt).
+  const [pwPrompt, setPwPrompt] = useState<{ retry: boolean; onSubmit: (pw: string) => void; onCancel: () => void } | null>(null);
 
   // Find state.
   const [findOpen, setFindOpen] = useState(false);
@@ -91,23 +93,31 @@ export function PdfViewer({ url }: { url?: string }) {
     setPageSizes(new Map());
     setCurrent(1);
     setMatches([]);
+    setPwPrompt(null);
     // URL-based load lets pdf.js issue HTTP range requests against the Tauri asset protocol,
     // fetching pages on demand instead of pulling the whole file into memory up front.
     const task = pdfjs.getDocument({ url });
     task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
-      const msg = reason === 2 ? "Incorrect password. Try again:" : "This PDF is password-protected. Enter password:";
-      const pw = window.prompt(msg);
-      if (pw == null) {
-        passwordCancelled = true;
-        setError("Password required to open this PDF.");
-        task.destroy();
-      } else {
-        updatePassword(pw);
-      }
+      // Surface an in-app modal instead of the native window.prompt. pdf.js re-invokes this with
+      // reason===2 on a wrong password, so the modal just re-opens in retry mode.
+      setPwPrompt({
+        retry: reason === 2,
+        onSubmit: (pw: string) => {
+          setPwPrompt(null);
+          updatePassword(pw);
+        },
+        onCancel: () => {
+          passwordCancelled = true;
+          setPwPrompt(null);
+          setError("Password required to open this PDF.");
+          task.destroy();
+        },
+      });
     };
     task.promise
       .then(async (doc) => {
         if (cancelled) return;
+        setPwPrompt(null);
         pdfRef.current = doc;
         setNumPages(doc.numPages);
         const first = await doc.getPage(1);
@@ -515,6 +525,53 @@ export function PdfViewer({ url }: { url?: string }) {
                 />
               );
             })}
+        </div>
+      </div>
+
+      {pwPrompt && <PasswordPrompt retry={pwPrompt.retry} onSubmit={pwPrompt.onSubmit} onCancel={pwPrompt.onCancel} />}
+    </div>
+  );
+}
+
+// App-native PDF password modal (replaces window.prompt). Keyboard-accessible: autofocus, Enter to
+// submit, Esc to cancel.
+function PasswordPrompt({ retry, onSubmit, onCancel }: { retry: boolean; onSubmit: (pw: string) => void; onCancel: () => void }) {
+  const [pw, setPw] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
+      <div className="w-[400px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <p className="mb-1 font-serif text-lg font-semibold text-paper">Password required</p>
+        <p className="mb-4 text-sm text-muted">
+          {retry ? "Incorrect password. Try again." : "This PDF is password-protected."}
+        </p>
+        <input
+          ref={inputRef}
+          type="password"
+          value={pw}
+          onChange={(e) => setPw(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (pw) onSubmit(pw);
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              onCancel();
+            }
+          }}
+          placeholder="Password"
+          className="mb-5 w-full rounded border border-line bg-ink px-3 py-1.5 font-mono text-sm text-paper outline-none focus:border-copper"
+        />
+        <div className="flex justify-end gap-2 font-mono text-xs">
+          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+            Cancel
+          </button>
+          <button onClick={() => pw && onSubmit(pw)} disabled={!pw} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30 disabled:opacity-40">
+            Unlock
+          </button>
         </div>
       </div>
     </div>
