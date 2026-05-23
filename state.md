@@ -4,6 +4,52 @@ Last updated: 2026-05-24
 Current commit: `ba0dd8c` (PDF reader basics #21 + find unification #10-PDF + PdfViewer split #23 + jitter
 fix; all dogfooded live). 31/35 audit tasks done.
 
+## Autonomous run (2026-05-24, late) — HTML reader + App.tsx extraction + DOCX finding
+
+Built while the user was away; **runtime dogfood is DEFERRED** (self-verified only: tsc + 40 vitest +
+vite build + 14 cargo tests green after each commit). Commits `7748588`→ HEAD.
+
+**Full HTML reader (greenlit, Codex-validated) — all 3 phases shipped:**
+- Phase 1 (`7748588`/prior): in-preview find. `iframe sandbox="allow-same-origin"` (NEVER allow-scripts)
+  + injected strict CSP (`default-src 'none'`; inline styles + data: assets) → scriptless, no-network.
+  `html-preview` SearchProvider highlights via the CSS Custom Highlight API in the iframe's window.
+  Robust load handling (load listener + already-loaded check + document-swap rAF watch); in-iframe
+  Ctrl+F intercepted → app FindBar (suppresses WebView2 native find).
+- Phase 2 (styling): Rust `read_relative_asset(doc_path, rel)` reads a stylesheet/image/font confined to
+  the doc's directory (canonicalize + containment check; asset-type allowlist; 8 MB cap) → base64+MIME.
+  `htmlInline.ts buildPreviewHtml()` inlines local `<img>`/`url()` as data: and folds external local
+  CSS into `<style>`; HtmlViewer builds its srcDoc async (inline → DOMPurify → CSP/highlight/scrollbar).
+- Phase 3 (link broker): Rust `grant_relative_file(doc_path, rel)` grants a doc-relative, dir-confined,
+  openable-type link target; HtmlViewer intercepts iframe clicks → #anchors native, local links open as
+  tabs (via App.open), scheme links → system browser.
+
+**Viewer-keying lifecycle fix (jury + self-council, Option A):** every DocumentRouter viewer is
+`key={doc.path}` → switching docs remounts the viewer so its search provider re-registers normally.
+Fixes "find doesn't open after a same-format doc switch (html→html / pdf→pdf / txt→txt)". Removed the
+fragile cleanup-only reset + the usePdfSearch url re-register hack.
+
+**#9 App.tsx extraction — PARTIAL (738→655):** extracted `useLibrary` (recents/pins) and `useViewState`
+(view mode + scroll/PDF location), each behavior-preserving + gated. **Remaining (deferred to a runtime
+session):** the tightly-coupled document core — open/save/save-as/print (`useDocumentIO`), dirty +
+close/quit dialogs (`useDirtyDocuments`), tabs (`useDocumentTabs`), watcher/conflict, and the search
+controller. These touch flows the 40 tests do NOT cover (watcher, docx, drag-drop, single-instance,
+conflict), so extracting them blind risks breaking the document core — finish with the app running.
+Working backup at `src/app/App.tsx.bak` (gitignored; git history also has it).
+
+**#10 DOCX — INVESTIGATED, no code change (correct outcome):** the vendored Eigenpal editor already
+provides full find/replace (match-case/whole-word/replace) via its own Ctrl+F (`useFindReplace` +
+`useFindReplaceBridge`; `disableFindReplaceShortcuts` defaults off; DocxPane doesn't disable it).
+ReadRight's window-level Ctrl+F preventDefault blocks only WebView2 native find, not the editor's own
+keymap. So DOCX find isn't missing; the audit's #10 was a unification-onto-shared-FindBar nicety, and
+bridging would DOWNGRADE a richer working UI. Defer to the broader DOCX toolbar/outline re-look (runtime).
+
+### Deferred runtime dogfood (do with the app running)
+- HTML: find across same-format doc switches; preview styling on a page with external CSS/images
+  (e.g. site/index.html → assets/site.css); internal relative-link navigation opening tabs; confirm
+  remote assets stay blocked; confirm no WebView2 native find on first-paint render.
+- PDF: the earlier sweep (page box, switch-PDFs find, reopen restore) if not already confirmed.
+- Then: finish #9 (IO/dirty/tabs) and the DOCX re-look.
+
 ## PDF + Find session (2026-05-24) — shipped, dogfooded live
 
 PDF reader basics (#21) and the find/replace unification (#10 PDF half + cross-format placement) are
