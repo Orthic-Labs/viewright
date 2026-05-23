@@ -1,3 +1,4 @@
+use base64::Engine as _;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -155,9 +156,89 @@ pub fn open_external(url: String) -> Result<(), String> {
     }
 }
 
+const MAX_ASSET_BYTES: u64 = 8 * 1024 * 1024; // 8 MB cap per inlined asset
+
+#[derive(serde::Serialize)]
+pub struct AssetData {
+    mime: String,
+    base64: String,
+}
+
+/// Map a web-asset extension to a MIME type. `None` for anything off the allowlist — the
+/// relative-asset reader only ever serves stylesheets, images and fonts, never `.html`/`.js`/etc.,
+/// so it can't be used to exfiltrate arbitrary sibling files (e.g. a `.env`) from the doc's folder.
+fn asset_mime(ext: &str) -> Option<&'static str> {
+    Some(match ext.to_ascii_lowercase().as_str() {
+        "css" => "text/css",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "svg" => "image/svg+xml",
+        "ico" => "image/x-icon",
+        "bmp" => "image/bmp",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "eot" => "application/vnd.ms-fontobject",
+        _ => return None,
+    })
+}
+
+/// Resolve `rel` against `base_dir` and prove the result stays inside `base_dir` — no `..` escape,
+/// no symlink escape, no absolute-path replacement. Both sides are canonicalized so the prefix
+/// check compares real paths. Pure (no broker/state) so it's unit-tested directly.
+fn resolve_contained_asset(base_dir: &std::path::Path, rel: &str) -> Result<std::path::PathBuf, String> {
+    let base = std::fs::canonicalize(base_dir).map_err(|e| e.to_string())?;
+    // `join` with an absolute `rel` would replace `base`; canonicalize + the prefix check below
+    // still reject it because the result won't be under `base`.
+    let target = std::fs::canonicalize(base.join(rel)).map_err(|e| e.to_string())?;
+    if !target.starts_with(&base) {
+        return Err("asset path escapes the document directory".into());
+    }
+    Ok(target)
+}
+
+/// Read a stylesheet/image/font sitting beside (or under) an already-opened HTML document so the
+/// renderer can inline it into the sandboxed, no-network preview. Guards: the document must be
+/// broker-granted; the asset must resolve INSIDE the document's directory; its type must be on the
+/// asset allowlist; and its size is capped. Returns base64 + MIME for a `data:` URI / `<style>`.
+#[tauri::command]
+pub fn read_relative_asset(
+    doc_path: String,
+    rel: String,
+    broker: State<PathBroker>,
+) -> Result<AssetData, String> {
+    let html = path_broker::normalize_existing_file(&doc_path)?;
+    if !broker.is_granted_normalized(&html)? {
+        return Err("document is not authorized; open it through ReadRight first".into());
+    }
+    let base_dir = html
+        .parent()
+        .ok_or_else(|| "document has no parent directory".to_string())?;
+    let target = resolve_contained_asset(base_dir, &rel)?;
+    let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let mime = asset_mime(ext).ok_or_else(|| "asset type is not allowed".to_string())?;
+    let meta = std::fs::metadata(&target).map_err(|e| e.to_string())?;
+    if !meta.is_file() {
+        return Err("asset is not a file".into());
+    }
+    if meta.len() > MAX_ASSET_BYTES {
+        return Err("asset exceeds the inline size limit".into());
+    }
+    let bytes = std::fs::read(&target).map_err(|e| e.to_string())?;
+    Ok(AssetData {
+        mime: mime.to_string(),
+        base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{clamp_recent_limit, external_scheme_allowed};
+    use super::{asset_mime, clamp_recent_limit, external_scheme_allowed, resolve_contained_asset};
+    use std::path::PathBuf;
 
     #[test]
     fn clamps_recent_limit_to_sane_range() {
@@ -183,6 +264,61 @@ mod tests {
         assert!(!external_scheme_allowed("ms-msdt:/id")); // protocol-handler abuse (Follina-style)
         assert!(!external_scheme_allowed("data:text/html,<script>"));
         assert!(!external_scheme_allowed("/relative/path"));
+    }
+
+    #[test]
+    fn asset_mime_allowlist() {
+        assert_eq!(asset_mime("css"), Some("text/css"));
+        assert_eq!(asset_mime("PNG"), Some("image/png")); // case-insensitive
+        assert_eq!(asset_mime("woff2"), Some("font/woff2"));
+        assert_eq!(asset_mime("svg"), Some("image/svg+xml"));
+        // Off-allowlist types are refused so the reader can't serve arbitrary sibling files.
+        assert_eq!(asset_mime("html"), None);
+        assert_eq!(asset_mime("js"), None);
+        assert_eq!(asset_mime("json"), None);
+        assert_eq!(asset_mime("env"), None);
+        assert_eq!(asset_mime(""), None);
+    }
+
+    fn asset_dir(name: &str) -> PathBuf {
+        let dir = std::env::current_dir()
+            .unwrap()
+            .join("target")
+            .join("asset-resolve-tests")
+            .join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn resolves_asset_inside_doc_dir() {
+        let dir = asset_dir("ok");
+        std::fs::write(dir.join("site.css"), "body{}").unwrap();
+        let resolved = resolve_contained_asset(&dir, "site.css").unwrap();
+        assert!(resolved.ends_with("site.css"));
+    }
+
+    #[test]
+    fn resolves_nested_asset() {
+        let dir = asset_dir("nested");
+        std::fs::create_dir_all(dir.join("assets")).unwrap();
+        std::fs::write(dir.join("assets").join("a.css"), "x").unwrap();
+        assert!(resolve_contained_asset(&dir, "assets/a.css").is_ok());
+    }
+
+    #[test]
+    fn rejects_parent_escape() {
+        let dir = asset_dir("escape");
+        // A sibling file ABOVE the doc dir must not be reachable via `..`.
+        std::fs::write(dir.parent().unwrap().join("secret.css"), "leak").unwrap();
+        assert!(resolve_contained_asset(&dir, "../secret.css").is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn rejects_absolute_drive_path() {
+        let dir = asset_dir("abs");
+        assert!(resolve_contained_asset(&dir, r"C:\Windows\win.ini").is_err());
     }
 }
 

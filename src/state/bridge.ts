@@ -66,6 +66,18 @@ export async function getInitialOpenPath(): Promise<string | null> {
   return invoke<string | null>("initial_open_path");
 }
 
+/** Read a stylesheet/image/font sitting beside an opened HTML doc, for inlining into the preview.
+ *  Returns null (skip this asset) outside Tauri or on any backend rejection (missing / too large /
+ *  off-allowlist / escapes the doc directory). `rel` is resolved against the doc's folder in Rust. */
+export async function readRelativeAsset(docPath: string, rel: string): Promise<{ mime: string; base64: string } | null> {
+  if (!inTauri()) return null;
+  try {
+    return await invoke<{ mime: string; base64: string }>("read_relative_asset", { docPath, rel });
+  } catch {
+    return null;
+  }
+}
+
 export async function watchFile(path: string): Promise<void> {
   if (!inTauri()) return;
   await invoke("watch_file", { path });

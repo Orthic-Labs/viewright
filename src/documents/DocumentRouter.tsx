@@ -96,7 +96,7 @@ export function DocumentRouter({
         <TextEditor key={doc.path} mono text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
       ) : (
         <Suspense fallback={<Loading />}>
-          <HtmlViewer key={doc.path} content={text} registerSearchProvider={registerSearchProvider} onRequestFind={onRequestFind} />
+          <HtmlViewer key={doc.path} content={text} docPath={doc.path} registerSearchProvider={registerSearchProvider} onRequestFind={onRequestFind} />
         </Suspense>
       );
     default:

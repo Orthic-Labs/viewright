@@ -1,0 +1,111 @@
+import { readRelativeAsset } from "../../state/bridge";
+
+// Cap how many sibling assets one preview will inline, so a pathological page can't fan out into
+// thousands of backend reads.
+const MAX_INLINE = 250;
+
+/** A URL we can resolve to a local sibling file: relative, with no scheme (http:/data:/mailto:…),
+ *  not protocol-relative (`//`), root-absolute (`/`), a fragment (`#`) or a bare query (`?`). */
+export function isLocalRelative(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const u = url.trim();
+  if (!u) return false;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return false; // has a scheme
+  if (u.startsWith("//") || u.startsWith("/") || u.startsWith("#") || u.startsWith("?")) return false;
+  return true;
+}
+
+/** Directory portion of a relative path: "assets/site.css" → "assets"; "site.css" → "". */
+export function dirOf(rel: string): string {
+  const clean = rel.split(/[?#]/)[0];
+  const i = clean.lastIndexOf("/");
+  return i === -1 ? "" : clean.slice(0, i);
+}
+
+/** Join a base dir with a relative ref (the Rust side canonicalizes + containment-checks). */
+export function joinRel(dir: string, rel: string): string {
+  const r = rel.split(/[?#]/)[0]; // drop any ?query / #frag before hitting the filesystem
+  return dir ? `${dir}/${r}` : r;
+}
+
+function decodeBase64Utf8(b64: string): string {
+  const bin = atob(b64);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+interface Budget {
+  n: number;
+}
+
+// Rewrite `url(...)` references inside a CSS string to inlined `data:` URIs. `baseDir` is the CSS
+// file's own directory (so its relative urls resolve correctly against the document folder).
+async function inlineCssUrls(css: string, baseDir: string, docPath: string, budget: Budget): Promise<string> {
+  const urlRe = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
+  const seen = new Map<string, string>(); // raw ref → data URI (dedupe repeated refs)
+  for (const m of [...css.matchAll(urlRe)]) {
+    if (budget.n >= MAX_INLINE) break;
+    const raw = m[2].trim();
+    if (seen.has(raw) || !isLocalRelative(raw)) continue;
+    budget.n += 1;
+    const asset = await readRelativeAsset(docPath, joinRel(baseDir, raw));
+    if (asset) seen.set(raw, `data:${asset.mime};base64,${asset.base64}`);
+  }
+  if (seen.size === 0) return css;
+  return css.replace(urlRe, (whole, _q, ref) => {
+    const data = seen.get(String(ref).trim());
+    return data ? `url("${data}")` : whole;
+  });
+}
+
+/**
+ * Make an opened HTML document self-contained for the sandboxed, no-network preview: inline local
+ * `<img src>` and `url()` assets as `data:` URIs and fold external local stylesheets into `<style>`
+ * (resolving their own `url()`s). Remote/absolute/`..`-escaping refs are left alone — the strict CSP
+ * blocks them anyway, and the Rust reader refuses anything outside the document's folder.
+ *
+ * Returns the raw HTML unchanged when there is no docPath (browser/dev) or nothing to inline.
+ */
+export async function buildPreviewHtml(rawHtml: string, docPath?: string): Promise<string> {
+  if (!docPath || typeof DOMParser === "undefined") return rawHtml;
+  const budget: Budget = { n: 0 };
+  const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+
+  for (const img of Array.from(doc.querySelectorAll("img[src]"))) {
+    if (budget.n >= MAX_INLINE) break;
+    const src = img.getAttribute("src");
+    if (!isLocalRelative(src)) continue;
+    budget.n += 1;
+    const asset = await readRelativeAsset(docPath, src!);
+    if (asset) img.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
+  }
+
+  for (const link of Array.from(doc.querySelectorAll('link[rel~="stylesheet"][href]'))) {
+    if (budget.n >= MAX_INLINE) break;
+    const href = link.getAttribute("href")!;
+    if (!isLocalRelative(href)) {
+      link.remove(); // remote stylesheet — can't load under the no-network CSP, so drop it
+      continue;
+    }
+    budget.n += 1;
+    const asset = await readRelativeAsset(docPath, href);
+    if (!asset) {
+      link.remove();
+      continue;
+    }
+    let css = decodeBase64Utf8(asset.base64);
+    css = await inlineCssUrls(css, dirOf(href), docPath, budget);
+    const style = doc.createElement("style");
+    style.setAttribute("data-rr-inlined", "");
+    style.textContent = css;
+    link.replaceWith(style);
+  }
+
+  // Resolve url()s inside the page's own inline <style> blocks too (skip the ones we just created).
+  for (const st of Array.from(doc.querySelectorAll("style"))) {
+    if (st.hasAttribute("data-rr-inlined") || !st.textContent) continue;
+    st.textContent = await inlineCssUrls(st.textContent, "", docPath, budget);
+  }
+
+  return `<!doctype html>${doc.documentElement.outerHTML}`;
+}

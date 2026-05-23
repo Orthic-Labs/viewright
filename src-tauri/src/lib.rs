@@ -51,6 +51,7 @@ pub fn run() {
             commands::read_document,
             commands::write_document,
             commands::write_document_base64,
+            commands::read_relative_asset,
             commands::open_external,
             commands::list_pinned,
             commands::list_recent,

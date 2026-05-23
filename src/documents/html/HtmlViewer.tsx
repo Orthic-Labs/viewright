@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
 import type { SearchProvider } from "../types";
 import { applyHighlights, clearHighlights, findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, type TextMatch } from "../searchUtils";
+import { buildPreviewHtml } from "./htmlInline";
 
 function cssVar(name: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
@@ -22,10 +23,12 @@ function cssVar(name: string, fallback: string): string {
  */
 export function HtmlViewer({
   content,
+  docPath,
   registerSearchProvider,
   onRequestFind,
 }: {
   content: string;
+  docPath?: string;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   onRequestFind?: () => void;
 }) {
@@ -39,34 +42,47 @@ export function HtmlViewer({
   const onRequestFindRef = useRef(onRequestFind);
   onRequestFindRef.current = onRequestFind;
 
-  const safe = useMemo(() => {
-    const line = cssVar("--line", "#3a372f");
-    const copper = cssVar("--copper", "#c46a3d");
-    const paper = cssVar("--paper", "#faf8f4");
-    // Strict CSP: no network of any kind, inline styles + data assets only. Injected at the START
-    // of <head> so it governs everything that follows.
-    const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`;
-    // Find-highlight styling (the iframe is its own document — the app's ::highlight rules don't reach it).
-    const highlightCss = `<style>
-      ::highlight(search-match){background-color:color-mix(in srgb, ${copper} 40%, transparent)}
-      ::highlight(search-match-active){background-color:${copper};color:${paper}}
-    </style>`;
-    // Theme the iframe's own scrollbar to match the app (it's a separate document).
-    const scrollbarCss = `<style>
-      *{scrollbar-width:thin;scrollbar-color:${line} transparent}
-      *::-webkit-scrollbar{width:10px;height:10px}
-      *::-webkit-scrollbar-track{background:transparent}
-      *::-webkit-scrollbar-thumb{background:${line};border-radius:8px;border:2px solid transparent;background-clip:content-box}
-      *::-webkit-scrollbar-thumb:hover{background:${copper};background-clip:content-box}
-    </style>`;
-    const clean = DOMPurify.sanitize(content, {
-      WHOLE_DOCUMENT: true,
-      FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
-      FORBID_ATTR: ["onerror", "onload", "onclick"],
-    });
-    const inject = `${csp}${highlightCss}${scrollbarCss}`;
-    return clean.includes("<head>") ? clean.replace("<head>", `<head>${inject}`) : inject + clean;
-  }, [content]);
+  // The iframe srcDoc, built asynchronously: local assets (stylesheets/images/fonts) are inlined
+  // from the document's folder, THEN the whole thing is DOMPurify-sanitized and a strict CSP +
+  // find-highlight + scrollbar styles are injected. Async because inlining reads sibling files over
+  // IPC; empty until the first build completes (a brief blank, fine).
+  const [srcDoc, setSrcDoc] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const inlined = await buildPreviewHtml(content, docPath);
+      if (cancelled) return;
+      const line = cssVar("--line", "#3a372f");
+      const copper = cssVar("--copper", "#c46a3d");
+      const paper = cssVar("--paper", "#faf8f4");
+      // Strict CSP: no network of any kind, inline styles + data assets only. Injected at the START
+      // of <head> so it governs everything that follows.
+      const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`;
+      // Find-highlight styling (the iframe is its own document — the app's ::highlight rules don't reach it).
+      const highlightCss = `<style>
+        ::highlight(search-match){background-color:color-mix(in srgb, ${copper} 40%, transparent)}
+        ::highlight(search-match-active){background-color:${copper};color:${paper}}
+      </style>`;
+      // Theme the iframe's own scrollbar to match the app (it's a separate document).
+      const scrollbarCss = `<style>
+        *{scrollbar-width:thin;scrollbar-color:${line} transparent}
+        *::-webkit-scrollbar{width:10px;height:10px}
+        *::-webkit-scrollbar-track{background:transparent}
+        *::-webkit-scrollbar-thumb{background:${line};border-radius:8px;border:2px solid transparent;background-clip:content-box}
+        *::-webkit-scrollbar-thumb:hover{background:${copper};background-clip:content-box}
+      </style>`;
+      const clean = DOMPurify.sanitize(inlined, {
+        WHOLE_DOCUMENT: true,
+        FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
+        FORBID_ATTR: ["onerror", "onload", "onclick"],
+      });
+      const inject = `${csp}${highlightCss}${scrollbarCss}`;
+      setSrcDoc(clean.includes("<head>") ? clean.replace("<head>", `<head>${inject}`) : inject + clean);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [content, docPath]);
 
   // Build Ranges for the current matches in the iframe document and paint them; scroll the active
   // match into view. Highlights live in the iframe's own CSS.highlights registry.
@@ -196,14 +212,14 @@ export function HtmlViewer({
       iframe.removeEventListener("load", setup);
       detach();
     };
-  }, [safe, runFind]);
+  }, [srcDoc, runFind]);
 
   return (
     <iframe
       ref={iframeRef}
       title="HTML preview"
       sandbox="allow-same-origin"
-      srcDoc={safe}
+      srcDoc={srcDoc}
       className="h-full w-full border-0 bg-white"
     />
   );
