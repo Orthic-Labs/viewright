@@ -72,6 +72,15 @@ export function App() {
   const [activePath, setActivePath] = useState<string | null>(null);
   const [views, setViews] = useState<Record<string, ViewMode>>({});
   const [edits, setEdits] = useState<Record<string, string>>({}); // unsaved txt content per path
+  // Synchronous mirror of `edits`. The rich TXT editor serializes on a 200ms debounce and onChange
+  // sets state asynchronously, so a save/close firing in the same tick as the last keystroke would
+  // read stale React state. Save and dirty checks read this ref instead, and writeEdits keeps both
+  // in lockstep so the ref is always current the instant onChange runs.
+  const editsRef = useRef<Record<string, string>>({});
+  const writeEdits = useCallback((updater: (prev: Record<string, string>) => Record<string, string>) => {
+    editsRef.current = updater(editsRef.current);
+    setEdits(editsRef.current);
+  }, []);
   const [pinnedPaths, setPinnedPaths] = useState<Set<string>>(() => new Set());
   const [recents, setRecents] = useState<FileEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -181,10 +190,10 @@ export function App() {
     const path = `untitled:${untitledSeq.current++}`;
     const doc: LoadedDocument = { path, displayName: docTitle(path), format: "txt", content: "" };
     setOpenDocs((prev) => [...prev, doc]);
-    setEdits((e) => ({ ...e, [path]: "" }));
+    writeEdits((e) => ({ ...e, [path]: "" }));
     setViews((v) => ({ ...v, [path]: "preview" }));
     setActivePath(path);
-  }, []);
+  }, [writeEdits]);
 
   const doClose = useCallback(
     (path: string) => {
@@ -206,9 +215,11 @@ export function App() {
   const isDirty = useCallback(
     (doc: LoadedDocument) => {
       if (doc.format === "docx") return docxDirty.has(doc.path);
-      return (edits[doc.path] ?? doc.content) !== doc.content;
+      // Read the synchronous mirror so a save/close in the same tick as a keystroke sees the latest
+      // text. Reactivity is preserved because every edit also calls setEdits, which re-renders.
+      return (editsRef.current[doc.path] ?? doc.content) !== doc.content;
     },
-    [edits, docxDirty],
+    [docxDirty],
   );
 
   // Closing a tab with unsaved changes prompts Save / Don't Save / Cancel (Notepad/Word-style).
@@ -253,17 +264,17 @@ export function App() {
   // --- TXT editing -------------------------------------------------------
 
   const onTxtChange = useCallback((path: string, content: string, text: string) => {
-    setEdits((e) => ({ ...e, [path]: text }));
+    writeEdits((e) => ({ ...e, [path]: text }));
     // Persist only never-saved buffers. Existing file drafts contain document content and
     // should not sit in renderer storage after the file has been closed.
     if (!isUntitled(path)) return;
     if (text === content) localStorage.removeItem(draftKey(path));
     else localStorage.setItem(draftKey(path), text);
-  }, []);
+  }, [writeEdits]);
 
   const onSave = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
-      const text = edits[doc.path] ?? doc.content;
+      const text = editsRef.current[doc.path] ?? doc.content;
       if (isUntitled(doc.path)) return onSaveAs(doc);
       try {
         await writeDocument(doc.path, text);
@@ -271,19 +282,19 @@ export function App() {
         setTimeout(() => selfSaved.current.delete(doc.path), 1500);
         localStorage.removeItem(draftKey(doc.path));
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? { ...d, content: text } : d)));
-        setEdits((e) => ({ ...e, [doc.path]: text }));
+        writeEdits((e) => ({ ...e, [doc.path]: text }));
         return doc.path;
       } catch (e) {
         setError(String(e));
         return null;
       }
     },
-    [edits], // eslint-disable-line react-hooks/exhaustive-deps
+    [writeEdits], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const onSaveAs = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
-      const text = edits[doc.path] ?? doc.content;
+      const text = editsRef.current[doc.path] ?? doc.content;
       const target = await saveFileDialog(isUntitled(doc.path) ? "untitled.txt" : baseName(doc.path));
       if (!target) return null;
       try {
@@ -292,7 +303,7 @@ export function App() {
         const newDoc: LoadedDocument = { path: target, displayName: baseName(target), format: formatFromPath(target), content: text };
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? newDoc : d)));
         setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
-        setEdits((e) => {
+        writeEdits((e) => {
           const n = { ...e };
           delete n[doc.path];
           n[target] = text;
@@ -309,7 +320,7 @@ export function App() {
         return null;
       }
     },
-    [edits, refreshLibrary, markSelfSaved],
+    [refreshLibrary, markSelfSaved, writeEdits],
   );
 
   const onPrint = useCallback((doc: LoadedDocument | null) => {
@@ -389,7 +400,7 @@ export function App() {
       for (const path of paths) {
         const draft = localStorage.getItem(draftKey(path)) ?? "";
         setOpenDocs((prev) => (prev.some((x) => x.path === path) ? prev : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }]));
-        setEdits((e) => ({ ...e, [path]: draft }));
+        writeEdits((e) => ({ ...e, [path]: draft }));
         setViews((v) => ({ ...v, [path]: "preview" }));
         const n = parseInt(path.split(":")[1] ?? "0", 10);
         if (Number.isFinite(n) && n >= untitledSeq.current) untitledSeq.current = n + 1;

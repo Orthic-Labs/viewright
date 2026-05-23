@@ -15,6 +15,22 @@ interface Props {
   registerSearchProvider: (provider: SearchProvider | null) => void;
 }
 
+/** Pure core of the inline-wrap toolbar/shortcut action: wraps the selection [s,e) in
+ *  `before`/`after`, keeping leading/trailing whitespace outside the markers and returning the new
+ *  caret/selection. Exported so link/image/bold/italic wrapping is unit-testable without a DOM —
+ *  this is where the link/image suffix bug ()(url) vs ](url)) lived. */
+export function applyInlineWrap(v: string, s: number, e: number, before: string, after: string) {
+  const sel = v.slice(s, e);
+  const lead = (sel.match(/^\s*/) ?? [""])[0];
+  const trail = (sel.match(/\s*$/) ?? [""])[0];
+  const core = sel.slice(lead.length, sel.length - trail.length);
+  if (!core) {
+    return { value: v.slice(0, s) + before + after + v.slice(e), start: s + before.length, end: s + before.length };
+  }
+  const cs = s + lead.length + before.length;
+  return { value: v.slice(0, s) + lead + before + core + after + trail + v.slice(e), start: cs, end: cs + core.length };
+}
+
 export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false, registerSearchProvider }: Props) {
   const { settings } = useSettings();
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -160,18 +176,7 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
     });
   };
 
-  const wrapInline = (b: string, a: string) =>
-    edit((v, s, e) => {
-      const sel = v.slice(s, e);
-      const lead = (sel.match(/^\s*/) ?? [""])[0];
-      const trail = (sel.match(/\s*$/) ?? [""])[0];
-      const core = sel.slice(lead.length, sel.length - trail.length);
-      if (!core) {
-        return { value: v.slice(0, s) + b + a + v.slice(e), start: s + b.length, end: s + b.length };
-      }
-      const cs = s + lead.length + b.length;
-      return { value: v.slice(0, s) + lead + b + core + a + trail + v.slice(e), start: cs, end: cs + core.length };
-    });
+  const wrapInline = (b: string, a: string) => edit((v, s, e) => applyInlineWrap(v, s, e, b, a));
 
   const linePrefix = (p: string) =>
     edit((v, s, e) => {
@@ -232,8 +237,8 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
           </Group>
           <Sep />
           <Group>
-            <TBtn label="link" title="Link (Ctrl+K)" width={40} onRun={() => wrapInline("[", ")(url)")} />
-            <TBtn label="img" title="Image" width={36} onRun={() => wrapInline("![", ")(url)")} />
+            <TBtn label="link" title="Link (Ctrl+K)" width={40} onRun={() => wrapInline("[", "](url)")} />
+            <TBtn label="img" title="Image" width={36} onRun={() => wrapInline("![", "](url)")} />
           </Group>
           <Sep />
           <Group>

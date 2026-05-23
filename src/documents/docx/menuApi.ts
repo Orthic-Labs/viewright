@@ -8,7 +8,6 @@ type FormatAction = Parameters<DocxHostToolbarContext["format"]>[0];
 export interface DocxMenuApi {
   save: () => void;
   print: () => void;
-  open: () => void;
   pageSetup: () => void;
   format: (action: FormatAction) => void;
   insertTable: (rows: number, cols: number) => void;

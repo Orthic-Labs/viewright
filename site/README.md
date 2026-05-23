@@ -69,29 +69,22 @@ Before direct upload, make sure `_qa/` is absent or excluded. Direct upload will
 
 ## Preflight Checks
 
-Run from `D:\Claude\readright`:
+Run the automated deploy preflight from `D:\Claude\readright`:
 
 ```powershell
-rg "website|localhost|file://|D:\\Claude" site
+node site/preflight.mjs
+# or: pnpm preflight:site
 ```
 
-Expected: no real hits, except normal text like `og:type` value `website`.
+It scans the whole `site/` tree and exits non-zero if it finds QA artifacts (`_qa/`,
+`.chrome*/`, `*.tmp`) or local-machine references (`D:\…`, `file://`, Unix home paths,
+`localhost`/`127.0.0.1`) in any served asset. README and other markdown docs are not
+served and are skipped.
 
-Check the public page count:
-
-```powershell
-Get-ChildItem -Path site -Recurse -Filter index.html | Measure-Object
-```
-
-Expected: `7`.
-
-Check for accidental QA artifacts:
-
-```powershell
-Get-ChildItem -Path site -Force | Where-Object { $_.Name -like "_qa*" -or $_.Name -like ".chrome*" }
-```
-
-Expected: no output for production deploy.
+Because `_qa/` is git-ignored and kept locally for QA, the preflight will fail against
+the working tree. Deploy from a clean source — either a GitHub-connected Pages build
+(which only sees committed files) or `git archive`, or pass `--exclude _qa --exclude '.chrome*'`
+to rsync/wrangler. Run the preflight against that clean payload; it must pass before upload.
 
 Manual browser checks before deploy:
 

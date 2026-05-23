@@ -24,4 +24,21 @@ describe("DOCX adapter boundary", () => {
     expect(pane).toContain("ReadRightDocxToolbar");
     expect(toolbar).toContain("useDocxCommandBridge");
   });
+
+  it("does not expose the vendor's in-editor Open (data-loss guard)", () => {
+    // The vendor file picker swaps the editor buffer without changing the active
+    // doc.path, so a later Save would overwrite the original file. ReadRight's DOCX
+    // Open must route through the brokered open flow, never the bridge's open.
+    const menuApi = readProjectFile("src/documents/docx/menuApi.ts");
+    const pane = readProjectFile("src/documents/docx/DocxPane.tsx");
+    const bridge = readProjectFile("src/documents/docx/useDocxCommandBridge.ts");
+    const actionBar = readProjectFile("src/app/DocActionBar.tsx");
+
+    expect(menuApi).not.toContain("open:");
+    expect(pane).not.toContain("ctxRef.current?.open()");
+    expect(bridge).not.toContain("ctx.open()");
+    expect(actionBar).not.toContain("api.open()");
+    // The DOCX File menu's Open routes through ReadRight's brokered open.
+    expect(actionBar).toContain("onRun={() => { onOpen(); close(); }}");
+  });
 });

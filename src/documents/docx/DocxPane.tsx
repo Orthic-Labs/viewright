@@ -34,7 +34,6 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu }: 
     () => ({
       save: () => void ctxRef.current?.save(),
       print: () => ctxRef.current?.print(),
-      open: () => ctxRef.current?.open(),
       pageSetup: () => ctxRef.current?.pageSetup(),
       format: (a) => ctxRef.current?.format(a),
       insertTable: (r, c) => ctxRef.current?.insertTable(r, c),

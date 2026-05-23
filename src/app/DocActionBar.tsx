@@ -34,7 +34,7 @@ export function DocActionBar({ doc, dirty, view, onOpen, onSave, onSaveAs, onPri
     <div className="no-print relative flex items-center justify-between border-b border-line px-4 py-1.5 font-mono text-[11px]">
       <div className="flex items-center">
         {isDocx && docxMenu ? (
-          <DocxMenus api={docxMenu} />
+          <DocxMenus api={docxMenu} onOpen={onOpen} />
         ) : (
           <TextMenus doc={doc} view={view} onOpen={onOpen} onSave={onSave} onSaveAs={onSaveAs} onPrint={onPrint} onChangeView={onChangeView} />
         )}
@@ -58,15 +58,18 @@ export function DocActionBar({ doc, dirty, view, onOpen, onSave, onSaveAs, onPri
   );
 }
 
-/** ReadRight's own DOCX menu bar (File/Format/Insert) — drives the lifted bridge API, no Eigenpal UI. */
-function DocxMenus({ api }: { api: DocxMenuApi }) {
+/** ReadRight's own DOCX menu bar (File/Format/Insert) — drives the lifted bridge API, no Eigenpal UI.
+ *  Open routes through ReadRight's brokered open (onOpen), NOT Eigenpal's in-editor file picker —
+ *  the vendor picker swaps the editor buffer without changing the active doc.path, so a later Save
+ *  would write the new content over the original file. */
+function DocxMenus({ api, onOpen }: { api: DocxMenuApi; onOpen: () => void }) {
   const fmt = (a: Parameters<DocxMenuApi["format"]>[0]) => () => api.format(a);
   return (
     <div className="-ml-2 flex items-center text-[12px]">
       <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={150} accelerator="f">
         {(close) => (
           <>
-            <Item hint="Ctrl+O" onRun={() => { api.open(); close(); }}>Open…</Item>
+            <Item hint="Ctrl+O" onRun={() => { onOpen(); close(); }}>Open…</Item>
             <Item hint="Ctrl+S" onRun={() => { api.save(); close(); }}>Save</Item>
             <Item hint="Ctrl+P" onRun={() => { api.print(); close(); }}>Print</Item>
             <Item onRun={() => { api.pageSetup(); close(); }}>Page setup…</Item>

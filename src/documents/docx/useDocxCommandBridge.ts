@@ -15,7 +15,6 @@ export function useDocxCommandBridge(ctx: DocxHostToolbarContext) {
     redo: () => ctx.redo(),
     save: () => ctx.save(),
     print: () => ctx.print(),
-    open: () => ctx.open(),
     pageSetup: () => ctx.pageSetup(),
     zoomIn: () => ctx.setZoom(clampZoom(ctx.zoom + 0.1)),
     zoomOut: () => ctx.setZoom(clampZoom(ctx.zoom - 0.1)),

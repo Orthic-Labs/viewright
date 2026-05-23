@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { marked } from "marked";
+import DOMPurify from "dompurify";
 import TurndownService from "turndown";
 import { gfm } from "turndown-plugin-gfm";
 import { TBtn, Sep, Group, Dropdown, Item } from "../docx/ui";
@@ -27,6 +28,21 @@ const HEADINGS = [
 
 const TABLE_HTML =
   "<table><thead><tr><th>Column</th><th>Column</th></tr></thead><tbody><tr><td>Cell</td><td>Cell</td></tr></tbody></table><p><br></p>";
+
+// Two untrusted-HTML sinks feed this contentEditable: (1) the load path, where .txt is parsed as
+// Markdown and `marked` passes raw HTML through verbatim, and (2) the paste path, where the clipboard
+// can carry arbitrary text/html. Both go through DOMPurify before reaching the DOM: strip
+// script/iframe/event-handlers/javascript: (DOMPurify default) plus <style> and inline style=
+// (layout-injection vectors; the Markdown round-trip through turndown drops them anyway).
+const SANITIZE_CONFIG = { FORBID_TAGS: ["style"], FORBID_ATTR: ["style"] };
+
+export function sanitizeHtml(raw: string): string {
+  return DOMPurify.sanitize(raw, SANITIZE_CONFIG);
+}
+
+export function mdToSafeHtml(md: string): string {
+  return sanitizeHtml((marked.parse(md || "") as string) || "<p><br></p>");
+}
 
 interface Props {
   text: string; // markdown on disk
@@ -137,7 +153,7 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
   useEffect(() => {
     if (text === lastMd.current) return;
     if (ref.current) {
-      ref.current.innerHTML = (marked.parse(text || "") as string) || "<p><br></p>";
+      ref.current.innerHTML = mdToSafeHtml(text);
       lastMd.current = text;
     }
   }, [text]);
@@ -167,6 +183,21 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
     debounce.current = window.setTimeout(serialize, 200);
   };
 
+  // serialize() runs on a 200ms debounce, so the last keystrokes can still be pending when the user
+  // saves or closes. flush() cancels the pending timer and serializes synchronously so the parent's
+  // edits mirror is up to date before any save/dirty check. serializeRef keeps the unmount cleanup
+  // (which captures the first render) pointed at the latest closure.
+  const serializeRef = useRef(serialize);
+  serializeRef.current = serialize;
+  const flush = () => {
+    if (debounce.current) {
+      window.clearTimeout(debounce.current);
+      debounce.current = null;
+    }
+    serializeRef.current();
+  };
+  useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // execCommand is deprecated but the standard, reliable way to do inline rich-text in a
   // contentEditable surface (Chromium/WebView2). Toolbar buttons keep focus via onMouseDown
   // (the ui primitives preventDefault), so the command applies to the live selection.
@@ -191,8 +222,19 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
   const onKeyDown = (e: React.KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
+      flush(); // serialize the latest keystrokes before the save reads them
       onSave();
     }
+  };
+
+  // Paste sink: the clipboard can carry arbitrary text/html. Intercept HTML pastes, sanitize, and
+  // insert the safe markup ourselves. Plain-text pastes (no text/html) fall through to the default.
+  const onPaste = (e: React.ClipboardEvent) => {
+    const html = e.clipboardData.getData("text/html");
+    if (!html) return;
+    e.preventDefault();
+    document.execCommand("insertHTML", false, sanitizeHtml(html));
+    serialize();
   };
 
   // Plain click positions the caret (you're editing); Ctrl/Cmd+click opens the link in the browser.
@@ -244,6 +286,8 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
         spellCheck={false}
         onInput={onInput}
         onKeyDown={onKeyDown}
+        onPaste={onPaste}
+        onBlur={flush}
         onClick={onClick}
         className="rr-wysiwyg reading mx-auto block h-full w-full max-w-5xl flex-1 overflow-auto px-12 py-8 outline-none"
         style={{ fontFamily: "var(--doc-font)" }}
