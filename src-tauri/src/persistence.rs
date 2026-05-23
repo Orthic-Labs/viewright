@@ -41,13 +41,22 @@ pub fn db_path() -> PathBuf {
 }
 
 impl Db {
-    pub fn open() -> rusqlite::Result<Self> {
-        let conn = Connection::open(db_path())?;
+    fn init(conn: Connection) -> rusqlite::Result<Self> {
         conn.execute_batch(MIGRATION)?;
         // 0002: per-format view metadata (JSON). SQLite ADD COLUMN has no IF NOT EXISTS, so ignore
         // the duplicate-column error on every launch after the first.
         let _ = conn.execute("ALTER TABLE recent_files ADD COLUMN view_meta TEXT", []);
         Ok(Db(Mutex::new(conn)))
+    }
+
+    pub fn open() -> rusqlite::Result<Self> {
+        Self::init(Connection::open(db_path())?)
+    }
+
+    /// In-memory fallback used when the on-disk DB can't be opened (e.g. a locked or unwritable
+    /// data dir). The app stays usable for the session; recents/pins/view-state just don't persist.
+    pub fn open_in_memory() -> rusqlite::Result<Self> {
+        Self::init(Connection::open_in_memory()?)
     }
 
     pub fn list_pinned(&self) -> rusqlite::Result<Vec<FileEntry>> {

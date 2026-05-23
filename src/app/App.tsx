@@ -179,7 +179,7 @@ export function App() {
     async (path: string) => {
       setError(null);
       if (isUnsupportedBinary(path)) {
-        setError(`ReadRight can't open ${path.split(".").pop()?.toUpperCase()} files yet. Supported: Markdown, text, PDF, HTML.`);
+        setError(`ReadRight can't open ${path.split(".").pop()?.toUpperCase()} files yet. Supported: Markdown, text, PDF, HTML, Word (.docx).`);
         return;
       }
       try {

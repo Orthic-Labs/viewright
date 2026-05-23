@@ -3,7 +3,7 @@ import { useSettings } from "./settings";
 import { THEMES, themeById } from "./themes";
 import { BUNDLED_FONTS, FONT_SIZES } from "./fonts";
 
-type SectionId = "appearance" | "providers" | "about";
+type SectionId = "appearance" | "about";
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>("appearance");
@@ -162,34 +162,6 @@ function AppearanceSection() {
         Reset to defaults
       </button>
     </>
-  );
-}
-
-function ProvidersSection() {
-  const providers = ["DeepSeek", "Moonshot (Kimi)", "Groq", "NVIDIA NIM", "OpenRouter", "OpenAI", "Ollama (local)"];
-  return (
-    <div>
-      <p className="mb-4 text-sm text-muted">
-        Bring-your-own-key AI for summaries, OCR cleanup, and "explain this section". Local-first — keys stay on this
-        device, nothing is sent until you opt in per action. <span className="text-copper-hi">Coming in v1.1.</span>
-      </p>
-      <Section title="Planned providers">
-        <div className="flex flex-wrap gap-2">
-          {providers.map((p) => (
-            <span key={p} className="rounded-full border border-line px-3 py-1 font-mono text-xs text-muted-2">
-              {p}
-            </span>
-          ))}
-        </div>
-      </Section>
-      <Section title="API key">
-        <input
-          disabled
-          placeholder="Enabled in v1.1"
-          className="w-full rounded border border-line bg-ink px-2 py-1.5 font-mono text-xs text-muted-2 opacity-60"
-        />
-      </Section>
-    </div>
   );
 }
 

@@ -11,6 +11,12 @@ const DEBOUNCE: Duration = Duration::from_millis(100);
 
 /// Holds the single active file watcher so it isn't dropped (which would stop watching).
 /// Replacing it drops the previous watcher, which disconnects its debounce thread cleanly.
+///
+/// MODEL (active-file-only, by design): ReadRight watches exactly one file at a time — the one
+/// activated most recently. Switching tabs re-arms the watcher on the new file and stops watching
+/// the previous one, so a background tab whose file changes on disk won't prompt until you return
+/// to it. This keeps the watcher cost flat regardless of how many tabs are open. Multi-file
+/// watching would need a Map<path, watcher> here and per-path emit routing.
 #[derive(Default)]
 pub struct WatcherState(pub Mutex<Option<RecommendedWatcher>>);
 

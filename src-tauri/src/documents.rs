@@ -45,6 +45,12 @@ pub fn write(path: &str, content: &str) -> Result<(), String> {
 }
 
 /// Write base64-encoded bytes back to a path (docx editing — binary round-trip).
+///
+/// DECISION (cap, not stream): DOCX save crosses IPC as base64 (≈33% overhead), bounded by
+/// MAX_BINARY_BYTES (150 MB raw). That's well above any realistic everyday Word document, so we cap
+/// + reject rather than build a streaming/chunked save path. The base64 length is checked before
+/// decoding so an oversized payload is rejected without allocating the decoded buffer. If real-world
+/// DOCX sizes ever approach the cap, revisit with a chunked/streamed writer.
 pub fn write_bytes(path: &str, content_base64: &str) -> Result<(), String> {
     if content_base64.len() > MAX_BINARY_BASE64_CHARS {
         return Err("binary document is too large to save through this build".into());

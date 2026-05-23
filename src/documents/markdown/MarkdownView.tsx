@@ -5,7 +5,8 @@ import { parseToTree } from "./parseMarkdown";
 import { buildBlocks } from "./detectors";
 import { SemanticBlock } from "./components";
 import { renderNodes } from "./renderNodes";
-import { collectFootnotes, FootnotesContext, slug } from "./footnotes";
+import { collectFootnotes, FootnotesContext } from "./footnotes";
+import { buildHeadingSlugs, HeadingSlugContext } from "./headingSlugs";
 import { nodeText } from "./detectors/nodeText";
 import { Outline, type OutlineHeading } from "./Outline";
 import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlights, applyHighlights } from "../searchUtils";
@@ -20,12 +21,13 @@ interface Props {
 }
 
 export function MarkdownView({ source, devMode = false, registerSearchProvider }: Props) {
-  const { blocks, footnotes, headings } = useMemo(() => {
+  const { blocks, footnotes, headings, headingSlugs } = useMemo(() => {
     const tree = parseToTree(source);
+    const slugs = buildHeadingSlugs(tree);
     const hs: OutlineHeading[] = tree.children
       .filter((n): n is Heading => n.type === "heading" && (n as Heading).depth <= 3)
-      .map((h) => ({ depth: h.depth, text: nodeText(h), id: slug(nodeText(h)) }));
-    return { blocks: buildBlocks(tree.children), footnotes: collectFootnotes(tree), headings: hs };
+      .map((h) => ({ depth: h.depth, text: nodeText(h), id: slugs.get(h) ?? "" }));
+    return { blocks: buildBlocks(tree.children), footnotes: collectFootnotes(tree), headings: hs, headingSlugs: slugs };
   }, [source]);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -113,6 +115,7 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider }
 
   return (
     <FootnotesContext.Provider value={footnotes}>
+      <HeadingSlugContext.Provider value={headingSlugs}>
       <Outline headings={headings} />
       <article ref={rootRef} className="reading mx-auto max-w-5xl px-12 py-10">
         {blocks.map((block, i) => {
@@ -149,6 +152,7 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider }
           </section>
         )}
       </article>
+      </HeadingSlugContext.Provider>
     </FootnotesContext.Provider>
   );
 }

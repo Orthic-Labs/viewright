@@ -2,6 +2,7 @@ import { useContext, type ReactNode } from "react";
 import type { RootContent, PhrasingContent } from "mdast";
 import { nodeText } from "./detectors/nodeText";
 import { FootnotesContext, slug } from "./footnotes";
+import { HeadingSlugContext } from "./headingSlugs";
 import { CodeBlock } from "./CodeBlock";
 import { Math } from "./Math";
 import { MermaidBlock } from "./MermaidBlock";
@@ -22,6 +23,7 @@ function inline(nodes: PhrasingContent[]): ReactNode {
 
 function RenderNode({ node }: { node: RootContent }): ReactNode {
   const footnotes = useContext(FootnotesContext);
+  const headingSlugs = useContext(HeadingSlugContext);
   // remark-math nodes (inlineMath / math) aren't in the base mdast union — handle before the switch.
   const t = node.type as string;
   if (t === "inlineMath" || t === "math") {
@@ -31,7 +33,8 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
     case "heading": {
       const Tag = (`h${node.depth}` as keyof JSX.IntrinsicElements);
       const size = ["text-2xl", "text-xl", "text-lg", "text-base", "text-sm", "text-sm"][node.depth - 1];
-      const id = slug(nodeText(node));
+      // Prefer the per-document dedup map (matches the TOC); fall back to a stateless slug.
+      const id = headingSlugs?.get(node) ?? slug(nodeText(node));
       return (
         <Tag id={id} className={`group/h relative mt-5 mb-2 text-balance font-serif font-semibold tracking-tight ${size}`}>
           {inline(node.children)}

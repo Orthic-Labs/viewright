@@ -17,7 +17,12 @@ pub fn run() {
             app_lifecycle::on_second_instance(app, argv, cwd);
         }))
         .plugin(tauri_plugin_dialog::init())
-        .manage(Db::open().expect("failed to open ReadRight database"))
+        .manage(Db::open().unwrap_or_else(|e| {
+            // Don't hard-crash on a locked/unwritable data dir — fall back to an in-memory DB so the
+            // app still opens (this session won't persist recents/pins/view-state).
+            eprintln!("ReadRight: could not open the on-disk database ({e}); using an in-memory database for this session");
+            Db::open_in_memory().expect("failed to open in-memory database")
+        }))
         .manage(PathBroker::default())
         .manage(WatcherState::default())
         .setup(|app| {

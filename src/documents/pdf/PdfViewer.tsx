@@ -333,6 +333,11 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
   };
 
   // --- Find: extract text, count matches, navigate -------------------------------
+  // NOTE (approximate by design): the match COUNT comes from each page's getTextContent() items
+  // joined with a space, while the highlight <mark>s are applied per rendered text-layer span. A
+  // query that straddles a text-item/span boundary can be counted but not visibly highlighted (and
+  // vice versa). This is accepted as approximate PDF search — exact parity would require building
+  // both from one shared item→DOM mapping. The page-nav fallback always lands on the right page.
   const runSearch = useCallback(async (raw: string) => {
     const pdf = pdfRef.current;
     const q = raw.trim().toLowerCase();
