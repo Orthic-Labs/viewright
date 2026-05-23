@@ -1,7 +1,39 @@
 # ReadRight State
 
 Last updated: 2026-05-23
-Current commit: `79a75ac Checkpoint ReadRight app, site, and DOCX vendor`
+Current commit: `f791b6e Audit P2 batch` (deep-dive audit remediation in progress)
+
+## Audit Remediation (deep-dive audit, see `audit.md`)
+
+Worked through the validated audit findings as a phased tasklist. **30 of 35 tasks done**
+across these commits (each gated: tsc, vitest, vite build, cargo check/test):
+
+- `b4fa283` P0 — DOCX-open data loss (vendor open removed from the DOCX menu, routed through
+  the brokered open), rich-TXT HTML injection (DOMPurify on render + paste), rich-TXT save flush,
+  Markdown toolbar `](url)` bug, site deploy preflight, DOCX "experimental" label, QA matrix.
+- `e751fd8` P1 — list_recent clamp, toggle_pin authorize-first, one-shot known-file tokens,
+  non-UTF-8 lossy flag + warning, Save-As format-scoped filters, Uint8Array byte-range slice,
+  window.open external-link guard, watcher conflict dialog, PDF password modal, DOCX save (no
+  redundant download).
+- `26bef40` P1 — per-format view-state persistence (scroll + PDF page/zoom/fit).
+- `a70bd9b` P1 — app-shell workflow tests (RTL + mocked bridge).
+- `3209c74` P1 — App.tsx extraction step 1 (chrome.tsx, capabilities map, useGlobalShortcuts);
+  760 → 682 lines. Further extraction is incremental + gated (see Remaining).
+- `f791b6e` P2 — per-document heading slugs, removed dead ProvidersSection, externalized boot
+  script (CSP), in-memory DB fallback, DOCX in unsupported-file msg, documented watcher/search/
+  binary-save designs, Markdown-first positioning (removed "split view" claims), repo cleanup + CI.
+
+**Remaining (runtime/verification-gated — need desktop dogfooding I can't do headless):**
+
+- #6 Run the real-file dogfood corpus (`docs/QA_MATRIX.md` is scaffolded; runs pending).
+- #9 Finish App.tsx extraction (document IO / dirty / tabs-session / library / view-search hooks)
+  — continue as small gated steps with runtime checks; target <200 lines.
+- #10 Migrate PDF find onto the shared FindBar; DOCX find/replace bridge (vendor find API
+  unconfirmed — may be infeasible without a vendor change).
+- #21 PDF reader basics: outline/bookmarks, thumbnails, rotate (restore page/zoom already shipped
+  in #11). Product work — needs real PDFs + visual dogfooding.
+- #23 Split PdfViewer into hooks/components (delicate search/highlight timing — wants runtime verify).
+- #29 Share more text-search provider scaffolding; #30 icon buttons (design-taste pass).
 
 ## Current Repo State
 
@@ -31,12 +63,13 @@ Not done:
 - Regex, whole-word, match-case, and cross-document search are out of scope.
 - Desktop runtime dogfooding is still needed for the shared bar.
 
-Verification after takeover:
+Verification (current, post-audit-remediation):
 
 - `tsc --noEmit` clean
-- `vitest` clean: 13/13
+- `vitest` clean: 32/32 (added sanitizer, toolbar, and app-shell workflow tests)
 - `vite build` clean, with chunk-size / browser-compat warnings only
-- `cargo check` clean, with two pre-existing dead-code warnings
+- `cargo check` clean, one pre-existing dead-code warning (`display_name_for_path`)
+- `cargo test` clean: 9/9 (added recents-limit clamp + one-shot-token tests)
 
 ## App State
 
