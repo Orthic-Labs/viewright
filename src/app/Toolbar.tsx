@@ -83,11 +83,13 @@ function WindowControls() {
 }
 
 function Ctrl({ label, danger, onClick, children }: { label: string; danger?: boolean; onClick: () => void; children: React.ReactNode }) {
+  // All three buttons share MailRight's .tb-btn treatment: 46px wide, full height, transparent,
+  // muted glyph, pointer cursor. Only the hover differs (panel-2 for min/max, brick-red for close).
   return (
     <button
       aria-label={label}
       onClick={onClick}
-      className={`flex h-full w-12 items-center justify-center text-muted ${
+      className={`flex h-full w-[46px] cursor-pointer items-center justify-center text-muted ${
         danger ? "hover:bg-[#b3402a] hover:text-white" : "hover:bg-panel-2 hover:text-paper"
       }`}
     >
