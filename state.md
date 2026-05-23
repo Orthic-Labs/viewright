@@ -1,7 +1,7 @@
 # ReadRight State
 
 Last updated: 2026-05-23
-Current commit: `45d271f` (deep-dive audit remediation + live dogfood polish; 28/35 audit tasks done)
+Current commit: `b8d9aba` (deep-dive audit remediation + live dogfood polish; 28/35 audit tasks done). Tree clean.
 
 ## Audit Remediation (deep-dive audit, see `audit.md`)
 
@@ -27,9 +27,15 @@ across these commits (each gated: tsc, vitest, vite build, cargo check/test):
 visibility; Ctrl+Z/Y undo in the source editor (textarea made uncontrolled + execCommand); removed
 the redundant "Open…" from all File menus; DOCX Save As (writes a copy, replaces the active tab);
 Notepad-style Link dialog (Display text + Address) for TXT + MD with edit/unlink; links open exactly
-as typed (https:// assumed at open-time only); "Ctrl+Click to follow link" affordance; frontmatter
-values render inline Markdown. Commits `74a57a5`, `b486d45`, `14f3d9f`, `4223677`, `52225ac`,
-`8715597`, `dfb90e8`, `45d271f`.
+as typed (https:// assumed at open-time only via toOpenableUrl in bridge.ts); "Ctrl+Click to follow
+link" affordance; frontmatter values render inline Markdown; window controls (min/max/close) lifted
+verbatim from MailRight (.tb-btn/.tb-close CSS in index.css + SVG glyphs in Toolbar.tsx — full-height
+wrappers so the close hover fills the whole button). Commits `74a57a5`→`b8d9aba`.
+
+Editor link wiring (for the next agent): the shared dialog is `src/documents/txt/LinkDialog.tsx`;
+rich TXT uses it in `RrTextEditor.tsx` (inserts an <a>, edit/unlink via selection), MD source uses it
+in `TxtEditor.tsx` (inserts `[text](url)` via execCommand so undo works — the textarea is uncontrolled
+for native undo/redo). External opening goes through `openExternal`/`toOpenableUrl` in `state/bridge.ts`.
 
 **Remaining (the heavy features — best done in a focused chat with the app running):**
 
