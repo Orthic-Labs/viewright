@@ -22,6 +22,16 @@ interface Match {
   page: number;
   occ: number; // 0-based occurrence index within that page (text order)
 }
+/** A node in the PDF's outline (bookmarks). `dest` is a named or explicit destination; `items`
+ *  are nested children. Shape mirrors what pdf.js `getOutline()` returns. */
+interface OutlineNode {
+  title: string;
+  bold: boolean;
+  italic: boolean;
+  dest: string | unknown[] | null;
+  url: string | null;
+  items: OutlineNode[];
+}
 
 /** Wrap every case-insensitive occurrence of `q` inside a rendered text-layer span with <mark>. */
 function highlightSpan(span: HTMLElement, q: string) {
@@ -70,6 +80,10 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
   // Password prompt, lifted into React so it renders as an app-native modal (not window.prompt).
   const [pwPrompt, setPwPrompt] = useState<{ retry: boolean; onSubmit: (pw: string) => void; onCancel: () => void } | null>(null);
 
+  // Side panel (outline / thumbnails) + the document's outline tree (null until loaded; [] = none).
+  const [panel, setPanel] = useState<null | "outline" | "thumbs">(null);
+  const [outline, setOutline] = useState<OutlineNode[] | null>(null);
+
   // Find state.
   const [findOpen, setFindOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -100,6 +114,7 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
     setCurrent(1);
     setMatches([]);
     setPwPrompt(null);
+    setOutline(null);
     // URL-based load lets pdf.js issue HTTP range requests against the Tauri asset protocol,
     // fetching pages on demand instead of pulling the whole file into memory up front.
     const task = pdfjs.getDocument({ url });
@@ -126,6 +141,10 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
         setPwPrompt(null);
         pdfRef.current = doc;
         setNumPages(doc.numPages);
+        // Outline (bookmarks) — null when the PDF has none; drives the outline side panel.
+        doc.getOutline().then((o) => {
+          if (!cancelled) setOutline((o as OutlineNode[] | null) ?? []);
+        }).catch(() => { if (!cancelled) setOutline([]); });
         const first = await doc.getPage(1);
         const v = first.getViewport({ scale: 1 });
         if (!cancelled) {
@@ -333,6 +352,22 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
     slotRefs.current.get(p)?.scrollIntoView({ block: "start" });
     setCurrent(p);
   };
+  // Navigate to an outline destination. `dest` is either a named destination (string → resolve via
+  // getDestination) or an explicit array whose first element is a page ref → getPageIndex.
+  const goToDest = async (dest: string | unknown[] | null) => {
+    const pdf = pdfRef.current;
+    if (!pdf || !dest) return;
+    try {
+      const explicit = typeof dest === "string" ? await pdf.getDestination(dest) : dest;
+      const ref = Array.isArray(explicit) ? explicit[0] : null;
+      if (!ref) return;
+      const pageIndex = await pdf.getPageIndex(ref as Parameters<PDFDocumentProxy["getPageIndex"]>[0]);
+      goToPage(pageIndex + 1);
+    } catch {
+      /* malformed destination — ignore */
+    }
+  };
+
   // Commit the page box only on Enter/blur — typing "12" shouldn't jump to page 1 then 12 mid-entry.
   const commitPageDraft = () => {
     if (pageDraft == null) return;
@@ -510,6 +545,15 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
       {/* Toolbar */}
       <div className="no-print flex items-center justify-between border-b border-line px-4 py-1.5 font-mono text-xs text-muted">
         <div className="flex items-center gap-1">
+          <button
+            onClick={() => setPanel((p) => (p === "outline" ? null : "outline"))}
+            disabled={!outline || outline.length === 0}
+            className={`rounded px-2 py-0.5 ${panel === "outline" ? "text-copper-hi" : "hover:text-paper"} disabled:opacity-30`}
+            title={outline && outline.length === 0 ? "No outline in this PDF" : "Outline (bookmarks)"}
+          >
+            outline
+          </button>
+          <span className="mx-1 text-muted-2">|</span>
           <input
             type="number"
             value={pageDraft ?? current}
@@ -577,33 +621,81 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
         </div>
       )}
 
-      {/* Pages */}
-      <div ref={scrollRef} tabIndex={0} className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none">
-        <div className="flex flex-col items-center gap-4 py-6">
-          {base &&
-            Array.from({ length: numPages }, (_, i) => i + 1).map((n) => {
-              // Unrendered slots fall back to base; swap its dims on 90°/270° so the placeholder
-              // reserves the rotated footprint and the page doesn't jump when it renders.
-              const fallback = rotation % 180 !== 0 ? { w: base.h, h: base.w } : base;
-              const sz = pageSizes.get(n) ?? fallback;
-              return (
-                <div
-                  key={n}
-                  data-page={n}
-                  ref={(el) => {
-                    if (el) slotRefs.current.set(n, el);
-                    else slotRefs.current.delete(n);
-                  }}
-                  className="relative bg-white shadow"
-                  style={{ width: sz.w * scale, height: sz.h * scale }}
-                />
-              );
-            })}
+      {/* Body: optional side panel + page scroll area */}
+      <div className="flex min-h-0 flex-1">
+        {panel === "outline" && outline && outline.length > 0 && (
+          <aside className="no-print w-64 shrink-0 overflow-auto border-r border-line bg-panel py-2 font-mono text-xs">
+            <OutlineTree nodes={outline} onSelect={goToDest} />
+          </aside>
+        )}
+
+        {/* Pages */}
+        <div ref={scrollRef} tabIndex={0} className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none">
+          <div className="flex flex-col items-center gap-4 py-6">
+            {base &&
+              Array.from({ length: numPages }, (_, i) => i + 1).map((n) => {
+                // Unrendered slots fall back to base; swap its dims on 90°/270° so the placeholder
+                // reserves the rotated footprint and the page doesn't jump when it renders.
+                const fallback = rotation % 180 !== 0 ? { w: base.h, h: base.w } : base;
+                const sz = pageSizes.get(n) ?? fallback;
+                return (
+                  <div
+                    key={n}
+                    data-page={n}
+                    ref={(el) => {
+                      if (el) slotRefs.current.set(n, el);
+                      else slotRefs.current.delete(n);
+                    }}
+                    className="relative bg-white shadow"
+                    style={{ width: sz.w * scale, height: sz.h * scale }}
+                  />
+                );
+              })}
+          </div>
         </div>
       </div>
 
       {pwPrompt && <PasswordPrompt retry={pwPrompt.retry} onSubmit={pwPrompt.onSubmit} onCancel={pwPrompt.onCancel} />}
     </div>
+  );
+}
+
+// Recursive outline (bookmarks) tree. Each node with a destination is a clickable row; nodes with
+// children get an expand/collapse chevron (expanded by default).
+function OutlineTree({ nodes, onSelect, depth = 0 }: { nodes: OutlineNode[]; onSelect: (dest: string | unknown[] | null) => void; depth?: number }) {
+  return (
+    <ul>
+      {nodes.map((node, i) => (
+        <OutlineRow key={i} node={node} onSelect={onSelect} depth={depth} />
+      ))}
+    </ul>
+  );
+}
+
+function OutlineRow({ node, onSelect, depth }: { node: OutlineNode; onSelect: (dest: string | unknown[] | null) => void; depth: number }) {
+  const [open, setOpen] = useState(true);
+  const hasKids = node.items && node.items.length > 0;
+  return (
+    <li>
+      <div className="flex items-center text-muted hover:text-paper" style={{ paddingLeft: depth * 12 + 4 }}>
+        {hasKids ? (
+          <button onClick={() => setOpen((o) => !o)} className="w-4 shrink-0 text-muted-2 hover:text-paper" title={open ? "Collapse" : "Expand"}>
+            {open ? "▾" : "▸"}
+          </button>
+        ) : (
+          <span className="w-4 shrink-0" />
+        )}
+        <button
+          onClick={() => onSelect(node.dest)}
+          disabled={!node.dest}
+          className={`flex-1 truncate py-1 pr-2 text-left ${node.bold ? "font-semibold" : ""} ${node.italic ? "italic" : ""} disabled:cursor-default disabled:opacity-60`}
+          title={node.title}
+        >
+          {node.title || "Untitled"}
+        </button>
+      </div>
+      {hasKids && open && <OutlineTree nodes={node.items} onSelect={onSelect} depth={depth + 1} />}
+    </li>
   );
 }
 
