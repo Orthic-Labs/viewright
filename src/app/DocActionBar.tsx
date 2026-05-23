@@ -65,7 +65,7 @@ function DocxMenus({ api, onSaveAs }: { api: DocxMenuApi; onSaveAs: () => void }
   const fmt = (a: Parameters<DocxMenuApi["format"]>[0]) => () => api.format(a);
   return (
     <div className="-ml-2 flex items-center text-[12px]">
-      <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={150} accelerator="f">
+      <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={176} accelerator="f">
         {(close) => (
           <>
             <Item hint="Ctrl+S" onRun={() => { api.save(); close(); }}>Save</Item>
@@ -127,7 +127,7 @@ function TextMenus({
   const exec = (cmd: string) => () => document.execCommand(cmd);
   return (
     <div className="-ml-2 flex items-center text-[12px]">
-      <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={150} accelerator="f">
+      <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={176} accelerator="f">
         {(close) => (
           <>
             {/* No "Open…" here — opening is always available from the sidebar / Ctrl+O. */}

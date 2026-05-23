@@ -347,8 +347,9 @@ export function App() {
     [writeEdits], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // DOCX Save As: grab the live bytes from the editor, write them to a chosen path, then open the
-  // saved copy (the save dialog grants the target, so the asset protocol can stream it back).
+  // DOCX Save As: grab the live bytes from the editor, write them to a chosen path, then REPLACE the
+  // active tab with the saved copy (mirrors text Save As — Word-style "you're now editing the new
+  // file", not two tabs). The save dialog grants the target so the asset protocol can stream it.
   const onDocxSaveAs = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
       const ab = await docxSaver.current?.();
@@ -358,14 +359,26 @@ export function App() {
       try {
         await writeDocumentBytes(target, ab);
         markSelfSaved(target);
-        await open(target);
+        const loaded = await readDocument(target);
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? loaded : d)));
+        setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
+        setDocxDirty((s) => {
+          if (!s.has(doc.path)) return s;
+          const n = new Set(s);
+          n.delete(doc.path);
+          return n;
+        });
+        setActivePath(target);
+        await recordRecent(loaded);
+        await watchFile(target);
+        await refreshLibrary();
         return target;
       } catch (e) {
         setError(String(e));
         return null;
       }
     },
-    [markSelfSaved, open],
+    [markSelfSaved, refreshLibrary],
   );
 
   const onSaveAs = useCallback(
