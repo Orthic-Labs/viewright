@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { RootContent } from "mdast";
 import type { Block } from "../detectors";
 import { renderNodes } from "../renderNodes";
+import { parseToTree } from "../parseMarkdown";
 import type { CalloutData } from "../detectors/callout";
 import type { FrontmatterData } from "../detectors/frontmatter";
 import type { StepperData } from "../detectors/stepper";
@@ -48,10 +50,16 @@ function Frontmatter({ data }: { data: FrontmatterData }) {
   );
 }
 function FrontmatterRow({ k, v }: { k: string; v: string }) {
+  // Render the value as inline Markdown so a link/emphasis a user adds in the title actually shows
+  // (e.g. [Tour](url) → a real link), instead of literal "[Tour](url)" text.
+  const rendered = useMemo(() => {
+    const first = parseToTree(v).children[0];
+    return first && first.type === "paragraph" ? renderNodes((first.children as RootContent[]) ?? []) : v;
+  }, [v]);
   return (
     <>
       <dt className="text-muted-2">{k}</dt>
-      <dd className="text-paper">{v}</dd>
+      <dd className="text-paper">{rendered}</dd>
     </>
   );
 }
