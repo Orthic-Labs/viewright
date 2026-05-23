@@ -1,0 +1,293 @@
+import { useEffect, useRef, useState, type ReactNode, type MouseEventHandler } from "react";
+import { createPortal } from "react-dom";
+
+// Native ReadRight toolbar/menu primitives — square, copper-on-theme, JetBrains Mono.
+// Zero eigenpal UI. Every interactive element uses onMouseDown + preventDefault so clicking
+// a control never steals the document selection before the command bridge formats it.
+
+const focusSafe =
+  (fn: () => void | Promise<void>): MouseEventHandler<HTMLElement> =>
+  (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void fn();
+  };
+
+/** Square icon/label button. Active = copper outline + tint. */
+export function TBtn({
+  label,
+  title,
+  onRun,
+  active,
+  disabled,
+  width = 28,
+  bold,
+  italic,
+  underline,
+  strike,
+}: {
+  label: ReactNode;
+  title: string;
+  onRun: () => void | Promise<void>;
+  active?: boolean;
+  disabled?: boolean;
+  width?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={title}
+      title={title}
+      disabled={disabled}
+      onMouseDown={disabled ? undefined : focusSafe(onRun)}
+      style={{ width }}
+      className={[
+        "grid h-7 flex-shrink-0 place-items-center border text-center text-[12px] leading-none transition-colors",
+        active ? "border-copper bg-copper/15 text-copper-hi" : "border-transparent text-muted hover:border-line hover:text-paper",
+        disabled ? "cursor-not-allowed opacity-35 hover:border-transparent hover:text-muted" : "",
+        bold ? "font-bold" : "",
+        italic ? "italic" : "",
+        underline ? "underline underline-offset-2" : "",
+        strike ? "line-through" : "",
+      ].join(" ")}
+    >
+      {label}
+    </button>
+  );
+}
+
+/** Vertical separator between toolbar groups. */
+export function Sep() {
+  return <span className="mx-1 h-5 w-px flex-shrink-0 bg-line" />;
+}
+
+/** Group wrapper. */
+export function Group({ children }: { children: ReactNode }) {
+  return <div className="flex items-center gap-0.5">{children}</div>;
+}
+
+/** Focus-safe dropdown: trigger shows current value; panel renders children.
+ *  Closes on outside mousedown, Esc, or when a child calls the provided close(). */
+export function Dropdown({
+  label,
+  title,
+  minWidth = 96,
+  panelWidth,
+  children,
+  disabled,
+  variant = "control",
+  accelerator,
+}: {
+  label: ReactNode;
+  title: string;
+  minWidth?: number;
+  panelWidth?: number;
+  children: (close: () => void) => ReactNode;
+  disabled?: boolean;
+  /** "control" = bordered toolbar control with caret; "menu" = borderless text menu (File/Format…). */
+  variant?: "control" | "menu";
+  /** Single letter — Alt+<letter> opens this menu (Word-style KeyTip). */
+  accelerator?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top: number; minW: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const openMenu = () => {
+    const r = triggerRef.current?.getBoundingClientRect();
+    if (r) setPos({ left: r.left, top: r.bottom + 2, minW: r.width });
+    setOpen(true);
+  };
+  const toggle = () => (open ? setOpen(false) : openMenu());
+
+  // Word-style menu accelerator: Alt+<letter> opens this menu (no Ctrl/Meta).
+  useEffect(() => {
+    if (!accelerator || disabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === accelerator.toLowerCase()) {
+        e.preventDefault();
+        openMenu();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [accelerator, disabled]);
+
+  useEffect(() => {
+    if (!open) return;
+    // The panel is portalled onto document.body (to escape the toolbar's overflow clipping), so the
+    // outside-click check must whitelist both the trigger and the portalled panel.
+    const onDown = (e: globalThis.MouseEvent) => {
+      const t = e.target as Node;
+      if (triggerRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      setOpen(false);
+    };
+    // Keyboard nav inside the open panel: arrows move, Enter/letter activate (items use
+    // onMouseDown for focus-safety, so we activate by dispatching a real mousedown).
+    const items = () => Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+    const activate = (el: HTMLElement) => el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return setOpen(false);
+      const list = items();
+      if (list.length === 0) return;
+      const i = list.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        list[i < 0 ? 0 : (i + 1) % list.length]?.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        list[i <= 0 ? list.length - 1 : i - 1]?.focus();
+      } else if (e.key === "Enter") {
+        const el = document.activeElement as HTMLElement | null;
+        if (el && panelRef.current?.contains(el)) {
+          e.preventDefault();
+          activate(el);
+        }
+      } else if (/^[a-z0-9]$/i.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        const m = list.find((b) => (b.textContent ?? "").trim().replace(/^✓\s*/, "").toLowerCase().startsWith(e.key.toLowerCase()));
+        if (m) {
+          e.preventDefault();
+          activate(m);
+        }
+      }
+    };
+    const onResize = () => setOpen(false);
+    document.addEventListener("mousedown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    const focusTimer = requestAnimationFrame(() => items()[0]?.focus());
+    return () => {
+      cancelAnimationFrame(focusTimer);
+      document.removeEventListener("mousedown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [open]);
+
+  const menu = variant === "menu";
+  return (
+    <div className="flex-shrink-0">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={title}
+        title={title}
+        disabled={disabled}
+        onMouseDown={disabled ? undefined : focusSafe(toggle)}
+        style={menu ? undefined : { minWidth }}
+        className={
+          menu
+            ? [
+                "px-2 py-0.5 transition-colors",
+                open ? "text-copper-hi" : "text-muted hover:text-paper",
+                disabled ? "cursor-not-allowed opacity-35" : "",
+              ].join(" ")
+            : [
+                "flex h-7 items-center justify-between gap-1.5 border px-2 text-[12px] leading-none transition-colors",
+                open ? "border-copper text-paper" : "border-line text-muted hover:text-paper",
+                disabled ? "cursor-not-allowed opacity-35" : "",
+              ].join(" ")
+        }
+      >
+        {menu ? (
+          label
+        ) : (
+          <>
+            <span className="truncate">{label}</span>
+            <span className="text-[9px] text-muted-2">▾</span>
+          </>
+        )}
+      </button>
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={panelRef}
+            style={{ position: "fixed", left: pos.left, top: pos.top, width: panelWidth ?? Math.max(minWidth, pos.minW) }}
+            className="z-[100] max-h-72 overflow-y-auto border border-line bg-panel-2 py-1 font-mono text-[11px] shadow-xl"
+          >
+            {children(() => setOpen(false))}
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
+/** A selectable row inside a Dropdown panel. `hint` shows the keyboard shortcut, right-aligned. */
+export function Item({
+  onRun,
+  active,
+  children,
+  style,
+  hint,
+}: {
+  onRun: () => void | Promise<void>;
+  active?: boolean;
+  children: ReactNode;
+  style?: React.CSSProperties;
+  hint?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onMouseDown={focusSafe(onRun)}
+      style={style}
+      className={[
+        "flex w-full items-center justify-between gap-4 px-3 py-1 text-left text-[12px] leading-tight transition-colors",
+        active ? "text-copper-hi" : "text-muted hover:bg-ink/40 hover:text-paper",
+      ].join(" ")}
+    >
+      <span className="flex items-center gap-2">
+        {active ? <span className="text-[10px]">✓</span> : <span className="w-[10px]" />}
+        <span>{children}</span>
+      </span>
+      {hint && <span className="text-[10px] text-muted-2">{hint}</span>}
+    </button>
+  );
+}
+
+/** Swatch grid for text color / highlight. Colors are RRGGBB (no #). */
+export function ColorGrid({
+  colors,
+  onPick,
+  onClear,
+  clearLabel = "Automatic",
+}: {
+  colors: { name: string; hex: string }[];
+  onPick: (hex: string) => void;
+  onClear?: () => void;
+  clearLabel?: string;
+}) {
+  return (
+    <div className="px-2 py-1.5">
+      <div className="grid grid-cols-8 gap-1">
+        {colors.map((c) => (
+          <button
+            key={c.hex}
+            type="button"
+            title={c.name}
+            aria-label={c.name}
+            onMouseDown={focusSafe(() => onPick(c.hex))}
+            className="h-4 w-4 border border-line transition-transform hover:scale-110"
+            style={{ backgroundColor: `#${c.hex}` }}
+          />
+        ))}
+      </div>
+      {onClear && (
+        <button
+          type="button"
+          onMouseDown={focusSafe(onClear)}
+          className="mt-1.5 w-full border-t border-line pt-1 text-left text-[11px] text-muted hover:text-paper"
+        >
+          {clearLabel}
+        </button>
+      )}
+    </div>
+  );
+}

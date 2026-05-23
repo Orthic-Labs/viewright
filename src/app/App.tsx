@@ -6,7 +6,9 @@ import { CommandPalette, type PaletteItem } from "./CommandPalette";
 import { useSettings } from "../settings/settings";
 import { THEMES } from "../settings/themes";
 import { DocumentRouter } from "../documents/DocumentRouter";
+import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { SettingsPanel } from "../settings/SettingsPanel";
+import { FindBar } from "./FindBar";
 import {
   baseName,
   displayTitle,
@@ -18,6 +20,7 @@ import {
   type DocFormat,
   type LoadedDocument,
   type ViewMode,
+  type SearchProvider,
 } from "../documents/types";
 import {
   openFileDialog,
@@ -81,8 +84,18 @@ export function App() {
   const hydrated = useRef(false); // becomes true once the launch restore has read the saved session
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
   const [docxDirty, setDocxDirty] = useState<Set<string>>(new Set());
+  const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
   const [confirmClose, setConfirmClose] = useState<string | null>(null);
   const [confirmQuit, setConfirmQuit] = useState(false);
+
+  const [searchProvider, setSearchProvider] = useState<SearchProvider | null>(null);
+  const [findBarOpen, setFindBarOpen] = useState(false);
+  const [replaceMode, setReplaceMode] = useState(false);
+
+  useEffect(() => {
+    setFindBarOpen(false);
+    setReplaceMode(false);
+  }, [activePath]);
 
   const markSelfSaved = useCallback((path: string) => {
     selfSaved.current.add(path);
@@ -433,6 +446,8 @@ export function App() {
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
   const view = active ? views[active.path] ?? "preview" : "preview";
+  // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows type).
+  const titleBarTitle = active ? (isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ReadRight";
   const activeText = active ? edits[active.path] ?? active.content : "";
   const activeEditable = !!active && EDITABLE.has(active.format);
   const activeDirty = active ? isDirty(active) : false;
@@ -486,14 +501,39 @@ export function App() {
         return;
       }
       if (!active) return;
+      if (k === "f") {
+        if (!searchProvider) return;
+        e.preventDefault();
+        setReplaceMode(false);
+        setFindBarOpen(true);
+        return;
+      }
+      if (k === "h") {
+        if (!searchProvider?.canReplace) return;
+        e.preventDefault();
+        setReplaceMode(true);
+        setFindBarOpen(true);
+        return;
+      }
+      if (k === "w") {
+        // Close the active document (with unsaved-guard) — never let WebView2 close the window.
+        e.preventDefault();
+        requestClose(active.path);
+        return;
+      }
       if (k === "p") {
-        // DOCX handles print inside its own File menu.
-        if (active.format === "docx") return;
+        // DOCX prints through the editor bridge; route it like save so Ctrl+P works everywhere.
+        if (active.format === "docx") {
+          e.preventDefault();
+          void docxMenu?.print();
+          return;
+        }
         e.preventDefault();
         onPrint(active);
       } else if (k === "s" && active.format === "docx") {
-        // Let the embedded DOCX editor handle its own save shortcut/menu.
-        return;
+        // Route DOCX save through the editor bridge (it no longer ships its own toolbar/keymap).
+        e.preventDefault();
+        void docxMenu?.save();
       } else if (k === "s" && e.shiftKey) {
         e.preventDefault();
         if (activeEditable) onSaveAs(active);
@@ -504,7 +544,7 @@ export function App() {
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [active, activeEditable, newDocument, onOpenDialog, onPrint, onSave, onSaveAs]);
+  }, [active, activeEditable, docxMenu, newDocument, onOpenDialog, onPrint, onSave, onSaveAs, requestClose, searchProvider]);
 
   return (
     <div className="flex h-full w-full bg-ink text-paper">
@@ -523,17 +563,29 @@ export function App() {
         titleFor={titleFor}
       />
       <main className="flex min-w-0 flex-1 flex-col">
-        <Toolbar doc={active} title={active ? titleFor(active) : "ReadRight"} view={view} onChangeView={onChangeView} />
+        <Toolbar doc={active} title={titleBarTitle} view={view} onChangeView={onChangeView} />
         {active && (
           <DocActionBar
             doc={active}
-            canSave={activeEditable}
-            canPrint={active.format !== "docx"}
             dirty={activeDirty}
+            view={view}
+            onOpen={onOpenDialog}
             onSave={() => onSave(active)}
             onSaveAs={() => onSaveAs(active)}
             onPrint={() => onPrint(active)}
             onClose={() => requestClose(active.path)}
+            onChangeView={onChangeView}
+            docxMenu={active.format === "docx" ? docxMenu : null}
+          />
+        )}
+        {active && findBarOpen && searchProvider && (
+          <FindBar
+            provider={searchProvider}
+            initialReplaceMode={replaceMode}
+            onClose={() => {
+              setFindBarOpen(false);
+              searchProvider?.close();
+            }}
           />
         )}
         <div className="min-h-0 flex-1 overflow-auto">
@@ -549,6 +601,8 @@ export function App() {
               onDocxSave={(buf) => onDocxSave(active.path, buf)}
               onDocxChange={() => onDocxChange(active.path)}
               registerDocxSave={(fn) => (docxSaver.current = fn)}
+              onDocxToolbar={setDocxMenu}
+              registerSearchProvider={setSearchProvider}
             />
           )}
         </div>

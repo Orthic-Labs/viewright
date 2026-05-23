@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { displayTitle, type LoadedDocument } from "../documents/types";
+import type { LoadedDocument } from "../documents/types";
 import type { FileEntry } from "../state/library";
 import { FileTypeIcon } from "../documents/FileTypeIcon";
 import { AppearanceMenu } from "../settings/AppearanceMenu";
@@ -114,7 +114,7 @@ export function Sidebar(props: Props) {
                   <span className="mr-2 shrink-0">
                     <FileTypeIcon format={r.format} size={18} />
                   </span>
-                  <span className="truncate">{displayTitle(r.displayName)}</span>
+                  <span className="truncate">{r.displayName}</span>
                 </PopItem>
               ))
             )}

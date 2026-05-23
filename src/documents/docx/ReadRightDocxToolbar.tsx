@@ -1,0 +1,187 @@
+import { useState } from "react";
+import type { DocxHostToolbarContext } from "@eigenpal/docx-editor-react";
+import { useDocxCommandBridge } from "./useDocxCommandBridge";
+
+// OOXML font size is in half-points (22 = 11pt). Inlined so we don't take a direct
+// dependency on @eigenpal/docx-editor-core (it's a transitive dep, not hoisted).
+const halfToPt = (hp: number) => hp / 2;
+const ptToHalf = (pt: number) => pt * 2;
+import { TBtn, Sep, Group, Dropdown, Item, ColorGrid } from "./ui";
+
+// Curated font set (Word-common). Applied via the format bridge; no eigenpal UI.
+const FONTS = [
+  "Calibri", "Cambria", "Arial", "Helvetica", "Times New Roman", "Georgia",
+  "Garamond", "Verdana", "Tahoma", "Trebuchet MS", "Courier New", "Consolas",
+];
+const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
+
+// RRGGBB (no #). Compact Word-like text palette + a highlight set.
+const TEXT_COLORS = [
+  { name: "Black", hex: "000000" }, { name: "Dk Gray", hex: "434343" }, { name: "Gray", hex: "666666" }, { name: "Lt Gray", hex: "999999" },
+  { name: "White", hex: "FFFFFF" }, { name: "Red", hex: "E5484D" }, { name: "Orange", hex: "E8833A" }, { name: "Yellow", hex: "E5A300" },
+  { name: "Green", hex: "2E9C68" }, { name: "Teal", hex: "1F9C9C" }, { name: "Blue", hex: "2F6FEB" }, { name: "Indigo", hex: "5B53D6" },
+  { name: "Purple", hex: "8B5CF6" }, { name: "Magenta", hex: "C2398A" }, { name: "Copper", hex: "C46A3D" }, { name: "Sienna", hex: "A5552B" },
+];
+const HIGHLIGHTS = [
+  { name: "Yellow", hex: "FFFF00" }, { name: "Green", hex: "00FF00" }, { name: "Cyan", hex: "00FFFF" }, { name: "Magenta", hex: "FF00FF" },
+  { name: "Blue", hex: "00B0F0" }, { name: "Red", hex: "FF0000" }, { name: "Gray", hex: "BFBFBF" }, { name: "Lime", hex: "C4F000" },
+];
+
+interface Props {
+  context: DocxHostToolbarContext;
+}
+
+export function ReadRightDocxToolbar({ context }: Props) {
+  const cmd = useDocxCommandBridge(context);
+  const f = context.selectionFormatting;
+  const disabled = context.disabled;
+
+  const align = f.alignment;
+  const list = f.listState?.type;
+  const sizePt = f.fontSize ? Math.round(halfToPt(f.fontSize)) : undefined;
+  const paragraphStyles = (context.documentStyles ?? []).filter((s) => s.type === "paragraph");
+  const currentStyle = paragraphStyles.find((s) => s.styleId === f.styleId);
+
+  return (
+    <div className="no-print flex min-h-11 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
+      {/* History (Save lives in the File menu) */}
+      <Group>
+        <TBtn label="↶" title="Undo (Ctrl+Z)" onRun={cmd.undo} disabled={!context.canUndo} />
+        <TBtn label="↷" title="Redo (Ctrl+Y)" onRun={cmd.redo} disabled={!context.canRedo} />
+      </Group>
+      <Sep />
+
+      {/* Paragraph style */}
+      <Dropdown label={currentStyle?.name ?? currentStyle?.styleId ?? "Normal"} title="Paragraph style" minWidth={108} panelWidth={180} disabled={disabled}>
+        {(close) =>
+          paragraphStyles.length === 0 ? (
+            <div className="px-3 py-1 text-[11px] text-muted-2">No styles</div>
+          ) : (
+            paragraphStyles.map((s) => (
+              <Item key={s.styleId} active={s.styleId === f.styleId} onRun={() => { cmd.fmt({ type: "applyStyle", value: s.styleId })(); close(); }}>
+                {s.name ?? s.styleId}
+              </Item>
+            ))
+          )
+        }
+      </Dropdown>
+      <Sep />
+
+      {/* Font family + size */}
+      <Dropdown label={f.fontFamily ?? "Font"} title="Font family" minWidth={104} panelWidth={150} disabled={disabled}>
+        {(close) =>
+          FONTS.map((name) => (
+            <Item key={name} active={f.fontFamily === name} onRun={() => { cmd.fmt({ type: "fontFamily", value: name })(); close(); }} style={{ fontFamily: name }}>
+              {name}
+            </Item>
+          ))
+        }
+      </Dropdown>
+      <Dropdown label={sizePt ? String(sizePt) : "Size"} title="Font size" minWidth={56} panelWidth={64} disabled={disabled}>
+        {(close) =>
+          SIZES.map((pt) => (
+            <Item key={pt} active={sizePt === pt} onRun={() => { cmd.fmt({ type: "fontSize", value: ptToHalf(pt) })(); close(); }}>
+              {pt}
+            </Item>
+          ))
+        }
+      </Dropdown>
+      <Sep />
+
+      {/* Character marks */}
+      <Group>
+        <TBtn label="B" title="Bold (Ctrl+B)" bold active={!!f.bold} onRun={cmd.fmt("bold")} disabled={disabled} />
+        <TBtn label="I" title="Italic (Ctrl+I)" italic active={!!f.italic} onRun={cmd.fmt("italic")} disabled={disabled} />
+        <TBtn label="U" title="Underline (Ctrl+U)" underline active={!!f.underline} onRun={cmd.fmt("underline")} disabled={disabled} />
+        <TBtn label="S" title="Strikethrough" strike active={!!f.strike} onRun={cmd.fmt("strikethrough")} disabled={disabled} />
+        <TBtn label="x²" title="Superscript" active={!!f.superscript} onRun={cmd.fmt("superscript")} disabled={disabled} />
+        <TBtn label="x₂" title="Subscript" active={!!f.subscript} onRun={cmd.fmt("subscript")} disabled={disabled} />
+      </Group>
+      <Sep />
+
+      {/* Colors */}
+      <Group>
+        <Dropdown label="A" title="Text color" minWidth={40} panelWidth={188} disabled={disabled}>
+          {(close) => <ColorGrid colors={TEXT_COLORS} onPick={(hex) => { cmd.fmt({ type: "textColor", value: { rgb: hex } })(); close(); }} onClear={() => { cmd.fmt("clearFormatting")(); close(); }} clearLabel="Clear formatting" />}
+        </Dropdown>
+        <Dropdown label="▥" title="Highlight" minWidth={40} panelWidth={188} disabled={disabled}>
+          {(close) => <ColorGrid colors={HIGHLIGHTS} onPick={(hex) => { cmd.fmt({ type: "highlightColor", value: hex })(); close(); }} onClear={() => { cmd.fmt({ type: "highlightColor", value: "none" })(); close(); }} clearLabel="No highlight" />}
+        </Dropdown>
+      </Group>
+      <Sep />
+
+      {/* Alignment */}
+      <Group>
+        <TBtn label="⤙" title="Align left" active={!align || align === "left"} onRun={cmd.fmt({ type: "alignment", value: "left" })} disabled={disabled} />
+        <TBtn label="≡" title="Align center" active={align === "center"} onRun={cmd.fmt({ type: "alignment", value: "center" })} disabled={disabled} />
+        <TBtn label="⤚" title="Align right" active={align === "right"} onRun={cmd.fmt({ type: "alignment", value: "right" })} disabled={disabled} />
+        <TBtn label="☰" title="Justify" active={align === "both"} onRun={cmd.fmt({ type: "alignment", value: "both" })} disabled={disabled} />
+      </Group>
+      <Sep />
+
+      {/* Lists + indent */}
+      <Group>
+        <TBtn label="•" title="Bulleted list" active={list === "bullet"} onRun={cmd.fmt("bulletList")} disabled={disabled} />
+        <TBtn label="1." title="Numbered list" width={28} active={list === "numbered"} onRun={cmd.fmt("numberedList")} disabled={disabled} />
+        <TBtn label="⇥" title="Increase indent" onRun={cmd.fmt("indent")} disabled={disabled} />
+        <TBtn label="⇤" title="Decrease indent" onRun={cmd.fmt("outdent")} disabled={disabled} />
+      </Group>
+      <Sep />
+
+      {/* Insert */}
+      <Group>
+        <Dropdown label="Table" title="Insert table" minWidth={56} panelWidth={196} disabled={disabled}>
+          {(close) => <TableGridPicker onPick={(r, c) => { cmd.insertTable(r, c)(); close(); }} />}
+        </Dropdown>
+        <TBtn label="Img" title="Insert image" width={36} onRun={cmd.insertImage} disabled={disabled} />
+        <TBtn label="Link" title="Insert link" width={40} onRun={cmd.fmt("insertLink")} disabled={disabled} />
+        <Dropdown label="More" title="Insert more" minWidth={56} panelWidth={160} disabled={disabled}>
+          {(close) => (
+            <>
+              <Item onRun={() => { cmd.insertPageBreak(); close(); }}>Page break</Item>
+              <Item onRun={() => { cmd.insertTOC(); close(); }}>Table of contents</Item>
+              <Item onRun={() => { cmd.pageSetup(); close(); }}>Page setup…</Item>
+            </>
+          )}
+        </Dropdown>
+      </Group>
+
+      {/* Zoom — flow inline so the bar wraps predictably instead of scrolling. (Print lives in File.) */}
+      <Sep />
+      <div className="flex flex-shrink-0 items-center gap-1">
+        <TBtn label="−" title="Zoom out" onRun={cmd.zoomOut} />
+        <button type="button" title="Reset zoom" onMouseDown={(e) => { e.preventDefault(); cmd.resetZoom(); }} className="w-12 text-center tabular-nums text-muted-2 hover:text-paper">
+          {Math.round(context.zoom * 100)}%
+        </button>
+        <TBtn label="+" title="Zoom in" onRun={cmd.zoomIn} />
+      </div>
+    </div>
+  );
+}
+
+/** Hover-to-size table grid (max 8×10), like Word's table inserter. */
+function TableGridPicker({ onPick }: { onPick: (rows: number, cols: number) => void }) {
+  const [hover, setHover] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
+  const COLS = 8;
+  const ROWS = 10;
+  return (
+    <div className="px-2 py-1.5">
+      <div className="mb-1 text-center text-[11px] text-muted">{hover.r > 0 ? `${hover.r} × ${hover.c}` : "Insert table"}</div>
+      <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }} onMouseLeave={() => setHover({ r: 0, c: 0 })}>
+        {Array.from({ length: ROWS * COLS }).map((_, i) => {
+          const r = Math.floor(i / COLS) + 1;
+          const c = (i % COLS) + 1;
+          const on = r <= hover.r && c <= hover.c;
+          return (
+            <div
+              key={i}
+              onMouseEnter={() => setHover({ r, c })}
+              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); onPick(r, c); }}
+              className={`h-3.5 w-3.5 border ${on ? "border-copper bg-copper/30" : "border-line"}`}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -1,64 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DocxEditor, type DocxEditorRef } from "@eigenpal/docx-editor-react";
+import { DocxEditor, type DocxEditorRef, type DocxHostToolbarContext } from "@eigenpal/docx-editor-react";
 import "@eigenpal/docx-editor-react/styles.css";
 import { resolveTheme, useSettings } from "../../settings/settings";
-import type { ThemeTokens } from "../../settings/themes";
-
-// The @eigenpal editor reads TWO variable sets: raw `--doc-*` colors AND shadcn-style vars consumed
-// as `hsl(var(--background))` for its toolbar/menus/chrome. The chrome ones need HSL TRIPLETS, not
-// hex — feeding hex left the bar falling back to the white `:root` default. We compute both from
-// the active app theme so the whole editor (bar included) follows light/dark.
-function hexToHslTriplet(hex: string): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return "0 0% 0%";
-  const n = parseInt(m[1], 16);
-  const r = ((n >> 16) & 255) / 255;
-  const g = ((n >> 8) & 255) / 255;
-  const b = (n & 255) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  let h = 0;
-  let s = 0;
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
-    else if (max === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
-    h /= 6;
-  }
-  return `${(h * 360).toFixed(1)} ${(s * 100).toFixed(1)}% ${(l * 100).toFixed(1)}%`;
-}
-
-// The editor scopes its vars on its own `.ep-root` element, which overrides a wrapper's vars for
-// its subtree — so we must re-declare `.ep-root`'s vars. Injected at runtime via a <style>, this
-// wins by source order over the bundled stylesheet and themes the toolbar/menus AND the page.
-function buildEpThemeCss(t: ThemeTokens, primary: string, mode: "light" | "dark"): string {
-  const H = hexToHslTriplet;
-  const decls = [
-    // shadcn chrome vars — HSL triplets, consumed as hsl(var(--x)) by the toolbar/menus/dialogs.
-    `--background:${H(t.panel)}`, `--foreground:${H(t.paper)}`,
-    `--card:${H(t.panel)}`, `--card-foreground:${H(t.paper)}`,
-    `--popover:${H(t.panel2)}`, `--popover-foreground:${H(t.paper)}`,
-    `--border:${H(t.line)}`, `--input:${H(t.line)}`,
-    `--muted:${H(t.panel2)}`, `--muted-foreground:${H(t.muted)}`,
-    `--secondary:${H(t.panel2)}`, `--secondary-foreground:${H(t.paper)}`,
-    `--accent:${H(t.panel2)}`, `--accent-foreground:${H(t.paper)}`,
-    `--primary:${H(primary)}`, `--primary-foreground:${H(mode === "dark" ? t.ink : t.paper)}`,
-    `--ring:${H(primary)}`,
-    // raw `--doc-*` colors — the document surface + inline editor bits.
-    `--doc-bg:${t.panel}`, `--doc-bg-subtle:${t.panel2}`, `--doc-bg-input:${t.ink}`,
-    `--doc-border:${t.line}`, `--doc-border-input:${t.line}`,
-    `--doc-text:${t.paper}`, `--doc-text-muted:${t.muted}`, `--doc-text-subtle:${t.muted2}`,
-    `--doc-primary:${primary}`, `--doc-primary-hover:${primary}`, `--doc-link:${primary}`,
-  ];
-  // The toolbar paints white via the Tailwind `.bg-white` utility (hardcoded rgb(255 255 255)),
-  // which a var override can't reach — so we redirect `.bg-white` inside the editor to the themed
-  // --background. Scoped to .rr-docx so it can't touch the app's own white surfaces (e.g. Mermaid).
-  // (Diagnosed by Gemini escalation 2026-05-22.)
-  return `:root,.ep-root{${decls.join(";")}}.rr-docx .bg-white{background-color:hsl(var(--background))!important}`;
-}
+import { buildEpThemeCss } from "./eptheme";
+import { ReadRightDocxToolbar } from "./ReadRightDocxToolbar";
+import type { DocxMenuApi } from "./menuApi";
 
 interface Props {
   /** Asset-protocol URL for the .docx; bytes are fetched from disk, not passed as base64. */
@@ -69,14 +15,39 @@ interface Props {
   onChange: () => void;
   /** Registers a programmatic save() so the close dialog's "Save" works for docx. */
   registerSave: (fn: (() => Promise<ArrayBuffer | null>) | null) => void;
+  /** Lifts the docx command surface up so the app's File/Format/Insert/Help menus can drive it. */
+  registerMenu?: (api: DocxMenuApi | null) => void;
 }
 
-/** Editable DOCX pane (round-trip via @eigenpal/docx-editor-react, Apache-2.0, client-side).
- *  The editor's File menu owns save/export/print; chrome follows the app theme. */
-export function DocxPane({ url, onSave, onChange, registerSave }: Props) {
+/** Editable DOCX pane (round-trip via Eigenpal's Apache-2.0 engine, client-side).
+ *  ReadRight owns the visible toolbar; Eigenpal owns the DOCX engine/canvas. */
+export function DocxPane({ url, onSave, onChange, registerSave, registerMenu }: Props) {
   const ref = useRef<DocxEditorRef>(null);
   const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
   const { settings } = useSettings();
+
+  // Latest bridge context, captured each time the editor renders its toolbar slot.
+  const ctxRef = useRef<DocxHostToolbarContext | null>(null);
+  // Stable menu API (created once) — lazily reads the live context at click time, so the
+  // app-level File/Format/Insert/Help menus never hold a stale handler or re-render the app.
+  const menuApi = useMemo<DocxMenuApi>(
+    () => ({
+      save: () => void ctxRef.current?.save(),
+      print: () => ctxRef.current?.print(),
+      open: () => ctxRef.current?.open(),
+      pageSetup: () => ctxRef.current?.pageSetup(),
+      format: (a) => ctxRef.current?.format(a),
+      insertTable: (r, c) => ctxRef.current?.insertTable(r, c),
+      insertImage: () => ctxRef.current?.insertImage(),
+      insertPageBreak: () => ctxRef.current?.insertPageBreak(),
+      insertTOC: () => ctxRef.current?.insertTOC(),
+    }),
+    [],
+  );
+  useEffect(() => {
+    registerMenu?.(menuApi);
+    return () => registerMenu?.(null);
+  }, [registerMenu, menuApi]);
   const epThemeCss = useMemo(() => {
     const theme = resolveTheme(settings);
     return buildEpThemeCss(theme.tokens, settings.customPrimary ?? theme.tokens.primary, theme.mode);
@@ -120,7 +91,16 @@ export function DocxPane({ url, onSave, onChange, registerSave }: Props) {
   return (
     <div className="rr-docx h-full w-full overflow-auto">
       <style>{epThemeCss}</style>
-      <DocxEditor ref={ref} documentBuffer={buffer} onSave={onSave} onChange={() => onChange()} />
+      <DocxEditor
+        ref={ref}
+        documentBuffer={buffer}
+        onSave={onSave}
+        onChange={() => onChange()}
+        renderToolbar={(context) => {
+          ctxRef.current = context;
+          return <ReadRightDocxToolbar context={context} />;
+        }}
+      />
     </div>
   );
 }

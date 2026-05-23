@@ -18,6 +18,7 @@
     "dompurify": "^3.4.5",
     "github-slugger": "^2.0.0",
     "katex": "^0.16.47",
+    "marked": "^18.0.4",
     "mermaid": "^11.15.0",
     "pdfjs-dist": "^4.7.76",
     "react": "^18",
@@ -29,13 +30,21 @@
     "remark-parse": "^11",
     "remark-smartypants": "^3.0.2",
     "shiki": "^4.1.0",
+    "turndown": "^7.2.4",
+    "turndown-plugin-gfm": "^1.0.2",
     "unified": "^11",
     "unist-util-visit": "^5"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "@eigenpal/docx-editor-react": "file:./vendor/docx-editor/packages/react",
+      "@eigenpal/docx-editor-core": "file:./vendor/docx-editor/packages/core",
+      "@eigenpal/docx-editor-i18n": "file:./vendor/docx-editor/packages/i18n",
+      "@eigenpal/docx-editor-agents": "file:./vendor/docx-editor/packages/agents"
+    }
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
@@ -45,6 +54,7 @@
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "@types/react-file-icon": "^1.0.5",
+    "@types/turndown": "^5.0.6",
     "@vitejs/plugin-react": "^4",
     "autoprefixer": "^10",
     "postcss": "^8",

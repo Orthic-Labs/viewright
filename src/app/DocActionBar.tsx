@@ -1,36 +1,167 @@
-import type { LoadedDocument } from "../documents/types";
+import { useSettings } from "../settings/settings";
+import type { LoadedDocument, ViewMode } from "../documents/types";
+import type { DocxMenuApi } from "../documents/docx/menuApi";
+import { Dropdown, Item } from "../documents/docx/ui";
+
+const EDITABLE_TEXT = new Set<LoadedDocument["format"]>(["txt", "md", "mdx", "html"]);
+const VIEW_SWITCH = new Set<LoadedDocument["format"]>(["md", "mdx", "html"]);
 
 interface Props {
   doc: LoadedDocument;
-  canSave: boolean; // text-editable formats (txt/md/mdx/html)
-  canPrint: boolean; // everything except docx (docx prints from its own File menu)
   dirty: boolean;
+  view: ViewMode;
+  onOpen: () => void;
   onSave: () => void;
   onSaveAs: () => void;
   onPrint: () => void;
   onClose: () => void;
+  onChangeView: (v: ViewMode) => void;
+  /** Present once a DOCX editor is mounted — drives docx's menus + save/print. */
+  docxMenu?: DocxMenuApi | null;
 }
 
-/** Per-document action bar — sits below the title bar. DOCX shows only Close
- *  (its embedded editor owns save/export/print). */
-export function DocActionBar({ doc, canSave, canPrint, dirty, onSave, onSaveAs, onPrint, onClose }: Props) {
+/** Per-document action bar (below the title bar). Consistent across formats: menus on the left,
+ *  save · print · close on the right. docx routes save/print through the editor bridge; text
+ *  formats through the app handlers; pdf is a read-only viewer (File + print/close only). */
+export function DocActionBar({ doc, dirty, view, onOpen, onSave, onSaveAs, onPrint, onClose, onChangeView, docxMenu }: Props) {
+  const isDocx = doc.format === "docx";
+  const editable = EDITABLE_TEXT.has(doc.format);
+  const showSave = editable || (isDocx && !!docxMenu);
+  const save = isDocx ? docxMenu?.save : onSave;
+  const print = isDocx && docxMenu ? docxMenu.print : onPrint;
+
   return (
-    <div className="no-print flex items-center justify-between border-b border-line px-4 py-1.5 font-mono text-[11px]">
-      <span className={dirty ? "text-copper-hi" : "text-muted-2"}>
-        {canSave ? (dirty ? "● unsaved" : "saved") : doc.format.toUpperCase()}
-      </span>
+    <div className="no-print relative flex items-center justify-between border-b border-line px-4 py-1.5 font-mono text-[11px]">
+      <div className="flex items-center">
+        {isDocx && docxMenu ? (
+          <DocxMenus api={docxMenu} />
+        ) : (
+          <TextMenus doc={doc} view={view} onOpen={onOpen} onSave={onSave} onSaveAs={onSaveAs} onPrint={onPrint} onChangeView={onChangeView} />
+        )}
+      </div>
+      {/* Unsaved status — centered under the (centered) document title. */}
+      {dirty && (
+        <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-copper-hi">unsaved</span>
+      )}
       <div className="flex items-center gap-3 text-muted">
-        {canSave && (
-          <Action onClick={onSave} accent={dirty}>
+        {showSave && (
+          <Action onClick={() => save?.()} accent={dirty}>
             save
           </Action>
         )}
-        {canSave && <Action onClick={onSaveAs}>save as</Action>}
-        {canPrint && <Action onClick={onPrint}>print</Action>}
+        <Action onClick={() => print()}>print</Action>
         <Action onClick={onClose} title="Close this document">
           close
         </Action>
       </div>
+    </div>
+  );
+}
+
+/** ReadRight's own DOCX menu bar (File/Format/Insert) — drives the lifted bridge API, no Eigenpal UI. */
+function DocxMenus({ api }: { api: DocxMenuApi }) {
+  const fmt = (a: Parameters<DocxMenuApi["format"]>[0]) => () => api.format(a);
+  return (
+    <div className="-ml-2 flex items-center text-[12px]">
+      <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={150} accelerator="f">
+        {(close) => (
+          <>
+            <Item hint="Ctrl+O" onRun={() => { api.open(); close(); }}>Open…</Item>
+            <Item hint="Ctrl+S" onRun={() => { api.save(); close(); }}>Save</Item>
+            <Item hint="Ctrl+P" onRun={() => { api.print(); close(); }}>Print</Item>
+            <Item onRun={() => { api.pageSetup(); close(); }}>Page setup…</Item>
+          </>
+        )}
+      </Dropdown>
+      <Dropdown variant="menu" label="Format" title="Format (Alt+O)" panelWidth={158} accelerator="o">
+        {(close) => (
+          <>
+            <Item hint="Ctrl+B" onRun={() => { fmt("bold")(); close(); }}>Bold</Item>
+            <Item hint="Ctrl+I" onRun={() => { fmt("italic")(); close(); }}>Italic</Item>
+            <Item hint="Ctrl+U" onRun={() => { fmt("underline")(); close(); }}>Underline</Item>
+            <Item onRun={() => { fmt("strikethrough")(); close(); }}>Strikethrough</Item>
+            <Item onRun={() => { fmt("superscript")(); close(); }}>Superscript</Item>
+            <Item onRun={() => { fmt("subscript")(); close(); }}>Subscript</Item>
+            <Item onRun={() => { fmt("clearFormatting")(); close(); }}>Clear formatting</Item>
+          </>
+        )}
+      </Dropdown>
+      <Dropdown variant="menu" label="Insert" title="Insert (Alt+N)" panelWidth={170} accelerator="n">
+        {(close) => (
+          <>
+            <Item onRun={() => { api.insertTable(3, 3); close(); }}>Table (3 × 3)</Item>
+            <Item onRun={() => { api.insertImage(); close(); }}>Image…</Item>
+            <Item onRun={() => { fmt("insertLink")(); close(); }}>Link…</Item>
+            <Item onRun={() => { api.insertPageBreak(); close(); }}>Page break</Item>
+            <Item onRun={() => { api.insertTOC(); close(); }}>Table of contents</Item>
+          </>
+        )}
+      </Dropdown>
+    </div>
+  );
+}
+
+/** Menu bar for text + pdf formats. File always; Edit for editable text; View for render-switchable. */
+function TextMenus({
+  doc,
+  view,
+  onOpen,
+  onSave,
+  onSaveAs,
+  onPrint,
+  onChangeView,
+}: {
+  doc: LoadedDocument;
+  view: ViewMode;
+  onOpen: () => void;
+  onSave: () => void;
+  onSaveAs: () => void;
+  onPrint: () => void;
+  onChangeView: (v: ViewMode) => void;
+}) {
+  const { settings, update } = useSettings();
+  const editable = EDITABLE_TEXT.has(doc.format);
+  const viewSwitch = VIEW_SWITCH.has(doc.format);
+  // execCommand acts on the focused editor (textarea / contentEditable); the menu items are
+  // focus-safe (onMouseDown), so the editor keeps focus + selection while the menu is used.
+  const exec = (cmd: string) => () => document.execCommand(cmd);
+  return (
+    <div className="-ml-2 flex items-center text-[12px]">
+      <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={150} accelerator="f">
+        {(close) => (
+          <>
+            <Item hint="Ctrl+O" onRun={() => { onOpen(); close(); }}>Open…</Item>
+            {editable && <Item hint="Ctrl+S" onRun={() => { onSave(); close(); }}>Save</Item>}
+            {editable && <Item hint="Ctrl+Shift+S" onRun={() => { onSaveAs(); close(); }}>Save As…</Item>}
+            <Item hint="Ctrl+P" onRun={() => { onPrint(); close(); }}>Print</Item>
+          </>
+        )}
+      </Dropdown>
+      {editable && (
+        <Dropdown variant="menu" label="Edit" title="Edit (Alt+E)" panelWidth={140} accelerator="e">
+          {(close) => (
+            <>
+              <Item hint="Ctrl+Z" onRun={() => { exec("undo")(); close(); }}>Undo</Item>
+              <Item hint="Ctrl+Y" onRun={() => { exec("redo")(); close(); }}>Redo</Item>
+              <Item hint="Ctrl+X" onRun={() => { exec("cut")(); close(); }}>Cut</Item>
+              <Item hint="Ctrl+C" onRun={() => { exec("copy")(); close(); }}>Copy</Item>
+              <Item hint="Ctrl+V" onRun={() => { exec("paste")(); close(); }}>Paste</Item>
+              <Item hint="Ctrl+A" onRun={() => { exec("selectAll")(); close(); }}>Select all</Item>
+            </>
+          )}
+        </Dropdown>
+      )}
+      {viewSwitch && (
+        <Dropdown variant="menu" label="View" title="View (Alt+V)" panelWidth={150} accelerator="v">
+          {(close) => (
+            <>
+              <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Preview</Item>
+              <Item active={view === "source"} onRun={() => { onChangeView("source"); close(); }}>Source</Item>
+              <Item active={settings.wordWrap} onRun={() => { update({ wordWrap: !settings.wordWrap }); close(); }}>Word wrap</Item>
+            </>
+          )}
+        </Dropdown>
+      )}
     </div>
   );
 }

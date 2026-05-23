@@ -1,0 +1,253 @@
+import { useEffect, useRef, useState } from "react";
+import { marked } from "marked";
+import TurndownService from "turndown";
+import { gfm } from "turndown-plugin-gfm";
+import { TBtn, Sep, Group, Dropdown, Item } from "../docx/ui";
+import { openExternal } from "../../state/bridge";
+import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlights, applyHighlights } from "../searchUtils";
+import type { SearchProvider } from "../types";
+import type { TextMatch } from "../searchUtils";
+
+// Inline WYSIWYG editor for .txt — formatting applies live in place (like new Notepad), no
+// preview switcher. The file round-trips through Markdown: load = md→HTML (marked), save = the
+// edited HTML→md (turndown), so the .txt stays portable plain-markdown on disk.
+marked.setOptions({ gfm: true, breaks: false });
+const td = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-", emDelimiter: "*" });
+td.use(gfm);
+
+const HEADINGS = [
+  { label: "Paragraph", tag: "<p>" },
+  { label: "Heading 1", tag: "<h1>" },
+  { label: "Heading 2", tag: "<h2>" },
+  { label: "Heading 3", tag: "<h3>" },
+  { label: "Heading 4", tag: "<h4>" },
+  { label: "Heading 5", tag: "<h5>" },
+  { label: "Heading 6", tag: "<h6>" },
+];
+
+const TABLE_HTML =
+  "<table><thead><tr><th>Column</th><th>Column</th></tr></thead><tbody><tr><td>Cell</td><td>Cell</td></tr></tbody></table><p><br></p>";
+
+interface Props {
+  text: string; // markdown on disk
+  onChange: (md: string) => void;
+  onSave: () => void;
+  registerSearchProvider: (provider: SearchProvider | null) => void;
+}
+
+export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  const lastMd = useRef<string>(" "); // sentinel so first load always renders
+  const debounce = useRef<number | null>(null);
+  const [matches, setMatches] = useState<TextMatch[]>([]);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [query, setQuery] = useState("");
+  const matchesRef = useRef<TextMatch[]>([]);
+  const activeIndexRef = useRef(-1);
+  const queryRef = useRef("");
+
+  useEffect(() => {
+    matchesRef.current = matches;
+  }, [matches]);
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
+
+  useEffect(() => {
+    const provider: SearchProvider = {
+      kind: "txt",
+      canReplace: true,
+      find: async (q: string) => {
+        if (!ref.current) return { count: 0 };
+        queryRef.current = q;
+        setQuery(q);
+        const nodes = getVisibleTextNodes(ref.current);
+        const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
+        const results = findLiteralMatches(fullText, q);
+        matchesRef.current = results;
+        activeIndexRef.current = results.length > 0 ? 0 : -1;
+        setMatches(results);
+        setActiveIndex(results.length > 0 ? 0 : -1);
+        return { count: results.length };
+      },
+      next: () =>
+        setActiveIndex((i) => {
+          const next = matchesRef.current.length ? (i + 1) % matchesRef.current.length : -1;
+          activeIndexRef.current = next;
+          return next;
+        }),
+      prev: () =>
+        setActiveIndex((i) => {
+          const next = matchesRef.current.length ? (i - 1 + matchesRef.current.length) % matchesRef.current.length : -1;
+          activeIndexRef.current = next;
+          return next;
+        }),
+      replace: (replacement: string) => {
+        const index = activeIndexRef.current;
+        if (index === -1 || !ref.current) return;
+        const match = matchesRef.current[index];
+        if (!match) return;
+        const nodes = getVisibleTextNodes(ref.current);
+        const start = mapOffsetToDOM(nodes, match.start);
+        const end = mapOffsetToDOM(nodes, match.end);
+        const range = document.createRange();
+        range.setStart(start.node, start.offset);
+        range.setEnd(end.node, end.offset);
+        range.deleteContents();
+        range.insertNode(document.createTextNode(replacement));
+        serialize();
+      },
+      replaceAll: (replacement: string) => {
+        if (!ref.current || matchesRef.current.length === 0) return;
+        const nodes = getVisibleTextNodes(ref.current);
+        const ranges = matchesRef.current.map((match) => {
+          const start = mapOffsetToDOM(nodes, match.start);
+          const end = mapOffsetToDOM(nodes, match.end);
+          const range = document.createRange();
+          range.setStart(start.node, start.offset);
+          range.setEnd(end.node, end.offset);
+          return range;
+        });
+        [...ranges].reverse().forEach((range) => {
+          range.deleteContents();
+          range.insertNode(document.createTextNode(replacement));
+        });
+        serialize();
+      },
+      close: () => {
+        matchesRef.current = [];
+        activeIndexRef.current = -1;
+        queryRef.current = "";
+        setMatches([]);
+        setActiveIndex(-1);
+      },
+    };
+    registerSearchProvider(provider);
+    return () => {
+      clearHighlights();
+      registerSearchProvider(null);
+    };
+  }, [registerSearchProvider]);
+
+  // Render md→HTML only on EXTERNAL changes (file open, undo from elsewhere) — never echo our own
+  // edits back into innerHTML, which would wipe the caret mid-typing.
+  useEffect(() => {
+    if (text === lastMd.current) return;
+    if (ref.current) {
+      ref.current.innerHTML = (marked.parse(text || "") as string) || "<p><br></p>";
+      lastMd.current = text;
+    }
+  }, [text]);
+  // Apply highlights for search matches
+  useEffect(() => {
+    if (!ref.current) return;
+    const nodes = getVisibleTextNodes(ref.current);
+    const ranges = matches.map((m) => {
+      const start = mapOffsetToDOM(nodes, m.start);
+      const end = mapOffsetToDOM(nodes, m.end);
+      const range = document.createRange();
+      range.setStart(start.node, start.offset);
+      range.setEnd(end.node, end.offset);
+      return range;
+    });
+    applyHighlights(ranges, activeIndex);
+    return () => clearHighlights();
+  }, [matches, activeIndex]);
+  const serialize = () => {
+    if (!ref.current) return;
+    const md = td.turndown(ref.current.innerHTML);
+    lastMd.current = md;
+    onChange(md);
+  };
+  const onInput = () => {
+    if (debounce.current) window.clearTimeout(debounce.current);
+    debounce.current = window.setTimeout(serialize, 200);
+  };
+
+  // execCommand is deprecated but the standard, reliable way to do inline rich-text in a
+  // contentEditable surface (Chromium/WebView2). Toolbar buttons keep focus via onMouseDown
+  // (the ui primitives preventDefault), so the command applies to the live selection.
+  const exec = (cmd: string, val?: string) => () => {
+    document.execCommand(cmd, false, val);
+    serialize();
+  };
+  const block = (tag: string) => exec("formatBlock", tag);
+  const insertLink = () => {
+    const url = window.prompt("Link URL", "https://");
+    if (url) {
+      document.execCommand("createLink", false, url);
+      serialize();
+    }
+  };
+  const clearFmt = () => {
+    document.execCommand("removeFormat");
+    document.execCommand("formatBlock", false, "<p>");
+    serialize();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      onSave();
+    }
+  };
+
+  // Plain click positions the caret (you're editing); Ctrl/Cmd+click opens the link in the browser.
+  const onClick = (e: React.MouseEvent) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const href = (e.target as HTMLElement).closest("a")?.getAttribute("href");
+    if (href) {
+      e.preventDefault();
+      void openExternal(href);
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="no-print flex min-h-11 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
+        <Dropdown label="Heading" title="Paragraph style" minWidth={92} panelWidth={130}>
+          {(close) =>
+            HEADINGS.map((h) => (
+              <Item key={h.tag} onRun={() => { block(h.tag)(); close(); }}>
+                {h.label}
+              </Item>
+            ))
+          }
+        </Dropdown>
+        <Sep />
+        <Group>
+          <TBtn label="B" title="Bold (Ctrl+B)" bold onRun={exec("bold")} />
+          <TBtn label="I" title="Italic (Ctrl+I)" italic onRun={exec("italic")} />
+          <TBtn label="S" title="Strikethrough" strike onRun={exec("strikeThrough")} />
+        </Group>
+        <Sep />
+        <Group>
+          <TBtn label="•" title="Bulleted list" onRun={exec("insertUnorderedList")} />
+          <TBtn label="1." title="Numbered list" onRun={exec("insertOrderedList")} />
+          <TBtn label="❝" title="Blockquote" onRun={block("<blockquote>")} />
+        </Group>
+        <Sep />
+        <Group>
+          <TBtn label="link" title="Link" width={40} onRun={insertLink} />
+          <TBtn label="▦" title="Table" onRun={exec("insertHTML", TABLE_HTML)} />
+          <TBtn label="―" title="Horizontal rule" onRun={exec("insertHorizontalRule")} />
+          <TBtn label="⌫fmt" title="Clear formatting" width={44} onRun={clearFmt} />
+        </Group>
+      </div>
+      <div
+        ref={ref}
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck={false}
+        onInput={onInput}
+        onKeyDown={onKeyDown}
+        onClick={onClick}
+        className="rr-wysiwyg reading mx-auto block h-full w-full max-w-5xl flex-1 overflow-auto px-12 py-8 outline-none"
+        style={{ fontFamily: "var(--doc-font)" }}
+      />
+    </div>
+  );
+}

@@ -89,3 +89,14 @@ export function isUnsupportedBinary(path: string): boolean {
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
   return BINARY_EXTS.has(ext);
 }
+
+export interface SearchProvider {
+  kind: "pdf" | "txt" | "source" | "markdown-preview" | "html-preview" | "docx";
+  canReplace: boolean;
+  find(query: string): Promise<{ count: number }>;
+  next(): void;
+  prev(): void;
+  replace?(replacement: string): void;
+  replaceAll?(replacement: string): void;
+  close(): void;
+}

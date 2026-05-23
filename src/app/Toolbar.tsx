@@ -26,12 +26,13 @@ async function windowAction(action: "minimize" | "toggleMaximize" | "close") {
 export function Toolbar({ doc, title, view, onChangeView }: Props) {
   const labels = doc ? switchLabels(doc.format) : null;
   return (
-    <header data-tauri-drag-region className="no-print flex h-9 items-stretch justify-between border-b border-line pl-4">
-      <div className="flex min-w-0 items-center truncate font-mono text-xs text-muted" data-tauri-drag-region>
+    <header data-tauri-drag-region className="no-print relative flex h-9 items-center justify-end border-b border-line">
+      {/* Centered document name (Word/macOS style). pointer-events-none keeps the whole bar draggable. */}
+      <span className="pointer-events-none absolute left-1/2 max-w-[55%] -translate-x-1/2 truncate font-mono text-xs text-muted">
         {doc ? title : "ReadRight"}
-      </div>
+      </span>
 
-      <div className="flex items-stretch">
+      <div className="relative z-10 flex items-stretch">
         {labels && (
           <div className="flex items-center pr-2">
             <div className="flex items-center rounded-md border border-line p-0.5 font-mono text-xs">

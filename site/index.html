@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ReadRight - Local-first document workstation</title>
+    <meta
+      name="description"
+      content="ReadRight is a fast, local-first desktop workspace for reading and editing Markdown, TXT, HTML, DOCX and PDF files."
+    />
+    <link rel="canonical" href="https://readright.app/" />
+    <meta property="og:title" content="ReadRight - Local-first document workstation" />
+    <meta
+      property="og:description"
+      content="Read Markdown, TXT, HTML, DOCX and PDF in one fast, private workspace."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://readright.app/" />
+    <meta name="theme-color" content="#f7f4ee" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "ReadRight",
+        "applicationCategory": "ProductivityApplication",
+        "operatingSystem": "Windows",
+        "description": "A local-first desktop workspace for reading and editing Markdown, TXT, HTML, DOCX and PDF documents.",
+        "url": "https://readright.app/",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container nav-shell">
+        <a class="brand" href="./" aria-label="ReadRight home">
+          <span class="brand-mark">R</span>
+          <span>ReadRight</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="formats/">Formats</a>
+          <a href="markdown-reader/">Markdown</a>
+          <a href="pdf-reader/">PDF</a>
+          <a href="docx-editor/">DOCX</a>
+          <a href="local-first/">Local-first</a>
+        </nav>
+        <a class="nav-cta" href="waitlist/">Join waitlist</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero hero-home">
+        <div class="container source-render-hero">
+          <div class="comparison-rail" aria-label="Read the rendered document instead of raw source">
+            <span>Read this</span>
+            <span class="comparison-arrow" aria-hidden="true">Instead of <b>→</b></span>
+            <span><strong>This</strong></span>
+          </div>
+
+          <article class="hero-render" aria-label="Rendered document preview">
+            <h1>ReadRight is your local-first document workstation</h1>
+            <p class="lede">
+              Read Markdown, TXT, HTML, DOCX and PDF in one fast, private workspace that remembers what
+              you were doing and stays out of the way.
+            </p>
+            <form
+              class="waitlist-form hero-form"
+              action="mailto:hello@readright.app?subject=Join%20the%20ReadRight%20waitlist"
+              method="post"
+              enctype="text/plain"
+              data-waitlist-form
+            >
+              <label for="hero-email">Join the Windows alpha waitlist</label>
+              <div class="form-row">
+                <input
+                  id="hero-email"
+                  name="email"
+                  type="email"
+                  inputmode="email"
+                  autocomplete="email"
+                  placeholder="you@example.com"
+                  required
+                />
+                <button type="submit">Join the waitlist</button>
+              </div>
+              <p data-waitlist-note>No account. Early builds and release notes only.</p>
+            </form>
+            <ul class="trust-list" aria-label="Product promises">
+              <li>No cloud account</li>
+              <li>No vault model</li>
+              <li>No plugin maze</li>
+            </ul>
+          </article>
+
+          <div class="source-switcher" data-source-format="markdown" aria-label="Source for the rendered document">
+            <div class="source-switcher-top">
+              <div>
+                <span class="switcher-label">Source file</span>
+                <strong data-source-title>readright.md</strong>
+              </div>
+              <div class="segmented" role="group" aria-label="Source format">
+                <button type="button" data-source-format-button="markdown" aria-pressed="true">Markdown</button>
+                <button type="button" data-source-format-button="html" aria-pressed="false">HTML</button>
+              </div>
+            </div>
+            <div class="source-stage">
+              <section class="source-pane is-active" data-source-pane="markdown" aria-label="Markdown source">
+                <pre><code># ReadRight is your local-first document workstation
+
+Read Markdown, TXT, HTML, DOCX and PDF in one fast, private workspace that remembers what you were doing and stays out of the way.
+
+- No cloud account
+- No vault model
+- No plugin maze</code></pre>
+              </section>
+              <section class="source-pane" data-source-pane="html" aria-label="HTML source">
+                <pre><code>&lt;article class="readright-hero"&gt;
+  &lt;h1&gt;ReadRight is your local-first document workstation&lt;/h1&gt;
+  &lt;p&gt;
+    Read Markdown, TXT, HTML, DOCX and PDF in one fast, private workspace that remembers what you were doing and stays out of the way.
+  &lt;/p&gt;
+  &lt;ul&gt;
+    &lt;li&gt;No cloud account&lt;/li&gt;
+    &lt;li&gt;No vault model&lt;/li&gt;
+    &lt;li&gt;No plugin maze&lt;/li&gt;
+  &lt;/ul&gt;
+&lt;/article&gt;</code></pre>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container section-head">
+          <p class="chapter-label">Chapter 01</p>
+          <h2>One calm surface for the files developers already open.</h2>
+          <p>
+            Not a notes database. Not an IDE. Not an office suite. A focused reader and editor for the
+            everyday files that interrupt real work.
+          </p>
+        </div>
+        <div class="container card-grid five">
+          <a class="format-card" href="markdown-reader/">
+            <code>.md / .mdx</code>
+            <h3>Markdown reader and editor</h3>
+            <p>README files, docs, changelogs, notes and technical writing with beautiful rendering.</p>
+          </a>
+          <a class="format-card" href="formats/#txt">
+            <code>.txt</code>
+            <h3>Plain text</h3>
+            <p>Fast editing and clean typography for notes, logs and scratch files.</p>
+          </a>
+          <a class="format-card" href="formats/#html">
+            <code>.html</code>
+            <h3>Local HTML</h3>
+            <p>Open saved HTML documents without turning reading into a browser session.</p>
+          </a>
+          <a class="format-card" href="docx-editor/">
+            <code>.docx</code>
+            <h3>DOCX editing</h3>
+            <p>Everyday Word documents inside the same local workspace.</p>
+          </a>
+          <a class="format-card" href="pdf-reader/">
+            <code>.pdf</code>
+            <h3>PDF reading</h3>
+            <p>PDFs are read-only, fast and part of the same pinned document flow.</p>
+          </a>
+        </div>
+      </section>
+
+      <section class="section split-section">
+        <div class="container split">
+          <div>
+            <p class="chapter-label">Chapter 02</p>
+            <h2>Not light and dark. Day reading and night reading.</h2>
+            <p>
+              ReadRight's identity is typography, whitespace and quiet ink. Themes change the lighting
+              conditions without turning the product into a developer console or dashboard.
+            </p>
+          </div>
+          <div class="theme-pair">
+            <article class="theme-card paper">
+              <span>Paper & Ink</span>
+              <h3>Warm paper for daylight reading.</h3>
+              <p>Off-white pages, black ink and a restrained blue accent that feels editorial.</p>
+            </article>
+            <article class="theme-card midnight">
+              <span>Midnight Library</span>
+              <h3>Night reading without gamer black.</h3>
+              <p>Soft contrast, warm text and quiet blue for long sessions after dark.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container section-head">
+          <p class="chapter-label">Chapter 03</p>
+          <h2>Built between the tools you already use.</h2>
+          <p>
+            ReadRight does not replace specialist apps by copying every feature. It replaces the daily
+            habit of opening five different readers for five ordinary local files.
+          </p>
+        </div>
+        <div class="container card-grid four">
+          <article class="plain-card">
+            <h3>Less than VS Code</h3>
+            <p>No terminal, extensions or project ceremony when you just want to read a document.</p>
+          </article>
+          <article class="plain-card">
+            <h3>Simpler than Obsidian</h3>
+            <p>No vault model, graph anxiety or plugin dependency. Open the file where it lives.</p>
+          </article>
+          <article class="plain-card">
+            <h3>Broader than Typora</h3>
+            <p>Markdown is the wedge, but the workspace extends to text, HTML, DOCX and PDF.</p>
+          </article>
+          <article class="plain-card">
+            <h3>Lighter than Word</h3>
+            <p>Document-centric rather than suite-centric, with editing where it makes sense.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section final-cta">
+        <div class="container cta-panel">
+          <div>
+            <p class="eyebrow">Windows alpha</p>
+            <h2>Stop opening five apps to read local files.</h2>
+            <p>
+              Join the waitlist for early Windows builds, release notes and the chance to shape the app
+              before it goes wide.
+            </p>
+          </div>
+          <form
+            class="waitlist-form"
+            action="mailto:hello@readright.app?subject=Join%20the%20ReadRight%20waitlist"
+            method="post"
+            enctype="text/plain"
+            data-waitlist-form
+          >
+            <label for="footer-email">Join the Windows alpha waitlist</label>
+            <div class="form-row stacked">
+              <input
+                id="footer-email"
+                name="email"
+                type="email"
+                inputmode="email"
+                autocomplete="email"
+                placeholder="you@example.com"
+                required
+              />
+              <button type="submit">Join the waitlist</button>
+            </div>
+            <p data-waitlist-note>We will only use this for ReadRight updates.</p>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <a class="brand" href="./" aria-label="ReadRight home">
+            <span class="brand-mark">R</span>
+            <span>ReadRight</span>
+          </a>
+          <p>Fast. Beautiful. Private.</p>
+        </div>
+        <nav aria-label="Footer">
+          <a href="formats/">Formats</a>
+          <a href="markdown-reader/">Markdown</a>
+          <a href="pdf-reader/">PDF</a>
+          <a href="docx-editor/">DOCX</a>
+          <a href="local-first/">Local-first</a>
+          <a href="waitlist/">Waitlist</a>
+        </nav>
+      </div>
+    </footer>
+    <script src="assets/site.js"></script>
+  </body>
+</html>

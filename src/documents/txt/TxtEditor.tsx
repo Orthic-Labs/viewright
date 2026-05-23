@@ -1,5 +1,8 @@
-import { useRef } from "react";
+import { useRef, useEffect, useState } from "react";
+import { escapeRegExp, findLiteralMatches, type TextMatch } from "../searchUtils";
+import type { SearchProvider } from "../types";
 import { useSettings } from "../../settings/settings";
+import { TBtn, Sep, Group, Dropdown, Item } from "../docx/ui";
 
 interface Props {
   text: string;
@@ -7,24 +10,142 @@ interface Props {
   onSave: () => void;
   /** Mono for source/code editing; reading font for plain txt. */
   mono?: boolean;
-  /** Show a markdown formatting toolbar (md/mdx source mode). */
+  /** Show the markdown formatting bar (txt + md/mdx source). Parity with new Notepad / md editors. */
   markdownToolbar?: boolean;
+  registerSearchProvider: (provider: SearchProvider | null) => void;
 }
 
-/** Generic editable text pane — plain txt and md/html source. Content owned by App. */
-export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false }: Props) {
+export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false, registerSearchProvider }: Props) {
   const { settings } = useSettings();
   const ref = useRef<HTMLTextAreaElement>(null);
   const wrap = settings.wordWrap;
 
+  const [matches, setMatches] = useState<TextMatch[]>([]);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [query, setQuery] = useState("");
+  const textRef = useRef(text);
+  const matchesRef = useRef<TextMatch[]>([]);
+  const activeIndexRef = useRef(-1);
+  const queryRef = useRef("");
+
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
+  useEffect(() => {
+    matchesRef.current = matches;
+  }, [matches]);
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
+
+  // SearchProvider for plain text editor
+  useEffect(() => {
+    const provider: SearchProvider = {
+      kind: "source",
+      canReplace: true,
+      find: async (q: string) => {
+        if (!ref.current) return { count: 0 };
+        queryRef.current = q;
+        setQuery(q);
+        const results = findLiteralMatches(textRef.current, q);
+        matchesRef.current = results;
+        activeIndexRef.current = results.length > 0 ? 0 : -1;
+        setMatches(results);
+        setActiveIndex(results.length > 0 ? 0 : -1);
+        return { count: results.length };
+      },
+      next: () =>
+        setActiveIndex((i) => {
+          const next = matchesRef.current.length ? (i + 1) % matchesRef.current.length : -1;
+          activeIndexRef.current = next;
+          return next;
+        }),
+      prev: () =>
+        setActiveIndex((i) => {
+          const next = matchesRef.current.length ? (i - 1 + matchesRef.current.length) % matchesRef.current.length : -1;
+          activeIndexRef.current = next;
+          return next;
+        }),
+      replace: (replacement: string) => {
+        const index = activeIndexRef.current;
+        if (index === -1) return;
+        const match = matchesRef.current[index];
+        if (!match) return;
+        const current = textRef.current;
+        const newText = current.slice(0, match.start) + replacement + current.slice(match.end);
+        textRef.current = newText;
+        onChange(newText);
+        matchesRef.current = [];
+        activeIndexRef.current = -1;
+        setMatches([]);
+        setActiveIndex(-1);
+      },
+      replaceAll: (replacement: string) => {
+        if (!queryRef.current) return;
+        const regex = new RegExp(escapeRegExp(queryRef.current), "gi");
+        const newText = textRef.current.replace(regex, replacement);
+        textRef.current = newText;
+        onChange(newText);
+        matchesRef.current = [];
+        activeIndexRef.current = -1;
+        setMatches([]);
+        setActiveIndex(-1);
+      },
+      close: () => {
+        matchesRef.current = [];
+        activeIndexRef.current = -1;
+        queryRef.current = "";
+        setMatches([]);
+        setActiveIndex(-1);
+        setQuery("");
+      },
+    };
+    registerSearchProvider(provider);
+    return () => {
+      registerSearchProvider(null);
+    };
+  }, [onChange, registerSearchProvider]);
+
+  // Textareas cannot expose internal text nodes for CSS Custom Highlight ranges, so source
+  // search selects the active match instead of mutating the text.
+  useEffect(() => {
+    if (!ref.current) return;
+    const match = activeIndex >= 0 ? matches[activeIndex] : null;
+    if (!match) return;
+    ref.current.focus();
+    ref.current.setSelectionRange(match.start, match.end);
+  }, [matches, activeIndex]);
+
+  const HEADINGS = [
+    { label: "Paragraph", level: 0 },
+    { label: "Heading 1", level: 1 },
+    { label: "Heading 2", level: 2 },
+    { label: "Heading 3", level: 3 },
+    { label: "Heading 4", level: 4 },
+    { label: "Heading 5", level: 5 },
+    { label: "Heading 6", level: 6 },
+  ];
+
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === "s") {
       e.preventDefault();
       onSave();
+    } else if (markdownToolbar && mod && e.key.toLowerCase() === "b") {
+      e.preventDefault();
+      wrapInline("**", "**");
+    } else if (markdownToolbar && mod && e.key.toLowerCase() === "i") {
+      e.preventDefault();
+      wrapInline("*", "*");
+    } else if (markdownToolbar && mod && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      wrapInline("[", "](url)");
     }
   };
 
-  // Apply a transform at the current selection, then restore the caret.
   const edit = (fn: (v: string, s: number, e: number) => { value: string; start: number; end: number }) => {
     const ta = ref.current;
     if (!ta) return;
@@ -38,43 +159,88 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
       }
     });
   };
+
   const wrapInline = (b: string, a: string) =>
-    edit((v, s, e) => ({ value: v.slice(0, s) + b + v.slice(s, e) + a + v.slice(e), start: s + b.length, end: e + b.length }));
+    edit((v, s, e) => {
+      const sel = v.slice(s, e);
+      const lead = (sel.match(/^\s*/) ?? [""])[0];
+      const trail = (sel.match(/\s*$/) ?? [""])[0];
+      const core = sel.slice(lead.length, sel.length - trail.length);
+      if (!core) {
+        return { value: v.slice(0, s) + b + a + v.slice(e), start: s + b.length, end: s + b.length };
+      }
+      const cs = s + lead.length + b.length;
+      return { value: v.slice(0, s) + lead + b + core + a + trail + v.slice(e), start: cs, end: cs + core.length };
+    });
+
   const linePrefix = (p: string) =>
     edit((v, s, e) => {
       const ls = v.lastIndexOf("\n", s - 1) + 1;
       return { value: v.slice(0, ls) + p + v.slice(ls), start: s + p.length, end: e + p.length };
     });
 
+  const setHeading = (level: number) =>
+    edit((v, s, e) => {
+      const ls = v.lastIndexOf("\n", s - 1) + 1;
+      const nl = v.indexOf("\n", s);
+      const le = nl === -1 ? v.length : nl;
+      const line = v.slice(ls, le);
+      const stripped = line.replace(/^#{1,6}\s+/, "");
+      const prefix = level === 0 ? "" : "#".repeat(level) + " ";
+      const newLine = prefix + stripped;
+      const delta = newLine.length - line.length;
+      return { value: v.slice(0, ls) + newLine + v.slice(le), start: s + delta, end: e + delta };
+    });
+
+  const insertBlock = (block: string, caretOffset = block.length) =>
+    edit((v, s) => {
+      const ls = v.lastIndexOf("\n", s - 1) + 1;
+      const atLineStart = s === ls;
+      const pre = atLineStart ? "" : "\n";
+      const text = pre + block;
+      return { value: v.slice(0, s) + text + v.slice(s), start: s + pre.length + caretOffset, end: s + pre.length + caretOffset };
+    });
+
+  const TABLE = "| Column | Column |\n| --- | --- |\n| Cell | Cell |\n";
+
   return (
     <div className="flex h-full flex-col">
       {markdownToolbar && (
-        <div className="no-print flex flex-wrap items-center gap-1 border-b border-line px-4 py-1.5 font-mono text-xs text-muted">
-          <Btn title="Bold" onClick={() => wrapInline("**", "**")}>
-            <b>B</b>
-          </Btn>
-          <Btn title="Italic" onClick={() => wrapInline("*", "*")}>
-            <i>I</i>
-          </Btn>
-          <Btn title="Inline code" onClick={() => wrapInline("`", "`")}>
-            {"</>"}
-          </Btn>
-          <Btn title="Link" onClick={() => wrapInline("[", "](url)")}>
-            link
-          </Btn>
-          <span className="mx-1 text-muted-2">|</span>
-          <Btn title="Heading 1" onClick={() => linePrefix("# ")}>
-            H1
-          </Btn>
-          <Btn title="Heading 2" onClick={() => linePrefix("## ")}>
-            H2
-          </Btn>
-          <Btn title="Bullet list" onClick={() => linePrefix("- ")}>
-            •
-          </Btn>
-          <Btn title="Quote" onClick={() => linePrefix("> ")}>
-            &gt;
-          </Btn>
+        <div className="no-print flex min-h-11 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
+          <Dropdown label="Heading" title="Paragraph style" minWidth={92} panelWidth={130}>
+            {(close) =>
+              HEADINGS.map((h) => (
+                <Item key={h.level} onRun={() => { setHeading(h.level); close(); }}>
+                  {h.label}
+                </Item>
+              ))
+            }
+          </Dropdown>
+          <Sep />
+          <Group>
+            <TBtn label="B" title="Bold (Ctrl+B)" bold onRun={() => wrapInline("**", "**")} />
+            <TBtn label="I" title="Italic (Ctrl+I)" italic onRun={() => wrapInline("*", "*")} />
+            <TBtn label="S" title="Strikethrough" strike onRun={() => wrapInline("~~", "~~")} />
+            <TBtn label="<" title="Inline code" width={32} onRun={() => wrapInline("`", "`")} />
+          </Group>
+          <Sep />
+          <Group>
+            <TBtn label="•" title="Bulleted list" onRun={() => linePrefix("- ")} />
+            <TBtn label="1." title="Numbered list" onRun={() => linePrefix("1. ")} />
+            <TBtn label="☑" title="Task list" onRun={() => linePrefix("- [ ] ")} />
+            <TBtn label="❝" title="Blockquote" onRun={() => linePrefix("> ")} />
+          </Group>
+          <Sep />
+          <Group>
+            <TBtn label="link" title="Link (Ctrl+K)" width={40} onRun={() => wrapInline("[", ")(url)")} />
+            <TBtn label="img" title="Image" width={36} onRun={() => wrapInline("![", ")(url)")} />
+          </Group>
+          <Sep />
+          <Group>
+            <TBtn label="▦" title="Table" onRun={() => insertBlock(TABLE, TABLE.length)} />
+            <TBtn label="―" title="Horizontal rule" onRun={() => insertBlock("---\n")} />
+            <TBtn label="{ }" title="Code block" width={32} onRun={() => insertBlock("```\n\n```\n", 4)} />
+          </Group>
         </div>
       )}
       <textarea
@@ -84,23 +250,9 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
         onKeyDown={onKeyDown}
         spellCheck={false}
         wrap={wrap ? "soft" : "off"}
-        className={`mx-auto block h-full w-full max-w-5xl flex-1 resize-none bg-transparent px-12 py-8 outline-none ${
-          mono ? "font-mono text-sm leading-relaxed text-paper/85" : "reading"
-        } ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}
+        className={`mx-auto block h-full w-full max-w-5xl flex-1 resize-none bg-transparent px-12 py-8 outline-none ${mono ? "font-mono text-sm leading-relaxed text-paper/85" : "reading"} ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}
         style={mono ? undefined : { fontFamily: "var(--doc-font)" }}
       />
     </div>
-  );
-}
-
-function Btn({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      title={title}
-      className="rounded px-2 py-0.5 hover:bg-ink/40 hover:text-copper-hi"
-    >
-      {children}
-    </button>
   );
 }

@@ -1,8 +1,10 @@
 node_modules/
-dist/
-target/
+/dist/
+/target/
 src-tauri/target/
 src-tauri/gen/
 *.log
 .DS_Store
 $pdf
+vendor/docx-editor/node_modules/
+vendor/docx-editor/**/node_modules/

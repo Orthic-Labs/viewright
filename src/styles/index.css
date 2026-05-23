@@ -118,3 +118,15 @@ body {
   html, body, #root { height: auto; background: #fff; }
   .reading { color: #111 !important; }
 }
+
+/* Custom Highlight API Search Highlights */
+::highlight(search-match) {
+  background-color: color-mix(in srgb, var(--copper) 40%, transparent);
+  color: inherit;
+}
+
+::highlight(search-match-active) {
+  background-color: var(--copper);
+  color: var(--paper);
+}
+

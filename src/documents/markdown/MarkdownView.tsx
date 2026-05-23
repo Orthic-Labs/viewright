@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+// MarkdownView with SearchProvider integration
+import { useMemo, useEffect, useRef, useState } from "react";
 import type { Heading } from "mdast";
 import { parseToTree } from "./parseMarkdown";
 import { buildBlocks } from "./detectors";
@@ -7,14 +8,18 @@ import { renderNodes } from "./renderNodes";
 import { collectFootnotes, FootnotesContext, slug } from "./footnotes";
 import { nodeText } from "./detectors/nodeText";
 import { Outline, type OutlineHeading } from "./Outline";
+import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlights, applyHighlights } from "../searchUtils";
+import type { SearchProvider } from "../types";
+import type { TextMatch } from "../searchUtils";
 
 interface Props {
   source: string;
   /** Dev mode surfaces which detector fired + its confidence. OFF for everyone by default. */
   devMode?: boolean;
+  registerSearchProvider: (provider: SearchProvider | null) => void;
 }
 
-export function MarkdownView({ source, devMode = false }: Props) {
+export function MarkdownView({ source, devMode = false, registerSearchProvider }: Props) {
   const { blocks, footnotes, headings } = useMemo(() => {
     const tree = parseToTree(source);
     const hs: OutlineHeading[] = tree.children
@@ -23,10 +28,93 @@ export function MarkdownView({ source, devMode = false }: Props) {
     return { blocks: buildBlocks(tree.children), footnotes: collectFootnotes(tree), headings: hs };
   }, [source]);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [matches, setMatches] = useState<TextMatch[]>([]);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [query, setQuery] = useState("");
+  const matchesRef = useRef<TextMatch[]>([]);
+  const activeIndexRef = useRef(-1);
+  const queryRef = useRef("");
+
+  useEffect(() => {
+    matchesRef.current = matches;
+  }, [matches]);
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
+
+  // Register search provider for the preview (read‑only)
+  useEffect(() => {
+    const provider: SearchProvider = {
+      kind: "markdown-preview",
+      canReplace: false,
+      find: async (q: string) => {
+        if (!rootRef.current) return { count: 0 };
+        queryRef.current = q;
+        setQuery(q);
+        const nodes = getVisibleTextNodes(rootRef.current);
+        const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
+        const results = findLiteralMatches(fullText, q);
+        matchesRef.current = results;
+        activeIndexRef.current = results.length > 0 ? 0 : -1;
+        setMatches(results);
+        setActiveIndex(results.length > 0 ? 0 : -1);
+        return { count: results.length };
+      },
+      next: () =>
+        setActiveIndex((i) => {
+          const next = matchesRef.current.length ? (i + 1) % matchesRef.current.length : -1;
+          activeIndexRef.current = next;
+          return next;
+        }),
+      prev: () =>
+        setActiveIndex((i) => {
+          const next = matchesRef.current.length ? (i - 1 + matchesRef.current.length) % matchesRef.current.length : -1;
+          activeIndexRef.current = next;
+          return next;
+        }),
+      replace: () => {}, // not supported
+      replaceAll: () => {}, // not supported
+      close: () => {
+        matchesRef.current = [];
+        activeIndexRef.current = -1;
+        queryRef.current = "";
+        setMatches([]);
+        setActiveIndex(-1);
+        setQuery("");
+        clearHighlights();
+      },
+    };
+    registerSearchProvider(provider);
+    return () => {
+      clearHighlights();
+      registerSearchProvider(null);
+    };
+  }, [registerSearchProvider]);
+
+  // Apply highlights whenever matches or activeIndex change
+  useEffect(() => {
+    if (!rootRef.current) return;
+    const nodes = getVisibleTextNodes(rootRef.current);
+    const ranges = matches.map((m) => {
+      const start = mapOffsetToDOM(nodes, m.start);
+      const end = mapOffsetToDOM(nodes, m.end);
+      const range = document.createRange();
+      range.setStart(start.node, start.offset);
+      range.setEnd(end.node, end.offset);
+      return range;
+    });
+    applyHighlights(ranges, activeIndex);
+    return () => clearHighlights();
+  }, [matches, activeIndex]);
+
   return (
     <FootnotesContext.Provider value={footnotes}>
       <Outline headings={headings} />
-      <article className="reading mx-auto max-w-5xl px-12 py-10">
+      <article ref={rootRef} className="reading mx-auto max-w-5xl px-12 py-10">
         {blocks.map((block, i) => {
           if (block.kind === "plain") return <div key={i}>{renderNodes(block.nodes)}</div>;
           return (
@@ -40,7 +128,6 @@ export function MarkdownView({ source, devMode = false }: Props) {
             </div>
           );
         })}
-
         {footnotes.size > 0 && (
           <section className="mt-10 border-t border-line pt-4 text-sm text-muted">
             <div className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Notes</div>
@@ -50,9 +137,7 @@ export function MarkdownView({ source, devMode = false }: Props) {
                 .map(([id, fn]) => (
                   <li key={id} id={`fn-${id}`} className="flex gap-2.5 leading-relaxed">
                     <span className="shrink-0 font-mono text-xs text-muted-2">{fn.num}.</span>
-                    {/* [&_p]:my-0 strips the paragraph margin so the text top-aligns with the number
-                        and the back-link sits tight after it, instead of floating on its own line. */}
-                    <div className="min-w-0 flex-1 [&_p]:my-0 [&_p]:inline">
+                    <div className="min-w-0 flex-1 [\&_p]:my-0 [\&_p]:inline">
                       {renderNodes(fn.children)}
                       <a href={`#fnref-${id}`} className="ml-1.5 text-copper-hi no-underline" aria-label="Back to reference">
                         ↩

@@ -1,0 +1,141 @@
+# ReadRight Site Handoff
+
+Static marketing site for ReadRight. This directory is the public web root.
+
+## Current Site
+
+- Root: `D:\Claude\readright\site`
+- Entry: `index.html`
+- Public pages:
+  - `/`
+  - `/formats/`
+  - `/markdown-reader/`
+  - `/pdf-reader/`
+  - `/docx-editor/`
+  - `/local-first/`
+  - `/waitlist/`
+- Assets:
+  - `assets/site.css`
+  - `assets/site.js`
+  - `assets/fonts/*`
+  - `assets/hero-reading-atmosphere.webp`
+  - `robots.txt`
+  - `sitemap.xml`
+
+This is a plain static HTML/CSS/JS site. No build step is required.
+
+## Important Before Deploy
+
+1. Do not expose the whole `D:\Claude\readright` repo. Only publish `site/`.
+2. Do not upload generated QA screenshots or scratch folders such as `_qa/` if present locally.
+3. Confirm the production domain. The HTML currently uses `https://readright.app/` in canonical URLs and sitemap.
+4. The waitlist form is currently `mailto:hello@readright.app`. That is acceptable for a placeholder, but use a real form endpoint before sending meaningful traffic.
+
+## Cloudflare Pages Setup
+
+Use Cloudflare Pages, not Workers, unless Adrian explicitly asks to mirror HeardRight's `wrangler.toml` Workers-static setup.
+
+Recommended Pages settings:
+
+```text
+Project name: readright
+Production branch: main
+Framework preset: None
+Build command: (empty)
+Build output directory: site
+Root directory: repo root
+Environment variables: none
+```
+
+If Cloudflare asks for a root directory instead, use:
+
+```text
+Root directory: site
+Build command: (empty)
+Build output directory: .
+```
+
+Do not configure this as a single-page app. This is a real multi-page static site with directory `index.html` files.
+
+## Direct Upload Option
+
+If not connecting GitHub yet, direct upload the folder:
+
+```powershell
+npx wrangler pages deploy D:\Claude\readright\site --project-name readright
+```
+
+Before direct upload, make sure `_qa/` is absent or excluded. Direct upload will send whatever is inside the folder.
+
+## Preflight Checks
+
+Run from `D:\Claude\readright`:
+
+```powershell
+rg "website|localhost|file://|D:\\Claude" site
+```
+
+Expected: no real hits, except normal text like `og:type` value `website`.
+
+Check the public page count:
+
+```powershell
+Get-ChildItem -Path site -Recurse -Filter index.html | Measure-Object
+```
+
+Expected: `7`.
+
+Check for accidental QA artifacts:
+
+```powershell
+Get-ChildItem -Path site -Force | Where-Object { $_.Name -like "_qa*" -or $_.Name -like ".chrome*" }
+```
+
+Expected: no output for production deploy.
+
+Manual browser checks before deploy:
+
+- `site/index.html`
+- `site/formats/index.html`
+- `site/markdown-reader/index.html`
+- `site/pdf-reader/index.html`
+- `site/docx-editor/index.html`
+- `site/local-first/index.html`
+- `site/waitlist/index.html`
+
+Check desktop and mobile widths. The hero comparison is the fragile part.
+
+## Post-Deploy Checks
+
+Open these URLs on the Cloudflare Pages preview and then on the custom domain:
+
+```text
+/
+/formats/
+/markdown-reader/
+/pdf-reader/
+/docx-editor/
+/local-first/
+/waitlist/
+/robots.txt
+/sitemap.xml
+```
+
+Confirm:
+
+- Navigation works across every page.
+- Fonts load from `/assets/fonts/`.
+- The hero image loads from `/assets/hero-reading-atmosphere.webp`.
+- The Markdown/HTML source switcher works.
+- Mobile hero uses the source switcher without horizontal overflow.
+- Canonical URLs match the final domain.
+- Waitlist CTA behavior is intentional.
+
+## Notes For Claude
+
+Adrian asked for this to be similar to HeardRight in spirit: a small static public site, with private product docs kept out of the deployed web root.
+
+Do not move app docs, product plans, screenshots, or internal notes into `site/`.
+
+If you need to change copy or design, edit the static files directly. There is no bundler and no framework here.
+
