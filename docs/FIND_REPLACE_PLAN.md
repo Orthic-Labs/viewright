@@ -1,7 +1,37 @@
-# Find / Replace — Implementation Plan (for review)
+# Find / Replace — Current State
 
-Goal: in-**document** Find (Ctrl+F) and Replace (Ctrl+H) for every format, replacing WebView2's
-built-in find-in-page (which searches the whole window — sidebar, chrome, everything).
+Status: **Phase 1 implemented and committed** in `79a75ac`.
+
+Goal: in-**document** Find (Ctrl+F) and Replace (Ctrl+H) for document surfaces, replacing WebView2's
+built-in find-in-page where ReadRight owns the text surface.
+
+## What is done
+
+- Shared `FindBar` exists at `src/app/FindBar.tsx`.
+- `App.tsx` opens the shared bar on Ctrl+F / Ctrl+H only when the active document registers a provider.
+- `DocumentRouter.tsx` lifts an active `SearchProvider` from the current document.
+- `MarkdownView.tsx` registers a read-only provider for rendered markdown preview.
+- `TxtEditor.tsx` registers a source/text provider for md/html source textareas.
+- `RrTextEditor.tsx` registers a provider for the rich TXT editor.
+- `searchUtils.ts` centralizes literal matching, DOM text-node mapping, and CSS Custom Highlight helpers.
+
+## Verification
+
+Last verified after takeover from Antigravity:
+
+- `tsc --noEmit` clean
+- `vitest` clean: 13/13
+- `vite build` clean, with chunk-size / browser-compat warnings only
+- `cargo check` clean, with two pre-existing Rust dead-code warnings
+
+## Important implementation notes
+
+- Search is **literal**, case-insensitive text search. Regex search is intentionally not supported.
+- Empty queries return zero matches and clear state safely.
+- Textareas cannot style arbitrary internal ranges. Source mode uses `setSelectionRange` for the active match instead of fake DOM highlights.
+- Rendered markdown and rich TXT use the CSS Custom Highlight API where the DOM exposes text nodes.
+- The provider lifecycle is intentionally stable; providers are not re-registered on every match update.
+- `App.tsx` no longer auto-closes the provider when the provider object changes, because that cleared active matches during search.
 
 ## Direct answers to the open questions
 
@@ -9,8 +39,8 @@ built-in find-in-page (which searches the whole window — sidebar, chrome, ever
   `query`→debounced `committedQuery`), per-page text extraction + match count, prev/next, and
   highlight of matches in pdf.js's rendered **text layer** (`highlightSpan` over `.textLayer span`),
   with `searchSeqRef` guarding stale overlapping searches on big docs. It's the reference.
-- **Same interface?** Yes — one shared find/replace **bar UI**, mirroring the PDF bar, used by every
-  format for visual + behavioral consistency (input · `n/total` · ↑/↓ · replace · close).
+- **Same interface?** Partially. Text/markdown/source now use the shared `FindBar`; PDF still has
+  its own internal bar. Unifying PDF onto the shared bar remains a follow-up.
 - **Same processing mechanism?** **No.** The search *engine* must differ per format because the
   content lives in different surfaces. Only the **bar UI is shared**; each format plugs in its own
   search provider. This is the key design point.
@@ -35,10 +65,11 @@ FindBar opens on Ctrl+F (intercepted) and drives whatever provider is active.
 
 | Format | Surface | Search mechanism | Highlight | Replace |
 |---|---|---|---|---|
-| **pdf** | pdf.js text layer | **Reuse existing** per-page text + `highlightSpan` | span wrap (existing) | n/a (read-only) |
-| **txt** | `contentEditable` (RrTextEditor) | **CSS Custom Highlight API** — build `Range`s over text nodes, register a `Highlight` (yellow) + a separate "current" highlight | no DOM mutation → won't corrupt the markdown | mutate the matched range + re-serialize (turndown) |
-| **md / html source** | `<textarea>` (TextEditor) | string match over `value` → match offsets | textareas **can't** style ranges → `setSelectionRange` + scroll the current match | `value.replace` at the offset |
-| **docx** | Eigenpal ProseMirror | **Expose Eigenpal's built-in find** via the bridge (it ships `useFindReplace`) | Eigenpal's own | Eigenpal's own |
+| **pdf** | pdf.js text layer | Existing per-page text + `highlightSpan` | span wrap (existing) | n/a (read-only) |
+| **txt** | `contentEditable` (RrTextEditor) | CSS Custom Highlight API over text-node `Range`s | no DOM mutation for highlights | mutate matched range + re-serialize via turndown |
+| **md / html source** | `<textarea>` (TextEditor) | string match over `value` → match offsets | active match selection only | literal replacement at offsets |
+| **markdown preview** | rendered DOM | CSS Custom Highlight API over visible text nodes | all matches + active match | n/a (read-only) |
+| **docx** | Eigenpal ProseMirror | Pending: expose Eigenpal's find bridge | Pending | Pending |
 
 So: PDF + docx reuse engines that already exist (pdf.js text layer; Eigenpal find). txt uses the
 modern CSS Custom Highlight API (clean, no DOM mutation — important so highlights never serialize
@@ -52,16 +83,15 @@ Escape closes the bar and clears highlights.
 
 ## Phasing
 
-1. **Shared `<FindBar>` + txt + md/html** (the common text case) + intercept Ctrl+F/H. Replace for text.
-2. **Migrate PDF** onto the shared bar (keep its text-layer engine; swap its bespoke bar for the shared one).
-3. **docx** via a new bridge method exposing Eigenpal's find/replace.
+1. **Shared `<FindBar>` + txt + md/html source + markdown preview** — done.
+2. **Runtime dogfood** the shared bar in the desktop app on real text, markdown source, markdown preview, and HTML source files.
+3. **Migrate PDF** onto the shared bar while keeping its existing pdf.js text-layer engine.
+4. **DOCX** via a new bridge method exposing Eigenpal's find/replace.
 
 ## Risks / checks
 
-- **CSS Custom Highlight API** — supported in WebView2/Chromium (the runtime here); verify the
-  version. Fallback for txt would be select+scroll like the textarea path.
-- **textarea** genuinely cannot highlight all matches — only the current is shown (selected). Accept
-  or render an overlay mirror (heavier). Recommend accept for v1.
+- **CSS Custom Highlight API** — supported in WebView2/Chromium; runtime dogfood still needed.
+- **textarea** genuinely cannot highlight all matches — only the current is shown (selected). This is accepted for v1.
 - **docx** find depends on Eigenpal exposing `useFindReplace` cleanly through the renderToolbar
   bridge — confirm the API before committing Phase 3.
 - **Intercept reliability** — Ctrl+F must be caught before WebView2; the editor's keydown +

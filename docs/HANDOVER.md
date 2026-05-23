@@ -7,6 +7,23 @@ path: D:\Claude\readright
 
 # ReadRight — Handover
 
+## Current checkpoint
+
+Last updated: 2026-05-23
+
+Current commit: `79a75ac Checkpoint ReadRight app, site, and DOCX vendor`
+
+The repo was clean immediately after this commit.
+
+Recent correction: the Antigravity find/replace task is **done for Phase 1** and committed. It added the shared `FindBar`, provider registration through `DocumentRouter`, markdown preview search, md/html source textarea find/replace, and rich TXT find/replace. PDF still uses its own internal find UI; DOCX find/replace is not implemented.
+
+Start with:
+
+- `state.md`
+- `CLAUDE.md`
+- `docs/FIND_REPLACE_PLAN.md`
+- `docs/READRIGHT_DEEP_DIVE_HANDOVER.md`
+
 > Cold-start brief for a fresh Claude session. Read this, then **verify everything against the current code** — the repo moved fast across two assistants (Claude + Codex) and line-level details below may have drifted. Treat `docs/readright-v1-finished.md` (as-built) + `docs/pdf-viewer-spec.md` + `docs/readright-architecture.html` as companions; this file is the orientation + the open task list.
 
 ## ⟶ YOUR TASKS THIS SESSION (from Adrian)

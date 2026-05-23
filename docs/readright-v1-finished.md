@@ -1,11 +1,11 @@
 ---
-title: ReadRight — V1 (As-Built)
-status: shipped (dev-verified)
-date: 2026-05-22
+title: ReadRight — Current As-Built
+status: checkpointed (dev-verified, not release-cleared)
+date: 2026-05-23
 stack: Tauri 2 · React 18 · TypeScript · Vite 5 · Rust
 ---
 
-# ReadRight — V1 (As-Built)
+# ReadRight — Current As-Built
 
 A local-first desktop document reader. Opens `.md`, `.mdx`, `.txt`, `.pdf`, `.html`, and `.docx`, with **semantic rendering for markdown** (the product), faithful display for everything else, an editable text layer, a pinned/open-documents sidebar, full theming, and a frameless premium UI. Standalone Tauri 2 app at `D:\Claude\readright\`. Fully offline — nothing leaves the device.
 
@@ -21,8 +21,8 @@ A local-first desktop document reader. Opens `.md`, `.mdx`, `.txt`, `.pdf`, `.ht
 | `md` / `mdx` | Preview ⇄ Source | Yes (source) | Semantic engine in preview; live preview reflects edits |
 | `txt` | Editor | Yes | Notepad replacement; reading font; drafts persist |
 | `html` | Rendered ⇄ Code | Yes (code) | Sandboxed iframe + DOMPurify; themed scrollbar |
-| `pdf` | Viewer | No | pdf.js viewer: virtualized pages, positioned text layer (select + Ctrl+F), zoom (fit-width/page), page nav, password PDFs, DPR-crisp, prints real PDF |
-| `docx` | Editor | Yes | `@eigenpal/docx-editor-react`; client-side round-trip save back to `.docx` |
+| `pdf` | Viewer | No | pdf.js viewer: virtualized pages, positioned text layer, zoom (fit-width/page), page nav, password PDFs, internal find, DPR-crisp, prints real PDF |
+| `docx` | Editor | Yes | Vendored Eigenpal editor packages; client-side round-trip save back to `.docx`; ReadRight toolbar/chrome work in progress |
 
 Binary files (`.doc`, `.xlsx`, images, zip, …) are rejected with a friendly message rather than erroring. Non-UTF-8 text is decoded lossily so odd-encoding files still open.
 
@@ -111,7 +111,24 @@ readright/
   docs/             this file + plan + architecture.html
 ```
 
-**Rust commands:** `read_document`, `write_document`, `write_document_base64`, `list_pinned`, `list_recent`, `toggle_pin`, `record_recent`, `save_view_state`, `watch_file`.
+**Rust layer:** document commands, path broker, asset protocol grants, persistence, watcher, lifecycle/file-association handling.
+
+## Find / Replace
+
+Phase 1 is implemented and committed in `79a75ac`.
+
+- Shared `FindBar` for provider-backed text surfaces.
+- Markdown preview search.
+- MD/HTML source textarea find/replace.
+- Rich TXT editor find/replace.
+- Literal case-insensitive search only.
+
+Pending:
+
+- Runtime dogfood.
+- PDF migration from its internal bar onto the shared bar.
+- DOCX find/replace bridge.
+- Advanced options such as match-case, whole-word, regex, and cross-document search.
 
 ---
 
@@ -130,15 +147,20 @@ Installer output: `src-tauri/target/release/bundle/nsis/ReadRight_0.1.0_x64-setu
 
 ## Verified
 
-`tsc --noEmit` clean · 9/9 detector tests · `vite build` clean (pdf.js worker + fonts bundled offline) · `cargo check` clean · release build + NSIS installer produced.
+Latest checkpoint verification:
+
+- `tsc --noEmit` clean
+- `vitest` clean: 13/13
+- `vite build` clean, with chunk-size / browser-compat warnings only
+- `cargo check` clean, with two pre-existing dead-code warnings
 
 ## Deferred to V1.1+
 
-PDF annotation + positioned text layer (real select/search) · OCR (tesseract → cleanup) · BYOK AI (summaries, "explain this", classifier) · MCP server (localhost, read-only) · shared-package extraction into a suite.
+PDF annotation · OCR · BYOK AI · MCP server · shared-package extraction into a suite · PDF thumbnails/outline/rotate/restore-last-page · DOCX search bridge · DOCX long-term vendor strategy.
 
 ## Known limitations
 
-- DOCX editing depends on `@eigenpal/docx-editor-react`; complex Word documents still need real-file dogfooding for round-trip fidelity.
-- PDF viewer (virtualized + text layer + zoom) is compile-verified but needs runtime dogfooding on large/real PDFs; in-app find/thumbnails/rotate/outline are increment 2 (see `pdf-viewer-spec.md`).
-- Backend file read/write isn't yet path-restricted (allowed-path broker is a pre-public-release task).
+- DOCX editing depends on vendored Eigenpal packages; complex Word documents still need real-file dogfooding for round-trip fidelity.
+- PDF viewer needs runtime dogfooding on large/real PDFs; thumbnails/rotate/outline/restore-last-page are still pending.
+- Path broker exists and should be re-audited before public release.
 - "Read Right" trademark overlaps an existing US literacy brand — clear before any public release.
