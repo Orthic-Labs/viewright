@@ -32,7 +32,7 @@ export function Toolbar({ doc, title, view, onChangeView }: Props) {
         {doc ? title : "ReadRight"}
       </span>
 
-      <div className="relative z-10 flex items-stretch">
+      <div className="relative z-10 flex h-full items-stretch">
         {labels && (
           <div className="flex items-center pr-2">
             <div className="flex items-center rounded-md border border-line p-0.5 font-mono text-xs">
@@ -62,7 +62,7 @@ export function Toolbar({ doc, title, view, onChangeView }: Props) {
 function WindowControls() {
   if (!inTauri()) return null;
   return (
-    <div className="flex items-stretch">
+    <div className="flex h-full items-stretch">
       <button className="tb-btn" aria-label="Minimize" onClick={() => windowAction("minimize")}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <rect x="1" y="4.5" width="8" height="1" fill="currentColor" />
