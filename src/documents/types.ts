@@ -2,6 +2,15 @@ export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx";
 
 export type ViewMode = "preview" | "source";
 
+/** Per-format restored view state. scroll = text/markdown/html outer-container scrollTop;
+ *  page/scale/fit = PDF position + zoom. Persisted as JSON in the DB per recent file. */
+export interface ViewMeta {
+  scroll?: number;
+  page?: number;
+  scale?: number;
+  fit?: "width" | "page" | null;
+}
+
 export interface LoadedDocument {
   path: string;
   displayName: string;
@@ -13,6 +22,8 @@ export interface LoadedDocument {
   assetUrl?: string;
   lastView?: ViewMode;
   lastScrollPos?: number;
+  /** Restored per-format view state (scroll / pdf page+zoom+fit). */
+  viewMeta?: ViewMeta;
   /** True when the file was not valid UTF-8 and was lossily decoded. Saving rewrites it as UTF-8. */
   lossy?: boolean;
 }

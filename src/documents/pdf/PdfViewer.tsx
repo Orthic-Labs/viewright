@@ -4,6 +4,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 // Vite resolves the worker to a bundled URL — no CDN, fully offline.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
+import type { ViewMeta } from "../types";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -43,8 +44,10 @@ function highlightSpan(span: HTMLElement, q: string) {
   span.replaceChildren(frag);
 }
 
-export function PdfViewer({ url }: { url?: string }) {
+export function PdfViewer({ url, initialView, onViewState }: { url?: string; initialView?: ViewMeta; onViewState?: (m: ViewMeta) => void }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const restoredRef = useRef(false); // applied initialView page once per document
+  const reportReadyRef = useRef(false); // gate reporting until after the initial restore
   const slotRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const renderedRef = useRef<Map<number, () => void>>(new Map()); // page → cleanup
   const visibleRef = useRef<Set<number>>(new Set());
@@ -87,6 +90,8 @@ export function PdfViewer({ url }: { url?: string }) {
     visibleRef.current.clear();
     pageTextRef.current.clear();
     pdfRef.current = null;
+    restoredRef.current = false;
+    reportReadyRef.current = false;
     setError(null);
     setNumPages(0);
     setBase(null);
@@ -122,7 +127,15 @@ export function PdfViewer({ url }: { url?: string }) {
         setNumPages(doc.numPages);
         const first = await doc.getPage(1);
         const v = first.getViewport({ scale: 1 });
-        if (!cancelled) setBase({ w: v.width, h: v.height });
+        if (!cancelled) {
+          setBase({ w: v.width, h: v.height });
+          // Restore zoom/fit from saved state (page restore happens once slots mount, below).
+          if (initialView?.fit) setFitMode(initialView.fit);
+          else if (initialView?.scale) {
+            setScale(initialView.scale);
+            setFitMode(null);
+          }
+        }
       })
       .catch((e) => {
         if (!cancelled && !passwordCancelled) setError(String(e?.message ?? e));
@@ -431,6 +444,41 @@ export function PdfViewer({ url }: { url?: string }) {
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [numPages]);
+
+  // Restore the saved page once the document is loaded and its slots exist (run once per doc).
+  useEffect(() => {
+    if (restoredRef.current || !base || numPages === 0) return;
+    restoredRef.current = true;
+    const page = initialView?.page;
+    if (!page || page <= 1) {
+      reportReadyRef.current = true;
+      return;
+    }
+    let raf = 0;
+    let tries = 0;
+    const target = Math.min(page, numPages);
+    const tick = () => {
+      const slot = slotRefs.current.get(target);
+      if (slot) {
+        slot.scrollIntoView({ block: "start" });
+        setCurrent(target);
+        reportReadyRef.current = true;
+        return;
+      }
+      if (tries++ < 30) raf = requestAnimationFrame(tick);
+      else reportReadyRef.current = true;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, numPages]);
+
+  // Report page/zoom/fit upward so the app can persist it (debounced there). Gated until the
+  // initial restore ran so we don't immediately overwrite the saved position with the default.
+  useEffect(() => {
+    if (!reportReadyRef.current || !onViewState) return;
+    onViewState({ page: current, scale, fit: fitMode });
+  }, [current, scale, fitMode, onViewState]);
 
   if (!url) {
     return <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Open via the desktop app.</div>;

@@ -1,4 +1,4 @@
-import { baseName, formatFromPath, type DocFormat, type LoadedDocument, type ViewMode } from "../documents/types";
+import { baseName, formatFromPath, type DocFormat, type LoadedDocument, type ViewMode, type ViewMeta } from "../documents/types";
 import { inTauri } from "./bridge";
 
 export interface FileEntry {
@@ -56,7 +56,7 @@ export async function recordRecent(doc: LoadedDocument): Promise<void> {
   });
 }
 
-export async function saveViewState(path: string, lastView: ViewMode, lastScrollPos: number): Promise<void> {
+export async function saveViewState(path: string, lastView: ViewMode, viewMeta?: ViewMeta): Promise<void> {
   if (!inTauri()) return;
-  await invoke("save_view_state", { path, lastView, lastScrollPos });
+  await invoke("save_view_state", { path, lastView, lastScrollPos: 0, viewMeta: viewMeta ? JSON.stringify(viewMeta) : null });
 }

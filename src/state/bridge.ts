@@ -1,4 +1,4 @@
-import { baseName, formatFromPath, type LoadedDocument } from "../documents/types";
+import { baseName, formatFromPath, type LoadedDocument, type ViewMeta } from "../documents/types";
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 function inTauri(): boolean {
@@ -23,6 +23,7 @@ interface RawDocument {
   content: string;
   last_view?: LoadedDocument["lastView"];
   last_scroll_pos?: number;
+  view_meta?: string;
   lossy?: boolean;
 }
 
@@ -39,6 +40,14 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
     const { convertFileSrc } = await import("@tauri-apps/api/core");
     assetUrl = `${convertFileSrc(raw.path)}?t=${Date.now()}`;
   }
+  let viewMeta: ViewMeta | undefined;
+  if (raw.view_meta) {
+    try {
+      viewMeta = JSON.parse(raw.view_meta) as ViewMeta;
+    } catch {
+      /* ignore malformed persisted state */
+    }
+  }
   return {
     path: raw.path,
     displayName: baseName(raw.path),
@@ -47,6 +56,7 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
     assetUrl,
     lastView: raw.last_view,
     lastScrollPos: raw.last_scroll_pos,
+    viewMeta,
     lossy: raw.lossy ?? false,
   };
 }

@@ -112,6 +112,7 @@ pub fn read_document(
     let st = db.view_state(&path).map_err(|e| e.to_string())?;
     doc.last_view = st.last_view;
     doc.last_scroll_pos = st.last_scroll_pos;
+    doc.view_meta = st.view_meta;
     Ok(doc)
 }
 
@@ -247,11 +248,12 @@ pub fn save_view_state(
     path: String,
     last_view: String,
     last_scroll_pos: i64,
+    view_meta: Option<String>,
     db: State<Db>,
     broker: State<PathBroker>,
 ) -> Result<(), String> {
     let path = broker.require_existing_file(&path)?;
-    db.save_view_state(&path, &last_view, last_scroll_pos)
+    db.save_view_state(&path, &last_view, last_scroll_pos, view_meta.as_deref())
         .map_err(|e| e.to_string())
 }
 

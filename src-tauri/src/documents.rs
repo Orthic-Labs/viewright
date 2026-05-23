@@ -13,6 +13,8 @@ pub struct RawDocument {
     pub content: String,
     pub last_view: Option<String>,
     pub last_scroll_pos: i64,
+    /// Per-format view metadata (JSON string) restored from the DB by read_document.
+    pub view_meta: Option<String>,
     /// True when the file was not valid UTF-8 and was lossily decoded on read. Saving will rewrite
     /// it as UTF-8, dropping the original encoding — the UI warns the user before that happens.
     pub lossy: bool,
@@ -73,6 +75,7 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             content: String::new(),
             last_view: None,
             last_scroll_pos: 0,
+            view_meta: None,
             lossy: false,
         })
     } else {
@@ -91,6 +94,7 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             content,
             last_view: None,
             last_scroll_pos: 0,
+            view_meta: None,
             lossy,
         })
     }

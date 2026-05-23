@@ -20,6 +20,7 @@ import {
   type DocFormat,
   type LoadedDocument,
   type ViewMode,
+  type ViewMeta,
   type SearchProvider,
 } from "../documents/types";
 import {
@@ -81,6 +82,22 @@ export function App() {
     editsRef.current = updater(editsRef.current);
     setEdits(editsRef.current);
   }, []);
+
+  // Per-format view state (text/markdown/html scroll, PDF page/zoom/fit), persisted per file so a
+  // reopen restores the visible location. contentScrollRef is the outer scroll container for the
+  // non-PDF viewers (PDF scrolls internally and reports page/zoom/fit through its own callback).
+  const contentScrollRef = useRef<HTMLDivElement>(null);
+  const viewMetaRef = useRef<Record<string, ViewMeta>>({});
+  const viewsRef = useRef<Record<string, ViewMode>>({});
+  const viewSaveTimer = useRef<number | null>(null);
+
+  const persistViewMeta = useCallback((path: string) => {
+    if (isUntitled(path)) return;
+    if (viewSaveTimer.current) window.clearTimeout(viewSaveTimer.current);
+    viewSaveTimer.current = window.setTimeout(() => {
+      void saveViewState(path, viewsRef.current[path] ?? "preview", viewMetaRef.current[path]);
+    }, 400);
+  }, []);
   const [pinnedPaths, setPinnedPaths] = useState<Set<string>>(() => new Set());
   const [recents, setRecents] = useState<FileEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -106,6 +123,20 @@ export function App() {
     setFindBarOpen(false);
     setReplaceMode(false);
   }, [activePath]);
+
+  // Restore the saved scroll position for the active non-PDF doc once its content is in the DOM.
+  // Best-effort for tall async-rendered content (e.g. Markdown); PDF restores page/zoom internally.
+  useEffect(() => {
+    const el = contentScrollRef.current;
+    if (!el || !activePath) return;
+    const doc = openDocs.find((d) => d.path === activePath);
+    if (!doc || doc.format === "pdf") return;
+    const target = viewMetaRef.current[activePath]?.scroll ?? 0;
+    const raf = requestAnimationFrame(() => {
+      el.scrollTop = target;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activePath, openDocs]);
 
   const markSelfSaved = useCallback((path: string) => {
     selfSaved.current.add(path);
@@ -155,6 +186,8 @@ export function App() {
         const loaded = await readDocument(path);
         setOpenDocs((prev) => (prev.some((d) => d.path === path) ? prev.map((d) => (d.path === path ? loaded : d)) : [...prev, loaded]));
         setViews((v) => ({ ...v, [path]: v[path] ?? loaded.lastView ?? "preview" }));
+        viewsRef.current[path] = viewsRef.current[path] ?? loaded.lastView ?? "preview";
+        viewMetaRef.current[path] = loaded.viewMeta ?? {};
         await activate(path);
         await recordRecent(loaded);
         const pinnedNow = await isPinnedPath(loaded.path);
@@ -257,9 +290,30 @@ export function App() {
     async (next: ViewMode) => {
       if (!activePath) return;
       setViews((v) => ({ ...v, [activePath]: next }));
-      if (!isUntitled(activePath)) await saveViewState(activePath, next, 0);
+      viewsRef.current[activePath] = next;
+      if (!isUntitled(activePath)) await saveViewState(activePath, next, viewMetaRef.current[activePath]);
     },
     [activePath],
+  );
+
+  // Capture the non-PDF scroll position for the active doc (PDF reports its own page/zoom/fit).
+  const onContentScroll = useCallback(() => {
+    const el = contentScrollRef.current;
+    if (!el || !activePath || isUntitled(activePath)) return;
+    const doc = openDocs.find((d) => d.path === activePath);
+    if (!doc || doc.format === "pdf") return;
+    viewMetaRef.current[activePath] = { ...(viewMetaRef.current[activePath] ?? {}), scroll: el.scrollTop };
+    persistViewMeta(activePath);
+  }, [activePath, openDocs, persistViewMeta]);
+
+  // Merge PDF view state (page/zoom/fit) reported by the viewer, and persist it.
+  const onPdfViewState = useCallback(
+    (m: ViewMeta) => {
+      if (!activePath) return;
+      viewMetaRef.current[activePath] = { ...(viewMetaRef.current[activePath] ?? {}), ...m };
+      persistViewMeta(activePath);
+    },
+    [activePath, persistViewMeta],
   );
 
   // --- TXT editing -------------------------------------------------------
@@ -622,7 +676,7 @@ export function App() {
             }}
           />
         )}
-        <div className="min-h-0 flex-1 overflow-auto">
+        <div ref={contentScrollRef} onScroll={onContentScroll} className="min-h-0 flex-1 overflow-auto">
           {error && <div className="m-4 rounded border border-copper/40 p-3 font-mono text-sm text-copper-hi">{error}</div>}
           {active?.lossy && (
             <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
@@ -642,6 +696,8 @@ export function App() {
               registerDocxSave={(fn) => (docxSaver.current = fn)}
               onDocxToolbar={setDocxMenu}
               registerSearchProvider={setSearchProvider}
+              pdfInitialView={active.viewMeta}
+              onPdfViewState={onPdfViewState}
             />
           )}
         </div>

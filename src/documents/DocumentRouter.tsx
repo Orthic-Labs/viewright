@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { TextEditor } from "./txt/TxtEditor";
-import type { LoadedDocument, ViewMode, SearchProvider } from "./types";
+import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
@@ -32,6 +32,9 @@ interface Props {
   /** Lift the DOCX command surface for the app's File/Format/Insert/Help menus. */
   onDocxToolbar: (api: DocxMenuApi | null) => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
+  /** Restored PDF view state (page/zoom/fit) and a callback to persist changes. */
+  pdfInitialView?: ViewMeta;
+  onPdfViewState?: (m: ViewMeta) => void;
 }
 
 export function DocumentRouter({
@@ -46,6 +49,8 @@ export function DocumentRouter({
   registerDocxSave,
   onDocxToolbar,
   registerSearchProvider,
+  pdfInitialView,
+  onPdfViewState,
 }: Props) {
   useEffect(() => {
     registerSearchProvider(null);
@@ -56,7 +61,7 @@ export function DocumentRouter({
     case "pdf":
       return (
         <Suspense fallback={<Loading />}>
-          <PdfViewer url={doc.assetUrl} />
+          <PdfViewer url={doc.assetUrl} initialView={pdfInitialView} onViewState={onPdfViewState} />
         </Suspense>
       );
     case "docx":
