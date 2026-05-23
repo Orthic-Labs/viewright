@@ -5,8 +5,10 @@
 export const ZOOM_MIN = 0.25;
 export const ZOOM_MAX = 5;
 
-export const MARK_BG = "rgba(196,106,61,.40)"; // copper @ 40%
-export const MARK_ACTIVE_BG = "#f0a060";
+// Both highlight backgrounds are translucent so the canvas-rendered glyph shows through — the
+// text layer is only an invisible selection overlay, so we never repaint its (transparent) text.
+export const MARK_BG = "rgba(196,106,61,.40)"; // copper @ 40% — non-active matches
+export const MARK_ACTIVE_BG = "rgba(240,160,96,.65)"; // brighter copper @ 65% — active match
 
 export const THUMB_W = 130; // CSS px width of a thumbnail canvas
 
@@ -31,11 +33,18 @@ export interface OutlineNode {
   items: OutlineNode[];
 }
 
-/** Wrap every case-insensitive occurrence of `q` inside a rendered text-layer span with <mark>. */
+/** Wrap every case-insensitive occurrence of `q` inside a rendered text-layer span with <mark>.
+ *  Reads the span's (clean) textContent each call, so re-running it with a new query is safe and
+ *  idempotent. When the span has no match, any stale <mark>s from a previous query are flattened
+ *  back to plain text. */
 export function highlightSpan(span: HTMLElement, q: string) {
   const text = span.textContent ?? "";
   const lower = text.toLowerCase();
-  if (!lower.includes(q)) return;
+  if (!lower.includes(q)) {
+    // No match for the current query — drop any leftover <mark>s from a previous one.
+    if (span.childElementCount > 0) span.replaceChildren(document.createTextNode(text));
+    return;
+  }
   const frag = document.createDocumentFragment();
   let pos = 0;
   let idx = lower.indexOf(q);

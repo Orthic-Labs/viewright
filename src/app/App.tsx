@@ -622,6 +622,20 @@ export function App() {
     },
   });
 
+  // The shared FindBar element (or null). Placed either at the content-region top (most formats)
+  // or inside the viewer's page area (PDF, via the DocumentRouter `findBar` prop).
+  const findBarEl =
+    active && findBarOpen && searchProvider ? (
+      <FindBar
+        provider={searchProvider}
+        initialReplaceMode={replaceMode}
+        onClose={() => {
+          setFindBarOpen(false);
+          searchProvider?.close();
+        }}
+      />
+    ) : null;
+
   return (
     <div className="flex h-full w-full bg-ink text-paper">
       <Sidebar
@@ -653,40 +667,37 @@ export function App() {
             docxMenu={active.format === "docx" ? docxMenu : null}
           />
         )}
-        {active && findBarOpen && searchProvider && (
-          <FindBar
-            provider={searchProvider}
-            initialReplaceMode={replaceMode}
-            onClose={() => {
-              setFindBarOpen(false);
-              searchProvider?.close();
-            }}
-          />
-        )}
-        <div ref={contentScrollRef} onScroll={onContentScroll} className="min-h-0 flex-1 overflow-auto">
-          {error && <div className="m-4 rounded border border-copper/40 p-3 font-mono text-sm text-copper-hi">{error}</div>}
-          {active?.lossy && (
-            <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
-              This file isn’t valid UTF-8 and was decoded with replacement characters. Saving will rewrite it as UTF-8 and drop the original encoding — keep a backup if the exact bytes matter.
-            </div>
-          )}
-          {!active && !error && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} />}
-          {active && (
-            <DocumentRouter
-              doc={active}
-              view={view}
-              text={activeText}
-              onChange={(text) => onTxtChange(active.path, active.content, text)}
-              onSave={() => onSave(active)}
-              onDocxSave={(buf) => onDocxSave(active.path, buf)}
-              onDocxChange={() => onDocxChange(active.path)}
-              registerDocxSave={(fn) => (docxSaver.current = fn)}
-              onDocxToolbar={setDocxMenu}
-              registerSearchProvider={setSearchProvider}
-              pdfInitialView={active.viewMeta}
-              onPdfViewState={onPdfViewState}
-            />
-          )}
+        {/* Content region. The shared FindBar floats top-right over the document area. Viewers with
+            their own top toolbar (PDF) place it inside their page area via the `findBar` prop so it
+            doesn't overlap that toolbar; other formats get it at the content-region top here. */}
+        <div className="relative min-h-0 flex-1">
+          {active && active.format !== "pdf" && findBarEl && <div className="absolute right-3 top-3 z-40">{findBarEl}</div>}
+          <div ref={contentScrollRef} onScroll={onContentScroll} className="absolute inset-0 overflow-auto">
+            {error && <div className="m-4 rounded border border-copper/40 p-3 font-mono text-sm text-copper-hi">{error}</div>}
+            {active?.lossy && (
+              <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
+                This file isn’t valid UTF-8 and was decoded with replacement characters. Saving will rewrite it as UTF-8 and drop the original encoding — keep a backup if the exact bytes matter.
+              </div>
+            )}
+            {!active && !error && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} />}
+            {active && (
+              <DocumentRouter
+                doc={active}
+                view={view}
+                text={activeText}
+                onChange={(text) => onTxtChange(active.path, active.content, text)}
+                onSave={() => onSave(active)}
+                onDocxSave={(buf) => onDocxSave(active.path, buf)}
+                onDocxChange={() => onDocxChange(active.path)}
+                registerDocxSave={(fn) => (docxSaver.current = fn)}
+                onDocxToolbar={setDocxMenu}
+                registerSearchProvider={setSearchProvider}
+                pdfInitialView={active.viewMeta}
+                onPdfViewState={onPdfViewState}
+                findBar={active.format === "pdf" ? findBarEl : null}
+              />
+            )}
+          </div>
         </div>
         {active && <StatusBar doc={active} text={activeText} />}
       </main>

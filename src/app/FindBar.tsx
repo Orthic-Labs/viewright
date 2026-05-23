@@ -42,7 +42,10 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
-  // Run find when query or provider changes
+  // Run find when query or provider changes. Non-empty queries are debounced so that searching a
+  // large document (and, for PDF, scrolling to the first match) happens once typing settles rather
+  // than on every keystroke — otherwise the page jumps to the active match on each letter. Clearing
+  // the query runs immediately so highlights vanish without lag.
   useEffect(() => {
     if (!provider) return;
 
@@ -64,10 +67,16 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
       }
     };
 
-    runFind();
-
+    if (!query) {
+      runFind();
+      return () => {
+        isCurrent = false;
+      };
+    }
+    const t = setTimeout(runFind, 180);
     return () => {
       isCurrent = false;
+      clearTimeout(t);
     };
   }, [query, provider]);
 
@@ -122,7 +131,7 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
   };
 
   return (
-    <div className="no-print border-b border-line bg-panel p-2 flex flex-col gap-2 shadow-md text-xs font-mono select-none">
+    <div className="no-print rounded-lg border border-line bg-panel p-2 flex flex-col gap-2 shadow-xl text-xs font-mono select-none">
       <div className="flex items-center gap-2">
         {provider?.canReplace && (
           <button

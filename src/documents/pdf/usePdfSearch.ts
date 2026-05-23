@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { SearchProvider } from "../types";
-import { MARK_ACTIVE_BG, MARK_BG, type Match } from "./pdfShared";
+import { MARK_ACTIVE_BG, MARK_BG, highlightSpan, type Match } from "./pdfShared";
 
 /**
  * PDF find, exposed as the app's shared `SearchProvider`. Owns the match model and the committed
@@ -16,12 +16,14 @@ export function usePdfSearch({
   url,
   pdfRef,
   slotRefs,
+  scrollRef,
   goToPage,
   registerSearchProvider,
 }: {
   url?: string;
   pdfRef: React.MutableRefObject<PDFDocumentProxy | null>;
   slotRefs: React.MutableRefObject<Map<number, HTMLDivElement>>;
+  scrollRef: React.RefObject<HTMLDivElement>;
   goToPage: (n: number) => void;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
 }) {
@@ -113,11 +115,14 @@ export function usePdfSearch({
     () => ({ kind: "pdf", canReplace: false, find: providerFind, next: providerNext, prev: providerPrev, close: providerClose }),
     [providerFind, providerNext, providerPrev, providerClose],
   );
+  // Re-register on `url` change too: switching documents fires DocumentRouter's cleanup (which
+  // nulls the provider), so we must re-assert ours for the new document. Effect setups run
+  // child-first, so this re-register lands after the parent's cleanup.
   useEffect(() => {
     if (!registerSearchProvider) return;
     registerSearchProvider(searchProvider);
     return () => registerSearchProvider(null);
-  }, [registerSearchProvider, searchProvider]);
+  }, [registerSearchProvider, searchProvider, url]);
 
   // Reset all search state when the document changes.
   useEffect(() => {
@@ -129,31 +134,57 @@ export function usePdfSearch({
     setActiveIdx(0);
   }, [url]);
 
-  // Scroll the active match into view + emphasize it, once its page has rendered + highlighted.
+  // Re-apply highlights to all *currently-rendered* text layers whenever the query changes — in
+  // place, without tearing pages down (that teardown was the typing jitter). Pages that scroll in
+  // afterward are highlighted by renderPage via queryRef. Empty query flattens stale marks away.
+  useEffect(() => {
+    const q = committedQuery;
+    slotRefs.current.forEach((slot) => {
+      const layer = slot.querySelector<HTMLElement>(".textLayer");
+      if (!layer) return;
+      layer.querySelectorAll<HTMLElement>("span").forEach((span) => {
+        if (q) highlightSpan(span, q);
+        else if (span.childElementCount > 0) span.replaceChildren(document.createTextNode(span.textContent ?? ""));
+      });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [committedQuery]);
+
+  // Emphasize the active match and bring it into view. Only scrolls when the match isn't already
+  // visible — so typing letter-by-letter (each keystroke re-runs this) doesn't keep yanking the
+  // page around once the first match is on screen. `goToPage` is used only as a fallback when the
+  // match's page hasn't rendered yet (so its <mark> doesn't exist to scroll to).
   useEffect(() => {
     if (matches.length === 0) return;
     const m = matches[activeIdx];
     if (!m) return;
-    goToPage(m.page);
     let raf = 0;
     let tries = 0;
+    let navigated = false;
     const tick = () => {
       const slot = slotRefs.current.get(m.page);
       const marks = slot?.querySelectorAll<HTMLElement>("mark");
       if (marks && marks.length > m.occ) {
         if (activeMarkRef.current && activeMarkRef.current !== marks[m.occ]) {
           activeMarkRef.current.style.background = MARK_BG;
-          activeMarkRef.current.style.color = "inherit";
         }
         const el = marks[m.occ];
         el.style.background = MARK_ACTIVE_BG;
-        el.style.color = "#111";
-        el.scrollIntoView({ block: "center" });
         activeMarkRef.current = el;
+        // Scroll only if the mark sits outside the visible scroll area.
+        const root = scrollRef.current;
+        if (root) {
+          const er = el.getBoundingClientRect();
+          const cr = root.getBoundingClientRect();
+          if (er.top < cr.top || er.bottom > cr.bottom) el.scrollIntoView({ block: "center" });
+        }
         return;
       }
-      // else: goToPage(m.page) above already navigated to the page (guaranteed fallback); we just
-      // couldn't pinpoint the exact occurrence within ~1s of frames.
+      // Mark not found yet — nudge to the page once, then keep waiting for it to render.
+      if (!navigated) {
+        goToPage(m.page);
+        navigated = true;
+      }
       if (tries++ < 60) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

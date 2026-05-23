@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 // Vite resolves the worker to a bundled URL — no CDN, fully offline.
@@ -19,11 +19,14 @@ export function PdfViewer({
   initialView,
   onViewState,
   registerSearchProvider,
+  findBar,
 }: {
   url?: string;
   initialView?: ViewMeta;
   onViewState?: (m: ViewMeta) => void;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
+  /** Shared FindBar element (or null), rendered floating top-right of the page area. */
+  findBar?: ReactNode;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const restoredRef = useRef(false); // applied initialView page once per document
@@ -59,7 +62,7 @@ export function PdfViewer({
 
   // Find lives in its own hook (owns the match model + committed query). It returns the committed
   // query (highlight re-render dependency) and a ref the per-page render reads to apply <mark>s.
-  const { committedQuery, queryRef } = usePdfSearch({ url, pdfRef, slotRefs, goToPage, registerSearchProvider });
+  const { queryRef } = usePdfSearch({ url, pdfRef, slotRefs, scrollRef, goToPage, registerSearchProvider });
 
   // --- Load document (+ password) -------------------------------------------------
   useEffect(() => {
@@ -247,7 +250,9 @@ export function PdfViewer({
   );
 
   // --- Virtualization: render pages near the viewport, drop the rest --------------
-  // Re-runs on committedQuery so highlights apply/clear on already-visible pages.
+  // NB: committedQuery is intentionally NOT a dependency. Tearing down + re-rasterizing every
+  // rendered page on each query change caused a visible page jitter while typing in find. Highlights
+  // are now applied in place by usePdfSearch (and by renderPage for pages that scroll in fresh).
   useEffect(() => {
     const root = scrollRef.current;
     if (!root || !base) return;
@@ -270,7 +275,8 @@ export function PdfViewer({
     );
     slotRefs.current.forEach((el) => obs.observe(el));
     return () => obs.disconnect();
-  }, [base, scale, numPages, renderPage, committedQuery]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base, scale, numPages, renderPage]);
 
   const updateCurrentPage = useCallback(() => {
     const root = scrollRef.current;
@@ -420,8 +426,10 @@ export function PdfViewer({
         onRotate={rotate}
       />
 
-      {/* Body: optional side panel + page scroll area */}
-      <div className="flex min-h-0 flex-1">
+      {/* Body: optional side panel + page scroll area. Relative so the FindBar floats top-right of
+          the page area (below this viewer's own toolbar), not over it. */}
+      <div className="relative flex min-h-0 flex-1">
+        {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
         {panel && (
           <aside className={`no-print shrink-0 overflow-hidden border-r border-line bg-panel ${panel === "outline" ? "w-64" : "w-44"}`}>
             {panel === "outline" && outline && outline.length > 0 && (

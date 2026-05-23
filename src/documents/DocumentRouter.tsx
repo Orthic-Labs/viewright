@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { TextEditor } from "./txt/TxtEditor";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
@@ -35,6 +35,8 @@ interface Props {
   /** Restored PDF view state (page/zoom/fit) and a callback to persist changes. */
   pdfInitialView?: ViewMeta;
   onPdfViewState?: (m: ViewMeta) => void;
+  /** Shared FindBar element, placed by the PDF viewer inside its page area (below its toolbar). */
+  findBar?: ReactNode;
 }
 
 export function DocumentRouter({
@@ -51,9 +53,14 @@ export function DocumentRouter({
   registerSearchProvider,
   pdfInitialView,
   onPdfViewState,
+  findBar,
 }: Props) {
+  // Clear the active search provider when leaving a doc/view. Cleanup-only on purpose: a
+  // *synchronous* null here races the child viewer's own registration — when the viewer's lazy
+  // chunk is already cached it mounts synchronously and its register effect runs before this
+  // parent effect, so a synchronous null would clobber the just-registered provider. The cleanup
+  // runs before the next child registers, so stale providers are still cleared on switch.
   useEffect(() => {
-    registerSearchProvider(null);
     return () => registerSearchProvider(null);
   }, [doc.path, view, registerSearchProvider]);
 
@@ -61,7 +68,7 @@ export function DocumentRouter({
     case "pdf":
       return (
         <Suspense fallback={<Loading />}>
-          <PdfViewer url={doc.assetUrl} initialView={pdfInitialView} onViewState={onPdfViewState} registerSearchProvider={registerSearchProvider} />
+          <PdfViewer url={doc.assetUrl} initialView={pdfInitialView} onViewState={onPdfViewState} registerSearchProvider={registerSearchProvider} findBar={findBar} />
         </Suspense>
       );
     case "docx":
