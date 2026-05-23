@@ -73,8 +73,34 @@ Also confirm per RC:
 
 ---
 
-## RC: 2026-05-23 — P0 fixes (post-audit)
+## RC: 2026-05-23 — post-audit fixes (live dogfood, `pnpm tauri dev`)
 
-> ⬜ NOT YET RUN. The corpus + runs require dogfooding in the running app with real files.
-> Code-level P0 correctness/security fixes are in; this matrix is the runtime gate that still
-> must be executed before private-alpha expansion.
+Verified interactively with Adrian in the running desktop app. Fixtures in `dogfood-fixtures/`.
+
+| Area | Result | Notes |
+|---|:--:|---|
+| Rich TXT HTML injection (inject.txt) | ✅ | script/img-onerror/style/iframe stripped; link + bold render; no alert, no layout break |
+| Rich TXT save flush (type → immediate Ctrl+S / close) | ✅ | last keystrokes preserved |
+| Rich TXT caret visibility | ✅ | fixed (was invisible) — copper caret on `.rr-wysiwyg` |
+| Markdown toolbar link/image | ✅ | inserts `[text](url)` with `url` pre-selected (was `)(url)`) |
+| Ctrl+Z undo / redo (MD source) | ✅ | fixed — typing AND toolbar edits undo/redo (textarea made uncontrolled) |
+| "Open…" removed from all File menus | ✅ | opening via sidebar / Ctrl+O only |
+| DOCX File menu = Save / Save As / Page setup / Print | ✅ | vendor in-editor Open removed (was the data-loss vector) |
+| DOCX Save As | ✅ | writes a real .docx copy and REPLACES the active tab (single tab, Word-style) |
+| DOCX Save (Ctrl+S) | ✅ | saves in place; no stray .docx dropped in Downloads |
+| Watcher conflict (external edit while dirty) | ✅ | "File changed on disk" dialog (Keep / Reload); no silent overwrite |
+| Non-UTF-8 file (latin1.txt) | ✅ | lossy-decode warning banner shown |
+| View-state restore (MD scroll, PDF page/zoom) | ✅ | restored on tab-return / reopen |
+| Heading slug dedup (headings.md) | ✅ | renders correctly; ids `intro` / `intro-1` (unit-tested) |
+| TXT/MD edit → save round-trip | ✅ | edited headings.md in-app and saved |
+
+Bugs found during dogfood and fixed same-session: rich-TXT caret invisible; Ctrl+Z dead in source
+editor; redundant/dangerous "Open…" in File menus; DOCX Save As left two tabs; Save As hint wrapping.
+
+Still to dogfood (pending / not-yet-built features): DOCX hyperlink → system browser, PDF password
+modal, recents/pins persistence across restart, command palette, and the unbuilt PDF reader basics
+(#21 outline/thumbnails/rotate) once implemented. Large real PDFs / DOCX with comments+track-changes
+round-trip in Word/LibreOffice still need a pass.
+
+Open follow-ups raised in dogfood: Alt+F,A letter mnemonics for menu items; an inline URL-input
+field for link insertion (currently type-over `url` placeholder).
