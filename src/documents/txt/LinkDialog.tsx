@@ -25,7 +25,7 @@ export function LinkDialog({
   const submit = () => {
     const u = url.trim();
     if (!u) return;
-    onInsert(text.trim() || u, u);
+    onInsert(text.trim() || u, u); // insert exactly as typed — no rewriting
   };
 
   const onKey = (e: React.KeyboardEvent) => {

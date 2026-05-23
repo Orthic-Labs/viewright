@@ -99,6 +99,12 @@ body {
 .rr-wysiwyg {
   caret-color: var(--copper-hi);
 }
+/* Make inserted links read as links (Ctrl/Cmd+click follows them via the brokered opener). */
+.rr-wysiwyg a {
+  color: var(--copper-hi);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--copper) 40%, transparent);
+}
 
 /* Shiki dual-theme: spans carry --shiki-light/--shiki-dark vars; switch on the app theme. */
 .shiki-host .shiki {

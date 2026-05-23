@@ -73,22 +73,20 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
       return <br />;
     case "link": {
       const url = node.url;
-      const external = /^(https?:|mailto:)/i.test(url);
       const isAnchor = url.startsWith("#");
       return (
         <a
           href={url}
-          // External → system browser; relative/other → no-op (don't navigate the webview away).
-          // Anchors keep default behavior (in-page scroll).
+          // In-page anchors scroll normally. Every other link is handed to the brokered opener
+          // exactly as written — openExternal is the single gate (http/https/mailto allowed, the
+          // rest blocked) and we never navigate the webview away.
           onClick={
-            external
-              ? (e) => {
+            isAnchor
+              ? undefined
+              : (e) => {
                   e.preventDefault();
                   void openExternal(url);
                 }
-              : isAnchor
-                ? undefined
-                : (e) => e.preventDefault()
           }
           className="text-copper-hi underline decoration-copper/40 hover:decoration-copper"
         >

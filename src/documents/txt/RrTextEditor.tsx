@@ -9,9 +9,6 @@ import { openExternal } from "../../state/bridge";
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const escapeAttr = (s: string) => escapeHtml(s).replace(/"/g, "&quot;");
-// Schemeless addresses (example.com) become https:// so the link is actually followable; leave
-// explicit schemes, mailto, anchors and root-relative paths untouched.
-const normalizeUrl = (u: string) => (/^([a-z][a-z0-9+.-]*:|\/|#)/i.test(u) ? u : `https://${u}`);
 import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlights, applyHighlights } from "../searchUtils";
 import type { SearchProvider } from "../types";
 import type { TextMatch } from "../searchUtils";
@@ -234,8 +231,8 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
       sel.removeAllRanges();
       sel.addRange(savedRange.current);
     }
-    const href = normalizeUrl(url);
-    document.execCommand("insertHTML", false, `<a href="${escapeAttr(href)}">${escapeHtml(text || url)}</a>`);
+    // Insert the href exactly as typed (Ctrl/Cmd+click follows it via the brokered opener).
+    document.execCommand("insertHTML", false, `<a href="${escapeAttr(url)}">${escapeHtml(text || url)}</a>`);
     serialize();
   };
   const clearFmt = () => {
