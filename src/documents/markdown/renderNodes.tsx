@@ -77,18 +77,19 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
       return (
         <a
           href={url}
-          // In-page anchors scroll normally. Every other link is handed to the brokered opener
-          // exactly as written — openExternal is the single gate (http/https/mailto allowed, the
-          // rest blocked) and we never navigate the webview away.
+          // In-page anchors scroll normally. Other links: Ctrl/Cmd+click hands the href (as written)
+          // to the brokered opener (http/https/mailto allowed, rest blocked); a plain click never
+          // navigates the webview away. Matches the DOCX editor / Notepad "Ctrl+Click to follow".
+          title={isAnchor ? undefined : "Ctrl+Click to follow link"}
           onClick={
             isAnchor
               ? undefined
               : (e) => {
                   e.preventDefault();
-                  void openExternal(url);
+                  if (e.ctrlKey || e.metaKey) void openExternal(url);
                 }
           }
-          className="text-copper-hi underline decoration-copper/40 hover:decoration-copper"
+          className="cursor-pointer text-copper-hi underline decoration-copper/40 hover:decoration-copper"
         >
           {inline(node.children)}
         </a>

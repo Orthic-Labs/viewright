@@ -153,12 +153,19 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
     };
   }, [registerSearchProvider]);
 
+  // Give every anchor a hand cursor (CSS) + a "Ctrl+Click to follow link" tooltip, matching the
+  // DOCX editor / Notepad affordance. Run after each render and after inserting a link.
+  const decorateLinks = () => {
+    ref.current?.querySelectorAll("a").forEach((a) => a.setAttribute("title", "Ctrl+Click to follow link"));
+  };
+
   // Render md→HTML only on EXTERNAL changes (file open, undo from elsewhere) — never echo our own
   // edits back into innerHTML, which would wipe the caret mid-typing.
   useEffect(() => {
     if (text === lastMd.current) return;
     if (ref.current) {
       ref.current.innerHTML = mdToSafeHtml(text);
+      decorateLinks();
       lastMd.current = text;
     }
   }, [text]);
@@ -233,6 +240,7 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
     }
     // Insert the href exactly as typed (Ctrl/Cmd+click follows it via the brokered opener).
     document.execCommand("insertHTML", false, `<a href="${escapeAttr(url)}">${escapeHtml(text || url)}</a>`);
+    decorateLinks();
     serialize();
   };
   const clearFmt = () => {
