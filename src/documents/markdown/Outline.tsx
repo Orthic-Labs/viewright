@@ -28,17 +28,20 @@ export function Outline({ headings }: { headings: OutlineHeading[] }) {
 
   if (headings.length < 2) return null;
 
+  // Sticky inside the document scroll area (not viewport-fixed) so it sits just below the header
+  // regardless of its height — a hard-coded `top` collided with the action bar once it wrapped to
+  // two lines. ml-auto + w-fit right-aligns it; pt-2/pr-4 keep it off the edge.
   return (
-    <>
+    <div className="no-print sticky top-0 z-20 ml-auto flex w-fit flex-col items-end pr-4 pt-2">
       <button
         onClick={() => setOpen((o) => !o)}
         title="Outline"
-        className="no-print fixed right-4 top-20 z-20 rounded border border-line bg-panel px-2 py-1 font-mono text-[10px] text-muted hover:border-copper hover:text-copper-hi"
+        className="rounded border border-line bg-panel px-2 py-1 font-mono text-[10px] text-muted hover:border-copper hover:text-copper-hi"
       >
         ☰ outline
       </button>
       {open && (
-        <nav className="no-print fixed right-4 top-[104px] z-20 max-h-[70vh] w-60 overflow-auto rounded-lg border border-line bg-panel-2 p-3 text-sm shadow-2xl">
+        <nav className="mt-1 max-h-[70vh] w-60 overflow-auto rounded-lg border border-line bg-panel-2 p-3 text-sm shadow-2xl">
           {headings.map((h) => (
             <a
               key={h.id}
@@ -52,6 +55,6 @@ export function Outline({ headings }: { headings: OutlineHeading[] }) {
           ))}
         </nav>
       )}
-    </>
+    </div>
   );
 }

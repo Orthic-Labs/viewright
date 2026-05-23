@@ -4,7 +4,14 @@ import DOMPurify from "dompurify";
 import TurndownService from "turndown";
 import { gfm } from "turndown-plugin-gfm";
 import { TBtn, Sep, Group, Dropdown, Item } from "../docx/ui";
+import { LinkDialog } from "./LinkDialog";
 import { openExternal } from "../../state/bridge";
+
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escapeAttr = (s: string) => escapeHtml(s).replace(/"/g, "&quot;");
+// Schemeless addresses (example.com) become https:// so the link is actually followable; leave
+// explicit schemes, mailto, anchors and root-relative paths untouched.
+const normalizeUrl = (u: string) => (/^([a-z][a-z0-9+.-]*:|\/|#)/i.test(u) ? u : `https://${u}`);
 import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlights, applyHighlights } from "../searchUtils";
 import type { SearchProvider } from "../types";
 import type { TextMatch } from "../searchUtils";
@@ -58,6 +65,7 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
   const [matches, setMatches] = useState<TextMatch[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [query, setQuery] = useState("");
+  const [linkOpen, setLinkOpen] = useState<{ text: string } | null>(null);
   const matchesRef = useRef<TextMatch[]>([]);
   const activeIndexRef = useRef(-1);
   const queryRef = useRef("");
@@ -206,12 +214,29 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
     serialize();
   };
   const block = (tag: string) => exec("formatBlock", tag);
-  const insertLink = () => {
-    const url = window.prompt("Link URL", "https://");
-    if (url) {
-      document.execCommand("createLink", false, url);
-      serialize();
+
+  // Link insertion via the shared dialog (Display text + Address). Capture the live selection range
+  // before the modal steals focus, then restore it and insert a real anchor — works even with no
+  // selection (Notepad behavior), unlike execCommand("createLink") which needs selected text.
+  const savedRange = useRef<Range | null>(null);
+  const openLink = () => {
+    const sel = window.getSelection();
+    savedRange.current = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+    setLinkOpen({ text: savedRange.current ? savedRange.current.toString() : "" });
+  };
+  const insertLinkFromDialog = (text: string, url: string) => {
+    setLinkOpen(null);
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    const sel = window.getSelection();
+    if (sel && savedRange.current) {
+      sel.removeAllRanges();
+      sel.addRange(savedRange.current);
     }
+    const href = normalizeUrl(url);
+    document.execCommand("insertHTML", false, `<a href="${escapeAttr(href)}">${escapeHtml(text || url)}</a>`);
+    serialize();
   };
   const clearFmt = () => {
     document.execCommand("removeFormat");
@@ -248,7 +273,11 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <>
+      {linkOpen && (
+        <LinkDialog initialText={linkOpen.text} onInsert={insertLinkFromDialog} onCancel={() => setLinkOpen(null)} />
+      )}
+      <div className="flex h-full flex-col">
       <div className="no-print flex min-h-11 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
         <Dropdown label="Heading" title="Paragraph style" minWidth={92} panelWidth={130}>
           {(close) =>
@@ -273,7 +302,7 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
         </Group>
         <Sep />
         <Group>
-          <TBtn label="link" title="Link" width={40} onRun={insertLink} />
+          <TBtn label="link" title="Link" width={40} onRun={openLink} />
           <TBtn label="▦" title="Table" onRun={exec("insertHTML", TABLE_HTML)} />
           <TBtn label="―" title="Horizontal rule" onRun={exec("insertHorizontalRule")} />
           <TBtn label="⌫fmt" title="Clear formatting" width={44} onRun={clearFmt} />
@@ -292,6 +321,7 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
         className="rr-wysiwyg reading mx-auto block h-full w-full max-w-5xl flex-1 overflow-auto px-12 py-8 outline-none"
         style={{ fontFamily: "var(--doc-font)" }}
       />
-    </div>
+      </div>
+    </>
   );
 }

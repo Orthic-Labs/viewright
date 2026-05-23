@@ -3,6 +3,7 @@ import { escapeRegExp, findLiteralMatches, type TextMatch } from "../searchUtils
 import type { SearchProvider } from "../types";
 import { useSettings } from "../../settings/settings";
 import { TBtn, Sep, Group, Dropdown, Item } from "../docx/ui";
+import { LinkDialog } from "./LinkDialog";
 
 interface Props {
   text: string;
@@ -31,20 +32,17 @@ export function applyInlineWrap(v: string, s: number, e: number, before: string,
   return { value: v.slice(0, s) + lead + before + core + after + trail + v.slice(e), start: cs, end: cs + core.length };
 }
 
-/** Pure core of the link/image toolbar action. Inserts `[text](url)` (or `![alt](url)`) using the
- *  current selection as the link text, and returns a selection over the `url` placeholder so the
- *  user can type the real URL immediately — no popup, no stray `(url)` left behind. */
-export function applyLinkInsert(v: string, s: number, e: number, prefix: "[" | "![") {
-  const sel = v.slice(s, e) || (prefix === "![" ? "alt" : "text");
-  const head = v.slice(0, s) + prefix + sel + "](";
-  const value = head + "url)" + v.slice(e);
-  return { value, start: head.length, end: head.length + 3 }; // select "url"
+/** Build a Markdown link/image token from the dialog's Display text + Address. Exported for tests. */
+export function buildMarkdownLink(prefix: "[" | "![", text: string, url: string) {
+  return `${prefix}${text || (prefix === "![" ? "image" : "link")}](${url})`;
 }
 
 export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false, registerSearchProvider }: Props) {
   const { settings } = useSettings();
   const ref = useRef<HTMLTextAreaElement>(null);
   const wrap = settings.wordWrap;
+  // Link/image insertion via the shared Notepad-style dialog (Display text + Address).
+  const [linkState, setLinkState] = useState<{ start: number; end: number; text: string; prefix: "[" | "![" } | null>(null);
 
   const [matches, setMatches] = useState<TextMatch[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -177,7 +175,7 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
       wrapInline("*", "*");
     } else if (markdownToolbar && mod && e.key.toLowerCase() === "k") {
       e.preventDefault();
-      insertLink("[");
+      openLink("[");
     }
   };
 
@@ -194,7 +192,29 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
   };
 
   const wrapInline = (b: string, a: string) => edit((v, s, e) => applyInlineWrap(v, s, e, b, a));
-  const insertLink = (prefix: "[" | "![") => edit((v, s, e) => applyLinkInsert(v, s, e, prefix));
+
+  // Open the link/image dialog, snapshotting the current selection (used as the display text).
+  const openLink = (prefix: "[" | "![") => {
+    const ta = ref.current;
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    setLinkState({ start, end, text: ta.value.slice(start, end), prefix });
+  };
+  const insertLinkFromDialog = (text: string, url: string) => {
+    const st = linkState;
+    setLinkState(null);
+    const ta = ref.current;
+    if (!ta || !st) return;
+    ta.focus();
+    ta.setSelectionRange(st.start, st.end);
+    const md = buildMarkdownLink(st.prefix, text, url);
+    if (!document.execCommand("insertText", false, md)) {
+      ta.value = ta.value.slice(0, st.start) + md + ta.value.slice(st.end);
+    }
+    ta.setSelectionRange(st.start + md.length, st.start + md.length);
+    onChange(ta.value);
+  };
 
   const linePrefix = (p: string) =>
     edit((v, s, e) => {
@@ -227,7 +247,11 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
   const TABLE = "| Column | Column |\n| --- | --- |\n| Cell | Cell |\n";
 
   return (
-    <div className="flex h-full flex-col">
+    <>
+      {linkState && (
+        <LinkDialog initialText={linkState.text} onInsert={insertLinkFromDialog} onCancel={() => setLinkState(null)} />
+      )}
+      <div className="flex h-full flex-col">
       {markdownToolbar && (
         <div className="no-print flex min-h-11 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
           <Dropdown label="Heading" title="Paragraph style" minWidth={92} panelWidth={130}>
@@ -255,8 +279,8 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
           </Group>
           <Sep />
           <Group>
-            <TBtn label="link" title="Link (Ctrl+K)" width={40} onRun={() => insertLink("[")} />
-            <TBtn label="img" title="Image" width={36} onRun={() => insertLink("![")} />
+            <TBtn label="link" title="Link (Ctrl+K)" width={40} onRun={() => openLink("[")} />
+            <TBtn label="img" title="Image" width={36} onRun={() => openLink("![")} />
           </Group>
           <Sep />
           <Group>
@@ -276,6 +300,7 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
         className={`mx-auto block h-full w-full max-w-5xl flex-1 resize-none bg-transparent px-12 py-8 outline-none ${mono ? "font-mono text-sm leading-relaxed text-paper/85" : "reading"} ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}
         style={mono ? undefined : { fontFamily: "var(--doc-font)" }}
       />
-    </div>
+      </div>
+    </>
   );
 }
