@@ -115,14 +115,13 @@ export function usePdfSearch({
     () => ({ kind: "pdf", canReplace: false, find: providerFind, next: providerNext, prev: providerPrev, close: providerClose }),
     [providerFind, providerNext, providerPrev, providerClose],
   );
-  // Re-register on `url` change too: switching documents fires DocumentRouter's cleanup (which
-  // nulls the provider), so we must re-assert ours for the new document. Effect setups run
-  // child-first, so this re-register lands after the parent's cleanup.
+  // Register on mount, unregister on unmount. DocumentRouter keys the viewer by doc.path, so a
+  // document switch remounts this hook — registration rides the normal lifecycle (no url dep needed).
   useEffect(() => {
     if (!registerSearchProvider) return;
     registerSearchProvider(searchProvider);
     return () => registerSearchProvider(null);
-  }, [registerSearchProvider, searchProvider, url]);
+  }, [registerSearchProvider, searchProvider]);
 
   // Reset all search state when the document changes.
   useEffect(() => {

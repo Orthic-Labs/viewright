@@ -1,16 +1,56 @@
-import { useMemo } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import DOMPurify from "dompurify";
+import type { SearchProvider } from "../types";
+import { applyHighlights, clearHighlights, findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, type TextMatch } from "../searchUtils";
 
 function cssVar(name: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-/** Renders opened .html in a sandboxed iframe with sanitized markup — no scripts, no network. */
-export function HtmlViewer({ content }: { content: string }) {
+/**
+ * Renders opened .html in a sanitized, scriptless, **no-network** iframe.
+ *
+ * Security model: the markup is DOMPurify-sanitized (no scripts/forms/iframes/embeds) AND a strict
+ * CSP `<meta>` is injected so the document can't fetch anything (`default-src 'none'`; only inline
+ * styles + data: images/fonts). The iframe uses `sandbox="allow-same-origin"` — never
+ * `allow-scripts` — so the page still can't run JS, but the app CAN read its DOM to power find. The
+ * combination (no scripts + strict CSP + sanitized) is what makes `allow-same-origin` safe here.
+ *
+ * Find: registers an `html-preview` SearchProvider that highlights matches via the CSS Custom
+ * Highlight API inside the iframe's own window (paint-only, no DOM mutation).
+ */
+export function HtmlViewer({
+  content,
+  registerSearchProvider,
+  onRequestFind,
+}: {
+  content: string;
+  registerSearchProvider?: (provider: SearchProvider | null) => void;
+  onRequestFind?: () => void;
+}) {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const docRef = useRef<Document | null>(null);
+  const winRef = useRef<Window | null>(null);
+  const matchesRef = useRef<TextMatch[]>([]);
+  const activeRef = useRef(-1);
+  const queryRef = useRef("");
+  // Keep the latest onRequestFind in a ref so the iframe keydown handler stays referentially stable.
+  const onRequestFindRef = useRef(onRequestFind);
+  onRequestFindRef.current = onRequestFind;
+
   const safe = useMemo(() => {
     const line = cssVar("--line", "#3a372f");
     const copper = cssVar("--copper", "#c46a3d");
+    const paper = cssVar("--paper", "#faf8f4");
+    // Strict CSP: no network of any kind, inline styles + data assets only. Injected at the START
+    // of <head> so it governs everything that follows.
+    const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`;
+    // Find-highlight styling (the iframe is its own document — the app's ::highlight rules don't reach it).
+    const highlightCss = `<style>
+      ::highlight(search-match){background-color:color-mix(in srgb, ${copper} 40%, transparent)}
+      ::highlight(search-match-active){background-color:${copper};color:${paper}}
+    </style>`;
     // Theme the iframe's own scrollbar to match the app (it's a separate document).
     const scrollbarCss = `<style>
       *{scrollbar-width:thin;scrollbar-color:${line} transparent}
@@ -24,9 +64,147 @@ export function HtmlViewer({ content }: { content: string }) {
       FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
       FORBID_ATTR: ["onerror", "onload", "onclick"],
     });
-    // Inject the scrollbar style into <head> (or prepend if no head).
-    return clean.includes("</head>") ? clean.replace("</head>", `${scrollbarCss}</head>`) : scrollbarCss + clean;
+    const inject = `${csp}${highlightCss}${scrollbarCss}`;
+    return clean.includes("<head>") ? clean.replace("<head>", `<head>${inject}`) : inject + clean;
   }, [content]);
 
-  return <iframe title="HTML preview" sandbox="" srcDoc={safe} className="h-full w-full border-0 bg-white" />;
+  // Build Ranges for the current matches in the iframe document and paint them; scroll the active
+  // match into view. Highlights live in the iframe's own CSS.highlights registry.
+  const applyMatches = useCallback(() => {
+    const doc = docRef.current;
+    const win = winRef.current;
+    if (!doc || !win || !doc.body) return;
+    const nodes = getVisibleTextNodes(doc.body, win);
+    const ranges = matchesRef.current.map((m) => {
+      const s = mapOffsetToDOM(nodes, m.start);
+      const e = mapOffsetToDOM(nodes, m.end);
+      const r = doc.createRange();
+      r.setStart(s.node, s.offset);
+      r.setEnd(e.node, e.offset);
+      return r;
+    });
+    applyHighlights(ranges, activeRef.current, win);
+    const active = ranges[activeRef.current];
+    if (active) active.startContainer.parentElement?.scrollIntoView({ block: "center" });
+  }, []);
+
+  const runFind = useCallback(
+    (q: string): number => {
+      queryRef.current = q;
+      const doc = docRef.current;
+      const win = winRef.current;
+      if (!doc || !win || !doc.body || !q) {
+        matchesRef.current = [];
+        activeRef.current = -1;
+        if (win) clearHighlights(win);
+        return 0;
+      }
+      const nodes = getVisibleTextNodes(doc.body, win);
+      const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
+      matchesRef.current = findLiteralMatches(fullText, q);
+      activeRef.current = matchesRef.current.length > 0 ? 0 : -1;
+      applyMatches();
+      return matchesRef.current.length;
+    },
+    [applyMatches],
+  );
+
+  // Register the html-preview search provider (read-only — no replace inside a preview).
+  useEffect(() => {
+    if (!registerSearchProvider) return;
+    const step = (delta: number) => {
+      const n = matchesRef.current.length;
+      if (!n) return;
+      activeRef.current = (activeRef.current + delta + n) % n;
+      applyMatches();
+    };
+    const provider: SearchProvider = {
+      kind: "html-preview",
+      canReplace: false,
+      find: async (q: string) => ({ count: runFind(q) }),
+      next: () => step(1),
+      prev: () => step(-1),
+      close: () => {
+        matchesRef.current = [];
+        activeRef.current = -1;
+        queryRef.current = "";
+        if (winRef.current) clearHighlights(winRef.current);
+      },
+    };
+    registerSearchProvider(provider);
+    return () => {
+      if (winRef.current) clearHighlights(winRef.current);
+      registerSearchProvider(null);
+    };
+  }, [registerSearchProvider, runFind, applyMatches]);
+
+  // Capture the iframe's document/window once its srcDoc has loaded, attach an in-iframe Ctrl/Cmd+F
+  // interceptor (once the iframe is same-origin + focusable, that keystroke fires in the iframe's
+  // document, not the parent window — so we catch it here, open the app FindBar, and suppress
+  // WebView2's native find), and re-apply any active query.
+  //
+  // Done via a real `load` listener + an "already loaded" check rather than React's `onLoad` prop:
+  // for `srcDoc` iframes the prop reliably MISSES the first-mount load event (the doc parses before
+  // React attaches the handler), which is why find only worked after a source→render round-trip.
+  useLayoutEffect(() => {
+    const iframe = iframeRef.current;
+    if (!iframe) return;
+    let attachedDoc: Document | null = null;
+    let attachedWin: Window | null = null;
+    let raf = 0;
+    let attempts = 0;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        onRequestFindRef.current?.();
+      }
+    };
+    const detach = () => {
+      attachedDoc?.removeEventListener("keydown", onKey, true);
+      attachedWin?.removeEventListener("keydown", onKey, true);
+      attachedDoc = null;
+      attachedWin = null;
+    };
+    const setup = () => {
+      const doc = iframe.contentDocument;
+      const win = iframe.contentWindow;
+      if (!doc) return;
+      docRef.current = doc;
+      winRef.current = win;
+      if (attachedDoc !== doc || attachedWin !== win) {
+        detach();
+        doc.addEventListener("keydown", onKey, true);
+        win?.addEventListener("keydown", onKey, true);
+        attachedDoc = doc;
+        attachedWin = win;
+      }
+      if (queryRef.current) runFind(queryRef.current);
+    };
+    const watchDocumentSwap = () => {
+      setup();
+      attempts += 1;
+      // WebView2 can swap the initial about:blank document for the real srcDoc after React has
+      // already committed. Keep watching briefly so first-paint Ctrl+F binds to the final document.
+      if (attempts < 120) raf = window.requestAnimationFrame(watchDocumentSwap);
+    };
+    iframe.addEventListener("load", setup);
+    setup(); // first-mount race: srcDoc may already have loaded before any load listener exists.
+    raf = window.requestAnimationFrame(watchDocumentSwap);
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      iframe.removeEventListener("load", setup);
+      detach();
+    };
+  }, [safe, runFind]);
+
+  return (
+    <iframe
+      ref={iframeRef}
+      title="HTML preview"
+      sandbox="allow-same-origin"
+      srcDoc={safe}
+      className="h-full w-full border-0 bg-white"
+    />
+  );
 }

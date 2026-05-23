@@ -608,6 +608,7 @@ export function App() {
     active,
     activeEditable,
     searchProvider,
+    canOpenFind: !!searchProvider || (active?.format === "html" && view !== "source"),
     docxMenu,
     newDocument,
     onOpenDialog,
@@ -700,6 +701,10 @@ export function App() {
                 pdfInitialView={active.viewMeta}
                 onPdfViewState={onPdfViewState}
                 findBar={findBarEl}
+                onRequestFind={() => {
+                  setReplaceMode(false);
+                  setFindBarOpen(true);
+                }}
               />
             )}
           </div>

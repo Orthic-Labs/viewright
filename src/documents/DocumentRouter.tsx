@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { TextEditor } from "./txt/TxtEditor";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
@@ -37,6 +37,8 @@ interface Props {
   onPdfViewState?: (m: ViewMeta) => void;
   /** Shared FindBar element, placed by the PDF viewer inside its page area (below its toolbar). */
   findBar?: ReactNode;
+  /** Open the shared find UI — used by the HTML preview to intercept Ctrl+F inside its iframe. */
+  onRequestFind?: () => void;
 }
 
 export function DocumentRouter({
@@ -54,27 +56,27 @@ export function DocumentRouter({
   pdfInitialView,
   onPdfViewState,
   findBar,
+  onRequestFind,
 }: Props) {
-  // Clear the active search provider when leaving a doc/view. Cleanup-only on purpose: a
-  // *synchronous* null here races the child viewer's own registration — when the viewer's lazy
-  // chunk is already cached it mounts synchronously and its register effect runs before this
-  // parent effect, so a synchronous null would clobber the just-registered provider. The cleanup
-  // runs before the next child registers, so stale providers are still cleared on switch.
-  useEffect(() => {
-    return () => registerSearchProvider(null);
-  }, [doc.path, view, registerSearchProvider]);
-
+  // Every viewer is keyed by `doc.path` so switching documents REMOUNTS it. That makes the search
+  // provider register on mount and unregister on unmount through the normal lifecycle — no separate
+  // reset effect (which raced the lazy child's registration), and no "re-register on doc change"
+  // hacks inside the viewers. Same-format switches (html→html, pdf→pdf, txt→txt) previously reused
+  // one instance whose stable-deps registration effect never re-ran, so a leaving-doc reset left the
+  // provider null and Ctrl+F couldn't open. Keying fixes that whole class of bug. The key is stable
+  // while editing one doc (only switches remount), so the caret/scroll within a doc is unaffected.
   switch (doc.format) {
     case "pdf":
       return (
         <Suspense fallback={<Loading />}>
-          <PdfViewer url={doc.assetUrl} initialView={pdfInitialView} onViewState={onPdfViewState} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+          <PdfViewer key={doc.path} url={doc.assetUrl} initialView={pdfInitialView} onViewState={onPdfViewState} registerSearchProvider={registerSearchProvider} findBar={findBar} />
         </Suspense>
       );
     case "docx":
       return (
         <Suspense fallback={<Loading />}>
           <DocxPane
+            key={doc.path}
             url={doc.assetUrl}
             onSave={onDocxSave}
             onChange={onDocxChange}
@@ -86,26 +88,26 @@ export function DocumentRouter({
     case "txt":
       return (
         <Suspense fallback={<Loading />}>
-          <RrTextEditor text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+          <RrTextEditor key={doc.path} text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
         </Suspense>
       );
     case "html":
       return view === "source" ? (
-        <TextEditor mono text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+        <TextEditor key={doc.path} mono text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
       ) : (
         <Suspense fallback={<Loading />}>
-          <HtmlViewer content={text} />
+          <HtmlViewer key={doc.path} content={text} registerSearchProvider={registerSearchProvider} onRequestFind={onRequestFind} />
         </Suspense>
       );
     default:
       // md / mdx
       return view === "source" ? (
-        <TextEditor mono markdownToolbar text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+        <TextEditor key={doc.path} mono markdownToolbar text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
       ) : (
         <Suspense fallback={<Loading />}>
           {/* Markdown preview scrolls in the app container (no internal scroll), so its find can't
               be a non-scrolling in-viewer overlay — App renders it at the content-region top. */}
-          <MarkdownView source={text} devMode={devMode} registerSearchProvider={registerSearchProvider} />
+          <MarkdownView key={doc.path} source={text} devMode={devMode} registerSearchProvider={registerSearchProvider} />
         </Suspense>
       );
   }

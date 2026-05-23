@@ -29,7 +29,7 @@ export function findLiteralMatches(text: string, query: string): TextMatch[] {
   return matches;
 }
 
-export function getVisibleTextNodes(root: Node): TextNodeMapping[] {
+export function getVisibleTextNodes(root: Node, win: Window = window): TextNodeMapping[] {
   const mappings: TextNodeMapping[] = [];
   let currentOffset = 0;
 
@@ -46,8 +46,9 @@ export function getVisibleTextNodes(root: Node): TextNodeMapping[] {
       }
     } else if (node.nodeType === Node.ELEMENT_NODE) {
       const el = node as Element;
-      // Skip hidden nodes and stylesheet/script nodes
-      const style = window.getComputedStyle(el);
+      // Skip hidden nodes and stylesheet/script nodes. Use the element's own view (`win`) so this
+      // works for nodes inside a (same-origin) iframe document, not just the top window.
+      const style = win.getComputedStyle(el);
       if (style.display === "none" || style.visibility === "hidden") {
         return;
       }

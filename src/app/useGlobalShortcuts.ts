@@ -6,6 +6,7 @@ interface Options {
   active: LoadedDocument | null;
   activeEditable: boolean;
   searchProvider: SearchProvider | null;
+  canOpenFind?: boolean;
   docxMenu: DocxMenuApi | null;
   newDocument: () => void;
   onOpenDialog: () => void;
@@ -24,6 +25,7 @@ export function useGlobalShortcuts({
   active,
   activeEditable,
   searchProvider,
+  canOpenFind,
   docxMenu,
   newDocument,
   onOpenDialog,
@@ -57,9 +59,10 @@ export function useGlobalShortcuts({
       if (!active) return;
       if (k === "f") {
         // Always swallow Ctrl+F so WebView2's native find never opens (e.g. on HTML preview, which
-        // has no provider). Only open our FindBar when the active viewer registered a provider.
+        // may register its provider just after the first keypress). Open when the active viewer is
+        // known to support find even if the provider is still racing into place.
         e.preventDefault();
-        if (searchProvider) openFind(false);
+        if (canOpenFind ?? !!searchProvider) openFind(false);
         return;
       }
       if (k === "h") {
@@ -96,5 +99,5 @@ export function useGlobalShortcuts({
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [active, activeEditable, docxMenu, newDocument, onOpenDialog, onPrint, onSave, onSaveAs, requestClose, searchProvider, togglePalette, openFind]);
+  }, [active, activeEditable, canOpenFind, docxMenu, newDocument, onOpenDialog, onPrint, onSave, onSaveAs, requestClose, searchProvider, togglePalette, openFind]);
 }
