@@ -62,7 +62,7 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
   const [matches, setMatches] = useState<TextMatch[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [query, setQuery] = useState("");
-  const [linkOpen, setLinkOpen] = useState<{ text: string } | null>(null);
+  const [linkOpen, setLinkOpen] = useState<{ text: string; url: string; editing: boolean } | null>(null);
   const matchesRef = useRef<TextMatch[]>([]);
   const activeIndexRef = useRef(-1);
   const queryRef = useRef("");
@@ -223,24 +223,63 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
   // before the modal steals focus, then restore it and insert a real anchor — works even with no
   // selection (Notepad behavior), unlike execCommand("createLink") which needs selected text.
   const savedRange = useRef<Range | null>(null);
+  const savedAnchor = useRef<HTMLAnchorElement | null>(null);
+
+  // Find an <a> the caret/selection sits inside (so the button edits the existing link).
+  const anchorAtSelection = (): HTMLAnchorElement | null => {
+    const sel = window.getSelection();
+    const node = sel?.anchorNode;
+    if (!node || !ref.current?.contains(node)) return null;
+    const start = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as Element);
+    return start?.closest("a") ?? null;
+  };
+
   const openLink = () => {
     const sel = window.getSelection();
     savedRange.current = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
-    setLinkOpen({ text: savedRange.current ? savedRange.current.toString() : "" });
+    const anchor = anchorAtSelection();
+    savedAnchor.current = anchor;
+    setLinkOpen({
+      text: anchor ? anchor.textContent ?? "" : savedRange.current ? savedRange.current.toString() : "",
+      url: anchor ? anchor.getAttribute("href") ?? "" : "",
+      editing: !!anchor,
+    });
   };
-  const insertLinkFromDialog = (text: string, url: string) => {
-    setLinkOpen(null);
+
+  const selectTarget = () => {
     const el = ref.current;
     if (!el) return;
     el.focus();
     const sel = window.getSelection();
-    if (sel && savedRange.current) {
+    if (!sel) return;
+    if (savedAnchor.current) {
+      const r = document.createRange();
+      r.selectNode(savedAnchor.current); // editing: replace the whole existing anchor
+      sel.removeAllRanges();
+      sel.addRange(r);
+    } else if (savedRange.current) {
       sel.removeAllRanges();
       sel.addRange(savedRange.current);
     }
+  };
+
+  const insertLinkFromDialog = (text: string, url: string) => {
+    setLinkOpen(null);
+    if (!ref.current) return;
+    selectTarget();
     // Insert the href exactly as typed (Ctrl/Cmd+click follows it via the brokered opener).
     document.execCommand("insertHTML", false, `<a href="${escapeAttr(url)}">${escapeHtml(text || url)}</a>`);
+    savedAnchor.current = null;
     decorateLinks();
+    serialize();
+  };
+
+  const removeLink = () => {
+    setLinkOpen(null);
+    if (!ref.current || !savedAnchor.current) return;
+    selectTarget();
+    document.execCommand("unlink"); // drops the <a>, keeps the text
+    savedAnchor.current = null;
     serialize();
   };
   const clearFmt = () => {
@@ -280,7 +319,13 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
   return (
     <>
       {linkOpen && (
-        <LinkDialog initialText={linkOpen.text} onInsert={insertLinkFromDialog} onCancel={() => setLinkOpen(null)} />
+        <LinkDialog
+          initialText={linkOpen.text}
+          initialUrl={linkOpen.url}
+          onInsert={insertLinkFromDialog}
+          onCancel={() => setLinkOpen(null)}
+          onRemove={linkOpen.editing ? removeLink : undefined}
+        />
       )}
       <div className="flex h-full flex-col">
       <div className="no-print flex min-h-11 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">

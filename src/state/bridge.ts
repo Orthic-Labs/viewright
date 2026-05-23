@@ -91,13 +91,21 @@ export async function writeDocumentBytes(path: string, data: ArrayBuffer): Promi
   await invoke("write_document_base64", { path, contentBase64: arrayBufferToBase64(data) });
 }
 
+// Stored link text is left exactly as the user typed it; only at OPEN time do we assume https:// for
+// a schemeless address (like a browser does for "www.x.com"). Anything with an explicit scheme
+// (https:, mailto:, and also javascript:/file: which the Rust allowlist then blocks) is untouched.
+function toOpenableUrl(url: string): string {
+  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+}
+
 /** Open a web/mail link in the system browser (never navigate the app webview away). */
 export async function openExternal(url: string): Promise<void> {
+  const opened = toOpenableUrl(url);
   if (!inTauri()) {
-    window.open(url, "_blank", "noopener");
+    window.open(opened, "_blank", "noopener");
     return;
   }
-  await invoke("open_external", { url });
+  await invoke("open_external", { url: opened });
 }
 
 /** Route every window.open(url) through the brokered external-link allowlist. The vendored DOCX
@@ -113,7 +121,7 @@ export function installExternalLinkGuard(): void {
     const href = url == null ? "" : String(url);
     if (href === "" || href === "about:blank") return native(url as string, target, features);
     if (!inTauri()) return native(url as string, target, features);
-    void invoke("open_external", { url: href }).catch(() => {});
+    void invoke("open_external", { url: toOpenableUrl(href) }).catch(() => {});
     return null;
   }) as typeof window.open;
 }

@@ -5,15 +5,20 @@ import { useEffect, useRef, useState } from "react";
 // cancels. The caller restores the saved selection and performs the actual insert in onInsert.
 export function LinkDialog({
   initialText,
+  initialUrl = "",
   onInsert,
   onCancel,
+  onRemove,
 }: {
   initialText: string;
+  initialUrl?: string;
   onInsert: (text: string, url: string) => void;
   onCancel: () => void;
+  /** Provided when editing an existing link — shows a "Remove link" button. */
+  onRemove?: () => void;
 }) {
   const [text, setText] = useState(initialText);
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(initialUrl);
   const textRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
 
@@ -60,12 +65,18 @@ export function LinkDialog({
           placeholder="https://example.com"
           className="mb-5 w-full rounded border border-line bg-ink px-3 py-1.5 font-mono text-sm text-paper outline-none focus:border-copper"
         />
-        <div className="flex justify-end gap-2 font-mono text-xs">
+        <div className="flex items-center gap-2 font-mono text-xs">
+          {onRemove && (
+            <button onClick={onRemove} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+              Remove link
+            </button>
+          )}
+          <div className="flex-1" />
           <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
             Cancel
           </button>
           <button onClick={submit} disabled={!url.trim()} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30 disabled:opacity-40">
-            Insert
+            {onRemove ? "Update" : "Insert"}
           </button>
         </div>
       </div>
