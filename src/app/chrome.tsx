@@ -1,0 +1,108 @@
+import type { LoadedDocument } from "../documents/types";
+
+// Presentational shell chrome for App: confirmation dialogs, the document stats bar, and the empty
+// state. Pure leaf components — no app state, no file semantics. Extracted from App.tsx so the
+// shell composition stays readable.
+
+export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
+      <div className="w-[440px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
+        <p className="mb-5 text-sm text-muted">
+          You have documents with unsaved changes. Untitled text drafts will be restored next launch; file-backed and Word edits will be lost. Quit anyway?
+        </p>
+        <div className="flex justify-end gap-2 font-mono text-xs">
+          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+            Cancel
+          </button>
+          <button onClick={onQuit} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+            Quit anyway
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: string; onSave: () => void; onDontSave: () => void; onCancel: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
+      <div className="w-[420px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <p className="mb-1 font-serif text-lg font-semibold text-paper">Save changes?</p>
+        <p className="mb-5 text-sm text-muted">
+          “{title}” has unsaved changes. Save before closing?
+        </p>
+        <div className="flex justify-end gap-2 font-mono text-xs">
+          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+            Cancel
+          </button>
+          <button onClick={onDontSave} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+            Don't save
+          </button>
+          <button onClick={onSave} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// The watched file changed on disk while the user had unsaved edits. Offer an explicit choice
+// instead of silently clobbering either side.
+export function ConflictReload({ name, onReload, onKeep }: { name: string; onReload: () => void; onKeep: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onKeep}>
+      <div className="w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <p className="mb-1 font-serif text-lg font-semibold text-paper">File changed on disk</p>
+        <p className="mb-5 text-sm text-muted">
+          “{name}” changed outside ReadRight while you have unsaved edits. Reload from disk to discard your
+          edits, or keep your version and ignore the on-disk change.
+        </p>
+        <div className="flex justify-end gap-2 font-mono text-xs">
+          <button onClick={onKeep} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+            Keep my changes
+          </button>
+          <button onClick={onReload} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+            Reload from disk
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Document stats — words / chars / reading time for text-bearing formats. Zero startup cost
+// (lives in the shell). PDF shows page count in its own toolbar; DOCX stats are editor-owned.
+export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) {
+  if (doc.format === "pdf" || doc.format === "docx") return null;
+  const trimmed = text.trim();
+  const words = trimmed ? trimmed.split(/\s+/).length : 0;
+  const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
+  return (
+    <div className="no-print flex shrink-0 items-center justify-end gap-3 border-t border-line px-4 py-1 font-mono text-[11px] text-muted-2">
+      <span>{words.toLocaleString()} words</span>
+      <span>{text.length.toLocaleString()} chars</span>
+      <span>~{mins} min read</span>
+    </div>
+  );
+}
+
+export function EmptyState({ onNew, onOpenDialog }: { onNew: () => void; onOpenDialog: () => void }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-4 text-muted">
+      <p className="font-serif text-2xl">Open a document to read.</p>
+      <div className="flex gap-2">
+        <button onClick={onNew} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
+          New text
+        </button>
+        <button onClick={onOpenDialog} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
+          Open file…
+        </button>
+      </div>
+      <p className="font-mono text-xs text-muted-2">or drag a .md · .txt · .pdf · .html · .docx onto the window</p>
+      <p className="font-mono text-[11px] text-muted-2">Local-first · nothing leaves your device</p>
+    </div>
+  );
+}

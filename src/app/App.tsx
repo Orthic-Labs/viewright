@@ -3,6 +3,8 @@ import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
 import { CommandPalette, type PaletteItem } from "./CommandPalette";
+import { QuitConfirm, CloseConfirm, ConflictReload, StatusBar, EmptyState } from "./chrome";
+import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { useSettings } from "../settings/settings";
 import { THEMES } from "../settings/themes";
 import { DocumentRouter } from "../documents/DocumentRouter";
@@ -17,7 +19,6 @@ import {
   isUnsupportedBinary,
   isUntitled,
   untitledTitle,
-  type DocFormat,
   type LoadedDocument,
   type ViewMode,
   type ViewMeta,
@@ -36,10 +37,9 @@ import {
   inTauri,
 } from "../state/bridge";
 import { listRecent, togglePin as dbTogglePin, recordRecent, saveViewState, isPinnedPath, type FileEntry } from "../state/library";
+import { capabilitiesFor } from "../documents/capabilities";
 
 const draftKey = (path: string) => `rr.draft.${path}`;
-// Text formats edited via our textarea/source pane. DOCX edits inside its own embedded editor.
-const EDITABLE: ReadonlySet<DocFormat> = new Set<DocFormat>(["txt", "md", "mdx", "html"]);
 
 // Print streams the PDF bytes from the asset URL into a same-origin blob iframe — a cross-origin
 // asset.localhost frame would block contentWindow.print(). One transient load on explicit print only.
@@ -537,7 +537,8 @@ export function App() {
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows type).
   const titleBarTitle = active ? (isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ReadRight";
   const activeText = active ? edits[active.path] ?? active.content : "";
-  const activeEditable = !!active && EDITABLE.has(active.format);
+  const caps = active ? capabilitiesFor(active.format) : null;
+  const activeEditable = !!caps?.canEdit;
   const activeDirty = active ? isDirty(active) : false;
 
   // Command palette entries: open tabs + recents + context-aware commands. Routes through
@@ -558,8 +559,9 @@ export function App() {
         cmds.push({ id: "cmd:save", label: "Save", hint: "Ctrl+S", run: () => void onSave(active) });
         cmds.push({ id: "cmd:saveas", label: "Save As…", hint: "Ctrl+Shift+S", run: () => void onSaveAs(active) });
       }
-      if (active.format !== "docx") cmds.push({ id: "cmd:print", label: "Print", hint: "Ctrl+P", run: () => onPrint(active) });
-      if (active.format === "md" || active.format === "mdx" || active.format === "html") {
+      const c = capabilitiesFor(active.format);
+      if (c.canPrintInApp) cmds.push({ id: "cmd:print", label: "Print", hint: "Ctrl+P", run: () => onPrint(active) });
+      if (c.canSwitchView) {
         cmds.push({ id: "cmd:view-rendered", label: "View: Rendered", run: () => void onChangeView("preview") });
         cmds.push({ id: "cmd:view-source", label: "View: Source", run: () => void onChangeView("source") });
       }
@@ -567,72 +569,23 @@ export function App() {
     return [...tabs, ...recentItems, ...cmds];
   }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onSave, onSaveAs, onPrint, onChangeView, settings, update]);
 
-  // Keyboard: Ctrl/Cmd+N new, +O open (always); +S save, +Shift+S save as, +P print (active doc).
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return;
-      const k = e.key.toLowerCase();
-      if (k === "n") {
-        e.preventDefault();
-        newDocument();
-        return;
-      }
-      if (k === "o") {
-        e.preventDefault();
-        void onOpenDialog();
-        return;
-      }
-      if (k === "p" && e.shiftKey) {
-        e.preventDefault();
-        setPaletteOpen((o) => !o);
-        return;
-      }
-      if (!active) return;
-      if (k === "f") {
-        if (!searchProvider) return;
-        e.preventDefault();
-        setReplaceMode(false);
-        setFindBarOpen(true);
-        return;
-      }
-      if (k === "h") {
-        if (!searchProvider?.canReplace) return;
-        e.preventDefault();
-        setReplaceMode(true);
-        setFindBarOpen(true);
-        return;
-      }
-      if (k === "w") {
-        // Close the active document (with unsaved-guard) — never let WebView2 close the window.
-        e.preventDefault();
-        requestClose(active.path);
-        return;
-      }
-      if (k === "p") {
-        // DOCX prints through the editor bridge; route it like save so Ctrl+P works everywhere.
-        if (active.format === "docx") {
-          e.preventDefault();
-          void docxMenu?.print();
-          return;
-        }
-        e.preventDefault();
-        onPrint(active);
-      } else if (k === "s" && active.format === "docx") {
-        // Route DOCX save through the editor bridge (it no longer ships its own toolbar/keymap).
-        e.preventDefault();
-        void docxMenu?.save();
-      } else if (k === "s" && e.shiftKey) {
-        e.preventDefault();
-        if (activeEditable) onSaveAs(active);
-      } else if (k === "s") {
-        e.preventDefault();
-        if (activeEditable) onSave(active);
-      }
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [active, activeEditable, docxMenu, newDocument, onOpenDialog, onPrint, onSave, onSaveAs, requestClose, searchProvider]);
+  useGlobalShortcuts({
+    active,
+    activeEditable,
+    searchProvider,
+    docxMenu,
+    newDocument,
+    onOpenDialog,
+    onPrint,
+    onSave,
+    onSaveAs,
+    requestClose,
+    togglePalette: () => setPaletteOpen((o) => !o),
+    openFind: (replace: boolean) => {
+      setReplaceMode(replace);
+      setFindBarOpen(true);
+    },
+  });
 
   return (
     <div className="flex h-full w-full bg-ink text-paper">
@@ -724,109 +677,6 @@ export function App() {
           onKeep={() => setConflict(null)}
         />
       )}
-    </div>
-  );
-}
-
-// The watched file changed on disk while the user had unsaved edits. Offer an explicit choice
-// instead of silently clobbering either side.
-function ConflictReload({ name, onReload, onKeep }: { name: string; onReload: () => void; onKeep: () => void }) {
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onKeep}>
-      <div className="w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1 font-serif text-lg font-semibold text-paper">File changed on disk</p>
-        <p className="mb-5 text-sm text-muted">
-          “{name}” changed outside ReadRight while you have unsaved edits. Reload from disk to discard your
-          edits, or keep your version and ignore the on-disk change.
-        </p>
-        <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onKeep} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
-            Keep my changes
-          </button>
-          <button onClick={onReload} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
-            Reload from disk
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel: () => void }) {
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="w-[440px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
-        <p className="mb-5 text-sm text-muted">
-          You have documents with unsaved changes. Untitled text drafts will be restored next launch; file-backed and Word edits will be lost. Quit anyway?
-        </p>
-        <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
-            Cancel
-          </button>
-          <button onClick={onQuit} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
-            Quit anyway
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: string; onSave: () => void; onDontSave: () => void; onCancel: () => void }) {
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="w-[420px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1 font-serif text-lg font-semibold text-paper">Save changes?</p>
-        <p className="mb-5 text-sm text-muted">
-          “{title}” has unsaved changes. Save before closing?
-        </p>
-        <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
-            Cancel
-          </button>
-          <button onClick={onDontSave} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
-            Don't save
-          </button>
-          <button onClick={onSave} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
-            Save
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// Document stats — words / chars / reading time for text-bearing formats. Zero startup cost
-// (lives in the shell). PDF shows page count in its own toolbar; DOCX stats are editor-owned.
-function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) {
-  if (doc.format === "pdf" || doc.format === "docx") return null;
-  const trimmed = text.trim();
-  const words = trimmed ? trimmed.split(/\s+/).length : 0;
-  const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
-  return (
-    <div className="no-print flex shrink-0 items-center justify-end gap-3 border-t border-line px-4 py-1 font-mono text-[11px] text-muted-2">
-      <span>{words.toLocaleString()} words</span>
-      <span>{text.length.toLocaleString()} chars</span>
-      <span>~{mins} min read</span>
-    </div>
-  );
-}
-
-function EmptyState({ onNew, onOpenDialog }: { onNew: () => void; onOpenDialog: () => void }) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 text-muted">
-      <p className="font-serif text-2xl">Open a document to read.</p>
-      <div className="flex gap-2">
-        <button onClick={onNew} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
-          New text
-        </button>
-        <button onClick={onOpenDialog} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
-          Open file…
-        </button>
-      </div>
-      <p className="font-mono text-xs text-muted-2">or drag a .md · .txt · .pdf · .html · .docx onto the window</p>
-      <p className="font-mono text-[11px] text-muted-2">Local-first · nothing leaves your device</p>
     </div>
   );
 }
