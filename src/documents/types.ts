@@ -3,12 +3,14 @@ export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx";
 export type ViewMode = "preview" | "source";
 
 /** Per-format restored view state. scroll = text/markdown/html outer-container scrollTop;
- *  page/scale/fit = PDF position + zoom. Persisted as JSON in the DB per recent file. */
+ *  page/scale/fit/rotation = PDF position + zoom + rotation. Persisted as JSON in the DB per recent file. */
 export interface ViewMeta {
   scroll?: number;
   page?: number;
   scale?: number;
   fit?: "width" | "page" | null;
+  /** PDF page rotation in degrees, normalized to 0 | 90 | 180 | 270. */
+  rotation?: number;
 }
 
 export interface LoadedDocument {

@@ -61,6 +61,7 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
   const [base, setBase] = useState<Size | null>(null); // first-page size @ scale 1 (placeholder)
   const [pageSizes, setPageSizes] = useState<Map<number, Size>>(new Map()); // measured per-page sizes
   const [scale, setScale] = useState(1);
+  const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270, applied to every page
   const [current, setCurrent] = useState(1);
   const [pageDraft, setPageDraft] = useState<string | null>(null); // in-progress page-box edit
   const [error, setError] = useState<string | null>(null);
@@ -129,7 +130,8 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
         const v = first.getViewport({ scale: 1 });
         if (!cancelled) {
           setBase({ w: v.width, h: v.height });
-          // Restore zoom/fit from saved state (page restore happens once slots mount, below).
+          // Restore zoom/fit/rotation from saved state (page restore happens once slots mount, below).
+          setRotation(((initialView?.rotation ?? 0) % 360 + 360) % 360);
           if (initialView?.fit) setFitMode(initialView.fit);
           else if (initialView?.scale) {
             setScale(initialView.scale);
@@ -154,18 +156,22 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
     (mode: "width" | "page") => {
       const el = scrollRef.current;
       if (!el || !base) return;
+      // On 90°/270° rotation the page's effective footprint has width/height swapped.
+      const swap = rotation % 180 !== 0;
+      const bw = swap ? base.h : base.w;
+      const bh = swap ? base.w : base.h;
       const availW = el.clientWidth - 48; // page horizontal margin
       const availH = el.clientHeight - 48;
-      const next = mode === "width" ? availW / base.w : Math.min(availW / base.w, availH / base.h);
+      const next = mode === "width" ? availW / bw : Math.min(availW / bw, availH / bh);
       setScale(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next)));
     },
-    [base],
+    [base, rotation],
   );
 
   useEffect(() => {
     if (base && fitMode) applyFit(fitMode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, fitMode]);
+  }, [base, fitMode, rotation]);
 
   // Recompute fit on container resize.
   useEffect(() => {
@@ -176,6 +182,13 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
     ro.observe(el);
     return () => ro.disconnect();
   }, [fitMode, applyFit]);
+
+  // Measured page sizes are recorded at render time for the *current* rotation. When rotation
+  // changes, those are stale — drop them so every slot falls back to the rotation-aware base
+  // until its page re-renders. (Safe on initial load too: pages aren't rendered yet.)
+  useEffect(() => {
+    setPageSizes(new Map());
+  }, [rotation]);
 
   // --- Render a single page (canvas @ DPR + positioned text layer) ----------------
   const renderPage = useCallback(
@@ -199,7 +212,7 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
       try {
         const page = await pdf.getPage(n);
         if (disposed) return;
-        const viewport = page.getViewport({ scale });
+        const viewport = page.getViewport({ scale, rotation });
         slot.style.width = `${viewport.width}px`;
         slot.style.height = `${viewport.height}px`;
         slot.style.setProperty("--scale-factor", String(scale));
@@ -244,7 +257,7 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
         /* a cancelled/failed page render is non-fatal */
       }
     },
-    [scale],
+    [scale, rotation],
   );
 
   // --- Virtualization: render pages near the viewport, drop the rest --------------
@@ -331,6 +344,8 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
     setFitMode(null);
     setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s + delta).toFixed(2))));
   };
+  // Rotate all pages by ±90°, normalized to 0/90/180/270. Fit recomputes via the rotation dep.
+  const rotate = (delta: number) => setRotation((r) => (((r + delta) % 360) + 360) % 360);
 
   // --- Find: extract text, count matches, navigate -------------------------------
   // NOTE (approximate by design): the match COUNT comes from each page's getTextContent() items
@@ -482,8 +497,8 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
   // initial restore ran so we don't immediately overwrite the saved position with the default.
   useEffect(() => {
     if (!reportReadyRef.current || !onViewState) return;
-    onViewState({ page: current, scale, fit: fitMode });
-  }, [current, scale, fitMode, onViewState]);
+    onViewState({ page: current, scale, fit: fitMode, rotation });
+  }, [current, scale, fitMode, rotation, onViewState]);
 
   if (!url) {
     return <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Open via the desktop app.</div>;
@@ -517,6 +532,9 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
           <span className="mx-1 text-muted-2">|</span>
           <button onClick={() => setFitMode("width")} className={`rounded px-2 py-0.5 ${fitMode === "width" ? "text-copper-hi" : "hover:text-paper"}`}>fit width</button>
           <button onClick={() => setFitMode("page")} className={`rounded px-2 py-0.5 ${fitMode === "page" ? "text-copper-hi" : "hover:text-paper"}`}>fit page</button>
+          <span className="mx-1 text-muted-2">|</span>
+          <button onClick={() => rotate(-90)} className="rounded px-2 py-0.5 hover:text-paper" title="Rotate left">↺</button>
+          <button onClick={() => rotate(90)} className="rounded px-2 py-0.5 hover:text-paper" title="Rotate right">↻</button>
           <span className="mx-1 text-muted-2">|</span>
           <button
             onClick={() => {
@@ -564,7 +582,10 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
         <div className="flex flex-col items-center gap-4 py-6">
           {base &&
             Array.from({ length: numPages }, (_, i) => i + 1).map((n) => {
-              const sz = pageSizes.get(n) ?? base;
+              // Unrendered slots fall back to base; swap its dims on 90°/270° so the placeholder
+              // reserves the rotated footprint and the page doesn't jump when it renders.
+              const fallback = rotation % 180 !== 0 ? { w: base.h, h: base.w } : base;
+              const sz = pageSizes.get(n) ?? fallback;
               return (
                 <div
                   key={n}
