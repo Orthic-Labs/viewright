@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 // Vite resolves the worker to a bundled URL — no CDN, fully offline.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
-import type { ViewMeta } from "../types";
+import type { SearchProvider, ViewMeta } from "../types";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -54,7 +54,17 @@ function highlightSpan(span: HTMLElement, q: string) {
   span.replaceChildren(frag);
 }
 
-export function PdfViewer({ url, initialView, onViewState }: { url?: string; initialView?: ViewMeta; onViewState?: (m: ViewMeta) => void }) {
+export function PdfViewer({
+  url,
+  initialView,
+  onViewState,
+  registerSearchProvider,
+}: {
+  url?: string;
+  initialView?: ViewMeta;
+  onViewState?: (m: ViewMeta) => void;
+  registerSearchProvider?: (provider: SearchProvider | null) => void;
+}) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const restoredRef = useRef(false); // applied initialView page once per document
   const reportReadyRef = useRef(false); // gate reporting until after the initial restore
@@ -85,15 +95,15 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
   const [panel, setPanel] = useState<null | "outline" | "thumbs">(null);
   const [outline, setOutline] = useState<OutlineNode[] | null>(null);
 
-  // Find state.
-  const [findOpen, setFindOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  // Find state. The find UI is the app's shared FindBar (App registers our SearchProvider below);
+  // we keep only the match model + the committed query that drives highlighting.
   const [committedQuery, setCommittedQuery] = useState("");
   const [matches, setMatches] = useState<Match[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
-  const findInputRef = useRef<HTMLInputElement>(null);
+  const matchesLenRef = useRef(0); // live match count for stable next()/prev() provider methods
 
   queryRef.current = committedQuery;
+  matchesLenRef.current = matches.length;
 
   // --- Load document (+ password) -------------------------------------------------
   useEffect(() => {
@@ -391,17 +401,17 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
   // query that straddles a text-item/span boundary can be counted but not visibly highlighted (and
   // vice versa). This is accepted as approximate PDF search — exact parity would require building
   // both from one shared item→DOM mapping. The page-nav fallback always lands on the right page.
-  const runSearch = useCallback(async (raw: string) => {
+  const runSearch = useCallback(async (raw: string): Promise<Match[]> => {
     const pdf = pdfRef.current;
     const q = raw.trim().toLowerCase();
     const seq = ++searchSeqRef.current; // supersede any in-flight search (rapid typing on big docs)
     if (!pdf || !q) {
       setMatches([]);
       setActiveIdx(0);
-      return;
+      return [];
     }
     for (let n = 1; n <= pdf.numPages; n++) {
-      if (searchSeqRef.current !== seq) return; // a newer query started — abandon this one
+      if (searchSeqRef.current !== seq) return []; // a newer query started — abandon this one
       if (pageTextRef.current.has(n)) continue;
       try {
         const page = await pdf.getPage(n);
@@ -412,7 +422,7 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
         pageTextRef.current.set(n, "");
       }
     }
-    if (searchSeqRef.current !== seq) return; // superseded during extraction — don't clobber newer matches
+    if (searchSeqRef.current !== seq) return []; // superseded during extraction — don't clobber newer matches
     const found: Match[] = [];
     for (let n = 1; n <= pdf.numPages; n++) {
       const text = pageTextRef.current.get(n) ?? "";
@@ -426,17 +436,42 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
     }
     setMatches(found);
     setActiveIdx(0);
+    return found;
   }, []);
 
-  // Debounce typed query → committed query (drives search + highlight re-render).
+  // SearchProvider for the app's shared FindBar. find() sets the committed query (drives the
+  // <mark> highlight render) and runs the page-text search; next/prev step the active match (read
+  // the live count from a ref so the methods stay referentially stable — FindBar re-finds when the
+  // provider identity changes). PDF search is read-only, so no replace.
+  const providerFind = useCallback(
+    async (raw: string) => {
+      setCommittedQuery(raw.trim().toLowerCase());
+      const found = await runSearch(raw);
+      return { count: found.length };
+    },
+    [runSearch],
+  );
+  const providerNext = useCallback(() => {
+    setActiveIdx((i) => (matchesLenRef.current ? (i + 1) % matchesLenRef.current : 0));
+  }, []);
+  const providerPrev = useCallback(() => {
+    setActiveIdx((i) => (matchesLenRef.current ? (i - 1 + matchesLenRef.current) % matchesLenRef.current : 0));
+  }, []);
+  const providerClose = useCallback(() => {
+    setCommittedQuery("");
+    setMatches([]);
+    setActiveIdx(0);
+    activeMarkRef.current = null;
+  }, []);
+  const searchProvider = useMemo<SearchProvider>(
+    () => ({ kind: "pdf", canReplace: false, find: providerFind, next: providerNext, prev: providerPrev, close: providerClose }),
+    [providerFind, providerNext, providerPrev, providerClose],
+  );
   useEffect(() => {
-    const t = setTimeout(() => setCommittedQuery(query.trim().toLowerCase()), 250);
-    return () => clearTimeout(t);
-  }, [query]);
-
-  useEffect(() => {
-    void runSearch(committedQuery);
-  }, [committedQuery, runSearch]);
+    if (!registerSearchProvider) return;
+    registerSearchProvider(searchProvider);
+    return () => registerSearchProvider(null);
+  }, [registerSearchProvider, searchProvider]);
 
   // Scroll the active match into view + emphasize it, once its page has rendered + highlighted.
   useEffect(() => {
@@ -470,27 +505,12 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIdx, matches]);
 
-  const stepMatch = (delta: number) => {
-    if (matches.length === 0) return;
-    setActiveIdx((i) => (i + delta + matches.length) % matches.length);
-  };
-  const closeFind = () => {
-    setFindOpen(false);
-    setQuery("");
-    setCommittedQuery("");
-    setMatches([]);
-    activeMarkRef.current = null;
-  };
-
-  // Keyboard: Home/End page nav (in the scroll area), Ctrl/Cmd+F find, Esc close find.
+  // Keyboard: Home/End page nav when the scroll area is focused. (Ctrl+F is handled app-wide by
+  // useGlobalShortcuts, which opens the shared FindBar bound to our SearchProvider.)
   useEffect(() => {
     const el = scrollRef.current;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        setFindOpen(true);
-        requestAnimationFrame(() => findInputRef.current?.focus());
-      } else if (e.key === "Home" && el && document.activeElement === el) {
+      if (e.key === "Home" && el && document.activeElement === el) {
         goToPage(1);
         e.preventDefault();
       } else if (e.key === "End" && el && document.activeElement === el) {
@@ -589,47 +609,8 @@ export function PdfViewer({ url, initialView, onViewState }: { url?: string; ini
           <span className="mx-1 text-muted-2">|</span>
           <button onClick={() => rotate(-90)} className="rounded px-2 py-0.5 hover:text-paper" title="Rotate left">↺</button>
           <button onClick={() => rotate(90)} className="rounded px-2 py-0.5 hover:text-paper" title="Rotate right">↻</button>
-          <span className="mx-1 text-muted-2">|</span>
-          <button
-            onClick={() => {
-              setFindOpen(true);
-              requestAnimationFrame(() => findInputRef.current?.focus());
-            }}
-            className={`rounded px-2 py-0.5 ${findOpen ? "text-copper-hi" : "hover:text-paper"}`}
-            title="Find (Ctrl+F)"
-          >
-            find
-          </button>
         </div>
       </div>
-
-      {/* Find bar */}
-      {findOpen && (
-        <div className="no-print flex items-center gap-2 border-b border-line bg-panel px-4 py-1.5 font-mono text-xs text-muted">
-          <input
-            ref={findInputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                stepMatch(e.shiftKey ? -1 : 1);
-              } else if (e.key === "Escape") {
-                e.preventDefault();
-                closeFind();
-              }
-            }}
-            placeholder="Find in document…"
-            className="w-56 rounded border border-line bg-ink px-2 py-0.5 text-paper outline-none focus:border-copper"
-          />
-          <span className="min-w-16 text-center text-muted-2">
-            {committedQuery ? (matches.length ? `${activeIdx + 1} / ${matches.length}` : "0 / 0") : ""}
-          </span>
-          <button onClick={() => stepMatch(-1)} disabled={!matches.length} className="rounded px-2 py-0.5 hover:text-paper disabled:opacity-40" title="Previous (Shift+Enter)">↑</button>
-          <button onClick={() => stepMatch(1)} disabled={!matches.length} className="rounded px-2 py-0.5 hover:text-paper disabled:opacity-40" title="Next (Enter)">↓</button>
-          <button onClick={closeFind} className="ml-auto rounded px-2 py-0.5 hover:text-paper" title="Close (Esc)">✕</button>
-        </div>
-      )}
 
       {/* Body: optional side panel + page scroll area */}
       <div className="flex min-h-0 flex-1">

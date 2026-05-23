@@ -61,7 +61,7 @@ export function DocumentRouter({
     case "pdf":
       return (
         <Suspense fallback={<Loading />}>
-          <PdfViewer url={doc.assetUrl} initialView={pdfInitialView} onViewState={onPdfViewState} />
+          <PdfViewer url={doc.assetUrl} initialView={pdfInitialView} onViewState={onPdfViewState} registerSearchProvider={registerSearchProvider} />
         </Suspense>
       );
     case "docx":
