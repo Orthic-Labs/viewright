@@ -28,13 +28,17 @@ vite build + 14 cargo tests green after each commit). Commits `7748588`→ HEAD.
 Fixes "find doesn't open after a same-format doc switch (html→html / pdf→pdf / txt→txt)". Removed the
 fragile cleanup-only reset + the usePdfSearch url re-register hack.
 
-**#9 App.tsx extraction — PARTIAL (738→655):** extracted `useLibrary` (recents/pins) and `useViewState`
-(view mode + scroll/PDF location), each behavior-preserving + gated. **Remaining (deferred to a runtime
-session):** the tightly-coupled document core — open/save/save-as/print (`useDocumentIO`), dirty +
-close/quit dialogs (`useDirtyDocuments`), tabs (`useDocumentTabs`), watcher/conflict, and the search
-controller. These touch flows the 40 tests do NOT cover (watcher, docx, drag-drop, single-instance,
-conflict), so extracting them blind risks breaking the document core — finish with the app running.
-Working backup at `src/app/App.tsx.bak` (gitignored; git history also has it).
+**#9 App.tsx extraction — DONE (738→200):** extracted into focused hooks, each behavior-preserving +
+gated (tsc + 40 vitest after every step): `useLibrary` (recents/pins), `useViewState` (view mode +
+scroll/PDF location), `useDocumentTabs` (shared openDocs/activePath + TXT edit buffers + docxDirty),
+`useDocuments` (open/save/save-as/print, dirty model, close/quit confirm, conflict, session persistence,
+launch restore, OS/drag/watcher), `useSearchController` (provider + find-bar + FindBar element),
+`useCommandPalette` (palette entries via capabilitiesFor). App.tsx is now a ~200-line shell with no
+format branching except through capabilities. Bodies were relocated verbatim (same-name destructuring)
+so the move is low-risk; the App workflow tests (open/save/save-as/close-dirty/new) cover the core.
+**Still recommend a runtime dogfood** of the not-unit-covered flows (watcher reload/conflict, docx
+save/dirty, drag-drop, single-instance, session restore). Working backup at `src/app/App.tsx.bak`
+(gitignored; git history also has it).
 
 **#10 DOCX — INVESTIGATED, no code change (correct outcome):** the vendored Eigenpal editor already
 provides full find/replace (match-case/whole-word/replace) via its own Ctrl+F (`useFindReplace` +
