@@ -1,0 +1,43 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { FindBar } from "./FindBar";
+import type { LoadedDocument, SearchProvider } from "../documents/types";
+
+/**
+ * Shared find/replace controller: the registered provider, find-bar open/replace state (reset when
+ * the active doc changes), and the single FindBar element. Also decides whether the active viewer
+ * places the bar itself (scroll-owning: PDF / rich-TXT / any source editor) vs App rendering it at
+ * the content-region top (Markdown preview). Returns `canOpenFind` for the keyboard shortcut.
+ */
+export function useSearchController(activePath: string | null, active: LoadedDocument | null, view: "preview" | "source") {
+  const [searchProvider, setSearchProvider] = useState<SearchProvider | null>(null);
+  const [findBarOpen, setFindBarOpen] = useState(false);
+  const [replaceMode, setReplaceMode] = useState(false);
+
+  useEffect(() => {
+    setFindBarOpen(false);
+    setReplaceMode(false);
+  }, [activePath]);
+
+  const openFind = (replace: boolean) => {
+    setReplaceMode(replace);
+    setFindBarOpen(true);
+  };
+
+  const viewerPlacesFind = !!active && (active.format === "pdf" || active.format === "txt" || view === "source");
+  // Open even if the provider is still racing into place for HTML preview (registered on iframe load).
+  const canOpenFind = !!searchProvider || (active?.format === "html" && view !== "source");
+
+  const findBarEl: ReactNode =
+    active && findBarOpen && searchProvider ? (
+      <FindBar
+        provider={searchProvider}
+        initialReplaceMode={replaceMode}
+        onClose={() => {
+          setFindBarOpen(false);
+          searchProvider?.close();
+        }}
+      />
+    ) : null;
+
+  return { searchProvider, setSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind };
+}
