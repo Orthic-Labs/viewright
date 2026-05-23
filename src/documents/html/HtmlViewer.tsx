@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import DOMPurify from "dompurify";
 import type { SearchProvider } from "../types";
 import { applyHighlights, clearHighlights, findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, type TextMatch } from "../searchUtils";
-import { buildPreviewHtml } from "./htmlInline";
+import { buildPreviewHtml, isLocalRelative } from "./htmlInline";
+import { grantRelativeFile, openExternal } from "../../state/bridge";
 
 function cssVar(name: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
@@ -26,11 +27,14 @@ export function HtmlViewer({
   docPath,
   registerSearchProvider,
   onRequestFind,
+  onOpenPath,
 }: {
   content: string;
   docPath?: string;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   onRequestFind?: () => void;
+  /** Open a brokered absolute path as a ReadRight tab (used for internal relative-link navigation). */
+  onOpenPath?: (path: string) => void;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const docRef = useRef<Document | null>(null);
@@ -38,9 +42,13 @@ export function HtmlViewer({
   const matchesRef = useRef<TextMatch[]>([]);
   const activeRef = useRef(-1);
   const queryRef = useRef("");
-  // Keep the latest onRequestFind in a ref so the iframe keydown handler stays referentially stable.
+  // Latest callbacks/path in refs so the iframe event handlers stay referentially stable.
   const onRequestFindRef = useRef(onRequestFind);
   onRequestFindRef.current = onRequestFind;
+  const onOpenPathRef = useRef(onOpenPath);
+  onOpenPathRef.current = onOpenPath;
+  const docPathRef = useRef(docPath);
+  docPathRef.current = docPath;
 
   // The iframe srcDoc, built asynchronously: local assets (stylesheets/images/fonts) are inlined
   // from the document's folder, THEN the whole thing is DOMPurify-sanitized and a strict CSP +
@@ -176,8 +184,26 @@ export function HtmlViewer({
         onRequestFindRef.current?.();
       }
     };
+    // Broker link navigation: the sandboxed preview never navigates itself. Same-page #anchors work
+    // natively; a local relative link opens the target as a ReadRight tab (brokered, dir-confined);
+    // anything with a scheme (http(s)/mailto/…) opens in the system browser via the allowlist.
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0) return;
+      const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const href = anchor.getAttribute("href") || "";
+      if (!href || href.startsWith("#")) return; // in-page anchor → native scroll
+      e.preventDefault();
+      if (isLocalRelative(href)) {
+        const base = docPathRef.current;
+        if (base) void grantRelativeFile(base, href).then((p) => { if (p) onOpenPathRef.current?.(p); });
+      } else {
+        void openExternal(href);
+      }
+    };
     const detach = () => {
       attachedDoc?.removeEventListener("keydown", onKey, true);
+      attachedDoc?.removeEventListener("click", onClick, true);
       attachedWin?.removeEventListener("keydown", onKey, true);
       attachedDoc = null;
       attachedWin = null;
@@ -191,6 +217,7 @@ export function HtmlViewer({
       if (attachedDoc !== doc || attachedWin !== win) {
         detach();
         doc.addEventListener("keydown", onKey, true);
+        doc.addEventListener("click", onClick, true);
         win?.addEventListener("keydown", onKey, true);
         attachedDoc = doc;
         attachedWin = win;

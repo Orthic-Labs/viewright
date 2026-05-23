@@ -705,6 +705,7 @@ export function App() {
                   setReplaceMode(false);
                   setFindBarOpen(true);
                 }}
+                onOpenPath={(p) => void open(p)}
               />
             )}
           </div>

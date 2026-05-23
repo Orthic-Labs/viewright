@@ -78,6 +78,18 @@ export async function readRelativeAsset(docPath: string, rel: string): Promise<{
   }
 }
 
+/** Grant + resolve a document linked relatively from an opened HTML doc (e.g. "chapter-2.html"),
+ *  so it can open as a tab. Returns the granted absolute path, or null (skip) outside Tauri / on
+ *  rejection (escapes the folder, not an openable type). The grant is brokered in Rust. */
+export async function grantRelativeFile(docPath: string, rel: string): Promise<string | null> {
+  if (!inTauri()) return null;
+  try {
+    return await invoke<string>("grant_relative_file", { docPath, rel });
+  } catch {
+    return null;
+  }
+}
+
 export async function watchFile(path: string): Promise<void> {
   if (!inTauri()) return;
   await invoke("watch_file", { path });

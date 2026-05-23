@@ -201,6 +201,38 @@ fn resolve_contained_asset(base_dir: &std::path::Path, rel: &str) -> Result<std:
     Ok(target)
 }
 
+/// Document types ReadRight can open — used to gate brokered relative-link navigation.
+const OPENABLE_EXTS: &[&str] = &["md", "mdx", "markdown", "txt", "pdf", "html", "htm", "docx"];
+
+/// Grant + return the canonical path of a document linked relatively from an already-open HTML doc
+/// (e.g. clicking `chapter-2.html`). The link target must resolve INSIDE the source document's
+/// directory and be an openable document type. This is how internal links open as ReadRight tabs
+/// without ever handing the sandboxed preview open-ended file/navigation authority.
+#[tauri::command]
+pub fn grant_relative_file(
+    doc_path: String,
+    rel: String,
+    broker: State<PathBroker>,
+) -> Result<String, String> {
+    let html = path_broker::normalize_existing_file(&doc_path)?;
+    if !broker.is_granted_normalized(&html)? {
+        return Err("document is not authorized; open it through ReadRight first".into());
+    }
+    let base_dir = html
+        .parent()
+        .ok_or_else(|| "document has no parent directory".to_string())?;
+    let target = resolve_contained_asset(base_dir, &rel)?;
+    let ext = target
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !OPENABLE_EXTS.contains(&ext.as_str()) {
+        return Err("linked file type is not openable in ReadRight".into());
+    }
+    broker.grant_normalized(target)
+}
+
 /// Read a stylesheet/image/font sitting beside (or under) an already-opened HTML document so the
 /// renderer can inline it into the sandboxed, no-network preview. Guards: the document must be
 /// broker-granted; the asset must resolve INSIDE the document's directory; its type must be on the

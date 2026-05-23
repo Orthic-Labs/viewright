@@ -39,6 +39,8 @@ interface Props {
   findBar?: ReactNode;
   /** Open the shared find UI — used by the HTML preview to intercept Ctrl+F inside its iframe. */
   onRequestFind?: () => void;
+  /** Open a brokered absolute path as a tab — used for HTML internal relative-link navigation. */
+  onOpenPath?: (path: string) => void;
 }
 
 export function DocumentRouter({
@@ -57,6 +59,7 @@ export function DocumentRouter({
   onPdfViewState,
   findBar,
   onRequestFind,
+  onOpenPath,
 }: Props) {
   // Every viewer is keyed by `doc.path` so switching documents REMOUNTS it. That makes the search
   // provider register on mount and unregister on unmount through the normal lifecycle — no separate
@@ -96,7 +99,7 @@ export function DocumentRouter({
         <TextEditor key={doc.path} mono text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
       ) : (
         <Suspense fallback={<Loading />}>
-          <HtmlViewer key={doc.path} content={text} docPath={doc.path} registerSearchProvider={registerSearchProvider} onRequestFind={onRequestFind} />
+          <HtmlViewer key={doc.path} content={text} docPath={doc.path} registerSearchProvider={registerSearchProvider} onRequestFind={onRequestFind} onOpenPath={onOpenPath} />
         </Suspense>
       );
     default:
