@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from "react";
+import { useRef, useEffect, useState, type ReactNode } from "react";
 import { escapeRegExp, findLiteralMatches, type TextMatch } from "../searchUtils";
 import type { SearchProvider } from "../types";
 import { useSettings } from "../../settings/settings";
@@ -14,6 +14,8 @@ interface Props {
   /** Show the markdown formatting bar (txt + md/mdx source). Parity with new Notepad / md editors. */
   markdownToolbar?: boolean;
   registerSearchProvider: (provider: SearchProvider | null) => void;
+  /** Shared FindBar element (or null), floated top-right inside the editor area. */
+  findBar?: ReactNode;
 }
 
 /** Pure core of the inline-wrap toolbar/shortcut action: wraps the selection [s,e) in
@@ -37,7 +39,7 @@ export function buildMarkdownLink(prefix: "[" | "![", text: string, url: string)
   return `${prefix}${text || (prefix === "![" ? "image" : "link")}](${url})`;
 }
 
-export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false, registerSearchProvider }: Props) {
+export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false, registerSearchProvider, findBar }: Props) {
   const { settings } = useSettings();
   const ref = useRef<HTMLTextAreaElement>(null);
   const wrap = settings.wordWrap;
@@ -290,16 +292,19 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
           </Group>
         </div>
       )}
-      <textarea
-        ref={ref}
-        defaultValue={text}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
-        spellCheck={false}
-        wrap={wrap ? "soft" : "off"}
-        className={`mx-auto block h-full w-full max-w-5xl flex-1 resize-none bg-transparent px-12 py-8 outline-none ${mono ? "font-mono text-sm leading-relaxed text-paper/85" : "reading"} ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}
-        style={mono ? undefined : { fontFamily: "var(--doc-font)" }}
-      />
+      <div className="relative min-h-0 flex-1">
+        {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
+        <textarea
+          ref={ref}
+          defaultValue={text}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          spellCheck={false}
+          wrap={wrap ? "soft" : "off"}
+          className={`mx-auto block h-full w-full max-w-5xl resize-none bg-transparent px-12 py-8 outline-none ${mono ? "font-mono text-sm leading-relaxed text-paper/85" : "reading"} ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}
+          style={mono ? undefined : { fontFamily: "var(--doc-font)" }}
+        />
+      </div>
       </div>
     </>
   );

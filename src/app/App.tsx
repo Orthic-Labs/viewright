@@ -622,8 +622,13 @@ export function App() {
     },
   });
 
-  // The shared FindBar element (or null). Placed either at the content-region top (most formats)
-  // or inside the viewer's page area (PDF, via the DocumentRouter `findBar` prop).
+  // Scroll-owning viewers place the FindBar themselves (PDF, rich-TXT, any source editor); for
+  // those, App must NOT also render it. Markdown/HTML preview don't, so App renders it (HTML
+  // preview registers no provider, so findBarEl is null there anyway).
+  const viewerPlacesFind = !!active && (active.format === "pdf" || active.format === "txt" || view === "source");
+
+  // The shared FindBar element (or null). Placed inside the scroll-owning viewer via the
+  // DocumentRouter `findBar` prop, or at the content-region top here for Markdown preview.
   const findBarEl =
     active && findBarOpen && searchProvider ? (
       <FindBar
@@ -667,11 +672,11 @@ export function App() {
             docxMenu={active.format === "docx" ? docxMenu : null}
           />
         )}
-        {/* Content region. The shared FindBar floats top-right over the document area. Viewers with
-            their own top toolbar (PDF) place it inside their page area via the `findBar` prop so it
-            doesn't overlap that toolbar; other formats get it at the content-region top here. */}
+        {/* Content region. Scroll-owning viewers (PDF, rich-TXT, source editor) place the FindBar
+            inside their own page area via the `findBar` prop. Markdown preview has no internal
+            scroll, so its find renders here at the content-region top-right (stays put on scroll). */}
         <div className="relative min-h-0 flex-1">
-          {active && active.format !== "pdf" && findBarEl && <div className="absolute right-3 top-3 z-40">{findBarEl}</div>}
+          {!viewerPlacesFind && findBarEl && <div className="absolute right-3 top-3 z-40">{findBarEl}</div>}
           <div ref={contentScrollRef} onScroll={onContentScroll} className="absolute inset-0 overflow-auto">
             {error && <div className="m-4 rounded border border-copper/40 p-3 font-mono text-sm text-copper-hi">{error}</div>}
             {active?.lossy && (
@@ -694,7 +699,7 @@ export function App() {
                 registerSearchProvider={setSearchProvider}
                 pdfInitialView={active.viewMeta}
                 onPdfViewState={onPdfViewState}
-                findBar={active.format === "pdf" ? findBarEl : null}
+                findBar={findBarEl}
               />
             )}
           </div>

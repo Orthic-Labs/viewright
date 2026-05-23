@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import TurndownService from "turndown";
@@ -53,9 +53,11 @@ interface Props {
   onChange: (md: string) => void;
   onSave: () => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
+  /** Shared FindBar element (or null), floated top-right inside the editor area. */
+  findBar?: ReactNode;
 }
 
-export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }: Props) {
+export function RrTextEditor({ text, onChange, onSave, registerSearchProvider, findBar }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const lastMd = useRef<string>(" "); // sentinel so first load always renders
   const debounce = useRef<number | null>(null);
@@ -358,19 +360,22 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider }:
           <TBtn label="⌫fmt" title="Clear formatting" width={44} onRun={clearFmt} />
         </Group>
       </div>
-      <div
-        ref={ref}
-        contentEditable
-        suppressContentEditableWarning
-        spellCheck={false}
-        onInput={onInput}
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        onBlur={flush}
-        onClick={onClick}
-        className="rr-wysiwyg reading mx-auto block h-full w-full max-w-5xl flex-1 overflow-auto px-12 py-8 outline-none"
-        style={{ fontFamily: "var(--doc-font)" }}
-      />
+      <div className="relative min-h-0 flex-1">
+        {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
+        <div
+          ref={ref}
+          contentEditable
+          suppressContentEditableWarning
+          spellCheck={false}
+          onInput={onInput}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          onBlur={flush}
+          onClick={onClick}
+          className="rr-wysiwyg reading mx-auto block h-full w-full max-w-5xl overflow-auto px-12 py-8 outline-none"
+          style={{ fontFamily: "var(--doc-font)" }}
+        />
+      </div>
       </div>
     </>
   );

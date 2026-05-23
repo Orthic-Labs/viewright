@@ -86,12 +86,12 @@ export function DocumentRouter({
     case "txt":
       return (
         <Suspense fallback={<Loading />}>
-          <RrTextEditor text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} />
+          <RrTextEditor text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
         </Suspense>
       );
     case "html":
       return view === "source" ? (
-        <TextEditor mono text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} />
+        <TextEditor mono text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
       ) : (
         <Suspense fallback={<Loading />}>
           <HtmlViewer content={text} />
@@ -100,9 +100,11 @@ export function DocumentRouter({
     default:
       // md / mdx
       return view === "source" ? (
-        <TextEditor mono markdownToolbar text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} />
+        <TextEditor mono markdownToolbar text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
       ) : (
         <Suspense fallback={<Loading />}>
+          {/* Markdown preview scrolls in the app container (no internal scroll), so its find can't
+              be a non-scrolling in-viewer overlay — App renders it at the content-region top. */}
           <MarkdownView source={text} devMode={devMode} registerSearchProvider={registerSearchProvider} />
         </Suspense>
       );

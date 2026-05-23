@@ -56,15 +56,15 @@ export function useGlobalShortcuts({
       }
       if (!active) return;
       if (k === "f") {
-        if (!searchProvider) return;
+        // Always swallow Ctrl+F so WebView2's native find never opens (e.g. on HTML preview, which
+        // has no provider). Only open our FindBar when the active viewer registered a provider.
         e.preventDefault();
-        openFind(false);
+        if (searchProvider) openFind(false);
         return;
       }
       if (k === "h") {
-        if (!searchProvider?.canReplace) return;
         e.preventDefault();
-        openFind(true);
+        if (searchProvider?.canReplace) openFind(true);
         return;
       }
       if (k === "w") {
