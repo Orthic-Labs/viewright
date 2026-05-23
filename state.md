@@ -1,7 +1,7 @@
 # ReadRight State
 
 Last updated: 2026-05-23
-Current commit: `f791b6e Audit P2 batch` (deep-dive audit remediation in progress)
+Current commit: `45d271f` (deep-dive audit remediation + live dogfood polish; 28/35 audit tasks done)
 
 ## Audit Remediation (deep-dive audit, see `audit.md`)
 
@@ -23,17 +23,30 @@ across these commits (each gated: tsc, vitest, vite build, cargo check/test):
   script (CSP), in-memory DB fallback, DOCX in unsupported-file msg, documented watcher/search/
   binary-save designs, Markdown-first positioning (removed "split view" claims), repo cleanup + CI.
 
-**Remaining (runtime/verification-gated — need desktop dogfooding I can't do headless):**
+**Live dogfood polish (done after the audit commits, in the running app):** rich-TXT caret
+visibility; Ctrl+Z/Y undo in the source editor (textarea made uncontrolled + execCommand); removed
+the redundant "Open…" from all File menus; DOCX Save As (writes a copy, replaces the active tab);
+Notepad-style Link dialog (Display text + Address) for TXT + MD with edit/unlink; links open exactly
+as typed (https:// assumed at open-time only); "Ctrl+Click to follow link" affordance; frontmatter
+values render inline Markdown. Commits `74a57a5`, `b486d45`, `14f3d9f`, `4223677`, `52225ac`,
+`8715597`, `dfb90e8`, `45d271f`.
 
-- #6 Run the real-file dogfood corpus (`docs/QA_MATRIX.md` is scaffolded; runs pending).
-- #9 Finish App.tsx extraction (document IO / dirty / tabs-session / library / view-search hooks)
-  — continue as small gated steps with runtime checks; target <200 lines.
+**Remaining (the heavy features — best done in a focused chat with the app running):**
+
+- #9 Finish App.tsx extraction (document IO / dirty / tabs-session / library / view-search hooks).
+  Step 1 done (chrome.tsx, capabilities map, useGlobalShortcuts); App.tsx ~700 lines. Continue as
+  small gated steps (tests-first) with runtime checks; target <200 lines.
 - #10 Migrate PDF find onto the shared FindBar; DOCX find/replace bridge (vendor find API
   unconfirmed — may be infeasible without a vendor change).
 - #21 PDF reader basics: outline/bookmarks, thumbnails, rotate (restore page/zoom already shipped
   in #11). Product work — needs real PDFs + visual dogfooding.
 - #23 Split PdfViewer into hooks/components (delicate search/highlight timing — wants runtime verify).
 - #29 Share more text-search provider scaffolding; #30 icon buttons (design-taste pass).
+
+**Open dogfood follow-ups (small):** the markdown Preview "outline" button reportedly still overlaps
+the toolbar when it wraps to two lines (a sticky reposition was attempted in `4223677` but not
+confirmed fixed — needs a repro screenshot); optional local-image path-picker for MD/TXT (images are
+URL/path references, not embeds); Alt+F,A letter mnemonics for menu items.
 
 ## Current Repo State
 
