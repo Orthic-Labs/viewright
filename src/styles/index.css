@@ -86,6 +86,28 @@ body {
 }
 *::-webkit-scrollbar-corner { background: transparent; }
 
+/* Window controls — lifted verbatim from MailRight's titlebar so all three buttons match exactly.
+   Plain CSS (not Tailwind arbitrary values) so width/height never depend on JIT regeneration. */
+.tb-btn {
+  width: 46px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.tb-btn:hover {
+  background: var(--panel-2);
+  color: var(--paper);
+}
+.tb-close:hover {
+  background: #b3402a;
+  color: #fff;
+}
+
 /* Reading column — driven by Settings (font / size / line-height / contrast). */
 .reading {
   font-family: var(--doc-font);

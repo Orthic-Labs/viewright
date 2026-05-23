@@ -56,44 +56,28 @@ export function Toolbar({ doc, title, view, onChangeView }: Props) {
   );
 }
 
-// Windows-style controls: full-height, flush to the top-right corner, close reaches the edge.
-// Thin SVG glyphs + a muted brick-red close hover (matches MailRight) — the bright red read harshly
-// against the rounded window corner.
+// Window controls lifted from MailRight: .tb-btn / .tb-close CSS (index.css) + the same SVG glyphs,
+// so minimize/maximize/close are identical to MailRight. Plain CSS classes (no Tailwind arbitrary
+// values) so the box model can't collapse on an HMR JIT miss.
 function WindowControls() {
   if (!inTauri()) return null;
   return (
     <div className="flex items-stretch">
-      <Ctrl label="minimize" onClick={() => windowAction("minimize")}>
+      <button className="tb-btn" aria-label="Minimize" onClick={() => windowAction("minimize")}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <rect x="1" y="4.5" width="8" height="1" fill="currentColor" />
         </svg>
-      </Ctrl>
-      <Ctrl label="maximize" onClick={() => windowAction("toggleMaximize")}>
+      </button>
+      <button className="tb-btn" aria-label="Maximize" onClick={() => windowAction("toggleMaximize")}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" />
         </svg>
-      </Ctrl>
-      <Ctrl label="close" danger onClick={() => windowAction("close")}>
+      </button>
+      <button className="tb-btn tb-close" aria-label="Close" onClick={() => windowAction("close")}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <path d="M1 1 L9 9 M9 1 L1 9" stroke="currentColor" strokeWidth="1" />
         </svg>
-      </Ctrl>
+      </button>
     </div>
-  );
-}
-
-function Ctrl({ label, danger, onClick, children }: { label: string; danger?: boolean; onClick: () => void; children: React.ReactNode }) {
-  // All three buttons share MailRight's .tb-btn treatment: 46px wide, full height, transparent,
-  // muted glyph, pointer cursor. Only the hover differs (panel-2 for min/max, brick-red for close).
-  return (
-    <button
-      aria-label={label}
-      onClick={onClick}
-      className={`flex h-full w-[46px] cursor-pointer items-center justify-center text-muted ${
-        danger ? "hover:bg-[#b3402a] hover:text-white" : "hover:bg-panel-2 hover:text-paper"
-      }`}
-    >
-      {children}
-    </button>
   );
 }
