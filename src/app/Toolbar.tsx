@@ -57,18 +57,26 @@ export function Toolbar({ doc, title, view, onChangeView }: Props) {
 }
 
 // Windows-style controls: full-height, flush to the top-right corner, close reaches the edge.
+// Thin SVG glyphs + a muted brick-red close hover (matches MailRight) — the bright red read harshly
+// against the rounded window corner.
 function WindowControls() {
   if (!inTauri()) return null;
   return (
     <div className="flex items-stretch">
       <Ctrl label="minimize" onClick={() => windowAction("minimize")}>
-        &#x2013;
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <rect x="1" y="4.5" width="8" height="1" fill="currentColor" />
+        </svg>
       </Ctrl>
       <Ctrl label="maximize" onClick={() => windowAction("toggleMaximize")}>
-        &#x25a1;
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" />
+        </svg>
       </Ctrl>
       <Ctrl label="close" danger onClick={() => windowAction("close")}>
-        &#x2715;
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+          <path d="M1 1 L9 9 M9 1 L1 9" stroke="currentColor" strokeWidth="1" />
+        </svg>
       </Ctrl>
     </div>
   );
@@ -79,8 +87,8 @@ function Ctrl({ label, danger, onClick, children }: { label: string; danger?: bo
     <button
       aria-label={label}
       onClick={onClick}
-      className={`flex h-full w-12 items-center justify-center font-mono text-xs text-muted ${
-        danger ? "hover:bg-red-500 hover:text-white" : "hover:bg-panel hover:text-paper"
+      className={`flex h-full w-12 items-center justify-center text-muted ${
+        danger ? "hover:bg-[#b3402a] hover:text-white" : "hover:bg-panel-2 hover:text-paper"
       }`}
     >
       {children}
