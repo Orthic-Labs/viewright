@@ -5,7 +5,7 @@ Current commit: `f791b6e Audit P2 batch` (deep-dive audit remediation in progres
 
 ## Audit Remediation (deep-dive audit, see `audit.md`)
 
-Worked through the validated audit findings as a phased tasklist. **30 of 35 tasks done**
+Worked through the validated audit findings as a phased tasklist. **28 of 35 tasks done**
 across these commits (each gated: tsc, vitest, vite build, cargo check/test):
 
 - `b4fa283` P0 — DOCX-open data loss (vendor open removed from the DOCX menu, routed through
