@@ -1,58 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 // Vite resolves the worker to a bundled URL — no CDN, fully offline.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
 import type { SearchProvider, ViewMeta } from "../types";
+import { ZOOM_MIN, ZOOM_MAX, highlightSpan, type OutlineNode, type Size } from "./pdfShared";
+import { PdfToolbar } from "./PdfToolbar";
+import { PdfOutline } from "./PdfOutline";
+import { PdfThumbnails } from "./PdfThumbnails";
+import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
+import { usePdfSearch } from "./usePdfSearch";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-
-const ZOOM_MIN = 0.25;
-const ZOOM_MAX = 5;
-
-const MARK_BG = "rgba(196,106,61,.40)"; // copper @ 40%
-const MARK_ACTIVE_BG = "#f0a060";
-
-interface Size {
-  w: number;
-  h: number;
-}
-interface Match {
-  page: number;
-  occ: number; // 0-based occurrence index within that page (text order)
-}
-/** A node in the PDF's outline (bookmarks). `dest` is a named or explicit destination; `items`
- *  are nested children. Shape mirrors what pdf.js `getOutline()` returns. */
-interface OutlineNode {
-  title: string;
-  bold: boolean;
-  italic: boolean;
-  dest: string | unknown[] | null;
-  url: string | null;
-  items: OutlineNode[];
-}
-
-/** Wrap every case-insensitive occurrence of `q` inside a rendered text-layer span with <mark>. */
-function highlightSpan(span: HTMLElement, q: string) {
-  const text = span.textContent ?? "";
-  const lower = text.toLowerCase();
-  if (!lower.includes(q)) return;
-  const frag = document.createDocumentFragment();
-  let pos = 0;
-  let idx = lower.indexOf(q);
-  while (idx !== -1) {
-    if (idx > pos) frag.appendChild(document.createTextNode(text.slice(pos, idx)));
-    const mark = document.createElement("mark");
-    mark.style.cssText = `background:${MARK_BG};color:inherit;border-radius:2px`;
-    mark.textContent = text.slice(idx, idx + q.length);
-    frag.appendChild(mark);
-    pos = idx + q.length;
-    idx = lower.indexOf(q, pos);
-  }
-  if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
-  span.replaceChildren(frag);
-}
 
 export function PdfViewer({
   url,
@@ -72,10 +32,6 @@ export function PdfViewer({
   const renderedRef = useRef<Map<number, () => void>>(new Map()); // page → cleanup
   const visibleRef = useRef<Set<number>>(new Set());
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
-  const pageTextRef = useRef<Map<number, string>>(new Map()); // page → lowercased text (find cache)
-  const queryRef = useRef(""); // committed query, read by renderPage to highlight
-  const activeMarkRef = useRef<HTMLElement | null>(null);
-  const searchSeqRef = useRef(0); // bumped per search; guards stale overlapping runSearch results
 
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null); // reactive handle for child panels
   const [numPages, setNumPages] = useState(0);
@@ -95,15 +51,15 @@ export function PdfViewer({
   const [panel, setPanel] = useState<null | "outline" | "thumbs">(null);
   const [outline, setOutline] = useState<OutlineNode[] | null>(null);
 
-  // Find state. The find UI is the app's shared FindBar (App registers our SearchProvider below);
-  // we keep only the match model + the committed query that drives highlighting.
-  const [committedQuery, setCommittedQuery] = useState("");
-  const [matches, setMatches] = useState<Match[]>([]);
-  const [activeIdx, setActiveIdx] = useState(0);
-  const matchesLenRef = useRef(0); // live match count for stable next()/prev() provider methods
+  const goToPage = (n: number) => {
+    const p = Math.max(1, Math.min(numPages, n));
+    slotRefs.current.get(p)?.scrollIntoView({ block: "start" });
+    setCurrent(p);
+  };
 
-  queryRef.current = committedQuery;
-  matchesLenRef.current = matches.length;
+  // Find lives in its own hook (owns the match model + committed query). It returns the committed
+  // query (highlight re-render dependency) and a ref the per-page render reads to apply <mark>s.
+  const { committedQuery, queryRef } = usePdfSearch({ url, pdfRef, slotRefs, goToPage, registerSearchProvider });
 
   // --- Load document (+ password) -------------------------------------------------
   useEffect(() => {
@@ -114,7 +70,6 @@ export function PdfViewer({
     renderedRef.current.clear();
     slotRefs.current.clear();
     visibleRef.current.clear();
-    pageTextRef.current.clear();
     pdfRef.current = null;
     restoredRef.current = false;
     reportReadyRef.current = false;
@@ -123,7 +78,6 @@ export function PdfViewer({
     setBase(null);
     setPageSizes(new Map());
     setCurrent(1);
-    setMatches([]);
     setPwPrompt(null);
     setOutline(null);
     setPdfDoc(null);
@@ -360,11 +314,6 @@ export function PdfViewer({
     };
   }, [base, scale, updateCurrentPage]);
 
-  const goToPage = (n: number) => {
-    const p = Math.max(1, Math.min(numPages, n));
-    slotRefs.current.get(p)?.scrollIntoView({ block: "start" });
-    setCurrent(p);
-  };
   // Navigate to an outline destination. `dest` is either a named destination (string → resolve via
   // getDestination) or an explicit array whose first element is a page ref → getPageIndex.
   const goToDest = async (dest: string | unknown[] | null) => {
@@ -394,116 +343,6 @@ export function PdfViewer({
   };
   // Rotate all pages by ±90°, normalized to 0/90/180/270. Fit recomputes via the rotation dep.
   const rotate = (delta: number) => setRotation((r) => (((r + delta) % 360) + 360) % 360);
-
-  // --- Find: extract text, count matches, navigate -------------------------------
-  // NOTE (approximate by design): the match COUNT comes from each page's getTextContent() items
-  // joined with a space, while the highlight <mark>s are applied per rendered text-layer span. A
-  // query that straddles a text-item/span boundary can be counted but not visibly highlighted (and
-  // vice versa). This is accepted as approximate PDF search — exact parity would require building
-  // both from one shared item→DOM mapping. The page-nav fallback always lands on the right page.
-  const runSearch = useCallback(async (raw: string): Promise<Match[]> => {
-    const pdf = pdfRef.current;
-    const q = raw.trim().toLowerCase();
-    const seq = ++searchSeqRef.current; // supersede any in-flight search (rapid typing on big docs)
-    if (!pdf || !q) {
-      setMatches([]);
-      setActiveIdx(0);
-      return [];
-    }
-    for (let n = 1; n <= pdf.numPages; n++) {
-      if (searchSeqRef.current !== seq) return []; // a newer query started — abandon this one
-      if (pageTextRef.current.has(n)) continue;
-      try {
-        const page = await pdf.getPage(n);
-        const tc = await page.getTextContent();
-        const s = tc.items.map((it) => ("str" in it ? it.str : "")).join(" ").toLowerCase();
-        pageTextRef.current.set(n, s);
-      } catch {
-        pageTextRef.current.set(n, "");
-      }
-    }
-    if (searchSeqRef.current !== seq) return []; // superseded during extraction — don't clobber newer matches
-    const found: Match[] = [];
-    for (let n = 1; n <= pdf.numPages; n++) {
-      const text = pageTextRef.current.get(n) ?? "";
-      let idx = text.indexOf(q);
-      let occ = 0;
-      while (idx !== -1) {
-        found.push({ page: n, occ });
-        occ++;
-        idx = text.indexOf(q, idx + q.length);
-      }
-    }
-    setMatches(found);
-    setActiveIdx(0);
-    return found;
-  }, []);
-
-  // SearchProvider for the app's shared FindBar. find() sets the committed query (drives the
-  // <mark> highlight render) and runs the page-text search; next/prev step the active match (read
-  // the live count from a ref so the methods stay referentially stable — FindBar re-finds when the
-  // provider identity changes). PDF search is read-only, so no replace.
-  const providerFind = useCallback(
-    async (raw: string) => {
-      setCommittedQuery(raw.trim().toLowerCase());
-      const found = await runSearch(raw);
-      return { count: found.length };
-    },
-    [runSearch],
-  );
-  const providerNext = useCallback(() => {
-    setActiveIdx((i) => (matchesLenRef.current ? (i + 1) % matchesLenRef.current : 0));
-  }, []);
-  const providerPrev = useCallback(() => {
-    setActiveIdx((i) => (matchesLenRef.current ? (i - 1 + matchesLenRef.current) % matchesLenRef.current : 0));
-  }, []);
-  const providerClose = useCallback(() => {
-    setCommittedQuery("");
-    setMatches([]);
-    setActiveIdx(0);
-    activeMarkRef.current = null;
-  }, []);
-  const searchProvider = useMemo<SearchProvider>(
-    () => ({ kind: "pdf", canReplace: false, find: providerFind, next: providerNext, prev: providerPrev, close: providerClose }),
-    [providerFind, providerNext, providerPrev, providerClose],
-  );
-  useEffect(() => {
-    if (!registerSearchProvider) return;
-    registerSearchProvider(searchProvider);
-    return () => registerSearchProvider(null);
-  }, [registerSearchProvider, searchProvider]);
-
-  // Scroll the active match into view + emphasize it, once its page has rendered + highlighted.
-  useEffect(() => {
-    if (matches.length === 0) return;
-    const m = matches[activeIdx];
-    if (!m) return;
-    goToPage(m.page);
-    let raf = 0;
-    let tries = 0;
-    const tick = () => {
-      const slot = slotRefs.current.get(m.page);
-      const marks = slot?.querySelectorAll<HTMLElement>("mark");
-      if (marks && marks.length > m.occ) {
-        if (activeMarkRef.current && activeMarkRef.current !== marks[m.occ]) {
-          activeMarkRef.current.style.background = MARK_BG;
-          activeMarkRef.current.style.color = "inherit";
-        }
-        const el = marks[m.occ];
-        el.style.background = MARK_ACTIVE_BG;
-        el.style.color = "#111";
-        el.scrollIntoView({ block: "center" });
-        activeMarkRef.current = el;
-        return;
-      }
-      // else: goToPage(m.page) above already navigated to the page (guaranteed fallback); we just
-      // couldn't pinpoint the exact occurrence within ~1s of frames.
-      if (tries++ < 60) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIdx, matches]);
 
   // Keyboard: Home/End page nav when the scroll area is focused. (Ctrl+F is handled app-wide by
   // useGlobalShortcuts, which opens the shared FindBar bound to our SearchProvider.)
@@ -551,8 +390,8 @@ export function PdfViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, numPages]);
 
-  // Report page/zoom/fit upward so the app can persist it (debounced there). Gated until the
-  // initial restore ran so we don't immediately overwrite the saved position with the default.
+  // Report page/zoom/fit/rotation upward so the app can persist it (debounced there). Gated until
+  // the initial restore ran so we don't immediately overwrite the saved position with the default.
   useEffect(() => {
     if (!reportReadyRef.current || !onViewState) return;
     onViewState({ page: current, scale, fit: fitMode, rotation });
@@ -565,52 +404,21 @@ export function PdfViewer({
 
   return (
     <div className="flex h-full flex-col">
-      {/* Toolbar */}
-      <div className="no-print flex items-center justify-between border-b border-line px-4 py-1.5 font-mono text-xs text-muted">
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setPanel((p) => (p === "thumbs" ? null : "thumbs"))}
-            className={`rounded px-2 py-0.5 ${panel === "thumbs" ? "text-copper-hi" : "hover:text-paper"}`}
-            title="Page thumbnails"
-          >
-            pages
-          </button>
-          <button
-            onClick={() => setPanel((p) => (p === "outline" ? null : "outline"))}
-            disabled={!outline || outline.length === 0}
-            className={`rounded px-2 py-0.5 ${panel === "outline" ? "text-copper-hi" : "hover:text-paper"} disabled:opacity-30`}
-            title={outline && outline.length === 0 ? "No outline in this PDF" : "Outline (bookmarks)"}
-          >
-            outline
-          </button>
-          <span className="mx-1 text-muted-2">|</span>
-          <input
-            type="number"
-            value={pageDraft ?? current}
-            onChange={(e) => setPageDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                commitPageDraft();
-                (e.target as HTMLInputElement).blur();
-              }
-            }}
-            onBlur={commitPageDraft}
-            className="w-12 rounded border border-line bg-ink px-1 py-0.5 text-center text-paper outline-none focus:border-copper"
-          />
-          <span className="text-muted-2">/ {numPages || "…"}</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <button onClick={() => zoom(-0.15)} className="rounded px-2 py-0.5 hover:text-paper">−</button>
-          <span className="w-12 text-center text-muted-2">{Math.round(scale * 100)}%</span>
-          <button onClick={() => zoom(0.15)} className="rounded px-2 py-0.5 hover:text-paper">+</button>
-          <span className="mx-1 text-muted-2">|</span>
-          <button onClick={() => setFitMode("width")} className={`rounded px-2 py-0.5 ${fitMode === "width" ? "text-copper-hi" : "hover:text-paper"}`}>fit width</button>
-          <button onClick={() => setFitMode("page")} className={`rounded px-2 py-0.5 ${fitMode === "page" ? "text-copper-hi" : "hover:text-paper"}`}>fit page</button>
-          <span className="mx-1 text-muted-2">|</span>
-          <button onClick={() => rotate(-90)} className="rounded px-2 py-0.5 hover:text-paper" title="Rotate left">↺</button>
-          <button onClick={() => rotate(90)} className="rounded px-2 py-0.5 hover:text-paper" title="Rotate right">↻</button>
-        </div>
-      </div>
+      <PdfToolbar
+        panel={panel}
+        hasOutline={!!outline && outline.length > 0}
+        current={current}
+        numPages={numPages}
+        pageDraft={pageDraft}
+        scale={scale}
+        fitMode={fitMode}
+        onTogglePanel={(p) => setPanel((cur) => (cur === p ? null : p))}
+        onPageDraftChange={setPageDraft}
+        onCommitPageDraft={commitPageDraft}
+        onZoom={zoom}
+        onSetFit={setFitMode}
+        onRotate={rotate}
+      />
 
       {/* Body: optional side panel + page scroll area */}
       <div className="flex min-h-0 flex-1">
@@ -618,11 +426,11 @@ export function PdfViewer({
           <aside className={`no-print shrink-0 overflow-hidden border-r border-line bg-panel ${panel === "outline" ? "w-64" : "w-44"}`}>
             {panel === "outline" && outline && outline.length > 0 && (
               <div className="h-full overflow-auto py-2 font-mono text-xs">
-                <OutlineTree nodes={outline} onSelect={goToDest} />
+                <PdfOutline nodes={outline} onSelect={goToDest} />
               </div>
             )}
             {panel === "thumbs" && pdfDoc && (
-              <Thumbnails pdf={pdfDoc} numPages={numPages} current={current} rotation={rotation} onSelect={goToPage} />
+              <PdfThumbnails pdf={pdfDoc} numPages={numPages} current={current} rotation={rotation} onSelect={goToPage} />
             )}
           </aside>
         )}
@@ -653,190 +461,7 @@ export function PdfViewer({
         </div>
       </div>
 
-      {pwPrompt && <PasswordPrompt retry={pwPrompt.retry} onSubmit={pwPrompt.onSubmit} onCancel={pwPrompt.onCancel} />}
-    </div>
-  );
-}
-
-const THUMB_W = 130; // CSS px width of a thumbnail canvas
-
-// Page-thumbnail rail. Lazily renders each page to a small canvas as it scrolls into the rail
-// (IntersectionObserver), caches the result, and re-renders when rotation changes. Clicking a
-// thumbnail navigates the main view; the current page is highlighted and scrolled into view.
-function Thumbnails({
-  pdf,
-  numPages,
-  current,
-  rotation,
-  onSelect,
-}: {
-  pdf: PDFDocumentProxy;
-  numPages: number;
-  current: number;
-  rotation: number;
-  onSelect: (n: number) => void;
-}) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const slotRefs = useRef<Map<number, HTMLDivElement>>(new Map());
-  const renderedRef = useRef<Set<number>>(new Set());
-
-  const renderThumb = useCallback(
-    async (n: number) => {
-      if (renderedRef.current.has(n)) return;
-      renderedRef.current.add(n);
-      const slot = slotRefs.current.get(n);
-      if (!slot) return;
-      try {
-        const page = await pdf.getPage(n);
-        const unit = page.getViewport({ scale: 1, rotation });
-        const scale = THUMB_W / unit.width;
-        const vp = page.getViewport({ scale, rotation });
-        const dpr = window.devicePixelRatio || 1;
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.floor(vp.width * dpr);
-        canvas.height = Math.floor(vp.height * dpr);
-        canvas.style.width = `${vp.width}px`;
-        canvas.style.height = `${vp.height}px`;
-        const ctx = canvas.getContext("2d")!;
-        await page.render({ canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
-        slot.querySelector("canvas")?.remove();
-        slot.appendChild(canvas);
-      } catch {
-        renderedRef.current.delete(n); // allow a retry on the next intersection
-      }
-    },
-    [pdf, rotation],
-  );
-
-  // (Re)render visible thumbnails. Re-runs when rotation changes: clear the cache + existing
-  // canvases so each page re-rasterizes at the new orientation.
-  useEffect(() => {
-    renderedRef.current.clear();
-    slotRefs.current.forEach((el) => el.querySelector("canvas")?.remove());
-    const root = rootRef.current;
-    if (!root) return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) void renderThumb(Number((e.target as HTMLElement).dataset.page));
-        }
-      },
-      { root, rootMargin: "200px 0px" },
-    );
-    slotRefs.current.forEach((el) => obs.observe(el));
-    return () => obs.disconnect();
-  }, [renderThumb, numPages]);
-
-  // Keep the current page's thumbnail visible as the main view scrolls.
-  useEffect(() => {
-    slotRefs.current.get(current)?.parentElement?.scrollIntoView({ block: "nearest" });
-  }, [current]);
-
-  return (
-    <div ref={rootRef} className="h-full overflow-auto py-2 font-mono text-[11px]">
-      {Array.from({ length: numPages }, (_, i) => i + 1).map((n) => (
-        <button
-          key={n}
-          onClick={() => onSelect(n)}
-          className="flex w-full flex-col items-center gap-1 py-1.5"
-          title={`Page ${n}`}
-        >
-          <div
-            data-page={n}
-            ref={(el) => {
-              if (el) slotRefs.current.set(n, el);
-              else slotRefs.current.delete(n);
-            }}
-            className={`flex items-center justify-center overflow-hidden border bg-white ${n === current ? "border-copper" : "border-line"}`}
-            style={{ width: THUMB_W, minHeight: Math.round(THUMB_W * 1.3) }}
-          />
-          <span className={n === current ? "text-copper-hi" : "text-muted-2"}>{n}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// Recursive outline (bookmarks) tree. Each node with a destination is a clickable row; nodes with
-// children get an expand/collapse chevron (expanded by default).
-function OutlineTree({ nodes, onSelect, depth = 0 }: { nodes: OutlineNode[]; onSelect: (dest: string | unknown[] | null) => void; depth?: number }) {
-  return (
-    <ul>
-      {nodes.map((node, i) => (
-        <OutlineRow key={i} node={node} onSelect={onSelect} depth={depth} />
-      ))}
-    </ul>
-  );
-}
-
-function OutlineRow({ node, onSelect, depth }: { node: OutlineNode; onSelect: (dest: string | unknown[] | null) => void; depth: number }) {
-  const [open, setOpen] = useState(true);
-  const hasKids = node.items && node.items.length > 0;
-  return (
-    <li>
-      <div className="flex items-center text-muted hover:text-paper" style={{ paddingLeft: depth * 12 + 4 }}>
-        {hasKids ? (
-          <button onClick={() => setOpen((o) => !o)} className="w-4 shrink-0 text-muted-2 hover:text-paper" title={open ? "Collapse" : "Expand"}>
-            {open ? "▾" : "▸"}
-          </button>
-        ) : (
-          <span className="w-4 shrink-0" />
-        )}
-        <button
-          onClick={() => onSelect(node.dest)}
-          disabled={!node.dest}
-          className={`flex-1 truncate py-1 pr-2 text-left ${node.bold ? "font-semibold" : ""} ${node.italic ? "italic" : ""} disabled:cursor-default disabled:opacity-60`}
-          title={node.title}
-        >
-          {node.title || "Untitled"}
-        </button>
-      </div>
-      {hasKids && open && <OutlineTree nodes={node.items} onSelect={onSelect} depth={depth + 1} />}
-    </li>
-  );
-}
-
-// App-native PDF password modal (replaces window.prompt). Keyboard-accessible: autofocus, Enter to
-// submit, Esc to cancel.
-function PasswordPrompt({ retry, onSubmit, onCancel }: { retry: boolean; onSubmit: (pw: string) => void; onCancel: () => void }) {
-  const [pw, setPw] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="w-[400px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1 font-serif text-lg font-semibold text-paper">Password required</p>
-        <p className="mb-4 text-sm text-muted">
-          {retry ? "Incorrect password. Try again." : "This PDF is password-protected."}
-        </p>
-        <input
-          ref={inputRef}
-          type="password"
-          value={pw}
-          onChange={(e) => setPw(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              if (pw) onSubmit(pw);
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              onCancel();
-            }
-          }}
-          placeholder="Password"
-          className="mb-5 w-full rounded border border-line bg-ink px-3 py-1.5 font-mono text-sm text-paper outline-none focus:border-copper"
-        />
-        <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
-            Cancel
-          </button>
-          <button onClick={() => pw && onSubmit(pw)} disabled={!pw} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30 disabled:opacity-40">
-            Unlock
-          </button>
-        </div>
-      </div>
+      {pwPrompt && <PdfPasswordPrompt retry={pwPrompt.retry} onSubmit={pwPrompt.onSubmit} onCancel={pwPrompt.onCancel} />}
     </div>
   );
 }
