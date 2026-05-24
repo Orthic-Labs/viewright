@@ -1,8 +1,27 @@
 # ReadRight State
 
 Last updated: 2026-05-24
-Current commit: `ba0dd8c` (PDF reader basics #21 + find unification #10-PDF + PdfViewer split #23 + jitter
-fix; all dogfooded live). 31/35 audit tasks done.
+Current commit: `b006725` (HTML local-site preview: Interactive/Code/Safe modes + Live URL; root-boundary
+containment; theme-following preview scrollbar). Prior: `9344035` (EigenPal currency tracking).
+
+## HTML local-site preview — shipped 2026-05-24
+
+One HTML tab = a local-site session. `entryPath` (opened file) is the trusted root; `activePath` roams
+to sub-pages. Modes (title-bar toggle + View menu): **Interactive** (default; scripts in an
+opaque-origin `allow-scripts` sandbox + no-network CSP; in-page nav contained under the entry root by
+Rust), **Code** (source of active page; entry editable, navigated pages read-only), **Safe** (scriptless
+render). `web` format is now Open-URL/localhost only. Ctrl+F **and Ctrl+G** swallowed (no WebView2 native
+find leak). Cross-page `#anchor` links scroll to the fragment after nav. Preview scrollbar follows the app
+theme (rebuilds on theme change).
+
+### Parked / deferred (documented so it's not lost)
+- **Find inside Interactive mode is NOT implemented** — the interactive iframe is opaque-origin
+  (`allow-scripts`, no `allow-same-origin`), so the app can't read its DOM for the shared FindBar like it
+  does in Safe mode. Ctrl+F in Interactive currently does nothing (no provider). To add later: inject a
+  find-in-iframe script into the built srcdoc that receives query/next/prev via `postMessage` and reports
+  match counts back — a self-contained in-iframe find, bridged to the FindBar. Non-trivial; deferred.
+- **DOCX complex round-trip**: manual dogfood gate (no fixtures, vendor-owned fidelity, needs Word/LO).
+- **Export to PDF / Protect PDF / image viewer / MD exports / TXT encoding+large-file**: see Known Product Gaps.
 
 ## Scope notes / planned (read before "fixing" perceived bugs)
 

@@ -68,7 +68,13 @@ function bridgeScript(sessionId: string): string {
  * preserves inline scripts/event handlers and inlines same-folder classic script files, but still
  * injects a no-network CSP and runs in an opaque-origin iframe (`sandbox="allow-scripts"`).
  */
-export async function buildInteractivePreviewHtml(rawHtml: string, docPath: string, sessionId: string, rootPath = docPath): Promise<string> {
+export async function buildInteractivePreviewHtml(
+  rawHtml: string,
+  docPath: string,
+  sessionId: string,
+  rootPath = docPath,
+  scrollTarget?: string,
+): Promise<string> {
   const inlinedAssets = await buildPreviewHtml(rawHtml, docPath, rootPath);
   if (typeof DOMParser === "undefined") return inlinedAssets;
   const doc = new DOMParser().parseFromString(inlinedAssets, "text/html");
@@ -111,6 +117,16 @@ export async function buildInteractivePreviewHtml(rawHtml: string, docPath: stri
   bridge.setAttribute("data-rr-link-bridge", "");
   bridge.textContent = bridgeScript(sessionId);
   doc.body.appendChild(bridge);
+
+  // Cross-page anchor (e.g. `formats/#txt`): the parent can't scroll into an opaque-origin iframe, so
+  // bake a scroll-to-fragment into the page itself, run after layout. id first, then [name=].
+  if (scrollTarget) {
+    const scroll = doc.createElement("script");
+    scroll.setAttribute("data-rr-scroll", "");
+    const id = JSON.stringify(scrollTarget);
+    scroll.textContent = `requestAnimationFrame(()=>{try{var el=document.getElementById(${id})||document.querySelector('[name='+CSS.escape(${id})+']');if(el)el.scrollIntoView();}catch(e){}});`;
+    doc.body.appendChild(scroll);
+  }
 
   return `<!doctype html>${doc.documentElement.outerHTML}`;
 }

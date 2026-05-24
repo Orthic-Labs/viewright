@@ -46,6 +46,7 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
   const [history, setHistory] = useState<string[]>([entryPath]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [navContent, setNavContent] = useState<string | null>(null);
+  const [pendingFragment, setPendingFragment] = useState<string | null>(null); // #anchor to scroll to after a cross-page nav
   const [srcDoc, setSrcDoc] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild/refetch
@@ -81,7 +82,7 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
     if (view !== "interactive") return;
     let cancelled = false;
     setError(null);
-    void buildInteractivePreviewHtml(activeContent, activePath, sessionId, entryPath)
+    void buildInteractivePreviewHtml(activeContent, activePath, sessionId, entryPath, pendingFragment ?? undefined)
       .then((built) => {
         if (cancelled) return;
         setSrcDoc(built);
@@ -93,11 +94,12 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
     return () => {
       cancelled = true;
     };
-  }, [view, activeContent, activePath, sessionId, entryPath, nonce, themeKey]);
+  }, [view, activeContent, activePath, sessionId, entryPath, nonce, themeKey, pendingFragment]);
 
   const navigate = useCallback(
-    (path: string) => {
+    (path: string, fragment: string | null = null) => {
       setBlocked(null);
+      setPendingFragment(fragment);
       setActivePath(path);
       setHistory((prev) => {
         const next = [...prev.slice(0, historyIndex + 1), path];
@@ -111,7 +113,9 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
   const handleResolvedPath = useCallback(
     (href: string, path: string) => {
       mappedLinks.current.set(href, path);
-      if (formatFromPath(path) === "html") navigate(path);
+      // Preserve a cross-page `#fragment` (e.g. `formats/#txt`) so the new page scrolls to it.
+      const fragment = href.includes("#") ? href.slice(href.indexOf("#") + 1) || null : null;
+      if (formatFromPath(path) === "html") navigate(path, fragment);
       else onOpenPath?.(path); // pdf/md/… open as their own tab
     },
     [navigate, onOpenPath],
@@ -157,6 +161,7 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
       if (next < 0 || next >= history.length) return;
       setHistoryIndex(next);
       setActivePath(history[next]);
+      setPendingFragment(null);
       setBlocked(null);
     },
     [history, historyIndex],

@@ -57,10 +57,10 @@ export function useGlobalShortcuts({
         return;
       }
       if (!active) return;
-      if (k === "f") {
-        // Always swallow Ctrl+F so WebView2's native find never opens (e.g. on HTML preview, which
-        // may register its provider just after the first keypress). Open when the active viewer is
-        // known to support find even if the provider is still racing into place.
+      if (k === "f" || k === "g") {
+        // Always swallow Ctrl+F AND Ctrl+G so WebView2's native find-on-page never opens (Ctrl+G is
+        // the engine's "find next" and would otherwise leak the native bar inside an iframe preview).
+        // Route both to ReadRight's own find; open even if the provider is still racing into place.
         e.preventDefault();
         if (canOpenFind ?? !!searchProvider) openFind(false);
         return;
