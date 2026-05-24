@@ -4,6 +4,45 @@ Last updated: 2026-05-24
 Current commit: `ba0dd8c` (PDF reader basics #21 + find unification #10-PDF + PdfViewer split #23 + jitter
 fix; all dogfooded live). 31/35 audit tasks done.
 
+## Shared Find v2 + DOCX toolbar/outline/find (2026-05-24, late) — self-verified, dogfood deferred
+
+One Find/Replace surface across every format (Codex spec). All gated (tsc + 51 vitest + vite build);
+**runtime dogfood deferred**.
+
+- **DOCX toolbar slicked:** Unicode-glyph buttons (blank in the mono font) → app-style SVG icons
+  (`toolbarIcons.tsx`); toolbar is one responsive row (`flex-nowrap` + hidden `overflow-x`); outline
+  is docked in the toolbar (vendor floating button hidden via `showOutlineButton={false}`, panel
+  driven by the live `showOutline` prop).
+- **Find v2 contract** (`types.ts`): `SearchOptions{matchCase,wholeWord}`, `SearchResult{count,
+  activeIndex}`, capability flags; find/next/prev/replace/replaceAll return `SearchResult`. The
+  PROVIDER owns the active index; the FindBar reads it (no local drift). `searchUtils.findLiteralMatches`
+  is options-aware (word boundaries via `\p{L}\p{N}_`).
+- **FindBar v2:** match-case + whole-word toggles (per capability), real count/active-index, replace +
+  replace-all. 180ms debounce.
+- **All non-DOCX providers migrated** (TXT/source/Markdown-preview/HTML-preview/PDF); options enabled
+  where supported (all support case+word; PDF stores original-case page text; replace recomputes).
+- **DOCX find/replace = NO vendor edits.** `docxFind.ts` builds a controller over the editor's live
+  `EditorView` (via the `onEditorViewReady` prop), scans textblocks (incl. table cells) with an
+  offset→PM-position map (matches span split/marked runs, never cross paragraphs), highlights via a
+  ReadRight-owned decoration plugin appended to the view. Crucial enabler: the vendor dist
+  EXTERNALIZES prosemirror, and the vendor is `unbuildable here` (no tsup/bun/node_modules), so I
+  added `prosemirror-state/view/model` as direct deps at the vendor's versions → pnpm dedupes to the
+  SAME single instances (verified by realpath) → the plugin/decorations interoperate. `DocxPane` sets
+  `disableFindReplaceShortcuts` (vendor dialog dormant, not deleted), registers a "docx" provider on
+  view-ready, floats the shared FindBar. Replace preserves the active run's marks; replaceAll last→first.
+- Tests: `searchUtils.test.ts` (options) + `docxFind.test.ts` (scan: cross-run positions, paragraph
+  boundaries, case, whole-word).
+
+### Deferred runtime dogfood for Find v2 (spec acceptance — do with the app running)
+- Ctrl+F / Ctrl+H open the ReadRight FindBar (NOT the EigenPal dialog) on DOCX.
+- DOCX: count/next/prev, match-case, whole-word, **highlights visible on the paged surface**, active
+  match visually distinct, replace current, replace all, **save→reopen yields a valid DOCX**; test
+  repeated words, mixed case, formatted runs, and **table text**.
+- Non-DOCX: confirm match-case/whole-word toggles + replace still behave per format (no regression).
+- Risk to watch: an externally-appended PM plugin could be dropped if the editor reconfigures its own
+  plugins on some action — if highlights vanish after certain edits, re-assert the plugin on find
+  (the controller's `ensurePlugin` already re-checks each paint).
+
 ## Autonomous run (2026-05-24, late) — HTML reader + App.tsx extraction + DOCX finding
 
 Built while the user was away; **runtime dogfood is DEFERRED** (self-verified only: tsc + 40 vitest +
