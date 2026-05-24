@@ -4,6 +4,30 @@ Last updated: 2026-05-24
 Current commit: `ba0dd8c` (PDF reader basics #21 + find unification #10-PDF + PdfViewer split #23 + jitter
 fix; all dogfooded live). 31/35 audit tasks done.
 
+## Scope notes / planned (read before "fixing" perceived bugs)
+
+**HTML preview is a SCRIPTLESS static-document reader BY DESIGN — not a mini-browser.** The iframe is
+`sandbox="allow-same-origin"` (never `allow-scripts`) + strict CSP (`default-src 'none'`), forms are
+stripped, scripts never run. So **interactive elements do nothing** — a `<button onclick>` is inert,
+JS widgets won't work, `<form>` won't submit. Only `<a>` links work (brokered: in-doc anchors scroll,
+local relative links open as tabs, scheme links → system browser). This is intentional safety, not a
+bug. Find + local-asset styling + link navigation are the supported feature set. Interactive / live
+pages are the separate **Live Web Preview** feature below.
+
+**Planned (NOT built): Live Web Preview (localhost / URLs).** Scoped with Codex; deferred until after
+the safe reader + ideally after the shell refactor. It is a SEPARATE mode, not additive to the safe
+HTML reader (opposite trust posture):
+- New `DocumentKind: "web-live"` slotting into the existing tab/DocumentRouter pane (not a separate
+  app/pane). Opened via **"Open URL…"** (File/Open menu + command palette) → new tab.
+- Trust model: scripts + network ALLOWED for that origin; NO Tauri bridge, no file authority, no
+  save path; sandbox `allow-scripts allow-forms` but no top-navigation; it's a lightweight web view,
+  not the sanitized reader.
+- UI: a read-only URL pill + reload (+ "open in system browser"), NOT a full address bar (don't make
+  it feel like Chrome). Find may be limited/native there.
+- localhost / 127.0.0.1 / [::1] special-cased with a setting: ask / open-in-RR-live / system browser.
+- Hand-off point: the HTML reader's link broker (Phase 3) is where a `http://localhost:…` link would
+  offer "Open as Live Preview". That's the only coupling to the safe reader.
+
 ## Shared Find v2 + DOCX toolbar/outline/find (2026-05-24, late) — self-verified, dogfood deferred
 
 One Find/Replace surface across every format (Codex spec). All gated (tsc + 51 vitest + vite build);

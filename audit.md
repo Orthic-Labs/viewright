@@ -607,3 +607,24 @@ Still open from this audit: **#9 App.tsx shell extraction** (732 lines), **DOCX 
 TXT encoding/large-file modes, HTML rendered-asset behavior (being addressed by the planned Full HTML
 reader: sandboxed-same-origin preview + CSP + asset inlining + link broker), and the intermittent
 `App.test.tsx` full-suite flake.
+
+## Resolution log — 2026-05-24 (late: HTML reader, #9, DOCX, Find v2)
+
+All static-gated (tsc + vitest + vite build); **runtime dogfood deferred** (see state.md checklists).
+
+- **#9 App.tsx shell monolith — RESOLVED.** 738 → ~200 lines; extracted useDocumentTabs, useDocuments
+  (IO/dirty/close/conflict/session/watcher), useViewState, useLibrary, useSearchController,
+  useCommandPalette. No format branching except via `capabilitiesFor`. App-workflow tests cover the
+  moved core; not-unit-covered flows (watcher/docx/drag/single-instance) need a runtime pass.
+- **HTML rendered-asset behavior — RESOLVED (safe-static scope).** Scriptless `allow-same-origin`
+  iframe + strict CSP; local CSS/img/fonts inlined via a dir-confined Rust `read_relative_asset`;
+  in-preview find via CSS Custom Highlight API; internal relative links brokered (`grant_relative_file`)
+  to open as tabs. Interactive/live pages are deliberately out of scope → the planned Live Web Preview.
+- **DOCX find/replace (audit #10) — RESOLVED on the shared FindBar.** ReadRight-owned ProseMirror
+  controller over the editor's live view (no vendor edits; deduped prosemirror instances); match-case,
+  whole-word, replace, replace-all; vendor dialog disabled (dormant, code intact). Save As was already
+  done. **DOCX round-trip fidelity matrix still unverified** (needs real complex docs at runtime).
+- **Unified find/replace (audit P1) — RESOLVED.** One shared FindBar across all formats (Find v2:
+  provider-owned active index, match-case/whole-word, replace where editable).
+- Still open: DOCX fidelity matrix; TXT encoding/large-file modes; `App.test.tsx` full-suite flake;
+  Live Web Preview (planned, not built).
