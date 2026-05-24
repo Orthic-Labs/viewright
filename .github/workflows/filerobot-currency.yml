@@ -1,0 +1,62 @@
+name: Filerobot currency
+
+# Detects (does not adopt) a newer STABLE react-filerobot-image-editor on the pinned React-18 line
+# (4.x). Runs weekly + on demand. A stable next-major (5.x) is reported as a React-19 migration note,
+# never as "behind". Bumping the pin is a deliberate human action.
+on:
+  schedule:
+    - cron: "0 9 * * 1" # Mondays 09:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check pinned vs latest stable on the React-18 line
+        id: check
+        run: |
+          node scripts/check-filerobot-currency.mjs --json > result.json
+          cat result.json
+          echo "behind=$(node -e "console.log(require('./result.json').behind)")" >> "$GITHUB_OUTPUT"
+
+      - name: Open / update tracking issue when behind
+        if: steps.check.outputs.behind == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TITLE="Filerobot: a newer 4.x is published"
+          BODY=$(node -e '
+            const r = require("./result.json");
+            console.log([
+              "A newer stable `react-filerobot-image-editor` is published on the React-18 line. Detection only — bump deliberately.",
+              "",
+              `- \`${r.pkg}\`: pinned **${r.pinned}** → latest 4.x **${r.latestInLine}**`,
+              "",
+              "**To adopt:** bump the exact pin in `package.json`, then:",
+              "```",
+              "pnpm install && pnpm test",
+              "```",
+              r.newMajor ? `\n_Note: ${r.newMajor} (stable) exists on a newer major but needs React 19 — separate migration, not this bump._` : "",
+              "",
+              "_Auto-filed by the Filerobot currency workflow. Close once adopted or intentionally deferred._",
+            ].join("\n"));
+          ')
+          # Idempotent: reuse the open issue if one already exists, else create it.
+          EXISTING=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            echo "Updating existing issue #$EXISTING"
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            echo "Creating new tracking issue"
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi
