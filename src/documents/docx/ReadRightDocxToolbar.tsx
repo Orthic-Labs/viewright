@@ -9,7 +9,7 @@ const ptToHalf = (pt: number) => pt * 2;
 import { TBtn, Sep, Group, Dropdown, Item, ColorGrid } from "./ui";
 import {
   IconUndo, IconRedo, IconAlignLeft, IconAlignCenter, IconAlignRight, IconAlignJustify,
-  IconBullet, IconNumbered, IconIndent, IconOutdent, IconHighlight, IconImage, IconLink,
+  IconBullet, IconNumbered, IconIndent, IconOutdent, IconHighlight, IconImage, IconLink, IconOutline,
 } from "./toolbarIcons";
 
 // Curated font set (Word-common). Applied via the format bridge; no eigenpal UI.
@@ -33,9 +33,12 @@ const HIGHLIGHTS = [
 
 interface Props {
   context: DocxHostToolbarContext;
+  /** Outline (headings) panel toggle — docked here instead of the vendor's floating button. */
+  outlineOpen?: boolean;
+  onToggleOutline?: () => void;
 }
 
-export function ReadRightDocxToolbar({ context }: Props) {
+export function ReadRightDocxToolbar({ context, outlineOpen, onToggleOutline }: Props) {
   const cmd = useDocxCommandBridge(context);
   const f = context.selectionFormatting;
   const disabled = context.disabled;
@@ -48,6 +51,14 @@ export function ReadRightDocxToolbar({ context }: Props) {
 
   return (
     <div className="no-print flex h-11 flex-shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Outline (headings) panel toggle — docked, like the PDF outline. */}
+      {onToggleOutline && (
+        <>
+          <TBtn label={<IconOutline />} title="Outline" active={!!outlineOpen} onRun={onToggleOutline} />
+          <Sep />
+        </>
+      )}
+
       {/* History (Save lives in the File menu) */}
       <Group>
         <TBtn label={<IconUndo />} title="Undo (Ctrl+Z)" onRun={cmd.undo} disabled={!context.canUndo} />

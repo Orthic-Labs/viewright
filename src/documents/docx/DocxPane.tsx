@@ -25,6 +25,10 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu }: 
   const ref = useRef<DocxEditorRef>(null);
   const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
   const { settings } = useSettings();
+  // Outline panel: vendor-rendered (headings nav + scroll-to-heading), but driven by OUR toolbar
+  // toggle and with the vendor's floating button hidden — so it's docked like the PDF outline, not
+  // a floating icon overlapping the page. `showOutline` is a live-controlled vendor prop.
+  const [outlineOpen, setOutlineOpen] = useState(false);
 
   // Latest bridge context, captured each time the editor renders its toolbar slot.
   const ctxRef = useRef<DocxHostToolbarContext | null>(null);
@@ -100,9 +104,11 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu }: 
         documentBuffer={buffer}
         onSave={onSave}
         onChange={() => onChange()}
+        showOutline={outlineOpen}
+        showOutlineButton={false}
         renderToolbar={(context) => {
           ctxRef.current = context;
-          return <ReadRightDocxToolbar context={context} />;
+          return <ReadRightDocxToolbar context={context} outlineOpen={outlineOpen} onToggleOutline={() => setOutlineOpen((o) => !o)} />;
         }}
       />
     </div>
