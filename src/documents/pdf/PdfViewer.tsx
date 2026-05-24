@@ -62,7 +62,7 @@ export function PdfViewer({
 
   // Find lives in its own hook (owns the match model + committed query). It returns the committed
   // query (highlight re-render dependency) and a ref the per-page render reads to apply <mark>s.
-  const { queryRef } = usePdfSearch({ url, pdfRef, slotRefs, scrollRef, goToPage, registerSearchProvider });
+  const { queryRef, optionsRef } = usePdfSearch({ url, pdfRef, slotRefs, scrollRef, goToPage, registerSearchProvider });
 
   // --- Load document (+ password) -------------------------------------------------
   useEffect(() => {
@@ -241,7 +241,7 @@ export function PdfViewer({
 
         // Apply find highlights to this freshly-rendered text layer.
         const q = queryRef.current;
-        if (q) textDiv.querySelectorAll<HTMLElement>("span").forEach((s) => highlightSpan(s, q));
+        if (q) textDiv.querySelectorAll<HTMLElement>("span").forEach((s) => highlightSpan(s, q, optionsRef.current));
       } catch {
         /* a cancelled/failed page render is non-fatal */
       }

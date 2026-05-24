@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { SearchProvider } from "../documents/types";
+import type { SearchOptions, SearchProvider, SearchResult } from "../documents/types";
 
 interface FindBarProps {
   provider: SearchProvider | null;
@@ -7,30 +7,32 @@ interface FindBarProps {
   initialReplaceMode?: boolean;
 }
 
+const EMPTY: SearchResult = { count: 0, activeIndex: -1 };
+
 export function FindBar({ provider, onClose, initialReplaceMode = false }: FindBarProps) {
   const [query, setQuery] = useState("");
   const [replaceText, setReplaceText] = useState("");
-  const [matchCount, setMatchCount] = useState(0);
-  const [activeIndex, setActiveIndex] = useState(-1);
+  const [result, setResult] = useState<SearchResult>(EMPTY); // provider-owned count + activeIndex
   const [showReplace, setShowReplace] = useState(initialReplaceMode);
+  const [matchCase, setMatchCase] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
 
   const queryInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
 
-  // Focus input on mount
+  const canReplace = !!provider?.canReplace;
+  const showCaseToggle = !!provider?.supportsMatchCase;
+  const showWordToggle = !!provider?.supportsWholeWord;
+
   useEffect(() => {
     queryInputRef.current?.focus();
     queryInputRef.current?.select();
   }, []);
 
-  // Update showReplace if initialReplaceMode changes or is enabled, and provider supports replace
   useEffect(() => {
-    if (initialReplaceMode && provider?.canReplace) {
-      setShowReplace(true);
-    }
+    if (initialReplaceMode && provider?.canReplace) setShowReplace(true);
   }, [initialReplaceMode, provider]);
 
-  // Escape key listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -42,98 +44,66 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
-  // Run find when query or provider changes. Non-empty queries are debounced so that searching a
-  // large document (and, for PDF, scrolling to the first match) happens once typing settles rather
-  // than on every keystroke — otherwise the page jumps to the active match on each letter. Clearing
-  // the query runs immediately so highlights vanish without lag.
+  // Run find when the query or the options change. Provider returns the authoritative
+  // {count, activeIndex}; we never compute the active index locally. Non-empty queries are
+  // debounced so large docs (and PDF page extraction / DOCX scans) don't run on every keystroke.
   useEffect(() => {
     if (!provider) return;
-
-    let isCurrent = true;
-    const runFind = async () => {
-      if (!query) {
-        await provider.find("");
-        if (isCurrent) {
-          setMatchCount(0);
-          setActiveIndex(-1);
-        }
-        return;
-      }
-
-      const res = await provider.find(query);
-      if (isCurrent) {
-        setMatchCount(res.count);
-        setActiveIndex(res.count > 0 ? 0 : -1);
-      }
+    let current = true;
+    const opts: SearchOptions = { matchCase, wholeWord };
+    const run = async () => {
+      const res = await provider.find(query, opts);
+      if (current) setResult(query ? res : EMPTY);
     };
-
     if (!query) {
-      runFind();
+      void run();
       return () => {
-        isCurrent = false;
+        current = false;
       };
     }
-    const t = setTimeout(runFind, 180);
+    const t = setTimeout(run, 180);
     return () => {
-      isCurrent = false;
+      current = false;
       clearTimeout(t);
     };
-  }, [query, provider]);
+  }, [query, provider, matchCase, wholeWord]);
 
-  const handleNext = () => {
-    if (!provider || matchCount === 0) return;
-    provider.next();
-    setActiveIndex((prev) => (prev + 1) % matchCount);
+  const step = async (dir: "next" | "prev") => {
+    if (!provider || result.count === 0) return;
+    setResult(await (dir === "next" ? provider.next() : provider.prev()));
   };
 
-  const handlePrev = () => {
-    if (!provider || matchCount === 0) return;
-    provider.prev();
-    setActiveIndex((prev) => (prev - 1 + matchCount) % matchCount);
+  const doReplace = async () => {
+    if (!provider?.replace) return;
+    setResult(await provider.replace(replaceText));
   };
-
-  const handleReplace = () => {
-    if (!provider || !provider.replace) return;
-    provider.replace(replaceText);
-    // Refind after replace to update matches
-    provider.find(query).then((res) => {
-      setMatchCount(res.count);
-      setActiveIndex(res.count > 0 ? Math.min(activeIndex, res.count - 1) : -1);
-    });
-  };
-
-  const handleReplaceAll = () => {
-    if (!provider || !provider.replaceAll) return;
-    provider.replaceAll(replaceText);
-    // Refind
-    provider.find(query).then((res) => {
-      setMatchCount(res.count);
-      setActiveIndex(-1);
-    });
+  const doReplaceAll = async () => {
+    if (!provider?.replaceAll) return;
+    setResult(await provider.replaceAll(replaceText));
   };
 
   const handleQueryKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      if (e.shiftKey) {
-        handlePrev();
-      } else {
-        handleNext();
-      }
+      void step(e.shiftKey ? "prev" : "next");
     }
   };
-
   const handleReplaceKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      handleReplace();
+      void doReplace();
     }
   };
+
+  const toggleCls = (on: boolean) =>
+    `flex h-6 w-6 items-center justify-center rounded border text-[11px] transition-colors ${
+      on ? "border-copper/40 bg-copper/20 text-copper-hi" : "border-line text-muted hover:bg-panel-2 hover:text-paper"
+    }`;
 
   return (
     <div className="no-print rounded-lg border border-line bg-panel p-2 flex flex-col gap-2 shadow-xl text-xs font-mono select-none">
       <div className="flex items-center gap-2">
-        {provider?.canReplace && (
+        {canReplace && (
           <button
             onClick={() => setShowReplace(!showReplace)}
             className={`flex h-6 w-6 items-center justify-center rounded border border-line transition-colors hover:text-paper ${
@@ -153,32 +123,39 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
           placeholder="Find..."
           className="h-6 w-64 rounded border border-line bg-panel-2 px-2 text-paper outline-none focus:border-copper/60"
         />
+        {(showCaseToggle || showWordToggle) && (
+          <div className="flex items-center gap-1">
+            {showCaseToggle && (
+              <button onClick={() => setMatchCase((v) => !v)} className={toggleCls(matchCase)} title="Match case">Aa</button>
+            )}
+            {showWordToggle && (
+              <button onClick={() => setWholeWord((v) => !v)} className={toggleCls(wholeWord)} title="Whole word">W</button>
+            )}
+          </div>
+        )}
         <span className="text-muted w-16 text-center">
-          {matchCount > 0 ? `${activeIndex + 1} / ${matchCount}` : "0 / 0"}
+          {result.count > 0 ? `${result.activeIndex + 1} / ${result.count}` : "0 / 0"}
         </span>
         <button
-          onClick={handlePrev}
-          disabled={matchCount === 0}
+          onClick={() => void step("prev")}
+          disabled={result.count === 0}
           className="flex h-6 px-2 items-center justify-center rounded border border-line text-muted hover:text-paper hover:bg-panel-2 disabled:opacity-40 disabled:hover:bg-transparent"
         >
           Previous
         </button>
         <button
-          onClick={handleNext}
-          disabled={matchCount === 0}
+          onClick={() => void step("next")}
+          disabled={result.count === 0}
           className="flex h-6 px-2 items-center justify-center rounded border border-line text-muted hover:text-paper hover:bg-panel-2 disabled:opacity-40 disabled:hover:bg-transparent"
         >
           Next
         </button>
         <div className="flex-1" />
-        <button
-          onClick={onClose}
-          className="flex h-6 w-6 items-center justify-center rounded text-muted hover:text-paper hover:bg-panel-2"
-        >
+        <button onClick={onClose} className="flex h-6 w-6 items-center justify-center rounded text-muted hover:text-paper hover:bg-panel-2">
           ✕
         </button>
       </div>
-      {showReplace && provider?.canReplace && (
+      {showReplace && canReplace && (
         <div className="flex items-center gap-2 pl-8">
           <input
             ref={replaceInputRef}
@@ -190,15 +167,15 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
             className="h-6 w-64 rounded border border-line bg-panel-2 px-2 text-paper outline-none focus:border-copper/60"
           />
           <button
-            onClick={handleReplace}
-            disabled={matchCount === 0}
+            onClick={() => void doReplace()}
+            disabled={result.count === 0}
             className="flex h-6 px-2 items-center justify-center rounded border border-line text-muted hover:text-paper hover:bg-panel-2 disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Replace
           </button>
           <button
-            onClick={handleReplaceAll}
-            disabled={matchCount === 0}
+            onClick={() => void doReplaceAll()}
+            disabled={result.count === 0}
             className="flex h-6 px-2 items-center justify-center rounded border border-line text-muted hover:text-paper hover:bg-panel-2 disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Replace All

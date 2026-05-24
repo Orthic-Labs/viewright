@@ -1,6 +1,7 @@
 // Shared PDF viewer primitives: small types, zoom bounds, find-highlight colors, the text-layer
 // highlighter, and the thumbnail width. Kept in one place so the viewer, its hooks, and its
 // sub-components don't re-declare them.
+import { findLiteralMatches } from "../searchUtils";
 
 export const ZOOM_MIN = 0.25;
 export const ZOOM_MAX = 5;
@@ -33,29 +34,27 @@ export interface OutlineNode {
   items: OutlineNode[];
 }
 
-/** Wrap every case-insensitive occurrence of `q` inside a rendered text-layer span with <mark>.
- *  Reads the span's (clean) textContent each call, so re-running it with a new query is safe and
- *  idempotent. When the span has no match, any stale <mark>s from a previous query are flattened
- *  back to plain text. */
-export function highlightSpan(span: HTMLElement, q: string) {
+/** Wrap every occurrence of `q` (honoring match-case / whole-word) inside a rendered text-layer
+ *  span with <mark>. Reads the span's (clean) textContent each call, so re-running it with a new
+ *  query/options is safe and idempotent. When the span has no match, any stale <mark>s from a
+ *  previous query are flattened back to plain text. */
+export function highlightSpan(span: HTMLElement, q: string, options?: { matchCase?: boolean; wholeWord?: boolean }) {
   const text = span.textContent ?? "";
-  const lower = text.toLowerCase();
-  if (!lower.includes(q)) {
+  const matches = findLiteralMatches(text, q, options);
+  if (matches.length === 0) {
     // No match for the current query — drop any leftover <mark>s from a previous one.
     if (span.childElementCount > 0) span.replaceChildren(document.createTextNode(text));
     return;
   }
   const frag = document.createDocumentFragment();
   let pos = 0;
-  let idx = lower.indexOf(q);
-  while (idx !== -1) {
-    if (idx > pos) frag.appendChild(document.createTextNode(text.slice(pos, idx)));
+  for (const m of matches) {
+    if (m.start > pos) frag.appendChild(document.createTextNode(text.slice(pos, m.start)));
     const mark = document.createElement("mark");
     mark.style.cssText = `background:${MARK_BG};color:inherit;border-radius:2px`;
-    mark.textContent = text.slice(idx, idx + q.length);
+    mark.textContent = text.slice(m.start, m.end);
     frag.appendChild(mark);
-    pos = idx + q.length;
-    idx = lower.indexOf(q, pos);
+    pos = m.end;
   }
   if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
   span.replaceChildren(frag);

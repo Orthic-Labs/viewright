@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { SearchProvider } from "../types";
+import type { SearchOptions, SearchProvider, SearchResult } from "../types";
+import { findLiteralMatches } from "../searchUtils";
 import { MARK_ACTIVE_BG, MARK_BG, highlightSpan, type Match } from "./pdfShared";
 
+const NO_RESULT: SearchResult = { count: 0, activeIndex: -1 };
+
 /**
- * PDF find, exposed as the app's shared `SearchProvider`. Owns the match model and the committed
- * query (which the viewer's render path reads via the returned `queryRef` to draw <mark>s, and uses
- * as a dependency to re-highlight already-rendered pages). Page text is extracted once per page and
- * cached; rapid typing supersedes in-flight runs via a sequence guard. Read-only — no replace.
- *
- * The viewer passes in the shared `pdfRef`/`slotRefs` and a `goToPage` so the active match can be
- * scrolled into view. Search state resets whenever `url` changes (new document).
+ * PDF find, exposed as the app's shared `SearchProvider`. Owns the match model + committed query +
+ * options (read by the viewer's render path via the returned refs to draw <mark>s, and as effect
+ * deps to re-highlight already-rendered pages). Page text is extracted once per page and cached
+ * (original case — case folding happens at match time); rapid typing supersedes in-flight runs via a
+ * sequence guard. Supports match-case + whole-word; read-only (no replace).
  */
 export function usePdfSearch({
   url,
@@ -28,28 +29,30 @@ export function usePdfSearch({
   registerSearchProvider?: (provider: SearchProvider | null) => void;
 }) {
   const [committedQuery, setCommittedQuery] = useState("");
+  const [opts, setOpts] = useState<SearchOptions>({ matchCase: false, wholeWord: false });
   const [matches, setMatches] = useState<Match[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
 
-  const pageTextRef = useRef<Map<number, string>>(new Map()); // page → lowercased text (find cache)
+  const pageTextRef = useRef<Map<number, string>>(new Map()); // page → original-case text (find cache)
   const queryRef = useRef(""); // committed query, read by the viewer's renderPage to highlight
+  const optionsRef = useRef<SearchOptions>(opts); // current options, read by renderPage's highlight
   const activeMarkRef = useRef<HTMLElement | null>(null);
   const searchSeqRef = useRef(0); // bumped per search; guards stale overlapping runSearch results
   const matchesLenRef = useRef(0); // live match count for stable next()/prev() provider methods
 
   queryRef.current = committedQuery;
+  optionsRef.current = opts;
   matchesLenRef.current = matches.length;
 
   // --- Find: extract text, count matches, navigate -------------------------------
   // NOTE (approximate by design): the match COUNT comes from each page's getTextContent() items
   // joined with a space, while the highlight <mark>s are applied per rendered text-layer span. A
   // query that straddles a text-item/span boundary can be counted but not visibly highlighted (and
-  // vice versa). This is accepted as approximate PDF search — exact parity would require building
-  // both from one shared item→DOM mapping. The page-nav fallback always lands on the right page.
+  // vice versa). Accepted as approximate PDF search; the page-nav fallback always lands right.
   const runSearch = useCallback(
-    async (raw: string): Promise<Match[]> => {
+    async (raw: string, options: SearchOptions): Promise<Match[]> => {
       const pdf = pdfRef.current;
-      const q = raw.trim().toLowerCase();
+      const q = raw.trim();
       const seq = ++searchSeqRef.current; // supersede any in-flight search (rapid typing on big docs)
       if (!pdf || !q) {
         setMatches([]);
@@ -62,8 +65,7 @@ export function usePdfSearch({
         try {
           const page = await pdf.getPage(n);
           const tc = await page.getTextContent();
-          const s = tc.items.map((it) => ("str" in it ? it.str : "")).join(" ").toLowerCase();
-          pageTextRef.current.set(n, s);
+          pageTextRef.current.set(n, tc.items.map((it) => ("str" in it ? it.str : "")).join(" "));
         } catch {
           pageTextRef.current.set(n, "");
         }
@@ -72,13 +74,7 @@ export function usePdfSearch({
       const found: Match[] = [];
       for (let n = 1; n <= pdf.numPages; n++) {
         const text = pageTextRef.current.get(n) ?? "";
-        let idx = text.indexOf(q);
-        let occ = 0;
-        while (idx !== -1) {
-          found.push({ page: n, occ });
-          occ++;
-          idx = text.indexOf(q, idx + q.length);
-        }
+        findLiteralMatches(text, q, options).forEach((_m, occ) => found.push({ page: n, occ }));
       }
       setMatches(found);
       setActiveIdx(0);
@@ -87,23 +83,31 @@ export function usePdfSearch({
     [pdfRef],
   );
 
-  // SearchProvider for the app's shared FindBar. find() sets the committed query (drives the
-  // <mark> highlight render) and runs the page-text search; next/prev step the active match (read
-  // the live count from a ref so the methods stay referentially stable — FindBar re-finds when the
-  // provider identity changes). PDF search is read-only, so no replace.
+  // SearchProvider for the shared FindBar. find() commits the query + options (drives the <mark>
+  // highlight render) and runs the search; next/prev step the active match (live count via a ref so
+  // the methods stay referentially stable). Returns the provider-owned {count, activeIndex}.
   const providerFind = useCallback(
-    async (raw: string) => {
-      setCommittedQuery(raw.trim().toLowerCase());
-      const found = await runSearch(raw);
-      return { count: found.length };
+    async (raw: string, options: SearchOptions): Promise<SearchResult> => {
+      setCommittedQuery(raw.trim());
+      setOpts(options);
+      const found = await runSearch(raw, options);
+      return { count: found.length, activeIndex: found.length ? 0 : -1 };
     },
     [runSearch],
   );
-  const providerNext = useCallback(() => {
-    setActiveIdx((i) => (matchesLenRef.current ? (i + 1) % matchesLenRef.current : 0));
+  const providerNext = useCallback((): SearchResult => {
+    const n = matchesLenRef.current;
+    if (!n) return NO_RESULT;
+    let idx = 0;
+    setActiveIdx((i) => (idx = (i + 1) % n));
+    return { count: n, activeIndex: idx };
   }, []);
-  const providerPrev = useCallback(() => {
-    setActiveIdx((i) => (matchesLenRef.current ? (i - 1 + matchesLenRef.current) % matchesLenRef.current : 0));
+  const providerPrev = useCallback((): SearchResult => {
+    const n = matchesLenRef.current;
+    if (!n) return NO_RESULT;
+    let idx = 0;
+    setActiveIdx((i) => (idx = (i - 1 + n) % n));
+    return { count: n, activeIndex: idx };
   }, []);
   const providerClose = useCallback(() => {
     setCommittedQuery("");
@@ -112,11 +116,20 @@ export function usePdfSearch({
     activeMarkRef.current = null;
   }, []);
   const searchProvider = useMemo<SearchProvider>(
-    () => ({ kind: "pdf", canReplace: false, find: providerFind, next: providerNext, prev: providerPrev, close: providerClose }),
+    () => ({
+      kind: "pdf",
+      canReplace: false,
+      supportsMatchCase: true,
+      supportsWholeWord: true,
+      find: providerFind,
+      next: providerNext,
+      prev: providerPrev,
+      close: providerClose,
+    }),
     [providerFind, providerNext, providerPrev, providerClose],
   );
   // Register on mount, unregister on unmount. DocumentRouter keys the viewer by doc.path, so a
-  // document switch remounts this hook — registration rides the normal lifecycle (no url dep needed).
+  // document switch remounts this hook — registration rides the normal lifecycle.
   useEffect(() => {
     if (!registerSearchProvider) return;
     registerSearchProvider(searchProvider);
@@ -133,26 +146,24 @@ export function usePdfSearch({
     setActiveIdx(0);
   }, [url]);
 
-  // Re-apply highlights to all *currently-rendered* text layers whenever the query changes — in
-  // place, without tearing pages down (that teardown was the typing jitter). Pages that scroll in
-  // afterward are highlighted by renderPage via queryRef. Empty query flattens stale marks away.
+  // Re-apply highlights to all *currently-rendered* text layers when the query OR options change —
+  // in place, without tearing pages down (that teardown was the typing jitter). Pages that scroll in
+  // afterward are highlighted by renderPage via queryRef/optionsRef. Empty query flattens marks away.
   useEffect(() => {
     const q = committedQuery;
     slotRefs.current.forEach((slot) => {
       const layer = slot.querySelector<HTMLElement>(".textLayer");
       if (!layer) return;
       layer.querySelectorAll<HTMLElement>("span").forEach((span) => {
-        if (q) highlightSpan(span, q);
+        if (q) highlightSpan(span, q, opts);
         else if (span.childElementCount > 0) span.replaceChildren(document.createTextNode(span.textContent ?? ""));
       });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [committedQuery]);
+  }, [committedQuery, opts]);
 
   // Emphasize the active match and bring it into view. Only scrolls when the match isn't already
-  // visible — so typing letter-by-letter (each keystroke re-runs this) doesn't keep yanking the
-  // page around once the first match is on screen. `goToPage` is used only as a fallback when the
-  // match's page hasn't rendered yet (so its <mark> doesn't exist to scroll to).
+  // visible. `goToPage` is the fallback when the match's page hasn't rendered yet.
   useEffect(() => {
     if (matches.length === 0) return;
     const m = matches[activeIdx];
@@ -170,7 +181,6 @@ export function usePdfSearch({
         const el = marks[m.occ];
         el.style.background = MARK_ACTIVE_BG;
         activeMarkRef.current = el;
-        // Scroll only if the mark sits outside the visible scroll area.
         const root = scrollRef.current;
         if (root) {
           const er = el.getBoundingClientRect();
@@ -179,7 +189,6 @@ export function usePdfSearch({
         }
         return;
       }
-      // Mark not found yet — nudge to the page once, then keep waiting for it to render.
       if (!navigated) {
         goToPage(m.page);
         navigated = true;
@@ -191,7 +200,7 @@ export function usePdfSearch({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIdx, matches]);
 
-  // `committedQuery` drives the viewer's highlight re-render dependency; `queryRef` is read by its
-  // per-page render to apply <mark>s as pages render in.
-  return { committedQuery, queryRef };
+  // committedQuery drives the viewer's highlight re-render dependency; queryRef/optionsRef are read
+  // by its per-page render to apply <mark>s as pages render in.
+  return { committedQuery, queryRef, optionsRef };
 }

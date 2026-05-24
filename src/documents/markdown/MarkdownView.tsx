@@ -10,7 +10,7 @@ import { buildHeadingSlugs, HeadingSlugContext } from "./headingSlugs";
 import { nodeText } from "./detectors/nodeText";
 import { Outline, type OutlineHeading } from "./Outline";
 import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlights, applyHighlights } from "../searchUtils";
-import type { SearchProvider } from "../types";
+import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import type { TextMatch } from "../searchUtils";
 
 interface Props {
@@ -50,36 +50,41 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider }
 
   // Register search provider for the preview (read‑only)
   useEffect(() => {
+    const runFind = (q: string, options: SearchOptions): SearchResult => {
+      queryRef.current = q;
+      setQuery(q);
+      if (!rootRef.current || !q) {
+        matchesRef.current = [];
+        activeIndexRef.current = -1;
+        setMatches([]);
+        setActiveIndex(-1);
+        return { count: 0, activeIndex: -1 };
+      }
+      const nodes = getVisibleTextNodes(rootRef.current);
+      const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
+      const results = findLiteralMatches(fullText, q, options);
+      const idx = results.length > 0 ? 0 : -1;
+      matchesRef.current = results;
+      activeIndexRef.current = idx;
+      setMatches(results);
+      setActiveIndex(idx);
+      return { count: results.length, activeIndex: idx };
+    };
+    const stepTo = (raw: number): SearchResult => {
+      const n = matchesRef.current.length;
+      const next = n ? ((raw % n) + n) % n : -1;
+      activeIndexRef.current = next;
+      setActiveIndex(next);
+      return { count: n, activeIndex: next };
+    };
     const provider: SearchProvider = {
       kind: "markdown-preview",
       canReplace: false,
-      find: async (q: string) => {
-        if (!rootRef.current) return { count: 0 };
-        queryRef.current = q;
-        setQuery(q);
-        const nodes = getVisibleTextNodes(rootRef.current);
-        const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
-        const results = findLiteralMatches(fullText, q);
-        matchesRef.current = results;
-        activeIndexRef.current = results.length > 0 ? 0 : -1;
-        setMatches(results);
-        setActiveIndex(results.length > 0 ? 0 : -1);
-        return { count: results.length };
-      },
-      next: () =>
-        setActiveIndex((i) => {
-          const next = matchesRef.current.length ? (i + 1) % matchesRef.current.length : -1;
-          activeIndexRef.current = next;
-          return next;
-        }),
-      prev: () =>
-        setActiveIndex((i) => {
-          const next = matchesRef.current.length ? (i - 1 + matchesRef.current.length) % matchesRef.current.length : -1;
-          activeIndexRef.current = next;
-          return next;
-        }),
-      replace: () => {}, // not supported
-      replaceAll: () => {}, // not supported
+      supportsMatchCase: true,
+      supportsWholeWord: true,
+      find: (q, options) => runFind(q, options),
+      next: () => stepTo(activeIndexRef.current + 1),
+      prev: () => stepTo(activeIndexRef.current - 1),
       close: () => {
         matchesRef.current = [];
         activeIndexRef.current = -1;

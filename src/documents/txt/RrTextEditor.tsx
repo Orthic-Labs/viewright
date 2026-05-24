@@ -10,7 +10,7 @@ import { openExternal } from "../../state/bridge";
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const escapeAttr = (s: string) => escapeHtml(s).replace(/"/g, "&quot;");
 import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlights, applyHighlights } from "../searchUtils";
-import type { SearchProvider } from "../types";
+import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import type { TextMatch } from "../searchUtils";
 
 // Inline WYSIWYG editor for .txt — formatting applies live in place (like new Notepad), no
@@ -68,6 +68,7 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider, f
   const matchesRef = useRef<TextMatch[]>([]);
   const activeIndexRef = useRef(-1);
   const queryRef = useRef("");
+  const optionsRef = useRef<SearchOptions>({ matchCase: false, wholeWord: false });
 
   useEffect(() => {
     matchesRef.current = matches;
@@ -80,65 +81,76 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider, f
   }, [query]);
 
   useEffect(() => {
+    const runFind = (q: string, options: SearchOptions): SearchResult => {
+      queryRef.current = q;
+      optionsRef.current = options;
+      setQuery(q);
+      if (!ref.current || !q) {
+        matchesRef.current = [];
+        activeIndexRef.current = -1;
+        setMatches([]);
+        setActiveIndex(-1);
+        return { count: 0, activeIndex: -1 };
+      }
+      const nodes = getVisibleTextNodes(ref.current);
+      const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
+      const results = findLiteralMatches(fullText, q, options);
+      const idx = results.length > 0 ? 0 : -1;
+      matchesRef.current = results;
+      activeIndexRef.current = idx;
+      setMatches(results);
+      setActiveIndex(idx);
+      return { count: results.length, activeIndex: idx };
+    };
+    const stepTo = (raw: number): SearchResult => {
+      const n = matchesRef.current.length;
+      const next = n ? ((raw % n) + n) % n : -1;
+      activeIndexRef.current = next;
+      setActiveIndex(next);
+      return { count: n, activeIndex: next };
+    };
     const provider: SearchProvider = {
       kind: "txt",
       canReplace: true,
-      find: async (q: string) => {
-        if (!ref.current) return { count: 0 };
-        queryRef.current = q;
-        setQuery(q);
-        const nodes = getVisibleTextNodes(ref.current);
-        const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
-        const results = findLiteralMatches(fullText, q);
-        matchesRef.current = results;
-        activeIndexRef.current = results.length > 0 ? 0 : -1;
-        setMatches(results);
-        setActiveIndex(results.length > 0 ? 0 : -1);
-        return { count: results.length };
-      },
-      next: () =>
-        setActiveIndex((i) => {
-          const next = matchesRef.current.length ? (i + 1) % matchesRef.current.length : -1;
-          activeIndexRef.current = next;
-          return next;
-        }),
-      prev: () =>
-        setActiveIndex((i) => {
-          const next = matchesRef.current.length ? (i - 1 + matchesRef.current.length) % matchesRef.current.length : -1;
-          activeIndexRef.current = next;
-          return next;
-        }),
+      supportsMatchCase: true,
+      supportsWholeWord: true,
+      find: (q, options) => runFind(q, options),
+      next: () => stepTo(activeIndexRef.current + 1),
+      prev: () => stepTo(activeIndexRef.current - 1),
       replace: (replacement: string) => {
         const index = activeIndexRef.current;
-        if (index === -1 || !ref.current) return;
         const match = matchesRef.current[index];
-        if (!match) return;
-        const nodes = getVisibleTextNodes(ref.current);
-        const start = mapOffsetToDOM(nodes, match.start);
-        const end = mapOffsetToDOM(nodes, match.end);
-        const range = document.createRange();
-        range.setStart(start.node, start.offset);
-        range.setEnd(end.node, end.offset);
-        range.deleteContents();
-        range.insertNode(document.createTextNode(replacement));
-        serialize();
-      },
-      replaceAll: (replacement: string) => {
-        if (!ref.current || matchesRef.current.length === 0) return;
-        const nodes = getVisibleTextNodes(ref.current);
-        const ranges = matchesRef.current.map((match) => {
+        if (index !== -1 && match && ref.current) {
+          const nodes = getVisibleTextNodes(ref.current);
           const start = mapOffsetToDOM(nodes, match.start);
           const end = mapOffsetToDOM(nodes, match.end);
           const range = document.createRange();
           range.setStart(start.node, start.offset);
           range.setEnd(end.node, end.offset);
-          return range;
-        });
-        [...ranges].reverse().forEach((range) => {
           range.deleteContents();
           range.insertNode(document.createTextNode(replacement));
-        });
-        serialize();
+          serialize();
+        }
+        return runFind(queryRef.current, optionsRef.current);
+      },
+      replaceAll: (replacement: string) => {
+        if (ref.current && matchesRef.current.length > 0) {
+          const nodes = getVisibleTextNodes(ref.current);
+          const ranges = matchesRef.current.map((match) => {
+            const start = mapOffsetToDOM(nodes, match.start);
+            const end = mapOffsetToDOM(nodes, match.end);
+            const range = document.createRange();
+            range.setStart(start.node, start.offset);
+            range.setEnd(end.node, end.offset);
+            return range;
+          });
+          [...ranges].reverse().forEach((range) => {
+            range.deleteContents();
+            range.insertNode(document.createTextNode(replacement));
+          });
+          serialize();
+        }
+        return runFind(queryRef.current, optionsRef.current);
       },
       close: () => {
         matchesRef.current = [];

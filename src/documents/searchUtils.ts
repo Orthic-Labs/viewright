@@ -13,16 +13,29 @@ export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function findLiteralMatches(text: string, query: string): TextMatch[] {
+const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}_]/u.test(ch);
+
+export function findLiteralMatches(
+  text: string,
+  query: string,
+  options?: { matchCase?: boolean; wholeWord?: boolean },
+): TextMatch[] {
   if (!query) return [];
 
+  const matchCase = options?.matchCase ?? false;
+  const wholeWord = options?.wholeWord ?? false;
   const matches: TextMatch[] = [];
-  const haystack = text.toLocaleLowerCase();
-  const needle = query.toLocaleLowerCase();
+  const haystack = matchCase ? text : text.toLocaleLowerCase();
+  const needle = matchCase ? query : query.toLocaleLowerCase();
   let pos = haystack.indexOf(needle);
 
   while (pos !== -1) {
-    matches.push({ start: pos, end: pos + query.length });
+    const end = pos + query.length;
+    // Whole-word: the char before start and after end must not be word characters (checked against
+    // the original text so casing folding doesn't affect boundaries).
+    if (!wholeWord || (!isWordChar(text[pos - 1]) && !isWordChar(text[end]))) {
+      matches.push({ start: pos, end });
+    }
     pos = haystack.indexOf(needle, pos + needle.length);
   }
 

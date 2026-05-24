@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
-import type { SearchProvider } from "../types";
+import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import { applyHighlights, clearHighlights, findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, type TextMatch } from "../searchUtils";
 import { buildPreviewHtml, isLocalRelative } from "./htmlInline";
 import { grantRelativeFile, openExternal } from "../../state/bridge";
@@ -42,6 +42,7 @@ export function HtmlViewer({
   const matchesRef = useRef<TextMatch[]>([]);
   const activeRef = useRef(-1);
   const queryRef = useRef("");
+  const optionsRef = useRef<SearchOptions>({ matchCase: false, wholeWord: false });
   // Latest callbacks/path in refs so the iframe event handlers stay referentially stable.
   const onRequestFindRef = useRef(onRequestFind);
   onRequestFindRef.current = onRequestFind;
@@ -113,22 +114,23 @@ export function HtmlViewer({
   }, []);
 
   const runFind = useCallback(
-    (q: string): number => {
+    (q: string, options: SearchOptions): SearchResult => {
       queryRef.current = q;
+      optionsRef.current = options;
       const doc = docRef.current;
       const win = winRef.current;
       if (!doc || !win || !doc.body || !q) {
         matchesRef.current = [];
         activeRef.current = -1;
         if (win) clearHighlights(win);
-        return 0;
+        return { count: 0, activeIndex: -1 };
       }
       const nodes = getVisibleTextNodes(doc.body, win);
       const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
-      matchesRef.current = findLiteralMatches(fullText, q);
+      matchesRef.current = findLiteralMatches(fullText, q, options);
       activeRef.current = matchesRef.current.length > 0 ? 0 : -1;
       applyMatches();
-      return matchesRef.current.length;
+      return { count: matchesRef.current.length, activeIndex: activeRef.current };
     },
     [applyMatches],
   );
@@ -136,16 +138,19 @@ export function HtmlViewer({
   // Register the html-preview search provider (read-only — no replace inside a preview).
   useEffect(() => {
     if (!registerSearchProvider) return;
-    const step = (delta: number) => {
+    const step = (delta: number): SearchResult => {
       const n = matchesRef.current.length;
-      if (!n) return;
+      if (!n) return { count: 0, activeIndex: -1 };
       activeRef.current = (activeRef.current + delta + n) % n;
       applyMatches();
+      return { count: n, activeIndex: activeRef.current };
     };
     const provider: SearchProvider = {
       kind: "html-preview",
       canReplace: false,
-      find: async (q: string) => ({ count: runFind(q) }),
+      supportsMatchCase: true,
+      supportsWholeWord: true,
+      find: (q, options) => runFind(q, options),
       next: () => step(1),
       prev: () => step(-1),
       close: () => {
@@ -222,7 +227,7 @@ export function HtmlViewer({
         attachedDoc = doc;
         attachedWin = win;
       }
-      if (queryRef.current) runFind(queryRef.current);
+      if (queryRef.current) runFind(queryRef.current, optionsRef.current);
     };
     const watchDocumentSwap = () => {
       setup();

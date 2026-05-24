@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState, type ReactNode } from "react";
-import { escapeRegExp, findLiteralMatches, type TextMatch } from "../searchUtils";
-import type { SearchProvider } from "../types";
+import { findLiteralMatches, type TextMatch } from "../searchUtils";
+import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import { useSettings } from "../../settings/settings";
 import { TBtn, Sep, Group, Dropdown, Item } from "../docx/ui";
 import { LinkDialog } from "./LinkDialog";
@@ -53,6 +53,7 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
   const matchesRef = useRef<TextMatch[]>([]);
   const activeIndexRef = useRef(-1);
   const queryRef = useRef("");
+  const optionsRef = useRef<SearchOptions>({ matchCase: false, wholeWord: false });
 
   useEffect(() => {
     textRef.current = text;
@@ -78,56 +79,61 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
 
   // SearchProvider for plain text editor
   useEffect(() => {
+    const runFind = (q: string, options: SearchOptions): SearchResult => {
+      queryRef.current = q;
+      optionsRef.current = options;
+      setQuery(q);
+      if (!q) {
+        matchesRef.current = [];
+        activeIndexRef.current = -1;
+        setMatches([]);
+        setActiveIndex(-1);
+        return { count: 0, activeIndex: -1 };
+      }
+      const results = findLiteralMatches(textRef.current, q, options);
+      const idx = results.length > 0 ? 0 : -1;
+      matchesRef.current = results;
+      activeIndexRef.current = idx;
+      setMatches(results);
+      setActiveIndex(idx);
+      return { count: results.length, activeIndex: idx };
+    };
+    const stepTo = (raw: number): SearchResult => {
+      const n = matchesRef.current.length;
+      const next = n ? ((raw % n) + n) % n : -1;
+      activeIndexRef.current = next;
+      setActiveIndex(next);
+      return { count: n, activeIndex: next };
+    };
+    const setText = (s: string) => {
+      textRef.current = s;
+      if (ref.current) ref.current.value = s; // uncontrolled textarea — reflect the edit visibly
+      onChange(s);
+    };
     const provider: SearchProvider = {
       kind: "source",
       canReplace: true,
-      find: async (q: string) => {
-        if (!ref.current) return { count: 0 };
-        queryRef.current = q;
-        setQuery(q);
-        const results = findLiteralMatches(textRef.current, q);
-        matchesRef.current = results;
-        activeIndexRef.current = results.length > 0 ? 0 : -1;
-        setMatches(results);
-        setActiveIndex(results.length > 0 ? 0 : -1);
-        return { count: results.length };
-      },
-      next: () =>
-        setActiveIndex((i) => {
-          const next = matchesRef.current.length ? (i + 1) % matchesRef.current.length : -1;
-          activeIndexRef.current = next;
-          return next;
-        }),
-      prev: () =>
-        setActiveIndex((i) => {
-          const next = matchesRef.current.length ? (i - 1 + matchesRef.current.length) % matchesRef.current.length : -1;
-          activeIndexRef.current = next;
-          return next;
-        }),
+      supportsMatchCase: true,
+      supportsWholeWord: true,
+      find: (q, options) => runFind(q, options),
+      next: () => stepTo(activeIndexRef.current + 1),
+      prev: () => stepTo(activeIndexRef.current - 1),
       replace: (replacement: string) => {
-        const index = activeIndexRef.current;
-        if (index === -1) return;
-        const match = matchesRef.current[index];
-        if (!match) return;
-        const current = textRef.current;
-        const newText = current.slice(0, match.start) + replacement + current.slice(match.end);
-        textRef.current = newText;
-        onChange(newText);
-        matchesRef.current = [];
-        activeIndexRef.current = -1;
-        setMatches([]);
-        setActiveIndex(-1);
+        const match = matchesRef.current[activeIndexRef.current];
+        if (match) {
+          const cur = textRef.current;
+          setText(cur.slice(0, match.start) + replacement + cur.slice(match.end));
+        }
+        return runFind(queryRef.current, optionsRef.current);
       },
       replaceAll: (replacement: string) => {
-        if (!queryRef.current) return;
-        const regex = new RegExp(escapeRegExp(queryRef.current), "gi");
-        const newText = textRef.current.replace(regex, replacement);
-        textRef.current = newText;
-        onChange(newText);
-        matchesRef.current = [];
-        activeIndexRef.current = -1;
-        setMatches([]);
-        setActiveIndex(-1);
+        const matches = findLiteralMatches(textRef.current, queryRef.current, optionsRef.current);
+        if (matches.length) {
+          let s = textRef.current;
+          for (let i = matches.length - 1; i >= 0; i--) s = s.slice(0, matches[i].start) + replacement + s.slice(matches[i].end);
+          setText(s);
+        }
+        return runFind(queryRef.current, optionsRef.current);
       },
       close: () => {
         matchesRef.current = [];

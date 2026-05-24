@@ -105,13 +105,34 @@ export function isUnsupportedBinary(path: string): boolean {
   return BINARY_EXTS.has(ext);
 }
 
+/** Find options shared across formats. Regex is intentionally not exposed (yet). */
+export interface SearchOptions {
+  matchCase: boolean;
+  wholeWord: boolean;
+}
+
+/** Result of any find/navigate/replace call. The PROVIDER owns the active-match index — the
+ *  FindBar must read it from here, never track its own (which drifts). `activeIndex` is 0-based,
+ *  or -1 when there are no matches. */
+export interface SearchResult {
+  count: number;
+  activeIndex: number;
+}
+
+/**
+ * One Find/Replace contract for every format. The provider owns match state; find/next/prev/
+ * replace/replaceAll all return the updated SearchResult (sync or async — the FindBar awaits).
+ * Capability flags let the FindBar enable only the toggles a given format actually supports.
+ */
 export interface SearchProvider {
   kind: "pdf" | "txt" | "source" | "markdown-preview" | "html-preview" | "docx";
   canReplace: boolean;
-  find(query: string): Promise<{ count: number }>;
-  next(): void;
-  prev(): void;
-  replace?(replacement: string): void;
-  replaceAll?(replacement: string): void;
+  supportsMatchCase: boolean;
+  supportsWholeWord: boolean;
+  find(query: string, options: SearchOptions): SearchResult | Promise<SearchResult>;
+  next(): SearchResult | Promise<SearchResult>;
+  prev(): SearchResult | Promise<SearchResult>;
+  replace?(replacement: string): SearchResult | Promise<SearchResult>;
+  replaceAll?(replacement: string): SearchResult | Promise<SearchResult>;
   close(): void;
 }
