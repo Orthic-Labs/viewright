@@ -31,12 +31,15 @@ vi.mock("../state/bridge", () => {
       format: fmt(path),
       content: h.files.get(path) ?? "",
     })),
-    writeDocument: vi.fn(async (path: string, content: string) => {
+    writeDocument: vi.fn(async (path: string, content: string, encoding?: string) => {
       h.files.set(path, content);
       h.writes.push({ path, content });
+      return encoding ?? "UTF-8";
     }),
     writeDocumentBytes: vi.fn(async () => {}),
     watchFile: vi.fn(async () => {}),
+    revokePath: vi.fn(async () => {}),
+    fileFingerprint: vi.fn(async () => null),
     openKnownFile: vi.fn(async (t: string) => t),
     getInitialOpenPath: vi.fn(async () => null),
     onAppEvent: vi.fn(async () => () => {}),

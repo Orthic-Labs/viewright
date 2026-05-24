@@ -5,6 +5,9 @@
 
 const KEY = "rr.telemetry";
 const MAX = 80;
+// Mirrors settings.tsx STORE_KEY. telemetry runs before the React settings context, so it reads the
+// persisted settings directly to honor the diagnostics toggle. Default ON (absent settings = on).
+const SETTINGS_KEY = "rr.settings.v1";
 
 interface Entry {
   t: string;
@@ -13,14 +16,37 @@ interface Entry {
   detail?: string;
 }
 
-function push(entry: Entry) {
+/** Whether the local diagnostic log should be persisted. Errors are always console-logged regardless;
+ *  this gates only the localStorage ring buffer (the persisted-renderer-data the privacy toggle owns). */
+function diagnosticsEnabled(): boolean {
   try {
-    const log: Entry[] = JSON.parse(localStorage.getItem(KEY) || "[]");
-    log.push(entry);
-    while (log.length > MAX) log.shift();
-    localStorage.setItem(KEY, JSON.stringify(log));
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return true;
+    return (JSON.parse(raw) as { diagnostics?: boolean }).diagnostics !== false;
   } catch {
-    /* storage full / unavailable — non-fatal */
+    return true;
+  }
+}
+
+/** Erase the persisted diagnostic log. Exposed in Settings → Privacy and on `window.rrClearTelemetry`. */
+export function clearTelemetry() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* unavailable — non-fatal */
+  }
+}
+
+function push(entry: Entry) {
+  if (diagnosticsEnabled()) {
+    try {
+      const log: Entry[] = JSON.parse(localStorage.getItem(KEY) || "[]");
+      log.push(entry);
+      while (log.length > MAX) log.shift();
+      localStorage.setItem(KEY, JSON.stringify(log));
+    } catch {
+      /* storage full / unavailable — non-fatal */
+    }
   }
   if (entry.kind === "error" || entry.kind === "rejection") {
     console.error(`[rr] ${entry.kind}: ${entry.msg}`, entry.detail ?? "");
@@ -40,12 +66,14 @@ export function installTelemetry() {
   window.addEventListener("unhandledrejection", (e) =>
     push({ t: new Date().toISOString(), kind: "rejection", msg: String((e as PromiseRejectionEvent).reason ?? "unknown") }),
   );
-  // Console helper to dump the trail after a restart.
-  (window as unknown as { rrTelemetry?: () => Entry[] }).rrTelemetry = () => {
+  // Console helpers to dump / clear the trail after a restart.
+  const w = window as unknown as { rrTelemetry?: () => Entry[]; rrClearTelemetry?: () => void };
+  w.rrTelemetry = () => {
     try {
       return JSON.parse(localStorage.getItem(KEY) || "[]");
     } catch {
       return [];
     }
   };
+  w.rrClearTelemetry = clearTelemetry;
 }

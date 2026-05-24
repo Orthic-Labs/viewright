@@ -45,7 +45,8 @@
       { "ext": ["txt"], "name": "Text Document", "role": "Viewer" },
       { "ext": ["pdf"], "name": "PDF Document", "role": "Viewer" },
       { "ext": ["html", "htm"], "name": "HTML Document", "role": "Viewer" },
-      { "ext": ["docx"], "name": "Word Document", "role": "Viewer" }
+      { "ext": ["docx"], "name": "Word Document", "role": "Viewer" },
+      { "ext": ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ico", "avif"], "name": "Image Document", "role": "Editor" }
     ],
     "windows": {
       "nsis": {

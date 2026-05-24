@@ -2,7 +2,7 @@ use base64::Engine as _;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::documents::{self, RawDocument};
+use crate::documents::{self, FileFingerprint, RawDocument};
 use crate::path_broker::{self, PathBroker};
 use crate::persistence::{Db, FileEntry};
 use crate::watcher::{self, WatcherState};
@@ -55,7 +55,7 @@ pub async fn open_file_dialog(
         .file()
         .add_filter(
             "Documents",
-            &["md", "mdx", "markdown", "txt", "pdf", "html", "htm", "docx"],
+            &["md", "mdx", "markdown", "txt", "pdf", "html", "htm", "docx", "png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ico", "avif"],
         )
         .blocking_pick_file();
     match selected {
@@ -82,6 +82,7 @@ pub async fn save_file_dialog(
         Some("html") => dialog.add_filter("HTML", &["html", "htm"]),
         // DOCX Save As writes real .docx bytes from the editor — a Word filter is correct here.
         Some("docx") => dialog.add_filter("Word", &["docx"]),
+        Some("image") => dialog.add_filter("Image", &["png", "jpg", "jpeg", "webp"]),
         _ => dialog.add_filter("Text", &["txt"]),
     };
     if let Some(name) = default_name {
@@ -119,14 +120,18 @@ pub fn read_document(
     Ok(doc)
 }
 
+/// Write text, re-encoding to `encoding` (default UTF-8) to preserve a legacy file's byte format.
+/// Returns the encoding actually written — UTF-8 if the edited content couldn't be represented in
+/// the requested encoding, so the renderer can update the document's encoding state.
 #[tauri::command]
 pub fn write_document(
     path: String,
     content: String,
+    encoding: Option<String>,
     broker: State<PathBroker>,
-) -> Result<(), String> {
+) -> Result<String, String> {
     let path = broker.require_write_target(&path)?;
-    documents::write(&path, &content)
+    documents::write(&path, &content, encoding.as_deref().unwrap_or("UTF-8"))
 }
 
 #[tauri::command]
@@ -149,10 +154,32 @@ fn external_scheme_allowed(url: &str) -> bool {
 /// Open a web/mail link in the OS default app. Restricted to http(s)/mailto — never a local command.
 #[tauri::command]
 pub fn open_external(url: String) -> Result<(), String> {
-    if external_scheme_allowed(&url) {
-        opener::open(&url).map_err(|e| e.to_string())
+    // Validate and open the SAME trimmed string. `external_scheme_allowed` ignores leading
+    // whitespace when checking the scheme, so opening the untrimmed original could hand the OS
+    // opener a string with a leading space/newline that diverges from what was validated.
+    let trimmed = url.trim_start();
+    if external_scheme_allowed(trimmed) {
+        opener::open(trimmed).map_err(|e| e.to_string())
     } else {
         Err("blocked: only http(s)/mailto links open externally".into())
+    }
+}
+
+/// Open a broker-authorized local image in the platform image editor. On Windows we prefer Paint
+/// because it is present on normal installs and is explicitly an editor, not just a viewer.
+#[tauri::command]
+pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<(), String> {
+    let path = authorize_existing_for_read(&path, &broker)?;
+    #[cfg(target_os = "windows")]
+    {
+        match std::process::Command::new("mspaint.exe").arg(&path).spawn() {
+            Ok(_) => return Ok(()),
+            Err(_) => opener::open(&path).map_err(|e| e.to_string()),
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        opener::open(&path).map_err(|e| e.to_string())
     }
 }
 
@@ -572,6 +599,24 @@ pub fn save_view_state(
     let path = broker.require_existing_file(&path)?;
     db.save_view_state(&path, &last_view, last_scroll_pos, view_meta.as_deref())
         .map_err(|e| e.to_string())
+}
+
+/// Revoke a path's authorization when its last tab closes. Best-effort: an unknown path is a no-op.
+#[tauri::command]
+pub fn revoke_path(path: String, broker: State<PathBroker>) -> Result<(), String> {
+    broker.revoke_path(&path)
+}
+
+/// Return a file's current cheap fingerprint (mtime ms + size). Authorized like any read — the path
+/// must already be broker-granted (it always is for an open tab). Used on tab activation to notice a
+/// background file that changed while it wasn't the actively-watched file.
+#[tauri::command]
+pub fn file_fingerprint(
+    path: String,
+    broker: State<PathBroker>,
+) -> Result<FileFingerprint, String> {
+    let path = broker.require_existing_file(&path)?;
+    documents::fingerprint(&path)
 }
 
 #[tauri::command]

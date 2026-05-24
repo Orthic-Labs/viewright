@@ -55,6 +55,7 @@ pub fn run() {
             commands::read_relative_script,
             commands::grant_relative_file,
             commands::open_external,
+            commands::edit_image_external,
             commands::list_pinned,
             commands::list_recent,
             commands::is_pinned_path,
@@ -62,6 +63,8 @@ pub fn run() {
             commands::record_recent,
             commands::save_view_state,
             commands::watch_file,
+            commands::revoke_path,
+            commands::file_fingerprint,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ReadRight");

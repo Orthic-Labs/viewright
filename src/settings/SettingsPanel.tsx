@@ -2,8 +2,11 @@ import { useState } from "react";
 import { useSettings } from "./settings";
 import { THEMES, themeById } from "./themes";
 import { BUNDLED_FONTS, FONT_SIZES } from "./fonts";
+import { clearTelemetry } from "../state/telemetry";
 
-type SectionId = "appearance" | "about";
+type SectionId = "appearance" | "privacy" | "about";
+
+const SECTION_TITLES: Record<SectionId, string> = { appearance: "Appearance", privacy: "Privacy", about: "About" };
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>("appearance");
@@ -20,6 +23,9 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <NavItem active={section === "appearance"} onClick={() => setSection("appearance")}>
             Appearance
           </NavItem>
+          <NavItem active={section === "privacy"} onClick={() => setSection("privacy")}>
+            Privacy
+          </NavItem>
           <NavItem active={section === "about"} onClick={() => setSection("about")}>
             About
           </NavItem>
@@ -28,12 +34,13 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         {/* Section body */}
         <div className="min-w-0 flex-1 overflow-auto p-6">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-serif text-xl font-semibold text-paper">{section === "appearance" ? "Appearance" : "About"}</h2>
+            <h2 className="font-serif text-xl font-semibold text-paper">{SECTION_TITLES[section]}</h2>
             <button onClick={onClose} className="rounded p-1 font-mono text-sm text-muted hover:text-paper">
               &#x2715;
             </button>
           </div>
           {section === "appearance" && <AppearanceSection />}
+          {section === "privacy" && <PrivacySection />}
           {section === "about" && <AboutSection />}
         </div>
       </div>
@@ -161,6 +168,41 @@ function AppearanceSection() {
       <button onClick={reset} className="font-mono text-xs text-muted-2 hover:text-paper">
         Reset to defaults
       </button>
+    </>
+  );
+}
+
+function PrivacySection() {
+  const { settings, update } = useSettings();
+  const [cleared, setCleared] = useState(false);
+  return (
+    <>
+      <Section title="Diagnostic log">
+        <p className="mb-3 max-w-prose text-sm text-muted">
+          ReadRight keeps a small local log of loads and errors to help diagnose a crash or stuck launch. It is stored only on
+          this device and is never sent anywhere. You can turn it off, or clear what’s stored now.
+        </p>
+        <Segmented
+          options={[
+            { id: "on", label: "on" },
+            { id: "off", label: "off" },
+          ]}
+          value={settings.diagnostics ? "on" : "off"}
+          onChange={(v) => update({ diagnostics: v === "on" })}
+        />
+      </Section>
+      <Section title="Stored data">
+        <button
+          onClick={() => {
+            clearTelemetry();
+            setCleared(true);
+          }}
+          className="rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
+        >
+          Clear diagnostic log
+        </button>
+        {cleared && <span className="ml-3 font-mono text-xs text-copper-hi">cleared</span>}
+      </Section>
     </>
   );
 }

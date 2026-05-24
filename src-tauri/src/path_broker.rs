@@ -152,6 +152,25 @@ impl PathBroker {
         Ok(token)
     }
 
+    /// Revoke a previously-granted path — called when its last tab closes — so the authorized set
+    /// shrinks as the user finishes with files. This narrows the blast radius if the renderer is
+    /// later compromised: it can no longer read/write/watch a file the user already closed.
+    ///
+    /// Matches by display string (which is `path_to_string` of the stored canonical path), so it
+    /// also revokes a file that was deleted after opening (where re-canonicalizing would now fail).
+    /// The asset-protocol scope entry is intentionally left in place: Tauri's fs scope has no clean
+    /// per-file removal (forbidding a path wins permanently and would break reopening the same
+    /// file), and the `allowed` set checked by `require_*` is the primary command-level gate. A
+    /// closed PDF/DOCX therefore remains streamable by its asset URL until app exit, but cannot be
+    /// re-read, written, or watched through any command.
+    pub fn revoke_path(&self, display: &str) -> Result<(), String> {
+        self.allowed
+            .lock()
+            .map_err(|_| "path broker lock poisoned".to_string())?
+            .retain(|p| path_to_string(p) != display);
+        Ok(())
+    }
+
     /// Exchange a recent-file token for a grant. One-shot: the token is consumed on use so it can't
     /// be replayed. The renderer always holds fresh tokens from the most recent list_recent call.
     pub fn grant_known_token(&self, token: &str) -> Result<String, String> {
@@ -243,6 +262,20 @@ mod tests {
                 .unwrap(),
             granted
         );
+    }
+
+    #[test]
+    fn revoke_removes_authorization() {
+        let path = fixture("revoke.txt");
+        std::fs::write(&path, "ok").unwrap();
+        let broker = PathBroker::default();
+        let granted = broker.grant_existing_file_path(&path).unwrap();
+        assert!(broker.require_existing_file(path.to_str().unwrap()).is_ok());
+        broker.revoke_path(&granted).unwrap();
+        assert!(broker.require_existing_file(path.to_str().unwrap()).is_err());
+        // Re-granting after revoke works (revoke does not forbid the path permanently).
+        broker.grant_existing_file_path(&path).unwrap();
+        assert!(broker.require_existing_file(path.to_str().unwrap()).is_ok());
     }
 
     #[test]

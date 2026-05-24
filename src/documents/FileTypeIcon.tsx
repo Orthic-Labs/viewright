@@ -10,6 +10,7 @@ const STYLE: Record<DocFormat, { label: string; color: string }> = {
   mdx: { label: "MDX", color: "#8A6FBF" },
   html: { label: "HTM", color: "#E0793B" },
   docx: { label: "DOC", color: "#1F5FAE" },
+  image: { label: "IMG", color: "#A446A8" },
   web: { label: "WEB", color: "#168C94" },
   txt: { label: "TXT", color: "#8C93A0" },
 };

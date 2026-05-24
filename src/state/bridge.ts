@@ -1,4 +1,4 @@
-import { baseName, formatFromPath, type LoadedDocument, type ViewMeta } from "../documents/types";
+import { baseName, formatFromPath, type FileFingerprint, type LoadedDocument, type ViewMeta } from "../documents/types";
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 function inTauri(): boolean {
@@ -25,6 +25,9 @@ interface RawDocument {
   last_scroll_pos?: number;
   view_meta?: string;
   lossy?: boolean;
+  encoding?: string;
+  mtime_ms?: number;
+  size?: number;
 }
 
 export async function readDocument(path: string): Promise<LoadedDocument> {
@@ -34,9 +37,10 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
   }
   const raw = await invoke<RawDocument>("read_document", { path });
   // PDF/DOCX stream from disk via the asset protocol (granted to the broker scope on open),
-  // instead of base64 over IPC. Cache-bust the URL so a reload after an on-disk change refetches.
+  // instead of base64 over IPC. Images also get an asset URL for viewing, while their data URL is
+  // returned in content for canvas-safe editing/export. Cache-bust so a reload refetches.
   let assetUrl: string | undefined;
-  if (format === "pdf" || format === "docx") {
+  if (format === "pdf" || format === "docx" || format === "image") {
     const { convertFileSrc } = await import("@tauri-apps/api/core");
     assetUrl = `${convertFileSrc(raw.path)}?t=${Date.now()}`;
   }
@@ -58,7 +62,22 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
     lastScrollPos: raw.last_scroll_pos,
     viewMeta,
     lossy: raw.lossy ?? false,
+    encoding: raw.encoding ?? "UTF-8",
+    fingerprint: { mtimeMs: raw.mtime_ms ?? 0, size: raw.size ?? 0 },
   };
+}
+
+/** Current on-disk fingerprint for an open file, or null outside Tauri / if it can't be stat'd
+ *  (e.g. deleted). Compared against the value captured at read/save time to detect a background-tab
+ *  file that changed while it wasn't the actively-watched file. */
+export async function fileFingerprint(path: string): Promise<FileFingerprint | null> {
+  if (!inTauri()) return null;
+  try {
+    const fp = await invoke<{ mtime_ms: number; size: number }>("file_fingerprint", { path });
+    return { mtimeMs: fp.mtime_ms, size: fp.size };
+  } catch {
+    return null;
+  }
 }
 
 export async function getInitialOpenPath(): Promise<string | null> {
@@ -108,9 +127,22 @@ export async function watchFile(path: string): Promise<void> {
   await invoke("watch_file", { path });
 }
 
-export async function writeDocument(path: string, content: string): Promise<void> {
+/** Revoke a path's broker authorization when its last tab closes (blast-radius reduction). Silent
+ *  best-effort — outside Tauri it's a no-op, and the backend treats an unknown path as a no-op. */
+export async function revokePath(path: string): Promise<void> {
+  if (!inTauri()) return;
+  try {
+    await invoke("revoke_path", { path });
+  } catch {
+    /* non-fatal — revocation is opportunistic */
+  }
+}
+
+/** Write text, preserving the file's `encoding` (default UTF-8). Returns the encoding actually
+ *  written — UTF-8 if the edited content couldn't be represented in the requested legacy encoding. */
+export async function writeDocument(path: string, content: string, encoding?: string): Promise<string> {
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
-  await invoke("write_document", { path, content });
+  return invoke<string>("write_document", { path, content, encoding });
 }
 
 function arrayBufferToBase64(ab: ArrayBuffer): string {
@@ -143,6 +175,11 @@ export async function openExternal(url: string): Promise<void> {
     return;
   }
   await invoke("open_external", { url: opened });
+}
+
+export async function editImageExternal(path: string): Promise<void> {
+  if (!inTauri()) return;
+  await invoke("edit_image_external", { path });
 }
 
 /** Route every window.open(url) through the brokered external-link allowlist. The vendored DOCX

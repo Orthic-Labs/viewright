@@ -44,6 +44,9 @@ export function App() {
     onDocxSave,
     onDocxChange,
     docxSaver,
+    onImageChange,
+    imageSaver,
+    onEditImageExternal,
     isDirty,
     titleFor,
     error,
@@ -73,6 +76,7 @@ export function App() {
   const activeText = active ? edits[active.path] ?? active.content : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
   const activeDirty = active ? isDirty(active) : false;
+  const activeTextLike = active ? active.format === "txt" || active.format === "md" || active.format === "mdx" || active.format === "html" : false;
 
   const paletteItems = useCommandPalette({
     openDocs,
@@ -139,6 +143,7 @@ export function App() {
             onPrint={() => onPrint(active)}
             onClose={() => requestClose(active.path)}
             onChangeView={onChangeView}
+            onEditImageExternal={() => onEditImageExternal(active)}
             docxMenu={active.format === "docx" ? docxMenu : null}
           />
         )}
@@ -149,10 +154,16 @@ export function App() {
           {!viewerPlacesFind && findBarEl && <div className="absolute right-3 top-3 z-40">{findBarEl}</div>}
           <div ref={contentScrollRef} onScroll={onContentScroll} className="absolute inset-0 overflow-auto">
             {error && <div className="m-4 rounded border border-copper/40 p-3 font-mono text-sm text-copper-hi">{error}</div>}
-            {active?.lossy && (
+            {activeTextLike && active?.lossy ? (
               <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
-                This file isn’t valid UTF-8 and was decoded with replacement characters. Saving will rewrite it as UTF-8 and drop the original encoding — keep a backup if the exact bytes matter.
+                This file couldn’t be decoded cleanly even after detecting its encoding ({active.encoding}); some bytes were shown as replacement characters. Keep a backup if the exact bytes matter.
               </div>
+            ) : (
+              activeTextLike && active && active.encoding && active.encoding !== "UTF-8" && (
+                <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-mono text-xs text-muted">
+                  Detected <span className="text-copper-hi">{active.encoding}</span> encoding. ReadRight preserves it when you save (it switches to UTF-8 only if you add characters that encoding can’t represent).
+                </div>
+              )
             )}
             {!active && !error && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} />}
             {active && (
@@ -165,7 +176,9 @@ export function App() {
                 onDocxSave={(buf) => onDocxSave(active.path, buf)}
                 onDocxChange={() => onDocxChange(active.path)}
                 registerDocxSave={(fn) => (docxSaver.current = fn)}
+                registerImageSave={(fn) => (imageSaver.current = fn)}
                 onDocxToolbar={setDocxMenu}
+                onImageChange={() => onImageChange(active.path)}
                 registerSearchProvider={setSearchProvider}
                 pdfInitialView={active.viewMeta}
                 onPdfViewState={onPdfViewState}

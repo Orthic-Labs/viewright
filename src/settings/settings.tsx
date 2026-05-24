@@ -14,6 +14,9 @@ export interface Settings {
   contrast: "normal" | "high";
   /** Soft-wrap long lines in the text editor (Notepad's Word Wrap). */
   wordWrap: boolean;
+  /** Persist the local diagnostic log (loads/errors) to localStorage. Never leaves the device; this
+   *  toggle only controls whether it's written at all. Read by telemetry.ts at event time. */
+  diagnostics: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -25,6 +28,7 @@ const DEFAULTS: Settings = {
   lineHeight: 1.7,
   contrast: "normal",
   wordWrap: true,
+  diagnostics: true,
 };
 
 const STORE_KEY = "rr.settings.v1";

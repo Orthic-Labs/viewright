@@ -50,6 +50,7 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
   const [srcDoc, setSrcDoc] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild/refetch
+  const [stopped, setStopped] = useState(false); // Stop unmounts the iframe → halts its scripts/timers
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<{ href: string; reason: string } | null>(null);
 
@@ -99,6 +100,7 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
   const navigate = useCallback(
     (path: string, fragment: string | null = null) => {
       setBlocked(null);
+      setStopped(false);
       setPendingFragment(fragment);
       setActivePath(path);
       setHistory((prev) => {
@@ -163,6 +165,7 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
       setActivePath(history[next]);
       setPendingFragment(null);
       setBlocked(null);
+      setStopped(false);
     },
     [history, historyIndex],
   );
@@ -195,13 +198,48 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
         <span className="min-w-0 flex-1 truncate rounded border border-line bg-ink/50 px-3 py-1 text-muted" title={activePath}>
           {activePath}
         </span>
-        <ChromeButton ariaLabel="Reload" onClick={() => setNonce((n) => n + 1)}>
+        {view === "interactive" && (
+          <span
+            className="shrink-0 rounded border border-copper/40 px-2 py-1 text-copper-hi"
+            title="Interactive mode runs this local file's scripts in a confined, no-network sandbox (opaque origin — it cannot read ReadRight or reach the network). Switch to Safe in the View menu for a scriptless render."
+          >
+            scripts run
+          </span>
+        )}
+        {view === "interactive" && !stopped && (
+          <ChromeButton ariaLabel="Stop scripts" onClick={() => setStopped(true)}>
+            stop
+          </ChromeButton>
+        )}
+        <ChromeButton
+          ariaLabel="Reload"
+          onClick={() => {
+            setStopped(false);
+            setNonce((n) => n + 1);
+          }}
+        >
           reload
         </ChromeButton>
       </div>
 
       {error ? (
         <PreviewMessage title="Preview failed" body={error} />
+      ) : view === "interactive" && stopped ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
+          <p className="font-serif text-xl font-semibold text-paper">Interactive preview stopped</p>
+          <p className="mt-2 max-w-md text-sm text-muted">
+            The sandbox was unmounted, halting this page's scripts and timers. Reload to run it again, or switch to Safe in the View menu for a scriptless render.
+          </p>
+          <button
+            onClick={() => {
+              setStopped(false);
+              setNonce((n) => n + 1);
+            }}
+            className="mt-4 rounded border border-line px-4 py-2 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
+          >
+            reload preview
+          </button>
+        </div>
       ) : view === "interactive" ? (
         <iframe
           key={reloadKey}

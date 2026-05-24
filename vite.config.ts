@@ -32,6 +32,10 @@ export default defineConfig({
       "remark-smartypants",
       "unist-util-visit",
       "github-slugger",
+      "react-filerobot-image-editor",
+      "react-konva",
+      "konva",
+      "styled-components",
     ],
     // Unused sibling packages in the vendored fork; excluding them stops Vite's dep scanner
     // from failing to resolve their entry points.

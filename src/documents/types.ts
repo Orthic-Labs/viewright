@@ -1,4 +1,4 @@
-export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "web";
+export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image" | "web";
 
 // Shared across formats. md/mdx/html use preview+source; html adds `interactive` (scripts + in-page
 // nav). For HTML the toolbar labels these Safe (preview) / Code (source) / Interactive.
@@ -23,7 +23,7 @@ export interface LoadedDocument {
   path: string;
   displayName: string;
   format: DocFormat;
-  /** UTF-8 text for md/mdx/txt. Empty for pdf/docx — those stream via the asset protocol. */
+  /** UTF-8 text for md/mdx/txt. Images use a data URL for the editor. Empty for pdf/docx. */
   content: string;
   /** Asset-protocol URL for binary formats (pdf/docx). The webview streams bytes from here
    *  (range requests) instead of receiving base64 over IPC. Cache-busted per load. */
@@ -32,10 +32,23 @@ export interface LoadedDocument {
   lastScrollPos?: number;
   /** Restored per-format view state (scroll / pdf page+zoom+fit). */
   viewMeta?: ViewMeta;
-  /** True when the file was not valid UTF-8 and was lossily decoded. Saving rewrites it as UTF-8. */
+  /** True only when even the detected encoding couldn't decode the bytes cleanly (garbled input). */
   lossy?: boolean;
+  /** Encoding the content was decoded from (e.g. "UTF-8", "windows-1252"). Preserved on save. */
+  encoding?: string;
+  /** Cheap on-disk identity (modified-time + size) captured at read/save time. Compared on tab
+   *  activation to detect a background-tab file that changed on disk while it wasn't being watched
+   *  (the watcher is active-file-only). Undefined for untitled/web/binary-without-metadata. */
+  fingerprint?: FileFingerprint;
   /** Virtual browser-like previews. These are session-only tabs, not brokered file documents. */
   web?: WebDocument;
+}
+
+/** Modified-time (ms since epoch) + byte size — a cheap "did this file change on disk?" check that
+ *  doesn't read or hash the whole file. Either field being unavailable (0) means "can't tell". */
+export interface FileFingerprint {
+  mtimeMs: number;
+  size: number;
 }
 
 export function formatFromPath(path: string): DocFormat {
@@ -53,6 +66,16 @@ export function formatFromPath(path: string): DocFormat {
       return "html";
     case "docx":
       return "docx";
+    case "png":
+    case "jpg":
+    case "jpeg":
+    case "webp":
+    case "gif":
+    case "bmp":
+    case "svg":
+    case "ico":
+    case "avif":
+      return "image";
     default:
       return "txt";
   }
@@ -73,7 +96,7 @@ export function docTitle(path: string): string {
 
 /** Display name with the recognized document extension stripped (the icon shows the type). */
 export function displayTitle(path: string): string {
-  return baseName(path).replace(/\.(md|mdx|markdown|txt|text|pdf|html?|docx)$/i, "");
+  return baseName(path).replace(/\.(md|mdx|markdown|txt|text|pdf|html?|docx|png|jpe?g|webp|gif|bmp|svg|ico|avif)$/i, "");
 }
 
 /** Notepad-style: name an unsaved doc by its first 1-2 words. */
@@ -97,6 +120,8 @@ export function formatColor(format: DocFormat): string {
       return "text-rose-500";
     case "docx":
       return "text-blue-500";
+    case "image":
+      return "text-fuchsia-500";
     case "web":
       return "text-cyan-400";
     default:
@@ -107,7 +132,7 @@ export function formatColor(format: DocFormat): string {
 const BINARY_EXTS = new Set([
   "doc", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "rtf", "pages",
   "zip", "rar", "7z", "tar", "gz", "exe", "dll", "bin",
-  "png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "ico", "tiff",
+  "tif", "tiff",
   "mp3", "wav", "flac", "mp4", "mov", "avi", "mkv", "webm",
 ]);
 

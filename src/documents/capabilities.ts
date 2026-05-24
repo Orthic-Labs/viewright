@@ -16,8 +16,9 @@ export interface DocumentCapabilities {
   canReplace: boolean;
 }
 
-const EDITABLE = new Set<DocFormat>(["txt", "md", "mdx", "html"]);
+const EDITABLE = new Set<DocFormat>(["txt", "md", "mdx", "html", "image"]);
 const VIEW_SWITCH = new Set<DocFormat>(["md", "mdx", "html"]);
+const TEXT_REPLACE = new Set<DocFormat>(["txt", "md", "mdx", "html"]);
 
 export function capabilitiesFor(format: DocFormat): DocumentCapabilities {
   return {
@@ -25,6 +26,6 @@ export function capabilitiesFor(format: DocFormat): DocumentCapabilities {
     canSaveAs: EDITABLE.has(format),
     canPrintInApp: format !== "docx" && format !== "web",
     canSwitchView: VIEW_SWITCH.has(format),
-    canReplace: EDITABLE.has(format),
+    canReplace: TEXT_REPLACE.has(format),
   };
 }

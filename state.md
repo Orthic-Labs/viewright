@@ -4,6 +4,67 @@ Last updated: 2026-05-24
 Current commit: `b006725` (HTML local-site preview: Interactive/Code/Safe modes + Live URL; root-boundary
 containment; theme-following preview scrollbar). Prior: `9344035` (EigenPal currency tracking).
 
+Working tree note: audit/doc cleanup and the image editor integration are currently uncommitted.
+
+## Image editor integration — implemented 2026-05-24 (uncommitted)
+
+Common image files (`png/jpg/jpeg/webp/gif/bmp/svg/ico/avif`) now open as `image` documents. The
+viewer/editor uses themed `react-filerobot-image-editor` with crop/aspect presets, rotate/flip,
+finetune, filters, annotate, and resize. App-level Save/Save As own persistence: original
+`png/jpg/jpeg/webp` files can be overwritten, while non-output-safe formats route Save through Save As
+to `png/jpg/webp`. The action bar includes Paint/system-editor handoff.
+
+Self-verified: `tsc --noEmit` clean · `vitest` 79 tests clean · `vite build` clean with expected
+chunk-size/browser-compat warnings · `cargo test` 28/28 · `cargo check` clean with one pre-existing
+dead-code warning. Runtime dogfood still owed: open real `png/jpg/webp/gif/svg`, crop/flip/adjust,
+Save/Save As, reopen output, close dirty prompt, and Paint handoff.
+
+## Audit Remediation 2 — `full_audit_report.md` (2026-05-24, self-verified; runtime dogfood deferred)
+
+Worked the audit's "Practical Next Steps" + the §1.4 hardening. All gated (tsc clean · vitest 70/70 ·
+vite build clean · cargo 27/27 incl. new tests). **Done (code):**
+
+- **Async Tauri listener leak (§3.4):** the OS/drag-drop/watcher effect in `useDocuments.ts` now uses
+  the same `disposed` guard as the window-close effect — an unlisten that resolves after cleanup is
+  called immediately instead of being lost.
+- **`open_external` trim (§1.4):** validates AND opens the same `trim_start()`'d string (no divergence
+  between the checked scheme and what's handed to the OS opener).
+- **Broker grant revocation on close (P1):** new `revoke_path` command + `revokePath` bridge; `doClose`
+  revokes a closed file's broker authorization (tabs are unique by path). Removes from `allowed` only —
+  NOT the Tauri asset scope (its fs scope `forbid` wins permanently and would break reopening). Residual:
+  a closed PDF/DOCX stays streamable by asset URL until exit, and HTML in-session sub-page grants aren't
+  individually revoked. Documented in `path_broker.rs::revoke_path`. Test: `revoke_removes_authorization`.
+- **Activation-time fingerprint (P1):** `read` now returns `(mtime_ms, size)`; new `file_fingerprint`
+  command. `useDocuments` keeps a per-path fingerprint map (set on open/reload/save) and, on `activate`,
+  compares the live fingerprint — a background-tab file changed while unwatched now runs the normal
+  reload/conflict flow (dirty → conflict dialog, clean → reload). `0`/missing fp = "can't tell", never
+  "changed".
+- **Interactive HTML framing + kill switch (P1):** `HtmlDocument` Interactive chrome bar shows a
+  "scripts run" badge (tooltip explains the opaque-origin no-network confinement) and a **Stop** button
+  that unmounts the iframe (halts its scripts/timers), with a reload-to-restart placeholder. Default
+  stays Interactive (deliberate product decision) — the explicit label is the trust hint the audit asked
+  for. View menu already labelled Interactive/Code/Safe.
+- **TXT encoding detect/preserve (P2):** added `encoding_rs` + `chardetng` (pure-Rust, no system deps).
+  Non-UTF-8 text is now detected + faithfully decoded (Windows-1252/Latin-1 read correctly, no U+FFFD
+  mojibake); `RawDocument.encoding` is returned and surfaced in App's banner. Save re-encodes to the
+  original encoding (byte-for-byte round trip), upgrading to UTF-8 only if the edited content has
+  characters that encoding can't represent (never silently inserts numeric refs). `lossy` now means
+  "even the detected encoding couldn't decode cleanly." 6 new Rust tests.
+- **Local telemetry controls (P2):** `Settings.diagnostics` toggle (default on) gates the localStorage
+  ring buffer in `telemetry.ts`; new `clearTelemetry()` + `window.rrClearTelemetry`. New Settings →
+  Privacy section with the toggle + "Clear diagnostic log" button. Errors still console-log regardless.
+
+**Deferred (need resources I can't synthesize autonomously) — still open:**
+
+- **QA_MATRIX real-file DOCX/PDF dogfood (P2):** needs real fixtures + Word/LibreOffice + the running
+  app. Code review can't prove round-trip fidelity. Tracked in `docs/QA_MATRIX.md`.
+- **Code-sign + Microsoft reputation submission (§5):** needs a code-signing cert (EV ideally) + the
+  installer build + MS Security Intelligence submission. Infra/secrets, not code.
+
+**Runtime dogfood still owed for the code changes above:** background-tab change detection on activate;
+revoke-then-reopen a file; Stop/reload a runaway interactive page; open a real Windows-1252 .txt, confirm
+it reads cleanly and round-trips on save; Privacy toggle actually stops new telemetry writes.
+
 ## HTML local-site preview — shipped 2026-05-24
 
 One HTML tab = a local-site session. `entryPath` (opened file) is the trusted root; `activePath` roams
@@ -21,31 +82,18 @@ theme (rebuilds on theme change).
   find-in-iframe script into the built srcdoc that receives query/next/prev via `postMessage` and reports
   match counts back — a self-contained in-iframe find, bridged to the FindBar. Non-trivial; deferred.
 - **DOCX complex round-trip**: manual dogfood gate (no fixtures, vendor-owned fidelity, needs Word/LO).
-- **Export to PDF / Protect PDF / image viewer / MD exports / TXT encoding+large-file**: see Known Product Gaps.
+- **Native PDF export / Protect PDF / MD exports / TXT large-file mode**: see Known Product Gaps.
 
-## Scope notes / planned (read before "fixing" perceived bugs)
+## Scope notes / current behavior (read before "fixing" perceived bugs)
 
-**HTML preview is a SCRIPTLESS static-document reader BY DESIGN — not a mini-browser.** The iframe is
-`sandbox="allow-same-origin"` (never `allow-scripts`) + strict CSP (`default-src 'none'`), forms are
-stripped, scripts never run. So **interactive elements do nothing** — a `<button onclick>` is inert,
-JS widgets won't work, `<form>` won't submit. Only `<a>` links work (brokered: in-doc anchors scroll,
-local relative links open as tabs, scheme links → system browser). This is intentional safety, not a
-bug. Find + local-asset styling + link navigation are the supported feature set. Interactive / live
-pages are the separate **Live Web Preview** feature below.
+HTML has three local-file modes, not one. **Interactive** is the default local-site preview: scripts run
+inside an opaque-origin `allow-scripts` sandbox with no network, in-page navigation is root-confined by
+Rust, and the UI labels that scripts run plus offers Stop. **Safe** is the scriptless static-document
+reader. **Code** edits the source of the entry file. Live web preview for loopback/URL tabs is
+implemented separately and has no file authority or save path.
 
-**Planned (NOT built): Live Web Preview (localhost / URLs).** Scoped with Codex; deferred until after
-the safe reader + ideally after the shell refactor. It is a SEPARATE mode, not additive to the safe
-HTML reader (opposite trust posture):
-- New `DocumentKind: "web-live"` slotting into the existing tab/DocumentRouter pane (not a separate
-  app/pane). Opened via **"Open URL…"** (File/Open menu + command palette) → new tab.
-- Trust model: scripts + network ALLOWED for that origin; NO Tauri bridge, no file authority, no
-  save path; sandbox `allow-scripts allow-forms` but no top-navigation; it's a lightweight web view,
-  not the sanitized reader.
-- UI: a read-only URL pill + reload (+ "open in system browser"), NOT a full address bar (don't make
-  it feel like Chrome). Find may be limited/native there.
-- localhost / 127.0.0.1 / [::1] special-cased with a setting: ask / open-in-RR-live / system browser.
-- Hand-off point: the HTML reader's link broker (Phase 3) is where a `http://localhost:…` link would
-  offer "Open as Live Preview". That's the only coupling to the safe reader.
+Find inside Interactive HTML and live web preview is still intentionally absent because the app cannot
+read opaque iframe DOM. Safe HTML/source/PDF/DOCX/Markdown/TXT use the shared FindBar where applicable.
 
 ## Shared Find v2 + DOCX toolbar/outline/find (2026-05-24, late) — self-verified, dogfood deferred
 
@@ -246,7 +294,7 @@ URL/path references, not embeds); Alt+F,A letter mnemonics for menu items.
 
 ## Find / Replace Task State
 
-Status: **Phase 1 done**.
+Status: **Shared Find v2 done; runtime dogfood still owed**.
 
 Implemented:
 
@@ -255,22 +303,24 @@ Implemented:
 - Rendered markdown preview search with CSS Custom Highlight API.
 - Source textarea search/replace for md/html source via literal offsets and active-match selection.
 - Rich TXT editor search/replace with CSS Custom Highlight API and turndown re-serialization.
-- Literal case-insensitive search, safe empty-query handling, stable provider lifecycle.
+- PDF provider migrated to the shared `FindBar`.
+- DOCX provider bridged through the vendor editor's live ProseMirror `EditorView`.
+- Literal search with match-case and whole-word options where supported, safe empty-query handling,
+  stable provider lifecycle.
 
 Not done:
 
-- PDF has its own internal find UI; it has not yet been migrated onto the shared `FindBar`.
-- DOCX find/replace bridge is not implemented.
-- Regex, whole-word, match-case, and cross-document search are out of scope.
+- Interactive HTML and live web preview do not expose a shared search provider.
+- Regex and cross-document search are out of scope.
 - Desktop runtime dogfooding is still needed for the shared bar.
 
-Verification (current, post-audit-remediation):
+Verification (latest working tree):
 
 - `tsc --noEmit` clean
-- `vitest` clean: 32/32 (added sanitizer, toolbar, and app-shell workflow tests)
+- `vitest` clean: 79 tests
 - `vite build` clean, with chunk-size / browser-compat warnings only
 - `cargo check` clean, one pre-existing dead-code warning (`display_name_for_path`)
-- `cargo test` clean: 9/9 (added recents-limit clamp + one-shot-token tests)
+- `cargo test` clean: 28/28
 
 ## App State
 
@@ -281,9 +331,11 @@ Implemented at a high level:
 - Formats:
   - Markdown/MDX: preview/source, semantic renderer, source editing.
   - TXT: rich editable reader/editor.
-  - HTML: rendered/code modes, source editing.
-  - PDF: pdf.js viewer with virtualization, text layer, zoom/page nav/password support, internal find.
-  - DOCX: Eigenpal-based client-side editor, vendored permissive packages, ReadRight toolbar/chrome work in progress.
+  - HTML: Interactive/Code/Safe modes for local files, plus separate loopback/URL live preview.
+  - PDF: pdf.js viewer with virtualization, text layer, zoom/page nav/password support, shared find.
+  - DOCX: Eigenpal-based client-side editor, vendored permissive packages, ReadRight toolbar/chrome,
+    shared find/replace bridge.
+  - Images: themed Filerobot editor for common image files, Save/Save As to png/jpg/webp, Paint handoff.
 - Path-security broker and asset protocol are implemented for file access.
 - Site exists in `site/` with multi-page static pages and Cloudflare Pages handoff README.
 
@@ -297,7 +349,6 @@ Implemented at a high level:
   - password/corrupt PDFs
   - text-layer selection/find alignment
 - PDF follow-ups:
-  - shared find bar migration
   - thumbnails
   - outline/bookmarks
   - rotate
@@ -307,13 +358,14 @@ Implemented at a high level:
   - real Word document round-trip testing
   - finish decoupling from Eigenpal chrome where possible
   - ~~decide long-term vendor strategy~~ DONE (2026-05-24): vendored + currency mechanism, see `docs/EIGENPAL_UPGRADE.md`
-  - DOCX find/replace bridge
+- Image follow-ups:
+  - runtime dogfood real image open/edit/save/reopen and Paint handoff
 - HTML follow-ups:
   - relative local images/links need careful asset-scope behavior review.
+  - Interactive/live preview find bridge is deferred.
 - Search follow-ups:
   - runtime dogfood shared `FindBar`
-  - migrate PDF to shared UI
-  - implement DOCX provider
+  - optional regex and cross-document search
 - Website follow-ups:
   - review copy and screenshots once product runtime is stable
   - connect waitlist form/email backend if needed.

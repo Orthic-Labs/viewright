@@ -29,10 +29,19 @@ import {
   openKnownFile,
   onAppEvent,
   getInitialOpenPath,
+  revokePath,
+  fileFingerprint,
   inTauri,
+  editImageExternal,
 } from "../state/bridge";
 import { recordRecent, type FileEntry } from "../state/library";
 import type { DocumentTabs } from "./useDocumentTabs";
+import {
+  defaultImageSaveName,
+  editableImageOutputForPath,
+  type ImageSaveFunction,
+  type ImageSavePayload,
+} from "../documents/image/imageSave";
 
 const draftKey = (path: string) => `rr.draft.${path}`;
 
@@ -90,9 +99,25 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const untitledSeq = useRef(1);
   const hydrated = useRef(false); // becomes true once the launch restore has read the saved session
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
+  const imageSaver = useRef<ImageSaveFunction | null>(null);
+  const [imageDirty, setImageDirty] = useState<Set<string>>(new Set());
   const [confirmClose, setConfirmClose] = useState<string | null>(null);
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null); // file changed on disk while dirty
+  // Last-seen on-disk fingerprint per open file, captured at read/save time and compared on
+  // activation to catch background-tab edits the active-file-only watcher can't see.
+  const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
+  // `activate` is defined before `reload`; route through a ref so the activation check can call the
+  // latest reload (with its current openDocs/dirty closure) without a hook-ordering cycle.
+  const reloadRef = useRef<((path: string) => void) | null>(null);
+
+  // Capture a file's current fingerprint after our own write so a later activation doesn't mistake
+  // our save for an external change. Fire-and-forget; a miss just means the next activation reloads.
+  const refreshFingerprint = useCallback((path: string) => {
+    void fileFingerprint(path).then((fp) => {
+      if (fp) fingerprints.current.set(path, fp);
+    });
+  }, []);
 
   const markSelfSaved = useCallback((path: string) => {
     selfSaved.current.add(path);
@@ -105,6 +130,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       try {
         await writeDocumentBytes(path, buffer);
         markSelfSaved(path);
+        refreshFingerprint(path);
         setDocxDirty((s) => {
           if (!s.has(path)) return s;
           const n = new Set(s);
@@ -115,7 +141,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         setError(String(e));
       }
     },
-    [markSelfSaved, setDocxDirty],
+    [markSelfSaved, setDocxDirty, refreshFingerprint],
   );
 
   const onDocxChange = useCallback(
@@ -125,10 +151,47 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     [setDocxDirty],
   );
 
+  const onImageChange = useCallback(
+    (path: string) => {
+      setImageDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
+    },
+    [],
+  );
+
+  const clearImageDirty = useCallback((path: string) => {
+    setImageDirty((s) => {
+      if (!s.has(path)) return s;
+      const n = new Set(s);
+      n.delete(path);
+      return n;
+    });
+  }, []);
+
+  const writeImagePayload = useCallback(
+    async (path: string, payload: ImageSavePayload) => {
+      await writeDocumentBytes(path, payload.buffer);
+      markSelfSaved(path);
+      refreshFingerprint(path);
+      clearImageDirty(path);
+    },
+    [clearImageDirty, markSelfSaved, refreshFingerprint],
+  );
+
   const activate = useCallback(
     async (path: string) => {
       setActivePath(path);
-      if (!isUntitled(path) && !isWebTabKey(path)) await watchFile(path);
+      if (isUntitled(path) || isWebTabKey(path)) return;
+      await watchFile(path);
+      // The watcher only watches the active file, so a background tab's file can change on disk
+      // unnoticed. On activation, compare the live fingerprint to the one captured when we last
+      // read/saved this file; if it moved, run the normal reload flow (which prompts a conflict if
+      // the tab has unsaved edits, else reloads from disk). A missing prev/cur fingerprint (new
+      // tab, or a file that can't be stat'd) is treated as "can't tell" — never as changed.
+      const prev = fingerprints.current.get(path);
+      const cur = await fileFingerprint(path);
+      if (prev && cur && (cur.mtimeMs !== prev.mtimeMs || cur.size !== prev.size)) {
+        reloadRef.current?.(path);
+      }
     },
     [setActivePath],
   );
@@ -142,6 +205,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       }
       try {
         const loaded = await readDocument(path);
+        if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
         setOpenDocs((prev) => (prev.some((d) => d.path === path) ? prev.map((d) => (d.path === path ? loaded : d)) : [...prev, loaded]));
         // HTML defaults to the Interactive mode (scripts + in-page nav); other formats to Preview.
         const defaultView = loaded.format === "html" ? "interactive" : "preview";
@@ -218,25 +282,33 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       if (activePath === path) setActivePath(remaining.length ? remaining[remaining.length - 1].path : null);
       // Closing an untitled buffer discards it (no backing file) — drop its cached draft.
       if (isUntitled(path)) localStorage.removeItem(draftKey(path));
+      // Revoke the broker grant for a closed file so the authorized set shrinks over the session.
+      // Tabs are unique by path, so the closed path is no longer referenced by any open document.
+      // Untitled drafts and web tabs hold no grant. (HTML site sub-page grants made during in-tab
+      // navigation share the session and aren't individually revoked here — a future refinement.)
+      else if (!isWebTabKey(path)) void revokePath(path);
+      fingerprints.current.delete(path);
       setDocxDirty((s) => {
         if (!s.has(path)) return s;
         const n = new Set(s);
         n.delete(path);
         return n;
       });
+      clearImageDirty(path);
     },
-    [openDocs, activePath, setOpenDocs, setActivePath, setDocxDirty],
+    [openDocs, activePath, setOpenDocs, setActivePath, setDocxDirty, clearImageDirty],
   );
 
   const isDirty = useCallback(
     (doc: LoadedDocument) => {
       if (isWebDocument(doc)) return false;
       if (doc.format === "docx") return docxDirty.has(doc.path);
+      if (doc.format === "image") return imageDirty.has(doc.path);
       // Read the synchronous mirror so a save/close in the same tick as a keystroke sees the latest
       // text. Reactivity is preserved because every edit also calls setEdits, which re-renders.
       return (editsRef.current[doc.path] ?? doc.content) !== doc.content;
     },
-    [docxDirty, editsRef],
+    [docxDirty, editsRef, imageDirty],
   );
 
   // Closing a tab with unsaved changes prompts Save / Don't Save / Cancel (Notepad/Word-style).
@@ -264,17 +336,63 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     [writeEdits],
   );
 
+  const onImageSaveAs = useCallback(
+    async (doc: LoadedDocument): Promise<string | null> => {
+      const requested = await saveFileDialog(defaultImageSaveName(doc.path), "image");
+      if (!requested) return null;
+      const output = editableImageOutputForPath(requested);
+      if (!output) {
+        setError("Save image copies as .png, .jpg, .jpeg, or .webp.");
+        return null;
+      }
+      const target = requested;
+      const payload = await imageSaver.current?.(output);
+      if (!payload) return null;
+      try {
+        await writeImagePayload(target, payload);
+        const loaded = await readDocument(target);
+        if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? loaded : d)));
+        setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
+        clearImageDirty(doc.path);
+        setActivePath(target);
+        await recordRecent(loaded);
+        await watchFile(target);
+        await refreshLibrary();
+        return target;
+      } catch (e) {
+        setError(String(e));
+        return null;
+      }
+    },
+    [clearImageDirty, refreshLibrary, setActivePath, setOpenDocs, setViews, writeImagePayload],
+  );
+
   const onSave = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
       if (isWebDocument(doc)) return null;
+      if (doc.format === "image") {
+        const output = editableImageOutputForPath(doc.path);
+        if (!output) return onImageSaveAs(doc);
+        const payload = await imageSaver.current?.(output);
+        if (!payload) return null;
+        try {
+          await writeImagePayload(doc.path, payload);
+          return doc.path;
+        } catch (e) {
+          setError(String(e));
+          return null;
+        }
+      }
       const text = editsRef.current[doc.path] ?? doc.content;
       if (isUntitled(doc.path)) return onSaveAs(doc);
       try {
-        await writeDocument(doc.path, text);
+        const written = await writeDocument(doc.path, text, doc.encoding);
         selfSaved.current.add(doc.path);
         setTimeout(() => selfSaved.current.delete(doc.path), 1500);
+        refreshFingerprint(doc.path);
         localStorage.removeItem(draftKey(doc.path));
-        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? { ...d, content: text } : d)));
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? { ...d, content: text, encoding: written } : d)));
         writeEdits((e) => ({ ...e, [doc.path]: text }));
         return doc.path;
       } catch (e) {
@@ -282,7 +400,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return null;
       }
     },
-    [writeEdits, editsRef, setOpenDocs], // eslint-disable-line react-hooks/exhaustive-deps
+    [writeEdits, editsRef, setOpenDocs, writeImagePayload, onImageSaveAs], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // DOCX Save As: grab the live bytes from the editor, write them to a chosen path, then REPLACE the
@@ -298,6 +416,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         await writeDocumentBytes(target, ab);
         markSelfSaved(target);
         const loaded = await readDocument(target);
+        if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? loaded : d)));
         setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
         setDocxDirty((s) => {
@@ -323,13 +442,15 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     async (doc: LoadedDocument): Promise<string | null> => {
       if (isWebDocument(doc)) return null;
       if (doc.format === "docx") return onDocxSaveAs(doc);
+      if (doc.format === "image") return onImageSaveAs(doc);
       const text = editsRef.current[doc.path] ?? doc.content;
       const target = await saveFileDialog(isUntitled(doc.path) ? "untitled.txt" : baseName(doc.path), doc.format);
       if (!target) return null;
       try {
-        await writeDocument(target, text);
+        const written = await writeDocument(target, text, doc.encoding);
         markSelfSaved(target); // suppress the watcher echo from our own write on the newly-watched target
-        const newDoc: LoadedDocument = { path: target, displayName: baseName(target), format: formatFromPath(target), content: text };
+        refreshFingerprint(target);
+        const newDoc: LoadedDocument = { path: target, displayName: baseName(target), format: formatFromPath(target), content: text, encoding: written };
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? newDoc : d)));
         setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
         writeEdits((e) => {
@@ -349,8 +470,13 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return null;
       }
     },
-    [refreshLibrary, markSelfSaved, writeEdits, onDocxSaveAs, editsRef, setOpenDocs, setViews, setActivePath],
+    [refreshLibrary, markSelfSaved, writeEdits, onDocxSaveAs, onImageSaveAs, editsRef, setOpenDocs, setViews, setActivePath, refreshFingerprint],
   );
+
+  const onEditImageExternal = useCallback((doc: LoadedDocument | null) => {
+    if (doc?.format !== "image") return;
+    void editImageExternal(doc.path).catch((e) => setError(String(e)));
+  }, []);
 
   const onPrint = useCallback((doc: LoadedDocument | null) => {
     if (doc?.format === "pdf" && doc.assetUrl) void printPdf(doc.assetUrl);
@@ -376,6 +502,12 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       setConfirmClose(null);
       return;
     }
+    if (doc.format === "image") {
+      const saved = await onSave(doc);
+      if (saved) doClose(saved);
+      setConfirmClose(null);
+      return;
+    }
     const saved = await onSave(doc); // resulting path, or null if the save dialog was cancelled
     if (saved) doClose(saved);
     setConfirmClose(null);
@@ -391,6 +523,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       if (isWebTabKey(path)) return;
       void readDocument(path)
         .then((loaded) => {
+          if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
           setOpenDocs((prev) => prev.map((d) => (d.path === path ? loaded : d)));
           // Drop any cached edits for this path so the editor shows the on-disk content (clean).
           writeEdits((e) => {
@@ -419,6 +552,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     },
     [openDocs, isDirty, applyReload],
   );
+  // Keep the ref pointed at the latest reload so `activate`'s background-change check uses the
+  // current openDocs/dirty closure (activate is declared earlier, hence the ref indirection).
+  reloadRef.current = reload;
 
   // Persist the open-tab session (all tabs incl. untitled, + active) so it restores on next launch.
   // Guarded until after restore — otherwise the empty initial state would wipe the saved session.
@@ -471,12 +607,19 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activate, open]);
 
-  // OS / drag-drop / watcher events.
+  // OS / drag-drop / watcher events. The unlisten callbacks resolve asynchronously, so guard against
+  // the effect cleaning up before a promise settles: if disposed by then, call the unlisten
+  // immediately instead of pushing it into an array that nothing will ever drain (a listener leak).
   useEffect(() => {
+    let disposed = false;
     const uns: Array<() => void> = [];
-    void onAppEvent("open-file", (path) => void open(path)).then((u) => uns.push(u));
-    void onAppEvent("file-changed", (path) => reload(path)).then((u) => uns.push(u));
-    return () => uns.forEach((u) => u());
+    const track = (p: Promise<() => void>) => void p.then((u) => (disposed ? u() : uns.push(u)));
+    track(onAppEvent("open-file", (path) => void open(path)));
+    track(onAppEvent("file-changed", (path) => reload(path)));
+    return () => {
+      disposed = true;
+      uns.forEach((u) => u());
+    };
   }, [open, reload]);
 
   // Guard the window close: if any doc has unsaved changes, prompt instead of quitting.
@@ -528,6 +671,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     onDocxSave,
     onDocxChange,
     docxSaver,
+    onImageChange,
+    imageSaver,
+    onEditImageExternal,
     isDirty,
     titleFor,
     error,

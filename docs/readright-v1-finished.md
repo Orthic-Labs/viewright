@@ -1,13 +1,13 @@
 ---
 title: ReadRight — Current As-Built
 status: checkpointed (dev-verified, not release-cleared)
-date: 2026-05-23
+date: 2026-05-24
 stack: Tauri 2 · React 18 · TypeScript · Vite 5 · Rust
 ---
 
 # ReadRight — Current As-Built
 
-A local-first desktop document reader. Opens `.md`, `.mdx`, `.txt`, `.pdf`, `.html`, and `.docx`, with **semantic rendering for markdown** (the product), faithful display for everything else, an editable text layer, a pinned/open-documents sidebar, full theming, and a frameless premium UI. Standalone Tauri 2 app at `D:\Claude\readright\`. Fully offline — nothing leaves the device.
+A local-first desktop document reader/editor. Opens `.md`, `.mdx`, `.txt`, `.pdf`, `.html`, `.docx`, and common image files, with **semantic rendering for markdown** (the product), faithful display for everything else, an editable text/image layer, a pinned/open-documents sidebar, full theming, and a frameless premium UI. Standalone Tauri 2 app at `D:\Claude\readright\`. Fully offline — nothing leaves the device.
 
 > [!NOTE] What changed from the original plan
 > V1 shipped **beyond** the original "wedge" scope. HTML and DOCX (planned for V1.1) are implemented; txt/md/html are editable; a full theme engine and settings panel landed. The original `readright-plan.md` is the historical plan; this doc is the source of truth for what exists.
@@ -23,8 +23,9 @@ A local-first desktop document reader. Opens `.md`, `.mdx`, `.txt`, `.pdf`, `.ht
 | `html` | Rendered ⇄ Code | Yes (code) | Sandboxed iframe + DOMPurify; themed scrollbar |
 | `pdf` | Viewer | No | pdf.js viewer: virtualized pages, positioned text layer, zoom (fit-width/page), page nav, password PDFs, internal find, DPR-crisp, prints real PDF |
 | `docx` | Editor | Yes | Vendored Eigenpal editor packages; client-side round-trip save back to `.docx`; ReadRight toolbar/chrome work in progress |
+| `png` / `jpg` / `jpeg` / `webp` / `gif` / `bmp` / `svg` / `ico` / `avif` | Image editor | Yes | Themed Filerobot editor with crop, rotate, flip, finetune, filters, annotate, resize; app-level Save/Save As writes `.png`/`.jpg`/`.webp`; Paint handoff available |
 
-Binary files (`.doc`, `.xlsx`, images, zip, …) are rejected with a friendly message rather than erroring. Non-UTF-8 text is decoded lossily so odd-encoding files still open.
+Unsupported binary files (`.doc`, `.xlsx`, zip, TIFF, media files, …) are rejected with a friendly message rather than erroring. Non-UTF-8 text is detected/decoded and preserved on save when possible.
 
 ---
 
@@ -100,6 +101,7 @@ readright/
       pdf/          PdfViewer
       html/         HtmlViewer
       docx/         DocxPane
+      image/        ImagePane + image save helpers
     settings/       settings (provider+engine), themes, fonts, SettingsPanel, AppearanceMenu
     state/          bridge (IPC), library (SQLite calls)
     styles/         index.css (tokens, fonts, scrollbars, print)
@@ -115,20 +117,22 @@ readright/
 
 ## Find / Replace
 
-Phase 1 is implemented and committed in `79a75ac`.
+Shared Find v2 is implemented; runtime dogfood is still owed.
 
 - Shared `FindBar` for provider-backed text surfaces.
 - Markdown preview search.
 - MD/HTML source textarea find/replace.
 - Rich TXT editor find/replace.
-- Literal case-insensitive search only.
+- Safe HTML preview search.
+- PDF search through the shared bar.
+- DOCX find/replace bridge through the vendored editor's live `EditorView`.
+- Literal search with match-case and whole-word options where supported.
 
 Pending:
 
 - Runtime dogfood.
-- PDF migration from its internal bar onto the shared bar.
-- DOCX find/replace bridge.
-- Advanced options such as match-case, whole-word, regex, and cross-document search.
+- Interactive HTML/live web search bridge.
+- Regex and cross-document search.
 
 ---
 
@@ -150,17 +154,21 @@ Installer output: `src-tauri/target/release/bundle/nsis/ReadRight_0.1.0_x64-setu
 Latest checkpoint verification:
 
 - `tsc --noEmit` clean
-- `vitest` clean: 13/13
-- `vite build` clean, with chunk-size / browser-compat warnings only
-- `cargo check` clean, with two pre-existing dead-code warnings
+- `vitest` clean: 79 tests
+- `vite build` clean, with expected chunk-size / browser-compat warnings only
+- `cargo test` clean: 28/28
+- `cargo check` clean, with one pre-existing dead-code warning
 
 ## Deferred to V1.1+
 
-PDF annotation · OCR · BYOK AI · MCP server · shared-package extraction into a suite · PDF thumbnails/outline/rotate/restore-last-page · DOCX search bridge · DOCX long-term vendor strategy.
+PDF annotation · OCR · BYOK AI · MCP server · shared-package extraction into a suite · PDF thumbnails/outline/rotate/restore-last-page · DOCX long-term vendor strategy.
+
+Export/protection deferrals: native PDF export beyond the OS print dialog · password-protected/encrypted PDF output via a pinned, verified qpdf bundle · Markdown-to-HTML export · Markdown-to-DOCX export · large-file TXT export/search mode.
 
 ## Known limitations
 
 - DOCX editing depends on vendored Eigenpal packages; complex Word documents still need real-file dogfooding for round-trip fidelity.
 - PDF viewer needs runtime dogfooding on large/real PDFs; thumbnails/rotate/outline/restore-last-page are still pending.
+- Image editing is code/test verified, but still needs runtime dogfooding on real image files.
 - Path broker exists and should be re-audited before public release.
 - "Read Right" trademark overlaps an existing US literacy brand — clear before any public release.

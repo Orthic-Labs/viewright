@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { TextEditor } from "./txt/TxtEditor";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
+import type { ImageSaveFunction } from "./image/imageSave";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
 // MarkdownView pulls the unified/remark engine; HtmlViewer pulls DOMPurify — both lazy so a
@@ -9,6 +10,7 @@ import type { DocxMenuApi } from "./docx/menuApi";
 const MarkdownView = lazy(() => import("./markdown/MarkdownView").then((m) => ({ default: m.MarkdownView })));
 const HtmlDocument = lazy(() => import("./html/HtmlDocument").then((m) => ({ default: m.HtmlDocument })));
 const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.DocxPane })));
+const ImagePane = lazy(() => import("./image/ImagePane").then((m) => ({ default: m.ImagePane })));
 const PdfViewer = lazy(() => import("./pdf/PdfViewer").then((m) => ({ default: m.PdfViewer })));
 const LivePreviewPane = lazy(() => import("./web/LivePreviewPane").then((m) => ({ default: m.LivePreviewPane })));
 // WYSIWYG txt editor — pulls marked + turndown, so lazy-load it (keeps cold launch fast).
@@ -30,8 +32,11 @@ interface Props {
   onDocxChange: () => void;
   /** Register the DOCX editor's programmatic save (for the close dialog). */
   registerDocxSave: (fn: (() => Promise<ArrayBuffer | null>) | null) => void;
+  /** Register the image editor export function for app-level Save / Save As / Ctrl+S. */
+  registerImageSave: (fn: ImageSaveFunction | null) => void;
   /** Lift the DOCX command surface for the app's File/Format/Insert/Help menus. */
   onDocxToolbar: (api: DocxMenuApi | null) => void;
+  onImageChange: () => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
   /** Restored PDF view state (page/zoom/fit) and a callback to persist changes. */
   pdfInitialView?: ViewMeta;
@@ -54,7 +59,9 @@ export function DocumentRouter({
   onDocxSave,
   onDocxChange,
   registerDocxSave,
+  registerImageSave,
   onDocxToolbar,
+  onImageChange,
   registerSearchProvider,
   pdfInitialView,
   onPdfViewState,
@@ -95,6 +102,12 @@ export function DocumentRouter({
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
           />
+        </Suspense>
+      );
+    case "image":
+      return (
+        <Suspense fallback={<Loading />}>
+          <ImagePane key={doc.path} doc={doc} onChange={onImageChange} registerSave={registerImageSave} />
         </Suspense>
       );
     case "txt":

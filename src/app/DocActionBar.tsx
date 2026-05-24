@@ -4,6 +4,7 @@ import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/docx/ui";
 
 const EDITABLE_TEXT = new Set<LoadedDocument["format"]>(["txt", "md", "mdx", "html"]);
+const SAVEABLE = new Set<LoadedDocument["format"]>(["txt", "md", "mdx", "html", "image"]);
 const VIEW_SWITCH = new Set<LoadedDocument["format"]>(["md", "mdx", "html"]);
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
   onPrint: () => void;
   onClose: () => void;
   onChangeView: (v: ViewMode) => void;
+  onEditImageExternal?: () => void;
   /** Present once a DOCX editor is mounted — drives docx's menus + save/print. */
   docxMenu?: DocxMenuApi | null;
 }
@@ -22,10 +24,11 @@ interface Props {
 /** Per-document action bar (below the title bar). Consistent across formats: menus on the left,
  *  save · print · close on the right. docx routes save/print through the editor bridge; text
  *  formats through the app handlers; pdf is a read-only viewer (File + print/close only). */
-export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onClose, onChangeView, docxMenu }: Props) {
+export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onClose, onChangeView, onEditImageExternal, docxMenu }: Props) {
   const isDocx = doc.format === "docx";
-  const editable = EDITABLE_TEXT.has(doc.format);
-  const showSave = editable || (isDocx && !!docxMenu);
+  const isImage = doc.format === "image";
+  const saveable = SAVEABLE.has(doc.format);
+  const showSave = saveable || (isDocx && !!docxMenu);
   const showPrint = doc.format !== "web";
   const save = isDocx ? docxMenu?.save : onSave;
   const print = isDocx && docxMenu ? docxMenu.print : onPrint;
@@ -51,6 +54,7 @@ export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onCl
             save
           </Action>
         )}
+        {isImage && onEditImageExternal && <Action onClick={onEditImageExternal}>paint</Action>}
         {showPrint && <Action onClick={() => print()}>print</Action>}
         <Action onClick={onClose} title="Close this document">
           close
@@ -124,6 +128,7 @@ function TextMenus({
 }) {
   const { settings, update } = useSettings();
   const editable = EDITABLE_TEXT.has(doc.format);
+  const saveable = SAVEABLE.has(doc.format);
   const viewSwitch = VIEW_SWITCH.has(doc.format);
   // execCommand acts on the focused editor (textarea / contentEditable); the menu items are
   // focus-safe (onMouseDown), so the editor keeps focus + selection while the menu is used.
@@ -134,8 +139,8 @@ function TextMenus({
         {(close) => (
           <>
             {/* No "Open…" here — opening is always available from the sidebar / Ctrl+O. */}
-            {editable && <Item hint="Ctrl+S" onRun={() => { onSave(); close(); }}>Save</Item>}
-            {editable && <Item hint="Ctrl+Shift+S" onRun={() => { onSaveAs(); close(); }}>Save As…</Item>}
+            {saveable && <Item hint="Ctrl+S" onRun={() => { onSave(); close(); }}>Save</Item>}
+            {saveable && <Item hint="Ctrl+Shift+S" onRun={() => { onSaveAs(); close(); }}>Save As…</Item>}
             <Item hint="Ctrl+P" onRun={() => { onPrint(); close(); }}>Print</Item>
           </>
         )}
