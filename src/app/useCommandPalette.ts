@@ -16,6 +16,7 @@ interface PaletteDeps {
   openRecent: (entry: FileEntry) => void | Promise<unknown>;
   newDocument: () => void;
   onOpenDialog: () => void | Promise<void>;
+  onOpenUrl: () => void;
   onSave: (doc: LoadedDocument) => void | Promise<unknown>;
   onSaveAs: (doc: LoadedDocument) => void | Promise<unknown>;
   onPrint: (doc: LoadedDocument | null) => void;
@@ -31,13 +32,14 @@ interface PaletteDeps {
  * Format-specific commands (save/print/view) gate on `capabilitiesFor`, not ad-hoc format checks.
  */
 export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
-  const { openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onSave, onSaveAs, onPrint, onChangeView, settings, update, openSettings } = d;
+  const { openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, onChangeView, settings, update, openSettings } = d;
   return useMemo<PaletteItem[]>(() => {
     const tabItems: PaletteItem[] = openDocs.map((doc) => ({ id: `tab:${doc.path}`, label: titleFor(doc), hint: "open tab", run: () => void activate(doc.path) }));
     const recentItems: PaletteItem[] = recents.map((r) => ({ id: `recent:${r.path}`, label: displayTitle(r.displayName), hint: "recent", run: () => void openRecent(r) }));
     const cmds: PaletteItem[] = [
       { id: "cmd:new", label: "New text document", hint: "Ctrl+N", run: newDocument },
       { id: "cmd:open", label: "Open file…", hint: "Ctrl+O", run: () => void onOpenDialog() },
+      { id: "cmd:open-url", label: "Open URL…", hint: "localhost", run: onOpenUrl },
       { id: "cmd:settings", label: "Settings", run: openSettings },
       { id: "cmd:contrast", label: `Contrast: ${settings.contrast === "high" ? "Normal" : "High"}`, hint: "appearance", run: () => update({ contrast: settings.contrast === "high" ? "normal" : "high" }) },
       { id: "cmd:wrap", label: `Word wrap: ${settings.wordWrap ? "Off" : "On"}`, hint: "appearance", run: () => update({ wordWrap: !settings.wordWrap }) },
@@ -56,5 +58,5 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
       }
     }
     return [...tabItems, ...recentItems, ...cmds];
-  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onSave, onSaveAs, onPrint, onChangeView, settings, update, openSettings]);
+  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, onChangeView, settings, update, openSettings]);
 }

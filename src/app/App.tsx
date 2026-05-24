@@ -3,7 +3,7 @@ import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
 import { CommandPalette } from "./CommandPalette";
-import { QuitConfirm, CloseConfirm, ConflictReload, StatusBar, EmptyState } from "./chrome";
+import { QuitConfirm, CloseConfirm, ConflictReload, StatusBar, EmptyState, OpenUrlDialog } from "./chrome";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { useSettings } from "../settings/settings";
 import { DocumentRouter } from "../documents/DocumentRouter";
@@ -32,6 +32,7 @@ export function App() {
   const {
     activate,
     open,
+    openLiveUrl,
     openRecent,
     onOpenDialog,
     newDocument,
@@ -60,6 +61,7 @@ export function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [openUrlDialog, setOpenUrlDialog] = useState(false);
   const { settings, update } = useSettings();
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
 
@@ -67,7 +69,7 @@ export function App() {
   const view = active ? views[active.path] ?? "preview" : "preview";
   const { searchProvider, setSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind } = useSearchController(activePath, active, view);
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows type).
-  const titleBarTitle = active ? (isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ReadRight";
+  const titleBarTitle = active ? (active.format === "web" || isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ReadRight";
   const activeText = active ? edits[active.path] ?? active.content : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
   const activeDirty = active ? isDirty(active) : false;
@@ -82,6 +84,7 @@ export function App() {
     openRecent,
     newDocument,
     onOpenDialog,
+    onOpenUrl: () => setOpenUrlDialog(true),
     onSave,
     onSaveAs,
     onPrint,
@@ -119,6 +122,7 @@ export function App() {
         onClose={requestClose}
         onTogglePin={onTogglePin}
         onOpenDialog={onOpenDialog}
+        onOpenUrl={() => setOpenUrlDialog(true)}
         onNew={newDocument}
         onOpenSettings={() => setSettingsOpen(true)}
         titleFor={titleFor}
@@ -150,7 +154,7 @@ export function App() {
                 This file isn’t valid UTF-8 and was decoded with replacement characters. Saving will rewrite it as UTF-8 and drop the original encoding — keep a backup if the exact bytes matter.
               </div>
             )}
-            {!active && !error && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} />}
+            {!active && !error && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} />}
             {active && (
               <DocumentRouter
                 doc={active}
@@ -176,6 +180,15 @@ export function App() {
       </main>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && <CommandPalette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
+      {openUrlDialog && (
+        <OpenUrlDialog
+          onOpen={(input) => {
+            setOpenUrlDialog(false);
+            void openLiveUrl(input);
+          }}
+          onCancel={() => setOpenUrlDialog(false)}
+        />
+      )}
       {confirmClose && (
         <CloseConfirm
           title={titleFor(openDocs.find((d) => d.path === confirmClose) ?? { path: confirmClose, displayName: "", format: "txt", content: "" })}

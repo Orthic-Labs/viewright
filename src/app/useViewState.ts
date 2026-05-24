@@ -31,7 +31,7 @@ export function useViewState(activePath: string | null, openDocs: LoadedDocument
     const el = contentScrollRef.current;
     if (!el || !activePath) return;
     const doc = openDocs.find((d) => d.path === activePath);
-    if (!doc || doc.format === "pdf") return;
+    if (!doc || doc.format === "pdf" || doc.format === "web") return;
     const target = viewMetaRef.current[activePath]?.scroll ?? 0;
     const raf = requestAnimationFrame(() => {
       el.scrollTop = target;
@@ -54,7 +54,7 @@ export function useViewState(activePath: string | null, openDocs: LoadedDocument
     const el = contentScrollRef.current;
     if (!el || !activePath || isUntitled(activePath)) return;
     const doc = openDocs.find((d) => d.path === activePath);
-    if (!doc || doc.format === "pdf") return;
+    if (!doc || doc.format === "pdf" || doc.format === "web") return;
     viewMetaRef.current[activePath] = { ...(viewMetaRef.current[activePath] ?? {}), scroll: el.scrollTop };
     persistViewMeta(activePath);
   }, [activePath, openDocs, persistViewMeta]);

@@ -28,6 +28,7 @@ export function HtmlViewer({
   registerSearchProvider,
   onRequestFind,
   onOpenPath,
+  themeKey,
 }: {
   content: string;
   docPath?: string;
@@ -35,6 +36,9 @@ export function HtmlViewer({
   onRequestFind?: () => void;
   /** Open a brokered absolute path as a ReadRight tab (used for internal relative-link navigation). */
   onOpenPath?: (path: string) => void;
+  /** Changes when the app theme/palette changes — rebuilds the srcDoc so injected scrollbar/highlight
+   *  colors follow the active theme (the iframe is a separate document and bakes colors in). */
+  themeKey?: string;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const docRef = useRef<Document | null>(null);
@@ -64,6 +68,7 @@ export function HtmlViewer({
       const line = cssVar("--line", "#3a372f");
       const copper = cssVar("--copper", "#c46a3d");
       const paper = cssVar("--paper", "#faf8f4");
+      const panel = cssVar("--panel", "#161513");
       // Strict CSP: no network of any kind, inline styles + data assets only. Injected at the START
       // of <head> so it governs everything that follows.
       const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`;
@@ -72,13 +77,17 @@ export function HtmlViewer({
         ::highlight(search-match){background-color:color-mix(in srgb, ${copper} 40%, transparent)}
         ::highlight(search-match-active){background-color:${copper};color:${paper}}
       </style>`;
-      // Theme the iframe's own scrollbar to match the app (it's a separate document).
+      // Theme the iframe's own scrollbar to match the app (it's a separate document). The track is an
+      // explicit dark app color (NOT transparent) — transparent shows the page's <html> canvas, which
+      // is white on most pages even when <body> is dark. Universal selector injected first, so any
+      // page that styles its OWN scrollbar overrides this default.
       const scrollbarCss = `<style>
-        *{scrollbar-width:thin;scrollbar-color:${line} transparent}
+        *{scrollbar-width:thin;scrollbar-color:${line} ${panel}}
         *::-webkit-scrollbar{width:10px;height:10px}
-        *::-webkit-scrollbar-track{background:transparent}
-        *::-webkit-scrollbar-thumb{background:${line};border-radius:8px;border:2px solid transparent;background-clip:content-box}
+        *::-webkit-scrollbar-track{background:${panel}}
+        *::-webkit-scrollbar-thumb{background:${line};border-radius:8px;border:2px solid ${panel};background-clip:content-box}
         *::-webkit-scrollbar-thumb:hover{background:${copper};background-clip:content-box}
+        *::-webkit-scrollbar-corner{background:${panel}}
       </style>`;
       const clean = DOMPurify.sanitize(inlined, {
         WHOLE_DOCUMENT: true,
@@ -91,7 +100,7 @@ export function HtmlViewer({
     return () => {
       cancelled = true;
     };
-  }, [content, docPath]);
+  }, [content, docPath, themeKey]);
 
   // Build Ranges for the current matches in the iframe document and paint them; scroll the active
   // match into view. Highlights live in the iframe's own CSS.highlights registry.
@@ -247,12 +256,14 @@ export function HtmlViewer({
   }, [srcDoc, runFind]);
 
   return (
-    <iframe
-      ref={iframeRef}
-      title="HTML preview"
-      sandbox="allow-same-origin"
-      srcDoc={srcDoc}
-      className="h-full w-full border-0 bg-white"
-    />
+    <div className="relative h-full w-full">
+      <iframe
+        ref={iframeRef}
+        title="HTML preview"
+        sandbox="allow-same-origin"
+        srcDoc={srcDoc}
+        className="h-full w-full border-0 bg-white"
+      />
+    </div>
   );
 }

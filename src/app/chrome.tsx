@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { LoadedDocument } from "../documents/types";
 
 // Presentational shell chrome for App: confirmation dialogs, the document stats bar, and the empty
@@ -73,10 +74,46 @@ export function ConflictReload({ name, onReload, onKeep }: { name: string; onRel
   );
 }
 
+export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState("localhost:5173");
+  const submit = () => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    onOpen(trimmed);
+  };
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
+      <div className="w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <p className="mb-1 font-serif text-lg font-semibold text-paper">Open URL</p>
+        <p className="mb-4 text-sm text-muted">Live Preview v1 accepts loopback developer servers only.</p>
+        <input
+          autoFocus
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") submit();
+            if (e.key === "Escape") onCancel();
+          }}
+          className="w-full rounded border border-line bg-ink px-3 py-2 font-mono text-sm text-paper outline-none focus:border-copper"
+          placeholder="localhost:5173"
+        />
+        <div className="mt-5 flex justify-end gap-2 font-mono text-xs">
+          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+            Cancel
+          </button>
+          <button onClick={submit} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+            Open
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Document stats — words / chars / reading time for text-bearing formats. Zero startup cost
 // (lives in the shell). PDF shows page count in its own toolbar; DOCX stats are editor-owned.
 export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) {
-  if (doc.format === "pdf" || doc.format === "docx") return null;
+  if (doc.format === "pdf" || doc.format === "docx" || doc.format === "web") return null;
   const trimmed = text.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
   const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
@@ -89,7 +126,7 @@ export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) 
   );
 }
 
-export function EmptyState({ onNew, onOpenDialog }: { onNew: () => void; onOpenDialog: () => void }) {
+export function EmptyState({ onNew, onOpenDialog, onOpenUrl }: { onNew: () => void; onOpenDialog: () => void; onOpenUrl: () => void }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 text-muted">
       <p className="font-serif text-2xl">Open a document to read.</p>
@@ -99,6 +136,9 @@ export function EmptyState({ onNew, onOpenDialog }: { onNew: () => void; onOpenD
         </button>
         <button onClick={onOpenDialog} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
           Open file…
+        </button>
+        <button onClick={onOpenUrl} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
+          Open URL…
         </button>
       </div>
       <p className="font-mono text-xs text-muted-2">or drag a .md · .txt · .pdf · .html · .docx onto the window</p>

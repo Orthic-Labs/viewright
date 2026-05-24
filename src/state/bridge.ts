@@ -68,11 +68,24 @@ export async function getInitialOpenPath(): Promise<string | null> {
 
 /** Read a stylesheet/image/font sitting beside an opened HTML doc, for inlining into the preview.
  *  Returns null (skip this asset) outside Tauri or on any backend rejection (missing / too large /
- *  off-allowlist / escapes the doc directory). `rel` is resolved against the doc's folder in Rust. */
-export async function readRelativeAsset(docPath: string, rel: string): Promise<{ mime: string; base64: string } | null> {
+ *  off-allowlist / escapes the granted root). `rel` is resolved against the current doc's folder in
+ *  Rust; `rootPath` optionally widens containment to the original site entry folder. */
+export async function readRelativeAsset(docPath: string, rel: string, rootPath?: string): Promise<{ mime: string; base64: string } | null> {
   if (!inTauri()) return null;
   try {
-    return await invoke<{ mime: string; base64: string }>("read_relative_asset", { docPath, rel });
+    return await invoke<{ mime: string; base64: string }>("read_relative_asset", { docPath, rel, rootPath });
+  } catch {
+    return null;
+  }
+}
+
+/** Read a same-folder JavaScript file for an explicitly requested interactive local HTML preview.
+ *  This is intentionally separate from `readRelativeAsset`: safe HTML preview still cannot inline
+ *  scripts, and Rust keeps a script-specific allowlist + size cap. */
+export async function readRelativeScript(docPath: string, rel: string, rootPath?: string): Promise<string | null> {
+  if (!inTauri()) return null;
+  try {
+    return await invoke<string>("read_relative_script", { docPath, rel, rootPath });
   } catch {
     return null;
   }
@@ -80,11 +93,11 @@ export async function readRelativeAsset(docPath: string, rel: string): Promise<{
 
 /** Grant + resolve a document linked relatively from an opened HTML doc (e.g. "chapter-2.html"),
  *  so it can open as a tab. Returns the granted absolute path, or null (skip) outside Tauri / on
- *  rejection (escapes the folder, not an openable type). The grant is brokered in Rust. */
-export async function grantRelativeFile(docPath: string, rel: string): Promise<string | null> {
+ *  rejection (escapes the granted root, not an openable type). The grant is brokered in Rust. */
+export async function grantRelativeFile(docPath: string, rel: string, rootPath?: string): Promise<string | null> {
   if (!inTauri()) return null;
   try {
-    return await invoke<string>("grant_relative_file", { docPath, rel });
+    return await invoke<string>("grant_relative_file", { docPath, rel, rootPath });
   } catch {
     return null;
   }

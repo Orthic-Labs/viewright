@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { FindBar } from "./FindBar";
-import type { LoadedDocument, SearchProvider } from "../documents/types";
+import type { LoadedDocument, SearchProvider, ViewMode } from "../documents/types";
 
 /**
  * Shared find/replace controller: the registered provider, find-bar open/replace state (reset when
@@ -8,7 +8,7 @@ import type { LoadedDocument, SearchProvider } from "../documents/types";
  * places the bar itself (scroll-owning: PDF / rich-TXT / any source editor) vs App rendering it at
  * the content-region top (Markdown preview). Returns `canOpenFind` for the keyboard shortcut.
  */
-export function useSearchController(activePath: string | null, active: LoadedDocument | null, view: "preview" | "source") {
+export function useSearchController(activePath: string | null, active: LoadedDocument | null, view: ViewMode) {
   const [searchProvider, setSearchProvider] = useState<SearchProvider | null>(null);
   const [findBarOpen, setFindBarOpen] = useState(false);
   const [replaceMode, setReplaceMode] = useState(false);
@@ -24,9 +24,9 @@ export function useSearchController(activePath: string | null, active: LoadedDoc
   };
 
   const viewerPlacesFind = !!active && (active.format === "pdf" || active.format === "txt" || active.format === "docx" || view === "source");
-  // Open even if the provider is still racing into place (HTML preview registers on iframe load;
-  // DOCX registers when its editor view is ready).
-  const canOpenFind = !!searchProvider || (active?.format === "html" && view !== "source") || active?.format === "docx";
+  // Open even if the provider is still racing into place (HTML Safe render registers on iframe load;
+  // DOCX registers when its editor view is ready). HTML Interactive mode has no find provider.
+  const canOpenFind = !!searchProvider || (active?.format === "html" && view === "preview") || active?.format === "docx";
 
   const findBarEl: ReactNode =
     active && findBarOpen && searchProvider ? (

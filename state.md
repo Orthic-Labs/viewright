@@ -216,6 +216,14 @@ URL/path references, not embeds); Alt+F,A letter mnemonics for menu items.
 - `vendor/docx-editor/` is now intentionally tracked as the reproducible DOCX editor vendor copy.
 - Older upstream repo junk was removed from the vendor tree: no nested `.git`, no `.github`, no nested `node_modules`.
 - Website files live under `site/`.
+- **EigenPal vendor strategy decided + mechanized (2026-05-24).** Keep vendoring (offline/reproducible
+  dev builds); the `file:` override blinds Dependabot/Renovate, so currency is tracked by
+  `scripts/check-eigenpal-currency.mjs` (informational step in CI on every PR) + a weekly
+  `.github/workflows/eigenpal-currency.yml` that opens an issue when behind. Adoption is human-gated
+  via `scripts/re-vendor-eigenpal.mjs <version> --apply` (matched set, prebuilt tarballs — no rebuild).
+  Guard tests in `src/documents/docx/vendor-upgrade-guard.test.ts` fail loud if a bump drops our
+  public props or un-dedupes ProseMirror. Full procedure + rationale: `docs/EIGENPAL_UPGRADE.md`.
+  Currently up to date (vendored 1.0.2 = npm `latest`).
 
 ## Find / Replace Task State
 
@@ -279,7 +287,7 @@ Implemented at a high level:
 - DOCX follow-ups:
   - real Word document round-trip testing
   - finish decoupling from Eigenpal chrome where possible
-  - decide long-term vendor strategy
+  - ~~decide long-term vendor strategy~~ DONE (2026-05-24): vendored + currency mechanism, see `docs/EIGENPAL_UPGRADE.md`
   - DOCX find/replace bridge
 - HTML follow-ups:
   - relative local images/links need careful asset-scope behavior review.

@@ -12,6 +12,14 @@ import {
   type ViewMode,
 } from "../documents/types";
 import {
+  isReadRightAppOrigin,
+  isWebDocument,
+  isWebTabKey,
+  normalizeLivePreviewUrl,
+  webDisplayTitle,
+  webTabPath,
+} from "../documents/web/webUrl";
+import {
   openFileDialog,
   readDocument,
   watchFile,
@@ -120,7 +128,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const activate = useCallback(
     async (path: string) => {
       setActivePath(path);
-      if (!isUntitled(path)) await watchFile(path);
+      if (!isUntitled(path) && !isWebTabKey(path)) await watchFile(path);
     },
     [setActivePath],
   );
@@ -135,8 +143,10 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       try {
         const loaded = await readDocument(path);
         setOpenDocs((prev) => (prev.some((d) => d.path === path) ? prev.map((d) => (d.path === path ? loaded : d)) : [...prev, loaded]));
-        setViews((v) => ({ ...v, [path]: v[path] ?? loaded.lastView ?? "preview" }));
-        viewsRef.current[path] = viewsRef.current[path] ?? loaded.lastView ?? "preview";
+        // HTML defaults to the Interactive mode (scripts + in-page nav); other formats to Preview.
+        const defaultView = loaded.format === "html" ? "interactive" : "preview";
+        setViews((v) => ({ ...v, [path]: v[path] ?? loaded.lastView ?? defaultView }));
+        viewsRef.current[path] = viewsRef.current[path] ?? loaded.lastView ?? defaultView;
         viewMetaRef.current[path] = loaded.viewMeta ?? {};
         await activate(path);
         await recordRecent(loaded);
@@ -147,6 +157,34 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       }
     },
     [activate, refreshLibrary, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef],
+  );
+
+  const openLiveUrl = useCallback(
+    async (input: string) => {
+      setError(null);
+      const url = normalizeLivePreviewUrl(input);
+      if (!url) {
+        setError("Live Preview v1 only opens loopback http(s) URLs: localhost, 127.0.0.1, or [::1].");
+        return;
+      }
+      if (isReadRightAppOrigin(url)) {
+        setError("ReadRight cannot frame its own app origin. Use the localhost port for the app you want to preview.");
+        return;
+      }
+      const path = webTabPath(url);
+      if (openDocs.some((d) => d.path === path)) {
+        await activate(path);
+        return;
+      }
+      const web = { kind: "url" as const, url };
+      const doc: LoadedDocument = { path, displayName: webDisplayTitle(web), format: "web", content: "", web };
+      setOpenDocs((prev) => [...prev, doc]);
+      setViews((v) => ({ ...v, [path]: "preview" }));
+      viewsRef.current[path] = "preview";
+      viewMetaRef.current[path] = {};
+      await activate(path);
+    },
+    [activate, openDocs, setOpenDocs, setViews, viewsRef, viewMetaRef],
   );
 
   const openRecent = useCallback(
@@ -192,6 +230,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const isDirty = useCallback(
     (doc: LoadedDocument) => {
+      if (isWebDocument(doc)) return false;
       if (doc.format === "docx") return docxDirty.has(doc.path);
       // Read the synchronous mirror so a save/close in the same tick as a keystroke sees the latest
       // text. Reactivity is preserved because every edit also calls setEdits, which re-renders.
@@ -227,6 +266,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const onSave = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
+      if (isWebDocument(doc)) return null;
       const text = editsRef.current[doc.path] ?? doc.content;
       if (isUntitled(doc.path)) return onSaveAs(doc);
       try {
@@ -281,6 +321,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const onSaveAs = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
+      if (isWebDocument(doc)) return null;
       if (doc.format === "docx") return onDocxSaveAs(doc);
       const text = editsRef.current[doc.path] ?? doc.content;
       const target = await saveFileDialog(isUntitled(doc.path) ? "untitled.txt" : baseName(doc.path), doc.format);
@@ -313,6 +354,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const onPrint = useCallback((doc: LoadedDocument | null) => {
     if (doc?.format === "pdf" && doc.assetUrl) void printPdf(doc.assetUrl);
+    else if (doc?.format === "web") return;
     else window.print();
   }, []);
 
@@ -346,6 +388,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const applyReload = useCallback(
     (path: string) => {
+      if (isWebTabKey(path)) return;
       void readDocument(path)
         .then((loaded) => {
           setOpenDocs((prev) => prev.map((d) => (d.path === path ? loaded : d)));
@@ -364,6 +407,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const reload = useCallback(
     (path: string) => {
+      if (isWebTabKey(path)) return;
       if (selfSaved.current.has(path)) return; // ignore our own write
       // If the user has unsaved edits, never silently overwrite them — prompt for a conflict choice.
       const doc = openDocs.find((d) => d.path === path);
@@ -465,13 +509,14 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   }, []);
 
   const titleFor = useCallback(
-    (doc: LoadedDocument) => (isUntitled(doc.path) ? untitledTitle(edits[doc.path] ?? "") : displayTitle(doc.path)),
+    (doc: LoadedDocument) => (isWebDocument(doc) ? doc.displayName : isUntitled(doc.path) ? untitledTitle(edits[doc.path] ?? "") : displayTitle(doc.path)),
     [edits],
   );
 
   return {
     activate,
     open,
+    openLiveUrl,
     openRecent,
     onOpenDialog,
     newDocument,

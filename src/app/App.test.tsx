@@ -64,6 +64,8 @@ vi.mock("../documents/DocumentRouter", () => ({
 }));
 
 import { App } from "./App";
+import { readDocument, watchFile } from "../state/bridge";
+import { recordRecent } from "../state/library";
 
 function renderApp() {
   return render(
@@ -138,5 +140,17 @@ describe("App shell workflows", () => {
     fireEvent.change(editor, { target: { value: "draft body" } });
     press("s", { shiftKey: true }); // Ctrl+Shift+S → Save As (untitled → save dialog)
     await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "draft body" }));
+  });
+
+  it("opens a loopback URL as a virtual web tab without file lifecycle calls", async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Open URL…" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "localhost:5173" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("web"));
+    expect(readDocument).not.toHaveBeenCalled();
+    expect(watchFile).not.toHaveBeenCalled();
+    expect(recordRecent).not.toHaveBeenCalled();
   });
 });

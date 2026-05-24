@@ -1,6 +1,12 @@
-export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx";
+export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "web";
 
-export type ViewMode = "preview" | "source";
+// Shared across formats. md/mdx/html use preview+source; html adds `interactive` (scripts + in-page
+// nav). For HTML the toolbar labels these Safe (preview) / Code (source) / Interactive.
+export type ViewMode = "preview" | "source" | "interactive";
+
+// Virtual browser tab — now ONLY for Open-URL / localhost live previews. Local .html is owned by the
+// normal html document tab (HtmlDocument), which renders the interactive preview as a view mode.
+export type WebDocument = { kind: "url"; url: string };
 
 /** Per-format restored view state. scroll = text/markdown/html outer-container scrollTop;
  *  page/scale/fit/rotation = PDF position + zoom + rotation. Persisted as JSON in the DB per recent file. */
@@ -28,6 +34,8 @@ export interface LoadedDocument {
   viewMeta?: ViewMeta;
   /** True when the file was not valid UTF-8 and was lossily decoded. Saving rewrites it as UTF-8. */
   lossy?: boolean;
+  /** Virtual browser-like previews. These are session-only tabs, not brokered file documents. */
+  web?: WebDocument;
 }
 
 export function formatFromPath(path: string): DocFormat {
@@ -87,6 +95,10 @@ export function formatColor(format: DocFormat): string {
       return "text-amber-500";
     case "pdf":
       return "text-rose-500";
+    case "docx":
+      return "text-blue-500";
+    case "web":
+      return "text-cyan-400";
     default:
       return "text-emerald-500"; // txt
   }

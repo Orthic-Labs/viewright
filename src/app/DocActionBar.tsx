@@ -26,6 +26,7 @@ export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onCl
   const isDocx = doc.format === "docx";
   const editable = EDITABLE_TEXT.has(doc.format);
   const showSave = editable || (isDocx && !!docxMenu);
+  const showPrint = doc.format !== "web";
   const save = isDocx ? docxMenu?.save : onSave;
   const print = isDocx && docxMenu ? docxMenu.print : onPrint;
 
@@ -35,7 +36,9 @@ export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onCl
         {isDocx && docxMenu ? (
           <DocxMenus api={docxMenu} onSaveAs={onSaveAs} />
         ) : (
-          <TextMenus doc={doc} view={view} onSave={onSave} onSaveAs={onSaveAs} onPrint={onPrint} onChangeView={onChangeView} />
+          doc.format === "web" ? null : (
+            <TextMenus doc={doc} view={view} onSave={onSave} onSaveAs={onSaveAs} onPrint={onPrint} onChangeView={onChangeView} />
+          )
         )}
       </div>
       {/* Unsaved status — centered under the (centered) document title. */}
@@ -48,7 +51,7 @@ export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onCl
             save
           </Action>
         )}
-        <Action onClick={() => print()}>print</Action>
+        {showPrint && <Action onClick={() => print()}>print</Action>}
         <Action onClick={onClose} title="Close this document">
           close
         </Action>
@@ -153,13 +156,24 @@ function TextMenus({
       )}
       {viewSwitch && (
         <Dropdown variant="menu" label="View" title="View (Alt+V)" panelWidth={150} accelerator="v">
-          {(close) => (
-            <>
-              <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Preview</Item>
-              <Item active={view === "source"} onRun={() => { onChangeView("source"); close(); }}>Source</Item>
-              <Item active={settings.wordWrap} onRun={() => { update({ wordWrap: !settings.wordWrap }); close(); }}>Word wrap</Item>
-            </>
-          )}
+          {(close) =>
+            doc.format === "html" ? (
+              <>
+                {/* Interactive = scripts + in-page nav (default); Code = source of the active page;
+                    Safe = scriptless no-network render. Code/Safe follow the navigated page. */}
+                <Item active={view === "interactive"} onRun={() => { onChangeView("interactive"); close(); }}>Interactive</Item>
+                <Item active={view === "source"} onRun={() => { onChangeView("source"); close(); }}>Code</Item>
+                <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Safe</Item>
+                <Item active={settings.wordWrap} onRun={() => { update({ wordWrap: !settings.wordWrap }); close(); }}>Word wrap</Item>
+              </>
+            ) : (
+              <>
+                <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Preview</Item>
+                <Item active={view === "source"} onRun={() => { onChangeView("source"); close(); }}>Source</Item>
+                <Item active={settings.wordWrap} onRun={() => { update({ wordWrap: !settings.wordWrap }); close(); }}>Word wrap</Item>
+              </>
+            )
+          }
         </Dropdown>
       )}
     </div>

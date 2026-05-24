@@ -40,7 +40,7 @@ interface Budget {
 
 // Rewrite `url(...)` references inside a CSS string to inlined `data:` URIs. `baseDir` is the CSS
 // file's own directory (so its relative urls resolve correctly against the document folder).
-async function inlineCssUrls(css: string, baseDir: string, docPath: string, budget: Budget): Promise<string> {
+async function inlineCssUrls(css: string, baseDir: string, docPath: string, budget: Budget, rootPath?: string): Promise<string> {
   const urlRe = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
   const seen = new Map<string, string>(); // raw ref → data URI (dedupe repeated refs)
   for (const m of [...css.matchAll(urlRe)]) {
@@ -48,7 +48,7 @@ async function inlineCssUrls(css: string, baseDir: string, docPath: string, budg
     const raw = m[2].trim();
     if (seen.has(raw) || !isLocalRelative(raw)) continue;
     budget.n += 1;
-    const asset = await readRelativeAsset(docPath, joinRel(baseDir, raw));
+    const asset = await readRelativeAsset(docPath, joinRel(baseDir, raw), rootPath);
     if (asset) seen.set(raw, `data:${asset.mime};base64,${asset.base64}`);
   }
   if (seen.size === 0) return css;
@@ -61,12 +61,12 @@ async function inlineCssUrls(css: string, baseDir: string, docPath: string, budg
 /**
  * Make an opened HTML document self-contained for the sandboxed, no-network preview: inline local
  * `<img src>` and `url()` assets as `data:` URIs and fold external local stylesheets into `<style>`
- * (resolving their own `url()`s). Remote/absolute/`..`-escaping refs are left alone — the strict CSP
- * blocks them anyway, and the Rust reader refuses anything outside the document's folder.
+ * (resolving their own `url()`s). Remote/absolute refs are left alone — the strict CSP blocks them
+ * anyway, and the Rust reader refuses anything outside the granted containment root.
  *
  * Returns the raw HTML unchanged when there is no docPath (browser/dev) or nothing to inline.
  */
-export async function buildPreviewHtml(rawHtml: string, docPath?: string): Promise<string> {
+export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPath?: string): Promise<string> {
   if (!docPath || typeof DOMParser === "undefined") return rawHtml;
   const budget: Budget = { n: 0 };
   const doc = new DOMParser().parseFromString(rawHtml, "text/html");
@@ -76,7 +76,7 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string): Promi
     const src = img.getAttribute("src");
     if (!isLocalRelative(src)) continue;
     budget.n += 1;
-    const asset = await readRelativeAsset(docPath, src!);
+    const asset = await readRelativeAsset(docPath, src!, rootPath);
     if (asset) img.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
   }
 
@@ -88,13 +88,13 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string): Promi
       continue;
     }
     budget.n += 1;
-    const asset = await readRelativeAsset(docPath, href);
+    const asset = await readRelativeAsset(docPath, href, rootPath);
     if (!asset) {
       link.remove();
       continue;
     }
     let css = decodeBase64Utf8(asset.base64);
-    css = await inlineCssUrls(css, dirOf(href), docPath, budget);
+    css = await inlineCssUrls(css, dirOf(href), docPath, budget, rootPath);
     const style = doc.createElement("style");
     style.setAttribute("data-rr-inlined", "");
     style.textContent = css;
@@ -104,7 +104,7 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string): Promi
   // Resolve url()s inside the page's own inline <style> blocks too (skip the ones we just created).
   for (const st of Array.from(doc.querySelectorAll("style"))) {
     if (st.hasAttribute("data-rr-inlined") || !st.textContent) continue;
-    st.textContent = await inlineCssUrls(st.textContent, "", docPath, budget);
+    st.textContent = await inlineCssUrls(st.textContent, "", docPath, budget, rootPath);
   }
 
   return `<!doctype html>${doc.documentElement.outerHTML}`;

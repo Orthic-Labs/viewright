@@ -8,9 +8,20 @@ interface Props {
   onChangeView: (v: ViewMode) => void;
 }
 
-function switchLabels(format: LoadedDocument["format"]): [string, string] | null {
-  if (format === "md" || format === "mdx") return ["preview", "source"];
-  if (format === "html") return ["rendered", "code"];
+// Title-bar view switch. HTML is a 3-way: Interactive (scripts + in-page nav, default) / Code
+// (source of the active page) / Safe (scriptless render). md/mdx stay preview/source.
+function viewSwitches(format: LoadedDocument["format"]): { label: string; mode: ViewMode }[] | null {
+  if (format === "md" || format === "mdx")
+    return [
+      { label: "preview", mode: "preview" },
+      { label: "source", mode: "source" },
+    ];
+  if (format === "html")
+    return [
+      { label: "interactive", mode: "interactive" },
+      { label: "code", mode: "source" },
+      { label: "safe", mode: "preview" },
+    ];
   return null; // txt = editor, pdf = render — no switch
 }
 
@@ -24,7 +35,7 @@ async function windowAction(action: "minimize" | "toggleMaximize" | "close") {
 }
 
 export function Toolbar({ doc, title, view, onChangeView }: Props) {
-  const labels = doc ? switchLabels(doc.format) : null;
+  const switches = doc ? viewSwitches(doc.format) : null;
   return (
     <header data-tauri-drag-region className="no-print relative flex h-9 items-center justify-end border-b border-line">
       {/* Centered document name (Word/macOS style). pointer-events-none keeps the whole bar draggable. */}
@@ -33,18 +44,18 @@ export function Toolbar({ doc, title, view, onChangeView }: Props) {
       </span>
 
       <div className="relative z-10 flex h-full items-stretch">
-        {labels && (
+        {switches && (
           <div className="flex items-center pr-2">
             <div className="flex items-center rounded-md border border-line p-0.5 font-mono text-xs">
-              {(["preview", "source"] as ViewMode[]).map((m, i) => (
+              {switches.map((s) => (
                 <button
-                  key={m}
-                  onClick={() => onChangeView(m)}
+                  key={s.mode}
+                  onClick={() => onChangeView(s.mode)}
                   className={`rounded px-3 py-0.5 transition-colors ${
-                    view === m ? "bg-copper/20 text-copper-hi" : "text-muted hover:text-paper"
+                    view === s.mode ? "bg-copper/20 text-copper-hi" : "text-muted hover:text-paper"
                   }`}
                 >
-                  {labels[i]}
+                  {s.label}
                 </button>
               ))}
             </div>

@@ -7,9 +7,10 @@ import type { DocxMenuApi } from "./docx/menuApi";
 // MarkdownView pulls the unified/remark engine; HtmlViewer pulls DOMPurify — both lazy so a
 // cold launch or opening a plain TXT never pays for them. Source views use the bare TextEditor.
 const MarkdownView = lazy(() => import("./markdown/MarkdownView").then((m) => ({ default: m.MarkdownView })));
-const HtmlViewer = lazy(() => import("./html/HtmlViewer").then((m) => ({ default: m.HtmlViewer })));
+const HtmlDocument = lazy(() => import("./html/HtmlDocument").then((m) => ({ default: m.HtmlDocument })));
 const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.DocxPane })));
 const PdfViewer = lazy(() => import("./pdf/PdfViewer").then((m) => ({ default: m.PdfViewer })));
+const LivePreviewPane = lazy(() => import("./web/LivePreviewPane").then((m) => ({ default: m.LivePreviewPane })));
 // WYSIWYG txt editor — pulls marked + turndown, so lazy-load it (keeps cold launch fast).
 const RrTextEditor = lazy(() => import("./txt/RrTextEditor").then((m) => ({ default: m.RrTextEditor })));
 
@@ -69,6 +70,12 @@ export function DocumentRouter({
   // provider null and Ctrl+F couldn't open. Keying fixes that whole class of bug. The key is stable
   // while editing one doc (only switches remount), so the caret/scroll within a doc is unaffected.
   switch (doc.format) {
+    case "web":
+      return (
+        <Suspense fallback={<Loading />}>
+          <LivePreviewPane key={doc.path} doc={doc} />
+        </Suspense>
+      );
     case "pdf":
       return (
         <Suspense fallback={<Loading />}>
@@ -97,11 +104,20 @@ export function DocumentRouter({
         </Suspense>
       );
     case "html":
-      return view === "source" ? (
-        <TextEditor key={doc.path} mono text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
-      ) : (
+      return (
         <Suspense fallback={<Loading />}>
-          <HtmlViewer key={doc.path} content={text} docPath={doc.path} registerSearchProvider={registerSearchProvider} onRequestFind={onRequestFind} onOpenPath={onOpenPath} />
+          <HtmlDocument
+            key={doc.path}
+            entryPath={doc.path}
+            view={view}
+            text={text}
+            onChange={onChange}
+            onSave={onSave}
+            registerSearchProvider={registerSearchProvider}
+            findBar={findBar}
+            onRequestFind={onRequestFind}
+            onOpenPath={onOpenPath}
+          />
         </Suspense>
       );
     default:

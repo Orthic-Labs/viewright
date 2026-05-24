@@ -13,6 +13,8 @@ interface Props {
   mono?: boolean;
   /** Show the markdown formatting bar (txt + md/mdx source). Parity with new Notepad / md editors. */
   markdownToolbar?: boolean;
+  /** Read-only source view (no edit/replace) — used by HTML Code mode for a navigated, non-entry page. */
+  readOnly?: boolean;
   registerSearchProvider: (provider: SearchProvider | null) => void;
   /** Shared FindBar element (or null), floated top-right inside the editor area. */
   findBar?: ReactNode;
@@ -39,7 +41,7 @@ export function buildMarkdownLink(prefix: "[" | "![", text: string, url: string)
   return `${prefix}${text || (prefix === "![" ? "image" : "link")}](${url})`;
 }
 
-export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false, registerSearchProvider, findBar }: Props) {
+export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false, readOnly = false, registerSearchProvider, findBar }: Props) {
   const { settings } = useSettings();
   const ref = useRef<HTMLTextAreaElement>(null);
   const wrap = settings.wordWrap;
@@ -112,7 +114,7 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
     };
     const provider: SearchProvider = {
       kind: "source",
-      canReplace: true,
+      canReplace: !readOnly,
       supportsMatchCase: true,
       supportsWholeWord: true,
       find: (q, options) => runFind(q, options),
@@ -303,6 +305,7 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
         <textarea
           ref={ref}
           defaultValue={text}
+          readOnly={readOnly}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           spellCheck={false}

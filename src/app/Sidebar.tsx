@@ -14,6 +14,7 @@ interface Props {
   onClose: (path: string) => void;
   onTogglePin: (path: string) => void;
   onOpenDialog: () => void;
+  onOpenUrl: () => void;
   onNew: () => void;
   onOpenSettings: () => void;
   titleFor: (doc: LoadedDocument) => string;
@@ -101,6 +102,7 @@ export function Sidebar(props: Props) {
           <Popover onClose={() => setPlusOpen(false)} className="right-2 top-12 w-44">
             <PopItem onClick={pop(props.onNew, () => setPlusOpen(false))}>New text</PopItem>
             <PopItem onClick={pop(props.onOpenDialog, () => setPlusOpen(false))}>Open file…</PopItem>
+            <PopItem onClick={pop(props.onOpenUrl, () => setPlusOpen(false))}>Open URL…</PopItem>
           </Popover>
         )}
         {recentsOpen && (
@@ -199,14 +201,16 @@ function Row({
         </span>
         <span className="truncate">{title}</span>
       </button>
-      <button
-        onClick={() => onTogglePin(doc.path)}
-        title={pinned ? "Unpin" : "Pin"}
-        aria-label={pinned ? `Unpin ${title}` : `Pin ${title}`}
-        className={`font-mono text-xs ${pinned ? "text-copper" : "text-muted-2 opacity-60 group-hover:opacity-100"}`}
-      >
-        {pinned ? "★" : "☆"}
-      </button>
+      {doc.format !== "web" && (
+        <button
+          onClick={() => onTogglePin(doc.path)}
+          title={pinned ? "Unpin" : "Pin"}
+          aria-label={pinned ? `Unpin ${title}` : `Pin ${title}`}
+          className={`font-mono text-xs ${pinned ? "text-copper" : "text-muted-2 opacity-60 group-hover:opacity-100"}`}
+        >
+          {pinned ? "★" : "☆"}
+        </button>
+      )}
       <button
         onClick={() => onClose(doc.path)}
         title="Close"

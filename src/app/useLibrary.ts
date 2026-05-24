@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { listRecent, togglePin as dbTogglePin, isPinnedPath, type FileEntry } from "../state/library";
 import { baseName, formatFromPath, isUntitled, type LoadedDocument } from "../documents/types";
+import { isWebTabKey } from "../documents/web/webUrl";
 
 /**
  * Recents + pinned-files library state. Owns the recents list and the set of pinned paths, the
@@ -35,7 +36,7 @@ export function useLibrary(openDocs: LoadedDocument[]) {
 
   const onTogglePin = useCallback(
     async (path: string) => {
-      if (isUntitled(path)) return; // can't pin an unsaved doc
+      if (isUntitled(path) || isWebTabKey(path)) return; // can't pin an unsaved/virtual doc
       const doc = openDocs.find((d) => d.path === path);
       const entry: FileEntry = { path, displayName: baseName(path), format: doc?.format ?? formatFromPath(path) };
       const pinnedNow = await dbTogglePin(entry);
