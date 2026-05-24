@@ -85,6 +85,8 @@ export function DocumentRouter({
             onChange={onDocxChange}
             registerSave={registerDocxSave}
             registerMenu={onDocxToolbar}
+            registerSearchProvider={registerSearchProvider}
+            findBar={findBar}
           />
         </Suspense>
       );

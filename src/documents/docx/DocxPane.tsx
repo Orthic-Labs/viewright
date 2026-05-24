@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DocxEditor, type DocxEditorRef, type DocxHostToolbarContext } from "@eigenpal/docx-editor-react";
 import "@eigenpal/docx-editor-react/styles.css";
 import { resolveTheme, useSettings } from "../../settings/settings";
 import { buildEpThemeCss } from "./eptheme";
 import { ReadRightDocxToolbar } from "./ReadRightDocxToolbar";
 import type { DocxMenuApi } from "./menuApi";
+import type { SearchProvider } from "../types";
+import { createDocxFindController, type DocxFindController } from "./docxFind";
 
 interface Props {
   /** Asset-protocol URL for the .docx; bytes are fetched from disk, not passed as base64. */
@@ -17,14 +19,19 @@ interface Props {
   registerSave: (fn: (() => Promise<ArrayBuffer | null>) | null) => void;
   /** Lifts the docx command surface up so the app's File/Format/Insert/Help menus can drive it. */
   registerMenu?: (api: DocxMenuApi | null) => void;
+  /** Register the DOCX SearchProvider so DOCX uses the shared FindBar (not the vendor dialog). */
+  registerSearchProvider?: (provider: SearchProvider | null) => void;
+  /** Shared FindBar element, floated top-right inside the DOCX page area (below the toolbar). */
+  findBar?: ReactNode;
 }
 
 /** Editable DOCX pane (round-trip via Eigenpal's Apache-2.0 engine, client-side).
  *  ReadRight owns the visible toolbar; Eigenpal owns the DOCX engine/canvas. */
-export function DocxPane({ url, onSave, onChange, registerSave, registerMenu }: Props) {
+export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, registerSearchProvider, findBar }: Props) {
   const ref = useRef<DocxEditorRef>(null);
   const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
   const { settings } = useSettings();
+  const findControllerRef = useRef<DocxFindController | null>(null);
   // Outline panel: vendor-rendered (headings nav + scroll-to-heading), but driven by OUR toolbar
   // toggle and with the vendor's floating button hidden — so it's docked like the PDF outline, not
   // a floating icon overlapping the page. `showOutline` is a live-controlled vendor prop.
@@ -54,6 +61,34 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu }: 
     registerMenu?.(menuApi);
     return () => registerMenu?.(null);
   }, [registerMenu, menuApi]);
+
+  // When the editor's ProseMirror view is ready, build a ReadRight-owned Find controller over it
+  // and register a "docx" SearchProvider — so DOCX find/replace runs through the shared FindBar.
+  // The vendor's own Ctrl+F dialog is disabled (disableFindReplaceShortcuts) so there's one surface.
+  const onEditorViewReady = useCallback(
+    (view: Parameters<NonNullable<React.ComponentProps<typeof DocxEditor>["onEditorViewReady"]>>[0]) => {
+      const controller = createDocxFindController(view, (pos) => ref.current?.scrollToPosition(pos));
+      findControllerRef.current = controller;
+      registerSearchProvider?.({
+        kind: "docx",
+        canReplace: true,
+        supportsMatchCase: true,
+        supportsWholeWord: true,
+        find: (q, o) => controller.find(q, o),
+        next: () => controller.next(),
+        prev: () => controller.previous(),
+        replace: (r) => controller.replace(r),
+        replaceAll: (r) => controller.replaceAll(r),
+        close: () => controller.clear(),
+      });
+    },
+    [registerSearchProvider],
+  );
+  useEffect(() => () => {
+    findControllerRef.current?.clear();
+    registerSearchProvider?.(null);
+  }, [registerSearchProvider]);
+
   const epThemeCss = useMemo(() => {
     const theme = resolveTheme(settings);
     return buildEpThemeCss(theme.tokens, settings.customPrimary ?? theme.tokens.primary, theme.mode);
@@ -97,20 +132,26 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu }: 
   }
 
   return (
-    <div className="rr-docx h-full w-full overflow-auto">
-      <style>{epThemeCss}</style>
-      <DocxEditor
-        ref={ref}
-        documentBuffer={buffer}
-        onSave={onSave}
-        onChange={() => onChange()}
-        showOutline={outlineOpen}
-        showOutlineButton={false}
-        renderToolbar={(context) => {
-          ctxRef.current = context;
-          return <ReadRightDocxToolbar context={context} outlineOpen={outlineOpen} onToggleOutline={() => setOutlineOpen((o) => !o)} />;
-        }}
-      />
+    <div className="relative h-full w-full">
+      {/* Shared FindBar floats top-right of the pane (DOCX is scroll-owning, like PDF). */}
+      {findBar && <div className="absolute right-3 top-14 z-40">{findBar}</div>}
+      <div className="rr-docx h-full w-full overflow-auto">
+        <style>{epThemeCss}</style>
+        <DocxEditor
+          ref={ref}
+          documentBuffer={buffer}
+          onSave={onSave}
+          onChange={() => onChange()}
+          showOutline={outlineOpen}
+          showOutlineButton={false}
+          disableFindReplaceShortcuts
+          onEditorViewReady={onEditorViewReady}
+          renderToolbar={(context) => {
+            ctxRef.current = context;
+            return <ReadRightDocxToolbar context={context} outlineOpen={outlineOpen} onToggleOutline={() => setOutlineOpen((o) => !o)} />;
+          }}
+        />
+      </div>
     </div>
   );
 }

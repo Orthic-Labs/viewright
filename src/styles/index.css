@@ -165,3 +165,14 @@ body {
   color: var(--paper);
 }
 
+/* DOCX find decorations (ProseMirror inline decorations on the paged editor surface). */
+.rr-docx-search-match {
+  background-color: color-mix(in srgb, var(--copper) 40%, transparent);
+  border-radius: 2px;
+}
+.rr-docx-search-active {
+  background-color: var(--copper);
+  color: var(--paper);
+  border-radius: 2px;
+}
+
