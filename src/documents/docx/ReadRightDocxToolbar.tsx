@@ -7,6 +7,10 @@ import { useDocxCommandBridge } from "./useDocxCommandBridge";
 const halfToPt = (hp: number) => hp / 2;
 const ptToHalf = (pt: number) => pt * 2;
 import { TBtn, Sep, Group, Dropdown, Item, ColorGrid } from "./ui";
+import {
+  IconUndo, IconRedo, IconAlignLeft, IconAlignCenter, IconAlignRight, IconAlignJustify,
+  IconBullet, IconNumbered, IconIndent, IconOutdent, IconHighlight, IconImage, IconLink,
+} from "./toolbarIcons";
 
 // Curated font set (Word-common). Applied via the format bridge; no eigenpal UI.
 const FONTS = [
@@ -43,11 +47,11 @@ export function ReadRightDocxToolbar({ context }: Props) {
   const currentStyle = paragraphStyles.find((s) => s.styleId === f.styleId);
 
   return (
-    <div className="no-print flex min-h-11 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
+    <div className="no-print flex h-11 flex-shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {/* History (Save lives in the File menu) */}
       <Group>
-        <TBtn label="↶" title="Undo (Ctrl+Z)" onRun={cmd.undo} disabled={!context.canUndo} />
-        <TBtn label="↷" title="Redo (Ctrl+Y)" onRun={cmd.redo} disabled={!context.canRedo} />
+        <TBtn label={<IconUndo />} title="Undo (Ctrl+Z)" onRun={cmd.undo} disabled={!context.canUndo} />
+        <TBtn label={<IconRedo />} title="Redo (Ctrl+Y)" onRun={cmd.redo} disabled={!context.canRedo} />
       </Group>
       <Sep />
 
@@ -104,7 +108,7 @@ export function ReadRightDocxToolbar({ context }: Props) {
         <Dropdown label="A" title="Text color" minWidth={40} panelWidth={188} disabled={disabled}>
           {(close) => <ColorGrid colors={TEXT_COLORS} onPick={(hex) => { cmd.fmt({ type: "textColor", value: { rgb: hex } })(); close(); }} onClear={() => { cmd.fmt("clearFormatting")(); close(); }} clearLabel="Clear formatting" />}
         </Dropdown>
-        <Dropdown label="▥" title="Highlight" minWidth={40} panelWidth={188} disabled={disabled}>
+        <Dropdown label={<IconHighlight />} title="Highlight" minWidth={40} panelWidth={188} disabled={disabled}>
           {(close) => <ColorGrid colors={HIGHLIGHTS} onPick={(hex) => { cmd.fmt({ type: "highlightColor", value: hex })(); close(); }} onClear={() => { cmd.fmt({ type: "highlightColor", value: "none" })(); close(); }} clearLabel="No highlight" />}
         </Dropdown>
       </Group>
@@ -112,19 +116,19 @@ export function ReadRightDocxToolbar({ context }: Props) {
 
       {/* Alignment */}
       <Group>
-        <TBtn label="⤙" title="Align left" active={!align || align === "left"} onRun={cmd.fmt({ type: "alignment", value: "left" })} disabled={disabled} />
-        <TBtn label="≡" title="Align center" active={align === "center"} onRun={cmd.fmt({ type: "alignment", value: "center" })} disabled={disabled} />
-        <TBtn label="⤚" title="Align right" active={align === "right"} onRun={cmd.fmt({ type: "alignment", value: "right" })} disabled={disabled} />
-        <TBtn label="☰" title="Justify" active={align === "both"} onRun={cmd.fmt({ type: "alignment", value: "both" })} disabled={disabled} />
+        <TBtn label={<IconAlignLeft />} title="Align left" active={!align || align === "left"} onRun={cmd.fmt({ type: "alignment", value: "left" })} disabled={disabled} />
+        <TBtn label={<IconAlignCenter />} title="Align center" active={align === "center"} onRun={cmd.fmt({ type: "alignment", value: "center" })} disabled={disabled} />
+        <TBtn label={<IconAlignRight />} title="Align right" active={align === "right"} onRun={cmd.fmt({ type: "alignment", value: "right" })} disabled={disabled} />
+        <TBtn label={<IconAlignJustify />} title="Justify" active={align === "both"} onRun={cmd.fmt({ type: "alignment", value: "both" })} disabled={disabled} />
       </Group>
       <Sep />
 
       {/* Lists + indent */}
       <Group>
-        <TBtn label="•" title="Bulleted list" active={list === "bullet"} onRun={cmd.fmt("bulletList")} disabled={disabled} />
-        <TBtn label="1." title="Numbered list" width={28} active={list === "numbered"} onRun={cmd.fmt("numberedList")} disabled={disabled} />
-        <TBtn label="⇥" title="Increase indent" onRun={cmd.fmt("indent")} disabled={disabled} />
-        <TBtn label="⇤" title="Decrease indent" onRun={cmd.fmt("outdent")} disabled={disabled} />
+        <TBtn label={<IconBullet />} title="Bulleted list" active={list === "bullet"} onRun={cmd.fmt("bulletList")} disabled={disabled} />
+        <TBtn label={<IconNumbered />} title="Numbered list" active={list === "numbered"} onRun={cmd.fmt("numberedList")} disabled={disabled} />
+        <TBtn label={<IconIndent />} title="Increase indent" onRun={cmd.fmt("indent")} disabled={disabled} />
+        <TBtn label={<IconOutdent />} title="Decrease indent" onRun={cmd.fmt("outdent")} disabled={disabled} />
       </Group>
       <Sep />
 
@@ -133,8 +137,8 @@ export function ReadRightDocxToolbar({ context }: Props) {
         <Dropdown label="Table" title="Insert table" minWidth={56} panelWidth={196} disabled={disabled}>
           {(close) => <TableGridPicker onPick={(r, c) => { cmd.insertTable(r, c)(); close(); }} />}
         </Dropdown>
-        <TBtn label="Img" title="Insert image" width={36} onRun={cmd.insertImage} disabled={disabled} />
-        <TBtn label="Link" title="Insert link" width={40} onRun={cmd.fmt("insertLink")} disabled={disabled} />
+        <TBtn label={<IconImage />} title="Insert image" onRun={cmd.insertImage} disabled={disabled} />
+        <TBtn label={<IconLink />} title="Insert link" onRun={cmd.fmt("insertLink")} disabled={disabled} />
         <Dropdown label="More" title="Insert more" minWidth={56} panelWidth={160} disabled={disabled}>
           {(close) => (
             <>
