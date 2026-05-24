@@ -28,6 +28,11 @@ jobs:
         run: node site/preflight.mjs
       - name: JS dependency audit (informational)
         run: pnpm audit --prod || true
+      - name: EigenPal vendored-version currency (informational)
+        # The file: override blinds Dependabot/Renovate, so this is how "are we behind upstream?"
+        # surfaces on every PR. Informational — never fails the build. Adoption is human-gated
+        # (scripts/re-vendor-eigenpal.mjs); the weekly eigenpal-currency workflow opens an issue.
+        run: node scripts/check-eigenpal-currency.mjs
 
   rust:
     name: Rust (cargo check · test)

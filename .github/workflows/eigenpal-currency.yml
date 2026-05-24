@@ -1,0 +1,65 @@
+name: EigenPal currency
+
+# Detects (does not adopt) a newer published EigenPal. Runs weekly so a quiet repo still gets
+# pinged, and on demand. Adoption stays a deliberate human action: scripts/re-vendor-eigenpal.mjs.
+on:
+  schedule:
+    - cron: "0 9 * * 1" # Mondays 09:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check vendored vs latest
+        id: check
+        run: |
+          node scripts/check-eigenpal-currency.mjs --json > result.json
+          cat result.json
+          echo "behind=$(node -e "console.log(require('./result.json').behind)")" >> "$GITHUB_OUTPUT"
+
+      - name: Open / update tracking issue when behind
+        if: steps.check.outputs.behind == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TITLE="EigenPal: a newer version is published"
+          BODY=$(node -e '
+            const r = require("./result.json");
+            const lines = r.packages
+              .filter(p => p.behind)
+              .map(p => `- \`${p.pkg}\`: vendored **${p.vendored}** → latest **${p.latest}**`);
+            console.log([
+              "A newer EigenPal is published on npm. This is detection only — review and adopt deliberately.",
+              "",
+              ...lines,
+              "",
+              "**To adopt (matched set, human-gated):**",
+              "```",
+              "node scripts/re-vendor-eigenpal.mjs <version> --apply",
+              "pnpm install && pnpm test",
+              "```",
+              "Then review `vendor/docx-editor/packages/core/CHANGELOG.md` for parser/serializer/layout changes and open a real Word doc before shipping.",
+              "",
+              "_Auto-filed by the EigenPal currency workflow. Close once adopted or intentionally deferred._",
+            ].join("\n"));
+          ')
+          # Idempotent: reuse the open issue if one already exists, else create it.
+          EXISTING=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            echo "Updating existing issue #$EXISTING"
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            echo "Creating new tracking issue"
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi
