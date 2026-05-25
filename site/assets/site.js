@@ -13,8 +13,8 @@ document.querySelectorAll("[data-waitlist-form]").forEach((form) => {
     if (note) note.textContent = "Almost there: send the email to confirm your waitlist spot.";
 
     window.location.href =
-      "mailto:hello@readright.app?subject=Join%20the%20ReadRight%20waitlist&body=" +
-      encodeURIComponent("Please add " + email + " to the ReadRight waitlist.");
+      "mailto:hello@heardright.app?subject=Join%20the%20ViewRight%20waitlist&body=" +
+      encodeURIComponent("Please add " + email + " to the ViewRight waitlist.");
   });
 });
 
@@ -118,8 +118,8 @@ document.querySelectorAll(".source-switcher").forEach((switcher) => {
   const panes = Array.from(switcher.querySelectorAll("[data-source-pane]"));
   const title = switcher.querySelector("[data-source-title]");
   const titles = {
-    markdown: "readright.md",
-    html: "readright.html",
+    markdown: "viewright.md",
+    html: "viewright.html",
   };
 
   function setFormat(format, shouldPause = true) {

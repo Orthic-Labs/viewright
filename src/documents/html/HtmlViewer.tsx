@@ -25,6 +25,7 @@ function cssVar(name: string, fallback: string): string {
 export function HtmlViewer({
   content,
   docPath,
+  rootPath,
   registerSearchProvider,
   onRequestFind,
   onOpenPath,
@@ -32,6 +33,9 @@ export function HtmlViewer({
 }: {
   content: string;
   docPath?: string;
+  /** Entry-file path: widens asset containment to the original site root so a navigated subpage can
+   *  inline `../assets/…` that lives in a sibling folder under the root (matches Interactive mode). */
+  rootPath?: string;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   onRequestFind?: () => void;
   /** Open a brokered absolute path as a ViewRight tab (used for internal relative-link navigation). */
@@ -63,7 +67,7 @@ export function HtmlViewer({
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const inlined = await buildPreviewHtml(content, docPath);
+      const inlined = await buildPreviewHtml(content, docPath, rootPath);
       if (cancelled) return;
       const line = cssVar("--line", "#3a372f");
       const copper = cssVar("--copper", "#c46a3d");
@@ -100,7 +104,7 @@ export function HtmlViewer({
     return () => {
       cancelled = true;
     };
-  }, [content, docPath, themeKey]);
+  }, [content, docPath, rootPath, themeKey]);
 
   // Build Ranges for the current matches in the iframe document and paint them; scroll the active
   // match into view. Highlights live in the iframe's own CSS.highlights registry.

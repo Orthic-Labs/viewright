@@ -1,10 +1,37 @@
 # ViewRight State
 
-Last updated: 2026-05-24
-Current commit: `b006725` (HTML local-site preview: Interactive/Code/Safe modes + Live URL; root-boundary
-containment; theme-following preview scrollbar). Prior: `9344035` (EigenPal currency tracking).
+Last updated: 2026-05-25
+Current commit: `90ad820` (Rename app to ViewRight). Prior: `53a7898` (image viewer/Filerobot).
 
-Working tree note: audit/doc cleanup and the Fabric image editor integration are currently uncommitted.
+Working tree note: audit/doc cleanup and the Fabric image editor integration remain uncommitted on the
+site/* content side.
+
+## Interactive HTML blank — root cause + fix (2026-05-25)
+
+The `90ad820` "Rename app to ViewRight" commit also rewrote the Tauri security layer (asset:// →
+`viewright-stream://`, removed `assetProtocol`, added `'unsafe-inline'` to `script-src`). That broke the
+Interactive HTML preview: the page rendered blank, the hero button was dead, and clicking a nav link did a
+native anchor navigation to `about:blank#blocked`.
+
+Mechanism (confirmed via WebView2 CDP + `/review` council): the Interactive iframe is a sandboxed
+(`allow-scripts`, opaque-origin) **`srcdoc`** document, which INHERITS the embedder's CSP. Tauri
+auto-injects a script nonce/hash into every `script-src` NOT listed in `dangerousDisableAssetCspModification`
+(only `style-src` was). Per CSP3, once a nonce/hash is present `'unsafe-inline'` is IGNORED — so the
+iframe's no-nonce inline scripts (the link-bridge + the page's own JS) were blocked. Dead scripts → the
+link-bridge couldn't `preventDefault` → native anchor nav → blank. (Not a size limit; srcdoc commits at
+900KB+.)
+
+Fix (`src-tauri/tauri.conf.json` `app.security`):
+- Added `"script-src"` to `dangerousDisableAssetCspModification` → authored `'unsafe-inline'` stays
+  effective for the inherited srcdoc CSP, so inline scripts run again.
+- Added `data:` to `font-src` so inlined base64 fonts load (were silently blocked before).
+- Kept `viewright-stream:` throughout → image viewer untouched.
+Do NOT switch the Interactive iframe to a `blob:` URL — blob + sandbox(allow-scripts) does not execute
+inline scripts and re-navigation hits `about:blank#blocked`. `srcdoc` is correct.
+
+Also fixed: Safe-mode (`HtmlViewer`) now receives `rootPath={entryPath}` and passes it to
+`buildPreviewHtml`, so a navigated subpage's `../assets/site.css` (sibling of the subpage under the site
+root) inlines instead of being rejected as a containment escape → subpages render styled in Safe mode.
 
 ## Image editor integration — implemented 2026-05-24 (uncommitted)
 

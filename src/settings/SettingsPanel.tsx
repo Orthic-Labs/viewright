@@ -211,7 +211,7 @@ function AboutSection() {
   return (
     <div className="space-y-3 text-sm text-muted">
       <p className="font-serif text-2xl text-paper">
-        Read<span className="text-accent2">.</span>Right
+        View<span className="text-accent2">.</span>Right
       </p>
       <p>A local-first document reader — Markdown rendered like a premium document, with a pinned daily-files sidebar.</p>
       <p className="font-mono text-xs text-muted-2">Version 0.1.0 · Tauri 2 · fully offline</p>

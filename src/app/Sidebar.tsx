@@ -84,7 +84,7 @@ export function Sidebar(props: Props) {
     >
       <div className="relative flex items-center justify-between px-4 py-3">
         <span className="font-mono text-sm tracking-wide text-paper">
-          Read<span className="text-accent2">.</span>Right
+          View<span className="text-accent2">.</span>Right
         </span>
         <div className="flex items-center gap-1">
           <HeaderBtn title="New / Open" bordered onClick={() => setPlusOpen((o) => !o)}>

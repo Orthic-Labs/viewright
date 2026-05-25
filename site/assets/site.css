@@ -521,6 +521,10 @@ p {
   margin-top: 32px;
 }
 
+.card-grid.six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
 .card-grid.five {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
@@ -781,6 +785,7 @@ p {
     max-width: 720px;
   }
 
+  .card-grid.six,
   .card-grid.five,
   .card-grid.four,
   .card-grid.three,
@@ -870,6 +875,7 @@ p {
   }
 
   .form-row,
+  .card-grid.six,
   .card-grid.five,
   .card-grid.four,
   .card-grid.three,
@@ -910,7 +916,7 @@ p {
   }
 }
 
-/* Editorial system pass: ReadRight should feel like a field guide, not a SaaS template. */
+/* Editorial system pass: ViewRight should feel like a field guide, not a SaaS template. */
 .site-header {
   background: color-mix(in srgb, var(--paper) 94%, transparent);
 }

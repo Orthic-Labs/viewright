@@ -269,6 +269,7 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
             key={activePath}
             content={activeContent}
             docPath={activePath}
+            rootPath={entryPath}
             themeKey={themeKey}
             registerSearchProvider={registerSearchProvider}
             onRequestFind={onRequestFind}
