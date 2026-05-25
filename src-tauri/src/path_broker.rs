@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 /// Upper bound on live recent-file tokens held in memory. list_recent re-mints tokens on every
@@ -18,10 +17,12 @@ struct KnownTokens {
 pub struct PathBroker {
     allowed: Mutex<HashSet<PathBuf>>,
     known_tokens: Mutex<KnownTokens>,
-    token_seq: AtomicU64,
-    /// The asset-protocol fs scope, injected at startup. Every broker grant is mirrored here so
-    /// the webview can stream the exact granted file by URL — and only after a grant (fail-closed).
-    asset_scope: Mutex<Option<tauri::scope::fs::Scope>>,
+    stream_tokens: Mutex<HashMap<String, PathBuf>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StreamTarget {
+    pub path: PathBuf,
 }
 
 pub fn path_to_string(path: &Path) -> String {
@@ -69,6 +70,18 @@ pub fn normalize_write_target(path: impl AsRef<Path>) -> Result<PathBuf, String>
     Ok(parent.join(file_name))
 }
 
+fn random_token(prefix: &str) -> Result<String, String> {
+    let mut bytes = [0_u8; 16];
+    getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
+    let mut token = String::with_capacity(prefix.len() + 32);
+    token.push_str(prefix);
+    for byte in bytes {
+        use std::fmt::Write;
+        write!(&mut token, "{byte:02x}").map_err(|e| e.to_string())?;
+    }
+    Ok(token)
+}
+
 impl PathBroker {
     pub fn grant_existing_file_path(&self, path: impl AsRef<Path>) -> Result<String, String> {
         let normalized = normalize_existing_file(path)?;
@@ -82,29 +95,11 @@ impl PathBroker {
 
     pub fn grant_normalized(&self, path: PathBuf) -> Result<String, String> {
         let display = path_to_string(&path);
-        // Mirror the grant into the asset-protocol scope (if wired) so the webview can stream this
-        // file by URL. If the scope rejects the file, fail the grant instead of handing the
-        // renderer a path that binary viewers cannot actually load.
-        if let Some(scope) = self
-            .asset_scope
-            .lock()
-            .map_err(|_| "path broker lock poisoned".to_string())?
-            .as_ref()
-        {
-            scope.allow_file(&path).map_err(|e| e.to_string())?;
-        }
         self.allowed
             .lock()
             .map_err(|_| "path broker lock poisoned".to_string())?
             .insert(path);
         Ok(display)
-    }
-
-    /// Inject the asset-protocol scope at app startup so future grants mirror into it.
-    pub fn set_asset_scope(&self, scope: tauri::scope::fs::Scope) {
-        if let Ok(mut s) = self.asset_scope.lock() {
-            *s = Some(scope);
-        }
     }
 
     pub fn is_granted_normalized(&self, path: &Path) -> Result<bool, String> {
@@ -120,7 +115,7 @@ impl PathBroker {
         if self.is_granted_normalized(&normalized)? {
             Ok(path_to_string(&normalized))
         } else {
-            Err("path is not authorized; open it through ReadRight first".into())
+            Err("path is not authorized; open it through ViewRight first".into())
         }
     }
 
@@ -129,18 +124,22 @@ impl PathBroker {
         if self.is_granted_normalized(&normalized)? {
             Ok(path_to_string(&normalized))
         } else {
-            Err("path is not authorized; choose it through ReadRight first".into())
+            Err("path is not authorized; choose it through ViewRight first".into())
         }
     }
 
     pub fn register_known_existing_path(&self, path: &str) -> Result<String, String> {
         let normalized = normalize_existing_file(path)?;
-        let n = self.token_seq.fetch_add(1, Ordering::Relaxed) + 1;
-        let token = format!("known:{n:x}");
         let mut tokens = self
             .known_tokens
             .lock()
             .map_err(|_| "path broker lock poisoned".to_string())?;
+        let token = loop {
+            let token = random_token("known:")?;
+            if !tokens.map.contains_key(&token) {
+                break token;
+            }
+        };
         tokens.map.insert(token.clone(), normalized);
         tokens.order.push_back(token.clone());
         // Evict the oldest tokens past the cap so the map can't grow unbounded over a long session.
@@ -153,21 +152,29 @@ impl PathBroker {
     }
 
     /// Revoke a previously-granted path — called when its last tab closes — so the authorized set
-    /// shrinks as the user finishes with files. This narrows the blast radius if the renderer is
-    /// later compromised: it can no longer read/write/watch a file the user already closed.
+    /// shrinks as the user finishes with files. This also deletes all stream tokens for that path,
+    /// so old binary viewer URLs die immediately and do not revive on reopen.
     ///
     /// Matches by display string (which is `path_to_string` of the stored canonical path), so it
     /// also revokes a file that was deleted after opening (where re-canonicalizing would now fail).
-    /// The asset-protocol scope entry is intentionally left in place: Tauri's fs scope has no clean
-    /// per-file removal (forbidding a path wins permanently and would break reopening the same
-    /// file), and the `allowed` set checked by `require_*` is the primary command-level gate. A
-    /// closed PDF/DOCX therefore remains streamable by its asset URL until app exit, but cannot be
-    /// re-read, written, or watched through any command.
     pub fn revoke_path(&self, display: &str) -> Result<(), String> {
+        let mut revoked = Vec::new();
         self.allowed
             .lock()
             .map_err(|_| "path broker lock poisoned".to_string())?
-            .retain(|p| path_to_string(p) != display);
+            .retain(|p| {
+                let keep = path_to_string(p) != display;
+                if !keep {
+                    revoked.push(p.clone());
+                }
+                keep
+            });
+        if !revoked.is_empty() {
+            self.stream_tokens
+                .lock()
+                .map_err(|_| "path broker lock poisoned".to_string())?
+                .retain(|_, path| !revoked.iter().any(|r| r == path));
+        }
         Ok(())
     }
 
@@ -183,6 +190,42 @@ impl PathBroker {
             .ok_or_else(|| "unknown or already-used recent-file token".to_string())?;
         self.grant_normalized(normalized)
     }
+
+    /// Mint an opaque URL token for a currently-open binary document. The token is separate from
+    /// the file path, and `revoke_path` removes all tokens for that file so old URLs do not revive
+    /// when the same document is reopened later in the session.
+    pub fn grant_stream_token(&self, display: &str) -> Result<String, String> {
+        let normalized = normalize_existing_file(display)?;
+        if !self.is_granted_normalized(&normalized)? {
+            return Err("path is not authorized; open it through ViewRight first".into());
+        }
+        let mut tokens = self
+            .stream_tokens
+            .lock()
+            .map_err(|_| "path broker lock poisoned".to_string())?;
+        let token = loop {
+            let token = random_token("stream-")?;
+            if !tokens.contains_key(&token) {
+                break token;
+            }
+        };
+        tokens.insert(token.clone(), normalized);
+        Ok(token)
+    }
+
+    /// Resolve an opaque stream token to its current target. This is intentionally independent of
+    /// re-opening the path: once `revoke_path` deletes a token, the same token never becomes valid
+    /// again.
+    pub fn resolve_stream_token(&self, token: &str) -> Result<StreamTarget, String> {
+        let path = self
+            .stream_tokens
+            .lock()
+            .map_err(|_| "path broker lock poisoned".to_string())?
+            .get(token)
+            .cloned()
+            .ok_or_else(|| "unknown or revoked stream token".to_string())?;
+        Ok(StreamTarget { path })
+    }
 }
 
 #[cfg(test)]
@@ -196,6 +239,13 @@ mod tests {
             .join("path-broker-tests");
         std::fs::create_dir_all(&dir).unwrap();
         dir.join(name)
+    }
+
+    fn has_random_hex_suffix(token: &str, prefix: &str) -> bool {
+        let Some(suffix) = token.strip_prefix(prefix) else {
+            return false;
+        };
+        suffix.len() == 32 && suffix.chars().all(|c| c.is_ascii_hexdigit())
     }
 
     #[test]
@@ -265,6 +315,22 @@ mod tests {
     }
 
     #[test]
+    fn known_tokens_are_random_not_sequential() {
+        let path = fixture("known-random-token.txt");
+        std::fs::write(&path, "ok").unwrap();
+        let broker = PathBroker::default();
+        let first = broker
+            .register_known_existing_path(path.to_str().unwrap())
+            .unwrap();
+        let second = broker
+            .register_known_existing_path(path.to_str().unwrap())
+            .unwrap();
+        assert_ne!(first, second);
+        assert!(has_random_hex_suffix(&first, "known:"));
+        assert!(has_random_hex_suffix(&second, "known:"));
+    }
+
+    #[test]
     fn revoke_removes_authorization() {
         let path = fixture("revoke.txt");
         std::fs::write(&path, "ok").unwrap();
@@ -276,6 +342,44 @@ mod tests {
         // Re-granting after revoke works (revoke does not forbid the path permanently).
         broker.grant_existing_file_path(&path).unwrap();
         assert!(broker.require_existing_file(path.to_str().unwrap()).is_ok());
+    }
+
+    #[test]
+    fn stream_token_is_revoked_with_path_and_not_revived_by_reopen() {
+        let path = fixture("stream-token.pdf");
+        std::fs::write(&path, "%PDF-1.7\n").unwrap();
+        let broker = PathBroker::default();
+        let granted = broker.grant_existing_file_path(&path).unwrap();
+        let token = broker.grant_stream_token(&granted).unwrap();
+        assert_eq!(broker.resolve_stream_token(&token).unwrap().path, std::fs::canonicalize(&path).unwrap());
+
+        broker.revoke_path(&granted).unwrap();
+        assert!(broker.resolve_stream_token(&token).is_err());
+
+        broker.grant_existing_file_path(&path).unwrap();
+        assert!(broker.require_existing_file(path.to_str().unwrap()).is_ok());
+        assert!(broker.resolve_stream_token(&token).is_err());
+    }
+
+    #[test]
+    fn stream_token_requires_a_live_broker_grant() {
+        let path = fixture("ungranted-stream-token.pdf");
+        std::fs::write(&path, "%PDF-1.7\n").unwrap();
+        let broker = PathBroker::default();
+        assert!(broker.grant_stream_token(path.to_str().unwrap()).is_err());
+    }
+
+    #[test]
+    fn stream_tokens_are_random_not_sequential() {
+        let path = fixture("stream-random-token.pdf");
+        std::fs::write(&path, "%PDF-1.7\n").unwrap();
+        let broker = PathBroker::default();
+        let granted = broker.grant_existing_file_path(&path).unwrap();
+        let first = broker.grant_stream_token(&granted).unwrap();
+        let second = broker.grant_stream_token(&granted).unwrap();
+        assert_ne!(first, second);
+        assert!(has_random_hex_suffix(&first, "stream-"));
+        assert!(has_random_hex_suffix(&second, "stream-"));
     }
 
     #[test]

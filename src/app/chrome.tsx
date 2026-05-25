@@ -58,7 +58,7 @@ export function ConflictReload({ name, onReload, onKeep }: { name: string; onRel
       <div className="w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <p className="mb-1 font-serif text-lg font-semibold text-paper">File changed on disk</p>
         <p className="mb-5 text-sm text-muted">
-          “{name}” changed outside ReadRight while you have unsaved edits. Reload from disk to discard your
+          “{name}” changed outside ViewRight while you have unsaved edits. Reload from disk to discard your
           edits, or keep your version and ignore the on-disk change.
         </p>
         <div className="flex justify-end gap-2 font-mono text-xs">

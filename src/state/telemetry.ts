@@ -7,7 +7,7 @@ const KEY = "rr.telemetry";
 const MAX = 80;
 // Mirrors settings.tsx STORE_KEY. telemetry runs before the React settings context, so it reads the
 // persisted settings directly to honor the diagnostics toggle. Default ON (absent settings = on).
-const SETTINGS_KEY = "rr.settings.v1";
+const SETTINGS_KEY = "vr.settings.v1";
 
 interface Entry {
   t: string;

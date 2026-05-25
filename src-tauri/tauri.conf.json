@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ReadRight",
+  "productName": "ViewRight",
   "version": "0.1.0",
-  "identifier": "app.readright",
+  "identifier": "app.viewright",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1422",
@@ -11,18 +11,14 @@
   },
   "app": {
     "security": {
-      "assetProtocol": {
-        "enable": true,
-        "scope": []
-      },
       "dangerousDisableAssetCspModification": ["style-src"],
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost; worker-src 'self' blob:; frame-src 'self' asset: http://asset.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*",
-      "devCsp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost http://localhost:1422 ws://localhost:1422; worker-src 'self' blob:; frame-src 'self' asset: http://asset.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*"
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost; worker-src 'self' blob:; frame-src 'self' viewright-stream: http://viewright-stream.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost http://localhost:1422 ws://localhost:1422; worker-src 'self' blob:; frame-src 'self' viewright-stream: http://viewright-stream.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*"
     },
     "windows": [
       {
         "label": "main",
-        "title": "ReadRight",
+        "title": "ViewRight",
         "url": "/index.html",
         "width": 1100,
         "height": 750,

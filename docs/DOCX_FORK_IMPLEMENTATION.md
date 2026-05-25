@@ -2,13 +2,13 @@
 
 Audience: an adversarial reviewer (Codex) signing off before the author looks. Written to be falsifiable — every claim has a reproduce command. Read the "Known limitations / NOT done" and "Adversarial self-review" sections first; they list what is *not* covered so nothing is hidden.
 
-Repo: `github.com/adrdsouza/readright` · App: Tauri 2 (Rust + WebView2) + React 18 + Vite 5 · Date: 2026-05-22
+Repo: `github.com/adrdsouza/viewright` · App: Tauri 2 (Rust + WebView2) + React 18 + Vite 5 · Date: 2026-05-22
 
 ---
 
 ## 1. What this is
 
-ReadRight embeds **`@eigenpal/docx-editor-react`** (ProseMirror-based OOXML editor, Apache-2.0) for round-trip `.docx` editing. Its toolbar / menus / dialogs shipped with **hardcoded white + slate colors** that ignored ReadRight's theme system, so in any theme the editor chrome rendered white ("docx all white incl bar").
+ViewRight embeds **`@eigenpal/docx-editor-react`** (ProseMirror-based OOXML editor, Apache-2.0) for round-trip `.docx` editing. Its toolbar / menus / dialogs shipped with **hardcoded white + slate colors** that ignored ViewRight's theme system, so in any theme the editor chrome rendered white ("docx all white incl bar").
 
 Fix: **fork the editor and re-theme every surface to read CSS variables**, then supply the full variable palette computed from the active app theme. The editor *chrome* now follows light/dark. The document *paper page* stays white by design (§7.3).
 
@@ -54,11 +54,11 @@ grep -oE '\.bg-slate-[0-9]+\{' "$css"   # .bg-slate-900 only (deliberately dark)
 
 ---
 
-## 4. How it's wired into ReadRight
+## 4. How it's wired into ViewRight
 
 - **`package.json`** → `pnpm.overrides` point all 4 `@eigenpal/*` packages at `file:./vendor/docx-editor/packages/*`. `pnpm install` swapped the npm versions for the local fork (`+4 -4`). `pnpm-lock.yaml` reflects the `file:` resolutions (grep `docx-editor` in it).
 - **`src/documents/docx/eptheme.ts`** (new, pure module — no React/CSS imports) exports `buildEpThemeCss(tokens, primary, mode)` → a CSS string declaring the full variable palette on `:root,.ep-root`.
-- **`src/documents/docx/DocxPane.tsx`** injects it at runtime: `<style>{epThemeCss}</style>` inside a `.rr-docx` wrapper, recomputed from `useSettings()` on theme change. Source-order wins over the bundled stylesheet; `.ep-root` re-declaration beats the editor's own scoped vars.
+- **`src/documents/docx/DocxPane.tsx`** injects it at runtime: `<style>{epThemeCss}</style>` inside a `.vr-docx` wrapper, recomputed from `useSettings()` on theme change. Source-order wins over the bundled stylesheet; `.ep-root` re-declaration beats the editor's own scoped vars.
 
 ---
 
@@ -87,7 +87,7 @@ pnpm test    # 2 files, 11 tests pass; vendor/ excluded
 | 3 | Full var coverage (no unset fallback) | `eptheme.test.ts` green (§5) |
 | 4 | Runtime `<style>` allowed under prod CSP | `tauri.conf.json`: `style-src 'self' 'unsafe-inline'` + `dangerousDisableAssetCspModification:["style-src"]`; `script-src` stays `'self' 'wasm-unsafe-eval'` (no inline scripts) |
 | 5 | Chrome themes correctly (light + dark) | Browser-harness computed styles (§8): `.ep-root` bg = `#161513` (ink-copper dark), `#FBF7EF` (parchment light); `--doc-text` flips `#FAF8F4`↔`#2A2017`; of 220 descendants, 7 white = `.layout-page` paper |
-| 6 | Installer builds with embedded frontend | `pnpm tauri build` → `readright.exe` 9.16 MB (not the 4.38 MB dev-mode binary), `ReadRight_0.1.0_x64-setup.exe` ~6.4 MB |
+| 6 | Installer builds with embedded frontend | `pnpm tauri build` → `viewright.exe` 9.16 MB (not the 4.38 MB dev-mode binary), `ViewRight_0.1.0_x64-setup.exe` ~6.4 MB |
 
 ---
 
@@ -103,7 +103,7 @@ Theming is proven via (a) the browser harness computed-style check (§8), (b) th
 The 7 `.layout-page` paper sheets render white in all themes. The page background comes from `core`'s layout-painter (not the react chrome), separate from the themed vars. Theming it dark would make the docx's own black text invisible (the docx carries its own run colors). This matches Word/Docs default behavior. A future "docx reading mode" could recolor page + remap text.
 
 ### 7.4 Two Rust dead-code warnings
-`path_broker.rs::known_token_path_string` and `persistence.rs::display_name_for_path` are `never used` (leftovers from the asset-protocol refactor that removed their callers). Harmless; safe to delete.
+`persistence.rs::display_name_for_path` is still `never used`. `path_broker` now owns OS-random recent-file tokens and revocable binary stream tokens; do not delete those token paths as dead code.
 
 ### 7.5 Test files excluded from the app `tsc`
 `tsconfig.json` excludes `**/*.test.ts` because `eptheme.test.ts` uses `node:` builtins the browser-targeted app build must not typecheck against. Tests still execute under vitest (esbuild, node env). Conventional Vite tradeoff; the cost is no build-time type-check of test files.
@@ -117,7 +117,7 @@ The 7 `.layout-page` paper sheets render white in all themes. The page backgroun
 
 The screenshot tool was unreliable in this environment, so theming was verified by reading **computed styles** (which the preview tooling itself recommends over screenshots for color checks). The harness was removed from the tree (it required a 2.1 MB fixture that must not ship). To reproduce:
 
-1. Create `src/DocxHarness.tsx` that imports `buildEpThemeCss` from `./documents/docx/eptheme`, `DocxEditor` + `@eigenpal/docx-editor-react/styles.css`, and `THEMES`; fetches a `.docx` ArrayBuffer; renders `<div className="rr-docx"><style>{css}</style><DocxEditor documentBuffer={buf}/></div>` with theme-switch buttons.
+1. Create `src/DocxHarness.tsx` that imports `buildEpThemeCss` from `./documents/docx/eptheme`, `DocxEditor` + `@eigenpal/docx-editor-react/styles.css`, and `THEMES`; fetches a `.docx` ArrayBuffer; renders `<div className="vr-docx"><style>{css}</style><DocxEditor documentBuffer={buf}/></div>` with theme-switch buttons.
 2. Branch `main.tsx` on `?docxharness` to mount it.
 3. `pnpm dev`, open `/?docxharness`, then read computed styles:
 ```js
@@ -136,7 +136,7 @@ cs.getPropertyValue('--doc-toolbar-bg');  // matches theme panel
 The fork needs ~13.5 MB committed (the 4 packages' `src` + `dist` + `package.json`; `node_modules` is 1.5 GB and excluded). The fork has its **own nested `.git`** that must be dropped first or the outer repo treats it as a submodule.
 
 ```bash
-cd D:/Claude/readright
+cd D:/Claude/viewright
 rm -rf vendor/docx-editor/.git                       # drop nested repo → plain tracked files
 # .gitignore: replace blanket `vendor/` with an allow-list
 #   vendor/**/node_modules/
@@ -154,7 +154,7 @@ Then a fresh clone `pnpm install` resolves the `file:` overrides cleanly. Altern
 Ran `/review-self` (kind: code), four role cards. **Verdict: NEEDS-REVISION → resolved except documented residual risk.**
 
 - **Lead Architect:** vendor-gitignored + uncommitted-fork-working-tree = non-durable fix (P0, §7.1). Fork = ongoing maintenance/upstream-drift burden. *Resolved-as-documented; P0 fix pending author decision.*
-- **Senior Developer:** `--doc-bg-input` contrast + `shade()` extremes (low, §7.6). Vestigial `.rr-docx` wrapper (harmless). `file:` deps require pre-built `dist` to be present (it is). *Accepted.*
+- **Senior Developer:** `--doc-bg-input` contrast + `shade()` extremes (low, §7.6). Vestigial `.vr-docx` wrapper (harmless). `file:` deps require pre-built `dist` to be present (it is). *Accepted.*
 - **QA/Test Lead:** the original bug had no test → **added `eptheme.test.ts`** (now catches the var-coverage class, found `--doc-hover`). Save round-trip not exercised end-to-end (proxied by the colors-only diff). Live click-through not done (§7.2). *Highest-value item closed.*
 - **Security/Reliability:** `style-src 'unsafe-inline'` is loosened deliberately; `script-src` stays nonce/hash-hardened, and rendered content is sanitized (DOMPurify on md/html; docx via ProseMirror, not raw HTML), so the style-injection abuse surface is limited. Apache-2.0 LICENSE must be retained on vendoring (§9). *Accepted.*
 
@@ -163,7 +163,7 @@ Ran `/review-self` (kind: code), four role cards. **Verdict: NEEDS-REVISION → 
 ## 11. Codex independent-verification checklist
 
 ```bash
-cd D:/Claude/readright
+cd D:/Claude/viewright
 # 1 fork integrity (colors only)
 git -C vendor/docx-editor diff --stat
 git -C vendor/docx-editor diff | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' \

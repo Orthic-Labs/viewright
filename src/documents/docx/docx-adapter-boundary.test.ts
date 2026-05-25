@@ -17,17 +17,17 @@ describe("DOCX adapter boundary", () => {
     expect(compiled).toContain("renderToolbar");
   });
 
-  it("keeps ReadRight's DOCX toolbar in the app layer", () => {
+  it("keeps ViewRight's DOCX toolbar in the app layer", () => {
     const pane = readProjectFile("src/documents/docx/DocxPane.tsx");
-    const toolbar = readProjectFile("src/documents/docx/ReadRightDocxToolbar.tsx");
+    const toolbar = readProjectFile("src/documents/docx/ViewRightDocxToolbar.tsx");
 
-    expect(pane).toContain("ReadRightDocxToolbar");
+    expect(pane).toContain("ViewRightDocxToolbar");
     expect(toolbar).toContain("useDocxCommandBridge");
   });
 
   it("does not expose the vendor's in-editor Open (data-loss guard)", () => {
     // The vendor file picker swaps the editor buffer without changing the active
-    // doc.path, so a later Save would overwrite the original file. ReadRight's DOCX
+    // doc.path, so a later Save would overwrite the original file. ViewRight's DOCX
     // Open must route through the brokered open flow, never the bridge's open.
     const menuApi = readProjectFile("src/documents/docx/menuApi.ts");
     const pane = readProjectFile("src/documents/docx/DocxPane.tsx");

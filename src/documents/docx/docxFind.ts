@@ -4,7 +4,7 @@ import type { Node as PMNode } from "prosemirror-model";
 import { findLiteralMatches } from "../searchUtils";
 import type { SearchOptions, SearchResult } from "../types";
 
-// Find decorations live in a ReadRight-owned ProseMirror plugin appended to the editor's live view.
+// Find decorations live in a ViewRight-owned ProseMirror plugin appended to the editor's live view.
 // We use the SAME prosemirror-state/view instances the vendored editor uses (pnpm dedupes them),
 // so the plugin + decorations interoperate. The vendored editor is never modified.
 const findKey = new PluginKey<DecorationSet>("rrDocxFind");
@@ -89,7 +89,7 @@ export function createDocxFindController(view: EditorView, scrollToPos: (pos: nu
   const paint = () => {
     ensurePlugin();
     const decos = ranges.map((r, i) =>
-      Decoration.inline(r.from, r.to, { class: i === active ? "rr-docx-search-active" : "rr-docx-search-match" }),
+      Decoration.inline(r.from, r.to, { class: i === active ? "vr-docx-search-active" : "vr-docx-search-match" }),
     );
     view.dispatch(view.state.tr.setMeta(findKey, DecorationSet.create(view.state.doc, decos)));
   };

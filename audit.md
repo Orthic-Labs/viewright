@@ -1,8 +1,8 @@
-# ReadRight Deep-Dive Audit
+# ViewRight Deep-Dive Audit
 
 Date: 2026-05-23
 
-Scope: ReadRight at `D:\Claude\readright`, current `main` branch, `HEAD=90a7d0d`.
+Scope: ViewRight at `D:\Claude\viewright`, current `main` branch, `HEAD=90a7d0d`.
 
 This audit validates the current repository state, build/test gates, security posture,
 feature completeness, frontend architecture, backend/Tauri architecture, and UX/product
@@ -10,7 +10,7 @@ readiness. Findings below are tied to actual code, not inferred from roadmap cla
 
 ## Executive verdict
 
-ReadRight is not ready for public release.
+ViewRight is not ready for public release.
 
 It is close enough for controlled private alpha after the P0 fixes, but the current code
 and validation evidence do not support shipping it as a reliable "one app for Notepad,
@@ -39,8 +39,8 @@ Current state:
 - Branch: `main`
 - Status before creating this audit file: clean after validation
 - Remote: `main...origin/main [ahead 6]`
-- Current commit: `90a7d0d Document ReadRight state and deep-dive handover`
-- Previous checkpoint: `79a75ac Checkpoint ReadRight app, site, and DOCX vendor`
+- Current commit: `90a7d0d Document ViewRight state and deep-dive handover`
+- Previous checkpoint: `79a75ac Checkpoint ViewRight app, site, and DOCX vendor`
 
 Required files read:
 
@@ -48,7 +48,7 @@ Required files read:
 - `CLAUDE.md`
 - `docs/HANDOVER.md`
 - `docs/FIND_REPLACE_PLAN.md`
-- `docs/READRIGHT_DEEP_DIVE_HANDOVER.md`
+- `docs/VIEWRIGHT_DEEP_DIVE_HANDOVER.md`
 
 Validation gates run:
 
@@ -77,7 +77,7 @@ syntax-highlighted code.
 
 | Priority | Blocker | Evidence | Why it blocks release |
 |---|---|---|---|
-| P0 | Rich TXT mode injects untrusted HTML into app DOM | `src/documents/txt/RrTextEditor.tsx:140` assigns `marked.parse(...)` to `innerHTML` without DOMPurify. | Local text files can inject arbitrary DOM/CSS. CSP reduces script execution risk, but this violates the app's "no raw HTML/XSS sink" security assumption. |
+| P0 | Rich TXT mode injects untrusted HTML into app DOM | `src/documents/txt/ViewRightTextEditor.tsx:140` assigns `marked.parse(...)` to `innerHTML` without DOMPurify. | Local text files can inject arbitrary DOM/CSS. CSP reduces script execution risk, but this violates the app's "no raw HTML/XSS sink" security assumption. |
 | P0 | DOCX is alpha-grade despite app positioning | `src/documents/docx/DocxPane.tsx:63-76` fetches full file into memory; `DocumentRouter.tsx:69-78` has no search provider; command palette only Save for DOCX, not Save As. | Complex Word round-trip fidelity is unproven. Public users will judge DOCX against Word/LibreOffice/OnlyOffice. |
 | P0 | PDF is below default-reader expectations | `src/documents/pdf/PdfViewer.tsx:313-349` scans all pages on first search; toolbar lacks outline/thumbnails/rotate/restore. | It is a competent embedded viewer, not yet a Sumatra/Acrobat replacement. |
 | P0 | No recorded real-file dogfood corpus | Tests cover detectors, theme vars, adapter boundary, path broker, external URL schemes. | Passing unit/build gates does not prove the app survives real PDFs/DOCX/HTML/Markdown. |
@@ -87,7 +87,7 @@ syntax-highlighted code.
 
 ### Security strengths
 
-ReadRight has a good Tauri security skeleton:
+ViewRight has a good Tauri security skeleton:
 
 - Capability file does not grant broad filesystem/dialog permissions:
   `src-tauri/capabilities/default.json:6`.
@@ -116,7 +116,7 @@ ReadRight has a good Tauri security skeleton:
 
 | Sev | Finding | Evidence | Impact | Recommendation |
 |---|---|---|---|---|
-| P0 | Unsanitized rich TXT HTML injection | `src/documents/txt/RrTextEditor.tsx:140` | Untrusted local `.txt` content can enter the app DOM as HTML/CSS. Current CSP likely blocks inline script/event handlers, but the app should not rely on CSP as the only guard. | Sanitize with DOMPurify before `innerHTML`, or configure `marked` to avoid raw HTML. Add hostile fixture tests. |
+| P0 | Unsanitized rich TXT HTML injection | `src/documents/txt/ViewRightTextEditor.tsx:140` | Untrusted local `.txt` content can enter the app DOM as HTML/CSS. Current CSP likely blocks inline script/event handlers, but the app should not rely on CSP as the only guard. | Sanitize with DOMPurify before `innerHTML`, or configure `marked` to avoid raw HTML. Add hostile fixture tests. |
 | P1 | Recent-file token blast radius under renderer compromise | `src-tauri/src/commands.rs:86-91`, `src-tauri/src/commands.rs:171-181`, `src-tauri/src/path_broker.rs:125-144` | A compromised renderer could request recents and exchange known tokens for grants. This requires renderer compromise, so fixing HTML injection lowers the risk. | Clamp `list_recent` server-side, consider one-shot/TTL tokens, and keep the renderer free of raw HTML sinks. |
 | P2 | `toggle_pin` mutates DB before broker authorization for already-pinned paths | `src-tauri/src/commands.rs:193-205` | Renderer can unpin a guessed path already in the DB without first proving a broker grant. It does not read/write the file, but it violates the command-boundary model. | Require broker authorization before both pin and unpin branches. |
 | P2 | Inline boot script may conflict with strict CSP | `src-tauri/tauri.conf.json:19`, `index.html` | If blocked, startup theme flash prevention does not run. If allowed implicitly, document the mechanism. | Runtime-check console. Move script external if needed. |
@@ -139,25 +139,25 @@ Non-findings:
 | Markdown/MDX | Preview/source modes, semantic detectors, GFM, anchors, Shiki, KaTeX, Mermaid, TOC, source find/replace, preview find. | Typora/VS Code/Obsidian-style basics: live preview/split, outline, source/preview sync, reliable links/images, export or copy workflows. | No true split view despite site copy; toolbar link/image bug; no export; relative image/local asset behavior needs dogfood. |
 | HTML | Sanitized rendered preview in sandboxed iframe, source edit with find/replace. | Browser plus editor expectations: faithful preview, source/render switch, local asset behavior, search in rendered view, clear no-JS stance. | Rendered HTML has no shared search provider; dynamic pages intentionally do not work; source/render split absent. |
 | PDF | pdf.js render, virtualized pages, DPR canvas, text layer, zoom, fit width/page, password prompt, internal find, print. | SumatraPDF/Acrobat basics: fast open, search, page nav, thumbnails, outline/bookmarks, rotate, restore location/zoom, annotations or clear no-annotation scope. | Missing thumbnails, outline/bookmarks, rotate, annotations, restore page/zoom; first search extracts all pages; native prompt UX. |
-| DOCX | Eigenpal editor, ReadRight toolbar, formatting, tables/images/links/page setup/TOC, save in place. | Word/LibreOffice/OnlyOffice/Google Docs basics: robust round-trip, find/replace, Save As, comments/track changes handling, compatibility confidence. | No Save As, no app find/replace, no fidelity matrix, no comments/track-changes UX, full-buffer load/save. |
+| DOCX | Eigenpal editor, ViewRight toolbar, formatting, tables/images/links/page setup/TOC, save in place. | Word/LibreOffice/OnlyOffice/Google Docs basics: robust round-trip, find/replace, Save As, comments/track changes handling, compatibility confidence. | No Save As, no app find/replace, no fidelity matrix, no comments/track-changes UX, full-buffer load/save. |
 
 ### Claim-vs-code issues
 
 - The Markdown marketing page claims "Preview, source and split workflows":
   `site/markdown-reader/index.html:97`. The app currently offers preview/source switching
   through `Toolbar` and `DocumentRouter`, but no true side-by-side split view.
-- `docs/readright-v1-finished.md` says DOCX and HTML are implemented. They are implemented,
+- `docs/viewright-v1-finished.md` says DOCX and HTML are implemented. They are implemented,
   but DOCX needs an explicit "experimental" label unless round-trip testing is complete.
 - `docs/pdf-viewer-spec.md` already lists missing PDF outline/bookmarks and later features.
   The audit confirms those are still missing from the current viewer.
 
 ## Frontend architecture audit
 
-### Does ReadRight have the MailRight "one big app" problem?
+### Does ViewRight have the MailRight "one big app" problem?
 
 Yes, partially.
 
-ReadRight is not one giant undifferentiated component. It has real format-level decomposition:
+ViewRight is not one giant undifferentiated component. It has real format-level decomposition:
 
 - `src/documents/DocumentRouter.tsx` selects format viewers.
 - `src/documents/markdown/*` owns Markdown parsing/rendering.
@@ -202,7 +202,7 @@ code already shows symptoms:
 - Keyboard shortcuts carry format checks inline:
   `src/app/App.tsx:483-537`.
 
-Conclusion: ReadRight avoided the worst version of the MailRight issue at the viewer layer, but
+Conclusion: ViewRight avoided the worst version of the MailRight issue at the viewer layer, but
 it still has the problem at the app orchestration layer. This should be fixed before the app grows
 more features.
 
@@ -243,7 +243,7 @@ Acceptance criteria for this refactor:
 | P1 | Shared search architecture is good but incomplete | `SearchProvider` in `src/documents/types.ts:93-101`; PDF and DOCX do not register it. | Move PDF internal search to provider; bridge Eigenpal find/replace for DOCX. |
 | P1 | Tests are too thin for shell behavior | Only 3 frontend test files under `src`. | Add tests for App/session/search/dirty/save flows before broad beta. |
 | P1 | PDF viewer is another large local island | `src/documents/pdf/PdfViewer.tsx` is 484 lines and owns render, navigation, search, toolbar, password prompt. | Split into `usePdfDocument`, `usePdfSearch`, `PdfToolbar`, `PdfPageSlot`. |
-| P2 | Text editor and rich TXT duplicate search logic | `TxtEditor.tsx`, `RrTextEditor.tsx`, `MarkdownView.tsx` all map text nodes/matches. | Keep provider API but share more implementation helpers. |
+| P2 | Text editor and rich TXT duplicate search logic | `TxtEditor.tsx`, `ViewRightTextEditor.tsx`, `MarkdownView.tsx` all map text nodes/matches. | Keep provider API but share more implementation helpers. |
 | P2 | UI components still use many text labels where icons would be expected | `FindBar`, Markdown toolbar, PDF toolbar. | Use icon buttons with tooltips for common actions. |
 
 ## Backend/Tauri architecture audit
@@ -308,7 +308,7 @@ Current automated coverage:
 
 Major missing tests:
 
-- `RrTextEditor` hostile HTML sanitization.
+- `ViewRightTextEditor` hostile HTML sanitization.
 - Markdown toolbar commands.
 - App shell open/save/save-as/close dirty flows.
 - Recent/pinned token flows.
@@ -370,7 +370,7 @@ changes user-visible behavior, stop and add a failing test before continuing.
 ### P0 - before private alpha expansion
 
 1. Sanitize rich TXT rendering.
-   - Fix `RrTextEditor.tsx:140`.
+   - Fix `ViewRightTextEditor.tsx:140`.
    - Add tests for script tags, event handlers, style injection, iframes, and malformed HTML.
 2. Fix Markdown toolbar link/image bug.
    - `TxtEditor.tsx:235-236` should use `](url)`, not `)(url)`.
@@ -411,7 +411,7 @@ changes user-visible behavior, stop and add a failing test before continuing.
 
 ### P2 - before broad public release
 
-1. Decide whether ReadRight is Markdown-first or true multi-format replacement.
+1. Decide whether ViewRight is Markdown-first or true multi-format replacement.
    - If Markdown-first, reduce claims for PDF/DOCX.
    - If true replacement, invest in PDF/DOCX parity.
 2. Add large-file strategies.
@@ -463,7 +463,7 @@ Every finding below was checked against the actual source. Legend: ✅ VALIDATED
 ### Validated as written (high-signal)
 
 - ✅ **P0 (real data loss) — DOCX Open overwrites wrong file.** `DocActionBar.tsx:69` exposes vendor `Open…`→`ctx.open`→`handleOpenDocument` (`useFileIO.ts:205-221`) loads a new buffer with no path callback; `App.tsx:106-116` then writes to the unchanged original `doc.path`. **This is the most serious finding — prioritize above the TXT injection.**
-- ✅ P0 — Rich TXT HTML injection (`RrTextEditor.tsx:140`, no DOMPurify).
+- ✅ P0 — Rich TXT HTML injection (`ViewRightTextEditor.tsx:140`, no DOMPurify).
 - ✅ P0 — Rich TXT save misses last keystrokes (200ms debounce `:167` + immediate Ctrl+S `:194`, `App.onSave` reads `edits[]`).
 - ✅ Toolbar `)(url)` bug (`TxtEditor.tsx:235-236`); Ctrl+K at `:145` already correct.
 - ✅ Non-UTF-8 corruption on save (`documents.rs:82`/`:39`).
@@ -488,7 +488,7 @@ Proposed fixes (lines 339-355) and the P0/P1/P2 sequence are sound and accepted,
 
 ## Bottom line
 
-ReadRight has a promising core, especially for Markdown, and the Tauri file boundary is much
+ViewRight has a promising core, especially for Markdown, and the Tauri file boundary is much
 better than expected. But the app is not yet release-safe. The largest architectural issue is
 not that everything is one component; it is that the document viewers are split while the shell
 orchestration remains centralized in `App.tsx`. That makes every new format feature pass through
@@ -505,7 +505,7 @@ Review kind: code
 
 Context:
 
-- Artifact: repository code at `D:\Claude\readright`, excluding `node_modules` and build output
+- Artifact: repository code at `D:\Claude\viewright`, excluding `node_modules` and build output
   except where vendored DOCX behavior is part of the shipped app.
 - Success criteria: catch correctness, security, architecture, QA, runtime, and release-hygiene
   issues that could embarrass a public launch or cause user data loss.
@@ -516,10 +516,10 @@ Context:
 
 | Sev | Finding | Evidence | Why it matters | Fix |
 |---|---|---|---|---|
-| P0 | DOCX File Open can overwrite the wrong file later | ReadRight exposes DOCX `Open…` through `DocActionBar.tsx:69`; `DocxPane.tsx:37` maps that to Eigenpal `ctx.open`; vendor context maps `open` to `handleOpenDocument` at `vendor/docx-editor/packages/react/src/components/DocxEditor.tsx:1514`; vendor file input loads a new buffer at `vendor/docx-editor/packages/react/src/components/DocxEditor/hooks/useFileIO.ts:205-217`. ReadRight's active `doc.path` does not change, and `App.tsx:106-116` writes DOCX bytes to the old path. | User can open `A.docx`, use DOCX menu Open to load `B.docx` inside the editor, then Save and overwrite `A.docx` with `B.docx` contents. This is a direct data-loss bug. | Disable Eigenpal `open` in ReadRight DOCX menus, or replace it with ReadRight's brokered open flow that creates/activates a new `LoadedDocument`. Add regression test/manual QA. |
-| P0 | DOCX Save is wired to vendor "download document" flow | `DocxPane.tsx:35` maps `save` to `ctx.save`; vendor context maps `save` to `handleDownloadDocument` at `vendor/docx-editor/packages/react/src/components/DocxEditor.tsx:1512`; `handleDownloadDocument` saves then creates a Blob and clicks a download link at `vendor/docx-editor/packages/react/src/components/DocxEditor/hooks/useFileIO.ts:190-202`. | Ctrl+S/action-bar Save can both write in place and trigger a browser download. That is not a native document-save contract and can confuse users about which file is canonical. | Add a ReadRight-owned DOCX save method using `ref.current.save()` only; reserve vendor download for explicit Export/Download if kept. |
-| P0 | Rich TXT Save can miss the user's last keystrokes | `RrTextEditor.tsx:165-167` debounces DOM-to-Markdown serialization by 200ms; Ctrl+S calls `onSave()` immediately at `RrTextEditor.tsx:191-194`; `App.tsx:266` saves from `edits[doc.path]`, not directly from the live contentEditable DOM. | Type, immediately save/close, and the last input can be absent from `edits`, causing stale saves or missing dirty prompts. | Flush `serialize()` synchronously before save, blur, close, and unmount; expose a `flush()`/`getCurrentText()` bridge for rich TXT. |
-| P0 | Rich TXT still injects untrusted HTML | `RrTextEditor.tsx:140` assigns `marked.parse(...)` directly to `innerHTML`. | Same as main audit: untrusted local text controls DOM/CSS. | Sanitize or disable raw HTML. |
+| P0 | DOCX File Open can overwrite the wrong file later | ViewRight exposes DOCX `Open…` through `DocActionBar.tsx:69`; `DocxPane.tsx:37` maps that to Eigenpal `ctx.open`; vendor context maps `open` to `handleOpenDocument` at `vendor/docx-editor/packages/react/src/components/DocxEditor.tsx:1514`; vendor file input loads a new buffer at `vendor/docx-editor/packages/react/src/components/DocxEditor/hooks/useFileIO.ts:205-217`. ViewRight's active `doc.path` does not change, and `App.tsx:106-116` writes DOCX bytes to the old path. | User can open `A.docx`, use DOCX menu Open to load `B.docx` inside the editor, then Save and overwrite `A.docx` with `B.docx` contents. This is a direct data-loss bug. | Disable Eigenpal `open` in ViewRight DOCX menus, or replace it with ViewRight's brokered open flow that creates/activates a new `LoadedDocument`. Add regression test/manual QA. |
+| P0 | DOCX Save is wired to vendor "download document" flow | `DocxPane.tsx:35` maps `save` to `ctx.save`; vendor context maps `save` to `handleDownloadDocument` at `vendor/docx-editor/packages/react/src/components/DocxEditor.tsx:1512`; `handleDownloadDocument` saves then creates a Blob and clicks a download link at `vendor/docx-editor/packages/react/src/components/DocxEditor/hooks/useFileIO.ts:190-202`. | Ctrl+S/action-bar Save can both write in place and trigger a browser download. That is not a native document-save contract and can confuse users about which file is canonical. | Add a ViewRight-owned DOCX save method using `ref.current.save()` only; reserve vendor download for explicit Export/Download if kept. |
+| P0 | Rich TXT Save can miss the user's last keystrokes | `ViewRightTextEditor.tsx:165-167` debounces DOM-to-Markdown serialization by 200ms; Ctrl+S calls `onSave()` immediately at `ViewRightTextEditor.tsx:191-194`; `App.tsx:266` saves from `edits[doc.path]`, not directly from the live contentEditable DOM. | Type, immediately save/close, and the last input can be absent from `edits`, causing stale saves or missing dirty prompts. | Flush `serialize()` synchronously before save, blur, close, and unmount; expose a `flush()`/`getCurrentText()` bridge for rich TXT. |
+| P0 | Rich TXT still injects untrusted HTML | `ViewRightTextEditor.tsx:140` assigns `marked.parse(...)` directly to `innerHTML`. | Same as main audit: untrusted local text controls DOM/CSS. | Sanitize or disable raw HTML. |
 
 ### Role findings
 
@@ -529,7 +529,7 @@ Context:
 |---|---|---|---|
 | P1 | `App.tsx` is the orchestration bottleneck for every format | 658 lines; file IO at `App.tsx:137-313`; dirty/close at `App.tsx:189-225` and `321-346`; watcher reload at `App.tsx:348-354`; palette at `App.tsx:457-481`; shortcuts at `App.tsx:545`. | Split into `useDocumentTabs`, `useDocumentIO`, `useDirtyDocuments`, `useLibrary`, `useViewState`, `useSearchController`, and capability-driven commands. |
 | P1 | Save/Save As capability is not typed by format | Text Save As uses `saveFileDialog`, while DOCX Save routes through editor context and PDF has no save. | Introduce per-format `DocumentCapabilities` and command implementations so the shell does not infer format behavior ad hoc. |
-| P1 | DOCX still leaks vendor browser-app semantics into ReadRight | Vendor `open`, `save/download`, hyperlink navigation, and print all surface through the app. | Wrap or fork the host toolbar context so ReadRight exposes only native-safe commands. |
+| P1 | DOCX still leaks vendor browser-app semantics into ViewRight | Vendor `open`, `save/download`, hyperlink navigation, and print all surface through the app. | Wrap or fork the host toolbar context so ViewRight exposes only native-safe commands. |
 | P2 | Dead/stale app surfaces exist because unused code is not checked | `ProvidersSection` exists but is unreachable: `SettingsPanel.tsx:6`, `SettingsPanel.tsx:168`; unused exports include `formatColor`, `onDragDropFile`, `logEvent`, and `lastScrollPos` paths. | Add `noUnusedLocals`, ESLint, or a dead-code check once current unused code is cleaned up. |
 
 #### Senior Developer
@@ -549,9 +549,9 @@ Context:
 | Sev | Finding | Evidence | Recommendation |
 |---|---|---|---|
 | P0 | No tests cover the DOCX data-loss paths above | Existing DOCX tests are adapter/theme boundary tests only. | Add a host-level test or manual QA case for DOCX Open/Save semantics before allowing DOCX menus. |
-| P0 | No test covers rich TXT save flushing | `RrTextEditor` debounce behavior is untested. | Add a regression that types and immediately saves; assert last input persists. |
+| P0 | No test covers rich TXT save flushing | `ViewRightTextEditor` debounce behavior is untested. | Add a regression that types and immediately saves; assert last input persists. |
 | P1 | Test suite does not exercise app shell workflows | Only 3 frontend test files; no `App.tsx` workflow tests. | Add tests for open, save, Save As, close dirty, quit dirty, recents/pins, view-state, search provider switching. |
-| P1 | Vendor fork behavior is partly asserted by string tests, not runtime tests | `docx-adapter-boundary.test.ts` checks source/dist substrings. | Add runtime tests or QA scripts for the actual ReadRight/Eigenpal integration. |
+| P1 | Vendor fork behavior is partly asserted by string tests, not runtime tests | `docx-adapter-boundary.test.ts` checks source/dist substrings. | Add runtime tests or QA scripts for the actual ViewRight/Eigenpal integration. |
 | P1 | No deploy preflight is enforced | `site/README.md` describes checks, but there is no script; `site/_qa` is present. | Add a script and CI step that fails if QA artifacts/local paths are in the static root. |
 | P2 | Dependency audit was not completed | `pnpm audit --prod` failed because `pnpm` is unavailable. | Add a reproducible package-manager path and run JS/Rust dependency audits before release. |
 
@@ -559,7 +559,7 @@ Context:
 
 | Sev | Finding | Evidence | Recommendation |
 |---|---|---|---|
-| P1 | DOCX hyperlinks bypass ReadRight's backend URL allowlist | Markdown links route through restricted `openExternal`, but vendor DOCX link navigation uses `window.open(href, ...)` at `vendor/docx-editor/packages/react/src/components/DocxEditor/hooks/useHyperlinkActions.ts:72`. | Patch vendor bridge to call ReadRight `openExternal` and enforce the same http/https/mailto policy. |
+| P1 | DOCX hyperlinks bypass ViewRight's backend URL allowlist | Markdown links route through restricted `openExternal`, but vendor DOCX link navigation uses `window.open(href, ...)` at `vendor/docx-editor/packages/react/src/components/DocxEditor/hooks/useHyperlinkActions.ts:72`. | Patch vendor bridge to call ViewRight `openExternal` and enforce the same http/https/mailto policy. |
 | P1 | Backend `list_recent` accepts unbounded/negative limits | `commands.rs:175-181`, `persistence.rs:64-71`; SQLite `LIMIT -1` can mean no limit. | Clamp server-side and add tests for negative/large limits. |
 | P1 | Known recent tokens are reusable and long-lived in memory | `path_broker.rs:125-144`. | Consider one-shot or TTL tokens, especially after fixing renderer HTML sinks. |
 | P2 | `toggle_pin` authorizes only one branch | Already-pinned path is checked/mutated before broker authorization at `commands.rs:203-205`. | Authorize normalized path before any DB mutation. |
@@ -580,7 +580,7 @@ Context:
 
 ### Fix before external review
 
-1. Disable DOCX vendor Open and replace DOCX Save with a ReadRight-owned in-place save.
+1. Disable DOCX vendor Open and replace DOCX Save with a ViewRight-owned in-place save.
 2. Flush rich TXT edits synchronously before save/close and sanitize rich TXT HTML.
 3. Fix text Save As filters so text cannot be written as fake DOCX.
 4. Add regression tests for the above.
@@ -620,7 +620,7 @@ All static-gated (tsc + vitest + vite build); **runtime dogfood deferred** (see 
   iframe + strict CSP; local CSS/img/fonts inlined via a dir-confined Rust `read_relative_asset`;
   in-preview find via CSS Custom Highlight API; internal relative links brokered (`grant_relative_file`)
   to open as tabs. Interactive/live pages are deliberately out of scope → the planned Live Web Preview.
-- **DOCX find/replace (audit #10) — RESOLVED on the shared FindBar.** ReadRight-owned ProseMirror
+- **DOCX find/replace (audit #10) — RESOLVED on the shared FindBar.** ViewRight-owned ProseMirror
   controller over the editor's live view (no vendor edits; deduped prosemirror instances); match-case,
   whole-word, replace, replace-all; vendor dialog disabled (dormant, code intact). Save As was already
   done. **DOCX round-trip fidelity matrix still unverified** (needs real complex docs at runtime).

@@ -34,9 +34,9 @@ fn now() -> i64 {
 
 pub fn db_path() -> PathBuf {
     let mut dir = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-    dir.push("ReadRight");
+    dir.push("ViewRight");
     let _ = std::fs::create_dir_all(&dir);
-    dir.push("readright.db");
+    dir.push("viewright.db");
     dir
 }
 

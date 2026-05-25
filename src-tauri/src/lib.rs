@@ -1,4 +1,5 @@
 mod app_lifecycle;
+mod binary_stream;
 mod commands;
 mod documents;
 mod path_broker;
@@ -13,6 +14,10 @@ use watcher::WatcherState;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .register_uri_scheme_protocol("viewright-stream", |ctx, request| {
+            let broker = ctx.app_handle().state::<PathBroker>();
+            binary_stream::serve_token_request(broker.inner(), &request)
+        })
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             app_lifecycle::on_second_instance(app, argv, cwd);
         }))
@@ -20,17 +25,11 @@ pub fn run() {
         .manage(Db::open().unwrap_or_else(|e| {
             // Don't hard-crash on a locked/unwritable data dir — fall back to an in-memory DB so the
             // app still opens (this session won't persist recents/pins/view-state).
-            eprintln!("ReadRight: could not open the on-disk database ({e}); using an in-memory database for this session");
+            eprintln!("ViewRight: could not open the on-disk database ({e}); using an in-memory database for this session");
             Db::open_in_memory().expect("failed to open in-memory database")
         }))
         .manage(PathBroker::default())
         .manage(WatcherState::default())
-        .setup(|app| {
-            // Hand the asset-protocol scope to the broker so granted files become streamable by URL.
-            let scope = app.asset_protocol_scope();
-            app.state::<PathBroker>().inner().set_asset_scope(scope);
-            Ok(())
-        })
         .on_webview_event(|webview, event| {
             if let WebviewEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
                 let Some(path) = paths.first() else { return };
@@ -56,6 +55,7 @@ pub fn run() {
             commands::grant_relative_file,
             commands::open_external,
             commands::edit_image_external,
+            commands::list_system_fonts,
             commands::list_pinned,
             commands::list_recent,
             commands::is_pinned_path,
@@ -67,5 +67,5 @@ pub fn run() {
             commands::file_fingerprint,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running ReadRight");
+        .expect("error while running ViewRight");
 }

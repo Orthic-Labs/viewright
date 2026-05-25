@@ -23,7 +23,7 @@ export type Block =
   | { kind: "semantic"; hit: DetectorHit }
   | { kind: "plain"; nodes: RootContent[] };
 
-const HINT_RE = /<!--\s*readright:\s*(frontmatter|callout|stepper|comparison|faq|richTable)\s*-->/i;
+const HINT_RE = /<!--\s*viewright:\s*(frontmatter|callout|stepper|comparison|faq|richTable)\s*-->/i;
 
 function parseHint(node: RootContent): SemanticKind | null {
   if ((node.type as string) !== "html") return null;

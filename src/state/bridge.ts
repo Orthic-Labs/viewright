@@ -28,6 +28,7 @@ interface RawDocument {
   encoding?: string;
   mtime_ms?: number;
   size?: number;
+  stream_token?: string;
 }
 
 export async function readDocument(path: string): Promise<LoadedDocument> {
@@ -36,13 +37,13 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
     return { path, displayName: baseName(path), format, content: "" };
   }
   const raw = await invoke<RawDocument>("read_document", { path });
-  // PDF/DOCX stream from disk via the asset protocol (granted to the broker scope on open),
-  // instead of base64 over IPC. Images also get an asset URL for viewing, while their data URL is
-  // returned in content for canvas-safe editing/export. Cache-bust so a reload refetches.
+  // PDF/DOCX/image viewer URLs use an opaque, revocable backend stream token instead of the file
+  // path. Closing the tab revokes the token, and reopening the same file mints a fresh URL.
   let assetUrl: string | undefined;
   if (format === "pdf" || format === "docx" || format === "image") {
     const { convertFileSrc } = await import("@tauri-apps/api/core");
-    assetUrl = `${convertFileSrc(raw.path)}?t=${Date.now()}`;
+    if (!raw.stream_token) throw new Error("binary stream token missing");
+    assetUrl = `${convertFileSrc(raw.stream_token, "viewright-stream")}?t=${Date.now()}`;
   }
   let viewMeta: ViewMeta | undefined;
   if (raw.view_meta) {
@@ -180,6 +181,11 @@ export async function openExternal(url: string): Promise<void> {
 export async function editImageExternal(path: string): Promise<void> {
   if (!inTauri()) return;
   await invoke("edit_image_external", { path });
+}
+
+export async function listSystemFonts(): Promise<string[]> {
+  if (!inTauri()) return [];
+  return invoke<string[]>("list_system_fonts");
 }
 
 /** Route every window.open(url) through the brokered external-link allowlist. The vendored DOCX

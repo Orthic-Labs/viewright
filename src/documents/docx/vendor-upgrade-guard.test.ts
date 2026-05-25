@@ -6,20 +6,20 @@ function readProjectFile(path: string): string {
   return readFileSync(join(process.cwd(), path), "utf8");
 }
 
-// These tests guard the two ways a future EigenPal bump can silently break ReadRight's DOCX
+// These tests guard the two ways a future EigenPal bump can silently break ViewRight's DOCX
 // integration. They are the safety net that makes adopting upstream fixes (re-vendoring) cheap:
 // if a bump removes our load-bearing extension points or un-dedupes ProseMirror, CI fails loud
 // instead of the feature quietly dying at runtime.
 describe("EigenPal upgrade guards", () => {
-  // ReadRight drives the ENTIRE DOCX feature (toolbar, find, outline) through these public props
+  // ViewRight drives the ENTIRE DOCX feature (toolbar, find, outline) through these public props
   // — zero vendor edits. If an upstream version renames or drops any of them, our architecture
   // breaks at runtime with no type error (the props are optional). Assert they survive a bump.
-  it("vendor adapter still exposes the props ReadRight's integration depends on", () => {
+  it("vendor adapter still exposes the props ViewRight's integration depends on", () => {
     const dts = readProjectFile("vendor/docx-editor/packages/react/dist/index.d.ts");
     for (const prop of [
-      "renderToolbar?", // host-owned toolbar — ReadRightDocxToolbar renders through this
+      "renderToolbar?", // host-owned toolbar — ViewRightDocxToolbar renders through this
       "onEditorViewReady?", // hands us the live EditorView the find plugin attaches to
-      "disableFindReplaceShortcuts?", // lets ReadRight own Ctrl+F / Ctrl+H instead of the vendor
+      "disableFindReplaceShortcuts?", // lets ViewRight own Ctrl+F / Ctrl+H instead of the vendor
       "showOutline?", // outline docked in our toolbar (PDF-style)
     ]) {
       expect(dts, `vendor react adapter must keep the public prop \`${prop}\``).toContain(prop);
@@ -28,7 +28,7 @@ describe("EigenPal upgrade guards", () => {
 
   // docxFind.ts attaches a ProseMirror plugin to the vendor editor's live view and relies on
   // BOTH sides sharing ONE prosemirror-view/-state/-model instance (pnpm dedupe). If a vendor
-  // bump pins a prosemirror version outside ReadRight's top-level range, pnpm installs a second
+  // bump pins a prosemirror version outside ViewRight's top-level range, pnpm installs a second
   // copy, the `instanceof`/plugin-key machinery stops matching across the boundary, and find
   // decorations silently no-op. The lockfile is the source of truth for resolution, so assert
   // exactly one resolved version of each shared package there.

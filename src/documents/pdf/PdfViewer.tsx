@@ -84,8 +84,8 @@ export function PdfViewer({
     setPwPrompt(null);
     setOutline(null);
     setPdfDoc(null);
-    // URL-based load lets pdf.js issue HTTP range requests against the Tauri asset protocol,
-    // fetching pages on demand instead of pulling the whole file into memory up front.
+    // URL-based load lets pdf.js issue range requests against ViewRight's revocable stream
+    // protocol, fetching pages on demand instead of pulling the whole file into memory up front.
     const task = pdfjs.getDocument({ url });
     task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
       // Surface an in-app modal instead of the native window.prompt. pdf.js re-invokes this with

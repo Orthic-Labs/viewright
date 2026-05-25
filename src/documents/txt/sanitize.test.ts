@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { sanitizeHtml, mdToSafeHtml } from "./RrTextEditor";
+import { sanitizeHtml, mdToSafeHtml } from "./ViewRightTextEditor";
 
 // Guards the rich-TXT injection sink: a local .txt is parsed as Markdown (marked passes raw HTML
 // through) and rendered into a contentEditable, and the clipboard can paste arbitrary HTML. Both

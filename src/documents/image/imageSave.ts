@@ -1,5 +1,3 @@
-import type { getCurrentImgDataFunction } from "react-filerobot-image-editor";
-
 export type ImageSaveExtension = "png" | "jpeg" | "webp";
 
 export interface ImageSavePayload {
@@ -94,33 +92,4 @@ export async function canvasToArrayBuffer(canvas: HTMLCanvasElement, mime: strin
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("could not export image canvas"))), mime, quality);
   });
   return blob.arrayBuffer();
-}
-
-export async function exportFilerobotImage(
-  getImageData: getCurrentImgDataFunction,
-  sourcePath: string,
-  outputExt = editableImageOutputForPath(sourcePath) ?? "png",
-): Promise<ImageSavePayload> {
-  const extension = outputExt;
-  const mime = mimeForOutputExtension(extension);
-  const { imageData, hideLoadingSpinner } = getImageData(
-    {
-      name: stemOf(sourcePath),
-      extension,
-      quality: extension === "jpeg" ? 0.92 : undefined,
-    },
-    2,
-    true,
-  );
-  try {
-    if (imageData.imageBase64) {
-      return { buffer: await dataUrlToArrayBuffer(imageData.imageBase64), extension, mime, dataUrl: imageData.imageBase64 };
-    }
-    if (imageData.imageCanvas) {
-      return { buffer: await canvasToArrayBuffer(imageData.imageCanvas, mime), extension, mime };
-    }
-    throw new Error("image editor did not return image bytes");
-  } finally {
-    hideLoadingSpinner?.();
-  }
 }

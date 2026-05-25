@@ -2,7 +2,7 @@ import type { DocxHostToolbarContext } from "@eigenpal/docx-editor-react";
 
 type FormatAction = Parameters<DocxHostToolbarContext["format"]>[0];
 
-/** Maps ReadRight's toolbar/menu intents onto Eigenpal's bridged command handlers.
+/** Maps ViewRight's toolbar/menu intents onto Eigenpal's bridged command handlers.
  *  Eigenpal still owns the deep DOCX/ProseMirror execution + selection restoration;
  *  this hook is purely the host command map. Returned values are plain command
  *  functions — the ui.tsx primitives wrap them in focus-safe onMouseDown handlers. */

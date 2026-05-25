@@ -1,8 +1,9 @@
 export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image" | "web";
 
 // Shared across formats. md/mdx/html use preview+source; html adds `interactive` (scripts + in-page
-// nav). For HTML the toolbar labels these Safe (preview) / Code (source) / Interactive.
-export type ViewMode = "preview" | "source" | "interactive";
+// nav). For HTML the toolbar labels these Safe (preview) / Code (source) / Interactive. `edit`
+// remains accepted for older restored image sessions, but images now edit inside their viewer shell.
+export type ViewMode = "preview" | "source" | "interactive" | "edit";
 
 // Virtual browser tab — now ONLY for Open-URL / localhost live previews. Local .html is owned by the
 // normal html document tab (HtmlDocument), which renders the interactive preview as a view mode.
@@ -23,10 +24,10 @@ export interface LoadedDocument {
   path: string;
   displayName: string;
   format: DocFormat;
-  /** UTF-8 text for md/mdx/txt. Images use a data URL for the editor. Empty for pdf/docx. */
+  /** UTF-8 text for md/mdx/txt. Images may keep a data URL fallback for canvas export. Empty for pdf/docx. */
   content: string;
-  /** Asset-protocol URL for binary formats (pdf/docx). The webview streams bytes from here
-   *  (range requests) instead of receiving base64 over IPC. Cache-busted per load. */
+  /** Revocable custom-protocol URL for binary viewers. PDF uses range requests instead of
+   *  receiving base64 over IPC; DOCX fetches the buffer from the same tokenized URL. */
   assetUrl?: string;
   lastView?: ViewMode;
   lastScrollPos?: number;
@@ -136,7 +137,7 @@ const BINARY_EXTS = new Set([
   "mp3", "wav", "flac", "mp4", "mov", "avi", "mkv", "webm",
 ]);
 
-/** True for known binary formats ReadRight can't open as text/pdf/html yet. */
+/** True for known binary formats ViewRight can't open as text/pdf/html yet. */
 export function isUnsupportedBinary(path: string): boolean {
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
   return BINARY_EXTS.has(ext);

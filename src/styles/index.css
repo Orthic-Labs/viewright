@@ -118,11 +118,11 @@ body {
 
 /* Rich TXT (contentEditable) — the body text color (--doc-fg) is semi-transparent in normal
    contrast, which makes the inherited caret nearly invisible. Pin a solid, on-brand caret. */
-.rr-wysiwyg {
+.vr-wysiwyg {
   caret-color: var(--copper-hi);
 }
 /* Make inserted links read as links (Ctrl/Cmd+click follows them via the brokered opener). */
-.rr-wysiwyg a {
+.vr-wysiwyg a {
   color: var(--copper-hi);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--copper) 40%, transparent);
@@ -166,13 +166,31 @@ body {
 }
 
 /* DOCX find decorations (ProseMirror inline decorations on the paged editor surface). */
-.rr-docx-search-match {
+.vr-docx-search-match {
   background-color: color-mix(in srgb, var(--copper) 40%, transparent);
   border-radius: 2px;
 }
-.rr-docx-search-active {
+.vr-docx-search-active {
   background-color: var(--copper);
   color: var(--paper);
   border-radius: 2px;
+}
+
+/* Image cropper — keep the focused crop tool visually inside ViewRight's shell. */
+.vr-image-crop .ReactCrop__crop-selection {
+  border-color: var(--copper-hi);
+  box-shadow: 0 0 0 9999em rgba(0, 0, 0, 0.52);
+}
+.vr-image-crop .ReactCrop__drag-handle::after {
+  width: 10px;
+  height: 10px;
+  background: var(--panel);
+  border: 1px solid var(--copper-hi);
+}
+.vr-image-crop .ReactCrop__rule-of-thirds-vt::before,
+.vr-image-crop .ReactCrop__rule-of-thirds-vt::after,
+.vr-image-crop .ReactCrop__rule-of-thirds-hz::before,
+.vr-image-crop .ReactCrop__rule-of-thirds-hz::after {
+  background-color: color-mix(in srgb, var(--paper) 46%, transparent);
 }
 

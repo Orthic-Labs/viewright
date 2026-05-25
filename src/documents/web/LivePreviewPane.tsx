@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { LoadedDocument, WebDocument } from "../types";
 import { openExternal } from "../../state/bridge";
-import { isReadRightAppOrigin } from "./webUrl";
+import { isViewRightAppOrigin } from "./webUrl";
 
 interface Props {
   doc: LoadedDocument;
@@ -21,13 +21,13 @@ export function LivePreviewPane({ doc }: Props) {
 
 function LiveUrlPreview({ web }: { web: WebDocument }) {
   const [reloadKey, setReloadKey] = useState(0);
-  const blockedOwnOrigin = isReadRightAppOrigin(web.url);
+  const blockedOwnOrigin = isViewRightAppOrigin(web.url);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-ink">
       <PreviewChrome label={web.url} onReload={() => setReloadKey((n) => n + 1)} onOpenExternal={() => void openExternal(web.url)} />
       {blockedOwnOrigin ? (
-        <PreviewMessage title="ReadRight cannot frame itself" body="Open a different localhost app or port." />
+        <PreviewMessage title="ViewRight cannot frame itself" body="Open a different localhost app or port." />
       ) : (
         <iframe
           key={reloadKey}

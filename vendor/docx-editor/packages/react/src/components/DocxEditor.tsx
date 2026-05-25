@@ -92,7 +92,7 @@ import type { RenderedDomContext } from '../plugin-api/types';
 // ============================================================================
 
 /**
- * Host-owned toolbar bridge. ReadRight consumes this to render its own DOCX
+ * Host-owned toolbar bridge. ViewRight consumes this to render its own DOCX
  * toolbar while Eigenpal keeps the document engine, layout, dialogs, command
  * plumbing, and selection-restoration internals.
  */

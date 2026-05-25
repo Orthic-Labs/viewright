@@ -6,7 +6,7 @@ import { HtmlViewer } from "./HtmlViewer";
 afterEach(() => cleanup());
 
 describe("HtmlViewer find bridge", () => {
-  it("opens ReadRight find from inside the first rendered iframe document without waiting for load", async () => {
+  it("opens ViewRight find from inside the first rendered iframe document without waiting for load", async () => {
     const onRequestFind = vi.fn();
     render(<HtmlViewer content="<p>Alpha beta</p>" onRequestFind={onRequestFind} />);
 

@@ -1,7 +1,7 @@
 import { readRelativeScript } from "../../state/bridge";
 import { buildPreviewHtml, isLocalRelative, joinRel } from "./htmlInline";
 
-export const INTERACTIVE_HTML_LINK_MESSAGE = "readright:interactive-html-link";
+export const INTERACTIVE_HTML_LINK_MESSAGE = "viewright:interactive-html-link";
 
 function cssVar(name: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
@@ -34,7 +34,7 @@ function isClassicScript(type: string | null): boolean {
 
 function blockedScriptPlaceholder(doc: Document, reason: string): HTMLScriptElement {
   const script = doc.createElement("script");
-  script.setAttribute("data-rr-blocked-script", reason);
+  script.setAttribute("data-vr-blocked-script", reason);
   script.textContent = "";
   return script;
 }
@@ -95,7 +95,7 @@ export async function buildInteractivePreviewHtml(
     for (const attr of Array.from(script.attributes)) {
       if (attr.name.toLowerCase() !== "src") inline.setAttribute(attr.name, attr.value);
     }
-    inline.setAttribute("data-rr-inlined-script", src);
+    inline.setAttribute("data-vr-inlined-script", src);
     script.replaceWith(inline);
   }
 
@@ -114,7 +114,7 @@ export async function buildInteractivePreviewHtml(
   if (scrollbar) head.insertBefore(doc.importNode(scrollbar, true), csp.nextSibling);
 
   const bridge = doc.createElement("script");
-  bridge.setAttribute("data-rr-link-bridge", "");
+  bridge.setAttribute("data-vr-link-bridge", "");
   bridge.textContent = bridgeScript(sessionId);
   doc.body.appendChild(bridge);
 
@@ -122,7 +122,7 @@ export async function buildInteractivePreviewHtml(
   // bake a scroll-to-fragment into the page itself, run after layout. id first, then [name=].
   if (scrollTarget) {
     const scroll = doc.createElement("script");
-    scroll.setAttribute("data-rr-scroll", "");
+    scroll.setAttribute("data-vr-scroll", "");
     const id = JSON.stringify(scrollTarget);
     scroll.textContent = `requestAnimationFrame(()=>{try{var el=document.getElementById(${id})||document.querySelector('[name='+CSS.escape(${id})+']');if(el)el.scrollIntoView();}catch(e){}});`;
     doc.body.appendChild(scroll);

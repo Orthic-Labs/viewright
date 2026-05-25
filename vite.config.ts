@@ -11,7 +11,7 @@ export default defineConfig({
   },
   optimizeDeps: {
     // Pre-bundle EVERY heavy per-format dependency at startup. Otherwise Vite discovers them the
-    // first time a format is opened (docx→eigenpal, pdf→pdfjs-dist, md→mermaid/katex/shiki, txt→
+    // first time a format is opened (docx→eigenpal, pdf→pdfjs-dist, image→fabric/crop, md→mermaid/katex/shiki, txt→
     // marked/turndown), re-optimizes mid-session, and force-reloads the page — the "stuck on
     // loading then restarts" bug. Dev-only (the built app has no dev server), but fixes dogfooding.
     include: [
@@ -32,10 +32,8 @@ export default defineConfig({
       "remark-smartypants",
       "unist-util-visit",
       "github-slugger",
-      "react-filerobot-image-editor",
-      "react-konva",
-      "konva",
-      "styled-components",
+      "fabric",
+      "react-image-crop",
     ],
     // Unused sibling packages in the vendored fork; excluding them stops Vite's dep scanner
     // from failing to resolve their entry points.
@@ -43,7 +41,7 @@ export default defineConfig({
   },
   test: {
     // The vendored @eigenpal fork (vendor/) ships its own Bun-based tests (`bun:test`) — they must
-    // not be collected by ReadRight's vitest run, or every one fails on the unknown import.
+    // not be collected by ViewRight's vitest run, or every one fails on the unknown import.
     exclude: [...configDefaults.exclude, "vendor/**"],
   },
 });

@@ -3,7 +3,7 @@ import { DocxEditor, type DocxEditorRef, type DocxHostToolbarContext } from "@ei
 import "@eigenpal/docx-editor-react/styles.css";
 import { resolveTheme, useSettings } from "../../settings/settings";
 import { buildEpThemeCss } from "./eptheme";
-import { ReadRightDocxToolbar } from "./ReadRightDocxToolbar";
+import { ViewRightDocxToolbar } from "./ViewRightDocxToolbar";
 import type { DocxMenuApi } from "./menuApi";
 import type { SearchProvider } from "../types";
 import { createDocxFindController, type DocxFindController } from "./docxFind";
@@ -26,7 +26,7 @@ interface Props {
 }
 
 /** Editable DOCX pane (round-trip via Eigenpal's Apache-2.0 engine, client-side).
- *  ReadRight owns the visible toolbar; Eigenpal owns the DOCX engine/canvas. */
+ *  ViewRight owns the visible toolbar; Eigenpal owns the DOCX engine/canvas. */
 export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, registerSearchProvider, findBar }: Props) {
   const ref = useRef<DocxEditorRef>(null);
   const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
@@ -62,7 +62,7 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
     return () => registerMenu?.(null);
   }, [registerMenu, menuApi]);
 
-  // When the editor's ProseMirror view is ready, build a ReadRight-owned Find controller over it
+  // When the editor's ProseMirror view is ready, build a ViewRight-owned Find controller over it
   // and register a "docx" SearchProvider — so DOCX find/replace runs through the shared FindBar.
   // The vendor's own Ctrl+F dialog is disabled (disableFindReplaceShortcuts) so there's one surface.
   const onEditorViewReady = useCallback(
@@ -135,7 +135,7 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
     <div className="relative h-full w-full">
       {/* Shared FindBar floats top-right of the pane (DOCX is scroll-owning, like PDF). */}
       {findBar && <div className="absolute right-3 top-14 z-40">{findBar}</div>}
-      <div className="rr-docx h-full w-full overflow-auto">
+      <div className="vr-docx h-full w-full overflow-auto">
         <style>{epThemeCss}</style>
         <DocxEditor
           ref={ref}
@@ -148,7 +148,7 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
           onEditorViewReady={onEditorViewReady}
           renderToolbar={(context) => {
             ctxRef.current = context;
-            return <ReadRightDocxToolbar context={context} outlineOpen={outlineOpen} onToggleOutline={() => setOutlineOpen((o) => !o)} />;
+            return <ViewRightDocxToolbar context={context} outlineOpen={outlineOpen} onToggleOutline={() => setOutlineOpen((o) => !o)} />;
           }}
         />
       </div>

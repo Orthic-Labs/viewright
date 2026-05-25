@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { TextEditor } from "./txt/TxtEditor";
+import { ImageViewer } from "./image/ImageViewer";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
@@ -10,11 +11,10 @@ import type { ImageSaveFunction } from "./image/imageSave";
 const MarkdownView = lazy(() => import("./markdown/MarkdownView").then((m) => ({ default: m.MarkdownView })));
 const HtmlDocument = lazy(() => import("./html/HtmlDocument").then((m) => ({ default: m.HtmlDocument })));
 const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.DocxPane })));
-const ImagePane = lazy(() => import("./image/ImagePane").then((m) => ({ default: m.ImagePane })));
 const PdfViewer = lazy(() => import("./pdf/PdfViewer").then((m) => ({ default: m.PdfViewer })));
 const LivePreviewPane = lazy(() => import("./web/LivePreviewPane").then((m) => ({ default: m.LivePreviewPane })));
 // WYSIWYG txt editor — pulls marked + turndown, so lazy-load it (keeps cold launch fast).
-const RrTextEditor = lazy(() => import("./txt/RrTextEditor").then((m) => ({ default: m.RrTextEditor })));
+const ViewRightTextEditor = lazy(() => import("./txt/ViewRightTextEditor").then((m) => ({ default: m.ViewRightTextEditor })));
 
 const Loading = () => <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Loading…</div>;
 
@@ -105,15 +105,11 @@ export function DocumentRouter({
         </Suspense>
       );
     case "image":
-      return (
-        <Suspense fallback={<Loading />}>
-          <ImagePane key={doc.path} doc={doc} onChange={onImageChange} registerSave={registerImageSave} />
-        </Suspense>
-      );
+      return <ImageViewer key={doc.path} doc={doc} onChange={onImageChange} registerSave={registerImageSave} />;
     case "txt":
       return (
         <Suspense fallback={<Loading />}>
-          <RrTextEditor key={doc.path} text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+          <ViewRightTextEditor key={doc.path} text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
         </Suspense>
       );
     case "html":

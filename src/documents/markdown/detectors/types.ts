@@ -18,7 +18,7 @@ export interface DetectorHit {
   consumed: number;
   /** Parsed payload the matching component renders from. */
   data: unknown;
-  /** True when an explicit `<!-- readright: KIND -->` hint forced this hit. */
+  /** True when an explicit `<!-- viewright: KIND -->` hint forced this hit. */
   forced?: boolean;
 }
 

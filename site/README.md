@@ -1,10 +1,10 @@
-# ReadRight Site Handoff
+# ViewRight Site Handoff
 
-Static marketing site for ReadRight. This directory is the public web root.
+Static marketing site for ViewRight. This directory is the public web root.
 
 ## Current Site
 
-- Root: `D:\Claude\readright\site`
+- Root: `D:\Claude\viewright\site`
 - Entry: `index.html`
 - Public pages:
   - `/`
@@ -26,10 +26,10 @@ This is a plain static HTML/CSS/JS site. No build step is required.
 
 ## Important Before Deploy
 
-1. Do not expose the whole `D:\Claude\readright` repo. Only publish `site/`.
+1. Do not expose the whole `D:\Claude\viewright` repo. Only publish `site/`.
 2. Do not upload generated QA screenshots or scratch folders such as `_qa/` if present locally.
-3. Confirm the production domain. The HTML currently uses `https://readright.app/` in canonical URLs and sitemap.
-4. The waitlist form is currently `mailto:hello@readright.app`. That is acceptable for a placeholder, but use a real form endpoint before sending meaningful traffic.
+3. Confirm the production domain. The HTML currently uses `https://viewright.cc/` in canonical URLs and sitemap.
+4. The waitlist form is currently `mailto:hello@heardright.app`. That is acceptable for a placeholder, but use a real form endpoint before sending meaningful traffic.
 
 ## Cloudflare Pages Setup
 
@@ -38,7 +38,7 @@ Use Cloudflare Pages, not Workers, unless Adrian explicitly asks to mirror Heard
 Recommended Pages settings:
 
 ```text
-Project name: readright
+Project name: viewright
 Production branch: main
 Framework preset: None
 Build command: (empty)
@@ -62,14 +62,14 @@ Do not configure this as a single-page app. This is a real multi-page static sit
 If not connecting GitHub yet, direct upload the folder:
 
 ```powershell
-npx wrangler pages deploy D:\Claude\readright\site --project-name readright
+npx wrangler pages deploy D:\Claude\viewright\site --project-name viewright
 ```
 
 Before direct upload, make sure `_qa/` is absent or excluded. Direct upload will send whatever is inside the folder.
 
 ## Preflight Checks
 
-Run the automated deploy preflight from `D:\Claude\readright`:
+Run the automated deploy preflight from `D:\Claude\viewright`:
 
 ```powershell
 node site/preflight.mjs
@@ -131,4 +131,3 @@ Adrian asked for this to be similar to HeardRight in spirit: a small static publ
 Do not move app docs, product plans, screenshots, or internal notes into `site/`.
 
 If you need to change copy or design, edit the static files directly. There is no bundler and no framework here.
-

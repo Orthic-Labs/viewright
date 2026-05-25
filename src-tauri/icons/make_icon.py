@@ -1,4 +1,4 @@
-"""Placeholder ReadRight app icon — a dog-eared document/page on an indigo tile (NOT copper).
+"""Placeholder ViewRight app icon — a dog-eared document/page on an indigo tile (NOT copper).
 Draws directly with PIL (no SVG-converter dependency) → 1024px PNG for `tauri icon`."""
 from PIL import Image, ImageDraw
 
@@ -33,6 +33,6 @@ for i in range(3):
     d.rounded_rectangle([lx0, y, x1, y + 24], radius=11, fill=FOLD)
     y += 66
 
-out = "D:/Claude/readright/src-tauri/icons/_source.png"
+out = "D:/Claude/viewright/src-tauri/icons/_source.png"
 img.save(out)
 print("wrote", out)

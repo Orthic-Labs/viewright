@@ -38,7 +38,7 @@ interface Props {
   onToggleOutline?: () => void;
 }
 
-export function ReadRightDocxToolbar({ context, outlineOpen, onToggleOutline }: Props) {
+export function ViewRightDocxToolbar({ context, outlineOpen, onToggleOutline }: Props) {
   const cmd = useDocxCommandBridge(context);
   const f = context.selectionFormatting;
   const disabled = context.disabled;

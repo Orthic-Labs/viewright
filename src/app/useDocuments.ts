@@ -12,7 +12,7 @@ import {
   type ViewMode,
 } from "../documents/types";
 import {
-  isReadRightAppOrigin,
+  isViewRightAppOrigin,
   isWebDocument,
   isWebTabKey,
   normalizeLivePreviewUrl,
@@ -45,8 +45,8 @@ import {
 
 const draftKey = (path: string) => `rr.draft.${path}`;
 
-// Print streams the PDF bytes from the asset URL into a same-origin blob iframe — a cross-origin
-// asset.localhost frame would block contentWindow.print(). One transient load on explicit print only.
+// Print loads PDF bytes from the revocable stream URL into a same-origin blob iframe. One transient
+// load on explicit print only.
 async function printPdf(assetUrl: string) {
   let objUrl: string;
   try {
@@ -200,7 +200,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     async (path: string) => {
       setError(null);
       if (isUnsupportedBinary(path)) {
-        setError(`ReadRight can't open ${path.split(".").pop()?.toUpperCase()} files yet. Supported: Markdown, text, PDF, HTML, Word (.docx).`);
+        setError(`ViewRight can't open ${path.split(".").pop()?.toUpperCase()} files yet. Supported: Markdown, text, PDF, HTML, Word (.docx).`);
         return;
       }
       try {
@@ -231,8 +231,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         setError("Live Preview v1 only opens loopback http(s) URLs: localhost, 127.0.0.1, or [::1].");
         return;
       }
-      if (isReadRightAppOrigin(url)) {
-        setError("ReadRight cannot frame its own app origin. Use the localhost port for the app you want to preview.");
+      if (isViewRightAppOrigin(url)) {
+        setError("ViewRight cannot frame its own app origin. Use the localhost port for the app you want to preview.");
         return;
       }
       const path = webTabPath(url);
@@ -405,7 +405,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   // DOCX Save As: grab the live bytes from the editor, write them to a chosen path, then REPLACE the
   // active tab with the saved copy (mirrors text Save As — Word-style "you're now editing the new
-  // file", not two tabs). The save dialog grants the target so the asset protocol can stream it.
+  // file", not two tabs). Re-reading the saved file mints a fresh revocable stream token.
   const onDocxSaveAs = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
       const ab = await docxSaver.current?.();

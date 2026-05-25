@@ -31,7 +31,7 @@ const DEFAULTS: Settings = {
   diagnostics: true,
 };
 
-const STORE_KEY = "rr.settings.v1";
+const STORE_KEY = "vr.settings.v1";
 
 function load(): Settings {
   try {

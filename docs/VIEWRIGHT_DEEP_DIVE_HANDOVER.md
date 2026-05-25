@@ -1,12 +1,12 @@
-# ReadRight Deep-Dive Handover
+# ViewRight Deep-Dive Handover
 
-Use this in a fresh chat. The goal is to perform a ReadRight audit like the MailRight example: validate claims against code, find bugs, identify release blockers, and produce a multi-level action plan.
+Use this in a fresh chat. The goal is to perform a ViewRight audit like the MailRight example: validate claims against code, find bugs, identify release blockers, and produce a multi-level action plan.
 
 ## Context
 
-Repo: `D:\Claude\readright`
+Repo: `D:\Claude\viewright`
 
-Current checkpoint: `79a75ac Checkpoint ReadRight app, site, and DOCX vendor`
+Current checkpoint: `79a75ac Checkpoint ViewRight app, site, and DOCX vendor`
 
 Read first:
 
@@ -14,7 +14,7 @@ Read first:
 - `CLAUDE.md`
 - `docs/HANDOVER.md`
 - `docs/FIND_REPLACE_PLAN.md`
-- `docs/readright-v1-finished.md`
+- `docs/viewright-v1-finished.md`
 - `docs/pdf-viewer-spec.md`
 - `docs/DOCX_FORK_IMPLEMENTATION.md`
 - `docs/DOCX_UI_REBUILD_PLAN.md`
@@ -74,7 +74,7 @@ Questions:
 
 - Can renderer-controlled input read/write/watch arbitrary files?
 - Are all file opens/saves/drag-drops/recents/session restores brokered?
-- Is the asset protocol scoped fail-closed?
+- Are revocable binary stream tokens unguessable, scoped fail-closed, and revoked on tab close?
 - Are external links restricted to safe schemes?
 - Are HTML/SVG/Mermaid/KaTeX/Markdown outputs sanitized or isolated properly?
 - Can local HTML load arbitrary file/image paths?
@@ -85,7 +85,7 @@ Questions:
 
 ### 2. Feature Completeness
 
-Compare ReadRight to best-in-class tools:
+Compare ViewRight to best-in-class tools:
 
 - Markdown: Typora, MarkText, Obsidian preview, VS Code preview/extensions.
 - TXT: Windows Notepad, Notepad++, Sublime/TextMate-style editors.
@@ -96,7 +96,7 @@ Compare ReadRight to best-in-class tools:
 For each format, produce:
 
 - Must-have features.
-- Current ReadRight support.
+- Current ViewRight support.
 - Quality level: ours better / theirs better / missing.
 - Release blockers.
 - V1.1/V2 candidates.
@@ -134,7 +134,7 @@ Inspect:
 - path broker invariants
 - SQLite persistence
 - watcher/self-save guard
-- asset protocol and binary streaming
+- revocable binary streaming
 - installer hooks and associations
 
 Questions:

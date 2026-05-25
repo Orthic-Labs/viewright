@@ -29,7 +29,7 @@ export function normalizeLivePreviewUrl(input: string): string | null {
   return url.toString();
 }
 
-export function isReadRightAppOrigin(url: string, appOrigin = typeof window !== "undefined" ? window.location.origin : ""): boolean {
+export function isViewRightAppOrigin(url: string, appOrigin = typeof window !== "undefined" ? window.location.origin : ""): boolean {
   if (!appOrigin) return false;
   try {
     return new URL(url).origin === new URL(appOrigin).origin;

@@ -40,7 +40,7 @@ export function Toolbar({ doc, title, view, onChangeView }: Props) {
     <header data-tauri-drag-region className="no-print relative flex h-9 items-center justify-end border-b border-line">
       {/* Centered document name (Word/macOS style). pointer-events-none keeps the whole bar draggable. */}
       <span className="pointer-events-none absolute left-1/2 max-w-[55%] -translate-x-1/2 truncate font-mono text-xs text-muted">
-        {doc ? title : "ReadRight"}
+        {doc ? title : "ViewRight"}
       </span>
 
       <div className="relative z-10 flex h-full items-stretch">

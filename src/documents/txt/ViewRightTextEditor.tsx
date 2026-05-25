@@ -57,7 +57,7 @@ interface Props {
   findBar?: ReactNode;
 }
 
-export function RrTextEditor({ text, onChange, onSave, registerSearchProvider, findBar }: Props) {
+export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProvider, findBar }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const lastMd = useRef<string>(" "); // sentinel so first load always renders
   const debounce = useRef<number | null>(null);
@@ -384,7 +384,7 @@ export function RrTextEditor({ text, onChange, onSave, registerSearchProvider, f
           onPaste={onPaste}
           onBlur={flush}
           onClick={onClick}
-          className="rr-wysiwyg reading mx-auto block h-full w-full max-w-5xl overflow-auto px-12 py-8 outline-none"
+          className="vr-wysiwyg reading mx-auto block h-full w-full max-w-5xl overflow-auto px-12 py-8 outline-none"
           style={{ fontFamily: "var(--doc-font)" }}
         />
       </div>

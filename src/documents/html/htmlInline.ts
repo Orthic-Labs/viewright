@@ -96,14 +96,14 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPa
     let css = decodeBase64Utf8(asset.base64);
     css = await inlineCssUrls(css, dirOf(href), docPath, budget, rootPath);
     const style = doc.createElement("style");
-    style.setAttribute("data-rr-inlined", "");
+    style.setAttribute("data-vr-inlined", "");
     style.textContent = css;
     link.replaceWith(style);
   }
 
   // Resolve url()s inside the page's own inline <style> blocks too (skip the ones we just created).
   for (const st of Array.from(doc.querySelectorAll("style"))) {
-    if (st.hasAttribute("data-rr-inlined") || !st.textContent) continue;
+    if (st.hasAttribute("data-vr-inlined") || !st.textContent) continue;
     st.textContent = await inlineCssUrls(st.textContent, "", docPath, budget, rootPath);
   }
 

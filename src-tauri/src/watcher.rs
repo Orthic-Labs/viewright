@@ -12,7 +12,7 @@ const DEBOUNCE: Duration = Duration::from_millis(100);
 /// Holds the single active file watcher so it isn't dropped (which would stop watching).
 /// Replacing it drops the previous watcher, which disconnects its debounce thread cleanly.
 ///
-/// MODEL (active-file-only, by design): ReadRight watches exactly one file at a time — the one
+/// MODEL (active-file-only, by design): ViewRight watches exactly one file at a time — the one
 /// activated most recently. Switching tabs re-arms the watcher on the new file and stops watching
 /// the previous one, so a background tab whose file changes on disk won't prompt until you return
 /// to it. This keeps the watcher cost flat regardless of how many tabs are open. Multi-file
@@ -22,7 +22,7 @@ pub struct WatcherState(pub Mutex<Option<RecommendedWatcher>>);
 
 /// Watch one file; on external modification, emit `file-changed` with the path to the webview.
 /// Events are debounced 100ms (trailing) so a multi-write save fires exactly one reload.
-/// Re-arms on each call (ReadRight watches the file currently open).
+/// Re-arms on each call (ViewRight watches the file currently open).
 pub fn watch(app: &AppHandle, state: &WatcherState, path: &str) -> Result<(), String> {
     let (tx, rx) = mpsc::channel::<()>();
 

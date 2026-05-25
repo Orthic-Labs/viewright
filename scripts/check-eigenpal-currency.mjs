@@ -13,7 +13,7 @@
 //   node scripts/check-eigenpal-currency.mjs --json     machine JSON, always exit 0
 //   node scripts/check-eigenpal-currency.mjs --check     exit 1 if behind (for gating jobs)
 //
-// Only `core` and `react` are tracked: those are the packages ReadRight actually imports.
+// Only `core` and `react` are tracked: those are the packages ViewRight actually imports.
 // `core` is the compat-critical one (OOXML parser/serializer/layout/ProseMirror schema);
 // `react` is the adapter whose public props our toolbar/find/outline architecture depends on.
 // `agents`/`i18n` move in lockstep but are noise for us, so we don't gate on them.

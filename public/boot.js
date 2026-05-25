@@ -3,7 +3,7 @@
 // `script-src 'self'` CSP without needing 'unsafe-inline' or a per-build hash.
 try {
   var ink = localStorage.getItem("rr.lastInk");
-  if (ink) document.documentElement.style.setProperty("--rr-boot-bg", ink);
+  if (ink) document.documentElement.style.setProperty("--vr-boot-bg", ink);
 } catch (e) {
   /* ignore */
 }

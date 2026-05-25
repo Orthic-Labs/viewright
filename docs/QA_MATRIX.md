@@ -1,7 +1,7 @@
-# ReadRight Dogfood QA Matrix
+# ViewRight Dogfood QA Matrix
 
 Real-file dogfood evidence for each release candidate. Passing `tsc`/`vitest`/`cargo`/`vite build`
-does **not** prove ReadRight survives real documents — this matrix does. Copy the RC template for
+does **not** prove ViewRight survives real documents — this matrix does. Copy the RC template for
 each candidate, run every row against an actual file, and record pass/fail + a note (and a
 screenshot or log path for anything that fails or looks wrong).
 
@@ -22,7 +22,7 @@ Keep these somewhere outside the repo (they are not committed):
 - **Markdown:** a README with images + anchors + tables + fenced code, Mermaid diagram, KaTeX math, YAML frontmatter, deliberately malformed Markdown, a very large doc.
 - **HTML:** static doc with inline CSS, relative images, a page with forms/scripts, malformed HTML.
 - **PDF:** large multi-hundred-page, mixed page orientation, password-protected, scanned/no text layer, outline/bookmarked, image-heavy, with forms/annotations.
-- **DOCX:** tables, embedded images, headers/footers, footnotes, comments, tracked changes, multiple fonts, manual page breaks, a TOC; round-trip each by reopening in Word/LibreOffice after a ReadRight save.
+- **DOCX:** tables, embedded images, headers/footers, footnotes, comments, tracked changes, multiple fonts, manual page breaks, a TOC; round-trip each by reopening in Word/LibreOffice after a ViewRight save.
 
 ---
 
@@ -81,7 +81,7 @@ Verified interactively with Adrian in the running desktop app. Fixtures in `dogf
 |---|:--:|---|
 | Rich TXT HTML injection (inject.txt) | ✅ | script/img-onerror/style/iframe stripped; link + bold render; no alert, no layout break |
 | Rich TXT save flush (type → immediate Ctrl+S / close) | ✅ | last keystrokes preserved |
-| Rich TXT caret visibility | ✅ | fixed (was invisible) — copper caret on `.rr-wysiwyg` |
+| Rich TXT caret visibility | ✅ | fixed (was invisible) — copper caret on `.vr-wysiwyg` |
 | Markdown toolbar link/image | ✅ | inserts `[text](url)` with `url` pre-selected (was `)(url)`) |
 | Ctrl+Z undo / redo (MD source) | ✅ | fixed — typing AND toolbar edits undo/redo (textarea made uncontrolled) |
 | "Open…" removed from all File menus | ✅ | opening via sidebar / Ctrl+O only |

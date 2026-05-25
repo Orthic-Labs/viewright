@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isReadRightAppOrigin, normalizeLivePreviewUrl, webDisplayTitle, webTabPath } from "./webUrl";
+import { isViewRightAppOrigin, normalizeLivePreviewUrl, webDisplayTitle, webTabPath } from "./webUrl";
 
 describe("normalizeLivePreviewUrl", () => {
   it("normalizes loopback URLs", () => {
@@ -23,7 +23,7 @@ describe("normalizeLivePreviewUrl", () => {
   it("identifies the app dev origin separately from loopback validation", () => {
     const url = normalizeLivePreviewUrl("localhost:1422");
     expect(url).toBe("http://localhost:1422/");
-    expect(isReadRightAppOrigin(url!, "http://localhost:1422")).toBe(true);
+    expect(isViewRightAppOrigin(url!, "http://localhost:1422")).toBe(true);
   });
 });
 

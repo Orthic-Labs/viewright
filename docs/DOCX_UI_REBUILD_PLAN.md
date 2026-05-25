@@ -1,7 +1,7 @@
 # DOCX Editor — UI Rebuild Plan ("build our own chrome on the engine")
 
 Status: PROPOSED — for Codex validation before implementation.
-Date: 2026-05-23 · Repo: `github.com/adrdsouza/readright` · Fork: `vendor/docx-editor` (`@eigenpal/*`, Apache-2.0)
+Date: 2026-05-23 · Repo: `github.com/adrdsouza/viewright` · Fork: `vendor/docx-editor` (`@eigenpal/*`, Apache-2.0)
 
 > Every architectural claim below cites `file:line` in the vendored fork so it can be independently verified. If a claim is wrong, the plan is wrong — check them.
 
@@ -47,11 +47,11 @@ toggleBold(view.state, view.dispatch, view);
 ## 3. Architecture (three layers)
 
 ```
-┌── OUR CODE (readright, themed with --rr theme tokens natively) ───────────┐
-│  RrDocxToolbar      — bold/italic/u, font, size, color, align, lists,      │
+┌── OUR CODE (ViewRight, themed with ViewRight tokens natively) ────────────┐
+│  ViewRightDocxToolbar — bold/italic/u, font, size, color, align, lists,    │
 │                       headings, insert(table/image/link), undo/redo,       │
 │                       zoom, save, print  → drives the canvas via the ref   │
-│  (later) RrDialogs  — our insert-table / link / image dialogs              │
+│  (later) ViewRightDialogs — our insert-table / link / image dialogs        │
 └───────────────────────────────────────────────────────────────────────────┘
             │ getEditorRef().getView()  +  core commands
 ┌── EIGENPAL CANVAS (unchanged engine, toolbar OFF) ────────────────────────┐
@@ -65,13 +65,13 @@ toggleBold(view.state, view.dispatch, view);
 └───────────────────────────────────────────────────────────────────────────┘
 ```
 
-Our chrome only ever emits readright theme tokens. The Word/Office content palette stays in the engine where it belongs. **The class of bug we keep hitting cannot occur in code we write.**
+Our chrome only ever emits ViewRight theme tokens. The Word/Office content palette stays in the engine where it belongs. **The class of bug we keep hitting cannot occur in code we write.**
 
 ---
 
 ## 4. Toolbar command map (action → exact call)
 
-Our `RrDocxToolbar` takes `editorRef: RefObject<DocxEditorRef>` and renders themed controls. Each control resolves the view once and runs a core command or a ref method:
+Our `ViewRightDocxToolbar` takes `editorRef: RefObject<DocxEditorRef>` and renders themed controls. Each control resolves the view once and runs a core command or a ref method:
 
 | Control | Call |
 |---|---|
@@ -112,8 +112,8 @@ Our `RrDocxToolbar` takes `editorRef: RefObject<DocxEditorRef>` and renders them
 
 ## 7. Build steps (Phase 1)
 
-1. `RrDocxToolbar.tsx` (readright) — themed toolbar component; props `{ editorRef }`; controls per §4. Pure readright theme tokens.
-2. `DocxPane.tsx` — render `<RrDocxToolbar editorRef={ref}/>` above `<DocxEditor showToolbar={false} ref={ref} …/>`.
+1. `ViewRightDocxToolbar.tsx` (ViewRight) — themed toolbar component; props `{ editorRef }`; controls per §4. Pure ViewRight theme tokens.
+2. `DocxPane.tsx` — render `<ViewRightDocxToolbar editorRef={ref}/>` above `<DocxEditor showToolbar={false} ref={ref} …/>`.
 3. Wire active-state via `onSelectionChange`; debounce re-render.
 4. Keep `eptheme.ts` var injection for the remaining on-demand eigenpal chrome.
 5. Verify checklist (§9). Rebuild installer.
@@ -145,7 +145,7 @@ Our `RrDocxToolbar` takes `editorRef: RefObject<DocxEditorRef>` and renders them
 
 ## 10. Verification (before "done")
 
-- `RrDocxToolbar` drives bold/italic/font/size/color/align/lists/heading/undo/redo/zoom/save/print on a real `.docx` (manual + a vitest that asserts a command reaches the view via a mocked ref).
-- No readright-authored chrome contains a hardcoded hex/gray (lint/test).
+- `ViewRightDocxToolbar` drives bold/italic/font/size/color/align/lists/heading/undo/redo/zoom/save/print on a real `.docx` (manual + a vitest that asserts a command reaches the view via a mocked ref).
+- No viewright-authored chrome contains a hardcoded hex/gray (lint/test).
 - Remaining eigenpal on-demand chrome passes `eptheme.test.ts` var coverage.
 - App build (`tsc && vite build`) + `tauri build` green; open installer, theme-switch, confirm toolbar follows theme and the page renders a real docx.

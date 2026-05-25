@@ -72,7 +72,7 @@ export function App() {
   const view = active ? views[active.path] ?? "preview" : "preview";
   const { searchProvider, setSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind } = useSearchController(activePath, active, view);
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows type).
-  const titleBarTitle = active ? (active.format === "web" || isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ReadRight";
+  const titleBarTitle = active ? (active.format === "web" || isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ViewRight";
   const activeText = active ? edits[active.path] ?? active.content : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
   const activeDirty = active ? isDirty(active) : false;
@@ -161,7 +161,7 @@ export function App() {
             ) : (
               activeTextLike && active && active.encoding && active.encoding !== "UTF-8" && (
                 <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-mono text-xs text-muted">
-                  Detected <span className="text-copper-hi">{active.encoding}</span> encoding. ReadRight preserves it when you save (it switches to UTF-8 only if you add characters that encoding can’t represent).
+                  Detected <span className="text-copper-hi">{active.encoding}</span> encoding. ViewRight preserves it when you save (it switches to UTF-8 only if you add characters that encoding can’t represent).
                 </div>
               )
             )}

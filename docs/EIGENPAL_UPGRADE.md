@@ -1,9 +1,9 @@
 # EigenPal vendoring — currency tracking & upgrade procedure
 
-ReadRight's DOCX editor is `@eigenpal/docx-editor-*`, **vendored** at a pinned version under
+ViewRight's DOCX editor is `@eigenpal/docx-editor-*`, **vendored** at a pinned version under
 `vendor/docx-editor/packages/{core,react,i18n,agents}` and wired in via `pnpm.overrides`
 (`file:./vendor/...`) in [`package.json`](../package.json). We made **zero edits** to the vendor —
-the entire DOCX feature (toolbar, find, outline, open/save) is driven from ReadRight code through
+the entire DOCX feature (toolbar, find, outline, open/save) is driven from ViewRight code through
 the adapter's public props. This doc is the answer to "how do we not fall behind, and how do we
 upgrade safely."
 
@@ -76,11 +76,11 @@ fails loud on the only two ways a bump silently breaks us:
    removal wouldn't trip the type checker — the test asserts they survive a bump.
 2. **Un-deduped ProseMirror.** `docxFind.ts` attaches a plugin to the vendor editor's live view and
    relies on **one shared** `prosemirror-view/-state/-model` instance. If a bump pins a version
-   outside ReadRight's range, pnpm installs a second copy and find decorations silently no-op. The
+   outside ViewRight's range, pnpm installs a second copy and find decorations silently no-op. The
    test asserts a single resolved version of each in `pnpm-lock.yaml`.
 
 [`docx-adapter-boundary.test.ts`](../src/documents/docx/docx-adapter-boundary.test.ts) additionally
-asserts the vendor's default toolbar stays out of the active adapter and ReadRight's toolbar/open
+asserts the vendor's default toolbar stays out of the active adapter and ViewRight's toolbar/open
 flow stays ours.
 
 ## The standing decision
@@ -88,6 +88,6 @@ flow stays ours.
 Keep the **vendored** model (reproducible/offline dev builds, license-pinned) **plus** the detection
 + re-vendor mechanism above — rather than switching to a registry `^1.x` dependency. The registry
 path would make fixes land on `pnpm update` but forfeits offline-reproducible builds, which is the
-reason ReadRight vendors in the first place. With detection automated and adoption one command +
+reason ViewRight vendors in the first place. With detection automated and adoption one command +
 guard-tested, the vendored model now has the upgrade adoptability the registry path was wanted for,
 without the trade-off.

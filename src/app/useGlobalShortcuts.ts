@@ -60,7 +60,7 @@ export function useGlobalShortcuts({
       if (k === "f" || k === "g") {
         // Always swallow Ctrl+F AND Ctrl+G so WebView2's native find-on-page never opens (Ctrl+G is
         // the engine's "find next" and would otherwise leak the native bar inside an iframe preview).
-        // Route both to ReadRight's own find; open even if the provider is still racing into place.
+        // Route both to ViewRight's own find; open even if the provider is still racing into place.
         e.preventDefault();
         if (canOpenFind ?? !!searchProvider) openFind(false);
         return;

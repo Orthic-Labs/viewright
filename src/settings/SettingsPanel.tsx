@@ -179,7 +179,7 @@ function PrivacySection() {
     <>
       <Section title="Diagnostic log">
         <p className="mb-3 max-w-prose text-sm text-muted">
-          ReadRight keeps a small local log of loads and errors to help diagnose a crash or stuck launch. It is stored only on
+          ViewRight keeps a small local log of loads and errors to help diagnose a crash or stuck launch. It is stored only on
           this device and is never sent anywhere. You can turn it off, or clear what’s stored now.
         </p>
         <Segmented

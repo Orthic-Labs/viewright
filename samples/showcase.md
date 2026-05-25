@@ -1,12 +1,12 @@
 ---
-title: ReadRight Detector Showcase
+title: ViewRight Detector Showcase
 author: Adrian
 status: draft
 ---
 
-# ReadRight Detector Showcase
+# ViewRight Detector Showcase
 
-This file exercises all six semantic detectors. Open it in ReadRight and toggle
+This file exercises all six semantic detectors. Open it in ViewRight and toggle
 dev mode to see which detector fired and at what confidence.
 
 > [!NOTE] This is a callout
@@ -36,7 +36,7 @@ dev mode to see which detector fired and at what confidence.
 Yes — fonts and the PDF worker are bundled. No CDN calls.
 
 ### Q: Can I force a component?
-Yes. Drop `<!-- readright: stepper -->` before a block to force it.
+Yes. Drop `<!-- viewright: stepper -->` before a block to force it.
 
 ## Benchmark table
 

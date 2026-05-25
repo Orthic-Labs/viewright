@@ -1,23 +1,30 @@
-# ReadRight State
+# ViewRight State
 
 Last updated: 2026-05-24
 Current commit: `b006725` (HTML local-site preview: Interactive/Code/Safe modes + Live URL; root-boundary
 containment; theme-following preview scrollbar). Prior: `9344035` (EigenPal currency tracking).
 
-Working tree note: audit/doc cleanup and the image editor integration are currently uncommitted.
+Working tree note: audit/doc cleanup and the Fabric image editor integration are currently uncommitted.
 
 ## Image editor integration — implemented 2026-05-24 (uncommitted)
 
-Common image files (`png/jpg/jpeg/webp/gif/bmp/svg/ico/avif`) now open as `image` documents. The
-viewer/editor uses themed `react-filerobot-image-editor` with crop/aspect presets, rotate/flip,
-finetune, filters, annotate, and resize. App-level Save/Save As own persistence: original
-`png/jpg/jpeg/webp` files can be overwritten, while non-output-safe formats route Save through Save As
-to `png/jpg/webp`. The action bar includes Paint/system-editor handoff.
+Common image files (`png/jpg/jpeg/webp/gif/bmp/svg/ico/avif`) now open as `image` documents. Images
+open in a lightweight viewer by default, with toolbar feedback for zoom %, fit/100%, zoom in/out,
+rotate, flip, crop, adjustments, text, export sizing, and reset; mouse wheel zooms around the pointer,
+drag pans when zoomed, double-click toggles fit/actual size, and keyboard `+`/`-`/`0`/`f` cover the
+common view actions. Crop is a focused inline `react-image-crop` tool with Apply/Cancel/Clear draft
+semantics. Text layers use Fabric.js objects inside the same viewer shell (move/scale/rotate/edit),
+without a separate shell-level Edit view. The native export path writes crop/rotate/flip,
+brightness/contrast/saturation/hue/grayscale/sepia/blur, Fabric-backed text layers, and optional
+downsize through browser canvas. App-level Save/Save As own persistence: original `png/jpg/jpeg/webp`
+files can be overwritten, while non-output-safe formats route Save through Save As to `png/jpg/webp`.
+The action bar includes Paint/system-editor handoff.
 
-Self-verified: `tsc --noEmit` clean · `vitest` 79 tests clean · `vite build` clean with expected
-chunk-size/browser-compat warnings · `cargo test` 28/28 · `cargo check` clean with one pre-existing
-dead-code warning. Runtime dogfood still owed: open real `png/jpg/webp/gif/svg`, crop/flip/adjust,
-Save/Save As, reopen output, close dirty prompt, and Paint handoff.
+Self-verified for the Fabric replacement: `tsc --noEmit` clean · focused image/capability vitest
+13/13 · full `pnpm test` 87/87 · `pnpm build` clean with expected Vite warnings · Tauri debug build
+clean with one pre-existing Rust dead-code warning. Runtime dogfood still owed: open real
+`png/jpg/webp/gif/svg`, crop/flip/adjust/text, Save/Save As, reopen output, close dirty prompt, and
+Paint handoff.
 
 ## Audit Remediation 2 — `full_audit_report.md` (2026-05-24, self-verified; runtime dogfood deferred)
 
@@ -30,10 +37,12 @@ vite build clean · cargo 27/27 incl. new tests). **Done (code):**
 - **`open_external` trim (§1.4):** validates AND opens the same `trim_start()`'d string (no divergence
   between the checked scheme and what's handed to the OS opener).
 - **Broker grant revocation on close (P1):** new `revoke_path` command + `revokePath` bridge; `doClose`
-  revokes a closed file's broker authorization (tabs are unique by path). Removes from `allowed` only —
-  NOT the Tauri asset scope (its fs scope `forbid` wins permanently and would break reopening). Residual:
-  a closed PDF/DOCX stays streamable by asset URL until exit, and HTML in-session sub-page grants aren't
-  individually revoked. Documented in `path_broker.rs::revoke_path`. Test: `revoke_removes_authorization`.
+  revokes a closed file's broker authorization (tabs are unique by path). Follow-up hardening replaced
+  Tauri asset-scope streaming with revocable OS-random `viewright-stream` tokens, so closing a
+  PDF/DOCX/image tab also kills old binary viewer URLs. Recent-file tokens are OS-random too. HTML
+  in-session sub-page grants still are not individually revoked.
+  Documented in `path_broker.rs::revoke_path`. Tests: `revoke_removes_authorization`,
+  `stream_token_is_revoked_with_path_and_not_revived_by_reopen`.
 - **Activation-time fingerprint (P1):** `read` now returns `(mtime_ms, size)`; new `file_fingerprint`
   command. `useDocuments` keeps a per-path fingerprint map (set on open/reload/save) and, on `activate`,
   compares the live fingerprint — a background-tab file changed while unwatched now runs the normal
@@ -115,7 +124,7 @@ One Find/Replace surface across every format (Codex spec). All gated (tsc + 51 v
 - **DOCX find/replace = NO vendor edits.** `docxFind.ts` builds a controller over the editor's live
   `EditorView` (via the `onEditorViewReady` prop), scans textblocks (incl. table cells) with an
   offset→PM-position map (matches span split/marked runs, never cross paragraphs), highlights via a
-  ReadRight-owned decoration plugin appended to the view. Crucial enabler: the vendor dist
+  ViewRight-owned decoration plugin appended to the view. Crucial enabler: the vendor dist
   EXTERNALIZES prosemirror, and the vendor is `unbuildable here` (no tsup/bun/node_modules), so I
   added `prosemirror-state/view/model` as direct deps at the vendor's versions → pnpm dedupes to the
   SAME single instances (verified by realpath) → the plugin/decorations interoperate. `DocxPane` sets
@@ -125,7 +134,7 @@ One Find/Replace surface across every format (Codex spec). All gated (tsc + 51 v
   boundaries, case, whole-word).
 
 ### Deferred runtime dogfood for Find v2 (spec acceptance — do with the app running)
-- Ctrl+F / Ctrl+H open the ReadRight FindBar (NOT the EigenPal dialog) on DOCX.
+- Ctrl+F / Ctrl+H open the ViewRight FindBar (NOT the EigenPal dialog) on DOCX.
 - DOCX: count/next/prev, match-case, whole-word, **highlights visible on the paged surface**, active
   match visually distinct, replace current, replace all, **save→reopen yields a valid DOCX**; test
   repeated words, mixed case, formatted runs, and **table text**.
@@ -173,7 +182,7 @@ save/dirty, drag-drop, single-instance, session restore). Working backup at `src
 **#10 DOCX — INVESTIGATED, no code change (correct outcome):** the vendored Eigenpal editor already
 provides full find/replace (match-case/whole-word/replace) via its own Ctrl+F (`useFindReplace` +
 `useFindReplaceBridge`; `disableFindReplaceShortcuts` defaults off; DocxPane doesn't disable it).
-ReadRight's window-level Ctrl+F preventDefault blocks only WebView2 native find, not the editor's own
+ViewRight's window-level Ctrl+F preventDefault blocks only WebView2 native find, not the editor's own
 keymap. So DOCX find isn't missing; the audit's #10 was a unification-onto-shared-FindBar nicety, and
 bridging would DOWNGRADE a richer working UI. Defer to the broader DOCX toolbar/outline re-look (runtime).
 
@@ -254,7 +263,7 @@ verbatim from MailRight (.tb-btn/.tb-close CSS in index.css + SVG glyphs in Tool
 wrappers so the close hover fills the whole button). Commits `74a57a5`→`b8d9aba`.
 
 Editor link wiring (for the next agent): the shared dialog is `src/documents/txt/LinkDialog.tsx`;
-rich TXT uses it in `RrTextEditor.tsx` (inserts an <a>, edit/unlink via selection), MD source uses it
+rich TXT uses it in `ViewRightTextEditor.tsx` (inserts an <a>, edit/unlink via selection), MD source uses it
 in `TxtEditor.tsx` (inserts `[text](url)` via execCommand so undo works — the textarea is uncontrolled
 for native undo/redo). External opening goes through `openExternal`/`toOpenableUrl` in `state/bridge.ts`.
 
@@ -333,10 +342,10 @@ Implemented at a high level:
   - TXT: rich editable reader/editor.
   - HTML: Interactive/Code/Safe modes for local files, plus separate loopback/URL live preview.
   - PDF: pdf.js viewer with virtualization, text layer, zoom/page nav/password support, shared find.
-  - DOCX: Eigenpal-based client-side editor, vendored permissive packages, ReadRight toolbar/chrome,
+  - DOCX: Eigenpal-based client-side editor, vendored permissive packages, ViewRight toolbar/chrome,
     shared find/replace bridge.
-  - Images: themed Filerobot editor for common image files, Save/Save As to png/jpg/webp, Paint handoff.
-- Path-security broker and asset protocol are implemented for file access.
+  - Images: native viewer/editor shell with inline crop, Fabric text, adjustments, Save/Save As to png/jpg/webp, Paint handoff.
+- Path-security broker and revocable binary stream protocol are implemented for file access.
 - Site exists in `site/` with multi-page static pages and Cloudflare Pages handoff README.
 
 ## Known Product Gaps
@@ -372,9 +381,9 @@ Implemented at a high level:
 
 ## Next Recommended Deep Dive
 
-Run a structured audit like the MailRight example, but for ReadRight:
+Run a structured audit like the MailRight example, but for ViewRight:
 
-- Security: Tauri command surface, path broker, asset protocol scope, CSP, DOMPurify/SVG/Mermaid/HTML rendering, file writes, drag-drop, dialog grants, persistence, localStorage/session data.
+- Security: Tauri command surface, path broker, revocable stream protocol, CSP, DOMPurify/SVG/Mermaid/HTML rendering, file writes, drag-drop, dialog grants, persistence, localStorage/session data.
 - Feature: per-format completeness versus best-in-class tools for MD/TXT/HTML/PDF/DOCX.
 - Frontend architecture: App state, component boundaries, provider lifecycles, bundle/chunking, CSS/theme system, accessibility, keyboard behavior.
 - Backend architecture: Rust command boundaries, broker invariants, persistence, watcher, error handling, binary streaming, installer/file associations.

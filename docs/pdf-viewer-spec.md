@@ -1,5 +1,5 @@
 ---
-title: ReadRight PDF Viewer — Match-SumatraPDF Spec
+title: ViewRight PDF Viewer — Match-SumatraPDF Spec
 status: in progress
 date: 2026-05-22
 engine: pdf.js (Apache-2.0)

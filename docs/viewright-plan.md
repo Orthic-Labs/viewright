@@ -1,19 +1,19 @@
-# ReadRight — Plan (V1 Wedge)
+# ViewRight — Plan (V1 Wedge)
 
 A desktop document reader whose reason to exist is **markdown rendered like a premium document, not a wiki page** — backed by a **pinned daily-files sidebar** so the things you read every day are one click away and reopen exactly where you left them. TXT gets real typography; PDF gets fast page rendering (selectable/searchable text layer is V1.1). Everything else is deferred until the core reader loop is something used daily and trusted.
 
 **Building stance:** personal tool first, public release downstream. Every V1 decision optimizes for "I open this every day and trust it" over feature parity with Notepad / Reader / Word.
 
-**Build location:** standalone Tauri 2 app at `D:\Claude\readright\`, matching HeardRight's shape (Tauri 2 + React 18 + TS + Vite 5). There is **no `right-suite` / `right-ui` / `rightkit` monorepo** — that was an assumption in the prior draft and does not exist. Shared packages get **extracted later**, only from components that survive daily use. Day-one dependency on a non-existent workspace is removed.
+**Build location:** standalone Tauri 2 app at `D:\Claude\viewright\`, matching HeardRight's shape (Tauri 2 + React 18 + TS + Vite 5). There is **no `right-suite` / `right-ui` / `rightkit` monorepo** — that was an assumption in the prior draft and does not exist. Shared packages get **extracted later**, only from components that survive daily use. Day-one dependency on a non-existent workspace is removed.
 
-**Name caution:** "Read Right" overlaps an active US literacy-education brand ([readright.com](https://www.readright.com/)). Different software category, but similarity + related goods can create USPTO refusal risk — run clearance before any logo/domain/public release. The whole "*Right*" family (HeardRight / MailRight / ReadRight) compounds the collision surface, so clear the family, not just one domain. ~30 min due diligence before public work; not blocking for the personal build.
+**Name caution:** View Right is the working public brand after the domain check. Run final trademark clearance before any logo/domain/public release, including the broader "*Right*" family (HeardRight / MailRight / ViewRight) so the family is cleared together. Not blocking for the personal build.
 
 ---
 
 ## The Wedge (what V1 actually is)
 
 ```
-ReadRight V1 =
+ViewRight V1 =
   markdown rendered beautifully
   + semantic detectors
   + pinned daily files
@@ -35,7 +35,7 @@ Confidence is an engine signal, never a default UI element. A premium reader doe
 ```
 high confidence  -> render semantic component
 low confidence   -> render normal markdown (silent fallback)
-explicit hint    -> force component  (<!-- readright: stepper -->)
+explicit hint    -> force component  (<!-- viewright: stepper -->)
 dev mode         -> show detector / debug metadata
 ```
 
@@ -57,7 +57,7 @@ Precision over recall: a missed component is invisible; a wrong component is a t
 | File watch | `notify` crate, 100ms debounce |
 | Storage | SQLite via `rusqlite` (bundled — no SQLCipher/Perl dep) — pinned, recents, view state only |
 | Settings | `tauri-plugin-store` (JSON) |
-| Fonts | bundled woff2 (Inter, Source Serif Pro, JetBrains Mono), local asset protocol, no CDN |
+| Fonts | bundled woff2 (Inter, Source Serif Pro, JetBrains Mono), no CDN |
 | Packaging | NSIS installer (Windows primary) |
 | Updates | Tauri updater → R2 manifest (wire at public-release phase) |
 
@@ -68,7 +68,7 @@ Fonts total ~600KB. Verify zero external font requests in DevTools Network on fi
 ## Build Architecture
 
 ```
-D:\Claude\readright\
+D:\Claude\viewright\
   src\
     app\                 # shell, sidebar, tabs, toolbar
     documents\
@@ -108,7 +108,7 @@ Six deterministic detectors, each a pure function over the remark AST that emits
 
 1. **frontmatter** → document header card
 2. **callout** → GFM `> [!TIP|WARNING|NOTE|IMPORTANT|CAUTION]`
-3. **stepper** → numbered list under a process-keyword heading, or explicit `<!-- readright: stepper -->` hint
+3. **stepper** → numbered list under a process-keyword heading, or explicit `<!-- viewright: stepper -->` hint
 4. **comparison** → paired headings + bullet lists (pros/cons cards)
 5. **faq** → sequence of `### Q:` headings → accordion
 6. **richTable** → sortable, sticky header, optional bar viz for numeric columns
@@ -123,7 +123,7 @@ Detector logic lives in TypeScript so it can later run as a browser extension or
 
 - **No SQLite on the render hot path.** Rendering is React-over-AST built from the file on disk. SQLite holds user state only: pinned, recents, view state.
 - **Detectors are pure, testable functions** returning semantic-node-or-null. No side effects, no I/O — fixture-testable in isolation.
-- **File watch** via `notify`, 100ms debounce. External edits (e.g. in VSCode) reload instantly. ReadRight is a *reader* paired with any editor.
+- **File watch** via `notify`, 100ms debounce. External edits (e.g. in VSCode) reload instantly. ViewRight is a *reader* paired with any editor.
 - **PDF** renders pages only in V1; raw text is extracted but the positioned text layer (real selection/search UX) is V1.1. No annotation, no form fill — those land in V1.1 and need a portability spike first (pdf-lib annotation fidelity across Acrobat/Preview is the riskiest deferred feature).
 - **Theme tokens** as CSS variables; root carries `data-theme`/`data-primary`, Tailwind reads vars. Inherit HeardRight's copper-on-dark default. (Local to this app in V1; extract to a shared package only if MailRight materializes.)
 - **Single instance** via `tauri-plugin-single-instance`; opening a file when running reuses the window.
@@ -174,7 +174,7 @@ That milestone proves the reader loop. Everything after is incremental.
 
 ## Week 1 Prototyping Kit
 
-**Day 1 — scaffold.** `cargo create-tauri-app` (React + TS + Vite + pnpm) into `D:\Claude\readright\`, matching HeardRight. `pnpm tauri dev` opens a window. Bundle Inter + Source Serif Pro + JetBrains Mono as woff2; verify zero external font requests in DevTools.
+**Day 1 — scaffold.** `cargo create-tauri-app` (React + TS + Vite + pnpm) into `D:\Claude\viewright\`, matching HeardRight. `pnpm tauri dev` opens a window. Bundle Inter + Source Serif Pro + JetBrains Mono as woff2; verify zero external font requests in DevTools.
 
 **Day 2 — file open + TXT.** Native open dialog (`tauri-plugin-dialog`). Read file in Rust, return to webview. TXT as `<pre>` in JetBrains Mono with proper size/line-height. Drag-and-drop.
 

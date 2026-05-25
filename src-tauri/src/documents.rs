@@ -28,6 +28,9 @@ pub struct RawDocument {
     /// Byte size at read time. Together with mtime_ms this is the cheap on-disk fingerprint used to
     /// detect background-tab changes on activation without re-reading the file.
     pub size: i64,
+    /// Opaque token for binary viewer URLs. The renderer turns this into a custom-protocol URL; it
+    /// never receives the filesystem path in that URL.
+    pub stream_token: Option<String>,
 }
 
 /// Cheap on-disk fingerprint (mtime ms + size) used to detect that a file changed while its tab was
@@ -163,8 +166,9 @@ pub fn write_bytes(path: &str, content_base64: &str) -> Result<(), String> {
     std::fs::write(path, bytes).map_err(|e| e.to_string())
 }
 
-/// Read a document off disk. Binary formats return metadata only; the webview streams bytes through
-/// the broker-scoped asset protocol. Text formats come back as UTF-8 content.
+/// Read a document off disk. PDF/DOCX return metadata only; the webview streams bytes through a
+/// revocable custom-protocol token minted by the command layer. Text formats come back as UTF-8
+/// content, and images also return a data URL for canvas-safe editing/export.
 pub fn read(path: &str) -> Result<RawDocument, String> {
     let format = format_of(path);
     let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
@@ -173,9 +177,8 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
         if format == "docx" && meta.len() > MAX_BINARY_BYTES {
             return Err("Word document is too large to open through this build".into());
         }
-        // Binary formats stream to the webview via the asset protocol (convertFileSrc + HTTP range
-        // requests) — no full read into RAM, no base64 over IPC. metadata() above confirms the file
-        // exists and is reachable; the webview fetches bytes by URL against its broker-scoped grant.
+        // Binary formats stream to the webview via viewright-stream range requests — no full read
+        // into RAM, no base64 over IPC. metadata() above confirms the file exists and is reachable.
         Ok(RawDocument {
             path: path.to_string(),
             content: String::new(),
@@ -186,6 +189,7 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             encoding: "UTF-8".to_string(),
             mtime_ms,
             size,
+            stream_token: None,
         })
     } else if format == "image" {
         if meta.len() > MAX_IMAGE_BYTES {
@@ -208,6 +212,7 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             encoding: "binary".to_string(),
             mtime_ms,
             size,
+            stream_token: None,
         })
     } else {
         if meta.len() > MAX_TEXT_BYTES {
@@ -228,6 +233,7 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             encoding,
             mtime_ms,
             size,
+            stream_token: None,
         })
     }
 }

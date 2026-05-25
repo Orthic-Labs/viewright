@@ -3,7 +3,7 @@
 Status: **Phase 1 implemented and committed** in `79a75ac`.
 
 Goal: in-**document** Find (Ctrl+F) and Replace (Ctrl+H) for document surfaces, replacing WebView2's
-built-in find-in-page where ReadRight owns the text surface.
+built-in find-in-page where ViewRight owns the text surface.
 
 ## What is done
 
@@ -12,7 +12,7 @@ built-in find-in-page where ReadRight owns the text surface.
 - `DocumentRouter.tsx` lifts an active `SearchProvider` from the current document.
 - `MarkdownView.tsx` registers a read-only provider for rendered markdown preview.
 - `TxtEditor.tsx` registers a source/text provider for md/html source textareas.
-- `RrTextEditor.tsx` registers a provider for the rich TXT editor.
+- `ViewRightTextEditor.tsx` registers a provider for the rich TXT editor.
 - `searchUtils.ts` centralizes literal matching, DOM text-node mapping, and CSS Custom Highlight helpers.
 
 ## Verification
@@ -48,7 +48,7 @@ Last verified after takeover from Antigravity:
 ## Architecture: shared bar + per-format search provider
 
 ```
-<FindBar>  (shared UI, ReadRight-themed — mirrors PdfViewer's bar)
+<FindBar>  (shared UI, ViewRight-themed — mirrors PdfViewer's bar)
    │ calls
    ▼
 SearchProvider (interface, one impl per editor)
@@ -66,7 +66,7 @@ FindBar opens on Ctrl+F (intercepted) and drives whatever provider is active.
 | Format | Surface | Search mechanism | Highlight | Replace |
 |---|---|---|---|---|
 | **pdf** | pdf.js text layer | Existing per-page text + `highlightSpan` | span wrap (existing) | n/a (read-only) |
-| **txt** | `contentEditable` (RrTextEditor) | CSS Custom Highlight API over text-node `Range`s | no DOM mutation for highlights | mutate matched range + re-serialize via turndown |
+| **txt** | `contentEditable` (ViewRightTextEditor) | CSS Custom Highlight API over text-node `Range`s | no DOM mutation for highlights | mutate matched range + re-serialize via turndown |
 | **md / html source** | `<textarea>` (TextEditor) | string match over `value` → match offsets | active match selection only | literal replacement at offsets |
 | **markdown preview** | rendered DOM | CSS Custom Highlight API over visible text nodes | all matches + active match | n/a (read-only) |
 | **docx** | Eigenpal ProseMirror | Pending: expose Eigenpal's find bridge | Pending | Pending |

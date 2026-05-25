@@ -28,7 +28,8 @@ export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onCl
   const isDocx = doc.format === "docx";
   const isImage = doc.format === "image";
   const saveable = SAVEABLE.has(doc.format);
-  const showSave = saveable || (isDocx && !!docxMenu);
+  // Images edit inside the viewer shell; show the quick save action once there are inline edits.
+  const showSave = isDocx ? !!docxMenu : isImage ? dirty : saveable;
   const showPrint = doc.format !== "web";
   const save = isDocx ? docxMenu?.save : onSave;
   const print = isDocx && docxMenu ? docxMenu.print : onPrint;
@@ -64,7 +65,7 @@ export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onCl
   );
 }
 
-/** ReadRight's own DOCX menu bar (File/Format/Insert) — drives the lifted bridge API, no Eigenpal UI.
+/** ViewRight's own DOCX menu bar (File/Format/Insert) — drives the lifted bridge API, no Eigenpal UI.
  *  No "Open…" here: opening is the app-level brokered Open (DocActionBar/sidebar/Ctrl+O). The vendor's
  *  in-editor picker is intentionally never surfaced — it swapped the editor buffer without changing
  *  the active doc.path, so a later Save would write the new content over the original file. */

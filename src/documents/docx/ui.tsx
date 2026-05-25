@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type MouseEventHandler } from "react";
 import { createPortal } from "react-dom";
 
-// Native ReadRight toolbar/menu primitives — square, copper-on-theme, JetBrains Mono.
+// Native ViewRight toolbar/menu primitives — square, copper-on-theme, JetBrains Mono.
 // Zero eigenpal UI. Every interactive element uses onMouseDown + preventDefault so clicking
 // a control never steals the document selection before the command bridge formats it.
 

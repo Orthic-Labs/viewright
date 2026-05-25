@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ReadRight — System Architecture</title>
+<title>ViewRight — System Architecture</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -99,7 +99,7 @@
 <body>
 <div class="wrap">
 
-  <div class="eyebrow">ReadRight · System Architecture · As-built 2026-05-22</div>
+  <div class="eyebrow">ViewRight · System Architecture · As-built 2026-05-22</div>
   <h1>How a file becomes a <em>document you trust</em></h1>
   <p class="sub">A local document reader. Open paths converge on the Rust backend, which
   reads (and writes) the file, owns persistence, and watches for external edits. The React webview
@@ -128,7 +128,7 @@
   <div class="layer"><div class="lbl">Backend · Rust · owns files, state, watch</div></div>
   <div class="row">
     <div class="box"><div class="own">Rust</div><div class="t">commands.rs</div><div class="s">IPC: read · write · pin<br>recent · view · watch</div></div>
-    <div class="box"><div class="own">Rust</div><div class="t">documents.rs</div><div class="s">read text (lossy UTF-8) + write<br>pdf/docx stream via asset protocol</div></div>
+    <div class="box"><div class="own">Rust</div><div class="t">documents.rs</div><div class="s">read text + write<br>pdf/docx stream via revocable tokens</div></div>
     <div class="box"><div class="own">Rust</div><div class="t">persistence.rs</div><div class="s">SQLite · rusqlite<br>pinned · recents · view state</div></div>
     <div class="box"><div class="own">Rust</div><div class="t">watcher.rs</div><div class="s">notify · 100ms debounce<br>external edit → reload</div></div>
   </div>
@@ -234,7 +234,7 @@
   <div class="foot">
     As-built: markdown + 6 semantic detectors · editable txt / md-source / html-code / docx · PDF (crisp) ·<br>
     themes (6 presets + custom · light/dark/auto) · pinned files · session + draft restore · file-type icons.<br>
-    Deferred to V1.1+: PDF annotation/text-layer · OCR · BYOK AI · MCP · monorepo extraction. · Plan: readright-plan.md
+    Deferred to V1.1+: PDF annotation/text-layer · OCR · BYOK AI · MCP · monorepo extraction. · Plan: viewright-plan.md
   </div>
 
 </div>

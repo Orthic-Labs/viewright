@@ -39,7 +39,7 @@ describe("buildInteractivePreviewHtml", () => {
 
     expect(html).not.toContain("https://cdn.example.com/app.js");
     expect(html).not.toContain("../secret.js");
-    expect(html).toContain('data-rr-blocked-script');
+    expect(html).toContain('data-vr-blocked-script');
   });
 
   it("allows subpages to inline shared scripts inside the entry site root", async () => {
@@ -52,7 +52,7 @@ describe("buildInteractivePreviewHtml", () => {
 
     expect(bridge.readRelativeScript).toHaveBeenCalledWith("D:\\site\\local-first\\index.html", "../assets/app.js", "D:\\site\\index.html");
     expect(html).toContain("window.appReady = true;");
-    expect(html).not.toContain("data-rr-blocked-script");
+    expect(html).not.toContain("data-vr-blocked-script");
   });
 
   it("injects a no-network CSP and the session-scoped link bridge", async () => {
@@ -66,15 +66,15 @@ describe("buildInteractivePreviewHtml", () => {
     const csp = html.match(/Content-Security-Policy"\s+content="([^"]+)"/)?.[1] ?? "";
     expect(csp).not.toMatch(/https?:/);
     expect(html).toContain("session-2");
-    expect(html).toContain("readright:interactive-html-link");
+    expect(html).toContain("viewright:interactive-html-link");
   });
 });
 
 describe("isInteractiveHtmlLinkMessage", () => {
   it("accepts only matching session ids and expected message shape", () => {
-    expect(isInteractiveHtmlLinkMessage({ type: "readright:interactive-html-link", sessionId: "a", href: "next.html" }, "a")).toBe(true);
-    expect(isInteractiveHtmlLinkMessage({ type: "readright:interactive-html-link", sessionId: "b", href: "next.html" }, "a")).toBe(false);
+    expect(isInteractiveHtmlLinkMessage({ type: "viewright:interactive-html-link", sessionId: "a", href: "next.html" }, "a")).toBe(true);
+    expect(isInteractiveHtmlLinkMessage({ type: "viewright:interactive-html-link", sessionId: "b", href: "next.html" }, "a")).toBe(false);
     expect(isInteractiveHtmlLinkMessage({ type: "x", sessionId: "a", href: "next.html" }, "a")).toBe(false);
-    expect(isInteractiveHtmlLinkMessage({ type: "readright:interactive-html-link", sessionId: "a" }, "a")).toBe(false);
+    expect(isInteractiveHtmlLinkMessage({ type: "viewright:interactive-html-link", sessionId: "a" }, "a")).toBe(false);
   });
 });

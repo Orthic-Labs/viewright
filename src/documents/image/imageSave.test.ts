@@ -15,7 +15,7 @@ describe("image save helpers", () => {
     expect(isBrowserImagePath("photo.tiff")).toBe(false);
   });
 
-  it("maps output-safe image extensions to Filerobot save types", () => {
+  it("maps output-safe image extensions to editor save types", () => {
     expect(editableImageOutputForPath("photo.png")).toBe("png");
     expect(editableImageOutputForPath("photo.jpg")).toBe("jpeg");
     expect(editableImageOutputForPath("photo.jpeg")).toBe("jpeg");

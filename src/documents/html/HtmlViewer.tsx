@@ -34,7 +34,7 @@ export function HtmlViewer({
   docPath?: string;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   onRequestFind?: () => void;
-  /** Open a brokered absolute path as a ReadRight tab (used for internal relative-link navigation). */
+  /** Open a brokered absolute path as a ViewRight tab (used for internal relative-link navigation). */
   onOpenPath?: (path: string) => void;
   /** Changes when the app theme/palette changes — rebuilds the srcDoc so injected scrollbar/highlight
    *  colors follow the active theme (the iframe is a separate document and bakes colors in). */
@@ -199,7 +199,7 @@ export function HtmlViewer({
       }
     };
     // Broker link navigation: the sandboxed preview never navigates itself. Same-page #anchors work
-    // natively; a local relative link opens the target as a ReadRight tab (brokered, dir-confined);
+    // natively; a local relative link opens the target as a ViewRight tab (brokered, dir-confined);
     // anything with a scheme (http(s)/mailto/…) opens in the system browser via the allowlist.
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0) return;

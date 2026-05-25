@@ -16,7 +16,7 @@ fn authorize_existing_for_read(path: &str, broker: &PathBroker) -> Result<String
     if broker.is_granted_normalized(&normalized)? {
         return Ok(path_string(&normalized));
     }
-    Err("path is not authorized; open it through ReadRight first".into())
+    Err("path is not authorized; open it through ViewRight first".into())
 }
 
 /// Clamp a renderer-supplied recents limit to a sane range. The renderer is trusted code, but a
@@ -113,6 +113,10 @@ pub fn read_document(
 ) -> Result<RawDocument, String> {
     let path = authorize_existing_for_read(&path, &broker)?;
     let mut doc = documents::read(&path)?;
+    let format = documents::format_of(&path);
+    if matches!(format, "pdf" | "docx" | "image") {
+        doc.stream_token = Some(broker.grant_stream_token(&path)?);
+    }
     let st = db.view_state(&path).map_err(|e| e.to_string())?;
     doc.last_view = st.last_view;
     doc.last_scroll_pos = st.last_scroll_pos;
@@ -172,7 +176,13 @@ pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<()
     let path = authorize_existing_for_read(&path, &broker)?;
     #[cfg(target_os = "windows")]
     {
-        match std::process::Command::new("mspaint.exe").arg(&path).spawn() {
+        // Launch via the absolute System32 path, not the bare name — `Command::new("mspaint.exe")`
+        // would let Windows' search order hit the current directory first (a planted mspaint.exe could
+        // run instead). %SystemRoot% is trusted; fall back to the bare name only if it's unset.
+        let mspaint = std::env::var("SystemRoot")
+            .map(|root| format!("{root}\\System32\\mspaint.exe"))
+            .unwrap_or_else(|_| "mspaint.exe".to_string());
+        match std::process::Command::new(&mspaint).arg(&path).spawn() {
             Ok(_) => return Ok(()),
             Err(_) => opener::open(&path).map_err(|e| e.to_string()),
         }
@@ -180,6 +190,88 @@ pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<()
     #[cfg(not(target_os = "windows"))]
     {
         opener::open(&path).map_err(|e| e.to_string())
+    }
+}
+
+#[tauri::command]
+pub fn list_system_fonts() -> Result<Vec<String>, String> {
+    Ok(system_font_families())
+}
+
+#[cfg(windows)]
+fn system_font_families() -> Vec<String> {
+    use std::collections::BTreeMap;
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
+    use winreg::RegKey;
+
+    let mut fonts = BTreeMap::<String, String>::new();
+    for hive in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
+        let root = RegKey::predef(hive);
+        let Ok(key) = root.open_subkey_with_flags(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts", KEY_READ) else {
+            continue;
+        };
+        for item in key.enum_values().filter_map(Result::ok) {
+            if let Some(family) = font_family_from_registry_name(&item.0) {
+                fonts.entry(family.to_lowercase()).or_insert(family);
+            }
+        }
+    }
+    fonts.into_values().collect()
+}
+
+#[cfg(not(windows))]
+fn system_font_families() -> Vec<String> {
+    Vec::new()
+}
+
+fn font_family_from_registry_name(name: &str) -> Option<String> {
+    let mut family = name
+        .split(" (")
+        .next()
+        .unwrap_or(name)
+        .trim()
+        .trim_start_matches('@')
+        .trim()
+        .to_string();
+    if family.is_empty() {
+        return None;
+    }
+    const STYLE_SUFFIXES: &[&str] = &[
+        " Bold Italic",
+        " Bold Oblique",
+        " Semibold Italic",
+        " SemiBold Italic",
+        " Semilight Italic",
+        " SemiLight Italic",
+        " Light Italic",
+        " Medium Italic",
+        " Regular Italic",
+        " Bold",
+        " Oblique",
+        " Italic",
+        " Semibold",
+        " SemiBold",
+        " Semilight",
+        " SemiLight",
+        " Regular",
+        " Medium",
+        " Light",
+    ];
+    loop {
+        let Some(suffix) = STYLE_SUFFIXES
+            .iter()
+            .find(|suffix| family.len() > suffix.len() + 1 && family.ends_with(**suffix))
+        else {
+            break;
+        };
+        let next_len = family.len() - suffix.len();
+        family.truncate(next_len);
+        family = family.trim().to_string();
+    }
+    if family.is_empty() {
+        None
+    } else {
+        Some(family)
     }
 }
 
@@ -250,7 +342,7 @@ fn authorized_relative_root_dir(
     };
     let root = path_broker::normalize_existing_file(root_path)?;
     if !broker.is_granted_normalized(&root)? {
-        return Err("site root is not authorized; open it through ReadRight first".into());
+        return Err("site root is not authorized; open it through ViewRight first".into());
     }
     let root_dir = root
         .parent()
@@ -263,7 +355,7 @@ fn authorized_relative_root_dir(
     Ok(root_dir)
 }
 
-/// Document types ReadRight can open — used to gate brokered relative-link navigation.
+/// Document types ViewRight can open — used to gate brokered relative-link navigation.
 const OPENABLE_EXTS: &[&str] = &["md", "mdx", "markdown", "txt", "pdf", "html", "htm", "docx"];
 
 /// Resolve a relative link to a concrete file inside the document's directory, applying
@@ -290,7 +382,7 @@ fn resolve_link_file(
 
 /// Grant + return the canonical path of a document linked relatively from an already-open HTML doc
 /// (e.g. clicking `chapter-2.html`). The link target must resolve INSIDE the source document's
-/// granted root and be an openable document type. This is how internal links open as ReadRight tabs
+/// granted root and be an openable document type. This is how internal links open as ViewRight tabs
 /// without ever handing the sandboxed preview open-ended file/navigation authority.
 #[tauri::command]
 pub fn grant_relative_file(
@@ -301,7 +393,7 @@ pub fn grant_relative_file(
 ) -> Result<String, String> {
     let html = path_broker::normalize_existing_file(&doc_path)?;
     if !broker.is_granted_normalized(&html)? {
-        return Err("document is not authorized; open it through ReadRight first".into());
+        return Err("document is not authorized; open it through ViewRight first".into());
     }
     let base_dir = html
         .parent()
@@ -314,7 +406,7 @@ pub fn grant_relative_file(
         .unwrap_or("")
         .to_ascii_lowercase();
     if !OPENABLE_EXTS.contains(&ext.as_str()) {
-        return Err("linked file type is not openable in ReadRight".into());
+        return Err("linked file type is not openable in ViewRight".into());
     }
     broker.grant_normalized(target)
 }
@@ -332,7 +424,7 @@ pub fn read_relative_asset(
 ) -> Result<AssetData, String> {
     let html = path_broker::normalize_existing_file(&doc_path)?;
     if !broker.is_granted_normalized(&html)? {
-        return Err("document is not authorized; open it through ReadRight first".into());
+        return Err("document is not authorized; open it through ViewRight first".into());
     }
     let base_dir = html
         .parent()
@@ -367,7 +459,7 @@ pub fn read_relative_script(
 ) -> Result<String, String> {
     let html = path_broker::normalize_existing_file(&doc_path)?;
     if !broker.is_granted_normalized(&html)? {
-        return Err("document is not authorized; open it through ReadRight first".into());
+        return Err("document is not authorized; open it through ViewRight first".into());
     }
     let base_dir = html
         .parent()
@@ -390,7 +482,7 @@ pub fn read_relative_script(
 
 #[cfg(test)]
 mod tests {
-    use super::{asset_mime, clamp_recent_limit, external_scheme_allowed, resolve_contained_asset, resolve_link_file, script_ext_allowed};
+    use super::{asset_mime, clamp_recent_limit, external_scheme_allowed, font_family_from_registry_name, resolve_contained_asset, resolve_link_file, script_ext_allowed};
     use std::path::PathBuf;
 
     #[test]
@@ -440,6 +532,13 @@ mod tests {
         assert!(!script_ext_allowed("mjs"));
         assert!(!script_ext_allowed("html"));
         assert!(!script_ext_allowed("env"));
+    }
+
+    #[test]
+    fn normalizes_windows_font_registry_names_to_families() {
+        assert_eq!(font_family_from_registry_name("Arial Bold Italic (TrueType)").as_deref(), Some("Arial"));
+        assert_eq!(font_family_from_registry_name("Segoe UI Variable Display Light (TrueType)").as_deref(), Some("Segoe UI Variable Display"));
+        assert_eq!(font_family_from_registry_name("Arial Black (TrueType)").as_deref(), Some("Arial Black"));
     }
 
     fn asset_dir(name: &str) -> PathBuf {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { formatFromPath, type SearchProvider } from "../types";
+import { formatFromPath, type SearchProvider, type ViewMode } from "../types";
 import { grantRelativeFile, openExternal, openFileDialog, readDocument } from "../../state/bridge";
 import { buildInteractivePreviewHtml, isInteractiveHtmlLinkMessage } from "./htmlInteractive";
 import { HtmlViewer } from "./HtmlViewer";
@@ -13,7 +13,8 @@ export type HtmlMode = "interactive" | "source" | "preview";
 interface Props {
   /** The originally-opened file. Its folder is the trusted site root; never changes as you navigate. */
   entryPath: string;
-  view: HtmlMode;
+  /** Shared ViewMode; for HTML only interactive/source/preview apply (others fall to the safe render). */
+  view: ViewMode;
   /** Live, editable source of the ENTRY doc (owned by App). */
   text: string;
   onChange: (text: string) => void;
@@ -21,7 +22,7 @@ interface Props {
   registerSearchProvider: (provider: SearchProvider | null) => void;
   findBar?: ReactNode;
   onRequestFind?: () => void;
-  /** Open a non-HTML linked doc (pdf/md/…) as its own ReadRight tab. */
+  /** Open a non-HTML linked doc (pdf/md/…) as its own ViewRight tab. */
   onOpenPath?: (path: string) => void;
 }
 
@@ -140,7 +141,7 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
         handleResolvedPath(href, resolved);
         return;
       }
-      setBlocked({ href, reason: "ReadRight could not resolve that linked local file inside this site folder." });
+      setBlocked({ href, reason: "ViewRight could not resolve that linked local file inside this site folder." });
     },
     [activePath, entryPath, handleResolvedPath],
   );
@@ -201,7 +202,7 @@ export function HtmlDocument({ entryPath, view, text, onChange, onSave, register
         {view === "interactive" && (
           <span
             className="shrink-0 rounded border border-copper/40 px-2 py-1 text-copper-hi"
-            title="Interactive mode runs this local file's scripts in a confined, no-network sandbox (opaque origin — it cannot read ReadRight or reach the network). Switch to Safe in the View menu for a scriptless render."
+            title="Interactive mode runs this local file's scripts in a confined, no-network sandbox (opaque origin — it cannot read ViewRight or reach the network). Switch to Safe in the View menu for a scriptless render."
           >
             scripts run
           </span>

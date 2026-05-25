@@ -16,6 +16,6 @@ describe("document type detection", () => {
 
   it("strips image extensions from display titles", () => {
     expect(displayTitle("D:/Pictures/summer.photo.JPG")).toBe("summer.photo");
-    expect(displayTitle("C:/icons/readright.svg")).toBe("readright");
+    expect(displayTitle("C:/icons/viewright.svg")).toBe("viewright");
   });
 });

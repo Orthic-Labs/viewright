@@ -1,10 +1,10 @@
 ---
-title: ReadRight Feature Tour
+title: ViewRight Feature Tour
 author: Sample Document
 date: 2026-05-22
 ---
 
-# ReadRight Feature Tour
+# ViewRight Feature Tour
 
 A single document that exercises the markdown renderer — typography, code, math,
 diagrams, tables, footnotes, and the semantic detectors. Open it in **Preview** to
@@ -43,7 +43,7 @@ Step 3: Close it and move on.
 
 ## Comparison
 
-| Feature        | ReadRight | Plain viewer |
+| Feature        | ViewRight | Plain viewer |
 |----------------|:---------:|:------------:|
 | Premium render | yes       | no           |
 | Local-first    | yes       | maybe        |
@@ -64,7 +64,7 @@ function greet(name: string): string {
   // a comment, to check token colors
   return `Hello, ${name}!`;
 }
-console.log(greet("ReadRight"));
+console.log(greet("ViewRight"));
 ```
 
 ```python

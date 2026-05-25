@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { capabilitiesFor } from "./capabilities";
 
 describe("document capabilities", () => {
-  it("treats images as editable but not text-replaceable", () => {
+  it("treats images as editable but not text-replaceable, without a shell view switch", () => {
     const caps = capabilitiesFor("image");
     expect(caps.canEdit).toBe(true);
     expect(caps.canSaveAs).toBe(true);

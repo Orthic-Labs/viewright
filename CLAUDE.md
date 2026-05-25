@@ -1,15 +1,15 @@
-# ReadRight Project Memory
+# ViewRight Project Memory
 
-ReadRight lives at `D:\Claude\readright`.
+ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: `79a75ac Checkpoint ReadRight app, site, and DOCX vendor`.
+Current checkpoint: `79a75ac Checkpoint ViewRight app, site, and DOCX vendor`.
 
 ## Ground Truth
 
 - Check `state.md` first for current app state and pending work.
 - Check `docs/FIND_REPLACE_PLAN.md` for the current find/replace implementation status.
 - Check `docs/HANDOVER.md` for a cold-start brief.
-- Check `docs/READRIGHT_DEEP_DIVE_HANDOVER.md` for the next planned audit prompt.
+- Check `docs/VIEWRIGHT_DEEP_DIVE_HANDOVER.md` for the next planned audit prompt.
 
 ## Current Status
 
@@ -28,7 +28,7 @@ Current checkpoint: `79a75ac Checkpoint ReadRight app, site, and DOCX vendor`.
 
 ## Important Cautions
 
-- Do not assume ReadRight is release-ready because the repo is committed. It needs a deep-dive audit and real runtime dogfooding.
+- Do not assume ViewRight is release-ready because the repo is committed. It needs a deep-dive audit and real runtime dogfooding.
 - Do not delete or rewrite vendored DOCX packages without checking package path dependencies in `package.json` and `pnpm-lock.yaml`.
 - Preserve user and other-agent changes.
 - Thread context may be stale. Verify against code before making claims.

@@ -38,7 +38,7 @@ describe("stepper", () => {
     expect(kinds(b)).toEqual(["plain"]);
   });
   it("respects an explicit hint", () => {
-    const b = parseMarkdown("<!-- readright: stepper -->\n\n1. one\n2. two");
+    const b = parseMarkdown("<!-- viewright: stepper -->\n\n1. one\n2. two");
     expect(semantic(b, "stepper")?.hit.forced).toBe(true);
   });
 });

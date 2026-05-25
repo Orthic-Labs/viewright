@@ -33,10 +33,6 @@ jobs:
         # surfaces on every PR. Informational — never fails the build. Adoption is human-gated
         # (scripts/re-vendor-eigenpal.mjs); the weekly eigenpal-currency workflow opens an issue.
         run: node scripts/check-eigenpal-currency.mjs
-      - name: Filerobot image-editor currency (informational)
-        # Pinned to the React-18 line (4.x); npm `latest` is a 5.x beta needing React 19. Tracks the
-        # latest stable 4.x and flags a stable 5.x only as a migration note. Weekly job opens an issue.
-        run: node scripts/check-filerobot-currency.mjs
 
   rust:
     name: Rust (cargo check · test)
