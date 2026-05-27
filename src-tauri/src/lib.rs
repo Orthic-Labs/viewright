@@ -11,8 +11,30 @@ use persistence::Db;
 use tauri::{DragDropEvent, Emitter, Manager, WebviewEvent};
 use watcher::WatcherState;
 
+#[cfg(target_os = "windows")]
+fn configure_webview2_profile(app_name: &str) {
+    if std::env::var("WEBVIEW2_USER_DATA_FOLDER")
+        .map(|value| !value.trim().is_empty())
+        .unwrap_or(false)
+    {
+        return;
+    }
+
+    let base = dirs::data_local_dir()
+        .unwrap_or_else(|| std::path::PathBuf::from("."))
+        .join(app_name);
+    let dir = base.join("webview2");
+
+    if std::fs::create_dir_all(&dir).is_ok() {
+        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", dir);
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    configure_webview2_profile("ViewRight");
+
     tauri::Builder::default()
         .register_uri_scheme_protocol("viewright-stream", |ctx, request| {
             let broker = ctx.app_handle().state::<PathBroker>();

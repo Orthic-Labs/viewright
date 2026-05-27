@@ -9,6 +9,12 @@ import "./styles/index.css";
 installTelemetry();
 installExternalLinkGuard();
 
+window.setTimeout(() => {
+  import("@tauri-apps/api/window")
+    .then(({ getCurrentWindow }) => getCurrentWindow().show())
+    .catch(() => {});
+}, 2000);
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <SettingsProvider>
