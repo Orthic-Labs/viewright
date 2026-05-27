@@ -7,8 +7,7 @@ import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation s
 import type { SearchProvider, ViewMeta } from "../types";
 import { ZOOM_MIN, ZOOM_MAX, highlightSpan, type OutlineNode, type Size } from "./pdfShared";
 import { PdfToolbar } from "./PdfToolbar";
-import { PdfOutline } from "./PdfOutline";
-import { PdfThumbnails } from "./PdfThumbnails";
+import { PdfViewerBody } from "./PdfViewerBody";
 import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
 import { usePdfSearch } from "./usePdfSearch";
 
@@ -426,48 +425,22 @@ export function PdfViewer({
         onRotate={rotate}
       />
 
-      {/* Body: optional side panel + page scroll area. Relative so the FindBar floats top-right of
-          the page area (below this viewer's own toolbar), not over it. */}
-      <div className="relative flex min-h-0 flex-1">
-        {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
-        {panel && (
-          <aside className={`no-print shrink-0 overflow-hidden border-r border-line bg-panel ${panel === "outline" ? "w-64" : "w-44"}`}>
-            {panel === "outline" && outline && outline.length > 0 && (
-              <div className="h-full overflow-auto py-2 font-mono text-xs">
-                <PdfOutline nodes={outline} onSelect={goToDest} />
-              </div>
-            )}
-            {panel === "thumbs" && pdfDoc && (
-              <PdfThumbnails pdf={pdfDoc} numPages={numPages} current={current} rotation={rotation} onSelect={goToPage} />
-            )}
-          </aside>
-        )}
-
-        {/* Pages */}
-        <div ref={scrollRef} tabIndex={0} className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none">
-          <div className="flex flex-col items-center gap-4 py-6">
-            {base &&
-              Array.from({ length: numPages }, (_, i) => i + 1).map((n) => {
-                // Unrendered slots fall back to base; swap its dims on 90°/270° so the placeholder
-                // reserves the rotated footprint and the page doesn't jump when it renders.
-                const fallback = rotation % 180 !== 0 ? { w: base.h, h: base.w } : base;
-                const sz = pageSizes.get(n) ?? fallback;
-                return (
-                  <div
-                    key={n}
-                    data-page={n}
-                    ref={(el) => {
-                      if (el) slotRefs.current.set(n, el);
-                      else slotRefs.current.delete(n);
-                    }}
-                    className="relative bg-white shadow"
-                    style={{ width: sz.w * scale, height: sz.h * scale }}
-                  />
-                );
-              })}
-          </div>
-        </div>
-      </div>
+      <PdfViewerBody
+        findBar={findBar}
+        panel={panel}
+        outline={outline}
+        pdfDoc={pdfDoc}
+        numPages={numPages}
+        current={current}
+        rotation={rotation}
+        base={base}
+        pageSizes={pageSizes}
+        scale={scale}
+        scrollRef={scrollRef}
+        slotRefs={slotRefs}
+        onSelectDestination={goToDest}
+        onSelectPage={goToPage}
+      />
 
       {pwPrompt && <PdfPasswordPrompt retry={pwPrompt.retry} onSubmit={pwPrompt.onSubmit} onCancel={pwPrompt.onCancel} />}
     </div>

@@ -1,52 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { marked } from "marked";
-import DOMPurify from "dompurify";
-import TurndownService from "turndown";
-import { gfm } from "turndown-plugin-gfm";
-import { TBtn, Sep, Group, Dropdown, Item } from "../docx/ui";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LinkDialog } from "./LinkDialog";
 import { openExternal } from "../../state/bridge";
+import type { SearchProvider } from "../types";
+import { RichTextToolbar } from "./RichTextToolbar";
+import { escapeAttr, escapeHtml, mdToSafeHtml, sanitizeHtml, turndown } from "./richTextMarkdown";
+import { useRichTextSearch } from "./useRichTextSearch";
 
-const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const escapeAttr = (s: string) => escapeHtml(s).replace(/"/g, "&quot;");
-import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlights, applyHighlights } from "../searchUtils";
-import type { SearchOptions, SearchProvider, SearchResult } from "../types";
-import type { TextMatch } from "../searchUtils";
+export { mdToSafeHtml, sanitizeHtml } from "./richTextMarkdown";
 
 // Inline WYSIWYG editor for .txt — formatting applies live in place (like new Notepad), no
 // preview switcher. The file round-trips through Markdown: load = md→HTML (marked), save = the
 // edited HTML→md (turndown), so the .txt stays portable plain-markdown on disk.
-marked.setOptions({ gfm: true, breaks: false });
-const td = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-", emDelimiter: "*" });
-td.use(gfm);
-
-const HEADINGS = [
-  { label: "Paragraph", tag: "<p>" },
-  { label: "Heading 1", tag: "<h1>" },
-  { label: "Heading 2", tag: "<h2>" },
-  { label: "Heading 3", tag: "<h3>" },
-  { label: "Heading 4", tag: "<h4>" },
-  { label: "Heading 5", tag: "<h5>" },
-  { label: "Heading 6", tag: "<h6>" },
-];
-
-const TABLE_HTML =
-  "<table><thead><tr><th>Column</th><th>Column</th></tr></thead><tbody><tr><td>Cell</td><td>Cell</td></tr></tbody></table><p><br></p>";
-
-// Two untrusted-HTML sinks feed this contentEditable: (1) the load path, where .txt is parsed as
-// Markdown and `marked` passes raw HTML through verbatim, and (2) the paste path, where the clipboard
-// can carry arbitrary text/html. Both go through DOMPurify before reaching the DOM: strip
-// script/iframe/event-handlers/javascript: (DOMPurify default) plus <style> and inline style=
-// (layout-injection vectors; the Markdown round-trip through turndown drops them anyway).
-const SANITIZE_CONFIG = { FORBID_TAGS: ["style"], FORBID_ATTR: ["style"] };
-
-export function sanitizeHtml(raw: string): string {
-  return DOMPurify.sanitize(raw, SANITIZE_CONFIG);
-}
-
-export function mdToSafeHtml(md: string): string {
-  return sanitizeHtml((marked.parse(md || "") as string) || "<p><br></p>");
-}
 
 interface Props {
   text: string; // markdown on disk
@@ -61,111 +25,7 @@ export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProv
   const ref = useRef<HTMLDivElement>(null);
   const lastMd = useRef<string>(" "); // sentinel so first load always renders
   const debounce = useRef<number | null>(null);
-  const [matches, setMatches] = useState<TextMatch[]>([]);
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const [query, setQuery] = useState("");
   const [linkOpen, setLinkOpen] = useState<{ text: string; url: string; editing: boolean } | null>(null);
-  const matchesRef = useRef<TextMatch[]>([]);
-  const activeIndexRef = useRef(-1);
-  const queryRef = useRef("");
-  const optionsRef = useRef<SearchOptions>({ matchCase: false, wholeWord: false });
-
-  useEffect(() => {
-    matchesRef.current = matches;
-  }, [matches]);
-  useEffect(() => {
-    activeIndexRef.current = activeIndex;
-  }, [activeIndex]);
-  useEffect(() => {
-    queryRef.current = query;
-  }, [query]);
-
-  useEffect(() => {
-    const runFind = (q: string, options: SearchOptions): SearchResult => {
-      queryRef.current = q;
-      optionsRef.current = options;
-      setQuery(q);
-      if (!ref.current || !q) {
-        matchesRef.current = [];
-        activeIndexRef.current = -1;
-        setMatches([]);
-        setActiveIndex(-1);
-        return { count: 0, activeIndex: -1 };
-      }
-      const nodes = getVisibleTextNodes(ref.current);
-      const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
-      const results = findLiteralMatches(fullText, q, options);
-      const idx = results.length > 0 ? 0 : -1;
-      matchesRef.current = results;
-      activeIndexRef.current = idx;
-      setMatches(results);
-      setActiveIndex(idx);
-      return { count: results.length, activeIndex: idx };
-    };
-    const stepTo = (raw: number): SearchResult => {
-      const n = matchesRef.current.length;
-      const next = n ? ((raw % n) + n) % n : -1;
-      activeIndexRef.current = next;
-      setActiveIndex(next);
-      return { count: n, activeIndex: next };
-    };
-    const provider: SearchProvider = {
-      kind: "txt",
-      canReplace: true,
-      supportsMatchCase: true,
-      supportsWholeWord: true,
-      find: (q, options) => runFind(q, options),
-      next: () => stepTo(activeIndexRef.current + 1),
-      prev: () => stepTo(activeIndexRef.current - 1),
-      replace: (replacement: string) => {
-        const index = activeIndexRef.current;
-        const match = matchesRef.current[index];
-        if (index !== -1 && match && ref.current) {
-          const nodes = getVisibleTextNodes(ref.current);
-          const start = mapOffsetToDOM(nodes, match.start);
-          const end = mapOffsetToDOM(nodes, match.end);
-          const range = document.createRange();
-          range.setStart(start.node, start.offset);
-          range.setEnd(end.node, end.offset);
-          range.deleteContents();
-          range.insertNode(document.createTextNode(replacement));
-          serialize();
-        }
-        return runFind(queryRef.current, optionsRef.current);
-      },
-      replaceAll: (replacement: string) => {
-        if (ref.current && matchesRef.current.length > 0) {
-          const nodes = getVisibleTextNodes(ref.current);
-          const ranges = matchesRef.current.map((match) => {
-            const start = mapOffsetToDOM(nodes, match.start);
-            const end = mapOffsetToDOM(nodes, match.end);
-            const range = document.createRange();
-            range.setStart(start.node, start.offset);
-            range.setEnd(end.node, end.offset);
-            return range;
-          });
-          [...ranges].reverse().forEach((range) => {
-            range.deleteContents();
-            range.insertNode(document.createTextNode(replacement));
-          });
-          serialize();
-        }
-        return runFind(queryRef.current, optionsRef.current);
-      },
-      close: () => {
-        matchesRef.current = [];
-        activeIndexRef.current = -1;
-        queryRef.current = "";
-        setMatches([]);
-        setActiveIndex(-1);
-      },
-    };
-    registerSearchProvider(provider);
-    return () => {
-      clearHighlights();
-      registerSearchProvider(null);
-    };
-  }, [registerSearchProvider]);
 
   // Give every anchor a hand cursor (CSS) + a "Ctrl+Click to follow link" tooltip, matching the
   // DOCX editor / Notepad affordance. Run after each render and after inserting a link.
@@ -183,27 +43,14 @@ export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProv
       lastMd.current = text;
     }
   }, [text]);
-  // Apply highlights for search matches
-  useEffect(() => {
+  const serialize = useCallback(() => {
     if (!ref.current) return;
-    const nodes = getVisibleTextNodes(ref.current);
-    const ranges = matches.map((m) => {
-      const start = mapOffsetToDOM(nodes, m.start);
-      const end = mapOffsetToDOM(nodes, m.end);
-      const range = document.createRange();
-      range.setStart(start.node, start.offset);
-      range.setEnd(end.node, end.offset);
-      return range;
-    });
-    applyHighlights(ranges, activeIndex);
-    return () => clearHighlights();
-  }, [matches, activeIndex]);
-  const serialize = () => {
-    if (!ref.current) return;
-    const md = td.turndown(ref.current.innerHTML);
+    const md = turndown.turndown(ref.current.innerHTML);
     lastMd.current = md;
     onChange(md);
-  };
+  }, [onChange]);
+  useRichTextSearch({ editorRef: ref, registerSearchProvider, serialize });
+
   const onInput = () => {
     if (debounce.current) window.clearTimeout(debounce.current);
     debounce.current = window.setTimeout(serialize, 200);
@@ -342,52 +189,23 @@ export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProv
         />
       )}
       <div className="flex h-full flex-col">
-      <div className="no-print flex min-h-11 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
-        <Dropdown label="Heading" title="Paragraph style" minWidth={92} panelWidth={130}>
-          {(close) =>
-            HEADINGS.map((h) => (
-              <Item key={h.tag} onRun={() => { block(h.tag)(); close(); }}>
-                {h.label}
-              </Item>
-            ))
-          }
-        </Dropdown>
-        <Sep />
-        <Group>
-          <TBtn label="B" title="Bold (Ctrl+B)" bold onRun={exec("bold")} />
-          <TBtn label="I" title="Italic (Ctrl+I)" italic onRun={exec("italic")} />
-          <TBtn label="S" title="Strikethrough" strike onRun={exec("strikeThrough")} />
-        </Group>
-        <Sep />
-        <Group>
-          <TBtn label="•" title="Bulleted list" onRun={exec("insertUnorderedList")} />
-          <TBtn label="1." title="Numbered list" onRun={exec("insertOrderedList")} />
-          <TBtn label="❝" title="Blockquote" onRun={block("<blockquote>")} />
-        </Group>
-        <Sep />
-        <Group>
-          <TBtn label="link" title="Link" width={40} onRun={openLink} />
-          <TBtn label="▦" title="Table" onRun={exec("insertHTML", TABLE_HTML)} />
-          <TBtn label="―" title="Horizontal rule" onRun={exec("insertHorizontalRule")} />
-          <TBtn label="⌫fmt" title="Clear formatting" width={44} onRun={clearFmt} />
-        </Group>
-      </div>
-      <div className="relative min-h-0 flex-1">
-        {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
-        <div
-          ref={ref}
-          contentEditable
-          suppressContentEditableWarning
-          spellCheck={false}
-          onInput={onInput}
-          onKeyDown={onKeyDown}
-          onPaste={onPaste}
-          onBlur={flush}
-          onClick={onClick}
-          className="vr-wysiwyg reading mx-auto block h-full w-full max-w-5xl overflow-auto px-12 py-8 outline-none"
-          style={{ fontFamily: "var(--doc-font)" }}
-        />
-      </div>
+        <RichTextToolbar exec={exec} block={block} openLink={openLink} clearFormatting={clearFmt} />
+        <div className="relative min-h-0 flex-1">
+          {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
+          <div
+            ref={ref}
+            contentEditable
+            suppressContentEditableWarning
+            spellCheck={false}
+            onInput={onInput}
+            onKeyDown={onKeyDown}
+            onPaste={onPaste}
+            onBlur={flush}
+            onClick={onClick}
+            className="vr-wysiwyg reading mx-auto block h-full w-full max-w-5xl overflow-auto px-12 py-8 outline-none"
+            style={{ fontFamily: "var(--doc-font)" }}
+          />
+        </div>
       </div>
     </>
   );

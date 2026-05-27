@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import type { LoadedDocument } from "../types";
 import type { ImageSaveFunction } from "./imageSave";
-import { FabricTextOverlay } from "./FabricTextOverlay";
-import { ImageCropTool, defaultCrop } from "./ImageCropTool";
+import { defaultCrop } from "./ImageCropTool";
+import { ImageViewerStage } from "./ImageViewerStage";
 import { ImageViewerToolbar, type ImageTool } from "./ImageViewerToolbar";
 import {
   exportNativeImageEdit,
@@ -30,7 +30,6 @@ import {
 import { DEFAULT_IMAGE_FONT_ID } from "./imageFonts";
 
 const CENTER_ZOOM_STEP = 1.2;
-const PAN_KEY_STEP = 44;
 
 interface Props {
   doc: LoadedDocument;
@@ -213,6 +212,7 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
   };
 
   const panBy = (dx: number, dy: number) => withReadyState((current, v, image) => clampOffset({ ...current, offsetX: current.offsetX + dx, offsetY: current.offsetY + dy, mode: "free" }, v, image));
+  const patchTextLayer = (id: string, patch: Partial<TextLayer>) => mutateEdit((current) => ({ ...current, text: current.text.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer)) }));
   const filter = cssFilterForAdjustments(edit.adjustments);
   const stageTransform = useMemo(
     () => `rotate(${edit.rotation}deg) scale(${view.zoom}) scaleX(${edit.flipX ? -1 : 1}) scaleY(${edit.flipY ? -1 : 1})`,
@@ -265,91 +265,40 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
         onAdjustment={(key: keyof ImageAdjustments, value: number) => mutateEdit((current) => ({ ...current, adjustments: { ...current.adjustments, [key]: value } }))}
         onResize={(resize: ExportResize) => mutateEdit((current) => ({ ...current, resize }))}
       />
-      <div
-        ref={frameRef}
-        tabIndex={0}
-        role="img"
-        aria-label={doc.displayName}
-        className="relative min-h-0 flex-1 overflow-hidden outline-none"
-        style={{ cursor: dragging ? "grabbing" : panning ? "grab" : "default", touchAction: "none" }}
+      <ImageViewerStage
+        displayName={doc.displayName}
+        displaySrc={displaySrc}
+        frameRef={frameRef}
+        dragging={dragging}
+        panning={!!panning}
+        view={view}
+        stageSize={stageSize}
+        stageTransform={stageTransform}
+        imageSize={imageSize}
+        tool={tool}
+        edit={edit}
+        cropDraft={cropDraft}
+        cropRatio={cropRatio}
+        filter={filter}
+        selectedText={selectedText}
         onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={stopDrag}
-        onPointerCancel={stopDrag}
+        onPointerStop={stopDrag}
         onDoubleClick={() => {
           if (tool !== "view") return;
           view.mode === "fit" ? actual() : fit();
         }}
-        onKeyDown={(event) => {
-          if (event.key === "+" || event.key === "=") zoomAtCenter(CENTER_ZOOM_STEP);
-          else if (event.key === "-" || event.key === "_") zoomAtCenter(1 / CENTER_ZOOM_STEP);
-          else if (event.key === "0") actual();
-          else if (event.key.toLowerCase() === "f") fit();
-          else if (event.key === "ArrowLeft") panBy(PAN_KEY_STEP, 0);
-          else if (event.key === "ArrowRight") panBy(-PAN_KEY_STEP, 0);
-          else if (event.key === "ArrowUp") panBy(0, PAN_KEY_STEP);
-          else if (event.key === "ArrowDown") panBy(0, -PAN_KEY_STEP);
-          else return;
-          event.preventDefault();
-        }}
-      >
-        <div className="absolute left-1/2 top-1/2 select-none" style={{ transform: `translate(-50%, -50%) translate(${view.offsetX}px, ${view.offsetY}px)`, willChange: "transform" }}>
-          <div
-            className="relative overflow-hidden"
-            style={{
-              width: stageSize?.width,
-              height: stageSize?.height,
-              transform: stageTransform,
-              transformOrigin: "center center",
-              willChange: "transform",
-            }}
-          >
-            <div
-              className="relative"
-              style={{
-                width: imageSize?.width,
-                height: imageSize?.height,
-                transform: tool !== "crop" && edit.crop ? `translate(${-edit.crop.x}px, ${-edit.crop.y}px)` : undefined,
-              }}
-            >
-              {tool === "crop" && imageSize && cropDraft ? (
-                <ImageCropTool src={displaySrc} imageSize={imageSize} crop={cropDraft} aspect={cropRatio} filter={filter} onImageLoad={imageLoad} onChange={setCropDraft} />
-              ) : (
-                <img
-                  src={displaySrc}
-                  alt=""
-                  className="block select-none"
-                  style={{
-                    filter,
-                    imageRendering: "auto",
-                    width: imageSize?.width,
-                    height: imageSize?.height,
-                    transformOrigin: "top left",
-                  }}
-                  draggable={false}
-                  onLoad={imageLoad}
-                />
-              )}
-              {tool !== "crop" && imageSize && edit.text.length > 0 && (
-                <FabricTextOverlay
-                  text={edit.text}
-                  selectedId={selectedText}
-                  imageSize={imageSize}
-                  interactive={tool === "text"}
-                  onSelect={setSelectedText}
-                  onChange={(id, patch) => mutateEdit((current) => ({ ...current, text: current.text.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer)) }))}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-        {stageSize && (
-          <div className="pointer-events-none absolute bottom-3 left-3 rounded border border-line bg-panel/90 px-2 py-1 font-mono text-[11px] text-muted shadow-lg">
-            {stageSize.width} × {stageSize.height}
-          </div>
-        )}
-      </div>
+        onKeyPan={panBy}
+        onZoomIn={() => zoomAtCenter(CENTER_ZOOM_STEP)}
+        onZoomOut={() => zoomAtCenter(1 / CENTER_ZOOM_STEP)}
+        onActual={actual}
+        onFit={fit}
+        onImageLoad={imageLoad}
+        onCropChange={setCropDraft}
+        onTextSelect={setSelectedText}
+        onTextChange={patchTextLayer}
+      />
     </div>
   );
 }
