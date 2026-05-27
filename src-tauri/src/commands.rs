@@ -356,7 +356,10 @@ fn authorized_relative_root_dir(
 }
 
 /// Document types ViewRight can open — used to gate brokered relative-link navigation.
-const OPENABLE_EXTS: &[&str] = &["md", "mdx", "markdown", "txt", "pdf", "html", "htm", "docx"];
+const OPENABLE_EXTS: &[&str] = &[
+    "md", "mdx", "markdown", "txt", "pdf", "html", "htm", "docx",
+    "png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ico", "avif",
+];
 
 /// Resolve a relative link to a concrete file inside the document's directory, applying
 /// web-server-style index resolution: a link to a directory ("formats/", "./") opens that
@@ -482,7 +485,7 @@ pub fn read_relative_script(
 
 #[cfg(test)]
 mod tests {
-    use super::{asset_mime, clamp_recent_limit, external_scheme_allowed, font_family_from_registry_name, resolve_contained_asset, resolve_link_file, script_ext_allowed};
+    use super::{asset_mime, clamp_recent_limit, external_scheme_allowed, font_family_from_registry_name, resolve_contained_asset, resolve_link_file, script_ext_allowed, OPENABLE_EXTS};
     use std::path::PathBuf;
 
     #[test]
@@ -624,6 +627,13 @@ mod tests {
         let dir = asset_dir("plainfile");
         std::fs::write(dir.join("chapter-2.html"), "<h1>2</h1>").unwrap();
         assert!(resolve_link_file(&dir, "chapter-2.html", &dir).unwrap().ends_with("chapter-2.html"));
+    }
+
+    #[test]
+    fn html_relative_links_can_open_supported_image_documents() {
+        assert!(OPENABLE_EXTS.contains(&"png"));
+        assert!(OPENABLE_EXTS.contains(&"svg"));
+        assert!(OPENABLE_EXTS.contains(&"avif"));
     }
 }
 

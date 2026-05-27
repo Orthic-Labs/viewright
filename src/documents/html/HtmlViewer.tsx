@@ -58,6 +58,8 @@ export function HtmlViewer({
   onOpenPathRef.current = onOpenPath;
   const docPathRef = useRef(docPath);
   docPathRef.current = docPath;
+  const rootPathRef = useRef(rootPath);
+  rootPathRef.current = rootPath;
 
   // The iframe srcDoc, built asynchronously: local assets (stylesheets/images/fonts) are inlined
   // from the document's folder, THEN the whole thing is DOMPurify-sanitized and a strict CSP +
@@ -214,7 +216,7 @@ export function HtmlViewer({
       e.preventDefault();
       if (isLocalRelative(href)) {
         const base = docPathRef.current;
-        if (base) void grantRelativeFile(base, href).then((p) => { if (p) onOpenPathRef.current?.(p); });
+        if (base) void grantRelativeFile(base, href, rootPathRef.current).then((p) => { if (p) onOpenPathRef.current?.(p); });
       } else {
         void openExternal(href);
       }

@@ -3,6 +3,14 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HtmlViewer } from "./HtmlViewer";
 
+const bridge = vi.hoisted(() => ({
+  grantRelativeFile: vi.fn(async () => "D:/site/other.html"),
+  openExternal: vi.fn(async () => {}),
+  readRelativeAsset: vi.fn(async () => null),
+}));
+
+vi.mock("../../state/bridge", () => bridge);
+
 afterEach(() => cleanup());
 
 describe("HtmlViewer find bridge", () => {
@@ -53,5 +61,24 @@ describe("HtmlViewer find bridge", () => {
     render(<HtmlViewer content="<p>Alpha beta.</p>" registerSearchProvider={registerSearchProvider} />);
 
     await waitFor(() => expect(registerSearchProvider).toHaveBeenCalledWith(expect.objectContaining({ kind: "html-preview", canReplace: false })));
+  });
+
+  it("keeps safe-mode relative navigation inside the original site root", async () => {
+    const onOpenPath = vi.fn();
+    render(<HtmlViewer content="<p>Subpage</p>" docPath="D:/site/pages/current.html" rootPath="D:/site/index.html" onOpenPath={onOpenPath} />);
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    await waitFor(() => expect(iframe.contentDocument?.body).toBe(iframe.contentDocument?.body));
+
+    const doc = iframe.contentDocument!;
+    doc.body.innerHTML = `<a href="../other.html">Other</a>`;
+
+    act(() => {
+      doc.querySelector("a")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+
+    await waitFor(() => expect(bridge.grantRelativeFile).toHaveBeenCalledWith("D:/site/pages/current.html", "../other.html", "D:/site/index.html"));
+    expect(onOpenPath).toHaveBeenCalledWith("D:/site/other.html");
   });
 });

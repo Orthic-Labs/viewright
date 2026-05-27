@@ -1,6 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { TextEditor } from "./txt/TxtEditor";
-import { ImageViewer } from "./image/ImageViewer";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
@@ -13,6 +12,7 @@ const HtmlDocument = lazy(() => import("./html/HtmlDocument").then((m) => ({ def
 const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.DocxPane })));
 const PdfViewer = lazy(() => import("./pdf/PdfViewer").then((m) => ({ default: m.PdfViewer })));
 const LivePreviewPane = lazy(() => import("./web/LivePreviewPane").then((m) => ({ default: m.LivePreviewPane })));
+const ImageViewer = lazy(() => import("./image/ImageViewer").then((m) => ({ default: m.ImageViewer })));
 // WYSIWYG txt editor — pulls marked + turndown, so lazy-load it (keeps cold launch fast).
 const ViewRightTextEditor = lazy(() => import("./txt/ViewRightTextEditor").then((m) => ({ default: m.ViewRightTextEditor })));
 
@@ -105,7 +105,11 @@ export function DocumentRouter({
         </Suspense>
       );
     case "image":
-      return <ImageViewer key={doc.path} doc={doc} onChange={onImageChange} registerSave={registerImageSave} />;
+      return (
+        <Suspense fallback={<Loading />}>
+          <ImageViewer key={doc.path} doc={doc} onChange={onImageChange} registerSave={registerImageSave} />
+        </Suspense>
+      );
     case "txt":
       return (
         <Suspense fallback={<Loading />}>
