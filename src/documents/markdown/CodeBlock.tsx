@@ -1,21 +1,24 @@
 import { useEffect, useState } from "react";
-import type { Highlighter } from "shiki";
+import type { BundledLanguage, HighlighterGeneric } from "shiki/bundle/web";
+
+type WebHighlighter = HighlighterGeneric<BundledLanguage, "github-dark" | "github-light">;
 
 // Lazy singleton highlighter — Shiki + grammars load only when the first code block renders.
-let highlighterPromise: Promise<Highlighter> | null = null;
-function getHighlighter(): Promise<Highlighter> {
+let highlighterPromise: Promise<WebHighlighter> | null = null;
+function getHighlighter(): Promise<WebHighlighter> {
   if (!highlighterPromise) {
-    highlighterPromise = import("shiki").then((s) =>
+    highlighterPromise = import("shiki/bundle/web").then((s) =>
       s.createHighlighter({ themes: ["github-dark", "github-light"], langs: [] }),
     );
   }
   return highlighterPromise;
 }
 
-async function ensureLang(hl: Highlighter, lang: string): Promise<boolean> {
-  if (hl.getLoadedLanguages().includes(lang)) return true;
+async function ensureLang(hl: WebHighlighter, lang: string): Promise<boolean> {
+  const bundledLang = lang as BundledLanguage;
+  if (hl.getLoadedLanguages().includes(bundledLang)) return true;
   try {
-    await hl.loadLanguage(lang as Parameters<Highlighter["loadLanguage"]>[0]);
+    await hl.loadLanguage(bundledLang);
     return true;
   } catch {
     return false;
