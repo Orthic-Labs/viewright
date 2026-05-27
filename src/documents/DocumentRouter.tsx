@@ -1,5 +1,4 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { TextEditor } from "./txt/TxtEditor";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
@@ -15,6 +14,7 @@ const LivePreviewPane = lazy(() => import("./web/LivePreviewPane").then((m) => (
 const ImageViewer = lazy(() => import("./image/ImageViewer").then((m) => ({ default: m.ImageViewer })));
 // WYSIWYG txt editor — pulls marked + turndown, so lazy-load it (keeps cold launch fast).
 const ViewRightTextEditor = lazy(() => import("./txt/ViewRightTextEditor").then((m) => ({ default: m.ViewRightTextEditor })));
+const TextEditor = lazy(() => import("./txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
 
 const Loading = () => <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Loading…</div>;
 
@@ -136,7 +136,9 @@ export function DocumentRouter({
     default:
       // md / mdx
       return view === "source" ? (
-        <TextEditor key={doc.path} mono markdownToolbar text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+        <Suspense fallback={<Loading />}>
+          <TextEditor key={doc.path} mono markdownToolbar text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+        </Suspense>
       ) : (
         <Suspense fallback={<Loading />}>
           {/* Markdown preview scrolls in the app container (no internal scroll), so its find can't
