@@ -1,7 +1,8 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
+import { logEvent } from "../state/telemetry";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
 // MarkdownView pulls the unified/remark engine; HtmlViewer pulls DOMPurify — both lazy so a
@@ -69,6 +70,10 @@ export function DocumentRouter({
   onRequestFind,
   onOpenPath,
 }: Props) {
+  useEffect(() => {
+    logEvent("viewer:route", `${doc.format}:${view}:${doc.displayName}`);
+  }, [doc.displayName, doc.format, view]);
+
   // Every viewer is keyed by `doc.path` so switching documents REMOUNTS it. That makes the search
   // provider register on mount and unregister on unmount through the normal lifecycle — no separate
   // reset effect (which raced the lazy child's registration), and no "re-register on doc change"

@@ -2,16 +2,19 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "./app/App";
 import { SettingsProvider } from "./settings/settings";
-import { installTelemetry } from "./state/telemetry";
+import { installTelemetry, logPerf } from "./state/telemetry";
 import { installExternalLinkGuard } from "./state/bridge";
 import "./styles/index.css";
 
 installTelemetry();
 installExternalLinkGuard();
 
+const bootStartedAt = performance.now();
+
 window.setTimeout(() => {
   import("@tauri-apps/api/window")
     .then(({ getCurrentWindow }) => getCurrentWindow().show())
+    .then(() => logPerf("app:shown", bootStartedAt))
     .catch(() => {});
 }, 2000);
 

@@ -40,6 +40,7 @@ import { draftKey } from "./documentDrafts";
 import { printPdf } from "./documentPrinting";
 import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
 import { useFormatDirtyState } from "./useFormatDirtyState";
+import { logEvent, logPerf } from "../state/telemetry";
 
 /**
  * The document lifecycle: open / save / save-as / print, the TXT buffer + dirty model, close/quit
@@ -108,13 +109,17 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const open = useCallback(
     async (path: string) => {
+      const startedAt = performance.now();
       setError(null);
+      logEvent("open:start", path);
       if (isUnsupportedBinary(path)) {
         setError(`ViewRight can't open ${path.split(".").pop()?.toUpperCase()} files yet. Supported: Markdown, text, PDF, HTML, Word (.docx).`);
+        logEvent("open:unsupported", path);
         return;
       }
       try {
         const loaded = await readDocument(path);
+        logPerf("open:read", startedAt, `${loaded.format}:${loaded.displayName}`);
         if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
         setOpenDocs((prev) => (prev.some((d) => d.path === path) ? prev.map((d) => (d.path === path ? loaded : d)) : [...prev, loaded]));
         // HTML defaults to the Interactive mode (scripts + in-page nav); other formats to Preview.
@@ -126,8 +131,10 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         await recordRecent(loaded);
         await syncPinned(loaded.path);
         await refreshLibrary();
+        logPerf("open:ready", startedAt, `${loaded.format}:${loaded.displayName}`);
       } catch (e) {
         setError(String(e));
+        logPerf("open:error", startedAt, String(e));
       }
     },
     [activate, refreshLibrary, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef],
@@ -280,6 +287,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const onSave = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
+      const startedAt = performance.now();
+      logEvent("save:start", `${doc.format}:${doc.displayName}`);
       if (isWebDocument(doc)) return null;
       if (doc.format === "image") {
         const output = editableImageOutputForPath(doc.path);
@@ -288,9 +297,11 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         if (!payload) return null;
         try {
           await writeImagePayload(doc.path, payload);
+          logPerf("save:image", startedAt, doc.displayName);
           return doc.path;
         } catch (e) {
           setError(String(e));
+          logPerf("save:error", startedAt, String(e));
           return null;
         }
       }
@@ -304,9 +315,11 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         localStorage.removeItem(draftKey(doc.path));
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? { ...d, content: text, encoding: written } : d)));
         writeEdits((e) => ({ ...e, [doc.path]: text }));
+        logPerf("save:text", startedAt, doc.displayName);
         return doc.path;
       } catch (e) {
         setError(String(e));
+        logPerf("save:error", startedAt, String(e));
         return null;
       }
     },

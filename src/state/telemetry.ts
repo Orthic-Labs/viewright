@@ -11,7 +11,7 @@ const SETTINGS_KEY = "vr.settings.v1";
 
 interface Entry {
   t: string;
-  kind: "load" | "error" | "rejection" | "event";
+  kind: "load" | "error" | "rejection" | "event" | "perf";
   msg: string;
   detail?: string;
 }
@@ -58,6 +58,24 @@ export function logEvent(msg: string, detail?: string) {
   push({ t: new Date().toISOString(), kind: "event", msg, detail });
 }
 
+/** Record elapsed time for local pressure-test breadcrumbs. */
+export function logPerf(msg: string, startedAt: number, detail?: string) {
+  const elapsedMs = Math.max(0, Math.round(performance.now() - startedAt));
+  push({ t: new Date().toISOString(), kind: "perf", msg, detail: detail ? `${detail}; ${elapsedMs}ms` : `${elapsedMs}ms` });
+}
+
+export function getTelemetry(): Entry[] {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+export function telemetryText(): string {
+  return JSON.stringify(getTelemetry(), null, 2);
+}
+
 export function installTelemetry() {
   push({ t: new Date().toISOString(), kind: "load", msg: `loaded ${location.pathname}${location.search}` });
   window.addEventListener("error", (e) =>
@@ -67,13 +85,8 @@ export function installTelemetry() {
     push({ t: new Date().toISOString(), kind: "rejection", msg: String((e as PromiseRejectionEvent).reason ?? "unknown") }),
   );
   // Console helpers to dump / clear the trail after a restart.
-  const w = window as unknown as { rrTelemetry?: () => Entry[]; rrClearTelemetry?: () => void };
-  w.rrTelemetry = () => {
-    try {
-      return JSON.parse(localStorage.getItem(KEY) || "[]");
-    } catch {
-      return [];
-    }
-  };
+  const w = window as unknown as { rrTelemetry?: () => Entry[]; rrTelemetryText?: () => string; rrClearTelemetry?: () => void };
+  w.rrTelemetry = getTelemetry;
+  w.rrTelemetryText = telemetryText;
   w.rrClearTelemetry = clearTelemetry;
 }

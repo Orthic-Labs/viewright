@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSettings } from "./settings";
 import { THEMES, themeById } from "./themes";
 import { BUNDLED_FONTS, FONT_SIZES } from "./fonts";
-import { clearTelemetry } from "../state/telemetry";
+import { clearTelemetry, telemetryText } from "../state/telemetry";
 
 type SectionId = "appearance" | "privacy" | "about";
 
@@ -175,12 +175,13 @@ function AppearanceSection() {
 function PrivacySection() {
   const { settings, update } = useSettings();
   const [cleared, setCleared] = useState(false);
+  const [copied, setCopied] = useState(false);
   return (
     <>
       <Section title="Diagnostic log">
         <p className="mb-3 max-w-prose text-sm text-muted">
-          ViewRight keeps a small local log of loads and errors to help diagnose a crash or stuck launch. It is stored only on
-          this device and is never sent anywhere. You can turn it off, or clear what’s stored now.
+          ViewRight keeps a small local log of loads, document timings, and errors to help diagnose a crash or stuck launch. It
+          is stored only on this device and is never sent anywhere. You can turn it off, copy it, or clear what’s stored now.
         </p>
         <Segmented
           options={[
@@ -194,6 +195,14 @@ function PrivacySection() {
       <Section title="Stored data">
         <button
           onClick={() => {
+            void navigator.clipboard?.writeText(telemetryText()).then(() => setCopied(true));
+          }}
+          className="mr-2 rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
+        >
+          Copy diagnostic log
+        </button>
+        <button
+          onClick={() => {
             clearTelemetry();
             setCleared(true);
           }}
@@ -201,6 +210,7 @@ function PrivacySection() {
         >
           Clear diagnostic log
         </button>
+        {copied && <span className="ml-3 font-mono text-xs text-copper-hi">copied</span>}
         {cleared && <span className="ml-3 font-mono text-xs text-copper-hi">cleared</span>}
       </Section>
     </>
