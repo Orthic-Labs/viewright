@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   baseName,
   displayTitle,
@@ -8,8 +8,6 @@ import {
   isUntitled,
   untitledTitle,
   type LoadedDocument,
-  type ViewMeta,
-  type ViewMode,
 } from "../documents/types";
 import {
   isViewRightAppOrigin,
@@ -27,11 +25,8 @@ import {
   writeDocumentBytes,
   saveFileDialog,
   openKnownFile,
-  onAppEvent,
-  getInitialOpenPath,
   revokePath,
   fileFingerprint,
-  inTauri,
   editImageExternal,
 } from "../state/bridge";
 import { recordRecent, type FileEntry } from "../state/library";
@@ -39,48 +34,12 @@ import type { DocumentTabs } from "./useDocumentTabs";
 import {
   defaultImageSaveName,
   editableImageOutputForPath,
-  type ImageSaveFunction,
-  type ImageSavePayload,
 } from "../documents/image/imageSave";
-
-const draftKey = (path: string) => `rr.draft.${path}`;
-
-// Print loads PDF bytes from the revocable stream URL into a same-origin blob iframe. One transient
-// load on explicit print only.
-async function printPdf(assetUrl: string) {
-  let objUrl: string;
-  try {
-    objUrl = URL.createObjectURL(await fetch(assetUrl).then((r) => r.blob()));
-  } catch {
-    return;
-  }
-  const iframe = document.createElement("iframe");
-  iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
-  iframe.src = objUrl;
-  iframe.onload = () => {
-    try {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    } catch {
-      /* ignore */
-    }
-    setTimeout(() => {
-      URL.revokeObjectURL(objUrl);
-      iframe.remove();
-    }, 60000);
-  };
-  document.body.appendChild(iframe);
-}
-
-interface ViewStateDeps {
-  setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
-  viewsRef: MutableRefObject<Record<string, ViewMode>>;
-  viewMetaRef: MutableRefObject<Record<string, ViewMeta>>;
-}
-interface LibraryDeps {
-  refreshLibrary: () => Promise<void>;
-  syncPinned: (path: string) => Promise<void>;
-}
+import type { LibraryDeps, ViewStateDeps } from "./documentDeps";
+import { draftKey } from "./documentDrafts";
+import { printPdf } from "./documentPrinting";
+import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
+import { useFormatDirtyState } from "./useFormatDirtyState";
 
 /**
  * The document lifecycle: open / save / save-as / print, the TXT buffer + dirty model, close/quit
@@ -98,9 +57,6 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const selfSaved = useRef<Set<string>>(new Set());
   const untitledSeq = useRef(1);
   const hydrated = useRef(false); // becomes true once the launch restore has read the saved session
-  const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
-  const imageSaver = useRef<ImageSaveFunction | null>(null);
-  const [imageDirty, setImageDirty] = useState<Set<string>>(new Set());
   const [confirmClose, setConfirmClose] = useState<string | null>(null);
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null); // file changed on disk while dirty
@@ -124,58 +80,12 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     setTimeout(() => selfSaved.current.delete(path), 1500);
   }, []);
 
-  // DOCX: the embedded editor's File→Save hands us bytes; write them to the file in place.
-  const onDocxSave = useCallback(
-    async (path: string, buffer: ArrayBuffer) => {
-      try {
-        await writeDocumentBytes(path, buffer);
-        markSelfSaved(path);
-        refreshFingerprint(path);
-        setDocxDirty((s) => {
-          if (!s.has(path)) return s;
-          const n = new Set(s);
-          n.delete(path);
-          return n;
-        });
-      } catch (e) {
-        setError(String(e));
-      }
-    },
-    [markSelfSaved, setDocxDirty, refreshFingerprint],
-  );
-
-  const onDocxChange = useCallback(
-    (path: string) => {
-      setDocxDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
-    },
-    [setDocxDirty],
-  );
-
-  const onImageChange = useCallback(
-    (path: string) => {
-      setImageDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
-    },
-    [],
-  );
-
-  const clearImageDirty = useCallback((path: string) => {
-    setImageDirty((s) => {
-      if (!s.has(path)) return s;
-      const n = new Set(s);
-      n.delete(path);
-      return n;
-    });
-  }, []);
-
-  const writeImagePayload = useCallback(
-    async (path: string, payload: ImageSavePayload) => {
-      await writeDocumentBytes(path, payload.buffer);
-      markSelfSaved(path);
-      refreshFingerprint(path);
-      clearImageDirty(path);
-    },
-    [clearImageDirty, markSelfSaved, refreshFingerprint],
-  );
+  const { docxSaver, imageSaver, imageDirty, onDocxSave, onDocxChange, onImageChange, clearImageDirty, writeImagePayload } = useFormatDirtyState({
+    setError,
+    setDocxDirty,
+    markSelfSaved,
+    refreshFingerprint,
+  });
 
   const activate = useCallback(
     async (path: string) => {
@@ -556,95 +466,21 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   // current openDocs/dirty closure (activate is declared earlier, hence the ref indirection).
   reloadRef.current = reload;
 
-  // Persist the open-tab session (all tabs incl. untitled, + active) so it restores on next launch.
-  // Guarded until after restore — otherwise the empty initial state would wipe the saved session.
-  useEffect(() => {
-    if (!hydrated.current) return;
-    const untitledPaths = openDocs.map((d) => d.path).filter(isUntitled);
-    localStorage.setItem("rr.session.open", JSON.stringify(untitledPaths));
-    if (activePath && isUntitled(activePath)) localStorage.setItem("rr.session.active", activePath);
-    else localStorage.removeItem("rr.session.active");
-  }, [openDocs, activePath]);
-
-  // Launch: restore only never-saved buffers. Real files must re-enter through an OS-level
-  // grant (dialog, drag/drop, file association, or confirmed recent).
-  useEffect(() => {
-    (async () => {
-      const initialOpenPath = await getInitialOpenPath();
-      await refreshLibrary();
-
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const key = localStorage.key(i);
-        if (key?.startsWith("rr.draft.") && !key.startsWith("rr.draft.untitled:")) {
-          localStorage.removeItem(key);
-        }
-      }
-
-      let sessionPaths: string[] = [];
-      try {
-        const parsed = JSON.parse(localStorage.getItem("rr.session.open") ?? "[]");
-        sessionPaths = Array.isArray(parsed) ? parsed.filter(isUntitled) : [];
-      } catch {
-        /* ignore */
-      }
-      const savedActive = localStorage.getItem("rr.session.active");
-      const paths = [...new Set(sessionPaths)];
-
-      for (const path of paths) {
-        const draft = localStorage.getItem(draftKey(path)) ?? "";
-        setOpenDocs((prev) => (prev.some((x) => x.path === path) ? prev : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }]));
-        writeEdits((e) => ({ ...e, [path]: draft }));
-        setViews((v) => ({ ...v, [path]: "preview" }));
-        const n = parseInt(path.split(":")[1] ?? "0", 10);
-        if (Number.isFinite(n) && n >= untitledSeq.current) untitledSeq.current = n + 1;
-      }
-      const toActivate = savedActive && isUntitled(savedActive) && paths.includes(savedActive) ? savedActive : paths[0];
-      if (toActivate) await activate(toActivate);
-      // Restore complete — now allow the persist effect to write future changes.
-      hydrated.current = true;
-      if (initialOpenPath) await open(initialOpenPath);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activate, open]);
-
-  // OS / drag-drop / watcher events. The unlisten callbacks resolve asynchronously, so guard against
-  // the effect cleaning up before a promise settles: if disposed by then, call the unlisten
-  // immediately instead of pushing it into an array that nothing will ever drain (a listener leak).
-  useEffect(() => {
-    let disposed = false;
-    const uns: Array<() => void> = [];
-    const track = (p: Promise<() => void>) => void p.then((u) => (disposed ? u() : uns.push(u)));
-    track(onAppEvent("open-file", (path) => void open(path)));
-    track(onAppEvent("file-changed", (path) => reload(path)));
-    return () => {
-      disposed = true;
-      uns.forEach((u) => u());
-    };
-  }, [open, reload]);
-
-  // Guard the window close: if any doc has unsaved changes, prompt instead of quitting.
-  useEffect(() => {
-    if (!inTauri()) return;
-    let unlisten: (() => void) | undefined;
-    let disposed = false;
-    import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
-      getCurrentWindow()
-        .onCloseRequested((event) => {
-          if (openDocs.some((d) => isDirty(d))) {
-            event.preventDefault();
-            setConfirmQuit(true);
-          }
-        })
-        .then((u) => {
-          if (disposed) u();
-          else unlisten = u;
-        });
-    });
-    return () => {
-      disposed = true;
-      unlisten?.();
-    };
-  }, [openDocs, isDirty]);
+  useDocumentRuntimeEffects({
+    openDocs,
+    activePath,
+    hydrated,
+    untitledSeq,
+    refreshLibrary,
+    setOpenDocs,
+    writeEdits,
+    setViews,
+    activate,
+    open,
+    reload,
+    isDirty,
+    setConfirmQuit,
+  });
 
   const quitNow = useCallback(async () => {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");

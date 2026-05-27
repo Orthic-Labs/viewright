@@ -1,0 +1,123 @@
+import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { docTitle, isUntitled, type LoadedDocument, type ViewMode } from "../documents/types";
+import { getInitialOpenPath, inTauri, onAppEvent } from "../state/bridge";
+import { draftKey } from "./documentDrafts";
+
+interface RuntimeEffectsDeps {
+  openDocs: LoadedDocument[];
+  activePath: string | null;
+  hydrated: MutableRefObject<boolean>;
+  untitledSeq: MutableRefObject<number>;
+  refreshLibrary: () => Promise<void>;
+  setOpenDocs: Dispatch<SetStateAction<LoadedDocument[]>>;
+  writeEdits: (updater: (prev: Record<string, string>) => Record<string, string>) => void;
+  setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
+  activate: (path: string) => Promise<void>;
+  open: (path: string) => Promise<void>;
+  reload: (path: string) => void;
+  isDirty: (doc: LoadedDocument) => boolean;
+  setConfirmQuit: Dispatch<SetStateAction<boolean>>;
+}
+
+export function useDocumentRuntimeEffects({
+  openDocs,
+  activePath,
+  hydrated,
+  untitledSeq,
+  refreshLibrary,
+  setOpenDocs,
+  writeEdits,
+  setViews,
+  activate,
+  open,
+  reload,
+  isDirty,
+  setConfirmQuit,
+}: RuntimeEffectsDeps) {
+  // Persist the open-tab session (all tabs incl. untitled, + active) so it restores on next launch.
+  // Guarded until after restore — otherwise the empty initial state would wipe the saved session.
+  useEffect(() => {
+    if (!hydrated.current) return;
+    const untitledPaths = openDocs.map((d) => d.path).filter(isUntitled);
+    localStorage.setItem("rr.session.open", JSON.stringify(untitledPaths));
+    if (activePath && isUntitled(activePath)) localStorage.setItem("rr.session.active", activePath);
+    else localStorage.removeItem("rr.session.active");
+  }, [hydrated, openDocs, activePath]);
+
+  // Launch: restore only never-saved buffers. Real files must re-enter through an OS-level
+  // grant (dialog, drag/drop, file association, or confirmed recent).
+  useEffect(() => {
+    (async () => {
+      const initialOpenPath = await getInitialOpenPath();
+      await refreshLibrary();
+
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key?.startsWith("rr.draft.") && !key.startsWith("rr.draft.untitled:")) {
+          localStorage.removeItem(key);
+        }
+      }
+
+      let sessionPaths: string[] = [];
+      try {
+        const parsed = JSON.parse(localStorage.getItem("rr.session.open") ?? "[]");
+        sessionPaths = Array.isArray(parsed) ? parsed.filter(isUntitled) : [];
+      } catch {
+        /* ignore */
+      }
+      const savedActive = localStorage.getItem("rr.session.active");
+      const paths = [...new Set(sessionPaths)];
+
+      for (const path of paths) {
+        const draft = localStorage.getItem(draftKey(path)) ?? "";
+        setOpenDocs((prev) => (prev.some((x) => x.path === path) ? prev : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }]));
+        writeEdits((e) => ({ ...e, [path]: draft }));
+        setViews((v) => ({ ...v, [path]: "preview" }));
+        const n = parseInt(path.split(":")[1] ?? "0", 10);
+        if (Number.isFinite(n) && n >= untitledSeq.current) untitledSeq.current = n + 1;
+      }
+      const toActivate = savedActive && isUntitled(savedActive) && paths.includes(savedActive) ? savedActive : paths[0];
+      if (toActivate) await activate(toActivate);
+      hydrated.current = true;
+      if (initialOpenPath) await open(initialOpenPath);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activate, open]);
+
+  // OS / drag-drop / watcher events.
+  useEffect(() => {
+    let disposed = false;
+    const uns: Array<() => void> = [];
+    const track = (p: Promise<() => void>) => void p.then((u) => (disposed ? u() : uns.push(u)));
+    track(onAppEvent("open-file", (path) => void open(path)));
+    track(onAppEvent("file-changed", (path) => reload(path)));
+    return () => {
+      disposed = true;
+      uns.forEach((u) => u());
+    };
+  }, [open, reload]);
+
+  // Guard the window close: if any doc has unsaved changes, prompt instead of quitting.
+  useEffect(() => {
+    if (!inTauri()) return;
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
+      getCurrentWindow()
+        .onCloseRequested((event) => {
+          if (openDocs.some((d) => isDirty(d))) {
+            event.preventDefault();
+            setConfirmQuit(true);
+          }
+        })
+        .then((u) => {
+          if (disposed) u();
+          else unlisten = u;
+        });
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [openDocs, isDirty, setConfirmQuit]);
+}
