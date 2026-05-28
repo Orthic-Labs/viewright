@@ -13,7 +13,7 @@ document.querySelectorAll("[data-waitlist-form]").forEach((form) => {
     if (note) note.textContent = "Almost there: send the email to confirm your waitlist spot.";
 
     window.location.href =
-      "mailto:hello@heardright.app?subject=Join%20the%20ViewRight%20waitlist&body=" +
+      "mailto:hello@viewright.cc?subject=Join%20the%20ViewRight%20waitlist&body=" +
       encodeURIComponent("Please add " + email + " to the ViewRight waitlist.");
   });
 });

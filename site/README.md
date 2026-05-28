@@ -14,6 +14,7 @@ Static marketing site for ViewRight. This directory is the public web root.
   - `/docx-editor/`
   - `/local-first/`
   - `/waitlist/`
+  - `/privacy/`
 - Assets:
   - `assets/site.css`
   - `assets/site.js`
@@ -29,7 +30,7 @@ This is a plain static HTML/CSS/JS site. No build step is required.
 1. Do not expose the whole `D:\Claude\viewright` repo. Only publish `site/`.
 2. Do not upload generated QA screenshots or scratch folders such as `_qa/` if present locally.
 3. Confirm the production domain. The HTML currently uses `https://viewright.cc/` in canonical URLs and sitemap.
-4. The waitlist form is currently `mailto:hello@heardright.app`. That is acceptable for a placeholder, but use a real form endpoint before sending meaningful traffic.
+4. The waitlist form is currently `mailto:hello@viewright.cc`. That is acceptable for a placeholder, but use a real form endpoint before sending meaningful traffic.
 
 ## Cloudflare Pages Setup
 
@@ -95,6 +96,7 @@ Manual browser checks before deploy:
 - `site/docx-editor/index.html`
 - `site/local-first/index.html`
 - `site/waitlist/index.html`
+- `site/privacy/index.html`
 
 Check desktop and mobile widths. The hero comparison is the fragile part.
 
@@ -110,6 +112,7 @@ Open these URLs on the Cloudflare Pages preview and then on the custom domain:
 /docx-editor/
 /local-first/
 /waitlist/
+/privacy/
 /robots.txt
 /sitemap.xml
 ```

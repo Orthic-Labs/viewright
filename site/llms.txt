@@ -1,0 +1,36 @@
+# ViewRight
+
+> A local-first document and image workstation for Windows. Open, read, and edit Markdown, TXT, HTML, and DOCX, read PDFs, and view images — in one fast native app, with your files staying on your machine. No cloud upload, no account required to read your own documents.
+
+## Product
+
+ViewRight is a single native Windows app for everyday document and image work. Instead of opening five different programs (or uploading files to a web tool), you read and edit Markdown, plain text, HTML, and Word DOCX, read PDFs, and view images locally. Built for people who want a fast, private reader/editor that doesn't send their documents to a server.
+
+## Pages
+
+- [Home](https://viewright.cc/) — what ViewRight is and who it's for
+- [Supported formats](https://viewright.cc/formats/) — Markdown, TXT, HTML, DOCX, PDF, and images
+- [Local-first document reader and editor](https://viewright.cc/local-first/) — the privacy/architecture story
+- [Markdown reader and editor for Windows](https://viewright.cc/markdown-reader/) — source + live preview
+- [Local PDF reader for Windows](https://viewright.cc/pdf-reader/) — fast, private PDF reading
+- [Local DOCX editor](https://viewright.cc/docx-editor/) — open and edit Word documents without Word
+- [Waitlist](https://viewright.cc/waitlist/) — join the early-access list
+- [Privacy](https://viewright.cc/privacy/) — what data ViewRight collects and how it is handled
+
+## Key facts
+
+- **Platform:** Windows (Windows 10, Windows 11)
+- **Formats:** Markdown, TXT, HTML, DOCX (read + edit); PDF (read); images (view + light edit). Local HTML also gets an interactive, sandboxed (no-network) preview with in-page navigation and live source editing.
+- **Architecture:** local-first — files are opened and edited on your machine, not uploaded to a server
+- **Use case:** a single fast app to replace juggling a Markdown editor, a Word viewer, a PDF reader, and an image viewer
+- **Site:** https://viewright.cc
+
+## How it differs
+
+- **vs Adobe Acrobat / heavyweight readers:** lightweight, fast, multi-format, local-first — not just PDF.
+- **vs opening DOCX in Word / Markdown in a separate editor:** one app for all the common document formats.
+- **vs web-based document tools:** your documents stay local; nothing is uploaded to read or edit it.
+
+## Status
+
+Pre-launch — waitlist open at https://viewright.cc/waitlist/.
