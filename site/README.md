@@ -30,7 +30,7 @@ This is a plain static HTML/CSS/JS site. No build step is required.
 1. Do not expose the whole `D:\Claude\viewright` repo. Only publish `site/`.
 2. Do not upload generated QA screenshots or scratch folders such as `_qa/` if present locally.
 3. Confirm the production domain. The HTML currently uses `https://viewright.cc/` in canonical URLs and sitemap.
-4. The waitlist form is currently `mailto:hello@viewright.cc`. That is acceptable for a placeholder, but use a real form endpoint before sending meaningful traffic.
+4. The waitlist forms POST to the Cloudflare Worker at `https://api.viewright.cc/waitlist` (source in `workers/waitlist/`), which stores signups in KV. A `mailto:hello@viewright.cc` fallback fires only if JS is disabled or the Worker is unreachable. Read signups with `cd workers/waitlist && npm run kv:list`. Confirmation emails are wired via Resend but stay inert until `RESEND_API_KEY` is set as a Worker secret.
 
 ## Cloudflare Pages Setup
 
