@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HtmlDocument } from "./HtmlDocument";
 import { SettingsProvider } from "../../settings/settings";
@@ -100,5 +101,44 @@ describe("HtmlDocument source drawer", () => {
     renderHtml({ dirtyPagePaths: ["D:\\site\\index.html"] });
     fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
     expect(await screen.findByText("discard")).toBeEnabled();
+  });
+});
+
+describe("HtmlDocument live preview (no save needed)", () => {
+  // Mirrors App's entry round-trip: a keystroke calls onChange, App updates the shared text buffer,
+  // and it flows straight back as the `text` prop. This is what makes the preview update live.
+  function LiveEntryHarness({ onSavePage }: { onSavePage: () => void }) {
+    const [text, setText] = useState("<h1>Hi</h1>");
+    return (
+      <SettingsProvider>
+        <HtmlDocument {...makeProps({ text, onChange: setText, onSavePage })} />
+      </SettingsProvider>
+    );
+  }
+
+  it("rebuilds the interactive preview after a structural edit — without any save", async () => {
+    const onSavePage = vi.fn();
+    render(<LiveEntryHarness onSavePage={onSavePage} />);
+
+    // Initial preview reflects the original source.
+    await waitFor(() => {
+      const f = screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement;
+      expect(f.getAttribute("srcdoc") ?? "").toContain("Hi");
+    });
+
+    // Edit in the source drawer; never press save.
+    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    const ta = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: "<h1>Edited Live</h1>" } });
+
+    // The live-rebuild effect snapshots the buffer ~250ms after typing → the preview rebuilds.
+    await waitFor(
+      () => {
+        const f = screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement;
+        expect(f.getAttribute("srcdoc") ?? "").toContain("Edited Live");
+      },
+      { timeout: 2000 },
+    );
+    expect(onSavePage).not.toHaveBeenCalled();
   });
 });

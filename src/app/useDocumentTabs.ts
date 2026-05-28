@@ -50,8 +50,9 @@ export function useDocumentTabs() {
   // entryPath → the in-site page currently shown in that HTML tab (roams as the user navigates).
   // App needs it for Ctrl+S / Save targeting and the per-page dirty indicator.
   const [htmlActivePage, setHtmlActivePage] = useState<Record<string, string>>({});
-  // entryPath → counter bumped when a page is saved/applied, signalling HtmlDocument to rebuild its
-  // preview from the current buffer (reload-on-save; live edits between bumps never reload).
+  // entryPath → counter bumped on save/apply/navigation to force HtmlDocument to rebuild its preview
+  // from the current buffer. While the source drawer is open, live edits ALSO rebuild after a ~250ms
+  // debounce without a bump (and CSS hot-applies with no reload) — see HtmlDocument's live-preview effect.
   const [htmlApplyNonce, setHtmlApplyNonce] = useState<Record<string, number>>({});
 
   return {
