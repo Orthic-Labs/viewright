@@ -1,0 +1,22 @@
+name = "viewright-waitlist"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+# KV bindings — namespace IDs are filled in after `wrangler kv namespace create`.
+[[kv_namespaces]]
+binding = "WAITLIST"
+id = "93f3b3df35064abc88e64ba2fefea7f7"
+
+[[kv_namespaces]]
+binding = "RATELIMIT"
+id = "d4cc633d03e64f64b14f335d39595555"
+
+# Custom Domain — auto-creates DNS for api.viewright.cc pointing to this Worker.
+# The Worker handles 100% of traffic on this subdomain; Cloudflare manages DNS + SSL.
+[[routes]]
+pattern = "api.viewright.cc"
+custom_domain = true
+
+# Observability — logs in the Cloudflare dashboard.
+[observability]
+enabled = true

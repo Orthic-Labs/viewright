@@ -1,20 +1,68 @@
+const WAITLIST_ENDPOINT = "https://api.viewright.cc/waitlist";
+
 document.querySelectorAll("[data-waitlist-form]").forEach((form) => {
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const input = form.querySelector('input[type="email"]');
     const button = form.querySelector("button");
     const note = form.querySelector("[data-waitlist-note]");
     const email = input ? input.value.trim() : "";
+    const source = form.getAttribute("data-waitlist-source") || "site";
 
     if (!email) return;
 
-    if (button) button.textContent = "Check your email app";
-    if (note) note.textContent = "Almost there: send the email to confirm your waitlist spot.";
+    const setNote = (text) => {
+      if (note) note.textContent = text;
+    };
+    const originalButton = button ? button.textContent : "";
 
-    window.location.href =
-      "mailto:hello@viewright.cc?subject=Join%20the%20ViewRight%20waitlist&body=" +
-      encodeURIComponent("Please add " + email + " to the ViewRight waitlist.");
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Joining…";
+    }
+
+    try {
+      const res = await fetch(WAITLIST_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, source }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok && data.ok) {
+        if (input) input.disabled = true;
+        if (button) button.textContent = data.already_subscribed ? "Already on the list" : "You're on the list";
+        setNote(
+          data.already_subscribed
+            ? "You're already on the waitlist — we'll be in touch."
+            : "You're in. We'll email you when the Windows build is ready.",
+        );
+        return;
+      }
+
+      if (data.error === "invalid_email") {
+        setNote("That email doesn't look right — check it and try again.");
+      } else if (data.error === "rate_limited") {
+        setNote("Too many tries from this network. Give it a minute and try again.");
+      } else {
+        throw new Error(data.error || "request_failed");
+      }
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalButton;
+      }
+    } catch (err) {
+      // Worker unreachable — fall back to mailto so a signup is never silently lost.
+      setNote("Couldn't reach the server — opening your email app instead.");
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalButton;
+      }
+      window.location.href =
+        "mailto:hello@viewright.cc?subject=Join%20the%20ViewRight%20waitlist&body=" +
+        encodeURIComponent("Please add " + email + " to the ViewRight waitlist.");
+    }
   });
 });
 
