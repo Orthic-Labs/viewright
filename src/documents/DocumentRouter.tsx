@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
+import type { HtmlPageBuffer } from "../app/useDocumentTabs";
 import { logEvent } from "../state/telemetry";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
@@ -48,6 +49,17 @@ interface Props {
   onRequestFind?: () => void;
   /** Open a brokered absolute path as a tab — used for HTML internal relative-link navigation. */
   onOpenPath?: (path: string) => void;
+  /** HTML site-session state + handlers (consumed only by the html branch). */
+  html: {
+    pageBuffers: Record<string, HtmlPageBuffer>;
+    applyNonce: number;
+    dirtyPagePaths: string[];
+    onEnsurePage: (entryPath: string, pagePath: string) => void;
+    onPageChange: (entryPath: string, pagePath: string, text: string) => void;
+    onSetActivePage: (entryPath: string, pagePath: string) => void;
+    onSavePage: (entryPath: string, pagePath: string) => void;
+    onDiscardPage: (entryPath: string, pagePath: string) => void;
+  };
 }
 
 export function DocumentRouter({
@@ -69,6 +81,7 @@ export function DocumentRouter({
   findBar,
   onRequestFind,
   onOpenPath,
+  html,
 }: Props) {
   useEffect(() => {
     logEvent("viewer:route", `${doc.format}:${view}:${doc.displayName}`);
@@ -130,11 +143,17 @@ export function DocumentRouter({
             view={view}
             text={text}
             onChange={onChange}
-            onSave={onSave}
             registerSearchProvider={registerSearchProvider}
-            findBar={findBar}
             onRequestFind={onRequestFind}
             onOpenPath={onOpenPath}
+            pageBuffers={html.pageBuffers}
+            applyNonce={html.applyNonce}
+            dirtyPagePaths={html.dirtyPagePaths}
+            onEnsurePage={html.onEnsurePage}
+            onPageChange={html.onPageChange}
+            onSetActivePage={html.onSetActivePage}
+            onSavePage={html.onSavePage}
+            onDiscardPage={html.onDiscardPage}
           />
         </Suspense>
       );

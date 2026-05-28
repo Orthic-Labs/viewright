@@ -2,6 +2,8 @@ import { readRelativeScript } from "../../state/bridge";
 import { buildPreviewHtml, isLocalRelative, joinRel } from "./htmlInline";
 
 export const INTERACTIVE_HTML_LINK_MESSAGE = "viewright:interactive-html-link";
+export const INTERACTIVE_HTML_APPLY_CSS = "viewright:interactive-html-apply-css";
+export const INTERACTIVE_HTML_SCROLL = "viewright:interactive-html-scroll";
 
 function cssVar(name: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
@@ -50,7 +52,9 @@ function bridgeScript(sessionId: string): string {
   return `
 (() => {
   const sessionId = ${JSON.stringify(sessionId)};
-  const messageType = ${JSON.stringify(INTERACTIVE_HTML_LINK_MESSAGE)};
+  const linkType = ${JSON.stringify(INTERACTIVE_HTML_LINK_MESSAGE)};
+  const cssType = ${JSON.stringify(INTERACTIVE_HTML_APPLY_CSS)};
+  const scrollType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL)};
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
@@ -58,8 +62,35 @@ function bridgeScript(sessionId: string): string {
     const href = anchor.getAttribute("href") || "";
     if (!href || href.startsWith("#")) return;
     event.preventDefault();
-    parent.postMessage({ type: messageType, sessionId, href }, "*");
+    parent.postMessage({ type: linkType, sessionId, href }, "*");
   }, true);
+  // Live CSS hot-apply: only the parent (matching this session) may push edited inline CSS into this
+  // running document without a reload. We ONLY ever set the text of one injected <style> — the parent
+  // already authors the entire document, so this grants it no capability it didn't already have.
+  window.addEventListener("message", (event) => {
+    if (event.source !== parent) return;
+    const data = event.data;
+    if (!data || data.type !== cssType || data.sessionId !== sessionId || typeof data.css !== "string") return;
+    let el = document.getElementById("__vr_live_css__");
+    if (!el) {
+      el = document.createElement("style");
+      el.id = "__vr_live_css__";
+      el.setAttribute("data-vr-live-css", "");
+      (document.head || document.documentElement).appendChild(el);
+    }
+    el.textContent = data.css;
+  });
+  // Report scroll position to the parent (rAF-throttled) so a live rebuild can restore it — the
+  // opaque-origin parent can't read this frame's scrollY directly.
+  let scrolling = false;
+  window.addEventListener("scroll", () => {
+    if (scrolling) return;
+    scrolling = true;
+    requestAnimationFrame(() => {
+      scrolling = false;
+      parent.postMessage({ type: scrollType, sessionId, y: window.scrollY || document.documentElement.scrollTop || 0 }, "*");
+    });
+  }, { passive: true });
 })();`;
 }
 
@@ -74,6 +105,7 @@ export async function buildInteractivePreviewHtml(
   sessionId: string,
   rootPath = docPath,
   scrollTarget?: string,
+  scrollY?: number,
 ): Promise<string> {
   const inlinedAssets = await buildPreviewHtml(rawHtml, docPath, rootPath);
   if (typeof DOMParser === "undefined") return inlinedAssets;
@@ -126,6 +158,12 @@ export async function buildInteractivePreviewHtml(
     const id = JSON.stringify(scrollTarget);
     scroll.textContent = `requestAnimationFrame(()=>{try{var el=document.getElementById(${id})||document.querySelector('[name='+CSS.escape(${id})+']');if(el)el.scrollIntoView();}catch(e){}});`;
     doc.body.appendChild(scroll);
+  } else if (scrollY && scrollY > 0) {
+    // Restore the scroll position across a live rebuild (double rAF so it lands after layout).
+    const scroll = doc.createElement("script");
+    scroll.setAttribute("data-vr-scroll-y", "");
+    scroll.textContent = `requestAnimationFrame(()=>requestAnimationFrame(()=>{try{window.scrollTo(0, ${Math.round(scrollY)});}catch(e){}}));`;
+    doc.body.appendChild(scroll);
   }
 
   return `<!doctype html>${doc.documentElement.outerHTML}`;
@@ -135,4 +173,21 @@ export function isInteractiveHtmlLinkMessage(data: unknown, sessionId: string): 
   if (!data || typeof data !== "object") return false;
   const msg = data as { type?: unknown; sessionId?: unknown; href?: unknown };
   return msg.type === INTERACTIVE_HTML_LINK_MESSAGE && msg.sessionId === sessionId && typeof msg.href === "string";
+}
+
+/** Concatenate the text of every inline `<style>` block in an HTML string. Used to hot-apply CSS
+ *  edits to the running interactive preview without a reload. Linked `.css` files and `url()` assets
+ *  are NOT resolved here — those update on Save/reload (full rebuild). "" when DOMParser is absent. */
+export function extractInlineStyleCss(html: string): string {
+  if (typeof DOMParser === "undefined") return "";
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return Array.from(doc.querySelectorAll("style"))
+    .map((s) => s.textContent ?? "")
+    .join("\n");
+}
+
+/** Push edited inline CSS into the running interactive iframe; the in-frame bridge swaps a live
+ *  `<style>` with no reload. No-op if the iframe isn't mounted/loaded yet. */
+export function postLiveCss(iframe: HTMLIFrameElement | null, sessionId: string, css: string): void {
+  iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_APPLY_CSS, sessionId, css }, "*");
 }

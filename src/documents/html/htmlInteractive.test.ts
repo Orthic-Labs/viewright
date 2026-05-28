@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildInteractivePreviewHtml, isInteractiveHtmlLinkMessage } from "./htmlInteractive";
+import { buildInteractivePreviewHtml, extractInlineStyleCss, isInteractiveHtmlLinkMessage, INTERACTIVE_HTML_APPLY_CSS, INTERACTIVE_HTML_SCROLL } from "./htmlInteractive";
 
 const bridge = vi.hoisted(() => ({
   readRelativeAsset: vi.fn(async () => null),
@@ -76,5 +76,39 @@ describe("isInteractiveHtmlLinkMessage", () => {
     expect(isInteractiveHtmlLinkMessage({ type: "viewright:interactive-html-link", sessionId: "b", href: "next.html" }, "a")).toBe(false);
     expect(isInteractiveHtmlLinkMessage({ type: "x", sessionId: "a", href: "next.html" }, "a")).toBe(false);
     expect(isInteractiveHtmlLinkMessage({ type: "viewright:interactive-html-link", sessionId: "a" }, "a")).toBe(false);
+  });
+});
+
+describe("extractInlineStyleCss", () => {
+  it("concatenates the text of every inline <style> block (for live CSS hot-apply)", () => {
+    const css = extractInlineStyleCss(
+      "<html><head><style>a{color:red}</style></head><body><style>b{color:blue}</style></body></html>",
+    );
+    expect(css).toContain("a{color:red}");
+    expect(css).toContain("b{color:blue}");
+  });
+
+  it("returns an empty string when there are no inline styles", () => {
+    expect(extractInlineStyleCss("<p>hi</p>")).toBe("");
+  });
+});
+
+describe("live CSS bridge", () => {
+  it("embeds the session-scoped apply-css listener in the interactive document", async () => {
+    const html = await buildInteractivePreviewHtml(`<p>x</p>`, "D:\\site\\index.html", "session-3", "D:\\site\\index.html");
+    expect(html).toContain(INTERACTIVE_HTML_APPLY_CSS);
+    expect(html).toContain("__vr_live_css__");
+    expect(html).toContain("session-3");
+  });
+
+  it("embeds the scroll reporter (used to preserve scroll across a live rebuild)", async () => {
+    const html = await buildInteractivePreviewHtml(`<p>x</p>`, "D:\\site\\index.html", "session-4", "D:\\site\\index.html");
+    expect(html).toContain(INTERACTIVE_HTML_SCROLL);
+  });
+
+  it("injects a scroll-restore when given a scrollY (and not a fragment)", async () => {
+    const html = await buildInteractivePreviewHtml(`<p>x</p>`, "D:\\site\\index.html", "session-5", "D:\\site\\index.html", undefined, 320);
+    expect(html).toContain("window.scrollTo(0, 320)");
+    expect(html).toContain("data-vr-scroll-y");
   });
 });

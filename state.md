@@ -1,10 +1,61 @@
 # ViewRight State
 
-Last updated: 2026-05-25
-Current commit: `90ad820` (Rename app to ViewRight). Prior: `53a7898` (image viewer/Filerobot).
+Last updated: 2026-05-29
+Current commit: HTML live source-drawer + first-paint window show (this session — see section below).
+Prior HEAD: `a971ce4` (chore: add local pressure-test diagnostics).
 
-Working tree note: audit/doc cleanup and the Fabric image editor integration remain uncommitted on the
-site/* content side.
+Working tree note: `site/llms.txt` is untracked (valid, pre-existing — not yet committed/deployed).
+
+## HTML live editing redesign + startup show-gate (2026-05-29) — SUPERSEDES the "Code mode" notes below
+
+Self-verified (tsc clean · vitest 101/101 · cargo test 37/37 · vite build · Tauri build, one
+pre-existing `display_name_for_path` dead-code warning). **Runtime dogfood in progress with Adrian** —
+confirmed save-to-disk works (an in-app edit persisted to `site/formats/index.html`).
+
+**HTML editing model changed.** The top-level **`Code` view mode is removed**; HTML is now
+**Interactive / Safe** only, with an in-place **source drawer** (the `source` button in the page
+chrome) layered over either preview. This supersedes the older "Interactive/Code/Safe" +
+"navigated pages read-only" + "Find inside Interactive NOT implemented" notes further down — find now
+works in the drawer's source editor, and every page is editable.
+
+- **Per-page editable buffers (App level).** Sub-page buffers live in `useDocumentTabs.htmlPages`
+  (entryPath → pagePath → {original, edited, encoding, fingerprint}), NOT in `HtmlDocument` — only the
+  active doc is mounted, so component state would be lost on a tab switch and invisible to the quit
+  guard. Entry page keeps using the shared `edits` buffer. `isDirty(html)` = entry OR any sub-page
+  dirty.
+- **Live preview (browser-style).** The preview rebuilds from the live buffer ~250ms after typing
+  stops (no Save needed); inline `<style>` CSS hot-applies instantly with no reload via a
+  session-scoped `postMessage` bridge (`htmlInteractive.ts` `INTERACTIVE_HTML_APPLY_CSS`); a CSS-only
+  edit skips the rebuild. Scroll is preserved across rebuilds (the bridge reports `scrollY`,
+  `INTERACTIVE_HTML_SCROLL`, restored via `buildInteractivePreviewHtml(..., scrollY)`). A structural
+  rebuild restarts the page's scripts — inherent to the opaque-origin sandbox.
+- **Save / close.** `Ctrl+S` / Save persist the active page to disk (entry via the existing text save;
+  subs via `writeDocument` with a save-time fingerprint guard against clobber). Multiple dirty pages →
+  a page-aware chooser (`HtmlCloseConfirm`: Save current / Save all / Discard all / Cancel), used for
+  both tab-close and multi-dirty Ctrl+S. Window-quit still uses the existing 2-button guard (now
+  correctly triggered by dirty sub-pages).
+- **Sub-page external-change watcher.** `watcher.rs` reworked from single-file to a multi-path watcher
+  (`watch_many` / `watch_files` command) emitting the specific changed path; App arms it over
+  entry + visited sub-pages (keyed on the path set, not buffers). `reload` routes a changed sub-page to
+  an HTML conflict prompt (dirty) or silent buffer refresh (clean). `doClose` now revokes sub-page
+  grants too. **No Rust broker capability change** — the broker has no read/write split, so a
+  navigated sub-page is already write-authorized.
+- **Chrome.** Resizable drawer splitter (drag to resize); desktop/tablet/mobile **viewport switch**
+  (mobile 390 / tablet 768, centered device frame; desktop full). Stale persisted `lastView:"source"`
+  migrates to `interactive` on open.
+
+**Startup:** the launch-hidden window (`tauri.conf.json visible:false`) is now shown after first paint
+(`useReadyShow` — double rAF + 4s fallback) instead of the old blind `setTimeout(2000)` in `main.tsx`,
+which both wasted time on fast boots and risked a blank window on slow cold WebView2.
+
+**Website review (2026-05-29) — follow-ups, NOT yet actioned:**
+- **No privacy policy / terms page exists** (`site/` has none; live `viewright.cc/privacy/` 404s to
+  home) while all three waitlist forms collect email via `mailto:hello@heardright.app`. Recommend a
+  `/privacy/` page + footer links (Adrian to approve copy — legal text).
+- **Site undersells HTML** — home/formats say "open saved HTML documents," no mention of the live
+  editable local-site preview that's now a headline feature.
+- Minor: `site/llms.txt` says images "view" only (app + site home say view+edit); waitlist email goes
+  to a HeardRight address; `mailto:` forms depend on the user's mail client (no backend).
 
 ## Interactive HTML blank — root cause + fix (2026-05-25)
 

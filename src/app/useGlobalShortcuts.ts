@@ -16,6 +16,8 @@ interface Options {
   requestClose: (path: string) => void;
   togglePalette: () => void;
   openFind: (replace: boolean) => void;
+  /** HTML Ctrl+S: one dirty page saves directly; several open the page-aware chooser. */
+  onHtmlSaveShortcut: (entryPath: string) => void;
 }
 
 // Global keyboard map: Ctrl/Cmd+N new, +O open (always); +Shift+P palette; +F find, +H replace;
@@ -35,6 +37,7 @@ export function useGlobalShortcuts({
   requestClose,
   togglePalette,
   openFind,
+  onHtmlSaveShortcut,
 }: Options) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -92,6 +95,10 @@ export function useGlobalShortcuts({
       } else if (k === "s" && e.shiftKey) {
         e.preventDefault();
         if (activeEditable) onSaveAs(active);
+      } else if (k === "s" && active.format === "html") {
+        // One dirty page saves directly; several open the page-aware Save current / Save all chooser.
+        e.preventDefault();
+        onHtmlSaveShortcut(active.path);
       } else if (k === "s") {
         e.preventDefault();
         if (activeEditable) onSave(active);
@@ -99,5 +106,5 @@ export function useGlobalShortcuts({
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [active, activeEditable, canOpenFind, docxMenu, newDocument, onOpenDialog, onPrint, onSave, onSaveAs, requestClose, searchProvider, togglePalette, openFind]);
+  }, [active, activeEditable, canOpenFind, docxMenu, newDocument, onOpenDialog, onPrint, onSave, onSaveAs, requestClose, searchProvider, togglePalette, openFind, onHtmlSaveShortcut]);
 }

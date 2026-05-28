@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HtmlDocument } from "./HtmlDocument";
 import { SettingsProvider } from "../../settings/settings";
+import type { HtmlPageBuffer } from "../../app/useDocumentTabs";
 
 const bridge = vi.hoisted(() => ({
   readDocument: vi.fn(async () => ({ content: "<p>nav</p>" })),
@@ -21,19 +22,30 @@ afterEach(() => {
 });
 
 const noop = () => {};
-const base = {
+type Overrides = Partial<Parameters<typeof HtmlDocument>[0]>;
+
+const makeProps = (overrides: Overrides = {}) => ({
   entryPath: "D:\\site\\index.html",
+  view: "interactive" as const,
   text: "<h1>Hi</h1>",
   onChange: noop,
-  onSave: noop,
   registerSearchProvider: noop,
-};
+  pageBuffers: {} as Record<string, HtmlPageBuffer>,
+  applyNonce: 0,
+  dirtyPagePaths: [] as string[],
+  onEnsurePage: noop,
+  onPageChange: noop,
+  onSetActivePage: noop,
+  onSavePage: noop,
+  onDiscardPage: noop,
+  ...overrides,
+});
 
 // HtmlDocument reads useSettings (for the theme key), so every render needs the provider.
-const renderHtml = (view: "interactive" | "source" | "preview") =>
+const renderHtml = (overrides: Overrides = {}) =>
   render(
     <SettingsProvider>
-      <HtmlDocument {...base} view={view} />
+      <HtmlDocument {...makeProps(overrides)} />
     </SettingsProvider>,
   );
 
@@ -42,7 +54,7 @@ describe("HtmlDocument modes", () => {
   // WITHOUT allow-same-origin. If a future change adds allow-same-origin, the script could reach the
   // parent/app and the no-network confinement breaks. This guard fails loud if that ever happens.
   it("Interactive runs scripts in an opaque-origin sandbox (allow-scripts, never allow-same-origin)", async () => {
-    renderHtml("interactive");
+    renderHtml({ view: "interactive" });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
     const sandbox = iframe.getAttribute("sandbox") ?? "";
     expect(sandbox).toBe("allow-scripts");
@@ -52,16 +64,41 @@ describe("HtmlDocument modes", () => {
   // Safe is the scriptless render: same-origin is fine BECAUSE scripts can't run (allow-same-origin
   // WITHOUT allow-scripts), which is what lets the app read its DOM for find.
   it("Safe renders the scriptless viewer (allow-same-origin, never allow-scripts)", async () => {
-    renderHtml("preview");
+    renderHtml({ view: "preview" });
     const iframe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
     const sandbox = iframe.getAttribute("sandbox") ?? "";
     expect(sandbox).toBe("allow-same-origin");
     expect(sandbox).not.toContain("allow-scripts");
   });
+});
 
-  it("Code shows the entry source as an editable textarea (entry stays editable)", async () => {
-    renderHtml("source");
+describe("HtmlDocument source drawer", () => {
+  it("is closed by default and opens an editable textarea for the entry page", async () => {
+    renderHtml();
+    expect(screen.queryByRole("textbox")).toBeNull(); // drawer closed → no editor
+    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
     const ta = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
     expect(ta).not.toHaveAttribute("readonly");
+    expect(ta.value).toBe("<h1>Hi</h1>");
+  });
+
+  it("editing the drawer routes to onChange for the entry page", async () => {
+    const onChange = vi.fn();
+    renderHtml({ onChange });
+    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    const ta = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: "<h1>Edited</h1>" } });
+    expect(onChange).toHaveBeenCalledWith("<h1>Edited</h1>");
+  });
+
+  it("disables Discard for a clean active page and enables it when dirty", async () => {
+    const { unmount } = renderHtml({ dirtyPagePaths: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    expect(await screen.findByText("discard")).toBeDisabled();
+    unmount();
+
+    renderHtml({ dirtyPagePaths: ["D:\\site\\index.html"] });
+    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    expect(await screen.findByText("discard")).toBeEnabled();
   });
 });

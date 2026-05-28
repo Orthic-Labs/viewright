@@ -1,8 +1,9 @@
 export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image" | "web";
 
-// Shared across formats. md/mdx/html use preview+source; html adds `interactive` (scripts + in-page
-// nav). For HTML the toolbar labels these Safe (preview) / Code (source) / Interactive. `edit`
-// remains accepted for older restored image sessions, but images now edit inside their viewer shell.
+// Shared across formats. md/mdx use preview+source; html uses `interactive` (scripts + in-page nav,
+// default) + `preview` (Safe) — its source is an in-place drawer, not a mode. A `source` persisted by
+// an older HTML session is migrated to interactive on open. `edit` remains accepted for older
+// restored image sessions, but images now edit inside their viewer shell.
 export type ViewMode = "preview" | "source" | "interactive" | "edit";
 
 // Virtual browser tab — now ONLY for Open-URL / localhost live previews. Local .html is owned by the

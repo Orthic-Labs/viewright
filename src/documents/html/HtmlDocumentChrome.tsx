@@ -1,24 +1,40 @@
 import type { ReactNode } from "react";
 
+/** Preview viewport, browser-style: full width vs. constrained device widths. */
+export type Viewport = "desktop" | "tablet" | "mobile";
+
 export function HtmlNavChrome({
   activePath,
   interactive,
   stopped,
+  dirty,
+  sourceOpen,
+  viewport,
   canGoBack,
   canGoForward,
   onBack,
   onForward,
   onStop,
+  onToggleSource,
+  onViewport,
   onReload,
 }: {
   activePath: string;
   interactive: boolean;
   stopped: boolean;
+  /** Active in-site page has unsaved edits (shows a `*` after the path). */
+  dirty: boolean;
+  /** Source drawer is open (toggles the `source` button's active state). */
+  sourceOpen: boolean;
+  /** Current preview viewport (desktop/tablet/mobile). */
+  viewport: Viewport;
   canGoBack: boolean;
   canGoForward: boolean;
   onBack: () => void;
   onForward: () => void;
   onStop: () => void;
+  onToggleSource: () => void;
+  onViewport: (v: Viewport) => void;
   onReload: () => void;
 }) {
   return (
@@ -31,6 +47,7 @@ export function HtmlNavChrome({
       </ChromeButton>
       <span className="min-w-0 flex-1 truncate rounded border border-line bg-ink/50 px-3 py-1 text-muted" title={activePath}>
         {activePath}
+        {dirty && <span className="text-copper-hi"> *</span>}
       </span>
       {interactive && (
         <span
@@ -45,10 +62,56 @@ export function HtmlNavChrome({
           stop
         </ChromeButton>
       )}
+      <ViewportSwitch value={viewport} onChange={onViewport} />
+      <ChromeButton ariaLabel="Toggle source" active={sourceOpen} onClick={onToggleSource}>
+        source
+      </ChromeButton>
       <ChromeButton ariaLabel="Reload" onClick={onReload}>
         reload
       </ChromeButton>
     </div>
+  );
+}
+
+// Browser-style device toggle for the preview pane: full-width desktop vs. constrained tablet/phone.
+function ViewportSwitch({ value, onChange }: { value: Viewport; onChange: (v: Viewport) => void }) {
+  return (
+    <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Preview viewport">
+      <ViewportButton label="Desktop" active={value === "desktop"} onClick={() => onChange("desktop")}>
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
+          <rect x="1.5" y="2.5" width="13" height="9" rx="1" fill="none" stroke="currentColor" />
+          <path d="M6 14h4M8 11.5V14" stroke="currentColor" />
+        </svg>
+      </ViewportButton>
+      <ViewportButton label="Tablet" active={value === "tablet"} onClick={() => onChange("tablet")}>
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
+          <rect x="3.5" y="1.5" width="9" height="13" rx="1.2" fill="none" stroke="currentColor" />
+          <path d="M7 12.5h2" stroke="currentColor" />
+        </svg>
+      </ViewportButton>
+      <ViewportButton label="Mobile" active={value === "mobile"} onClick={() => onChange("mobile")}>
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
+          <rect x="5" y="1.5" width="6" height="13" rx="1.2" fill="none" stroke="currentColor" />
+          <path d="M7.5 12.5h1" stroke="currentColor" />
+        </svg>
+      </ViewportButton>
+    </div>
+  );
+}
+
+function ViewportButton({ label, active, onClick, children }: { label: string; active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      aria-label={label}
+      aria-pressed={active}
+      title={label}
+      onClick={onClick}
+      className={`flex items-center rounded border px-1.5 py-1 ${
+        active ? "border-copper/60 bg-copper/20 text-copper-hi" : "border-line text-muted hover:border-copper hover:text-copper-hi"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -108,13 +171,15 @@ export function PreviewMessage({ title, body }: { title: string; body: string })
   );
 }
 
-function ChromeButton({ ariaLabel, disabled, onClick, children }: { ariaLabel: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+function ChromeButton({ ariaLabel, disabled, active, onClick, children }: { ariaLabel: string; disabled?: boolean; active?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={onClick}
-      className="rounded border border-line px-2 py-1 text-muted hover:border-copper hover:text-copper-hi disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted"
+      className={`rounded border px-2 py-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted ${
+        active ? "border-copper/60 bg-copper/20 text-copper-hi" : "border-line text-muted hover:border-copper hover:text-copper-hi"
+      }`}
     >
       {children}
     </button>

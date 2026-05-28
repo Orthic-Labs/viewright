@@ -50,6 +50,66 @@ export function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: s
   );
 }
 
+// HTML site session close/save chooser: a tab can have several dirty local pages, so offer
+// Save current / Save all / Discard all / Cancel (listing the dirty page names) instead of the
+// single-doc Save / Don't Save prompt. Reused for Ctrl+S with multiple dirty pages (mode "save",
+// no close) and for closing a dirty HTML tab (mode "close").
+export function HtmlCloseConfirm({
+  title,
+  mode,
+  activeName,
+  dirtyNames,
+  onSaveCurrent,
+  onSaveAll,
+  onDiscardAll,
+  onCancel,
+}: {
+  title: string;
+  mode: "save" | "close";
+  activeName: string;
+  dirtyNames: string[];
+  onSaveCurrent: () => void;
+  onSaveAll: () => void;
+  onDiscardAll: () => void;
+  onCancel: () => void;
+}) {
+  const closing = mode === "close";
+  const n = dirtyNames.length;
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
+      <div className="w-[480px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <p className="mb-1 font-serif text-lg font-semibold text-paper">{closing ? "Save changes before closing?" : "Unsaved pages"}</p>
+        <p className="mb-3 text-sm text-muted">
+          “{title}” has {n} unsaved {n === 1 ? "page" : "pages"}
+          {closing ? " — choose what to save before closing this tab." : "."}
+        </p>
+        <ul className="mb-5 max-h-40 overflow-auto rounded border border-line bg-ink/40 px-3 py-2 font-mono text-xs text-muted-2">
+          {dirtyNames.map((name) => (
+            <li key={name} className="truncate">
+              {name}
+              <span className="text-copper-hi"> *</span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex justify-end gap-2 font-mono text-xs">
+          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+            Cancel
+          </button>
+          <button onClick={onDiscardAll} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+            Discard all
+          </button>
+          <button onClick={onSaveCurrent} className="rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi" title={`Save ${activeName}`}>
+            Save current
+          </button>
+          <button onClick={onSaveAll} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+            Save all
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // The watched file changed on disk while the user had unsaved edits. Offer an explicit choice
 // instead of silently clobbering either side.
 export function ConflictReload({ name, onReload, onKeep }: { name: string; onReload: () => void; onKeep: () => void }) {

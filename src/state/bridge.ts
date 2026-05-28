@@ -128,6 +128,13 @@ export async function watchFile(path: string): Promise<void> {
   await invoke("watch_file", { path });
 }
 
+/** Watch a SET of files as one context (entry + visited sub-pages of an HTML site session), so an
+ *  external edit to any of them prompts. Re-arms the single watcher; supersedes a prior watchFile. */
+export async function watchFiles(paths: string[]): Promise<void> {
+  if (!inTauri()) return;
+  await invoke("watch_files", { paths });
+}
+
 /** Revoke a path's broker authorization when its last tab closes (blast-radius reduction). Silent
  *  best-effort — outside Tauri it's a no-op, and the backend treats an unknown path as a no-op. */
 export async function revokePath(path: string): Promise<void> {

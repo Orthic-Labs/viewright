@@ -165,10 +165,9 @@ function TextMenus({
           {(close) =>
             doc.format === "html" ? (
               <>
-                {/* Interactive = scripts + in-page nav (default); Code = source of the active page;
-                    Safe = scriptless no-network render. Code/Safe follow the navigated page. */}
+                {/* Interactive = scripts + in-page nav (default); Safe = scriptless no-network render.
+                    Source is the in-place drawer (the `source` button in the page chrome), not a mode. */}
                 <Item active={view === "interactive"} onRun={() => { onChangeView("interactive"); close(); }}>Interactive</Item>
-                <Item active={view === "source"} onRun={() => { onChangeView("source"); close(); }}>Code</Item>
                 <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Safe</Item>
                 <Item active={settings.wordWrap} onRun={() => { update({ wordWrap: !settings.wordWrap }); close(); }}>Word wrap</Item>
               </>

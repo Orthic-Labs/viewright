@@ -68,5 +68,24 @@ pub fn watch_file(
     broker: State<PathBroker>,
 ) -> Result<(), String> {
     let path = broker.require_existing_file(&path)?;
-    watcher::watch(&app, &state, &path)
+    watcher::watch_many(&app, &state, &[path])
+}
+
+#[tauri::command]
+pub fn watch_files(
+    app: AppHandle,
+    paths: Vec<String>,
+    state: State<WatcherState>,
+    broker: State<PathBroker>,
+) -> Result<(), String> {
+    // Authorize each path independently; skip any no longer granted/existing rather than failing the
+    // whole arm (a navigated sub-page may have been deleted or had its grant revoked).
+    let authorized: Vec<String> = paths
+        .iter()
+        .filter_map(|p| broker.require_existing_file(p).ok())
+        .collect();
+    if authorized.is_empty() {
+        return Ok(());
+    }
+    watcher::watch_many(&app, &state, &authorized)
 }

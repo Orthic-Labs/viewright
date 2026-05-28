@@ -85,6 +85,7 @@ pub fn run() {
             commands::record_recent,
             commands::save_view_state,
             commands::watch_file,
+            commands::watch_files,
             commands::revoke_path,
             commands::file_fingerprint,
         ])

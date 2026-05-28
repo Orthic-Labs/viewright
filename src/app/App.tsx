@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
 import { CommandPalette } from "./CommandPalette";
-import { QuitConfirm, CloseConfirm, ConflictReload, StatusBar, EmptyState, OpenUrlDialog } from "./chrome";
+import { QuitConfirm, CloseConfirm, HtmlCloseConfirm, ConflictReload, StatusBar, EmptyState, OpenUrlDialog } from "./chrome";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { useSettings } from "../settings/settings";
 import { DocumentRouter } from "../documents/DocumentRouter";
@@ -17,11 +17,14 @@ import { useDocumentTabs } from "./useDocumentTabs";
 import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
+import { useReadyShow } from "./useReadyShow";
+import { watchFiles } from "../state/bridge";
 
 export function App() {
   // Document state + lifecycle, composed from focused hooks. useDocumentTabs owns the shared tab /
   // edit state; useViewState + useLibrary take it; useDocuments owns open/save/dirty/close + the
   // watcher/session/launch wiring. App is just the shell: compose, derive, render.
+  useReadyShow(); // show the launch-hidden window after first paint (not a fixed timer)
   const tabs = useDocumentTabs();
   const { openDocs, activePath, edits } = tabs;
   const viewState = useViewState(activePath, openDocs);
@@ -78,6 +81,29 @@ export function App() {
   const activeDirty = active ? isDirty(active) : false;
   const activeTextLike = active ? active.format === "txt" || active.format === "md" || active.format === "mdx" || active.format === "html" : false;
 
+  // HTML site-session props for the router. Sub-page buffers + apply counter come from tabs; the
+  // dirty-page list is derived (reads the synchronous mirror); the handlers are stable from useDocuments.
+  const htmlEntry = active?.format === "html" ? active.path : null;
+  const htmlProps = {
+    pageBuffers: (htmlEntry && tabs.htmlPages[htmlEntry]) || {},
+    applyNonce: htmlEntry ? tabs.htmlApplyNonce[htmlEntry] ?? 0 : 0,
+    dirtyPagePaths: htmlEntry ? docs.htmlDirtyPages(htmlEntry).map((d) => d.path) : [],
+    onEnsurePage: docs.ensureHtmlPage,
+    onPageChange: docs.setHtmlPageEdited,
+    onSetActivePage: docs.setHtmlActive,
+    onSavePage: docs.saveHtmlPage,
+    onDiscardPage: docs.discardHtmlPage,
+  };
+  // Watch the whole HTML session (entry + visited sub-pages) so an external edit to any of them
+  // prompts. Keyed on the set of paths, not the buffers, so it re-arms only when a new page is
+  // visited — not on every keystroke. Non-HTML tabs keep the single-file watch from activate().
+  const htmlWatchKey = htmlEntry ? [htmlEntry, ...Object.keys(tabs.htmlPages[htmlEntry] ?? {})].sort().join("|") : "";
+  useEffect(() => {
+    if (!htmlEntry) return;
+    void watchFiles([htmlEntry, ...Object.keys(tabs.htmlPages[htmlEntry] ?? {})]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [htmlWatchKey]);
+
   const paletteItems = useCommandPalette({
     openDocs,
     recents,
@@ -112,6 +138,7 @@ export function App() {
     requestClose,
     togglePalette: () => setPaletteOpen((o) => !o),
     openFind,
+    onHtmlSaveShortcut: docs.onHtmlSaveShortcut,
   });
 
   return (
@@ -138,7 +165,7 @@ export function App() {
             doc={active}
             dirty={activeDirty}
             view={view}
-            onSave={() => onSave(active)}
+            onSave={() => (active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active))}
             onSaveAs={() => onSaveAs(active)}
             onPrint={() => onPrint(active)}
             onClose={() => requestClose(active.path)}
@@ -185,6 +212,7 @@ export function App() {
                 findBar={findBarEl}
                 onRequestFind={() => openFind(false)}
                 onOpenPath={(p) => void open(p)}
+                html={htmlProps}
               />
             )}
           </div>
@@ -219,6 +247,25 @@ export function App() {
             setConflict(null);
           }}
           onKeep={() => setConflict(null)}
+        />
+      )}
+      {docs.htmlConfirm && (
+        <HtmlCloseConfirm
+          title={baseName(docs.htmlConfirm.entryPath)}
+          mode={docs.htmlConfirm.mode}
+          activeName={baseName(tabs.htmlActivePage[docs.htmlConfirm.entryPath] ?? docs.htmlConfirm.entryPath)}
+          dirtyNames={docs.htmlDirtyPages(docs.htmlConfirm.entryPath).map((d) => d.name)}
+          onSaveCurrent={docs.htmlSaveCurrent}
+          onSaveAll={docs.htmlSaveAll}
+          onDiscardAll={docs.htmlDiscardAll}
+          onCancel={docs.htmlConfirmCancel}
+        />
+      )}
+      {docs.htmlConflict && (
+        <ConflictReload
+          name={baseName(docs.htmlConflict.pagePath)}
+          onReload={docs.htmlConflictReload}
+          onKeep={docs.htmlConflictKeep}
         />
       )}
     </div>

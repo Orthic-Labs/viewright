@@ -8,8 +8,9 @@ interface Props {
   onChangeView: (v: ViewMode) => void;
 }
 
-// Title-bar view switch. HTML is a 3-way: Interactive (scripts + in-page nav, default) / Code
-// (source of the active page) / Safe (scriptless render). md/mdx stay preview/source.
+// Title-bar view switch. HTML is a 2-way: Interactive (scripts + in-page nav, default) / Safe
+// (scriptless render) — source is now the in-place drawer, not a top-level mode. md/mdx stay
+// preview/source.
 function viewSwitches(format: LoadedDocument["format"]): { label: string; mode: ViewMode }[] | null {
   if (format === "md" || format === "mdx")
     return [
@@ -19,7 +20,6 @@ function viewSwitches(format: LoadedDocument["format"]): { label: string; mode: 
   if (format === "html")
     return [
       { label: "interactive", mode: "interactive" },
-      { label: "code", mode: "source" },
       { label: "safe", mode: "preview" },
     ];
   return null; // txt = editor, pdf = render — no switch

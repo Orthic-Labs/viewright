@@ -17,7 +17,7 @@ export interface DocumentCapabilities {
 }
 
 const EDITABLE = new Set<DocFormat>(["txt", "md", "mdx", "html", "image"]);
-// md/mdx (preview/source), html (interactive/code/safe). Images edit inside the viewer shell.
+// md/mdx (preview/source), html (interactive/safe + source drawer). Images edit inside the viewer shell.
 const VIEW_SWITCH = new Set<DocFormat>(["md", "mdx", "html"]);
 const TEXT_REPLACE = new Set<DocFormat>(["txt", "md", "mdx", "html"]);
 

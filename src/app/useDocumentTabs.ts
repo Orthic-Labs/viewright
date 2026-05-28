@@ -1,11 +1,30 @@
 import { useCallback, useRef, useState } from "react";
-import type { LoadedDocument } from "../documents/types";
+import type { FileFingerprint, LoadedDocument } from "../documents/types";
+
+/** One editable source buffer for a single local HTML page within a site session. The ENTRY page is
+ *  not stored here — it keeps using the shared `edits` buffer (and its save/encoding/conflict path).
+ *  These are the NAVIGATED sub-pages, which the entry tab roams to in Interactive/Safe mode. */
+export interface HtmlPageBuffer {
+  /** Last on-disk content (what a clean buffer equals; updated on save/discard). */
+  original: string;
+  /** Live, editable content. Dirty when `edited !== original`. */
+  edited: string;
+  /** Encoding the page was read as — preserved on save (mirrors the entry doc's encoding handling). */
+  encoding: string;
+  /** On-disk identity captured at read/save time, for the sub-page conflict + watcher flow. */
+  fingerprint?: FileFingerprint;
+}
+
+/** entryPath → (pagePath → buffer). Keyed under the owning entry tab so closing the tab drops the
+ *  whole session in one step and Save All scopes to exactly that session. */
+export type HtmlSessionPages = Record<string, Record<string, HtmlPageBuffer>>;
 
 /**
  * The shared open-document state: tabs (openDocs + activePath), per-path unsaved TXT buffers
  * (edits, with a synchronous editsRef mirror so a save/close in the same tick as a keystroke reads
- * the latest text), and the DOCX dirty set. Owned separately so useViewState/useLibrary can take
- * activePath/openDocs while useDocuments takes the setters (breaks the otherwise-circular wiring).
+ * the latest text), the DOCX dirty set, and the per-HTML-session sub-page buffers. Owned separately
+ * so useViewState/useLibrary can take activePath/openDocs while useDocuments takes the setters
+ * (breaks the otherwise-circular wiring).
  */
 export function useDocumentTabs() {
   const [openDocs, setOpenDocs] = useState<LoadedDocument[]>([]);
@@ -18,7 +37,41 @@ export function useDocumentTabs() {
   }, []);
   const [docxDirty, setDocxDirty] = useState<Set<string>>(new Set());
 
-  return { openDocs, setOpenDocs, activePath, setActivePath, edits, editsRef, writeEdits, docxDirty, setDocxDirty };
+  // HTML site sessions. Sub-page buffers live here (App level), not inside HtmlDocument, because only
+  // the active document is mounted — component state would be lost on a tab switch and invisible to
+  // the window-quit guard. The synchronous htmlPagesRef mirror lets a save/close read the latest
+  // edits in the same tick as a keystroke (same pattern as editsRef).
+  const [htmlPages, setHtmlPages] = useState<HtmlSessionPages>({});
+  const htmlPagesRef = useRef<HtmlSessionPages>({});
+  const writeHtmlPages = useCallback((updater: (prev: HtmlSessionPages) => HtmlSessionPages) => {
+    htmlPagesRef.current = updater(htmlPagesRef.current);
+    setHtmlPages(htmlPagesRef.current);
+  }, []);
+  // entryPath → the in-site page currently shown in that HTML tab (roams as the user navigates).
+  // App needs it for Ctrl+S / Save targeting and the per-page dirty indicator.
+  const [htmlActivePage, setHtmlActivePage] = useState<Record<string, string>>({});
+  // entryPath → counter bumped when a page is saved/applied, signalling HtmlDocument to rebuild its
+  // preview from the current buffer (reload-on-save; live edits between bumps never reload).
+  const [htmlApplyNonce, setHtmlApplyNonce] = useState<Record<string, number>>({});
+
+  return {
+    openDocs,
+    setOpenDocs,
+    activePath,
+    setActivePath,
+    edits,
+    editsRef,
+    writeEdits,
+    docxDirty,
+    setDocxDirty,
+    htmlPages,
+    htmlPagesRef,
+    writeHtmlPages,
+    htmlActivePage,
+    setHtmlActivePage,
+    htmlApplyNonce,
+    setHtmlApplyNonce,
+  };
 }
 
 export type DocumentTabs = ReturnType<typeof useDocumentTabs>;
