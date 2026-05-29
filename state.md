@@ -20,6 +20,10 @@ Interactive-mode find now works, closing the long-documented gap. Two parts:
 
 Live web preview (URL/loopback tabs) find is STILL absent (no file/DOM authority there). `useSearchController.canOpenFind` now includes interactive HTML. Gated: tsc clean · vitest 106/106 · vite build clean. **Runtime dogfood owed (jsdom can't execute the injected script):** in the app, confirm Ctrl+F in interactive shows the ViewRight FindBar (not WebView2's), highlights matches in the page, next/prev cycles + scrolls, and that opening the source drawer switches find to the source.
 
+**Dogfood fixes (2026-05-29, same session — interactive find confirmed working in the live app):**
+1. **HTML always opens Interactive.** It previously restored a persisted `lastView:"preview"`, so a file once viewed in Safe reopened in Safe (`useDocuments` open). Now HTML ignores the persisted view — Interactive is the default, Safe is a within-session toggle only.
+2. **Source-editor find no longer steals focus.** `useTextSearch` called `textarea.focus()` on every match, yanking focus out of the FindBar so the next keystroke edited the source (and Enter inserted a newline) instead of driving find — which broke find in the HTML source drawer (and latently in TXT/Markdown source; that's why TXT find was "dogfood-deferred"). It now selects + scrolls the match into view WITHOUT focusing, so the FindBar input keeps focus. Regression test: `useTextSearch.test.tsx`. vitest 107/107.
+
 ## HTML live editing redesign + startup show-gate (2026-05-29) — SUPERSEDES the "Code mode" notes below
 
 Self-verified (tsc clean · vitest 101/101 · cargo test 37/37 · vite build · Tauri build, one

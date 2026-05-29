@@ -125,10 +125,11 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         logPerf("open:read", startedAt, `${loaded.format}:${loaded.displayName}`);
         if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
         setOpenDocs((prev) => (prev.some((d) => d.path === path) ? prev.map((d) => (d.path === path ? loaded : d)) : [...prev, loaded]));
-        // HTML defaults to the Interactive mode (scripts + in-page nav); other formats to Preview.
-        // HTML's "source" (Code) mode was removed — migrate a stale persisted lastView to interactive.
+        // HTML always opens in Interactive (its primary mode — scripts + in-page nav). Safe is a
+        // within-session toggle, NOT a sticky per-file default, so HTML ignores the persisted lastView
+        // (and the old "source"/Code mode is gone). Other formats restore their last view, else Preview.
         const defaultView = loaded.format === "html" ? "interactive" : "preview";
-        const restoredView = loaded.format === "html" && loaded.lastView === "source" ? "interactive" : loaded.lastView;
+        const restoredView = loaded.format === "html" ? "interactive" : loaded.lastView;
         setViews((v) => ({ ...v, [path]: v[path] ?? restoredView ?? defaultView }));
         viewsRef.current[path] = viewsRef.current[path] ?? restoredView ?? defaultView;
         viewMetaRef.current[path] = loaded.viewMeta ?? {};

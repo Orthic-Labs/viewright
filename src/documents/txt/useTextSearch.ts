@@ -108,10 +108,20 @@ export function useTextSearch({
   }, [onChange, readOnly, registerSearchProvider, textAreaRef]);
 
   useEffect(() => {
-    if (!textAreaRef.current) return;
+    const ta = textAreaRef.current;
+    if (!ta) return;
     const match = activeIndex >= 0 ? matches[activeIndex] : null;
     if (!match) return;
-    textAreaRef.current.focus();
-    textAreaRef.current.setSelectionRange(match.start, match.end);
+    // Select the match WITHOUT stealing focus from the FindBar input. Calling .focus() here yanked
+    // focus into the textarea on the first match, so the next keystroke typed into the source (and
+    // Enter edited it) instead of driving find — which broke find whenever a source editor was the
+    // target (HTML source drawer, TXT, Markdown source). The selection still shows as an inactive
+    // highlight; scroll it into view manually since an unfocused textarea won't auto-scroll to it.
+    ta.setSelectionRange(match.start, match.end);
+    const lineHeight = parseInt(getComputedStyle(ta).lineHeight, 10) || 18;
+    const lineTop = (ta.value.slice(0, match.start).match(/\n/g)?.length ?? 0) * lineHeight;
+    if (lineTop < ta.scrollTop || lineTop > ta.scrollTop + ta.clientHeight - lineHeight) {
+      ta.scrollTop = Math.max(0, lineTop - ta.clientHeight / 2);
+    }
   }, [activeIndex, matches, textAreaRef]);
 }
