@@ -1,0 +1,111 @@
+import { useCallback, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { grantRelativeFile, openExternal, openFileDialog } from "../../state/bridge";
+import { formatFromPath } from "../types";
+import { isLocalRelative, joinRel } from "./htmlInline";
+
+interface HtmlNavigationDeps {
+  /** The originally-opened file — the trusted site root; never changes as you navigate. */
+  entryPath: string;
+  /** Open a non-HTML linked doc (pdf/md/…) as its own ViewRight tab. */
+  onOpenPath?: (path: string) => void;
+  /** Shared with the preview-build layer: a navigation starts the page at the top (set to 0). */
+  scrollYRef: MutableRefObject<number>;
+  /** Navigating un-stops a previously-stopped interactive preview (owned by HtmlDocument). */
+  setStopped: Dispatch<SetStateAction<boolean>>;
+}
+
+/**
+ * The in-tab navigation state machine for one local-site session: the current page (`activePath`,
+ * which roams under the entry folder), the back/forward history, the pending cross-page `#fragment`,
+ * local-link resolution (relative → brokered absolute path, with a mapped-link cache), and the
+ * blocked-link prompt. Extracted from HtmlDocument verbatim — no behavior change.
+ */
+export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStopped }: HtmlNavigationDeps) {
+  const [activePath, setActivePath] = useState(entryPath);
+  const [history, setHistory] = useState<string[]>([entryPath]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+  const [pendingFragment, setPendingFragment] = useState<string | null>(null); // #anchor to scroll to after a cross-page nav
+  const [blocked, setBlocked] = useState<{ href: string; reason: string } | null>(null);
+  const mappedLinks = useRef<Map<string, string>>(new Map());
+
+  const navigate = useCallback(
+    (path: string, fragment: string | null = null) => {
+      setBlocked(null);
+      setStopped(false);
+      scrollYRef.current = 0; // a freshly-navigated page starts at the top (unless a fragment scrolls it)
+      setPendingFragment(fragment);
+      setActivePath(path);
+      setHistory((prev) => {
+        const next = [...prev.slice(0, historyIndex + 1), path];
+        setHistoryIndex(next.length - 1);
+        return next;
+      });
+    },
+    [historyIndex, scrollYRef, setStopped],
+  );
+
+  const handleResolvedPath = useCallback(
+    (href: string, path: string) => {
+      mappedLinks.current.set(href, path);
+      // Preserve a cross-page `#fragment` (e.g. `formats/#txt`) so the new page scrolls to it.
+      const fragment = href.includes("#") ? href.slice(href.indexOf("#") + 1) || null : null;
+      if (formatFromPath(path) === "html") navigate(path, fragment);
+      else onOpenPath?.(path); // pdf/md/… open as their own tab
+    },
+    [navigate, onOpenPath],
+  );
+
+  const handleHref = useCallback(
+    async (href: string) => {
+      if (!href || href.startsWith("#")) return;
+      if (!isLocalRelative(href)) {
+        await openExternal(href);
+        return;
+      }
+      const mapped = mappedLinks.current.get(href);
+      if (mapped) {
+        handleResolvedPath(href, mapped);
+        return;
+      }
+      const resolved = await grantRelativeFile(activePath, joinRel("", href), entryPath);
+      if (resolved) {
+        handleResolvedPath(href, resolved);
+        return;
+      }
+      setBlocked({ href, reason: "ViewRight could not resolve that linked local file inside this site folder." });
+    },
+    [activePath, entryPath, handleResolvedPath],
+  );
+
+  const goHistory = useCallback(
+    (delta: number) => {
+      const next = historyIndex + delta;
+      if (next < 0 || next >= history.length) return;
+      setHistoryIndex(next);
+      setActivePath(history[next]);
+      setPendingFragment(null);
+      setBlocked(null);
+      setStopped(false);
+      scrollYRef.current = 0;
+    },
+    [history, historyIndex, scrollYRef, setStopped],
+  );
+
+  const locateBlocked = useCallback(async () => {
+    if (!blocked) return;
+    const path = await openFileDialog();
+    if (!path) return;
+    handleResolvedPath(blocked.href, path);
+    setBlocked(null);
+  }, [blocked, handleResolvedPath]);
+
+  const copyBlocked = useCallback(async () => {
+    if (!blocked) return;
+    await navigator.clipboard?.writeText(blocked.href).catch(() => {});
+  }, [blocked]);
+
+  const canGoBack = historyIndex > 0;
+  const canGoForward = historyIndex < history.length - 1;
+
+  return { activePath, pendingFragment, blocked, setBlocked, navigate, handleHref, goHistory, locateBlocked, copyBlocked, canGoBack, canGoForward };
+}

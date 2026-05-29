@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { formatFromPath, type SearchProvider, type SearchResult, type ViewMode } from "../types";
-import { grantRelativeFile, openExternal, openFileDialog } from "../../state/bridge";
+import { formatFromPath, type SearchProvider, type ViewMode } from "../types";
 import {
   buildInteractivePreviewHtml,
   extractInlineStyleCss,
@@ -8,17 +7,15 @@ import {
   isInteractiveFindOpen,
   isInteractiveFindResult,
   isInteractiveHtmlLinkMessage,
-  postInteractiveFindClear,
-  postInteractiveFindQuery,
-  postInteractiveFindStep,
   postLiveCss,
 } from "./htmlInteractive";
 import { HtmlViewer } from "./HtmlViewer";
-import { isLocalRelative, joinRel } from "./htmlInline";
 import { TextEditor } from "../txt/TxtEditor";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "../../app/useDocumentTabs";
 import { BlockedLinkPrompt, HtmlNavChrome, InteractiveStopped, PreviewMessage, type Viewport } from "./HtmlDocumentChrome";
+import { useHtmlNavigation } from "./useHtmlNavigation";
+import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -68,6 +65,9 @@ interface Props {
  * Editing model (browser "Overrides"-style): the source drawer edits each page's buffer; the preview
  * reloads only on Save/Apply/navigation (not per keystroke), so a running scripted page keeps its
  * state. CSS edits hot-apply live via a postMessage bridge (Interactive only) — matching DevTools.
+ *
+ * Navigation/history lives in useHtmlNavigation; preview find lives in useHtmlPreviewFind. What stays
+ * here is the preview-build lifecycle (applied snapshot → srcDoc), the source drawer, and the layout.
  */
 export function HtmlDocument({
   entryPath,
@@ -95,17 +95,11 @@ export function HtmlDocument({
     [],
   );
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const mappedLinks = useRef<Map<string, string>>(new Map());
-  const [activePath, setActivePath] = useState(entryPath);
-  const [history, setHistory] = useState<string[]>([entryPath]);
-  const [historyIndex, setHistoryIndex] = useState(0);
-  const [pendingFragment, setPendingFragment] = useState<string | null>(null); // #anchor to scroll to after a cross-page nav
   const [srcDoc, setSrcDoc] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [stopped, setStopped] = useState(false); // Stop unmounts the iframe → halts its scripts/timers
   const [error, setError] = useState<string | null>(null);
-  const [blocked, setBlocked] = useState<{ href: string; reason: string } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   // The content the preview currently renders. Updated only on navigation, save/apply (applyNonce),
   // a sub-page's disk load completing, and Reload — NOT on every keystroke, so the running page keeps
@@ -115,10 +109,10 @@ export function HtmlDocument({
   const [viewport, setViewport] = useState<Viewport>("desktop");
   const splitRef = useRef<HTMLDivElement>(null);
   const scrollYRef = useRef(0); // last scroll position reported by the iframe, restored across live rebuilds
-  // Find in the sandboxed preview is async (postMessage round-trip): each find/step posts a requestId,
-  // and the matching FIND_RESULT resolves the stored promise. A timeout clears stragglers.
-  const findReqRef = useRef(0);
-  const findPendingRef = useRef<Map<number, (r: SearchResult) => void>>(new Map());
+
+  // In-tab navigation/history, local-link resolution, and the blocked-link prompt.
+  const { activePath, pendingFragment, blocked, setBlocked, navigate, handleHref, goHistory, locateBlocked, copyBlocked, canGoBack, canGoForward } =
+    useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStopped });
 
   // Drag the splitter to resize the source drawer (its width is measured from the row's right edge).
   const startResize = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
@@ -138,6 +132,11 @@ export function HtmlDocument({
   }, []);
 
   const mode: "interactive" | "preview" = view === "preview" ? "preview" : "interactive";
+
+  // Find in the rendered interactive preview (drawer closed): registers an html-preview provider that
+  // drives the in-frame find engine; resolveFindResult settles each async postMessage round-trip.
+  const { resolveFindResult } = useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, stopped, error, registerSearchProvider });
+
   const onEntry = activePath === entryPath;
   // Live, editable source for the active page: the entry's shared text, else its sub-page buffer.
   const activeBuffer = onEntry ? text : pageBuffers[activePath]?.edited ?? "";
@@ -202,55 +201,6 @@ export function HtmlDocument({
     return () => window.clearTimeout(id);
   }, [activeBuffer, applied, drawerOpen, mode]);
 
-  const navigate = useCallback(
-    (path: string, fragment: string | null = null) => {
-      setBlocked(null);
-      setStopped(false);
-      scrollYRef.current = 0; // a freshly-navigated page starts at the top (unless a fragment scrolls it)
-      setPendingFragment(fragment);
-      setActivePath(path);
-      setHistory((prev) => {
-        const next = [...prev.slice(0, historyIndex + 1), path];
-        setHistoryIndex(next.length - 1);
-        return next;
-      });
-    },
-    [historyIndex],
-  );
-
-  const handleResolvedPath = useCallback(
-    (href: string, path: string) => {
-      mappedLinks.current.set(href, path);
-      // Preserve a cross-page `#fragment` (e.g. `formats/#txt`) so the new page scrolls to it.
-      const fragment = href.includes("#") ? href.slice(href.indexOf("#") + 1) || null : null;
-      if (formatFromPath(path) === "html") navigate(path, fragment);
-      else onOpenPath?.(path); // pdf/md/… open as their own tab
-    },
-    [navigate, onOpenPath],
-  );
-
-  const handleHref = useCallback(
-    async (href: string) => {
-      if (!href || href.startsWith("#")) return;
-      if (!isLocalRelative(href)) {
-        await openExternal(href);
-        return;
-      }
-      const mapped = mappedLinks.current.get(href);
-      if (mapped) {
-        handleResolvedPath(href, mapped);
-        return;
-      }
-      const resolved = await grantRelativeFile(activePath, joinRel("", href), entryPath);
-      if (resolved) {
-        handleResolvedPath(href, resolved);
-        return;
-      }
-      setBlocked({ href, reason: "ViewRight could not resolve that linked local file inside this site folder." });
-    },
-    [activePath, entryPath, handleResolvedPath],
-  );
-
   // Bridge: trust only messages from THIS iframe (event.source) carrying THIS session id. Handles
   // link clicks (open/navigate) and scroll reports (to restore scroll across a live rebuild).
   useEffect(() => {
@@ -267,13 +217,9 @@ export function HtmlDocument({
         onRequestFind?.();
         return;
       }
-      // A find result from the frame — resolve the matching pending promise.
+      // A find result from the frame — hand it to the preview-find hook to settle its pending promise.
       if (isInteractiveFindResult(event.data, sessionId)) {
-        const resolve = findPendingRef.current.get(event.data.requestId);
-        if (resolve) {
-          findPendingRef.current.delete(event.data.requestId);
-          resolve({ count: event.data.count, activeIndex: event.data.activeIndex });
-        }
+        resolveFindResult(event.data.requestId, { count: event.data.count, activeIndex: event.data.activeIndex });
         return;
       }
       if (!isInteractiveHtmlLinkMessage(event.data, sessionId)) return;
@@ -281,75 +227,7 @@ export function HtmlDocument({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [handleHref, sessionId, onRequestFind]);
-
-  // Find in Interactive mode searches the RENDERED page: register a provider that drives the in-frame
-  // find engine over postMessage. Only runs with the drawer CLOSED — when the source drawer is open it
-  // owns find (searches the source via its TextEditor). Safe mode registers its own provider instead.
-  useEffect(() => {
-    if (mode !== "interactive" || drawerOpen || stopped || error) return;
-    const post = (send: (id: number) => void): Promise<SearchResult> =>
-      new Promise((resolve) => {
-        const id = ++findReqRef.current;
-        const timeout = window.setTimeout(() => {
-          findPendingRef.current.delete(id);
-          resolve({ count: 0, activeIndex: -1 });
-        }, 1500);
-        findPendingRef.current.set(id, (r) => {
-          window.clearTimeout(timeout);
-          resolve(r);
-        });
-        send(id);
-      });
-    const provider: SearchProvider = {
-      kind: "html-preview",
-      canReplace: false, // the rendered page is generated from source — replace belongs to the drawer
-      supportsMatchCase: true,
-      supportsWholeWord: true,
-      find: (q, options) => {
-        if (!q) {
-          postInteractiveFindClear(iframeRef.current, sessionId);
-          return { count: 0, activeIndex: -1 };
-        }
-        return post((id) => postInteractiveFindQuery(iframeRef.current, sessionId, id, q, options));
-      },
-      next: () => post((id) => postInteractiveFindStep(iframeRef.current, sessionId, id, 1)),
-      prev: () => post((id) => postInteractiveFindStep(iframeRef.current, sessionId, id, -1)),
-      close: () => postInteractiveFindClear(iframeRef.current, sessionId),
-    };
-    registerSearchProvider(provider);
-    return () => {
-      postInteractiveFindClear(iframeRef.current, sessionId);
-      registerSearchProvider(null);
-    };
-  }, [mode, drawerOpen, stopped, error, sessionId, registerSearchProvider]);
-
-  const goHistory = useCallback(
-    (delta: number) => {
-      const next = historyIndex + delta;
-      if (next < 0 || next >= history.length) return;
-      setHistoryIndex(next);
-      setActivePath(history[next]);
-      setPendingFragment(null);
-      setBlocked(null);
-      setStopped(false);
-      scrollYRef.current = 0;
-    },
-    [history, historyIndex],
-  );
-
-  const locateBlocked = useCallback(async () => {
-    if (!blocked) return;
-    const path = await openFileDialog();
-    if (!path) return;
-    handleResolvedPath(blocked.href, path);
-    setBlocked(null);
-  }, [blocked, handleResolvedPath]);
-
-  const copyBlocked = useCallback(async () => {
-    if (!blocked) return;
-    await navigator.clipboard?.writeText(blocked.href).catch(() => {});
-  }, [blocked]);
+  }, [handleHref, sessionId, onRequestFind, resolveFindResult]);
 
   // Source-drawer edit/save/discard for the active page (entry vs sub routed by App).
   const onActiveSourceChange = useCallback(
@@ -365,8 +243,6 @@ export function HtmlDocument({
     onSavePage(entryPath, activePath);
   }, [onSavePage, entryPath, activePath]);
 
-  const canGoBack = historyIndex > 0;
-  const canGoForward = historyIndex < history.length - 1;
   const activeName = activePath.split(/[\\/]/).pop() ?? activePath;
 
   const viewportWidth = viewport === "mobile" ? 390 : viewport === "tablet" ? 768 : null;

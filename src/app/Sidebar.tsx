@@ -66,30 +66,8 @@ export function Sidebar(props: Props) {
           <ClockIcon />
         </RailBtn>
 
-        {plusOpen && (
-          <Popover onClose={() => setPlusOpen(false)} className="left-12 top-2 w-44">
-            <PopItem onClick={pop(props.onNew, () => setPlusOpen(false))}>New text</PopItem>
-            <PopItem onClick={pop(props.onOpenDialog, () => setPlusOpen(false))}>Open file…</PopItem>
-            <PopItem onClick={pop(props.onOpenUrl, () => setPlusOpen(false))}>Open URL…</PopItem>
-          </Popover>
-        )}
-        {recentsOpen && (
-          <Popover onClose={() => setRecentsOpen(false)} className="left-12 top-2 w-56">
-            <div className="px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</div>
-            {recents.length === 0 ? (
-              <div className="px-3 py-1 font-mono text-xs text-muted-2">Nothing yet.</div>
-            ) : (
-              recents.slice(0, 12).map((r) => (
-                <PopItem key={r.path} title={r.displayName} onClick={pop(() => props.onOpenRecent(r), () => setRecentsOpen(false))}>
-                  <span className="mr-2 shrink-0">
-                    <FileTypeIcon format={r.format} size={18} />
-                  </span>
-                  <span className="truncate">{r.displayName}</span>
-                </PopItem>
-              ))
-            )}
-          </Popover>
-        )}
+        {plusOpen && <NewOpenMenu className="left-12 top-2 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} />}
+        {recentsOpen && <RecentsMenu className="left-12 top-2 w-56" onClose={() => setRecentsOpen(false)} recents={recents} onOpenRecent={props.onOpenRecent} />}
 
         {/* Open documents (tabs) BELOW the action group, with the active one marked by the copper bar. */}
         <div className="mt-1 flex min-h-0 flex-1 flex-col items-center gap-1 self-stretch overflow-y-auto overflow-x-hidden">
@@ -139,30 +117,8 @@ export function Sidebar(props: Props) {
           </HeaderBtn>
         </div>
 
-        {plusOpen && (
-          <Popover onClose={() => setPlusOpen(false)} className="right-2 top-12 w-44">
-            <PopItem onClick={pop(props.onNew, () => setPlusOpen(false))}>New text</PopItem>
-            <PopItem onClick={pop(props.onOpenDialog, () => setPlusOpen(false))}>Open file…</PopItem>
-            <PopItem onClick={pop(props.onOpenUrl, () => setPlusOpen(false))}>Open URL…</PopItem>
-          </Popover>
-        )}
-        {recentsOpen && (
-          <Popover onClose={() => setRecentsOpen(false)} className="right-2 top-12 w-56">
-            <div className="px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</div>
-            {recents.length === 0 ? (
-              <div className="px-3 py-1 font-mono text-xs text-muted-2">Nothing yet.</div>
-            ) : (
-              recents.slice(0, 12).map((r) => (
-                <PopItem key={r.path} title={r.displayName} onClick={pop(() => props.onOpenRecent(r), () => setRecentsOpen(false))}>
-                  <span className="mr-2 shrink-0">
-                    <FileTypeIcon format={r.format} size={18} />
-                  </span>
-                  <span className="truncate">{r.displayName}</span>
-                </PopItem>
-              ))
-            )}
-          </Popover>
-        )}
+        {plusOpen && <NewOpenMenu className="right-2 top-12 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} />}
+        {recentsOpen && <RecentsMenu className="right-2 top-12 w-56" onClose={() => setRecentsOpen(false)} recents={recents} onOpenRecent={props.onOpenRecent} />}
       </div>
 
       <div className="mt-1 min-h-0 flex-1 overflow-auto">
@@ -211,6 +167,60 @@ const pop = (fn: () => void, close: () => void) => () => {
   fn();
   close();
 };
+
+// New / Open and Recents popovers render identically in the collapsed rail and the expanded header —
+// only their anchor position (className) differs. Shared here so the two render sites stay in sync.
+function NewOpenMenu({
+  className,
+  onClose,
+  onNew,
+  onOpenDialog,
+  onOpenUrl,
+}: {
+  className: string;
+  onClose: () => void;
+  onNew: () => void;
+  onOpenDialog: () => void;
+  onOpenUrl: () => void;
+}) {
+  return (
+    <Popover onClose={onClose} className={className}>
+      <PopItem onClick={pop(onNew, onClose)}>New text</PopItem>
+      <PopItem onClick={pop(onOpenDialog, onClose)}>Open file…</PopItem>
+      <PopItem onClick={pop(onOpenUrl, onClose)}>Open URL…</PopItem>
+    </Popover>
+  );
+}
+
+function RecentsMenu({
+  className,
+  onClose,
+  recents,
+  onOpenRecent,
+}: {
+  className: string;
+  onClose: () => void;
+  recents: FileEntry[];
+  onOpenRecent: (entry: FileEntry) => void;
+}) {
+  return (
+    <Popover onClose={onClose} className={className}>
+      <div className="px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</div>
+      {recents.length === 0 ? (
+        <div className="px-3 py-1 font-mono text-xs text-muted-2">Nothing yet.</div>
+      ) : (
+        recents.slice(0, 12).map((r) => (
+          <PopItem key={r.path} title={r.displayName} onClick={pop(() => onOpenRecent(r), onClose)}>
+            <span className="mr-2 shrink-0">
+              <FileTypeIcon format={r.format} size={18} />
+            </span>
+            <span className="truncate">{r.displayName}</span>
+          </PopItem>
+        ))
+      )}
+    </Popover>
+  );
+}
 
 function Row({
   doc,

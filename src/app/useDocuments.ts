@@ -40,6 +40,7 @@ import { draftKey } from "./documentDrafts";
 import { printPdf } from "./documentPrinting";
 import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
 import { useFormatDirtyState } from "./useFormatDirtyState";
+import { useHtmlSession, type HtmlConfirmState, type HtmlConflictState } from "./useHtmlSession";
 import { logEvent, logPerf } from "../state/telemetry";
 
 /**
@@ -61,9 +62,10 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const [confirmClose, setConfirmClose] = useState<string | null>(null);
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null); // file changed on disk while dirty
-  // HTML session dialogs: the page-aware close/save chooser, and a sub-page on-disk conflict.
-  const [htmlConfirm, setHtmlConfirm] = useState<{ entryPath: string; mode: "save" | "close" } | null>(null);
-  const [htmlConflict, setHtmlConflict] = useState<{ entryPath: string; pagePath: string } | null>(null);
+  // HTML session dialogs: the page-aware close/save chooser, and a sub-page on-disk conflict. State
+  // lives here (not in useHtmlSession) because requestClose opens the chooser before that hook runs.
+  const [htmlConfirm, setHtmlConfirm] = useState<HtmlConfirmState>(null);
+  const [htmlConflict, setHtmlConflict] = useState<HtmlConflictState>(null);
   // Last-seen on-disk fingerprint per open file, captured at read/save time and compared on
   // activation to catch background-tab edits the active-file-only watcher can't see.
   const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
@@ -437,236 +439,28 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   );
 
   // ── HTML site sessions ──────────────────────────────────────────────────────────────────────
-  // The ENTRY page reuses the shared text path above (edits + onSave); these handle the navigated
-  // SUB-pages, whose editable buffers live in htmlPages (App level — only the active doc is mounted).
-
-  // Bump the per-session apply counter so the mounted HtmlDocument rebuilds its preview from the
-  // current buffer. This is the reload-on-save signal; live edits between bumps never reload.
-  const bumpHtmlApply = useCallback(
-    (entryPath: string) => setHtmlApplyNonce((n) => ({ ...n, [entryPath]: (n[entryPath] ?? 0) + 1 })),
-    [setHtmlApplyNonce],
-  );
-
-  // The dirty pages of one session: the entry (if its edits differ) plus every sub-page buffer that
-  // diverges from disk. Reads the synchronous mirrors so it's correct mid-keystroke.
-  const htmlDirtyPages = useCallback(
-    (entryPath: string): { path: string; name: string; isEntry: boolean }[] => {
-      const out: { path: string; name: string; isEntry: boolean }[] = [];
-      const entryDoc = openDocs.find((d) => d.path === entryPath);
-      if (entryDoc && (editsRef.current[entryPath] ?? entryDoc.content) !== entryDoc.content) {
-        out.push({ path: entryPath, name: baseName(entryPath), isEntry: true });
-      }
-      const session = htmlPagesRef.current[entryPath] ?? {};
-      for (const [path, buf] of Object.entries(session)) {
-        if (buf.edited !== buf.original) out.push({ path, name: baseName(path), isEntry: false });
-      }
-      return out;
-    },
-    [openDocs, editsRef, htmlPagesRef],
-  );
-
-  // Seed a sub-page buffer from disk on first visit (preserving any existing dirty buffer on a
-  // back/forward revisit). Called by HtmlDocument as the in-tab nav lands on a non-entry page.
-  const ensureHtmlPage = useCallback(
-    async (entryPath: string, pagePath: string) => {
-      if (pagePath === entryPath) return; // entry uses the shared edits buffer
-      if (htmlPagesRef.current[entryPath]?.[pagePath]) return; // already loaded — keep its (maybe dirty) buffer
-      try {
-        const d = await readDocument(pagePath);
-        if (htmlPagesRef.current[entryPath]?.[pagePath]) return; // raced another visit — keep existing
-        writeHtmlPages((p) => ({
-          ...p,
-          [entryPath]: {
-            ...(p[entryPath] ?? {}),
-            [pagePath]: { original: d.content, edited: d.content, encoding: d.encoding ?? "UTF-8", fingerprint: d.fingerprint },
-          },
-        }));
-      } catch (e) {
-        setError(String(e));
-      }
-    },
-    [htmlPagesRef, writeHtmlPages],
-  );
-
-  // Live edit of a sub-page buffer (the drawer editor's onChange for a non-entry page).
-  const setHtmlPageEdited = useCallback(
-    (entryPath: string, pagePath: string, edited: string) => {
-      writeHtmlPages((p) => {
-        const buf = p[entryPath]?.[pagePath];
-        if (!buf || buf.edited === edited) return p;
-        return { ...p, [entryPath]: { ...p[entryPath], [pagePath]: { ...buf, edited } } };
-      });
-    },
-    [writeHtmlPages],
-  );
-
-  // Record which in-site page a tab is currently showing (drives Ctrl+S targeting + dirty marker).
-  const setHtmlActive = useCallback(
-    (entryPath: string, pagePath: string) => {
-      setHtmlActivePage((s) => (s[entryPath] === pagePath ? s : { ...s, [entryPath]: pagePath }));
-    },
-    [setHtmlActivePage],
-  );
-
-  // Revert one page's buffer to its on-disk content (entry → drop its edits; sub → edited = original).
-  const discardHtmlPage = useCallback(
-    (entryPath: string, pagePath: string) => {
-      if (pagePath === entryPath) {
-        writeEdits((e) => {
-          if (!(entryPath in e)) return e;
-          const n = { ...e };
-          delete n[entryPath];
-          return n;
-        });
-      } else {
-        writeHtmlPages((p) => {
-          const buf = p[entryPath]?.[pagePath];
-          if (!buf) return p;
-          return { ...p, [entryPath]: { ...p[entryPath], [pagePath]: { ...buf, edited: buf.original } } };
-        });
-      }
-      bumpHtmlApply(entryPath);
-    },
-    [writeEdits, writeHtmlPages, bumpHtmlApply],
-  );
-
-  // Save one page. Entry routes through the shared text save (encoding/fingerprint already handled).
-  // For a sub-page: a save-time fingerprint re-check guards against silently clobbering an external
-  // edit (defense-in-depth alongside the background watcher) — on a mismatch it raises the conflict
-  // dialog instead of writing. Returns true only when the page was actually written.
-  const saveHtmlPage = useCallback(
-    async (entryPath: string, pagePath: string): Promise<boolean> => {
-      if (pagePath === entryPath) {
-        const doc = openDocs.find((d) => d.path === entryPath);
-        if (!doc) return false;
-        const saved = await onSave(doc);
-        bumpHtmlApply(entryPath);
-        return saved !== null;
-      }
-      const buf = htmlPagesRef.current[entryPath]?.[pagePath];
-      if (!buf) return false;
-      if (buf.edited === buf.original) return true; // already clean — nothing to write
-      const cur = await fileFingerprint(pagePath);
-      if (buf.fingerprint && cur && (cur.mtimeMs !== buf.fingerprint.mtimeMs || cur.size !== buf.fingerprint.size)) {
-        setHtmlConflict({ entryPath, pagePath });
-        return false;
-      }
-      try {
-        const written = await writeDocument(pagePath, buf.edited, buf.encoding);
-        markSelfSaved(pagePath);
-        const fp = await fileFingerprint(pagePath);
-        writeHtmlPages((p) => {
-          const cur2 = p[entryPath]?.[pagePath];
-          if (!cur2) return p;
-          return { ...p, [entryPath]: { ...p[entryPath], [pagePath]: { ...cur2, original: cur2.edited, encoding: written, fingerprint: fp ?? cur2.fingerprint } } };
-        });
-        bumpHtmlApply(entryPath);
-        return true;
-      } catch (e) {
-        setError(String(e));
-        return false;
-      }
-    },
-    [openDocs, onSave, htmlPagesRef, writeHtmlPages, markSelfSaved, bumpHtmlApply], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-
-  // Save every dirty page in the session, stopping (returning false) on the first that can't write
-  // (e.g. a conflict) so the caller doesn't then close the tab over unsaved work.
-  const saveAllHtmlPages = useCallback(
-    async (entryPath: string): Promise<boolean> => {
-      for (const p of htmlDirtyPages(entryPath)) {
-        if (!(await saveHtmlPage(entryPath, p.path))) return false;
-      }
-      return true;
-    },
-    [htmlDirtyPages, saveHtmlPage],
-  );
-
-  const discardAllHtmlPages = useCallback(
-    (entryPath: string) => {
-      writeEdits((e) => {
-        if (!(entryPath in e)) return e;
-        const n = { ...e };
-        delete n[entryPath];
-        return n;
-      });
-      writeHtmlPages((p) => {
-        const session = p[entryPath];
-        if (!session) return p;
-        const next: typeof session = {};
-        for (const k of Object.keys(session)) next[k] = { ...session[k], edited: session[k].original };
-        return { ...p, [entryPath]: next };
-      });
-      bumpHtmlApply(entryPath);
-    },
-    [writeEdits, writeHtmlPages, bumpHtmlApply],
-  );
-
-  // Ctrl+S on an HTML tab: one dirty page saves directly; several open the page-aware chooser.
-  const onHtmlSaveShortcut = useCallback(
-    (entryPath: string) => {
-      const dirty = htmlDirtyPages(entryPath);
-      if (dirty.length === 0) return;
-      if (dirty.length === 1) {
-        void saveHtmlPage(entryPath, dirty[0].path);
-        return;
-      }
-      setHtmlConfirm({ entryPath, mode: "save" });
-    },
-    [htmlDirtyPages, saveHtmlPage],
-  );
-
-  // Close/save chooser actions. In "close" mode each save path also closes the tab — but only once
-  // the save actually succeeds, so a conflict mid-close leaves the tab open with its conflict prompt.
-  const htmlSaveCurrent = useCallback(async () => {
-    const c = htmlConfirm;
-    if (!c) return;
-    setHtmlConfirm(null);
-    const active = htmlActivePage[c.entryPath] ?? c.entryPath;
-    const ok = await saveHtmlPage(c.entryPath, active);
-    if (c.mode === "close" && ok) doClose(c.entryPath);
-  }, [htmlConfirm, htmlActivePage, saveHtmlPage, doClose]);
-
-  const htmlSaveAll = useCallback(async () => {
-    const c = htmlConfirm;
-    if (!c) return;
-    setHtmlConfirm(null);
-    const ok = await saveAllHtmlPages(c.entryPath);
-    if (c.mode === "close" && ok) doClose(c.entryPath);
-  }, [htmlConfirm, saveAllHtmlPages, doClose]);
-
-  const htmlDiscardAll = useCallback(() => {
-    const c = htmlConfirm;
-    if (!c) return;
-    setHtmlConfirm(null);
-    discardAllHtmlPages(c.entryPath);
-    if (c.mode === "close") doClose(c.entryPath);
-  }, [htmlConfirm, discardAllHtmlPages, doClose]);
-
-  const htmlConfirmCancel = useCallback(() => setHtmlConfirm(null), []);
-
-  // Sub-page on-disk conflict (from the save-time guard or the watcher): reload re-reads the file
-  // into the buffer (discarding edits); keep dismisses and leaves the buffer as-is.
-  const htmlConflictReload = useCallback(async () => {
-    const c = htmlConflict;
-    if (!c) return;
-    setHtmlConflict(null);
-    try {
-      const d = await readDocument(c.pagePath);
-      writeHtmlPages((p) => ({
-        ...p,
-        [c.entryPath]: {
-          ...(p[c.entryPath] ?? {}),
-          [c.pagePath]: { original: d.content, edited: d.content, encoding: d.encoding ?? "UTF-8", fingerprint: d.fingerprint },
-        },
-      }));
-      bumpHtmlApply(c.entryPath);
-    } catch (e) {
-      setError(String(e));
-    }
-  }, [htmlConflict, writeHtmlPages, bumpHtmlApply]);
-
-  const htmlConflictKeep = useCallback(() => setHtmlConflict(null), []);
+  // The navigated SUB-page buffers, their save/discard/dirty model, the page-aware close chooser, the
+  // sub-page conflict flow, and sub-page reload reconciliation all live in useHtmlSession. The ENTRY
+  // page still uses the shared text path above (edits + onSave). Dialog state stays here (above) so
+  // requestClose can open the chooser before this hook is constructed.
+  const { reloadHtmlSubpage, ...htmlSession } = useHtmlSession({
+    openDocs,
+    editsRef,
+    writeEdits,
+    htmlPagesRef,
+    writeHtmlPages,
+    htmlActivePage,
+    setHtmlActivePage,
+    setHtmlApplyNonce,
+    htmlConfirm,
+    setHtmlConfirm,
+    htmlConflict,
+    setHtmlConflict,
+    onSave,
+    doClose,
+    markSelfSaved,
+    setError,
+  });
 
   const onEditImageExternal = useCallback((doc: LoadedDocument | null) => {
     if (doc?.format !== "image") return;
@@ -745,27 +539,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return;
       }
       // Not an open tab — it may be a navigated sub-page of an open HTML site session.
-      for (const entryPath in htmlPagesRef.current) {
-        const buf = htmlPagesRef.current[entryPath]?.[path];
-        if (!buf) continue;
-        if (buf.edited !== buf.original) {
-          setHtmlConflict({ entryPath, pagePath: path }); // dirty buffer — let the user choose
-        } else {
-          // Clean buffer — silently refresh it from disk and rebuild the preview.
-          void readDocument(path)
-            .then((d) => {
-              writeHtmlPages((p) => {
-                if (!p[entryPath]?.[path]) return p; // closed / navigated away meanwhile
-                return { ...p, [entryPath]: { ...p[entryPath], [path]: { original: d.content, edited: d.content, encoding: d.encoding ?? "UTF-8", fingerprint: d.fingerprint } } };
-              });
-              bumpHtmlApply(entryPath);
-            })
-            .catch(() => {});
-        }
-        return;
-      }
+      reloadHtmlSubpage(path);
     },
-    [openDocs, isDirty, applyReload, htmlPagesRef, writeHtmlPages, bumpHtmlApply],
+    [openDocs, isDirty, applyReload, reloadHtmlSubpage],
   );
   // Keep the ref pointed at the latest reload so `activate`'s background-change check uses the
   // current openDocs/dirty closure (activate is declared earlier, hence the ref indirection).
@@ -828,23 +604,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     confirmDontSave,
     applyReload,
     quitNow,
-    // HTML site sessions
-    ensureHtmlPage,
-    setHtmlPageEdited,
-    setHtmlActive,
-    discardHtmlPage,
-    saveHtmlPage,
-    saveAllHtmlPages,
-    discardAllHtmlPages,
-    onHtmlSaveShortcut,
-    htmlDirtyPages,
+    // HTML site sessions — dialog state owned here; behavior from useHtmlSession.
     htmlConfirm,
-    htmlSaveCurrent,
-    htmlSaveAll,
-    htmlDiscardAll,
-    htmlConfirmCancel,
     htmlConflict,
-    htmlConflictReload,
-    htmlConflictKeep,
+    ...htmlSession,
   };
 }
