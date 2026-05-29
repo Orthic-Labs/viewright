@@ -65,8 +65,10 @@ describe("useTextSearch — find must not steal focus from the FindBar", () => {
     const marks = document.querySelectorAll("mark");
     expect(marks.length).toBe(2);
     expect(marks[0].textContent).toBe("alpha");
-    // Active match (index 0 after a fresh find) is the solid copper mark; the rest are translucent.
-    expect(marks[0].className).not.toContain("/40");
-    expect(marks[1].className).toContain("/40");
+    // Active match (index 0 after a fresh find) is solid copper; the rest are a dimmer copper (opacity).
+    // Both use a real copper background — never the <mark> UA-default yellow.
+    expect(marks[0].style.backgroundColor).toBe("var(--copper)");
+    expect(marks[0].style.opacity).toBe("1");
+    expect(marks[1].style.opacity).toBe("0.5");
   });
 });

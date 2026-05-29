@@ -52,7 +52,10 @@ function highlightSegments(text: string, matches: { start: number; end: number }
   matches.forEach((m, i) => {
     if (m.start > pos) nodes.push(text.slice(pos, m.start));
     nodes.push(
-      <mark key={i} className={`text-transparent ${i === activeIndex ? "bg-copper" : "bg-copper/40"}`}>
+      // Inline styles, NOT Tailwind opacity classes: `bg-copper/40` didn't resolve here, so the <mark>
+      // fell back to its UA-default yellow — illegible under the light source text. Solid copper for the
+      // active match, a dimmer copper (via opacity) for the rest; both stay legible on the dark editor.
+      <mark key={i} style={{ color: "transparent", backgroundColor: "var(--copper)", opacity: i === activeIndex ? 1 : 0.5 }}>
         {text.slice(m.start, m.end)}
       </mark>,
     );
