@@ -54,4 +54,19 @@ describe("useTextSearch — find must not steal focus from the FindBar", () => {
 
     findInput.remove();
   });
+
+  it("paints a highlight overlay so matches are visible without the textarea being focused", () => {
+    const { getProvider } = renderEditor("alpha beta alpha gamma");
+    const provider = getProvider();
+    act(() => {
+      provider!.find("alpha", { matchCase: false, wholeWord: false });
+    });
+
+    const marks = document.querySelectorAll("mark");
+    expect(marks.length).toBe(2);
+    expect(marks[0].textContent).toBe("alpha");
+    // Active match (index 0 after a fresh find) is the solid copper mark; the rest are translucent.
+    expect(marks[0].className).not.toContain("/40");
+    expect(marks[1].className).toContain("/40");
+  });
 });

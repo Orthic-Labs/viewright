@@ -41,9 +41,31 @@ export function buildMarkdownLink(prefix: "[" | "![", text: string, url: string)
   return `${prefix}${text || (prefix === "![" ? "image" : "link")}](${url})`;
 }
 
+/** Split text into plain runs + <mark>ed match runs for the find highlight overlay. The marks carry a
+ *  background only (text transparent) and sit BEHIND the textarea, so the real (visible) textarea text
+ *  gets a highlight behind it without the textarea needing focus — an unfocused textarea can't render
+ *  its own selection, which is why find-in-source looked like it did nothing. */
+function highlightSegments(text: string, matches: { start: number; end: number }[], activeIndex: number): ReactNode {
+  if (!matches.length) return text;
+  const nodes: ReactNode[] = [];
+  let pos = 0;
+  matches.forEach((m, i) => {
+    if (m.start > pos) nodes.push(text.slice(pos, m.start));
+    nodes.push(
+      <mark key={i} className={`text-transparent ${i === activeIndex ? "bg-copper" : "bg-copper/40"}`}>
+        {text.slice(m.start, m.end)}
+      </mark>,
+    );
+    pos = m.end;
+  });
+  if (pos < text.length) nodes.push(text.slice(pos));
+  return nodes;
+}
+
 export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false, readOnly = false, registerSearchProvider, findBar }: Props) {
   const { settings } = useSettings();
   const ref = useRef<HTMLTextAreaElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   const wrap = settings.wordWrap;
   // Link/image insertion via the shared Notepad-style dialog (Display text + Address).
   const [linkState, setLinkState] = useState<{ start: number; end: number; text: string; prefix: "[" | "![" } | null>(null);
@@ -56,7 +78,26 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
     const ta = ref.current;
     if (ta && ta.value !== text) ta.value = text;
   }, [text]);
-  useTextSearch({ text, textAreaRef: ref, readOnly, onChange, registerSearchProvider });
+  const { matches, activeIndex, query } = useTextSearch({ text, textAreaRef: ref, readOnly, onChange, registerSearchProvider });
+
+  // The highlight overlay has no scrollbar of its own — keep it locked to the textarea's scroll, both
+  // when the user scrolls and when find scrolls the active match into view (which changes scrollTop).
+  const syncScroll = () => {
+    const ta = ref.current;
+    const bd = backdropRef.current;
+    if (ta && bd) {
+      bd.scrollTop = ta.scrollTop;
+      bd.scrollLeft = ta.scrollLeft;
+    }
+  };
+  useEffect(() => {
+    const ta = ref.current;
+    const bd = backdropRef.current;
+    if (ta && bd) {
+      bd.scrollTop = ta.scrollTop;
+      bd.scrollLeft = ta.scrollLeft;
+    }
+  }, [query, matches, activeIndex, text]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const mod = e.metaKey || e.ctrlKey;
@@ -151,17 +192,34 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
       )}
       <div className="relative min-h-0 flex-1">
         {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
-        <textarea
-          ref={ref}
-          defaultValue={text}
-          readOnly={readOnly}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={onKeyDown}
-          spellCheck={false}
-          wrap={wrap ? "soft" : "off"}
-          className={`mx-auto block h-full w-full max-w-5xl resize-none bg-transparent px-12 py-8 outline-none ${mono ? "font-mono text-sm leading-relaxed text-paper/85" : "reading"} ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}
-          style={mono ? undefined : { fontFamily: "var(--doc-font)" }}
-        />
+        {/* Textarea + highlight overlay share one centered box, both absolute inset-0 with identical
+            font/padding/wrap so the highlight marks line up exactly under the visible text. */}
+        <div className="relative mx-auto h-full w-full max-w-5xl">
+          {query && (
+            <div
+              ref={backdropRef}
+              aria-hidden
+              className={`pointer-events-none absolute inset-0 select-none overflow-hidden px-12 py-8 text-transparent ${
+                mono ? "font-mono text-sm leading-relaxed" : "reading"
+              } ${wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`}
+              style={mono ? undefined : { fontFamily: "var(--doc-font)" }}
+            >
+              {highlightSegments(text, matches, activeIndex)}
+            </div>
+          )}
+          <textarea
+            ref={ref}
+            defaultValue={text}
+            readOnly={readOnly}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={onKeyDown}
+            onScroll={syncScroll}
+            spellCheck={false}
+            wrap={wrap ? "soft" : "off"}
+            className={`absolute inset-0 block h-full w-full resize-none bg-transparent px-12 py-8 outline-none ${mono ? "font-mono text-sm leading-relaxed text-paper/85" : "reading"} ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}
+            style={mono ? undefined : { fontFamily: "var(--doc-font)" }}
+          />
+        </div>
       </div>
       </div>
     </>

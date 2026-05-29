@@ -54,11 +54,44 @@ export function Sidebar(props: Props) {
 
   if (!open) {
     return (
-      <aside className="no-print flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-3">
+      <aside className="no-print relative flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-3">
+        {/* Action icons at the TOP — the same set that sits in a row once expanded, just stacked here. */}
         <RailBtn title="Open sidebar" onClick={() => setOpen(true)}>
           <PanelIcon />
         </RailBtn>
-        {/* Open documents as icons, so the collapsed rail still shows what's open + which is active. */}
+        <RailBtn title="New / Open" bordered onClick={() => setPlusOpen((o) => !o)}>
+          +
+        </RailBtn>
+        <RailBtn title="Recent files" onClick={() => setRecentsOpen((o) => !o)}>
+          <ClockIcon />
+        </RailBtn>
+
+        {plusOpen && (
+          <Popover onClose={() => setPlusOpen(false)} className="left-12 top-2 w-44">
+            <PopItem onClick={pop(props.onNew, () => setPlusOpen(false))}>New text</PopItem>
+            <PopItem onClick={pop(props.onOpenDialog, () => setPlusOpen(false))}>Open file…</PopItem>
+            <PopItem onClick={pop(props.onOpenUrl, () => setPlusOpen(false))}>Open URL…</PopItem>
+          </Popover>
+        )}
+        {recentsOpen && (
+          <Popover onClose={() => setRecentsOpen(false)} className="left-12 top-2 w-56">
+            <div className="px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</div>
+            {recents.length === 0 ? (
+              <div className="px-3 py-1 font-mono text-xs text-muted-2">Nothing yet.</div>
+            ) : (
+              recents.slice(0, 12).map((r) => (
+                <PopItem key={r.path} title={r.displayName} onClick={pop(() => props.onOpenRecent(r), () => setRecentsOpen(false))}>
+                  <span className="mr-2 shrink-0">
+                    <FileTypeIcon format={r.format} size={18} />
+                  </span>
+                  <span className="truncate">{r.displayName}</span>
+                </PopItem>
+              ))
+            )}
+          </Popover>
+        )}
+
+        {/* Open documents (tabs) BELOW the action group, with the active one marked by the copper bar. */}
         <div className="mt-1 flex min-h-0 flex-1 flex-col items-center gap-1 self-stretch overflow-y-auto overflow-x-hidden">
           {sorted.map((d) => {
             const active = d.path === activePath;
@@ -78,10 +111,8 @@ export function Sidebar(props: Props) {
             );
           })}
         </div>
-        <div className="mt-auto flex flex-col items-center gap-1">
-          <RailBtn title="New text" bordered onClick={props.onNew}>
-            +
-          </RailBtn>
+
+        <div className="mt-auto">
           <RailBtn title="Settings" onClick={props.onOpenSettings}>
             &#x2699;
           </RailBtn>

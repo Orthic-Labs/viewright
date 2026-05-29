@@ -112,16 +112,17 @@ export function useTextSearch({
     if (!ta) return;
     const match = activeIndex >= 0 ? matches[activeIndex] : null;
     if (!match) return;
-    // Select the match WITHOUT stealing focus from the FindBar input. Calling .focus() here yanked
-    // focus into the textarea on the first match, so the next keystroke typed into the source (and
-    // Enter edited it) instead of driving find — which broke find whenever a source editor was the
-    // target (HTML source drawer, TXT, Markdown source). The selection still shows as an inactive
-    // highlight; scroll it into view manually since an unfocused textarea won't auto-scroll to it.
-    ta.setSelectionRange(match.start, match.end);
+    // Scroll the active match into view WITHOUT focusing the textarea. Focusing would steal focus from
+    // the FindBar input and break find-as-you-type; but an UNfocused textarea also won't render its own
+    // selection (it looks like nothing was found). So the match is shown by the highlight overlay the
+    // editor paints behind the textarea — here we only scroll it into view (approximate line math).
     const lineHeight = parseInt(getComputedStyle(ta).lineHeight, 10) || 18;
     const lineTop = (ta.value.slice(0, match.start).match(/\n/g)?.length ?? 0) * lineHeight;
     if (lineTop < ta.scrollTop || lineTop > ta.scrollTop + ta.clientHeight - lineHeight) {
       ta.scrollTop = Math.max(0, lineTop - ta.clientHeight / 2);
     }
   }, [activeIndex, matches, textAreaRef]);
+
+  // Exposed so the editor can paint a highlight overlay (an unfocused textarea can't show its selection).
+  return { matches, activeIndex, query };
 }

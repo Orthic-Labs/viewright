@@ -166,4 +166,24 @@ describe("HtmlDocument find provider routing", () => {
       expect(provided[provided.length - 1]?.kind).toBe("source");
     });
   });
+
+  it("drawer-open leaves a working source provider as the CURRENT one (preview provider's cleanup doesn't clobber it)", async () => {
+    const calls: (string | null)[] = [];
+    let current: SearchProvider | null = null;
+    const registerSearchProvider = vi.fn((p: SearchProvider | null) => {
+      calls.push(p ? p.kind : null);
+      current = p;
+    });
+    renderHtml({ view: "interactive", text: "<h1>Hello</h1>", registerSearchProvider });
+    await waitFor(() => expect(calls.includes("html-preview")).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    await screen.findByRole("textbox");
+    // The RAW last call (including nulls) must be a source provider — a trailing null would mean the
+    // preview provider's cleanup clobbered the drawer's source provider.
+    await waitFor(() => expect(calls[calls.length - 1]).toBe("source"));
+    expect(current).not.toBeNull();
+    expect(current!.kind).toBe("source");
+    // And that provider actually finds in the SOURCE text ("<h1>Hello</h1>" → "h1" appears twice).
+    expect(current!.find("h1", { matchCase: false, wholeWord: false })).toEqual({ count: 2, activeIndex: 0 });
+  });
 });
