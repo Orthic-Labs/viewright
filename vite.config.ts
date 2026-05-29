@@ -82,6 +82,11 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, "vendor/**"],
   },
   build: {
+    // The large chunks are all vendored, lazy-loaded format islands (eigenpal docx core ~900kB,
+    // mermaid, shiki grammars, pdfjs) — each pulled only when its format opens, never at cold start
+    // (the app entry is ~85kB). Raise the ceiling above them so the build stays warning-clean; a
+    // chunk crossing 1MB still warns, which would be a real regression worth investigating.
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
         manualChunks: packageChunk,

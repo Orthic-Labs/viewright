@@ -175,25 +175,4 @@ impl Db {
             .unwrap_or_default();
         Ok(st)
     }
-
-    pub fn display_name_for_path(&self, path: &str) -> rusqlite::Result<Option<String>> {
-        let conn = self.0.lock().unwrap();
-        let recent = conn
-            .query_row(
-                "SELECT display_name FROM recent_files WHERE path = ?1",
-                [path],
-                |r| r.get(0),
-            )
-            .ok();
-        if recent.is_some() {
-            return Ok(recent);
-        }
-        Ok(conn
-            .query_row(
-                "SELECT display_name FROM pinned_files WHERE path = ?1",
-                [path],
-                |r| r.get(0),
-            )
-            .ok())
-    }
 }
