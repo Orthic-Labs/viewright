@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { formatFromPath, type SearchProvider, type ViewMode } from "../types";
+import { formatFromPath, type SearchProvider, type SearchResult, type ViewMode } from "../types";
 import { grantRelativeFile, openExternal, openFileDialog } from "../../state/bridge";
-import { buildInteractivePreviewHtml, extractInlineStyleCss, INTERACTIVE_HTML_SCROLL, isInteractiveHtmlLinkMessage, postLiveCss } from "./htmlInteractive";
+import {
+  buildInteractivePreviewHtml,
+  extractInlineStyleCss,
+  INTERACTIVE_HTML_SCROLL,
+  isInteractiveFindOpen,
+  isInteractiveFindResult,
+  isInteractiveHtmlLinkMessage,
+  postInteractiveFindClear,
+  postInteractiveFindQuery,
+  postInteractiveFindStep,
+  postLiveCss,
+} from "./htmlInteractive";
 import { HtmlViewer } from "./HtmlViewer";
 import { isLocalRelative, joinRel } from "./htmlInline";
 import { TextEditor } from "../txt/TxtEditor";
@@ -104,6 +115,10 @@ export function HtmlDocument({
   const [viewport, setViewport] = useState<Viewport>("desktop");
   const splitRef = useRef<HTMLDivElement>(null);
   const scrollYRef = useRef(0); // last scroll position reported by the iframe, restored across live rebuilds
+  // Find in the sandboxed preview is async (postMessage round-trip): each find/step posts a requestId,
+  // and the matching FIND_RESULT resolves the stored promise. A timeout clears stragglers.
+  const findReqRef = useRef(0);
+  const findPendingRef = useRef<Map<number, (r: SearchResult) => void>>(new Map());
 
   // Drag the splitter to resize the source drawer (its width is measured from the row's right edge).
   const startResize = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
@@ -247,12 +262,67 @@ export function HtmlDocument({
         scrollYRef.current = data.y;
         return;
       }
+      // The sandboxed frame's Ctrl+F asks the app to open its FindBar (the frame can't reach it directly).
+      if (isInteractiveFindOpen(event.data, sessionId)) {
+        onRequestFind?.();
+        return;
+      }
+      // A find result from the frame — resolve the matching pending promise.
+      if (isInteractiveFindResult(event.data, sessionId)) {
+        const resolve = findPendingRef.current.get(event.data.requestId);
+        if (resolve) {
+          findPendingRef.current.delete(event.data.requestId);
+          resolve({ count: event.data.count, activeIndex: event.data.activeIndex });
+        }
+        return;
+      }
       if (!isInteractiveHtmlLinkMessage(event.data, sessionId)) return;
       void handleHref(event.data.href);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [handleHref, sessionId]);
+  }, [handleHref, sessionId, onRequestFind]);
+
+  // Find in Interactive mode searches the RENDERED page: register a provider that drives the in-frame
+  // find engine over postMessage. Only runs with the drawer CLOSED — when the source drawer is open it
+  // owns find (searches the source via its TextEditor). Safe mode registers its own provider instead.
+  useEffect(() => {
+    if (mode !== "interactive" || drawerOpen || stopped || error) return;
+    const post = (send: (id: number) => void): Promise<SearchResult> =>
+      new Promise((resolve) => {
+        const id = ++findReqRef.current;
+        const timeout = window.setTimeout(() => {
+          findPendingRef.current.delete(id);
+          resolve({ count: 0, activeIndex: -1 });
+        }, 1500);
+        findPendingRef.current.set(id, (r) => {
+          window.clearTimeout(timeout);
+          resolve(r);
+        });
+        send(id);
+      });
+    const provider: SearchProvider = {
+      kind: "html-preview",
+      canReplace: false, // the rendered page is generated from source — replace belongs to the drawer
+      supportsMatchCase: true,
+      supportsWholeWord: true,
+      find: (q, options) => {
+        if (!q) {
+          postInteractiveFindClear(iframeRef.current, sessionId);
+          return { count: 0, activeIndex: -1 };
+        }
+        return post((id) => postInteractiveFindQuery(iframeRef.current, sessionId, id, q, options));
+      },
+      next: () => post((id) => postInteractiveFindStep(iframeRef.current, sessionId, id, 1)),
+      prev: () => post((id) => postInteractiveFindStep(iframeRef.current, sessionId, id, -1)),
+      close: () => postInteractiveFindClear(iframeRef.current, sessionId),
+    };
+    registerSearchProvider(provider);
+    return () => {
+      postInteractiveFindClear(iframeRef.current, sessionId);
+      registerSearchProvider(null);
+    };
+  }, [mode, drawerOpen, stopped, error, sessionId, registerSearchProvider]);
 
   const goHistory = useCallback(
     (delta: number) => {

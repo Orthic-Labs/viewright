@@ -1,6 +1,17 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { buildInteractivePreviewHtml, extractInlineStyleCss, isInteractiveHtmlLinkMessage, INTERACTIVE_HTML_APPLY_CSS, INTERACTIVE_HTML_SCROLL } from "./htmlInteractive";
+import {
+  buildInteractivePreviewHtml,
+  extractInlineStyleCss,
+  isInteractiveFindOpen,
+  isInteractiveFindResult,
+  isInteractiveHtmlLinkMessage,
+  INTERACTIVE_HTML_APPLY_CSS,
+  INTERACTIVE_HTML_FIND,
+  INTERACTIVE_HTML_FIND_OPEN,
+  INTERACTIVE_HTML_FIND_RESULT,
+  INTERACTIVE_HTML_SCROLL,
+} from "./htmlInteractive";
 
 const bridge = vi.hoisted(() => ({
   readRelativeAsset: vi.fn(async () => null),
@@ -76,6 +87,35 @@ describe("isInteractiveHtmlLinkMessage", () => {
     expect(isInteractiveHtmlLinkMessage({ type: "viewright:interactive-html-link", sessionId: "b", href: "next.html" }, "a")).toBe(false);
     expect(isInteractiveHtmlLinkMessage({ type: "x", sessionId: "a", href: "next.html" }, "a")).toBe(false);
     expect(isInteractiveHtmlLinkMessage({ type: "viewright:interactive-html-link", sessionId: "a" }, "a")).toBe(false);
+  });
+});
+
+describe("interactive find bridge", () => {
+  it("embeds the in-frame find engine, the Ctrl+F interceptor, and themed highlight styles", async () => {
+    const html = await buildInteractivePreviewHtml(`<p>find me</p>`, "D:\\site\\index.html", "session-f", "D:\\site\\index.html");
+    // Ctrl+F is intercepted in-frame → asks the app to open its FindBar (suppresses WebView2 native find).
+    expect(html).toContain(INTERACTIVE_HTML_FIND_OPEN);
+    expect(html).toContain("preventDefault");
+    // The find command + result message wiring travels over the bridge.
+    expect(html).toContain(INTERACTIVE_HTML_FIND);
+    expect(html).toContain(INTERACTIVE_HTML_FIND_RESULT);
+    // CSS Custom Highlight API styling for matches (mirrors the Safe viewer).
+    expect(html).toContain("::highlight(search-match)");
+    expect(html).toContain("::highlight(search-match-active)");
+    expect(html).toContain("session-f");
+  });
+});
+
+describe("isInteractiveFindOpen / isInteractiveFindResult", () => {
+  it("validate session id and message shape", () => {
+    expect(isInteractiveFindOpen({ type: INTERACTIVE_HTML_FIND_OPEN, sessionId: "a" }, "a")).toBe(true);
+    expect(isInteractiveFindOpen({ type: INTERACTIVE_HTML_FIND_OPEN, sessionId: "b" }, "a")).toBe(false);
+    expect(isInteractiveFindOpen({ type: "x", sessionId: "a" }, "a")).toBe(false);
+
+    expect(isInteractiveFindResult({ type: INTERACTIVE_HTML_FIND_RESULT, sessionId: "a", requestId: 1, count: 3, activeIndex: 0 }, "a")).toBe(true);
+    expect(isInteractiveFindResult({ type: INTERACTIVE_HTML_FIND_RESULT, sessionId: "b", requestId: 1, count: 3, activeIndex: 0 }, "a")).toBe(false);
+    expect(isInteractiveFindResult({ type: INTERACTIVE_HTML_FIND_RESULT, sessionId: "a", requestId: 1, count: 3 }, "a")).toBe(false);
+    expect(isInteractiveFindResult({ type: "x", sessionId: "a", requestId: 1, count: 3, activeIndex: 0 }, "a")).toBe(false);
   });
 });
 

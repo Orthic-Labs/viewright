@@ -1,10 +1,24 @@
 # ViewRight State
 
 Last updated: 2026-05-29
-Current commit: HTML live source-drawer + first-paint window show (this session — see section below).
+Current commit: find in Interactive HTML preview + HTML live source-drawer + first-paint window show (this session — see sections below).
 Prior HEAD: `a971ce4` (chore: add local pressure-test diagnostics).
 
 Working tree note: `site/llms.txt` is untracked (valid, pre-existing — not yet committed/deployed).
+
+## Find in Interactive HTML preview (2026-05-29) — SUPERSEDES the "interactive find is deferred" notes below
+
+Interactive-mode find now works, closing the long-documented gap. Two parts:
+
+- **Native-find leak fixed.** The sandboxed opaque-origin interactive iframe never intercepted Ctrl+F, so it fell through to WebView2's native find (visible bug). The injected bridge (`htmlInteractive.ts` `bridgeScript`) now intercepts Ctrl/Cmd+F (and Ctrl+G), `preventDefault`s, and posts `INTERACTIVE_HTML_FIND_OPEN` to the parent to open the app FindBar — the same outcome Safe mode already had via its in-iframe key listener.
+- **In-frame find engine.** The parent can't read the opaque iframe DOM, so search + highlight run INSIDE the frame (injected script): a TreeWalker builds a text index, literal match honoring match-case/whole-word, highlights via the CSS Custom Highlight API (`::highlight(search-match)` / `-active`, themed copper), scrolls the active match into view, posts back `{count, activeIndex}`. `HtmlDocument` registers an async `html-preview` `SearchProvider` driving it over postMessage (requestId-correlated, 1.5s timeout). `canReplace:false` — the rendered page is generated from source, so replace stays in the drawer.
+
+**Find routing (Option 1, Adrian's pick 2026-05-29):**
+- Interactive + drawer CLOSED → find searches the RENDERED page (the iframe provider above).
+- Source drawer OPEN → find searches the SOURCE (the drawer TextEditor's `source` provider); the iframe provider deregisters while the drawer is open.
+- Safe mode → unchanged (HtmlViewer's scriptless `html-preview` provider).
+
+Live web preview (URL/loopback tabs) find is STILL absent (no file/DOM authority there). `useSearchController.canOpenFind` now includes interactive HTML. Gated: tsc clean · vitest 106/106 · vite build clean. **Runtime dogfood owed (jsdom can't execute the injected script):** in the app, confirm Ctrl+F in interactive shows the ViewRight FindBar (not WebView2's), highlights matches in the page, next/prev cycles + scrolls, and that opening the source drawer switches find to the source.
 
 ## HTML live editing redesign + startup show-gate (2026-05-29) — SUPERSEDES the "Code mode" notes below
 

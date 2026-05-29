@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HtmlDocument } from "./HtmlDocument";
 import { SettingsProvider } from "../../settings/settings";
 import type { HtmlPageBuffer } from "../../app/useDocumentTabs";
+import type { SearchProvider } from "../types";
 
 const bridge = vi.hoisted(() => ({
   readDocument: vi.fn(async () => ({ content: "<p>nav</p>" })),
@@ -140,5 +141,29 @@ describe("HtmlDocument live preview (no save needed)", () => {
       { timeout: 2000 },
     );
     expect(onSavePage).not.toHaveBeenCalled();
+  });
+});
+
+describe("HtmlDocument find provider routing", () => {
+  const providersFrom = (fn: ReturnType<typeof vi.fn>): SearchProvider[] =>
+    fn.mock.calls.map((c) => c[0]).filter((p: SearchProvider | null): p is SearchProvider => !!p);
+
+  it("registers an html-preview provider in interactive mode with the drawer closed (find searches the rendered page)", async () => {
+    const registerSearchProvider = vi.fn();
+    renderHtml({ view: "interactive", registerSearchProvider });
+    await waitFor(() => {
+      expect(providersFrom(registerSearchProvider).some((p) => p.kind === "html-preview")).toBe(true);
+    });
+  });
+
+  it("hands find to the source drawer (a 'source' provider) when the drawer is open", async () => {
+    const registerSearchProvider = vi.fn();
+    renderHtml({ view: "interactive", registerSearchProvider });
+    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    await screen.findByRole("textbox");
+    await waitFor(() => {
+      const provided = providersFrom(registerSearchProvider);
+      expect(provided[provided.length - 1]?.kind).toBe("source");
+    });
   });
 });

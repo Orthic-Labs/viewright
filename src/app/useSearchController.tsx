@@ -25,8 +25,9 @@ export function useSearchController(activePath: string | null, active: LoadedDoc
 
   const viewerPlacesFind = !!active && (active.format === "pdf" || active.format === "txt" || active.format === "docx" || view === "source");
   // Open even if the provider is still racing into place (HTML Safe render registers on iframe load;
-  // DOCX registers when its editor view is ready). HTML Interactive mode has no find provider.
-  const canOpenFind = !!searchProvider || (active?.format === "html" && view === "preview") || active?.format === "docx";
+  // Interactive registers a postMessage-driven preview provider; DOCX registers when its editor view
+  // is ready). When the HTML source drawer is open it registers a "source" provider instead.
+  const canOpenFind = !!searchProvider || (active?.format === "html" && (view === "preview" || view === "interactive")) || active?.format === "docx";
 
   const findBarEl: ReactNode =
     active && findBarOpen && searchProvider ? (
