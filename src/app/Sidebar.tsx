@@ -28,11 +28,12 @@ function ClockIcon() {
     </svg>
   );
 }
-function PinIcon({ filled }: { filled: boolean }) {
+// Standard "toggle sidebar" glyph (a panel with a divided rail) — used for both open and collapse.
+function PanelIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="14" height="14" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 17v5" />
-      <path d="M9 10.8V6a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8m7 0h-1a2 2 0 0 0 0 4 1 1 0 0 1 1 1v4.8a2 2 0 0 0 1.1 1.8l1.8.9A2 2 0 0 1 19 15.2V16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-.8a2 2 0 0 1 1.1-1.8l1.8-.9A2 2 0 0 0 9 10.8Z" />
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
     </svg>
   );
 }
@@ -42,33 +43,45 @@ export function Sidebar(props: Props) {
   const [recentsOpen, setRecentsOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  // Pinned sidebar stays open; unpinned auto-collapses to a rail and expands on hover.
-  const [pinnedOpen, setPinnedOpen] = useState(() => localStorage.getItem("rr.sidebar.pinned") !== "0");
-  const [hover, setHover] = useState(false);
+  // Manual open/close only — no hover auto-expand. Persisted across sessions (key kept for back-compat).
+  const [open, setOpen] = useState(() => localStorage.getItem("rr.sidebar.pinned") !== "0");
 
   useEffect(() => {
-    localStorage.setItem("rr.sidebar.pinned", pinnedOpen ? "1" : "0");
-  }, [pinnedOpen]);
+    localStorage.setItem("rr.sidebar.pinned", open ? "1" : "0");
+  }, [open]);
 
-  const expanded = pinnedOpen || hover;
   const sorted = [...openDocs].sort((a, b) => Number(pinnedPaths.has(b.path)) - Number(pinnedPaths.has(a.path)));
 
-  if (!expanded) {
+  if (!open) {
     return (
-      <aside
-        onMouseEnter={() => setHover(true)}
-        className="no-print flex w-12 shrink-0 flex-col items-center gap-2 border-r border-line bg-panel py-3"
-      >
-        <RailBtn title="Pin sidebar open" onClick={() => setPinnedOpen(true)}>
-          <PinIcon filled={false} />
+      <aside className="no-print flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-3">
+        <RailBtn title="Open sidebar" onClick={() => setOpen(true)}>
+          <PanelIcon />
         </RailBtn>
-        <RailBtn title="New text" bordered onClick={props.onNew}>
-          +
-        </RailBtn>
-        <RailBtn title="Recent files" onClick={() => setHover(true)}>
-          <ClockIcon />
-        </RailBtn>
-        <div className="mt-auto">
+        {/* Open documents as icons, so the collapsed rail still shows what's open + which is active. */}
+        <div className="mt-1 flex min-h-0 flex-1 flex-col items-center gap-1 self-stretch overflow-y-auto overflow-x-hidden">
+          {sorted.map((d) => {
+            const active = d.path === activePath;
+            return (
+              <button
+                key={d.path}
+                onClick={() => props.onActivate(d.path)}
+                title={titleFor(d)}
+                aria-label={titleFor(d)}
+                className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded ${
+                  active ? "bg-ink/60 text-copper-hi" : "text-muted hover:bg-ink/40 hover:text-paper"
+                }`}
+              >
+                {active && <span className="absolute left-0 top-1.5 h-5 w-[3px] rounded-r bg-copper" />}
+                <FileTypeIcon format={d.format} size={18} />
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-auto flex flex-col items-center gap-1">
+          <RailBtn title="New text" bordered onClick={props.onNew}>
+            +
+          </RailBtn>
           <RailBtn title="Settings" onClick={props.onOpenSettings}>
             &#x2699;
           </RailBtn>
@@ -78,10 +91,7 @@ export function Sidebar(props: Props) {
   }
 
   return (
-    <aside
-      onMouseLeave={() => !pinnedOpen && (setHover(false), setRecentsOpen(false), setPlusOpen(false), setAppearanceOpen(false))}
-      className="no-print flex w-64 shrink-0 flex-col border-r border-line bg-panel"
-    >
+    <aside className="no-print flex w-64 shrink-0 flex-col border-r border-line bg-panel">
       <div className="relative flex items-center justify-between px-4 py-3">
         <span className="font-mono text-sm tracking-wide text-paper">
           View<span className="text-accent2">.</span>Right
@@ -93,8 +103,8 @@ export function Sidebar(props: Props) {
           <HeaderBtn title="Recent files" onClick={() => setRecentsOpen((o) => !o)}>
             <ClockIcon />
           </HeaderBtn>
-          <HeaderBtn title={pinnedOpen ? "Unpin (auto-collapse)" : "Pin sidebar open"} onClick={() => setPinnedOpen((p) => !p)}>
-            <PinIcon filled={pinnedOpen} />
+          <HeaderBtn title="Collapse sidebar" onClick={() => setOpen(false)}>
+            <PanelIcon />
           </HeaderBtn>
         </div>
 
