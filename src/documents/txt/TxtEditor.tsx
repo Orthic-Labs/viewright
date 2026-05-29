@@ -205,7 +205,9 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
               className={`pointer-events-none absolute inset-0 select-none overflow-hidden px-12 py-8 text-transparent ${
                 mono ? "font-mono text-sm leading-relaxed" : "reading"
               } ${wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`}
-              style={mono ? undefined : { fontFamily: "var(--doc-font)" }}
+              // scrollbar-gutter must match the textarea's so both wrap at the SAME width (otherwise the
+              // textarea's scrollbar narrows its text and the highlights drift line by line).
+              style={{ scrollbarGutter: "stable", ...(mono ? {} : { fontFamily: "var(--doc-font)" }) }}
             >
               {highlightSegments(text, matches, activeIndex)}
             </div>
@@ -219,8 +221,8 @@ export function TextEditor({ text, onChange, onSave, mono = false, markdownToolb
             onScroll={syncScroll}
             spellCheck={false}
             wrap={wrap ? "soft" : "off"}
-            className={`absolute inset-0 block h-full w-full resize-none bg-transparent px-12 py-8 outline-none ${mono ? "font-mono text-sm leading-relaxed text-paper/85" : "reading"} ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}
-            style={mono ? undefined : { fontFamily: "var(--doc-font)" }}
+            className={`absolute inset-0 block h-full w-full resize-none border-0 bg-transparent px-12 py-8 outline-none ${mono ? "font-mono text-sm leading-relaxed text-paper/85" : "reading"} ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}
+            style={{ scrollbarGutter: "stable", ...(mono ? {} : { fontFamily: "var(--doc-font)" }) }}
           />
         </div>
       </div>
