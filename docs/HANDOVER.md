@@ -52,7 +52,7 @@ Local-first **document reader + editor**, Tauri 2 + React 18 + TS + Vite 5 + Rus
 - **Editing/sessions**: New/Open/Save/Save As/Print, unsaved-draft cache (localStorage) + **session restore** (untitled buffers persist across restart, Notepad-style), **close-tab confirm** (Save/Don't save/Cancel), **window-close quit guard**.
 - **Appearance**: 6 themes (3 dark/3 light) + Auto + custom primary/secondary; bundled fonts (Source Serif 4, Newsreader, Inter, Geist, JetBrains Mono) + any system font; size/line-height/contrast; settings panel (Appearance + About; AI Providers hidden for V1).
 - **External links** open in system browser via restricted `open_external` (http(s)/mailto only); relative links inert (don't hijack webview).
-- **Packaging**: `pnpm tauri build` → NSIS installer + Start-menu shortcut (via `src-tauri/windows/hooks.nsi`) + file associations (md/mdx/txt/pdf/html/docx). Cold file-association launch wired (`initial_open_path`).
+- **Packaging**: `pnpm build:exe` (= `tauri build` + `scripts/copy-installer.mjs`) → NSIS installer + Start-menu shortcut (via `src-tauri/windows/hooks.nsi`) + file associations (md/mdx/txt/pdf/html/docx), and copies the installer to the repo root for easy access (`ViewRight_<ver>_x64-setup.exe`, gitignored). Plain `pnpm tauri build` still works but won't copy. Cold file-association launch wired (`initial_open_path`).
 
 ## Who did what
 

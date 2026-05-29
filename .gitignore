@@ -3,6 +3,8 @@ node_modules/
 /target/
 src-tauri/target/
 src-tauri/gen/
+# Installer copied to root by `pnpm build:exe` (scripts/copy-installer.mjs) — a build artifact, not source.
+/*-setup.exe
 *.log
 .DS_Store
 $pdf
