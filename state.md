@@ -1,10 +1,54 @@
 # ViewRight State
 
 Last updated: 2026-05-29
-Current commit: find in Interactive HTML preview + HTML live source-drawer + first-paint window show (this session — see sections below).
+Current commit: docs sync (this commit) of this session's work — `eb3264e` component-split refactor → `6a19db8` warning cleanup → `0ed3b3d` `pnpm build:exe` packaging. Earlier same-day: find in Interactive HTML preview + HTML live source-drawer + first-paint window show (sections below). See the top section for detail.
 Prior HEAD: `a971ce4` (chore: add local pressure-test diagnostics).
 
-Working tree note: `site/llms.txt` is untracked (valid, pre-existing — not yet committed/deployed).
+Working tree note: `site/sitemap.xml` (modified) + `site/blog/` (untracked) belong to a parallel site/blog effort — left untouched by this session's commits. The built installer (`/*-setup.exe`), `dist/`, and `target/` are gitignored build artifacts.
+
+## Maintainability refactor + warning cleanup + `pnpm build:exe` (2026-05-29, committed + pushed)
+
+Behavior-preserving decomposition of the largest frontend files (from a maintainability review), a
+warning-clean build, and a packaging convenience. **No runtime behavior change** — every extraction is
+verbatim (deps/effects preserved) and gated by the existing suites. Commits: `eb3264e` (splits) →
+`6a19db8` (warnings) → `0ed3b3d` (`build:exe`).
+
+**Component splits** (sizes are before→after lines):
+- `useDocuments.ts` 850→612 → new **`useHtmlSession.ts`** owns the HTML site-session engine (navigated
+  sub-page buffers, save/discard/dirty model, page-aware close chooser, sub-page conflict + reload
+  reconciliation). Dialog state (`htmlConfirm`/`htmlConflict`) stays in `useDocuments` because
+  `requestClose` opens the chooser before the hook is constructed; `reload`'s sub-page branch is now
+  `useHtmlSession.reloadHtmlSubpage`.
+- `htmlInteractive.ts` 374→152 → split into **`htmlInteractiveProtocol.ts`** (postMessage constants +
+  senders + guards) and **`htmlBridgeScript.ts`** (the ~150-line in-iframe bridge script).
+  `htmlInteractive.ts` keeps the DOM builder + `extractInlineStyleCss` and **barrel re-exports** the
+  protocol, so importers (`HtmlDocument`, `htmlInteractive.test.ts`) are unchanged.
+- `HtmlDocument.tsx` 495→371 → new **`useHtmlNavigation.ts`** (history / local-link resolution /
+  blocked-link prompt) and **`useHtmlPreviewFind.ts`** (the in-frame `html-preview` find provider +
+  `resolveFindResult`; the component keeps its single `message` listener and delegates FIND_RESULT to
+  the hook). The tuned preview-build effects (applied-snapshot → srcDoc, CSS hot-apply, live rebuild)
+  are deliberately **left in `HtmlDocument`** (highest-risk to move).
+- `Sidebar.tsx` — the New/Open + Recents popovers (previously rendered verbatim in BOTH the collapsed
+  rail and the expanded header) deduped into shared **`NewOpenMenu`** / **`RecentsMenu`** (one
+  definition, four call sites).
+
+**Warning cleanup** (`6a19db8`): removed the dead `display_name_for_path` method (`persistence.rs`,
+zero callers — was the long-noted "pre-existing dead-code warning"); added `chunkSizeWarningLimit: 1000`
+to `vite.config.ts` (the >500KB chunks are vendored, lazy-loaded format islands — eigenpal docx core
+~900KB, mermaid, shiki grammars, pdfjs — never in the cold-start path; a >1MB chunk still warns). The
+build is now **warning-clean at both the Rust and Vite stages**.
+
+**Packaging** (`0ed3b3d`): **`pnpm build:exe`** = `tauri build` + `scripts/copy-installer.mjs`, which
+copies the NSIS installer to the repo root (`ViewRight_<ver>_x64-setup.exe`), clearing any stale root
+copy first. The root installer is gitignored (`/*-setup.exe`). Tauri has **no after-build hook**, so
+plain `pnpm tauri build` still works but won't copy — use `pnpm build:exe`. Documented in `HANDOVER.md`.
+
+Gated: `cargo check` **0 warnings** · `tsc --noEmit` clean · `vite build` clean (no chunk warning) ·
+`vitest` **113/113** · `tauri build` clean. Clean NSIS installer rebuilt + verified on disk.
+
+Review follow-ups NOT done (deliberate): `PdfViewer.tsx` (448 lines — Med-High risk, tuned
+virtualization shares refs, left alone); the `useHtmlPreviewBuild` extraction (tuned effects); the
+`htmlBridgeScript` `?raw`-typed-module upgrade (needs a `?raw`-in-vitest decision for modest payoff).
 
 ## Find in Interactive HTML preview (2026-05-29) — SUPERSEDES the "interactive find is deferred" notes below
 

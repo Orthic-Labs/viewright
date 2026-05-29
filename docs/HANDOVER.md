@@ -9,11 +9,11 @@ path: D:\Claude\viewright
 
 ## Current checkpoint
 
-Last updated: 2026-05-23
+Last updated: 2026-05-29
 
-Current commit: `79a75ac Checkpoint ViewRight app, site, and DOCX vendor`
+Current commit: `0ed3b3d` (build: `pnpm build:exe` copies the installer to root). This session also landed the find-in-interactive work, a maintainability refactor (`eb3264e`), and a warning cleanup (`6a19db8`) — see `state.md` (top sections).
 
-The repo was clean immediately after this commit.
+Working tree carries only the parallel `site/blog/` effort + a modified `site/sitemap.xml` (not this session's); build artifacts are gitignored.
 
 Recent correction: the Antigravity find/replace task is **done for Phase 1** and committed. It added the shared `FindBar`, provider registration through `DocumentRouter`, markdown preview search, md/html source textarea find/replace, and rich TXT find/replace. PDF still uses its own internal find UI; DOCX find/replace is not implemented.
 
@@ -59,9 +59,13 @@ Local-first **document reader + editor**, Tauri 2 + React 18 + TS + Vite 5 + Rus
 - **Claude (me)**: scaffold; markdown engine + all detectors; multi-doc/sidebar/themes/settings/editing/session; txt/html/docx viewers; PDF viewer increment-1; render pass (smartypants/footnotes/TOC/Shiki/KaTeX/Mermaid); GFM anchors; external-link safety; a11y; installer + Start shortcut; docs.
 - **Codex** (Adrian routed to it): caught & fixed 4 PDF runtime bugs I shipped compile-only (stale state on doc-switch, password-cancel error, render/text-layer cancellation races, current-page tracking); fixed cold file-association launch; **built the path-security broker** (`src-tauri/src/path_broker.rs`) and rewired ALL file entry points (CLI/assoc, second-instance, **Rust-owned open/save dialogs**, drag-drop) through it; **removed frontend dialog permissions**; made `FileEntry.path` an **opaque backend token (not a filesystem path)**; added `is_pinned_path`. Ran a local review pass (its sandbox blocks external review egress — NOT a constraint here).
 
+## Architecture note — 2026-05-29 maintainability refactor
+
+The largest frontend files were decomposed (behavior-preserving, gated by the suites). Where the HTML logic lives now: `useDocuments.ts` → **`useHtmlSession.ts`** (HTML site-session engine); `htmlInteractive.ts` → **`htmlInteractiveProtocol.ts`** (postMessage protocol) + **`htmlBridgeScript.ts`** (in-iframe script), with `htmlInteractive.ts` barrel re-exporting the protocol; `HtmlDocument.tsx` → **`useHtmlNavigation.ts`** + **`useHtmlPreviewFind.ts`** (preview-build effects stay in `HtmlDocument`); `Sidebar.tsx` popovers → shared `NewOpenMenu`/`RecentsMenu`. Full detail + the not-done follow-ups (`PdfViewer` split, `useHtmlPreviewBuild`, `?raw` bridge) are in `state.md` (top section).
+
 ## Verification (last known clean; RE-VERIFY)
 
-`tsc --noEmit` · `vitest` 9/9 · `vite build` · `cargo check`/`cargo test` (broker tests) · `tauri build` — all reported clean after Codex's last edits. **Re-run them first thing** — Codex edited Sidebar/library/etc. after the last green.
+Latest (2026-05-29, after the maintainability refactor + warning cleanup): `cargo check` **0 warnings** · `tsc --noEmit` clean · `vite build` clean (no chunk-size warning) · `vitest` **113/113** · `tauri build` clean — **warning-clean end to end**. (Earlier baseline was `vitest` 9/9; the suite has grown to 113.) **Re-run them first thing** before new work — the tree moved fast across sessions.
 
 ## Known gaps / release blockers
 
