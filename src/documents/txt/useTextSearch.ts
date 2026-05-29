@@ -23,6 +23,12 @@ export function useTextSearch({
   const activeIndexRef = useRef(-1);
   const queryRef = useRef("");
   const optionsRef = useRef<SearchOptions>({ matchCase: false, wholeWord: false });
+  // Hold onChange in a ref so the provider object below is created ONCE and is NOT re-registered when
+  // the caller passes a new onChange identity each render (App wraps onTxtChange in an inline arrow).
+  // Re-registering every render churned the app's searchProvider and broke find — drawer-open source
+  // find showed 0/0. The provider reads onChangeRef.current at call time instead.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   useEffect(() => {
     textRef.current = text;
@@ -67,7 +73,7 @@ export function useTextSearch({
     const setText = (s: string) => {
       textRef.current = s;
       if (textAreaRef.current) textAreaRef.current.value = s;
-      onChange(s);
+      onChangeRef.current(s);
     };
     const provider: SearchProvider = {
       kind: "source",
@@ -105,7 +111,10 @@ export function useTextSearch({
     };
     registerSearchProvider(provider);
     return () => registerSearchProvider(null);
-  }, [onChange, readOnly, registerSearchProvider, textAreaRef]);
+    // NOTE: onChange is intentionally NOT a dep — it's read via onChangeRef so the provider is stable
+    // (a new onChange each render must not re-register it; that churn broke find). readOnly is stable
+    // per editor instance.
+  }, [readOnly, registerSearchProvider, textAreaRef]);
 
   useEffect(() => {
     const ta = textAreaRef.current;
