@@ -33,9 +33,28 @@ This is a plain static HTML/CSS/JS site. No build step is required.
 3. Confirm the production domain. The HTML currently uses `https://viewright.cc/` in canonical URLs and sitemap.
 4. The waitlist forms POST to the Cloudflare Worker at `https://api.viewright.cc/waitlist` (source in `workers/waitlist/`), which stores signups in KV. A `mailto:hello@viewright.cc` fallback fires only if JS is disabled or the Worker is unreachable. Read signups with `cd workers/waitlist && npm run kv:list`. Confirmation emails are wired via Resend but stay inert until `RESEND_API_KEY` is set as a Worker secret.
 
-## Cloudflare Pages Setup
+## Cloudflare Pages Deploy
 
 Use Cloudflare Pages, not Workers, unless Adrian explicitly asks to mirror HeardRight's `wrangler.toml` Workers-static setup.
+
+Primary deploy path: GitHub Actions deploys `site/` to the existing Cloudflare Pages project `viewright` on every `main` push that changes `site/**` or the deploy workflow.
+
+Workflow:
+
+```text
+.github/workflows/site-deploy.yml
+```
+
+Required GitHub Actions secrets:
+
+```text
+CLOUDFLARE_API_TOKEN
+CLOUDFLARE_ACCOUNT_ID
+```
+
+See `docs/CLOUDFLARE_PAGES_DEPLOY.md` for the full deploy runbook.
+
+## Cloudflare Pages Project Settings
 
 Recommended Pages settings:
 
@@ -59,12 +78,12 @@ Build output directory: .
 
 Do not configure this as a single-page app. This is a real multi-page static site with directory `index.html` files.
 
-## Direct Upload Option
+## Direct Upload Fallback
 
-If not connecting GitHub yet, direct upload the folder:
+If GitHub Actions is unavailable, direct upload the folder:
 
 ```powershell
-npx wrangler pages deploy D:\Claude\viewright\site --project-name viewright
+npx wrangler@4 pages deploy D:\Claude\viewright\site --project-name viewright --branch main
 ```
 
 Before direct upload, make sure `_qa/` is absent or excluded. Direct upload will send whatever is inside the folder.

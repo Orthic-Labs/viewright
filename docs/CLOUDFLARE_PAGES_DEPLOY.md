@@ -1,0 +1,92 @@
+# Cloudflare Pages Deploy
+
+ViewRight's public website lives in `site/`. The desktop app source, docs, vendor packages, and build artifacts are not deployed.
+
+## Current Deploy Path
+
+GitHub Actions deploys the static site to the existing Cloudflare Pages project:
+
+```text
+push to main
+  -> .github/workflows/site-deploy.yml
+  -> node site/preflight.mjs
+  -> npx wrangler@4 pages deploy site --project-name viewright --branch main
+  -> Cloudflare Pages production deploy
+```
+
+The workflow also supports manual runs from GitHub Actions via `workflow_dispatch`.
+
+## Required GitHub Secrets
+
+Repository: `adrdsouza/viewright`
+
+Required Actions secrets:
+
+```text
+CLOUDFLARE_API_TOKEN
+CLOUDFLARE_ACCOUNT_ID
+```
+
+The account ID currently used for ViewRight Pages is:
+
+```text
+03ae77ccd7a07bcbb2dcfde47fa7ba3a
+```
+
+The Cloudflare token must be allowed to deploy Pages projects in that account. Keep it as a GitHub Actions secret, never in source.
+
+## Setting The Secrets
+
+Manual path:
+
+```text
+GitHub -> adrdsouza/viewright -> Settings -> Secrets and variables -> Actions -> New repository secret
+```
+
+Add both `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+Codex/API path:
+
+To let Codex create or rotate these secrets through the GitHub REST API, the local `GH_TOKEN` must be a fine-grained GitHub token with:
+
+```text
+Repository access: Only select repositories -> adrdsouza/viewright
+Repository permissions:
+  Actions: Read and write
+  Secrets: Read and write
+  Contents: Read-only
+  Metadata: Read-only
+```
+
+If the token can authenticate as the user but cannot see `adrdsouza/viewright`, GitHub returns `404` for private repo API calls and Codex cannot set secrets or trigger workflows.
+
+## What Gets Published
+
+Only this directory is uploaded:
+
+```text
+site/
+```
+
+The workflow runs `site/preflight.mjs` first. It fails the deploy if served files contain local machine paths, localhost URLs, QA scratch folders, or temporary artifacts.
+
+## What Is Separate
+
+The waitlist API is a Cloudflare Worker at:
+
+```text
+https://api.viewright.cc/waitlist
+```
+
+That Worker is not deployed by the Pages workflow. Its source and KV setup are handled separately.
+
+## Manual Fallback
+
+From the repo root:
+
+```powershell
+node site/preflight.mjs
+npx wrangler@4 pages deploy site --project-name viewright --branch main
+```
+
+Use the manual command only from a clean repo state. It uploads the local `site/` folder exactly as it exists on disk.
