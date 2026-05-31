@@ -60,6 +60,15 @@ Repository permissions:
 
 If the token can authenticate as the user but cannot see `adrdsouza/viewright`, GitHub returns `404` for private repo API calls and Codex cannot set secrets or trigger workflows.
 
+Local agent access:
+
+```powershell
+$env:GH_TOKEN = [Environment]::GetEnvironmentVariable("GH_TOKEN", "User")
+$env:GITHUB_TOKEN = $env:GH_TOKEN
+```
+
+Agents may use that token for GitHub REST API calls against `adrdsouza/viewright`, including workflow dispatch/status and encrypted Actions secret updates. Agents must never print or store the token value.
+
 ## What Gets Published
 
 Only this directory is uploaded:

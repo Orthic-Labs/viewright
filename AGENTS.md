@@ -33,3 +33,18 @@ Current checkpoint: `79a75ac Checkpoint ViewRight app, site, and DOCX vendor`.
 - Do not delete or rewrite vendored DOCX packages without checking package path dependencies in `package.json` and `pnpm-lock.yaml`.
 - Preserve user and other-agent changes.
 - Thread context may be stale. Verify against code before making claims.
+
+## GitHub And Cloudflare Automation
+
+- GitHub API access is available through the Windows User environment variable `GH_TOKEN`.
+- In PowerShell, load it into the current process with:
+
+```powershell
+$env:GH_TOKEN = [Environment]::GetEnvironmentVariable("GH_TOKEN", "User")
+$env:GITHUB_TOKEN = $env:GH_TOKEN
+```
+
+- Do not print, log, commit, or paste token values. It is fine to print boolean presence checks and API status codes.
+- The token is intended for `adrdsouza/viewright` automation: repository metadata, Actions workflow dispatch/status, and Actions secret rotation.
+- Cloudflare Pages deploy details live in `docs/CLOUDFLARE_PAGES_DEPLOY.md`.
+- The `Deploy Site to Cloudflare Pages` workflow publishes only `site/` to the existing Cloudflare Pages project `viewright`.
