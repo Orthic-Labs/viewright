@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
-import { TextEditor } from "./TxtEditor";
+import { formatHtmlSource, sourceDiagnostics, TextEditor } from "./TxtEditor";
 
 afterEach(() => {
   cleanup();
@@ -43,5 +43,50 @@ describe("CodeMirror source editor adapter", () => {
     expect(container.querySelector(".cm-editor")).toBeInTheDocument();
     expect(container.querySelector(".cm-gutters")).toBeInTheDocument();
     expect(container.querySelector(".cm-foldGutter")).toBeInTheDocument();
+  });
+
+  it("formats compact HTML into an indented source document", () => {
+    expect(formatHtmlSource("<main><section><h1>Hi</h1></section></main>")).toBe("<main>\n  <section>\n    <h1>Hi</h1>\n  </section>\n</main>\n");
+  });
+
+  it("reports useful HTML structure diagnostics", () => {
+    const diagnostics = sourceDiagnostics("html", "<main><section></main>");
+
+    expect(diagnostics.map((d) => d.message)).toContain("Closing </main> does not match <section>.");
+    expect(diagnostics.some((d) => d.severity === "warning")).toBe(true);
+  });
+
+  it("renders source-specific controls for code documents but not plain TXT", () => {
+    const { rerender } = render(
+      <SettingsProvider>
+        <TextEditor text={"<!doctype html>\n<html></html>"} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} language="html" />
+      </SettingsProvider>,
+    );
+
+    expect(screen.getByTitle("Format source")).toBeInTheDocument();
+    expect(screen.getByTitle("Fold all")).toBeInTheDocument();
+    expect(screen.getByTitle("Go to line")).toBeInTheDocument();
+    expect(screen.getByTitle("Show invisible characters")).toBeInTheDocument();
+
+    rerender(
+      <SettingsProvider>
+        <TextEditor text={"plain\ntext"} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} language="plain" />
+      </SettingsProvider>,
+    );
+
+    expect(screen.queryByTitle("Format source")).not.toBeInTheDocument();
+  });
+
+  it("formats the current HTML source through the source toolbar", () => {
+    const onChange = vi.fn();
+    render(
+      <SettingsProvider>
+        <TextEditor text={"<main><section><h1>Hi</h1></section></main>"} onChange={onChange} onSave={vi.fn()} registerSearchProvider={vi.fn()} language="html" />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByTitle("Format source"));
+
+    expect(onChange).toHaveBeenCalledWith("<main>\n  <section>\n    <h1>Hi</h1>\n  </section>\n</main>\n");
   });
 });

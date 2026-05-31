@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Compartment, EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore, toggleComment } from "@codemirror/commands";
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
-import { bracketMatching, foldGutter, foldKeymap, HighlightStyle, indentOnInput, LanguageDescription, syntaxHighlighting } from "@codemirror/language";
+import { bracketMatching, foldAll, foldGutter, foldKeymap, HighlightStyle, indentOnInput, LanguageDescription, syntaxHighlighting, unfoldAll } from "@codemirror/language";
 import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
 import { markdown } from "@codemirror/lang-markdown";
+import { lintGutter, linter, lintKeymap, type Diagnostic } from "@codemirror/lint";
 import { highlightSelectionMatches } from "@codemirror/search";
 import {
   Decoration,
@@ -16,6 +17,7 @@ import {
   keymap,
   lineNumbers,
   rectangularSelection,
+  WidgetType,
   type DecorationSet,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
@@ -72,6 +74,122 @@ export function buildMarkdownLink(prefix: "[" | "![", text: string, url: string)
   return `${prefix}${text || (prefix === "![" ? "image" : "link")}](${url})`;
 }
 
+const VOID_HTML_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+
+function htmlTagName(token: string): string | null {
+  return token.match(/^<\/?\s*([a-zA-Z][\w:-]*)/)?.[1].toLowerCase() ?? null;
+}
+
+function isHtmlMetaToken(token: string): boolean {
+  return /^<!|^<\?/.test(token) && !/^<!\[CDATA\[/i.test(token);
+}
+
+function isHtmlClosingTag(token: string): boolean {
+  return /^<\//.test(token);
+}
+
+function isHtmlSelfClosing(token: string): boolean {
+  const name = htmlTagName(token);
+  return !name || /\/>\s*$/.test(token) || VOID_HTML_TAGS.has(name) || isHtmlMetaToken(token);
+}
+
+function indentLine(level: number, text: string): string {
+  return `${"  ".repeat(Math.max(0, level))}${text}`;
+}
+
+export function formatHtmlSource(source: string): string {
+  const tokens = source
+    .replace(/\r\n?/g, "\n")
+    .split(/(<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<![^>]*>|<\/?[^>]+>)/g)
+    .map((token) => token.trim())
+    .filter(Boolean);
+  const lines: string[] = [];
+  let level = 0;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    const isTag = token.startsWith("<") && token.endsWith(">");
+    if (!isTag) {
+      lines.push(indentLine(level, token));
+      continue;
+    }
+
+    const name = htmlTagName(token);
+    const next = tokens[i + 1];
+    const afterNext = tokens[i + 2];
+    if (!isHtmlClosingTag(token) && name && next && afterNext && !next.startsWith("<") && isHtmlClosingTag(afterNext) && htmlTagName(afterNext) === name) {
+      lines.push(indentLine(level, `${token}${next}${afterNext}`));
+      i += 2;
+      continue;
+    }
+
+    if (isHtmlClosingTag(token)) {
+      level = Math.max(0, level - 1);
+      lines.push(indentLine(level, token));
+      continue;
+    }
+
+    lines.push(indentLine(level, token));
+    if (!isHtmlSelfClosing(token)) level += 1;
+  }
+
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatSource(language: "markdown" | "html" | "plain", source: string): string {
+  if (language === "html") return formatHtmlSource(source);
+  return `${source.replace(/\r\n?/g, "\n").split("\n").map((line) => line.replace(/[ \t]+$/g, "")).join("\n").replace(/\n*$/g, "")}\n`;
+}
+
+export function sourceDiagnostics(language: "markdown" | "html" | "plain", source: string): Diagnostic[] {
+  if (language === "plain") return [];
+  const diagnostics: Diagnostic[] = [];
+  source.replace(/\r\n?/g, "\n").split("\n").forEach((line, index, lines) => {
+    if (/[ \t]+$/.test(line)) {
+      const prior = lines.slice(0, index).join("\n");
+      const lineStart = prior.length + (index === 0 ? 0 : 1);
+      diagnostics.push({
+        from: lineStart + line.search(/[ \t]+$/),
+        to: lineStart + line.length,
+        severity: "info",
+        source: "ViewRight",
+        message: "Trailing whitespace.",
+      });
+    }
+  });
+
+  if (language !== "html") return diagnostics.sort((a, b) => a.from - b.from || a.to - b.to);
+  const stack: { name: string; from: number; to: number }[] = [];
+  const tagPattern = /<!--[\s\S]*?-->|<![^>]*>|<\/?([a-zA-Z][\w:-]*)\b[^>]*>/g;
+  let match: RegExpExecArray | null;
+  while ((match = tagPattern.exec(source))) {
+    const token = match[0];
+    const name = htmlTagName(token);
+    if (!name || isHtmlMetaToken(token) || token.startsWith("<!--") || isHtmlSelfClosing(token)) continue;
+    if (!isHtmlClosingTag(token)) {
+      stack.push({ name, from: match.index, to: match.index + token.length });
+      continue;
+    }
+    const open = stack.pop();
+    if (!open) {
+      diagnostics.push({ from: match.index, to: match.index + token.length, severity: "warning", source: "ViewRight", message: `Closing </${name}> has no opening tag.` });
+    } else if (open.name !== name) {
+      diagnostics.push({
+        from: match.index,
+        to: match.index + token.length,
+        severity: "warning",
+        source: "ViewRight",
+        message: `Closing </${name}> does not match <${open.name}>.`,
+      });
+      stack.push(open);
+    }
+  }
+  for (const open of stack.reverse()) {
+    diagnostics.push({ from: open.from, to: open.to, severity: "warning", source: "ViewRight", message: `<${open.name}> is not closed.` });
+  }
+  return diagnostics.sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
 const setSearchHighlights = StateEffect.define<{ matches: TextMatch[]; activeIndex: number }>();
 const sourceTone = {
   text: "var(--paper)",
@@ -105,6 +223,43 @@ const searchHighlightField = StateField.define<DecorationSet>({
   },
   provide: (field) => EditorView.decorations.from(field),
 });
+
+class InvisibleCharWidget extends WidgetType {
+  constructor(private readonly label: string) {
+    super();
+  }
+  toDOM() {
+    const span = document.createElement("span");
+    span.className = "cm-vr-invisibleChar";
+    span.textContent = this.label;
+    return span;
+  }
+}
+
+function invisibleCharactersExtension(enabled: boolean): Extension[] {
+  if (!enabled) return [];
+  return [
+    StateField.define<DecorationSet>({
+      create(state) {
+        return buildInvisibleDecorations(state.doc.toString());
+      },
+      update(value, tr) {
+        return tr.docChanged ? buildInvisibleDecorations(tr.state.doc.toString()) : value.map(tr.changes);
+      },
+      provide: (field) => EditorView.decorations.from(field),
+    }),
+  ];
+}
+
+function buildInvisibleDecorations(source: string): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (char === " ") builder.add(i, i + 1, Decoration.replace({ widget: new InvisibleCharWidget("·") }));
+    else if (char === "\t") builder.add(i, i + 1, Decoration.replace({ widget: new InvisibleCharWidget("→") }));
+  }
+  return builder.finish();
+}
 
 function buildSearchDecorations(matches: TextMatch[], activeIndex: number): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
@@ -225,6 +380,25 @@ function viewRightTheme(language: "markdown" | "html" | "plain"): Extension {
     ".cm-vr-searchMatchActive": {
       backgroundColor: "color-mix(in srgb, var(--copper-hi) 46%, transparent)",
     },
+    ".cm-vr-invisibleChar": {
+      color: "color-mix(in srgb, var(--muted-2) 76%, transparent)",
+    },
+    ".cm-diagnostic": {
+      backgroundColor: "var(--panel-2)",
+      color: "var(--paper)",
+      borderColor: "var(--line)",
+      fontFamily: "var(--font-mono)",
+      fontSize: "12px",
+    },
+    ".cm-lintRange-warning": {
+      backgroundImage: "linear-gradient(45deg, transparent 65%, var(--copper-hi) 65% 80%, transparent 80%)",
+    },
+    ".cm-lintRange-info": {
+      backgroundImage: "linear-gradient(45deg, transparent 65%, var(--accent-2) 65% 80%, transparent 80%)",
+    },
+    ".cm-lint-marker-warning, .cm-lint-marker-info": {
+      opacity: "0.86",
+    },
     ".cm-matchingBracket": {
       backgroundColor: "color-mix(in srgb, var(--accent-2) 18%, transparent)",
       outline: "1px solid color-mix(in srgb, var(--accent-2) 42%, transparent)",
@@ -282,8 +456,13 @@ function wordWrapExtension(wordWrap: boolean): Extension {
   return wordWrap ? EditorView.lineWrapping : [];
 }
 
-function sourceWrapExtension(wordWrap: boolean, language: "markdown" | "html" | "plain"): Extension {
-  return language === "plain" ? wordWrapExtension(wordWrap) : [];
+function sourceWrapExtension(wordWrap: boolean, language: "markdown" | "html" | "plain", sourceWrap: boolean): Extension {
+  return language === "plain" ? wordWrapExtension(wordWrap) : wordWrapExtension(sourceWrap);
+}
+
+function diagnosticsExtension(language: "markdown" | "html" | "plain"): Extension[] {
+  if (language === "plain") return [];
+  return [linter((view) => sourceDiagnostics(language, view.state.doc.toString()), { delay: 350 }), lintGutter()];
 }
 
 function completionExtension(language: "markdown" | "html" | "plain"): Extension {
@@ -297,6 +476,7 @@ function completionExtension(language: "markdown" | "html" | "plain"): Extension
 function sourceKeymap(
   markdownToolbar: boolean,
   onSave: () => void,
+  onFormat: () => void,
   allowNextTabFocusRef: MutableRefObject<boolean>,
   wrapInline: (before: string, after: string) => void,
   openLink: (prefix: "[" | "![") => void,
@@ -309,6 +489,14 @@ function sourceKeymap(
         return true;
       },
     },
+    {
+      key: "Shift-Alt-f",
+      run: () => {
+        onFormat();
+        return true;
+      },
+    },
+    { key: "Mod-/", run: toggleComment },
     {
       key: "Escape",
       run: () => {
@@ -338,8 +526,66 @@ function sourceKeymap(
     ...historyKeymap,
     ...closeBracketsKeymap,
     ...completionKeymap,
+    ...lintKeymap,
     ...foldKeymap,
   ]);
+}
+
+function SourceEditorToolbar({
+  sourceWrap,
+  showInvisibles,
+  onFormat,
+  onFoldAll,
+  onUnfoldAll,
+  onGoToLine,
+  onToggleSourceWrap,
+  onToggleInvisibles,
+}: {
+  sourceWrap: boolean;
+  showInvisibles: boolean;
+  onFormat: () => void;
+  onFoldAll: () => void;
+  onUnfoldAll: () => void;
+  onGoToLine: () => void;
+  onToggleSourceWrap: () => void;
+  onToggleInvisibles: () => void;
+}) {
+  return (
+    <div className="no-print flex min-h-9 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
+      <button type="button" title="Format source" onClick={onFormat} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
+        format
+      </button>
+      <span className="mx-1 h-5 w-px bg-line" />
+      <button type="button" title="Fold all" onClick={onFoldAll} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
+        fold
+      </button>
+      <button type="button" title="Unfold all" onClick={onUnfoldAll} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
+        unfold
+      </button>
+      <button type="button" title="Go to line" onClick={onGoToLine} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
+        line
+      </button>
+      <span className="mx-1 h-5 w-px bg-line" />
+      <button
+        type="button"
+        title={sourceWrap ? "Disable source wrap" : "Enable source wrap"}
+        aria-pressed={sourceWrap}
+        onClick={onToggleSourceWrap}
+        className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${sourceWrap ? "text-copper-hi" : ""}`}
+      >
+        wrap
+      </button>
+      <button
+        type="button"
+        title={showInvisibles ? "Hide invisible characters" : "Show invisible characters"}
+        aria-pressed={showInvisibles}
+        onClick={onToggleInvisibles}
+        className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${showInvisibles ? "text-copper-hi" : ""}`}
+      >
+        marks
+      </button>
+    </div>
+  );
 }
 
 export function TextEditor({
@@ -374,6 +620,12 @@ export function TextEditor({
   const themeCompartment = useMemo(() => new Compartment(), []);
   const keymapCompartment = useMemo(() => new Compartment(), []);
   const completionCompartment = useMemo(() => new Compartment(), []);
+  const diagnosticsCompartment = useMemo(() => new Compartment(), []);
+  const invisiblesCompartment = useMemo(() => new Compartment(), []);
+  const [sourceWrap, setSourceWrap] = useState(false);
+  const [showInvisibles, setShowInvisibles] = useState(false);
+  const [goLineOpen, setGoLineOpen] = useState(false);
+  const [goLineValue, setGoLineValue] = useState("");
   const searchRef = useRef<{ query: string; options: { matchCase: boolean; wholeWord: boolean }; matches: TextMatch[]; activeIndex: number }>({
     query: "",
     options: { matchCase: false, wholeWord: false },
@@ -426,6 +678,41 @@ export function TextEditor({
 
   const saveFromEditor = useCallback(() => {
     onSaveRef.current();
+  }, []);
+
+  const formatFromEditor = useCallback(() => {
+    const view = viewRef.current;
+    if (!view || readOnlyRef.current) return;
+    const current = view.state.doc.toString();
+    const next = formatSource(language, current);
+    if (next === current) return;
+    view.focus();
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: next },
+      selection: { anchor: Math.min(view.state.selection.main.head, next.length) },
+      userEvent: "input.format",
+    });
+  }, [language]);
+
+  const runFoldAll = useCallback(() => {
+    const view = viewRef.current;
+    if (view) foldAll(view);
+  }, []);
+
+  const runUnfoldAll = useCallback(() => {
+    const view = viewRef.current;
+    if (view) unfoldAll(view);
+  }, []);
+
+  const goToLine = useCallback((lineNumber: number) => {
+    const view = viewRef.current;
+    if (!view) return;
+    const line = view.state.doc.line(Math.max(1, Math.min(lineNumber, view.state.doc.lines)));
+    view.focus();
+    view.dispatch({
+      selection: { anchor: line.from },
+      effects: EditorView.scrollIntoView(line.from, { y: "center" }),
+    });
   }, []);
 
   const dispatchSearchHighlights = useCallback((matches: TextMatch[], activeIndex: number) => {
@@ -509,17 +796,19 @@ export function TextEditor({
       highlightSelectionMatches(),
       searchHighlightField,
       gutterCompartment.of(gutterExtension(language)),
+      diagnosticsCompartment.of(diagnosticsExtension(language)),
       themeCompartment.of(viewRightTheme(language)),
       readOnlyCompartment.of(readOnlyExtension(readOnly)),
       contentAttributesCompartment.of(contentAttributesExtension(settings.spellcheck, readOnly)),
-      wordWrapCompartment.of(sourceWrapExtension(settings.wordWrap, language)),
+      wordWrapCompartment.of(sourceWrapExtension(settings.wordWrap, language, sourceWrap)),
+      invisiblesCompartment.of(invisibleCharactersExtension(showInvisibles)),
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return;
         const next = update.state.doc.toString();
         textRef.current = next;
         if (!suppressChangeRef.current) onChangeRef.current(next);
       }),
-      keymapCompartment.of(sourceKeymap(markdownToolbar, saveFromEditor, allowNextTabFocusRef, wrapInline, openLink)),
+      keymapCompartment.of(sourceKeymap(markdownToolbar, saveFromEditor, formatFromEditor, allowNextTabFocusRef, wrapInline, openLink)),
       languageCompartment.of(languageExtension(language)),
     ];
 
@@ -580,7 +869,10 @@ export function TextEditor({
   }, [
     contentAttributesCompartment,
     completionCompartment,
+    diagnosticsCompartment,
     dispatchSearchHighlights,
+    formatFromEditor,
+    invisiblesCompartment,
     keymapCompartment,
     gutterCompartment,
     languageCompartment,
@@ -603,9 +895,10 @@ export function TextEditor({
         languageCompartment.reconfigure(languageExtension(language)),
         gutterCompartment.reconfigure(gutterExtension(language)),
         completionCompartment.reconfigure(completionExtension(language)),
+        diagnosticsCompartment.reconfigure(diagnosticsExtension(language)),
       ],
     });
-  }, [completionCompartment, gutterCompartment, language, languageCompartment]);
+  }, [completionCompartment, diagnosticsCompartment, gutterCompartment, language, languageCompartment]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -631,14 +924,20 @@ export function TextEditor({
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    view.dispatch({ effects: wordWrapCompartment.reconfigure(sourceWrapExtension(settings.wordWrap, language)) });
-  }, [language, settings.wordWrap, wordWrapCompartment]);
+    view.dispatch({ effects: wordWrapCompartment.reconfigure(sourceWrapExtension(settings.wordWrap, language, sourceWrap)) });
+  }, [language, settings.wordWrap, sourceWrap, wordWrapCompartment]);
 
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    view.dispatch({ effects: keymapCompartment.reconfigure(sourceKeymap(markdownToolbar, saveFromEditor, allowNextTabFocusRef, wrapInline, openLink)) });
-  }, [keymapCompartment, markdownToolbar, openLink, saveFromEditor, wrapInline]);
+    view.dispatch({ effects: invisiblesCompartment.reconfigure(invisibleCharactersExtension(showInvisibles)) });
+  }, [invisiblesCompartment, showInvisibles]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ effects: keymapCompartment.reconfigure(sourceKeymap(markdownToolbar, saveFromEditor, formatFromEditor, allowNextTabFocusRef, wrapInline, openLink)) });
+  }, [formatFromEditor, keymapCompartment, markdownToolbar, openLink, saveFromEditor, wrapInline]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -696,9 +995,56 @@ export function TextEditor({
     <>
       {linkState && <LinkDialog initialText={linkState.text} onInsert={insertLinkFromDialog} onCancel={() => setLinkState(null)} />}
       <div className="flex h-full flex-col">
+        {language !== "plain" && (
+          <SourceEditorToolbar
+            sourceWrap={sourceWrap}
+            showInvisibles={showInvisibles}
+            onFormat={formatFromEditor}
+            onFoldAll={runFoldAll}
+            onUnfoldAll={runUnfoldAll}
+            onGoToLine={() => setGoLineOpen(true)}
+            onToggleSourceWrap={() => setSourceWrap((value) => !value)}
+            onToggleInvisibles={() => setShowInvisibles((value) => !value)}
+          />
+        )}
         {markdownToolbar && <MarkdownSourceToolbar setHeading={setHeading} wrapInline={wrapInline} linePrefix={linePrefix} openLink={openLink} insertBlock={insertBlock} />}
         <div className="relative min-h-0 flex-1">
           {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
+          {goLineOpen && (
+            <form
+              className="absolute right-3 top-3 z-50 flex items-center gap-2 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-[11px] text-muted shadow-xl"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const line = Number.parseInt(goLineValue, 10);
+                if (Number.isFinite(line)) goToLine(line);
+                setGoLineOpen(false);
+                setGoLineValue("");
+              }}
+            >
+              <label htmlFor="vr-source-go-line">line</label>
+              <input
+                id="vr-source-go-line"
+                autoFocus
+                value={goLineValue}
+                onChange={(e) => setGoLineValue(e.target.value)}
+                className="w-20 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
+                inputMode="numeric"
+              />
+              <button type="submit" className="vr-press vr-focus rounded px-2 py-1 text-copper-hi hover:bg-panel">
+                go
+              </button>
+              <button
+                type="button"
+                className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel hover:text-paper"
+                onClick={() => {
+                  setGoLineOpen(false);
+                  setGoLineValue("");
+                }}
+              >
+                close
+              </button>
+            </form>
+          )}
           <div ref={hostRef} className="h-full w-full" />
         </div>
       </div>
