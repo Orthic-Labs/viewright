@@ -234,8 +234,23 @@ function AboutSection() {
       <p className="font-serif text-2xl text-paper">
         View<span className="text-accent2">.</span>Right
       </p>
-      <p>A local-first document reader — Markdown rendered like a premium document, with a pinned daily-files sidebar.</p>
-      <p className="font-mono text-xs text-muted-2">Version 0.1.0 · Tauri 2 · fully offline</p>
+      <p>A local-first document and image workstation for reading, editing, and inspecting files on your own machine.</p>
+      <div className="space-y-1 font-mono text-xs text-muted-2">
+        <p>Version 0.1.0 · Tauri 2 · fully offline</p>
+        <p>License: Proprietary Evaluation License</p>
+        <p>
+          Support:{" "}
+          <a className="text-copper-hi underline-offset-4 hover:underline" href="mailto:hello@viewright.cc">
+            hello@viewright.cc
+          </a>
+        </p>
+        <p>
+          Website:{" "}
+          <a className="text-copper-hi underline-offset-4 hover:underline" href="https://viewright.cc">
+            viewright.cc
+          </a>
+        </p>
+      </div>
     </div>
   );
 }

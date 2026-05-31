@@ -15,6 +15,7 @@ Static marketing site for ViewRight. This directory is the public web root.
   - `/local-first/`
   - `/waitlist/`
   - `/privacy/`
+  - `/terms/`
 - Assets:
   - `assets/site.css`
   - `assets/site.js`
@@ -97,6 +98,7 @@ Manual browser checks before deploy:
 - `site/local-first/index.html`
 - `site/waitlist/index.html`
 - `site/privacy/index.html`
+- `site/terms/index.html`
 
 Check desktop and mobile widths. The hero comparison is the fragile part.
 
@@ -113,6 +115,7 @@ Open these URLs on the Cloudflare Pages preview and then on the custom domain:
 /local-first/
 /waitlist/
 /privacy/
+/terms/
 /robots.txt
 /sitemap.xml
 ```

@@ -16,6 +16,7 @@ ViewRight is a single native Windows app for everyday document and image work. I
 - [Local DOCX editor](https://viewright.cc/docx-editor/) — open and edit Word documents without Word
 - [Waitlist](https://viewright.cc/waitlist/) — join the early-access list
 - [Privacy](https://viewright.cc/privacy/) — what data ViewRight collects and how it is handled
+- [Terms & License](https://viewright.cc/terms/) — private evaluation license terms
 
 ## Key facts
 

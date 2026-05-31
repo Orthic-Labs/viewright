@@ -23,4 +23,18 @@ describe("SettingsPanel editor settings", () => {
 
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").spellcheck).toBe(false);
   });
+
+  it("shows product contact and license details in About", () => {
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "About" }));
+
+    expect(screen.getByText("License: Proprietary Evaluation License")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "hello@viewright.cc" })).toHaveAttribute("href", "mailto:hello@viewright.cc");
+    expect(screen.getByRole("link", { name: "viewright.cc" })).toHaveAttribute("href", "https://viewright.cc");
+  });
 });
