@@ -241,10 +241,10 @@ function AboutSection() {
 }
 
 function activePrimary(themeId: string): string {
-  return themeId === "auto" ? "#C46A3D" : themeById(themeId).tokens.primary;
+  return themeId === "auto" ? themeById("viewright-paper").tokens.primary : themeById(themeId).tokens.primary;
 }
 function activeSecondary(themeId: string): string {
-  return themeId === "auto" ? "#9DB4A0" : themeById(themeId).tokens.secondary;
+  return themeId === "auto" ? themeById("viewright-paper").tokens.secondary : themeById(themeId).tokens.secondary;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -279,7 +279,7 @@ function ThemeSwatch({ themeId, auto, active, onClick }: { themeId?: string; aut
       onClick={onClick}
       className={`flex flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors ${active ? "border-copper" : "border-line hover:border-muted-2"}`}
     >
-      <div className="flex h-10 items-center gap-1 rounded px-2" style={{ background: auto ? "linear-gradient(90deg,#0F0F0E 50%,#FAF8F4 50%)" : t!.ink }}>
+      <div className="flex h-10 items-center gap-1 rounded px-2" style={{ background: auto ? "linear-gradient(90deg,#121417 50%,#F7F4EE 50%)" : t!.ink }}>
         {!auto && (
           <>
             <span className="h-3 w-3 rounded-full" style={{ background: t!.primary }} />

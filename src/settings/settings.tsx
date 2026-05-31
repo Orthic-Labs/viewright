@@ -22,7 +22,7 @@ export interface Settings {
 }
 
 const DEFAULTS: Settings = {
-  themeId: DEFAULT_DARK,
+  themeId: DEFAULT_LIGHT,
   customPrimary: null,
   customSecondary: null,
   fontFamily: "source-serif",
@@ -89,7 +89,7 @@ function applySettings(settings: Settings) {
   root.setAttribute("data-theme", theme.mode);
   // Remember the ink color so index.html can paint it before the bundle loads (no white flash).
   try {
-    localStorage.setItem("rr.lastInk", t.ink);
+    localStorage.setItem("vr.lastInk", t.ink);
   } catch {
     /* ignore */
   }

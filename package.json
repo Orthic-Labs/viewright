@@ -2,6 +2,7 @@
   "name": "viewright",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -14,7 +15,9 @@
     "benchmark:editor": "vitest run src/documents/txt/editorLargeFile.test.ts",
     "preflight:site": "node site/preflight.mjs",
     "tauri": "tauri",
-    "build:exe": "tauri build && node scripts/copy-installer.mjs"
+    "build:exe": "tauri build --bundles nsis && node scripts/copy-installer.mjs",
+    "build:mac": "tauri build --bundles app,dmg --no-sign",
+    "build:linux": "tauri build --bundles appimage,deb"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.2",

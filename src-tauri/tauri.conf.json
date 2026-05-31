@@ -34,8 +34,15 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.ico"],
+    "publisher": "Adrian D'Souza",
+    "homepage": "https://viewright.cc/",
+    "copyright": "Copyright (c) 2026 Adrian D'Souza. All rights reserved.",
+    "license": "Proprietary",
+    "licenseFile": "../LICENSE.md",
+    "category": "Productivity",
+    "shortDescription": "A local-first document and image workstation.",
+    "longDescription": "ViewRight is a local-first desktop workspace for viewing and editing Markdown, TXT, HTML, DOCX, PDF and image files.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "fileAssociations": [
       { "ext": ["md", "mdx", "markdown"], "name": "Markdown Document", "role": "Viewer" },
       { "ext": ["txt"], "name": "Text Document", "role": "Viewer" },

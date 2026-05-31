@@ -87,7 +87,7 @@ function Dot({
       className={`h-6 w-6 rounded-full border-2 ${active ? "border-copper" : "border-line hover:border-muted-2"}`}
       style={{
         background: auto
-          ? "conic-gradient(from 135deg, #FAF8F4 0 50%, #0F0F0E 50% 100%)"
+          ? "conic-gradient(from 135deg, #F7F4EE 0 50%, #121417 50% 100%)"
           : `conic-gradient(from 135deg, ${ink} 0 33%, ${primary} 33% 66%, ${paper} 66% 100%)`,
       }}
     />

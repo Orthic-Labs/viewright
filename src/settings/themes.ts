@@ -22,6 +22,16 @@ export interface ThemePreset {
 
 export const THEMES: ThemePreset[] = [
   {
+    id: "viewright-night",
+    name: "ViewRight Night",
+    mode: "dark",
+    tokens: {
+      ink: "#121417", panel: "#171A1E", panel2: "#1E2328", paper: "#E8E3D8",
+      muted: "#A39D92", muted2: "#736E66", line: "#30373E",
+      primary: "#6D93C0", primaryHi: "#86ACD8", secondary: "#9DB889",
+    },
+  },
+  {
     id: "ink-copper",
     name: "Ink & Copper",
     mode: "dark",
@@ -52,8 +62,18 @@ export const THEMES: ThemePreset[] = [
     },
   },
   {
+    id: "viewright-paper",
+    name: "ViewRight Paper",
+    mode: "light",
+    tokens: {
+      ink: "#F7F4EE", panel: "#FBFAF7", panel2: "#EDE8DE", paper: "#222222",
+      muted: "#49443F", muted2: "#6D665E", line: "rgba(34, 34, 34, 0.14)",
+      primary: "#244A73", primaryHi: "#183858", secondary: "#5D8C63",
+    },
+  },
+  {
     id: "paper-ink",
-    name: "Paper & Ink",
+    name: "Paper & Copper",
     mode: "light",
     tokens: {
       ink: "#FAF8F4", panel: "#FFFFFF", panel2: "#F3EFE8", paper: "#1A1814",
@@ -83,8 +103,8 @@ export const THEMES: ThemePreset[] = [
   },
 ];
 
-export const DEFAULT_DARK = "ink-copper";
-export const DEFAULT_LIGHT = "paper-ink";
+export const DEFAULT_DARK = "viewright-night";
+export const DEFAULT_LIGHT = "viewright-paper";
 
 export function themeById(id: string): ThemePreset {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
