@@ -5,6 +5,8 @@ src-tauri/target/
 src-tauri/gen/
 # Installer copied to root by `pnpm build:exe` (scripts/copy-installer.mjs) — a build artifact, not source.
 /*-setup.exe
+# Installer artifacts downloaded from GitHub Actions for local handoff.
+/release-artifacts/
 *.log
 .DS_Store
 $pdf
