@@ -5,9 +5,12 @@
 ; shows up when you search "ViewRight" in Start. No desktop icon.
 
 !macro NSIS_HOOK_POSTINSTALL
+  Delete "$SMPROGRAMS\ViewRight.lnk"
   CreateShortcut "$SMPROGRAMS\ViewRight.lnk" "$INSTDIR\viewright.exe" "" "$INSTDIR\viewright.exe" 0
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
   Delete "$SMPROGRAMS\ViewRight.lnk"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
