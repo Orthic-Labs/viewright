@@ -178,7 +178,7 @@ export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) 
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
   const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
   return (
-    <div className="no-print flex shrink-0 items-center justify-end gap-3 border-t border-line px-4 py-1 font-mono text-[11px] text-muted-2 tabular-nums">
+    <div className="no-print vr-chrome flex shrink-0 items-center justify-end gap-3 border-t border-line bg-panel px-4 py-1 font-mono text-[11px] text-muted-2 tabular-nums">
       <span>{words.toLocaleString()} words</span>
       <span>{text.length.toLocaleString()} chars</span>
       <span>~{mins} min read</span>

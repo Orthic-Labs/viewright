@@ -11,6 +11,13 @@ export interface ThemeTokens {
   primary: string; // main accent — ribbon, buttons, active states
   primaryHi: string; // accent hover
   secondary: string; // sparing accent — inline code, links, wordmark dot
+  chrome: string; // window chrome: titlebar / sidebar / document bars
+  chrome2: string; // elevated chrome: popovers / hover panels
+  chromePaper: string; // primary text on chrome
+  chromeMuted: string; // secondary text on chrome
+  chromeMuted2: string; // disabled / metadata on chrome
+  chromeLine: string; // chrome borders
+  chromeHover: string; // chrome row hover / active wash
 }
 
 export interface ThemePreset {
@@ -26,9 +33,11 @@ export const THEMES: ThemePreset[] = [
     name: "ViewRight Night",
     mode: "dark",
     tokens: {
-      ink: "#121417", panel: "#171A1E", panel2: "#1E2328", paper: "#E8E3D8",
-      muted: "#A39D92", muted2: "#736E66", line: "#30373E",
+      ink: "#1A1E23", panel: "#22272D", panel2: "#262C33", paper: "#E8E3D8",
+      muted: "#A39D92", muted2: "#736E66", line: "#333B43",
       primary: "#6D93C0", primaryHi: "#86ACD8", secondary: "#9DB889",
+      chrome: "#0E1115", chrome2: "#151A20", chromePaper: "#F2EDE2",
+      chromeMuted: "#B2ACA0", chromeMuted2: "#777065", chromeLine: "#252B32", chromeHover: "#1C232B",
     },
   },
   {
@@ -36,9 +45,11 @@ export const THEMES: ThemePreset[] = [
     name: "Ink & Copper",
     mode: "dark",
     tokens: {
-      ink: "#0F0F0E", panel: "#161513", panel2: "#1F1D1A", paper: "#FAF8F4",
-      muted: "#7E776C", muted2: "#5B554C", line: "#3A372F",
+      ink: "#1B1814", panel: "#241F19", panel2: "#2C261F", paper: "#FAF8F4",
+      muted: "#9A9184", muted2: "#6D655B", line: "#3A372F",
       primary: "#C46A3D", primaryHi: "#D9803F", secondary: "#9DB4A0",
+      chrome: "#0F0F0E", chrome2: "#191714", chromePaper: "#FAF8F4",
+      chromeMuted: "#A79F91", chromeMuted2: "#6E675E", chromeLine: "#2E2A23", chromeHover: "#241E18",
     },
   },
   {
@@ -46,9 +57,11 @@ export const THEMES: ThemePreset[] = [
     name: "Slate & Amber",
     mode: "dark",
     tokens: {
-      ink: "#14171C", panel: "#1C2027", panel2: "#252A33", paper: "#E8EAED",
-      muted: "#8A909A", muted2: "#5C636E", line: "#2B313A",
+      ink: "#1E232A", panel: "#272D35", panel2: "#303742", paper: "#E8EAED",
+      muted: "#9AA2AE", muted2: "#6A7280", line: "#39414D",
       primary: "#E0A458", primaryHi: "#ECB874", secondary: "#6FA8DC",
+      chrome: "#10141A", chrome2: "#181D25", chromePaper: "#F0F2F5",
+      chromeMuted: "#AEB5C0", chromeMuted2: "#707987", chromeLine: "#2B333E", chromeHover: "#222936",
     },
   },
   {
@@ -56,9 +69,11 @@ export const THEMES: ThemePreset[] = [
     name: "Obsidian & Iris",
     mode: "dark",
     tokens: {
-      ink: "#121016", panel: "#1A1720", panel2: "#231F2C", paper: "#ECE8F0",
-      muted: "#8B8496", muted2: "#5F596B", line: "#2E2937",
+      ink: "#1D1924", panel: "#28222F", panel2: "#312A3A", paper: "#ECE8F0",
+      muted: "#9F97AD", muted2: "#6D6678", line: "#3B3447",
       primary: "#A78BFA", primaryHi: "#BBA4FB", secondary: "#5EC8C8",
+      chrome: "#111016", chrome2: "#1A1720", chromePaper: "#F3EFF7",
+      chromeMuted: "#B3ABBF", chromeMuted2: "#756D82", chromeLine: "#2D2736", chromeHover: "#241F2D",
     },
   },
   {
@@ -69,6 +84,8 @@ export const THEMES: ThemePreset[] = [
       ink: "#F7F4EE", panel: "#FBFAF7", panel2: "#EDE8DE", paper: "#222222",
       muted: "#49443F", muted2: "#6D665E", line: "rgba(34, 34, 34, 0.14)",
       primary: "#244A73", primaryHi: "#183858", secondary: "#5D8C63",
+      chrome: "#142337", chrome2: "#1D314A", chromePaper: "#F7F4EE",
+      chromeMuted: "#C8D2DA", chromeMuted2: "#8FA1B0", chromeLine: "rgba(247, 244, 238, 0.16)", chromeHover: "#223955",
     },
   },
   {
@@ -79,6 +96,8 @@ export const THEMES: ThemePreset[] = [
       ink: "#FAF8F4", panel: "#FFFFFF", panel2: "#F3EFE8", paper: "#1A1814",
       muted: "#6B655B", muted2: "#938C7E", line: "#E5E0D6",
       primary: "#B0653B", primaryHi: "#9D5530", secondary: "#7C8A6E",
+      chrome: "#201A15", chrome2: "#2B241D", chromePaper: "#FAF8F4",
+      chromeMuted: "#C9BCAE", chromeMuted2: "#8F8275", chromeLine: "rgba(250, 248, 244, 0.14)", chromeHover: "#382B22",
     },
   },
   {
@@ -89,6 +108,8 @@ export const THEMES: ThemePreset[] = [
       ink: "#FCFCFD", panel: "#FFFFFF", panel2: "#F2F4F7", paper: "#1B1F26",
       muted: "#5C6470", muted2: "#8B93A0", line: "#E3E6EB",
       primary: "#2F6FEB", primaryHi: "#245BD0", secondary: "#C2603E",
+      chrome: "#182231", chrome2: "#222F43", chromePaper: "#F5F8FC",
+      chromeMuted: "#C2CCD8", chromeMuted2: "#8794A4", chromeLine: "rgba(245, 248, 252, 0.16)", chromeHover: "#2B3B55",
     },
   },
   {
@@ -99,6 +120,8 @@ export const THEMES: ThemePreset[] = [
       ink: "#F3EDE1", panel: "#FBF7EF", panel2: "#ECE4D5", paper: "#2A2017",
       muted: "#7A6E5C", muted2: "#A99A82", line: "#DDD3C0",
       primary: "#A5552B", primaryHi: "#8E4622", secondary: "#4F6B5B",
+      chrome: "#251A12", chrome2: "#33251A", chromePaper: "#F8F1E4",
+      chromeMuted: "#CEBEA7", chromeMuted2: "#97856E", chromeLine: "rgba(248, 241, 228, 0.16)", chromeHover: "#432F20",
     },
   },
 ];

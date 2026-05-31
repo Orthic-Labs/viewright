@@ -78,7 +78,7 @@ export function Sidebar(props: Props) {
 
   if (!open || compact) {
     return (
-      <aside className="no-print relative flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-3 transition-[width] duration-200 ease-out">
+      <aside className="no-print vr-chrome relative flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-3 transition-[width] duration-200 ease-out">
         {/* Action icons at the TOP — the same set that sits in a row once expanded, just stacked here. */}
         <RailBtn title={compact ? "Sidebar compact" : "Open sidebar"} onClick={() => setOpen(true)}>
           <PanelIcon />
@@ -137,7 +137,7 @@ export function Sidebar(props: Props) {
   }
 
   return (
-    <aside className="no-print flex w-64 shrink-0 flex-col border-r border-line bg-panel transition-[width] duration-200 ease-out">
+    <aside className="no-print vr-chrome flex w-64 shrink-0 flex-col border-r border-line bg-panel transition-[width] duration-200 ease-out">
       <div className="relative flex items-center justify-between px-4 py-3">
         <span className="font-mono text-sm tracking-wide text-paper">
           View<span className="text-accent2">.</span>Right

@@ -51,6 +51,13 @@
   --copper: #244a73;
   --copper-hi: #183858;
   --accent-2: #5d8c63;
+  --chrome: #142337;
+  --chrome-2: #1d314a;
+  --chrome-paper: #f7f4ee;
+  --chrome-muted: #c8d2da;
+  --chrome-muted-2: #8fa1b0;
+  --chrome-line: rgba(247, 244, 238, 0.16);
+  --chrome-hover: #223955;
 
   --doc-font: "Source Serif 4", Georgia, serif;
   --doc-size: 16px;
@@ -66,6 +73,19 @@ body {
   font-family: "Inter", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* App chrome is a darker frame around the lighter document surface. This keeps the sidebar,
+   titlebar, document action bar, and status bar visually unified without forcing document text to
+   use chrome colors. */
+.vr-chrome {
+  --ink: var(--chrome-hover);
+  --panel: var(--chrome);
+  --panel-2: var(--chrome-2);
+  --paper: var(--chrome-paper);
+  --muted: var(--chrome-muted);
+  --muted-2: var(--chrome-muted-2);
+  --line: var(--chrome-line);
 }
 
 /* Quiet scrollbars — track-less, thumb is a border tone, accent on hover. */

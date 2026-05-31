@@ -35,7 +35,7 @@ export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onCl
   const print = isDocx && docxMenu ? docxMenu.print : onPrint;
 
   return (
-    <div className="no-print relative flex items-center justify-between border-b border-line px-4 py-1.5 font-mono text-[11px]">
+    <div className="no-print vr-chrome relative flex items-center justify-between border-b border-line bg-panel px-4 py-1.5 font-mono text-[11px]">
       <div className="flex items-center">
         {isDocx && docxMenu ? (
           <DocxMenus api={docxMenu} onSaveAs={onSaveAs} />
