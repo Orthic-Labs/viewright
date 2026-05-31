@@ -14,8 +14,18 @@ on:
 
 jobs:
   macos:
-    name: Build unsigned macOS DMG
-    runs-on: macos-latest
+    name: Build unsigned macOS DMG (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: apple-silicon
+            os: macos-latest
+            artifact: ViewRight-macOS-apple-silicon-unsigned
+          - arch: intel
+            os: macos-13
+            artifact: ViewRight-macOS-intel-unsigned
     steps:
       - uses: actions/checkout@v4
 
@@ -49,7 +59,7 @@ jobs:
       - name: Upload macOS bundles
         uses: actions/upload-artifact@v4
         with:
-          name: ViewRight-macOS-unsigned
+          name: ${{ matrix.artifact }}
           if-no-files-found: error
           path: |
             src-tauri/target/release/bundle/dmg/*.dmg
