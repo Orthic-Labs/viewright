@@ -151,8 +151,8 @@ function gutterExtension(language: "markdown" | "html" | "plain"): Extension[] {
 
 function editorDensity(language: "markdown" | "html" | "plain") {
   return language === "plain"
-    ? { fontSize: "13px", lineHeight: "1.62", contentPadding: "16px 22px 72px" }
-    : { fontSize: "12.5px", lineHeight: "1.52", contentPadding: "14px 18px 72px 20px" };
+    ? { fontSize: "13px", lineHeight: "1.58", contentPadding: "14px 20px 72px" }
+    : { fontSize: "12px", lineHeight: "1.46", contentPadding: "10px 14px 72px 14px" };
 }
 
 function viewRightTheme(language: "markdown" | "html" | "plain"): Extension {
@@ -175,6 +175,7 @@ function viewRightTheme(language: "markdown" | "html" | "plain"): Extension {
     },
     ".cm-content": {
       minHeight: "100%",
+      minWidth: "max-content",
       padding: density.contentPadding,
       caretColor: "var(--copper)",
       tabSize: "2",
@@ -187,22 +188,22 @@ function viewRightTheme(language: "markdown" | "html" | "plain"): Extension {
       backgroundColor: "color-mix(in srgb, var(--panel) 72%, var(--ink) 28%)",
       color: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
       borderRight: "1px solid color-mix(in srgb, var(--line) 78%, transparent)",
-      fontSize: "12px",
+      fontSize: "11.5px",
     },
     ".cm-gutter": {
-      minWidth: "2.15rem",
+      minWidth: "1.75rem",
     },
     ".cm-lineNumbers .cm-gutterElement": {
-      minWidth: "2.05rem",
-      padding: "0 0.55rem 0 0.25rem",
+      minWidth: "1.65rem",
+      padding: "0 0.35rem 0 0.2rem",
       fontVariantNumeric: "tabular-nums",
     },
     ".cm-foldGutter": {
-      minWidth: "0.85rem",
+      minWidth: "0.65rem",
     },
     ".cm-foldGutter .cm-gutterElement": {
       color: "var(--muted-2)",
-      padding: "0 0.25rem 0 0",
+      padding: "0 0.15rem 0 0",
     },
     ".cm-activeLine": {
       backgroundColor: "color-mix(in srgb, var(--copper) 7%, transparent)",
@@ -279,6 +280,10 @@ function contentAttributesExtension(spellcheck: boolean, readOnly: boolean): Ext
 
 function wordWrapExtension(wordWrap: boolean): Extension {
   return wordWrap ? EditorView.lineWrapping : [];
+}
+
+function sourceWrapExtension(wordWrap: boolean, language: "markdown" | "html" | "plain"): Extension {
+  return language === "plain" ? wordWrapExtension(wordWrap) : [];
 }
 
 function completionExtension(language: "markdown" | "html" | "plain"): Extension {
@@ -507,7 +512,7 @@ export function TextEditor({
       themeCompartment.of(viewRightTheme(language)),
       readOnlyCompartment.of(readOnlyExtension(readOnly)),
       contentAttributesCompartment.of(contentAttributesExtension(settings.spellcheck, readOnly)),
-      wordWrapCompartment.of(wordWrapExtension(settings.wordWrap)),
+      wordWrapCompartment.of(sourceWrapExtension(settings.wordWrap, language)),
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return;
         const next = update.state.doc.toString();
@@ -626,8 +631,8 @@ export function TextEditor({
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    view.dispatch({ effects: wordWrapCompartment.reconfigure(wordWrapExtension(settings.wordWrap)) });
-  }, [settings.wordWrap, wordWrapCompartment]);
+    view.dispatch({ effects: wordWrapCompartment.reconfigure(sourceWrapExtension(settings.wordWrap, language)) });
+  }, [language, settings.wordWrap, wordWrapCompartment]);
 
   useEffect(() => {
     const view = viewRef.current;

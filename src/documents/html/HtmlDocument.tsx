@@ -23,6 +23,11 @@ function structuralPart(html: string): string {
   return html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "<style></style>");
 }
 
+function initialSourceDrawerOpen(): boolean {
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("source") === "1";
+}
+
 interface Props {
   /** The originally-opened file. Its folder is the trusted site root; never changes as you navigate. */
   entryPath: string;
@@ -100,7 +105,7 @@ export function HtmlDocument({
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [stopped, setStopped] = useState(false); // Stop unmounts the iframe → halts its scripts/timers
   const [error, setError] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(initialSourceDrawerOpen);
   // The content the preview currently renders. Updated only on navigation, save/apply (applyNonce),
   // a sub-page's disk load completing, and Reload — NOT on every keystroke, so the running page keeps
   // its state while you edit. Live CSS still hot-applies between these via the bridge (Interactive).
