@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface OutlineHeading {
   depth: number;
@@ -10,6 +10,7 @@ export interface OutlineHeading {
 export function Outline({ headings }: { headings: OutlineHeading[] }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -26,13 +27,30 @@ export function Outline({ headings }: { headings: OutlineHeading[] }) {
     return () => obs.disconnect();
   }, [open, headings]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && shellRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [open]);
+
   if (headings.length < 2) return null;
 
   // Sticky inside the document scroll area (not viewport-fixed) so it sits just below the header
-  // regardless of its height — a hard-coded `top` collided with the action bar once it wrapped to
-  // two lines. ml-auto + w-fit right-aligns it; pt-2/pr-4 keep it off the edge.
+  // regardless of its height. Keep it on the left so it behaves like the PDF/DOCX navigation affordance.
   return (
-    <div className="no-print sticky top-0 z-20 ml-auto flex w-fit flex-col items-end pr-4 pt-2">
+    <div ref={shellRef} className="no-print sticky top-0 z-20 mr-auto flex w-fit flex-col items-start pl-4 pt-2">
       <button
         onClick={() => setOpen((o) => !o)}
         title="Outline"

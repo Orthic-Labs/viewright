@@ -38,6 +38,27 @@ pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<()
 }
 
 #[tauri::command]
+pub fn reveal_in_file_explorer(path: String, broker: State<PathBroker>) -> Result<(), String> {
+    let path = authorize_existing_for_read(&path, &broker)?;
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(format!("/select,{path}"))
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let path = std::path::PathBuf::from(path);
+        let folder = path
+            .parent()
+            .ok_or_else(|| "file has no parent folder".to_string())?;
+        opener::open(folder).map_err(|e| e.to_string())
+    }
+}
+
+#[tauri::command]
 pub fn list_system_fonts() -> Result<Vec<String>, String> {
     Ok(system_font_families())
 }

@@ -4,6 +4,10 @@ Last updated: 2026-05-29
 Current commit: docs sync (this commit) of this session's work — `eb3264e` component-split refactor → `6a19db8` warning cleanup → `0ed3b3d` `pnpm build:exe` packaging. Earlier same-day: find in Interactive HTML preview + HTML live source-drawer + first-paint window show (sections below). See the top section for detail.
 Prior HEAD: `a971ce4` (chore: add local pressure-test diagnostics).
 
+## Product Principle
+
+Adrian is not optimizing ViewRight around a rushed release date. Do not frame clearly positioning-improving work as "defer until after release" by default. If a feature, polish pass, or architecture upgrade materially improves ViewRight's competitive position or prevents it from feeling inferior, treat it as release-shaping work unless Adrian explicitly says it is out of scope.
+
 Working tree note: `site/sitemap.xml` (modified) + `site/blog/` (untracked) belong to a parallel site/blog effort — left untouched by this session's commits. The built installer (`/*-setup.exe`), `dist/`, and `target/` are gitignored build artifacts.
 
 ## Maintainability refactor + warning cleanup + `pnpm build:exe` (2026-05-29, committed + pushed)

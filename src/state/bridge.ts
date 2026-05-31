@@ -5,12 +5,93 @@ function inTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+export function isBrowserQaMode(): boolean {
+  if (typeof window === "undefined" || inTauri()) return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.has("qa") || import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
+}
+
+const qaDocs: Record<string, { path: string; content: string; lastView?: LoadedDocument["lastView"]; viewMeta?: ViewMeta }> = {
+  md: {
+    path: "D:\\ViewRight QA\\source-notes.md",
+    lastView: "source",
+    content: `# Source editor QA
+
+This markdown file exists only in browser QA mode.
+
+- The gutter should be subtle.
+- Markdown source should remain readable.
+- Find should navigate without leaving stale highlights.
+
+\`\`\`ts
+const product = "ViewRight";
+console.log(product);
+\`\`\`
+`,
+  },
+  html: {
+    path: "D:\\ViewRight QA\\local-preview.html",
+    lastView: "interactive",
+    content: `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ViewRight HTML QA</title>
+  <style>
+    body { margin: 0; font-family: Inter, system-ui, sans-serif; color: #25221d; background: #faf7ef; }
+    main { max-width: 760px; margin: 9vh auto; padding: 32px; border: 1px solid #ded4c2; background: white; }
+    h1 { font-family: "Source Serif 4", Georgia, serif; font-size: 48px; margin: 0 0 12px; }
+    code { color: #8f4d2e; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Local HTML preview</h1>
+    <p>This page checks ViewRight's rendered preview and source drawer.</p>
+    <p><code>data-mode="qa"</code> should be easy to read in source.</p>
+  </main>
+</body>
+</html>
+`,
+  },
+  txt: {
+    path: "D:\\ViewRight QA\\scratch.txt",
+    lastView: "preview",
+    content: "Plain text QA\n\nThis surface should not show a source gutter.\nSpellcheck and find should still work.",
+  },
+};
+
+function qaDocKey(): keyof typeof qaDocs | null {
+  if (typeof window === "undefined") return null;
+  const raw = new URLSearchParams(window.location.search).get("doc") ?? "";
+  return raw in qaDocs ? (raw as keyof typeof qaDocs) : null;
+}
+
+function qaDocForPath(path: string): LoadedDocument | null {
+  const doc = Object.values(qaDocs).find((entry) => entry.path === path);
+  if (!doc) return null;
+  return {
+    path: doc.path,
+    displayName: baseName(doc.path),
+    format: formatFromPath(doc.path),
+    content: doc.content,
+    lastView: doc.lastView,
+    viewMeta: doc.viewMeta,
+    encoding: "UTF-8",
+    fingerprint: { mtimeMs: 1, size: doc.content.length },
+  };
+}
+
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(cmd, args);
 }
 
 export async function openFileDialog(): Promise<string | null> {
+  if (isBrowserQaMode()) {
+    const key = qaDocKey() ?? "md";
+    return qaDocs[key].path;
+  }
   if (!inTauri()) {
     console.warn("openFileDialog: not in Tauri — open a real document via `pnpm tauri dev`.");
     return null;
@@ -33,6 +114,11 @@ interface RawDocument {
 
 export async function readDocument(path: string): Promise<LoadedDocument> {
   const format = formatFromPath(path);
+  if (isBrowserQaMode()) {
+    const doc = qaDocForPath(path);
+    if (doc) return doc;
+    return { path, displayName: baseName(path), format, content: "" };
+  }
   if (!inTauri()) {
     return { path, displayName: baseName(path), format, content: "" };
   }
@@ -82,6 +168,10 @@ export async function fileFingerprint(path: string): Promise<FileFingerprint | n
 }
 
 export async function getInitialOpenPath(): Promise<string | null> {
+  if (isBrowserQaMode()) {
+    const key = qaDocKey();
+    return key ? qaDocs[key].path : null;
+  }
   if (!inTauri()) return null;
   return invoke<string | null>("initial_open_path");
 }
@@ -149,6 +239,7 @@ export async function revokePath(path: string): Promise<void> {
 /** Write text, preserving the file's `encoding` (default UTF-8). Returns the encoding actually
  *  written — UTF-8 if the edited content couldn't be represented in the requested legacy encoding. */
 export async function writeDocument(path: string, content: string, encoding?: string): Promise<string> {
+  if (isBrowserQaMode()) return encoding ?? "UTF-8";
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
   return invoke<string>("write_document", { path, content, encoding });
 }
@@ -164,6 +255,7 @@ function arrayBufferToBase64(ab: ArrayBuffer): string {
 }
 
 export async function writeDocumentBytes(path: string, data: ArrayBuffer): Promise<void> {
+  if (isBrowserQaMode()) return;
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
   await invoke("write_document_base64", { path, contentBase64: arrayBufferToBase64(data) });
 }
@@ -190,7 +282,13 @@ export async function editImageExternal(path: string): Promise<void> {
   await invoke("edit_image_external", { path });
 }
 
+export async function revealInFileExplorer(path: string): Promise<void> {
+  if (isBrowserQaMode() || !inTauri()) return;
+  await invoke("reveal_in_file_explorer", { path });
+}
+
 export async function listSystemFonts(): Promise<string[]> {
+  if (isBrowserQaMode()) return ["Inter", "Source Serif 4", "JetBrains Mono", "Geist", "Newsreader"];
   if (!inTauri()) return [];
   return invoke<string[]>("list_system_fonts");
 }
@@ -214,11 +312,13 @@ export function installExternalLinkGuard(): void {
 }
 
 export async function saveFileDialog(defaultName?: string, format?: string): Promise<string | null> {
+  if (isBrowserQaMode()) return `D:\\ViewRight QA\\${defaultName ?? `untitled.${format ?? "txt"}`}`;
   if (!inTauri()) return null;
   return invoke<string | null>("save_file_dialog", { defaultName, format });
 }
 
 export async function openKnownFile(token: string): Promise<string | null> {
+  if (isBrowserQaMode()) return token;
   if (!inTauri()) return null;
   return invoke<string | null>("open_known_file", { token });
 }

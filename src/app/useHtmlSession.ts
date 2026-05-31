@@ -186,7 +186,7 @@ export function useHtmlSession({
         return false;
       }
     },
-    [openDocs, onSave, htmlPagesRef, writeHtmlPages, markSelfSaved, bumpHtmlApply], // eslint-disable-line react-hooks/exhaustive-deps
+    [openDocs, onSave, htmlPagesRef, writeHtmlPages, markSelfSaved, bumpHtmlApply, setHtmlConflict, setError],
   );
 
   // Save every dirty page in the session, stopping (returning false) on the first that can't write

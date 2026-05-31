@@ -1,0 +1,47 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseToTree } from "./parseMarkdown";
+import { MarkdownLinkContext, renderNodes } from "./renderNodes";
+import { grantRelativeFile, openExternal } from "../../state/bridge";
+
+vi.mock("../../state/bridge", () => ({ grantRelativeFile: vi.fn(), openExternal: vi.fn() }));
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+function renderMarkdown(source: string, linkContext?: { documentPath?: string; onOpenPath?: (path: string) => void }) {
+  const tree = parseToTree(source);
+  render(<MarkdownLinkContext.Provider value={linkContext ?? null}>{renderNodes(tree.children)}</MarkdownLinkContext.Provider>);
+}
+
+describe("renderNodes", () => {
+  it("renders GFM task checkboxes", () => {
+    renderMarkdown("- [x] shipped\n- [ ] pending");
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes[0]).toBeChecked();
+    expect(boxes[1]).not.toBeChecked();
+    expect(boxes[0]).toBeDisabled();
+  });
+
+  it("applies GFM table alignment", () => {
+    renderMarkdown("| left | right |\n|:---|---:|\n| a | 1 |");
+    const headers = screen.getAllByRole("columnheader");
+    expect(headers[0]).toHaveStyle({ textAlign: "left" });
+    expect(headers[1]).toHaveStyle({ textAlign: "right" });
+  });
+
+  it("resolves relative markdown links through the broker before opening a tab", async () => {
+    vi.mocked(grantRelativeFile).mockResolvedValue("D:/notes/next.md");
+    const onOpenPath = vi.fn();
+
+    renderMarkdown("[next](./next.md)", { documentPath: "D:/notes/current.md", onOpenPath });
+    fireEvent.click(screen.getByRole("link", { name: "next" }), { ctrlKey: true });
+
+    await waitFor(() => expect(grantRelativeFile).toHaveBeenCalledWith("D:/notes/current.md", "./next.md"));
+    expect(onOpenPath).toHaveBeenCalledWith("D:/notes/next.md");
+    expect(openExternal).not.toHaveBeenCalled();
+  });
+});

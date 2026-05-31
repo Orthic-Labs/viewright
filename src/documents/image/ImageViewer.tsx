@@ -51,6 +51,8 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
   const [cropDraft, setCropDraft] = useState<CropRect | null>(null);
   const [selectedText, setSelectedText] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [canUndoEdit, setCanUndoEdit] = useState(false);
+  const undoStackRef = useRef<NativeImageEdit[]>([]);
   const edited = hasNativeImageEdits(edit);
   const displaySize = useMemo(() => (imageSize ? cropSourceSize(imageSize, edit.crop) : null), [edit.crop, imageSize]);
   const stageSize = tool === "crop" && imageSize ? imageSize : displaySize;
@@ -86,7 +88,11 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
     (fn: (current: NativeImageEdit) => NativeImageEdit) => {
       setEdit((current) => {
         const next = fn(current);
-        if (JSON.stringify(next) !== JSON.stringify(current)) onChange();
+        if (JSON.stringify(next) !== JSON.stringify(current)) {
+          undoStackRef.current.push(current);
+          setCanUndoEdit(true);
+          onChange();
+        }
         return next;
       });
     },
@@ -108,13 +114,26 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
     [withReadyState],
   );
   const reset = useCallback(() => {
+    if (edited && !window.confirm("Reset all image edits?")) return;
+    if (edited) {
+      undoStackRef.current.push(edit);
+      setCanUndoEdit(true);
+    }
     setEdit(initialNativeImageEdit());
     setTool("view");
     setCropDraft(null);
     setSelectedText(null);
     withReadyState((_, v, image) => fitTransform(initialImageTransform(), v, image));
     onChange();
-  }, [onChange, withReadyState]);
+  }, [edit, edited, onChange, withReadyState]);
+
+  const undoEdit = useCallback(() => {
+    const previous = undoStackRef.current.pop();
+    if (!previous) return;
+    setEdit(previous);
+    setCanUndoEdit(undoStackRef.current.length > 0);
+    onChange();
+  }, [onChange]);
 
   const rotate = (delta: number) => {
     mutateEdit((current) => ({ ...current, rotation: (current.rotation + delta + 360) % 360 }));
@@ -239,6 +258,7 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
         actualActive={view.mode === "actual" && view.zoom === 1}
         disabled={!ready}
         edited={edited}
+        canUndo={canUndoEdit}
         flippedX={edit.flipX}
         flippedY={edit.flipY}
         adjustments={edit.adjustments}
@@ -255,6 +275,7 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
         onFlipX={() => mutateEdit((current) => ({ ...current, flipX: !current.flipX }))}
         onFlipY={() => mutateEdit((current) => ({ ...current, flipY: !current.flipY }))}
         onReset={reset}
+        onUndo={undoEdit}
         onCropRatio={setCropRatioAndDraft}
         onCropApply={applyCrop}
         onCropCancel={cancelCrop}

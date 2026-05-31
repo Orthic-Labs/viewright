@@ -1,6 +1,8 @@
 import { canvasToArrayBuffer, mimeForOutputExtension, type ImageSaveExtension, type ImageSavePayload } from "./imageSave";
 import { fontCssForImageText } from "./imageFonts";
 
+export const MAX_EXPORT_CANVAS_PIXELS = 50_000_000;
+
 export type ImageAdjustments = {
   brightness: number;
   contrast: number;
@@ -117,6 +119,13 @@ export function exportDimensionsFor(source: { width: number; height: number }, r
   };
 }
 
+export function validateExportCanvasSize(size: { width: number; height: number }) {
+  const pixels = size.width * size.height;
+  if (!Number.isFinite(pixels) || pixels > MAX_EXPORT_CANVAS_PIXELS) {
+    throw new Error(`image export is too large (${Math.round(pixels).toLocaleString()} pixels)`);
+  }
+}
+
 function clampScale(scale: number): number {
   if (!Number.isFinite(scale)) return 1;
   return Math.min(8, Math.max(0.01, scale));
@@ -146,6 +155,7 @@ export async function exportNativeImageEdit(
   const cropped = cropSourceSize({ width: image.naturalWidth || image.width, height: image.naturalHeight || image.height }, crop);
   const rotated = rotatedCanvasSize(cropped.width, cropped.height, edit.rotation);
   const output = exportDimensionsFor(rotated, edit.resize);
+  validateExportCanvasSize(output);
   const scale = output.width / rotated.width;
   const canvas = document.createElement("canvas");
   canvas.width = output.width;
@@ -190,8 +200,7 @@ export async function exportNativeImageEdit(
   ctx.restore();
 
   const mime = mimeForOutputExtension(outputExt);
-  const dataUrl = canvas.toDataURL(mime, outputExt === "jpeg" ? 0.92 : undefined);
-  return { buffer: await canvasToArrayBuffer(canvas, mime), extension: outputExt, mime, dataUrl };
+  return { buffer: await canvasToArrayBuffer(canvas, mime), extension: outputExt, mime };
 }
 
 async function ensureTextFontsReady(text: TextLayer[]): Promise<void> {

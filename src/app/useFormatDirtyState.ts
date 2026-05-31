@@ -18,6 +18,12 @@ export function useFormatDirtyState({
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
   const imageSaver = useRef<ImageSaveFunction | null>(null);
   const [imageDirty, setImageDirty] = useState<Set<string>>(new Set());
+  const imageDirtyRef = useRef<Set<string>>(new Set());
+  const writeImageDirty = useCallback((next: SetStateAction<Set<string>>) => {
+    const value = typeof next === "function" ? (next as (prev: Set<string>) => Set<string>)(imageDirtyRef.current) : next;
+    imageDirtyRef.current = value;
+    setImageDirty(value);
+  }, []);
 
   const onDocxSave = useCallback(
     async (path: string, buffer: ArrayBuffer) => {
@@ -46,17 +52,17 @@ export function useFormatDirtyState({
   );
 
   const onImageChange = useCallback((path: string) => {
-    setImageDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
-  }, []);
+    writeImageDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
+  }, [writeImageDirty]);
 
   const clearImageDirty = useCallback((path: string) => {
-    setImageDirty((s) => {
+    writeImageDirty((s) => {
       if (!s.has(path)) return s;
       const n = new Set(s);
       n.delete(path);
       return n;
     });
-  }, []);
+  }, [writeImageDirty]);
 
   const writeImagePayload = useCallback(
     async (path: string, payload: ImageSavePayload) => {
@@ -72,6 +78,7 @@ export function useFormatDirtyState({
     docxSaver,
     imageSaver,
     imageDirty,
+    imageDirtyRef,
     onDocxSave,
     onDocxChange,
     onImageChange,
@@ -79,4 +86,3 @@ export function useFormatDirtyState({
     writeImagePayload,
   };
 }
-

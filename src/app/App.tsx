@@ -99,9 +99,8 @@ export function App() {
   // visited — not on every keystroke. Non-HTML tabs keep the single-file watch from activate().
   const htmlWatchKey = htmlEntry ? [htmlEntry, ...Object.keys(tabs.htmlPages[htmlEntry] ?? {})].sort().join("|") : "";
   useEffect(() => {
-    if (!htmlEntry) return;
-    void watchFiles([htmlEntry, ...Object.keys(tabs.htmlPages[htmlEntry] ?? {})]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!htmlWatchKey) return;
+    void watchFiles(htmlWatchKey.split("|"));
   }, [htmlWatchKey]);
 
   const paletteItems = useCommandPalette({

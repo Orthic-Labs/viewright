@@ -76,21 +76,29 @@ describe("HtmlDocument modes", () => {
 });
 
 describe("HtmlDocument source drawer", () => {
-  it("is closed by default and opens an editable textarea for the entry page", async () => {
+  it("is closed by default and opens an editable source editor for the entry page", async () => {
     renderHtml();
     expect(screen.queryByRole("textbox")).toBeNull(); // drawer closed → no editor
     fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
-    const ta = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
-    expect(ta).not.toHaveAttribute("readonly");
-    expect(ta.value).toBe("<h1>Hi</h1>");
+    const editor = await screen.findByRole("textbox");
+    expect(editor).toHaveAttribute("contenteditable", "true");
+    expect(editor.textContent).toBe("<h1>Hi</h1>");
   });
 
   it("editing the drawer routes to onChange for the entry page", async () => {
     const onChange = vi.fn();
-    renderHtml({ onChange });
+    let provider: SearchProvider | null = null;
+    renderHtml({
+      onChange,
+      registerSearchProvider: (p) => {
+        if (p?.kind === "source") provider = p;
+      },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
-    const ta = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
-    fireEvent.change(ta, { target: { value: "<h1>Edited</h1>" } });
+    await screen.findByRole("textbox");
+    await waitFor(() => expect(provider?.kind).toBe("source"));
+    provider!.find("Hi", { matchCase: false, wholeWord: false });
+    provider!.replace("Edited");
     expect(onChange).toHaveBeenCalledWith("<h1>Edited</h1>");
   });
 
@@ -104,23 +112,38 @@ describe("HtmlDocument source drawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
     expect(await screen.findByText("discard")).toBeEnabled();
   });
+
+  it("keeps source-drawer spellcheck wired in Safe mode", async () => {
+    renderHtml({ view: "preview" });
+    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+
+    expect(await screen.findByRole("textbox")).toHaveAttribute("spellcheck", "true");
+  });
 });
 
 describe("HtmlDocument live preview (no save needed)", () => {
   // Mirrors App's entry round-trip: a keystroke calls onChange, App updates the shared text buffer,
   // and it flows straight back as the `text` prop. This is what makes the preview update live.
-  function LiveEntryHarness({ onSavePage }: { onSavePage: () => void }) {
+  function LiveEntryHarness({ onSavePage, registerSearchProvider }: { onSavePage: () => void; registerSearchProvider: (provider: SearchProvider | null) => void }) {
     const [text, setText] = useState("<h1>Hi</h1>");
     return (
       <SettingsProvider>
-        <HtmlDocument {...makeProps({ text, onChange: setText, onSavePage })} />
+        <HtmlDocument {...makeProps({ text, onChange: setText, onSavePage, registerSearchProvider })} />
       </SettingsProvider>
     );
   }
 
   it("rebuilds the interactive preview after a structural edit — without any save", async () => {
     const onSavePage = vi.fn();
-    render(<LiveEntryHarness onSavePage={onSavePage} />);
+    let provider: SearchProvider | null = null;
+    render(
+      <LiveEntryHarness
+        onSavePage={onSavePage}
+        registerSearchProvider={(p) => {
+          if (p?.kind === "source") provider = p;
+        }}
+      />,
+    );
 
     // Initial preview reflects the original source.
     await waitFor(() => {
@@ -130,8 +153,10 @@ describe("HtmlDocument live preview (no save needed)", () => {
 
     // Edit in the source drawer; never press save.
     fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
-    const ta = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
-    fireEvent.change(ta, { target: { value: "<h1>Edited Live</h1>" } });
+    await screen.findByRole("textbox");
+    await waitFor(() => expect(provider?.kind).toBe("source"));
+    provider!.find("Hi", { matchCase: false, wholeWord: false });
+    provider!.replace("Edited Live");
 
     // The live-rebuild effect snapshots the buffer ~250ms after typing → the preview rebuilds.
     await waitFor(

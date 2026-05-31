@@ -10,7 +10,7 @@ import {
   postLiveCss,
 } from "./htmlInteractive";
 import { HtmlViewer } from "./HtmlViewer";
-import { TextEditor } from "../txt/TxtEditor";
+import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "../../app/useDocumentTabs";
 import { BlockedLinkPrompt, HtmlNavChrome, InteractiveStopped, PreviewMessage, type Viewport } from "./HtmlDocumentChrome";
@@ -109,6 +109,7 @@ export function HtmlDocument({
   const [viewport, setViewport] = useState<Viewport>("desktop");
   const splitRef = useRef<HTMLDivElement>(null);
   const scrollYRef = useRef(0); // last scroll position reported by the iframe, restored across live rebuilds
+  const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
 
   // In-tab navigation/history, local-link resolution, and the blocked-link prompt.
   const { activePath, pendingFragment, blocked, setBlocked, navigate, handleHref, goHistory, locateBlocked, copyBlocked, canGoBack, canGoForward } =
@@ -333,13 +334,13 @@ export function HtmlDocument({
                 {activeDirty && <span className="text-copper-hi"> *</span>}
               </span>
               <div className="flex items-center gap-2">
-                <button onClick={onActiveSave} className={`rounded px-2 py-0.5 ${activeDirty ? "text-copper-hi" : "text-muted hover:text-paper"}`}>
+                <button onClick={onActiveSave} className={`vr-press vr-focus rounded px-2 py-0.5 ${activeDirty ? "text-copper-hi" : "text-muted hover:text-paper"}`}>
                   save
                 </button>
                 <button
                   onClick={() => onDiscardPage(entryPath, activePath)}
                   disabled={!activeDirty}
-                  className="rounded px-2 py-0.5 text-muted hover:text-paper disabled:cursor-not-allowed disabled:opacity-40"
+                  className="vr-press vr-focus rounded px-2 py-0.5 text-muted hover:text-paper disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   discard
                 </button>
@@ -350,10 +351,15 @@ export function HtmlDocument({
                 <TextEditor
                   key={activePath}
                   mono
+                  language="html"
                   text={activeBuffer}
                   onChange={onActiveSourceChange}
                   onSave={onActiveSave}
                   registerSearchProvider={registerSearchProvider}
+                  initialViewState={sourceViewStateRef.current[activePath] ?? null}
+                  onViewStateChange={(state) => {
+                    sourceViewStateRef.current[activePath] = state;
+                  }}
                 />
               ) : (
                 <div className="flex h-full items-center justify-center font-mono text-xs text-muted-2">Loading source…</div>

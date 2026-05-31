@@ -12,7 +12,7 @@ fn tokenized_entries(entries: Vec<FileEntry>, broker: &PathBroker) -> Vec<FileEn
     entries
         .into_iter()
         .filter_map(|mut entry| {
-            let token = broker.register_known_existing_path(&entry.path).ok()?;
+            let token = broker.register_known_stored_path(&entry.path).ok()?;
             entry.path = token;
             Some(entry)
         })

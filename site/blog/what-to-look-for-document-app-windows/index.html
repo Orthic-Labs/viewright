@@ -1,0 +1,114 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Local Document App for Windows: What to Look For | ViewRight</title><meta name="description" content="A practical checklist for choosing a local document app on Windows: formats, edit vs. read-only, offline access, themes, privacy, and speed."/>
+<link rel="canonical" href="https://viewright.cc/blog/what-to-look-for-document-app-windows/"/><meta name="robots" content="index, follow, max-image-preview:large"/>
+<meta name="robots" content="noai, noimageai"/>
+<meta property="og:type" content="article"/><meta property="og:title" content="What to Look For in a Local Document App for Windows"/>
+<meta property="og:description" content="A practical checklist for choosing a local document app on Windows: formats, edit vs. read-only, offline access, themes, privacy, and speed."/><meta property="og:url" content="https://viewright.cc/blog/what-to-look-for-document-app-windows/"/>
+<meta property="og:site_name" content="ViewRight"/><meta name="twitter:card" content="summary_large_image"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/><link rel="stylesheet" href="/blog/blog.css"/>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "BlogPosting", "@id": "https://viewright.cc/blog/what-to-look-for-document-app-windows/#post", "headline": "What to Look For in a Local Document App for Windows", "description": "A practical checklist for choosing a local document app on Windows: formats, edit vs. read-only, offline access, themes, privacy, and speed.", "datePublished": "2026-05-29", "dateModified": "2026-05-29", "mainEntityOfPage": "https://viewright.cc/blog/what-to-look-for-document-app-windows/", "author": {"@type": "Person", "name": "Adrian D'Souza", "url": "https://viewright.cc/"}, "publisher": {"@type": "Organization", "name": "ViewRight"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://viewright.cc/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://viewright.cc/blog/"}, {"@type": "ListItem", "position": 3, "name": "What to Look For in a Local Document App for Windows", "item": "https://viewright.cc/blog/what-to-look-for-document-app-windows/"}]}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What file formats should a local document app support at minimum?", "acceptedAnswer": {"@type": "Answer", "text": "At minimum, plain text .txt and Markdown .md for notes and writing; DOCX for compatibility with Word users; and PDF for reading documents you receive. HTML is useful if you work on web content. Check which of these the app edits vs. which it only reads."}}, {"@type": "Question", "name": "Is PDF editing possible in a local document app?", "acceptedAnswer": {"@type": "Answer", "text": "PDF is a presentation format not designed for text editing. Most local document apps that support PDF treat it as read-only. True PDF editing requires dedicated tools like Adobe Acrobat or PDF-XChange. Be skeptical of apps that imply full PDF editing without showing a clear example."}}, {"@type": "Question", "name": "Do local document apps collect usage data?", "acceptedAnswer": {"@type": "Answer", "text": "It depends on the app. Apps with no cloud backend and no analytics SDK typically collect nothing. Apps with an account layer, telemetry features, or Electron-based frameworks may collect usage data. Check the app's privacy policy before installing."}}, {"@type": "Question", "name": "Does ViewRight edit DOCX files?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. ViewRight edits DOCX files and saves changes back to the original file. See the DOCX editor documentation at /docx-editor/."}}, {"@type": "Question", "name": "Can I use a local document app without an internet connection?", "acceptedAnswer": {"@type": "Answer", "text": "A truly local-first app works fully offline — no Wi-Fi, no login, no network check. ViewRight works without an internet connection. Some apps that describe themselves as \"local\" still require an account activation or periodic license check, which may not work offline."}}, {"@type": "Question", "name": "What is the difference between a Markdown editor and a document editor?", "acceptedAnswer": {"@type": "Answer", "text": "A Markdown editor is optimised for writing in Markdown syntax — it typically renders a live preview alongside the plain text. A document editor handles a broader set of formats including DOCX and HTML. Some apps do both. ViewRight's Markdown /markdown-reader/ renders Markdown in a clean reading view while keeping the underlying plain text editable."}}]}]}</script></head><body><header class="bhead"><div class="wrap nav"><a href="/" class="brand">View<span class="dot">Right</span></a><nav class="nav-links"><a href="/formats/">Formats</a><a href="/local-first/">Local-first</a><a href="/blog/">Blog</a><a href="/waitlist/" class="btn">Join waitlist</a></nav></div></header><main><article class="post wrap"><nav class="crumbs"><a href="/">Home</a> › <a href="/blog/">Blog</a> › <span>What to Look For in a Local Document App for Windows</span></nav><p class="eyebrow">local document windows</p><h1>What to Look For in a Local Document App for Windows</h1><p class="post-meta">By Adrian D&#x27;Souza · 2026-05-29 · 7 min read</p><div class="post-body"><p><strong>TL;DR:</strong> A good local document app for Windows handles your everyday formats (Markdown, TXT, HTML, DOCX, PDF), is fast, and keeps files on your machine instead of uploading them to a server.</p>
+<p>Picking a document app sounds simple until you run into the edge cases. The Markdown renderer that breaks on tables. The DOCX viewer that mangles fonts. The app that calls itself offline-capable but needs a login to open a file.</p>
+<p>This is a practical checklist for evaluating a local document app on Windows. It applies whether you are looking at ViewRight, Typora, Obsidian, or anything else. The goal is to help you match the right tool to how you actually work, not to sell you on any one option.</p>
+<h2 id="in-this-guide">In This Guide</h2>
+<ul>
+<li><a href="#start-with-formats-what-do-you-actually-work-with">Start with formats: what do you actually work with?</a></li>
+<li><a href="#edit-vs-read-only-know-the-difference">Edit vs. read-only: know the difference</a></li>
+<li><a href="#offline-reliability">Offline reliability</a></li>
+<li><a href="#local-storage-and-file-portability">Local storage and file portability</a></li>
+<li><a href="#privacy-and-data-collection">Privacy and data collection</a></li>
+<li><a href="#speed-and-responsiveness">Speed and responsiveness</a></li>
+<li><a href="#themes-and-visual-comfort">Themes and visual comfort</a></li>
+<li><a href="#where-viewright-fits">Where ViewRight fits</a></li>
+<li><a href="#faq">FAQ</a></li>
+</ul>
+<h2 id="start-with-formats-what-do-you-actually-work-with">Start with formats: what do you actually work with?</h2>
+<p>The first question to ask is not "which app is best?" — it is "which formats do I need to open and edit?"</p>
+<p>The common formats on Windows:</p>
+<ul>
+<li><strong>Plain text (.txt):</strong> Universal. Opens in anything. No formatting, no compatibility problems. Good for notes, logs, and code-adjacent writing.</li>
+<li><strong>Markdown (.md):</strong> Plain text with lightweight syntax for headings, bold, links, and lists. Widely used for documentation, note-taking, README files, and personal knowledge bases. The format is human-readable without rendering (source: MarkdownConverters).</li>
+<li><strong>DOCX (.docx):</strong> Microsoft's Office Open XML format, now an ISO standard. The default for contracts, business correspondence, and anything that needs to move between Word users. Spec documented at <a href="https://learn.microsoft.com/en-us/openspecs/office_standards/ms-docx/b839fe1f-e1ca-4fa6-8c26-5954d0abbccd">Microsoft Learn</a>.</li>
+<li><strong>HTML (.html):</strong> The web's native format. Useful if you work on static sites, email templates, or any content that eventually lives in a browser. Spec via <a href="https://www.w3.org/TR/html52/">W3C</a>.</li>
+<li><strong>PDF (.pdf):</strong> Portable Document Format. Almost universally readable, but not designed for editing. PDF is a presentation format — it preserves layout exactly, which is why most apps that "support PDF" treat it as read-only.</li>
+</ul>
+<p>Check whether the apps you are evaluating actually edit a format or just open it. These are different things.</p>
+<h2 id="edit-vs-read-only-know-the-difference">Edit vs. read-only: know the difference</h2>
+<p>This distinction matters more than most app descriptions let on.</p>
+<p><strong>Edit</strong> means the app writes to the file. You can change text, save the changes, and the saved file reflects what you typed.</p>
+<p><strong>Read-only</strong> means the app displays the file but does not modify it. You can read, scroll, search — but you cannot save edits back to the source.</p>
+<p>Some apps are honest about this distinction. Others are not. When evaluating any document app, test the specific formats you need:</p>
+<ol>
+<li>Open a file in that format.</li>
+<li>Make a change.</li>
+<li>Save.</li>
+<li>Close and reopen. Confirm the change persisted.</li>
+</ol>
+<p>For PDF specifically: most local document apps that advertise "PDF support" mean PDF viewing. True PDF editing — modifying text, reflowing content, filling fields — requires a different class of tool (Adobe Acrobat, PDF-XChange, or a dedicated PDF editor). Be skeptical of any app that implies otherwise without a clear demonstration.</p>
+<h2 id="offline-reliability">Offline reliability</h2>
+<p>A document app is offline-capable if it opens, edits, and saves files with no internet connection — not just "works in most cases when offline" but truly no-network required.</p>
+<p>The test is simple: disconnect from Wi-Fi, close the app, reopen it, open a file, make a change, save. If any of those steps fails or throws an authentication error, the app is not truly offline.</p>
+<p>This matters for:</p>
+<ul>
+<li>Working on planes, trains, or anywhere with unreliable connectivity</li>
+<li>Environments where corporate policy restricts outbound traffic</li>
+<li>Anyone who does not want document access gated on service availability</li>
+</ul>
+<p>The Ink &amp; Switch research group's foundational local-first essay frames this clearly: a truly local-first app should remain fully functional even when offline, with no degraded experience (<a href="https://www.inkandswitch.com/essay/local-first/">source</a>).</p>
+<p>Watch out for apps that require an account activation step even after installation. This is a sign that the license check or feature gate touches the network, and that dependency can extend to document access in some edge cases.</p>
+<h2 id="local-storage-and-file-portability">Local storage and file portability</h2>
+<p>Where does the app store your files?</p>
+<p>Some apps use internal storage or a database — your documents live inside the app. If the app stops working or you uninstall it, you may need to export files before they are gone.</p>
+<p>Other apps work directly with files on your drive. The files are in a standard format in a folder you can see. You can open them in a different app, back them up, or delete them without involving the original app.</p>
+<p>The second model is more resilient. Standard formats on local storage can be read by many apps, now and in the future. Ask: if I uninstall this app tomorrow, do my files remain accessible somewhere on my drive? If yes, the app respects your ownership of your data.</p>
+<h2 id="privacy-and-data-collection">Privacy and data collection</h2>
+<p>Cloud document tools collect usage data by default. Google Docs metadata can include collaboration patterns and queries within the application, and its terms allow content to be used to improve services (<a href="https://support.google.com/docs/answer/10381817?hl=en">source</a>). Microsoft 365's optional diagnostic data may be used to train machine learning models in aggregate (<a href="https://learn.microsoft.com/en-us/microsoft-365-apps/privacy/overview-privacy-controls">source</a>).</p>
+<p>For most documents this is not a problem. For contracts, medical notes, financial records, or private writing, it is worth checking before you start.</p>
+<p>A local app with no cloud component sends nothing. Before installing, check whether the app requires an account, whether its privacy policy describes analytics, and whether the installer bundles a telemetry SDK.</p>
+<h2 id="speed-and-responsiveness">Speed and responsiveness</h2>
+<p>Document apps should be fast. Opening a file should take under a second. Rendering Markdown should be instantaneous.</p>
+<p>Performance varies. Web-based Electron wrappers can be sluggish on large files. Native Windows apps tend to be faster. If you work with long documents, test on a realistic file before committing. Open a 10,000-word Markdown file, scroll to the end, search for a word. Speed is harder to evaluate from a feature list than from two minutes of use.</p>
+<h2 id="themes-and-visual-comfort">Themes and visual comfort</h2>
+<p>Light mode, dark mode, and font control are the baseline. Check that dark mode is a genuine dark theme — not a grey tint. The ability to narrow the content column matters for long writing sessions; wide lines cause fatigue. Syntax highlighting helps with HTML and Markdown structure at a glance.</p>
+<p>These are comfort features, not requirements. They matter if you spend hours in the app daily.</p>
+<h2 id="where-viewright-fits">Where ViewRight fits</h2>
+<p>ViewRight is a local Windows document app built for people who work across multiple formats and want those files to stay on their machine.</p>
+<p>What it does:</p>
+<ul>
+<li><a href="/formats/">Edits Markdown (.md), plain text (.txt), HTML (.html), and DOCX (.docx) files</a></li>
+<li><a href="/pdf-reader/">Reads PDF documents</a> — PDF support is read-only; ViewRight displays PDFs but does not write to them</li>
+<li>Stores files wherever you keep them on your drive — no internal database, no import required</li>
+<li>Works offline with no account or internet connection required</li>
+<li>Comes with a semantic Markdown engine and multiple themes</li>
+</ul>
+<p>What it does not do:</p>
+<ul>
+<li>PDF editing (this is read-only)</li>
+<li>Real-time collaboration or cloud sync</li>
+<li>Image editing (not an image editor)</li>
+</ul>
+<p>ViewRight is one option. If you primarily work in Markdown and want a minimal interface, Typora and Obsidian are well-established. If you need heavy DOCX compatibility, LibreOffice handles that without a cloud requirement. If you need PDF editing specifically, you need a dedicated PDF editor.</p>
+<p>The case for ViewRight is straightforward: it handles the everyday formats — Markdown, TXT, HTML, DOCX — in a single app, stores files locally, and does not require a subscription or a cloud account to work. If that matches how you work, <a href="/">try it at viewright.cc</a>.</p>
+<h2 id="faq">FAQ</h2>
+<h3 id="what-file-formats-should-a-local-document-app-support-at-minimum">What file formats should a local document app support at minimum?</h3>
+<p>At minimum, plain text (.txt) and Markdown (.md) for notes and writing; DOCX for compatibility with Word users; and PDF for reading documents you receive. HTML is useful if you work on web content. Check which of these the app edits vs. which it only reads.</p>
+<h3 id="is-pdf-editing-possible-in-a-local-document-app">Is PDF editing possible in a local document app?</h3>
+<p>PDF is a presentation format not designed for text editing. Most local document apps that support PDF treat it as read-only. True PDF editing requires dedicated tools like Adobe Acrobat or PDF-XChange. Be skeptical of apps that imply full PDF editing without showing a clear example.</p>
+<h3 id="do-local-document-apps-collect-usage-data">Do local document apps collect usage data?</h3>
+<p>It depends on the app. Apps with no cloud backend and no analytics SDK typically collect nothing. Apps with an account layer, telemetry features, or Electron-based frameworks may collect usage data. Check the app's privacy policy before installing.</p>
+<h3 id="does-viewright-edit-docx-files">Does ViewRight edit DOCX files?</h3>
+<p>Yes. ViewRight edits DOCX files and saves changes back to the original file. <a href="/docx-editor/">See the DOCX editor documentation at /docx-editor/</a>.</p>
+<h3 id="can-i-use-a-local-document-app-without-an-internet-connection">Can I use a local document app without an internet connection?</h3>
+<p>A truly local-first app works fully offline — no Wi-Fi, no login, no network check. ViewRight works without an internet connection. Some apps that describe themselves as "local" still require an account activation or periodic license check, which may not work offline.</p>
+<h3 id="what-is-the-difference-between-a-markdown-editor-and-a-document-editor">What is the difference between a Markdown editor and a document editor?</h3>
+<p>A Markdown editor is optimised for writing in Markdown syntax — it typically renders a live preview alongside the plain text. A document editor handles a broader set of formats including DOCX and HTML. Some apps do both. <a href="/markdown-reader/">ViewRight's Markdown reader</a> renders Markdown in a clean reading view while keeping the underlying plain text editable.</p>
+<h2 id="author">Author</h2>
+<p>ViewRight is built by Adrian D'Souza, a solo founder who builds local-first desktop software.</p>
+<h2 id="continue-reading">Continue Reading</h2>
+<ul>
+<li><a href="/formats/">What File Formats Does ViewRight Support?</a></li>
+<li><a href="/docx-editor/">DOCX Editing in ViewRight</a></li>
+<li><a href="/blog/private-local-document-app/">Keeping Your Documents Off the Cloud</a></li>
+<li><a href="/">ViewRight Home</a></li>
+</ul></div><div class="author-bio"><div class="eyebrow">About the author</div><p>ViewRight is built by Adrian D&#x27;Souza, a solo founder building local-first desktop software. He makes tools that keep your documents on your machine, not in someone else&#x27;s cloud. <a href="https://viewright.cc/">More →</a></p></div><div class="continue"><a href="/blog/" class="btn ghost">← All posts</a> <a href="/waitlist/" class="btn">Join waitlist</a></div></article></main><footer class="bfoot"><div class="wrap"><a href="/" class="brand">View<span class="dot">Right</span></a><nav class="nav-links"><a href="/">Home</a><a href="/blog/">Blog</a><a href="https://viewright.cc/">About</a></nav></div></footer></body></html>

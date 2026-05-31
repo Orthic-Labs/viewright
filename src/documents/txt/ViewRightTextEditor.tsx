@@ -1,12 +1,30 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LinkDialog } from "./LinkDialog";
 import { openExternal } from "../../state/bridge";
+import { useSettings } from "../../settings/settings";
 import type { SearchProvider } from "../types";
 import { RichTextToolbar } from "./RichTextToolbar";
 import { escapeAttr, escapeHtml, mdToSafeHtml, sanitizeHtml, turndown } from "./richTextMarkdown";
 import { useRichTextSearch } from "./useRichTextSearch";
 
 export { mdToSafeHtml, sanitizeHtml } from "./richTextMarkdown";
+
+export function safeExecCommand(cmd: string, val?: string): boolean {
+  if (typeof document.execCommand !== "function") return false;
+  try {
+    return document.execCommand(cmd, false, val);
+  } catch {
+    return false;
+  }
+}
+
+function mdToEditorHtml(md: string): string {
+  try {
+    return mdToSafeHtml(md);
+  } catch {
+    return `<p>${escapeHtml(md).replace(/\n/g, "<br>")}</p>`;
+  }
+}
 
 // Inline WYSIWYG editor for .txt — formatting applies live in place (like new Notepad), no
 // preview switcher. The file round-trips through Markdown: load = md→HTML (marked), save = the
@@ -22,6 +40,7 @@ interface Props {
 }
 
 export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProvider, findBar }: Props) {
+  const { settings } = useSettings();
   const ref = useRef<HTMLDivElement>(null);
   const lastMd = useRef<string>(" "); // sentinel so first load always renders
   const debounce = useRef<number | null>(null);
@@ -38,7 +57,7 @@ export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProv
   useEffect(() => {
     if (text === lastMd.current) return;
     if (ref.current) {
-      ref.current.innerHTML = mdToSafeHtml(text);
+      ref.current.innerHTML = mdToEditorHtml(text);
       decorateLinks();
       lastMd.current = text;
     }
@@ -75,7 +94,7 @@ export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProv
   // contentEditable surface (Chromium/WebView2). Toolbar buttons keep focus via onMouseDown
   // (the ui primitives preventDefault), so the command applies to the live selection.
   const exec = (cmd: string, val?: string) => () => {
-    document.execCommand(cmd, false, val);
+    safeExecCommand(cmd, val);
     serialize();
   };
   const block = (tag: string) => exec("formatBlock", tag);
@@ -124,12 +143,31 @@ export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProv
     }
   };
 
+  const insertHtml = (html: string) => {
+    if (safeExecCommand("insertHTML", html)) return;
+    const el = ref.current;
+    if (!el) return;
+    const template = document.createElement("template");
+    template.innerHTML = sanitizeHtml(html);
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(template.content);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return;
+    }
+    el.appendChild(template.content);
+  };
+
   const insertLinkFromDialog = (text: string, url: string) => {
     setLinkOpen(null);
     if (!ref.current) return;
     selectTarget();
     // Insert the href exactly as typed (Ctrl/Cmd+click follows it via the brokered opener).
-    document.execCommand("insertHTML", false, `<a href="${escapeAttr(url)}">${escapeHtml(text || url)}</a>`);
+    insertHtml(`<a href="${escapeAttr(url)}">${escapeHtml(text || url)}</a>`);
     savedAnchor.current = null;
     decorateLinks();
     serialize();
@@ -139,13 +177,13 @@ export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProv
     setLinkOpen(null);
     if (!ref.current || !savedAnchor.current) return;
     selectTarget();
-    document.execCommand("unlink"); // drops the <a>, keeps the text
+    if (!safeExecCommand("unlink")) savedAnchor.current.replaceWith(document.createTextNode(savedAnchor.current.textContent ?? ""));
     savedAnchor.current = null;
     serialize();
   };
   const clearFmt = () => {
-    document.execCommand("removeFormat");
-    document.execCommand("formatBlock", false, "<p>");
+    safeExecCommand("removeFormat");
+    safeExecCommand("formatBlock", "<p>");
     serialize();
   };
 
@@ -163,7 +201,7 @@ export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProv
     const html = e.clipboardData.getData("text/html");
     if (!html) return;
     e.preventDefault();
-    document.execCommand("insertHTML", false, sanitizeHtml(html));
+    insertHtml(sanitizeHtml(html));
     serialize();
   };
 
@@ -194,9 +232,11 @@ export function ViewRightTextEditor({ text, onChange, onSave, registerSearchProv
           {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
           <div
             ref={ref}
+            role="textbox"
+            aria-multiline="true"
             contentEditable
             suppressContentEditableWarning
-            spellCheck={false}
+            spellCheck={settings.spellcheck}
             onInput={onInput}
             onKeyDown={onKeyDown}
             onPaste={onPaste}

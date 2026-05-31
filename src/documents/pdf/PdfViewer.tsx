@@ -5,7 +5,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
 import type { SearchProvider, ViewMeta } from "../types";
-import { ZOOM_MIN, ZOOM_MAX, highlightSpan, type OutlineNode, type Size } from "./pdfShared";
+import { ZOOM_MIN, ZOOM_MAX, boundedCanvasDpr, highlightSpan, type OutlineNode, type Size } from "./pdfShared";
 import { PdfToolbar } from "./PdfToolbar";
 import { PdfViewerBody } from "./PdfViewerBody";
 import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
@@ -53,11 +53,11 @@ export function PdfViewer({
   const [panel, setPanel] = useState<null | "outline" | "thumbs">(null);
   const [outline, setOutline] = useState<OutlineNode[] | null>(null);
 
-  const goToPage = (n: number) => {
+  const goToPage = useCallback((n: number) => {
     const p = Math.max(1, Math.min(numPages, n));
     slotRefs.current.get(p)?.scrollIntoView({ block: "start" });
     setCurrent(p);
-  };
+  }, [numPages]);
 
   // Find lives in its own hook (owns the match model + committed query). It returns the committed
   // query (highlight re-render dependency) and a ref the per-page render reads to apply <mark>s.
@@ -158,8 +158,7 @@ export function PdfViewer({
 
   useEffect(() => {
     if (base && fitMode) applyFit(fitMode);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, fitMode, rotation]);
+  }, [base, fitMode, rotation, applyFit]);
 
   // Recompute fit on container resize.
   useEffect(() => {
@@ -217,7 +216,7 @@ export function PdfViewer({
           return next;
         });
 
-        const dpr = window.devicePixelRatio || 1;
+        const dpr = boundedCanvasDpr(viewport, window.devicePixelRatio || 1);
         const canvas = document.createElement("canvas");
         canvas.width = Math.floor(viewport.width * dpr);
         canvas.height = Math.floor(viewport.height * dpr);
@@ -274,7 +273,6 @@ export function PdfViewer({
     );
     slotRefs.current.forEach((el) => obs.observe(el));
     return () => obs.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, scale, numPages, renderPage]);
 
   const updateCurrentPage = useCallback(() => {
@@ -364,8 +362,7 @@ export function PdfViewer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [numPages]);
+  }, [goToPage, numPages]);
 
   // Restore the saved page once the document is loaded and its slots exist (run once per doc).
   useEffect(() => {
@@ -392,8 +389,7 @@ export function PdfViewer({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base, numPages]);
+  }, [base, numPages, initialView?.page]);
 
   // Report page/zoom/fit/rotation upward so the app can persist it (debounced there). Gated until
   // the initial restore ran so we don't immediately overwrite the saved position with the default.

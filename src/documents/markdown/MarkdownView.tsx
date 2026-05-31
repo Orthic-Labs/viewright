@@ -4,7 +4,7 @@ import type { Heading } from "mdast";
 import { parseToTree } from "./parseMarkdown";
 import { buildBlocks } from "./detectors";
 import { SemanticBlock } from "./components";
-import { renderNodes } from "./renderNodes";
+import { MarkdownLinkContext, renderNodes } from "./renderNodes";
 import { collectFootnotes, FootnotesContext } from "./footnotes";
 import { buildHeadingSlugs, HeadingSlugContext } from "./headingSlugs";
 import { nodeText } from "./detectors/nodeText";
@@ -18,17 +18,20 @@ interface Props {
   /** Dev mode surfaces which detector fired + its confidence. OFF for everyone by default. */
   devMode?: boolean;
   registerSearchProvider: (provider: SearchProvider | null) => void;
+  documentPath?: string;
+  onOpenPath?: (path: string) => void;
 }
 
-export function MarkdownView({ source, devMode = false, registerSearchProvider }: Props) {
+export function MarkdownView({ source, devMode = false, registerSearchProvider, documentPath, onOpenPath }: Props) {
+  const debouncedSource = useDebouncedValue(source, 150);
   const { blocks, footnotes, headings, headingSlugs } = useMemo(() => {
-    const tree = parseToTree(source);
+    const tree = parseToTree(debouncedSource);
     const slugs = buildHeadingSlugs(tree);
     const hs: OutlineHeading[] = tree.children
       .filter((n): n is Heading => n.type === "heading" && (n as Heading).depth <= 3)
       .map((h) => ({ depth: h.depth, text: nodeText(h), id: slugs.get(h) ?? "" }));
     return { blocks: buildBlocks(tree.children), footnotes: collectFootnotes(tree), headings: hs, headingSlugs: slugs };
-  }, [source]);
+  }, [debouncedSource]);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const [matches, setMatches] = useState<TextMatch[]>([]);
@@ -121,6 +124,7 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider }
   return (
     <FootnotesContext.Provider value={footnotes}>
       <HeadingSlugContext.Provider value={headingSlugs}>
+      <MarkdownLinkContext.Provider value={{ documentPath, onOpenPath }}>
       <Outline headings={headings} />
       <article ref={rootRef} className="reading mx-auto max-w-5xl px-12 py-10">
         {blocks.map((block, i) => {
@@ -157,7 +161,17 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider }
           </section>
         )}
       </article>
+      </MarkdownLinkContext.Provider>
       </HeadingSlugContext.Provider>
     </FootnotesContext.Provider>
   );
+}
+
+function useDebouncedValue<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebounced(value), delayMs);
+    return () => window.clearTimeout(id);
+  }, [value, delayMs]);
+  return debounced;
 }

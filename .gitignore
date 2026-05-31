@@ -14,5 +14,10 @@ vendor/docx-editor/**/node_modules/
 # Local dogfood test fixtures (not shipped)
 dogfood-fixtures/
 
+# Local Codex/Chrome QA artifacts (not shipped)
+/.cache/
+/.chrome-audit*/
+/.codex-*.png
+
 # local scratch backup
 src/app/App.tsx.bak

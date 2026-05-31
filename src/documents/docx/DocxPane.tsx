@@ -30,6 +30,7 @@ interface Props {
 export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, registerSearchProvider, findBar }: Props) {
   const ref = useRef<DocxEditorRef>(null);
   const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const { settings } = useSettings();
   const findControllerRef = useRef<DocxFindController | null>(null);
   // Outline panel: vendor-rendered (headings nav + scroll-to-heading), but driven by OUR toolbar
@@ -98,13 +99,23 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
   useEffect(() => {
     if (!url) {
       setBuffer(null);
+      setLoadError(null);
       return;
     }
     let cancelled = false;
+    setLoadError(null);
     fetch(url)
-      .then((r) => r.arrayBuffer())
+      .then((r) => {
+        if (!r.ok) throw new Error(`could not load Word document (${r.status})`);
+        return r.arrayBuffer();
+      })
       .then((b) => !cancelled && setBuffer(b))
-      .catch(() => !cancelled && setBuffer(null));
+      .catch((e) => {
+        if (!cancelled) {
+          setBuffer(null);
+          setLoadError(String(e?.message ?? e));
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -126,6 +137,9 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
 
   if (!url) {
     return <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Open via the desktop app.</div>;
+  }
+  if (loadError) {
+    return <div className="flex h-full items-center justify-center px-6 text-center font-mono text-sm text-copper-hi">DOCX error: {loadError}</div>;
   }
   if (!buffer) {
     return <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Loading…</div>;

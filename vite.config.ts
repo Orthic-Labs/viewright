@@ -1,6 +1,8 @@
 import { defineConfig, configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
+const envPort = Number(process.env.VIEWRIGHT_TAURI_DEV_PORT ?? process.env.VITE_PORT ?? 0);
+
 function packageChunk(id: string): string | undefined {
   if (!id.includes("node_modules")) return undefined;
 
@@ -38,13 +40,15 @@ function packageChunk(id: string): string | undefined {
   return undefined;
 }
 
-// Port 1422 — HeardRight uses 1421; keep the suite apps from colliding in dev.
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   server: {
-    port: 1422,
-    strictPort: true,
+    host: "127.0.0.1",
+    // Prefer ViewRight's familiar port, but allow plain browser QA to slide upward when another
+    // app owns it. Tauri dev uses scripts/dev-tauri.ps1, which selects a free port and pins it.
+    port: envPort > 0 ? envPort : 1422,
+    strictPort: envPort > 0,
   },
   optimizeDeps: {
     // Pre-bundle EVERY heavy per-format dependency at startup. Otherwise Vite discovers them the
@@ -71,6 +75,13 @@ export default defineConfig({
       "github-slugger",
       "fabric",
       "react-image-crop",
+      "@codemirror/state",
+      "@codemirror/view",
+      "@codemirror/commands",
+      "@codemirror/search",
+      "@codemirror/language",
+      "@codemirror/lang-markdown",
+      "@codemirror/lang-html",
     ],
     // Unused sibling packages in the vendored fork; excluding them stops Vite's dep scanner
     // from failing to resolve their entry points.
@@ -80,6 +91,7 @@ export default defineConfig({
     // The vendored @eigenpal fork (vendor/) ships its own Bun-based tests (`bun:test`) — they must
     // not be collected by ViewRight's vitest run, or every one fails on the unknown import.
     exclude: [...configDefaults.exclude, "vendor/**"],
+    setupFiles: ["src/test/setupDom.ts"],
   },
   build: {
     // The large chunks are all vendored, lazy-loaded format islands (eigenpal docx core ~900kB,

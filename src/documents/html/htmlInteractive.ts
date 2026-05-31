@@ -78,6 +78,10 @@ export async function buildInteractivePreviewHtml(
   if (typeof DOMParser === "undefined") return inlinedAssets;
   const doc = new DOMParser().parseFromString(inlinedAssets, "text/html");
 
+  for (const meta of Array.from(doc.querySelectorAll("meta[http-equiv]"))) {
+    if ((meta.getAttribute("http-equiv") || "").trim().toLowerCase() === "refresh") meta.remove();
+  }
+
   for (const script of Array.from(doc.querySelectorAll("script[src]"))) {
     const src = script.getAttribute("src") || "";
     if (!isLocalRelative(src) || !isClassicScript(script.getAttribute("type"))) {

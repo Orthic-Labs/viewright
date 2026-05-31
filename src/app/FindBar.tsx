@@ -96,17 +96,17 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
   };
 
   const toggleCls = (on: boolean) =>
-    `flex h-6 w-6 items-center justify-center rounded border text-[11px] transition-colors ${
+    `vr-press vr-focus flex h-8 w-8 items-center justify-center rounded border text-[11px] ${
       on ? "border-copper/40 bg-copper/20 text-copper-hi" : "border-line text-muted hover:bg-panel-2 hover:text-paper"
     }`;
 
   return (
-    <div className="no-print rounded-lg border border-line bg-panel p-2 flex flex-col gap-2 shadow-xl text-xs font-mono select-none">
+    <div className="no-print flex flex-col gap-2 rounded-lg border border-line bg-panel p-2 font-mono text-xs shadow-xl select-none">
       <div className="flex items-center gap-2">
         {canReplace && (
           <button
             onClick={() => setShowReplace(!showReplace)}
-            className={`flex h-6 w-6 items-center justify-center rounded border border-line transition-colors hover:text-paper ${
+            className={`vr-press vr-focus flex h-8 w-8 items-center justify-center rounded border border-line hover:text-paper ${
               showReplace ? "bg-copper/20 text-copper-hi border-copper/35" : "text-muted hover:bg-panel-2"
             }`}
             title="Toggle Replace"
@@ -121,7 +121,7 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleQueryKeyDown}
           placeholder="Find..."
-          className="h-6 w-64 rounded border border-line bg-panel-2 px-2 text-paper outline-none focus:border-copper/60"
+          className="vr-focus h-8 w-64 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60"
         />
         {(showCaseToggle || showWordToggle) && (
           <div className="flex items-center gap-1">
@@ -133,25 +133,25 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
             )}
           </div>
         )}
-        <span className="text-muted w-16 text-center">
+        <span className="w-16 text-center text-muted tabular-nums">
           {result.count > 0 ? `${result.activeIndex + 1} / ${result.count}` : "0 / 0"}
         </span>
         <button
           onClick={() => void step("prev")}
           disabled={result.count === 0}
-          className="flex h-6 px-2 items-center justify-center rounded border border-line text-muted hover:text-paper hover:bg-panel-2 disabled:opacity-40 disabled:hover:bg-transparent"
+          className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
         >
           Previous
         </button>
         <button
           onClick={() => void step("next")}
           disabled={result.count === 0}
-          className="flex h-6 px-2 items-center justify-center rounded border border-line text-muted hover:text-paper hover:bg-panel-2 disabled:opacity-40 disabled:hover:bg-transparent"
+          className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
         >
           Next
         </button>
         <div className="flex-1" />
-        <button onClick={onClose} className="flex h-6 w-6 items-center justify-center rounded text-muted hover:text-paper hover:bg-panel-2">
+        <button onClick={onClose} className="vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper">
           ✕
         </button>
       </div>
@@ -164,19 +164,19 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
             onChange={(e) => setReplaceText(e.target.value)}
             onKeyDown={handleReplaceKeyDown}
             placeholder="Replace with..."
-            className="h-6 w-64 rounded border border-line bg-panel-2 px-2 text-paper outline-none focus:border-copper/60"
+            className="vr-focus h-8 w-64 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60"
           />
           <button
             onClick={() => void doReplace()}
             disabled={result.count === 0}
-            className="flex h-6 px-2 items-center justify-center rounded border border-line text-muted hover:text-paper hover:bg-panel-2 disabled:opacity-40 disabled:hover:bg-transparent"
+            className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Replace
           </button>
           <button
             onClick={() => void doReplaceAll()}
             disabled={result.count === 0}
-            className="flex h-6 px-2 items-center justify-center rounded border border-line text-muted hover:text-paper hover:bg-panel-2 disabled:opacity-40 disabled:hover:bg-transparent"
+            className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Replace All
           </button>

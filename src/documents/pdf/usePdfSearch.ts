@@ -110,6 +110,8 @@ export function usePdfSearch({
     return { count: n, activeIndex: idx };
   }, []);
   const providerClose = useCallback(() => {
+    pageTextRef.current.clear();
+    searchSeqRef.current++;
     setCommittedQuery("");
     setMatches([]);
     setActiveIdx(0);
@@ -159,8 +161,7 @@ export function usePdfSearch({
         else if (span.childElementCount > 0) span.replaceChildren(document.createTextNode(span.textContent ?? ""));
       });
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [committedQuery, opts]);
+  }, [committedQuery, opts, slotRefs]);
 
   // Emphasize the active match and bring it into view. Only scrolls when the match isn't already
   // visible. `goToPage` is the fallback when the match's page hasn't rendered yet.
@@ -197,8 +198,7 @@ export function usePdfSearch({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIdx, matches]);
+  }, [activeIdx, matches, goToPage, scrollRef, slotRefs]);
 
   // committedQuery drives the viewer's highlight re-render dependency; queryRef/optionsRef are read
   // by its per-page render to apply <mark>s as pages render in.

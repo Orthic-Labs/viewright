@@ -1,4 +1,5 @@
-use std::path::Path;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use serde::Serialize;
@@ -163,7 +164,65 @@ pub fn write_bytes(path: &str, content_base64: &str) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BINARY_BYTES {
         return Err("binary document is too large to save through this build".into());
     }
-    std::fs::write(path, bytes).map_err(|e| e.to_string())
+    write_binary_with_backup(path, &bytes)
+}
+
+fn write_binary_with_backup(path: &str, bytes: &[u8]) -> Result<(), String> {
+    let path = Path::new(path);
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| "path has no file name".to_string())?;
+    let backup = backup_path_for(path);
+    let tmp = parent.join(format!(".{file_name}.vr-tmp-{}", std::process::id()));
+
+    if path.exists() {
+        std::fs::copy(path, &backup).map_err(|e| e.to_string())?;
+    }
+
+    {
+        let mut file = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+        file.write_all(bytes).map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())?;
+    }
+
+    #[cfg(windows)]
+    let removed_target = if path.exists() {
+        std::fs::remove_file(path).map_err(|e| e.to_string())?;
+        true
+    } else {
+        false
+    };
+    std::fs::rename(&tmp, path).map_err(|e| {
+        #[cfg(windows)]
+        if removed_target && backup.exists() {
+            let _ = std::fs::copy(&backup, path);
+        }
+        let _ = std::fs::remove_file(&tmp);
+        e.to_string()
+    })
+}
+
+fn backup_path_for(path: &Path) -> PathBuf {
+    PathBuf::from(format!("{}.bak", path_to_lossy_without_verbatim(path)))
+}
+
+fn path_to_lossy_without_verbatim(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    #[cfg(windows)]
+    {
+        if let Some(stripped) = raw.strip_prefix(r"\\?\UNC\") {
+            return format!(r"\\{stripped}");
+        }
+        if let Some(stripped) = raw.strip_prefix(r"\\?\") {
+            return stripped.to_string();
+        }
+    }
+    raw.into_owned()
 }
 
 /// Read a document off disk. PDF/DOCX return metadata only; the webview streams bytes through a
@@ -241,6 +300,17 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
 #[cfg(test)]
 mod tests {
     use super::{decode_text, encode_text};
+    use base64::Engine;
+    use std::path::PathBuf;
+
+    fn fixture(name: &str) -> PathBuf {
+        let dir = std::env::current_dir()
+            .unwrap()
+            .join("target")
+            .join("documents-tests");
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join(name)
+    }
 
     #[test]
     fn utf8_is_the_fast_path() {
@@ -256,7 +326,10 @@ mod tests {
         let bytes = [b'A', 0x93, b'B', 0x94, 0x97, b'C'];
         let (content, encoding, lossy) = decode_text(&bytes);
         assert!(!lossy, "a correctly-detected legacy file is not lossy");
-        assert!(encoding.eq_ignore_ascii_case("windows-1252"), "got {encoding}");
+        assert!(
+            encoding.eq_ignore_ascii_case("windows-1252"),
+            "got {encoding}"
+        );
         assert!(content.contains('\u{201C}') && content.contains('\u{201D}')); // “ ”
         assert!(!content.contains('\u{FFFD}'), "no replacement characters");
     }
@@ -269,7 +342,10 @@ mod tests {
         assert!(!lossy);
         // Save back using exactly the detected encoding → byte-for-byte round trip, same label.
         let (out, written) = encode_text(&content, &encoding).unwrap();
-        assert!(written.eq_ignore_ascii_case(&encoding), "written {written} != detected {encoding}");
+        assert!(
+            written.eq_ignore_ascii_case(&encoding),
+            "written {written} != detected {encoding}"
+        );
         assert_eq!(out, bytes);
     }
 
@@ -299,5 +375,29 @@ mod tests {
         assert_eq!(super::format_of("portrait.JPG"), "image");
         assert_eq!(super::format_of("cover.webp"), "image");
         assert_eq!(super::format_of("diagram.svg"), "image");
+    }
+
+    #[test]
+    fn write_bytes_overwrites_via_backup() {
+        let path = fixture("atomic-docx-save.docx");
+        let backup = fixture("atomic-docx-save.docx.bak");
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&backup);
+        std::fs::write(&path, b"old docx bytes").unwrap();
+
+        let encoded = base64::engine::general_purpose::STANDARD.encode(b"new docx bytes");
+        super::write_bytes(path.to_str().unwrap(), &encoded).unwrap();
+
+        assert_eq!(std::fs::read(&path).unwrap(), b"new docx bytes");
+        assert_eq!(std::fs::read(&backup).unwrap(), b"old docx bytes");
+        let temp_prefix = format!(
+            ".{}.vr-tmp-",
+            path.file_name().unwrap().to_string_lossy()
+        );
+        let has_temp = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .any(|e| e.file_name().to_string_lossy().starts_with(&temp_prefix));
+        assert!(!has_temp, "temp file should be cleaned up");
     }
 }

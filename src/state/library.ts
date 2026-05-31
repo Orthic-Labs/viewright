@@ -1,5 +1,5 @@
 import { baseName, formatFromPath, type DocFormat, type LoadedDocument, type ViewMode, type ViewMeta } from "../documents/types";
-import { inTauri } from "./bridge";
+import { inTauri, isBrowserQaMode } from "./bridge";
 
 export interface FileEntry {
   /** Opaque backend token for a known file. This is not a filesystem path. */
@@ -24,16 +24,25 @@ function map(rows: RawEntry[]): FileEntry[] {
 }
 
 export async function listPinned(): Promise<FileEntry[]> {
+  if (isBrowserQaMode()) return [];
   if (!inTauri()) return [];
   return map(await invoke<RawEntry[]>("list_pinned"));
 }
 
 export async function listRecent(): Promise<FileEntry[]> {
+  if (isBrowserQaMode()) {
+    return [
+      { path: "D:\\ViewRight QA\\source-notes.md", displayName: "source-notes.md", format: "md" },
+      { path: "D:\\ViewRight QA\\local-preview.html", displayName: "local-preview.html", format: "html" },
+      { path: "D:\\ViewRight QA\\scratch.txt", displayName: "scratch.txt", format: "txt" },
+    ];
+  }
   if (!inTauri()) return [];
   return map(await invoke<RawEntry[]>("list_recent", { limit: 20 }));
 }
 
 export async function togglePin(entry: FileEntry): Promise<boolean> {
+  if (isBrowserQaMode()) return true;
   if (!inTauri()) return false;
   return invoke("toggle_pin", {
     path: entry.path,
@@ -43,11 +52,13 @@ export async function togglePin(entry: FileEntry): Promise<boolean> {
 }
 
 export async function isPinnedPath(path: string): Promise<boolean> {
+  if (isBrowserQaMode()) return false;
   if (!inTauri()) return false;
   return invoke<boolean>("is_pinned_path", { path });
 }
 
 export async function recordRecent(doc: LoadedDocument): Promise<void> {
+  if (isBrowserQaMode()) return;
   if (!inTauri()) return;
   await invoke("record_recent", {
     path: doc.path,
@@ -57,6 +68,7 @@ export async function recordRecent(doc: LoadedDocument): Promise<void> {
 }
 
 export async function saveViewState(path: string, lastView: ViewMode, viewMeta?: ViewMeta): Promise<void> {
+  if (isBrowserQaMode()) return;
   if (!inTauri()) return;
   await invoke("save_view_state", { path, lastView, lastScrollPos: 0, viewMeta: viewMeta ? JSON.stringify(viewMeta) : null });
 }

@@ -5,6 +5,7 @@ import {
   hasNativeImageEdits,
   initialNativeImageEdit,
   outputScaleForResize,
+  validateExportCanvasSize,
 } from "./nativeImageEdit";
 import { cssFontFamilyForImageText, fontCssForImageText } from "./imageFonts";
 
@@ -27,6 +28,11 @@ describe("native image edit helpers", () => {
     expect(outputScaleForResize({ width: 4000, height: 2000 }, { mode: "width", value: 1000 })).toBe(0.25);
     expect(outputScaleForResize({ width: 4000, height: 2000 }, { mode: "height", value: 500 })).toBe(0.25);
     expect(exportDimensionsFor({ width: 4000, height: 2000 }, { mode: "width", value: 1000 })).toEqual({ width: 1000, height: 500 });
+  });
+
+  it("rejects export canvases above the memory safety cap", () => {
+    expect(() => validateExportCanvasSize({ width: 8000, height: 8000 })).toThrow(/too large/i);
+    expect(() => validateExportCanvasSize({ width: 4000, height: 3000 })).not.toThrow();
   });
 
   it("keeps bundled and system image text fonts distinct for canvas export", () => {

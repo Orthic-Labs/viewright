@@ -12,10 +12,18 @@ export const MARK_BG = "rgba(196,106,61,.40)"; // copper @ 40% — non-active ma
 export const MARK_ACTIVE_BG = "rgba(240,160,96,.65)"; // brighter copper @ 65% — active match
 
 export const THUMB_W = 130; // CSS px width of a thumbnail canvas
+export const MAX_PDF_CANVAS_PIXELS = 16_000_000;
 
 export interface Size {
   w: number;
   h: number;
+}
+
+export function boundedCanvasDpr(viewport: { width: number; height: number }, desiredDpr: number): number {
+  const dpr = Number.isFinite(desiredDpr) && desiredDpr > 0 ? desiredDpr : 1;
+  const cssPixels = Math.max(1, viewport.width * viewport.height);
+  const maxDpr = Math.sqrt(MAX_PDF_CANVAS_PIXELS / cssPixels);
+  return Math.min(Math.max(0.1, dpr), maxDpr);
 }
 
 export interface Match {

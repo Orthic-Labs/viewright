@@ -51,7 +51,7 @@ export function Toolbar({ doc, title, view, onChangeView }: Props) {
                 <button
                   key={s.mode}
                   onClick={() => onChangeView(s.mode)}
-                  className={`rounded px-3 py-0.5 transition-colors ${
+                  className={`vr-press vr-focus rounded px-3 py-0.5 ${
                     view === s.mode ? "bg-copper/20 text-copper-hi" : "text-muted hover:text-paper"
                   }`}
                 >

@@ -216,7 +216,13 @@ export function HtmlViewer({
       e.preventDefault();
       if (isLocalRelative(href)) {
         const base = docPathRef.current;
-        if (base) void grantRelativeFile(base, href, rootPathRef.current).then((p) => { if (p) onOpenPathRef.current?.(p); });
+        if (base) {
+          void grantRelativeFile(base, href, rootPathRef.current)
+            .then((p) => {
+              if (p) onOpenPathRef.current?.(p);
+            })
+            .catch(() => {});
+        }
       } else {
         void openExternal(href);
       }

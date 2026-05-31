@@ -31,6 +31,15 @@ export function bridgeScript(sessionId: string): string {
   const clearType = ${JSON.stringify(INTERACTIVE_HTML_FIND_CLEAR)};
   const resultType = ${JSON.stringify(INTERACTIVE_HTML_FIND_RESULT)};
 
+  const open = window.open;
+  window.open = function(url) {
+    if (typeof url === "string" && url) {
+      parent.postMessage({ type: linkType, sessionId, href: url }, "*");
+      return null;
+    }
+    return open.apply(window, arguments);
+  };
+
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;

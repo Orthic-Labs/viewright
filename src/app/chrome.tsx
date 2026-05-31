@@ -8,16 +8,16 @@ import type { LoadedDocument } from "../documents/types";
 export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel: () => void }) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="w-[440px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="vr-pop w-[440px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
         <p className="mb-5 text-sm text-muted">
           You have documents with unsaved changes. Untitled text drafts will be restored next launch; file-backed and Word edits will be lost. Quit anyway?
         </p>
         <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+          <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
             Cancel
           </button>
-          <button onClick={onQuit} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          <button onClick={onQuit} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
             Quit anyway
           </button>
         </div>
@@ -29,19 +29,19 @@ export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel
 export function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: string; onSave: () => void; onDontSave: () => void; onCancel: () => void }) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="w-[420px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="vr-pop w-[420px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <p className="mb-1 font-serif text-lg font-semibold text-paper">Save changes?</p>
         <p className="mb-5 text-sm text-muted">
           “{title}” has unsaved changes. Save before closing?
         </p>
         <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+          <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
             Cancel
           </button>
-          <button onClick={onDontSave} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          <button onClick={onDontSave} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
             Don't save
           </button>
-          <button onClick={onSave} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+          <button onClick={onSave} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
             Save
           </button>
         </div>
@@ -77,7 +77,7 @@ export function HtmlCloseConfirm({
   const n = dirtyNames.length;
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="w-[480px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="vr-pop w-[480px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <p className="mb-1 font-serif text-lg font-semibold text-paper">{closing ? "Save changes before closing?" : "Unsaved pages"}</p>
         <p className="mb-3 text-sm text-muted">
           “{title}” has {n} unsaved {n === 1 ? "page" : "pages"}
@@ -92,16 +92,16 @@ export function HtmlCloseConfirm({
           ))}
         </ul>
         <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+          <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
             Cancel
           </button>
-          <button onClick={onDiscardAll} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          <button onClick={onDiscardAll} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
             Discard all
           </button>
-          <button onClick={onSaveCurrent} className="rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi" title={`Save ${activeName}`}>
+          <button onClick={onSaveCurrent} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi" title={`Save ${activeName}`}>
             Save current
           </button>
-          <button onClick={onSaveAll} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+          <button onClick={onSaveAll} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
             Save all
           </button>
         </div>
@@ -115,17 +115,17 @@ export function HtmlCloseConfirm({
 export function ConflictReload({ name, onReload, onKeep }: { name: string; onReload: () => void; onKeep: () => void }) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onKeep}>
-      <div className="w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="vr-pop w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <p className="mb-1 font-serif text-lg font-semibold text-paper">File changed on disk</p>
         <p className="mb-5 text-sm text-muted">
           “{name}” changed outside ViewRight while you have unsaved edits. Reload from disk to discard your
           edits, or keep your version and ignore the on-disk change.
         </p>
         <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onKeep} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+          <button onClick={onKeep} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
             Keep my changes
           </button>
-          <button onClick={onReload} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          <button onClick={onReload} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
             Reload from disk
           </button>
         </div>
@@ -143,7 +143,7 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
   };
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="vr-pop w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <p className="mb-1 font-serif text-lg font-semibold text-paper">Open URL</p>
         <p className="mb-4 text-sm text-muted">Live Preview v1 accepts loopback developer servers only.</p>
         <input
@@ -154,14 +154,14 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
             if (e.key === "Enter") submit();
             if (e.key === "Escape") onCancel();
           }}
-          className="w-full rounded border border-line bg-ink px-3 py-2 font-mono text-sm text-paper outline-none focus:border-copper"
+          className="vr-focus w-full rounded border border-line bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper"
           placeholder="localhost:5173"
         />
         <div className="mt-5 flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+          <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
             Cancel
           </button>
-          <button onClick={submit} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+          <button onClick={submit} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
             Open
           </button>
         </div>
@@ -178,7 +178,7 @@ export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) 
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
   const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
   return (
-    <div className="no-print flex shrink-0 items-center justify-end gap-3 border-t border-line px-4 py-1 font-mono text-[11px] text-muted-2">
+    <div className="no-print flex shrink-0 items-center justify-end gap-3 border-t border-line px-4 py-1 font-mono text-[11px] text-muted-2 tabular-nums">
       <span>{words.toLocaleString()} words</span>
       <span>{text.length.toLocaleString()} chars</span>
       <span>~{mins} min read</span>
@@ -188,21 +188,23 @@ export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) 
 
 export function EmptyState({ onNew, onOpenDialog, onOpenUrl }: { onNew: () => void; onOpenDialog: () => void; onOpenUrl: () => void }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 text-muted">
-      <p className="font-serif text-2xl">Open a document to read.</p>
-      <div className="flex gap-2">
-        <button onClick={onNew} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
+    <div className="flex h-full w-[342px] max-w-[calc(100vw-3rem)] min-w-0 flex-col items-center justify-center gap-4 px-4 text-center text-muted sm:w-full sm:max-w-full sm:px-6">
+      <div className="w-full min-w-0 max-w-md space-y-1">
+        <p className="text-balance font-serif text-2xl text-paper/90 sm:text-3xl">Open a document to read.</p>
+        <p className="font-mono text-xs text-muted">Local files stay local. Pick a document, start a draft, or open a loopback preview.</p>
+      </div>
+      <div className="grid w-full max-w-[220px] grid-cols-1 gap-2 sm:flex sm:max-w-sm sm:flex-wrap sm:justify-center">
+        <button onClick={onNew} className="vr-press vr-focus rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi sm:min-w-[104px]">
           New text
         </button>
-        <button onClick={onOpenDialog} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
+        <button onClick={onOpenDialog} className="vr-press vr-focus rounded bg-copper/20 px-4 py-2 font-mono text-sm text-copper-hi hover:bg-copper/30 sm:min-w-[104px]">
           Open file…
         </button>
-        <button onClick={onOpenUrl} className="rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi">
+        <button onClick={onOpenUrl} className="vr-press vr-focus rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi sm:min-w-[104px]">
           Open URL…
         </button>
       </div>
-      <p className="font-mono text-xs text-muted-2">or drag a .md · .txt · .pdf · .html · .docx onto the window</p>
-      <p className="font-mono text-[11px] text-muted-2">Local-first · nothing leaves your device</p>
+      <p className="w-full min-w-0 max-w-xs font-mono text-xs text-muted-2 sm:max-w-sm">or drag a .md · .txt · .pdf · .html · .docx onto the window</p>
     </div>
   );
 }

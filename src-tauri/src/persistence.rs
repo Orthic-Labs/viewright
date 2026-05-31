@@ -42,6 +42,8 @@ pub fn db_path() -> PathBuf {
 
 impl Db {
     fn init(conn: Connection) -> rusqlite::Result<Self> {
+        let _ = conn.pragma_update(None, "journal_mode", "WAL");
+        let _ = conn.pragma_update(None, "synchronous", "NORMAL");
         conn.execute_batch(MIGRATION)?;
         // 0002: per-format view metadata (JSON). SQLite ADD COLUMN has no IF NOT EXISTS, so ignore
         // the duplicate-column error on every launch after the first.
@@ -174,5 +176,32 @@ impl Db {
             )
             .unwrap_or_default();
         Ok(st)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_database_uses_wal_journal_mode() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("viewright-wal-test-{unique}.db"));
+        let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+
+        let mode: String =
+            db.0.lock()
+                .unwrap()
+                .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+                .unwrap();
+        assert_eq!(mode.to_lowercase(), "wal");
+
+        drop(db);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("db-wal"));
+        let _ = std::fs::remove_file(path.with_extension("db-shm"));
     }
 }

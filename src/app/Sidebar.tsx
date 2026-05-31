@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import type { LoadedDocument } from "../documents/types";
 import type { FileEntry } from "../state/library";
 import { FileTypeIcon } from "../documents/FileTypeIcon";
 import { AppearanceMenu } from "../settings/AppearanceMenu";
+import { revealInFileExplorer } from "../state/bridge";
 
 interface Props {
   openDocs: LoadedDocument[];
@@ -38,25 +39,48 @@ function PanelIcon() {
   );
 }
 
+function isCompactSidebar() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches;
+}
+
 export function Sidebar(props: Props) {
   const { openDocs, activePath, pinnedPaths, recents, titleFor } = props;
   const [recentsOpen, setRecentsOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [docMenu, setDocMenu] = useState<{ doc: LoadedDocument; x: number; y: number } | null>(null);
   // Manual open/close only — no hover auto-expand. Persisted across sessions (key kept for back-compat).
   const [open, setOpen] = useState(() => localStorage.getItem("rr.sidebar.pinned") !== "0");
+  const [compact, setCompact] = useState(isCompactSidebar);
 
   useEffect(() => {
     localStorage.setItem("rr.sidebar.pinned", open ? "1" : "0");
   }, [open]);
 
-  const sorted = [...openDocs].sort((a, b) => Number(pinnedPaths.has(b.path)) - Number(pinnedPaths.has(a.path)));
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 640px)");
+    const sync = () => setCompact(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
-  if (!open) {
+  const sorted = [...openDocs].sort((a, b) => Number(pinnedPaths.has(b.path)) - Number(pinnedPaths.has(a.path)));
+  const openLocalPaths = sorted.filter(isLocalFileDoc).map((d) => d.path);
+  const openDocumentMenu = (doc: LoadedDocument) => (event: MouseEvent) => {
+    event.preventDefault();
+    setPlusOpen(false);
+    setRecentsOpen(false);
+    setAppearanceOpen(false);
+    setDocMenu({ doc, x: event.clientX, y: event.clientY });
+  };
+
+  if (!open || compact) {
     return (
-      <aside className="no-print relative flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-3">
+      <aside className="no-print relative flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-3 transition-[width] duration-200 ease-out">
         {/* Action icons at the TOP — the same set that sits in a row once expanded, just stacked here. */}
-        <RailBtn title="Open sidebar" onClick={() => setOpen(true)}>
+        <RailBtn title={compact ? "Sidebar compact" : "Open sidebar"} onClick={() => setOpen(true)}>
           <PanelIcon />
         </RailBtn>
         <RailBtn title="New / Open" bordered onClick={() => setPlusOpen((o) => !o)}>
@@ -77,6 +101,7 @@ export function Sidebar(props: Props) {
               <button
                 key={d.path}
                 onClick={() => props.onActivate(d.path)}
+                onContextMenu={openDocumentMenu(d)}
                 title={titleFor(d)}
                 aria-label={titleFor(d)}
                 className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded ${
@@ -95,12 +120,24 @@ export function Sidebar(props: Props) {
             &#x2699;
           </RailBtn>
         </div>
+        {docMenu && (
+          <DocumentMenu
+            menu={docMenu}
+            openLocalPaths={openLocalPaths}
+            pinned={pinnedPaths.has(docMenu.doc.path)}
+            onClose={() => setDocMenu(null)}
+            onActivate={props.onActivate}
+            onCloseDoc={props.onClose}
+            onTogglePin={props.onTogglePin}
+            titleFor={titleFor}
+          />
+        )}
       </aside>
     );
   }
 
   return (
-    <aside className="no-print flex w-64 shrink-0 flex-col border-r border-line bg-panel">
+    <aside className="no-print flex w-64 shrink-0 flex-col border-r border-line bg-panel transition-[width] duration-200 ease-out">
       <div className="relative flex items-center justify-between px-4 py-3">
         <span className="font-mono text-sm tracking-wide text-paper">
           View<span className="text-accent2">.</span>Right
@@ -136,6 +173,7 @@ export function Sidebar(props: Props) {
               onActivate={props.onActivate}
               onClose={props.onClose}
               onTogglePin={props.onTogglePin}
+              onContextMenu={openDocumentMenu(d)}
             />
           ))
         )}
@@ -145,7 +183,7 @@ export function Sidebar(props: Props) {
       <div className="relative flex items-center justify-between border-t border-line px-3 py-2">
         <button
           onClick={props.onOpenSettings}
-          className="flex items-center gap-1.5 rounded px-2 py-1 font-mono text-xs text-muted hover:text-copper-hi"
+          className="vr-press vr-focus flex items-center gap-1.5 rounded px-2 py-1 font-mono text-xs text-muted hover:text-copper-hi"
         >
           <span className="text-sm">&#x2699;</span> Settings
         </button>
@@ -153,12 +191,24 @@ export function Sidebar(props: Props) {
           onClick={() => setAppearanceOpen((o) => !o)}
           title="Appearance"
           aria-label="Appearance"
-          className="flex h-7 w-7 items-center justify-center rounded text-sm text-muted hover:bg-ink/40 hover:text-copper-hi"
+          className="vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-sm text-muted hover:bg-ink/40 hover:text-copper-hi"
         >
           &#x25D0;
         </button>
         {appearanceOpen && <AppearanceMenu onClose={() => setAppearanceOpen(false)} onMore={props.onOpenSettings} />}
       </div>
+      {docMenu && (
+        <DocumentMenu
+          menu={docMenu}
+          openLocalPaths={openLocalPaths}
+          pinned={pinnedPaths.has(docMenu.doc.path)}
+          onClose={() => setDocMenu(null)}
+          onActivate={props.onActivate}
+          onCloseDoc={props.onClose}
+          onTogglePin={props.onTogglePin}
+          titleFor={titleFor}
+        />
+      )}
     </aside>
   );
 }
@@ -230,6 +280,7 @@ function Row({
   onActivate,
   onClose,
   onTogglePin,
+  onContextMenu,
 }: {
   doc: LoadedDocument;
   title: string;
@@ -238,9 +289,11 @@ function Row({
   onActivate: (p: string) => void;
   onClose: (p: string) => void;
   onTogglePin: (p: string) => void;
+  onContextMenu: (event: MouseEvent) => void;
 }) {
   return (
     <div
+      onContextMenu={onContextMenu}
       className={`group relative flex items-center gap-2 py-1.5 pl-4 pr-2 ${
         active ? "bg-ink/50 text-copper-hi" : "text-paper/80 hover:bg-ink/30"
       }`}
@@ -274,11 +327,133 @@ function Row({
   );
 }
 
+function isLocalFileDoc(doc: LoadedDocument): boolean {
+  return doc.format !== "web" && !doc.path.startsWith("untitled:");
+}
+
+function pathFolder(path: string): string {
+  const lastSlash = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
+  return lastSlash <= 0 ? "" : path.slice(0, lastSlash);
+}
+
+function pathBase(path: string): string {
+  const lastSlash = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
+  return lastSlash < 0 ? path : path.slice(lastSlash + 1);
+}
+
+function pathSeparator(path: string): "\\" | "/" {
+  return path.includes("\\") ? "\\" : "/";
+}
+
+function splitPath(path: string): string[] {
+  return path.split(/[\\/]+/).filter(Boolean);
+}
+
+function commonFolder(paths: string[]): string {
+  if (paths.length < 2) return pathFolder(paths[0] ?? "");
+  const sep = pathSeparator(paths[0]);
+  const dirs = paths.map((path) => splitPath(pathFolder(path)));
+  const first = dirs[0] ?? [];
+  const common: string[] = [];
+  for (let i = 0; i < first.length; i++) {
+    const part = first[i];
+    if (dirs.every((dir) => dir[i]?.toLowerCase() === part.toLowerCase())) common.push(part);
+    else break;
+  }
+  return common.join(sep);
+}
+
+function relativePath(path: string, openLocalPaths: string[]): string {
+  const base = commonFolder(openLocalPaths);
+  if (!base) return pathBase(path);
+  const next = path.slice(base.length).replace(/^[\\/]+/, "");
+  return next || pathBase(path);
+}
+
+function breadcrumbPath(path: string): string {
+  return splitPath(path).join(" > ");
+}
+
+async function copyText(text: string) {
+  await navigator.clipboard?.writeText(text);
+}
+
+function DocumentMenu({
+  menu,
+  openLocalPaths,
+  pinned,
+  onClose,
+  onActivate,
+  onCloseDoc,
+  onTogglePin,
+  titleFor,
+}: {
+  menu: { doc: LoadedDocument; x: number; y: number };
+  openLocalPaths: string[];
+  pinned: boolean;
+  onClose: () => void;
+  onActivate: (path: string) => void;
+  onCloseDoc: (path: string) => void;
+  onTogglePin: (path: string) => void;
+  titleFor: (doc: LoadedDocument) => string;
+}) {
+  const { doc, x, y } = menu;
+  const local = isLocalFileDoc(doc);
+  const pathText = doc.web?.url ?? doc.path;
+  const run = (fn: () => void | Promise<void>) => () => {
+    void Promise.resolve(fn()).finally(onClose);
+  };
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())} />
+      <div
+        role="menu"
+        aria-label={`${titleFor(doc)} tab options`}
+        className="vr-pop fixed z-[55] min-w-56 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl"
+        style={{ left: Math.max(8, Math.min(x, window.innerWidth - 244)), top: Math.max(8, Math.min(y, window.innerHeight - 320)) }}
+      >
+        <MenuItem onClick={run(() => onActivate(doc.path))}>Open</MenuItem>
+        <MenuItem onClick={run(() => onCloseDoc(doc.path))}>Close</MenuItem>
+        {local && <MenuItem onClick={run(() => onTogglePin(doc.path))}>{pinned ? "Unpin" : "Pin"}</MenuItem>}
+        <MenuSeparator />
+        <MenuItem onClick={run(() => copyText(pathText))}>{doc.format === "web" ? "Copy URL" : "Copy Path"}</MenuItem>
+        {local && <MenuItem onClick={run(() => copyText(relativePath(doc.path, openLocalPaths)))}>Copy Relative Path</MenuItem>}
+        {local && <MenuItem onClick={run(() => copyText(pathBase(doc.path)))}>Copy File Name</MenuItem>}
+        {local && <MenuItem onClick={run(() => copyText(pathFolder(doc.path)))}>Copy Folder Path</MenuItem>}
+        {local && <MenuItem onClick={run(() => copyText(breadcrumbPath(doc.path)))}>Copy Breadcrumbs Path</MenuItem>}
+        {local && (
+          <>
+            <MenuSeparator />
+            <MenuItem onClick={run(() => revealInFileExplorer(doc.path))}>Reveal in File Explorer</MenuItem>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function MenuSeparator() {
+  return <div className="my-1 h-px bg-line" />;
+}
+
+function MenuItem({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      role="menuitem"
+      onClick={onClick}
+      className="vr-press vr-focus flex w-full items-center px-3 py-1.5 text-left font-sans text-sm text-paper/85 hover:bg-ink/40 hover:text-copper-hi"
+    >
+      {children}
+    </button>
+  );
+}
+
 function Popover({ onClose, className, children }: { onClose: () => void; className: string; children: React.ReactNode }) {
   return (
     <>
       <div className="fixed inset-0 z-30" onClick={onClose} />
-      <div className={`absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}>{children}</div>
+      <div className={`vr-pop absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}>{children}</div>
     </>
   );
 }
@@ -288,7 +463,7 @@ function PopItem({ onClick, title, children }: { onClick: () => void; title?: st
     <button
       onClick={onClick}
       title={title}
-      className="flex w-full items-center px-3 py-1.5 text-left font-sans text-sm text-paper/85 hover:bg-ink/40 hover:text-copper-hi"
+      className="vr-press vr-focus flex w-full items-center px-3 py-1.5 text-left font-sans text-sm text-paper/85 hover:bg-ink/40 hover:text-copper-hi"
     >
       {children}
     </button>
@@ -301,7 +476,7 @@ function HeaderBtn({ title, bordered, onClick, children }: { title: string; bord
       onClick={onClick}
       title={title}
       aria-label={title}
-      className={`flex h-6 min-w-6 items-center justify-center rounded px-1 font-mono text-xs text-muted hover:text-copper-hi ${
+      className={`vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 font-mono text-xs text-muted hover:text-copper-hi ${
         bordered ? "border border-line hover:border-copper" : "hover:bg-ink/40"
       }`}
     >
@@ -316,7 +491,7 @@ function RailBtn({ title, bordered, onClick, children }: { title: string; border
       onClick={onClick}
       title={title}
       aria-label={title}
-      className={`flex h-7 w-7 items-center justify-center rounded font-mono text-sm text-muted hover:text-copper-hi ${
+      className={`vr-press vr-focus flex h-8 w-8 items-center justify-center rounded font-mono text-sm text-muted hover:text-copper-hi ${
         bordered ? "border border-line hover:border-copper" : "hover:bg-ink/40"
       }`}
     >

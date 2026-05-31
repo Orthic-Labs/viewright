@@ -22,8 +22,8 @@ function renderEditor(text: string) {
   return { getProvider: () => provider };
 }
 
-describe("useTextSearch — find must not steal focus from the FindBar", () => {
-  it("selects the match WITHOUT focusing the textarea (so find-as-you-type keeps working)", () => {
+describe("source editor search — find must not steal focus from the FindBar", () => {
+  it("selects the match WITHOUT focusing the editor (so find-as-you-type keeps working)", () => {
     const { getProvider } = renderEditor("alpha beta alpha gamma");
 
     // Stand-in for the FindBar's query input, which must keep focus while the user types.
@@ -43,7 +43,7 @@ describe("useTextSearch — find must not steal focus from the FindBar", () => {
     // Both matches found, the active one selected — but focus stayed on the find input.
     expect(result).toEqual({ count: 2, activeIndex: 0 });
     expect(document.activeElement).toBe(findInput);
-    expect((document.activeElement as HTMLElement)?.tagName).not.toBe("TEXTAREA");
+    expect(document.activeElement?.getAttribute("aria-label")).not.toBe("Source editor");
 
     // next() must also not steal focus.
     act(() => {
@@ -55,20 +55,32 @@ describe("useTextSearch — find must not steal focus from the FindBar", () => {
     findInput.remove();
   });
 
-  it("paints a highlight overlay so matches are visible without the textarea being focused", () => {
+  it("paints CodeMirror decorations so matches are visible without the editor being focused", () => {
     const { getProvider } = renderEditor("alpha beta alpha gamma");
     const provider = getProvider();
     act(() => {
       provider!.find("alpha", { matchCase: false, wholeWord: false });
     });
 
-    const marks = document.querySelectorAll("mark");
+    const marks = document.querySelectorAll(".cm-vr-searchMatch");
     expect(marks.length).toBe(2);
     expect(marks[0].textContent).toBe("alpha");
-    // Active match (index 0 after a fresh find) is solid copper; the rest are a dimmer copper (opacity).
-    // Both use a real copper background — never the <mark> UA-default yellow.
-    expect(marks[0].style.backgroundColor).toBe("var(--copper)");
-    expect(marks[0].style.opacity).toBe("1");
-    expect(marks[1].style.opacity).toBe("0.5");
+    expect(marks[0]).toHaveClass("cm-vr-searchMatchActive");
+    expect(marks[1]).not.toHaveClass("cm-vr-searchMatchActive");
+  });
+
+  it("clears source search marks when the find query is emptied", () => {
+    const { getProvider } = renderEditor("alpha beta alpha gamma");
+    const provider = getProvider();
+
+    act(() => {
+      provider!.find("alpha", { matchCase: false, wholeWord: false });
+    });
+    expect(document.querySelectorAll(".cm-vr-searchMatch").length).toBe(2);
+
+    act(() => {
+      provider!.find("", { matchCase: false, wholeWord: false });
+    });
+    expect(document.querySelectorAll(".cm-vr-searchMatch").length).toBe(0);
   });
 });

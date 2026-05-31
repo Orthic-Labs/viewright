@@ -154,6 +154,17 @@ function AppearanceSection() {
         />
       </Section>
 
+      <Section title="Spell check">
+        <Segmented
+          options={[
+            { id: "on", label: "on" },
+            { id: "off", label: "off" },
+          ]}
+          value={settings.spellcheck ? "on" : "off"}
+          onChange={(v) => update({ spellcheck: v === "on" })}
+        />
+      </Section>
+
       <Section title="Word wrap">
         <Segmented
           options={[
@@ -195,7 +206,7 @@ function PrivacySection() {
       <Section title="Stored data">
         <button
           onClick={() => {
-            void navigator.clipboard?.writeText(telemetryText()).then(() => setCopied(true));
+            void navigator.clipboard?.writeText(telemetryText()).then(() => setCopied(true)).catch(() => {});
           }}
           className="mr-2 rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
         >

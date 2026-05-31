@@ -51,7 +51,7 @@ import { logEvent, logPerf } from "../state/telemetry";
  * App — just relocated behind one cohesive surface so App.tsx is a thin shell.
  */
 export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
-  const { openDocs, setOpenDocs, activePath, setActivePath, edits, editsRef, writeEdits, docxDirty, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
+  const { openDocs, setOpenDocs, activePath, setActivePath, edits, editsRef, writeEdits, docxDirty, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
   const { setViews, viewsRef, viewMetaRef } = deps.viewState;
   const { refreshLibrary, syncPinned } = deps.library;
 
@@ -72,13 +72,18 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   // `activate` is defined before `reload`; route through a ref so the activation check can call the
   // latest reload (with its current openDocs/dirty closure) without a hook-ordering cycle.
   const reloadRef = useRef<((path: string) => void) | null>(null);
+  const activateSeq = useRef(0);
 
   // Capture a file's current fingerprint after our own write so a later activation doesn't mistake
-  // our save for an external change. Fire-and-forget; a miss just means the next activation reloads.
+  // our save for an external change. A miss just means the next activation reloads.
   const refreshFingerprint = useCallback((path: string) => {
-    void fileFingerprint(path).then((fp) => {
-      if (fp) fingerprints.current.set(path, fp);
-    });
+    void fileFingerprint(path)
+      .then((fp) => {
+        if (fp) fingerprints.current.set(path, fp);
+      })
+      .catch((e) => {
+        logEvent("fingerprint:error", String(e));
+      });
   }, []);
 
   const markSelfSaved = useCallback((path: string) => {
@@ -86,25 +91,35 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     setTimeout(() => selfSaved.current.delete(path), 1500);
   }, []);
 
-  const { docxSaver, imageSaver, imageDirty, onDocxSave, onDocxChange, onImageChange, clearImageDirty, writeImagePayload } = useFormatDirtyState({
+  const { docxSaver, imageSaver, imageDirty, imageDirtyRef, onDocxSave, onDocxChange, onImageChange, clearImageDirty, writeImagePayload } = useFormatDirtyState({
     setError,
     setDocxDirty,
     markSelfSaved,
     refreshFingerprint,
   });
+  const onSaveAsRef = useRef<((doc: LoadedDocument) => Promise<string | null>) | null>(null);
 
   const activate = useCallback(
     async (path: string) => {
+      const seq = ++activateSeq.current;
       setActivePath(path);
       if (isUntitled(path) || isWebTabKey(path)) return;
-      await watchFile(path);
+      try {
+        await watchFile(path);
+      } catch (e) {
+        logEvent("watch:error", String(e));
+      }
       // The watcher only watches the active file, so a background tab's file can change on disk
       // unnoticed. On activation, compare the live fingerprint to the one captured when we last
       // read/saved this file; if it moved, run the normal reload flow (which prompts a conflict if
       // the tab has unsaved edits, else reloads from disk). A missing prev/cur fingerprint (new
       // tab, or a file that can't be stat'd) is treated as "can't tell" — never as changed.
       const prev = fingerprints.current.get(path);
-      const cur = await fileFingerprint(path);
+      const cur = await fileFingerprint(path).catch((e) => {
+        logEvent("fingerprint:error", String(e));
+        return null;
+      });
+      if (seq !== activateSeq.current) return;
       if (prev && cur && (cur.mtimeMs !== prev.mtimeMs || cur.size !== prev.size)) {
         reloadRef.current?.(path);
       }
@@ -250,8 +265,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const isDirty = useCallback(
     (doc: LoadedDocument) => {
       if (isWebDocument(doc)) return false;
-      if (doc.format === "docx") return docxDirty.has(doc.path);
-      if (doc.format === "image") return imageDirty.has(doc.path);
+      if (doc.format === "docx") return docxDirtyRef.current.has(doc.path);
+      if (doc.format === "image") return imageDirtyRef.current.has(doc.path);
       // Read the synchronous mirrors so a save/close in the same tick as a keystroke sees the latest
       // text. Reactivity is preserved because every edit also calls a setter, which re-renders.
       const entryDirty = (editsRef.current[doc.path] ?? doc.content) !== doc.content;
@@ -264,7 +279,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       }
       return entryDirty;
     },
-    [docxDirty, editsRef, imageDirty, htmlPagesRef],
+    [docxDirtyRef, editsRef, imageDirtyRef, htmlPagesRef],
   );
 
   // Closing a tab with unsaved changes prompts Save / Don't Save / Cancel (Notepad/Word-style).
@@ -348,7 +363,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         }
       }
       const text = editsRef.current[doc.path] ?? doc.content;
-      if (isUntitled(doc.path)) return onSaveAs(doc);
+      if (isUntitled(doc.path)) return onSaveAsRef.current?.(doc) ?? null;
       try {
         const written = await writeDocument(doc.path, text, doc.encoding);
         selfSaved.current.add(doc.path);
@@ -365,7 +380,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return null;
       }
     },
-    [writeEdits, editsRef, setOpenDocs, writeImagePayload, onImageSaveAs], // eslint-disable-line react-hooks/exhaustive-deps
+    [writeEdits, editsRef, setOpenDocs, writeImagePayload, onImageSaveAs, imageSaver, refreshFingerprint],
   );
 
   // DOCX Save As: grab the live bytes from the editor, write them to a chosen path, then REPLACE the
@@ -437,6 +452,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     },
     [refreshLibrary, markSelfSaved, writeEdits, onDocxSaveAs, onImageSaveAs, editsRef, setOpenDocs, setViews, setActivePath, refreshFingerprint],
   );
+  onSaveAsRef.current = onSaveAs;
 
   // ── HTML site sessions ──────────────────────────────────────────────────────────────────────
   // The navigated SUB-page buffers, their save/discard/dirty model, the page-aware close chooser, the
@@ -569,8 +585,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   }, []);
 
   const titleFor = useCallback(
-    (doc: LoadedDocument) => (isWebDocument(doc) ? doc.displayName : isUntitled(doc.path) ? untitledTitle(edits[doc.path] ?? "") : displayTitle(doc.path)),
-    [edits],
+    (doc: LoadedDocument) => (isWebDocument(doc) ? doc.displayName : isUntitled(doc.path) ? untitledTitle(editsRef.current[doc.path] ?? "") : displayTitle(doc.path)),
+    [editsRef, edits],
   );
 
   return {

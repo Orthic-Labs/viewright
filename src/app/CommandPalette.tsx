@@ -82,7 +82,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
             }
           }}
           placeholder="Go to a file or run a command…"
-          className="w-full border-b border-line bg-ink px-4 py-3 font-sans text-sm text-paper outline-none"
+          className="vr-focus w-full border-b border-line bg-ink px-4 py-3 font-sans text-sm text-paper placeholder:text-muted-2"
         />
         <div className="max-h-[50vh] overflow-auto py-1">
           {filtered.length === 0 ? (
@@ -93,7 +93,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
                 key={it.id}
                 onClick={() => run(it)}
                 onMouseMove={() => setSel(i)}
-                className={`flex w-full items-center justify-between px-4 py-1.5 text-left font-sans text-sm ${
+                className={`vr-focus flex w-full items-center justify-between px-4 py-1.5 text-left font-sans text-sm ${
                   i === sel ? "bg-ink/60 text-copper-hi" : "text-paper/85 hover:bg-ink/30"
                 }`}
               >

@@ -1,9 +1,27 @@
-import { useRef, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { Compartment, EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
+import { bracketMatching, foldGutter, foldKeymap, HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
+import { html } from "@codemirror/lang-html";
+import { markdown } from "@codemirror/lang-markdown";
+import { highlightSelectionMatches } from "@codemirror/search";
+import {
+  Decoration,
+  EditorView,
+  dropCursor,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  keymap,
+  lineNumbers,
+  rectangularSelection,
+  type DecorationSet,
+} from "@codemirror/view";
+import { tags as t } from "@lezer/highlight";
 import type { SearchProvider } from "../types";
 import { useSettings } from "../../settings/settings";
 import { LinkDialog } from "./LinkDialog";
 import { MarkdownSourceToolbar } from "./MarkdownSourceToolbar";
-import { useTextSearch } from "./useTextSearch";
+import { findLiteralMatches, type TextMatch } from "../searchUtils";
 
 interface Props {
   text: string;
@@ -15,9 +33,20 @@ interface Props {
   markdownToolbar?: boolean;
   /** Read-only source view (no edit/replace) — used by HTML Code mode for a navigated, non-entry page. */
   readOnly?: boolean;
+  /** Source language profile. Markdown gets toolbar-aware shortcuts; HTML gets HTML parsing; plain is for TXT. */
+  language?: "markdown" | "html" | "plain";
   registerSearchProvider: (provider: SearchProvider | null) => void;
   /** Shared FindBar element (or null), floated top-right inside the editor area. */
   findBar?: ReactNode;
+  initialViewState?: SourceEditorViewState | null;
+  onViewStateChange?: (state: SourceEditorViewState) => void;
+}
+
+export interface SourceEditorViewState {
+  anchor: number;
+  head: number;
+  scrollTop: number;
+  scrollLeft: number;
 }
 
 /** Pure core of the inline-wrap toolbar/shortcut action: wraps the selection [s,e) in
@@ -41,191 +70,550 @@ export function buildMarkdownLink(prefix: "[" | "![", text: string, url: string)
   return `${prefix}${text || (prefix === "![" ? "image" : "link")}](${url})`;
 }
 
-/** Split text into plain runs + <mark>ed match runs for the find highlight overlay. The marks carry a
- *  background only (text transparent) and sit BEHIND the textarea, so the real (visible) textarea text
- *  gets a highlight behind it without the textarea needing focus — an unfocused textarea can't render
- *  its own selection, which is why find-in-source looked like it did nothing. */
-function highlightSegments(text: string, matches: { start: number; end: number }[], activeIndex: number): ReactNode {
-  if (!matches.length) return text;
-  const nodes: ReactNode[] = [];
-  let pos = 0;
-  matches.forEach((m, i) => {
-    if (m.start > pos) nodes.push(text.slice(pos, m.start));
-    nodes.push(
-      // Inline styles, NOT Tailwind opacity classes: `bg-copper/40` didn't resolve here, so the <mark>
-      // fell back to its UA-default yellow — illegible under the light source text. Solid copper for the
-      // active match, a dimmer copper (via opacity) for the rest; both stay legible on the dark editor.
-      <mark key={i} style={{ color: "transparent", backgroundColor: "var(--copper)", opacity: i === activeIndex ? 1 : 0.5 }}>
-        {text.slice(m.start, m.end)}
-      </mark>,
+const setSearchHighlights = StateEffect.define<{ matches: TextMatch[]; activeIndex: number }>();
+const sourceTone = {
+  text: "var(--paper)",
+  tag: "color-mix(in srgb, var(--copper) 82%, var(--paper) 18%)",
+  attribute: "color-mix(in srgb, var(--accent-2) 70%, var(--paper) 30%)",
+  value: "color-mix(in srgb, var(--accent-2) 90%, var(--paper) 10%)",
+  punctuation: "color-mix(in srgb, var(--muted) 72%, var(--paper) 28%)",
+  comment: "color-mix(in srgb, var(--muted-2) 72%, var(--paper) 28%)",
+  literal: "color-mix(in srgb, var(--copper-hi) 84%, var(--paper) 16%)",
+};
+const sourceHighlightStyle = HighlightStyle.define([
+  { tag: [t.content], color: sourceTone.text },
+  { tag: [t.tagName, t.heading, t.keyword, t.operatorKeyword], color: sourceTone.tag },
+  { tag: [t.attributeName, t.propertyName, t.variableName], color: sourceTone.attribute },
+  { tag: [t.string, t.attributeValue, t.url], color: sourceTone.value },
+  { tag: [t.number, t.atom], color: sourceTone.literal },
+  { tag: [t.comment, t.docComment], color: sourceTone.comment, fontStyle: "italic" },
+  { tag: [t.angleBracket, t.operator, t.punctuation, t.separator], color: sourceTone.punctuation },
+  { tag: t.link, color: sourceTone.tag, textDecoration: "underline" },
+  { tag: t.strong, fontWeight: "700" },
+  { tag: t.emphasis, fontStyle: "italic" },
+]);
+const searchHighlightField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, tr) {
+    value = value.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (effect.is(setSearchHighlights)) value = buildSearchDecorations(effect.value.matches, effect.value.activeIndex);
+    }
+    return value;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+function buildSearchDecorations(matches: TextMatch[], activeIndex: number): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  matches.forEach((match, index) => {
+    if (match.end <= match.start) return;
+    builder.add(
+      match.start,
+      match.end,
+      Decoration.mark({
+        class: index === activeIndex ? "cm-vr-searchMatch cm-vr-searchMatchActive" : "cm-vr-searchMatch",
+      }),
     );
-    pos = m.end;
   });
-  if (pos < text.length) nodes.push(text.slice(pos));
-  return nodes;
+  return builder.finish();
 }
 
-export function TextEditor({ text, onChange, onSave, mono = false, markdownToolbar = false, readOnly = false, registerSearchProvider, findBar }: Props) {
+function languageExtension(language: "markdown" | "html" | "plain"): Extension[] {
+  if (language === "markdown") return [markdown()];
+  if (language === "html") return [html()];
+  return [];
+}
+
+function gutterExtension(language: "markdown" | "html" | "plain"): Extension[] {
+  if (language === "plain") return [];
+  return [lineNumbers(), foldGutter(), highlightActiveLineGutter()];
+}
+
+function viewRightTheme(mono: boolean): Extension {
+  return EditorView.theme({
+    "&": {
+      height: "100%",
+      backgroundColor: "transparent",
+      color: "var(--paper)",
+      fontSize: mono ? "13px" : "16px",
+    },
+    ".cm-scroller": {
+      fontFamily: mono ? "var(--font-mono)" : "var(--doc-font)",
+      lineHeight: mono ? "1.65" : "1.7",
+      overflow: "auto",
+    },
+    ".cm-content": {
+      minHeight: "100%",
+      padding: "2rem 3rem",
+      caretColor: "var(--copper)",
+    },
+    ".cm-line": {
+      padding: "0",
+    },
+    ".cm-gutters": {
+      backgroundColor: "color-mix(in srgb, var(--ink) 94%, var(--paper) 6%)",
+      color: "var(--muted)",
+      borderRight: "1px solid color-mix(in srgb, var(--line) 70%, transparent)",
+    },
+    ".cm-gutter": {
+      minWidth: "2.65rem",
+    },
+    ".cm-lineNumbers .cm-gutterElement": {
+      minWidth: "2.45rem",
+      padding: "0 0.8rem 0 0.25rem",
+    },
+    ".cm-foldGutter": {
+      minWidth: "1rem",
+    },
+    ".cm-foldGutter .cm-gutterElement": {
+      color: "var(--muted-2)",
+      padding: "0 0.35rem 0 0",
+    },
+    ".cm-activeLine": {
+      backgroundColor: "color-mix(in srgb, var(--copper) 9%, transparent)",
+    },
+    ".cm-activeLineGutter": {
+      backgroundColor: "color-mix(in srgb, var(--copper) 10%, transparent)",
+      color: "var(--copper)",
+    },
+    ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
+      backgroundColor: "color-mix(in srgb, var(--copper) 32%, transparent)",
+    },
+    ".cm-cursor": {
+      borderLeftColor: "var(--copper)",
+    },
+    ".cm-vr-searchMatch": {
+      backgroundColor: "color-mix(in srgb, var(--copper) 30%, transparent)",
+      borderRadius: "2px",
+    },
+    ".cm-vr-searchMatchActive": {
+      backgroundColor: "color-mix(in srgb, var(--copper-hi) 46%, transparent)",
+    },
+    ".cm-panels, .cm-tooltip": {
+      backgroundColor: "var(--panel)",
+      color: "var(--paper)",
+      borderColor: "var(--line)",
+    },
+  });
+}
+
+function readOnlyExtension(readOnly: boolean): Extension {
+  return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
+}
+
+function contentAttributesExtension(spellcheck: boolean, readOnly: boolean): Extension {
+  return EditorView.contentAttributes.of({
+    spellcheck: String(spellcheck && !readOnly),
+    "aria-label": "Source editor",
+  });
+}
+
+function wordWrapExtension(wordWrap: boolean): Extension {
+  return wordWrap ? EditorView.lineWrapping : [];
+}
+
+function sourceKeymap(
+  markdownToolbar: boolean,
+  onSave: () => void,
+  allowNextTabFocusRef: MutableRefObject<boolean>,
+  wrapInline: (before: string, after: string) => void,
+  openLink: (prefix: "[" | "![") => void,
+): Extension {
+  return keymap.of([
+    {
+      key: "Mod-s",
+      run: () => {
+        onSave();
+        return true;
+      },
+    },
+    {
+      key: "Escape",
+      run: () => {
+        allowNextTabFocusRef.current = true;
+        return false;
+      },
+    },
+    {
+      key: "Tab",
+      run: (view) => {
+        if (allowNextTabFocusRef.current) {
+          allowNextTabFocusRef.current = false;
+          return false;
+        }
+        return indentMore(view);
+      },
+    },
+    { key: "Shift-Tab", run: indentLess },
+    ...(markdownToolbar
+      ? [
+          { key: "Mod-b", run: () => (wrapInline("**", "**"), true) },
+          { key: "Mod-i", run: () => (wrapInline("*", "*"), true) },
+          { key: "Mod-k", run: () => (openLink("["), true) },
+        ]
+      : []),
+    ...defaultKeymap,
+    ...historyKeymap,
+    ...foldKeymap,
+  ]);
+}
+
+export function TextEditor({
+  text,
+  onChange,
+  onSave,
+  mono = false,
+  markdownToolbar = false,
+  readOnly = false,
+  language = markdownToolbar ? "markdown" : "plain",
+  registerSearchProvider,
+  findBar,
+  initialViewState = null,
+  onViewStateChange,
+}: Props) {
   const { settings } = useSettings();
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const backdropRef = useRef<HTMLDivElement>(null);
-  const wrap = settings.wordWrap;
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const allowNextTabFocusRef = useRef(false);
+  const suppressChangeRef = useRef(false);
+  const textRef = useRef(text);
+  const onChangeRef = useRef(onChange);
+  const onSaveRef = useRef(onSave);
+  const onViewStateChangeRef = useRef(onViewStateChange);
+  const readOnlyRef = useRef(readOnly);
+  const registerSearchProviderRef = useRef(registerSearchProvider);
+  const registeredProviderRef = useRef<SearchProvider | null>(null);
+  const languageCompartment = useMemo(() => new Compartment(), []);
+  const readOnlyCompartment = useMemo(() => new Compartment(), []);
+  const contentAttributesCompartment = useMemo(() => new Compartment(), []);
+  const wordWrapCompartment = useMemo(() => new Compartment(), []);
+  const gutterCompartment = useMemo(() => new Compartment(), []);
+  const themeCompartment = useMemo(() => new Compartment(), []);
+  const keymapCompartment = useMemo(() => new Compartment(), []);
+  const searchRef = useRef<{ query: string; options: { matchCase: boolean; wholeWord: boolean }; matches: TextMatch[]; activeIndex: number }>({
+    query: "",
+    options: { matchCase: false, wholeWord: false },
+    matches: [],
+    activeIndex: -1,
+  });
   // Link/image insertion via the shared Notepad-style dialog (Display text + Address).
   const [linkState, setLinkState] = useState<{ start: number; end: number; text: string; prefix: "[" | "![" } | null>(null);
 
-  // The textarea is UNCONTROLLED (defaultValue, not value) so the browser keeps a working native
-  // undo/redo stack — a controlled `value={text}` resets it on every keystroke, which is why Ctrl+Z
-  // did nothing. Sync the DOM only on EXTERNAL text changes (file open/reload/save-as/search-replace);
-  // a no-op when text already matches what the user typed, so typing undo history is preserved.
   useEffect(() => {
-    const ta = ref.current;
-    if (ta && ta.value !== text) ta.value = text;
-  }, [text]);
-  const { matches, activeIndex, query } = useTextSearch({ text, textAreaRef: ref, readOnly, onChange, registerSearchProvider });
-
-  // The highlight overlay has no scrollbar of its own — keep it locked to the textarea's scroll, both
-  // when the user scrolls and when find scrolls the active match into view (which changes scrollTop).
-  const syncScroll = () => {
-    const ta = ref.current;
-    const bd = backdropRef.current;
-    if (ta && bd) {
-      bd.scrollTop = ta.scrollTop;
-      bd.scrollLeft = ta.scrollLeft;
-    }
-  };
+    onChangeRef.current = onChange;
+  }, [onChange]);
   useEffect(() => {
-    const ta = ref.current;
-    const bd = backdropRef.current;
-    if (ta && bd) {
-      bd.scrollTop = ta.scrollTop;
-      bd.scrollLeft = ta.scrollLeft;
+    onSaveRef.current = onSave;
+  }, [onSave]);
+  useEffect(() => {
+    onViewStateChangeRef.current = onViewStateChange;
+  }, [onViewStateChange]);
+  useEffect(() => {
+    const previousRegister = registerSearchProviderRef.current;
+    if (previousRegister === registerSearchProvider) return;
+    registerSearchProviderRef.current = registerSearchProvider;
+    const provider = registeredProviderRef.current;
+    if (!provider) return;
+    previousRegister(null);
+    registerSearchProvider(provider);
+  }, [registerSearchProvider]);
+
+  const edit = useCallback((fn: (value: string, start: number, end: number) => { value: string; start: number; end: number }) => {
+    const view = viewRef.current;
+    if (!view || readOnlyRef.current) return;
+    const sel = view.state.selection.main;
+    const result = fn(view.state.doc.toString(), sel.from, sel.to);
+    view.focus();
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: result.value },
+      selection: { anchor: result.start, head: result.end },
+      userEvent: "input",
+    });
+  }, []);
+
+  const wrapInline = useCallback((before: string, after: string) => edit((value, start, end) => applyInlineWrap(value, start, end, before, after)), [edit]);
+
+  const openLink = useCallback((prefix: "[" | "![") => {
+    const view = viewRef.current;
+    if (!view || readOnlyRef.current) return;
+    const sel = view.state.selection.main;
+    setLinkState({ start: sel.from, end: sel.to, text: view.state.sliceDoc(sel.from, sel.to), prefix });
+  }, []);
+
+  const saveFromEditor = useCallback(() => {
+    onSaveRef.current();
+  }, []);
+
+  const dispatchSearchHighlights = useCallback((matches: TextMatch[], activeIndex: number) => {
+    const view = viewRef.current;
+    if (!view) return;
+    const active = activeIndex >= 0 ? matches[activeIndex] : null;
+    const selection = active
+      ? { anchor: active.start, head: active.end }
+      : view.state.selection.main.empty
+        ? undefined
+        : { anchor: view.state.selection.main.head };
+    view.dispatch({
+      effects: active
+        ? [setSearchHighlights.of({ matches, activeIndex }), EditorView.scrollIntoView(active.start, { y: "center" })]
+        : setSearchHighlights.of({ matches, activeIndex }),
+      selection,
+    });
+  }, []);
+
+  const runFind = useCallback(
+    (query: string, options: { matchCase: boolean; wholeWord: boolean }) => {
+      const view = viewRef.current;
+      if (!view || !query) {
+        searchRef.current = { query, options, matches: [], activeIndex: -1 };
+        dispatchSearchHighlights([], -1);
+        return { count: 0, activeIndex: -1 };
+      }
+      const source = view.state.doc.toString();
+      const matches = findLiteralMatches(source, query, options);
+      const activeIndex = matches.length ? 0 : -1;
+      searchRef.current = { query, options, matches, activeIndex };
+      dispatchSearchHighlights(matches, activeIndex);
+      return { count: matches.length, activeIndex };
+    },
+    [dispatchSearchHighlights],
+  );
+
+  const stepSearch = useCallback(
+    (delta: number) => {
+      const cur = searchRef.current;
+      const count = cur.matches.length;
+      if (!count) return { count: 0, activeIndex: -1 };
+      const activeIndex = (cur.activeIndex + delta + count) % count;
+      searchRef.current = { ...cur, activeIndex };
+      dispatchSearchHighlights(cur.matches, activeIndex);
+      return { count, activeIndex };
+    },
+    [dispatchSearchHighlights],
+  );
+
+  const replaceAndFind = useCallback(
+    (replacement: string, all: boolean) => {
+      const view = viewRef.current;
+      const cur = searchRef.current;
+      if (!view || readOnlyRef.current) return { count: cur.matches.length, activeIndex: cur.activeIndex };
+      const matches = all ? findLiteralMatches(view.state.doc.toString(), cur.query, cur.options) : cur.matches[cur.activeIndex] ? [cur.matches[cur.activeIndex]] : [];
+      if (matches.length) {
+        view.dispatch({
+          changes: matches.map((match) => ({ from: match.start, to: match.end, insert: replacement })),
+          userEvent: "input.replace",
+        });
+      }
+      return runFind(cur.query, cur.options);
+    },
+    [runFind],
+  );
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const extensions: Extension[] = [
+      history(),
+      dropCursor(),
+      rectangularSelection(),
+      highlightActiveLine(),
+      indentOnInput(),
+      bracketMatching(),
+      syntaxHighlighting(sourceHighlightStyle, { fallback: true }),
+      highlightSelectionMatches(),
+      searchHighlightField,
+      gutterCompartment.of(gutterExtension(language)),
+      themeCompartment.of(viewRightTheme(mono)),
+      readOnlyCompartment.of(readOnlyExtension(readOnly)),
+      contentAttributesCompartment.of(contentAttributesExtension(settings.spellcheck, readOnly)),
+      wordWrapCompartment.of(wordWrapExtension(settings.wordWrap)),
+      EditorView.updateListener.of((update) => {
+        if (!update.docChanged) return;
+        const next = update.state.doc.toString();
+        textRef.current = next;
+        if (!suppressChangeRef.current) onChangeRef.current(next);
+      }),
+      keymapCompartment.of(sourceKeymap(markdownToolbar, saveFromEditor, allowNextTabFocusRef, wrapInline, openLink)),
+      languageCompartment.of(languageExtension(language)),
+    ];
+
+    const view = new EditorView({
+      state: EditorState.create({
+        doc: textRef.current,
+        selection: initialViewState
+          ? {
+              anchor: Math.min(initialViewState.anchor, textRef.current.length),
+              head: Math.min(initialViewState.head, textRef.current.length),
+            }
+          : undefined,
+        extensions,
+      }),
+      parent: host,
+    });
+    viewRef.current = view;
+    if (initialViewState) {
+      requestAnimationFrame(() => {
+        if (viewRef.current === view) {
+          view.scrollDOM.scrollTop = initialViewState.scrollTop;
+          view.scrollDOM.scrollLeft = initialViewState.scrollLeft;
+        }
+      });
     }
-  }, [query, matches, activeIndex, text]);
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const mod = e.metaKey || e.ctrlKey;
-    if (mod && e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      onSave();
-    } else if (markdownToolbar && mod && e.key.toLowerCase() === "b") {
-      e.preventDefault();
-      wrapInline("**", "**");
-    } else if (markdownToolbar && mod && e.key.toLowerCase() === "i") {
-      e.preventDefault();
-      wrapInline("*", "*");
-    } else if (markdownToolbar && mod && e.key.toLowerCase() === "k") {
-      e.preventDefault();
-      openLink("[");
-    }
-  };
+    const provider: SearchProvider = {
+      kind: "source",
+      canReplace: !readOnlyRef.current,
+      supportsMatchCase: true,
+      supportsWholeWord: true,
+      find: (query, options) => runFind(query, options),
+      next: () => stepSearch(1),
+      prev: () => stepSearch(-1),
+      replace: (replacement) => replaceAndFind(replacement, false),
+      replaceAll: (replacement) => replaceAndFind(replacement, true),
+      close: () => {
+        searchRef.current = { query: "", options: searchRef.current.options, matches: [], activeIndex: -1 };
+        dispatchSearchHighlights([], -1);
+      },
+    };
+    registeredProviderRef.current = provider;
+    registerSearchProviderRef.current(provider);
 
-  const edit = (fn: (v: string, s: number, e: number) => { value: string; start: number; end: number }) => {
-    const ta = ref.current;
-    if (!ta) return;
-    const r = fn(ta.value, ta.selectionStart, ta.selectionEnd);
-    ta.focus();
-    ta.select(); // select all, then replace via execCommand so the edit lands in the NATIVE undo stack
-    const ok = document.execCommand("insertText", false, r.value);
-    if (!ok) ta.value = r.value; // fallback if execCommand is unavailable
-    ta.setSelectionRange(r.start, r.end);
-    onChange(ta.value);
-  };
+    return () => {
+      const sel = view.state.selection.main;
+      onViewStateChangeRef.current?.({
+        anchor: sel.anchor,
+        head: sel.head,
+        scrollTop: view.scrollDOM.scrollTop,
+        scrollLeft: view.scrollDOM.scrollLeft,
+      });
+      registerSearchProviderRef.current(null);
+      registeredProviderRef.current = null;
+      view.destroy();
+      if (viewRef.current === view) viewRef.current = null;
+    };
+  }, [
+    contentAttributesCompartment,
+    dispatchSearchHighlights,
+    keymapCompartment,
+    gutterCompartment,
+    languageCompartment,
+    openLink,
+    readOnlyCompartment,
+    replaceAndFind,
+    runFind,
+    saveFromEditor,
+    stepSearch,
+    themeCompartment,
+    wordWrapCompartment,
+    wrapInline,
+  ]);
 
-  const wrapInline = (b: string, a: string) => edit((v, s, e) => applyInlineWrap(v, s, e, b, a));
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: [
+        languageCompartment.reconfigure(languageExtension(language)),
+        gutterCompartment.reconfigure(gutterExtension(language)),
+      ],
+    });
+  }, [gutterCompartment, language, languageCompartment]);
 
-  // Open the link/image dialog, snapshotting the current selection (used as the display text).
-  const openLink = (prefix: "[" | "![") => {
-    const ta = ref.current;
-    if (!ta) return;
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    setLinkState({ start, end, text: ta.value.slice(start, end), prefix });
-  };
-  const insertLinkFromDialog = (text: string, url: string) => {
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ effects: themeCompartment.reconfigure(viewRightTheme(mono)) });
+  }, [mono, themeCompartment]);
+
+  useEffect(() => {
+    readOnlyRef.current = readOnly;
+    registeredProviderRef.current = registeredProviderRef.current ? { ...registeredProviderRef.current, canReplace: !readOnly } : null;
+    if (registeredProviderRef.current) registerSearchProviderRef.current(registeredProviderRef.current);
+
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: [
+        readOnlyCompartment.reconfigure(readOnlyExtension(readOnly)),
+        contentAttributesCompartment.reconfigure(contentAttributesExtension(settings.spellcheck, readOnly)),
+      ],
+    });
+  }, [contentAttributesCompartment, readOnly, readOnlyCompartment, settings.spellcheck]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ effects: wordWrapCompartment.reconfigure(wordWrapExtension(settings.wordWrap)) });
+  }, [settings.wordWrap, wordWrapCompartment]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ effects: keymapCompartment.reconfigure(sourceKeymap(markdownToolbar, saveFromEditor, allowNextTabFocusRef, wrapInline, openLink)) });
+  }, [keymapCompartment, markdownToolbar, openLink, saveFromEditor, wrapInline]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    if (textRef.current === text && view.state.doc.toString() === text) return;
+    suppressChangeRef.current = true;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+    suppressChangeRef.current = false;
+    textRef.current = text;
+    if (searchRef.current.query) runFind(searchRef.current.query, searchRef.current.options);
+  }, [runFind, text]);
+
+  const insertLinkFromDialog = (label: string, url: string) => {
     const st = linkState;
     setLinkState(null);
-    const ta = ref.current;
-    if (!ta || !st) return;
-    ta.focus();
-    ta.setSelectionRange(st.start, st.end);
-    const md = buildMarkdownLink(st.prefix, text, url);
-    if (!document.execCommand("insertText", false, md)) {
-      ta.value = ta.value.slice(0, st.start) + md + ta.value.slice(st.end);
-    }
-    ta.setSelectionRange(st.start + md.length, st.start + md.length);
-    onChange(ta.value);
+    const view = viewRef.current;
+    if (!view || !st || readOnlyRef.current) return;
+    const md = buildMarkdownLink(st.prefix, label, url);
+    view.focus();
+    view.dispatch({
+      changes: { from: st.start, to: st.end, insert: md },
+      selection: { anchor: st.start + md.length },
+      userEvent: "input",
+    });
   };
 
-  const linePrefix = (p: string) =>
-    edit((v, s, e) => {
-      const ls = v.lastIndexOf("\n", s - 1) + 1;
-      return { value: v.slice(0, ls) + p + v.slice(ls), start: s + p.length, end: e + p.length };
+  const linePrefix = (prefix: string) =>
+    edit((value, start, end) => {
+      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+      return { value: value.slice(0, lineStart) + prefix + value.slice(lineStart), start: start + prefix.length, end: end + prefix.length };
     });
 
   const setHeading = (level: number) =>
-    edit((v, s, e) => {
-      const ls = v.lastIndexOf("\n", s - 1) + 1;
-      const nl = v.indexOf("\n", s);
-      const le = nl === -1 ? v.length : nl;
-      const line = v.slice(ls, le);
+    edit((value, start, end) => {
+      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+      const nextLine = value.indexOf("\n", start);
+      const lineEnd = nextLine === -1 ? value.length : nextLine;
+      const line = value.slice(lineStart, lineEnd);
       const stripped = line.replace(/^#{1,6}\s+/, "");
       const prefix = level === 0 ? "" : "#".repeat(level) + " ";
-      const newLine = prefix + stripped;
-      const delta = newLine.length - line.length;
-      return { value: v.slice(0, ls) + newLine + v.slice(le), start: s + delta, end: e + delta };
+      const nextLineText = prefix + stripped;
+      const delta = nextLineText.length - line.length;
+      return { value: value.slice(0, lineStart) + nextLineText + value.slice(lineEnd), start: start + delta, end: end + delta };
     });
 
   const insertBlock = (block: string, caretOffset = block.length) =>
-    edit((v, s) => {
-      const ls = v.lastIndexOf("\n", s - 1) + 1;
-      const atLineStart = s === ls;
-      const pre = atLineStart ? "" : "\n";
-      const text = pre + block;
-      return { value: v.slice(0, s) + text + v.slice(s), start: s + pre.length + caretOffset, end: s + pre.length + caretOffset };
+    edit((value, start) => {
+      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+      const prefix = start === lineStart ? "" : "\n";
+      const insert = prefix + block;
+      return { value: value.slice(0, start) + insert + value.slice(start), start: start + prefix.length + caretOffset, end: start + prefix.length + caretOffset };
     });
 
   return (
     <>
-      {linkState && (
-        <LinkDialog initialText={linkState.text} onInsert={insertLinkFromDialog} onCancel={() => setLinkState(null)} />
-      )}
+      {linkState && <LinkDialog initialText={linkState.text} onInsert={insertLinkFromDialog} onCancel={() => setLinkState(null)} />}
       <div className="flex h-full flex-col">
-      {markdownToolbar && (
-        <MarkdownSourceToolbar setHeading={setHeading} wrapInline={wrapInline} linePrefix={linePrefix} openLink={openLink} insertBlock={insertBlock} />
-      )}
-      <div className="relative min-h-0 flex-1">
-        {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
-        {/* Textarea + highlight overlay share one centered box, both absolute inset-0 with identical
-            font/padding/wrap so the highlight marks line up exactly under the visible text. */}
-        <div className="relative mx-auto h-full w-full max-w-5xl">
-          {query && (
-            <div
-              ref={backdropRef}
-              aria-hidden
-              className={`pointer-events-none absolute inset-0 select-none overflow-hidden px-12 py-8 text-transparent ${
-                mono ? "font-mono text-sm leading-relaxed" : "reading"
-              } ${wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`}
-              // scrollbar-gutter must match the textarea's so both wrap at the SAME width (otherwise the
-              // textarea's scrollbar narrows its text and the highlights drift line by line).
-              style={{ scrollbarGutter: "stable", ...(mono ? {} : { fontFamily: "var(--doc-font)" }) }}
-            >
-              {highlightSegments(text, matches, activeIndex)}
-            </div>
-          )}
-          <textarea
-            ref={ref}
-            defaultValue={text}
-            readOnly={readOnly}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={onKeyDown}
-            onScroll={syncScroll}
-            spellCheck={false}
-            wrap={wrap ? "soft" : "off"}
-            className={`absolute inset-0 block h-full w-full resize-none border-0 bg-transparent px-12 py-8 outline-none ${mono ? "font-mono text-sm leading-relaxed text-paper/85" : "reading"} ${wrap ? "whitespace-pre-wrap" : "overflow-x-auto whitespace-pre"}`}
-            style={{ scrollbarGutter: "stable", ...(mono ? {} : { fontFamily: "var(--doc-font)" }) }}
-          />
+        {markdownToolbar && <MarkdownSourceToolbar setHeading={setHeading} wrapInline={wrapInline} linePrefix={linePrefix} openLink={openLink} insertBlock={insertBlock} />}
+        <div className="relative min-h-0 flex-1">
+          {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
+          <div ref={hostRef} className="h-full w-full" />
         </div>
-      </div>
       </div>
     </>
   );

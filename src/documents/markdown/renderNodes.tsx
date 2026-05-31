@@ -1,4 +1,4 @@
-import { useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { RootContent, PhrasingContent } from "mdast";
 import { nodeText } from "./detectors/nodeText";
 import { FootnotesContext, slug } from "./footnotes";
@@ -6,7 +6,12 @@ import { HeadingSlugContext } from "./headingSlugs";
 import { CodeBlock } from "./CodeBlock";
 import { Math } from "./Math";
 import { MermaidBlock } from "./MermaidBlock";
-import { openExternal } from "../../state/bridge";
+import { grantRelativeFile, openExternal } from "../../state/bridge";
+
+export const MarkdownLinkContext = createContext<{
+  documentPath?: string;
+  onOpenPath?: (path: string) => void;
+} | null>(null);
 
 /** Minimal, dependency-free mdast → React renderer for plain (non-semantic) blocks. */
 export function renderNodes(nodes: RootContent[]): ReactNode {
@@ -24,6 +29,7 @@ function inline(nodes: PhrasingContent[]): ReactNode {
 function RenderNode({ node }: { node: RootContent }): ReactNode {
   const footnotes = useContext(FootnotesContext);
   const headingSlugs = useContext(HeadingSlugContext);
+  const markdownLinks = useContext(MarkdownLinkContext);
   // remark-math nodes (inlineMath / math) aren't in the base mdast union — handle before the switch.
   const t = node.type as string;
   if (t === "inlineMath" || t === "math") {
@@ -74,6 +80,7 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
     case "link": {
       const url = node.url;
       const isAnchor = url.startsWith("#");
+      const isLocalRelative = isMarkdownLocalRelative(url);
       return (
         <a
           href={url}
@@ -86,7 +93,16 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
               ? undefined
               : (e) => {
                   e.preventDefault();
-                  if (e.ctrlKey || e.metaKey) void openExternal(url);
+                  if (!(e.ctrlKey || e.metaKey)) return;
+                  if (isLocalRelative && markdownLinks?.documentPath && markdownLinks.onOpenPath) {
+                    void grantRelativeFile(markdownLinks.documentPath, url)
+                      .then((path) => {
+                        if (path) markdownLinks.onOpenPath?.(path);
+                      })
+                      .catch(() => {});
+                  } else {
+                    void openExternal(url);
+                  }
                 }
           }
           className="cursor-pointer text-copper-hi underline decoration-copper/40 hover:decoration-copper"
@@ -102,16 +118,29 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
     case "blockquote":
       return <blockquote className="my-4 border-l-2 border-line pl-4 text-muted">{children(node)}</blockquote>;
     case "list":
+      if (node.children.some((item) => typeof item.checked === "boolean")) {
+        return <ul className="my-3 list-none space-y-1 pl-1">{children(node)}</ul>;
+      }
       return node.ordered ? (
         <ol className="my-3 list-decimal space-y-1 pl-6">{children(node)}</ol>
       ) : (
         <ul className="my-3 list-disc space-y-1 pl-6">{children(node)}</ul>
       );
     case "listItem":
+      if (typeof node.checked === "boolean") {
+        return (
+          <li className="flex items-start gap-2">
+            <input type="checkbox" checked={node.checked} disabled className="mt-1 accent-copper" aria-label={node.checked ? "Completed task" : "Incomplete task"} />
+            <div className="min-w-0 flex-1 [&_p]:my-0">{children(node)}</div>
+          </li>
+        );
+      }
       return <li>{children(node)}</li>;
     case "code":
       return node.lang === "mermaid" ? <MermaidBlock code={node.value} /> : <CodeBlock code={node.value} lang={node.lang ?? null} />;
     case "table":
+      {
+        const align = (node as typeof node & { align?: Array<"left" | "right" | "center" | null> }).align ?? [];
       return (
         <table className="my-4 w-full border-collapse text-sm">
           <tbody>
@@ -119,8 +148,9 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
               <tr key={ri} className="border-b border-line">
                 {row.children.map((cell, ci) => {
                   const Cell = ri === 0 ? "th" : "td";
+                  const textAlign = align[ci] ?? "left";
                   return (
-                    <Cell key={ci} className="px-3 py-1.5 text-left">
+                    <Cell key={ci} className="px-3 py-1.5" style={{ textAlign }}>
                       {inline(cell.children as PhrasingContent[])}
                     </Cell>
                   );
@@ -130,7 +160,13 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
           </tbody>
         </table>
       );
+      }
     default:
       return null;
   }
+}
+
+function isMarkdownLocalRelative(url: string): boolean {
+  const u = url.trim();
+  return !!u && !/^[a-z][a-z0-9+.-]*:/i.test(u) && !u.startsWith("//") && !u.startsWith("/") && !u.startsWith("#") && !u.startsWith("?");
 }

@@ -14,8 +14,6 @@ const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.
 const PdfViewer = lazy(() => import("./pdf/PdfViewer").then((m) => ({ default: m.PdfViewer })));
 const LivePreviewPane = lazy(() => import("./web/LivePreviewPane").then((m) => ({ default: m.LivePreviewPane })));
 const ImageViewer = lazy(() => import("./image/ImageViewer").then((m) => ({ default: m.ImageViewer })));
-// WYSIWYG txt editor — pulls marked + turndown, so lazy-load it (keeps cold launch fast).
-const ViewRightTextEditor = lazy(() => import("./txt/ViewRightTextEditor").then((m) => ({ default: m.ViewRightTextEditor })));
 const TextEditor = lazy(() => import("./txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
 
 const Loading = () => <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Loading…</div>;
@@ -131,7 +129,7 @@ export function DocumentRouter({
     case "txt":
       return (
         <Suspense fallback={<Loading />}>
-          <ViewRightTextEditor key={doc.path} text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+          <TextEditor key={doc.path} mono language="plain" text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
         </Suspense>
       );
     case "html":
@@ -167,7 +165,7 @@ export function DocumentRouter({
         <Suspense fallback={<Loading />}>
           {/* Markdown preview scrolls in the app container (no internal scroll), so its find can't
               be a non-scrolling in-viewer overlay — App renders it at the content-region top. */}
-          <MarkdownView key={doc.path} source={text} devMode={devMode} registerSearchProvider={registerSearchProvider} />
+          <MarkdownView key={doc.path} source={text} devMode={devMode} registerSearchProvider={registerSearchProvider} documentPath={doc.path} onOpenPath={onOpenPath} />
         </Suspense>
       );
   }

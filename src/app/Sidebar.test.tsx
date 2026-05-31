@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
 import type { LoadedDocument } from "../documents/types";
 
+vi.mock("../state/bridge", () => ({
+  revealInFileExplorer: vi.fn(async () => {}),
+}));
+
 afterEach(() => cleanup());
 beforeEach(() => localStorage.clear());
 
@@ -67,5 +71,36 @@ describe("Sidebar", () => {
     expect(screen.queryByText("Open")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
     expect(screen.getByText("Open")).toBeInTheDocument();
+  });
+
+  it("opens a document context menu with copy path actions", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    const docs = [{ path: "D:\\Work\\notes.md", displayName: "notes", format: "md", content: "" }] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="D:\\Work\\notes.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    fireEvent.contextMenu(screen.getByTitle("D:\\Work\\notes.md"));
+
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy Path" }));
+
+    expect(writeText).toHaveBeenCalledWith("D:\\Work\\notes.md");
   });
 });

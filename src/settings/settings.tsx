@@ -14,6 +14,8 @@ export interface Settings {
   contrast: "normal" | "high";
   /** Soft-wrap long lines in the text editor (Notepad's Word Wrap). */
   wordWrap: boolean;
+  /** Use the platform spellchecker on document-body editing surfaces. */
+  spellcheck: boolean;
   /** Persist the local diagnostic log (loads/errors) to localStorage. Never leaves the device; this
    *  toggle only controls whether it's written at all. Read by telemetry.ts at event time. */
   diagnostics: boolean;
@@ -28,6 +30,7 @@ const DEFAULTS: Settings = {
   lineHeight: 1.7,
   contrast: "normal",
   wordWrap: true,
+  spellcheck: true,
   diagnostics: true,
 };
 
@@ -105,7 +108,11 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     applySettings(settings);
-    localStorage.setItem(STORE_KEY, JSON.stringify(settings));
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(settings));
+    } catch {
+      /* ignore */
+    }
   }, [settings]);
 
   // Re-apply when the OS theme flips and we're on "auto".

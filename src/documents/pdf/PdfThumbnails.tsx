@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { THUMB_W } from "./pdfShared";
+import { boundedCanvasDpr, THUMB_W } from "./pdfShared";
 
 // Page-thumbnail rail. Lazily renders each page to a small canvas as it scrolls into the rail
 // (IntersectionObserver), caches the result, and re-renders when rotation changes. Clicking a
@@ -21,19 +21,23 @@ export function PdfThumbnails({
   const rootRef = useRef<HTMLDivElement>(null);
   const slotRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const renderedRef = useRef<Set<number>>(new Set());
+  const visibleRef = useRef<Set<number>>(new Set());
 
   const renderThumb = useCallback(
     async (n: number) => {
       if (renderedRef.current.has(n)) return;
       renderedRef.current.add(n);
       const slot = slotRefs.current.get(n);
-      if (!slot) return;
+      if (!slot) {
+        renderedRef.current.delete(n);
+        return;
+      }
       try {
         const page = await pdf.getPage(n);
         const unit = page.getViewport({ scale: 1, rotation });
         const scale = THUMB_W / unit.width;
         const vp = page.getViewport({ scale, rotation });
-        const dpr = window.devicePixelRatio || 1;
+        const dpr = boundedCanvasDpr(vp, window.devicePixelRatio || 1);
         const canvas = document.createElement("canvas");
         canvas.width = Math.floor(vp.width * dpr);
         canvas.height = Math.floor(vp.height * dpr);
@@ -41,6 +45,10 @@ export function PdfThumbnails({
         canvas.style.height = `${vp.height}px`;
         const ctx = canvas.getContext("2d")!;
         await page.render({ canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
+        if (!visibleRef.current.has(n) || slotRefs.current.get(n) !== slot) {
+          renderedRef.current.delete(n);
+          return;
+        }
         slot.querySelector("canvas")?.remove();
         slot.appendChild(canvas);
       } catch {
@@ -54,19 +62,31 @@ export function PdfThumbnails({
   // canvases so each page re-rasterizes at the new orientation.
   useEffect(() => {
     renderedRef.current.clear();
+    visibleRef.current.clear();
     slotRefs.current.forEach((el) => el.querySelector("canvas")?.remove());
     const root = rootRef.current;
     if (!root) return;
     const obs = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
-          if (e.isIntersecting) void renderThumb(Number((e.target as HTMLElement).dataset.page));
+          const n = Number((e.target as HTMLElement).dataset.page);
+          if (e.isIntersecting) {
+            visibleRef.current.add(n);
+            void renderThumb(n);
+          } else {
+            visibleRef.current.delete(n);
+            renderedRef.current.delete(n);
+            e.target.querySelector("canvas")?.remove();
+          }
         }
       },
       { root, rootMargin: "200px 0px" },
     );
     slotRefs.current.forEach((el) => obs.observe(el));
-    return () => obs.disconnect();
+    return () => {
+      visibleRef.current.clear();
+      obs.disconnect();
+    };
   }, [renderThumb, numPages]);
 
   // Keep the current page's thumbnail visible as the main view scrolls.

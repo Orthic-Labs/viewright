@@ -190,7 +190,7 @@ function Action({ onClick, accent, title, children }: { onClick: () => void; acc
     <button
       onClick={onClick}
       title={title}
-      className={`rounded px-2 py-0.5 transition-colors ${accent ? "text-copper-hi" : "hover:text-paper"}`}
+      className={`vr-press vr-focus rounded px-2 py-0.5 ${accent ? "text-copper-hi" : "hover:text-paper"}`}
     >
       {children}
     </button>

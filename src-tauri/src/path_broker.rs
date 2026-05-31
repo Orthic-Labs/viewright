@@ -128,8 +128,20 @@ impl PathBroker {
         }
     }
 
+    #[cfg(test)]
     pub fn register_known_existing_path(&self, path: &str) -> Result<String, String> {
         let normalized = normalize_existing_file(path)?;
+        self.register_known_normalized_path(normalized)
+    }
+
+    /// Register a DB-stored path. Canonicalize again because older rows, manually migrated rows, or
+    /// platform spelling differences can otherwise grant a path that later read/write checks reject.
+    pub fn register_known_stored_path(&self, path: &str) -> Result<String, String> {
+        let normalized = normalize_existing_file(path)?;
+        self.register_known_normalized_path(normalized)
+    }
+
+    fn register_known_normalized_path(&self, normalized: PathBuf) -> Result<String, String> {
         let mut tokens = self
             .known_tokens
             .lock()
@@ -196,7 +208,11 @@ impl PathBroker {
     /// when the same document is reopened later in the session.
     pub fn grant_stream_token(&self, display: &str) -> Result<String, String> {
         let normalized = normalize_existing_file(display)?;
-        if !self.is_granted_normalized(&normalized)? {
+        let allowed = self
+            .allowed
+            .lock()
+            .map_err(|_| "path broker lock poisoned".to_string())?;
+        if !allowed.contains(&normalized) {
             return Err("path is not authorized; open it through ViewRight first".into());
         }
         let mut tokens = self
@@ -315,6 +331,28 @@ mod tests {
     }
 
     #[test]
+    fn stored_known_paths_are_canonicalized_before_granting() {
+        let dir = fixture("known-canonical-dir");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("known-canonical.txt");
+        std::fs::write(&path, "ok").unwrap();
+        let non_canonical = dir.join("..").join("known-canonical-dir").join("known-canonical.txt");
+        let broker = PathBroker::default();
+
+        let token = broker
+            .register_known_stored_path(non_canonical.to_str().unwrap())
+            .unwrap();
+        let granted = broker.grant_known_token(&token).unwrap();
+
+        assert_eq!(
+            broker
+                .require_existing_file(path.to_str().unwrap())
+                .unwrap(),
+            granted
+        );
+    }
+
+    #[test]
     fn known_tokens_are_random_not_sequential() {
         let path = fixture("known-random-token.txt");
         std::fs::write(&path, "ok").unwrap();
@@ -338,7 +376,9 @@ mod tests {
         let granted = broker.grant_existing_file_path(&path).unwrap();
         assert!(broker.require_existing_file(path.to_str().unwrap()).is_ok());
         broker.revoke_path(&granted).unwrap();
-        assert!(broker.require_existing_file(path.to_str().unwrap()).is_err());
+        assert!(broker
+            .require_existing_file(path.to_str().unwrap())
+            .is_err());
         // Re-granting after revoke works (revoke does not forbid the path permanently).
         broker.grant_existing_file_path(&path).unwrap();
         assert!(broker.require_existing_file(path.to_str().unwrap()).is_ok());
@@ -351,7 +391,10 @@ mod tests {
         let broker = PathBroker::default();
         let granted = broker.grant_existing_file_path(&path).unwrap();
         let token = broker.grant_stream_token(&granted).unwrap();
-        assert_eq!(broker.resolve_stream_token(&token).unwrap().path, std::fs::canonicalize(&path).unwrap());
+        assert_eq!(
+            broker.resolve_stream_token(&token).unwrap().path,
+            std::fs::canonicalize(&path).unwrap()
+        );
 
         broker.revoke_path(&granted).unwrap();
         assert!(broker.resolve_stream_token(&token).is_err());

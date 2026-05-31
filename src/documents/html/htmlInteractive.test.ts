@@ -79,6 +79,18 @@ describe("buildInteractivePreviewHtml", () => {
     expect(html).toContain("session-2");
     expect(html).toContain("viewright:interactive-html-link");
   });
+
+  it("strips meta refresh redirects before the interactive document runs", async () => {
+    const html = await buildInteractivePreviewHtml(
+      `<html><head><meta http-equiv="refresh" content="0;url=https://example.com"></head><body>x</body></html>`,
+      "D:\\site\\index.html",
+      "session-refresh",
+      "D:\\site\\index.html",
+    );
+
+    expect(html).not.toMatch(/http-equiv="refresh"/i);
+    expect(html).not.toContain("https://example.com");
+  });
 });
 
 describe("isInteractiveHtmlLinkMessage", () => {
@@ -103,6 +115,13 @@ describe("interactive find bridge", () => {
     expect(html).toContain("::highlight(search-match)");
     expect(html).toContain("::highlight(search-match-active)");
     expect(html).toContain("session-f");
+  });
+
+  it("embeds a window.open guard in the sandboxed frame", async () => {
+    const html = await buildInteractivePreviewHtml(`<p>open</p>`, "D:\\site\\index.html", "session-open", "D:\\site\\index.html");
+    expect(html).toContain("window.open");
+    expect(html).toContain("open.apply");
+    expect(html).toContain("parent.postMessage");
   });
 });
 

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
 import type { FileFingerprint, LoadedDocument } from "../documents/types";
 
 /** One editable source buffer for a single local HTML page within a site session. The ENTRY page is
@@ -31,11 +31,28 @@ export function useDocumentTabs() {
   const [activePath, setActivePath] = useState<string | null>(null);
   const [edits, setEdits] = useState<Record<string, string>>({}); // unsaved txt content per path
   const editsRef = useRef<Record<string, string>>({});
+  const editsFlushRef = useRef<number | null>(null);
   const writeEdits = useCallback((updater: (prev: Record<string, string>) => Record<string, string>) => {
     editsRef.current = updater(editsRef.current);
-    setEdits(editsRef.current);
+    if (editsFlushRef.current != null) window.clearTimeout(editsFlushRef.current);
+    editsFlushRef.current = window.setTimeout(() => {
+      editsFlushRef.current = null;
+      setEdits(editsRef.current);
+    }, 150);
   }, []);
-  const [docxDirty, setDocxDirty] = useState<Set<string>>(new Set());
+  useEffect(
+    () => () => {
+      if (editsFlushRef.current != null) window.clearTimeout(editsFlushRef.current);
+    },
+    [],
+  );
+  const [docxDirty, setDocxDirtyState] = useState<Set<string>>(new Set());
+  const docxDirtyRef = useRef<Set<string>>(new Set());
+  const setDocxDirty = useCallback((next: SetStateAction<Set<string>>) => {
+    const value = typeof next === "function" ? (next as (prev: Set<string>) => Set<string>)(docxDirtyRef.current) : next;
+    docxDirtyRef.current = value;
+    setDocxDirtyState(value);
+  }, []);
 
   // HTML site sessions. Sub-page buffers live here (App level), not inside HtmlDocument, because only
   // the active document is mounted — component state would be lost on a tab switch and invisible to
@@ -64,6 +81,7 @@ export function useDocumentTabs() {
     editsRef,
     writeEdits,
     docxDirty,
+    docxDirtyRef,
     setDocxDirty,
     htmlPages,
     htmlPagesRef,
