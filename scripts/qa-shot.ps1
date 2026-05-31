@@ -67,22 +67,18 @@ try {
     if ((Get-Date) -ge $deadline) {
         throw "Timed out waiting for Vite on port $Port."
     }
+    # Vite can be listening before the React bundle and browser QA mocks are ready to paint.
+    # A short real-time settle avoids black/stale first frames from headless one-shot capture.
+    Start-Sleep -Seconds 3
 
     $browser = Find-Browser
     $browserArgs = @(
         "--headless=new",
         "--disable-gpu",
-        "--disable-background-networking",
-        "--disable-component-extensions-with-background-pages",
-        "--disable-extensions",
-        "--disable-sync",
-        "--hide-scrollbars",
         "--no-default-browser-check",
         "--no-first-run",
-        "--run-all-compositor-stages-before-draw",
-        "--timeout=15000",
         "--force-device-scale-factor=1",
-        "--virtual-time-budget=1000",
+        "--virtual-time-budget=5000",
         "--user-data-dir=$profileDir",
         "--window-size=$Width,$Height",
         "--screenshot=$outPath",

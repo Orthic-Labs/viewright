@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Compartment, EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
-import { bracketMatching, foldGutter, foldKeymap, HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
+import { bracketMatching, foldGutter, foldKeymap, HighlightStyle, indentOnInput, LanguageDescription, syntaxHighlighting } from "@codemirror/language";
 import { html } from "@codemirror/lang-html";
+import { javascript } from "@codemirror/lang-javascript";
 import { markdown } from "@codemirror/lang-markdown";
 import { highlightSelectionMatches } from "@codemirror/search";
 import {
@@ -73,12 +75,12 @@ export function buildMarkdownLink(prefix: "[" | "![", text: string, url: string)
 const setSearchHighlights = StateEffect.define<{ matches: TextMatch[]; activeIndex: number }>();
 const sourceTone = {
   text: "var(--paper)",
-  tag: "color-mix(in srgb, var(--copper) 82%, var(--paper) 18%)",
-  attribute: "color-mix(in srgb, var(--accent-2) 70%, var(--paper) 30%)",
-  value: "color-mix(in srgb, var(--accent-2) 90%, var(--paper) 10%)",
-  punctuation: "color-mix(in srgb, var(--muted) 72%, var(--paper) 28%)",
-  comment: "color-mix(in srgb, var(--muted-2) 72%, var(--paper) 28%)",
-  literal: "color-mix(in srgb, var(--copper-hi) 84%, var(--paper) 16%)",
+  tag: "color-mix(in srgb, var(--copper) 88%, var(--paper) 12%)",
+  attribute: "color-mix(in srgb, var(--accent-2) 76%, var(--paper) 24%)",
+  value: "color-mix(in srgb, var(--accent-2) 88%, var(--paper) 12%)",
+  punctuation: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
+  comment: "color-mix(in srgb, var(--muted-2) 76%, var(--paper) 24%)",
+  literal: "color-mix(in srgb, var(--copper-hi) 88%, var(--paper) 12%)",
 };
 const sourceHighlightStyle = HighlightStyle.define([
   { tag: [t.content], color: sourceTone.text },
@@ -120,8 +122,25 @@ function buildSearchDecorations(matches: TextMatch[], activeIndex: number): Deco
 }
 
 function languageExtension(language: "markdown" | "html" | "plain"): Extension[] {
-  if (language === "markdown") return [markdown()];
-  if (language === "html") return [html()];
+  if (language === "markdown") {
+    return [
+      markdown({
+        codeLanguages: [
+          LanguageDescription.of({
+            name: "javascript",
+            alias: ["js", "jsx", "mjs", "cjs"],
+            support: javascript(),
+          }),
+          LanguageDescription.of({
+            name: "typescript",
+            alias: ["ts", "tsx"],
+            support: javascript({ typescript: true, jsx: true }),
+          }),
+        ],
+      }),
+    ];
+  }
+  if (language === "html") return [html({ autoCloseTags: true, selfClosingTags: true })];
   return [];
 }
 
@@ -130,51 +149,66 @@ function gutterExtension(language: "markdown" | "html" | "plain"): Extension[] {
   return [lineNumbers(), foldGutter(), highlightActiveLineGutter()];
 }
 
-function viewRightTheme(mono: boolean): Extension {
+function editorDensity(language: "markdown" | "html" | "plain") {
+  return language === "plain"
+    ? { fontSize: "13px", lineHeight: "1.62", contentPadding: "16px 22px 72px" }
+    : { fontSize: "12.5px", lineHeight: "1.52", contentPadding: "14px 18px 72px 20px" };
+}
+
+function viewRightTheme(language: "markdown" | "html" | "plain"): Extension {
+  const density = editorDensity(language);
   return EditorView.theme({
     "&": {
       height: "100%",
       backgroundColor: "transparent",
       color: "var(--paper)",
-      fontSize: mono ? "13px" : "16px",
+      fontSize: density.fontSize,
+      letterSpacing: "0",
     },
     ".cm-scroller": {
-      fontFamily: mono ? "var(--font-mono)" : "var(--doc-font)",
-      lineHeight: mono ? "1.65" : "1.7",
+      fontFamily: "var(--font-mono)",
+      fontSize: density.fontSize,
+      lineHeight: density.lineHeight,
       overflow: "auto",
+      textAlign: "left",
+      textRendering: "optimizeLegibility",
     },
     ".cm-content": {
       minHeight: "100%",
-      padding: "2rem 3rem",
+      padding: density.contentPadding,
       caretColor: "var(--copper)",
+      tabSize: "2",
     },
     ".cm-line": {
       padding: "0",
+      color: "var(--paper)",
     },
     ".cm-gutters": {
-      backgroundColor: "color-mix(in srgb, var(--ink) 94%, var(--paper) 6%)",
-      color: "var(--muted)",
-      borderRight: "1px solid color-mix(in srgb, var(--line) 70%, transparent)",
+      backgroundColor: "color-mix(in srgb, var(--panel) 72%, var(--ink) 28%)",
+      color: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
+      borderRight: "1px solid color-mix(in srgb, var(--line) 78%, transparent)",
+      fontSize: "12px",
     },
     ".cm-gutter": {
-      minWidth: "2.65rem",
+      minWidth: "2.15rem",
     },
     ".cm-lineNumbers .cm-gutterElement": {
-      minWidth: "2.45rem",
-      padding: "0 0.8rem 0 0.25rem",
+      minWidth: "2.05rem",
+      padding: "0 0.55rem 0 0.25rem",
+      fontVariantNumeric: "tabular-nums",
     },
     ".cm-foldGutter": {
-      minWidth: "1rem",
+      minWidth: "0.85rem",
     },
     ".cm-foldGutter .cm-gutterElement": {
       color: "var(--muted-2)",
-      padding: "0 0.35rem 0 0",
+      padding: "0 0.25rem 0 0",
     },
     ".cm-activeLine": {
-      backgroundColor: "color-mix(in srgb, var(--copper) 9%, transparent)",
+      backgroundColor: "color-mix(in srgb, var(--copper) 7%, transparent)",
     },
     ".cm-activeLineGutter": {
-      backgroundColor: "color-mix(in srgb, var(--copper) 10%, transparent)",
+      backgroundColor: "color-mix(in srgb, var(--copper) 9%, transparent)",
       color: "var(--copper)",
     },
     ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
@@ -190,10 +224,44 @@ function viewRightTheme(mono: boolean): Extension {
     ".cm-vr-searchMatchActive": {
       backgroundColor: "color-mix(in srgb, var(--copper-hi) 46%, transparent)",
     },
+    ".cm-matchingBracket": {
+      backgroundColor: "color-mix(in srgb, var(--accent-2) 18%, transparent)",
+      outline: "1px solid color-mix(in srgb, var(--accent-2) 42%, transparent)",
+    },
+    ".cm-nonmatchingBracket": {
+      backgroundColor: "color-mix(in srgb, #b3402a 22%, transparent)",
+      outline: "1px solid color-mix(in srgb, #b3402a 58%, transparent)",
+    },
+    ".cm-dropCursor": {
+      borderLeftColor: "var(--copper-hi)",
+    },
+    ".cm-foldPlaceholder": {
+      backgroundColor: "color-mix(in srgb, var(--panel-2) 72%, transparent)",
+      borderColor: "var(--line)",
+      color: "var(--muted)",
+    },
     ".cm-panels, .cm-tooltip": {
-      backgroundColor: "var(--panel)",
+      backgroundColor: "var(--panel-2)",
       color: "var(--paper)",
       borderColor: "var(--line)",
+    },
+    ".cm-tooltip-autocomplete": {
+      borderRadius: "6px",
+      boxShadow: "0 14px 34px color-mix(in srgb, #000 28%, transparent)",
+      overflow: "hidden",
+    },
+    ".cm-tooltip-autocomplete ul": {
+      fontFamily: "var(--font-mono)",
+      fontSize: "12px",
+      padding: "4px",
+    },
+    ".cm-tooltip-autocomplete ul li": {
+      borderRadius: "4px",
+      padding: "2px 8px",
+    },
+    ".cm-tooltip-autocomplete ul li[aria-selected]": {
+      backgroundColor: "color-mix(in srgb, var(--copper) 24%, transparent)",
+      color: "var(--paper)",
     },
   });
 }
@@ -211,6 +279,14 @@ function contentAttributesExtension(spellcheck: boolean, readOnly: boolean): Ext
 
 function wordWrapExtension(wordWrap: boolean): Extension {
   return wordWrap ? EditorView.lineWrapping : [];
+}
+
+function completionExtension(language: "markdown" | "html" | "plain"): Extension {
+  return autocompletion({
+    activateOnTyping: language !== "plain",
+    defaultKeymap: false,
+    icons: false,
+  });
 }
 
 function sourceKeymap(
@@ -255,6 +331,8 @@ function sourceKeymap(
       : []),
     ...defaultKeymap,
     ...historyKeymap,
+    ...closeBracketsKeymap,
+    ...completionKeymap,
     ...foldKeymap,
   ]);
 }
@@ -263,7 +341,6 @@ export function TextEditor({
   text,
   onChange,
   onSave,
-  mono = false,
   markdownToolbar = false,
   readOnly = false,
   language = markdownToolbar ? "markdown" : "plain",
@@ -291,6 +368,7 @@ export function TextEditor({
   const gutterCompartment = useMemo(() => new Compartment(), []);
   const themeCompartment = useMemo(() => new Compartment(), []);
   const keymapCompartment = useMemo(() => new Compartment(), []);
+  const completionCompartment = useMemo(() => new Compartment(), []);
   const searchRef = useRef<{ query: string; options: { matchCase: boolean; wholeWord: boolean }; matches: TextMatch[]; activeIndex: number }>({
     query: "",
     options: { matchCase: false, wholeWord: false },
@@ -420,11 +498,13 @@ export function TextEditor({
       highlightActiveLine(),
       indentOnInput(),
       bracketMatching(),
+      closeBrackets(),
+      completionCompartment.of(completionExtension(language)),
       syntaxHighlighting(sourceHighlightStyle, { fallback: true }),
       highlightSelectionMatches(),
       searchHighlightField,
       gutterCompartment.of(gutterExtension(language)),
-      themeCompartment.of(viewRightTheme(mono)),
+      themeCompartment.of(viewRightTheme(language)),
       readOnlyCompartment.of(readOnlyExtension(readOnly)),
       contentAttributesCompartment.of(contentAttributesExtension(settings.spellcheck, readOnly)),
       wordWrapCompartment.of(wordWrapExtension(settings.wordWrap)),
@@ -494,6 +574,7 @@ export function TextEditor({
     };
   }, [
     contentAttributesCompartment,
+    completionCompartment,
     dispatchSearchHighlights,
     keymapCompartment,
     gutterCompartment,
@@ -516,15 +597,16 @@ export function TextEditor({
       effects: [
         languageCompartment.reconfigure(languageExtension(language)),
         gutterCompartment.reconfigure(gutterExtension(language)),
+        completionCompartment.reconfigure(completionExtension(language)),
       ],
     });
-  }, [gutterCompartment, language, languageCompartment]);
+  }, [completionCompartment, gutterCompartment, language, languageCompartment]);
 
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    view.dispatch({ effects: themeCompartment.reconfigure(viewRightTheme(mono)) });
-  }, [mono, themeCompartment]);
+    view.dispatch({ effects: themeCompartment.reconfigure(viewRightTheme(language)) });
+  }, [language, themeCompartment]);
 
   useEffect(() => {
     readOnlyRef.current = readOnly;
