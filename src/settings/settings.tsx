@@ -19,6 +19,8 @@ export interface Settings {
   /** Persist the local diagnostic log (loads/errors) to localStorage. Never leaves the device; this
    *  toggle only controls whether it's written at all. Read by telemetry.ts at event time. */
   diagnostics: boolean;
+  /** Hidden migration marker: older builds briefly defaulted to the copper theme. */
+  brandDefaultMigrated: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -32,6 +34,7 @@ const DEFAULTS: Settings = {
   wordWrap: true,
   spellcheck: true,
   diagnostics: true,
+  brandDefaultMigrated: true,
 };
 
 const STORE_KEY = "vr.settings.v1";
@@ -39,7 +42,19 @@ const STORE_KEY = "vr.settings.v1";
 function load(): Settings {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) };
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<Settings>;
+      if (
+        parsed.themeId === "ink-copper" &&
+        parsed.brandDefaultMigrated !== true &&
+        parsed.customPrimary == null &&
+        parsed.customSecondary == null
+      ) {
+        parsed.themeId = DEFAULT_LIGHT;
+        parsed.brandDefaultMigrated = true;
+      }
+      return { ...DEFAULTS, ...parsed };
+    }
   } catch {
     /* ignore */
   }

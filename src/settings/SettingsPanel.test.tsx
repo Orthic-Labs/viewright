@@ -11,6 +11,30 @@ afterEach(() => {
 });
 
 describe("SettingsPanel editor settings", () => {
+  it("migrates the old copper default to the ViewRight brand paper theme", () => {
+    localStorage.setItem("vr.settings.v1", JSON.stringify({ themeId: "ink-copper" }));
+
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe("viewright-paper");
+  });
+
+  it("preserves an explicitly customized copper theme", () => {
+    localStorage.setItem("vr.settings.v1", JSON.stringify({ themeId: "ink-copper", customPrimary: "#C46A3D" }));
+
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe("ink-copper");
+  });
+
   it("persists the spellcheck toggle", () => {
     render(
       <SettingsProvider>
