@@ -278,7 +278,9 @@ function Segmented({ options, value, onChange }: { options: Array<{ id: string; 
         <button
           key={o.id}
           onClick={() => onChange(o.id)}
-          className={`rounded px-3 py-1 font-mono text-xs ${value === o.id ? "bg-copper/20 text-copper-hi" : "text-muted hover:text-paper"}`}
+          className={`rounded px-3 py-1 font-mono text-xs ${
+            value === o.id ? "bg-panel-2 text-paper ring-1 ring-copper/60" : "text-muted hover:text-paper"
+          }`}
         >
           {o.label}
         </button>
@@ -303,7 +305,7 @@ function ThemeSwatch({ themeId, auto, active, onClick }: { themeId?: string; aut
           </>
         )}
       </div>
-      <span className={`font-mono text-[10px] ${active ? "text-copper-hi" : "text-muted"}`}>{auto ? "Auto (system)" : themeById(themeId!).name}</span>
+      <span className={`font-mono text-[10px] ${active ? "text-paper" : "text-muted"}`}>{auto ? "Auto (system)" : themeById(themeId!).name}</span>
     </button>
   );
 }
@@ -331,7 +333,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   return (
     <button
       onClick={onClick}
-      className={`rounded-full border px-3 py-1 text-xs transition-colors ${active ? "border-copper text-copper-hi" : "border-line text-muted hover:border-muted-2 hover:text-paper"}`}
+      className={`rounded-full border px-3 py-1 text-xs transition-colors ${active ? "border-copper text-paper" : "border-line text-muted hover:border-muted-2 hover:text-paper"}`}
     >
       {children}
     </button>

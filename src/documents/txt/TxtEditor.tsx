@@ -195,7 +195,7 @@ const sourceTone = {
   text: "var(--paper)",
   tag: "color-mix(in srgb, var(--copper) 88%, var(--paper) 12%)",
   attribute: "color-mix(in srgb, var(--accent-2) 76%, var(--paper) 24%)",
-  value: "color-mix(in srgb, var(--accent-2) 88%, var(--paper) 12%)",
+  value: "color-mix(in srgb, var(--accent-2) 68%, var(--paper) 32%)",
   punctuation: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
   comment: "color-mix(in srgb, var(--muted-2) 76%, var(--paper) 24%)",
   literal: "color-mix(in srgb, var(--copper-hi) 88%, var(--paper) 12%)",
@@ -362,7 +362,7 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
       minWidth: "0.65rem",
     },
     ".cm-foldGutter .cm-gutterElement": {
-      color: "var(--muted-2)",
+      color: "var(--muted)",
       padding: "0 0.15rem 0 0",
     },
     ".cm-activeLine": {
@@ -418,7 +418,7 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
     ".cm-foldPlaceholder": {
       backgroundColor: "color-mix(in srgb, var(--panel-2) 72%, transparent)",
       borderColor: "var(--line)",
-      color: "var(--muted)",
+      color: "var(--paper)",
     },
     ".cm-panels, .cm-tooltip": {
       backgroundColor: "var(--panel-2)",

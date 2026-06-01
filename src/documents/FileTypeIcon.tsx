@@ -2,17 +2,16 @@ import type { DocFormat } from "./types";
 
 // Format badge — a solid colored file chip with the type stacked VERTICALLY, so it stays legible
 // at small sizes (4 horizontal letters at 18px are unreadable). Labels capped at 3 chars.
-// Colors are distinct per format: docx blue (Word convention, darkened), md green (Markdown has no
-// canonical color — green keeps it clearly apart from docx-blue), txt grey, pdf red, html orange.
+// Colors are distinct per format and dark enough for white badge text at small task/sidebar sizes.
 const STYLE: Record<DocFormat, { label: string; color: string }> = {
-  pdf: { label: "PDF", color: "#D64B3F" },
-  md: { label: "MD", color: "#3E9E57" },
-  mdx: { label: "MDX", color: "#8A6FBF" },
-  html: { label: "HTM", color: "#E0793B" },
+  pdf: { label: "PDF", color: "#B83A2F" },
+  md: { label: "MD", color: "#2F7D45" },
+  mdx: { label: "MDX", color: "#7A5CAE" },
+  html: { label: "HTM", color: "#B45424" },
   docx: { label: "DOC", color: "#1F5FAE" },
-  image: { label: "IMG", color: "#A446A8" },
-  web: { label: "WEB", color: "#168C94" },
-  txt: { label: "TXT", color: "#8C93A0" },
+  image: { label: "IMG", color: "#8A3B8E" },
+  web: { label: "WEB", color: "#0F737A" },
+  txt: { label: "TXT", color: "#68707A" },
 };
 
 export function FileTypeIcon({ format, size = 18 }: { format: DocFormat; size?: number }) {

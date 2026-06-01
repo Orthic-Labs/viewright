@@ -99,6 +99,17 @@ describe("SettingsPanel editor settings", () => {
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").spellcheck).toBe(false);
   });
 
+  it("uses primary text color for selected segmented settings", () => {
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "normal" })).toHaveClass("text-paper");
+    expect(screen.getByRole("button", { name: "normal" })).not.toHaveClass("text-copper-hi");
+  });
+
   it("shows product contact and license details in About", () => {
     render(
       <SettingsProvider>
