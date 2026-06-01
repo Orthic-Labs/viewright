@@ -6,7 +6,7 @@ Use this in a fresh chat. The goal is to perform a ViewRight audit like the Mail
 
 Repo: `D:\Claude\viewright`
 
-Current checkpoint: `79a75ac Checkpoint ViewRight app, site, and DOCX vendor`
+Current checkpoint: latest `main`; verify with `git log -1 --oneline`. As of 2026-06-01, recent high-signal checkpoints include `dec3e11 fix: enforce accessible local themes` and `42e28c3 fix: refresh Windows shell icon after install`.
 
 Read first:
 
@@ -23,7 +23,7 @@ Do not trust docs blindly. Verify against current code.
 
 ## What Was Just Finished
 
-Antigravity had an in-progress find/replace implementation. Codex took it over and committed the stabilized version.
+Antigravity had an in-progress find/replace implementation. Codex took it over and committed the stabilized version; later work added CodeMirror 6 source editing, theme/default-brand cleanup, installer/icon fixes, and an AA contrast guard.
 
 Done:
 

@@ -1,14 +1,23 @@
 # ViewRight State
 
-Last updated: 2026-05-29
-Current commit: docs sync (this commit) of this session's work — `eb3264e` component-split refactor → `6a19db8` warning cleanup → `0ed3b3d` `pnpm build:exe` packaging. Earlier same-day: find in Interactive HTML preview + HTML live source-drawer + first-paint window show (sections below). See the top section for detail.
-Prior HEAD: `a971ce4` (chore: add local pressure-test diagnostics).
+Last updated: 2026-06-01
+Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Recent high-signal commits include `dec3e11` (AA-compliant local themes + docs), `42e28c3` (Windows shell icon refresh after install), installer workflow/package-manager fixes, and the cross-platform native icon/signing prep.
+Prior historical checkpoint: `0ed3b3d` (`pnpm build:exe` packaging) after the 2026-05-29 component-split refactor and warning cleanup.
 
 ## Product Principle
 
 Adrian is not optimizing ViewRight around a rushed release date. Do not frame clearly positioning-improving work as "defer until after release" by default. If a feature, polish pass, or architecture upgrade materially improves ViewRight's competitive position or prevents it from feeling inferior, treat it as release-shaping work unless Adrian explicitly says it is out of scope.
 
-Working tree note: `site/sitemap.xml` (modified) + `site/blog/` (untracked) belong to a parallel site/blog effort — left untouched by this session's commits. The built installer (`/*-setup.exe`), `dist/`, and `target/` are gitignored build artifacts.
+Working tree note: built installers (`/*-setup.exe`), `dist/`, and `target/` are gitignored build artifacts. Re-check `git status --short` before editing; preserve user and other-agent changes.
+
+## Latest release-prep checkpoint (2026-06-01, committed + pushed)
+
+- **Theme source is self-contained.** Runtime app themes live in `src/settings/themes.ts` and are applied by `src/settings/settings.tsx`; ViewRight no longer depends on MailRight/ReadRight theme files.
+- **Default brand theme.** New installs/default resets use `viewright-paper` (blue ink on paper) with `viewright-night` as the dark counterpart; old uncustomized copper defaults migrate forward.
+- **AA contrast guard.** `src/settings/themes.test.ts` checks readable semantic text tokens (`paper`, `muted`, `muted2`, `chromePaper`, `chromeMuted`, `chromeMuted2`) against their app/chrome surfaces at WCAG AA 4.5:1. The previously weak metadata tokens were corrected.
+- **Icon refresh.** Windows resources and installer hooks were updated so Start/menu/native window icons use the approved ViewRight mark and the installer refreshes the shell icon cache.
+- **Cross-platform packaging.** GitHub Actions has desktop installer jobs for Windows, Linux, Apple Silicon macOS, and Intel macOS. macOS test builds are unsigned unless Apple Developer notarization secrets are configured.
+- **Verification.** `pnpm test` clean: 149/149. `pnpm build` clean. Windows installer build uses `pnpm build:exe`.
 
 ## Maintainability refactor + warning cleanup + `pnpm build:exe` (2026-05-29, committed + pushed)
 
@@ -48,7 +57,7 @@ copy first. The root installer is gitignored (`/*-setup.exe`). Tauri has **no af
 plain `pnpm tauri build` still works but won't copy — use `pnpm build:exe`. Documented in `HANDOVER.md`.
 
 Gated: `cargo check` **0 warnings** · `tsc --noEmit` clean · `vite build` clean (no chunk warning) ·
-`vitest` **113/113** · `tauri build` clean. Clean NSIS installer rebuilt + verified on disk.
+`vitest` **113/113** · `tauri build` clean. Clean NSIS installer rebuilt + verified on disk. Later suite status: `pnpm test` **149/149** and `pnpm build` clean after CodeMirror/source-editor, theme, icon, installer, and docs work.
 
 Review follow-ups NOT done (deliberate): `PdfViewer.tsx` (448 lines — Med-High risk, tuned
 virtualization shares refs, left alone); the `useHtmlPreviewBuild` extraction (tuned effects); the

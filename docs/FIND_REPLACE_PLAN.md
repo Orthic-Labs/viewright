@@ -1,6 +1,6 @@
 # Find / Replace — Current State
 
-Status: **Phase 1 implemented and committed** in `79a75ac`.
+Status: **Phase 1 implemented and committed**; later source-editor work moved TXT/MD/HTML source surfaces onto CodeMirror 6 while preserving the shared provider model. Verify current behavior against code/tests, not the original `79a75ac` checkpoint.
 
 Goal: in-**document** Find (Ctrl+F) and Replace (Ctrl+H) for document surfaces, replacing WebView2's
 built-in find-in-page where ViewRight owns the text surface.
@@ -17,18 +17,16 @@ built-in find-in-page where ViewRight owns the text surface.
 
 ## Verification
 
-Last verified after takeover from Antigravity:
+Last verified in the full suite after later editor/theme work:
 
-- `tsc --noEmit` clean
-- `vitest` clean: 13/13
-- `vite build` clean, with chunk-size / browser-compat warnings only
-- `cargo check` clean, with two pre-existing Rust dead-code warnings
+- `pnpm test` clean: 149/149
+- `pnpm build` clean
 
 ## Important implementation notes
 
 - Search is **literal**, case-insensitive text search. Regex search is intentionally not supported.
 - Empty queries return zero matches and clear state safely.
-- Textareas cannot style arbitrary internal ranges. Source mode uses `setSelectionRange` for the active match instead of fake DOM highlights.
+- Source editors now use CodeMirror 6; the original textarea limitations no longer describe the live source surfaces.
 - Rendered markdown and rich TXT use the CSS Custom Highlight API where the DOM exposes text nodes.
 - The provider lifecycle is intentionally stable; providers are not re-registered on every match update.
 - `App.tsx` no longer auto-closes the provider when the provider object changes, because that cleared active matches during search.

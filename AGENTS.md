@@ -1,8 +1,8 @@
 # ViewRight Project Memory
 
-ViewRight lives at `D:\Codex\viewright`.
+ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: `79a75ac Checkpoint ViewRight app, site, and DOCX vendor`.
+Current checkpoint: latest `main`. Verify with `git log -1 --oneline`; as of 2026-06-01 the latest app/theme checkpoint is `dec3e11 fix: enforce accessible local themes`, followed by this docs/installer handoff if present.
 
 ## Ground Truth
 
@@ -13,18 +13,18 @@ Current checkpoint: `79a75ac Checkpoint ViewRight app, site, and DOCX vendor`.
 
 ## Current Status
 
-- The Antigravity find/replace task takeover is complete and committed.
-- The repo was clean immediately after commit `79a75ac`.
+- The Antigravity find/replace task takeover is complete and committed; later work added CodeMirror 6 source editing, cross-platform installer workflows, theme/default-brand cleanup, icon refresh, and an AA contrast guard for all local themes.
+- The repo was clean immediately after commit `dec3e11`.
 - Vendor DOCX editor files are intentionally tracked for reproducibility.
 - `vendor/docx-editor/` should not contain nested `.git`, `.github`, or `node_modules`.
 - Site files live under `site/`.
 
 ## Verification From Last Checkpoint
 
-- `tsc --noEmit` clean
-- `vitest` clean: 13/13
-- `vite build` clean, with chunk-size / browser-compat warnings only
-- `cargo check` clean, with two existing dead-code warnings
+- `pnpm test` clean: 149/149
+- `pnpm build` clean
+- Windows installer build succeeds with `pnpm build:exe`
+- GitHub Actions desktop installer workflow is configured for Windows, Linux, Apple Silicon macOS, and Intel macOS; macOS notarization requires Apple Developer credentials.
 
 ## Important Cautions
 

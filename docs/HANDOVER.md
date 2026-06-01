@@ -1,6 +1,6 @@
 ---
 title: ViewRight — Session Handover (cold-start ready)
-date: 2026-05-22
+date: 2026-06-01
 repo: github.com/adrdsouza/viewright (private)
 path: D:\Claude\viewright
 ---
@@ -9,11 +9,11 @@ path: D:\Claude\viewright
 
 ## Current checkpoint
 
-Last updated: 2026-05-29
+Last updated: 2026-06-01
 
-Current commit: `0ed3b3d` (build: `pnpm build:exe` copies the installer to root). This session also landed the find-in-interactive work, a maintainability refactor (`eb3264e`), and a warning cleanup (`6a19db8`) — see `state.md` (top sections).
+Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Recent high-signal checkpoint before this handoff: `dec3e11 fix: enforce accessible local themes`. `pnpm build:exe` copies the Windows installer to the repo root.
 
-Working tree carries only the parallel `site/blog/` effort + a modified `site/sitemap.xml` (not this session's); build artifacts are gitignored.
+Working tree should be checked with `git status --short` before editing. Build artifacts are gitignored.
 
 Recent correction: the Antigravity find/replace task is **done for Phase 1** and committed. It added the shared `FindBar`, provider registration through `DocumentRouter`, markdown preview search, md/html source textarea find/replace, and rich TXT find/replace. PDF still uses its own internal find UI; DOCX find/replace is not implemented.
 
@@ -26,13 +26,12 @@ Start with:
 
 > Cold-start brief for a fresh Claude session. Read this, then **verify everything against the current code** — the repo moved fast across two assistants (Claude + Codex) and line-level details below may have drifted. Treat `docs/viewright-v1-finished.md` (as-built) + `docs/pdf-viewer-spec.md` + `docs/viewright-architecture.html` as companions; this file is the orientation + the open task list.
 
-## ⟶ YOUR TASKS THIS SESSION (from Adrian)
+## ⟶ Next Cold-Chat Focus
 
-1. **What's pending to make this release-ready today?** Give a concrete, ordered punch list.
-2. **Competitor best-in-class, per format** — research and make a table: `.md`, `.txt`, `.html` (something that is *both editor and viewer*), `.pdf` (SumatraPDF is the bar). Best-in-class tool(s) for each.
-3. **Per-format feature gap matrix** — for each format, list the key features the competitors have, and mark: ✅ we have it / ❌ we don't / ⚖ we have it but whose implementation is better (ours vs theirs) and why.
-4. **Full `/security-review`** of the app, end-to-end (Tauri command surface, path broker, HTML/SVG sanitization, IPC, capabilities, file write paths).
-5. **`/debug-code` session** — shake out any issues that pop up.
+1. Finish real runtime dogfooding using `docs/DOGFOOD_RUNBOOK.md`, especially PDF/DOCX fidelity and installer/file-association flows.
+2. If public distribution is next, configure Apple Developer signing/notarization secrets for macOS and run the desktop installer workflow.
+3. Keep theme/source-editor regressions guarded: `pnpm test` should include the CodeMirror, SettingsPanel, and theme AA tests.
+4. If changing site deployment, use `docs/CLOUDFLARE_PAGES_DEPLOY.md`; the site deploy workflow publishes only `site/`.
 
 (Use WebSearch for competitor research. `/review`, `/security-review`, `/debug-code` all run in *this* environment — see "Workflow gotchas".)
 
@@ -65,7 +64,7 @@ The largest frontend files were decomposed (behavior-preserving, gated by the su
 
 ## Verification (last known clean; RE-VERIFY)
 
-Latest (2026-05-29, after the maintainability refactor + warning cleanup): `cargo check` **0 warnings** · `tsc --noEmit` clean · `vite build` clean (no chunk-size warning) · `vitest` **113/113** · `tauri build` clean — **warning-clean end to end**. (Earlier baseline was `vitest` 9/9; the suite has grown to 113.) **Re-run them first thing** before new work — the tree moved fast across sessions.
+Latest local verification (2026-06-01): `pnpm test` **149/149** and `pnpm build` clean. `pnpm build:exe` is the Windows installer path; it runs Tauri build and copies `ViewRight_<ver>_x64-setup.exe` to the repo root. **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work.
 
 ## Known gaps / release blockers
 
