@@ -22,6 +22,17 @@ describe("CodeMirror source editor adapter", () => {
     expect(container.querySelector(".cm-gutters")).toBeInTheDocument();
   });
 
+  it("soft-wraps Markdown source by default", () => {
+    const { container } = render(
+      <SettingsProvider>
+        <TextEditor text={"# Title\n\nA very long line that should wrap instead of forcing the source editor to keep a horizontal rail."} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} markdownToolbar />
+      </SettingsProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "wrap" })).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelector(".cm-content")).toHaveStyle({ minWidth: "100%" });
+  });
+
   it("keeps plain TXT clean without a source gutter", () => {
     const { container } = render(
       <SettingsProvider>

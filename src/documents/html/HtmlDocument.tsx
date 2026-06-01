@@ -28,6 +28,12 @@ function initialSourceDrawerOpen(): boolean {
   return new URLSearchParams(window.location.search).get("source") === "1";
 }
 
+export function viewportForPreviewWidth(width: number): Viewport {
+  if (width <= 520) return "mobile";
+  if (width <= 820) return "tablet";
+  return "desktop";
+}
+
 interface Props {
   /** The originally-opened file. Its folder is the trusted site root; never changes as you navigate. */
   entryPath: string;
@@ -112,6 +118,7 @@ export function HtmlDocument({
   const [applied, setApplied] = useState("");
   const [drawerWidth, setDrawerWidth] = useState(460); // px; user-draggable via the splitter
   const [viewport, setViewport] = useState<Viewport>("desktop");
+  const [autoViewport, setAutoViewport] = useState<Viewport>("desktop");
   const splitRef = useRef<HTMLDivElement>(null);
   const scrollYRef = useRef(0); // last scroll position reported by the iframe, restored across live rebuilds
   const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
@@ -119,6 +126,20 @@ export function HtmlDocument({
   // In-tab navigation/history, local-link resolution, and the blocked-link prompt.
   const { activePath, pendingFragment, blocked, setBlocked, navigate, handleHref, goHistory, locateBlocked, copyBlocked, canGoBack, canGoForward } =
     useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStopped });
+
+  useEffect(() => {
+    const container = splitRef.current;
+    if (!container) return;
+    const update = () => setAutoViewport(viewportForPreviewWidth(container.getBoundingClientRect().width));
+    update();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", update);
+      return () => window.removeEventListener("resize", update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   // Drag the splitter to resize the source drawer (its width is measured from the row's right edge).
   const startResize = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
@@ -250,8 +271,9 @@ export function HtmlDocument({
   }, [onSavePage, entryPath, activePath]);
 
   const activeName = activePath.split(/[\\/]/).pop() ?? activePath;
+  const effectiveViewport = viewport === "desktop" ? autoViewport : viewport;
 
-  const viewportWidth = viewport === "mobile" ? 390 : viewport === "tablet" ? 768 : null;
+  const viewportWidth = effectiveViewport === "mobile" ? 390 : effectiveViewport === "tablet" ? 768 : null;
 
   const previewBody =
     mode === "interactive" ? (
@@ -305,7 +327,7 @@ export function HtmlDocument({
         stopped={stopped}
         dirty={activeDirty}
         sourceOpen={drawerOpen}
-        viewport={viewport}
+        viewport={effectiveViewport}
         canGoBack={canGoBack}
         canGoForward={canGoForward}
         onBack={() => goHistory(-1)}

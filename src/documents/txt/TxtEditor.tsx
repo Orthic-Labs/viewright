@@ -335,7 +335,7 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
     },
     ".cm-content": {
       minHeight: "100%",
-      minWidth: "max-content",
+      minWidth: "100%",
       padding: density.contentPadding,
       caretColor: "var(--copper)",
       tabSize: "2",
@@ -628,7 +628,7 @@ export function TextEditor({
   const completionCompartment = useMemo(() => new Compartment(), []);
   const diagnosticsCompartment = useMemo(() => new Compartment(), []);
   const invisiblesCompartment = useMemo(() => new Compartment(), []);
-  const [sourceWrap, setSourceWrap] = useState(false);
+  const [sourceWrap, setSourceWrap] = useState(() => settings.wordWrap);
   const [showInvisibles, setShowInvisibles] = useState(false);
   const [goLineOpen, setGoLineOpen] = useState(false);
   const [goLineValue, setGoLineValue] = useState("");

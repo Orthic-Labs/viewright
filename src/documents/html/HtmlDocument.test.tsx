@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HtmlDocument } from "./HtmlDocument";
+import { HtmlDocument, viewportForPreviewWidth } from "./HtmlDocument";
 import { FindBar } from "../../app/FindBar";
 import { SettingsProvider } from "../../settings/settings";
 import type { HtmlPageBuffer } from "../../app/useDocumentTabs";
@@ -53,6 +53,12 @@ const renderHtml = (overrides: Overrides = {}) =>
   );
 
 describe("HtmlDocument modes", () => {
+  it("maps narrow preview widths to the visible viewport selector state", () => {
+    expect(viewportForPreviewWidth(390)).toBe("mobile");
+    expect(viewportForPreviewWidth(700)).toBe("tablet");
+    expect(viewportForPreviewWidth(1000)).toBe("desktop");
+  });
+
   // SECURITY INVARIANT: Interactive runs scripts, so it MUST be an opaque origin — allow-scripts
   // WITHOUT allow-same-origin. If a future change adds allow-same-origin, the script could reach the
   // parent/app and the no-network confinement breaks. This guard fails loud if that ever happens.
