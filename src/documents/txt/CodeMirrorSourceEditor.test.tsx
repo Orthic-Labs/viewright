@@ -33,6 +33,11 @@ describe("CodeMirror source editor adapter", () => {
     expect(container.querySelector(".cm-content")).toHaveClass("cm-lineWrapping");
     expect(container.querySelector(".cm-content")).toHaveStyle({ minWidth: "0 !important" });
     expect(container.querySelector(".cm-scroller")).toHaveStyle({ overflowX: "hidden !important" });
+    const injectedCss = Array.from(document.querySelectorAll("style"))
+      .map((style) => style.textContent ?? "")
+      .join("\n");
+    expect(injectedCss).toContain("clamp(1.75rem, 6vw, 2.45rem)");
+    expect(injectedCss).toContain("clamp(0.55rem, 2vw, 0.75rem)");
   });
 
   it("keeps plain TXT clean without a source gutter", () => {
