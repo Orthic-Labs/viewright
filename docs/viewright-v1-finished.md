@@ -71,7 +71,7 @@ Detectors are pure functions returning node-or-null; fixture-tested (9 tests).
 
 ## Appearance
 
-- **6 themes** (3 dark, 3 light): Ink & Copper, Slate & Amber, Obsidian & Iris, Paper & Ink, Daylight & Slate, Parchment & Sienna — plus **Auto (system)**.
+- **8 ViewRight-local themes** (4 dark, 4 light): ViewRight Night, Ink & Copper, Slate & Amber, Obsidian & Iris, ViewRight Paper, Paper & Copper, Daylight & Slate, Parchment & Sienna — plus **Auto (system)**.
 - **Custom primary + secondary** accent color pickers.
 - **Fonts**: 5 bundled woff2 (Source Serif 4, Newsreader, Inter, Geist, JetBrains Mono) **+ any installed system font** (type the family name).
 - **Size** (S/M/L/XL), **line-height** slider, **contrast** (normal/high).
@@ -102,7 +102,7 @@ viewright/
       html/         HtmlViewer
       docx/         DocxPane
       image/        ImageViewer + Fabric/crop/save helpers
-    settings/       settings (provider+engine), themes, fonts, SettingsPanel, AppearanceMenu
+    settings/       settings (provider+engine), local themes, fonts, SettingsPanel, AppearanceMenu
     state/          bridge (IPC), library (SQLite calls)
     styles/         index.css (tokens, fonts, scrollbars, print)
   src-tauri/

@@ -125,7 +125,7 @@ Detector logic lives in TypeScript so it can later run as a browser extension or
 - **Detectors are pure, testable functions** returning semantic-node-or-null. No side effects, no I/O — fixture-testable in isolation.
 - **File watch** via `notify`, 100ms debounce. External edits (e.g. in VSCode) reload instantly. ViewRight is a *reader* paired with any editor.
 - **PDF** renders pages only in V1; raw text is extracted but the positioned text layer (real selection/search UX) is V1.1. No annotation, no form fill — those land in V1.1 and need a portability spike first (pdf-lib annotation fidelity across Acrobat/Preview is the riskiest deferred feature).
-- **Theme tokens** as CSS variables; root carries `data-theme`/`data-primary`, Tailwind reads vars. Inherit HeardRight's copper-on-dark default. (Local to this app in V1; extract to a shared package only if MailRight materializes.)
+- **Theme tokens** as CSS variables; root carries `data-theme`/`data-primary`, Tailwind reads vars. Theme presets are local to ViewRight in `src/settings/themes.ts`; the default is the ViewRight Paper brand theme, with ViewRight Night as the dark counterpart. Extract to a shared package only if another app genuinely needs the same system.
 - **Single instance** via `tauri-plugin-single-instance`; opening a file when running reuses the window.
 - **Window:** 1100×750 default; restore size + sidebar width + last file/view/scroll on launch.
 - **Tauri CSP** strict. File associations (`.md`, `.mdx`, `.txt`, `.pdf`) registered on install via opt-in dialog — wire at packaging phase, not day one.
