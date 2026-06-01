@@ -19,23 +19,23 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 # Bundled SQLite (no SQLCipher → no Strawberry Perl needed). Synchronous, fits command handlers.
-rusqlite = { version = "0.31", features = ["bundled"] }
-notify = "6"
+rusqlite = { version = "0.40", features = ["bundled"] }
+notify = "8"
 # Faithful legacy-encoding decode/encode (Gecko's encoding library) + chardetng (Firefox's detector).
 # Pure Rust, no system deps — keeps the Defender/SmartScreen posture clean. Used to decode
 # Windows-1252/Latin-1/etc. text correctly instead of lossy UTF-8 replacement, and to preserve the
 # original encoding on save.
 encoding_rs = "0.8"
-chardetng = "0.1"
+chardetng = "1"
 base64 = "0.22"
-getrandom = "0.3"
-dirs = "5"
-opener = "0.7"
+getrandom = "0.4"
+dirs = "6"
+opener = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]
-winreg = "0.55"
+winreg = "0.56"
 
 [profile.release]
 codegen-units = 1

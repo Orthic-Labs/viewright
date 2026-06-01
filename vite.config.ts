@@ -1,5 +1,6 @@
 import { defineConfig, configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 
 const envPort = Number(process.env.VIEWRIGHT_TAURI_DEV_PORT ?? process.env.VITE_PORT ?? 0);
 
@@ -41,7 +42,7 @@ function packageChunk(id: string): string | undefined {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [tailwindcss(), react()],
   clearScreen: false,
   server: {
     host: "127.0.0.1",
@@ -88,17 +89,18 @@ export default defineConfig({
     exclude: ["@eigenpal/docx-editor-vue", "@eigenpal/nuxt-docx-editor"],
   },
   test: {
+    include: ["src/**/*.{test,spec}.{ts,tsx}"],
     // The vendored @eigenpal fork (vendor/) ships its own Bun-based tests (`bun:test`) — they must
     // not be collected by ViewRight's vitest run, or every one fails on the unknown import.
-    exclude: [...configDefaults.exclude, "vendor/**"],
+    exclude: [...configDefaults.exclude, "vendor/**", ".cache/**", "artifacts/**", "dist/**"],
     setupFiles: ["src/test/setupDom.ts"],
   },
   build: {
     // The large chunks are all vendored, lazy-loaded format islands (eigenpal docx core ~900kB,
     // mermaid, shiki grammars, pdfjs) — each pulled only when its format opens, never at cold start
-    // (the app entry is ~85kB). Raise the ceiling above them so the build stays warning-clean; a
-    // chunk crossing 1MB still warns, which would be a real regression worth investigating.
-    chunkSizeWarningLimit: 1000,
+    // (the app entry is ~100kB). Keep the ceiling just above the known lazy format payloads so a new
+    // multi-MB chunk still warns.
+    chunkSizeWarningLimit: 1300,
     rollupOptions: {
       output: {
         manualChunks: packageChunk,

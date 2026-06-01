@@ -3,7 +3,7 @@ import type { SearchProvider, SearchResult } from "../types";
 import { postInteractiveFindClear, postInteractiveFindQuery, postInteractiveFindStep } from "./htmlInteractiveProtocol";
 
 interface HtmlPreviewFindDeps {
-  iframeRef: RefObject<HTMLIFrameElement>;
+  iframeRef: RefObject<HTMLIFrameElement | null>;
   sessionId: string;
   mode: "interactive" | "preview";
   drawerOpen: boolean;

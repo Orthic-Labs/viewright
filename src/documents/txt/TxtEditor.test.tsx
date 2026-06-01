@@ -51,6 +51,15 @@ describe("TextEditor CodeMirror source surface", () => {
     expect(screen.getByLabelText("Source editor")).toHaveAttribute("contenteditable", "true");
   });
 
+  it("uses the reading font variable for plain TXT but keeps Markdown source mono", () => {
+    const plain = renderTextEditor({ language: "plain" });
+    expect(plain.container.querySelector(".cm-scroller")).toHaveStyle({ fontFamily: "var(--doc-font)" });
+    plain.unmount();
+
+    const source = renderTextEditor({ markdownToolbar: true });
+    expect(source.container.querySelector(".cm-scroller")).toHaveStyle({ fontFamily: "var(--font-mono)" });
+  });
+
   it("renders a subtle source gutter for Markdown source", () => {
     const { container } = renderTextEditor({ markdownToolbar: true });
 

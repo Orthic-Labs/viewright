@@ -129,7 +129,7 @@ export function DocumentRouter({
     case "txt":
       return (
         <Suspense fallback={<Loading />}>
-          <TextEditor key={doc.path} mono language="plain" text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+          <TextEditor key={doc.path} language="plain" text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
         </Suspense>
       );
     case "html":

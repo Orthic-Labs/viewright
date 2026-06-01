@@ -70,6 +70,19 @@ export function resolveTheme(settings: Settings): ThemePreset {
   return themeById(settings.themeId);
 }
 
+function rgbChannels(color: string): string {
+  const hex = /^#?([0-9a-f]{6})$/i.exec(color.trim());
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+  }
+
+  const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[0-9.]+)?\)$/i.exec(color.trim());
+  if (rgb) return `${Number(rgb[1])} ${Number(rgb[2])} ${Number(rgb[3])}`;
+
+  return "0 0 0";
+}
+
 function applySettings(settings: Settings) {
   const theme = resolveTheme(settings);
   const t = theme.tokens;
@@ -83,22 +96,37 @@ function applySettings(settings: Settings) {
 
   const vars: Record<string, string> = {
     "--ink": t.ink,
+    "--ink-rgb": rgbChannels(t.ink),
     "--panel": t.panel,
+    "--panel-rgb": rgbChannels(t.panel),
     "--panel-2": t.panel2,
+    "--panel-2-rgb": rgbChannels(t.panel2),
     "--paper": t.paper,
+    "--paper-rgb": rgbChannels(t.paper),
     "--muted": t.muted,
+    "--muted-rgb": rgbChannels(t.muted),
     "--muted-2": t.muted2,
+    "--muted-2-rgb": rgbChannels(t.muted2),
     "--line": t.line,
     "--copper": primary,
+    "--copper-rgb": rgbChannels(primary),
     "--copper-hi": primaryHi,
+    "--copper-hi-rgb": rgbChannels(primaryHi),
     "--accent-2": secondary,
+    "--accent-2-rgb": rgbChannels(secondary),
     "--chrome": t.chrome,
+    "--chrome-rgb": rgbChannels(t.chrome),
     "--chrome-2": t.chrome2,
+    "--chrome-2-rgb": rgbChannels(t.chrome2),
     "--chrome-paper": t.chromePaper,
+    "--chrome-paper-rgb": rgbChannels(t.chromePaper),
     "--chrome-muted": t.chromeMuted,
+    "--chrome-muted-rgb": rgbChannels(t.chromeMuted),
     "--chrome-muted-2": t.chromeMuted2,
+    "--chrome-muted-2-rgb": rgbChannels(t.chromeMuted2),
     "--chrome-line": t.chromeLine,
     "--chrome-hover": t.chromeHover,
+    "--chrome-hover-rgb": rgbChannels(t.chromeHover),
     "--doc-font": fontStackFor(settings.fontFamily),
     "--doc-size": `${settings.fontSizePx}px`,
     "--doc-leading": String(settings.lineHeight),

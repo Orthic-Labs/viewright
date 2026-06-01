@@ -12,6 +12,7 @@ import { Outline, type OutlineHeading } from "./Outline";
 import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlights, applyHighlights } from "../searchUtils";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import type { TextMatch } from "../searchUtils";
+import { isEditableSelectionTarget, isSelectAllShortcut, selectElementContents, selectionIntersectsElement } from "../scopedSelectAll";
 
 interface Props {
   source: string;
@@ -50,6 +51,30 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
   useEffect(() => {
     queryRef.current = query;
   }, [query]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isSelectAllShortcut(event) || isEditableSelectionTarget(event.target)) return;
+      const root = rootRef.current;
+      if (!root) return;
+
+      const activeElement = document.activeElement;
+      const target = event.target instanceof Node ? event.target : null;
+      const belongsToPreview =
+        (target ? root.contains(target) : false) ||
+        activeElement === document.body ||
+        activeElement === document.documentElement ||
+        selectionIntersectsElement(root);
+      if (!belongsToPreview) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      selectElementContents(root);
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
 
   // Register search provider for the preview (read‑only)
   useEffect(() => {

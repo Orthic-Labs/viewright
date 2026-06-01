@@ -226,7 +226,7 @@ export function PdfViewer({
         slot.appendChild(canvas);
 
         const ctx = canvas.getContext("2d")!;
-        renderTask = page.render({ canvasContext: ctx, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
+        renderTask = page.render({ canvas, canvasContext: ctx, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
         await renderTask.promise;
         if (disposed) return;
 

@@ -90,8 +90,8 @@ export function Sidebar(props: Props) {
           <ClockIcon />
         </RailBtn>
 
-        {plusOpen && <NewOpenMenu className="left-12 top-2 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} />}
-        {recentsOpen && <RecentsMenu className="left-12 top-2 w-56" onClose={() => setRecentsOpen(false)} recents={recents} onOpenRecent={props.onOpenRecent} />}
+        {plusOpen && <NewOpenMenu className="left-12 top-11 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} />}
+        {recentsOpen && <RecentsMenu className="left-12 top-20 w-56" onClose={() => setRecentsOpen(false)} recents={recents} onOpenRecent={props.onOpenRecent} />}
 
         {/* Open documents (tabs) BELOW the action group, with the active one marked by the copper bar. */}
         <div className="mt-1 flex min-h-0 flex-1 flex-col items-center gap-1 self-stretch overflow-y-auto overflow-x-hidden">
@@ -105,7 +105,7 @@ export function Sidebar(props: Props) {
                 title={titleFor(d)}
                 aria-label={titleFor(d)}
                 className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded ${
-                  active ? "bg-ink/60 text-copper-hi" : "text-muted hover:bg-ink/40 hover:text-paper"
+                  active ? "bg-ink/60 text-paper" : "text-muted hover:bg-ink/40 hover:text-paper"
                 }`}
               >
                 {active && <span className="absolute left-0 top-1.5 h-5 w-[3px] rounded-r bg-copper" />}
@@ -183,7 +183,7 @@ export function Sidebar(props: Props) {
       <div className="relative flex items-center justify-between border-t border-line px-3 py-2">
         <button
           onClick={props.onOpenSettings}
-          className="vr-press vr-focus flex items-center gap-1.5 rounded px-2 py-1 font-mono text-xs text-muted hover:text-copper-hi"
+          className="vr-press vr-focus flex items-center gap-1.5 rounded px-2 py-1 font-mono text-xs text-muted hover:bg-ink/40 hover:text-paper"
         >
           <span className="text-sm">&#x2699;</span> Settings
         </button>
@@ -191,7 +191,7 @@ export function Sidebar(props: Props) {
           onClick={() => setAppearanceOpen((o) => !o)}
           title="Appearance"
           aria-label="Appearance"
-          className="vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-sm text-muted hover:bg-ink/40 hover:text-copper-hi"
+          className="vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-sm text-muted hover:bg-ink/40 hover:text-paper"
         >
           &#x25D0;
         </button>
@@ -295,7 +295,7 @@ function Row({
     <div
       onContextMenu={onContextMenu}
       className={`group relative flex items-center gap-2 py-1.5 pl-4 pr-2 ${
-        active ? "bg-ink/50 text-copper-hi" : "text-paper/80 hover:bg-ink/30"
+        active ? "bg-ink/50 text-paper" : "text-paper/80 hover:bg-ink/30"
       }`}
     >
       {active && <span className="absolute left-0 top-0 h-full w-[3px] bg-copper" />}
@@ -310,7 +310,7 @@ function Row({
           onClick={() => onTogglePin(doc.path)}
           title={pinned ? "Unpin" : "Pin"}
           aria-label={pinned ? `Unpin ${title}` : `Pin ${title}`}
-          className={`font-mono text-xs ${pinned ? "text-copper" : "text-muted-2 opacity-60 group-hover:opacity-100"}`}
+          className={`font-mono text-xs ${pinned ? "text-paper" : "text-muted-2 opacity-60 group-hover:opacity-100"}`}
         >
           {pinned ? "★" : "☆"}
         </button>
@@ -437,12 +437,15 @@ function MenuSeparator() {
   return <div className="my-1 h-px bg-line" />;
 }
 
+const menuItemClass =
+  "vr-press vr-focus flex w-full items-center px-3 py-1.5 text-left font-sans text-sm text-paper/85 hover:bg-ink/50 hover:text-paper focus-visible:bg-ink/50 focus-visible:text-paper";
+
 function MenuItem({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       role="menuitem"
       onClick={onClick}
-      className="vr-press vr-focus flex w-full items-center px-3 py-1.5 text-left font-sans text-sm text-paper/85 hover:bg-ink/40 hover:text-copper-hi"
+      className={menuItemClass}
     >
       {children}
     </button>
@@ -463,7 +466,7 @@ function PopItem({ onClick, title, children }: { onClick: () => void; title?: st
     <button
       onClick={onClick}
       title={title}
-      className="vr-press vr-focus flex w-full items-center px-3 py-1.5 text-left font-sans text-sm text-paper/85 hover:bg-ink/40 hover:text-copper-hi"
+      className={menuItemClass}
     >
       {children}
     </button>
@@ -476,8 +479,8 @@ function HeaderBtn({ title, bordered, onClick, children }: { title: string; bord
       onClick={onClick}
       title={title}
       aria-label={title}
-      className={`vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 font-mono text-xs text-muted hover:text-copper-hi ${
-        bordered ? "border border-line hover:border-copper" : "hover:bg-ink/40"
+      className={`vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 font-mono text-xs text-muted hover:text-paper ${
+        bordered ? "border border-line hover:border-muted" : "hover:bg-ink/40"
       }`}
     >
       {children}
@@ -491,8 +494,8 @@ function RailBtn({ title, bordered, onClick, children }: { title: string; border
       onClick={onClick}
       title={title}
       aria-label={title}
-      className={`vr-press vr-focus flex h-8 w-8 items-center justify-center rounded font-mono text-sm text-muted hover:text-copper-hi ${
-        bordered ? "border border-line hover:border-copper" : "hover:bg-ink/40"
+      className={`vr-press vr-focus flex h-8 w-8 items-center justify-center rounded font-mono text-sm text-muted hover:text-paper ${
+        bordered ? "border border-line hover:border-muted" : "hover:bg-ink/40"
       }`}
     >
       {children}

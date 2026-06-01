@@ -35,6 +35,57 @@ describe("SettingsPanel editor settings", () => {
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe("ink-copper");
   });
 
+  it("publishes RGB theme channels for opacity-aware text and surface utilities", () => {
+    localStorage.setItem("vr.settings.v1", JSON.stringify({ themeId: "viewright-paper" }));
+
+    render(
+      <SettingsProvider>
+        <div />
+      </SettingsProvider>,
+    );
+
+    const root = document.documentElement;
+    expect(root.style.getPropertyValue("--paper-rgb")).toBe("34 34 34");
+    expect(root.style.getPropertyValue("--panel-2-rgb")).toBe("237 232 222");
+    expect(root.style.getPropertyValue("--chrome-paper-rgb")).toBe("247 244 238");
+    expect(root.style.getPropertyValue("--chrome-2-rgb")).toBe("29 49 74");
+  });
+
+  it("applies reading font choices to the document CSS variable", () => {
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Geist" }));
+
+    expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe("'Geist', system-ui, sans-serif");
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("geist");
+  });
+
+  it("accepts rgb and rgba custom colors when publishing opacity channels", () => {
+    localStorage.setItem(
+      "vr.settings.v1",
+      JSON.stringify({
+        themeId: "viewright-paper",
+        customPrimary: "rgb(12, 34, 56)",
+        customSecondary: "rgba(98, 76, 54, 0.5)",
+      }),
+    );
+
+    render(
+      <SettingsProvider>
+        <div />
+      </SettingsProvider>,
+    );
+
+    const root = document.documentElement;
+    expect(root.style.getPropertyValue("--copper-rgb")).toBe("12 34 56");
+    expect(root.style.getPropertyValue("--copper-hi-rgb")).toBe("12 34 56");
+    expect(root.style.getPropertyValue("--accent-2-rgb")).toBe("98 76 54");
+  });
+
   it("persists the spellcheck toggle", () => {
     render(
       <SettingsProvider>

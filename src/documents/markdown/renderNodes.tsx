@@ -37,7 +37,7 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
   }
   switch (node.type) {
     case "heading": {
-      const Tag = (`h${node.depth}` as keyof JSX.IntrinsicElements);
+      const Tag = `h${node.depth}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
       const size = ["text-2xl", "text-xl", "text-lg", "text-base", "text-sm", "text-sm"][node.depth - 1];
       // Prefer the per-document dedup map (matches the TOC); fall back to a stateless slug.
       const id = headingSlugs?.get(node) ?? slug(nodeText(node));

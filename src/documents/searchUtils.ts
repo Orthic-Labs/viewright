@@ -9,6 +9,29 @@ export interface TextMatch {
   end: number;
 }
 
+const SEARCH_HIGHLIGHT_STYLE_ID = "viewright-search-highlight-styles";
+
+function ensureSearchHighlightStyles(win: Window) {
+  const doc = win.document;
+  if (doc.getElementById(SEARCH_HIGHLIGHT_STYLE_ID)) return;
+
+  const style = doc.createElement("style");
+  style.id = SEARCH_HIGHLIGHT_STYLE_ID;
+  style.textContent = `
+::highlight(search-match) {
+  background-color: rgba(196, 106, 61, 0.4);
+  background-color: color-mix(in srgb, var(--copper, #c46a3d) 40%, transparent);
+  color: inherit;
+}
+
+::highlight(search-match-active) {
+  background-color: var(--copper, #c46a3d);
+  color: var(--paper, #faf8f4);
+}
+`;
+  doc.head.appendChild(style);
+}
+
 export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -104,6 +127,7 @@ export function applyHighlights(ranges: Range[], activeIndex: number, win: Windo
   const anyWin = win as any;
   if (!anyWin.CSS || !anyWin.CSS.highlights) return;
 
+  ensureSearchHighlightStyles(win);
   clearHighlights(win);
 
   if (ranges.length === 0) return;

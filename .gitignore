@@ -1,4 +1,5 @@
 node_modules/
+**/node_modules/
 /dist/
 /target/
 src-tauri/target/
@@ -7,6 +8,7 @@ src-tauri/gen/
 /*-setup.exe
 # Installer artifacts downloaded from GitHub Actions for local handoff.
 /release-artifacts/
+/artifacts/
 *.log
 .DS_Store
 $pdf
@@ -20,6 +22,8 @@ dogfood-fixtures/
 /.cache/
 /.chrome-audit*/
 /.codex-*.png
+/.claude/*.log
+/.claude/settings.local.json
 
 # local scratch backup
 src/app/App.tsx.bak

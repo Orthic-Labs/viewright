@@ -24,7 +24,7 @@ export function usePdfSearch({
   url?: string;
   pdfRef: React.MutableRefObject<PDFDocumentProxy | null>;
   slotRefs: React.MutableRefObject<Map<number, HTMLDivElement>>;
-  scrollRef: React.RefObject<HTMLDivElement>;
+  scrollRef: React.RefObject<HTMLDivElement | null>;
   goToPage: (n: number) => void;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
 }) {

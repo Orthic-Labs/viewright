@@ -1,6 +1,23 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+
+@source "../../index.html";
+@source "../";
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-paper: var(--paper);
+  --color-muted: var(--muted);
+  --color-muted-2: var(--muted-2);
+  --color-line: var(--line);
+  --color-copper: var(--copper);
+  --color-copper-hi: var(--copper-hi);
+  --color-accent2: var(--accent-2);
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
 
 /* Bundled fonts — served from /public/fonts, no CDN, fully offline. */
 @font-face {
@@ -42,22 +59,41 @@
 /* Fallback tokens (ViewRight Paper). The theme engine overrides these on <html> at runtime. */
 :root {
   --ink: #f7f4ee;
+  --ink-rgb: 247 244 238;
   --panel: #fbfaf7;
+  --panel-rgb: 251 250 247;
   --panel-2: #ede8de;
+  --panel-2-rgb: 237 232 222;
   --paper: #222222;
+  --paper-rgb: 34 34 34;
   --muted: #49443f;
+  --muted-rgb: 73 68 63;
   --muted-2: #6d665e;
+  --muted-2-rgb: 109 102 94;
   --line: rgba(34, 34, 34, 0.14);
   --copper: #244a73;
+  --copper-rgb: 36 74 115;
   --copper-hi: #183858;
+  --copper-hi-rgb: 24 56 88;
   --accent-2: #5d8c63;
+  --accent-2-rgb: 93 140 99;
   --chrome: #142337;
+  --chrome-rgb: 20 35 55;
   --chrome-2: #1d314a;
+  --chrome-2-rgb: 29 49 74;
   --chrome-paper: #f7f4ee;
+  --chrome-paper-rgb: 247 244 238;
   --chrome-muted: #c8d2da;
+  --chrome-muted-rgb: 200 210 218;
   --chrome-muted-2: #8fa1b0;
+  --chrome-muted-2-rgb: 143 161 176;
   --chrome-line: rgba(247, 244, 238, 0.16);
   --chrome-hover: #223955;
+  --chrome-hover-rgb: 34 57 85;
+
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --doc-font: "Source Serif 4", Georgia, serif;
   --doc-size: 16px;
@@ -80,12 +116,27 @@ body {
    use chrome colors. */
 .vr-chrome {
   --ink: var(--chrome-hover);
+  --ink-rgb: var(--chrome-hover-rgb);
   --panel: var(--chrome);
+  --panel-rgb: var(--chrome-rgb);
   --panel-2: var(--chrome-2);
+  --panel-2-rgb: var(--chrome-2-rgb);
   --paper: var(--chrome-paper);
+  --paper-rgb: var(--chrome-paper-rgb);
   --muted: var(--chrome-muted);
+  --muted-rgb: var(--chrome-muted-rgb);
   --muted-2: var(--chrome-muted-2);
+  --muted-2-rgb: var(--chrome-muted-2-rgb);
   --line: var(--chrome-line);
+}
+
+/* Chrome surfaces are often dark even when the document theme is light. Accent text tokens can be
+   dark in light themes, so inside app chrome the accent should decorate borders/backgrounds, not
+   become the readable foreground. */
+.vr-chrome :where(.text-copper, .text-copper-hi),
+.vr-chrome :where(.hover\:text-copper:hover, .hover\:text-copper-hi:hover),
+.vr-chrome :where(.focus-visible\:text-copper:focus-visible, .focus-visible\:text-copper-hi:focus-visible) {
+  color: var(--paper);
 }
 
 /* Quiet scrollbars — track-less, thumb is a border tone, accent on hover. */
@@ -137,6 +188,10 @@ body {
   color: var(--doc-fg);
 }
 
+.reading :where(.font-serif) {
+  font-family: var(--doc-font);
+}
+
 /* Rich TXT (contentEditable) — the body text color (--doc-fg) is semi-transparent in normal
    contrast, which makes the inherited caret nearly invisible. Pin a solid, on-brand caret. */
 .vr-wysiwyg {
@@ -173,17 +228,6 @@ body {
   .no-print { display: none !important; }
   html, body, #root { height: auto; background: #fff; }
   .reading { color: #111 !important; }
-}
-
-/* Custom Highlight API Search Highlights */
-::highlight(search-match) {
-  background-color: color-mix(in srgb, var(--copper) 40%, transparent);
-  color: inherit;
-}
-
-::highlight(search-match-active) {
-  background-color: var(--copper);
-  color: var(--paper);
 }
 
 /* DOCX find decorations (ProseMirror inline decorations on the paged editor surface). */

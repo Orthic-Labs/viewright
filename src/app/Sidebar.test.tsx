@@ -36,6 +36,31 @@ describe("Sidebar", () => {
     expect(screen.getByText("Open URL…")).toBeInTheDocument();
   });
 
+  it("aligns the collapsed New/Open popover with the plus button", () => {
+    localStorage.setItem("rr.sidebar.pinned", "0");
+
+    render(
+      <Sidebar
+        openDocs={[]}
+        activePath={null}
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "New / Open" }));
+    expect(screen.getByText("New text").parentElement).toHaveClass("top-11");
+  });
+
   it("collapsed rail lists open documents and toggles open (no hover needed)", () => {
     localStorage.setItem("rr.sidebar.pinned", "0"); // start collapsed
     const onActivate = vi.fn();
@@ -102,5 +127,59 @@ describe("Sidebar", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy Path" }));
 
     expect(writeText).toHaveBeenCalledWith("D:\\Work\\notes.md");
+  });
+
+  it("keeps context menu hover text on the chrome foreground color", () => {
+    const docs = [{ path: "D:\\Work\\notes.md", displayName: "notes", format: "md", content: "" }] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="D:\\Work\\notes.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    fireEvent.contextMenu(screen.getByTitle("D:\\Work\\notes.md"));
+
+    const copyPath = screen.getByRole("menuitem", { name: "Copy Path" });
+    expect(copyPath).toHaveClass("hover:text-paper");
+    expect(copyPath).not.toHaveClass("hover:text-copper-hi");
+  });
+
+  it("keeps collapsed rail settings hover text on the chrome foreground color", () => {
+    localStorage.setItem("rr.sidebar.pinned", "0");
+
+    render(
+      <Sidebar
+        openDocs={[]}
+        activePath={null}
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const settings = screen.getByRole("button", { name: "Settings" });
+    expect(settings).toHaveClass("hover:text-paper");
+    expect(settings).not.toHaveClass("hover:text-copper-hi");
   });
 });

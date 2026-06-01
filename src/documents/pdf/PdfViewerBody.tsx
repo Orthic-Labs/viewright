@@ -30,7 +30,7 @@ export function PdfViewerBody({
   base: Size | null;
   pageSizes: Map<number, Size>;
   scale: number;
-  scrollRef: RefObject<HTMLDivElement>;
+  scrollRef: RefObject<HTMLDivElement | null>;
   slotRefs: MutableRefObject<Map<number, HTMLDivElement>>;
   onSelectDestination: (dest: string | unknown[] | null) => void;
   onSelectPage: (page: number) => void;

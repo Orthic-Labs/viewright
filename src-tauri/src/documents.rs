@@ -108,9 +108,10 @@ fn decode_text(bytes: &[u8]) -> (String, String, bool) {
     if let Ok(s) = std::str::from_utf8(bytes) {
         return (s.to_string(), "UTF-8".to_string(), false);
     }
-    let mut detector = chardetng::EncodingDetector::new();
+    let mut detector =
+        chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Allow);
     detector.feed(bytes, true);
-    let encoding = detector.guess(None, true);
+    let encoding = detector.guess(None, chardetng::Utf8Detection::Allow);
     let (content, used, had_errors) = encoding.decode(bytes);
     (content.into_owned(), used.name().to_string(), had_errors)
 }

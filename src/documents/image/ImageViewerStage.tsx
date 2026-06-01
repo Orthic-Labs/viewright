@@ -40,7 +40,7 @@ export function ImageViewerStage({
 }: {
   displayName: string;
   displaySrc: string;
-  frameRef: RefObject<HTMLDivElement>;
+  frameRef: RefObject<HTMLDivElement | null>;
   dragging: boolean;
   panning: boolean;
   view: ImageTransform;

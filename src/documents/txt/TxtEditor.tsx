@@ -304,24 +304,29 @@ function gutterExtension(language: "markdown" | "html" | "plain"): Extension[] {
   return [lineNumbers(), foldGutter(), highlightActiveLineGutter()];
 }
 
-function editorDensity(language: "markdown" | "html" | "plain") {
+function editorDensity(language: "markdown" | "html" | "plain", useReadingFont: boolean) {
+  if (language === "plain" && useReadingFont) {
+    return { fontSize: "var(--doc-size)", lineHeight: "var(--doc-leading)", contentPadding: "14px 20px 72px" };
+  }
   return language === "plain"
     ? { fontSize: "13px", lineHeight: "1.58", contentPadding: "14px 20px 72px" }
     : { fontSize: "12px", lineHeight: "1.46", contentPadding: "10px 14px 72px 14px" };
 }
 
-function viewRightTheme(language: "markdown" | "html" | "plain"): Extension {
-  const density = editorDensity(language);
+function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont: boolean): Extension {
+  const density = editorDensity(language, useReadingFont);
+  const textFont = useReadingFont ? "var(--doc-font)" : "var(--font-mono)";
+  const textColor = useReadingFont ? "var(--doc-fg)" : "var(--paper)";
   return EditorView.theme({
     "&": {
       height: "100%",
       backgroundColor: "transparent",
-      color: "var(--paper)",
+      color: textColor,
       fontSize: density.fontSize,
       letterSpacing: "0",
     },
     ".cm-scroller": {
-      fontFamily: "var(--font-mono)",
+      fontFamily: textFont,
       fontSize: density.fontSize,
       lineHeight: density.lineHeight,
       overflow: "auto",
@@ -337,7 +342,7 @@ function viewRightTheme(language: "markdown" | "html" | "plain"): Extension {
     },
     ".cm-line": {
       padding: "0",
-      color: "var(--paper)",
+      color: textColor,
     },
     ".cm-gutters": {
       backgroundColor: "color-mix(in srgb, var(--panel) 72%, var(--ink) 28%)",
@@ -592,6 +597,7 @@ export function TextEditor({
   text,
   onChange,
   onSave,
+  mono = false,
   markdownToolbar = false,
   readOnly = false,
   language = markdownToolbar ? "markdown" : "plain",
@@ -626,6 +632,7 @@ export function TextEditor({
   const [showInvisibles, setShowInvisibles] = useState(false);
   const [goLineOpen, setGoLineOpen] = useState(false);
   const [goLineValue, setGoLineValue] = useState("");
+  const useReadingFont = language === "plain" && !mono;
   const searchRef = useRef<{ query: string; options: { matchCase: boolean; wholeWord: boolean }; matches: TextMatch[]; activeIndex: number }>({
     query: "",
     options: { matchCase: false, wholeWord: false },
@@ -797,7 +804,7 @@ export function TextEditor({
       searchHighlightField,
       gutterCompartment.of(gutterExtension(language)),
       diagnosticsCompartment.of(diagnosticsExtension(language)),
-      themeCompartment.of(viewRightTheme(language)),
+      themeCompartment.of(viewRightTheme(language, useReadingFont)),
       readOnlyCompartment.of(readOnlyExtension(readOnly)),
       contentAttributesCompartment.of(contentAttributesExtension(settings.spellcheck, readOnly)),
       wordWrapCompartment.of(sourceWrapExtension(settings.wordWrap, language, sourceWrap)),
@@ -883,6 +890,7 @@ export function TextEditor({
     saveFromEditor,
     stepSearch,
     themeCompartment,
+    useReadingFont,
     wordWrapCompartment,
     wrapInline,
   ]);
@@ -903,8 +911,8 @@ export function TextEditor({
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    view.dispatch({ effects: themeCompartment.reconfigure(viewRightTheme(language)) });
-  }, [language, themeCompartment]);
+    view.dispatch({ effects: themeCompartment.reconfigure(viewRightTheme(language, useReadingFont)) });
+  }, [language, themeCompartment, useReadingFont]);
 
   useEffect(() => {
     readOnlyRef.current = readOnly;

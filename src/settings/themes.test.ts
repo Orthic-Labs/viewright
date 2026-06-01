@@ -59,6 +59,7 @@ describe("theme color accessibility", () => {
       ["chromeMuted", "chrome2"],
       ["chromeMuted2", "chrome"],
       ["chromeMuted2", "chrome2"],
+      ["chromePaper", "chromeHover"],
     ];
 
     const failures: string[] = [];
