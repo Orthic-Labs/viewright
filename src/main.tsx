@@ -4,10 +4,12 @@ import { App } from "./app/App";
 import { SettingsProvider } from "./settings/settings";
 import { installTelemetry } from "./state/telemetry";
 import { installExternalLinkGuard } from "./state/bridge";
+import { installNativeContextMenuBlocker } from "./state/contextMenu";
 import "./styles/index.css";
 
 installTelemetry();
 installExternalLinkGuard();
+installNativeContextMenuBlocker();
 
 // The window is shown after first paint by useReadyShow() inside App — not on a fixed timer here.
 ReactDOM.createRoot(document.getElementById("root")!).render(
