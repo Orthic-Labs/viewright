@@ -36,8 +36,8 @@ describe("CodeMirror source editor adapter", () => {
     const injectedCss = Array.from(document.querySelectorAll("style"))
       .map((style) => style.textContent ?? "")
       .join("\n");
-    expect(injectedCss).toContain("clamp(1.75rem, 6vw, 2.45rem)");
-    expect(injectedCss).toContain("clamp(0.55rem, 2vw, 0.75rem)");
+    expect(injectedCss).toContain("clamp(1.5rem, 3vw, 1.95rem)");
+    expect(injectedCss).toContain("clamp(0.38rem, 1vw, 0.55rem)");
   });
 
   it("keeps plain TXT clean without a source gutter", () => {

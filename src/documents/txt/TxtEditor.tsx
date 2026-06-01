@@ -359,8 +359,8 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
     ".cm-lineNumbers .cm-gutterElement": {
       boxSizing: "border-box",
       minWidth: "0",
-      width: "clamp(1.75rem, 6vw, 2.45rem)",
-      padding: "0 clamp(0.2rem, 1vw, 0.4rem) 0 0.15rem",
+      width: "clamp(1.5rem, 3vw, 1.95rem)",
+      padding: "0 clamp(0.1rem, 0.55vw, 0.25rem) 0 0.08rem",
       fontVariantNumeric: "tabular-nums",
     },
     ".cm-foldGutter": {
@@ -369,9 +369,9 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
     ".cm-foldGutter .cm-gutterElement": {
       boxSizing: "border-box",
       minWidth: "0",
-      width: "clamp(0.55rem, 2vw, 0.75rem)",
+      width: "clamp(0.38rem, 1vw, 0.55rem)",
       color: "var(--muted)",
-      padding: "0 0.1rem 0 0",
+      padding: "0 0.06rem 0 0",
     },
     ".cm-activeLine": {
       backgroundColor: "color-mix(in srgb, var(--copper) 7%, transparent)",
