@@ -79,6 +79,28 @@ describe("HtmlDocument modes", () => {
     expect(sandbox).toBe("allow-same-origin");
     expect(sandbox).not.toContain("allow-scripts");
   });
+
+  it("routes HTML interactive select-all into the iframe instead of the app chrome", async () => {
+    renderHtml({ view: "interactive" });
+    await screen.findByTitle("Interactive HTML preview");
+
+    const event = new Event("viewright:html-select-all", { cancelable: true });
+    window.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("leaves select-all alone when the source drawer is open", async () => {
+    renderHtml({ view: "interactive" });
+    await screen.findByTitle("Interactive HTML preview");
+    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    await screen.findByRole("textbox");
+
+    const event = new Event("viewright:html-select-all", { cancelable: true });
+    window.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(false);
+  });
 });
 
 describe("HtmlDocument source drawer", () => {

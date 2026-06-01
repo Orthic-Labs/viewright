@@ -77,6 +77,7 @@ export function HtmlViewer({
       const panel = cssVar("--panel", "#161513");
       // Strict CSP: no network of any kind, inline styles + data assets only. Injected at the START
       // of <head> so it governs everything that follows.
+      const viewport = `<meta name="viewport" content="width=device-width, initial-scale=1">`;
       const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`;
       // Find-highlight styling (the iframe is its own document — the app's ::highlight rules don't reach it).
       const highlightCss = `<style>
@@ -100,7 +101,8 @@ export function HtmlViewer({
         FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
         FORBID_ATTR: ["onerror", "onload", "onclick"],
       });
-      const inject = `${csp}${highlightCss}${scrollbarCss}`;
+      const hasViewport = /<meta\s+[^>]*name=["']viewport["'][^>]*>/i.test(clean);
+      const inject = `${csp}${hasViewport ? "" : viewport}${highlightCss}${scrollbarCss}`;
       setSrcDoc(clean.includes("<head>") ? clean.replace("<head>", `<head>${inject}`) : inject + clean);
     })();
     return () => {

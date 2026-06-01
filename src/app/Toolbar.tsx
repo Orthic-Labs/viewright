@@ -37,12 +37,10 @@ async function windowAction(action: "minimize" | "toggleMaximize" | "close") {
 export function Toolbar({ doc, title, view, onChangeView }: Props) {
   const switches = doc ? viewSwitches(doc.format) : null;
   return (
-    <header data-tauri-drag-region className="no-print vr-chrome relative flex h-9 items-center justify-end border-b border-line bg-panel">
-      {/* Centered document name (Word/macOS style). pointer-events-none keeps the whole bar draggable. */}
-      <span className="pointer-events-none absolute left-1/2 max-w-[55%] -translate-x-1/2 truncate font-mono text-xs text-muted">
-        {doc ? title : "ViewRight"}
-      </span>
-
+    <header data-tauri-drag-region className="no-print vr-chrome grid h-9 grid-cols-[minmax(0,1fr)_auto] items-center border-b border-line bg-panel">
+      <div data-tauri-drag-region className="pointer-events-none min-w-0 pl-3 pr-2 text-center">
+        <span className="block truncate font-mono text-xs text-muted">{doc ? title : "ViewRight"}</span>
+      </div>
       <div className="relative z-10 flex h-full items-stretch">
         {switches && (
           <div className="flex items-center pr-2">

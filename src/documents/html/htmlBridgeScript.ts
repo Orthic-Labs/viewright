@@ -7,6 +7,7 @@ import {
   INTERACTIVE_HTML_FIND_STEP,
   INTERACTIVE_HTML_FIND_CLEAR,
   INTERACTIVE_HTML_FIND_RESULT,
+  INTERACTIVE_HTML_SELECT_ALL,
 } from "./htmlInteractiveProtocol";
 
 /**
@@ -30,6 +31,7 @@ export function bridgeScript(sessionId: string): string {
   const stepType = ${JSON.stringify(INTERACTIVE_HTML_FIND_STEP)};
   const clearType = ${JSON.stringify(INTERACTIVE_HTML_FIND_CLEAR)};
   const resultType = ${JSON.stringify(INTERACTIVE_HTML_FIND_RESULT)};
+  const selectAllType = ${JSON.stringify(INTERACTIVE_HTML_SELECT_ALL)};
 
   const open = window.open;
   window.open = function(url) {
@@ -60,9 +62,25 @@ export function bridgeScript(sessionId: string): string {
       if (k === "f" || k === "g") {
         e.preventDefault();
         parent.postMessage({ type: findOpenType, sessionId }, "*");
+      } else if (k === "a") {
+        e.preventDefault();
+        selectWholeDocument();
       }
     }
   }, true);
+
+  function selectWholeDocument() {
+    try {
+      const root = document.body || document.documentElement;
+      if (!root) return;
+      const selection = window.getSelection && window.getSelection();
+      if (!selection) return;
+      const range = document.createRange();
+      range.selectNodeContents(root);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } catch (_) {}
+  }
 
   // In-frame find: the opaque-origin parent can't read this DOM, so search + highlight run here and
   // only {count, activeIndex} travel back. Highlights use the CSS Custom Highlight API (paint-only,
@@ -164,6 +182,8 @@ export function bridgeScript(sessionId: string): string {
       matches = [];
       active = -1;
       try { CSS.highlights.delete("search-match"); CSS.highlights.delete("search-match-active"); } catch (_) {}
+    } else if (data.type === selectAllType) {
+      selectWholeDocument();
     }
   });
 

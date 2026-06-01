@@ -10,6 +10,7 @@ import {
   INTERACTIVE_HTML_FIND,
   INTERACTIVE_HTML_FIND_OPEN,
   INTERACTIVE_HTML_FIND_RESULT,
+  INTERACTIVE_HTML_SELECT_ALL,
   INTERACTIVE_HTML_SCROLL,
 } from "./htmlInteractive";
 
@@ -80,6 +81,24 @@ describe("buildInteractivePreviewHtml", () => {
     expect(html).toContain("viewright:interactive-html-link");
   });
 
+  it("injects a responsive viewport meta tag so constrained device frames use mobile layout", async () => {
+    const html = await buildInteractivePreviewHtml(`<h1>Mobile</h1>`, "D:\\site\\index.html", "session-mobile", "D:\\site\\index.html");
+
+    expect(html).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1">/);
+  });
+
+  it("keeps an authored viewport meta tag instead of duplicating it", async () => {
+    const html = await buildInteractivePreviewHtml(
+      `<html><head><meta name="viewport" content="width=320"></head><body>x</body></html>`,
+      "D:\\site\\index.html",
+      "session-viewport",
+      "D:\\site\\index.html",
+    );
+
+    expect((html.match(/name="viewport"/g) ?? []).length).toBe(1);
+    expect(html).toContain('content="width=320"');
+  });
+
   it("strips meta refresh redirects before the interactive document runs", async () => {
     const html = await buildInteractivePreviewHtml(
       `<html><head><meta http-equiv="refresh" content="0;url=https://example.com"></head><body>x</body></html>`,
@@ -115,6 +134,13 @@ describe("interactive find bridge", () => {
     expect(html).toContain("::highlight(search-match)");
     expect(html).toContain("::highlight(search-match-active)");
     expect(html).toContain("session-f");
+  });
+
+  it("embeds select-all handling inside the sandboxed frame", async () => {
+    const html = await buildInteractivePreviewHtml(`<p>select me</p>`, "D:\\site\\index.html", "session-select", "D:\\site\\index.html");
+    expect(html).toContain(INTERACTIVE_HTML_SELECT_ALL);
+    expect(html).toContain("selectWholeDocument");
+    expect(html).toContain("selectNodeContents");
   });
 
   it("embeds a window.open guard in the sandboxed frame", async () => {

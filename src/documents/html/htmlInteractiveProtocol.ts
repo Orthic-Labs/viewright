@@ -16,6 +16,7 @@ export const INTERACTIVE_HTML_FIND = "viewright:interactive-html-find";
 export const INTERACTIVE_HTML_FIND_STEP = "viewright:interactive-html-find-step";
 export const INTERACTIVE_HTML_FIND_CLEAR = "viewright:interactive-html-find-clear";
 export const INTERACTIVE_HTML_FIND_RESULT = "viewright:interactive-html-find-result";
+export const INTERACTIVE_HTML_SELECT_ALL = "viewright:interactive-html-select-all";
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────────────────
 
@@ -48,6 +49,11 @@ export function postInteractiveFindStep(iframe: HTMLIFrameElement | null, sessio
 /** Clear all find highlights in the sandboxed preview (fire-and-forget). */
 export function postInteractiveFindClear(iframe: HTMLIFrameElement | null, sessionId: string): void {
   iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_FIND_CLEAR, sessionId }, "*");
+}
+
+/** Select only the sandboxed preview document, not ViewRight's surrounding chrome. */
+export function postInteractiveSelectAll(iframe: HTMLIFrameElement | null, sessionId: string): void {
+  iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_SELECT_ALL, sessionId }, "*");
 }
 
 // ── Guards (validate iframe → parent messages) ──────────────────────────────────────────────────

@@ -38,14 +38,16 @@ export function HtmlNavChrome({
   onReload: () => void;
 }) {
   return (
-    <div className="no-print flex shrink-0 items-center gap-2 border-b border-line bg-panel px-3 py-2 font-mono text-xs">
+    <div className="no-print flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel px-3 py-2 font-mono text-xs">
       <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={onBack}>
-        back
+        <span className="hidden sm:inline">back</span>
+        <span className="sm:hidden">&lt;</span>
       </ChromeButton>
       <ChromeButton ariaLabel="Forward" disabled={!canGoForward} onClick={onForward}>
-        forward
+        <span className="hidden sm:inline">forward</span>
+        <span className="sm:hidden">&gt;</span>
       </ChromeButton>
-      <span className="min-w-0 flex-1 truncate rounded border border-line bg-ink/50 px-3 py-1 text-muted" title={activePath}>
+      <span className="hidden min-w-0 flex-1 truncate rounded border border-line bg-ink/50 px-3 py-1 text-muted md:block" title={activePath}>
         {activePath}
         {dirty && <span className="text-copper-hi"> *</span>}
       </span>
@@ -54,7 +56,8 @@ export function HtmlNavChrome({
           className="shrink-0 rounded border border-copper/40 px-2 py-1 text-copper-hi"
           title="Interactive mode runs this local file's scripts in a confined, no-network sandbox (opaque origin — it cannot read ViewRight or reach the network). Switch to Safe in the View menu for a scriptless render."
         >
-          scripts run
+          <span className="hidden sm:inline">scripts run</span>
+          <span className="sm:hidden">scripts</span>
         </span>
       )}
       {interactive && !stopped && (

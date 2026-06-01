@@ -134,6 +134,14 @@ function TextMenus({
   // execCommand acts on the focused editor (textarea / contentEditable); the menu items are
   // focus-safe (onMouseDown), so the editor keeps focus + selection while the menu is used.
   const exec = (cmd: string) => () => document.execCommand(cmd);
+  const selectAll = () => {
+    if (doc.format === "html") {
+      const event = new Event("viewright:html-select-all", { cancelable: true });
+      window.dispatchEvent(event);
+      if (event.defaultPrevented) return;
+    }
+    document.execCommand("selectAll");
+  };
   return (
     <div className="-ml-2 flex items-center text-[12px]">
       <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={176} accelerator="f">
@@ -155,7 +163,7 @@ function TextMenus({
               <Item hint="Ctrl+X" onRun={() => { exec("cut")(); close(); }}>Cut</Item>
               <Item hint="Ctrl+C" onRun={() => { exec("copy")(); close(); }}>Copy</Item>
               <Item hint="Ctrl+V" onRun={() => { exec("paste")(); close(); }}>Paste</Item>
-              <Item hint="Ctrl+A" onRun={() => { exec("selectAll")(); close(); }}>Select all</Item>
+              <Item hint="Ctrl+A" onRun={() => { selectAll(); close(); }}>Select all</Item>
             </>
           )}
         </Dropdown>

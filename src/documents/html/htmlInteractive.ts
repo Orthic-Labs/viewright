@@ -61,6 +61,15 @@ function ensureHead(doc: Document): HTMLHeadElement {
   return head;
 }
 
+function ensureResponsiveViewport(doc: Document): void {
+  const head = ensureHead(doc);
+  if (head.querySelector('meta[name="viewport" i]')) return;
+  const viewport = doc.createElement("meta");
+  viewport.setAttribute("name", "viewport");
+  viewport.setAttribute("content", "width=device-width, initial-scale=1");
+  head.insertBefore(viewport, head.firstChild);
+}
+
 /**
  * Build a trusted-but-confined interactive local HTML document. Unlike HtmlViewer's safe mode this
  * preserves inline scripts/event handlers and inlines same-folder classic script files, but still
@@ -103,6 +112,7 @@ export async function buildInteractivePreviewHtml(
   }
 
   const head = ensureHead(doc);
+  ensureResponsiveViewport(doc);
   const csp = doc.createElement("meta");
   csp.setAttribute("http-equiv", "Content-Security-Policy");
   csp.setAttribute(

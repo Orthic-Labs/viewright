@@ -8,6 +8,7 @@ import {
   isInteractiveFindResult,
   isInteractiveHtmlLinkMessage,
   postLiveCss,
+  postInteractiveSelectAll,
 } from "./htmlInteractive";
 import { HtmlViewer } from "./HtmlViewer";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
@@ -164,6 +165,13 @@ export function HtmlDocument({
   // drives the in-frame find engine; resolveFindResult settles each async postMessage round-trip.
   const { resolveFindResult } = useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, stopped, error, registerSearchProvider });
 
+  const selectInteractivePreview = useCallback((): boolean => {
+    if (mode !== "interactive" || drawerOpen || stopped || error) return false;
+    postInteractiveSelectAll(iframeRef.current, sessionId);
+    window.getSelection()?.removeAllRanges();
+    return true;
+  }, [drawerOpen, error, mode, sessionId, stopped]);
+
   const onEntry = activePath === entryPath;
   // Live, editable source for the active page: the entry's shared text, else its sub-page buffer.
   const activeBuffer = onEntry ? text : pageBuffers[activePath]?.edited ?? "";
@@ -255,6 +263,28 @@ export function HtmlDocument({
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [handleHref, sessionId, onRequestFind, resolveFindResult]);
+
+  useEffect(() => {
+    const onSelectAll = (event: Event) => {
+      if (!selectInteractivePreview()) return;
+      event.preventDefault();
+    };
+    window.addEventListener("viewright:html-select-all", onSelectAll);
+    return () => window.removeEventListener("viewright:html-select-all", onSelectAll);
+  }, [selectInteractivePreview]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "a") return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      if (!selectInteractivePreview()) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [selectInteractivePreview]);
 
   // Source-drawer edit/save/discard for the active page (entry vs sub routed by App).
   const onActiveSourceChange = useCallback(
