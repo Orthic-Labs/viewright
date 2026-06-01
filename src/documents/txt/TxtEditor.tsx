@@ -335,7 +335,6 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
     },
     ".cm-content": {
       minHeight: "100%",
-      minWidth: "100%",
       padding: density.contentPadding,
       caretColor: "var(--copper)",
       tabSize: "2",
@@ -348,20 +347,29 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
       backgroundColor: "color-mix(in srgb, var(--panel) 72%, var(--ink) 28%)",
       color: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
       borderRight: "1px solid color-mix(in srgb, var(--line) 78%, transparent)",
+      flexShrink: "0",
       fontSize: "11.5px",
     },
     ".cm-gutter": {
-      minWidth: "1.75rem",
+      minWidth: "0",
+    },
+    ".cm-lineNumbers": {
+      minWidth: "0",
     },
     ".cm-lineNumbers .cm-gutterElement": {
-      minWidth: "1.65rem",
-      padding: "0 0.35rem 0 0.2rem",
+      boxSizing: "border-box",
+      minWidth: "0",
+      width: "2.75rem",
+      padding: "0 0.45rem 0 0.2rem",
       fontVariantNumeric: "tabular-nums",
     },
     ".cm-foldGutter": {
-      minWidth: "0.65rem",
+      minWidth: "0",
     },
     ".cm-foldGutter .cm-gutterElement": {
+      boxSizing: "border-box",
+      minWidth: "0",
+      width: "0.85rem",
       color: "var(--muted)",
       padding: "0 0.15rem 0 0",
     },
@@ -458,7 +466,15 @@ function contentAttributesExtension(spellcheck: boolean, readOnly: boolean): Ext
 }
 
 function wordWrapExtension(wordWrap: boolean): Extension {
-  return wordWrap ? EditorView.lineWrapping : [];
+  return wordWrap
+    ? [
+        EditorView.lineWrapping,
+        EditorView.theme({
+          ".cm-scroller": { overflowX: "hidden !important" },
+          ".cm-content": { minWidth: "0 !important" },
+        }),
+      ]
+    : [];
 }
 
 function sourceWrapExtension(wordWrap: boolean, language: "markdown" | "html" | "plain", sourceWrap: boolean): Extension {
@@ -628,7 +644,7 @@ export function TextEditor({
   const completionCompartment = useMemo(() => new Compartment(), []);
   const diagnosticsCompartment = useMemo(() => new Compartment(), []);
   const invisiblesCompartment = useMemo(() => new Compartment(), []);
-  const [sourceWrap, setSourceWrap] = useState(() => settings.wordWrap);
+  const [sourceWrap, setSourceWrap] = useState(true);
   const [showInvisibles, setShowInvisibles] = useState(false);
   const [goLineOpen, setGoLineOpen] = useState(false);
   const [goLineValue, setGoLineValue] = useState("");
@@ -1002,7 +1018,7 @@ export function TextEditor({
   return (
     <>
       {linkState && <LinkDialog initialText={linkState.text} onInsert={insertLinkFromDialog} onCancel={() => setLinkState(null)} />}
-      <div className="flex h-full flex-col">
+      <div className="flex h-full min-w-0 flex-col overflow-hidden">
         {language !== "plain" && (
           <SourceEditorToolbar
             sourceWrap={sourceWrap}
@@ -1016,7 +1032,7 @@ export function TextEditor({
           />
         )}
         {markdownToolbar && <MarkdownSourceToolbar setHeading={setHeading} wrapInline={wrapInline} linePrefix={linePrefix} openLink={openLink} insertBlock={insertBlock} />}
-        <div className="relative min-h-0 flex-1">
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
           {goLineOpen && (
             <form
@@ -1053,7 +1069,7 @@ export function TextEditor({
               </button>
             </form>
           )}
-          <div ref={hostRef} className="h-full w-full" />
+          <div ref={hostRef} className="h-full w-full min-w-0" />
         </div>
       </div>
     </>

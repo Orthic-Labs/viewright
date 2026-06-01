@@ -208,8 +208,8 @@ export function Dropdown({
         createPortal(
           <div
             ref={panelRef}
-            style={{ position: "fixed", left: pos.left, top: pos.top, width: panelWidth ?? Math.max(minWidth, pos.minW) }}
-            className="z-[100] max-h-72 overflow-y-auto border border-line bg-panel-2 py-1 font-mono text-[11px] shadow-xl"
+            style={{ position: "fixed", left: pos.left, top: pos.top, minWidth: panelWidth ?? Math.max(minWidth, pos.minW), maxWidth: "calc(100vw - 16px)" }}
+            className="z-[100] max-h-72 w-max overflow-y-auto border border-line bg-panel-2 py-1 font-mono text-[11px] shadow-xl"
           >
             {children(() => setOpen(false))}
           </div>,
@@ -239,15 +239,15 @@ export function Item({
       onMouseDown={focusSafe(onRun)}
       style={style}
       className={[
-        "flex w-full items-center justify-between gap-4 px-3 py-1 text-left text-[12px] leading-tight transition-colors",
+        "flex w-full items-center justify-between gap-4 whitespace-nowrap px-3 py-1 text-left text-[12px] leading-tight transition-colors",
         active ? "text-copper-hi" : "text-muted hover:bg-ink/40 hover:text-paper",
       ].join(" ")}
     >
-      <span className="flex items-center gap-2">
-        {active ? <span className="text-[10px]">✓</span> : <span className="w-[10px]" />}
-        <span>{children}</span>
+      <span className="flex min-w-0 items-center gap-2">
+        {active ? <span className="shrink-0 text-[10px]">✓</span> : <span className="w-[10px] shrink-0" />}
+        <span className="whitespace-nowrap">{children}</span>
       </span>
-      {hint && <span className="text-[10px] text-muted-2">{hint}</span>}
+      {hint && <span className="shrink-0 whitespace-nowrap text-[10px] text-muted-2">{hint}</span>}
     </button>
   );
 }

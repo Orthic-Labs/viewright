@@ -30,7 +30,9 @@ describe("CodeMirror source editor adapter", () => {
     );
 
     expect(screen.getByRole("button", { name: "wrap" })).toHaveAttribute("aria-pressed", "true");
-    expect(container.querySelector(".cm-content")).toHaveStyle({ minWidth: "100%" });
+    expect(container.querySelector(".cm-content")).toHaveClass("cm-lineWrapping");
+    expect(container.querySelector(".cm-content")).toHaveStyle({ minWidth: "0 !important" });
+    expect(container.querySelector(".cm-scroller")).toHaveStyle({ overflowX: "hidden !important" });
   });
 
   it("keeps plain TXT clean without a source gutter", () => {
