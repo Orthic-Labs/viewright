@@ -174,7 +174,7 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
                 .map(([id, fn]) => (
                   <li key={id} id={`fn-${id}`} className="flex gap-2.5 leading-relaxed">
                     <span className="shrink-0 font-mono text-xs text-muted-2">{fn.num}.</span>
-                    <div className="min-w-0 flex-1 [\&_p]:my-0 [\&_p]:inline">
+                    <div className="min-w-0 flex-1 [&_p]:my-0 [&_p]:inline">
                       {renderNodes(fn.children)}
                       <a href={`#fnref-${id}`} className="ml-1.5 text-copper-hi no-underline" aria-label="Back to reference">
                         ↩

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import DOMPurify from "dompurify";
 // Static side-effect import so Vite reliably injects KaTeX's stylesheet — a dynamic import() of the
 // CSS wasn't being injected, which left super/subscripts and fraction limits overlapping. This
 // loads with the (already lazy) markdown chunk, so cold launch / non-markdown opens don't pay for it.
@@ -21,7 +22,10 @@ export function Math({ value, display }: { value: string; display: boolean }) {
     getKatex().then((katex) => {
       if (cancelled) return;
       try {
-        setHtml(katex.renderToString(value, { displayMode: display, throwOnError: false }));
+        // Defense-in-depth: main webview runs script-src 'unsafe-inline'. KaTeX output is normally
+        // safe, but we sanitize before injecting. Verified: DOMPurify's default config preserves
+        // KaTeX's katex-html visual layer, MathML accessibility layer, SVG, and inline styles.
+        setHtml(DOMPurify.sanitize(katex.renderToString(value, { displayMode: display, throwOnError: false })));
       } catch {
         setHtml(null);
       }

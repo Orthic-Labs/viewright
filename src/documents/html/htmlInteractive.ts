@@ -132,7 +132,9 @@ export async function buildInteractivePreviewHtml(
 
   const bridge = doc.createElement("script");
   bridge.setAttribute("data-vr-link-bridge", "");
-  bridge.textContent = bridgeScript(sessionId);
+  // window.location.origin is the app/webview origin (dev: http://localhost:<port>; packaged: the
+  // Tauri webview origin) — the exact origin the in-frame bridge must target for child→parent posts.
+  bridge.textContent = bridgeScript(sessionId, window.location.origin);
   doc.body.appendChild(bridge);
 
   // Cross-page anchor (e.g. `formats/#txt`): the parent can't scroll into an opaque-origin iframe, so

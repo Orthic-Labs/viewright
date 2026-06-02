@@ -19,10 +19,14 @@ import {
  * Authored as a template string because it executes in the iframe, not in the app bundle: the per-
  * session id and the protocol message-type constants are interpolated in at build/mount time.
  */
-export function bridgeScript(sessionId: string): string {
+export function bridgeScript(sessionId: string, parentOrigin: string): string {
   return `
 (() => {
   const sessionId = ${JSON.stringify(sessionId)};
+  // Pin child→parent postMessage to the app's real origin so scroll/href payloads can't be delivered
+  // to a different top-window origin. Parent→child stays "*" (this frame is an opaque-origin sandbox,
+  // so it has no addressable origin to target). Both receive sides also check event.source + sessionId.
+  const parentOrigin = ${JSON.stringify(parentOrigin)};
   const linkType = ${JSON.stringify(INTERACTIVE_HTML_LINK_MESSAGE)};
   const cssType = ${JSON.stringify(INTERACTIVE_HTML_APPLY_CSS)};
   const scrollType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL)};
@@ -36,7 +40,7 @@ export function bridgeScript(sessionId: string): string {
   const open = window.open;
   window.open = function(url) {
     if (typeof url === "string" && url) {
-      parent.postMessage({ type: linkType, sessionId, href: url }, "*");
+      parent.postMessage({ type: linkType, sessionId, href: url }, parentOrigin);
       return null;
     }
     return open.apply(window, arguments);
@@ -47,9 +51,23 @@ export function bridgeScript(sessionId: string): string {
     const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
     if (!anchor) return;
     const href = anchor.getAttribute("href") || "";
-    if (!href || href.startsWith("#")) return;
+    if (!href) return;
+    // In-page fragment links: handle the scroll ourselves. Native #fragment navigation in an
+    // opaque-origin srcdoc iframe reloads/blanks the document instead of scrolling, so intercept it
+    // and scroll to the target (id, then [name=]) directly. Bare "#" scrolls to top.
+    if (href.charAt(0) === "#") {
+      event.preventDefault();
+      const id = decodeURIComponent(href.slice(1));
+      if (!id) { window.scrollTo({ top: 0 }); return; }
+      let target = document.getElementById(id);
+      if (!target) {
+        try { target = document.querySelector('[name="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); } catch (_) { target = null; }
+      }
+      if (target && target.scrollIntoView) target.scrollIntoView();
+      return;
+    }
     event.preventDefault();
-    parent.postMessage({ type: linkType, sessionId, href }, "*");
+    parent.postMessage({ type: linkType, sessionId, href }, parentOrigin);
   }, true);
 
   // Ctrl/Cmd+F (and Ctrl+G) pressed with focus inside this sandboxed frame fire HERE, not in the
@@ -61,7 +79,7 @@ export function bridgeScript(sessionId: string): string {
       const k = (e.key || "").toLowerCase();
       if (k === "f" || k === "g") {
         e.preventDefault();
-        parent.postMessage({ type: findOpenType, sessionId }, "*");
+        parent.postMessage({ type: findOpenType, sessionId }, parentOrigin);
       } else if (k === "a") {
         e.preventDefault();
         selectWholeDocument();
@@ -151,7 +169,7 @@ export function bridgeScript(sessionId: string): string {
       }
     } catch (_) {}
   };
-  const respond = (requestId) => parent.postMessage({ type: resultType, sessionId, requestId, count: matches.length, activeIndex: active }, "*");
+  const respond = (requestId) => parent.postMessage({ type: resultType, sessionId, requestId, count: matches.length, activeIndex: active }, parentOrigin);
 
   window.addEventListener("message", (event) => {
     if (event.source !== parent) return;
@@ -195,7 +213,7 @@ export function bridgeScript(sessionId: string): string {
     scrolling = true;
     requestAnimationFrame(() => {
       scrolling = false;
-      parent.postMessage({ type: scrollType, sessionId, y: window.scrollY || document.documentElement.scrollTop || 0 }, "*");
+      parent.postMessage({ type: scrollType, sessionId, y: window.scrollY || document.documentElement.scrollTop || 0 }, parentOrigin);
     });
   }, { passive: true });
 })();`;

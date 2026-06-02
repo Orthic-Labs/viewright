@@ -285,6 +285,17 @@ body {
   transform: scale(0.96);
 }
 
+/* Mermaid stamps an inline pixel max-width on its <svg>, so wide diagrams overflow their card and
+   clip. !important beats the inline style; the wrapper must NOT be flex (a flex item defaults to
+   min-width:auto and refuses to shrink below the SVG's intrinsic width, defeating max-width). Center
+   with margin instead and let the viewBox preserve the aspect ratio. */
+.vr-mermaid svg {
+  display: block;
+  margin-inline: auto;
+  max-width: 100% !important;
+  height: auto;
+}
+
 .vr-focus {
   outline: none;
 }

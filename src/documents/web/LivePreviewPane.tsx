@@ -29,6 +29,14 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
       {blockedOwnOrigin ? (
         <PreviewMessage title="ViewRight cannot frame itself" body="Open a different localhost app or port." />
       ) : (
+        // Security note (audited 2026-06-02): `allow-scripts allow-same-origin` is the documented
+        // sandbox-escape combo ONLY when the framed content is same-origin with this app — then it
+        // could reach window.frameElement and strip its own sandbox. Here `src` is a CROSS-ORIGIN
+        // loopback URL (a separate dev-server origin), so the framed page cannot access frameElement
+        // and cannot escape. `allow-same-origin` is required so the previewed dev server keeps its own
+        // cookies/storage/fetch + HMR. Containment is the loopback clamp in normalizeLivePreviewUrl
+        // (http/https + localhost/127.0.0.1/::1 only) plus the self-origin block above — do NOT remove
+        // allow-same-origin here; it would break live preview for no real security gain.
         <iframe
           key={reloadKey}
           title="Live URL preview"
