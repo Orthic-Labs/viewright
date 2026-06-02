@@ -4,7 +4,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
 import { TextEditor } from "./TxtEditor";
-import { safeExecCommand, ViewRightTextEditor } from "./ViewRightTextEditor";
 
 afterEach(() => {
   cleanup();
@@ -108,27 +107,5 @@ describe("TextEditor CodeMirror source surface", () => {
     expect(container.querySelector(".cm-editor")).toBe(editor);
     expect(screen.getByLabelText("Source editor")).toHaveAttribute("contenteditable", "false");
     expect(screen.getByLabelText("Source editor")).toHaveAttribute("spellcheck", "false");
-  });
-});
-
-describe("ViewRightTextEditor spellcheck", () => {
-  it("enables platform spellcheck by default on the TXT rich editor", () => {
-    render(
-      <SettingsProvider>
-        <ViewRightTextEditor text="alpha" onChange={() => {}} onSave={() => {}} registerSearchProvider={() => {}} />
-      </SettingsProvider>,
-    );
-
-    expect(screen.getByRole("textbox")).toHaveAttribute("spellcheck", "true");
-  });
-
-  it("does not throw when rich editing commands are unavailable", () => {
-    const original = document.execCommand;
-    Object.defineProperty(document, "execCommand", { configurable: true, value: undefined });
-
-    expect(() => safeExecCommand("bold")).not.toThrow();
-    expect(safeExecCommand("bold")).toBe(false);
-
-    Object.defineProperty(document, "execCommand", { configurable: true, value: original });
   });
 });

@@ -1,8 +1,16 @@
 # ViewRight State
 
-Last updated: 2026-06-01
-Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Recent high-signal commits include `dec3e11` (AA-compliant local themes + docs), `42e28c3` (Windows shell icon refresh after install), installer workflow/package-manager fixes, and the cross-platform native icon/signing prep.
-Prior historical checkpoint: `0ed3b3d` (`pnpm build:exe` packaging) after the 2026-05-29 component-split refactor and warning cleanup.
+Last updated: 2026-06-02
+Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed = `d4134f0 fix: repaint blank scanned pdf pages` (tail of a PDF-rendering + brand file-association run after `dec3e11` AA-compliant local themes). **Uncommitted in working tree (2026-06-02):** PDF scanned-page wasm fix + audit cleanup — see next section.
+Prior historical checkpoints: `42e28c3` (Windows shell icon refresh), `0ed3b3d` (`pnpm build:exe` packaging after the 2026-05-29 component-split refactor + warning cleanup).
+
+## 2026-06-02 — PDF scanned-page fix + audit cleanup (UNCOMMITTED, working tree)
+
+- **PDF blank scanned pages FIXED.** Root cause: pdf.js fetches its image decoders (`jbig2.wasm` for B&W scans, `openjpeg.wasm` for JPEG2000, `qcms_bg.wasm` for color management) by exact filename, but Vite content-hashed them (`jbig2-CNFLgX9F.wasm`) so the requests 404'd and scanned pages painted blank. Fix: new `pdfjsWasmAssets()` plugin in `vite.config.ts` serves them verbatim at `/pdfjs/` (dev middleware + build `emitFile`); `PdfViewer.tsx` sets `wasmUrl: "/pdfjs/"`. The narrow `pdfImageFallback.ts` workaround (only handled single-image grayscale pages, threw "Requesting object that isn't resolved yet" on the rest) was **deleted** along with its callers in `PdfViewer.tsx` + `PdfThumbnails.tsx`. Verified at build-artifact level (`dist/pdfjs/*.wasm` present with correct names); runtime confirmed working by Adrian.
+- **View-first de-scope: dead rich-text `.txt` cluster removed.** `ViewRightTextEditor.tsx` (contentEditable WYSIWYG for `.txt`, round-tripped md↔html via marked/turndown) had zero production callers — `DocumentRouter` routes `txt` to the CodeMirror `TextEditor`. Deleted it + `RichTextToolbar.tsx`, `richTextMarkdown.ts`, `useRichTextSearch.ts`, `sanitize.test.ts`, `src/types/turndown-plugin-gfm.d.ts`. Removed deps `marked`/`turndown`/`turndown-plugin-gfm`/`@types/turndown` + their Vite chunk/optimizeDeps entries. **Kept `LinkDialog.tsx`** (live CodeMirror editor uses it).
+- **Security (safe batch).** Shiki output in `markdown/CodeBlock.tsx` now `DOMPurify.sanitize`d (verified DOMPurify preserves `--shiki-light`/`--shiki-dark` CSS vars → colors intact). **Still pending (needs dev-app eyes):** DOMPurify wrap on KaTeX (`markdown/Math.tsx` — must match KaTeX output mode or it strips math), pin interactive-HTML `postMessage` origin (iframe is opaque-origin sandbox — asymmetric fix, not a blind swap), drop `allow-same-origin` from `web/LivePreviewPane.tsx` (functional tradeoff for local dev pages).
+- **Audit run.** Whole-codebase audit (doc-drift/architecture/ai-slop/naming/dead-file/schema/security) completed; foundation is sound (Rust path clamping + parameterized SQL + sandboxing all correct, no committed secrets). Remaining medium items: dup IntersectionObserver virtualizers, `DocActionBar` re-declaring `capabilities.ts` sets, `App.tsx.bak` stale backup, `lastScrollPos` dead field.
+- **Gated:** `pnpm test` 171/171 (42 files), `tsc` clean, `pnpm build` clean.
 
 ## Product Principle
 
@@ -46,8 +54,8 @@ verbatim (deps/effects preserved) and gated by the existing suites. Commits: `eb
   definition, four call sites).
 
 **Warning cleanup** (`6a19db8`): removed the dead `display_name_for_path` method (`persistence.rs`,
-zero callers — was the long-noted "pre-existing dead-code warning"); added `chunkSizeWarningLimit: 1000`
-to `vite.config.ts` (the >500KB chunks are vendored, lazy-loaded format islands — eigenpal docx core
+zero callers — was the long-noted "pre-existing dead-code warning"); added `chunkSizeWarningLimit`
+to `vite.config.ts` (since raised to 1300; the >500KB chunks are vendored, lazy-loaded format islands — eigenpal docx core
 ~900KB, mermaid, shiki grammars, pdfjs — never in the cold-start path; a >1MB chunk still warns). The
 build is now **warning-clean at both the Rust and Vite stages**.
 
@@ -127,14 +135,12 @@ works in the drawer's source editor, and every page is editable.
 (`useReadyShow` — double rAF + 4s fallback) instead of the old blind `setTimeout(2000)` in `main.tsx`,
 which both wasted time on fast boots and risked a blank window on slow cold WebView2.
 
-**Website review (2026-05-29) — follow-ups, NOT yet actioned:**
-- **No privacy policy / terms page exists** (`site/` has none; live `viewright.cc/privacy/` 404s to
-  home) while all three waitlist forms collect email via `mailto:hello@heardright.app`. Recommend a
-  `/privacy/` page + footer links (Adrian to approve copy — legal text).
+**Website review (2026-05-29) — follow-ups:**
+- ✅ RESOLVED: privacy + terms pages now exist (`site/privacy/index.html`, `site/terms/index.html`) and all site email uses `hello@viewright.cc` (no longer `hello@heardright.app`). Verify footer links if changing site.
 - **Site undersells HTML** — home/formats say "open saved HTML documents," no mention of the live
-  editable local-site preview that's now a headline feature.
-- Minor: `site/llms.txt` says images "view" only (app + site home say view+edit); waitlist email goes
-  to a HeardRight address; `mailto:` forms depend on the user's mail client (no backend).
+  editable local-site preview that's now a headline feature. (Still open.)
+- Minor (verify against current `site/`): `site/llms.txt` image "view" vs app's view+edit; `mailto:`
+  forms depend on the user's mail client (no backend) — a waitlist Worker exists under `workers/waitlist/`.
 
 ## Interactive HTML blank — root cause + fix (2026-05-25)
 

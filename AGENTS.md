@@ -2,7 +2,9 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main`. Verify with `git log -1 --oneline`; as of 2026-06-01 the latest app/theme checkpoint is `dec3e11 fix: enforce accessible local themes`, followed by this docs/installer handoff if present.
+Current checkpoint: latest `main`. Verify with `git log -1 --oneline`; as of 2026-06-02 the last committed checkpoint is `d4134f0 fix: repaint blank scanned pdf pages` (after a run of PDF rendering + brand file-association fixes, themselves after `dec3e11 fix: enforce accessible local themes`).
+
+> **Pending uncommitted work (2026-06-02):** a PDF scanned-page rendering fix + audit-driven cleanup are in the working tree. Run `git status --short` before editing. Details in `CLAUDE.md` → "2026-06-02 session".
 
 ## Ground Truth
 
@@ -14,16 +16,19 @@ Current checkpoint: latest `main`. Verify with `git log -1 --oneline`; as of 202
 ## Current Status
 
 - The Antigravity find/replace task takeover is complete and committed; later work added CodeMirror 6 source editing, cross-platform installer workflows, theme/default-brand cleanup, icon refresh, and an AA contrast guard for all local themes.
-- The repo was clean immediately after commit `dec3e11`.
+- Find is unified on the shared `FindBar` (md/html source, markdown preview, interactive HTML, PDF read-only provider, DOCX ProseMirror bridge); match-case + whole-word supported, regex/cross-doc not yet.
+- PDF scanned/image pages (JBIG2/JPEG2000/color-managed) render natively — decoder WASM served at a stable `/pdfjs/` path (Vite `pdfjsWasmAssets` plugin). The old `pdfImageFallback.ts` workaround is gone.
+- Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02; txt edits as plain CodeMirror source.
+- Vendor DOCX editor files are intentionally tracked for reproducibility.
 - Vendor DOCX editor files are intentionally tracked for reproducibility.
 - `vendor/docx-editor/` should not contain nested `.git`, `.github`, or `node_modules`.
 - Site files live under `site/`.
 
 ## Verification From Last Checkpoint
 
-- `pnpm test` clean: 149/149
-- `pnpm build` clean
-- Windows installer build succeeds with `pnpm build:exe`
+- `pnpm test` clean: 171/171 across 42 files (2026-06-02 working tree, after dead WYSIWYG tests removed; was 149/149 at `dec3e11`)
+- `tsc --noEmit` clean · `pnpm build` clean · `cargo check` 0 warnings
+- Windows installer build succeeds with `pnpm build:exe`; dev via `pnpm dev:tauri` (hot-reload, no installer)
 - GitHub Actions desktop installer workflow is configured for Windows, Linux, Apple Silicon macOS, and Intel macOS; macOS notarization requires Apple Developer credentials.
 
 ## Important Cautions

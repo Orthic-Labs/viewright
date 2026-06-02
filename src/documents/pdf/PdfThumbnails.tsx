@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { boundedCanvasDpr, THUMB_W } from "./pdfShared";
-import { repaintBlankImageOnlyPdfPage } from "./pdfImageFallback";
 
 // Page-thumbnail rail. Lazily renders each page to a small canvas as it scrolls into the rail
 // (IntersectionObserver), caches the result, and re-renders when rotation changes. Clicking a
@@ -46,7 +45,6 @@ export function PdfThumbnails({
         canvas.style.height = `${vp.height}px`;
         const ctx = canvas.getContext("2d")!;
         await page.render({ canvas, canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
-        await repaintBlankImageOnlyPdfPage({ page, canvas, rotation });
         if (!visibleRef.current.has(n) || slotRefs.current.get(n) !== slot) {
           renderedRef.current.delete(n);
           return;

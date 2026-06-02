@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import DOMPurify from "dompurify";
 import type { BundledLanguage, HighlighterGeneric } from "shiki/bundle/web";
 
 type WebHighlighter = HighlighterGeneric<BundledLanguage, "github-dark" | "github-light">;
@@ -40,7 +41,10 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
           themes: { light: "github-light", dark: "github-dark" },
           defaultColor: false, // emits CSS vars for both themes; we switch via [data-theme]
         });
-        if (!cancelled) setHtml(out);
+        // Defense-in-depth: the main webview runs script-src 'unsafe-inline', so any HTML injected
+        // here could execute. Shiki escapes code text, but we still sanitize before rendering.
+        // Verified: DOMPurify preserves Shiki's --shiki-light/--shiki-dark CSS vars + classes.
+        if (!cancelled) setHtml(DOMPurify.sanitize(out));
       } catch {
         if (!cancelled) setHtml(null);
       }

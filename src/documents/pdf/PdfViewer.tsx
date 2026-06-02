@@ -3,13 +3,9 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 // Vite resolves the worker to a bundled URL — no CDN, fully offline.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import jbig2WasmUrl from "pdfjs-dist/wasm/jbig2.wasm?url";
-import openjpegWasmUrl from "pdfjs-dist/wasm/openjpeg.wasm?url";
-import qcmsWasmUrl from "pdfjs-dist/wasm/qcms_bg.wasm?url";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
 import type { SearchProvider, ViewMeta } from "../types";
 import { ZOOM_MIN, ZOOM_MAX, boundedCanvasDpr, highlightSpan, type OutlineNode, type Size } from "./pdfShared";
-import { repaintBlankImageOnlyPdfPage } from "./pdfImageFallback";
 import { PdfToolbar } from "./PdfToolbar";
 import { PdfViewerBody } from "./PdfViewerBody";
 import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
@@ -17,12 +13,11 @@ import { usePdfSearch } from "./usePdfSearch";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-// pdf.js does not reliably infer these decoder asset URLs from a bundled worker. Scanned PDFs can
-// contain JBIG2/JPEG2000/color-managed images; without wasmUrl those pages load but paint blank.
-const pdfJsWasmUrl = jbig2WasmUrl.slice(0, jbig2WasmUrl.lastIndexOf("/") + 1);
-// Keep the sibling decoder assets in Vite's graph so the wasmUrl directory is complete offline.
-void openjpegWasmUrl;
-void qcmsWasmUrl;
+// pdf.js fetches its image decoders (jbig2/openjpeg/qcms) by exact filename from this directory.
+// The `pdfjsWasmAssets` Vite plugin serves them verbatim at /pdfjs/ in both dev and build, so the
+// names match what pdf.js requests — content-hashed asset URLs would 404 and scanned pages would
+// paint blank. Absolute (origin-rooted) so the worker resolves it regardless of its own location.
+const pdfJsWasmUrl = "/pdfjs/";
 
 export function PdfViewer({
   url,
@@ -258,8 +253,6 @@ export function PdfViewer({
         const ctx = canvas.getContext("2d")!;
         renderTask = page.render({ canvas, canvasContext: ctx, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
         await renderTask.promise;
-        if (disposed) return;
-        await repaintBlankImageOnlyPdfPage({ page, canvas, rotation });
         if (disposed) return;
 
         const textDiv = document.createElement("div");

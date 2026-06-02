@@ -1,6 +1,35 @@
 import { defineConfig, configDefaults } from "vitest/config";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+
+// pdf.js loads its image decoders (JBIG2 for B&W scans, OpenJPEG for JPEG2000, QCMS for color
+// management) by fetching EXACT filenames from a `wasmUrl` directory. Vite content-hashes any asset
+// it bundles (`jbig2-CNFLgX9F.wasm`), so pdf.js's request for `/assets/jbig2.wasm` 404s and scanned
+// pages paint blank. Serve them verbatim at a stable `/pdfjs/` path in both dev and build instead.
+const PDFJS_WASM_DIR = fileURLToPath(new URL("./node_modules/pdfjs-dist/wasm/", import.meta.url));
+const PDFJS_WASM_FILES = ["jbig2.wasm", "openjpeg.wasm", "qcms_bg.wasm", "jbig2_nowasm_fallback.js", "openjpeg_nowasm_fallback.js"];
+
+function pdfjsWasmAssets(): Plugin {
+  return {
+    name: "pdfjs-wasm-assets",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const match = req.url?.match(/^\/pdfjs\/([\w.]+)$/);
+        if (!match || !PDFJS_WASM_FILES.includes(match[1])) return next();
+        res.setHeader("Content-Type", match[1].endsWith(".wasm") ? "application/wasm" : "text/javascript");
+        res.end(readFileSync(PDFJS_WASM_DIR + match[1]));
+      });
+    },
+    generateBundle() {
+      for (const file of PDFJS_WASM_FILES) {
+        this.emitFile({ type: "asset", fileName: `pdfjs/${file}`, source: readFileSync(PDFJS_WASM_DIR + file) });
+      }
+    },
+  };
+}
 
 const envPort = Number(process.env.VIEWRIGHT_TAURI_DEV_PORT ?? process.env.VITE_PORT ?? 0);
 
@@ -35,14 +64,13 @@ function packageChunk(id: string): string | undefined {
     return "format-md-parser";
   }
 
-  if (id.includes("/marked/") || id.includes("/turndown")) return "format-text-rich";
   if (id.includes("/dompurify/")) return "format-html-sanitize";
 
   return undefined;
 }
 
 export default defineConfig({
-  plugins: [tailwindcss(), react()],
+  plugins: [tailwindcss(), react(), pdfjsWasmAssets()],
   clearScreen: false,
   server: {
     host: "127.0.0.1",
@@ -58,9 +86,6 @@ export default defineConfig({
     // loading then restarts" bug. Dev-only (the built app has no dev server), but fixes dogfooding.
     include: [
       "@eigenpal/docx-editor-react",
-      "marked",
-      "turndown",
-      "turndown-plugin-gfm",
       "pdfjs-dist",
       "mermaid",
       "katex",

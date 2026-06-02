@@ -11,11 +11,11 @@ path: D:\Claude\viewright
 
 Last updated: 2026-06-01
 
-Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Recent high-signal checkpoint before this handoff: `dec3e11 fix: enforce accessible local themes`. `pnpm build:exe` copies the Windows installer to the repo root.
+Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed checkpoint as of 2026-06-02: `d4134f0 fix: repaint blank scanned pdf pages` (after PDF rendering + brand file-association fixes, after `dec3e11 fix: enforce accessible local themes`). `pnpm build:exe` copies the Windows installer to the repo root.
 
-Working tree should be checked with `git status --short` before editing. Build artifacts are gitignored.
+> **Pending uncommitted (2026-06-02):** PDF scanned-page rendering fix + audit cleanup in the working tree — see `CLAUDE.md` → "2026-06-02 session". Check `git status --short` before editing. Build artifacts are gitignored.
 
-Recent correction: the Antigravity find/replace task is **done for Phase 1** and committed. It added the shared `FindBar`, provider registration through `DocumentRouter`, markdown preview search, md/html source textarea find/replace, and rich TXT find/replace. PDF still uses its own internal find UI; DOCX find/replace is not implemented.
+Find/replace status (updated 2026-06-02): unified on the shared `FindBar` across **all** surfaces — md/html source (CodeMirror 6, not textarea), markdown preview, interactive HTML, **PDF** (read-only `SearchProvider`, migrated off its old internal bar), and **DOCX** (ProseMirror `EditorView` bridge). Match-case + whole-word supported. Not yet: regex, cross-document search. (The rich-TXT find path was removed with the WYSIWYG `.txt` editor on 2026-06-02.)
 
 Start with:
 
@@ -45,13 +45,13 @@ Local-first **document reader + editor**, Tauri 2 + React 18 + TS + Vite 5 + Rus
 
 - **Markdown engine**: unified+remark(+gfm,+frontmatter,+math,+smartypants) → 6 detectors (frontmatter, callout, stepper [multi-signal scored], comparison, faq, richTable) → confidence gate (high→component, low→silent plain fallback, `<!-- viewright: KIND -->` hint→force, dev-mode→metadata). 9 fixture tests.
 - **Typesetting**: smart quotes/dashes, balanced headings, footnotes (+back-links), heading anchors via **github-slugger** (GFM parity), floating **TOC/outline** with scroll-spy.
-- **Code**: **Shiki** highlighting (dual-theme, lazy, copy button). **Math**: **KaTeX** (lazy). **Diagrams**: **Mermaid** (lazy, securityLevel:strict + DOMPurify).
-- **Per-format views**: md/mdx Preview⇄Source (source editable, live preview, markdown toolbar); txt editable (word-wrap toggle); html Rendered⇄Code (sandboxed iframe + DOMPurify, themed); pdf **viewer** (pdf.js, virtualized pages, positioned text layer, zoom fit-width/page, page nav, password); docx editable (`@eigenpal/docx-editor-react`, Apache-2.0, themed, explicit File→Save → writes bytes).
+- **Code**: **Shiki** highlighting (dual-theme, lazy, copy button; output DOMPurify-sanitized 2026-06-02). **Math**: **KaTeX** (lazy — DOMPurify wrap still pending, see gaps). **Diagrams**: **Mermaid** (lazy, securityLevel:strict + DOMPurify).
+- **Per-format views**: md/mdx Preview⇄Source (CodeMirror 6 source, live preview, markdown toolbar); txt editable as plain CodeMirror source (word-wrap toggle — the old WYSIWYG rich-txt editor was removed 2026-06-02, view-first direction); html **Interactive ⇄ Safe** with an in-place source drawer (sandboxed iframe; Safe mode = DOMPurify; "Code mode" no longer exists); pdf **viewer** (pdf.js, virtualized pages, positioned text layer, zoom fit-width/page, page nav, password, thumbnails, outline, rotate, restore-last-page; scanned/JBIG2/JPEG2000 pages render natively via `/pdfjs/` decoder WASM); image **viewer**; docx editable (`@eigenpal/docx-editor-react`, Apache-2.0, themed, explicit File→Save → writes bytes).
 - **Multi-doc**: open-list sidebar (copper ribbon active, per-row pin/close, pin/auto-collapse rail), recents menu, file-type icons (`react-file-icon`), names shown without extension.
 - **Editing/sessions**: New/Open/Save/Save As/Print, unsaved-draft cache (localStorage) + **session restore** (untitled buffers persist across restart, Notepad-style), **close-tab confirm** (Save/Don't save/Cancel), **window-close quit guard**.
 - **Appearance**: 8 ViewRight-local themes (4 dark/4 light) + Auto + custom primary/secondary; bundled fonts (Source Serif 4, Newsreader, Inter, Geist, JetBrains Mono) + any system font; size/line-height/contrast; settings panel (Appearance + About; AI Providers hidden for V1).
 - **External links** open in system browser via restricted `open_external` (http(s)/mailto only); relative links inert (don't hijack webview).
-- **Packaging**: `pnpm build:exe` (= `tauri build` + `scripts/copy-installer.mjs`) → NSIS installer + Start-menu shortcut (via `src-tauri/windows/hooks.nsi`) + file associations (md/mdx/txt/pdf/html/docx), and copies the installer to the repo root for easy access (`ViewRight_<ver>_x64-setup.exe`, gitignored). Plain `pnpm tauri build` still works but won't copy. Cold file-association launch wired (`initial_open_path`).
+- **Packaging**: `pnpm build:exe` (= `tauri build` + `scripts/copy-installer.mjs`) → NSIS installer + Start-menu shortcut (via `src-tauri/windows/hooks.nsi`) + file associations (md/mdx/txt/pdf/html/docx + image types png/jpg/jpeg/webp/gif/bmp/svg/ico/avif), and copies the installer to the repo root for easy access (`ViewRight_<ver>_x64-setup.exe`, gitignored). Plain `pnpm tauri build` still works but won't copy. Cold file-association launch wired (`initial_open_path`). Dev (no installer): `pnpm dev:tauri`.
 
 ## Who did what
 
@@ -64,14 +64,14 @@ The largest frontend files were decomposed (behavior-preserving, gated by the su
 
 ## Verification (last known clean; RE-VERIFY)
 
-Latest local verification (2026-06-01): `pnpm test` **149/149** and `pnpm build` clean. `pnpm build:exe` is the Windows installer path; it runs Tauri build and copies `ViewRight_<ver>_x64-setup.exe` to the repo root. **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work.
+Latest local verification (2026-06-02): `pnpm test` **171/171** across 42 files (was 149/149 at `dec3e11`; dead WYSIWYG tests removed in the audit cleanup), `tsc --noEmit` clean, `pnpm build` clean, `cargo check` 0 warnings. `pnpm build:exe` is the Windows installer path; it runs Tauri build and copies `ViewRight_<ver>_x64-setup.exe` to the repo root. **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work.
 
 ## Known gaps / release blockers
 
-1. **PDF runtime dogfooding** — viewer is built but needs real testing on: normal text PDF, 100+ page, scanned/image, mixed portrait/landscape, password PDF. Check text-layer alignment + scroll perf vs Sumatra. (Mixed page-size jump addressed 2026-05-22 — each slot now reserves its own measured size; pending visual confirm.)
-2. **Binary IPC** — ✅ RESOLVED 2026-05-22; hardened 2026-05-24. PDF/DOCX now stream from disk via revocable OS-random `viewright-stream` tokens; no base64 over IPC on load. PDF uses range requests (on-demand pages); DOCX fetches the full buffer (the editor needs it) but keeps the 150 MB open cap. The docx *save* path still uses `write_document_base64` (acceptable — capped, user-initiated). Closing a tab revokes its stream tokens so old viewer URLs stop resolving and do not revive on reopen.
+1. **PDF runtime dogfooding** — viewer is built but needs real testing on: normal text PDF, 100+ page, scanned/image, mixed portrait/landscape, password PDF. Check text-layer alignment + scroll perf vs Sumatra. (Mixed page-size jump addressed 2026-05-22 — each slot reserves its own measured size. Scanned/JBIG2/JPEG2000 blank-page bug fixed 2026-06-02 — decoder WASM now served at `/pdfjs/`; confirmed at build-artifact level, runtime dogfood still owed.)
+2. **Binary IPC** — ✅ RESOLVED 2026-05-22; hardened 2026-05-24. DOCX/images stream from disk via revocable OS-random `viewright-stream` tokens; no base64 over IPC on load. **PDF note (corrected 2026-06-02):** `PdfViewer.tsx` fetches the full PDF buffer once via `fetch(url).arrayBuffer()` and hands pdf.js a `Uint8Array` — it does **not** use range/on-demand requests (range fetching through the custom protocol was fragile for scanned pages). DOCX fetches the full buffer (the editor needs it) but keeps the 150 MB open cap. The docx *save* path still uses `write_document_base64` (acceptable — capped, user-initiated). Closing a tab revokes its stream tokens so old viewer URLs stop resolving and do not revive on reopen.
 3. **Path broker residue**: legacy DB-known paths still trusted for restore/migration; recents/pinned paths visible as metadata to the renderer. The big hole (arbitrary renderer file r/w/watch) is closed.
-4. **PDF increment-2**: in-app find w/ highlight+count — ✅ built 2026-05-22 (Ctrl+F, all-page text search, `k/N` count, ↑/↓ nav, copper highlight + active-match scroll; pending visual confirm). Still not built: thumbnails, rotate, outline/bookmarks, restore-last-page.
+4. **PDF increment-2**: in-app find w/ highlight+count — ✅ built 2026-05-22 (now on the shared `FindBar`). Thumbnails, rotate, outline/bookmarks, and restore-last-page are also ✅ built (see `src/documents/pdf/Pdf{Thumbnails,Outline}.tsx` + rotation/`initialView.page` in `PdfViewer.tsx`). All pending runtime visual confirm.
 5. **DOCX = experimental** until real-Word-doc fidelity testing (tables/images/footnotes/tracked-changes).
 6. **Brand clearance**: View Right is the working public brand after the rename; complete final trademark clearance before public release.
 7. UX: window.prompt for PDF password (unpolished); no command palette/quick-open. (Multi-digit page-number editing fixed 2026-05-22 — page box now commits on Enter/blur instead of per-keystroke.)
@@ -79,7 +79,7 @@ Latest local verification (2026-06-01): `pnpm test` **149/149** and `pnpm build`
 ## Workflow gotchas (so you don't repeat mistakes)
 
 - **DON'T offload testing.** GUI/dev-window won't stay up reliably (single-instance bounce). Build a harness: vitest+jsdom, a node script driving pdf.js, or a native exe smoke test. See memory `feedback-complete-end-to-end`.
-- **`/review` API council WORKS here** (NIM/Groq/Cerebras). Caveat: big packets make NIM primaries fall back to Cerebras which **HTTP 400s on length** — keep review packets small/chunked (≤~30KB). "Tenant policy blocked" was Codex's sandbox, not this env.
+- **`/review` API council WORKS here** (NIM/Groq). Cerebras is **disabled** project-wide (2026-05-27, 8K context + free-tier 429s) — ignore older notes about Cerebras fallback. Keep review packets small/chunked (≤~30KB). "Tenant policy blocked" was Codex's sandbox, not this env.
 - **PowerShell is blocked** in the agent sandbox (can't create shortcuts / launch GUIs directly). Launch installers via `cmd.exe //c start "" "<path>"`.
 - **Installer rebuild**: `rm` the old `setup.exe` first (Explorer locks it). Path: `src-tauri/target/release/bundle/nsis/ViewRight_0.1.0_x64-setup.exe`.
 - **cargo** is at `~/.cargo/bin` (prepend to PATH). Use `py -3.11` for council/python.
