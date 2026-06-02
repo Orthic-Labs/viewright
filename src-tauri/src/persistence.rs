@@ -17,7 +17,6 @@ pub struct FileEntry {
 #[derive(Debug, Serialize, Clone, Default)]
 pub struct ViewState {
     pub last_view: Option<String>,
-    pub last_scroll_pos: i64,
     /// Per-format view metadata as a JSON string (text scroll, PDF page/zoom/fit). Opaque to the
     /// backend — the renderer owns the shape.
     pub view_meta: Option<String>,
@@ -149,13 +148,12 @@ impl Db {
         &self,
         path: &str,
         last_view: &str,
-        last_scroll_pos: i64,
         view_meta: Option<&str>,
     ) -> rusqlite::Result<()> {
         let conn = self.0.lock().unwrap();
         conn.execute(
-            "UPDATE recent_files SET last_view = ?2, last_scroll_pos = ?3, view_meta = ?4 WHERE path = ?1",
-            rusqlite::params![path, last_view, last_scroll_pos, view_meta],
+            "UPDATE recent_files SET last_view = ?2, view_meta = ?3 WHERE path = ?1",
+            rusqlite::params![path, last_view, view_meta],
         )?;
         Ok(())
     }
@@ -164,13 +162,12 @@ impl Db {
         let conn = self.0.lock().unwrap();
         let st = conn
             .query_row(
-                "SELECT last_view, last_scroll_pos, view_meta FROM recent_files WHERE path = ?1",
+                "SELECT last_view, view_meta FROM recent_files WHERE path = ?1",
                 [path],
                 |r| {
                     Ok(ViewState {
                         last_view: r.get(0)?,
-                        last_scroll_pos: r.get::<_, Option<i64>>(1)?.unwrap_or(0),
-                        view_meta: r.get::<_, Option<String>>(2)?,
+                        view_meta: r.get::<_, Option<String>>(1)?,
                     })
                 },
             )

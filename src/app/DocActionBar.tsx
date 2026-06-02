@@ -1,11 +1,12 @@
 import { useSettings } from "../settings/settings";
 import type { LoadedDocument, ViewMode } from "../documents/types";
+import { capabilitiesFor } from "../documents/capabilities";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/docx/ui";
 
+// Image is excluded from the text Edit menu because images edit inside their viewer shell,
+// not via a text surface — but they are saveable (capabilitiesFor().canEdit covers both).
 const EDITABLE_TEXT = new Set<LoadedDocument["format"]>(["txt", "md", "mdx", "html"]);
-const SAVEABLE = new Set<LoadedDocument["format"]>(["txt", "md", "mdx", "html", "image"]);
-const VIEW_SWITCH = new Set<LoadedDocument["format"]>(["md", "mdx", "html"]);
 
 interface Props {
   doc: LoadedDocument;
@@ -27,9 +28,9 @@ interface Props {
 export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onClose, onChangeView, onEditImageExternal, docxMenu }: Props) {
   const isDocx = doc.format === "docx";
   const isImage = doc.format === "image";
-  const saveable = SAVEABLE.has(doc.format);
+  const cap = capabilitiesFor(doc.format);
   // Images edit inside the viewer shell; show the quick save action once there are inline edits.
-  const showSave = isDocx ? !!docxMenu : isImage ? dirty : saveable;
+  const showSave = isDocx ? !!docxMenu : isImage ? dirty : cap.canEdit;
   const showPrint = doc.format !== "web";
   const save = isDocx ? docxMenu?.save : onSave;
   const print = isDocx && docxMenu ? docxMenu.print : onPrint;
@@ -128,9 +129,10 @@ function TextMenus({
   onChangeView: (v: ViewMode) => void;
 }) {
   const { settings, update } = useSettings();
+  const cap = capabilitiesFor(doc.format);
   const editable = EDITABLE_TEXT.has(doc.format);
-  const saveable = SAVEABLE.has(doc.format);
-  const viewSwitch = VIEW_SWITCH.has(doc.format);
+  const saveable = cap.canEdit;
+  const viewSwitch = cap.canSwitchView;
   // execCommand acts on the focused editor (textarea / contentEditable); the menu items are
   // focus-safe (onMouseDown), so the editor keeps focus + selection while the menu is used.
   const exec = (cmd: string) => () => document.execCommand(cmd);

@@ -31,7 +31,6 @@ export interface LoadedDocument {
    *  receiving base64 over IPC; DOCX fetches the buffer from the same tokenized URL. */
   assetUrl?: string;
   lastView?: ViewMode;
-  lastScrollPos?: number;
   /** Restored per-format view state (scroll / pdf page+zoom+fit). */
   viewMeta?: ViewMeta;
   /** True only when even the detected encoding couldn't decode the bytes cleanly (garbled input). */

@@ -70,5 +70,5 @@ export async function recordRecent(doc: LoadedDocument): Promise<void> {
 export async function saveViewState(path: string, lastView: ViewMode, viewMeta?: ViewMeta): Promise<void> {
   if (isBrowserQaMode()) return;
   if (!inTauri()) return;
-  await invoke("save_view_state", { path, lastView, lastScrollPos: 0, viewMeta: viewMeta ? JSON.stringify(viewMeta) : null });
+  await invoke("save_view_state", { path, lastView, viewMeta: viewMeta ? JSON.stringify(viewMeta) : null });
 }

@@ -8,8 +8,8 @@ Prior historical checkpoints: `42e28c3` (Windows shell icon refresh), `0ed3b3d` 
 
 - **PDF blank scanned pages FIXED.** Root cause: pdf.js fetches its image decoders (`jbig2.wasm` for B&W scans, `openjpeg.wasm` for JPEG2000, `qcms_bg.wasm` for color management) by exact filename, but Vite content-hashed them (`jbig2-CNFLgX9F.wasm`) so the requests 404'd and scanned pages painted blank. Fix: new `pdfjsWasmAssets()` plugin in `vite.config.ts` serves them verbatim at `/pdfjs/` (dev middleware + build `emitFile`); `PdfViewer.tsx` sets `wasmUrl: "/pdfjs/"`. The narrow `pdfImageFallback.ts` workaround (only handled single-image grayscale pages, threw "Requesting object that isn't resolved yet" on the rest) was **deleted** along with its callers in `PdfViewer.tsx` + `PdfThumbnails.tsx`. Verified at build-artifact level (`dist/pdfjs/*.wasm` present with correct names); runtime confirmed working by Adrian.
 - **View-first de-scope: dead rich-text `.txt` cluster removed.** `ViewRightTextEditor.tsx` (contentEditable WYSIWYG for `.txt`, round-tripped md↔html via marked/turndown) had zero production callers — `DocumentRouter` routes `txt` to the CodeMirror `TextEditor`. Deleted it + `RichTextToolbar.tsx`, `richTextMarkdown.ts`, `useRichTextSearch.ts`, `sanitize.test.ts`, `src/types/turndown-plugin-gfm.d.ts`. Removed deps `marked`/`turndown`/`turndown-plugin-gfm`/`@types/turndown` + their Vite chunk/optimizeDeps entries. **Kept `LinkDialog.tsx`** (live CodeMirror editor uses it).
-- **Security (safe batch).** Shiki output in `markdown/CodeBlock.tsx` now `DOMPurify.sanitize`d (verified DOMPurify preserves `--shiki-light`/`--shiki-dark` CSS vars → colors intact). **Still pending (needs dev-app eyes):** DOMPurify wrap on KaTeX (`markdown/Math.tsx` — must match KaTeX output mode or it strips math), pin interactive-HTML `postMessage` origin (iframe is opaque-origin sandbox — asymmetric fix, not a blind swap), drop `allow-same-origin` from `web/LivePreviewPane.tsx` (functional tradeoff for local dev pages).
-- **Audit run.** Whole-codebase audit (doc-drift/architecture/ai-slop/naming/dead-file/schema/security) completed; foundation is sound (Rust path clamping + parameterized SQL + sandboxing all correct, no committed secrets). Remaining medium items: dup IntersectionObserver virtualizers, `DocActionBar` re-declaring `capabilities.ts` sets, `App.tsx.bak` stale backup, `lastScrollPos` dead field.
+- **Security (safe batch).** Shiki output in `markdown/CodeBlock.tsx` now `DOMPurify.sanitize`d (verified DOMPurify preserves `--shiki-light`/`--shiki-dark` CSS vars → colors intact). KaTeX output in `markdown/Math.tsx` also `DOMPurify.sanitize`d (verified preserves KaTeX HTML + MathML + SVG layers). Parent→iframe `postMessage` in `htmlInteractiveProtocol.ts` correctly uses `"*"` — opaque-origin iframes have a null origin that cannot be expressed as a URL, so `"*"` is the only valid and correct target; this is not a bug. `allow-same-origin` in `web/LivePreviewPane.tsx` is required and correct — the framed page is a cross-origin loopback dev server, not ViewRight's own origin, so the sandbox-escape vector doesn't apply; `allow-same-origin` is needed for the previewed server's cookies/storage/HMR.
+- **Audit run + remediation (2026-06-03).** Whole-codebase audit (doc-drift/architecture/ai-slop/naming/dead-file/schema/security) completed; all findings resolved. Docs fixed: FIND_REPLACE_PLAN rewritten, viewright-v1-finished HTML mode/sidebar/deferred-list corrected, state.md postMessage + interactive-find notes clarified, TxtEditor.tsx readOnly JSDoc updated. `App.tsx.bak` deleted. `full_audit_report.md` moved to `docs/history/`. Code fixed: `lastScrollPos` removed end-to-end (TS types/bridge/library + Rust struct/persistence/commands — DB column stays dormant, harmless); `DocActionBar` capability sets deduped against `capabilities.ts` (`SAVEABLE`→`cap.canEdit`, `VIEW_SWITCH`→`cap.canSwitchView`). Remaining low-priority: three independent IntersectionObserver loops (Outline/PdfThumbnails/PdfViewer) — acceptable for V1, consolidate when any changes. Gated: `pnpm test` 171/171, `tsc` clean, `cargo check` 0 warnings.
 - **Gated:** `pnpm test` 171/171 (42 files), `tsc` clean, `pnpm build` clean.
 
 ## Product Principle
@@ -242,30 +242,25 @@ it reads cleanly and round-trips on save; Privacy toggle actually stops new tele
 One HTML tab = a local-site session. `entryPath` (opened file) is the trusted root; `activePath` roams
 to sub-pages. Modes (title-bar toggle + View menu): **Interactive** (default; scripts in an
 opaque-origin `allow-scripts` sandbox + no-network CSP; in-page nav contained under the entry root by
-Rust), **Code** (source of active page; entry editable, navigated pages read-only), **Safe** (scriptless
-render). `web` format is now Open-URL/localhost only. Ctrl+F **and Ctrl+G** swallowed (no WebView2 native
-find leak). Cross-page `#anchor` links scroll to the fragment after nav. Preview scrollbar follows the app
-theme (rebuilds on theme change).
+Rust), **Safe** (scriptless render). `web` format is now Open-URL/localhost only. Ctrl+F **and Ctrl+G**
+swallowed (no WebView2 native find leak). Cross-page `#anchor` links scroll to the fragment after nav.
+Preview scrollbar follows the app theme (rebuilds on theme change).
 
-### Parked / deferred (documented so it's not lost)
-- **Find inside Interactive mode is NOT implemented** — the interactive iframe is opaque-origin
-  (`allow-scripts`, no `allow-same-origin`), so the app can't read its DOM for the shared FindBar like it
-  does in Safe mode. Ctrl+F in Interactive currently does nothing (no provider). To add later: inject a
-  find-in-iframe script into the built srcdoc that receives query/next/prev via `postMessage` and reports
-  match counts back — a self-contained in-iframe find, bridged to the FindBar. Non-trivial; deferred.
+### Still deferred
 - **DOCX complex round-trip**: manual dogfood gate (no fixtures, vendor-owned fidelity, needs Word/LO).
 - **Native PDF export / Protect PDF / MD exports / TXT large-file mode**: see Known Product Gaps.
+- **Find in live web / loopback preview tabs**: no DOM authority over external origins.
 
 ## Scope notes / current behavior (read before "fixing" perceived bugs)
 
-HTML has three local-file modes, not one. **Interactive** is the default local-site preview: scripts run
+HTML has two local-file view modes. **Interactive** is the default local-site preview: scripts run
 inside an opaque-origin `allow-scripts` sandbox with no network, in-page navigation is root-confined by
-Rust, and the UI labels that scripts run plus offers Stop. **Safe** is the scriptless static-document
-reader. **Code** edits the source of the entry file. Live web preview for loopback/URL tabs is
-implemented separately and has no file authority or save path.
+Rust, the UI labels that scripts run and offers Stop, and Ctrl+F drives the app FindBar via an in-frame
+postMessage bridge (find runs inside the iframe, results post back). **Safe** is the scriptless
+static-document reader (Ctrl+F uses CSS Custom Highlight API on the DOM). Both modes have a source
+drawer for editing. Live web preview for loopback/URL tabs is separate and has no file authority.
 
-Find inside Interactive HTML and live web preview is still intentionally absent because the app cannot
-read opaque iframe DOM. Safe HTML/source/PDF/DOCX/Markdown/TXT use the shared FindBar where applicable.
+Find in live web / loopback preview tabs is intentionally absent (no DOM authority over external origins).
 
 ## Shared Find v2 + DOCX toolbar/outline/find (2026-05-24, late) — self-verified, dogfood deferred
 
@@ -425,10 +420,9 @@ link" affordance; frontmatter values render inline Markdown; window controls (mi
 verbatim from MailRight (.tb-btn/.tb-close CSS in index.css + SVG glyphs in Toolbar.tsx — full-height
 wrappers so the close hover fills the whole button). Commits `74a57a5`→`b8d9aba`.
 
-Editor link wiring (for the next agent): the shared dialog is `src/documents/txt/LinkDialog.tsx`;
-rich TXT uses it in `ViewRightTextEditor.tsx` (inserts an <a>, edit/unlink via selection), MD source uses it
-in `TxtEditor.tsx` (inserts `[text](url)` via execCommand so undo works — the textarea is uncontrolled
-for native undo/redo). External opening goes through `openExternal`/`toOpenableUrl` in `state/bridge.ts`.
+Editor link wiring: the shared dialog is `src/documents/txt/LinkDialog.tsx`; MD/TXT source uses it in
+`TxtEditor.tsx` (inserts `[text](url)` via CodeMirror transaction). `ViewRightTextEditor.tsx` was deleted
+2026-06-02 (rich-TXT WYSIWYG removed). External opening goes through `openExternal`/`toOpenableUrl` in `state/bridge.ts`.
 
 **Remaining (the heavy features — best done in a focused chat with the app running):**
 
@@ -470,29 +464,29 @@ Status: **Shared Find v2 done; runtime dogfood still owed**.
 
 Implemented:
 
-- Shared `FindBar` for provider-backed document search.
+- Shared `FindBar` for provider-backed document search across all surfaces.
 - Provider lift through `DocumentRouter`.
 - Rendered markdown preview search with CSS Custom Highlight API.
-- Source textarea search/replace for md/html source via literal offsets and active-match selection.
-- Rich TXT editor search/replace with CSS Custom Highlight API and turndown re-serialization.
-- PDF provider migrated to the shared `FindBar`.
+- MD/TXT/HTML source find/replace via CodeMirror 6 (`TxtEditor`).
+- Interactive HTML find via in-frame TreeWalker + postMessage bridge (`useHtmlPreviewFind`).
+- Safe HTML preview search with CSS Custom Highlight API (`HtmlViewer`).
+- PDF provider migrated to the shared `FindBar` (pdf.js text layer).
 - DOCX provider bridged through the vendor editor's live ProseMirror `EditorView`.
 - Literal search with match-case and whole-word options where supported, safe empty-query handling,
   stable provider lifecycle.
 
 Not done:
 
-- Interactive HTML and live web preview do not expose a shared search provider.
+- Find in live web / loopback preview tabs (no DOM authority over external origins).
 - Regex and cross-document search are out of scope.
-- Desktop runtime dogfooding is still needed for the shared bar.
+- Desktop runtime dogfooding still owed on DOCX and interactive HTML find.
 
-Verification (latest working tree):
+Verification (2026-06-02 working tree):
 
 - `tsc --noEmit` clean
-- `vitest` clean: 79 tests
-- `vite build` clean, with chunk-size / browser-compat warnings only
-- `cargo check` clean, one pre-existing dead-code warning (`display_name_for_path`)
-- `cargo test` clean: 28/28
+- `pnpm test` 171/171 (42 files)
+- `pnpm build` clean
+- `cargo check` 0 warnings
 
 ## App State
 
@@ -502,8 +496,8 @@ Implemented at a high level:
 - Local-first multi-document workspace.
 - Formats:
   - Markdown/MDX: preview/source, semantic renderer, source editing.
-  - TXT: rich editable reader/editor.
-  - HTML: Interactive/Code/Safe modes for local files, plus separate loopback/URL live preview.
+  - TXT: plain CodeMirror source editor (the old WYSIWYG rich-txt editor was removed 2026-06-02).
+  - HTML: Interactive/Safe modes + source drawer for local files; separate loopback/URL live preview tab.
   - PDF: pdf.js viewer with virtualization, text layer, zoom/page nav/password support, shared find.
   - DOCX: Eigenpal-based client-side editor, vendored permissive packages, ViewRight toolbar/chrome,
     shared find/replace bridge.

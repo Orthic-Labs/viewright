@@ -20,7 +20,7 @@ A local-first desktop document reader/editor. Opens `.md`, `.mdx`, `.txt`, `.pdf
 |---|---|---|---|
 | `md` / `mdx` | Preview ⇄ Source | Yes (source) | Semantic engine in preview; live preview reflects edits |
 | `txt` | Editor | Yes | Notepad replacement; reading font; drafts persist |
-| `html` | Rendered ⇄ Code | Yes (code) | Sandboxed iframe + DOMPurify; themed scrollbar |
+| `html` | Interactive ⇄ Safe (+ source drawer) | Yes (drawer) | Interactive = scripts in opaque-origin `allow-scripts` sandbox; Safe = scriptless DOMPurify render; source drawer overlays either mode for editing |
 | `pdf` | Viewer | No | pdf.js viewer: virtualized pages, positioned text layer, zoom (fit-width/page), page nav, password PDFs, internal find, DPR-crisp, prints real PDF |
 | `docx` | Editor | Yes | Vendored Eigenpal editor packages; client-side round-trip save back to `.docx`; ViewRight toolbar/chrome work in progress |
 | `png` / `jpg` / `jpeg` / `webp` / `gif` / `bmp` / `svg` / `ico` / `avif` | Image viewer/editor | Yes | Native viewer shell with zoom/pan/fit, rotate/flip, inline crop, CSS-style adjustments, Fabric.js text objects, export resize, Save/Save As to `.png`/`.jpg`/`.webp`, and Paint handoff |
@@ -52,7 +52,7 @@ Detectors are pure functions returning node-or-null; fixture-tested (9 tests).
 
 - **Open list** in the sidebar — opening a file adds a row, never replaces. Active row carries a copper **ribbon**; each row has **pin (★)** and **close (✕)** on hover. Pinned rows sort to the top.
 - **Header**: `+` (New / Open dropdown), **clock** (recents menu), **pin** (pin-open vs auto-collapse).
-- **Auto-collapse**: unpinned → thin rail that **expands on hover**; pinned → stays open.
+- **Toggle**: unpinned → thin rail; pinned → stays expanded. Open/close is an explicit toggle (no hover auto-expand).
 - **Footer**: **Settings** (text, left) · **appearance** quick-switcher (icon, right).
 - **File-type icons** via `react-file-icon` (PDF/MD/MDX/HTML/DOCX/TXT badges). Filenames display **without extension** (the icon names the type).
 
@@ -120,18 +120,18 @@ viewright/
 Shared Find v2 is implemented; runtime dogfood is still owed.
 
 - Shared `FindBar` for provider-backed text surfaces.
-- Markdown preview search.
-- MD/HTML source textarea find/replace.
-- Rich TXT editor find/replace.
-- Safe HTML preview search.
-- PDF search through the shared bar.
+- Markdown preview search (CSS Custom Highlight API).
+- MD/TXT/HTML source find/replace (CodeMirror 6 — `TxtEditor`).
+- Interactive HTML preview search (in-frame TreeWalker + postMessage bridge).
+- Safe HTML preview search (CSS Custom Highlight API).
+- PDF search through the shared bar (pdf.js text layer).
 - DOCX find/replace bridge through the vendored editor's live `EditorView`.
 - Literal search with match-case and whole-word options where supported.
 
 Pending:
 
-- Runtime dogfood.
-- Interactive HTML/live web search bridge.
+- Runtime dogfood on DOCX and interactive HTML find.
+- Find in live web / loopback preview tabs (no DOM authority over external origins).
 - Regex and cross-document search.
 
 ---
@@ -161,14 +161,14 @@ Latest checkpoint verification:
 
 ## Deferred to V1.1+
 
-PDF annotation · OCR · BYOK AI · MCP server · shared-package extraction into a suite · PDF thumbnails/outline/rotate/restore-last-page · DOCX long-term vendor strategy.
+PDF annotation · OCR · BYOK AI · MCP server · shared-package extraction into a suite · DOCX long-term vendor strategy (decided: vendored + currency mechanism, see `docs/EIGENPAL_UPGRADE.md`).
 
 Export/protection deferrals: native PDF export beyond the OS print dialog · password-protected/encrypted PDF output via a pinned, verified qpdf bundle · Markdown-to-HTML export · Markdown-to-DOCX export · large-file TXT export/search mode.
 
 ## Known limitations
 
 - DOCX editing depends on vendored Eigenpal packages; complex Word documents still need real-file dogfooding for round-trip fidelity.
-- PDF viewer needs runtime dogfooding on large/real PDFs; thumbnails/rotate/outline/restore-last-page are still pending.
+- PDF viewer needs runtime dogfooding on large/real PDFs; thumbnails, outline, rotate, and restore-last-page are all implemented but need live confirmation on edge-case files (scanned/mixed-size/password).
 - Image editing is code/test verified, but still needs runtime dogfooding on real image files.
 - Path broker exists and should be re-audited before public release.
 - View Right is the working public brand after the domain check; complete final trademark clearance before public release.

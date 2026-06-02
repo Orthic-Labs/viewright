@@ -14,7 +14,6 @@ pub struct RawDocument {
     pub path: String,
     pub content: String,
     pub last_view: Option<String>,
-    pub last_scroll_pos: i64,
     /// Per-format view metadata (JSON string) restored from the DB by read_document.
     pub view_meta: Option<String>,
     /// True only when even the detected encoding couldn't decode the bytes cleanly (genuinely
@@ -243,7 +242,6 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             path: path.to_string(),
             content: String::new(),
             last_view: None,
-            last_scroll_pos: 0,
             view_meta: None,
             lossy: false,
             encoding: "UTF-8".to_string(),
@@ -266,7 +264,6 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             path: path.to_string(),
             content,
             last_view: None,
-            last_scroll_pos: 0,
             view_meta: None,
             lossy: false,
             encoding: "binary".to_string(),
@@ -287,7 +284,6 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
             path: path.to_string(),
             content,
             last_view: None,
-            last_scroll_pos: 0,
             view_meta: None,
             lossy,
             encoding,

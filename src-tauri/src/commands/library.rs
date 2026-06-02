@@ -80,13 +80,12 @@ pub fn record_recent(
 pub fn save_view_state(
     path: String,
     last_view: String,
-    last_scroll_pos: i64,
     view_meta: Option<String>,
     db: State<Db>,
     broker: State<PathBroker>,
 ) -> Result<(), String> {
     let path = broker.require_existing_file(&path)?;
-    db.save_view_state(&path, &last_view, last_scroll_pos, view_meta.as_deref())
+    db.save_view_state(&path, &last_view, view_meta.as_deref())
         .map_err(|e| e.to_string())
 }
 

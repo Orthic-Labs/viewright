@@ -35,7 +35,7 @@ interface Props {
   mono?: boolean;
   /** Show the markdown formatting bar (txt + md/mdx source). Parity with new Notepad / md editors. */
   markdownToolbar?: boolean;
-  /** Read-only source view (no edit/replace) — used by HTML Code mode for a navigated, non-entry page. */
+  /** Read-only source view — no editing or replace (e.g. navigated HTML sub-pages that aren't the entry file). */
   readOnly?: boolean;
   /** Source language profile. Markdown gets toolbar-aware shortcuts; HTML gets HTML parsing; plain is for TXT. */
   language?: "markdown" | "html" | "plain";

@@ -20,7 +20,6 @@ pub fn read_document(
     }
     let st = db.view_state(&path).map_err(|e| e.to_string())?;
     doc.last_view = st.last_view;
-    doc.last_scroll_pos = st.last_scroll_pos;
     doc.view_meta = st.view_meta;
     Ok(doc)
 }

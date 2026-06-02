@@ -103,7 +103,6 @@ interface RawDocument {
   path: string;
   content: string;
   last_view?: LoadedDocument["lastView"];
-  last_scroll_pos?: number;
   view_meta?: string;
   lossy?: boolean;
   encoding?: string;
@@ -146,7 +145,6 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
     content: raw.content,
     assetUrl,
     lastView: raw.last_view,
-    lastScrollPos: raw.last_scroll_pos,
     viewMeta,
     lossy: raw.lossy ?? false,
     encoding: raw.encoding ?? "UTF-8",
