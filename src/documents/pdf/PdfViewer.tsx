@@ -9,6 +9,7 @@ import qcmsWasmUrl from "pdfjs-dist/wasm/qcms_bg.wasm?url";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
 import type { SearchProvider, ViewMeta } from "../types";
 import { ZOOM_MIN, ZOOM_MAX, boundedCanvasDpr, highlightSpan, type OutlineNode, type Size } from "./pdfShared";
+import { repaintBlankImageOnlyPdfPage } from "./pdfImageFallback";
 import { PdfToolbar } from "./PdfToolbar";
 import { PdfViewerBody } from "./PdfViewerBody";
 import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
@@ -257,6 +258,8 @@ export function PdfViewer({
         const ctx = canvas.getContext("2d")!;
         renderTask = page.render({ canvas, canvasContext: ctx, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
         await renderTask.promise;
+        if (disposed) return;
+        await repaintBlankImageOnlyPdfPage({ page, canvas, rotation });
         if (disposed) return;
 
         const textDiv = document.createElement("div");
