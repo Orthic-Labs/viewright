@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { render, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PdfViewer } from "./PdfViewer";
 
 const { getDocument } = vi.hoisted(() => ({ getDocument: vi.fn() }));
@@ -23,11 +23,24 @@ function makePdfDoc() {
 }
 
 describe("PdfViewer", () => {
-  afterEach(() => {
-    vi.clearAllMocks();
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        arrayBuffer: async () => new Uint8Array([37, 80, 68, 70]).buffer,
+      })),
+    );
   });
 
-  it("provides bundled pdf.js wasm decoders for scanned-image pages", async () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("loads brokered PDF bytes and provides bundled decoders for scanned-image pages", async () => {
     getDocument.mockReturnValue({
       promise: Promise.resolve(makePdfDoc()),
       destroy: vi.fn(),
@@ -37,9 +50,10 @@ describe("PdfViewer", () => {
     render(<PdfViewer url="viewright-stream://localhost/pdf-token" />);
 
     await waitFor(() => expect(getDocument).toHaveBeenCalled());
+    expect(fetch).toHaveBeenCalledWith("viewright-stream://localhost/pdf-token", expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(getDocument).toHaveBeenCalledWith(
       expect.objectContaining({
-        url: "viewright-stream://localhost/pdf-token",
+        data: expect.any(Uint8Array),
         wasmUrl: expect.stringContaining("/"),
         useWorkerFetch: false,
         isOffscreenCanvasSupported: false,

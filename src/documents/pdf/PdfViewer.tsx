@@ -95,33 +95,43 @@ export function PdfViewer({
     setPwPrompt(null);
     setOutline(null);
     setPdfDoc(null);
-    // URL-based load lets pdf.js issue range requests against ViewRight's revocable stream
-    // protocol, fetching pages on demand instead of pulling the whole file into memory up front.
-    const task = pdfjs.getDocument({
-      url,
-      wasmUrl: pdfJsWasmUrl,
-      useWorkerFetch: false,
-      isOffscreenCanvasSupported: false,
-      isImageDecoderSupported: false,
-    });
-    task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
-      // Surface an in-app modal instead of the native window.prompt. pdf.js re-invokes this with
-      // reason===2 on a wrong password, so the modal just re-opens in retry mode.
-      setPwPrompt({
-        retry: reason === 2,
-        onSubmit: (pw: string) => {
-          setPwPrompt(null);
-          updatePassword(pw);
-        },
-        onCancel: () => {
-          passwordCancelled = true;
-          setPwPrompt(null);
-          setError("Password required to open this PDF.");
-          task.destroy();
-        },
+    // Fetch the brokered bytes once in the renderer, then hand pdf.js a Uint8Array. This avoids
+    // pdf.js worker/range fetching through the custom Tauri protocol, which was fragile for scanned
+    // image-only pages even when the document metadata and text pages loaded.
+    const controller = new AbortController();
+    let task: ReturnType<typeof pdfjs.getDocument> | null = null;
+    const load = async () => {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) throw new Error(`PDF fetch failed: ${res.status} ${res.statusText}`.trim());
+      const data = new Uint8Array(await res.arrayBuffer());
+      if (cancelled) throw new Error("PDF load cancelled");
+      task = pdfjs.getDocument({
+        data,
+        wasmUrl: pdfJsWasmUrl,
+        useWorkerFetch: false,
+        isOffscreenCanvasSupported: false,
+        isImageDecoderSupported: false,
       });
+      task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
+        // Surface an in-app modal instead of the native window.prompt. pdf.js re-invokes this with
+        // reason===2 on a wrong password, so the modal just re-opens in retry mode.
+        setPwPrompt({
+          retry: reason === 2,
+          onSubmit: (pw: string) => {
+            setPwPrompt(null);
+            updatePassword(pw);
+          },
+          onCancel: () => {
+            passwordCancelled = true;
+            setPwPrompt(null);
+            setError("Password required to open this PDF.");
+            task?.destroy();
+          },
+        });
+      };
+      return task.promise;
     };
-    task.promise
+    load()
       .then(async (doc) => {
         if (cancelled) return;
         setPwPrompt(null);
@@ -146,13 +156,14 @@ export function PdfViewer({
         }
       })
       .catch((e) => {
-        if (!cancelled && !passwordCancelled) setError(String(e?.message ?? e));
+        if (!cancelled && !passwordCancelled && (e as { name?: string })?.name !== "AbortError") setError(String((e as { message?: unknown })?.message ?? e));
       });
     return () => {
       cancelled = true;
+      controller.abort();
       renderedRef.current.forEach((cleanup) => cleanup());
       renderedRef.current.clear();
-      task.destroy();
+      task?.destroy();
       pdfRef.current = null;
     };
   }, [url]);
