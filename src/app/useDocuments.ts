@@ -265,6 +265,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const isDirty = useCallback(
     (doc: LoadedDocument) => {
       if (isWebDocument(doc)) return false;
+      if (doc.format === "pdf") return false;
       if (doc.format === "docx") return docxDirtyRef.current.has(doc.path);
       if (doc.format === "image") return imageDirtyRef.current.has(doc.path);
       // Read the synchronous mirrors so a save/close in the same tick as a keystroke sees the latest

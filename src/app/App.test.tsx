@@ -57,11 +57,12 @@ vi.mock("../state/library", () => ({
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 vi.mock("../documents/DocumentRouter", () => ({
-  DocumentRouter: ({ doc, text, onChange, onSave }: any) => (
+  DocumentRouter: ({ doc, text, onChange, onSave, onPdfViewState }: any) => (
     <div>
       <div data-testid="active-format">{doc.format}</div>
       <textarea data-testid="editor" value={text} onChange={(e) => onChange(e.target.value)} />
       <button data-testid="router-save" onClick={onSave}>save</button>
+      {doc.format === "pdf" && <button data-testid="pdf-view-state" onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}>pdf state</button>}
     </div>
   ),
 }));
@@ -88,6 +89,8 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  h.openPath = "/test/note.md";
+  h.savePath = "/test/saved.txt";
   h.files.clear();
   h.writes.length = 0;
   localStorage.clear();
@@ -155,5 +158,19 @@ describe("App shell workflows", () => {
     expect(readDocument).not.toHaveBeenCalled();
     expect(watchFile).not.toHaveBeenCalled();
     expect(recordRecent).not.toHaveBeenCalled();
+  });
+
+  it("does not mark read-only PDFs dirty when their view state changes", async () => {
+    h.openPath = "/test/form.pdf";
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("pdf"));
+
+    fireEvent.click(screen.getByTestId("pdf-view-state"));
+
+    expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
+    press("w");
+    await waitFor(() => expect(screen.queryByTestId("active-format")).not.toBeInTheDocument());
+    expect(screen.queryByText("Save changes?")).not.toBeInTheDocument();
   });
 });

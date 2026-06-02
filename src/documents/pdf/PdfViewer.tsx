@@ -54,6 +54,7 @@ export function PdfViewer({
   const [current, setCurrent] = useState(1);
   const [pageDraft, setPageDraft] = useState<string | null>(null); // in-progress page-box edit
   const [error, setError] = useState<string | null>(null);
+  const [renderErrors, setRenderErrors] = useState<Map<number, string>>(new Map());
   const [fitMode, setFitMode] = useState<"width" | "page" | null>("width");
   const currentRaf = useRef<number | null>(null);
   // Password prompt, lifted into React so it renders as an app-native modal (not window.prompt).
@@ -86,6 +87,7 @@ export function PdfViewer({
     restoredRef.current = false;
     reportReadyRef.current = false;
     setError(null);
+    setRenderErrors(new Map());
     setNumPages(0);
     setBase(null);
     setPageSizes(new Map());
@@ -95,7 +97,13 @@ export function PdfViewer({
     setPdfDoc(null);
     // URL-based load lets pdf.js issue range requests against ViewRight's revocable stream
     // protocol, fetching pages on demand instead of pulling the whole file into memory up front.
-    const task = pdfjs.getDocument({ url, wasmUrl: pdfJsWasmUrl });
+    const task = pdfjs.getDocument({
+      url,
+      wasmUrl: pdfJsWasmUrl,
+      useWorkerFetch: false,
+      isOffscreenCanvasSupported: false,
+      isImageDecoderSupported: false,
+    });
     task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
       // Surface an in-app modal instead of the native window.prompt. pdf.js re-invokes this with
       // reason===2 on a wrong password, so the modal just re-opens in retry mode.
@@ -250,8 +258,15 @@ export function PdfViewer({
         // Apply find highlights to this freshly-rendered text layer.
         const q = queryRef.current;
         if (q) textDiv.querySelectorAll<HTMLElement>("span").forEach((s) => highlightSpan(s, q, optionsRef.current));
-      } catch {
-        /* a cancelled/failed page render is non-fatal */
+      } catch (e) {
+        if (!disposed) {
+          const message = String((e as { message?: unknown })?.message ?? e);
+          setRenderErrors((prev) => {
+            const next = new Map(prev);
+            next.set(n, message);
+            return next;
+          });
+        }
       }
     },
     [scale, rotation],
@@ -442,6 +457,7 @@ export function PdfViewer({
         base={base}
         pageSizes={pageSizes}
         scale={scale}
+        renderErrors={renderErrors}
         scrollRef={scrollRef}
         slotRefs={slotRefs}
         onSelectDestination={goToDest}

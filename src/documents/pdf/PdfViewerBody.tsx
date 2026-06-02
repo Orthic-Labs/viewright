@@ -15,6 +15,7 @@ export function PdfViewerBody({
   base,
   pageSizes,
   scale,
+  renderErrors,
   scrollRef,
   slotRefs,
   onSelectDestination,
@@ -30,6 +31,7 @@ export function PdfViewerBody({
   base: Size | null;
   pageSizes: Map<number, Size>;
   scale: number;
+  renderErrors: Map<number, string>;
   scrollRef: RefObject<HTMLDivElement | null>;
   slotRefs: MutableRefObject<Map<number, HTMLDivElement>>;
   onSelectDestination: (dest: string | unknown[] | null) => void;
@@ -65,7 +67,13 @@ export function PdfViewerBody({
                   }}
                   className="relative bg-white shadow"
                   style={{ width: sz.w * scale, height: sz.h * scale }}
-                />
+                >
+                  {renderErrors.has(n) && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-white p-4 text-center font-mono text-xs text-red-700">
+                      Page {n} render error: {renderErrors.get(n)}
+                    </div>
+                  )}
+                </div>
               );
             })}
         </div>

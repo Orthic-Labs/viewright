@@ -41,6 +41,9 @@ describe("PdfViewer", () => {
       expect.objectContaining({
         url: "viewright-stream://localhost/pdf-token",
         wasmUrl: expect.stringContaining("/"),
+        useWorkerFetch: false,
+        isOffscreenCanvasSupported: false,
+        isImageDecoderSupported: false,
       }),
     );
   });
