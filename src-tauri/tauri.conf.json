@@ -44,12 +44,12 @@
     "longDescription": "ViewRight is a local-first desktop workspace for viewing and editing Markdown, TXT, HTML, DOCX, PDF and image files.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "fileAssociations": [
-      { "ext": ["md", "mdx", "markdown"], "name": "Markdown Document", "role": "Viewer" },
-      { "ext": ["txt"], "name": "Text Document", "role": "Viewer" },
-      { "ext": ["pdf"], "name": "PDF Document", "role": "Viewer" },
-      { "ext": ["html", "htm"], "name": "HTML Document", "role": "Viewer" },
-      { "ext": ["docx"], "name": "Word Document", "role": "Viewer" },
-      { "ext": ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ico", "avif"], "name": "Image Document", "role": "Editor" }
+      { "ext": ["md", "mdx", "markdown"], "name": "ViewRight Markdown Document", "role": "Viewer" },
+      { "ext": ["txt"], "name": "ViewRight Text Document", "role": "Viewer" },
+      { "ext": ["pdf"], "name": "ViewRight PDF Document", "role": "Viewer" },
+      { "ext": ["html", "htm"], "name": "ViewRight HTML Document", "role": "Viewer" },
+      { "ext": ["docx"], "name": "ViewRight Word Document", "role": "Viewer" },
+      { "ext": ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ico", "avif"], "name": "ViewRight Image Document", "role": "Editor" }
     ],
     "windows": {
       "nsis": {
