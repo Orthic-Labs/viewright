@@ -36,7 +36,7 @@ import {
   editableImageOutputForPath,
 } from "../documents/image/imageSave";
 import type { LibraryDeps, ViewStateDeps } from "./documentDeps";
-import { draftKey } from "./documentDrafts";
+import { draftKey, readFileDraft, writeFileDraft, clearFileDraft } from "./documentDrafts";
 import { printPdf } from "./documentPrinting";
 import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
 import { useFormatDirtyState } from "./useFormatDirtyState";
@@ -142,6 +142,19 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         logPerf("open:read", startedAt, `${loaded.format}:${loaded.displayName}`);
         if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
         setOpenDocs((prev) => (prev.some((d) => d.path === path) ? prev.map((d) => (d.path === path ? loaded : d)) : [...prev, loaded]));
+        // Notepad-style restore for file-backed txt: if the user left unsaved edits last session and
+        // the file hasn't changed on disk since, silently restore the in-progress text. If the file
+        // changed on disk (base mismatch), the draft is stale — discard it so the user sees fresh disk.
+        if (loaded.format === "txt") {
+          const draft = readFileDraft(path);
+          if (draft) {
+            if (draft.base === loaded.content && draft.text !== loaded.content) {
+              writeEdits((e) => ({ ...e, [path]: draft.text }));
+            } else {
+              clearFileDraft(path); // stale — file changed on disk; discard silently
+            }
+          }
+        }
         // HTML always opens in Interactive (its primary mode — scripts + in-page nav). Safe is a
         // within-session toggle, NOT a sticky per-file default, so HTML ignores the persisted lastView
         // (and the old "source"/Code mode is gone). Other formats restore their last view, else Preview.
@@ -221,11 +234,16 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       setOpenDocs(remaining);
       if (activePath === path) setActivePath(remaining.length ? remaining[remaining.length - 1].path : null);
       // Closing an untitled buffer discards it (no backing file) — drop its cached draft.
-      if (isUntitled(path)) localStorage.removeItem(draftKey(path));
-      // Revoke the broker grant for a closed file so the authorized set shrinks over the session.
-      // Tabs are unique by path, so the closed path is no longer referenced by any open document.
-      // Untitled drafts and web tabs hold no grant.
-      else if (!isWebTabKey(path)) void revokePath(path);
+      if (isUntitled(path)) {
+        localStorage.removeItem(draftKey(path));
+      } else {
+        // File-backed txt draft: clear on explicit close (Don't Save / after Save).
+        clearFileDraft(path);
+        // Revoke the broker grant for a closed file so the authorized set shrinks over the session.
+        // Tabs are unique by path, so the closed path is no longer referenced by any open document.
+        // Untitled drafts and web tabs hold no grant.
+        if (!isWebTabKey(path)) void revokePath(path);
+      }
       fingerprints.current.delete(path);
       setDocxDirty((s) => {
         if (!s.has(path)) return s;
@@ -288,6 +306,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     (path: string) => {
       const doc = openDocs.find((d) => d.path === path);
       if (doc && isDirty(doc)) {
+        // txt (untitled + file-backed) persists edits to localStorage — close without prompting.
+        if (doc.format === "txt") { doClose(path); return; }
         // A DOCX's live bytes exist only in its mounted editor — activate it so the dialog's Save works.
         if (doc.format === "docx" && path !== activePath) setActivePath(path);
         // HTML sessions can have several dirty pages — use the page-aware Save Current / Save All /
@@ -302,11 +322,15 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const onTxtChange = useCallback(
     (path: string, content: string, text: string) => {
       writeEdits((e) => ({ ...e, [path]: text }));
-      // Persist only never-saved buffers. Existing file drafts contain document content and
-      // should not sit in renderer storage after the file has been closed.
-      if (!isUntitled(path)) return;
-      if (text === content) localStorage.removeItem(draftKey(path));
-      else localStorage.setItem(draftKey(path), text);
+      // Untitled buffers: persist to draftKey so they restore on next launch.
+      if (isUntitled(path)) {
+        if (text === content) localStorage.removeItem(draftKey(path));
+        else localStorage.setItem(draftKey(path), text);
+        return;
+      }
+      // File-backed txt (Notepad-style): persist edit + the disk base so we can detect stale drafts.
+      if (text === content) clearFileDraft(path);
+      else writeFileDraft(path, { base: content, text });
     },
     [writeEdits],
   );
@@ -371,6 +395,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         setTimeout(() => selfSaved.current.delete(doc.path), 1500);
         refreshFingerprint(doc.path);
         localStorage.removeItem(draftKey(doc.path));
+        clearFileDraft(doc.path);
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? { ...d, content: text, encoding: written } : d)));
         writeEdits((e) => ({ ...e, [doc.path]: text }));
         logPerf("save:text", startedAt, doc.displayName);
@@ -441,6 +466,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
           return n;
         });
         localStorage.removeItem(draftKey(doc.path));
+        clearFileDraft(doc.path);
         setActivePath(target);
         await recordRecent(newDoc);
         await watchFile(target);

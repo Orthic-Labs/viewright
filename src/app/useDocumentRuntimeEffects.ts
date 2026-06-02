@@ -97,7 +97,9 @@ export function useDocumentRuntimeEffects({
     };
   }, [open, reload]);
 
-  // Guard the window close: if any doc has unsaved changes, prompt instead of quitting.
+  // Guard the window close: if any doc has unsaved changes, prompt instead of quitting — EXCEPT
+  // untitled txt scratch buffers, which are auto-persisted to localStorage and restored on next
+  // launch (Notepad-style), so quitting never loses them. Only file-backed / Word edits can be lost.
   useEffect(() => {
     if (!inTauri()) return;
     let unlisten: (() => void) | undefined;
@@ -105,7 +107,9 @@ export function useDocumentRuntimeEffects({
     import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
       getCurrentWindow()
         .onCloseRequested((event) => {
-          if (openDocs.some((d) => isDirty(d))) {
+          // txt (both untitled and file-backed) persists edits to localStorage and restores them on
+          // next launch (Notepad-style) — no data loss, so no prompt needed for any txt format.
+          if (openDocs.some((d) => isDirty(d) && d.format !== "txt")) {
             event.preventDefault();
             setConfirmQuit(true);
           }

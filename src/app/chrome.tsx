@@ -11,7 +11,7 @@ export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel
       <div className="vr-pop w-[440px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
         <p className="mb-5 text-sm text-muted">
-          You have documents with unsaved changes. Untitled text drafts will be restored next launch; file-backed and Word edits will be lost. Quit anyway?
+          You have file-backed or Word documents with unsaved changes that will be lost if you quit. (Untitled text drafts are kept and restored automatically.) Quit anyway?
         </p>
         <div className="flex justify-end gap-2 font-mono text-xs">
           <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
