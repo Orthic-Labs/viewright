@@ -29,7 +29,7 @@ describe("CodeMirror source editor adapter", () => {
       </SettingsProvider>,
     );
 
-    expect(screen.getByRole("button", { name: "wrap" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Disable source wrap" })).toHaveAttribute("aria-pressed", "true");
     expect(container.querySelector(".cm-content")).toHaveClass("cm-lineWrapping");
     expect(container.querySelector(".cm-content")).toHaveStyle({ minWidth: "0 !important" });
     expect(container.querySelector(".cm-scroller")).toHaveStyle({ overflowX: "hidden !important" });
@@ -38,6 +38,21 @@ describe("CodeMirror source editor adapter", () => {
       .join("\n");
     expect(injectedCss).toContain("clamp(1.5rem, 3vw, 1.95rem)");
     expect(injectedCss).toContain("clamp(0.38rem, 1vw, 0.55rem)");
+  });
+
+  it("toggles spellcheck from the source toolbar", () => {
+    render(
+      <SettingsProvider>
+        <TextEditor text={"Plain text"} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    expect(screen.getByLabelText("Source editor")).toHaveAttribute("spellcheck", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Disable spell check" }));
+
+    expect(screen.getByLabelText("Source editor")).toHaveAttribute("spellcheck", "false");
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").spellcheck).toBe(false);
   });
 
   it("keeps plain TXT clean without a source gutter", () => {

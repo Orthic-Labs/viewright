@@ -325,6 +325,10 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
       fontSize: density.fontSize,
       letterSpacing: "0",
     },
+    "&.cm-focused": {
+      outline: "none",
+      boxShadow: "inset 0 0 0 2px color-mix(in srgb, var(--copper) 34%, transparent)",
+    },
     ".cm-scroller": {
       fontFamily: textFont,
       fontSize: density.fontSize,
@@ -553,43 +557,58 @@ function sourceKeymap(
 }
 
 function SourceEditorToolbar({
+  spellcheck,
   sourceWrap,
   showInvisibles,
   onFormat,
   onFoldAll,
   onUnfoldAll,
   onGoToLine,
+  onToggleSpellcheck,
   onToggleSourceWrap,
   onToggleInvisibles,
 }: {
+  spellcheck: boolean;
   sourceWrap: boolean;
   showInvisibles: boolean;
   onFormat: () => void;
   onFoldAll: () => void;
   onUnfoldAll: () => void;
   onGoToLine: () => void;
+  onToggleSpellcheck: () => void;
   onToggleSourceWrap: () => void;
   onToggleInvisibles: () => void;
 }) {
   return (
     <div className="no-print flex min-h-9 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
-      <button type="button" title="Format source" onClick={onFormat} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
+      <button type="button" title="Format source" aria-label="Format source" onClick={onFormat} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
         format
       </button>
       <span className="mx-1 h-5 w-px bg-line" />
-      <button type="button" title="Fold all" onClick={onFoldAll} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
+      <button type="button" title="Fold all" aria-label="Fold all" onClick={onFoldAll} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
         fold
       </button>
-      <button type="button" title="Unfold all" onClick={onUnfoldAll} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
+      <button type="button" title="Unfold all" aria-label="Unfold all" onClick={onUnfoldAll} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
         unfold
       </button>
-      <button type="button" title="Go to line" onClick={onGoToLine} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
+      <button type="button" title="Go to line" aria-label="Go to line" onClick={onGoToLine} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
         line
       </button>
       <span className="mx-1 h-5 w-px bg-line" />
       <button
         type="button"
+        title={spellcheck ? "Disable spell check" : "Enable spell check"}
+        aria-label={spellcheck ? "Disable spell check" : "Enable spell check"}
+        aria-pressed={spellcheck}
+        onClick={onToggleSpellcheck}
+        className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${spellcheck ? "text-copper-hi" : ""}`}
+      >
+        spell
+      </button>
+      <button
+        type="button"
         title={sourceWrap ? "Disable source wrap" : "Enable source wrap"}
+        aria-label={sourceWrap ? "Disable source wrap" : "Enable source wrap"}
         aria-pressed={sourceWrap}
         onClick={onToggleSourceWrap}
         className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${sourceWrap ? "text-copper-hi" : ""}`}
@@ -599,11 +618,49 @@ function SourceEditorToolbar({
       <button
         type="button"
         title={showInvisibles ? "Hide invisible characters" : "Show invisible characters"}
+        aria-label={showInvisibles ? "Hide invisible characters" : "Show invisible characters"}
         aria-pressed={showInvisibles}
         onClick={onToggleInvisibles}
         className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${showInvisibles ? "text-copper-hi" : ""}`}
       >
         marks
+      </button>
+    </div>
+  );
+}
+
+function PlainTextToolbar({
+  spellcheck,
+  wordWrap,
+  onToggleSpellcheck,
+  onToggleWordWrap,
+}: {
+  spellcheck: boolean;
+  wordWrap: boolean;
+  onToggleSpellcheck: () => void;
+  onToggleWordWrap: () => void;
+}) {
+  return (
+    <div className="no-print flex min-h-9 flex-shrink-0 items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
+      <button
+        type="button"
+        title={spellcheck ? "Disable spell check" : "Enable spell check"}
+        aria-label={spellcheck ? "Disable spell check" : "Enable spell check"}
+        aria-pressed={spellcheck}
+        onClick={onToggleSpellcheck}
+        className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${spellcheck ? "text-copper-hi" : ""}`}
+      >
+        spell
+      </button>
+      <button
+        type="button"
+        title={wordWrap ? "Disable word wrap" : "Enable word wrap"}
+        aria-label={wordWrap ? "Disable word wrap" : "Enable word wrap"}
+        aria-pressed={wordWrap}
+        onClick={onToggleWordWrap}
+        className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${wordWrap ? "text-copper-hi" : ""}`}
+      >
+        wrap
       </button>
     </div>
   );
@@ -622,7 +679,7 @@ export function TextEditor({
   initialViewState = null,
   onViewStateChange,
 }: Props) {
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const allowNextTabFocusRef = useRef(false);
@@ -1021,14 +1078,24 @@ export function TextEditor({
       <div className="flex h-full min-w-0 flex-col overflow-hidden">
         {language !== "plain" && (
           <SourceEditorToolbar
+            spellcheck={settings.spellcheck}
             sourceWrap={sourceWrap}
             showInvisibles={showInvisibles}
             onFormat={formatFromEditor}
             onFoldAll={runFoldAll}
             onUnfoldAll={runUnfoldAll}
             onGoToLine={() => setGoLineOpen(true)}
+            onToggleSpellcheck={() => update({ spellcheck: !settings.spellcheck })}
             onToggleSourceWrap={() => setSourceWrap((value) => !value)}
             onToggleInvisibles={() => setShowInvisibles((value) => !value)}
+          />
+        )}
+        {language === "plain" && !readOnly && (
+          <PlainTextToolbar
+            spellcheck={settings.spellcheck}
+            wordWrap={settings.wordWrap}
+            onToggleSpellcheck={() => update({ spellcheck: !settings.spellcheck })}
+            onToggleWordWrap={() => update({ wordWrap: !settings.wordWrap })}
           />
         )}
         {markdownToolbar && <MarkdownSourceToolbar setHeading={setHeading} wrapInline={wrapInline} linePrefix={linePrefix} openLink={openLink} insertBlock={insertBlock} />}

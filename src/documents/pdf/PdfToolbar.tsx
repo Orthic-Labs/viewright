@@ -34,7 +34,9 @@ export function PdfToolbar({
       <div className="flex items-center gap-1">
         <button
           onClick={() => onTogglePanel("thumbs")}
-          className={`rounded px-2 py-0.5 ${panel === "thumbs" ? "text-copper-hi" : "hover:text-paper"}`}
+          aria-pressed={panel === "thumbs"}
+          aria-label="Page thumbnails"
+          className={`vr-press vr-focus rounded px-2 py-0.5 ${panel === "thumbs" ? "text-copper-hi" : "hover:text-paper"}`}
           title="Page thumbnails"
         >
           pages
@@ -42,7 +44,9 @@ export function PdfToolbar({
         <button
           onClick={() => onTogglePanel("outline")}
           disabled={!hasOutline}
-          className={`rounded px-2 py-0.5 ${panel === "outline" ? "text-copper-hi" : "hover:text-paper"} disabled:opacity-30`}
+          aria-pressed={panel === "outline"}
+          aria-label={hasOutline ? "Outline bookmarks" : "No outline in this PDF"}
+          className={`vr-press vr-focus rounded px-2 py-0.5 ${panel === "outline" ? "text-copper-hi" : "hover:text-paper"} disabled:opacity-30`}
           title={hasOutline ? "Outline (bookmarks)" : "No outline in this PDF"}
         >
           outline
@@ -51,6 +55,7 @@ export function PdfToolbar({
         <input
           type="number"
           value={pageDraft ?? current}
+          aria-label="Page number"
           onChange={(e) => onPageDraftChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -64,15 +69,15 @@ export function PdfToolbar({
         <span className="text-muted-2">/ {numPages || "…"}</span>
       </div>
       <div className="flex items-center gap-1">
-        <button onClick={() => onZoom(-0.15)} className="rounded px-2 py-0.5 hover:text-paper">−</button>
+        <button onClick={() => onZoom(-0.15)} aria-label="Zoom out" title="Zoom out" className="vr-press vr-focus rounded px-2 py-0.5 hover:text-paper">−</button>
         <span className="w-12 text-center text-muted-2">{Math.round(scale * 100)}%</span>
-        <button onClick={() => onZoom(0.15)} className="rounded px-2 py-0.5 hover:text-paper">+</button>
+        <button onClick={() => onZoom(0.15)} aria-label="Zoom in" title="Zoom in" className="vr-press vr-focus rounded px-2 py-0.5 hover:text-paper">+</button>
         <span className="mx-1 text-muted-2">|</span>
-        <button onClick={() => onSetFit("width")} className={`rounded px-2 py-0.5 ${fitMode === "width" ? "text-copper-hi" : "hover:text-paper"}`}>fit width</button>
-        <button onClick={() => onSetFit("page")} className={`rounded px-2 py-0.5 ${fitMode === "page" ? "text-copper-hi" : "hover:text-paper"}`}>fit page</button>
+        <button onClick={() => onSetFit("width")} aria-pressed={fitMode === "width"} title="Fit to width" className={`vr-press vr-focus rounded px-2 py-0.5 ${fitMode === "width" ? "text-copper-hi" : "hover:text-paper"}`}>fit width</button>
+        <button onClick={() => onSetFit("page")} aria-pressed={fitMode === "page"} title="Fit full page" className={`vr-press vr-focus rounded px-2 py-0.5 ${fitMode === "page" ? "text-copper-hi" : "hover:text-paper"}`}>fit page</button>
         <span className="mx-1 text-muted-2">|</span>
-        <button onClick={() => onRotate(-90)} className="rounded px-2 py-0.5 hover:text-paper" title="Rotate left">↺</button>
-        <button onClick={() => onRotate(90)} className="rounded px-2 py-0.5 hover:text-paper" title="Rotate right">↻</button>
+        <button onClick={() => onRotate(-90)} aria-label="Rotate left" className="vr-press vr-focus rounded px-2 py-0.5 hover:text-paper" title="Rotate left">↺</button>
+        <button onClick={() => onRotate(90)} aria-label="Rotate right" className="vr-press vr-focus rounded px-2 py-0.5 hover:text-paper" title="Rotate right">↻</button>
       </div>
     </div>
   );

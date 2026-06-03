@@ -65,7 +65,12 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
     <div className="group/code relative my-4 overflow-hidden rounded-lg border border-line">
       <div className="flex items-center justify-between border-b border-line bg-panel px-3 py-1 font-mono text-[10px] text-muted-2">
         <span>{lang || "text"}</span>
-        <button onClick={copy} className="opacity-0 transition-opacity hover:text-copper-hi group-hover/code:opacity-100">
+        <button
+          onClick={copy}
+          title="Copy code"
+          aria-label="Copy code"
+          className="vr-press vr-focus rounded opacity-0 transition-opacity hover:text-copper-hi group-hover/code:opacity-100 focus:opacity-100"
+        >
           {copied ? "copied" : "copy"}
         </button>
       </div>

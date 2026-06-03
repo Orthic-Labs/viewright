@@ -1,27 +1,71 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSettings } from "./settings";
 import { THEMES, themeById } from "./themes";
 import { BUNDLED_FONTS, FONT_SIZES } from "./fonts";
 import { clearTelemetry, telemetryText } from "../state/telemetry";
 
-type SectionId = "appearance" | "privacy" | "about";
+type SectionId = "theme" | "typography" | "editor" | "privacy" | "about";
 
-const SECTION_TITLES: Record<SectionId, string> = { appearance: "Appearance", privacy: "Privacy", about: "About" };
+const SECTION_TITLES: Record<SectionId, string> = { theme: "Theme", typography: "Typography", editor: "Editor", privacy: "Privacy", about: "About" };
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
-  const [section, setSection] = useState<SectionId>("appearance");
+  const [section, setSection] = useState<SectionId>("theme");
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    dialogRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      onClick={onClose}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          onClose();
+          return;
+        }
+        if (e.key !== "Tab") return;
+
+        const focusables = dialogRef.current
+          ? Array.from(dialogRef.current.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')).filter(
+              (el) => !el.hasAttribute("disabled") && el.getAttribute("aria-hidden") !== "true",
+            )
+          : [];
+        if (!focusables.length) return;
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }}
+    >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-title"
         className="flex h-[80vh] max-h-[640px] w-[760px] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left nav */}
         <nav className="flex w-48 shrink-0 flex-col gap-1 border-r border-line bg-panel p-3">
-          <div className="mb-2 px-2 font-serif text-lg font-semibold text-paper">Settings</div>
-          <NavItem active={section === "appearance"} onClick={() => setSection("appearance")}>
-            Appearance
+          <div id="settings-title" className="mb-2 px-2 font-serif text-lg font-semibold text-paper">
+            Settings
+          </div>
+          <NavItem active={section === "theme"} onClick={() => setSection("theme")}>
+            Theme
+          </NavItem>
+          <NavItem active={section === "typography"} onClick={() => setSection("typography")}>
+            Typography
+          </NavItem>
+          <NavItem active={section === "editor"} onClick={() => setSection("editor")}>
+            Editor
           </NavItem>
           <NavItem active={section === "privacy"} onClick={() => setSection("privacy")}>
             Privacy
@@ -35,11 +79,18 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         <div className="min-w-0 flex-1 overflow-auto p-6">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-serif text-xl font-semibold text-paper">{SECTION_TITLES[section]}</h2>
-            <button onClick={onClose} className="rounded p-1 font-mono text-sm text-muted hover:text-paper">
+            <button
+              onClick={onClose}
+              aria-label="Close settings"
+              title="Close settings"
+              className="vr-press vr-focus inline-flex h-8 w-8 items-center justify-center rounded font-mono text-sm text-muted hover:bg-panel-2 hover:text-paper"
+            >
               &#x2715;
             </button>
           </div>
-          {section === "appearance" && <AppearanceSection />}
+          {section === "theme" && <ThemeSection />}
+          {section === "typography" && <TypographySection />}
+          {section === "editor" && <EditorSection />}
           {section === "privacy" && <PrivacySection />}
           {section === "about" && <AboutSection />}
         </div>
@@ -52,8 +103,9 @@ function NavItem({ active, onClick, children }: { active: boolean; onClick: () =
   return (
     <button
       onClick={onClick}
-      className={`rounded px-2 py-1.5 text-left font-sans text-sm ${
-        active ? "bg-ink/50 text-copper-hi" : "text-paper/80 hover:bg-ink/30"
+      aria-current={active ? "page" : undefined}
+      className={`vr-press vr-focus rounded-md border px-2 py-1.5 text-left font-sans text-sm transition-colors ${
+        active ? "border-line bg-panel-2 text-copper-hi" : "border-transparent text-paper/80 hover:border-line hover:bg-panel-2 hover:text-paper"
       }`}
     >
       {children}
@@ -61,14 +113,12 @@ function NavItem({ active, onClick, children }: { active: boolean; onClick: () =
   );
 }
 
-function AppearanceSection() {
+function ThemeSection() {
   const { settings, update, reset } = useSettings();
-  const isSystemFont = !BUNDLED_FONTS.some((f) => f.id === settings.fontFamily);
-  const [systemDraft, setSystemDraft] = useState(isSystemFont ? settings.fontFamily : "");
 
   return (
     <>
-      <Section title="Theme">
+      <Section title="Theme presets">
         <div className="grid grid-cols-3 gap-2">
           <ThemeSwatch active={settings.themeId === "auto"} onClick={() => update({ themeId: "auto" })} auto />
           {THEMES.map((t) => (
@@ -78,15 +128,18 @@ function AppearanceSection() {
       </Section>
 
       <Section title="Accent colors">
+        <p className="mb-3 max-w-prose text-sm text-muted">
+          Accent colors tune active states, highlights, and links while the theme keeps the app surfaces readable.
+        </p>
         <div className="flex gap-6">
           <ColorField
-            label="Primary"
+            label="Primary accent"
             value={settings.customPrimary ?? activePrimary(settings.themeId)}
             onChange={(v) => update({ customPrimary: v })}
             onReset={settings.customPrimary ? () => update({ customPrimary: null }) : undefined}
           />
           <ColorField
-            label="Secondary"
+            label="Secondary accent"
             value={settings.customSecondary ?? activeSecondary(settings.themeId)}
             onChange={(v) => update({ customSecondary: v })}
             onReset={settings.customSecondary ? () => update({ customSecondary: null }) : undefined}
@@ -94,7 +147,24 @@ function AppearanceSection() {
         </div>
       </Section>
 
+      <button onClick={reset} className="vr-press vr-focus rounded px-2 py-1.5 font-mono text-xs text-muted-2 hover:bg-panel-2 hover:text-paper">
+        Reset to defaults
+      </button>
+    </>
+  );
+}
+
+function TypographySection() {
+  const { settings, update, reset } = useSettings();
+  const isSystemFont = !BUNDLED_FONTS.some((f) => f.id === settings.fontFamily);
+  const [systemDraft, setSystemDraft] = useState(isSystemFont ? settings.fontFamily : "");
+
+  return (
+    <>
       <Section title="Reading font">
+        <p className="mb-3 max-w-prose text-sm text-muted">
+          Reader typography applies to document reading surfaces; app chrome and code editors keep their interface fonts.
+        </p>
         <div className="flex flex-wrap gap-2">
           {BUNDLED_FONTS.map((f) => (
             <Chip key={f.id} active={settings.fontFamily === f.id} onClick={() => update({ fontFamily: f.id })}>
@@ -110,12 +180,13 @@ function AppearanceSection() {
             value={systemDraft}
             onChange={(e) => setSystemDraft(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && systemDraft && update({ fontFamily: systemDraft })}
+            aria-label="System font family"
             placeholder="Type any installed font (e.g. Cascadia Code, Georgia)…"
             className="flex-1 rounded border border-line bg-ink px-2 py-1 font-mono text-xs text-paper outline-none focus:border-copper"
           />
           <button
             onClick={() => systemDraft && update({ fontFamily: systemDraft })}
-            className="rounded border border-line px-2 py-1 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
+            className="vr-press vr-focus rounded border border-line px-2 py-1 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
           >
             Apply
           </button>
@@ -124,7 +195,7 @@ function AppearanceSection() {
 
       <Section title="Size">
         <Segmented
-          options={FONT_SIZES.map((s) => ({ id: String(s.px), label: s.label }))}
+          options={FONT_SIZES.map((s) => ({ id: String(s.px), label: s.label, ariaLabel: `${s.label} reading size (${s.px}px)` }))}
           value={String(settings.fontSizePx)}
           onChange={(v) => update({ fontSizePx: Number(v) })}
         />
@@ -133,6 +204,7 @@ function AppearanceSection() {
       <Section title="Line height">
         <input
           type="range"
+          aria-label="Reading line height"
           min={1.3}
           max={2.1}
           step={0.05}
@@ -146,19 +218,31 @@ function AppearanceSection() {
       <Section title="Contrast">
         <Segmented
           options={[
-            { id: "normal", label: "normal" },
-            { id: "high", label: "high" },
+            { id: "normal", label: "normal", ariaLabel: "Normal reading contrast" },
+            { id: "high", label: "high", ariaLabel: "High reading contrast" },
           ]}
           value={settings.contrast}
           onChange={(v) => update({ contrast: v as "normal" | "high" })}
         />
       </Section>
 
+      <button onClick={reset} className="vr-press vr-focus rounded px-2 py-1.5 font-mono text-xs text-muted-2 hover:bg-panel-2 hover:text-paper">
+        Reset to defaults
+      </button>
+    </>
+  );
+}
+
+function EditorSection() {
+  const { settings, update, reset } = useSettings();
+
+  return (
+    <>
       <Section title="Spell check">
         <Segmented
           options={[
-            { id: "on", label: "on" },
-            { id: "off", label: "off" },
+            { id: "on", label: "on", ariaLabel: "Spell check on" },
+            { id: "off", label: "off", ariaLabel: "Spell check off" },
           ]}
           value={settings.spellcheck ? "on" : "off"}
           onChange={(v) => update({ spellcheck: v === "on" })}
@@ -168,15 +252,15 @@ function AppearanceSection() {
       <Section title="Word wrap">
         <Segmented
           options={[
-            { id: "on", label: "on" },
-            { id: "off", label: "off" },
+            { id: "on", label: "on", ariaLabel: "Word wrap on" },
+            { id: "off", label: "off", ariaLabel: "Word wrap off" },
           ]}
           value={settings.wordWrap ? "on" : "off"}
           onChange={(v) => update({ wordWrap: v === "on" })}
         />
       </Section>
 
-      <button onClick={reset} className="font-mono text-xs text-muted-2 hover:text-paper">
+      <button onClick={reset} className="vr-press vr-focus rounded px-2 py-1.5 font-mono text-xs text-muted-2 hover:bg-panel-2 hover:text-paper">
         Reset to defaults
       </button>
     </>
@@ -196,8 +280,8 @@ function PrivacySection() {
         </p>
         <Segmented
           options={[
-            { id: "on", label: "on" },
-            { id: "off", label: "off" },
+            { id: "on", label: "on", ariaLabel: "Diagnostics on" },
+            { id: "off", label: "off", ariaLabel: "Diagnostics off" },
           ]}
           value={settings.diagnostics ? "on" : "off"}
           onChange={(v) => update({ diagnostics: v === "on" })}
@@ -208,7 +292,7 @@ function PrivacySection() {
           onClick={() => {
             void navigator.clipboard?.writeText(telemetryText()).then(() => setCopied(true)).catch(() => {});
           }}
-          className="mr-2 rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
+          className="vr-press vr-focus mr-2 rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
         >
           Copy diagnostic log
         </button>
@@ -217,7 +301,7 @@ function PrivacySection() {
             clearTelemetry();
             setCleared(true);
           }}
-          className="rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
         >
           Clear diagnostic log
         </button>
@@ -271,14 +355,23 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Segmented({ options, value, onChange }: { options: Array<{ id: string; label: string }>; value: string; onChange: (v: string) => void }) {
+function Segmented({
+  options,
+  value,
+  onChange,
+}: {
+  options: Array<{ id: string; label: string; ariaLabel?: string }>;
+  value: string;
+  onChange: (v: string) => void;
+}) {
   return (
     <div className="inline-flex items-center rounded-md border border-line p-0.5">
       {options.map((o) => (
         <button
           key={o.id}
+          aria-label={o.ariaLabel}
           onClick={() => onChange(o.id)}
-          className={`rounded px-3 py-1 font-mono text-xs ${
+          className={`vr-press vr-focus min-h-7 rounded px-3 py-1 font-mono text-xs ${
             value === o.id ? "bg-panel-2 text-paper ring-1 ring-copper/60" : "text-muted hover:text-paper"
           }`}
         >
@@ -291,9 +384,12 @@ function Segmented({ options, value, onChange }: { options: Array<{ id: string; 
 
 function ThemeSwatch({ themeId, auto, active, onClick }: { themeId?: string; auto?: boolean; active: boolean; onClick: () => void }) {
   const t = themeId ? themeById(themeId).tokens : null;
+  const label = auto ? "Auto (system)" : themeById(themeId!).name;
   return (
     <button
       onClick={onClick}
+      title={label}
+      aria-label={label}
       className={`flex flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors ${active ? "border-copper" : "border-line hover:border-muted-2"}`}
     >
       <div className="flex h-10 items-center gap-1 rounded px-2" style={{ background: auto ? "linear-gradient(90deg,#121417 50%,#F7F4EE 50%)" : t!.ink }}>
@@ -305,7 +401,7 @@ function ThemeSwatch({ themeId, auto, active, onClick }: { themeId?: string; aut
           </>
         )}
       </div>
-      <span className={`font-mono text-[10px] ${active ? "text-paper" : "text-muted"}`}>{auto ? "Auto (system)" : themeById(themeId!).name}</span>
+      <span className={`font-mono text-[10px] ${active ? "text-paper" : "text-muted"}`}>{label}</span>
     </button>
   );
 }
@@ -313,13 +409,19 @@ function ThemeSwatch({ themeId, auto, active, onClick }: { themeId?: string; aut
 function ColorField({ label, value, onChange, onReset }: { label: string; value: string; onChange: (v: string) => void; onReset?: () => void }) {
   return (
     <div className="flex items-center gap-2">
-      <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="h-7 w-7 cursor-pointer rounded border border-line bg-transparent" />
+      <input
+        type="color"
+        aria-label={`${label} color`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-7 w-7 cursor-pointer rounded border border-line bg-transparent"
+      />
       <div className="flex flex-col">
         <span className="font-mono text-xs text-paper">{label}</span>
         <span className="font-mono text-[10px] text-muted-2">
           {value}
           {onReset && (
-            <button onClick={onReset} className="ml-2 underline hover:text-paper">
+            <button onClick={onReset} aria-label={`Reset ${label}`} className="vr-focus ml-2 rounded px-1 underline hover:text-paper">
               reset
             </button>
           )}
@@ -333,6 +435,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   return (
     <button
       onClick={onClick}
+      title={typeof children === "string" ? children : undefined}
       className={`rounded-full border px-3 py-1 text-xs transition-colors ${active ? "border-copper text-paper" : "border-line text-muted hover:border-muted-2 hover:text-paper"}`}
     >
       {children}

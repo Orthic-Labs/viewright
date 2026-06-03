@@ -20,7 +20,13 @@ function OutlineRow({ node, onSelect, depth }: { node: OutlineNode; onSelect: (d
     <li>
       <div className="flex items-center text-muted hover:text-paper" style={{ paddingLeft: depth * 12 + 4 }}>
         {hasKids ? (
-          <button onClick={() => setOpen((o) => !o)} className="w-4 shrink-0 text-muted-2 hover:text-paper" title={open ? "Collapse" : "Expand"}>
+          <button
+            onClick={() => setOpen((o) => !o)}
+            className="vr-press vr-focus w-4 shrink-0 rounded text-muted-2 hover:text-paper"
+            title={open ? "Collapse outline section" : "Expand outline section"}
+            aria-label={open ? "Collapse outline section" : "Expand outline section"}
+            aria-expanded={open}
+          >
             {open ? "▾" : "▸"}
           </button>
         ) : (

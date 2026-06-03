@@ -111,6 +111,19 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+:where(button, [role="button"], a[href], summary, select, label[for], input[type="button"], input[type="submit"], input[type="reset"], input[type="color"], input[type="checkbox"], input[type="radio"]) {
+  cursor: pointer;
+}
+
+:where(button:disabled, [aria-disabled="true"], input:disabled, select:disabled, textarea:disabled) {
+  cursor: not-allowed;
+}
+
+:where(button, [role="button"], a[href], input, select, textarea):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--copper) 42%, transparent);
+}
+
 /* App chrome is a darker frame around the lighter document surface. This keeps the sidebar,
    titlebar, document action bar, and status bar visually unified without forcing document text to
    use chrome colors. */
@@ -314,4 +327,3 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
-

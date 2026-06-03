@@ -106,10 +106,12 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
         {canReplace && (
           <button
             onClick={() => setShowReplace(!showReplace)}
+            aria-label={showReplace ? "Hide replace field" : "Show replace field"}
+            aria-pressed={showReplace}
             className={`vr-press vr-focus flex h-8 w-8 items-center justify-center rounded border border-line hover:text-paper ${
               showReplace ? "bg-copper/20 text-copper-hi border-copper/35" : "text-muted hover:bg-panel-2"
             }`}
-            title="Toggle Replace"
+            title={showReplace ? "Hide replace field" : "Show replace field"}
           >
             {showReplace ? "▼" : "▶"}
           </button>
@@ -120,16 +122,17 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleQueryKeyDown}
+          aria-label="Find text"
           placeholder="Find..."
           className="vr-focus h-8 w-64 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60"
         />
         {(showCaseToggle || showWordToggle) && (
           <div className="flex items-center gap-1">
             {showCaseToggle && (
-              <button onClick={() => setMatchCase((v) => !v)} className={toggleCls(matchCase)} title="Match case">Aa</button>
+              <button onClick={() => setMatchCase((v) => !v)} aria-label="Match case" aria-pressed={matchCase} className={toggleCls(matchCase)} title="Match case">Aa</button>
             )}
             {showWordToggle && (
-              <button onClick={() => setWholeWord((v) => !v)} className={toggleCls(wholeWord)} title="Whole word">W</button>
+              <button onClick={() => setWholeWord((v) => !v)} aria-label="Whole word" aria-pressed={wholeWord} className={toggleCls(wholeWord)} title="Whole word">W</button>
             )}
           </div>
         )}
@@ -139,6 +142,7 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
         <button
           onClick={() => void step("prev")}
           disabled={result.count === 0}
+          title="Previous match"
           className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
         >
           Previous
@@ -146,12 +150,13 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
         <button
           onClick={() => void step("next")}
           disabled={result.count === 0}
+          title="Next match"
           className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
         >
           Next
         </button>
         <div className="flex-1" />
-        <button onClick={onClose} className="vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper">
+        <button onClick={onClose} aria-label="Close find" title="Close find" className="vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper">
           ✕
         </button>
       </div>
@@ -163,12 +168,14 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
             value={replaceText}
             onChange={(e) => setReplaceText(e.target.value)}
             onKeyDown={handleReplaceKeyDown}
+            aria-label="Replace with"
             placeholder="Replace with..."
             className="vr-focus h-8 w-64 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60"
           />
           <button
             onClick={() => void doReplace()}
             disabled={result.count === 0}
+            title="Replace current match"
             className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Replace
@@ -176,6 +183,7 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
           <button
             onClick={() => void doReplaceAll()}
             disabled={result.count === 0}
+            title="Replace all matches"
             className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Replace All

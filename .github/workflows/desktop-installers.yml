@@ -13,6 +13,46 @@ on:
       - "vendor/**"
 
 jobs:
+  windows:
+    name: Build unsigned Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build Windows installer
+        run: pnpm build:exe
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ViewRight-Windows-unsigned
+          if-no-files-found: error
+          path: |
+            ViewRight_*_x64-setup.exe
+            src-tauri/target/release/bundle/nsis/*.exe
+
   macos:
     name: Build unsigned macOS DMG (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}

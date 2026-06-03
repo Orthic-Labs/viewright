@@ -125,7 +125,9 @@ function FaqRow({ q, a }: { q: string; a: FaqData["items"][number]["answer"] }) 
     <div>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between px-4 py-3 text-left font-medium hover:text-copper-hi"
+        aria-expanded={open}
+        title={open ? "Collapse answer" : "Expand answer"}
+        className="vr-press vr-focus flex w-full items-center justify-between rounded px-4 py-3 text-left font-medium hover:text-copper-hi"
       >
         {q}
         <span className="font-mono text-muted-2">{open ? "−" : "+"}</span>
@@ -163,7 +165,16 @@ function RichTable({ data }: { data: RichTableData }) {
               <th
                 key={c}
                 onClick={() => setSort((s) => ({ col: c, dir: s?.col === c && s.dir === 1 ? -1 : 1 }))}
-                className="cursor-pointer select-none px-3 py-2 text-left font-mono text-xs uppercase tracking-wide text-muted hover:text-paper"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSort((s) => ({ col: c, dir: s?.col === c && s.dir === 1 ? -1 : 1 }));
+                  }
+                }}
+                tabIndex={0}
+                aria-sort={sort?.col === c ? (sort.dir === 1 ? "ascending" : "descending") : "none"}
+                title={`Sort by ${h}`}
+                className="vr-focus cursor-pointer select-none px-3 py-2 text-left font-mono text-xs uppercase tracking-wide text-muted hover:text-paper"
               >
                 {h}
                 {sort?.col === c ? (sort.dir === 1 ? " ▲" : " ▼") : ""}

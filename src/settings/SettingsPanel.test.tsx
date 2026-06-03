@@ -58,10 +58,76 @@ describe("SettingsPanel editor settings", () => {
       </SettingsProvider>,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Typography" }));
     fireEvent.click(screen.getByRole("button", { name: "Geist" }));
 
     expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe("'Geist', system-ui, sans-serif");
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("geist");
+  });
+
+  it("shows theme, typography, and editor as first-level settings tabs", () => {
+    const onClose = vi.fn();
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={onClose} />
+      </SettingsProvider>,
+    );
+
+    expect(screen.getByRole("dialog", { name: "Settings" })).toHaveAttribute("aria-modal", "true");
+    expect(screen.getByRole("button", { name: "Theme" })).toHaveClass("bg-panel-2");
+    expect(screen.getByRole("button", { name: "Theme" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("Theme presets")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Appearance" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Reading font")).not.toBeInTheDocument();
+    expect(screen.queryByText("Spell check")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Typography" }));
+    expect(screen.getByText("Reading font")).toBeInTheDocument();
+    expect(screen.queryByText("Theme presets")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Editor" }));
+    expect(screen.getByText("Spell check")).toBeInTheDocument();
+    expect(screen.getByText("Word wrap")).toBeInTheDocument();
+    expect(screen.queryByText("Reading font")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Settings" }), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps keyboard focus inside the settings dialog", () => {
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
+    const first = screen.getByRole("button", { name: "Theme" });
+    const last = screen.getByRole("button", { name: "Reset to defaults" });
+
+    last.focus();
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(first).toHaveFocus();
+
+    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+    expect(last).toHaveFocus();
+  });
+
+  it("labels accent color pickers and resets custom colors", () => {
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    const primary = screen.getByLabelText("Primary accent color");
+    fireEvent.change(primary, { target: { value: "#336699" } });
+
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").customPrimary).toBe("#336699");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset Primary accent" }));
+
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").customPrimary).toBeNull();
   });
 
   it("accepts rgb and rgba custom colors when publishing opacity channels", () => {
@@ -93,8 +159,9 @@ describe("SettingsPanel editor settings", () => {
       </SettingsProvider>,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Editor" }));
     expect(screen.getByText("Spell check")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("button", { name: "off" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Spell check off" }));
 
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").spellcheck).toBe(false);
   });
@@ -106,8 +173,9 @@ describe("SettingsPanel editor settings", () => {
       </SettingsProvider>,
     );
 
-    expect(screen.getByRole("button", { name: "normal" })).toHaveClass("text-paper");
-    expect(screen.getByRole("button", { name: "normal" })).not.toHaveClass("text-copper-hi");
+    fireEvent.click(screen.getByRole("button", { name: "Typography" }));
+    expect(screen.getByRole("button", { name: "Normal reading contrast" })).toHaveClass("text-paper");
+    expect(screen.getByRole("button", { name: "Normal reading contrast" })).not.toHaveClass("text-copper-hi");
   });
 
   it("shows product contact and license details in About", () => {
