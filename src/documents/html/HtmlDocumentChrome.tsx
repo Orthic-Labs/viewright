@@ -38,7 +38,7 @@ export function HtmlNavChrome({
   onReload: () => void;
 }) {
   return (
-    <div className="no-print flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel px-3 py-2 font-mono text-xs">
+    <div className="no-print vr-chrome flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 px-3 py-2 font-mono text-xs">
       <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={onBack}>
         <span className="hidden sm:inline">back</span>
         <span className="sm:hidden">&lt;</span>
@@ -53,7 +53,7 @@ export function HtmlNavChrome({
       </span>
       {interactive && (
         <span
-          className="shrink-0 rounded border border-copper/40 px-2 py-1 text-copper-hi"
+          className="shrink-0 rounded border border-copper/40 bg-panel px-2 py-1 text-copper-hi"
           title="Interactive mode runs this local file's scripts in a confined, no-network sandbox (opaque origin — it cannot read ViewRight or reach the network). Switch to Safe in the View menu for a scriptless render."
         >
           <span className="hidden sm:inline">scripts run</span>
@@ -109,7 +109,7 @@ function ViewportButton({ label, active, onClick, children }: { label: string; a
       aria-pressed={active}
       title={label}
       onClick={onClick}
-      className={`flex items-center rounded border px-1.5 py-1 ${
+      className={`vr-press vr-focus flex items-center rounded border px-1.5 py-1 ${
         active ? "border-copper/60 bg-copper/20 text-copper-hi" : "border-line text-muted hover:border-copper hover:text-copper-hi"
       }`}
     >
@@ -125,7 +125,7 @@ export function InteractiveStopped({ onReload }: { onReload: () => void }) {
       <p className="mt-2 max-w-md text-sm text-muted">
         The sandbox was unmounted, halting this page's scripts and timers. Reload to run it again, or switch to Safe in the View menu for a scriptless render.
       </p>
-      <button onClick={onReload} className="mt-4 rounded border border-line px-4 py-2 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi">
+      <button onClick={onReload} className="vr-press vr-focus mt-4 rounded border border-line px-4 py-2 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi">
         reload preview
       </button>
     </div>

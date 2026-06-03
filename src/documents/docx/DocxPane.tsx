@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type WheelEvent as ReactWheelEvent } from "react";
 import { DocxEditor, type DocxEditorRef, type DocxHostToolbarContext } from "@eigenpal/docx-editor-react";
 import "@eigenpal/docx-editor-react/styles.css";
 import { resolveTheme, useSettings } from "../../settings/settings";
@@ -62,6 +62,16 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
     registerMenu?.(menuApi);
     return () => registerMenu?.(null);
   }, [registerMenu, menuApi]);
+
+  const onWheelZoom = useCallback((event: ReactWheelEvent<HTMLDivElement>) => {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    const ctx = ctxRef.current;
+    if (!ctx) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = Math.min(2, Math.max(0.5, Number((ctx.zoom + (event.deltaY < 0 ? 0.1 : -0.1)).toFixed(2))));
+    if (next !== ctx.zoom) ctx.setZoom(next);
+  }, []);
 
   // When the editor's ProseMirror view is ready, build a ViewRight-owned Find controller over it
   // and register a "docx" SearchProvider — so DOCX find/replace runs through the shared FindBar.
@@ -149,7 +159,7 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
     <div className="relative h-full w-full">
       {/* Shared FindBar floats top-right of the pane (DOCX is scroll-owning, like PDF). */}
       {findBar && <div className="absolute right-3 top-14 z-40">{findBar}</div>}
-      <div className="vr-docx h-full w-full overflow-auto">
+      <div className="vr-docx h-full w-full overflow-auto" onWheel={onWheelZoom}>
         <style>{epThemeCss}</style>
         <DocxEditor
           ref={ref}

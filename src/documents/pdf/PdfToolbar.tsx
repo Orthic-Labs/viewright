@@ -30,7 +30,7 @@ export function PdfToolbar({
   onRotate: (delta: number) => void;
 }) {
   return (
-    <div className="no-print flex items-center justify-between border-b border-line px-4 py-1.5 font-mono text-xs text-muted">
+    <div className="no-print vr-chrome flex items-center justify-between border-b border-line bg-panel-2 px-4 py-1.5 font-mono text-xs text-muted">
       <div className="flex items-center gap-1">
         <button
           onClick={() => onTogglePanel("thumbs")}

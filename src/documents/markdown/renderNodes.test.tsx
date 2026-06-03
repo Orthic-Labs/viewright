@@ -33,6 +33,11 @@ describe("renderNodes", () => {
     expect(headers[1]).toHaveStyle({ textAlign: "right" });
   });
 
+  it("sizes headings relative to the reading font so preview zoom scales them", () => {
+    renderMarkdown("# Title\n\nBody");
+    expect(screen.getByRole("heading", { level: 1, name: /title/i })).toHaveStyle({ fontSize: "1.5em" });
+  });
+
   it("resolves relative markdown links through the broker before opening a tab", async () => {
     vi.mocked(grantRelativeFile).mockResolvedValue("D:/notes/next.md");
     const onOpenPath = vi.fn();

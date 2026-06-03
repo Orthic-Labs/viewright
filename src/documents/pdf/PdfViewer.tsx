@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type WheelEvent as ReactWheelEvent } from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 // Vite resolves the worker to a bundled URL — no CDN, fully offline.
@@ -376,6 +376,12 @@ export function PdfViewer({
     setFitMode(null);
     setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s + delta).toFixed(2))));
   };
+  const onWheelZoom = (e: ReactWheelEvent<HTMLDivElement>) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    zoom(e.deltaY < 0 ? 0.1 : -0.1);
+  };
   // Rotate all pages by ±90°, normalized to 0/90/180/270. Fit recomputes via the rotation dep.
   const rotate = (delta: number) => setRotation((r) => (((r + delta) % 360) + 360) % 360);
 
@@ -469,6 +475,7 @@ export function PdfViewer({
         slotRefs={slotRefs}
         onSelectDestination={goToDest}
         onSelectPage={goToPage}
+        onWheel={onWheelZoom}
       />
 
       {pwPrompt && <PdfPasswordPrompt retry={pwPrompt.retry} onSubmit={pwPrompt.onSubmit} onCancel={pwPrompt.onCancel} />}

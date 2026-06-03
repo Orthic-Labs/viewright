@@ -11,13 +11,15 @@ function directive(policy: string, name: string): string[] {
 }
 
 describe("interactive HTML CSP", () => {
-  it("keeps production app-origin scripts external-only", () => {
+  it("allows the sandboxed srcdoc bridge to execute in packaged WebView2", () => {
     const configPath = resolve(process.cwd(), "src-tauri", "tauri.conf.json");
     const config = JSON.parse(readFileSync(configPath, "utf8")) as {
-      app: { security: { csp: string; devCsp: string } };
+      app: { security: { csp: string; devCsp: string; dangerousDisableAssetCspModification: string[] } };
     };
 
-    expect(directive(config.app.security.csp, "script-src")).not.toContain("'unsafe-inline'");
-    expect(config.app.security.devCsp).toContain("'unsafe-inline'");
+    expect(config.app.security.dangerousDisableAssetCspModification).toContain("script-src");
+    for (const policy of [config.app.security.csp, config.app.security.devCsp]) {
+      expect(directive(policy, "script-src")).toContain("'unsafe-inline'");
+    }
   });
 });

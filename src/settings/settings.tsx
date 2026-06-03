@@ -10,6 +10,7 @@ export interface Settings {
   /** Bundled font id or a raw system family name. */
   fontFamily: string;
   fontSizePx: number;
+  sourceFontSizePx: number;
   lineHeight: number;
   contrast: "normal" | "high";
   /** Soft-wrap long lines in the text editor (Notepad's Word Wrap). */
@@ -29,6 +30,7 @@ const DEFAULTS: Settings = {
   customSecondary: null,
   fontFamily: "source-serif",
   fontSizePx: 16,
+  sourceFontSizePx: 12,
   lineHeight: 1.7,
   contrast: "normal",
   wordWrap: true,
@@ -129,6 +131,7 @@ function applySettings(settings: Settings) {
     "--chrome-hover-rgb": rgbChannels(t.chromeHover),
     "--doc-font": fontStackFor(settings.fontFamily),
     "--doc-size": `${settings.fontSizePx}px`,
+    "--source-size": `${settings.sourceFontSizePx}px`,
     "--doc-leading": String(settings.lineHeight),
     "--doc-fg":
       settings.contrast === "high"

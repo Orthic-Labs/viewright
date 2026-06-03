@@ -14,6 +14,8 @@ import {
   INTERACTIVE_HTML_FIND_RESULT,
   INTERACTIVE_HTML_SELECT_ALL,
   INTERACTIVE_HTML_SCROLL,
+  INTERACTIVE_HTML_ZOOM,
+  isInteractiveZoomMessage,
 } from "./htmlInteractiveProtocol";
 
 const bridge = vi.hoisted(() => ({
@@ -145,11 +147,26 @@ describe("interactive find bridge", () => {
     expect(html).toContain("selectNodeContents");
   });
 
+  it("embeds Ctrl+wheel page zoom inside the sandboxed frame", async () => {
+    const html = await buildInteractivePreviewHtml(`<p>zoom me</p>`, "D:\\site\\index.html", "session-zoom", "D:\\site\\index.html");
+    expect(html).toContain(INTERACTIVE_HTML_ZOOM);
+    expect(html).toContain("document.documentElement.style.zoom");
+    expect(html).toContain("passive: false");
+  });
+
   it("embeds a window.open guard in the sandboxed frame", async () => {
     const html = await buildInteractivePreviewHtml(`<p>open</p>`, "D:\\site\\index.html", "session-open", "D:\\site\\index.html");
     expect(html).toContain("window.open");
     expect(html).toContain("open.apply");
     expect(html).toContain("parent.postMessage");
+  });
+
+  it("keeps child-to-parent bridge posts deliverable from packaged WebView2", async () => {
+    const html = await buildInteractivePreviewHtml(`<a href="next.html">Next</a>`, "D:\\site\\index.html", "session-origin", "D:\\site\\index.html");
+    expect(html).toContain('const parentTarget = "*"');
+    expect(html).toContain("parent.postMessage({ type: linkType, sessionId, href }, parentTarget)");
+    expect(html).not.toContain("window.location.origin");
+    expect(html).not.toContain("const parentOrigin");
   });
 });
 
@@ -163,6 +180,14 @@ describe("isInteractiveFindOpen / isInteractiveFindResult", () => {
     expect(isInteractiveFindResult({ type: INTERACTIVE_HTML_FIND_RESULT, sessionId: "b", requestId: 1, count: 3, activeIndex: 0 }, "a")).toBe(false);
     expect(isInteractiveFindResult({ type: INTERACTIVE_HTML_FIND_RESULT, sessionId: "a", requestId: 1, count: 3 }, "a")).toBe(false);
     expect(isInteractiveFindResult({ type: "x", sessionId: "a", requestId: 1, count: 3, activeIndex: 0 }, "a")).toBe(false);
+  });
+});
+
+describe("isInteractiveZoomMessage", () => {
+  it("validates session id and numeric percent", () => {
+    expect(isInteractiveZoomMessage({ type: INTERACTIVE_HTML_ZOOM, sessionId: "a", percent: 110 }, "a")).toBe(true);
+    expect(isInteractiveZoomMessage({ type: INTERACTIVE_HTML_ZOOM, sessionId: "b", percent: 110 }, "a")).toBe(false);
+    expect(isInteractiveZoomMessage({ type: INTERACTIVE_HTML_ZOOM, sessionId: "a", percent: "110" }, "a")).toBe(false);
   });
 });
 

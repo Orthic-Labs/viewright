@@ -85,7 +85,7 @@ pnpm test    # 2 files, 11 tests pass; vendor/ excluded
 | 1 | Fork re-theme is colors-only | `git -C vendor/docx-editor diff` audit → 200 lines, 0 non-color (§3) |
 | 2 | `pnpm test` passes, fork's bun tests not collected | 11 pass; `vite.config.ts` `test.exclude` adds `vendor/**` |
 | 3 | Full var coverage (no unset fallback) | `eptheme.test.ts` green (§5) |
-| 4 | Runtime `<style>` allowed under prod CSP | `tauri.conf.json`: `style-src 'self' 'unsafe-inline'` + `dangerousDisableAssetCspModification:["style-src"]`; `script-src` stays `'self' 'wasm-unsafe-eval'` (no inline scripts) |
+| 4 | Runtime inline style/script allowances documented | `tauri.conf.json`: `style-src 'self' 'unsafe-inline'`, `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'`, and `dangerousDisableAssetCspModification:["style-src","script-src"]`. The `script-src` exception is required by Interactive HTML `srcdoc` in packaged WebView2; see `docs/HTML_SECURITY_INVARIANTS.md`. |
 | 5 | Chrome themes correctly (light + dark) | Browser-harness computed styles (§8): `.ep-root` bg = `#161513` (ink-copper dark), `#FBF7EF` (parchment light); `--doc-text` flips `#FAF8F4`↔`#2A2017`; of 220 descendants, 7 white = `.layout-page` paper |
 | 6 | Installer builds with embedded frontend | `pnpm tauri build` → `viewright.exe` 9.16 MB (not the 4.38 MB dev-mode binary), `ViewRight_0.1.0_x64-setup.exe` ~6.4 MB |
 
@@ -156,7 +156,7 @@ Ran `/review-self` (kind: code), four role cards. **Verdict: NEEDS-REVISION → 
 - **Lead Architect:** vendor-gitignored + uncommitted-fork-working-tree = non-durable fix (P0, §7.1). Fork = ongoing maintenance/upstream-drift burden. *Resolved-as-documented; P0 fix pending author decision.*
 - **Senior Developer:** `--doc-bg-input` contrast + `shade()` extremes (low, §7.6). Vestigial `.vr-docx` wrapper (harmless). `file:` deps require pre-built `dist` to be present (it is). *Accepted.*
 - **QA/Test Lead:** the original bug had no test → **added `eptheme.test.ts`** (now catches the var-coverage class, found `--doc-hover`). Save round-trip not exercised end-to-end (proxied by the colors-only diff). Live click-through not done (§7.2). *Highest-value item closed.*
-- **Security/Reliability:** `style-src 'unsafe-inline'` is loosened deliberately; `script-src` stays nonce/hash-hardened, and rendered content is sanitized (DOMPurify on md/html; docx via ProseMirror, not raw HTML), so the style-injection abuse surface is limited. Apache-2.0 LICENSE must be retained on vendoring (§9). *Accepted.*
+- **Security/Reliability:** `style-src 'unsafe-inline'` is loosened deliberately for runtime theming. `script-src 'unsafe-inline'` and the `script-src` Tauri CSP-modification exception are also deliberate: Interactive HTML is an opaque-origin `srcdoc` iframe whose bridge must execute in packaged WebView2. Safe HTML/Markdown rendered content remains sanitized or isolated (DOMPurify on md/html; docx via ProseMirror, not raw HTML). Apache-2.0 LICENSE must be retained on vendoring (§9). *Accepted.*
 
 ---
 

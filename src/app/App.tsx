@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
@@ -70,6 +70,8 @@ export function App() {
   const [openUrlDialog, setOpenUrlDialog] = useState(false);
   const { settings, update } = useSettings();
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
+  const [zoomHud, setZoomHud] = useState<string | null>(null);
+  const zoomHudTimer = useRef<number | null>(null);
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
   const view = active ? views[active.path] ?? "preview" : "preview";
@@ -80,6 +82,35 @@ export function App() {
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
   const activeDirty = active ? isDirty(active) : false;
   const activeTextLike = active ? active.format === "txt" || active.format === "md" || active.format === "mdx" || active.format === "html" : false;
+
+  useEffect(
+    () => () => {
+      if (zoomHudTimer.current != null) window.clearTimeout(zoomHudTimer.current);
+    },
+    [],
+  );
+
+  const onDocumentWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
+    if (!(e.ctrlKey || e.metaKey) || !active) return;
+    const target = e.target as HTMLElement | null;
+    const sourceZoomable =
+      (active.format === "md" || active.format === "mdx") && view === "source" ? true : active.format === "html" && !!target?.closest?.(".cm-editor");
+    const readingZoomable = active.format === "txt" || ((active.format === "md" || active.format === "mdx") && view !== "source");
+    if (!sourceZoomable && !readingZoomable) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const key = sourceZoomable ? "sourceFontSizePx" : "fontSizePx";
+    const base = sourceZoomable ? 12 : 16;
+    const current = sourceZoomable ? settings.sourceFontSizePx : settings.fontSizePx;
+    const min = sourceZoomable ? 10 : 12;
+    const max = sourceZoomable ? 24 : 28;
+    const next = Math.max(min, Math.min(max, current + (e.deltaY < 0 ? 1 : -1)));
+    if (next === current) return;
+    update({ [key]: next });
+    setZoomHud(`${Math.round((next / base) * 100)}%`);
+    if (zoomHudTimer.current != null) window.clearTimeout(zoomHudTimer.current);
+    zoomHudTimer.current = window.setTimeout(() => setZoomHud(null), 900);
+  };
 
   // HTML site-session props for the router. Sub-page buffers + apply counter come from tabs; the
   // dirty-page list is derived (reads the synchronous mirror); the handlers are stable from useDocuments.
@@ -179,7 +210,12 @@ export function App() {
             scroll, so its find renders here at the content-region top-right (stays put on scroll). */}
         <div className="relative min-h-0 flex-1">
           {!viewerPlacesFind && findBarEl && <div className="absolute right-3 top-3 z-40">{findBarEl}</div>}
-          <div ref={contentScrollRef} onScroll={onContentScroll} className="absolute inset-0 overflow-auto">
+          <div ref={contentScrollRef} onScroll={onContentScroll} onWheelCapture={onDocumentWheel} className="absolute inset-0 overflow-auto">
+            {zoomHud && (
+              <div className="pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
+                {zoomHud}
+              </div>
+            )}
             {error && <div className="m-4 rounded border border-copper/40 p-3 font-mono text-sm text-copper-hi">{error}</div>}
             {activeTextLike && active?.lossy ? (
               <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">

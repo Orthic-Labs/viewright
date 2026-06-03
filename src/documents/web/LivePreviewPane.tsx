@@ -59,7 +59,7 @@ function PreviewChrome({
   onOpenExternal?: () => void;
 }) {
   return (
-    <div className="no-print flex shrink-0 items-center gap-2 border-b border-line bg-panel px-3 py-2 font-mono text-xs">
+    <div className="no-print vr-chrome flex shrink-0 items-center gap-2 border-b border-line bg-panel-2 px-3 py-2 font-mono text-xs">
       <span className="min-w-0 flex-1 truncate rounded border border-line bg-ink/50 px-3 py-1 text-muted" title={label}>
         {label}
       </span>
@@ -80,7 +80,7 @@ function ChromeButton({ ariaLabel, onClick, children }: { ariaLabel: string; onC
     <button
       aria-label={ariaLabel}
       onClick={onClick}
-      className="rounded border border-line px-2 py-1 text-muted hover:border-copper hover:text-copper-hi"
+      className="vr-press vr-focus rounded border border-line px-2 py-1 text-muted hover:border-copper hover:text-copper-hi"
     >
       {children}
     </button>

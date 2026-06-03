@@ -9,6 +9,7 @@ import {
   isInteractiveFindOpen,
   isInteractiveFindResult,
   isInteractiveHtmlLinkMessage,
+  isInteractiveZoomMessage,
   postLiveCss,
   postInteractiveSelectAll,
 } from "./htmlInteractiveProtocol";
@@ -124,7 +125,9 @@ export function HtmlDocument({
   const [drawerWidth, setDrawerWidth] = useState(460); // px; user-draggable via the splitter
   const [viewport, setViewport] = useState<Viewport>("desktop");
   const [autoViewport, setAutoViewport] = useState<Viewport>("desktop");
+  const [previewZoomHud, setPreviewZoomHud] = useState<string | null>(null);
   const splitRef = useRef<HTMLDivElement>(null);
+  const previewZoomTimer = useRef<number | null>(null);
   const scrollYRef = useRef(0); // last scroll position reported by the iframe, restored across live rebuilds
   const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
 
@@ -168,6 +171,13 @@ export function HtmlDocument({
   // Find in the rendered interactive preview (drawer closed): registers an html-preview provider that
   // drives the in-frame find engine; resolveFindResult settles each async postMessage round-trip.
   const { resolveFindResult } = useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, stopped, error, registerSearchProvider });
+
+  useEffect(
+    () => () => {
+      if (previewZoomTimer.current != null) window.clearTimeout(previewZoomTimer.current);
+    },
+    [],
+  );
 
   const selectInteractivePreview = useCallback((): boolean => {
     if (mode !== "interactive" || drawerOpen || stopped || error) return false;
@@ -249,6 +259,12 @@ export function HtmlDocument({
       const data = event.data as { type?: unknown; sessionId?: unknown; y?: unknown };
       if (data && data.type === INTERACTIVE_HTML_SCROLL && data.sessionId === sessionId && typeof data.y === "number") {
         scrollYRef.current = data.y;
+        return;
+      }
+      if (isInteractiveZoomMessage(event.data, sessionId)) {
+        setPreviewZoomHud(`${event.data.percent}%`);
+        if (previewZoomTimer.current != null) window.clearTimeout(previewZoomTimer.current);
+        previewZoomTimer.current = window.setTimeout(() => setPreviewZoomHud(null), 900);
         return;
       }
       // The sandboxed frame's Ctrl+F asks the app to open its FindBar (the frame can't reach it directly).
@@ -376,7 +392,14 @@ export function HtmlDocument({
       />
 
       <div ref={splitRef} className="flex min-h-0 flex-1">
-        <div className="flex min-h-0 flex-1 flex-col">{preview}</div>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {previewZoomHud && (
+            <div className="pointer-events-none absolute right-4 top-4 z-30 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
+              {previewZoomHud}
+            </div>
+          )}
+          {preview}
+        </div>
 
         {drawerOpen && (
           <div

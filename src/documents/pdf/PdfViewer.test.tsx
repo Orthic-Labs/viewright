@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { render, waitFor } from "@testing-library/react";
+import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PdfViewer } from "./PdfViewer";
 
@@ -36,6 +36,7 @@ describe("PdfViewer", () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.clearAllMocks();
     vi.unstubAllGlobals();
   });
@@ -61,4 +62,5 @@ describe("PdfViewer", () => {
       }),
     );
   });
+
 });

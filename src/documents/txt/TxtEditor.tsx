@@ -310,7 +310,7 @@ function editorDensity(language: "markdown" | "html" | "plain", useReadingFont: 
   }
   return language === "plain"
     ? { fontSize: "13px", lineHeight: "1.58", contentPadding: "14px 20px 72px" }
-    : { fontSize: "12px", lineHeight: "1.46", contentPadding: "10px 14px 72px 14px" };
+    : { fontSize: "var(--source-size)", lineHeight: "1.46", contentPadding: "10px 14px 72px 14px" };
 }
 
 function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont: boolean): Extension {
@@ -580,7 +580,7 @@ function SourceEditorToolbar({
   onToggleInvisibles: () => void;
 }) {
   return (
-    <div className="no-print flex min-h-9 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
+    <div className="no-print vr-chrome flex min-h-9 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel-2 px-2 py-1 font-mono text-[11px] text-muted">
       <button type="button" title="Format source" aria-label="Format source" onClick={onFormat} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
         format
       </button>
@@ -641,7 +641,7 @@ function PlainTextToolbar({
   onToggleWordWrap: () => void;
 }) {
   return (
-    <div className="no-print flex min-h-9 flex-shrink-0 items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
+    <div className="no-print vr-chrome flex min-h-9 flex-shrink-0 items-center gap-1 border-b border-line bg-panel-2 px-2 py-1 font-mono text-[11px] text-muted">
       <button
         type="button"
         title={spellcheck ? "Disable spell check" : "Enable spell check"}

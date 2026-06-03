@@ -151,13 +151,26 @@ describe("App shell workflows", () => {
   it("opens a loopback URL as a virtual web tab without file lifecycle calls", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Open URL…" }));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "localhost:5173" } });
+    const input = screen.getByRole("textbox");
+    expect(input).toHaveValue("");
+    expect(input).toHaveAttribute("placeholder", "e.g. localhost:5173");
+    fireEvent.change(input, { target: { value: "localhost:5173" } });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("web"));
     expect(readDocument).not.toHaveBeenCalled();
     expect(watchFile).not.toHaveBeenCalled();
     expect(recordRecent).not.toHaveBeenCalled();
+  });
+
+  it("zooms text-like documents with Ctrl+wheel and shows a transient percentage", async () => {
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+
+    fireEvent.wheel(editor, { ctrlKey: true, deltaY: -100 });
+
+    expect(screen.getByText("106%")).toBeInTheDocument();
   });
 
   it("does not mark read-only PDFs dirty when their view state changes", async () => {

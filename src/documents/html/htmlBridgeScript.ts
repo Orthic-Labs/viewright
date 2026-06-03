@@ -2,6 +2,7 @@ import {
   INTERACTIVE_HTML_LINK_MESSAGE,
   INTERACTIVE_HTML_APPLY_CSS,
   INTERACTIVE_HTML_SCROLL,
+  INTERACTIVE_HTML_ZOOM,
   INTERACTIVE_HTML_FIND_OPEN,
   INTERACTIVE_HTML_FIND,
   INTERACTIVE_HTML_FIND_STEP,
@@ -19,17 +20,18 @@ import {
  * Authored as a template string because it executes in the iframe, not in the app bundle: the per-
  * session id and the protocol message-type constants are interpolated in at build/mount time.
  */
-export function bridgeScript(sessionId: string, parentOrigin: string): string {
+export function bridgeScript(sessionId: string): string {
   return `
 (() => {
   const sessionId = ${JSON.stringify(sessionId)};
-  // Pin child→parent postMessage to the app's real origin so scroll/href payloads can't be delivered
-  // to a different top-window origin. Parent→child stays "*" (this frame is an opaque-origin sandbox,
-  // so it has no addressable origin to target). Both receive sides also check event.source + sessionId.
-  const parentOrigin = ${JSON.stringify(parentOrigin)};
+  // In packaged WebView2, the app's visible origin and the postMessage target origin can diverge
+  // enough that a pinned target silently drops child→parent messages. Keep delivery reliable and
+  // trust the parent-side event.source + sessionId guards for containment.
+  const parentTarget = "*";
   const linkType = ${JSON.stringify(INTERACTIVE_HTML_LINK_MESSAGE)};
   const cssType = ${JSON.stringify(INTERACTIVE_HTML_APPLY_CSS)};
   const scrollType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL)};
+  const zoomType = ${JSON.stringify(INTERACTIVE_HTML_ZOOM)};
   const findOpenType = ${JSON.stringify(INTERACTIVE_HTML_FIND_OPEN)};
   const findType = ${JSON.stringify(INTERACTIVE_HTML_FIND)};
   const stepType = ${JSON.stringify(INTERACTIVE_HTML_FIND_STEP)};
@@ -40,7 +42,7 @@ export function bridgeScript(sessionId: string, parentOrigin: string): string {
   const open = window.open;
   window.open = function(url) {
     if (typeof url === "string" && url) {
-      parent.postMessage({ type: linkType, sessionId, href: url }, parentOrigin);
+      parent.postMessage({ type: linkType, sessionId, href: url }, parentTarget);
       return null;
     }
     return open.apply(window, arguments);
@@ -67,7 +69,7 @@ export function bridgeScript(sessionId: string, parentOrigin: string): string {
       return;
     }
     event.preventDefault();
-    parent.postMessage({ type: linkType, sessionId, href }, parentOrigin);
+    parent.postMessage({ type: linkType, sessionId, href }, parentTarget);
   }, true);
 
   // Ctrl/Cmd+F (and Ctrl+G) pressed with focus inside this sandboxed frame fire HERE, not in the
@@ -79,13 +81,30 @@ export function bridgeScript(sessionId: string, parentOrigin: string): string {
       const k = (e.key || "").toLowerCase();
       if (k === "f" || k === "g") {
         e.preventDefault();
-        parent.postMessage({ type: findOpenType, sessionId }, parentOrigin);
+        parent.postMessage({ type: findOpenType, sessionId }, parentTarget);
       } else if (k === "a") {
         e.preventDefault();
         selectWholeDocument();
       }
     }
   }, true);
+
+  let pageZoom = 1;
+  function applyPageZoom(delta) {
+    pageZoom = Math.max(0.5, Math.min(3, Math.round((pageZoom + (delta > 0 ? 0.1 : -0.1)) * 100) / 100));
+    try {
+      document.documentElement.style.zoom = String(pageZoom);
+      document.documentElement.style.transformOrigin = "0 0";
+    } catch (_) {}
+    parent.postMessage({ type: zoomType, sessionId, percent: Math.round(pageZoom * 100) }, parentTarget);
+  }
+
+  window.addEventListener("wheel", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    applyPageZoom(e.deltaY < 0 ? 1 : -1);
+  }, { capture: true, passive: false });
 
   function selectWholeDocument() {
     try {
@@ -169,7 +188,7 @@ export function bridgeScript(sessionId: string, parentOrigin: string): string {
       }
     } catch (_) {}
   };
-  const respond = (requestId) => parent.postMessage({ type: resultType, sessionId, requestId, count: matches.length, activeIndex: active }, parentOrigin);
+  const respond = (requestId) => parent.postMessage({ type: resultType, sessionId, requestId, count: matches.length, activeIndex: active }, parentTarget);
 
   window.addEventListener("message", (event) => {
     if (event.source !== parent) return;
@@ -213,7 +232,7 @@ export function bridgeScript(sessionId: string, parentOrigin: string): string {
     scrolling = true;
     requestAnimationFrame(() => {
       scrolling = false;
-      parent.postMessage({ type: scrollType, sessionId, y: window.scrollY || document.documentElement.scrollTop || 0 }, parentOrigin);
+      parent.postMessage({ type: scrollType, sessionId, y: window.scrollY || document.documentElement.scrollTop || 0 }, parentTarget);
     });
   }, { passive: true });
 })();`;

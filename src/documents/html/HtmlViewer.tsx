@@ -10,6 +10,10 @@ function cssVar(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
+function clampPreviewZoom(value: number): number {
+  return Math.max(0.5, Math.min(3, Math.round(value * 100) / 100));
+}
+
 /**
  * Renders opened .html in a sanitized, scriptless, **no-network** iframe.
  *
@@ -60,6 +64,39 @@ export function HtmlViewer({
   docPathRef.current = docPath;
   const rootPathRef = useRef(rootPath);
   rootPathRef.current = rootPath;
+  const safeZoomRef = useRef(1);
+  const zoomHudTimerRef = useRef<number | null>(null);
+  const [zoomHud, setZoomHud] = useState<string | null>(null);
+
+  const applySafeZoom = useCallback((doc: Document | null, zoom = safeZoomRef.current) => {
+    if (!doc?.documentElement) return;
+    const style = doc.documentElement.style as CSSStyleDeclaration & { zoom: string };
+    style.zoom = String(zoom);
+    style.transformOrigin = "0 0";
+  }, []);
+
+  const showZoomHud = useCallback((zoom: number) => {
+    setZoomHud(`${Math.round(zoom * 100)}%`);
+    if (zoomHudTimerRef.current !== null) window.clearTimeout(zoomHudTimerRef.current);
+    zoomHudTimerRef.current = window.setTimeout(() => setZoomHud(null), 900);
+  }, []);
+
+  const adjustSafeZoom = useCallback(
+    (deltaY: number) => {
+      const next = clampPreviewZoom(safeZoomRef.current + (deltaY < 0 ? 0.1 : -0.1));
+      if (next === safeZoomRef.current) return;
+      safeZoomRef.current = next;
+      applySafeZoom(docRef.current, next);
+      showZoomHud(next);
+    },
+    [applySafeZoom, showZoomHud],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (zoomHudTimerRef.current !== null) window.clearTimeout(zoomHudTimerRef.current);
+    };
+  }, []);
 
   // The iframe srcDoc, built asynchronously: local assets (stylesheets/images/fonts) are inlined
   // from the document's folder, THEN the whole thing is DOMPurify-sanitized and a strict CSP +
@@ -206,6 +243,12 @@ export function HtmlViewer({
         onRequestFindRef.current?.();
       }
     };
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      adjustSafeZoom(e.deltaY);
+    };
     // Broker link navigation: the sandboxed preview never navigates itself. Same-page #anchors work
     // natively; a local relative link opens the target as a ViewRight tab (brokered, dir-confined);
     // anything with a scheme (http(s)/mailto/…) opens in the system browser via the allowlist.
@@ -233,6 +276,7 @@ export function HtmlViewer({
       attachedDoc?.removeEventListener("keydown", onKey, true);
       attachedDoc?.removeEventListener("click", onClick, true);
       attachedWin?.removeEventListener("keydown", onKey, true);
+      attachedWin?.removeEventListener("wheel", onWheel, true);
       attachedDoc = null;
       attachedWin = null;
     };
@@ -247,9 +291,11 @@ export function HtmlViewer({
         doc.addEventListener("keydown", onKey, true);
         doc.addEventListener("click", onClick, true);
         win?.addEventListener("keydown", onKey, true);
+        win?.addEventListener("wheel", onWheel, { capture: true, passive: false });
         attachedDoc = doc;
         attachedWin = win;
       }
+      applySafeZoom(doc);
       if (queryRef.current) runFind(queryRef.current, optionsRef.current);
     };
     const watchDocumentSwap = () => {
@@ -267,10 +313,15 @@ export function HtmlViewer({
       iframe.removeEventListener("load", setup);
       detach();
     };
-  }, [srcDoc, runFind]);
+  }, [srcDoc, runFind, applySafeZoom, adjustSafeZoom]);
 
   return (
     <div className="relative h-full w-full">
+      {zoomHud ? (
+        <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-md border border-line bg-panel/95 px-2.5 py-1 text-xs font-semibold text-text shadow-sm">
+          {zoomHud}
+        </div>
+      ) : null}
       <iframe
         ref={iframeRef}
         title="HTML preview"

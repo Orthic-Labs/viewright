@@ -45,4 +45,11 @@ describe("FileTypeIcon", () => {
       expect(contrast("#FFFFFF", background)).toBeGreaterThanOrEqual(4.5);
     },
   );
+
+  it("renders HTML as a deliberate 2x2 HTML badge", () => {
+    render(<FileTypeIcon format="html" />);
+    const badge = screen.getByRole("img", { name: "HTML file" });
+    expect(badge).toHaveTextContent("HTML");
+    expect(badge).toHaveStyle({ display: "inline-grid" });
+  });
 });

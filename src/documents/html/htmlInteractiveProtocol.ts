@@ -8,6 +8,7 @@ import type { SearchOptions } from "../types";
 export const INTERACTIVE_HTML_LINK_MESSAGE = "viewright:interactive-html-link";
 export const INTERACTIVE_HTML_APPLY_CSS = "viewright:interactive-html-apply-css";
 export const INTERACTIVE_HTML_SCROLL = "viewright:interactive-html-scroll";
+export const INTERACTIVE_HTML_ZOOM = "viewright:interactive-html-zoom";
 // Find bridge: the sandboxed (opaque-origin) preview runs the actual search + highlighting itself —
 // the parent can't read its DOM — and only the query/step commands and the {count, activeIndex}
 // results travel across postMessage. FIND_OPEN is the in-frame Ctrl+F asking the app to show its FindBar.
@@ -69,6 +70,16 @@ export function isInteractiveFindOpen(data: unknown, sessionId: string): boolean
   if (!data || typeof data !== "object") return false;
   const msg = data as { type?: unknown; sessionId?: unknown };
   return msg.type === INTERACTIVE_HTML_FIND_OPEN && msg.sessionId === sessionId;
+}
+
+/** The sandboxed preview applied its own Ctrl/Cmd+wheel zoom and reports the current percent. */
+export function isInteractiveZoomMessage(
+  data: unknown,
+  sessionId: string,
+): data is { type: typeof INTERACTIVE_HTML_ZOOM; sessionId: string; percent: number } {
+  if (!data || typeof data !== "object") return false;
+  const msg = data as { type?: unknown; sessionId?: unknown; percent?: unknown };
+  return msg.type === INTERACTIVE_HTML_ZOOM && msg.sessionId === sessionId && typeof msg.percent === "number";
 }
 
 /** A find result from the sandboxed preview, correlated to a request by `requestId`. */

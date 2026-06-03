@@ -1,4 +1,4 @@
-import type { MutableRefObject, ReactNode, RefObject } from "react";
+import type { MutableRefObject, ReactNode, RefObject, WheelEventHandler } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { OutlineNode, Size } from "./pdfShared";
 import { PdfOutline } from "./PdfOutline";
@@ -20,6 +20,7 @@ export function PdfViewerBody({
   slotRefs,
   onSelectDestination,
   onSelectPage,
+  onWheel,
 }: {
   findBar?: ReactNode;
   panel: null | "outline" | "thumbs";
@@ -36,6 +37,7 @@ export function PdfViewerBody({
   slotRefs: MutableRefObject<Map<number, HTMLDivElement>>;
   onSelectDestination: (dest: string | unknown[] | null) => void;
   onSelectPage: (page: number) => void;
+  onWheel?: WheelEventHandler<HTMLDivElement>;
 }) {
   return (
     <div className="relative flex min-h-0 flex-1">
@@ -51,7 +53,7 @@ export function PdfViewerBody({
         </aside>
       )}
 
-      <div ref={scrollRef} tabIndex={0} className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none">
+      <div ref={scrollRef} tabIndex={0} aria-label="PDF pages" onWheel={onWheel} className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none">
         <div className="flex flex-col items-center gap-4 py-6">
           {base &&
             Array.from({ length: numPages }, (_, i) => i + 1).map((n) => {

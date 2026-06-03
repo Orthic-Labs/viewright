@@ -80,7 +80,9 @@ Questions:
 - Are external links restricted to safe schemes?
 - Are HTML/SVG/Mermaid/KaTeX/Markdown outputs sanitized or isolated properly?
 - Can local HTML load arbitrary file/image paths?
-- Is CSP too permissive?
+- Is CSP too permissive? Respect `docs/HTML_SECURITY_INVARIANTS.md`: Interactive HTML's
+  `script-src 'unsafe-inline'` + `dangerousDisableAssetCspModification:["script-src"]` is a
+  packaged WebView2 runtime requirement, not an audit cleanup target.
 - Are SQLite inputs parameterized?
 - Are localStorage/session/draft contents acceptable for a local-first reader?
 - Are installer/file associations safe?

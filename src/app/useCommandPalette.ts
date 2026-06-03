@@ -41,7 +41,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
     const cmds: PaletteItem[] = [
       { id: "cmd:new", label: "New text document", hint: "Ctrl+N", run: newDocument },
       { id: "cmd:open", label: "Open file…", hint: "Ctrl+O", run: () => void onOpenDialog() },
-      { id: "cmd:open-url", label: "Open URL…", hint: "localhost", run: onOpenUrl },
+      { id: "cmd:open-url", label: "Open URL…", hint: "loopback", run: onOpenUrl },
       { id: "cmd:settings", label: "Settings", run: openSettings },
       { id: "cmd:contrast", label: `Contrast: ${settings.contrast === "high" ? "Normal" : "High"}`, hint: "typography", run: () => update({ contrast: settings.contrast === "high" ? "normal" : "high" }) },
       { id: "cmd:wrap", label: `Word wrap: ${settings.wordWrap ? "Off" : "On"}`, hint: "editor", run: () => update({ wordWrap: !settings.wordWrap }) },

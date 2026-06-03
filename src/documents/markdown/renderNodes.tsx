@@ -38,11 +38,12 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
   switch (node.type) {
     case "heading": {
       const Tag = `h${node.depth}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
-      const size = ["text-2xl", "text-xl", "text-lg", "text-base", "text-sm", "text-sm"][node.depth - 1];
+      const size = ["1.5em", "1.25em", "1.125em", "1em", "0.95em", "0.95em"][node.depth - 1];
+      const lineHeight = node.depth <= 2 ? 1.2 : 1.3;
       // Prefer the per-document dedup map (matches the TOC); fall back to a stateless slug.
       const id = headingSlugs?.get(node) ?? slug(nodeText(node));
       return (
-        <Tag id={id} className={`group/h relative mt-5 mb-2 text-balance font-serif font-semibold tracking-tight ${size}`}>
+        <Tag id={id} className="group/h relative mt-5 mb-2 text-balance font-serif font-semibold tracking-tight" style={{ fontSize: size, lineHeight }}>
           {inline(node.children)}
           <a href={`#${id}`} aria-label="Link to this section" className="ml-2 text-muted-2 no-underline opacity-0 transition-opacity group-hover/h:opacity-100">
             #

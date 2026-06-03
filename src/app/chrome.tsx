@@ -135,7 +135,7 @@ export function ConflictReload({ name, onReload, onKeep }: { name: string; onRel
 }
 
 export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) => void; onCancel: () => void }) {
-  const [value, setValue] = useState("localhost:5173");
+  const [value, setValue] = useState("");
   const submit = () => {
     const trimmed = value.trim();
     if (!trimmed) return;
@@ -155,7 +155,7 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
             if (e.key === "Escape") onCancel();
           }}
           className="vr-focus w-full rounded border border-line bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper"
-          placeholder="localhost:5173"
+          placeholder="e.g. localhost:5173"
         />
         <div className="mt-5 flex justify-end gap-2 font-mono text-xs">
           <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">

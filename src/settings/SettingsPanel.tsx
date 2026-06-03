@@ -238,6 +238,19 @@ function EditorSection() {
 
   return (
     <>
+      <Section title="Source size">
+        <Segmented
+          options={[
+            { id: "11", label: "small", ariaLabel: "Small source editor size (11px)" },
+            { id: "12", label: "normal", ariaLabel: "Normal source editor size (12px)" },
+            { id: "14", label: "large", ariaLabel: "Large source editor size (14px)" },
+            { id: "16", label: "x-large", ariaLabel: "Extra large source editor size (16px)" },
+          ]}
+          value={String(settings.sourceFontSizePx)}
+          onChange={(v) => update({ sourceFontSizePx: Number(v) })}
+        />
+      </Section>
+
       <Section title="Spell check">
         <Segmented
           options={[

@@ -166,6 +166,12 @@ Fix (`src-tauri/tauri.conf.json` `app.security`):
 Do NOT switch the Interactive iframe to a `blob:` URL — blob + sandbox(allow-scripts) does not execute
 inline scripts and re-navigation hits `about:blank#blocked`. `srcdoc` is correct.
 
+2026-06-03 recurrence note: an audit-driven CSP cleanup reintroduced this class by removing the
+`script-src` exception/inline allowance, and a later bridge hardening pinned child postMessage to a
+nonexistent concrete origin. The hard invariants now live in `docs/HTML_SECURITY_INVARIANTS.md`.
+Future audits must not flag this as a simple "remove unsafe-inline" fix; replacement requires a new
+interactive runtime plus packaged WebView2 proof.
+
 Also fixed: Safe-mode (`HtmlViewer`) now receives `rootPath={entryPath}` and passes it to
 `buildPreviewHtml`, so a navigated subpage's `../assets/site.css` (sibling of the subpage under the site
 root) inlines instead of being rejected as a containment escape → subpages render styled in Safe mode.

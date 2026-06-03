@@ -56,6 +56,27 @@ describe("HtmlViewer find bridge", () => {
     expect(onRequestFind).toHaveBeenCalledTimes(1);
   });
 
+  it("zooms the safe-mode iframe on Ctrl+wheel", async () => {
+    render(<HtmlViewer content="<h1>Safe preview</h1><p>Zoom me.</p>" />);
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentWindow).toBeTruthy());
+
+    act(() => {
+      iframe.contentWindow?.dispatchEvent(
+        new WheelEvent("wheel", {
+          ctrlKey: true,
+          deltaY: -120,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+
+    await waitFor(() => expect(iframe.contentDocument?.documentElement.style.zoom).toBe("1.1"));
+    expect(screen.getByText("110%")).toBeTruthy();
+  });
+
   it("registers a read-only HTML preview search provider", async () => {
     const registerSearchProvider = vi.fn();
     render(<HtmlViewer content="<p>Alpha beta.</p>" registerSearchProvider={registerSearchProvider} />);
