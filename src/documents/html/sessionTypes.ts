@@ -1,0 +1,16 @@
+import type { FileFingerprint } from "../types";
+
+/** One editable source buffer for a single local HTML page within a site session. */
+export interface HtmlPageBuffer {
+  /** Last on-disk content; a clean buffer has edited === original. */
+  original: string;
+  /** Live, editable content. */
+  edited: string;
+  /** Encoding the page was read as, preserved on save. */
+  encoding: string;
+  /** On-disk identity captured at read/save time for conflict detection. */
+  fingerprint?: FileFingerprint;
+}
+
+/** entryPath -> pagePath -> editable buffer for one local-site session. */
+export type HtmlSessionPages = Record<string, Record<string, HtmlPageBuffer>>;

@@ -20,6 +20,7 @@ interface Env {
   WAITLIST: KVNamespace;
   RATELIMIT?: KVNamespace;
   RESEND_API_KEY?: string;
+  IP_HASH_SECRET?: string;
 }
 
 const ALLOWED_ORIGINS = [
@@ -113,7 +114,7 @@ export default {
       country: request.headers.get("CF-IPCountry") || "unknown",
       user_agent: (request.headers.get("User-Agent") || "").slice(0, 200),
       referrer: (request.headers.get("Referer") || "").slice(0, 200),
-      ip_hash: await hashIp(ip),
+      ip_hash: env.IP_HASH_SECRET ? await hashIp(ip, env.IP_HASH_SECRET) : "",
     };
 
     // KV save is the source of truth; the confirmation email is best-effort.
@@ -140,9 +141,9 @@ async function sendConfirmationEmail(toEmail: string, apiKey?: string): Promise<
         tags: [{ name: "type", value: "waitlist_confirmation" }],
       }),
     });
-    if (!res.ok) console.error(`Resend send failed for ${toEmail}: ${res.status} ${await res.text()}`);
+    if (!res.ok) console.error(`Resend send failed: status=${res.status}`);
   } catch (err) {
-    console.error(`Resend send threw for ${toEmail}: ${(err as Error).message}`);
+    console.error(`Resend send threw: ${(err as Error).message}`);
   }
 }
 
@@ -178,10 +179,11 @@ function confirmationHtml(): string {
 </td></tr></table></body></html>`;
 }
 
-async function hashIp(ip: string): Promise<string> {
-  const data = new TextEncoder().encode(ip);
-  const hash = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(hash))
+async function hashIp(ip: string, secret: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(ip));
+  return Array.from(new Uint8Array(signature))
     .slice(0, 8)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");

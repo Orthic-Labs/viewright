@@ -1,6 +1,7 @@
 node_modules/
 **/node_modules/
 /dist/
+/dist-mac/
 /target/
 src-tauri/target/
 src-tauri/gen/
@@ -17,6 +18,8 @@ vendor/docx-editor/**/node_modules/
 
 # Local dogfood test fixtures (not shipped)
 dogfood-fixtures/
+/docs/Incorporation and EIN.pdf
+/samples/interactive-link-test.html
 
 # Local Codex/Chrome QA artifacts (not shipped)
 /.cache/

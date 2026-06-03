@@ -93,8 +93,8 @@ pnpm test    # 2 files, 11 tests pass; vendor/ excluded
 
 ## 7. Known limitations / NOT done (read this)
 
-### 7.1 `vendor/` is gitignored → build is NOT reproducible from a fresh clone (P0)
-`.gitignore` line 9 is `vendor/`. The `file:` overrides point at an untracked directory, and the fork's re-theme currently lives only in the **uncommitted working tree** of the nested clone. A fresh `git clone` + `pnpm install` would fail (missing `vendor/`), and a `git checkout`/reset inside `vendor/docx-editor` would erase the theming. **This is the single biggest gap.** Fix in §9. Not applied yet — it changes repo structure and needs the author's call (vendor vs git submodule vs private npm publish).
+### 7.1 Vendor reproducibility status
+This section was originally written before the Eigenpal fork was vendored. Current state: `vendor/docx-editor/` is intentionally tracked for reproducibility, without nested `.git`, `.github`, or `node_modules`. `package.json` resolves the Eigenpal packages through `file:` overrides, and `scripts/re-vendor-eigenpal.mjs` now refuses to replace the React package unless the ViewRight bridge points are present.
 
 ### 7.2 Live Tauri click-through not performed
 Theming is proven via (a) the browser harness computed-style check (§8), (b) the static CSP config, and (c) the author's *prior* live test in which the `<style>` injection already rendered in-app (the bug was incomplete vars, not a blocked `<style>`). It was **not** re-verified by opening a `.docx` in the freshly installed app. Recommend that as the final manual step.

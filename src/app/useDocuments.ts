@@ -51,7 +51,7 @@ import { logEvent, logPerf } from "../state/telemetry";
  * App — just relocated behind one cohesive surface so App.tsx is a thin shell.
  */
 export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
-  const { openDocs, setOpenDocs, activePath, setActivePath, edits, editsRef, writeEdits, docxDirty, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
+  const { openDocs, setOpenDocs, activePath, setActivePath, edits, editsRef, writeEdits, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
   const { setViews, viewsRef, viewMetaRef } = deps.viewState;
   const { refreshLibrary, syncPinned } = deps.library;
 
@@ -91,7 +91,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     setTimeout(() => selfSaved.current.delete(path), 1500);
   }, []);
 
-  const { docxSaver, imageSaver, imageDirty, imageDirtyRef, onDocxSave, onDocxChange, onImageChange, clearImageDirty, writeImagePayload } = useFormatDirtyState({
+  const { docxSaver, imageSaver, imageDirtyRef, onDocxSave, onDocxChange, onImageChange, clearImageDirty, writeImagePayload } = useFormatDirtyState({
     setError,
     setDocxDirty,
     markSelfSaved,
@@ -133,7 +133,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       setError(null);
       logEvent("open:start", path);
       if (isUnsupportedBinary(path)) {
-        setError(`ViewRight can't open ${path.split(".").pop()?.toUpperCase()} files yet. Supported: Markdown, text, PDF, HTML, Word (.docx).`);
+        setError(
+          `ViewRight can't open ${path.split(".").pop()?.toUpperCase()} files yet. Supported: Markdown, TXT, HTML, DOCX, PDF, and images (PNG, JPG, WEBP, GIF, BMP, SVG, ICO, AVIF).`,
+        );
         logEvent("open:unsupported", path);
         return;
       }

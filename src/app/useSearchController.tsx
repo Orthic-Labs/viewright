@@ -5,7 +5,7 @@ import type { LoadedDocument, SearchProvider, ViewMode } from "../documents/type
 /**
  * Shared find/replace controller: the registered provider, find-bar open/replace state (reset when
  * the active doc changes), and the single FindBar element. Also decides whether the active viewer
- * places the bar itself (scroll-owning: PDF / rich-TXT / any source editor) vs App rendering it at
+ * places the bar itself (scroll-owning: PDF / DOCX / source editors) vs App rendering it at
  * the content-region top (Markdown preview). Returns `canOpenFind` for the keyboard shortcut.
  */
 export function useSearchController(activePath: string | null, active: LoadedDocument | null, view: ViewMode) {

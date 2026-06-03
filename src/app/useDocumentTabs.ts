@@ -1,23 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
-import type { FileFingerprint, LoadedDocument } from "../documents/types";
-
-/** One editable source buffer for a single local HTML page within a site session. The ENTRY page is
- *  not stored here — it keeps using the shared `edits` buffer (and its save/encoding/conflict path).
- *  These are the NAVIGATED sub-pages, which the entry tab roams to in Interactive/Safe mode. */
-export interface HtmlPageBuffer {
-  /** Last on-disk content (what a clean buffer equals; updated on save/discard). */
-  original: string;
-  /** Live, editable content. Dirty when `edited !== original`. */
-  edited: string;
-  /** Encoding the page was read as — preserved on save (mirrors the entry doc's encoding handling). */
-  encoding: string;
-  /** On-disk identity captured at read/save time, for the sub-page conflict + watcher flow. */
-  fingerprint?: FileFingerprint;
-}
-
-/** entryPath → (pagePath → buffer). Keyed under the owning entry tab so closing the tab drops the
- *  whole session in one step and Save All scopes to exactly that session. */
-export type HtmlSessionPages = Record<string, Record<string, HtmlPageBuffer>>;
+import type { LoadedDocument } from "../documents/types";
+import type { HtmlSessionPages } from "../documents/html/sessionTypes";
 
 /**
  * The shared open-document state: tabs (openDocs + activePath), per-path unsaved TXT buffers

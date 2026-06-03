@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildInteractivePreviewHtml,
   extractInlineStyleCss,
+} from "./htmlInteractive";
+import {
   isInteractiveFindOpen,
   isInteractiveFindResult,
   isInteractiveHtmlLinkMessage,
@@ -12,7 +14,7 @@ import {
   INTERACTIVE_HTML_FIND_RESULT,
   INTERACTIVE_HTML_SELECT_ALL,
   INTERACTIVE_HTML_SCROLL,
-} from "./htmlInteractive";
+} from "./htmlInteractiveProtocol";
 
 const bridge = vi.hoisted(() => ({
   readRelativeAsset: vi.fn(async () => null),

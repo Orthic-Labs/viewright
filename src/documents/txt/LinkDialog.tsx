@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-// Notepad/Word-style link dialog: Display text + Address, shared by the rich TXT and Markdown/source
-// editors so link insertion is consistent across formats. Keyboard: autofocus, Enter inserts, Esc
-// cancels. The caller restores the saved selection and performs the actual insert in onInsert.
+// Notepad/Word-style link dialog: Display text + Address, shared by source editors so link
+// insertion is consistent across formats. Keyboard: autofocus, Enter inserts, Esc cancels. The
+// caller restores the saved selection and performs the actual insert in onInsert.
 export function LinkDialog({
   initialText,
   initialUrl = "",

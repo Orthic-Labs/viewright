@@ -20,11 +20,11 @@ SumatraPDF is the quality bar (fast, light, real text). We match its **behavior*
 | 5 | **Page navigation** — current/total, jump-to-page, Home/End | ✅ inc. 1 |
 | 6 | **Password PDFs** — prompt + retry | ✅ inc. 1 |
 | 7 | **Print** — real PDF (blob iframe) | ✅ |
-| 8 | **Find-in-document** — in-app search, highlight, next/prev, match count | ☐ increment 2 |
-| 9 | **Thumbnails** — page rail for navigation | ☐ increment 2 |
-| 10 | **Rotate** — 90° increments | ☐ increment 2 |
-| 11 | **Outline / bookmarks** — PDF TOC if present | ☐ increment 2 |
-| 12 | **Smooth scroll + restore last page** | ☐ increment 2 |
+| 8 | **Find-in-document** — in-app search, highlight, next/prev, match count | ✅ shared FindBar (runtime dogfood pending) |
+| 9 | **Thumbnails** — page rail for navigation | ✅ (runtime dogfood pending) |
+| 10 | **Rotate** — 90° increments | ✅ |
+| 11 | **Outline / bookmarks** — PDF TOC if present | ✅ (runtime dogfood pending) |
+| 12 | **Smooth scroll + restore last page** | ✅ (runtime dogfood pending) |
 
 ## Non-goals (for now)
 Annotation/form editing (V1.1, needs a portability spike), OCR (V1.1).

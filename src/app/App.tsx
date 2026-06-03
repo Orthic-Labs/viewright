@@ -117,6 +117,7 @@ export function App() {
     onSave,
     onSaveAs,
     onPrint,
+    docxMenu,
     onChangeView,
     settings,
     update,
@@ -173,7 +174,7 @@ export function App() {
             docxMenu={active.format === "docx" ? docxMenu : null}
           />
         )}
-        {/* Content region. Scroll-owning viewers (PDF, rich-TXT, source editor) place the FindBar
+        {/* Content region. Scroll-owning viewers (PDF, DOCX, source editors) place the FindBar
             inside their own page area via the `findBar` prop. Markdown preview has no internal
             scroll, so its find renders here at the content-region top-right (stays put on scroll). */}
         <div className="relative min-h-0 flex-1">

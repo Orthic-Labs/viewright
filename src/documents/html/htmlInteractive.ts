@@ -2,10 +2,6 @@ import { readRelativeScript } from "../../state/bridge";
 import { buildPreviewHtml, isLocalRelative, joinRel } from "./htmlInline";
 import { bridgeScript } from "./htmlBridgeScript";
 
-// The postMessage wire protocol (message-type constants, senders, and guards) lives in a sibling
-// module; re-export it so existing importers keep resolving it from "./htmlInteractive".
-export * from "./htmlInteractiveProtocol";
-
 function cssVar(name: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;

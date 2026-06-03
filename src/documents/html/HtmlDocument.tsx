@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { formatFromPath, type SearchProvider, type ViewMode } from "../types";
 import {
   buildInteractivePreviewHtml,
   extractInlineStyleCss,
+} from "./htmlInteractive";
+import {
   INTERACTIVE_HTML_SCROLL,
   isInteractiveFindOpen,
   isInteractiveFindResult,
   isInteractiveHtmlLinkMessage,
   postLiveCss,
   postInteractiveSelectAll,
-} from "./htmlInteractive";
+} from "./htmlInteractiveProtocol";
 import { HtmlViewer } from "./HtmlViewer";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { useSettings } from "../../settings/settings";
-import type { HtmlPageBuffer } from "../../app/useDocumentTabs";
+import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt, HtmlNavChrome, InteractiveStopped, PreviewMessage, type Viewport } from "./HtmlDocumentChrome";
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
@@ -45,6 +47,7 @@ interface Props {
   text: string;
   onChange: (text: string) => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
+  findBar?: ReactNode;
   onRequestFind?: () => void;
   /** Open a non-HTML linked doc (pdf/md/…) as its own ViewRight tab. */
   onOpenPath?: (path: string) => void;
@@ -87,6 +90,7 @@ export function HtmlDocument({
   text,
   onChange,
   registerSearchProvider,
+  findBar,
   onRequestFind,
   onOpenPath,
   pageBuffers,
@@ -413,6 +417,7 @@ export function HtmlDocument({
                   onChange={onActiveSourceChange}
                   onSave={onActiveSave}
                   registerSearchProvider={registerSearchProvider}
+                  findBar={findBar}
                   initialViewState={sourceViewStateRef.current[activePath] ?? null}
                   onViewStateChange={(state) => {
                     sourceViewStateRef.current[activePath] = state;

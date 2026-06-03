@@ -173,7 +173,7 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
 // Document stats — words / chars / reading time for text-bearing formats. Zero startup cost
 // (lives in the shell). PDF shows page count in its own toolbar; DOCX stats are editor-owned.
 export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) {
-  if (doc.format === "pdf" || doc.format === "docx" || doc.format === "web") return null;
+  if (doc.format === "pdf" || doc.format === "docx" || doc.format === "web" || doc.format === "image") return null;
   const trimmed = text.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
   const mins = words ? Math.max(1, Math.round(words / 230)) : 0;

@@ -6,7 +6,7 @@ Use this in a fresh chat. The goal is to perform a ViewRight audit like the Mail
 
 Repo: `D:\Claude\viewright`
 
-Current checkpoint: latest `main`; verify with `git log -1 --oneline`. As of 2026-06-01, recent high-signal checkpoints include `dec3e11 fix: enforce accessible local themes` and `42e28c3 fix: refresh Windows shell icon after install`.
+Current checkpoint: latest `main`; verify with `git log -1 --oneline`. As of 2026-06-03, the latest checkpoint is `bfe516c polish settings interaction states`.
 
 Read first:
 
@@ -23,24 +23,26 @@ Do not trust docs blindly. Verify against current code.
 
 ## What Was Just Finished
 
-Antigravity had an in-progress find/replace implementation. Codex took it over and committed the stabilized version; later work added CodeMirror 6 source editing, theme/default-brand cleanup, installer/icon fixes, and an AA contrast guard.
+Antigravity had an in-progress find/replace implementation. Codex took it over and committed the stabilized version; later work added CodeMirror 6 source editing, shared PDF/DOCX find, theme/default-brand cleanup, installer/icon fixes, an AA contrast guard, and the minimal settings/interaction polish pass.
 
 Done:
 
 - Shared `FindBar`.
 - Search provider registration through `DocumentRouter`.
 - Markdown preview search.
-- MD/HTML source textarea find/replace.
-- Rich TXT editor find/replace.
-- Literal search, safe empty queries, stable provider lifecycle.
+- MD/TXT/HTML source find/replace through CodeMirror 6.
+- Interactive HTML preview find via in-frame TreeWalker + postMessage bridge.
+- Safe HTML preview search.
+- PDF migration onto the shared read-only provider.
+- DOCX provider/bridge through the vendored ProseMirror editor view.
+- Literal search, match-case, whole-word, safe empty queries, stable provider lifecycle.
 - Verified with TypeScript, tests, Vite build, and Rust check.
 
 Still pending for find/replace:
 
-- Runtime dogfood.
-- PDF migration onto shared bar.
-- DOCX provider/bridge.
-- Advanced options: match case, whole word, regex, across-doc search.
+- Runtime dogfood across DOCX, interactive HTML, and PDF edge cases.
+- Live web / loopback preview find (no DOM authority over external origins).
+- Regex and cross-document search.
 
 ## Deep-Dive Assignment
 

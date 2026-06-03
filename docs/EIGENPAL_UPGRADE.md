@@ -2,10 +2,10 @@
 
 ViewRight's DOCX editor is `@eigenpal/docx-editor-*`, **vendored** at a pinned version under
 `vendor/docx-editor/packages/{core,react,i18n,agents}` and wired in via `pnpm.overrides`
-(`file:./vendor/...`) in [`package.json`](../package.json). We made **zero edits** to the vendor —
-the entire DOCX feature (toolbar, find, outline, open/save) is driven from ViewRight code through
-the adapter's public props. This doc is the answer to "how do we not fall behind, and how do we
-upgrade safely."
+(`file:./vendor/...`) in [`package.json`](../package.json). The React adapter carries a small
+ViewRight bridge patch (`DocxHostToolbarContext`, `renderToolbar`, `onEditorViewReady`,
+`disableFindReplaceShortcuts`, `showOutline`) so the host app owns toolbar, find, outline, and save
+behavior. This doc is the answer to "how do we not fall behind, and how do we upgrade safely."
 
 ## Mental model (read this first)
 
@@ -15,10 +15,9 @@ upgrade safely."
 - **EigenPal versions every package in lockstep** — a release bumps all packages to the same number.
   So we adopt the **matched set**, never `core` alone. This also means there's no version-skew risk:
   the prebuilt `react` dist always matches its `core`.
-- **The npm tarballs ship prebuilt `dist/`.** Adopting an upstream fix is *re-pulling the matched
-  tarballs*, **not rebuilding from source**. We never run EigenPal's build toolchain (tsup/bun)
-  because we never modify their code. The vendor being "unbuildable here" is therefore irrelevant to
-  upgrades — it only blocks *modifying* core, which we deliberately never do.
+- **The npm tarballs ship prebuilt `dist/`.** Adopting an upstream fix starts by re-pulling the matched
+  tarballs, **not rebuilding from source**. The ViewRight React bridge must then be preserved or
+  re-applied before the vendored tree is accepted.
 - **Vendoring is a developer-build-time property.** End users get a compiled Tauri app with EigenPal
   baked into the JS bundle; they never install or update EigenPal. Every EigenPal change reaches
   users only through an app release you ship. The reason to vendor is a reproducible/offline *dev
@@ -64,7 +63,9 @@ pnpm test           # guard tests below must stay green
 ```
 
 The re-vendor script pulls each package via `npm pack`, verifies the tarball contains a prebuilt
-`dist/` (aborts if a release ever goes source-only), and replaces the vendored tree wholesale.
+`dist/` (aborts if a release ever goes source-only), and refuses to replace the React adapter unless
+the replacement already contains the required ViewRight bridge surface. If that guard fails, port the
+bridge patch onto the new adapter first, then rerun the script or update the overlay process.
 
 ## Guard tests (the safety net that makes upgrades cheap)
 

@@ -204,7 +204,11 @@ fn write_binary_with_backup(path: &str, bytes: &[u8]) -> Result<(), String> {
         }
         let _ = std::fs::remove_file(&tmp);
         e.to_string()
-    })
+    })?;
+    if backup.exists() {
+        let _ = std::fs::remove_file(&backup);
+    }
+    Ok(())
 }
 
 fn backup_path_for(path: &Path) -> PathBuf {
@@ -375,7 +379,7 @@ mod tests {
     }
 
     #[test]
-    fn write_bytes_overwrites_via_backup() {
+    fn write_bytes_overwrites_atomically_without_persistent_backup() {
         let path = fixture("atomic-docx-save.docx");
         let backup = fixture("atomic-docx-save.docx.bak");
         let _ = std::fs::remove_file(&path);
@@ -386,7 +390,7 @@ mod tests {
         super::write_bytes(path.to_str().unwrap(), &encoded).unwrap();
 
         assert_eq!(std::fs::read(&path).unwrap(), b"new docx bytes");
-        assert_eq!(std::fs::read(&backup).unwrap(), b"old docx bytes");
+        assert!(!backup.exists(), "backup should not persist after a successful save");
         let temp_prefix = format!(
             ".{}.vr-tmp-",
             path.file_name().unwrap().to_string_lossy()

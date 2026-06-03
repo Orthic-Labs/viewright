@@ -132,8 +132,9 @@ function TextMenus({
   const cap = capabilitiesFor(doc.format);
   const editable = EDITABLE_TEXT.has(doc.format);
   const saveable = cap.canEdit;
+  const saveAs = cap.canSaveAs;
   const viewSwitch = cap.canSwitchView;
-  // execCommand acts on the focused editor (textarea / contentEditable); the menu items are
+  // execCommand acts on the focused source editor; the menu items are
   // focus-safe (onMouseDown), so the editor keeps focus + selection while the menu is used.
   const exec = (cmd: string) => () => document.execCommand(cmd);
   const selectAll = () => {
@@ -151,7 +152,7 @@ function TextMenus({
           <>
             {/* No "Open…" here — opening is always available from the sidebar / Ctrl+O. */}
             {saveable && <Item hint="Ctrl+S" onRun={() => { onSave(); close(); }}>Save</Item>}
-            {saveable && <Item hint="Ctrl+Shift+S" onRun={() => { onSaveAs(); close(); }}>Save As…</Item>}
+            {saveAs && <Item hint="Ctrl+Shift+S" onRun={() => { onSaveAs(); close(); }}>Save As…</Item>}
             <Item hint="Ctrl+P" onRun={() => { onPrint(); close(); }}>Print</Item>
           </>
         )}

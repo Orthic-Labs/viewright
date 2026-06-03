@@ -23,6 +23,13 @@ import { fileURLToPath } from "node:url";
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGES = ["core", "react", "i18n", "agents"]; // the full matched set (react pulls the other 3)
 const VENDOR_DIR = join(REPO_ROOT, "vendor", "docx-editor", "packages");
+const REQUIRED_REACT_BRIDGE = [
+  "DocxHostToolbarContext",
+  "renderToolbar",
+  "onEditorViewReady",
+  "disableFindReplaceShortcuts",
+  "showOutline",
+];
 
 const [versionArg, ...rest] = process.argv.slice(2);
 const apply = rest.includes("--apply");
@@ -78,6 +85,17 @@ try {
     // publishes source-only, fail loudly rather than vendoring an unusable tree.
     if (!existsSync(join(extractDir, "dist"))) {
       throw new Error(`${spec} tarball has no dist/ — published source-only? Aborting before touching vendor/.`);
+    }
+
+    if (pkg === "react") {
+      const adapterPath = join(extractDir, "src", "components", "DocxEditor.tsx");
+      const adapter = existsSync(adapterPath) ? readFileSync(adapterPath, "utf8") : "";
+      const missing = REQUIRED_REACT_BRIDGE.filter((needle) => !adapter.includes(needle));
+      if (missing.length) {
+        throw new Error(
+          `${spec} is missing ViewRight's DOCX host bridge (${missing.join(", ")}). Aborting before touching vendor/. Port the bridge patch onto the new adapter first.`,
+        );
+      }
     }
 
     // Replace the vendored package tree wholesale.

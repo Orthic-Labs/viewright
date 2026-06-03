@@ -26,6 +26,7 @@ function Harness({ openFind }: { openFind: (replace: boolean) => void }) {
     requestClose: vi.fn(),
     togglePalette: vi.fn(),
     openFind,
+    onHtmlSaveShortcut: vi.fn(),
   });
   return null;
 }

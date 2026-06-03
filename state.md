@@ -1,16 +1,17 @@
 # ViewRight State
 
-Last updated: 2026-06-02
-Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed = `d4134f0 fix: repaint blank scanned pdf pages` (tail of a PDF-rendering + brand file-association run after `dec3e11` AA-compliant local themes). **Uncommitted in working tree (2026-06-02):** PDF scanned-page wasm fix + audit cleanup — see next section.
+Last updated: 2026-06-03
+Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed = `bfe516c polish settings interaction states`. Source/workflow changes are committed and pushed; local build outputs and user files may still appear as untracked.
 Prior historical checkpoints: `42e28c3` (Windows shell icon refresh), `0ed3b3d` (`pnpm build:exe` packaging after the 2026-05-29 component-split refactor + warning cleanup).
 
-## 2026-06-02 — PDF scanned-page fix + audit cleanup (UNCOMMITTED, working tree)
+## 2026-06-02/03 — PDF scanned-page fix + audit cleanup + UI polish (committed)
 
 - **PDF blank scanned pages FIXED.** Root cause: pdf.js fetches its image decoders (`jbig2.wasm` for B&W scans, `openjpeg.wasm` for JPEG2000, `qcms_bg.wasm` for color management) by exact filename, but Vite content-hashed them (`jbig2-CNFLgX9F.wasm`) so the requests 404'd and scanned pages painted blank. Fix: new `pdfjsWasmAssets()` plugin in `vite.config.ts` serves them verbatim at `/pdfjs/` (dev middleware + build `emitFile`); `PdfViewer.tsx` sets `wasmUrl: "/pdfjs/"`. The narrow `pdfImageFallback.ts` workaround (only handled single-image grayscale pages, threw "Requesting object that isn't resolved yet" on the rest) was **deleted** along with its callers in `PdfViewer.tsx` + `PdfThumbnails.tsx`. Verified at build-artifact level (`dist/pdfjs/*.wasm` present with correct names); runtime confirmed working by Adrian.
 - **View-first de-scope: dead rich-text `.txt` cluster removed.** `ViewRightTextEditor.tsx` (contentEditable WYSIWYG for `.txt`, round-tripped md↔html via marked/turndown) had zero production callers — `DocumentRouter` routes `txt` to the CodeMirror `TextEditor`. Deleted it + `RichTextToolbar.tsx`, `richTextMarkdown.ts`, `useRichTextSearch.ts`, `sanitize.test.ts`, `src/types/turndown-plugin-gfm.d.ts`. Removed deps `marked`/`turndown`/`turndown-plugin-gfm`/`@types/turndown` + their Vite chunk/optimizeDeps entries. **Kept `LinkDialog.tsx`** (live CodeMirror editor uses it).
 - **Security (safe batch).** Shiki output in `markdown/CodeBlock.tsx` now `DOMPurify.sanitize`d (verified DOMPurify preserves `--shiki-light`/`--shiki-dark` CSS vars → colors intact). KaTeX output in `markdown/Math.tsx` also `DOMPurify.sanitize`d (verified preserves KaTeX HTML + MathML + SVG layers). Parent→iframe `postMessage` in `htmlInteractiveProtocol.ts` correctly uses `"*"` — opaque-origin iframes have a null origin that cannot be expressed as a URL, so `"*"` is the only valid and correct target; this is not a bug. `allow-same-origin` in `web/LivePreviewPane.tsx` is required and correct — the framed page is a cross-origin loopback dev server, not ViewRight's own origin, so the sandbox-escape vector doesn't apply; `allow-same-origin` is needed for the previewed server's cookies/storage/HMR.
-- **Audit run + remediation (2026-06-03).** Whole-codebase audit (doc-drift/architecture/ai-slop/naming/dead-file/schema/security) completed; all findings resolved. Docs fixed: FIND_REPLACE_PLAN rewritten, viewright-v1-finished HTML mode/sidebar/deferred-list corrected, state.md postMessage + interactive-find notes clarified, TxtEditor.tsx readOnly JSDoc updated. `App.tsx.bak` deleted. `full_audit_report.md` moved to `docs/history/`. Code fixed: `lastScrollPos` removed end-to-end (TS types/bridge/library + Rust struct/persistence/commands — DB column stays dormant, harmless); `DocActionBar` capability sets deduped against `capabilities.ts` (`SAVEABLE`→`cap.canEdit`, `VIEW_SWITCH`→`cap.canSwitchView`). Remaining low-priority: three independent IntersectionObserver loops (Outline/PdfThumbnails/PdfViewer) — acceptable for V1, consolidate when any changes. Gated: `pnpm test` 171/171, `tsc` clean, `cargo check` 0 warnings.
-- **Gated:** `pnpm test` 171/171 (42 files), `tsc` clean, `pnpm build` clean.
+- **Audit run + remediation (2026-06-03).** Whole-codebase audit (doc-drift/architecture/ai-slop/naming/dead-file/schema/security) completed; all findings resolved. Docs fixed: FIND_REPLACE_PLAN rewritten, viewright-v1-finished HTML mode/sidebar/deferred-list corrected, state.md postMessage + interactive-find notes clarified, TxtEditor.tsx readOnly JSDoc updated. `App.tsx.bak` deleted. `full_audit_report.md` moved to `docs/history/`. Code fixed: `lastScrollPos` removed end-to-end (TS types/bridge/library + Rust struct/persistence/commands — DB column stays dormant, harmless); `DocActionBar` capability sets deduped against `capabilities.ts` (`SAVEABLE`→`cap.canEdit`, `VIEW_SWITCH`→`cap.canSwitchView`). Remaining low-priority: three independent IntersectionObserver loops (Outline/PdfThumbnails/PdfViewer) — acceptable for V1, consolidate when any changes. Gated after the UI polish pass: `pnpm vitest run --testTimeout=15000` 175/175, `pnpm exec tsc --noEmit` clean, `cargo check` 0 warnings.
+- **Minimal premium UI pass (2026-06-03, `bfe516c`).** Settings now uses first-level Theme, Typography, Editor, Privacy, and About sections instead of nested Appearance tabs. Toolbar/find/settings controls gained accessible labels, hover/focus/pressed states, pointer cursors, and settings dialog keyboard containment. Desktop installer workflow now includes a Windows job alongside Linux and macOS jobs.
+- **Gated:** `pnpm vitest run --testTimeout=15000` 175/175 (42 files), `pnpm exec tsc --noEmit` clean, `pnpm build` clean, `cargo check` 0 warnings. `pnpm build:exe` rebuilt `ViewRight_0.1.0_x64-setup.exe`; GitHub Actions Apple Silicon and Windows installer jobs succeeded for `bfe516c`.
 
 ## Product Principle
 
@@ -25,7 +26,7 @@ Working tree note: built installers (`/*-setup.exe`), `dist/`, and `target/` are
 - **AA contrast guard.** `src/settings/themes.test.ts` checks readable semantic text tokens (`paper`, `muted`, `muted2`, `chromePaper`, `chromeMuted`, `chromeMuted2`) against their app/chrome surfaces at WCAG AA 4.5:1. The previously weak metadata tokens were corrected.
 - **Icon refresh.** Windows resources and installer hooks were updated so Start/menu/native window icons use the approved ViewRight mark and the installer refreshes the shell icon cache.
 - **Cross-platform packaging.** GitHub Actions has desktop installer jobs for Windows, Linux, Apple Silicon macOS, and Intel macOS. macOS test builds are unsigned unless Apple Developer notarization secrets are configured.
-- **Verification.** `pnpm test` clean: 149/149. `pnpm build` clean. Windows installer build uses `pnpm build:exe`.
+- **Verification.** Historical checkpoint: `pnpm test` clean: 149/149. `pnpm build` clean. Windows installer build uses `pnpm build:exe`.
 
 ## Maintainability refactor + warning cleanup + `pnpm build:exe` (2026-05-29, committed + pushed)
 
@@ -87,11 +88,11 @@ Live web preview (URL/loopback tabs) find is STILL absent (no file/DOM authority
 
 **Dogfood fixes (2026-05-29, same session — interactive find confirmed working in the live app):**
 1. **HTML always opens Interactive.** It previously restored a persisted `lastView:"preview"`, so a file once viewed in Safe reopened in Safe (`useDocuments` open). Now HTML ignores the persisted view — Interactive is the default, Safe is a within-session toggle only.
-2. **Source-editor find no longer steals focus.** `useTextSearch` called `textarea.focus()` on every match, yanking focus out of the FindBar so the next keystroke edited the source (and Enter inserted a newline) instead of driving find — which broke find in the HTML source drawer (and latently in TXT/Markdown source; that's why TXT find was "dogfood-deferred"). It now selects + scrolls the match into view WITHOUT focusing, so the FindBar input keeps focus. Regression test: `useTextSearch.test.tsx`.
+2. **Source-editor find no longer steals focus.** The old textarea search path used to focus the editor on every match, yanking focus out of the FindBar so the next keystroke edited the source. The current CodeMirror source provider selects + scrolls matches while preserving FindBar focus. Regression coverage now lives in `sourceSearch.test.tsx`.
 3. **Sidebar: manual toggle, no hover auto-open/close.** The unpinned sidebar used to auto-expand on hover and collapse on mouse-leave (`Sidebar.tsx`). Removed — open/close is a single explicit toggle now (panel icon, persisted in `rr.sidebar.pinned`). The collapsed rail also lists the open documents as type-icon buttons with the active one marked by the copper bar (it previously showed only new/recent/settings, never the open files). Tests in `Sidebar.test.tsx`. vitest 108/108.
-4. **Source find highlight overlay (follow-up to #2 — the focus fix alone wasn't enough).** Removing `textarea.focus()` fixed find-as-you-type but matches were INVISIBLE: an unfocused textarea doesn't render its own selection in WebView2, so find-in-source looked dead. Added a highlight overlay — `TxtEditor` paints `<mark>` runs (copper bg, transparent text) in a backdrop behind the transparent-bg textarea, scroll-synced, so matches show without the textarea holding focus. Fixes find visibility in the HTML source drawer + Markdown source. `useTextSearch` now returns `{matches, activeIndex, query}`; tests in `useTextSearch.test.tsx`. **Runtime dogfood owed:** confirm overlay alignment in the live app (jsdom can't verify pixel alignment).
+4. **Source find highlighting.** The current source editor uses CodeMirror's search decorations, so matches stay visible without relying on unfocused textarea selection rendering. This covers TXT, Markdown source, and the HTML source drawer.
 5. **Sidebar collapsed-rail reorder.** The action icons (open/new/recents, with right-anchored popovers) moved to the TOP of the rail with the open-doc tabs below and settings at the bottom — the previous bottom-pinned `+` read as jarring scanning top-to-bottom.
-6. **Source find 0/0 — REAL root cause: provider churn (the actual bug behind the #2/#4 reports).** A temporary debug readout in the live app showed the *right* provider, *full* text (`src:19243`), yet 0 matches — impossible for `indexOf`, so find was never settling. Cause: `App.tsx` passes a NEW `onChange` identity every render (inline `onChange={(t)=>onTxtChange(...)}`), and `useTextSearch` listed `onChange` in its provider-registration effect deps → the source provider **re-registered on every render** → the app's `searchProvider` churned → the FindBar's 180ms debounced lookup never completed. Drawer-CLOSED find worked because the iframe provider lives in `HtmlDocument` with stable deps. Fix: `useTextSearch` holds `onChange` in a ref and drops it from the effect deps, so the provider is created once and is churn-proof. Regression test in `HtmlDocument.test.tsx` ("survives an onChange that changes identity every render"). (The overlay from #4 is still needed to *show* matches once found.) jsdom missed this because the tests used a stable `onChange`. Follow-up perf nicety (not required for the fix): memoize App's `onChange` so the drawer editor doesn't re-render every App render. vitest 113/113.
+6. **Source find provider churn fixed.** The HTML drawer and other source editors keep a stable search provider even when App passes a fresh `onChange` identity. Regression coverage lives in `HtmlDocument.test.tsx` ("survives an onChange that changes identity every render").
 
 ## HTML live editing redesign + startup show-gate (2026-05-29) — SUPERSEDES the "Code mode" notes below
 
@@ -374,7 +375,7 @@ done and verified in the running app:
   virtualization deps** so pages no longer tear down per keystroke (the jitter), re-highlighting rendered
   text layers in place instead.
 - `ba0dd8c` find **in-page for all formats** + **WebView2 native find disabled** (Ctrl+F/H always
-  preventDefault'd). Scroll-owning viewers (PDF, rich-TXT, source editor) place the FindBar in their own
+  preventDefault'd). Scroll-owning viewers (PDF, DOCX, source editors) place the FindBar in their own
   page area via a `findBar` prop; Markdown preview (no internal scroll) renders it at the content-region top.
 
 Restore page/zoom already shipped earlier (#11); rotation now persists too. PDF annotations still not done.
@@ -397,7 +398,7 @@ Worked through the validated audit findings as a phased tasklist. **28 of 35 tas
 across these commits (each gated: tsc, vitest, vite build, cargo check/test):
 
 - `b4fa283` P0 — DOCX-open data loss (vendor open removed from the DOCX menu, routed through
-  the brokered open), rich-TXT HTML injection (DOMPurify on render + paste), rich-TXT save flush,
+  the brokered open), old WYSIWYG TXT HTML injection (DOMPurify on render + paste), TXT save flush,
   Markdown toolbar `](url)` bug, site deploy preflight, DOCX "experimental" label, QA matrix.
 - `e751fd8` P1 — list_recent clamp, toggle_pin authorize-first, one-shot known-file tokens,
   non-UTF-8 lossy flag + warning, Save-As format-scoped filters, Uint8Array byte-range slice,
@@ -411,7 +412,7 @@ across these commits (each gated: tsc, vitest, vite build, cargo check/test):
   script (CSP), in-memory DB fallback, DOCX in unsupported-file msg, documented watcher/search/
   binary-save designs, Markdown-first positioning (removed "split view" claims), repo cleanup + CI.
 
-**Live dogfood polish (done after the audit commits, in the running app):** rich-TXT caret
+**Live dogfood polish (done after the audit commits, in the running app):** old WYSIWYG TXT caret
 visibility; Ctrl+Z/Y undo in the source editor (textarea made uncontrolled + execCommand); removed
 the redundant "Open…" from all File menus; DOCX Save As (writes a copy, replaces the active tab);
 Notepad-style Link dialog (Display text + Address) for TXT + MD with edit/unlink; links open exactly
@@ -481,10 +482,10 @@ Not done:
 - Regex and cross-document search are out of scope.
 - Desktop runtime dogfooding still owed on DOCX and interactive HTML find.
 
-Verification (2026-06-02 working tree):
+Verification (2026-06-03):
 
 - `tsc --noEmit` clean
-- `pnpm test` 171/171 (42 files)
+- `pnpm vitest run --testTimeout=15000` 175/175 (42 files)
 - `pnpm build` clean
 - `cargo check` 0 warnings
 
@@ -528,7 +529,7 @@ Implemented at a high level:
   - runtime dogfood real image open/edit/save/reopen and Paint handoff
 - HTML follow-ups:
   - relative local images/links need careful asset-scope behavior review.
-  - Interactive/live preview find bridge is deferred.
+  - Interactive HTML find bridge shipped; live loopback URL tabs still do not expose file/DOM find.
 - Search follow-ups:
   - runtime dogfood shared `FindBar`
   - optional regex and cross-document search

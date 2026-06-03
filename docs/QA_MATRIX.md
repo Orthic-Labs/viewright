@@ -45,7 +45,8 @@ Keep these somewhere outside the repo (they are not committed):
 | Markdown large | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | latency |
 | HTML inline CSS | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | |
 | HTML relative images | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | local asset behavior |
-| HTML forms/scripts | ⬜ | ⬜ | n/a | ⬜ | ⬜ | scripts must NOT run (sandbox) |
+| HTML Safe forms/scripts | ⬜ | ⬜ | n/a | ⬜ | ⬜ | scripts must NOT run; sanitized scriptless iframe |
+| HTML Interactive scripts | ⬜ | ⬜ | n/a | ⬜ | ⬜ | scripts run in opaque-origin sandbox; no network; Stop works |
 | HTML malformed | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | no crash |
 | PDF large | ⬜ | ⬜ | ⬜ | n/a | n/a | open latency; search latency |
 | PDF mixed orientation | ⬜ | ⬜ | ⬜ | n/a | n/a | |
@@ -79,9 +80,9 @@ Verified interactively with Adrian in the running desktop app. Fixtures in `dogf
 
 | Area | Result | Notes |
 |---|:--:|---|
-| Rich TXT HTML injection (inject.txt) | ✅ | script/img-onerror/style/iframe stripped; link + bold render; no alert, no layout break |
-| Rich TXT save flush (type → immediate Ctrl+S / close) | ✅ | last keystrokes preserved |
-| Rich TXT caret visibility | ✅ | fixed (was invisible) — copper caret on `.vr-wysiwyg` |
+| TXT source editing | ✅ | plain CodeMirror source path; the old WYSIWYG rich-text TXT surface was removed 2026-06-02 |
+| TXT save flush (type → immediate Ctrl+S / close) | ✅ | latest CodeMirror buffer preserved through the shared edit mirror |
+| Source caret visibility | ✅ | CodeMirror caret/highlights visible across TXT/MD/HTML source |
 | Markdown toolbar link/image | ✅ | inserts `[text](url)` with `url` pre-selected (was `)(url)`) |
 | Ctrl+Z undo / redo (MD source) | ✅ | fixed — typing AND toolbar edits undo/redo (textarea made uncontrolled) |
 | "Open…" removed from all File menus | ✅ | opening via sidebar / Ctrl+O only |
@@ -94,7 +95,7 @@ Verified interactively with Adrian in the running desktop app. Fixtures in `dogf
 | Heading slug dedup (headings.md) | ✅ | renders correctly; ids `intro` / `intro-1` (unit-tested) |
 | TXT/MD edit → save round-trip | ✅ | edited headings.md in-app and saved |
 
-Bugs found during dogfood and fixed same-session: rich-TXT caret invisible; Ctrl+Z dead in source
+Bugs found during dogfood and fixed same-session: old WYSIWYG TXT caret invisible; Ctrl+Z dead in source
 editor; redundant/dangerous "Open…" in File menus; DOCX Save As left two tabs; Save As hint wrapping.
 
 Still to dogfood (pending / not-yet-built features): DOCX hyperlink → system browser, PDF password

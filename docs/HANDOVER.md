@@ -9,11 +9,11 @@ path: D:\Claude\viewright
 
 ## Current checkpoint
 
-Last updated: 2026-06-01
+Last updated: 2026-06-03
 
-Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed checkpoint as of 2026-06-02: `d4134f0 fix: repaint blank scanned pdf pages` (after PDF rendering + brand file-association fixes, after `dec3e11 fix: enforce accessible local themes`). `pnpm build:exe` copies the Windows installer to the repo root.
+Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed checkpoint as of 2026-06-03: `bfe516c polish settings interaction states`. `pnpm build:exe` copies the Windows installer to the repo root.
 
-> **Pending uncommitted (2026-06-02):** PDF scanned-page rendering fix + audit cleanup in the working tree — see `CLAUDE.md` → "2026-06-02 session". Check `git status --short` before editing. Build artifacts are gitignored.
+> **Working tree note (2026-06-03):** source/workflow changes are committed and pushed. Check `git status --short` before editing. Build artifacts are gitignored.
 
 Find/replace status (updated 2026-06-02): unified on the shared `FindBar` across **all** surfaces — md/html source (CodeMirror 6, not textarea), markdown preview, interactive HTML, **PDF** (read-only `SearchProvider`, migrated off its old internal bar), and **DOCX** (ProseMirror `EditorView` bridge). Match-case + whole-word supported. Not yet: regex, cross-document search. (The rich-TXT find path was removed with the WYSIWYG `.txt` editor on 2026-06-02.)
 
@@ -39,17 +39,17 @@ Start with:
 
 ## What ViewRight is
 
-Local-first **document reader + editor**, Tauri 2 + React 18 + TS + Vite 5 + Rust, standalone at `D:\Claude\viewright`. Positioning (Adrian-locked): replace Notepad + VS-Code-for-md + browser-html-view + Word + Acrobat-PDF-view with one calm, fast, offline app. **Edits** md/mdx/txt/html/docx; **reads** pdf. The product wedge is **markdown rendered like a premium typeset document** (semantic detectors + confidence gate). Commercial venture → **permissive licenses only** (Apache/MIT/BSD); no GPL/AGPL code.
+Local-first **document reader + editor**, Tauri 2 + React 19 + TS + Vite 8 + Rust, standalone at `D:\Claude\viewright`. Positioning (Adrian-locked): replace Notepad + VS-Code-for-md + browser-html-view + Word + Acrobat-PDF-view with one calm, fast, offline app. **Edits** md/mdx/txt/html/docx; **reads** pdf. The product wedge is **markdown rendered like a premium typeset document** (semantic detectors + confidence gate). Commercial venture → **permissive licenses only** (Apache/MIT/BSD); no GPL/AGPL code.
 
 ## Feature inventory (built, dev-verified)
 
 - **Markdown engine**: unified+remark(+gfm,+frontmatter,+math,+smartypants) → 6 detectors (frontmatter, callout, stepper [multi-signal scored], comparison, faq, richTable) → confidence gate (high→component, low→silent plain fallback, `<!-- viewright: KIND -->` hint→force, dev-mode→metadata). 9 fixture tests.
 - **Typesetting**: smart quotes/dashes, balanced headings, footnotes (+back-links), heading anchors via **github-slugger** (GFM parity), floating **TOC/outline** with scroll-spy.
-- **Code**: **Shiki** highlighting (dual-theme, lazy, copy button; output DOMPurify-sanitized 2026-06-02). **Math**: **KaTeX** (lazy — DOMPurify wrap still pending, see gaps). **Diagrams**: **Mermaid** (lazy, securityLevel:strict + DOMPurify).
+- **Code**: **Shiki** highlighting (dual-theme, lazy, copy button; output DOMPurify-sanitized 2026-06-02). **Math**: **KaTeX** (lazy, DOMPurify-sanitized). **Diagrams**: **Mermaid** (lazy, securityLevel:strict + DOMPurify).
 - **Per-format views**: md/mdx Preview⇄Source (CodeMirror 6 source, live preview, markdown toolbar); txt editable as plain CodeMirror source (word-wrap toggle — the old WYSIWYG rich-txt editor was removed 2026-06-02, view-first direction); html **Interactive ⇄ Safe** with an in-place source drawer (sandboxed iframe; Safe mode = DOMPurify; "Code mode" no longer exists); pdf **viewer** (pdf.js, virtualized pages, positioned text layer, zoom fit-width/page, page nav, password, thumbnails, outline, rotate, restore-last-page; scanned/JBIG2/JPEG2000 pages render natively via `/pdfjs/` decoder WASM); image **viewer**; docx editable (`@eigenpal/docx-editor-react`, Apache-2.0, themed, explicit File→Save → writes bytes).
-- **Multi-doc**: open-list sidebar (copper ribbon active, per-row pin/close, pin/auto-collapse rail), recents menu, file-type icons (`react-file-icon`), names shown without extension.
+- **Multi-doc**: open-list sidebar (copper ribbon active, per-row pin/close, pin/auto-collapse rail), recents menu, built-in high-contrast file-type badges, names shown without extension.
 - **Editing/sessions**: New/Open/Save/Save As/Print, unsaved-draft cache (localStorage) + **session restore** (untitled buffers persist across restart, Notepad-style), **close-tab confirm** (Save/Don't save/Cancel), **window-close quit guard**.
-- **Appearance**: 8 ViewRight-local themes (4 dark/4 light) + Auto + custom primary/secondary; bundled fonts (Source Serif 4, Newsreader, Inter, Geist, JetBrains Mono) + any system font; size/line-height/contrast; settings panel (Appearance + About; AI Providers hidden for V1).
+- **Appearance**: 8 ViewRight-local themes (4 dark/4 light) + Auto + custom primary/secondary; bundled fonts (Source Serif 4, Newsreader, Inter, Geist, JetBrains Mono) + any system font; size/line-height/contrast; settings panel with first-level Theme, Typography, Editor, Privacy, and About sections.
 - **External links** open in system browser via restricted `open_external` (http(s)/mailto only); relative links inert (don't hijack webview).
 - **Packaging**: `pnpm build:exe` (= `tauri build` + `scripts/copy-installer.mjs`) → NSIS installer + Start-menu shortcut (via `src-tauri/windows/hooks.nsi`) + file associations (md/mdx/txt/pdf/html/docx + image types png/jpg/jpeg/webp/gif/bmp/svg/ico/avif), and copies the installer to the repo root for easy access (`ViewRight_<ver>_x64-setup.exe`, gitignored). Plain `pnpm tauri build` still works but won't copy. Cold file-association launch wired (`initial_open_path`). Dev (no installer): `pnpm dev:tauri`.
 
@@ -64,7 +64,7 @@ The largest frontend files were decomposed (behavior-preserving, gated by the su
 
 ## Verification (last known clean; RE-VERIFY)
 
-Latest local verification (2026-06-02): `pnpm test` **171/171** across 42 files (was 149/149 at `dec3e11`; dead WYSIWYG tests removed in the audit cleanup), `tsc --noEmit` clean, `pnpm build` clean, `cargo check` 0 warnings. `pnpm build:exe` is the Windows installer path; it runs Tauri build and copies `ViewRight_<ver>_x64-setup.exe` to the repo root. **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work.
+Latest local verification (2026-06-03): `pnpm vitest run --testTimeout=15000` **175/175** across 42 files (was 149/149 at `dec3e11`; dead WYSIWYG tests removed in the audit cleanup), `pnpm exec tsc --noEmit` clean, `pnpm build` clean, `cargo check` 0 warnings. `pnpm build:exe` rebuilt `ViewRight_0.1.0_x64-setup.exe`; the GitHub Actions Apple Silicon DMG job completed successfully. **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work.
 
 ## Known gaps / release blockers
 
@@ -80,7 +80,7 @@ Latest local verification (2026-06-02): `pnpm test` **171/171** across 42 files 
 
 - **DON'T offload testing.** GUI/dev-window won't stay up reliably (single-instance bounce). Build a harness: vitest+jsdom, a node script driving pdf.js, or a native exe smoke test. See memory `feedback-complete-end-to-end`.
 - **`/review` API council WORKS here** (NIM/Groq). Cerebras is **disabled** project-wide (2026-05-27, 8K context + free-tier 429s) — ignore older notes about Cerebras fallback. Keep review packets small/chunked (≤~30KB). "Tenant policy blocked" was Codex's sandbox, not this env.
-- **PowerShell is blocked** in the agent sandbox (can't create shortcuts / launch GUIs directly). Launch installers via `cmd.exe //c start "" "<path>"`.
+- **Foreground GUI/installer launches are opt-in.** PowerShell itself works in this workspace, but visible native windows and installer runs can steal focus; use them only when Adrian asks or when native-window behavior is the thing being tested.
 - **Installer rebuild**: `rm` the old `setup.exe` first (Explorer locks it). Path: `src-tauri/target/release/bundle/nsis/ViewRight_0.1.0_x64-setup.exe`.
 - **cargo** is at `~/.cargo/bin` (prepend to PATH). Use `py -3.11` for council/python.
 - **Reinstall to test**: Settings→Apps uninstall, or `%LOCALAPPDATA%\ViewRight\uninstall.exe`, then run the new setup; launch from Start.

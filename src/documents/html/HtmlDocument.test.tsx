@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HtmlDocument, viewportForPreviewWidth } from "./HtmlDocument";
 import { FindBar } from "../../app/FindBar";
 import { SettingsProvider } from "../../settings/settings";
-import type { HtmlPageBuffer } from "../../app/useDocumentTabs";
+import type { HtmlPageBuffer } from "./sessionTypes";
 import type { SearchProvider } from "../types";
 
 const bridge = vi.hoisted(() => ({

@@ -1,5 +1,5 @@
 import { useSettings } from "./settings";
-import { THEMES, themeById } from "./themes";
+import { THEMES } from "./themes";
 import { BUNDLED_FONTS } from "./fonts";
 
 /** Compact appearance popover (theme + font), Claude/VS-Code style. "More…" opens the full panel. */

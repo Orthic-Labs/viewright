@@ -4,13 +4,28 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useCommandPalette } from "./useCommandPalette";
 import type { Settings } from "../settings/settings";
+import type { LoadedDocument } from "../documents/types";
 
-function Harness() {
+const settings = {
+  themeId: "viewright-paper",
+  customPrimary: null,
+  customSecondary: null,
+  fontFamily: "source-serif",
+  fontSizePx: 16,
+  lineHeight: 1.7,
+  wordWrap: true,
+  spellcheck: true,
+  contrast: "normal",
+  diagnostics: true,
+  brandDefaultMigrated: true,
+} satisfies Settings;
+
+function Harness({ active = null }: { active?: LoadedDocument | null }) {
   const items = useCommandPalette({
     openDocs: [],
     recents: [],
-    active: null,
-    activeEditable: false,
+    active,
+    activeEditable: active ? true : false,
     titleFor: (doc) => doc.displayName,
     activate: vi.fn(),
     openRecent: vi.fn(),
@@ -20,19 +35,9 @@ function Harness() {
     onSave: vi.fn(),
     onSaveAs: vi.fn(),
     onPrint: vi.fn(),
+    docxMenu: null,
     onChangeView: vi.fn(),
-    settings: {
-      themeId: "viewright-paper",
-      customPrimary: null,
-      customSecondary: null,
-      fontFamily: "source-serif",
-      fontSizePx: 16,
-      lineHeight: 1.7,
-      wordWrap: true,
-      spellcheck: true,
-      contrast: "normal",
-      diagnostics: true,
-    } satisfies Settings,
+    settings,
     update: vi.fn(),
     openSettings: vi.fn(),
   });
@@ -51,5 +56,11 @@ describe("useCommandPalette", () => {
   it("exposes Open URL", () => {
     render(<Harness />);
     expect(screen.getByText("Open URL…")).toBeInTheDocument();
+  });
+
+  it("exposes DOCX Save As and Print", () => {
+    render(<Harness active={{ path: "/tmp/report.docx", displayName: "report.docx", format: "docx", content: "" }} />);
+    expect(screen.getByText("Save As…")).toBeInTheDocument();
+    expect(screen.getByText("Print")).toBeInTheDocument();
   });
 });

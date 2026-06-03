@@ -139,7 +139,7 @@ Our `ViewRightDocxToolbar` takes `editorRef: RefObject<DocxEditorRef>` and rende
 3. **Command parity.** Confirm every toolbar action maps to a public core command or ref method (align, lists, indent, clear-format). Anything missing would need a small command in our code using `view`/`schema` — still our code, no fork edit.
 4. **Insert dialogs in Phase 1.** Table/image/link insertion may still invoke eigenpal dialogs (themed) or a minimal inline control until Phase 2. Decide acceptable Phase-1 UX.
 5. **`PagedEditor` direct mount is NOT proposed** (it's an internal component, not a public subpath). We use the public `<DocxEditor showToolbar={false}>` instead — stable API. Flagged so no one "optimizes" into the private path.
-6. **License.** Fork is Apache-2.0; retain LICENSE/NOTICE on vendoring (separate `DOCX_FORK_IMPLEMENTATION.md` §9 P0 still applies — `vendor/` is gitignored).
+6. **License.** Fork is Apache-2.0; retain LICENSE/NOTICE on vendoring. Current repo state intentionally tracks `vendor/docx-editor/` for reproducible builds; do not add nested `.git`, `.github`, or `node_modules`.
 
 ---
 

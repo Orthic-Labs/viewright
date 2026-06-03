@@ -2,7 +2,7 @@
 title: ViewRight — Current As-Built
 status: checkpointed (dev-verified, not release-cleared)
 date: 2026-05-24
-stack: Tauri 2 · React 18 · TypeScript · Vite 5 · Rust
+stack: Tauri 2 · React 19 · TypeScript · Vite 8 · Rust
 ---
 
 # ViewRight — Current As-Built
@@ -10,7 +10,7 @@ stack: Tauri 2 · React 18 · TypeScript · Vite 5 · Rust
 A local-first desktop document reader/editor. Opens `.md`, `.mdx`, `.txt`, `.pdf`, `.html`, `.docx`, and common image files, with **semantic rendering for markdown** (the product), faithful display for everything else, an editable text/image layer, a pinned/open-documents sidebar, full theming, and a frameless premium UI. Standalone Tauri 2 app at `D:\Claude\viewright\`. Fully offline — nothing leaves the device.
 
 > [!NOTE] What changed from the original plan
-> V1 shipped **beyond** the original "wedge" scope. HTML and DOCX (planned for V1.1) are implemented; txt/md/html are editable; a full theme engine and settings panel landed. The original `viewright-plan.md` is the historical plan; this doc is the source of truth for what exists.
+> V1 shipped **beyond** the original "wedge" scope. HTML and DOCX (planned for V1.1) are implemented; txt/md/html are editable; a full theme engine and settings panel landed. The original `viewright-plan.md` is the historical plan; this doc is an as-built snapshot; use `state.md` and `docs/HANDOVER.md` for the latest checkpoint.
 
 ---
 
@@ -54,7 +54,7 @@ Detectors are pure functions returning node-or-null; fixture-tested (9 tests).
 - **Header**: `+` (New / Open dropdown), **clock** (recents menu), **pin** (pin-open vs auto-collapse).
 - **Toggle**: unpinned → thin rail; pinned → stays expanded. Open/close is an explicit toggle (no hover auto-expand).
 - **Footer**: **Settings** (text, left) · **appearance** quick-switcher (icon, right).
-- **File-type icons** via `react-file-icon` (PDF/MD/MDX/HTML/DOCX/TXT badges). Filenames display **without extension** (the icon names the type).
+- **File-type badges** are built in (PDF/MD/MDX/HTML/DOCX/TXT/image). Filenames display **without extension** (the badge names the type).
 
 ---
 
@@ -76,7 +76,7 @@ Detectors are pure functions returning node-or-null; fixture-tested (9 tests).
 - **Fonts**: 5 bundled woff2 (Source Serif 4, Newsreader, Inter, Geist, JetBrains Mono) **+ any installed system font** (type the family name).
 - **Size** (S/M/L/XL), **line-height** slider, **contrast** (normal/high).
 - Applied via CSS variables on `<html>`; reading column only. Persisted to localStorage.
-- **Settings panel** sections: Appearance · AI Providers (v1.1 placeholder) · About. Quick switcher (theme + font) in the footer.
+- **Settings panel** sections: Theme · Typography · Editor · Privacy · About. Quick switcher (theme + font) in the footer.
 
 ---
 
@@ -140,9 +140,9 @@ Pending:
 
 ```
 pnpm install
-pnpm tauri dev          # dev window (HMR)
-pnpm test               # detector unit tests
-pnpm tauri build        # NSIS installer → Start-menu entry + file associations
+pnpm dev:tauri          # dev window (HMR)
+pnpm test               # unit/integration tests
+pnpm build:exe          # NSIS installer → Start-menu entry + file associations
 ```
 
 Installer output: `src-tauri/target/release/bundle/nsis/ViewRight_0.1.0_x64-setup.exe`.
@@ -153,11 +153,10 @@ Installer output: `src-tauri/target/release/bundle/nsis/ViewRight_0.1.0_x64-setu
 
 Latest checkpoint verification:
 
-- `tsc --noEmit` clean
-- `vitest` clean: 79 tests
-- `vite build` clean, with expected chunk-size / browser-compat warnings only
-- `cargo test` clean: 28/28
-- `cargo check` clean, with one pre-existing dead-code warning
+- `pnpm exec tsc --noEmit` clean
+- `pnpm vitest run --testTimeout=15000` clean: 175/175 tests
+- `pnpm build` clean
+- `cargo check` clean: 0 warnings
 
 ## Deferred to V1.1+
 

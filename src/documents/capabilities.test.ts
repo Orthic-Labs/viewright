@@ -10,4 +10,13 @@ describe("document capabilities", () => {
     expect(caps.canSwitchView).toBe(false);
     expect(caps.canReplace).toBe(false);
   });
+
+  it("treats DOCX as editor-bridge editable with Save As but without shell print", () => {
+    const caps = capabilitiesFor("docx");
+    expect(caps.canEdit).toBe(true);
+    expect(caps.canSaveAs).toBe(true);
+    expect(caps.canPrintInApp).toBe(false);
+    expect(caps.canSwitchView).toBe(false);
+    expect(caps.canReplace).toBe(false);
+  });
 });

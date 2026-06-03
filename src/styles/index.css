@@ -205,19 +205,6 @@ body {
   font-family: var(--doc-font);
 }
 
-/* Rich TXT (contentEditable) — the body text color (--doc-fg) is semi-transparent in normal
-   contrast, which makes the inherited caret nearly invisible. Pin a solid, on-brand caret. */
-.vr-wysiwyg {
-  caret-color: var(--copper-hi);
-}
-/* Make inserted links read as links (Ctrl/Cmd+click follows them via the brokered opener). */
-.vr-wysiwyg a {
-  color: var(--copper-hi);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--copper) 40%, transparent);
-  cursor: pointer;
-}
-
 /* Shiki dual-theme: spans carry --shiki-light/--shiki-dark vars; switch on the app theme. */
 .shiki-host .shiki {
   margin: 0;

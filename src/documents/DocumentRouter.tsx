@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
-import type { HtmlPageBuffer } from "../app/useDocumentTabs";
+import type { HtmlPageBuffer } from "./html/sessionTypes";
 import { logEvent } from "../state/telemetry";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
@@ -142,6 +142,7 @@ export function DocumentRouter({
             text={text}
             onChange={onChange}
             registerSearchProvider={registerSearchProvider}
+            findBar={findBar}
             onRequestFind={onRequestFind}
             onOpenPath={onOpenPath}
             pageBuffers={html.pageBuffers}

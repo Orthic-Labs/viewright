@@ -11,8 +11,8 @@
   },
   "app": {
     "security": {
-      "dangerousDisableAssetCspModification": ["style-src", "script-src"],
-      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost; worker-src 'self' blob:; frame-src 'self' viewright-stream: http://viewright-stream.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*",
+      "dangerousDisableAssetCspModification": ["style-src"],
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost; worker-src 'self' blob:; frame-src 'self' viewright-stream: http://viewright-stream.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*",
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost http://localhost:1422 ws://localhost:1422; worker-src 'self' blob:; frame-src 'self' viewright-stream: http://viewright-stream.localhost blob: http://localhost:* https://localhost:* http://127.0.0.1:* https://127.0.0.1:* http://[::1]:* https://[::1]:*"
     },
     "windows": [
@@ -44,11 +44,11 @@
     "longDescription": "ViewRight is a local-first desktop workspace for viewing and editing Markdown, TXT, HTML, DOCX, PDF and image files.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "fileAssociations": [
-      { "ext": ["md", "mdx", "markdown"], "name": "ViewRight Markdown Document", "role": "Viewer" },
-      { "ext": ["txt"], "name": "ViewRight Text Document", "role": "Viewer" },
+      { "ext": ["md", "mdx", "markdown"], "name": "ViewRight Markdown Document", "role": "Editor" },
+      { "ext": ["txt"], "name": "ViewRight Text Document", "role": "Editor" },
       { "ext": ["pdf"], "name": "ViewRight PDF Document", "role": "Viewer" },
-      { "ext": ["html", "htm"], "name": "ViewRight HTML Document", "role": "Viewer" },
-      { "ext": ["docx"], "name": "ViewRight Word Document", "role": "Viewer" },
+      { "ext": ["html", "htm"], "name": "ViewRight HTML Document", "role": "Editor" },
+      { "ext": ["docx"], "name": "ViewRight Word Document", "role": "Editor" },
       { "ext": ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ico", "avif"], "name": "ViewRight Image Document", "role": "Editor" }
     ],
     "windows": {

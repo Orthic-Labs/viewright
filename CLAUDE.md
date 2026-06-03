@@ -2,9 +2,9 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main` — **verify with `git log -1 --oneline`**. Last committed checkpoint as of 2026-06-02 is `d4134f0 fix: repaint blank scanned pdf pages` (tail of a run of PDF rendering + brand file-association fixes after `dec3e11 fix: enforce accessible local themes`).
+Current checkpoint: latest `main` — **verify with `git log -1 --oneline`**. Last committed checkpoint as of 2026-06-03 is `bfe516c polish settings interaction states`.
 
-> **Pending uncommitted work (2026-06-02, not yet committed):** a PDF scanned-page rendering fix + an audit-driven cleanup are in the working tree. Run `git status --short` before editing. See "2026-06-02 session" below.
+> **Working tree note (2026-06-03):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
 ## Ground Truth
 
@@ -24,17 +24,18 @@ Current checkpoint: latest `main` — **verify with `git log -1 --oneline`**. La
 
 ## Verification (re-run before new work — tree moves fast)
 
-- `pnpm test` clean: **171/171** across 42 files (2026-06-02 working tree, after the audit cleanup removed dead WYSIWYG tests). Was 149/149 at `dec3e11`.
-- `tsc --noEmit` clean · `pnpm build` clean.
+- `pnpm vitest run --testTimeout=15000` clean: **175/175** across 42 files (2026-06-03). Was 149/149 at `dec3e11`.
+- `pnpm exec tsc --noEmit` clean · `pnpm build` clean.
 - `cargo check` clean — **0 warnings** (the old `display_name_for_path` dead-code warning was removed in `6a19db8`).
-- Windows installer: `pnpm build:exe` (= `tauri build --bundles nsis` + `scripts/copy-installer.mjs`, copies `ViewRight_<ver>_x64-setup.exe` to repo root). Dev: `pnpm dev:tauri` (hot-reload, no installer).
+- Windows installer: `pnpm build:exe` (= `tauri build --bundles nsis` + `scripts/copy-installer.mjs`, copies `ViewRight_<ver>_x64-setup.exe` to repo root). Latest local output: `ViewRight_0.1.0_x64-setup.exe`. Dev: `pnpm dev:tauri` (hot-reload, no installer).
 
-## 2026-06-02 session (audit + PDF fix — uncommitted)
+## 2026-06-02/03 session (audit + PDF fix + UI polish — committed)
 
 - **PDF wasm fix.** `vite.config.ts` gained `pdfjsWasmAssets()` serving `jbig2/openjpeg/qcms` decoders at `/pdfjs/` (dev middleware + build emit); `PdfViewer.tsx` uses `wasmUrl: "/pdfjs/"`. Deleted `src/documents/pdf/pdfImageFallback.ts` + its callers in `PdfViewer.tsx`/`PdfThumbnails.tsx`.
 - **View-only de-scope cleanup.** Deleted the dead rich-text `.txt` cluster: `ViewRightTextEditor.tsx`, `RichTextToolbar.tsx`, `richTextMarkdown.ts`, `useRichTextSearch.ts`, `sanitize.test.ts`, `src/types/turndown-plugin-gfm.d.ts`. Dropped deps `marked`, `turndown`, `turndown-plugin-gfm`, `@types/turndown` and their Vite chunk/optimizeDeps entries. **Kept `LinkDialog.tsx`** — still used by the live CodeMirror editor.
-- **Security.** Shiki output in `markdown/CodeBlock.tsx` is now `DOMPurify.sanitize`d (verified: preserves `--shiki-light`/`--shiki-dark` CSS vars). Still TODO (needs dev-app eyes): DOMPurify on KaTeX (`markdown/Math.tsx`), pin interactive-HTML `postMessage` origin, drop `allow-same-origin` from `web/LivePreviewPane.tsx`.
-- Full audit findings (doc drift, dead code, naming, architecture, security) were triaged this session; the "safe" batch above is applied, the "needs eyes" batch is pending.
+- **Security.** Shiki and KaTeX output are `DOMPurify.sanitize`d. Interactive HTML `postMessage` and the live-preview `allow-same-origin` sandbox choice were re-audited and documented in code/tests; the opaque-origin interactive iframe still does not use `allow-same-origin`.
+- **Minimal premium UI pass.** Settings now uses first-level Theme, Typography, Editor, Privacy, and About sections. Toolbar/find/settings controls gained accessible labels, hover/focus/pressed states, pointer cursors, and settings dialog keyboard containment.
+- Full audit findings (doc drift, dead code, naming, architecture, security) were triaged; applied changes are committed through `bfe516c`.
 
 ## Important Cautions
 

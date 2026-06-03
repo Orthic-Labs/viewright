@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { capabilitiesFor } from "../documents/capabilities";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 
@@ -88,13 +89,13 @@ export function useGlobalShortcuts({
         }
         e.preventDefault();
         onPrint(active);
+      } else if (k === "s" && e.shiftKey) {
+        e.preventDefault();
+        if (capabilitiesFor(active.format).canSaveAs) onSaveAs(active);
       } else if (k === "s" && active.format === "docx") {
         // Route DOCX save through the editor bridge (it no longer ships its own toolbar/keymap).
         e.preventDefault();
         void docxMenu?.save();
-      } else if (k === "s" && e.shiftKey) {
-        e.preventDefault();
-        if (activeEditable) onSaveAs(active);
       } else if (k === "s" && active.format === "html") {
         // One dirty page saves directly; several open the page-aware Save current / Save all chooser.
         e.preventDefault();
