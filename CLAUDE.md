@@ -2,7 +2,7 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main` — **verify with `git log -1 --oneline`**. Last committed checkpoint as of 2026-06-04 is `59240b5` (audit remediation: dead-export removal + `text-text` token fix).
+Current checkpoint: latest `main` — **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so any hash written here is a milestone, not the tip). Last *code* checkpoint as of 2026-06-04: `59240b5` (audit remediation: dead-export removal + `text-text` token fix).
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 

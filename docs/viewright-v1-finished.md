@@ -154,7 +154,7 @@ Installer output: `src-tauri/target/release/bundle/nsis/ViewRight_0.1.0_x64-setu
 Latest checkpoint verification:
 
 - `pnpm exec tsc --noEmit` clean
-- `pnpm vitest run --testTimeout=15000` clean: 175/175 tests
+- `pnpm vitest run --testTimeout=15000` clean: 175/175 tests (as of this v1 doc, 2026-06-03; the suite is 222/222 across 50 files as of 2026-06-04 — see `state.md`)
 - `pnpm build` clean
 - `cargo check` clean: 0 warnings
 

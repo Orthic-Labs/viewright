@@ -11,7 +11,7 @@ path: D:\Claude\viewright
 
 Last updated: 2026-06-04
 
-Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed checkpoint as of 2026-06-04: `59240b5` (audit remediation). Tests: `pnpm vitest run` **222/222 (50 files)**, `tsc` clean, `cargo test` ok. `pnpm build:exe` copies the Windows installer to the repo root.
+Current checkpoint: latest `main`; **verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Last *code* checkpoint as of 2026-06-04: `59240b5` (audit remediation). Tests: `pnpm vitest run` **222/222 (50 files)**, `tsc` clean, `cargo test` ok. `pnpm build:exe` copies the Windows installer to the repo root.
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Check `git status --short` before editing. Build artifacts are gitignored.
 
@@ -66,7 +66,7 @@ The largest frontend files were decomposed (behavior-preserving, gated by the su
 
 ## Verification (last known clean; RE-VERIFY)
 
-Latest local verification (2026-06-03): `pnpm vitest run --testTimeout=15000` **175/175** across 42 files (was 149/149 at `dec3e11`; dead WYSIWYG tests removed in the audit cleanup), `pnpm exec tsc --noEmit` clean, `pnpm build` clean, `cargo check` 0 warnings. `pnpm build:exe` rebuilt `ViewRight_0.1.0_x64-setup.exe`; the GitHub Actions Apple Silicon DMG job completed successfully. **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work.
+Latest local verification (2026-06-04): `pnpm vitest run` **222/222** across 50 files, `pnpm exec tsc --noEmit` clean, `pnpm build` clean, `cargo test` ok, `cargo fmt --all --check` clean (CI now gates fmt + clippy — dev baseline). **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work. (Prior session 2026-06-03 was 175/175 across 42 files.)
 
 ## Known gaps / release blockers
 
@@ -76,7 +76,7 @@ Latest local verification (2026-06-03): `pnpm vitest run --testTimeout=15000` **
 4. **PDF increment-2**: in-app find w/ highlight+count — ✅ built 2026-05-22 (now on the shared `FindBar`). Thumbnails, rotate, outline/bookmarks, and restore-last-page are also ✅ built (see `src/documents/pdf/Pdf{Thumbnails,Outline}.tsx` + rotation/`initialView.page` in `PdfViewer.tsx`). All pending runtime visual confirm.
 5. **DOCX = experimental** until real-Word-doc fidelity testing (tables/images/footnotes/tracked-changes).
 6. **Brand clearance**: View Right is the working public brand after the rename; complete final trademark clearance before public release.
-7. UX: window.prompt for PDF password (unpolished); no command palette/quick-open. (Multi-digit page-number editing fixed 2026-05-22 — page box now commits on Enter/blur instead of per-keystroke.)
+7. UX: window.prompt for PDF password (unpolished). (Command palette/quick-open EXISTS — `CommandPalette.tsx`, Ctrl+Shift+P. Multi-digit page-number editing fixed 2026-05-22 — commits on Enter/blur.)
 
 ## Workflow gotchas (so you don't repeat mistakes)
 

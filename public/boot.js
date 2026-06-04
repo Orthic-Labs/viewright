@@ -17,11 +17,11 @@ try {
 try {
   var internals = window.__TAURI_INTERNALS__;
   if (internals && typeof internals.invoke === "function") {
-    var meta = internals.metadata && internals.metadata.currentWindow;
-    var label = (meta && meta.label) || "main";
+    // The app has exactly one window, labelled "main" (tauri.conf.json). Hardcode it rather than
+    // reading it back from the injected metadata, so the command target can't be influenced.
     requestAnimationFrame(function () {
       try {
-        internals.invoke("plugin:window|show", { label: label });
+        internals.invoke("plugin:window|show", { label: "main" });
       } catch (e) {
         /* useReadyShow() is the fallback */
       }

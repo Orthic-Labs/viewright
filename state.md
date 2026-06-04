@@ -1,7 +1,7 @@
 # ViewRight State
 
 Last updated: 2026-06-04
-Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed = `59240b5` (audit remediation: dead-export removal + `text-text` token fix). Source/workflow changes are committed and pushed; local build outputs and user files may still appear as untracked.
+Current checkpoint: latest `main`; **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone not the tip). Last *code* checkpoint = `59240b5` (audit remediation: dead-export removal + `text-text` token fix). Source/workflow changes are committed and pushed; local build outputs and user files may still appear as untracked.
 Prior historical checkpoints: `bfe516c` (settings interaction states), `42e28c3` (Windows shell icon refresh), `0ed3b3d` (`pnpm build:exe` packaging).
 
 ## 2026-06-04 — find/UX polish + cheap-wins audit backlog + dev baseline (committed + pushed)

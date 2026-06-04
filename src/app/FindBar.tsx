@@ -101,15 +101,18 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
   };
 
   // F3 / Shift+F3 (dispatched by the global shortcut when the bar is already open) step the match
-  // through the bar itself, so its displayed count/index stays the source of truth.
+  // through the bar itself, so its displayed count/index stays the source of truth. The listener is
+  // registered ONCE and reads the latest `step` via a ref (avoids re-subscribing every render).
+  const stepRef = useRef(step);
+  stepRef.current = step;
   useEffect(() => {
     const onStep = (e: Event) => {
       const dir = (e as CustomEvent<{ dir: number }>).detail?.dir;
-      void step(dir && dir < 0 ? "prev" : "next");
+      void stepRef.current(dir && dir < 0 ? "prev" : "next");
     };
     window.addEventListener("viewright:find-step", onStep);
     return () => window.removeEventListener("viewright:find-step", onStep);
-  });
+  }, []);
 
   const doReplace = async () => {
     if (!provider?.replace) return;

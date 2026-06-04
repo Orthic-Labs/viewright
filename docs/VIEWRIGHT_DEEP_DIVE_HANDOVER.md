@@ -6,7 +6,7 @@ Use this in a fresh chat. The goal is to perform a ViewRight audit like the Mail
 
 Repo: `D:\Claude\viewright`
 
-Current checkpoint: latest `main`; verify with `git log -1 --oneline`. As of 2026-06-03, the latest checkpoint is `bfe516c polish settings interaction states`.
+Current checkpoint: latest `main`; **verify the working tip with `git log -1 --oneline`**. Last *code* checkpoint as of 2026-06-04: `59240b5` (audit remediation); tests 222/222 (50 files). See `state.md` 2026-06-04 block for this session's find/UX/baseline work.
 
 Read first:
 
