@@ -123,6 +123,68 @@ export function clearHighlights(win: Window = window) {
   }
 }
 
+// ── Span-wrapped highlighting (for static iframe DOM: Safe HTML viewer) ───────────────────────────
+// Wrapping matches in inline <span>s paints the text's content-box (tight to the glyphs, like Chrome's
+// find highlight) instead of the CSS Custom Highlight API's full line-box, which overlapped adjacent
+// lines on pages with generous line-height. Only for non-React DOM — React-owned previews (markdown)
+// keep the paint-only ::highlight path so reconciliation isn't fighting injected nodes.
+const FIND_SPAN_CLASS = "vr-find-span";
+const FIND_SPAN_ACTIVE = "vr-find-span-active";
+
+export function clearSpanHighlights(root: HTMLElement) {
+  const spans = root.querySelectorAll<HTMLElement>(`.${FIND_SPAN_CLASS}`);
+  spans.forEach((span) => {
+    const parent = span.parentNode;
+    if (!parent) return;
+    while (span.firstChild) parent.insertBefore(span.firstChild, span);
+    parent.removeChild(span);
+    parent.normalize();
+  });
+}
+
+// splitText keeps the original node as the LEADING part, so wrapping matches back-to-front leaves
+// earlier offsets valid even when two matches share one text node.
+function wrapMatchSpans(mappings: TextNodeMapping[], match: TextMatch, win: Window): HTMLElement[] {
+  const segs: { node: Text; s: number; e: number }[] = [];
+  for (const m of mappings) {
+    if (m.end <= match.start || m.start >= match.end) continue;
+    const s = Math.max(match.start, m.start) - m.start;
+    const e = Math.min(match.end, m.end) - m.start;
+    if (e > s) segs.push({ node: m.node, s, e });
+  }
+  const spans: HTMLElement[] = [];
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const seg = segs[i];
+    try {
+      let node = seg.node;
+      if (seg.e < node.length) node.splitText(seg.e);
+      if (seg.s > 0) node = node.splitText(seg.s);
+      const span = win.document.createElement("span");
+      span.className = FIND_SPAN_CLASS;
+      node.parentNode?.insertBefore(span, node);
+      span.appendChild(node);
+      spans.unshift(span);
+    } catch {
+      /* skip an un-splittable segment */
+    }
+  }
+  return spans;
+}
+
+export function applySpanHighlights(root: HTMLElement, matches: TextMatch[], activeIndex: number, win: Window = window) {
+  clearSpanHighlights(root);
+  if (!matches.length) return;
+  const mappings = getVisibleTextNodes(root, win);
+  const groups = matches.map(() => [] as HTMLElement[]);
+  for (let i = matches.length - 1; i >= 0; i--) groups[i] = wrapMatchSpans(mappings, matches[i], win);
+  groups.forEach((group, i) => {
+    const cls = i === activeIndex ? `${FIND_SPAN_CLASS} ${FIND_SPAN_ACTIVE}` : FIND_SPAN_CLASS;
+    group.forEach((span) => (span.className = cls));
+  });
+  const active = activeIndex >= 0 ? groups[activeIndex]?.[0] : undefined;
+  if (active) active.scrollIntoView({ block: "center" });
+}
+
 export function applyHighlights(ranges: Range[], activeIndex: number, win: Window = window) {
   const anyWin = win as any;
   if (!anyWin.CSS || !anyWin.CSS.highlights) return;

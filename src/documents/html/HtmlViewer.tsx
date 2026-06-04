@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
-import { applyHighlights, clearHighlights, findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, type TextMatch } from "../searchUtils";
+import { applySpanHighlights, clearSpanHighlights, findLiteralMatches, getVisibleTextNodes, type TextMatch } from "../searchUtils";
 import { buildPreviewHtml, isLocalRelative } from "./htmlInline";
 import { grantRelativeFile, openExternal } from "../../state/bridge";
 import { BackToTopButton } from "../BackToTopButton";
@@ -197,10 +197,11 @@ export function HtmlViewer({
       // of <head> so it governs everything that follows.
       const viewport = `<meta name="viewport" content="width=device-width, initial-scale=1">`;
       const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline' http: https:; font-src data: http: https:; base-uri 'none'; form-action 'none'">`;
-      // Find-highlight styling (the iframe is its own document — the app's ::highlight rules don't reach it).
+      // Find-highlight styling. Matches are wrapped in <span> (content-box paint, tight to the text,
+      // like Chrome) rather than the ::highlight API (full line-box, overlapped neighbouring lines).
       const highlightCss = `<style>
-        ::highlight(search-match){background-color:color-mix(in srgb, ${copper} 40%, transparent)}
-        ::highlight(search-match-active){background-color:${copper};color:${paper}}
+        .vr-find-span{background-color:color-mix(in srgb, ${copper} 40%, transparent);border-radius:2px}
+        .vr-find-span-active{background-color:${copper};color:${paper};border-radius:2px}
       </style>`;
       // Theme the iframe's own scrollbar to match the app (it's a separate document). The track is an
       // explicit dark app color (NOT transparent) — transparent shows the page's <html> canvas, which
@@ -234,18 +235,7 @@ export function HtmlViewer({
     const doc = docRef.current;
     const win = winRef.current;
     if (!doc || !win || !doc.body) return;
-    const nodes = getVisibleTextNodes(doc.body, win);
-    const ranges = matchesRef.current.map((m) => {
-      const s = mapOffsetToDOM(nodes, m.start);
-      const e = mapOffsetToDOM(nodes, m.end);
-      const r = doc.createRange();
-      r.setStart(s.node, s.offset);
-      r.setEnd(e.node, e.offset);
-      return r;
-    });
-    applyHighlights(ranges, activeRef.current, win);
-    const active = ranges[activeRef.current];
-    if (active) active.startContainer.parentElement?.scrollIntoView({ block: "center" });
+    applySpanHighlights(doc.body, matchesRef.current, activeRef.current, win);
   }, []);
 
   const runFind = useCallback(
@@ -257,9 +247,10 @@ export function HtmlViewer({
       if (!doc || !win || !doc.body || !q) {
         matchesRef.current = [];
         activeRef.current = -1;
-        if (win) clearHighlights(win);
+        if (doc?.body) clearSpanHighlights(doc.body);
         return { count: 0, activeIndex: -1 };
       }
+      clearSpanHighlights(doc.body); // merge any prior match spans back so offsets map over clean text
       const nodes = getVisibleTextNodes(doc.body, win);
       const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
       matchesRef.current = findLiteralMatches(fullText, q, options);
@@ -292,12 +283,12 @@ export function HtmlViewer({
         matchesRef.current = [];
         activeRef.current = -1;
         queryRef.current = "";
-        if (winRef.current) clearHighlights(winRef.current);
+        if (docRef.current?.body) clearSpanHighlights(docRef.current.body);
       },
     };
     registerSearchProvider(provider);
     return () => {
-      if (winRef.current) clearHighlights(winRef.current);
+      if (docRef.current?.body) clearSpanHighlights(docRef.current.body);
       registerSearchProvider(null);
     };
   }, [registerSearchProvider, runFind, applyMatches]);

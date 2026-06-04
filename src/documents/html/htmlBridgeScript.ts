@@ -189,11 +189,27 @@ export function bridgeScript(sessionId: string): string {
   }
 
   // In-frame find: the opaque-origin parent can't read this DOM, so search + highlight run here and
-  // only {count, activeIndex} travel back. Highlights use the CSS Custom Highlight API (paint-only,
-  // no DOM mutation), matching the scriptless Safe viewer.
+  // only {count, activeIndex} travel back. Highlights wrap each match in an inline <span> rather than
+  // using the CSS Custom Highlight API: a span background paints the text's content-box, which is tight
+  // to the glyphs and matches Chrome's find highlight — the ::highlight API painted the full line-box,
+  // so on pages with generous line-height the highlight overlapped the lines above and below.
+  var MARK_CLASS = "__vr_find";
+  var ACTIVE_CLASS = "__vr_find_active";
   let matches = [];
+  let markGroups = []; // markGroups[i] = the <span>(s) wrapping match i (a match can cross text nodes)
   let nodeIndex = [];
   let active = -1;
+  (function injectMarkStyle() {
+    try {
+      if (document.getElementById("__vr_find_style__")) return;
+      const s = document.createElement("style");
+      s.id = "__vr_find_style__";
+      s.textContent =
+        "." + MARK_CLASS + "{background-color:rgba(196,106,61,.40);border-radius:2px}" +
+        "." + ACTIVE_CLASS + "{background-color:#c46a3d;color:#fff;border-radius:2px}";
+      (document.head || document.documentElement).appendChild(s);
+    } catch (_) {}
+  })();
   const isWordChar = (ch) => ch != null && /[\\p{L}\\p{N}_]/u.test(ch);
   const buildIndex = () => {
     const root = document.body || document.documentElement;
@@ -214,14 +230,6 @@ export function bridgeScript(sessionId: string): string {
     }
     return text;
   };
-  const mapOffset = (off) => {
-    for (let i = 0; i < nodeIndex.length; i++) {
-      const e = nodeIndex[i];
-      if (off <= e.start + e.len) return { node: e.node, offset: Math.max(0, off - e.start) };
-    }
-    const last = nodeIndex[nodeIndex.length - 1];
-    return last ? { node: last.node, offset: last.len } : null;
-  };
   const compute = (text, q, opts) => {
     const out = [];
     if (!q) return out;
@@ -235,27 +243,61 @@ export function bridgeScript(sessionId: string): string {
     }
     return out;
   };
-  const paint = () => {
-    try {
-      if (typeof Highlight === "undefined" || !window.CSS || !CSS.highlights) return;
-      CSS.highlights.delete("search-match");
-      CSS.highlights.delete("search-match-active");
-      if (!matches.length) return;
-      const all = new Highlight();
-      let activeRange = null;
-      matches.forEach((m, idx) => {
-        const s = mapOffset(m.start), e = mapOffset(m.end);
-        if (!s || !e) return;
-        let r;
-        try { r = document.createRange(); r.setStart(s.node, s.offset); r.setEnd(e.node, e.offset); } catch (_) { return; }
-        if (idx === active) activeRange = r; else all.add(r);
-      });
-      CSS.highlights.set("search-match", all);
-      if (activeRange) {
-        CSS.highlights.set("search-match-active", new Highlight(activeRange));
-        try { (activeRange.startContainer.parentElement || activeRange.startContainer).scrollIntoView({ block: "center" }); } catch (_) {}
+  const clearMarks = () => {
+    for (let g = 0; g < markGroups.length; g++) {
+      const group = markGroups[g];
+      for (let s = 0; s < group.length; s++) {
+        const span = group[s];
+        const parent = span.parentNode;
+        if (!parent) continue;
+        while (span.firstChild) parent.insertBefore(span.firstChild, span);
+        parent.removeChild(span);
+        try { parent.normalize(); } catch (_) {}
       }
-    } catch (_) {}
+    }
+    markGroups = [];
+  };
+  // Wrap [start,end) in span(s). splitText keeps the original node as the LEADING part, so wrapping
+  // matches back-to-front leaves earlier offsets (even within a shared text node) valid.
+  const wrapRange = (start, end) => {
+    const segs = [];
+    for (let i = 0; i < nodeIndex.length; i++) {
+      const en = nodeIndex[i];
+      const es = en.start, ee = en.start + en.len;
+      if (ee <= start || es >= end) continue;
+      const ls = Math.max(start, es) - es;
+      const le = Math.min(end, ee) - es;
+      if (le > ls) segs.push({ node: en.node, s: ls, e: le });
+    }
+    const spans = [];
+    for (let si = segs.length - 1; si >= 0; si--) {
+      const seg = segs[si];
+      try {
+        let node = seg.node;
+        if (seg.e < node.length) node.splitText(seg.e);
+        if (seg.s > 0) node = node.splitText(seg.s);
+        const span = document.createElement("span");
+        span.className = MARK_CLASS;
+        node.parentNode.insertBefore(span, node);
+        span.appendChild(node);
+        spans.unshift(span);
+      } catch (_) {}
+    }
+    return spans;
+  };
+  const setActive = (idx) => {
+    for (let g = 0; g < markGroups.length; g++) {
+      const on = g === idx;
+      const group = markGroups[g];
+      for (let s = 0; s < group.length; s++) group[s].className = on ? MARK_CLASS + " " + ACTIVE_CLASS : MARK_CLASS;
+    }
+    const grp = markGroups[idx];
+    if (grp && grp[0]) { try { grp[0].scrollIntoView({ block: "center" }); } catch (_) {} }
+  };
+  const applyMatches = () => {
+    markGroups = new Array(matches.length);
+    for (let mi = matches.length - 1; mi >= 0; mi--) markGroups[mi] = wrapRange(matches[mi].start, matches[mi].end);
+    if (active >= 0) setActive(active);
   };
   const respond = (requestId) => parent.postMessage({ type: resultType, sessionId, requestId, count: matches.length, activeIndex: active }, parentTarget);
 
@@ -275,19 +317,22 @@ export function bridgeScript(sessionId: string): string {
       }
       el.textContent = data.css;
     } else if (data.type === findType) {
+      clearMarks(); // unwrap prior spans + normalize so the text index is rebuilt over merged nodes
       const text = buildIndex();
       matches = compute(text, String(data.query || ""), { matchCase: !!data.matchCase, wholeWord: !!data.wholeWord });
       active = matches.length ? 0 : -1;
-      paint();
+      applyMatches();
       respond(data.requestId);
     } else if (data.type === stepType) {
-      if (matches.length) active = (((active + (data.delta || 0)) % matches.length) + matches.length) % matches.length;
-      paint();
+      if (matches.length) {
+        active = (((active + (data.delta || 0)) % matches.length) + matches.length) % matches.length;
+        setActive(active); // spans already wrapped — just move the active class + scroll
+      }
       respond(data.requestId);
     } else if (data.type === clearType) {
+      clearMarks();
       matches = [];
       active = -1;
-      try { CSS.highlights.delete("search-match"); CSS.highlights.delete("search-match-active"); } catch (_) {}
     } else if (data.type === selectAllType) {
       selectWholeDocument();
     } else if (data.type === scrollTopType) {
