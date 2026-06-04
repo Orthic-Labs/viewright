@@ -10,6 +10,10 @@
     "dev:tauri": "powershell -ExecutionPolicy Bypass -File scripts/dev-tauri.ps1",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
     "qa:shot": "powershell -ExecutionPolicy Bypass -File scripts/qa-shot.ps1",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -56,6 +60,7 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
+      "@biomejs/biome",
       "esbuild"
     ],
     "overrides": {
@@ -66,6 +71,7 @@
     }
   },
   "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
     "@tailwindcss/vite": "^4.3.0",
     "@tauri-apps/cli": "^2.11.2",
     "@testing-library/dom": "^10.4.1",
