@@ -61,11 +61,6 @@ export function postInteractiveSelectAll(iframe: HTMLIFrameElement | null, sessi
   iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_SELECT_ALL, sessionId }, "*");
 }
 
-/** Toggle click-to-source inspection inside the sandboxed preview. */
-export function postInteractiveInspectMode(iframe: HTMLIFrameElement | null, sessionId: string, active: boolean): void {
-  iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_INSPECT_MODE, sessionId, active }, "*");
-}
-
 /** Scroll the sandboxed preview document back to the top. */
 export function postInteractiveScrollTop(iframe: HTMLIFrameElement | null, sessionId: string): void {
   iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_SCROLL_TOP, sessionId }, "*");

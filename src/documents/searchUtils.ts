@@ -32,10 +32,6 @@ function ensureSearchHighlightStyles(win: Window) {
   doc.head.appendChild(style);
 }
 
-export function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}_]/u.test(ch);
 
 export function findLiteralMatches(

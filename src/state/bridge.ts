@@ -333,16 +333,6 @@ export async function openKnownFile(token: string): Promise<string | null> {
 
 type Unlisten = () => void;
 
-/** Fires with dropped file paths. No-op outside Tauri. */
-export async function onDragDropFiles(cb: (paths: string[]) => void): Promise<Unlisten> {
-  if (!inTauri()) return () => {};
-  const { getCurrentWebview } = await import("@tauri-apps/api/webview");
-  const un = await getCurrentWebview().onDragDropEvent((e) => {
-    if (e.payload.type === "drop" && e.payload.paths.length > 0) cb(e.payload.paths);
-  });
-  return un;
-}
-
 /** Fires when another launch passes a file (single-instance) or the watched file changes on disk.
  *  `drop-debug` is a diagnostic stream from the Rust drag-drop handler (see lib.rs). */
 export async function onAppEvent(event: "open-file" | "file-changed" | "drop-debug", cb: (path: string) => void): Promise<Unlisten> {

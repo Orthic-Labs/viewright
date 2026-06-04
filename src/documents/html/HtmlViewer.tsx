@@ -414,7 +414,7 @@ export function HtmlViewer({
   return (
     <div className="relative h-full w-full">
       {zoomHud ? (
-        <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-md border border-line bg-panel/95 px-2.5 py-1 text-xs font-semibold text-text shadow-sm">
+        <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-md border border-line bg-panel/95 px-2.5 py-1 text-xs font-semibold text-muted shadow-sm">
           {zoomHud}
         </div>
       ) : null}
