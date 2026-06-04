@@ -1,7 +1,53 @@
 import type { ReactNode } from "react";
+import { toast } from "../../state/toastBus";
 
 /** Preview viewport, browser-style: full width vs. constrained device widths. */
 export type Viewport = "desktop" | "tablet" | "mobile";
+
+const ICON = "h-3.5 w-3.5";
+
+function ChevronLeft() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
+      <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function ChevronRight() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
+      <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function ReloadIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
+      <path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.5V5h-2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function StopIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
+      <rect x="4" y="4" width="8" height="8" rx="1.2" fill="currentColor" />
+    </svg>
+  );
+}
+function PlayIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
+      <path d="M5 3.5v9l8-4.5-8-4.5Z" fill="currentColor" />
+    </svg>
+  );
+}
+function CodeIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
+      <path d="m5.5 5-3 3 3 3M10.5 5l3 3-3 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 export function HtmlNavChrome({
   activePath,
@@ -37,40 +83,65 @@ export function HtmlNavChrome({
   onViewport: (v: Viewport) => void;
   onReload: () => void;
 }) {
+  const copyPath = () => {
+    void navigator.clipboard
+      ?.writeText(activePath)
+      .then(() => toast("Path copied", "success"))
+      .catch(() => toast("Couldn't copy path", "error"));
+  };
   return (
-    <div className="no-print vr-chrome flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 px-3 py-2 font-mono text-xs">
+    <div className="no-print vr-chrome flex min-w-0 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line bg-panel-2 px-2 py-1.5 font-mono text-xs">
       <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={onBack}>
-        <span className="hidden sm:inline">back</span>
-        <span className="sm:hidden">&lt;</span>
+        <ChevronLeft />
       </ChromeButton>
       <ChromeButton ariaLabel="Forward" disabled={!canGoForward} onClick={onForward}>
-        <span className="hidden sm:inline">forward</span>
-        <span className="sm:hidden">&gt;</span>
+        <ChevronRight />
       </ChromeButton>
-      <span className="hidden min-w-0 flex-1 truncate rounded border border-line bg-ink/50 px-3 py-1 text-muted md:block" title={activePath}>
-        {activePath}
-        {dirty && <span className="text-copper-hi"> *</span>}
-      </span>
-      {interactive && (
-        <span
-          className="shrink-0 rounded border border-copper/40 bg-panel px-2 py-1 text-copper-hi"
-          title="Interactive mode runs this local file's scripts in a confined, no-network sandbox (opaque origin — it cannot read ViewRight or reach the network). Switch to Safe in the View menu for a scriptless render."
+
+      {/* Address bar: click the path to copy it; reload lives at the right edge, browser-style. */}
+      <div className="hidden min-w-0 flex-1 items-center rounded border border-line bg-ink/50 md:flex">
+        <button
+          type="button"
+          onClick={copyPath}
+          title={`${activePath}\n(click to copy)`}
+          className="vr-focus min-w-0 flex-1 truncate px-3 py-1 text-left text-muted hover:text-paper"
         >
-          <span className="hidden sm:inline">scripts run</span>
-          <span className="sm:hidden">scripts</span>
-        </span>
-      )}
-      {interactive && !stopped && (
-        <ChromeButton ariaLabel="Stop scripts" onClick={onStop}>
-          stop
+          {activePath}
+          {dirty && <span className="text-copper-hi"> *</span>}
+        </button>
+        <button
+          type="button"
+          onClick={onReload}
+          aria-label="Reload preview"
+          title="Reload preview"
+          className="vr-press vr-focus shrink-0 border-l border-line px-2 py-1 text-muted hover:text-copper-hi"
+        >
+          <ReloadIcon />
+        </button>
+      </div>
+
+      {/* On narrow widths the address bar is hidden — keep reload reachable. */}
+      <ChromeButton ariaLabel="Reload preview" onClick={onReload} className="md:hidden">
+        <ReloadIcon />
+      </ChromeButton>
+
+      {interactive && (
+        <ChromeButton
+          ariaLabel={stopped ? "Run scripts" : "Stop scripts"}
+          active={!stopped}
+          onClick={stopped ? onReload : onStop}
+          title={
+            stopped
+              ? "Scripts are stopped. Click to run this page again (confined, no-network sandbox)."
+              : "Scripts are running in a confined, no-network sandbox (opaque origin — can't read ViewRight or reach the network). Click to stop."
+          }
+        >
+          {stopped ? <PlayIcon /> : <StopIcon />}
         </ChromeButton>
       )}
       <ViewportSwitch value={viewport} onChange={onViewport} />
-      <ChromeButton ariaLabel="Toggle source" active={sourceOpen} onClick={onToggleSource}>
-        source
-      </ChromeButton>
-      <ChromeButton ariaLabel="Reload" onClick={onReload}>
-        reload
+      <ChromeButton ariaLabel="Toggle source" title="Toggle source" active={sourceOpen} onClick={onToggleSource}>
+        <CodeIcon />
       </ChromeButton>
     </div>
   );
@@ -174,15 +245,33 @@ export function PreviewMessage({ title, body }: { title: string; body: string })
   );
 }
 
-function ChromeButton({ ariaLabel, disabled, active, onClick, children }: { ariaLabel: string; disabled?: boolean; active?: boolean; onClick: () => void; children: ReactNode }) {
+function ChromeButton({
+  ariaLabel,
+  title,
+  disabled,
+  active,
+  onClick,
+  className,
+  children,
+}: {
+  ariaLabel: string;
+  title?: string;
+  disabled?: boolean;
+  active?: boolean;
+  onClick: () => void;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <button
       aria-label={ariaLabel}
+      aria-pressed={active}
+      title={title ?? ariaLabel}
       disabled={disabled}
       onClick={onClick}
-      className={`rounded border px-2 py-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted ${
+      className={`vr-press vr-focus flex shrink-0 items-center justify-center rounded border px-1.5 py-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted ${
         active ? "border-copper/60 bg-copper/20 text-copper-hi" : "border-line text-muted hover:border-copper hover:text-copper-hi"
-      }`}
+      } ${className ?? ""}`}
     >
       {children}
     </button>
