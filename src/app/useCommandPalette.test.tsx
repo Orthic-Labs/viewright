@@ -44,6 +44,7 @@ function Harness({ active = null }: { active?: LoadedDocument | null }) {
     showHelp: vi.fn(),
     copyContents: active ? vi.fn() : null,
     exportMarkdown: active && (active.format === "md" || active.format === "mdx") ? vi.fn() : null,
+    duplicate: active ? vi.fn() : null,
   });
   return (
     <ul>

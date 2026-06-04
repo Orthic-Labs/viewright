@@ -238,6 +238,21 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     setActivePath(path);
   }, [writeEdits, setOpenDocs, setViews, setActivePath]);
 
+  // Duplicate a document's text into a new, never-saved draft (Word-style "make a copy") — leaves the
+  // original untouched on disk; the copy is a scratch buffer the user can edit and Save As later.
+  const duplicateAsDraft = useCallback(
+    (text: string) => {
+      const path = `untitled:${untitledSeq.current++}`;
+      const doc: LoadedDocument = { path, displayName: docTitle(path), format: "txt", content: "" };
+      setOpenDocs((prev) => [...prev, doc]);
+      writeEdits((e) => ({ ...e, [path]: text }));
+      setViews((v) => ({ ...v, [path]: "preview" }));
+      setActivePath(path);
+      toast("Duplicated as a draft", "success");
+    },
+    [writeEdits, setOpenDocs, setViews, setActivePath],
+  );
+
   const doClose = useCallback(
     (path: string) => {
       const closingDoc = openDocs.find((d) => d.path === path);
@@ -672,6 +687,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     openRecent,
     onOpenDialog,
     newDocument,
+    duplicateAsDraft,
     requestClose,
     reopenLastClosed,
     onTxtChange,

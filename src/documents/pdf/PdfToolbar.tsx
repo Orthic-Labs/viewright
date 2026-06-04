@@ -6,6 +6,7 @@ export function PdfToolbar({
   current,
   numPages,
   pageDraft,
+  pageShake,
   scale,
   fitMode,
   onTogglePanel,
@@ -20,6 +21,7 @@ export function PdfToolbar({
   current: number;
   numPages: number;
   pageDraft: string | null;
+  pageShake: boolean;
   scale: number;
   fitMode: "width" | "page" | null;
   onTogglePanel: (p: "outline" | "thumbs") => void;
@@ -64,7 +66,7 @@ export function PdfToolbar({
             }
           }}
           onBlur={onCommitPageDraft}
-          className="w-12 rounded border border-line bg-ink px-1 py-0.5 text-center text-paper outline-none focus:border-copper"
+          className={`w-12 rounded border bg-ink px-1 py-0.5 text-center text-paper outline-none focus:border-copper ${pageShake ? "vr-shake border-[#b3402a]" : "border-line"}`}
         />
         <span className="text-muted-2">/ {numPages || "…"}</span>
       </div>

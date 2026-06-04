@@ -170,6 +170,7 @@ export function App() {
               .then(() => toast("Document contents copied", "success"))
               .catch(() => toast("Couldn't copy to clipboard", "error"))
         : null,
+    duplicate: activeTextLike && active ? () => docs.duplicateAsDraft(activeText) : null,
     exportMarkdown:
       active && (active.format === "md" || active.format === "mdx")
         ? (target: "html" | "txt") => {

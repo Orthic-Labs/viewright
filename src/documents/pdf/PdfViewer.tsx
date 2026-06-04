@@ -49,6 +49,7 @@ export function PdfViewer({
   const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270, applied to every page
   const [current, setCurrent] = useState(1);
   const [pageDraft, setPageDraft] = useState<string | null>(null); // in-progress page-box edit
+  const [pageShake, setPageShake] = useState(false); // brief shake on an invalid page-box entry
   const [error, setError] = useState<string | null>(null);
   const [renderErrors, setRenderErrors] = useState<Map<number, string>>(new Map());
   const [fitMode, setFitMode] = useState<"width" | "page" | null>("width");
@@ -381,7 +382,13 @@ export function PdfViewer({
   const commitPageDraft = () => {
     if (pageDraft == null) return;
     const n = Number(pageDraft);
-    if (Number.isFinite(n) && n >= 1) goToPage(n);
+    if (Number.isFinite(n) && n >= 1 && (numPages === 0 || n <= numPages)) {
+      goToPage(n);
+    } else {
+      // Out-of-range / non-numeric: shake the box instead of silently snapping or going nowhere.
+      setPageShake(true);
+      window.setTimeout(() => setPageShake(false), 360);
+    }
     setPageDraft(null);
   };
   const zoom = (delta: number) => {
@@ -461,6 +468,7 @@ export function PdfViewer({
         current={current}
         numPages={numPages}
         pageDraft={pageDraft}
+        pageShake={pageShake}
         scale={scale}
         fitMode={fitMode}
         onTogglePanel={(p) => setPanel((cur) => (cur === p ? null : p))}
