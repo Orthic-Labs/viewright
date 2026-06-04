@@ -66,6 +66,13 @@ export function Sidebar(props: Props) {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
+  // Ctrl+E (App dispatches this) toggles the sidebar from anywhere in the app.
+  useEffect(() => {
+    const toggle = () => setOpen((o) => !o);
+    window.addEventListener("viewright:toggle-sidebar", toggle);
+    return () => window.removeEventListener("viewright:toggle-sidebar", toggle);
+  }, []);
+
   const sorted = [...openDocs].sort((a, b) => Number(pinnedPaths.has(b.path)) - Number(pinnedPaths.has(a.path)));
   const openLocalPaths = sorted.filter(isLocalFileDoc).map((d) => d.path);
   const openDocumentMenu = (doc: LoadedDocument) => (event: MouseEvent) => {
@@ -101,6 +108,12 @@ export function Sidebar(props: Props) {
               <button
                 key={d.path}
                 onClick={() => props.onActivate(d.path)}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    props.onClose(d.path);
+                  }
+                }}
                 onContextMenu={openDocumentMenu(d)}
                 title={titleFor(d)}
                 aria-label={titleFor(d)}
@@ -299,7 +312,17 @@ function Row({
       }`}
     >
       {active && <span className="absolute left-0 top-0 h-full w-[3px] bg-copper" />}
-      <button onClick={() => onActivate(doc.path)} className="flex min-w-0 flex-1 items-center gap-2 text-left font-sans text-sm" title={doc.path}>
+      <button
+        onClick={() => onActivate(doc.path)}
+        onAuxClick={(e) => {
+          if (e.button === 1) {
+            e.preventDefault();
+            onClose(doc.path);
+          }
+        }}
+        className="flex min-w-0 flex-1 items-center gap-2 text-left font-sans text-sm"
+        title={doc.path}
+      >
         <span className="shrink-0">
           <FileTypeIcon format={doc.format} size={18} />
         </span>

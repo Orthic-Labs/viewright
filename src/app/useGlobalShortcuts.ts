@@ -19,11 +19,34 @@ interface Options {
   openFind: (replace: boolean) => void;
   /** HTML Ctrl+S: one dirty page saves directly; several open the page-aware chooser. */
   onHtmlSaveShortcut: (entryPath: string) => void;
+  /** Tab navigation: cycle next (+1) / previous (-1) through the open tabs. */
+  cycleTab: (dir: 1 | -1) => void;
+  /** Jump to the Nth open tab (0-based; the help overlay maps Ctrl+1..9). */
+  jumpToTab: (index: number) => void;
+  /** Reopen the most-recently-closed file/web tab (Ctrl+Shift+T). */
+  reopenClosed: () => void;
+  /** Reset the active surface's zoom/font size to its default (Ctrl+0). */
+  resetZoom: () => void;
+  /** Toggle source/text word wrap (Alt+Z). */
+  toggleWordWrap: () => void;
+  /** Toggle the sidebar (Ctrl+E). */
+  toggleSidebar: () => void;
+  /** Show the keyboard-shortcut help overlay (?). */
+  showHelp: () => void;
 }
 
-// Global keyboard map: Ctrl/Cmd+N new, +O open (always); +Shift+P palette; +F find, +H replace;
-// +W close; +P print; +S save, +Shift+S save as (active doc). DOCX routes save/print/find through
-// its editor bridge. Extracted from App so the shell composition isn't carrying the keymap inline.
+// A focused editor/input owns its own typing keys — only modifier-driven shortcuts should preempt it,
+// not bare keys like "?" or "F3".
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.closest !== "function") return false;
+  return !!el.closest("input, textarea, select, [contenteditable='true'], .cm-editor");
+}
+
+// Global keyboard map. Modifier shortcuts: Ctrl/Cmd+N new, +O open, +Shift+P palette; +F find,
+// +H replace; +W close; +P print; +S save, +Shift+S save as; +Tab / +Shift+Tab cycle tabs;
+// +1..9 jump to tab; +Shift+T reopen closed; +0 reset zoom; +E toggle sidebar. Bare keys (guarded
+// against focused editors): Alt+Z word wrap, ? help overlay. DOCX routes save/print through its bridge.
 export function useGlobalShortcuts({
   active,
   activeEditable,
@@ -39,12 +62,57 @@ export function useGlobalShortcuts({
   togglePalette,
   openFind,
   onHtmlSaveShortcut,
+  cycleTab,
+  jumpToTab,
+  reopenClosed,
+  resetZoom,
+  toggleWordWrap,
+  toggleSidebar,
+  showHelp,
 }: Options) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      // ── Bare-key shortcuts (no Ctrl/Cmd), suppressed while typing in an editor/input ──
+      if (!e.ctrlKey && !e.metaKey) {
+        if (e.altKey && e.key.toLowerCase() === "z" && !isTypingTarget(e.target)) {
+          e.preventDefault();
+          toggleWordWrap();
+          return;
+        }
+        if (e.key === "?" && !e.altKey && !isTypingTarget(e.target)) {
+          e.preventDefault();
+          showHelp();
+          return;
+        }
+        return;
+      }
+
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
       const k = e.key.toLowerCase();
+
+      // ── Tab navigation (independent of the active doc) ──
+      if (e.key === "Tab") {
+        e.preventDefault();
+        cycleTab(e.shiftKey ? -1 : 1);
+        return;
+      }
+      if (k === "t" && e.shiftKey) {
+        e.preventDefault();
+        reopenClosed();
+        return;
+      }
+      if (!e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key)) {
+        e.preventDefault();
+        jumpToTab(Number(e.key) - 1); // 9 is mapped to "last tab" by the handler
+        return;
+      }
+      if (k === "e" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        toggleSidebar();
+        return;
+      }
+
       if (k === "n") {
         e.preventDefault();
         newDocument();
@@ -61,6 +129,11 @@ export function useGlobalShortcuts({
         return;
       }
       if (!active) return;
+      if (k === "0") {
+        e.preventDefault();
+        resetZoom();
+        return;
+      }
       if (k === "f" || k === "g") {
         // Always swallow Ctrl+F AND Ctrl+G so WebView2's native find-on-page never opens (Ctrl+G is
         // the engine's "find next" and would otherwise leak the native bar inside an iframe preview).
@@ -107,5 +180,27 @@ export function useGlobalShortcuts({
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [active, activeEditable, canOpenFind, docxMenu, newDocument, onOpenDialog, onPrint, onSave, onSaveAs, requestClose, searchProvider, togglePalette, openFind, onHtmlSaveShortcut]);
+  }, [
+    active,
+    activeEditable,
+    canOpenFind,
+    docxMenu,
+    newDocument,
+    onOpenDialog,
+    onPrint,
+    onSave,
+    onSaveAs,
+    requestClose,
+    searchProvider,
+    togglePalette,
+    openFind,
+    onHtmlSaveShortcut,
+    cycleTab,
+    jumpToTab,
+    reopenClosed,
+    resetZoom,
+    toggleWordWrap,
+    toggleSidebar,
+    showHelp,
+  ]);
 }

@@ -3,6 +3,7 @@ import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
 import { CommandPalette } from "./CommandPalette";
+import { ShortcutHelp } from "./ShortcutHelp";
 import { QuitConfirm, CloseConfirm, HtmlCloseConfirm, ConflictReload, StatusBar, EmptyState, OpenUrlDialog, AppErrorNotice } from "./chrome";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { useSettings } from "../settings/settings";
@@ -68,6 +69,7 @@ export function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [openUrlDialog, setOpenUrlDialog] = useState(false);
   const { settings, update } = useSettings();
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
@@ -156,6 +158,20 @@ export function App() {
     openSettings: () => setSettingsOpen(true),
   });
 
+  // Tab navigation operates on the visible open-tab order; Ctrl+9 maps to the last tab (browser-style).
+  const cycleTab = (dir: 1 | -1) => {
+    if (openDocs.length < 2) return;
+    const i = openDocs.findIndex((d) => d.path === activePath);
+    const n = openDocs.length;
+    activate(openDocs[(((i < 0 ? 0 : i) + dir) % n + n) % n].path);
+  };
+  const jumpToTab = (index: number) => {
+    if (!openDocs.length) return;
+    const target = index === 8 ? openDocs.length - 1 : index;
+    const doc = openDocs[target];
+    if (doc) activate(doc.path);
+  };
+
   useGlobalShortcuts({
     active,
     activeEditable,
@@ -171,6 +187,13 @@ export function App() {
     togglePalette: () => setPaletteOpen((o) => !o),
     openFind,
     onHtmlSaveShortcut: docs.onHtmlSaveShortcut,
+    cycleTab,
+    jumpToTab,
+    reopenClosed: docs.reopenLastClosed,
+    resetZoom: () => update({ fontSizePx: 16, sourceFontSizePx: 12 }),
+    toggleWordWrap: () => update({ wordWrap: !settings.wordWrap }),
+    toggleSidebar: () => window.dispatchEvent(new CustomEvent("viewright:toggle-sidebar")),
+    showHelp: () => setHelpOpen(true),
   });
 
   return (
@@ -261,6 +284,7 @@ export function App() {
       </main>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && <CommandPalette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
+      {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
       {openUrlDialog && (
         <OpenUrlDialog
           onOpen={(input) => {

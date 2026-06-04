@@ -51,6 +51,8 @@ import { logEvent, logPerf } from "../state/telemetry";
  * setters (passed in to avoid a hook-ordering cycle). Bodies are unchanged from when this lived in
  * App — just relocated behind one cohesive surface so App.tsx is a thin shell.
  */
+const CLOSED_STACK_MAX = 10;
+
 export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
   const { openDocs, setOpenDocs, activePath, setActivePath, edits, editsRef, writeEdits, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
   const { setViews, viewsRef, viewMetaRef } = deps.viewState;
@@ -70,6 +72,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   // Last-seen on-disk fingerprint per open file, captured at read/save time and compared on
   // activation to catch background-tab edits the active-file-only watcher can't see.
   const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
+  // Recently-closed file/web tabs for Ctrl+Shift+T reopen (most-recent last). Bounded; evicting an
+  // entry revokes its retained broker grant (see doClose).
+  const closedTabs = useRef<Array<{ path: string; url?: string }>>([]);
   // `activate` is defined before `reload`; route through a ref so the activation check can call the
   // latest reload (with its current openDocs/dirty closure) without a hook-ordering cycle.
   const reloadRef = useRef<((path: string) => void) | null>(null);
@@ -234,6 +239,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const doClose = useCallback(
     (path: string) => {
+      const closingDoc = openDocs.find((d) => d.path === path);
       const remaining = openDocs.filter((d) => d.path !== path);
       setOpenDocs(remaining);
       if (activePath === path) setActivePath(remaining.length ? remaining[remaining.length - 1].path : null);
@@ -243,10 +249,21 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       } else {
         // File-backed txt draft: clear on explicit close (Don't Save / after Save).
         clearFileDraft(path);
-        // Revoke the broker grant for a closed file so the authorized set shrinks over the session.
-        // Tabs are unique by path, so the closed path is no longer referenced by any open document.
-        // Untitled drafts and web tabs hold no grant.
-        if (!isWebTabKey(path)) void revokePath(path);
+        // Reopen-closed-tab (Ctrl+Shift+T): remember the closed file/web tab and KEEP its broker grant
+        // alive so it can reopen without a fresh OS-level grant. The authorized set still shrinks —
+        // just lazily: a grant is revoked when its entry is evicted past the bounded stack depth.
+        if (!isWebTabKey(path)) {
+          closedTabs.current = closedTabs.current.filter((e) => e.path !== path);
+          closedTabs.current.push({ path });
+          while (closedTabs.current.length > CLOSED_STACK_MAX) {
+            const evicted = closedTabs.current.shift();
+            if (evicted) void revokePath(evicted.path);
+          }
+        } else if (closingDoc?.web?.url) {
+          closedTabs.current = closedTabs.current.filter((e) => e.path !== path);
+          closedTabs.current.push({ path, url: closingDoc.web.url });
+          if (closedTabs.current.length > CLOSED_STACK_MAX) closedTabs.current.shift();
+        }
       }
       fingerprints.current.delete(path);
       setDocxDirty((s) => {
@@ -283,6 +300,20 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     },
     [openDocs, activePath, setOpenDocs, setActivePath, setDocxDirty, clearImageDirty, htmlPagesRef, writeHtmlPages, setHtmlActivePage, setHtmlApplyNonce],
   );
+
+  // Ctrl+Shift+T: reopen the most-recently-closed file/web tab. The retained grant (see doClose) lets
+  // a file reopen without a fresh OS grant; a web tab re-validates its URL through openLiveUrl.
+  const reopenLastClosed = useCallback(() => {
+    const entry = closedTabs.current.pop();
+    if (!entry) return;
+    if (entry.url) {
+      void openLiveUrl(entry.url);
+    } else if (openDocs.some((d) => d.path === entry.path)) {
+      void activate(entry.path);
+    } else {
+      void open(entry.path);
+    }
+  }, [activate, open, openLiveUrl, openDocs]);
 
   const isDirty = useCallback(
     (doc: LoadedDocument) => {
@@ -638,6 +669,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     onOpenDialog,
     newDocument,
     requestClose,
+    reopenLastClosed,
     onTxtChange,
     onSave,
     onSaveAs,

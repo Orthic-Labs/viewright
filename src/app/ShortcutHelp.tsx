@@ -1,0 +1,100 @@
+import { useEffect } from "react";
+
+// Single source of truth for the discoverable shortcuts. Mirrors useGlobalShortcuts + the source
+// editor keymap so the overlay can't silently drift from the real bindings.
+const GROUPS: { title: string; items: [string, string][] }[] = [
+  {
+    title: "Files & tabs",
+    items: [
+      ["Ctrl N", "New text document"],
+      ["Ctrl O", "Open file…"],
+      ["Ctrl W", "Close tab"],
+      ["Ctrl Shift T", "Reopen closed tab"],
+      ["Ctrl Tab", "Next tab"],
+      ["Ctrl Shift Tab", "Previous tab"],
+      ["Ctrl 1–9", "Jump to tab (9 = last)"],
+      ["Ctrl E", "Toggle sidebar"],
+    ],
+  },
+  {
+    title: "Edit & save",
+    items: [
+      ["Ctrl S", "Save"],
+      ["Ctrl Shift S", "Save as…"],
+      ["Ctrl P", "Print"],
+      ["Ctrl F", "Find"],
+      ["Ctrl H", "Replace"],
+      ["Alt Z", "Toggle word wrap"],
+    ],
+  },
+  {
+    title: "View",
+    items: [
+      ["Ctrl 0", "Reset font size"],
+      ["Ctrl Scroll", "Zoom document"],
+      ["Ctrl Shift P", "Command palette"],
+      ["?", "This help"],
+      ["Esc", "Close find / dialog / help"],
+    ],
+  },
+];
+
+function Keys({ combo }: { combo: string }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      {combo.split(" ").map((key, i) => (
+        <kbd key={i} className="rounded border border-line bg-ink/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-paper">
+          {key}
+        </kbd>
+      ))}
+    </span>
+  );
+}
+
+export function ShortcutHelp({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+
+  return (
+    <div className="no-print fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 p-4" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+      <button type="button" aria-label="Close keyboard shortcuts" className="absolute inset-0 cursor-default" onClick={onClose} />
+      <div className="vr-pop relative max-h-full w-full max-w-2xl overflow-auto rounded-xl border border-line bg-panel p-5 shadow-2xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-serif text-lg font-semibold text-paper">Keyboard shortcuts</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            title="Close"
+            className="vr-press vr-focus flex h-7 w-7 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper"
+          >
+            ✕
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+          {GROUPS.map((group) => (
+            <section key={group.title}>
+              <h3 className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">{group.title}</h3>
+              <ul className="space-y-1.5">
+                {group.items.map(([combo, label]) => (
+                  <li key={combo} className="flex items-center justify-between gap-3 text-sm text-paper/85">
+                    <span className="min-w-0 truncate">{label}</span>
+                    <Keys combo={combo} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
