@@ -54,13 +54,32 @@ pub fn run() {
         .manage(PathBroker::default())
         .manage(WatcherState::default())
         .on_webview_event(|webview, event| {
-            if let WebviewEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
+            if let WebviewEvent::DragDrop(drag) = event {
                 let app = webview.app_handle();
-                let Some(broker) = app.try_state::<PathBroker>() else {
-                    return;
-                };
-                for path in grant_dropped_file_paths(&broker, paths) {
-                    let _ = app.emit("open-file", path);
+                // Diagnostic logging (ISSUE: drops over the sidebar reportedly do not open files).
+                // Logs to stderr (visible under `pnpm dev:tauri`) AND emits `drop-debug` so it shows in
+                // the webview devtools console. If Enter fires but Drop never does, the OS drop is being
+                // swallowed before Tauri delivers it.
+                match drag {
+                    DragDropEvent::Enter { paths, position } => {
+                        eprintln!("[viewright][dragdrop] enter: {} path(s) at {position:?}", paths.len());
+                        let _ = app.emit("drop-debug", format!("enter: {} path(s)", paths.len()));
+                    }
+                    DragDropEvent::Drop { paths, position } => {
+                        eprintln!("[viewright][dragdrop] DROP: {} path(s) at {position:?}: {paths:?}", paths.len());
+                        let _ = app.emit("drop-debug", format!("DROP: {} path(s): {paths:?}", paths.len()));
+                        let Some(broker) = app.try_state::<PathBroker>() else {
+                            return;
+                        };
+                        for path in grant_dropped_file_paths(&broker, paths) {
+                            let _ = app.emit("open-file", path);
+                        }
+                    }
+                    DragDropEvent::Leave => {
+                        eprintln!("[viewright][dragdrop] leave");
+                        let _ = app.emit("drop-debug", "leave".to_string());
+                    }
+                    _ => {}
                 }
             }
         })

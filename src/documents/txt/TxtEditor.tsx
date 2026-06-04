@@ -702,6 +702,13 @@ export function TextEditor({
   const [goLineOpen, setGoLineOpen] = useState(false);
   const [goLineValue, setGoLineValue] = useState("");
   const useReadingFont = language === "plain" && !mono;
+  // Memoize the theme so the SAME extension instance flows into both the initial `themeCompartment.of`
+  // and the reconfigure effect. Rebuilding it per render churned CodeMirror's StyleModule (each
+  // EditorView.theme() mints a new generated class, and the editor could end up tagged with a class
+  // whose styles were already unmounted) — which silently dropped the source font-size/padding, so the
+  // editor fell back to the inherited 16px instead of var(--source-size). That nondeterministic size is
+  // the "font shift" seen on opening source.
+  const themeExtension = useMemo(() => viewRightTheme(language, useReadingFont), [language, useReadingFont]);
   const searchRef = useRef<{ query: string; options: { matchCase: boolean; wholeWord: boolean }; matches: TextMatch[]; activeIndex: number }>({
     query: "",
     options: { matchCase: false, wholeWord: false },
@@ -876,7 +883,7 @@ export function TextEditor({
       searchHighlightField,
       gutterCompartment.of(gutterExtension(language)),
       diagnosticsCompartment.of(diagnosticsExtension(language)),
-      themeCompartment.of(viewRightTheme(language, useReadingFont)),
+      themeCompartment.of(themeExtension),
       readOnlyCompartment.of(readOnlyExtension(readOnly)),
       contentAttributesCompartment.of(contentAttributesExtension(settings.spellcheck, readOnly)),
       wordWrapCompartment.of(sourceWrapExtension(settings.wordWrap, language, sourceWrap)),
@@ -985,8 +992,8 @@ export function TextEditor({
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    view.dispatch({ effects: themeCompartment.reconfigure(viewRightTheme(language, useReadingFont)) });
-  }, [language, themeCompartment, useReadingFont]);
+    view.dispatch({ effects: themeCompartment.reconfigure(themeExtension) });
+  }, [themeCompartment, themeExtension]);
 
   useEffect(() => {
     readOnlyRef.current = readOnly;
@@ -1138,7 +1145,11 @@ export function TextEditor({
               </button>
             </form>
           )}
-          <div ref={hostRef} className="h-full w-full min-w-0" />
+          {/* data-vr-density drives the editor font-size/leading/padding via stable global CSS
+              (styles/index.css). CodeMirror's per-instance EditorView.theme injection proved flaky
+              for these size-critical props — its generated class could be applied while its StyleModule
+              was unmounted, dropping the source font-size back to the inherited 16px. */}
+          <div ref={hostRef} data-vr-density={useReadingFont ? "reading" : language === "plain" ? "plain" : "source"} className="h-full w-full min-w-0" />
         </div>
       </div>
     </>

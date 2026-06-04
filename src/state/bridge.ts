@@ -343,8 +343,9 @@ export async function onDragDropFiles(cb: (paths: string[]) => void): Promise<Un
   return un;
 }
 
-/** Fires when another launch passes a file (single-instance) or the watched file changes on disk. */
-export async function onAppEvent(event: "open-file" | "file-changed", cb: (path: string) => void): Promise<Unlisten> {
+/** Fires when another launch passes a file (single-instance) or the watched file changes on disk.
+ *  `drop-debug` is a diagnostic stream from the Rust drag-drop handler (see lib.rs). */
+export async function onAppEvent(event: "open-file" | "file-changed" | "drop-debug", cb: (path: string) => void): Promise<Unlisten> {
   if (!inTauri()) return () => {};
   const { listen } = await import("@tauri-apps/api/event");
   const un = await listen<string>(event, (e) => cb(e.payload));

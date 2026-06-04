@@ -236,6 +236,34 @@ body {
   .reading { color: #111 !important; }
 }
 
+/* Source-editor density — font-size, leading, and content padding for the CodeMirror surfaces.
+   These live here (not in the per-instance EditorView.theme) because CodeMirror's generated theme
+   classes proved unreliable for these props (a class could be applied while its StyleModule was
+   unmounted, silently dropping the source font-size to the inherited 16px — the "font shift" on
+   opening source). The `[data-vr-density] .cm-editor .cm-scroller` selector outweighs CodeMirror's
+   `.<theme> .cm-scroller`, so these always win regardless of injection timing. */
+[data-vr-density="source"] .cm-editor .cm-scroller {
+  font-size: var(--source-size);
+  line-height: 1.46;
+}
+[data-vr-density="source"] .cm-editor .cm-content {
+  padding: 10px 14px 72px 14px;
+}
+[data-vr-density="reading"] .cm-editor .cm-scroller {
+  font-size: var(--doc-size);
+  line-height: var(--doc-leading);
+}
+[data-vr-density="reading"] .cm-editor .cm-content {
+  padding: 14px 20px 72px;
+}
+[data-vr-density="plain"] .cm-editor .cm-scroller {
+  font-size: 13px;
+  line-height: 1.58;
+}
+[data-vr-density="plain"] .cm-editor .cm-content {
+  padding: 14px 20px 72px;
+}
+
 /* DOCX find decorations (ProseMirror inline decorations on the paged editor surface). */
 .vr-docx-search-match {
   background-color: color-mix(in srgb, var(--copper) 40%, transparent);

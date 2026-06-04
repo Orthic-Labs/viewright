@@ -91,6 +91,9 @@ export function useDocumentRuntimeEffects({
     const track = (p: Promise<() => void>) => void p.then((u) => (disposed ? u() : uns.push(u)));
     track(onAppEvent("open-file", (path) => void open(path)));
     track(onAppEvent("file-changed", (path) => reload(path)));
+    // Diagnostic: surface the Rust drag-drop event stream in the devtools console so we can see
+    // whether drops over the sidebar reach the webview at all.
+    track(onAppEvent("drop-debug", (msg) => console.info("[viewright][dragdrop]", msg)));
     return () => {
       disposed = true;
       uns.forEach((u) => u());

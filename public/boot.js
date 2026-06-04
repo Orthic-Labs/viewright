@@ -7,3 +7,26 @@ try {
 } catch (e) {
   /* ignore */
 }
+
+// Show the window as early as possible (before the React bundle finishes parsing). The window
+// launches hidden (tauri.conf `"visible": false`) so there's never a white flash; this reveals it
+// the moment the boot background + spinner have painted, which on a cold macOS WKWebView is well
+// before React mounts. Best-effort: if the internal bridge isn't ready the call is a no-op and
+// useReadyShow() still shows the window after first paint, so this can only make the window appear
+// sooner, never later.
+try {
+  var internals = window.__TAURI_INTERNALS__;
+  if (internals && typeof internals.invoke === "function") {
+    var meta = internals.metadata && internals.metadata.currentWindow;
+    var label = (meta && meta.label) || "main";
+    requestAnimationFrame(function () {
+      try {
+        internals.invoke("plugin:window|show", { label: label });
+      } catch (e) {
+        /* useReadyShow() is the fallback */
+      }
+    });
+  }
+} catch (e) {
+  /* ignore — useReadyShow() shows the window after first paint */
+}

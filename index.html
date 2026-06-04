@@ -15,12 +15,42 @@
         height: 100%;
         background: var(--vr-boot-bg, #f7f4ee);
       }
+      /* Instant, dependency-free loading state. Paints with boot.js (before the app bundle parses)
+         so a slow cold WebView (notably macOS WKWebView) shows a branded window immediately instead
+         of nothing. React replaces #root's contents on mount, removing this. */
+      #vr-boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #vr-boot .ring {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 2px solid color-mix(in srgb, #8a8070 35%, transparent);
+        border-top-color: #8a8070;
+        animation: vr-boot-spin 0.7s linear infinite;
+      }
+      @keyframes vr-boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #vr-boot .ring {
+          animation-duration: 1.6s;
+        }
+      }
     </style>
     <!-- External (not inline) so it satisfies a strict script-src 'self' CSP — no 'unsafe-inline'. -->
     <script src="/boot.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="vr-boot"><div class="ring"></div></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
