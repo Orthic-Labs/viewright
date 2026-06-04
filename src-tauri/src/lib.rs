@@ -9,7 +9,7 @@ mod watcher;
 use path_broker::PathBroker;
 use persistence::Db;
 use std::path::PathBuf;
-use tauri::{DragDropEvent, Emitter, Manager, WebviewEvent};
+use tauri::{DragDropEvent, Emitter, Manager, WebviewEvent, WindowEvent};
 use watcher::WatcherState;
 
 #[cfg(target_os = "windows")]
@@ -53,34 +53,18 @@ pub fn run() {
         }))
         .manage(PathBroker::default())
         .manage(WatcherState::default())
+        // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
+        // WebviewEvent) — registering only on_webview_event meant drops never reached the handler.
+        // Handle BOTH; emitting "open-file" twice is harmless because the frontend open() is idempotent
+        // by path (it replaces an already-open tab rather than duplicating it).
+        .on_window_event(|window, event| {
+            if let WindowEvent::DragDrop(drag) = event {
+                handle_drag_drop(window.app_handle(), drag);
+            }
+        })
         .on_webview_event(|webview, event| {
             if let WebviewEvent::DragDrop(drag) = event {
-                let app = webview.app_handle();
-                // Diagnostic logging (ISSUE: drops over the sidebar reportedly do not open files).
-                // Logs to stderr (visible under `pnpm dev:tauri`) AND emits `drop-debug` so it shows in
-                // the webview devtools console. If Enter fires but Drop never does, the OS drop is being
-                // swallowed before Tauri delivers it.
-                match drag {
-                    DragDropEvent::Enter { paths, position } => {
-                        eprintln!("[viewright][dragdrop] enter: {} path(s) at {position:?}", paths.len());
-                        let _ = app.emit("drop-debug", format!("enter: {} path(s)", paths.len()));
-                    }
-                    DragDropEvent::Drop { paths, position } => {
-                        eprintln!("[viewright][dragdrop] DROP: {} path(s) at {position:?}: {paths:?}", paths.len());
-                        let _ = app.emit("drop-debug", format!("DROP: {} path(s): {paths:?}", paths.len()));
-                        let Some(broker) = app.try_state::<PathBroker>() else {
-                            return;
-                        };
-                        for path in grant_dropped_file_paths(&broker, paths) {
-                            let _ = app.emit("open-file", path);
-                        }
-                    }
-                    DragDropEvent::Leave => {
-                        eprintln!("[viewright][dragdrop] leave");
-                        let _ = app.emit("drop-debug", "leave".to_string());
-                    }
-                    _ => {}
-                }
+                handle_drag_drop(webview.app_handle(), drag);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -119,6 +103,38 @@ fn grant_dropped_file_paths(broker: &PathBroker, paths: &[PathBuf]) -> Vec<Strin
         .iter()
         .filter_map(|path| broker.grant_existing_file_path(path).ok())
         .collect()
+}
+
+// Shared OS drag-drop handler — called from BOTH on_window_event and on_webview_event so the drop is
+// caught whichever way Tauri delivers it on this platform. `drop-debug` (devtools) + stderr logging
+// stay until drag-drop is confirmed fixed in a shipped build.
+fn handle_drag_drop(app: &tauri::AppHandle, drag: &DragDropEvent) {
+    match drag {
+        DragDropEvent::Enter { paths, .. } => {
+            eprintln!("[viewright][dragdrop] enter: {} path(s)", paths.len());
+            let _ = app.emit("drop-debug", format!("enter: {} path(s)", paths.len()));
+        }
+        DragDropEvent::Drop { paths, .. } => {
+            eprintln!(
+                "[viewright][dragdrop] DROP: {} path(s): {paths:?}",
+                paths.len()
+            );
+            let _ = app.emit(
+                "drop-debug",
+                format!("DROP: {} path(s): {paths:?}", paths.len()),
+            );
+            if let Some(broker) = app.try_state::<PathBroker>() {
+                for path in grant_dropped_file_paths(&broker, paths) {
+                    let _ = app.emit("open-file", path);
+                }
+            }
+        }
+        DragDropEvent::Leave => {
+            eprintln!("[viewright][dragdrop] leave");
+            let _ = app.emit("drop-debug", "leave".to_string());
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]
