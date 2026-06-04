@@ -4,6 +4,13 @@ import { readRelativeAsset } from "../../state/bridge";
 // thousands of backend reads.
 const MAX_INLINE = 250;
 
+/** The app's current color scheme (from <html data-theme>), so an iframe's empty document canvas
+ *  matches the app instead of defaulting to white on mount. */
+export function appColorScheme(): "dark" | "light" {
+  if (typeof document === "undefined") return "light";
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+
 /** A URL we can resolve to a local sibling file: relative, with no scheme (http:/data:/mailto:…),
  *  not protocol-relative (`//`), root-absolute (`/`), a fragment (`#`) or a bare query (`?`). */
 export function isLocalRelative(url: string | null | undefined): boolean {

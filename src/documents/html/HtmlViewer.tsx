@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import DOMPurify from "dompurify";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import { applySpanHighlights, clearSpanHighlights, findLiteralMatches, getVisibleTextNodes, type TextMatch } from "../searchUtils";
-import { buildPreviewHtml, isLocalRelative } from "./htmlInline";
+import { appColorScheme, buildPreviewHtml, isLocalRelative } from "./htmlInline";
 import { grantRelativeFile, openExternal } from "../../state/bridge";
 import { BackToTopButton } from "../BackToTopButton";
 import type { HtmlInspectTarget } from "./sourceMap";
@@ -423,7 +423,9 @@ export function HtmlViewer({
         title="HTML preview"
         sandbox="allow-same-origin"
         srcDoc={srcDoc}
-        className="h-full w-full border-0 bg-transparent"
+        className="h-full w-full border-0"
+        // See HtmlDocument: match the app scheme + ink so a mode switch doesn't flash white.
+        style={{ colorScheme: appColorScheme(), background: "var(--ink)" }}
       />
       {showBackToTop && <BackToTopButton onClick={scrollSafePreviewToTop} />}
     </div>

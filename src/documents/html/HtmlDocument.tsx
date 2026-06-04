@@ -21,6 +21,7 @@ import { HtmlViewer } from "./HtmlViewer";
 import { BackToTopButton } from "../BackToTopButton";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
+import { appColorScheme } from "./htmlInline";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt, HtmlNavChrome, InteractiveStopped, PreviewMessage, type Viewport } from "./HtmlDocumentChrome";
@@ -435,7 +436,10 @@ export function HtmlDocument({
         title="Interactive HTML preview"
         sandbox="allow-scripts"
         srcDoc={srcDoc}
-        className="h-full w-full border-0 bg-transparent"
+        className="h-full w-full border-0"
+        // colorScheme + ink background kill the white flash when this iframe mounts on a mode switch:
+        // a fresh iframe's empty document canvas is white under the default light scheme.
+        style={{ colorScheme: appColorScheme(), background: "var(--ink)" }}
       />
     ) : (
       <HtmlViewer

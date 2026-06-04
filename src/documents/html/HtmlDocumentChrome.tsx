@@ -41,13 +41,6 @@ function PlayIcon() {
     </svg>
   );
 }
-function CodeIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
-      <path d="m5.5 5-3 3 3 3M10.5 5l3 3-3 3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 export function HtmlNavChrome({
   activePath,
@@ -98,8 +91,9 @@ export function HtmlNavChrome({
         <ChevronRight />
       </ChromeButton>
 
-      {/* Address bar: click the path to copy it; reload lives at the right edge, browser-style. */}
-      <div className="hidden min-w-0 flex-1 items-center rounded border border-line bg-ink/50 md:flex">
+      {/* Address bar: click the path to copy it; reload lives at the right edge, browser-style.
+          Capped width so it doesn't stretch full-width and crowd the controls after it. */}
+      <div className="hidden min-w-0 max-w-[34rem] flex-1 items-center rounded border border-line bg-ink/50 md:flex">
         <button
           type="button"
           onClick={copyPath}
@@ -130,19 +124,24 @@ export function HtmlNavChrome({
           ariaLabel={stopped ? "Run scripts" : "Stop scripts"}
           active={!stopped}
           onClick={stopped ? onReload : onStop}
+          className="px-2"
           title={
             stopped
               ? "Scripts are stopped. Click to run this page again (confined, no-network sandbox)."
               : "Scripts are running in a confined, no-network sandbox (opaque origin — can't read ViewRight or reach the network). Click to stop."
           }
         >
-          {stopped ? <PlayIcon /> : <StopIcon />}
+          <span className="inline-flex items-center gap-1.5">
+            scripts
+            {stopped ? <PlayIcon /> : <StopIcon />}
+          </span>
         </ChromeButton>
       )}
       <ViewportSwitch value={viewport} onChange={onViewport} />
-      <ChromeButton ariaLabel="Toggle source" title="Toggle source" active={sourceOpen} onClick={onToggleSource}>
-        <CodeIcon />
+      <ChromeButton ariaLabel="Toggle source" active={sourceOpen} onClick={onToggleSource} className="px-2.5">
+        source
       </ChromeButton>
+      <div className="flex-1" />
     </div>
   );
 }
