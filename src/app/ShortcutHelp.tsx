@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useFocusTrap } from "./useFocusTrap";
 
 // Single source of truth for the discoverable shortcuts. Mirrors useGlobalShortcuts + the source
 // editor keymap so the overlay can't silently drift from the real bindings.
@@ -54,6 +55,8 @@ function Keys({ combo }: { combo: string }) {
 }
 
 export function ShortcutHelp({ onClose }: { onClose: () => void }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, true);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -66,7 +69,7 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   return (
-    <div className="no-print fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 p-4" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+    <div ref={dialogRef} className="no-print fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 p-4" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
       <button type="button" aria-label="Close keyboard shortcuts" className="absolute inset-0 cursor-default" onClick={onClose} />
       <div className="vr-pop relative max-h-full w-full max-w-2xl overflow-auto rounded-xl border border-line bg-panel p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">

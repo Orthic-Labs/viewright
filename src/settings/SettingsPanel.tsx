@@ -273,6 +273,17 @@ function EditorSection() {
         />
       </Section>
 
+      <Section title="Format on save" hint="Reindent Markdown & HTML source when you save.">
+        <Segmented
+          options={[
+            { id: "on", label: "on", ariaLabel: "Format on save on" },
+            { id: "off", label: "off", ariaLabel: "Format on save off" },
+          ]}
+          value={settings.formatOnSave ? "on" : "off"}
+          onChange={(v) => update({ formatOnSave: v === "on" })}
+        />
+      </Section>
+
       <button onClick={reset} className="vr-press vr-focus rounded px-2 py-1.5 font-mono text-xs text-muted-2 hover:bg-panel-2 hover:text-paper">
         Reset to defaults
       </button>
@@ -359,10 +370,11 @@ function activeSecondary(themeId: string): string {
   return themeId === "auto" ? themeById("viewright-paper").tokens.secondary : themeById(themeId).tokens.secondary;
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="mb-5">
       <div className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">{title}</div>
+      {hint && <div className="mb-2 -mt-1 text-xs text-muted-2">{hint}</div>}
       {children}
     </div>
   );

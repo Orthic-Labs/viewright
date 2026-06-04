@@ -9,6 +9,17 @@ interface FindBarProps {
 
 const EMPTY: SearchResult = { count: 0, activeIndex: -1 };
 
+// Session-only recent-query history (no localStorage — nothing typed into find outlives the session).
+const findHistory: string[] = [];
+function rememberQuery(query: string) {
+  const value = query.trim();
+  if (!value) return;
+  const at = findHistory.indexOf(value);
+  if (at >= 0) findHistory.splice(at, 1);
+  findHistory.unshift(value);
+  if (findHistory.length > 12) findHistory.length = 12;
+}
+
 function PrevIcon() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
@@ -112,6 +123,7 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
   const handleQueryKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
       e.preventDefault();
+      rememberQuery(query);
       void step(e.shiftKey ? "prev" : "next");
     }
   };
@@ -152,8 +164,14 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
           onKeyDown={handleQueryKeyDown}
           aria-label="Find text"
           placeholder="Find..."
+          list="vr-find-history"
           className="vr-focus h-6 w-40 shrink-0 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60 sm:w-48"
         />
+        <datalist id="vr-find-history">
+          {findHistory.map((q) => (
+            <option key={q} value={q} />
+          ))}
+        </datalist>
         {(showCaseToggle || showWordToggle) && (
           <div className="flex items-center gap-1">
             {showCaseToggle && (

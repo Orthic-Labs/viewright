@@ -681,6 +681,7 @@ export function TextEditor({
   const textRef = useRef(text);
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
+  const formatOnSaveRef = useRef(false);
   const onViewStateChangeRef = useRef(onViewStateChange);
   const onEditorReadyRef = useRef(onEditorReady);
   const readOnlyRef = useRef(readOnly);
@@ -725,6 +726,9 @@ export function TextEditor({
     onSaveRef.current = onSave;
   }, [onSave]);
   useEffect(() => {
+    formatOnSaveRef.current = settings.formatOnSave;
+  }, [settings.formatOnSave]);
+  useEffect(() => {
     onViewStateChangeRef.current = onViewStateChange;
   }, [onViewStateChange]);
   useEffect(() => {
@@ -762,10 +766,6 @@ export function TextEditor({
     setLinkState({ start: sel.from, end: sel.to, text: view.state.sliceDoc(sel.from, sel.to), prefix });
   }, []);
 
-  const saveFromEditor = useCallback(() => {
-    onSaveRef.current();
-  }, []);
-
   const formatFromEditor = useCallback(() => {
     const view = viewRef.current;
     if (!view || readOnlyRef.current) return;
@@ -779,6 +779,13 @@ export function TextEditor({
       userEvent: "input.format",
     });
   }, [language]);
+
+  // Format-on-save (opt-in). The format dispatch is synchronous, so editsRef is updated before onSave
+  // reads it. Read the toggle through a ref so flipping it never reconfigures/recreates the editor.
+  const saveFromEditor = useCallback(() => {
+    if (formatOnSaveRef.current && language !== "plain") formatFromEditor();
+    onSaveRef.current();
+  }, [formatFromEditor, language]);
 
   const toggleFoldAll = useCallback(() => {
     const view = viewRef.current;

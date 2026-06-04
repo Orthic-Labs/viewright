@@ -17,6 +17,8 @@ export interface Settings {
   wordWrap: boolean;
   /** Use the platform spellchecker on document-body editing surfaces. */
   spellcheck: boolean;
+  /** Reformat md/mdx/html source on save (opt-in — off by default to avoid surprise diffs). */
+  formatOnSave: boolean;
   /** Persist the local diagnostic log (loads/errors) to localStorage. Never leaves the device; this
    *  toggle only controls whether it's written at all. Read by telemetry.ts at event time. */
   diagnostics: boolean;
@@ -35,6 +37,7 @@ const DEFAULTS: Settings = {
   contrast: "normal",
   wordWrap: true,
   spellcheck: true,
+  formatOnSave: false,
   diagnostics: true,
   brandDefaultMigrated: true,
 };
