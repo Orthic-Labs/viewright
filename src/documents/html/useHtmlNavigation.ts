@@ -27,16 +27,21 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStoppe
   const [pendingFragment, setPendingFragment] = useState<string | null>(null); // #anchor to scroll to after a cross-page nav
   const [blocked, setBlocked] = useState<{ href: string; reason: string } | null>(null);
   const mappedLinks = useRef<Map<string, string>>(new Map());
+  // Scroll position per history index, so Back/Forward returns to where you were on that page (the
+  // preview build reads scrollYRef when it rebuilds). Index 0 is the entry page, starting at the top.
+  const scrollByIndex = useRef<number[]>([0]);
 
   const navigate = useCallback(
     (path: string, fragment: string | null = null) => {
       setBlocked(null);
       setStopped(false);
+      scrollByIndex.current[historyIndex] = scrollYRef.current; // remember where we were before leaving
       scrollYRef.current = 0; // a freshly-navigated page starts at the top (unless a fragment scrolls it)
       setPendingFragment(fragment);
       setActivePath(path);
       setHistory((prev) => {
         const next = [...prev.slice(0, historyIndex + 1), path];
+        scrollByIndex.current = [...scrollByIndex.current.slice(0, historyIndex + 1), 0]; // new page starts at top
         setHistoryIndex(next.length - 1);
         return next;
       });
@@ -81,12 +86,13 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStoppe
     (delta: number) => {
       const next = historyIndex + delta;
       if (next < 0 || next >= history.length) return;
+      scrollByIndex.current[historyIndex] = scrollYRef.current; // save current page's scroll before leaving
       setHistoryIndex(next);
       setActivePath(history[next]);
       setPendingFragment(null);
       setBlocked(null);
       setStopped(false);
-      scrollYRef.current = 0;
+      scrollYRef.current = scrollByIndex.current[next] ?? 0; // restore the target page's remembered scroll
     },
     [history, historyIndex, scrollYRef, setStopped],
   );
