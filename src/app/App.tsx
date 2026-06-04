@@ -4,6 +4,8 @@ import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
+import { ToastViewport } from "./ToastViewport";
+import { toast } from "../state/toastBus";
 import { QuitConfirm, CloseConfirm, HtmlCloseConfirm, ConflictReload, StatusBar, EmptyState, OpenUrlDialog, AppErrorNotice } from "./chrome";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { useSettings } from "../settings/settings";
@@ -158,7 +160,14 @@ export function App() {
     openSettings: () => setSettingsOpen(true),
     reopenClosed: docs.reopenLastClosed,
     showHelp: () => setHelpOpen(true),
-    copyContents: activeTextLike && active ? () => void navigator.clipboard?.writeText(activeText).catch(() => {}) : null,
+    copyContents:
+      activeTextLike && active
+        ? () =>
+            void navigator.clipboard
+              ?.writeText(activeText)
+              .then(() => toast("Document contents copied", "success"))
+              .catch(() => toast("Couldn't copy to clipboard", "error"))
+        : null,
   });
 
   // Tab navigation operates on the visible open-tab order; Ctrl+9 maps to the last tab (browser-style).
@@ -293,6 +302,7 @@ export function App() {
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && <CommandPalette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
+      <ToastViewport />
       {openUrlDialog && (
         <OpenUrlDialog
           onOpen={(input) => {

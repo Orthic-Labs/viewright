@@ -43,6 +43,7 @@ import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
 import { useFormatDirtyState } from "./useFormatDirtyState";
 import { useHtmlSession, type HtmlConfirmState, type HtmlConflictState } from "./useHtmlSession";
 import { logEvent, logPerf } from "../state/telemetry";
+import { toast } from "../state/toastBus";
 
 /**
  * The document lifecycle: open / save / save-as / print, the TXT buffer + dirty model, close/quit
@@ -415,6 +416,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         try {
           await writeImagePayload(doc.path, payload);
           logPerf("save:image", startedAt, doc.displayName);
+          toast(`Saved ${baseName(doc.path)}`, "success");
           return doc.path;
         } catch (e) {
           setError(String(e));
@@ -434,6 +436,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? { ...d, content: text, encoding: written } : d)));
         writeEdits((e) => ({ ...e, [doc.path]: text }));
         logPerf("save:text", startedAt, doc.displayName);
+        toast(`Saved ${baseName(doc.path)}`, "success");
         return doc.path;
       } catch (e) {
         setError(String(e));
@@ -506,6 +509,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         await recordRecent(newDoc);
         await watchFile(target);
         await refreshLibrary();
+        toast(`Saved ${baseName(target)}`, "success");
         return target;
       } catch (e) {
         setError(String(e));

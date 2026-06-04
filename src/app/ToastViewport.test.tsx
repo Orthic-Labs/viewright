@@ -1,0 +1,38 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ToastViewport } from "./ToastViewport";
+import { toast } from "../state/toastBus";
+
+afterEach(() => cleanup());
+
+describe("ToastViewport", () => {
+  it("shows a toast pushed onto the bus and dismisses it on click", () => {
+    render(<ToastViewport />);
+    act(() => void toast("Saved notes.md", "success"));
+    expect(screen.getByText("Saved notes.md")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
+    expect(screen.queryByText("Saved notes.md")).not.toBeInTheDocument();
+  });
+
+  it("marks error toasts as alerts and lives in a polite live region", () => {
+    const { container } = render(<ToastViewport />);
+    act(() => void toast("Couldn't save", "error"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save");
+    expect(container.querySelector('[aria-live="polite"]')).toBeInTheDocument();
+  });
+
+  it("auto-dismisses after its TTL", () => {
+    vi.useFakeTimers();
+    try {
+      render(<ToastViewport />);
+      act(() => void toast("Heads up", "info"));
+      expect(screen.getByText("Heads up")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(3001));
+      expect(screen.queryByText("Heads up")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
