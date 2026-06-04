@@ -35,7 +35,8 @@ describe("CodeMirror source editor adapter", () => {
     const injectedCss = Array.from(document.querySelectorAll("style"))
       .map((style) => style.textContent ?? "")
       .join("\n");
-    expect(injectedCss).toContain("clamp(1.5rem, 3vw, 1.95rem)");
+    // Line-number gutter is content-sized (no fixed width); the fold gutter keeps its tight clamp.
+    expect(injectedCss).not.toContain("clamp(1.5rem, 3vw, 1.95rem)");
     expect(injectedCss).toContain("clamp(0.38rem, 1vw, 0.55rem)");
   });
 

@@ -1,27 +1,9 @@
-import type { LoadedDocument, ViewMode } from "../documents/types";
+import type { LoadedDocument } from "../documents/types";
 import { inTauri } from "../state/bridge";
 
 interface Props {
   doc: LoadedDocument | null;
   title: string;
-  view: ViewMode;
-  onChangeView: (v: ViewMode) => void;
-}
-
-// Title-bar view switch. HTML is a 2-way: Interactive (scripts + in-page nav, default) / Safe
-// (scriptless render) — source is an in-place drawer. md/mdx mirror that with Preview/Source.
-function viewSwitches(format: LoadedDocument["format"]): { label: string; mode: ViewMode }[] | null {
-  if (format === "md" || format === "mdx")
-    return [
-      { label: "preview", mode: "preview" },
-      { label: "source", mode: "source" },
-    ];
-  if (format === "html")
-    return [
-      { label: "interactive", mode: "interactive" },
-      { label: "safe", mode: "preview" },
-    ];
-  return null; // txt = editor, pdf = render — no switch
 }
 
 async function windowAction(action: "minimize" | "toggleMaximize" | "close") {
@@ -33,35 +15,18 @@ async function windowAction(action: "minimize" | "toggleMaximize" | "close") {
   else await w.close();
 }
 
-export function Toolbar({ doc, title, view, onChangeView }: Props) {
-  const switches = doc ? viewSwitches(doc.format) : null;
-  const titleVisibility = switches ? "hidden md:block" : "block";
+// Title bar: centered document title + window controls. The Preview/Source (and Interactive/Safe)
+// view switch lives in the action bar below, next to save/print/close (DocActionBar).
+export function Toolbar({ doc, title }: Props) {
   return (
     <header data-tauri-drag-region className="no-print vr-chrome relative flex h-9 items-center justify-end border-b border-line bg-panel">
       <div
         data-tauri-drag-region
-        className={`pointer-events-none absolute left-1/2 top-1/2 z-0 w-[min(42rem,46vw)] -translate-x-1/2 -translate-y-1/2 text-center ${titleVisibility}`}
+        className="pointer-events-none absolute left-1/2 top-1/2 z-0 block w-[min(42rem,46vw)] -translate-x-1/2 -translate-y-1/2 text-center"
       >
         <span className="block truncate font-mono text-xs text-muted">{doc ? title : "ViewRight"}</span>
       </div>
       <div className="relative z-10 flex h-full items-stretch">
-        {switches && (
-          <div className="flex items-center pr-2">
-            <div className="flex items-center rounded-md border border-line p-0.5 font-mono text-xs">
-              {switches.map((s) => (
-                <button
-                  key={s.mode}
-                  onClick={() => onChangeView((doc?.format === "md" || doc?.format === "mdx") && s.mode === "source" && view === "source" ? "preview" : s.mode)}
-                  className={`vr-press vr-focus rounded px-3 py-0.5 ${
-                    view === s.mode ? "bg-copper/20 text-copper-hi" : "text-muted hover:text-paper"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
         <WindowControls />
       </div>
     </header>

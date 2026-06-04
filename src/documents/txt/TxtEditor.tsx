@@ -26,6 +26,7 @@ import { useSettings } from "../../settings/settings";
 import { LinkDialog } from "./LinkDialog";
 import { MarkdownSourceToolbar } from "./MarkdownSourceToolbar";
 import { findLiteralMatches, type TextMatch } from "../searchUtils";
+import { scrollPosIntoView } from "./cmScroll";
 
 interface Props {
   text: string;
@@ -364,10 +365,11 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
       minWidth: "0",
     },
     ".cm-lineNumbers .cm-gutterElement": {
+      // No fixed width — let CodeMirror size the gutter to the doc's line-count digits (stable, no
+      // jitter, and as narrow as a short file needs). The old clamp forced ~24-31px regardless.
       boxSizing: "border-box",
       minWidth: "0",
-      width: "clamp(1.5rem, 3vw, 1.95rem)",
-      padding: "0 clamp(0.1rem, 0.55vw, 0.25rem) 0 0.08rem",
+      padding: "0 0.4rem 0 0.3rem",
       fontVariantNumeric: "tabular-nums",
     },
     ".cm-foldGutter": {
@@ -815,14 +817,13 @@ export function TextEditor({
       : view.state.selection.main.empty
         ? undefined
         : { anchor: view.state.selection.main.head };
-    // Put the selection on the active match and scroll it into view in the SAME transaction via the
-    // canonical `scrollIntoView` flag (CodeMirror centers/reveals the primary selection). This keeps
-    // the active hit on screen as you step through matches.
+    // Put the selection on the active match, then scroll it into view. CodeMirror's own scroll
+    // (effect + `scrollIntoView` flag) does NOT move this editor — so scroll imperatively (cmScroll).
     view.dispatch({
       effects: setSearchHighlights.of({ matches, activeIndex }),
       selection,
-      scrollIntoView: !!active,
     });
+    if (active) scrollPosIntoView(view, active.start);
   }, []);
 
   const runFind = useCallback(

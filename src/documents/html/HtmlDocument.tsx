@@ -20,6 +20,7 @@ import {
 import { HtmlViewer } from "./HtmlViewer";
 import { BackToTopButton } from "../BackToTopButton";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
+import { scrollPosIntoView } from "../txt/cmScroll";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt, HtmlNavChrome, InteractiveStopped, PreviewMessage, type Viewport } from "./HtmlDocumentChrome";
@@ -166,11 +167,9 @@ export function HtmlDocument({
     if (!view) return false;
     const start = Math.max(0, Math.min(view.state.doc.length, range.start));
     const end = Math.max(start, Math.min(view.state.doc.length, range.end));
-    view.dispatch({
-      selection: { anchor: start, head: end },
-      effects: EditorView.scrollIntoView(start, { y: "center" }),
-    });
+    view.dispatch({ selection: { anchor: start, head: end } });
     view.focus();
+    scrollPosIntoView(view, start); // CM's own scrollIntoView doesn't move the editor here — see cmScroll
     return true;
   }, []);
 

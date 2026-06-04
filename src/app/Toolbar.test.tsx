@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { LoadedDocument } from "../documents/types";
 import { Toolbar } from "./Toolbar";
 
@@ -15,16 +15,17 @@ const htmlDoc: LoadedDocument = {
 };
 
 describe("Toolbar", () => {
-  it("hides the centered title on narrow switched views so mode controls do not overlap it", () => {
-    render(<Toolbar doc={htmlDoc} title="local-preview.html" view="interactive" onChangeView={vi.fn()} />);
+  it("shows the centered document title and no longer carries the view switch (moved to the action bar)", () => {
+    render(<Toolbar doc={htmlDoc} title="local-preview.html" />);
 
-    expect(screen.getByText("local-preview.html").parentElement).toHaveClass("hidden", "md:block");
+    expect(screen.getByText("local-preview.html")).toBeInTheDocument();
+    // The Preview/Source · Interactive/Safe switch now lives in DocActionBar.
+    expect(screen.queryByText("interactive")).not.toBeInTheDocument();
+    expect(screen.queryByText("safe")).not.toBeInTheDocument();
   });
 
-  it("keeps the centered title visible when there is no mode switch", () => {
-    render(<Toolbar doc={{ ...htmlDoc, format: "txt" }} title="scratch.txt" view="preview" onChangeView={vi.fn()} />);
-
-    expect(screen.getByText("scratch.txt").parentElement).toHaveClass("block");
-    expect(screen.getByText("scratch.txt").parentElement).not.toHaveClass("hidden");
+  it("falls back to the app name when no document is open", () => {
+    render(<Toolbar doc={null} title="" />);
+    expect(screen.getByText("ViewRight")).toBeInTheDocument();
   });
 });

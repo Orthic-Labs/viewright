@@ -51,6 +51,7 @@ export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onCl
         <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-copper-hi">unsaved</span>
       )}
       <div className="flex items-center gap-3 text-muted">
+        <ViewSwitch format={doc.format} view={view} onChangeView={onChangeView} />
         {showSave && (
           <Action onClick={() => save?.()} accent={dirty}>
             save
@@ -192,6 +193,38 @@ function TextMenus({
           }
         </Dropdown>
       )}
+    </div>
+  );
+}
+
+/** Segmented Preview/Source (md) or Interactive/Safe (html) switch, in the action bar next to
+ *  save/print/close. Returns null for formats with no alternate view (txt/pdf/image/web). */
+function ViewSwitch({ format, view, onChangeView }: { format: LoadedDocument["format"]; view: ViewMode; onChangeView: (v: ViewMode) => void }) {
+  const switches: { label: string; mode: ViewMode }[] | null =
+    format === "md" || format === "mdx"
+      ? [
+          { label: "preview", mode: "preview" },
+          { label: "source", mode: "source" },
+        ]
+      : format === "html"
+        ? [
+            { label: "interactive", mode: "interactive" },
+            { label: "safe", mode: "preview" },
+          ]
+        : null;
+  if (!switches) return null;
+  return (
+    <div className="flex items-center rounded-md border border-line p-0.5">
+      {switches.map((s) => (
+        <button
+          key={s.mode}
+          onClick={() => onChangeView(s.mode)}
+          aria-pressed={view === s.mode}
+          className={`vr-press vr-focus rounded px-2.5 py-0.5 ${view === s.mode ? "bg-copper/20 text-copper-hi" : "text-muted hover:text-paper"}`}
+        >
+          {s.label}
+        </button>
+      ))}
     </div>
   );
 }

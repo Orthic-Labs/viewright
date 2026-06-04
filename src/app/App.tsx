@@ -267,7 +267,7 @@ export function App() {
       />
       )}
       <main className="flex min-w-0 flex-1 flex-col">
-        {!distractionFree && <Toolbar doc={active} title={titleBarTitle} view={view} onChangeView={onChangeView} />}
+        {!distractionFree && <Toolbar doc={active} title={titleBarTitle} />}
         {active && !distractionFree && (
           <DocActionBar
             doc={active}
