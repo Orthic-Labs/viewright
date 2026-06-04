@@ -42,8 +42,11 @@ interface Props {
   registerSearchProvider: (provider: SearchProvider | null) => void;
   /** Shared FindBar element (or null), floated top-right inside the editor area. */
   findBar?: ReactNode;
+  /** Optional right-side controls rendered in the source toolbar. */
+  sourceToolbarActions?: ReactNode;
   initialViewState?: SourceEditorViewState | null;
   onViewStateChange?: (state: SourceEditorViewState) => void;
+  onEditorReady?: (view: EditorView | null) => void;
 }
 
 export interface SourceEditorViewState {
@@ -557,64 +560,42 @@ function sourceKeymap(
 }
 
 function SourceEditorToolbar({
-  spellcheck,
-  sourceWrap,
+  folded,
   showInvisibles,
+  actions,
   onFormat,
-  onFoldAll,
-  onUnfoldAll,
+  onToggleFold,
   onGoToLine,
-  onToggleSpellcheck,
-  onToggleSourceWrap,
   onToggleInvisibles,
 }: {
-  spellcheck: boolean;
-  sourceWrap: boolean;
+  folded: boolean;
   showInvisibles: boolean;
+  actions?: ReactNode;
   onFormat: () => void;
-  onFoldAll: () => void;
-  onUnfoldAll: () => void;
+  onToggleFold: () => void;
   onGoToLine: () => void;
-  onToggleSpellcheck: () => void;
-  onToggleSourceWrap: () => void;
   onToggleInvisibles: () => void;
 }) {
   return (
     <div className="no-print vr-chrome flex min-h-9 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel-2 px-2 py-1 font-mono text-[11px] text-muted">
       <button type="button" title="Format source" aria-label="Format source" onClick={onFormat} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
-        format
+        fmt
       </button>
       <span className="mx-1 h-5 w-px bg-line" />
-      <button type="button" title="Fold all" aria-label="Fold all" onClick={onFoldAll} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
-        fold
-      </button>
-      <button type="button" title="Unfold all" aria-label="Unfold all" onClick={onUnfoldAll} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
-        unfold
+      <button
+        type="button"
+        title={folded ? "Unfold all" : "Fold all"}
+        aria-label={folded ? "Unfold all" : "Fold all"}
+        aria-pressed={folded}
+        onClick={onToggleFold}
+        className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${folded ? "text-copper-hi" : ""}`}
+      >
+        {folded ? "unfold" : "fold"}
       </button>
       <button type="button" title="Go to line" aria-label="Go to line" onClick={onGoToLine} className="vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper">
         line
       </button>
       <span className="mx-1 h-5 w-px bg-line" />
-      <button
-        type="button"
-        title={spellcheck ? "Disable spell check" : "Enable spell check"}
-        aria-label={spellcheck ? "Disable spell check" : "Enable spell check"}
-        aria-pressed={spellcheck}
-        onClick={onToggleSpellcheck}
-        className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${spellcheck ? "text-copper-hi" : ""}`}
-      >
-        spell
-      </button>
-      <button
-        type="button"
-        title={sourceWrap ? "Disable source wrap" : "Enable source wrap"}
-        aria-label={sourceWrap ? "Disable source wrap" : "Enable source wrap"}
-        aria-pressed={sourceWrap}
-        onClick={onToggleSourceWrap}
-        className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${sourceWrap ? "text-copper-hi" : ""}`}
-      >
-        wrap
-      </button>
       <button
         type="button"
         title={showInvisibles ? "Hide invisible characters" : "Show invisible characters"}
@@ -625,6 +606,12 @@ function SourceEditorToolbar({
       >
         marks
       </button>
+      {actions && (
+        <>
+          <div className="min-w-2 flex-1" />
+          <div className="flex shrink-0 items-center gap-1">{actions}</div>
+        </>
+      )}
     </div>
   );
 }
@@ -676,8 +663,10 @@ export function TextEditor({
   language = markdownToolbar ? "markdown" : "plain",
   registerSearchProvider,
   findBar,
+  sourceToolbarActions,
   initialViewState = null,
   onViewStateChange,
+  onEditorReady,
 }: Props) {
   const { settings, update } = useSettings();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -688,6 +677,7 @@ export function TextEditor({
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
   const onViewStateChangeRef = useRef(onViewStateChange);
+  const onEditorReadyRef = useRef(onEditorReady);
   const readOnlyRef = useRef(readOnly);
   const registerSearchProviderRef = useRef(registerSearchProvider);
   const registeredProviderRef = useRef<SearchProvider | null>(null);
@@ -701,7 +691,8 @@ export function TextEditor({
   const completionCompartment = useMemo(() => new Compartment(), []);
   const diagnosticsCompartment = useMemo(() => new Compartment(), []);
   const invisiblesCompartment = useMemo(() => new Compartment(), []);
-  const [sourceWrap, setSourceWrap] = useState(true);
+  const sourceWrap = true;
+  const [sourceFolded, setSourceFolded] = useState(false);
   const [showInvisibles, setShowInvisibles] = useState(false);
   const [goLineOpen, setGoLineOpen] = useState(false);
   const [goLineValue, setGoLineValue] = useState("");
@@ -724,6 +715,9 @@ export function TextEditor({
   useEffect(() => {
     onViewStateChangeRef.current = onViewStateChange;
   }, [onViewStateChange]);
+  useEffect(() => {
+    onEditorReadyRef.current = onEditorReady;
+  }, [onEditorReady]);
   useEffect(() => {
     const previousRegister = registerSearchProviderRef.current;
     if (previousRegister === registerSearchProvider) return;
@@ -774,15 +768,13 @@ export function TextEditor({
     });
   }, [language]);
 
-  const runFoldAll = useCallback(() => {
+  const toggleFoldAll = useCallback(() => {
     const view = viewRef.current;
-    if (view) foldAll(view);
-  }, []);
-
-  const runUnfoldAll = useCallback(() => {
-    const view = viewRef.current;
-    if (view) unfoldAll(view);
-  }, []);
+    if (!view) return;
+    if (sourceFolded) unfoldAll(view);
+    else foldAll(view);
+    setSourceFolded((value) => !value);
+  }, [sourceFolded]);
 
   const goToLine = useCallback((lineNumber: number) => {
     const view = viewRef.current;
@@ -906,6 +898,7 @@ export function TextEditor({
       parent: host,
     });
     viewRef.current = view;
+    onEditorReadyRef.current?.(view);
     if (initialViewState) {
       requestAnimationFrame(() => {
         if (viewRef.current === view) {
@@ -943,6 +936,7 @@ export function TextEditor({
       });
       registerSearchProviderRef.current(null);
       registeredProviderRef.current = null;
+      onEditorReadyRef.current?.(null);
       view.destroy();
       if (viewRef.current === view) viewRef.current = null;
     };
@@ -1078,15 +1072,12 @@ export function TextEditor({
       <div className="flex h-full min-w-0 flex-col overflow-hidden">
         {language !== "plain" && (
           <SourceEditorToolbar
-            spellcheck={settings.spellcheck}
-            sourceWrap={sourceWrap}
+            folded={sourceFolded}
             showInvisibles={showInvisibles}
+            actions={sourceToolbarActions}
             onFormat={formatFromEditor}
-            onFoldAll={runFoldAll}
-            onUnfoldAll={runUnfoldAll}
+            onToggleFold={toggleFoldAll}
             onGoToLine={() => setGoLineOpen(true)}
-            onToggleSpellcheck={() => update({ spellcheck: !settings.spellcheck })}
-            onToggleSourceWrap={() => setSourceWrap((value) => !value)}
             onToggleInvisibles={() => setShowInvisibles((value) => !value)}
           />
         )}
@@ -1099,8 +1090,12 @@ export function TextEditor({
           />
         )}
         {markdownToolbar && <MarkdownSourceToolbar setHeading={setHeading} wrapInline={wrapInline} linePrefix={linePrefix} openLink={openLink} insertBlock={insertBlock} />}
+        {findBar && (
+          <div className="no-print flex shrink-0 justify-end border-b border-line bg-panel px-2 py-1">
+            {findBar}
+          </div>
+        )}
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-          {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
           {goLineOpen && (
             <form
               className="absolute right-3 top-3 z-50 flex items-center gap-2 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-[11px] text-muted shadow-xl"

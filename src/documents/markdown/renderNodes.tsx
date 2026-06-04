@@ -139,29 +139,30 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
       return <li>{children(node)}</li>;
     case "code":
       return node.lang === "mermaid" ? <MermaidBlock code={node.value} /> : <CodeBlock code={node.value} lang={node.lang ?? null} />;
-    case "table":
-      {
-        const align = (node as typeof node & { align?: Array<"left" | "right" | "center" | null> }).align ?? [];
+    case "table": {
+      const align = (node as typeof node & { align?: Array<"left" | "right" | "center" | null> }).align ?? [];
       return (
-        <table className="my-4 w-full border-collapse text-sm">
-          <tbody>
-            {node.children.map((row, ri) => (
-              <tr key={ri} className="border-b border-line">
-                {row.children.map((cell, ci) => {
-                  const Cell = ri === 0 ? "th" : "td";
-                  const textAlign = align[ci] ?? "left";
-                  return (
-                    <Cell key={ci} className="px-3 py-1.5" style={{ textAlign }}>
-                      {inline(cell.children as PhrasingContent[])}
-                    </Cell>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="my-4 max-w-full overflow-x-auto rounded border border-line">
+          <table className="w-full min-w-max border-collapse text-sm">
+            <tbody>
+              {node.children.map((row, ri) => (
+                <tr key={ri} className="border-b border-line last:border-b-0">
+                  {row.children.map((cell, ci) => {
+                    const Cell = ri === 0 ? "th" : "td";
+                    const textAlign = align[ci] ?? "left";
+                    return (
+                      <Cell key={ci} className="px-3 py-1.5" style={{ textAlign }}>
+                        {inline(cell.children as PhrasingContent[])}
+                      </Cell>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       );
-      }
+    }
     default:
       return null;
   }

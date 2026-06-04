@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LoadedDocument } from "../types";
+import { ImageViewer } from "./ImageViewer";
+
+vi.mock("./ImageViewerToolbar", () => ({
+  ImageViewerToolbar: ({ onTool }: { onTool: (tool: "text") => void }) => (
+    <div>
+      <button type="button" onClick={() => onTool("text")}>
+        text
+      </button>
+      <input aria-label="Toolbar text input" />
+    </div>
+  ),
+}));
+
+vi.mock("./ImageViewerStage", () => ({
+  ImageViewerStage: ({ edit }: { edit: { text: unknown[] } }) => <div data-testid="stage" data-text-count={edit.text.length} />,
+}));
+
+const imageDoc: LoadedDocument = {
+  path: "D:\\ViewRight QA\\image.png",
+  displayName: "image.png",
+  format: "image",
+  content: "data:image/png;base64,iVBORw0KGgo=",
+};
+
+describe("ImageViewer text keyboard deletion", () => {
+  afterEach(cleanup);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("deletes the selected text layer when Delete is pressed outside a text input", async () => {
+    render(<ImageViewer doc={imageDoc} onChange={vi.fn()} registerSave={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "text" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+
+    fireEvent.keyDown(window, { key: "Delete" });
+
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "0"));
+  });
+
+  it("lets Delete edit focused toolbar text instead of removing the selected layer", async () => {
+    render(<ImageViewer doc={imageDoc} onChange={vi.fn()} registerSave={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "text" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+
+    fireEvent.keyDown(screen.getByLabelText("Toolbar text input"), { key: "Delete" });
+
+    expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1");
+  });
+});

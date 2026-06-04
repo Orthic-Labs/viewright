@@ -9,8 +9,7 @@ interface Props {
 }
 
 // Title-bar view switch. HTML is a 2-way: Interactive (scripts + in-page nav, default) / Safe
-// (scriptless render) — source is now the in-place drawer, not a top-level mode. md/mdx stay
-// preview/source.
+// (scriptless render) — source is an in-place drawer. md/mdx mirror that with Preview/Source.
 function viewSwitches(format: LoadedDocument["format"]): { label: string; mode: ViewMode }[] | null {
   if (format === "md" || format === "mdx")
     return [
@@ -52,7 +51,7 @@ export function Toolbar({ doc, title, view, onChangeView }: Props) {
               {switches.map((s) => (
                 <button
                   key={s.mode}
-                  onClick={() => onChangeView(s.mode)}
+                  onClick={() => onChangeView((doc?.format === "md" || doc?.format === "mdx") && s.mode === "source" && view === "source" ? "preview" : s.mode)}
                   className={`vr-press vr-focus rounded px-3 py-0.5 ${
                     view === s.mode ? "bg-copper/20 text-copper-hi" : "text-muted hover:text-paper"
                   }`}

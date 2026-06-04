@@ -104,6 +104,17 @@ describe("HtmlDocument modes", () => {
 });
 
 describe("HtmlDocument source drawer", () => {
+  async function openSafeContextMenu(html = `<main><h1 id="hero">Driver</h1></main>`) {
+    renderHtml({ view: "preview", text: html });
+    const iframe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    const doc = iframe.contentDocument!;
+    doc.body.innerHTML = html;
+    fireEvent.contextMenu(doc.querySelector("h1") ?? doc.body, { clientX: 24, clientY: 32 });
+    expect(await screen.findByText("Inspect")).toBeInTheDocument();
+    return { iframe };
+  }
+
   it("is closed by default and opens an editable source editor for the entry page", async () => {
     renderHtml();
     expect(screen.queryByRole("textbox")).toBeNull(); // drawer closed → no editor
@@ -146,6 +157,36 @@ describe("HtmlDocument source drawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
 
     expect(await screen.findByRole("textbox")).toHaveAttribute("spellcheck", "true");
+  });
+
+  it("does not expose inspect as a persistent HTML toolbar button", async () => {
+    renderHtml({ view: "interactive" });
+
+    expect(screen.queryByRole("button", { name: "Inspect rendered text" })).not.toBeInTheDocument();
+  });
+
+  it("opens source from the HTML context menu Inspect action", async () => {
+    await openSafeContextMenu();
+
+    fireEvent.click(screen.getByText("Inspect"));
+
+    expect(await screen.findByRole("textbox")).toHaveTextContent("Driver");
+  });
+
+  it("opens source from the HTML context menu View page source action", async () => {
+    await openSafeContextMenu();
+
+    fireEvent.click(screen.getByText("View page source"));
+
+    expect(await screen.findByRole("textbox")).toHaveTextContent("Driver");
+  });
+
+  it("dismisses the HTML context menu when clicking outside it", async () => {
+    await openSafeContextMenu();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close HTML context menu" }));
+
+    expect(screen.queryByText("Inspect")).not.toBeInTheDocument();
   });
 });
 

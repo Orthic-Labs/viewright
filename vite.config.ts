@@ -11,6 +11,7 @@ import tailwindcss from "@tailwindcss/vite";
 // pages paint blank. Serve them verbatim at a stable `/pdfjs/` path in both dev and build instead.
 const PDFJS_WASM_DIR = fileURLToPath(new URL("./node_modules/pdfjs-dist/wasm/", import.meta.url));
 const PDFJS_WASM_FILES = ["jbig2.wasm", "openjpeg.wasm", "qcms_bg.wasm", "jbig2_nowasm_fallback.js", "openjpeg_nowasm_fallback.js"];
+const BROWSER_STREAM_SHIM = fileURLToPath(new URL("./src/shims/nodeStream.ts", import.meta.url));
 
 function pdfjsWasmAssets(): Plugin {
   return {
@@ -78,6 +79,11 @@ export default defineConfig({
     // app owns it. Tauri dev uses scripts/dev-tauri.ps1, which selects a free port and pins it.
     port: envPort > 0 ? envPort : 1422,
     strictPort: envPort > 0,
+  },
+  resolve: {
+    alias: {
+      stream: BROWSER_STREAM_SHIM,
+    },
   },
   optimizeDeps: {
     // Pre-bundle EVERY heavy per-format dependency at startup. Otherwise Vite discovers them the

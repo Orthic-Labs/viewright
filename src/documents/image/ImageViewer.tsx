@@ -185,16 +185,29 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
     setTool("view");
   };
 
-  const patchSelectedText = (patch: Partial<TextLayer>) => {
+  const patchSelectedText = useCallback((patch: Partial<TextLayer>) => {
     if (!selectedText) return;
     mutateEdit((current) => ({ ...current, text: current.text.map((layer) => (layer.id === selectedText ? { ...layer, ...patch } : layer)) }));
-  };
+  }, [mutateEdit, selectedText]);
 
-  const deleteSelectedText = () => {
+  const deleteSelectedText = useCallback(() => {
     if (!selectedText) return;
     mutateEdit((current) => ({ ...current, text: current.text.filter((layer) => layer.id !== selectedText) }));
     setSelectedText(null);
-  };
+  }, [mutateEdit, selectedText]);
+
+  useEffect(() => {
+    if (tool !== "text" || !selectedText) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || (event.key !== "Delete" && event.key !== "Backspace")) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      deleteSelectedText();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [deleteSelectedText, selectedText, tool]);
 
   const onWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     if (!stageSize || viewport.width <= 0 || viewport.height <= 0) return;

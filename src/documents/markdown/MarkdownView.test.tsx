@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownView } from "./MarkdownView";
 
 afterEach(() => {
+  cleanup();
   window.getSelection()?.removeAllRanges();
 });
 
@@ -40,5 +41,30 @@ describe("MarkdownView keyboard selection", () => {
     fireEvent.keyDown(input, { key: "a", ctrlKey: true });
 
     expect(window.getSelection()?.toString() ?? "").toBe("");
+  });
+
+  it("uses a wider preview surface and contains horizontal overflow", () => {
+    render(<MarkdownView source={"| one | two |\n| --- | --- |\n| alpha | beta |"} registerSearchProvider={vi.fn()} />);
+
+    const article = screen.getByRole("article");
+    expect(article.className).toContain("max-w-[96rem]");
+    expect(article.className).toContain("box-border");
+    expect(article.closest(".overflow-x-hidden")).toBeTruthy();
+    expect(document.querySelector(".overflow-x-auto table")).toBeTruthy();
+  });
+
+  it("scrolls the document pane back to top", () => {
+    const scrollTo = vi.fn();
+    render(
+      <div data-document-scroll>
+        <MarkdownView source="# Alpha" registerSearchProvider={vi.fn()} />
+      </div>,
+    );
+    const scroller = screen.getByRole("article").closest("[data-document-scroll]") as HTMLElement;
+    Object.defineProperty(scroller, "scrollTo", { value: scrollTo });
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to top" }));
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
   });
 });

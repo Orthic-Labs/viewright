@@ -8,7 +8,7 @@ const core = vi.hoisted(() => ({
 
 vi.mock("@tauri-apps/api/core", () => core);
 
-import { listSystemFonts, readDocument } from "./bridge";
+import { listSystemFonts, printCurrentWebview, readDocument } from "./bridge";
 
 describe("readDocument binary stream URLs", () => {
   beforeEach(() => {
@@ -41,5 +41,19 @@ describe("readDocument binary stream URLs", () => {
     await expect(listSystemFonts()).resolves.toEqual(["Arial", "Cooper Black"]);
 
     expect(core.invoke).toHaveBeenCalledWith("list_system_fonts", undefined);
+  });
+
+  it("prints through the native desktop bridge when available", async () => {
+    core.invoke.mockResolvedValueOnce(undefined);
+
+    await expect(printCurrentWebview()).resolves.toBe(true);
+
+    expect(core.invoke).toHaveBeenCalledWith("print_current_webview", undefined);
+  });
+
+  it("falls back when native desktop printing is unavailable", async () => {
+    core.invoke.mockRejectedValueOnce(new Error("unsupported"));
+
+    await expect(printCurrentWebview()).resolves.toBe(false);
   });
 });

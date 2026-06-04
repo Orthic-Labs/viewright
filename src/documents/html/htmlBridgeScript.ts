@@ -2,6 +2,7 @@ import {
   INTERACTIVE_HTML_LINK_MESSAGE,
   INTERACTIVE_HTML_APPLY_CSS,
   INTERACTIVE_HTML_SCROLL,
+  INTERACTIVE_HTML_SCROLL_TOP,
   INTERACTIVE_HTML_ZOOM,
   INTERACTIVE_HTML_FIND_OPEN,
   INTERACTIVE_HTML_FIND,
@@ -9,6 +10,9 @@ import {
   INTERACTIVE_HTML_FIND_CLEAR,
   INTERACTIVE_HTML_FIND_RESULT,
   INTERACTIVE_HTML_SELECT_ALL,
+  INTERACTIVE_HTML_INSPECT_MODE,
+  INTERACTIVE_HTML_INSPECT_TARGET,
+  INTERACTIVE_HTML_INSPECT_MENU,
 } from "./htmlInteractiveProtocol";
 
 /**
@@ -31,6 +35,7 @@ export function bridgeScript(sessionId: string): string {
   const linkType = ${JSON.stringify(INTERACTIVE_HTML_LINK_MESSAGE)};
   const cssType = ${JSON.stringify(INTERACTIVE_HTML_APPLY_CSS)};
   const scrollType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL)};
+  const scrollTopType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL_TOP)};
   const zoomType = ${JSON.stringify(INTERACTIVE_HTML_ZOOM)};
   const findOpenType = ${JSON.stringify(INTERACTIVE_HTML_FIND_OPEN)};
   const findType = ${JSON.stringify(INTERACTIVE_HTML_FIND)};
@@ -38,6 +43,9 @@ export function bridgeScript(sessionId: string): string {
   const clearType = ${JSON.stringify(INTERACTIVE_HTML_FIND_CLEAR)};
   const resultType = ${JSON.stringify(INTERACTIVE_HTML_FIND_RESULT)};
   const selectAllType = ${JSON.stringify(INTERACTIVE_HTML_SELECT_ALL)};
+  const inspectModeType = ${JSON.stringify(INTERACTIVE_HTML_INSPECT_MODE)};
+  const inspectTargetType = ${JSON.stringify(INTERACTIVE_HTML_INSPECT_TARGET)};
+  const inspectMenuType = ${JSON.stringify(INTERACTIVE_HTML_INSPECT_MENU)};
 
   const open = window.open;
   window.open = function(url) {
@@ -48,8 +56,69 @@ export function bridgeScript(sessionId: string): string {
     return open.apply(window, arguments);
   };
 
+  let inspectActive = false;
+  function normalizeInspectText(value) {
+    return String(value || "").replace(/\\s+/g, " ").trim();
+  }
+  function inspectTextFromPoint(event) {
+    const selectedText = normalizeInspectText(window.getSelection && window.getSelection().toString()).slice(0, 180);
+    let targetElement = null;
+    try {
+      targetElement = document.elementFromPoint ? document.elementFromPoint(event.clientX, event.clientY) : null;
+    } catch (_) {}
+    targetElement = targetElement || (event.target && event.target.nodeType === Node.ELEMENT_NODE ? event.target : null);
+    let node = null;
+    try {
+      const range = document.caretRangeFromPoint ? document.caretRangeFromPoint(event.clientX, event.clientY) : null;
+      node = range && range.startContainer;
+    } catch (_) {}
+    if (node && targetElement && !targetElement.contains(node)) node = null;
+    if (!node || node.nodeType !== Node.TEXT_NODE) {
+      const walkerRoot = targetElement || document.body;
+      try {
+        const walker = document.createTreeWalker(walkerRoot, NodeFilter.SHOW_TEXT, {
+          acceptNode(n) {
+            return normalizeInspectText(n.nodeValue).length ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+          },
+        });
+        node = walker.nextNode();
+      } catch (_) {}
+    }
+    const text = normalizeInspectText(node && node.nodeValue);
+    if (!text) return null;
+    const parent = node.parentElement || (targetElement && targetElement.closest ? targetElement.closest("*") : null);
+    const anchor = parent && parent.closest ? parent.closest("a[href]") : null;
+    const image = parent && parent.closest ? parent.closest("img[src]") : null;
+    return {
+      text: text.slice(0, 180),
+      selectedText: selectedText || undefined,
+      tagName: parent && parent.tagName ? parent.tagName.toLowerCase() : undefined,
+      id: parent && parent.id ? parent.id : undefined,
+      classNames: parent && parent.classList ? Array.from(parent.classList).slice(0, 8) : [],
+      href: anchor ? anchor.getAttribute("href") || undefined : undefined,
+      src: image ? image.getAttribute("src") || undefined : undefined,
+    };
+  }
+
+  document.addEventListener("contextmenu", (event) => {
+    const target = inspectTextFromPoint(event);
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    parent.postMessage(Object.assign({ type: inspectMenuType, sessionId, x: event.clientX, y: event.clientY }, target), parentTarget);
+  }, true);
+
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (inspectActive) {
+      const target = inspectTextFromPoint(event);
+      if (target) {
+        event.preventDefault();
+        event.stopPropagation();
+        parent.postMessage(Object.assign({ type: inspectTargetType, sessionId }, target), parentTarget);
+        return;
+      }
+    }
     const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
     if (!anchor) return;
     const href = anchor.getAttribute("href") || "";
@@ -221,6 +290,14 @@ export function bridgeScript(sessionId: string): string {
       try { CSS.highlights.delete("search-match"); CSS.highlights.delete("search-match-active"); } catch (_) {}
     } else if (data.type === selectAllType) {
       selectWholeDocument();
+    } else if (data.type === scrollTopType) {
+      try {
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+      } catch (_) { window.scrollTo(0, 0); }
+    } else if (data.type === inspectModeType) {
+      inspectActive = !!data.active;
+      try { document.documentElement.style.cursor = inspectActive ? "crosshair" : ""; } catch (_) {}
     }
   });
 

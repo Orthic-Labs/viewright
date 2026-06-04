@@ -1,5 +1,9 @@
-import { describe, it, expect } from "vitest";
-import { isLocalRelative, dirOf, joinRel } from "./htmlInline";
+import { describe, it, expect, vi } from "vitest";
+import { buildPreviewHtml, isLocalRelative, dirOf, joinRel } from "./htmlInline";
+
+vi.mock("../../state/bridge", () => ({
+  readRelativeAsset: vi.fn(async () => null),
+}));
 
 describe("isLocalRelative", () => {
   it("accepts relative local refs", () => {
@@ -38,5 +42,17 @@ describe("joinRel", () => {
     expect(joinRel("", "site.css")).toBe("site.css");
     expect(joinRel("assets", "bg.png?v=2")).toBe("assets/bg.png");
     expect(joinRel("assets", "icon.svg#a")).toBe("assets/icon.svg");
+  });
+});
+
+describe("buildPreviewHtml", () => {
+  it("preserves remote stylesheets and images for browser-faithful previews", async () => {
+    const html = await buildPreviewHtml(
+      `<html><head><link rel="stylesheet" href="https://cdn.example.com/site.css"></head><body><img src="https://cdn.example.com/photo.jpg"></body></html>`,
+      "D:\\site\\index.html",
+    );
+
+    expect(html).toContain('href="https://cdn.example.com/site.css"');
+    expect(html).toContain('src="https://cdn.example.com/photo.jpg"');
   });
 });

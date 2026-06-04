@@ -4,7 +4,7 @@ export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image"
 // default) + `preview` (Safe) — its source is an in-place drawer, not a mode. A `source` persisted by
 // an older HTML session is migrated to interactive on open. `edit` remains accepted for older
 // restored image sessions, but images now edit inside their viewer shell.
-export type ViewMode = "preview" | "source" | "interactive" | "edit";
+export type ViewMode = "preview" | "split" | "source" | "interactive" | "edit";
 
 // Virtual browser tab — now ONLY for Open-URL / localhost live previews. Local .html is owned by the
 // normal html document tab (HtmlDocument), which renders the interactive preview as a view mode.

@@ -5,6 +5,19 @@ import type { LoadedDocument } from "../documents/types";
 // state. Pure leaf components — no app state, no file semantics. Extracted from App.tsx so the
 // shell composition stays readable.
 
+function isLoopbackPreviewUrl(input: string): boolean {
+  const trimmed = input.trim();
+  if (!trimmed) return false;
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1";
+  } catch (_) {
+    return false;
+  }
+}
+
 export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel: () => void }) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
@@ -136,9 +149,14 @@ export function ConflictReload({ name, onReload, onKeep }: { name: string; onRel
 
 export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) => void; onCancel: () => void }) {
   const [value, setValue] = useState("");
+  const [error, setError] = useState("");
   const submit = () => {
     const trimmed = value.trim();
     if (!trimmed) return;
+    if (!isLoopbackPreviewUrl(trimmed)) {
+      setError("Use localhost, 127.0.0.1, or [::1].");
+      return;
+    }
     onOpen(trimmed);
   };
   return (
@@ -149,20 +167,55 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
         <input
           autoFocus
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          aria-invalid={!!error}
+          aria-describedby={error ? "open-url-error" : undefined}
+          onChange={(e) => {
+            setValue(e.target.value);
+            if (error) setError("");
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") submit();
             if (e.key === "Escape") onCancel();
           }}
-          className="vr-focus w-full rounded border border-line bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper"
+          className={`vr-focus w-full rounded border bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper ${error ? "border-red-500/70" : "border-line"}`}
           placeholder="e.g. localhost:5173"
         />
+        {error && (
+          <p id="open-url-error" className="mt-2 font-mono text-xs text-red-300">
+            {error}
+          </p>
+        )}
         <div className="mt-5 flex justify-end gap-2 font-mono text-xs">
           <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
             Cancel
           </button>
           <button onClick={submit} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
             Open
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AppErrorNotice({ message, onClose }: { message: string; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/30 px-4 pt-24" onClick={onClose}>
+      <div className="vr-pop w-[560px] max-w-full rounded-xl border border-copper/40 bg-panel-2 p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-copper/40 font-mono text-sm text-copper-hi">!</div>
+          <div className="min-w-0 flex-1">
+            <p className="font-serif text-lg font-semibold text-paper">Couldn’t open that</p>
+            <p className="mt-1 text-sm text-muted">{message}</p>
+          </div>
+          <button
+            type="button"
+            aria-label="Close error"
+            title="Close error"
+            onClick={onClose}
+            className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-mono text-sm text-muted hover:bg-ink/40 hover:text-paper"
+          >
+            ×
           </button>
         </div>
       </div>
@@ -204,7 +257,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl }: { onNew: () => vo
           Open URL…
         </button>
       </div>
-      <p className="w-full min-w-0 max-w-xs font-mono text-xs text-muted-2 sm:max-w-sm">or drag a .md · .txt · .pdf · .html · .docx onto the window</p>
+      <p className="w-full min-w-0 max-w-xs font-mono text-xs text-muted-2 sm:max-w-sm">drag md, txt, pdf, html, docx, or images onto the window</p>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HtmlViewer } from "./HtmlViewer";
 
@@ -77,6 +77,19 @@ describe("HtmlViewer find bridge", () => {
     expect(screen.getByText("110%")).toBeTruthy();
   });
 
+  it("scrolls the safe-mode iframe back to top", async () => {
+    render(<HtmlViewer content="<h1>Safe preview</h1><p>Scroll me.</p>" />);
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentWindow).toBeTruthy());
+    const scrollTo = vi.fn();
+    Object.defineProperty(iframe.contentWindow, "scrollTo", { value: scrollTo });
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to top" }));
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+  });
+
   it("registers a read-only HTML preview search provider", async () => {
     const registerSearchProvider = vi.fn();
     render(<HtmlViewer content="<p>Alpha beta.</p>" registerSearchProvider={registerSearchProvider} />);
@@ -101,5 +114,61 @@ describe("HtmlViewer find bridge", () => {
 
     await waitFor(() => expect(bridge.grantRelativeFile).toHaveBeenCalledWith("D:/site/pages/current.html", "../other.html", "D:/site/index.html"));
     expect(onOpenPath).toHaveBeenCalledWith("D:/site/other.html");
+  });
+
+  it("reports clicked text for safe-mode source inspect", async () => {
+    const onInspectTarget = vi.fn();
+    render(<HtmlViewer content="<main><h1 id='hero'>Driver</h1></main>" inspectActive onInspectTarget={onInspectTarget} />);
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    const doc = iframe.contentDocument!;
+    doc.body.innerHTML = `<main><h1 id="hero">Driver</h1></main>`;
+
+    act(() => {
+      doc.querySelector("h1")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+
+    expect(onInspectTarget).toHaveBeenCalledWith(expect.objectContaining({ text: "Driver", tagName: "h1", id: "hero" }));
+  });
+
+  it("opens a Chrome-style inspect menu on right-clicked rendered text", async () => {
+    const onInspectMenu = vi.fn();
+    render(<HtmlViewer content="<main><h1 id='hero'>Driver</h1></main>" onInspectMenu={onInspectMenu} />);
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    const doc = iframe.contentDocument!;
+    doc.body.innerHTML = `<main><h1 id="hero">Driver</h1></main>`;
+
+    act(() => {
+      doc.querySelector("h1")?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }));
+    });
+
+    expect(onInspectMenu).toHaveBeenCalledWith(expect.objectContaining({ text: "Driver", tagName: "h1", id: "hero" }), expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }));
+  });
+
+  it("inspects the text under the pointer even when other rendered text is selected", async () => {
+    const onInspectMenu = vi.fn();
+    render(<HtmlViewer content="<main><p id='selected'>Selected copy text</p><h1 id='hero'>Driver</h1></main>" onInspectMenu={onInspectMenu} />);
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    const doc = iframe.contentDocument!;
+    doc.body.innerHTML = `<main><p id="selected">Selected copy text</p><h1 id="hero">Driver</h1></main>`;
+    Object.defineProperty(doc, "elementFromPoint", { configurable: true, value: vi.fn(() => doc.getElementById("hero")) });
+    const selectionRange = doc.createRange();
+    selectionRange.selectNodeContents(doc.getElementById("selected")!);
+    iframe.contentWindow?.getSelection()?.removeAllRanges();
+    iframe.contentWindow?.getSelection()?.addRange(selectionRange);
+
+    act(() => {
+      doc.querySelector("h1")?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }));
+    });
+
+    expect(onInspectMenu).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Driver", selectedText: "Selected copy text", tagName: "h1", id: "hero" }),
+      expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
+    );
   });
 });

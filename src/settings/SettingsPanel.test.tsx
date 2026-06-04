@@ -51,7 +51,7 @@ describe("SettingsPanel editor settings", () => {
     expect(root.style.getPropertyValue("--chrome-2-rgb")).toBe("29 49 74");
   });
 
-  it("applies reading font choices to the document CSS variable", () => {
+  it("applies font choices to the app CSS variable without changing document fonts", () => {
     render(
       <SettingsProvider>
         <SettingsPanel onClose={vi.fn()} />
@@ -61,7 +61,8 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Typography" }));
     fireEvent.click(screen.getByRole("button", { name: "Geist" }));
 
-    expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe("'Geist', system-ui, sans-serif");
+    expect(document.documentElement.style.getPropertyValue("--app-font")).toBe("'Geist', system-ui, sans-serif");
+    expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe('"Source Serif 4", Georgia, serif');
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("geist");
   });
 
@@ -78,17 +79,17 @@ describe("SettingsPanel editor settings", () => {
     expect(screen.getByRole("button", { name: "Theme" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("Theme presets")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Appearance" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Reading font")).not.toBeInTheDocument();
+    expect(screen.queryByText("App font")).not.toBeInTheDocument();
     expect(screen.queryByText("Spell check")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Typography" }));
-    expect(screen.getByText("Reading font")).toBeInTheDocument();
+    expect(screen.getByText("App font")).toBeInTheDocument();
     expect(screen.queryByText("Theme presets")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Editor" }));
     expect(screen.getByText("Spell check")).toBeInTheDocument();
     expect(screen.getByText("Word wrap")).toBeInTheDocument();
-    expect(screen.queryByText("Reading font")).not.toBeInTheDocument();
+    expect(screen.queryByText("App font")).not.toBeInTheDocument();
 
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Settings" }), { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);

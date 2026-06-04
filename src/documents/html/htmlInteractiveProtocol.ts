@@ -8,6 +8,7 @@ import type { SearchOptions } from "../types";
 export const INTERACTIVE_HTML_LINK_MESSAGE = "viewright:interactive-html-link";
 export const INTERACTIVE_HTML_APPLY_CSS = "viewright:interactive-html-apply-css";
 export const INTERACTIVE_HTML_SCROLL = "viewright:interactive-html-scroll";
+export const INTERACTIVE_HTML_SCROLL_TOP = "viewright:interactive-html-scroll-top";
 export const INTERACTIVE_HTML_ZOOM = "viewright:interactive-html-zoom";
 // Find bridge: the sandboxed (opaque-origin) preview runs the actual search + highlighting itself —
 // the parent can't read its DOM — and only the query/step commands and the {count, activeIndex}
@@ -18,6 +19,9 @@ export const INTERACTIVE_HTML_FIND_STEP = "viewright:interactive-html-find-step"
 export const INTERACTIVE_HTML_FIND_CLEAR = "viewright:interactive-html-find-clear";
 export const INTERACTIVE_HTML_FIND_RESULT = "viewright:interactive-html-find-result";
 export const INTERACTIVE_HTML_SELECT_ALL = "viewright:interactive-html-select-all";
+export const INTERACTIVE_HTML_INSPECT_MODE = "viewright:interactive-html-inspect-mode";
+export const INTERACTIVE_HTML_INSPECT_TARGET = "viewright:interactive-html-inspect-target";
+export const INTERACTIVE_HTML_INSPECT_MENU = "viewright:interactive-html-inspect-menu";
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────────────────
 
@@ -55,6 +59,16 @@ export function postInteractiveFindClear(iframe: HTMLIFrameElement | null, sessi
 /** Select only the sandboxed preview document, not ViewRight's surrounding chrome. */
 export function postInteractiveSelectAll(iframe: HTMLIFrameElement | null, sessionId: string): void {
   iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_SELECT_ALL, sessionId }, "*");
+}
+
+/** Toggle click-to-source inspection inside the sandboxed preview. */
+export function postInteractiveInspectMode(iframe: HTMLIFrameElement | null, sessionId: string, active: boolean): void {
+  iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_INSPECT_MODE, sessionId, active }, "*");
+}
+
+/** Scroll the sandboxed preview document back to the top. */
+export function postInteractiveScrollTop(iframe: HTMLIFrameElement | null, sessionId: string): void {
+  iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_SCROLL_TOP, sessionId }, "*");
 }
 
 // ── Guards (validate iframe → parent messages) ──────────────────────────────────────────────────
@@ -95,5 +109,45 @@ export function isInteractiveFindResult(
     typeof msg.requestId === "number" &&
     typeof msg.count === "number" &&
     typeof msg.activeIndex === "number"
+  );
+}
+
+export function isInteractiveInspectTarget(
+  data: unknown,
+  sessionId: string,
+): data is { type: typeof INTERACTIVE_HTML_INSPECT_TARGET; sessionId: string; text: string; selectedText?: string; tagName?: string; id?: string; classNames?: string[]; href?: string; src?: string } {
+  if (!data || typeof data !== "object") return false;
+  const msg = data as { type?: unknown; sessionId?: unknown; text?: unknown; selectedText?: unknown; tagName?: unknown; id?: unknown; classNames?: unknown; href?: unknown; src?: unknown };
+  return (
+    msg.type === INTERACTIVE_HTML_INSPECT_TARGET &&
+    msg.sessionId === sessionId &&
+    typeof msg.text === "string" &&
+    (msg.selectedText === undefined || typeof msg.selectedText === "string") &&
+    (msg.tagName === undefined || typeof msg.tagName === "string") &&
+    (msg.id === undefined || typeof msg.id === "string") &&
+    (msg.classNames === undefined || (Array.isArray(msg.classNames) && msg.classNames.every((value) => typeof value === "string"))) &&
+    (msg.href === undefined || typeof msg.href === "string") &&
+    (msg.src === undefined || typeof msg.src === "string")
+  );
+}
+
+export function isInteractiveInspectMenu(
+  data: unknown,
+  sessionId: string,
+): data is { type: typeof INTERACTIVE_HTML_INSPECT_MENU; sessionId: string; text: string; selectedText?: string; tagName?: string; id?: string; classNames?: string[]; href?: string; src?: string; x: number; y: number } {
+  if (!data || typeof data !== "object") return false;
+  const msg = data as { type?: unknown; sessionId?: unknown; text?: unknown; selectedText?: unknown; tagName?: unknown; id?: unknown; classNames?: unknown; href?: unknown; src?: unknown; x?: unknown; y?: unknown };
+  return (
+    msg.type === INTERACTIVE_HTML_INSPECT_MENU &&
+    msg.sessionId === sessionId &&
+    typeof msg.text === "string" &&
+    (msg.selectedText === undefined || typeof msg.selectedText === "string") &&
+    typeof msg.x === "number" &&
+    typeof msg.y === "number" &&
+    (msg.tagName === undefined || typeof msg.tagName === "string") &&
+    (msg.id === undefined || typeof msg.id === "string") &&
+    (msg.classNames === undefined || (Array.isArray(msg.classNames) && msg.classNames.every((value) => typeof value === "string"))) &&
+    (msg.href === undefined || typeof msg.href === "string") &&
+    (msg.src === undefined || typeof msg.src === "string")
   );
 }

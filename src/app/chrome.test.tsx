@@ -2,48 +2,29 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { HtmlCloseConfirm } from "./chrome";
+import { OpenUrlDialog } from "./chrome";
 
-afterEach(cleanup);
+describe("OpenUrlDialog", () => {
+  afterEach(() => cleanup());
 
-describe("HtmlCloseConfirm", () => {
-  const setup = (mode: "save" | "close") => {
-    const h = { onSaveCurrent: vi.fn(), onSaveAll: vi.fn(), onDiscardAll: vi.fn(), onCancel: vi.fn() };
-    render(
-      <HtmlCloseConfirm
-        title="index.html"
-        mode={mode}
-        activeName="about.html"
-        dirtyNames={["index.html", "about.html"]}
-        {...h}
-      />,
-    );
-    return h;
-  };
+  it("accepts bare localhost ports", () => {
+    const onOpen = vi.fn();
+    render(<OpenUrlDialog onOpen={onOpen} onCancel={vi.fn()} />);
 
-  it("lists every dirty page name", () => {
-    setup("close");
-    // about.html only appears in the dirty list (the heading names the entry, index.html).
-    expect(screen.getByText(/about\.html/)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("e.g. localhost:5173"), { target: { value: "localhost:5173" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+
+    expect(onOpen).toHaveBeenCalledWith("localhost:5173");
   });
 
-  it("wires Save current / Save all / Discard all / Cancel to their handlers", () => {
-    const h = setup("close");
-    fireEvent.click(screen.getByText("Save all"));
-    fireEvent.click(screen.getByText("Save current"));
-    fireEvent.click(screen.getByText("Discard all"));
-    fireEvent.click(screen.getByText("Cancel"));
-    expect(h.onSaveAll).toHaveBeenCalledTimes(1);
-    expect(h.onSaveCurrent).toHaveBeenCalledTimes(1);
-    expect(h.onDiscardAll).toHaveBeenCalledTimes(1);
-    expect(h.onCancel).toHaveBeenCalledTimes(1);
-  });
+  it("blocks non-loopback URLs with inline validation", () => {
+    const onOpen = vi.fn();
+    render(<OpenUrlDialog onOpen={onOpen} onCancel={vi.fn()} />);
 
-  it("frames the prompt around closing only in close mode", () => {
-    setup("save");
-    expect(screen.getByText("Unsaved pages")).toBeInTheDocument();
-    cleanup();
-    setup("close");
-    expect(screen.getByText("Save changes before closing?")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("e.g. localhost:5173"), { target: { value: "https://example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(screen.getByText("Use localhost, 127.0.0.1, or [::1].")).toBeInTheDocument();
   });
 });

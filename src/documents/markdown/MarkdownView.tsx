@@ -13,6 +13,8 @@ import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlight
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import type { TextMatch } from "../searchUtils";
 import { isEditableSelectionTarget, isSelectAllShortcut, selectElementContents, selectionIntersectsElement } from "../scopedSelectAll";
+import { BackToTopButton } from "../BackToTopButton";
+import { scrollBehaviorForMotion } from "../../state/motion";
 
 interface Props {
   source: string;
@@ -41,6 +43,10 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
   const matchesRef = useRef<TextMatch[]>([]);
   const activeIndexRef = useRef(-1);
   const queryRef = useRef("");
+
+  const scrollToTop = () => {
+    rootRef.current?.closest<HTMLElement>("[data-document-scroll]")?.scrollTo({ top: 0, behavior: scrollBehaviorForMotion() });
+  };
 
   useEffect(() => {
     matchesRef.current = matches;
@@ -150,8 +156,9 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
     <FootnotesContext.Provider value={footnotes}>
       <HeadingSlugContext.Provider value={headingSlugs}>
       <MarkdownLinkContext.Provider value={{ documentPath, onOpenPath }}>
+      <div className="min-h-full overflow-x-hidden">
       <Outline headings={headings} />
-      <article ref={rootRef} className="reading mx-auto max-w-5xl px-12 py-10">
+      <article ref={rootRef} className="reading mx-auto box-border w-full max-w-[96rem] px-6 py-10 sm:px-8 lg:px-12">
         {blocks.map((block, i) => {
           if (block.kind === "plain") return <div key={i}>{renderNodes(block.nodes)}</div>;
           return (
@@ -186,6 +193,8 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
           </section>
         )}
       </article>
+      <BackToTopButton onClick={scrollToTop} />
+      </div>
       </MarkdownLinkContext.Provider>
       </HeadingSlugContext.Provider>
     </FootnotesContext.Provider>

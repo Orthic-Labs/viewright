@@ -29,7 +29,6 @@ describe("CodeMirror source editor adapter", () => {
       </SettingsProvider>,
     );
 
-    expect(screen.getByRole("button", { name: "Disable source wrap" })).toHaveAttribute("aria-pressed", "true");
     expect(container.querySelector(".cm-content")).toHaveClass("cm-lineWrapping");
     expect(container.querySelector(".cm-content")).toHaveStyle({ minWidth: "0 !important" });
     expect(container.querySelector(".cm-scroller")).toHaveStyle({ overflowX: "hidden !important" });
@@ -100,6 +99,8 @@ describe("CodeMirror source editor adapter", () => {
     expect(screen.getByTitle("Fold all")).toBeInTheDocument();
     expect(screen.getByTitle("Go to line")).toBeInTheDocument();
     expect(screen.getByTitle("Show invisible characters")).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("Fold all"));
+    expect(screen.getByTitle("Unfold all")).toBeInTheDocument();
 
     rerender(
       <SettingsProvider>

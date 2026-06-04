@@ -161,9 +161,9 @@ function TypographySection() {
 
   return (
     <>
-      <Section title="Reading font">
+      <Section title="App font">
         <p className="mb-3 max-w-prose text-sm text-muted">
-          Reader typography applies to document reading surfaces; app chrome and code editors keep their interface fonts.
+          Applies to ViewRight's interface. Rendered documents keep their own typography.
         </p>
         <div className="flex flex-wrap gap-2">
           {BUNDLED_FONTS.map((f) => (

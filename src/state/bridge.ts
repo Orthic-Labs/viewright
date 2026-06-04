@@ -285,6 +285,16 @@ export async function revealInFileExplorer(path: string): Promise<void> {
   await invoke("reveal_in_file_explorer", { path });
 }
 
+export async function printCurrentWebview(): Promise<boolean> {
+  if (!inTauri()) return false;
+  try {
+    await invoke("print_current_webview");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function listSystemFonts(): Promise<string[]> {
   if (isBrowserQaMode()) return ["Inter", "Source Serif 4", "JetBrains Mono", "Geist", "Newsreader"];
   if (!inTauri()) return [];
@@ -323,12 +333,12 @@ export async function openKnownFile(token: string): Promise<string | null> {
 
 type Unlisten = () => void;
 
-/** Fires with a dropped file path (first of any multi-drop). No-op outside Tauri. */
-export async function onDragDropFile(cb: (path: string) => void): Promise<Unlisten> {
+/** Fires with dropped file paths. No-op outside Tauri. */
+export async function onDragDropFiles(cb: (paths: string[]) => void): Promise<Unlisten> {
   if (!inTauri()) return () => {};
   const { getCurrentWebview } = await import("@tauri-apps/api/webview");
   const un = await getCurrentWebview().onDragDropEvent((e) => {
-    if (e.payload.type === "drop" && e.payload.paths.length > 0) cb(e.payload.paths[0]);
+    if (e.payload.type === "drop" && e.payload.paths.length > 0) cb(e.payload.paths);
   });
   return un;
 }

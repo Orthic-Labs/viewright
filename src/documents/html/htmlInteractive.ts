@@ -113,7 +113,7 @@ export async function buildInteractivePreviewHtml(
   csp.setAttribute("http-equiv", "Content-Security-Policy");
   csp.setAttribute(
     "content",
-    "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline' http: https:; img-src data: blob: http: https:; font-src data: http: https:; connect-src 'none'; base-uri 'none'; form-action 'none'",
   );
   head.insertBefore(csp, head.firstChild);
 

@@ -310,7 +310,9 @@ function Row({
           onClick={() => onTogglePin(doc.path)}
           title={pinned ? "Unpin" : "Pin"}
           aria-label={pinned ? `Unpin ${title}` : `Pin ${title}`}
-          className={`font-mono text-xs ${pinned ? "text-paper" : "text-muted-2 opacity-60 group-hover:opacity-100"}`}
+          className={`vr-press vr-focus flex h-7 w-7 shrink-0 items-center justify-center rounded font-mono text-sm ${
+            pinned ? "text-paper" : "text-muted-2 opacity-70 hover:bg-ink/40 group-hover:opacity-100"
+          }`}
         >
           {pinned ? "★" : "☆"}
         </button>
@@ -319,7 +321,7 @@ function Row({
         onClick={() => onClose(doc.path)}
         title="Close"
         aria-label={`Close ${title}`}
-        className="font-mono text-xs text-muted-2 opacity-60 hover:text-paper group-hover:opacity-100"
+        className="vr-press vr-focus flex h-7 w-7 shrink-0 items-center justify-center rounded font-mono text-sm text-muted-2 opacity-70 hover:bg-ink/40 hover:text-paper group-hover:opacity-100"
       >
         &#x2715;
       </button>

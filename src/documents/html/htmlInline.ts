@@ -59,10 +59,10 @@ async function inlineCssUrls(css: string, baseDir: string, docPath: string, budg
 }
 
 /**
- * Make an opened HTML document self-contained for the sandboxed, no-network preview: inline local
+ * Make an opened HTML document mostly self-contained for the sandboxed preview: inline local
  * `<img src>` and `url()` assets as `data:` URIs and fold external local stylesheets into `<style>`
- * (resolving their own `url()`s). Remote/absolute refs are left alone — the strict CSP blocks them
- * anyway, and the Rust reader refuses anything outside the granted containment root.
+ * (resolving their own `url()`s). Remote images/styles/fonts are left alone and allowed by the
+ * preview CSP; scripts/connect remain blocked, and Rust refuses local reads outside the granted root.
  *
  * Returns the raw HTML unchanged when there is no docPath (browser/dev) or nothing to inline.
  */
@@ -84,7 +84,6 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPa
     if (budget.n >= MAX_INLINE) break;
     const href = link.getAttribute("href")!;
     if (!isLocalRelative(href)) {
-      link.remove(); // remote stylesheet — can't load under the no-network CSP, so drop it
       continue;
     }
     budget.n += 1;

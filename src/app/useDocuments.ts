@@ -28,6 +28,7 @@ import {
   revokePath,
   fileFingerprint,
   editImageExternal,
+  printCurrentWebview,
 } from "../state/bridge";
 import { recordRecent, type FileEntry } from "../state/library";
 import type { DocumentTabs } from "./useDocumentTabs";
@@ -159,9 +160,10 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         }
         // HTML always opens in Interactive (its primary mode — scripts + in-page nav). Safe is a
         // within-session toggle, NOT a sticky per-file default, so HTML ignores the persisted lastView
-        // (and the old "source"/Code mode is gone). Other formats restore their last view, else Preview.
+        // (and the old "source"/Code mode is gone). Legacy Markdown "split" persisted from earlier
+        // builds is no longer a default; the Source button can still open the split source drawer.
         const defaultView = loaded.format === "html" ? "interactive" : "preview";
-        const restoredView = loaded.format === "html" ? "interactive" : loaded.lastView;
+        const restoredView = loaded.format === "html" ? "interactive" : (loaded.format === "md" || loaded.format === "mdx") && loaded.lastView === "split" ? "preview" : loaded.lastView;
         setViews((v) => ({ ...v, [path]: v[path] ?? restoredView ?? defaultView }));
         viewsRef.current[path] = viewsRef.current[path] ?? restoredView ?? defaultView;
         viewMetaRef.current[path] = loaded.viewMeta ?? {};
@@ -513,8 +515,18 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   }, []);
 
   const onPrint = useCallback((doc: LoadedDocument | null) => {
+    if (doc?.format === "web") return;
+    const isMacLike = /\bMac|iPhone|iPad|iPod\b/i.test(window.navigator.platform || window.navigator.userAgent);
+    if (isMacLike) {
+      void printCurrentWebview().then((printed) => {
+        if (!printed) {
+          if (doc?.format === "pdf" && doc.assetUrl) void printPdf(doc.assetUrl);
+          else window.print();
+        }
+      });
+      return;
+    }
     if (doc?.format === "pdf" && doc.assetUrl) void printPdf(doc.assetUrl);
-    else if (doc?.format === "web") return;
     else window.print();
   }, []);
 
@@ -639,6 +651,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     isDirty,
     titleFor,
     error,
+    setError,
     confirmClose,
     setConfirmClose,
     confirmQuit,

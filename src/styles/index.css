@@ -17,6 +17,7 @@
   --font-sans: "Inter", system-ui, sans-serif;
   --font-serif: "Source Serif 4", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --app-font: "Inter", system-ui, sans-serif;
 }
 
 /* Bundled fonts — served from /public/fonts, no CDN, fully offline. */
@@ -53,7 +54,7 @@
 @font-face {
   font-family: "JetBrains Mono";
   src: url("/fonts/JetBrainsMono-Variable.woff2") format("woff2");
-  font-weight: 100 800; font-style: normal; font-display: swap;
+  font-weight: 100 800; font-style: normal; font-display: block;
 }
 
 /* Fallback tokens (ViewRight Paper). The theme engine overrides these on <html> at runtime. */
@@ -94,6 +95,7 @@
   --font-sans: "Inter", system-ui, sans-serif;
   --font-serif: "Source Serif 4", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --app-font: "Inter", system-ui, sans-serif;
 
   --doc-font: "Source Serif 4", Georgia, serif;
   --doc-size: 16px;
@@ -106,9 +108,13 @@ html, body, #root { height: 100%; margin: 0; }
 body {
   background: var(--ink);
   color: var(--paper);
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: var(--app-font);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.font-sans {
+  font-family: var(--app-font);
 }
 
 :where(button, [role="button"], a[href], summary, select, label[for], input[type="button"], input[type="submit"], input[type="reset"], input[type="color"], input[type="checkbox"], input[type="radio"]) {

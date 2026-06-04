@@ -4,6 +4,9 @@ import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import { applyHighlights, clearHighlights, findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, type TextMatch } from "../searchUtils";
 import { buildPreviewHtml, isLocalRelative } from "./htmlInline";
 import { grantRelativeFile, openExternal } from "../../state/bridge";
+import { BackToTopButton } from "../BackToTopButton";
+import type { HtmlInspectTarget } from "./sourceMap";
+import { scrollBehaviorForMotion } from "../../state/motion";
 
 function cssVar(name: string, fallback: string): string {
   if (typeof window === "undefined") return fallback;
@@ -12,6 +15,58 @@ function cssVar(name: string, fallback: string): string {
 
 function clampPreviewZoom(value: number): number {
   return Math.max(0.5, Math.min(3, Math.round(value * 100) / 100));
+}
+
+function normalizedInspectText(value: string | null | undefined): string {
+  return (value ?? "").replace(/\s+/g, " ").trim();
+}
+
+function previewBootHtml(): string {
+  const ink = cssVar("--ink", "#f7f4ee");
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;min-height:100vh;background:${ink}"></body></html>`;
+}
+
+function inspectTargetFromClick(doc: Document, win: Window | null, event: MouseEvent): HtmlInspectTarget | null {
+  const selectedText = normalizedInspectText(win?.getSelection?.()?.toString()).slice(0, 180);
+  let targetElement: Element | null = null;
+  try {
+    targetElement = doc.elementFromPoint?.(event.clientX, event.clientY) ?? null;
+  } catch (_) {
+    targetElement = null;
+  }
+  targetElement = targetElement ?? (event.target instanceof Element ? event.target : null);
+  let node: Node | null = null;
+  try {
+    const range = (doc as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }).caretRangeFromPoint?.(event.clientX, event.clientY);
+    node = range?.startContainer ?? null;
+  } catch (_) {
+    node = null;
+  }
+  if (node && targetElement && !targetElement.contains(node)) node = null;
+  if (!node || node.nodeType !== Node.TEXT_NODE) {
+    const root = targetElement ?? doc.body;
+    const filter = (win as (Window & { NodeFilter?: typeof NodeFilter }) | null)?.NodeFilter ?? NodeFilter;
+    const walker = doc.createTreeWalker(root, filter.SHOW_TEXT, {
+      acceptNode(n) {
+        return normalizedInspectText(n.nodeValue) ? filter.FILTER_ACCEPT : filter.FILTER_REJECT;
+      },
+    });
+    node = walker.nextNode();
+  }
+  const text = normalizedInspectText(node?.nodeValue).slice(0, 180);
+  if (!text) return null;
+  const parent = node?.parentElement ?? targetElement?.closest("*") ?? null;
+  const anchor = parent?.closest?.("a[href]") as HTMLAnchorElement | null | undefined;
+  const image = parent?.closest?.("img[src]") as HTMLImageElement | null | undefined;
+  return {
+    text,
+    selectedText: selectedText || undefined,
+    tagName: parent?.tagName.toLowerCase(),
+    id: parent?.id || undefined,
+    classNames: parent ? Array.from(parent.classList).slice(0, 8) : [],
+    href: anchor?.getAttribute("href") || undefined,
+    src: image?.getAttribute("src") || undefined,
+  };
 }
 
 /**
@@ -34,6 +89,10 @@ export function HtmlViewer({
   onRequestFind,
   onOpenPath,
   themeKey,
+  showBackToTop = true,
+  inspectActive = false,
+  onInspectTarget,
+  onInspectMenu,
 }: {
   content: string;
   docPath?: string;
@@ -47,6 +106,10 @@ export function HtmlViewer({
   /** Changes when the app theme/palette changes — rebuilds the srcDoc so injected scrollbar/highlight
    *  colors follow the active theme (the iframe is a separate document and bakes colors in). */
   themeKey?: string;
+  showBackToTop?: boolean;
+  inspectActive?: boolean;
+  onInspectTarget?: (target: HtmlInspectTarget) => void;
+  onInspectMenu?: (target: HtmlInspectTarget, point: { x: number; y: number }) => void;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const docRef = useRef<Document | null>(null);
@@ -60,6 +123,12 @@ export function HtmlViewer({
   onRequestFindRef.current = onRequestFind;
   const onOpenPathRef = useRef(onOpenPath);
   onOpenPathRef.current = onOpenPath;
+  const onInspectTargetRef = useRef(onInspectTarget);
+  onInspectTargetRef.current = onInspectTarget;
+  const onInspectMenuRef = useRef(onInspectMenu);
+  onInspectMenuRef.current = onInspectMenu;
+  const inspectActiveRef = useRef(inspectActive);
+  inspectActiveRef.current = inspectActive;
   const docPathRef = useRef(docPath);
   docPathRef.current = docPath;
   const rootPathRef = useRef(rootPath);
@@ -92,6 +161,18 @@ export function HtmlViewer({
     [applySafeZoom, showZoomHud],
   );
 
+  const scrollSafePreviewToTop = useCallback(() => {
+    const win = winRef.current;
+    const doc = docRef.current;
+    try {
+      win?.scrollTo({ top: 0, behavior: scrollBehaviorForMotion() });
+    } catch (_) {
+      win?.scrollTo(0, 0);
+    }
+    const root = doc?.scrollingElement ?? doc?.documentElement;
+    if (root) root.scrollTop = 0;
+  }, []);
+
   useEffect(() => {
     return () => {
       if (zoomHudTimerRef.current !== null) window.clearTimeout(zoomHudTimerRef.current);
@@ -102,7 +183,7 @@ export function HtmlViewer({
   // from the document's folder, THEN the whole thing is DOMPurify-sanitized and a strict CSP +
   // find-highlight + scrollbar styles are injected. Async because inlining reads sibling files over
   // IPC; empty until the first build completes (a brief blank, fine).
-  const [srcDoc, setSrcDoc] = useState("");
+  const [srcDoc, setSrcDoc] = useState(() => previewBootHtml());
   useEffect(() => {
     let cancelled = false;
     void (async () => {
@@ -115,7 +196,7 @@ export function HtmlViewer({
       // Strict CSP: no network of any kind, inline styles + data assets only. Injected at the START
       // of <head> so it governs everything that follows.
       const viewport = `<meta name="viewport" content="width=device-width, initial-scale=1">`;
-      const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`;
+      const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline' http: https:; font-src data: http: https:; base-uri 'none'; form-action 'none'">`;
       // Find-highlight styling (the iframe is its own document — the app's ::highlight rules don't reach it).
       const highlightCss = `<style>
         ::highlight(search-match){background-color:color-mix(in srgb, ${copper} 40%, transparent)}
@@ -254,6 +335,15 @@ export function HtmlViewer({
     // anything with a scheme (http(s)/mailto/…) opens in the system browser via the allowlist.
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0) return;
+      if (inspectActiveRef.current) {
+        const target = docRef.current ? inspectTargetFromClick(docRef.current, winRef.current, e) : null;
+        if (target) {
+          e.preventDefault();
+          e.stopPropagation();
+          onInspectTargetRef.current?.(target);
+          return;
+        }
+      }
       const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!anchor) return;
       const href = anchor.getAttribute("href") || "";
@@ -272,9 +362,18 @@ export function HtmlViewer({
         void openExternal(href);
       }
     };
+    const onContextMenu = (e: MouseEvent) => {
+      const target = docRef.current ? inspectTargetFromClick(docRef.current, winRef.current, e) : null;
+      if (!target) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const rect = iframe.getBoundingClientRect();
+      onInspectMenuRef.current?.(target, { x: rect.left + e.clientX, y: rect.top + e.clientY });
+    };
     const detach = () => {
       attachedDoc?.removeEventListener("keydown", onKey, true);
       attachedDoc?.removeEventListener("click", onClick, true);
+      attachedDoc?.removeEventListener("contextmenu", onContextMenu, true);
       attachedWin?.removeEventListener("keydown", onKey, true);
       attachedWin?.removeEventListener("wheel", onWheel, true);
       attachedDoc = null;
@@ -290,11 +389,13 @@ export function HtmlViewer({
         detach();
         doc.addEventListener("keydown", onKey, true);
         doc.addEventListener("click", onClick, true);
+        doc.addEventListener("contextmenu", onContextMenu, true);
         win?.addEventListener("keydown", onKey, true);
         win?.addEventListener("wheel", onWheel, { capture: true, passive: false });
         attachedDoc = doc;
         attachedWin = win;
       }
+      if (doc.documentElement) doc.documentElement.style.cursor = inspectActiveRef.current ? "crosshair" : "";
       applySafeZoom(doc);
       if (queryRef.current) runFind(queryRef.current, optionsRef.current);
     };
@@ -315,6 +416,10 @@ export function HtmlViewer({
     };
   }, [srcDoc, runFind, applySafeZoom, adjustSafeZoom]);
 
+  useEffect(() => {
+    if (docRef.current?.documentElement) docRef.current.documentElement.style.cursor = inspectActive ? "crosshair" : "";
+  }, [inspectActive]);
+
   return (
     <div className="relative h-full w-full">
       {zoomHud ? (
@@ -327,8 +432,9 @@ export function HtmlViewer({
         title="HTML preview"
         sandbox="allow-same-origin"
         srcDoc={srcDoc}
-        className="h-full w-full border-0 bg-white"
+        className="h-full w-full border-0 bg-transparent"
       />
+      {showBackToTop && <BackToTopButton onClick={scrollSafePreviewToTop} />}
     </div>
   );
 }

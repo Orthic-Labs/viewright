@@ -14,6 +14,7 @@ import {
   INTERACTIVE_HTML_FIND_RESULT,
   INTERACTIVE_HTML_SELECT_ALL,
   INTERACTIVE_HTML_SCROLL,
+  INTERACTIVE_HTML_SCROLL_TOP,
   INTERACTIVE_HTML_ZOOM,
   isInteractiveZoomMessage,
 } from "./htmlInteractiveProtocol";
@@ -71,16 +72,19 @@ describe("buildInteractivePreviewHtml", () => {
     expect(html).not.toContain("data-vr-blocked-script");
   });
 
-  it("injects a no-network CSP and the session-scoped link bridge", async () => {
+  it("injects a confined CSP and the session-scoped link bridge", async () => {
     const html = await buildInteractivePreviewHtml(`<a href="contact.html">Contact</a>`, "D:\\site\\index.html", "session-2", "D:\\site\\index.html");
 
     expect(html).toContain(`default-src 'none'`);
     expect(html).toContain(`connect-src 'none'`);
     expect(html).toContain(`form-action 'none'`);
     expect(html).toContain(`base-uri 'none'`);
-    // No-network invariant: the CSP must never allow a remote origin (http/https) for any directive.
     const csp = html.match(/Content-Security-Policy"\s+content="([^"]+)"/)?.[1] ?? "";
-    expect(csp).not.toMatch(/https?:/);
+    expect(csp).toContain("style-src 'unsafe-inline' http: https:");
+    expect(csp).toContain("img-src data: blob: http: https:");
+    expect(csp).toContain("font-src data: http: https:");
+    expect(csp).toContain("connect-src 'none'");
+    expect(csp).not.toMatch(/script-src[^;]*https?:/);
     expect(html).toContain("session-2");
     expect(html).toContain("viewright:interactive-html-link");
   });
@@ -216,6 +220,12 @@ describe("live CSS bridge", () => {
   it("embeds the scroll reporter (used to preserve scroll across a live rebuild)", async () => {
     const html = await buildInteractivePreviewHtml(`<p>x</p>`, "D:\\site\\index.html", "session-4", "D:\\site\\index.html");
     expect(html).toContain(INTERACTIVE_HTML_SCROLL);
+  });
+
+  it("embeds a parent command for scrolling the sandboxed frame back to top", async () => {
+    const html = await buildInteractivePreviewHtml(`<p>x</p>`, "D:\\site\\index.html", "session-top", "D:\\site\\index.html");
+    expect(html).toContain(INTERACTIVE_HTML_SCROLL_TOP);
+    expect(html).toContain("window.scrollTo({ top: 0");
   });
 
   it("injects a scroll-restore when given a scrollY (and not a fragment)", async () => {

@@ -8,6 +8,7 @@ mod watcher;
 
 use path_broker::PathBroker;
 use persistence::Db;
+use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, WebviewEvent};
 use watcher::WatcherState;
 
@@ -54,12 +55,11 @@ pub fn run() {
         .manage(WatcherState::default())
         .on_webview_event(|webview, event| {
             if let WebviewEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
-                let Some(path) = paths.first() else { return };
                 let app = webview.app_handle();
                 let Some(broker) = app.try_state::<PathBroker>() else {
                     return;
                 };
-                if let Ok(path) = broker.grant_existing_file_path(path) {
+                for path in grant_dropped_file_paths(&broker, paths) {
                     let _ = app.emit("open-file", path);
                 }
             }
@@ -89,7 +89,43 @@ pub fn run() {
             commands::watch_files,
             commands::revoke_path,
             commands::file_fingerprint,
+            commands::print_current_webview,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ViewRight");
+}
+
+fn grant_dropped_file_paths(broker: &PathBroker, paths: &[PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .filter_map(|path| broker.grant_existing_file_path(path).ok())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grants_every_file_in_a_multi_file_drop() {
+        let dir = std::env::temp_dir().join(format!("viewright-drop-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = dir.join("first.md");
+        let second = dir.join("second.txt");
+        let subdir = dir.join("folder");
+        std::fs::write(&first, "# first").unwrap();
+        std::fs::write(&second, "second").unwrap();
+        std::fs::create_dir_all(&subdir).unwrap();
+
+        let broker = PathBroker::default();
+        let granted = grant_dropped_file_paths(&broker, &[first.clone(), subdir, second.clone()]);
+
+        assert_eq!(granted.len(), 2);
+        assert!(granted.iter().any(|path| path.ends_with("first.md")));
+        assert!(granted.iter().any(|path| path.ends_with("second.txt")));
+        assert!(broker.require_existing_file(first.to_str().unwrap()).is_ok());
+        assert!(broker.require_existing_file(second.to_str().unwrap()).is_ok());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

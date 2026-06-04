@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { ErrorBoundary } from "../app/ErrorBoundary";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
@@ -9,6 +10,7 @@ import { logEvent } from "../state/telemetry";
 // MarkdownView pulls the unified/remark engine; HtmlViewer pulls DOMPurify — both lazy so a
 // cold launch or opening a plain TXT never pays for them. Source views use the bare TextEditor.
 const MarkdownView = lazy(() => import("./markdown/MarkdownView").then((m) => ({ default: m.MarkdownView })));
+const MarkdownSplitPane = lazy(() => import("./markdown/MarkdownSplitPane").then((m) => ({ default: m.MarkdownSplitPane })));
 const HtmlDocument = lazy(() => import("./html/HtmlDocument").then((m) => ({ default: m.HtmlDocument })));
 const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.DocxPane })));
 const PdfViewer = lazy(() => import("./pdf/PdfViewer").then((m) => ({ default: m.PdfViewer })));
@@ -16,7 +18,26 @@ const LivePreviewPane = lazy(() => import("./web/LivePreviewPane").then((m) => (
 const ImageViewer = lazy(() => import("./image/ImageViewer").then((m) => ({ default: m.ImageViewer })));
 const TextEditor = lazy(() => import("./txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
 
-const Loading = () => <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Loading…</div>;
+const Loading = () => (
+  <div className="h-full bg-ink p-4">
+    <div className="h-full animate-pulse rounded border border-line bg-panel/40 p-5">
+      <div className="mb-5 h-6 w-40 rounded bg-panel-2" />
+      <div className="space-y-3">
+        <div className="h-4 w-3/4 rounded bg-panel-2" />
+        <div className="h-4 w-2/3 rounded bg-panel-2" />
+        <div className="h-4 w-5/6 rounded bg-panel-2" />
+      </div>
+    </div>
+  </div>
+);
+
+function ViewerShell({ doc, children }: { doc: LoadedDocument; children: ReactNode }) {
+  return (
+    <ErrorBoundary label={`${doc.displayName || doc.format} viewer`} resetKey={`${doc.path}:${doc.format}`}>
+      <Suspense fallback={<Loading />}>{children}</Suspense>
+    </ErrorBoundary>
+  );
+}
 
 interface Props {
   doc: LoadedDocument;
@@ -85,6 +106,15 @@ export function DocumentRouter({
     logEvent("viewer:route", `${doc.format}:${view}:${doc.displayName}`);
   }, [doc.displayName, doc.format, view]);
 
+  useEffect(() => {
+    if (doc.format === "md" || doc.format === "mdx") {
+      void import("./markdown/MarkdownSplitPane");
+      void import("./txt/TxtEditor");
+    } else if (doc.format === "html") {
+      void import("./txt/TxtEditor");
+    }
+  }, [doc.format]);
+
   // Every viewer is keyed by `doc.path` so switching documents REMOUNTS it. That makes the search
   // provider register on mount and unregister on unmount through the normal lifecycle — no separate
   // reset effect (which raced the lazy child's registration), and no "re-register on doc change"
@@ -95,19 +125,19 @@ export function DocumentRouter({
   switch (doc.format) {
     case "web":
       return (
-        <Suspense fallback={<Loading />}>
+        <ViewerShell doc={doc}>
           <LivePreviewPane key={doc.path} doc={doc} />
-        </Suspense>
+        </ViewerShell>
       );
     case "pdf":
       return (
-        <Suspense fallback={<Loading />}>
+        <ViewerShell doc={doc}>
           <PdfViewer key={doc.path} url={doc.assetUrl} initialView={pdfInitialView} onViewState={onPdfViewState} registerSearchProvider={registerSearchProvider} findBar={findBar} />
-        </Suspense>
+        </ViewerShell>
       );
     case "docx":
       return (
-        <Suspense fallback={<Loading />}>
+        <ViewerShell doc={doc}>
           <DocxPane
             key={doc.path}
             url={doc.assetUrl}
@@ -118,23 +148,23 @@ export function DocumentRouter({
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
           />
-        </Suspense>
+        </ViewerShell>
       );
     case "image":
       return (
-        <Suspense fallback={<Loading />}>
+        <ViewerShell doc={doc}>
           <ImageViewer key={doc.path} doc={doc} onChange={onImageChange} registerSave={registerImageSave} />
-        </Suspense>
+        </ViewerShell>
       );
     case "txt":
       return (
-        <Suspense fallback={<Loading />}>
+        <ViewerShell doc={doc}>
           <TextEditor key={doc.path} language="plain" text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
-        </Suspense>
+        </ViewerShell>
       );
     case "html":
       return (
-        <Suspense fallback={<Loading />}>
+        <ViewerShell doc={doc}>
           <HtmlDocument
             key={doc.path}
             entryPath={doc.path}
@@ -154,20 +184,30 @@ export function DocumentRouter({
             onSavePage={html.onSavePage}
             onDiscardPage={html.onDiscardPage}
           />
-        </Suspense>
+        </ViewerShell>
       );
     default:
       // md / mdx
       return view === "source" ? (
-        <Suspense fallback={<Loading />}>
-          <TextEditor key={doc.path} mono markdownToolbar text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
-        </Suspense>
+        <ViewerShell doc={doc}>
+          <MarkdownSplitPane
+            key={doc.path}
+            text={text}
+            devMode={devMode}
+            documentPath={doc.path}
+            onChange={onChange}
+            onSave={onSave}
+            registerSearchProvider={registerSearchProvider}
+            findBar={findBar}
+            onOpenPath={onOpenPath}
+          />
+        </ViewerShell>
       ) : (
-        <Suspense fallback={<Loading />}>
+        <ViewerShell doc={doc}>
           {/* Markdown preview scrolls in the app container (no internal scroll), so its find can't
               be a non-scrolling in-viewer overlay — App renders it at the content-region top. */}
           <MarkdownView key={doc.path} source={text} devMode={devMode} registerSearchProvider={registerSearchProvider} documentPath={doc.path} onOpenPath={onOpenPath} />
-        </Suspense>
+        </ViewerShell>
       );
   }
 }
