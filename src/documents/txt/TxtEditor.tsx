@@ -393,12 +393,17 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
     ".cm-cursor": {
       borderLeftColor: "var(--copper)",
     },
+    // Search highlights must read clearly over syntax-colored text in every theme. The old 30%/46%
+    // washes were easy to miss (a single far-down match looked like nothing) — bump the fill and add
+    // a hairline outline so each hit is unmistakable, and make the active hit visibly hotter.
     ".cm-vr-searchMatch": {
-      backgroundColor: "color-mix(in srgb, var(--copper) 30%, transparent)",
+      backgroundColor: "color-mix(in srgb, var(--copper) 42%, transparent)",
+      outline: "1px solid color-mix(in srgb, var(--copper) 60%, transparent)",
       borderRadius: "2px",
     },
     ".cm-vr-searchMatchActive": {
-      backgroundColor: "color-mix(in srgb, var(--copper-hi) 46%, transparent)",
+      backgroundColor: "color-mix(in srgb, var(--copper) 78%, transparent)",
+      outline: "1.5px solid var(--copper-hi)",
     },
     ".cm-vr-invisibleChar": {
       color: "color-mix(in srgb, var(--muted-2) 76%, transparent)",
@@ -796,11 +801,13 @@ export function TextEditor({
       : view.state.selection.main.empty
         ? undefined
         : { anchor: view.state.selection.main.head };
+    // Put the selection on the active match and scroll it into view in the SAME transaction via the
+    // canonical `scrollIntoView` flag (CodeMirror centers/reveals the primary selection). This keeps
+    // the active hit on screen as you step through matches.
     view.dispatch({
-      effects: active
-        ? [setSearchHighlights.of({ matches, activeIndex }), EditorView.scrollIntoView(active.start, { y: "center" })]
-        : setSearchHighlights.of({ matches, activeIndex }),
+      effects: setSearchHighlights.of({ matches, activeIndex }),
       selection,
+      scrollIntoView: !!active,
     });
   }, []);
 
