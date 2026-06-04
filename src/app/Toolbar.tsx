@@ -6,7 +6,8 @@ interface Props {
   title: string;
 }
 
-async function windowAction(action: "minimize" | "toggleMaximize" | "close") {
+async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?: HTMLButtonElement) {
+  el?.blur(); // drop focus so the control doesn't keep a lingering (WebView2) focus ring after click
   if (!inTauri()) return;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
   const w = getCurrentWindow();
@@ -40,17 +41,17 @@ function WindowControls() {
   if (!inTauri()) return null;
   return (
     <div className="flex h-full items-stretch">
-      <button className="tb-btn" aria-label="Minimize" onClick={() => windowAction("minimize")}>
+      <button className="tb-btn" aria-label="Minimize" onClick={(e) => windowAction("minimize", e.currentTarget)}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <rect x="1" y="4.5" width="8" height="1" fill="currentColor" />
         </svg>
       </button>
-      <button className="tb-btn" aria-label="Maximize" onClick={() => windowAction("toggleMaximize")}>
+      <button className="tb-btn" aria-label="Maximize" onClick={(e) => windowAction("toggleMaximize", e.currentTarget)}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" />
         </svg>
       </button>
-      <button className="tb-btn tb-close" aria-label="Close" onClick={() => windowAction("close")}>
+      <button className="tb-btn tb-close" aria-label="Close" onClick={(e) => windowAction("close", e.currentTarget)}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <path d="M1 1 L9 9 M9 1 L1 9" stroke="currentColor" strokeWidth="1" />
         </svg>

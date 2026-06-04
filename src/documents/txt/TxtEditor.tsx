@@ -6,7 +6,7 @@ import { bracketMatching, foldAll, foldGutter, foldKeymap, HighlightStyle, inden
 import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
 import { markdown } from "@codemirror/lang-markdown";
-import { lintGutter, linter, lintKeymap, type Diagnostic } from "@codemirror/lint";
+import { linter, lintKeymap, type Diagnostic } from "@codemirror/lint";
 import { highlightSelectionMatches } from "@codemirror/search";
 import {
   Decoration,
@@ -356,7 +356,7 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
       color: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
       borderRight: "1px solid color-mix(in srgb, var(--line) 78%, transparent)",
       flexShrink: "0",
-      fontSize: "11.5px",
+      fontSize: "11px",
     },
     ".cm-gutter": {
       minWidth: "0",
@@ -369,7 +369,7 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
       // jitter, and as narrow as a short file needs). The old clamp forced ~24-31px regardless.
       boxSizing: "border-box",
       minWidth: "0",
-      padding: "0 0.4rem 0 0.3rem",
+      padding: "0 0.3rem 0 0.25rem",
       fontVariantNumeric: "tabular-nums",
     },
     ".cm-foldGutter": {
@@ -378,9 +378,9 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
     ".cm-foldGutter .cm-gutterElement": {
       boxSizing: "border-box",
       minWidth: "0",
-      width: "clamp(0.38rem, 1vw, 0.55rem)",
+      width: "0.7rem",
       color: "var(--muted)",
-      padding: "0 0.06rem 0 0",
+      padding: "0",
     },
     ".cm-activeLine": {
       backgroundColor: "color-mix(in srgb, var(--copper) 7%, transparent)",
@@ -497,7 +497,9 @@ function sourceWrapExtension(wordWrap: boolean, language: "markdown" | "html" | 
 
 function diagnosticsExtension(language: "markdown" | "html" | "plain"): Extension[] {
   if (language === "plain") return [];
-  return [linter((view) => sourceDiagnostics(language, view.state.doc.toString()), { delay: 350 }), lintGutter()];
+  // No lintGutter() — it adds a whole extra marker column to the gutter (too wide, especially in a
+  // narrow split). The inline squiggles + hover tooltips still surface diagnostics.
+  return [linter((view) => sourceDiagnostics(language, view.state.doc.toString()), { delay: 350 })];
 }
 
 function completionExtension(language: "markdown" | "html" | "plain"): Extension {

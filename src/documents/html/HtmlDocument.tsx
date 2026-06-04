@@ -149,6 +149,9 @@ export function HtmlDocument({
   const [drawerWidth, setDrawerWidth] = useState(460); // px; user-draggable via the splitter
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
   const [viewport, setViewport] = useState<Viewport>("desktop");
+  // Mask the Interactive<->Safe swap with an opaque ink layer (effect below, once `mode` is in scope).
+  const [swapping, setSwapping] = useState(false);
+  const swapFirstRun = useRef(true);
   const [autoViewport, setAutoViewport] = useState<Viewport>("desktop");
   const [previewZoomHud, setPreviewZoomHud] = useState<string | null>(null);
   const splitRef = useRef<HTMLDivElement>(null);
@@ -206,6 +209,20 @@ export function HtmlDocument({
   }, []);
 
   const mode: "interactive" | "preview" = view === "preview" ? "preview" : "interactive";
+
+  // WebView2 paints a freshly-mounted iframe's compositor surface WHITE before its document commits
+  // (ignoring the element's CSS background/color-scheme), so swapping the two preview subtrees flashes
+  // white. Cover the handoff with a short timed ink overlay — not iframe onLoad (srcdoc's first load is
+  // unreliable here); both modes boot to an ink document, so the overlay just hides the swap gap.
+  useEffect(() => {
+    if (swapFirstRun.current) {
+      swapFirstRun.current = false;
+      return; // first paint already loads under the boot doc; only MASK subsequent mode switches
+    }
+    setSwapping(true);
+    const t = window.setTimeout(() => setSwapping(false), 220);
+    return () => window.clearTimeout(t);
+  }, [mode]);
 
   // Find in the rendered interactive preview (drawer closed): registers an html-preview provider that
   // drives the in-frame find engine; resolveFindResult settles each async postMessage round-trip.
@@ -470,7 +487,7 @@ export function HtmlDocument({
     ) : viewportWidth ? (
       // Browser-style device frame: constrain the preview width, centered on a backdrop.
       <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-ink/50 p-4">
-        <div className="h-full overflow-hidden rounded-md border border-line bg-white shadow-2xl" style={{ width: viewportWidth, maxWidth: "100%" }}>
+        <div className="h-full overflow-hidden rounded-md border border-line bg-ink shadow-2xl" style={{ width: viewportWidth, maxWidth: "100%" }}>
           {previewBody}
         </div>
       </div>
@@ -509,6 +526,7 @@ export function HtmlDocument({
             </div>
           )}
           {preview}
+          {swapping && <div className="pointer-events-none absolute inset-0 z-20 bg-ink" aria-hidden />}
           {mode === "interactive" && !drawerOpen && !stopped && !error && <BackToTopButton onClick={scrollInteractivePreviewToTop} />}
         </div>
         )}

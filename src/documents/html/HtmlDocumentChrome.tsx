@@ -137,11 +137,13 @@ export function HtmlNavChrome({
           </span>
         </ChromeButton>
       )}
+      {/* Push the viewport switch + source to the right; source sits at the far edge with a gap. */}
+      <div className="flex-1" />
       <ViewportSwitch value={viewport} onChange={onViewport} />
+      <div className="w-3 shrink-0" />
       <ChromeButton ariaLabel="Toggle source" active={sourceOpen} onClick={onToggleSource} className="px-2.5">
         source
       </ChromeButton>
-      <div className="flex-1" />
     </div>
   );
 }
