@@ -35,6 +35,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     items: [
       ["Ctrl 0", "Reset font size"],
       ["Ctrl Scroll", "Zoom document"],
+      ["Ctrl Shift F", "Distraction-free reading"],
       ["Ctrl Shift P", "Command palette"],
       ["?", "This help"],
       ["Esc", "Close find / dialog / help"],

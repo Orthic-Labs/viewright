@@ -35,6 +35,8 @@ interface Options {
   showHelp: () => void;
   /** Whether the find bar is currently open (drives F3 step-vs-open). */
   findOpen: boolean;
+  /** Toggle distraction-free reading (Ctrl+Shift+F) — hides sidebar + toolbars. */
+  toggleDistractionFree: () => void;
 }
 
 // A focused editor/input owns its own typing keys — only modifier-driven shortcuts should preempt it,
@@ -72,6 +74,7 @@ export function useGlobalShortcuts({
   toggleSidebar,
   showHelp,
   findOpen,
+  toggleDistractionFree,
 }: Options) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -137,6 +140,12 @@ export function useGlobalShortcuts({
       if (k === "p" && e.shiftKey) {
         e.preventDefault();
         togglePalette();
+        return;
+      }
+      if (k === "f" && e.shiftKey) {
+        // Distraction-free reading — checked before the find handler so Shift+F doesn't open find.
+        e.preventDefault();
+        toggleDistractionFree();
         return;
       }
       if (!active) return;
@@ -214,5 +223,6 @@ export function useGlobalShortcuts({
     toggleSidebar,
     showHelp,
     findOpen,
+    toggleDistractionFree,
   ]);
 }

@@ -37,6 +37,7 @@ function makeHandlers(overrides: Partial<Handlers> = {}): Handlers {
     toggleSidebar: vi.fn(),
     showHelp: vi.fn(),
     findOpen: false,
+    toggleDistractionFree: vi.fn(),
     ...overrides,
   };
 }
@@ -108,6 +109,14 @@ describe("useGlobalShortcuts", () => {
     expect(handlers.toggleSidebar).toHaveBeenCalled();
     press({ key: "0", ctrlKey: true });
     expect(handlers.resetZoom).toHaveBeenCalled();
+  });
+
+  it("Ctrl+Shift+F toggles distraction-free without opening find", () => {
+    const handlers = makeHandlers();
+    render(<Harness handlers={handlers} />);
+    press({ key: "f", ctrlKey: true, shiftKey: true });
+    expect(handlers.toggleDistractionFree).toHaveBeenCalled();
+    expect(handlers.openFind).not.toHaveBeenCalled();
   });
 
   it("handles the bare-key bindings (Alt+Z word wrap, ? help) only outside text fields", () => {

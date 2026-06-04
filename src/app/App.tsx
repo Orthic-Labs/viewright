@@ -72,6 +72,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [distractionFree, setDistractionFree] = useState(false);
   const [openUrlDialog, setOpenUrlDialog] = useState(false);
   const { settings, update } = useSettings();
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
@@ -207,7 +208,25 @@ export function App() {
     toggleSidebar: () => window.dispatchEvent(new CustomEvent("viewright:toggle-sidebar")),
     showHelp: () => setHelpOpen(true),
     findOpen,
+    toggleDistractionFree: () =>
+      setDistractionFree((on) => {
+        if (!on) toast("Distraction-free — press Esc or Ctrl+Shift+F to exit", "info");
+        return !on;
+      }),
   });
+
+  // Esc leaves distraction-free reading (when nothing else owns Esc).
+  useEffect(() => {
+    if (!distractionFree) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !settingsOpen && !paletteOpen && !helpOpen && !openUrlDialog) {
+        e.preventDefault();
+        setDistractionFree(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [distractionFree, settingsOpen, paletteOpen, helpOpen, openUrlDialog]);
 
   return (
     <div className="flex h-full w-full bg-ink text-paper">
@@ -215,6 +234,7 @@ export function App() {
       <a href="#vr-main-content" className="vr-skip-link">
         Skip to content
       </a>
+      {!distractionFree && (
       <Sidebar
         openDocs={openDocs}
         activePath={activePath}
@@ -230,9 +250,10 @@ export function App() {
         onOpenSettings={() => setSettingsOpen(true)}
         titleFor={titleFor}
       />
+      )}
       <main className="flex min-w-0 flex-1 flex-col">
-        <Toolbar doc={active} title={titleBarTitle} view={view} onChangeView={onChangeView} />
-        {active && (
+        {!distractionFree && <Toolbar doc={active} title={titleBarTitle} view={view} onChangeView={onChangeView} />}
+        {active && !distractionFree && (
           <DocActionBar
             doc={active}
             dirty={activeDirty}
@@ -297,7 +318,7 @@ export function App() {
             )}
           </div>
         </div>
-        {active && <StatusBar doc={active} text={activeText} />}
+        {active && !distractionFree && <StatusBar doc={active} text={activeText} />}
       </main>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && <CommandPalette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
