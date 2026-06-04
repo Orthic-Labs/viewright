@@ -197,10 +197,11 @@ function TextMenus({
   );
 }
 
-/** Segmented Preview/Source (md) or Interactive/Safe (html) switch, in the action bar next to
- *  save/print/close. Returns null for formats with no alternate view (txt/pdf/image/web). */
+/** Preview/Source (md) or Interactive/Safe (html) toggle, in the action bar next to save/print/close.
+ *  One click target: clicking anywhere flips to the other mode (no aiming at the right button), with
+ *  the active label highlighted. Returns null for formats with no alternate view (txt/pdf/image/web). */
 function ViewSwitch({ format, view, onChangeView }: { format: LoadedDocument["format"]; view: ViewMode; onChangeView: (v: ViewMode) => void }) {
-  const switches: { label: string; mode: ViewMode }[] | null =
+  const switches: [{ label: string; mode: ViewMode }, { label: string; mode: ViewMode }] | null =
     format === "md" || format === "mdx"
       ? [
           { label: "preview", mode: "preview" },
@@ -213,19 +214,22 @@ function ViewSwitch({ format, view, onChangeView }: { format: LoadedDocument["fo
           ]
         : null;
   if (!switches) return null;
+  const [a, b] = switches;
+  const activeIsA = view === a.mode;
+  const flipTo = activeIsA ? b.mode : a.mode;
   return (
-    <div className="flex items-center rounded-md border border-line p-0.5">
-      {switches.map((s) => (
-        <button
-          key={s.mode}
-          onClick={() => onChangeView(s.mode)}
-          aria-pressed={view === s.mode}
-          className={`vr-press vr-focus rounded px-2.5 py-0.5 ${view === s.mode ? "bg-copper/20 text-copper-hi" : "text-muted hover:text-paper"}`}
-        >
-          {s.label}
-        </button>
-      ))}
-    </div>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={!activeIsA}
+      aria-label={`View: ${activeIsA ? a.label : b.label} — click to switch to ${activeIsA ? b.label : a.label}`}
+      title={`Switch to ${activeIsA ? b.label : a.label}`}
+      onClick={() => onChangeView(flipTo)}
+      className="vr-press vr-focus flex items-center rounded-full border border-line p-0.5 select-none"
+    >
+      <span className={`rounded-full px-2.5 py-0.5 transition-colors ${activeIsA ? "bg-copper/20 text-copper-hi" : "text-muted-2"}`}>{a.label}</span>
+      <span className={`rounded-full px-2.5 py-0.5 transition-colors ${!activeIsA ? "bg-copper/20 text-copper-hi" : "text-muted-2"}`}>{b.label}</span>
+    </button>
   );
 }
 
