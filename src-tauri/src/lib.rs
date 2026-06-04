@@ -123,8 +123,12 @@ mod tests {
         assert_eq!(granted.len(), 2);
         assert!(granted.iter().any(|path| path.ends_with("first.md")));
         assert!(granted.iter().any(|path| path.ends_with("second.txt")));
-        assert!(broker.require_existing_file(first.to_str().unwrap()).is_ok());
-        assert!(broker.require_existing_file(second.to_str().unwrap()).is_ok());
+        assert!(broker
+            .require_existing_file(first.to_str().unwrap())
+            .is_ok());
+        assert!(broker
+            .require_existing_file(second.to_str().unwrap())
+            .is_ok());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

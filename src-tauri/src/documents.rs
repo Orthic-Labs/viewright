@@ -107,8 +107,7 @@ fn decode_text(bytes: &[u8]) -> (String, String, bool) {
     if let Ok(s) = std::str::from_utf8(bytes) {
         return (s.to_string(), "UTF-8".to_string(), false);
     }
-    let mut detector =
-        chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Allow);
+    let mut detector = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Allow);
     detector.feed(bytes, true);
     let encoding = detector.guess(None, chardetng::Utf8Detection::Allow);
     let (content, used, had_errors) = encoding.decode(bytes);
@@ -390,11 +389,11 @@ mod tests {
         super::write_bytes(path.to_str().unwrap(), &encoded).unwrap();
 
         assert_eq!(std::fs::read(&path).unwrap(), b"new docx bytes");
-        assert!(!backup.exists(), "backup should not persist after a successful save");
-        let temp_prefix = format!(
-            ".{}.vr-tmp-",
-            path.file_name().unwrap().to_string_lossy()
+        assert!(
+            !backup.exists(),
+            "backup should not persist after a successful save"
         );
+        let temp_prefix = format!(".{}.vr-tmp-", path.file_name().unwrap().to_string_lossy());
         let has_temp = std::fs::read_dir(path.parent().unwrap())
             .unwrap()
             .filter_map(|e| e.ok())

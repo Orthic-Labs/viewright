@@ -18,7 +18,9 @@ fn stream_mime(path: &Path) -> Option<&'static str> {
         .as_deref()
     {
         Some("pdf") => Some("application/pdf"),
-        Some("docx") => Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        Some("docx") => {
+            Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+        }
         Some("png") => Some("image/png"),
         Some("jpg") | Some("jpeg") => Some("image/jpeg"),
         Some("webp") => Some("image/webp"),
@@ -50,7 +52,10 @@ fn empty_response(status: StatusCode) -> Response<Vec<u8>> {
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS")
         .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "Range")
-        .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "Accept-Ranges, Content-Length, Content-Range")
+        .header(
+            header::ACCESS_CONTROL_EXPOSE_HEADERS,
+            "Accept-Ranges, Content-Length, Content-Range",
+        )
         .body(Vec::new())
         .unwrap()
 }
@@ -63,7 +68,10 @@ fn base_builder(status: StatusCode, mime: &str, len: u64) -> tauri::http::respon
         .header(header::CONTENT_LENGTH, len.to_string())
         .header(header::CACHE_CONTROL, "no-store")
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-        .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "Accept-Ranges, Content-Length, Content-Range")
+        .header(
+            header::ACCESS_CONTROL_EXPOSE_HEADERS,
+            "Accept-Ranges, Content-Length, Content-Range",
+        )
 }
 
 fn parse_range(header_value: &str, len: u64) -> Option<(u64, u64)> {
@@ -94,7 +102,8 @@ fn parse_range(header_value: &str, len: u64) -> Option<(u64, u64)> {
 
 fn read_range(path: &Path, start: u64, end: u64) -> Result<Vec<u8>, String> {
     let mut file = File::open(path).map_err(|e| e.to_string())?;
-    file.seek(SeekFrom::Start(start)).map_err(|e| e.to_string())?;
+    file.seek(SeekFrom::Start(start))
+        .map_err(|e| e.to_string())?;
     let len = (end - start + 1) as usize;
     let mut buf = vec![0; len];
     file.read_exact(&mut buf).map_err(|e| e.to_string())?;
@@ -137,7 +146,10 @@ pub fn serve_token_request(broker: &PathBroker, request: &Request<Vec<u8>>) -> R
                 .status(StatusCode::RANGE_NOT_SATISFIABLE)
                 .header(header::CONTENT_RANGE, format!("bytes */{total}"))
                 .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-                .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "Accept-Ranges, Content-Length, Content-Range")
+                .header(
+                    header::ACCESS_CONTROL_EXPOSE_HEADERS,
+                    "Accept-Ranges, Content-Length, Content-Range",
+                )
                 .body(Vec::new())
                 .unwrap();
         };
@@ -150,7 +162,10 @@ pub fn serve_token_request(broker: &PathBroker, request: &Request<Vec<u8>>) -> R
             }
         };
         return base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1)
-            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))
+            .header(
+                header::CONTENT_RANGE,
+                format!("bytes {start}-{end}/{total}"),
+            )
             .body(body)
             .unwrap();
     }
@@ -205,7 +220,10 @@ mod tests {
         let res = super::serve_token_request(&broker, &req);
 
         assert_eq!(res.status(), StatusCode::OK);
-        assert_eq!(res.headers().get(header::CONTENT_TYPE).unwrap(), "application/pdf");
+        assert_eq!(
+            res.headers().get(header::CONTENT_TYPE).unwrap(),
+            "application/pdf"
+        );
         assert_eq!(res.headers().get(header::ACCEPT_RANGES).unwrap(), "bytes");
         assert_eq!(res.headers().get(header::CONTENT_LENGTH).unwrap(), "10");
         assert_eq!(res.body(), b"0123456789");
@@ -224,7 +242,10 @@ mod tests {
         let res = super::serve_token_request(&broker, &req);
 
         assert_eq!(res.status(), StatusCode::PARTIAL_CONTENT);
-        assert_eq!(res.headers().get(header::CONTENT_RANGE).unwrap(), "bytes 2-5/10");
+        assert_eq!(
+            res.headers().get(header::CONTENT_RANGE).unwrap(),
+            "bytes 2-5/10"
+        );
         assert_eq!(res.headers().get(header::CONTENT_LENGTH).unwrap(), "4");
         assert_eq!(res.body(), b"2345");
     }

@@ -336,7 +336,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("known-canonical.txt");
         std::fs::write(&path, "ok").unwrap();
-        let non_canonical = dir.join("..").join("known-canonical-dir").join("known-canonical.txt");
+        let non_canonical = dir
+            .join("..")
+            .join("known-canonical-dir")
+            .join("known-canonical.txt");
         let broker = PathBroker::default();
 
         let token = broker
