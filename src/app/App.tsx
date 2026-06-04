@@ -156,6 +156,9 @@ export function App() {
     settings,
     update,
     openSettings: () => setSettingsOpen(true),
+    reopenClosed: docs.reopenLastClosed,
+    showHelp: () => setHelpOpen(true),
+    copyContents: activeTextLike && active ? () => void navigator.clipboard?.writeText(activeText).catch(() => {}) : null,
   });
 
   // Tab navigation operates on the visible open-tab order; Ctrl+9 maps to the last tab (browser-style).

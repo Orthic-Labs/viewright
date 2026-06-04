@@ -40,6 +40,9 @@ function Harness({ active = null }: { active?: LoadedDocument | null }) {
     settings,
     update: vi.fn(),
     openSettings: vi.fn(),
+    reopenClosed: vi.fn(),
+    showHelp: vi.fn(),
+    copyContents: active ? vi.fn() : null,
   });
   return (
     <ul>
@@ -56,6 +59,19 @@ describe("useCommandPalette", () => {
   it("exposes Open URL", () => {
     render(<Harness />);
     expect(screen.getByText("Open URL…")).toBeInTheDocument();
+  });
+
+  it("exposes Reopen closed tab and Keyboard shortcuts", () => {
+    render(<Harness />);
+    expect(screen.getByText("Reopen closed tab")).toBeInTheDocument();
+    expect(screen.getByText("Keyboard shortcuts")).toBeInTheDocument();
+  });
+
+  it("offers Copy document contents only for text-like docs", () => {
+    const { rerender } = render(<Harness active={{ path: "/tmp/notes.md", displayName: "notes.md", format: "md", content: "# hi" }} />);
+    expect(screen.getByText("Copy document contents")).toBeInTheDocument();
+    rerender(<Harness />);
+    expect(screen.queryByText("Copy document contents")).not.toBeInTheDocument();
   });
 
   it("exposes DOCX Save As and Print", () => {

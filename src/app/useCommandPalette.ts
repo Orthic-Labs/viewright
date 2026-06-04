@@ -26,6 +26,10 @@ interface PaletteDeps {
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
   openSettings: () => void;
+  reopenClosed: () => void;
+  showHelp: () => void;
+  /** Copy the active document's text (text-like formats only); null/undefined hides the command. */
+  copyContents: (() => void) | null;
 }
 
 /**
@@ -34,7 +38,7 @@ interface PaletteDeps {
  * Format-specific commands (save/print/view) gate on `capabilitiesFor`, not ad-hoc format checks.
  */
 export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
-  const { openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings } = d;
+  const { openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents } = d;
   return useMemo<PaletteItem[]>(() => {
     const tabItems: PaletteItem[] = openDocs.map((doc) => ({ id: `tab:${doc.path}`, label: titleFor(doc), hint: "open tab", run: () => void activate(doc.path) }));
     const recentItems: PaletteItem[] = recents.map((r) => ({ id: `recent:${r.path}`, label: displayTitle(r.displayName), hint: "recent", run: () => void openRecent(r) }));
@@ -42,13 +46,16 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
       { id: "cmd:new", label: "New text document", hint: "Ctrl+N", run: newDocument },
       { id: "cmd:open", label: "Open file…", hint: "Ctrl+O", run: () => void onOpenDialog() },
       { id: "cmd:open-url", label: "Open URL…", hint: "loopback", run: onOpenUrl },
+      { id: "cmd:reopen", label: "Reopen closed tab", hint: "Ctrl+Shift+T", run: reopenClosed },
       { id: "cmd:settings", label: "Settings", run: openSettings },
+      { id: "cmd:shortcuts", label: "Keyboard shortcuts", hint: "?", run: showHelp },
       { id: "cmd:contrast", label: `Contrast: ${settings.contrast === "high" ? "Normal" : "High"}`, hint: "typography", run: () => update({ contrast: settings.contrast === "high" ? "normal" : "high" }) },
       { id: "cmd:wrap", label: `Word wrap: ${settings.wordWrap ? "Off" : "On"}`, hint: "editor", run: () => update({ wordWrap: !settings.wordWrap }) },
       ...THEMES.map((t) => ({ id: `cmd:theme-${t.id}`, label: `Theme: ${t.name}`, hint: "theme", run: () => update({ themeId: t.id }) })),
     ];
     if (active) {
       const c = capabilitiesFor(active.format);
+      if (copyContents) cmds.push({ id: "cmd:copy-contents", label: "Copy document contents", hint: "clipboard", run: copyContents });
       if (activeEditable) {
         cmds.push({ id: "cmd:save", label: "Save", hint: "Ctrl+S", run: () => (active.format === "docx" ? void docxMenu?.save() : void onSave(active)) });
       }
@@ -68,5 +75,5 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
       }
     }
     return [...tabItems, ...recentItems, ...cmds];
-  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings]);
+  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents]);
 }
