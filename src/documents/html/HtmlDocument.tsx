@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { EditorView } from "@codemirror/view";
 import { formatFromPath, type SearchProvider, type ViewMode } from "../types";
 import {
   buildInteractivePreviewHtml,
@@ -9,17 +10,22 @@ import {
   isInteractiveFindOpen,
   isInteractiveFindResult,
   isInteractiveHtmlLinkMessage,
+  isInteractiveInspectMenu,
+  isInteractiveInspectTarget,
   isInteractiveZoomMessage,
   postLiveCss,
+  postInteractiveScrollTop,
   postInteractiveSelectAll,
 } from "./htmlInteractiveProtocol";
 import { HtmlViewer } from "./HtmlViewer";
+import { BackToTopButton } from "../BackToTopButton";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt, HtmlNavChrome, InteractiveStopped, PreviewMessage, type Viewport } from "./HtmlDocumentChrome";
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
+import { findSourceRange, parseAndMapSource, type HtmlInspectTarget, type SourceRange } from "./sourceMap";
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -30,6 +36,23 @@ function structuralPart(html: string): string {
 function initialSourceDrawerOpen(): boolean {
   if (typeof window === "undefined") return false;
   return new URLSearchParams(window.location.search).get("source") === "1";
+}
+
+function previewBootHtml(): string {
+  const ink = typeof window === "undefined" ? "#f7f4ee" : getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#f7f4ee";
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;min-height:100vh;background:${ink}"></body></html>`;
+}
+
+function FullscreenIcon({ restore }: { restore: boolean }) {
+  return restore ? (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
+      <path d="M6.5 2.5v4h-4M9.5 13.5v-4h4M2.5 6.5 6.5 2.5M13.5 9.5l-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
+      <path d="M6.5 2.5h-4v4M9.5 13.5h4v-4M2.5 2.5l4 4M13.5 13.5l-4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 export function viewportForPreviewWidth(width: number): Viewport {
@@ -112,8 +135,7 @@ export function HtmlDocument({
     [],
   );
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [srcDoc, setSrcDoc] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
+  const [srcDoc, setSrcDoc] = useState(() => previewBootHtml());
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [stopped, setStopped] = useState(false); // Stop unmounts the iframe → halts its scripts/timers
   const [error, setError] = useState<string | null>(null);
@@ -123,6 +145,7 @@ export function HtmlDocument({
   // its state while you edit. Live CSS still hot-applies between these via the bridge (Interactive).
   const [applied, setApplied] = useState("");
   const [drawerWidth, setDrawerWidth] = useState(460); // px; user-draggable via the splitter
+  const [sourceFullscreen, setSourceFullscreen] = useState(false);
   const [viewport, setViewport] = useState<Viewport>("desktop");
   const [autoViewport, setAutoViewport] = useState<Viewport>("desktop");
   const [previewZoomHud, setPreviewZoomHud] = useState<string | null>(null);
@@ -130,10 +153,26 @@ export function HtmlDocument({
   const previewZoomTimer = useRef<number | null>(null);
   const scrollYRef = useRef(0); // last scroll position reported by the iframe, restored across live rebuilds
   const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
+  const sourceEditorRef = useRef<EditorView | null>(null);
+  const pendingInspectRangeRef = useRef<SourceRange | null>(null);
+  const [inspectMenu, setInspectMenu] = useState<{ target: HtmlInspectTarget; x: number; y: number } | null>(null);
 
   // In-tab navigation/history, local-link resolution, and the blocked-link prompt.
   const { activePath, pendingFragment, blocked, setBlocked, navigate, handleHref, goHistory, locateBlocked, copyBlocked, canGoBack, canGoForward } =
     useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStopped });
+
+  const revealSourceRange = useCallback((range: SourceRange): boolean => {
+    const view = sourceEditorRef.current;
+    if (!view) return false;
+    const start = Math.max(0, Math.min(view.state.doc.length, range.start));
+    const end = Math.max(start, Math.min(view.state.doc.length, range.end));
+    view.dispatch({
+      selection: { anchor: start, head: end },
+      effects: EditorView.scrollIntoView(start, { y: "center" }),
+    });
+    view.focus();
+    return true;
+  }, []);
 
   useEffect(() => {
     const container = splitRef.current;
@@ -186,6 +225,11 @@ export function HtmlDocument({
     return true;
   }, [drawerOpen, error, mode, sessionId, stopped]);
 
+  const scrollInteractivePreviewToTop = useCallback(() => {
+    postInteractiveScrollTop(iframeRef.current, sessionId);
+    scrollYRef.current = 0;
+  }, [sessionId]);
+
   const onEntry = activePath === entryPath;
   // Live, editable source for the active page: the entry's shared text, else its sub-page buffer.
   const activeBuffer = onEntry ? text : pageBuffers[activePath]?.edited ?? "";
@@ -194,6 +238,40 @@ export function HtmlDocument({
   // Key that flips when the preview SHOULD reload: navigation, a sub-page finishing its disk load,
   // and any save/apply/discard (applyNonce). Edits to the buffer do not change it.
   const appliedKey = `${activePath}|${onEntry ? "entry" : subLoaded ? "loaded" : "loading"}|${applyNonce}`;
+  const inspectSourceRanges = useMemo(() => parseAndMapSource(activeBuffer), [activeBuffer]);
+
+  const handleInspectTarget = useCallback(
+    (target: HtmlInspectTarget) => {
+      const range = findSourceRange(inspectSourceRanges, target);
+      setDrawerOpen(true);
+      if (!range) return;
+      pendingInspectRangeRef.current = range;
+      window.requestAnimationFrame(() => {
+        const pending = pendingInspectRangeRef.current;
+        if (pending && revealSourceRange(pending)) pendingInspectRangeRef.current = null;
+      });
+    },
+    [inspectSourceRanges, revealSourceRange],
+  );
+
+  const openInspectMenu = useCallback((target: HtmlInspectTarget, point: { x: number; y: number }) => {
+    setInspectMenu({
+      target,
+      x: Math.max(8, Math.min(window.innerWidth - 140, point.x)),
+      y: Math.max(8, Math.min(window.innerHeight - 64, point.y)),
+    });
+  }, []);
+
+  const inspectFromMenu = useCallback(() => {
+    const target = inspectMenu?.target;
+    setInspectMenu(null);
+    if (target) handleInspectTarget(target);
+  }, [handleInspectTarget, inspectMenu]);
+
+  const copyMenuValue = useCallback((value: string) => {
+    void navigator.clipboard?.writeText(value).catch(() => {});
+    setInspectMenu(null);
+  }, []);
 
   // Seed the sub-page buffer on navigation, and report the active page up to App.
   useEffect(() => {
@@ -218,7 +296,6 @@ export function HtmlDocument({
       .then((built) => {
         if (cancelled) return;
         setSrcDoc(built);
-        setReloadKey((n) => n + 1);
       })
       .catch((e) => {
         if (!cancelled) setError(String(e));
@@ -277,12 +354,39 @@ export function HtmlDocument({
         resolveFindResult(event.data.requestId, { count: event.data.count, activeIndex: event.data.activeIndex });
         return;
       }
+      if (isInteractiveInspectMenu(event.data, sessionId)) {
+        const rect = iframeRef.current?.getBoundingClientRect();
+        openInspectMenu(event.data, { x: (rect?.left ?? 0) + event.data.x, y: (rect?.top ?? 0) + event.data.y });
+        return;
+      }
+      if (isInteractiveInspectTarget(event.data, sessionId)) {
+        handleInspectTarget(event.data);
+        return;
+      }
       if (!isInteractiveHtmlLinkMessage(event.data, sessionId)) return;
       void handleHref(event.data.href);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [handleHref, sessionId, onRequestFind, resolveFindResult]);
+  }, [handleHref, sessionId, onRequestFind, resolveFindResult, handleInspectTarget, openInspectMenu]);
+
+  useEffect(() => {
+    if (!inspectMenu) return;
+    const close = () => setInspectMenu(null);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [inspectMenu]);
+
+  useEffect(() => {
+    if (!drawerOpen) setSourceFullscreen(false);
+  }, [drawerOpen]);
 
   useEffect(() => {
     const onSelectAll = (event: Event) => {
@@ -328,12 +432,11 @@ export function HtmlDocument({
   const previewBody =
     mode === "interactive" ? (
       <iframe
-        key={reloadKey}
         ref={iframeRef}
         title="Interactive HTML preview"
         sandbox="allow-scripts"
         srcDoc={srcDoc}
-        className="h-full w-full border-0 bg-white"
+        className="h-full w-full border-0 bg-transparent"
       />
     ) : (
       <HtmlViewer
@@ -343,6 +446,9 @@ export function HtmlDocument({
         rootPath={entryPath}
         themeKey={themeKey}
         registerSearchProvider={drawerOpen ? undefined : registerSearchProvider}
+        showBackToTop={!drawerOpen}
+        onInspectTarget={handleInspectTarget}
+        onInspectMenu={openInspectMenu}
         onRequestFind={onRequestFind}
         onOpenPath={(p) => (formatFromPath(p) === "html" ? navigate(p) : onOpenPath?.(p))}
       />
@@ -392,6 +498,7 @@ export function HtmlDocument({
       />
 
       <div ref={splitRef} className="flex min-h-0 flex-1">
+        {!sourceFullscreen && (
         <div className="relative flex min-h-0 flex-1 flex-col">
           {previewZoomHud && (
             <div className="pointer-events-none absolute right-4 top-4 z-30 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
@@ -399,9 +506,11 @@ export function HtmlDocument({
             </div>
           )}
           {preview}
+          {mode === "interactive" && !drawerOpen && !stopped && !error && <BackToTopButton onClick={scrollInteractivePreviewToTop} />}
         </div>
+        )}
 
-        {drawerOpen && (
+        {drawerOpen && !sourceFullscreen && (
           <div
             onPointerDown={startResize}
             role="separator"
@@ -411,25 +520,7 @@ export function HtmlDocument({
           />
         )}
         {drawerOpen && (
-          <div className="flex shrink-0 flex-col bg-panel" style={{ width: drawerWidth }}>
-            <div className="no-print flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-1.5 font-mono text-[11px] text-muted">
-              <span className="min-w-0 flex-1 truncate" title={activePath}>
-                source · {activeName}
-                {activeDirty && <span className="text-copper-hi"> *</span>}
-              </span>
-              <div className="flex items-center gap-2">
-                <button onClick={onActiveSave} className={`vr-press vr-focus rounded px-2 py-0.5 ${activeDirty ? "text-copper-hi" : "text-muted hover:text-paper"}`}>
-                  save
-                </button>
-                <button
-                  onClick={() => onDiscardPage(entryPath, activePath)}
-                  disabled={!activeDirty}
-                  className="vr-press vr-focus rounded px-2 py-0.5 text-muted hover:text-paper disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  discard
-                </button>
-              </div>
-            </div>
+          <div className={`flex min-w-0 flex-col bg-panel ${sourceFullscreen ? "flex-1" : "shrink-0"}`} style={sourceFullscreen ? undefined : { width: drawerWidth }}>
             <div className="min-h-0 flex-1">
               {subLoaded ? (
                 <TextEditor
@@ -441,9 +532,54 @@ export function HtmlDocument({
                   onSave={onActiveSave}
                   registerSearchProvider={registerSearchProvider}
                   findBar={findBar}
+                  sourceToolbarActions={
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setSourceFullscreen((value) => !value)}
+                        className="vr-press vr-focus flex h-6 w-6 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper"
+                        aria-label={sourceFullscreen ? "Restore HTML split" : "Expand HTML source"}
+                        title={sourceFullscreen ? "Restore split" : "Expand source"}
+                      >
+                        <FullscreenIcon restore={sourceFullscreen} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onActiveSave}
+                        title={`Save ${activeName}`}
+                        className={`vr-press vr-focus rounded px-2 py-1 ${activeDirty ? "text-copper-hi" : "text-muted hover:bg-panel-2 hover:text-paper"}`}
+                      >
+                        save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDiscardPage(entryPath, activePath)}
+                        disabled={!activeDirty}
+                        title={`Discard ${activeName}`}
+                        className="vr-press vr-focus rounded px-2 py-1 text-muted hover:bg-panel-2 hover:text-paper disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        discard
+                      </button>
+                    </>
+                  }
                   initialViewState={sourceViewStateRef.current[activePath] ?? null}
                   onViewStateChange={(state) => {
                     sourceViewStateRef.current[activePath] = state;
+                  }}
+                  onEditorReady={(view) => {
+                    sourceEditorRef.current = view;
+                    if (!view) return;
+                    const pending = pendingInspectRangeRef.current;
+                    if (!pending) return;
+                    // The editor restores its saved scroll in a rAF right after this fires (see
+                    // TextEditor mount). Reveal on a LATER frame so our scroll-to-match isn't undone —
+                    // otherwise inspecting from a freshly-opened drawer selects the range off-screen.
+                    window.requestAnimationFrame(() =>
+                      window.requestAnimationFrame(() => {
+                        const range = pendingInspectRangeRef.current;
+                        if (range && revealSourceRange(range)) pendingInspectRangeRef.current = null;
+                      }),
+                    );
                   }}
                 />
               ) : (
@@ -453,6 +589,62 @@ export function HtmlDocument({
           </div>
         )}
       </div>
+
+      {inspectMenu && (
+        <>
+          <button
+            type="button"
+            aria-label="Close HTML context menu"
+            className="no-print fixed inset-0 z-[79] cursor-default bg-transparent"
+            onClick={() => setInspectMenu(null)}
+          />
+          <div
+            className="no-print fixed z-[80] min-w-40 rounded-md border border-line bg-panel p-1 font-mono text-xs shadow-2xl"
+            style={{ left: inspectMenu.x, top: inspectMenu.y }}
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+              onClick={() => copyMenuValue(inspectMenu.target.selectedText || inspectMenu.target.text)}
+            >
+              Copy
+            </button>
+            {inspectMenu.target.href && (
+              <button
+                type="button"
+                className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+                onClick={() => copyMenuValue(inspectMenu.target.href!)}
+              >
+                Copy link address
+              </button>
+            )}
+            {inspectMenu.target.src && (
+              <button
+                type="button"
+                className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+                onClick={() => copyMenuValue(inspectMenu.target.src!)}
+              >
+                Copy image address
+              </button>
+            )}
+            <button type="button" className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper" onClick={inspectFromMenu}>
+              Inspect
+            </button>
+            <button
+              type="button"
+              className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+              onClick={() => {
+                setInspectMenu(null);
+                setDrawerOpen(true);
+              }}
+            >
+              View page source
+            </button>
+          </div>
+        </>
+      )}
 
       {blocked && (
         <BlockedLinkPrompt href={blocked.href} reason={blocked.reason} onLocate={() => void locateBlocked()} onCopy={() => void copyBlocked()} onDismiss={() => setBlocked(null)} />

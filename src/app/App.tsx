@@ -3,7 +3,7 @@ import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
 import { CommandPalette } from "./CommandPalette";
-import { QuitConfirm, CloseConfirm, HtmlCloseConfirm, ConflictReload, StatusBar, EmptyState, OpenUrlDialog } from "./chrome";
+import { QuitConfirm, CloseConfirm, HtmlCloseConfirm, ConflictReload, StatusBar, EmptyState, OpenUrlDialog, AppErrorNotice } from "./chrome";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { useSettings } from "../settings/settings";
 import { DocumentRouter } from "../documents/DocumentRouter";
@@ -53,6 +53,7 @@ export function App() {
     isDirty,
     titleFor,
     error,
+    setError,
     confirmClose,
     setConfirmClose,
     confirmQuit,
@@ -209,14 +210,17 @@ export function App() {
             inside their own page area via the `findBar` prop. Markdown preview has no internal
             scroll, so its find renders here at the content-region top-right (stays put on scroll). */}
         <div className="relative min-h-0 flex-1">
-          {!viewerPlacesFind && findBarEl && <div className="absolute right-3 top-3 z-40">{findBarEl}</div>}
-          <div ref={contentScrollRef} onScroll={onContentScroll} onWheelCapture={onDocumentWheel} className="absolute inset-0 overflow-auto">
+          {/* HTML preview/interactive renders its own nav chrome at the top of this region, so the
+              floating find bar must clear it; Markdown preview has no internal bar, so top-3 is right. */}
+          {!viewerPlacesFind && findBarEl && (
+            <div className={`absolute right-3 z-40 ${active?.format === "html" ? "top-[3.25rem]" : "top-3"}`}>{findBarEl}</div>
+          )}
+          <div ref={contentScrollRef} data-document-scroll onScroll={onContentScroll} onWheelCapture={onDocumentWheel} className="absolute inset-0 overflow-auto">
             {zoomHud && (
               <div className="pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
                 {zoomHud}
               </div>
             )}
-            {error && <div className="m-4 rounded border border-copper/40 p-3 font-mono text-sm text-copper-hi">{error}</div>}
             {activeTextLike && active?.lossy ? (
               <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
                 This file couldn’t be decoded cleanly even after detecting its encoding ({active.encoding}); some bytes were shown as replacement characters. Keep a backup if the exact bytes matter.
@@ -228,7 +232,7 @@ export function App() {
                 </div>
               )
             )}
-            {!active && !error && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} />}
+            {!active && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} />}
             {active && (
               <DocumentRouter
                 doc={active}
@@ -266,6 +270,7 @@ export function App() {
           onCancel={() => setOpenUrlDialog(false)}
         />
       )}
+      {error && <AppErrorNotice message={error} onClose={() => setError(null)} />}
       {confirmClose && (
         <CloseConfirm
           title={titleFor(openDocs.find((d) => d.path === confirmClose) ?? { path: confirmClose, displayName: "", format: "txt", content: "" })}

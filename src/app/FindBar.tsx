@@ -9,6 +9,22 @@ interface FindBarProps {
 
 const EMPTY: SearchResult = { count: 0, activeIndex: -1 };
 
+function PrevIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
+      <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function NextIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
+      <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function FindBar({ provider, onClose, initialReplaceMode = false }: FindBarProps) {
   const [query, setQuery] = useState("");
   const [replaceText, setReplaceText] = useState("");
@@ -96,19 +112,20 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
   };
 
   const toggleCls = (on: boolean) =>
-    `vr-press vr-focus flex h-8 w-8 items-center justify-center rounded border text-[11px] ${
+    `vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded border text-[10px] ${
       on ? "border-copper/40 bg-copper/20 text-copper-hi" : "border-line text-muted hover:bg-panel-2 hover:text-paper"
     }`;
 
   return (
-    <div className="no-print flex flex-col gap-2 rounded-lg border border-line bg-panel p-2 font-mono text-xs shadow-xl select-none">
-      <div className="flex items-center gap-2">
+    <div className="no-print flex w-fit max-w-full flex-col gap-1 rounded-lg border border-line bg-panel p-1 font-mono text-[11px] shadow-xl select-none">
+      <div className="flex max-w-full items-center gap-1 overflow-x-auto">
         {canReplace && (
           <button
+            type="button"
             onClick={() => setShowReplace(!showReplace)}
             aria-label={showReplace ? "Hide replace field" : "Show replace field"}
             aria-pressed={showReplace}
-            className={`vr-press vr-focus flex h-8 w-8 items-center justify-center rounded border border-line hover:text-paper ${
+            className={`vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line text-[10px] hover:text-paper ${
               showReplace ? "bg-copper/20 text-copper-hi border-copper/35" : "text-muted hover:bg-panel-2"
             }`}
             title={showReplace ? "Hide replace field" : "Show replace field"}
@@ -124,7 +141,7 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
           onKeyDown={handleQueryKeyDown}
           aria-label="Find text"
           placeholder="Find..."
-          className="vr-focus h-8 w-64 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60"
+          className="vr-focus h-6 w-40 shrink-0 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60 sm:w-48"
         />
         {(showCaseToggle || showWordToggle) && (
           <div className="flex items-center gap-1">
@@ -136,32 +153,36 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
             )}
           </div>
         )}
-        <span className="w-16 text-center text-muted tabular-nums">
+        <span className="shrink-0 whitespace-nowrap px-1.5 text-center text-muted tabular-nums">
           {result.count > 0 ? `${result.activeIndex + 1} / ${result.count}` : "0 / 0"}
         </span>
         <button
+          type="button"
           onClick={() => void step("prev")}
           disabled={result.count === 0}
+          aria-label="Previous match"
           title="Previous match"
-          className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
+          className="vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
         >
-          Previous
+          <PrevIcon />
         </button>
         <button
+          type="button"
           onClick={() => void step("next")}
           disabled={result.count === 0}
+          aria-label="Next match"
           title="Next match"
-          className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
+          className="vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
         >
-          Next
+          <NextIcon />
         </button>
         <div className="flex-1" />
-        <button onClick={onClose} aria-label="Close find" title="Close find" className="vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper">
+        <button type="button" onClick={onClose} aria-label="Close find" title="Close find" className="vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper">
           ✕
         </button>
       </div>
       {showReplace && canReplace && (
-        <div className="flex items-center gap-2 pl-8">
+        <div className="flex max-w-full items-center gap-1 overflow-x-auto pl-7">
           <input
             ref={replaceInputRef}
             type="text"
@@ -170,21 +191,23 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
             onKeyDown={handleReplaceKeyDown}
             aria-label="Replace with"
             placeholder="Replace with..."
-            className="vr-focus h-8 w-64 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60"
+            className="vr-focus h-6 w-40 shrink-0 rounded border border-line bg-panel-2 px-2 text-paper placeholder:text-muted-2 focus:border-copper/60 sm:w-48"
           />
           <button
+            type="button"
             onClick={() => void doReplace()}
             disabled={result.count === 0}
             title="Replace current match"
-            className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
+            className="vr-press vr-focus flex h-6 shrink-0 items-center justify-center rounded border border-line px-2 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Replace
           </button>
           <button
+            type="button"
             onClick={() => void doReplaceAll()}
             disabled={result.count === 0}
             title="Replace all matches"
-            className="vr-press vr-focus flex h-8 items-center justify-center rounded border border-line px-3 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
+            className="vr-press vr-focus flex h-6 shrink-0 items-center justify-center rounded border border-line px-2 text-muted hover:bg-panel-2 hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent"
           >
             Replace All
           </button>
