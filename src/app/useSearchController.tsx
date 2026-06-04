@@ -48,5 +48,5 @@ export function useSearchController(activePath: string | null, active: LoadedDoc
       />
     ) : null;
 
-  return { searchProvider, setSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind };
+  return { searchProvider, setSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind, findOpen: findBarOpen };
 }

@@ -33,6 +33,8 @@ interface Options {
   toggleSidebar: () => void;
   /** Show the keyboard-shortcut help overlay (?). */
   showHelp: () => void;
+  /** Whether the find bar is currently open (drives F3 step-vs-open). */
+  findOpen: boolean;
 }
 
 // A focused editor/input owns its own typing keys — only modifier-driven shortcuts should preempt it,
@@ -69,11 +71,20 @@ export function useGlobalShortcuts({
   toggleWordWrap,
   toggleSidebar,
   showHelp,
+  findOpen,
 }: Options) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       // ── Bare-key shortcuts (no Ctrl/Cmd), suppressed while typing in an editor/input ──
       if (!e.ctrlKey && !e.metaKey) {
+        // F3 / Shift+F3 step find next/previous (works even inside an editor — it's not a character).
+        // If the bar is open, let it own the step; otherwise open it.
+        if (e.key === "F3" && !e.altKey) {
+          e.preventDefault();
+          if (findOpen) window.dispatchEvent(new CustomEvent("viewright:find-step", { detail: { dir: e.shiftKey ? -1 : 1 } }));
+          else if (canOpenFind ?? !!searchProvider) openFind(false);
+          return;
+        }
         if (e.altKey && e.key.toLowerCase() === "z" && !isTypingTarget(e.target)) {
           e.preventDefault();
           toggleWordWrap();
@@ -202,5 +213,6 @@ export function useGlobalShortcuts({
     toggleWordWrap,
     toggleSidebar,
     showHelp,
+    findOpen,
   ]);
 }

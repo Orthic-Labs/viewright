@@ -78,7 +78,7 @@ export function App() {
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
   const view = active ? views[active.path] ?? "preview" : "preview";
-  const { searchProvider, setSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind } = useSearchController(activePath, active, view);
+  const { searchProvider, setSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind, findOpen } = useSearchController(activePath, active, view);
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows type).
   const titleBarTitle = active ? (active.format === "web" || isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ViewRight";
   const activeText = active ? edits[active.path] ?? active.content : "";
@@ -197,10 +197,15 @@ export function App() {
     toggleWordWrap: () => update({ wordWrap: !settings.wordWrap }),
     toggleSidebar: () => window.dispatchEvent(new CustomEvent("viewright:toggle-sidebar")),
     showHelp: () => setHelpOpen(true),
+    findOpen,
   });
 
   return (
     <div className="flex h-full w-full bg-ink text-paper">
+      {/* Keyboard/screen-reader users can jump straight past the sidebar + toolbars to the document. */}
+      <a href="#vr-main-content" className="vr-skip-link">
+        Skip to content
+      </a>
       <Sidebar
         openDocs={openDocs}
         activePath={activePath}
@@ -241,7 +246,7 @@ export function App() {
           {!viewerPlacesFind && findBarEl && (
             <div className={`absolute right-3 z-40 ${active?.format === "html" ? "top-[3.25rem]" : "top-3"}`}>{findBarEl}</div>
           )}
-          <div ref={contentScrollRef} data-document-scroll onScroll={onContentScroll} onWheelCapture={onDocumentWheel} className="absolute inset-0 overflow-auto">
+          <div id="vr-main-content" tabIndex={-1} ref={contentScrollRef} data-document-scroll onScroll={onContentScroll} onWheelCapture={onDocumentWheel} className="absolute inset-0 overflow-auto outline-none">
             {zoomHud && (
               <div className="pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
                 {zoomHud}

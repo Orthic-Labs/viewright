@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { LoadedDocument } from "../documents/types";
+import { isUntitled, type LoadedDocument } from "../documents/types";
 
 // Presentational shell chrome for App: confirmation dialogs, the document stats bar, and the empty
 // state. Pure leaf components — no app state, no file semantics. Extracted from App.tsx so the
@@ -232,6 +232,12 @@ export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) 
   const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
   return (
     <div className="no-print vr-chrome flex shrink-0 items-center justify-end gap-3 border-t border-line bg-panel px-4 py-1 font-mono text-[11px] text-muted-2 tabular-nums">
+      {isUntitled(doc.path) && (
+        <span className="mr-auto inline-flex items-center gap-1 normal-case text-muted" title="Unsaved drafts are kept locally and restored next launch">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent2" aria-hidden="true" />
+          draft saved
+        </span>
+      )}
       <span>{words.toLocaleString()} words</span>
       <span>{text.length.toLocaleString()} chars</span>
       <span>~{mins} min read</span>

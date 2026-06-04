@@ -23,6 +23,8 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       ["Ctrl Shift S", "Save as…"],
       ["Ctrl P", "Print"],
       ["Ctrl F", "Find"],
+      ["F3", "Find next"],
+      ["Shift F3", "Find previous"],
       ["Ctrl H", "Replace"],
       ["Alt Z", "Toggle word wrap"],
     ],

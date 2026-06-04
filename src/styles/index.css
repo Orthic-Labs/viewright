@@ -229,6 +229,27 @@ body {
   color: var(--shiki-dark);
 }
 
+/* Skip-to-content — off-screen until focused, then a copper pill at the top-left. */
+.vr-skip-link {
+  position: fixed;
+  top: 8px;
+  left: -9999px;
+  z-index: 200;
+  border-radius: 8px;
+  border: 1px solid var(--copper);
+  background: var(--panel);
+  color: var(--copper-hi);
+  padding: 8px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.vr-skip-link:focus,
+.vr-skip-link:focus-visible {
+  left: 8px;
+  outline: 2px solid color-mix(in srgb, var(--copper) 40%, transparent);
+  outline-offset: 2px;
+}
+
 /* Print — drop the app chrome, output only the document. */
 @media print {
   .no-print { display: none !important; }

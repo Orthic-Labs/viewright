@@ -49,6 +49,7 @@ export function Sidebar(props: Props) {
   const [plusOpen, setPlusOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [docMenu, setDocMenu] = useState<{ doc: LoadedDocument; x: number; y: number } | null>(null);
+  const [filter, setFilter] = useState("");
   // Manual open/close only — no hover auto-expand. Persisted across sessions (key kept for back-compat).
   const [open, setOpen] = useState(() => localStorage.getItem("rr.sidebar.pinned") !== "0");
   const [compact, setCompact] = useState(isCompactSidebar);
@@ -74,6 +75,8 @@ export function Sidebar(props: Props) {
   }, []);
 
   const sorted = [...openDocs].sort((a, b) => Number(pinnedPaths.has(b.path)) - Number(pinnedPaths.has(a.path)));
+  const filterText = filter.trim().toLowerCase();
+  const visibleDocs = filterText ? sorted.filter((d) => titleFor(d).toLowerCase().includes(filterText) || d.path.toLowerCase().includes(filterText)) : sorted;
   const openLocalPaths = sorted.filter(isLocalFileDoc).map((d) => d.path);
   const openDocumentMenu = (doc: LoadedDocument) => (event: MouseEvent) => {
     event.preventDefault();
@@ -173,10 +176,24 @@ export function Sidebar(props: Props) {
 
       <div className="mt-1 min-h-0 flex-1 overflow-auto">
         <div className="px-4 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Open</div>
+        {sorted.length > 4 && (
+          <div className="px-3 pb-1.5">
+            <input
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setFilter("")}
+              aria-label="Filter open documents"
+              placeholder="Filter…"
+              className="vr-focus w-full rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-paper placeholder:text-muted-2 focus:border-copper/60"
+            />
+          </div>
+        )}
         {sorted.length === 0 ? (
           <div className="px-4 py-1 font-mono text-xs text-muted-2">No documents open.</div>
+        ) : visibleDocs.length === 0 ? (
+          <div className="px-4 py-1 font-mono text-xs text-muted-2">No matches.</div>
         ) : (
-          sorted.map((d) => (
+          visibleDocs.map((d) => (
             <Row
               key={d.path}
               doc={d}

@@ -36,6 +36,7 @@ function makeHandlers(overrides: Partial<Handlers> = {}): Handlers {
     toggleWordWrap: vi.fn(),
     toggleSidebar: vi.fn(),
     showHelp: vi.fn(),
+    findOpen: false,
     ...overrides,
   };
 }
@@ -72,6 +73,25 @@ describe("useGlobalShortcuts", () => {
     render(<Harness handlers={handlers} />);
     press({ key: "3", ctrlKey: true });
     expect(handlers.jumpToTab).toHaveBeenCalledWith(2);
+  });
+
+  it("F3 opens find when closed, and steps via the bar when open", () => {
+    const closed = makeHandlers({ findOpen: false });
+    render(<Harness handlers={closed} />);
+    press({ key: "F3" });
+    expect(closed.openFind).toHaveBeenCalledWith(false);
+    cleanup();
+
+    const open = makeHandlers({ findOpen: true });
+    const stepEvents: number[] = [];
+    const onStep = (e: Event) => stepEvents.push((e as CustomEvent<{ dir: number }>).detail.dir);
+    window.addEventListener("viewright:find-step", onStep);
+    render(<Harness handlers={open} />);
+    press({ key: "F3" });
+    press({ key: "F3", shiftKey: true });
+    window.removeEventListener("viewright:find-step", onStep);
+    expect(open.openFind).not.toHaveBeenCalled();
+    expect(stepEvents).toEqual([1, -1]);
   });
 
   it("reopens a closed tab with Ctrl+Shift+T", () => {
