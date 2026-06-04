@@ -11,6 +11,7 @@ export function ImageViewerToolbar({
   disabled,
   edited,
   canUndo,
+  canRedo,
   flippedX,
   flippedY,
   adjustments,
@@ -28,6 +29,7 @@ export function ImageViewerToolbar({
   onFlipY,
   onReset,
   onUndo,
+  onRedo,
   onCropRatio,
   onCropApply,
   onCropCancel,
@@ -45,6 +47,7 @@ export function ImageViewerToolbar({
   disabled: boolean;
   edited: boolean;
   canUndo: boolean;
+  canRedo: boolean;
   flippedX: boolean;
   flippedY: boolean;
   adjustments: ImageAdjustments;
@@ -62,6 +65,7 @@ export function ImageViewerToolbar({
   onFlipY: () => void;
   onReset: () => void;
   onUndo: () => void;
+  onRedo: () => void;
   onCropRatio: (ratio: number | null) => void;
   onCropApply: () => void;
   onCropCancel: () => void;
@@ -94,6 +98,7 @@ export function ImageViewerToolbar({
           <ToolButton active={flippedY} disabled={disabled} onClick={onFlipY} title="Flip vertical">V↕</ToolButton>
           <Sep />
           <ToolButton disabled={disabled || !canUndo} onClick={onUndo} title="Undo last edit">undo</ToolButton>
+          <ToolButton disabled={disabled || !canRedo} onClick={onRedo} title="Redo edit">redo</ToolButton>
           <ToolButton active={edited} disabled={disabled} onClick={onReset} title="Reset edits and view">reset</ToolButton>
         </div>
       </div>

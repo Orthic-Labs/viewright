@@ -57,7 +57,19 @@ export function PdfViewer({
   const [pwPrompt, setPwPrompt] = useState<{ retry: boolean; onSubmit: (pw: string) => void; onCancel: () => void } | null>(null);
 
   // Side panel (outline / thumbnails) + the document's outline tree (null until loaded; [] = none).
-  const [panel, setPanel] = useState<null | "outline" | "thumbs">(null);
+  // The panel choice persists across docs/sessions so a thumbnails/outline user keeps their layout.
+  const [panel, setPanel] = useState<null | "outline" | "thumbs">(() => {
+    const saved = typeof localStorage !== "undefined" ? localStorage.getItem("vr.pdf.panel") : null;
+    return saved === "outline" || saved === "thumbs" ? saved : null;
+  });
+  useEffect(() => {
+    try {
+      if (panel) localStorage.setItem("vr.pdf.panel", panel);
+      else localStorage.removeItem("vr.pdf.panel");
+    } catch {
+      /* ignore */
+    }
+  }, [panel]);
   const [outline, setOutline] = useState<OutlineNode[] | null>(null);
 
   const goToPage = useCallback((n: number) => {
