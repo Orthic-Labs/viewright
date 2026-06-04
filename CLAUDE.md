@@ -2,9 +2,9 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main` — **verify with `git log -1 --oneline`**. Last committed checkpoint as of 2026-06-03 is `bfe516c polish settings interaction states`.
+Current checkpoint: latest `main` — **verify with `git log -1 --oneline`**. Last committed checkpoint as of 2026-06-04 is `59240b5` (audit remediation: dead-export removal + `text-text` token fix).
 
-> **Working tree note (2026-06-03):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
+> **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
 ## Ground Truth
 
@@ -24,10 +24,15 @@ Current checkpoint: latest `main` — **verify with `git log -1 --oneline`**. La
 
 ## Verification (re-run before new work — tree moves fast)
 
-- `pnpm vitest run --testTimeout=15000` clean: **175/175** across 42 files (2026-06-03). Was 149/149 at `dec3e11`.
+- `pnpm vitest run --testTimeout=15000` clean: **222/222** across 50 files (2026-06-04). Was 175/175 at `bfe516c`.
 - `pnpm exec tsc --noEmit` clean · `pnpm build` clean.
-- `cargo check` clean — **0 warnings** (the old `display_name_for_path` dead-code warning was removed in `6a19db8`).
-- Windows installer: `pnpm build:exe` (= `tauri build --bundles nsis` + `scripts/copy-installer.mjs`, copies `ViewRight_<ver>_x64-setup.exe` to repo root). Latest local output: `ViewRight_0.1.0_x64-setup.exe`. Dev: `pnpm dev:tauri` (hot-reload, no installer).
+- `cargo test` ok · `cargo fmt --all --check` clean (CI now gates fmt + clippy — dev baseline) · `cargo clippy` non-gating (6 lint nits).
+- `pnpm lint` / `pnpm format` (Biome) available; formatting is opt-in (no repo-wide reformat committed).
+- Windows installer: `pnpm build:exe` (= `tauri build --bundles nsis` + `scripts/copy-installer.mjs`, copies `ViewRight_<ver>_x64-setup.exe` to repo root). Dev: `pnpm dev:tauri` (hot-reload, no installer).
+
+## 2026-06-04 session (find/UX polish + cheap-wins backlog + dev baseline — committed)
+
+See `state.md` 2026-06-04 block for detail. Highlights: HTML find highlight rewritten to span-wrap (Chrome-tight, not `::highlight` line-box); source font size made deterministic via global `data-vr-density` CSS (was flaky CodeMirror theme injection → 16px fallback); keyboard backlog (Ctrl+Tab, Ctrl+1–9, Ctrl+Shift+T, Ctrl+E, Ctrl+0, Alt+Z, F3/Shift+F3, `?` help); toast + aria-live system; sidebar tab filter; skip-to-content; cold-start splash + early window-show; drag-drop diagnostics; dev baseline (Biome + CI fmt/clippy gates); dead-export removal. Find now span-highlights HTML; markdown preview stays on `::highlight` (React DOM).
 
 ## 2026-06-02/03 session (audit + PDF fix + UI polish — committed)
 

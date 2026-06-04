@@ -2,9 +2,9 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main`. Verify with `git log -1 --oneline`; as of 2026-06-03 the last committed checkpoint is `bfe516c polish settings interaction states`.
+Current checkpoint: latest `main`. Verify with `git log -1 --oneline`; as of 2026-06-04 the last committed checkpoint is `59240b5` (audit remediation: dead-export removal + `text-text` token fix). Tests: `pnpm vitest run` 222/222 (50 files). See `state.md` 2026-06-04 block for this session's work (find span-highlight, deterministic source font, keyboard backlog, toast/aria-live, dev baseline).
 
-> **Working tree note (2026-06-03):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
+> **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
 ## Ground Truth
 

@@ -1,8 +1,24 @@
 # ViewRight State
 
-Last updated: 2026-06-03
-Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed = `bfe516c polish settings interaction states`. Source/workflow changes are committed and pushed; local build outputs and user files may still appear as untracked.
-Prior historical checkpoints: `42e28c3` (Windows shell icon refresh), `0ed3b3d` (`pnpm build:exe` packaging after the 2026-05-29 component-split refactor + warning cleanup).
+Last updated: 2026-06-04
+Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed = `59240b5` (audit remediation: dead-export removal + `text-text` token fix). Source/workflow changes are committed and pushed; local build outputs and user files may still appear as untracked.
+Prior historical checkpoints: `bfe516c` (settings interaction states), `42e28c3` (Windows shell icon refresh), `0ed3b3d` (`pnpm build:exe` packaging).
+
+## 2026-06-04 — find/UX polish + cheap-wins audit backlog + dev baseline (committed + pushed)
+
+Verification this session: `pnpm vitest run` **222/222 (50 files)** · `tsc --noEmit` clean · `cargo test` ok · `cargo fmt --all --check` clean · `cargo clippy` (non-gating, 6 nits).
+
+- **Find highlight rewritten to match Chrome (`#2`).** HTML find (interactive bridge + Safe `HtmlViewer`) now wraps matches in inline `<span>`s — a span background paints the text content-box (tight to the glyphs) instead of the CSS Custom Highlight API's full line-box, which overlapped neighbouring lines on generous-line-height pages. `searchUtils.applySpanHighlights`/`clearSpanHighlights`; the bridge has its own copy (runs as an injected string inside the opaque iframe). Markdown preview intentionally stays on `::highlight` (React owns that DOM). Verified live (spans wrap exact match text, one active, clearing restores text intact).
+- **Source find visibility + scroll.** Source-editor search highlights bumped from copper 30/46% to 42/78% + outlines (a lone far-down match read as "not highlighted"); active-match scroll moved to the canonical `scrollIntoView` flag.
+- **Source font determinism (`#6`).** Source editor size/leading/padding moved out of the per-instance CodeMirror `EditorView.theme` (whose generated class could be live while its StyleModule was unmounted → fell back to inherited 16px) into stable global CSS keyed by `data-vr-density` on the editor host; theme also memoized.
+- **Find bar fixes.** Floats below the HTML nav chrome (was overlapping it); match counter widened (no `1 / 665` clipping); inspect-from-closed-drawer now reveals the range past the saved-scroll restore frame.
+- **Cold start (`#9`).** Branded CSS spinner paints with `boot.js` before the bundle parses; `boot.js` reveals the launch-hidden window as soon as it paints (best-effort via Tauri internals; `useReadyShow` still the fallback). First-launch macOS slowness is most likely Gatekeeper on an unsigned `.app` — build-side, not code.
+- **Drag-drop diagnostics (`#7`).** Rust `DragDropEvent` handler logs Enter/Drop/Leave to stderr + emits a `drop-debug` event (devtools) so the reported "sidebar drop doesn't open" can be traced in the real app.
+- **Cheap-wins audit backlog (`newaudit.md`).** Implemented the clearly-correct items: keyboard — Ctrl+Tab/Shift+Tab, Ctrl+1–9, Ctrl+Shift+T (reopen closed, bounded grant-retaining stack), Ctrl+E (sidebar), Ctrl+0 (reset font), Alt+Z (wrap), `?` (help overlay), F3/Shift+F3 (find next/prev); middle-click close tab; copy document contents; sidebar tab filter; untitled "draft saved" indicator; skip-to-content link; **toast + aria-live system** (`toastBus` + `ToastViewport`, wired to save/save-as/copy); duplicate-as-draft; PDF invalid-page shake. Command palette surfaces reopen/help/copy.
+- **Dev baseline adopted.** `biome.json`, `.editorconfig`, `.gitattributes`, package scripts + `@biomejs/biome`; CI gained `cargo fmt --check` + `cargo clippy` (one-time `cargo fmt` over `src-tauri`). Formatting stays opt-in.
+- **Audit remediation.** Removed dead exports (`searchUtils.escapeRegExp`, `bridge.onDragDropFiles`, `htmlInteractiveProtocol.postInteractiveInspectMode`); fixed undefined `text-text` Tailwind token in the HTML zoom HUD.
+
+> NOTE: several older sections below predate this session — test counts (113/149/175), the `App.tsx.bak` backup (deleted), and "no command palette / no markdown export / find-shortcuts missing" gaps are stale. This block + `git log` are authoritative on conflict.
 
 ## 2026-06-02/03 — PDF scanned-page fix + audit cleanup + UI polish (committed)
 

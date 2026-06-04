@@ -9,13 +9,15 @@ path: D:\Claude\viewright
 
 ## Current checkpoint
 
-Last updated: 2026-06-03
+Last updated: 2026-06-04
 
-Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed checkpoint as of 2026-06-03: `bfe516c polish settings interaction states`. `pnpm build:exe` copies the Windows installer to the repo root.
+Current checkpoint: latest `main`; verify with `git log -1 --oneline`. Last committed checkpoint as of 2026-06-04: `59240b5` (audit remediation). Tests: `pnpm vitest run` **222/222 (50 files)**, `tsc` clean, `cargo test` ok. `pnpm build:exe` copies the Windows installer to the repo root.
 
-> **Working tree note (2026-06-03):** source/workflow changes are committed and pushed. Check `git status --short` before editing. Build artifacts are gitignored.
+> **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Check `git status --short` before editing. Build artifacts are gitignored.
 
-Find/replace status (updated 2026-06-02): unified on the shared `FindBar` across **all** surfaces — md/html source (CodeMirror 6, not textarea), markdown preview, interactive HTML, **PDF** (read-only `SearchProvider`, migrated off its old internal bar), and **DOCX** (ProseMirror `EditorView` bridge). Match-case + whole-word supported. Not yet: regex, cross-document search. (The rich-TXT find path was removed with the WYSIWYG `.txt` editor on 2026-06-02.)
+> **2026-06-04 session** (see `state.md` for detail): HTML find highlight rewritten to span-wrap (Chrome-tight); source font size made deterministic (`data-vr-density` global CSS); full keyboard backlog (Ctrl+Tab/1–9/Shift+T/E/0, Alt+Z, F3/Shift+F3, `?` help + a command palette already exists); toast + aria-live system; sidebar tab filter; skip-to-content; cold-start splash; drag-drop diagnostics; dev baseline (Biome + CI fmt/clippy); dead-export cleanup. Backlog source: `newaudit.md`.
+
+Find/replace status: unified on the shared `FindBar` across **all** surfaces — md/html source (CodeMirror 6), markdown preview, interactive HTML, **PDF** (read-only `SearchProvider`), and **DOCX** (ProseMirror `EditorView` bridge). HTML find now span-wraps matches (tight, Chrome-like); markdown preview stays on the CSS Custom Highlight API. F3/Shift+F3 step matches. Match-case + whole-word supported. Not yet: regex, cross-document search.
 
 Start with:
 
