@@ -43,6 +43,7 @@ function Harness({ active = null }: { active?: LoadedDocument | null }) {
     reopenClosed: vi.fn(),
     showHelp: vi.fn(),
     copyContents: active ? vi.fn() : null,
+    exportMarkdown: active && (active.format === "md" || active.format === "mdx") ? vi.fn() : null,
   });
   return (
     <ul>
@@ -72,6 +73,14 @@ describe("useCommandPalette", () => {
     expect(screen.getByText("Copy document contents")).toBeInTheDocument();
     rerender(<Harness />);
     expect(screen.queryByText("Copy document contents")).not.toBeInTheDocument();
+  });
+
+  it("offers Markdown export commands only for md/mdx", () => {
+    const { rerender } = render(<Harness active={{ path: "/tmp/notes.md", displayName: "notes.md", format: "md", content: "# hi" }} />);
+    expect(screen.getByText("Export as HTML…")).toBeInTheDocument();
+    expect(screen.getByText("Export as plain text…")).toBeInTheDocument();
+    rerender(<Harness active={{ path: "/tmp/a.txt", displayName: "a.txt", format: "txt", content: "x" }} />);
+    expect(screen.queryByText("Export as HTML…")).not.toBeInTheDocument();
   });
 
   it("exposes DOCX Save As and Print", () => {

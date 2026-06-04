@@ -30,6 +30,8 @@ interface PaletteDeps {
   showHelp: () => void;
   /** Copy the active document's text (text-like formats only); null/undefined hides the command. */
   copyContents: (() => void) | null;
+  /** Export the active Markdown doc to HTML / plain text; null hides the commands. */
+  exportMarkdown: ((target: "html" | "txt") => void) | null;
 }
 
 /**
@@ -38,7 +40,7 @@ interface PaletteDeps {
  * Format-specific commands (save/print/view) gate on `capabilitiesFor`, not ad-hoc format checks.
  */
 export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
-  const { openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents } = d;
+  const { openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents, exportMarkdown } = d;
   return useMemo<PaletteItem[]>(() => {
     const tabItems: PaletteItem[] = openDocs.map((doc) => ({ id: `tab:${doc.path}`, label: titleFor(doc), hint: "open tab", run: () => void activate(doc.path) }));
     const recentItems: PaletteItem[] = recents.map((r) => ({ id: `recent:${r.path}`, label: displayTitle(r.displayName), hint: "recent", run: () => void openRecent(r) }));
@@ -56,6 +58,10 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
     if (active) {
       const c = capabilitiesFor(active.format);
       if (copyContents) cmds.push({ id: "cmd:copy-contents", label: "Copy document contents", hint: "clipboard", run: copyContents });
+      if (exportMarkdown) {
+        cmds.push({ id: "cmd:export-html", label: "Export as HTML…", hint: "markdown", run: () => exportMarkdown("html") });
+        cmds.push({ id: "cmd:export-txt", label: "Export as plain text…", hint: "markdown", run: () => exportMarkdown("txt") });
+      }
       if (activeEditable) {
         cmds.push({ id: "cmd:save", label: "Save", hint: "Ctrl+S", run: () => (active.format === "docx" ? void docxMenu?.save() : void onSave(active)) });
       }
@@ -75,5 +81,5 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
       }
     }
     return [...tabItems, ...recentItems, ...cmds];
-  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents]);
+  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents, exportMarkdown]);
 }

@@ -21,7 +21,8 @@ import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
 import { useReadyShow } from "./useReadyShow";
-import { watchFiles } from "../state/bridge";
+import { watchFiles, saveFileDialog, writeDocument } from "../state/bridge";
+import { markdownToHtml, markdownToPlainText } from "../documents/markdown/exportMarkdown";
 
 export function App() {
   // Document state + lifecycle, composed from focused hooks. useDocumentTabs owns the shared tab /
@@ -168,6 +169,19 @@ export function App() {
               ?.writeText(activeText)
               .then(() => toast("Document contents copied", "success"))
               .catch(() => toast("Couldn't copy to clipboard", "error"))
+        : null,
+    exportMarkdown:
+      active && (active.format === "md" || active.format === "mdx")
+        ? (target: "html" | "txt") => {
+            const stem = baseName(active.path).replace(/\.(md|mdx|markdown)$/i, "");
+            const output = target === "html" ? markdownToHtml(activeText, stem) : markdownToPlainText(activeText);
+            void saveFileDialog(`${stem}.${target === "html" ? "html" : "txt"}`, target === "html" ? "html" : "txt").then((path) => {
+              if (!path) return;
+              writeDocument(path, output)
+                .then(() => toast(`Exported ${baseName(path)}`, "success"))
+                .catch((e) => toast(`Export failed: ${String(e)}`, "error"));
+            });
+          }
         : null,
   });
 
