@@ -91,6 +91,7 @@ pub fn run() {
             commands::watch_file,
             commands::watch_files,
             commands::revoke_path,
+            commands::list_sibling_images,
             commands::file_fingerprint,
             commands::print_current_webview,
         ])

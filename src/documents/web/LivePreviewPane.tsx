@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { LoadedDocument, WebDocument } from "../types";
 import { openExternal } from "../../state/bridge";
 import { isViewRightAppOrigin } from "./webUrl";
+import { PreviewMessage } from "../PreviewMessage";
 
 interface Props {
   doc: LoadedDocument;
@@ -84,14 +85,5 @@ function ChromeButton({ ariaLabel, onClick, children }: { ariaLabel: string; onC
     >
       {children}
     </button>
-  );
-}
-
-function PreviewMessage({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-      <p className="font-serif text-xl font-semibold text-paper">{title}</p>
-      <p className="mt-2 max-w-xl text-sm text-muted">{body}</p>
-    </div>
   );
 }

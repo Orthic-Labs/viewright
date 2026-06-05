@@ -52,6 +52,7 @@ export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onCl
       )}
       <div className="flex items-center gap-3 text-muted">
         <ViewSwitch format={doc.format} view={view} onChangeView={onChangeView} />
+        <ScriptsSwitch format={doc.format} view={view} onChangeView={onChangeView} />
         {showSave && (
           <Action onClick={() => save?.()} accent={dirty}>
             save
@@ -201,7 +202,8 @@ function TextMenus({
  *  One click target: clicking anywhere flips to the other mode (no aiming at the right button), with
  *  the active label highlighted. Returns null for formats with no alternate view (txt/pdf/image/web). */
 function ViewSwitch({ format, view, onChangeView }: { format: LoadedDocument["format"]; view: ViewMode; onChangeView: (v: ViewMode) => void }) {
-  // HTML's interactive/safe lives in the nav chrome's scripts ON/OFF button, not here.
+  // ViewSwitch handles md/mdx preview↔source only. HTML's interactive/safe is the separate
+  // ScriptsSwitch (below, in this same action bar) — it is NOT in the page URL chrome anymore.
   const switches: [{ label: string; mode: ViewMode }, { label: string; mode: ViewMode }] | null =
     format === "md" || format === "mdx"
       ? [
@@ -239,6 +241,45 @@ function ViewSwitch({ format, view, onChangeView }: { format: LoadedDocument["fo
         className={`vr-press vr-focus rounded px-1 ${!activeIsA ? "text-copper-hi" : "text-muted-2 hover:text-paper"}`}
       >
         {b.label}
+      </button>
+    </div>
+  );
+}
+
+/** HTML scripts ON/OFF toggle (Interactive ↔ Safe), md-switch styling: label + sliding knob + state.
+ *  ON (Interactive, page JS runs) is RED; OFF (Safe, scriptless render) is GREEN. Lives here in the
+ *  action bar — same place/feel as md's preview/source switch — not in the page URL chrome. Returns
+ *  null for every non-HTML format. HTML's `view` is only ever "interactive" or "preview" (the source
+ *  drawer is separate internal state), so `view !== "preview"` cleanly means scripts ON. */
+function ScriptsSwitch({ format, view, onChangeView }: { format: LoadedDocument["format"]; view: ViewMode; onChangeView: (v: ViewMode) => void }) {
+  if (format !== "html") return null;
+  // Mirror HtmlDocument's `mode` (view === "preview" ? Safe : Interactive) exactly, so the knob never
+  // disagrees with what the preview is actually doing — a stale/odd ViewMode reads as Interactive in
+  // both places. Red dot = ON (scripts run), green = OFF (Safe); the colour + position carry state.
+  const interactive = view !== "preview";
+  return (
+    <div
+      className="flex select-none items-center gap-2"
+      title={
+        interactive
+          ? "Scripts ON — this page's JS runs in a confined, no-network sandbox. Click for Safe (scriptless render)."
+          : "Scripts OFF — Safe scriptless render. Click to run the page (Interactive)."
+      }
+    >
+      <span className="text-muted-2">scripts</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={interactive}
+        aria-label={interactive ? "Scripts on (Interactive). Switch to Safe." : "Scripts off (Safe). Switch to Interactive."}
+        onClick={() => onChangeView(interactive ? "preview" : "interactive")}
+        className={`vr-focus flex h-4 w-8 shrink-0 items-center rounded-full border px-0.5 ${
+          interactive
+            ? "justify-end border-[color:color-mix(in_srgb,#b3402a_60%,var(--line))] bg-[color:color-mix(in_srgb,#b3402a_20%,transparent)]"
+            : "justify-start border-[color:color-mix(in_srgb,var(--accent-2)_60%,var(--line))] bg-[color:color-mix(in_srgb,var(--accent-2)_20%,transparent)]"
+        }`}
+      >
+        <span className={`h-2.5 w-2.5 rounded-full transition-all duration-150 ${interactive ? "bg-[#d05a3e]" : "bg-accent2"}`} />
       </button>
     </div>
   );

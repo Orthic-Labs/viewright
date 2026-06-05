@@ -211,6 +211,21 @@ export async function grantRelativeFile(docPath: string, rel: string, rootPath?:
   }
 }
 
+/** List sibling image files in the same folder as an already-open image (naturally sorted), so the
+ *  viewer can page through the folder like Windows Photos. Each returned path is granted in Rust, so
+ *  it can be opened without a fresh OS grant. Returns [] outside Tauri / on rejection. */
+export async function listSiblingImages(path: string): Promise<string[]> {
+  if (!inTauri()) return [];
+  try {
+    return await invoke<string[]>("list_sibling_images", { path });
+  } catch {
+    // Non-fatal: outside Tauri, an unauthorized path, or an unreadable folder → no siblings, so
+    // folder paging is simply disabled for this image (no chevrons/arrows). Matches the silent-skip
+    // pattern of readRelativeAsset/grantRelativeFile above.
+    return [];
+  }
+}
+
 export async function watchFile(path: string): Promise<void> {
   if (!inTauri()) return;
   await invoke("watch_file", { path });

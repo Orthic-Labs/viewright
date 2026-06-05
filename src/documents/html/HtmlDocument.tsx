@@ -24,7 +24,8 @@ import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme } from "./htmlInline";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
-import { BlockedLinkPrompt, HtmlNavChrome, PreviewMessage, type Viewport } from "./HtmlDocumentChrome";
+import { BlockedLinkPrompt, HtmlNavChrome, type Viewport } from "./HtmlDocumentChrome";
+import { PreviewMessage } from "../PreviewMessage";
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
 import { findSourceRange, parseAndMapSource, type HtmlInspectTarget, type SourceRange } from "./sourceMap";
@@ -67,11 +68,10 @@ interface Props {
   /** The originally-opened file. Its folder is the trusted site root; never changes as you navigate. */
   entryPath: string;
   /** Shared ViewMode; for HTML only interactive (default) / preview (Safe) apply now — Code is gone,
-   *  replaced by the in-place source drawer below. A stale persisted "source" falls back to interactive. */
+   *  replaced by the in-place source drawer below. A stale persisted "source" falls back to interactive.
+   *  Flipped between interactive (scripts ON) and preview/Safe (scripts OFF) by the scripts switch in
+   *  the action bar above — HtmlDocument only READS it (drives `mode`); it doesn't own the toggle. */
   view: ViewMode;
-  /** Flip the HTML view between interactive (scripts ON) and preview/Safe (scripts OFF) — driven by
-   *  the scripts ON/OFF button in the nav chrome. */
-  onChangeView: (v: ViewMode) => void;
   /** Live, editable source of the ENTRY doc (owned by App via the shared edits buffer). */
   text: string;
   onChange: (text: string) => void;
@@ -116,7 +116,6 @@ interface Props {
 export function HtmlDocument({
   entryPath,
   view,
-  onChangeView,
   text,
   onChange,
   registerSearchProvider,
@@ -495,7 +494,6 @@ export function HtmlDocument({
     <div className="relative flex h-full min-h-0 flex-col bg-ink">
       <HtmlNavChrome
         activePath={activePath}
-        interactive={mode === "interactive"}
         dirty={activeDirty}
         sourceOpen={drawerOpen}
         viewport={effectiveViewport}
@@ -503,7 +501,6 @@ export function HtmlDocument({
         canGoForward={canGoForward}
         onBack={() => goHistory(-1)}
         onForward={() => goHistory(1)}
-        onToggleScripts={() => onChangeView(mode === "interactive" ? "preview" : "interactive")}
         onToggleSource={() => setDrawerOpen((o) => !o)}
         onViewport={setViewport}
         onReload={() => setNonce((n) => n + 1)}

@@ -11,6 +11,11 @@ export function ImageViewerStage({
   displayName,
   displaySrc,
   frameRef,
+  siblingIndex,
+  siblingTotal,
+  canPrev,
+  canNext,
+  onPageSibling,
   dragging,
   panning,
   view,
@@ -41,6 +46,13 @@ export function ImageViewerStage({
   displayName: string;
   displaySrc: string;
   frameRef: RefObject<HTMLDivElement | null>;
+  /** Folder paging: 0-based position of this image among same-folder siblings (-1 if unknown). */
+  siblingIndex: number;
+  siblingTotal: number;
+  canPrev: boolean;
+  canNext: boolean;
+  /** Page by a signed step: -1 = previous image, +1 = next image. */
+  onPageSibling: (delta: number) => void;
   dragging: boolean;
   panning: boolean;
   view: ImageTransform;
@@ -74,7 +86,7 @@ export function ImageViewerStage({
       tabIndex={0}
       role="img"
       aria-label={displayName}
-      className="relative min-h-0 flex-1 overflow-hidden outline-none"
+      className="group relative min-h-0 flex-1 overflow-hidden outline-none"
       style={{ cursor: dragging ? "grabbing" : panning ? "grab" : "default", touchAction: "none" }}
       onWheel={onWheel}
       onPointerDown={onPointerDown}
@@ -143,6 +155,36 @@ export function ImageViewerStage({
           {stageSize.width} × {stageSize.height}
         </div>
       )}
+      {siblingTotal > 1 && (
+        <>
+          <SiblingButton side="left" disabled={!canPrev} onClick={() => onPageSibling(-1)} />
+          <SiblingButton side="right" disabled={!canNext} onClick={() => onPageSibling(1)} />
+          {siblingIndex >= 0 && (
+            <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded border border-line bg-panel/90 px-2 py-1 font-mono text-[11px] text-muted shadow-lg">
+              {siblingIndex + 1} / {siblingTotal}
+            </div>
+          )}
+        </>
+      )}
     </div>
+  );
+}
+
+// Hover-revealed prev/next pager, Windows-Photos style. Disabled (and dimmed) at the folder ends.
+function SiblingButton({ side, disabled, onClick }: { side: "left" | "right"; disabled: boolean; onClick: () => void }) {
+  const isLeft = side === "left";
+  return (
+    <button
+      type="button"
+      aria-label={isLeft ? "Previous image" : "Next image"}
+      disabled={disabled}
+      onClick={onClick}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={`absolute top-1/2 z-10 -translate-y-1/2 ${isLeft ? "left-3" : "right-3"} grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-line bg-panel/80 text-muted opacity-0 shadow-lg backdrop-blur-sm transition hover:bg-panel hover:text-copper-hi focus-visible:opacity-100 disabled:cursor-default disabled:opacity-0 group-hover:opacity-100 disabled:group-hover:opacity-30`}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {isLeft ? <path d="M15 18l-6-6 6-6" /> : <path d="M9 18l6-6-6-6" />}
+      </svg>
+    </button>
   );
 }

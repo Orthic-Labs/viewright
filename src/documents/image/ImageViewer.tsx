@@ -28,18 +28,31 @@ import {
   type ImageTransform,
 } from "./imageViewerState";
 import { DEFAULT_IMAGE_FONT_ID } from "./imageFonts";
+import { listSiblingImages } from "../../state/bridge";
 
 const CENTER_ZOOM_STEP = 1.2;
+// A horizontal swipe must accumulate this much before paging, and pages can't repeat faster than the
+// cooldown — so one trackpad flick advances exactly one image instead of skipping a fistful.
+const SIBLING_WHEEL_THRESHOLD = 60;
+const SIBLING_WHEEL_COOLDOWN_MS = 320;
 
 interface Props {
   doc: LoadedDocument;
   onChange: () => void;
   registerSave: (fn: ImageSaveFunction | null) => void;
+  /** Page to the previous/next image in the same folder, replacing this tab in place. */
+  onOpenSibling?: (currentPath: string, targetPath: string) => void;
 }
 
-export function ImageViewer({ doc, onChange, registerSave }: Props) {
+export function ImageViewer({ doc, onChange, registerSave, onOpenSibling }: Props) {
   const displaySrc = doc.assetUrl || doc.content;
   const exportSrc = doc.content || displaySrc;
+  // What's actually painted. When the document changes (folder paging keeps this component mounted),
+  // we DECODE the next image off-screen first and only then swap it in — so the current image stays
+  // put until the replacement is ready, instead of blanking and resizing. Per-image edit/view state
+  // is reset in the same beat as the swap, so there's never a frame showing the old crop on the new
+  // image (or vice-versa).
+  const [shownSrc, setShownSrc] = useState(displaySrc);
   const frameRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
   const [viewport, setViewport] = useState<ImageSize>({ width: 0, height: 0 });
@@ -61,6 +74,64 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
   const selectedLayer = useMemo(() => edit.text.find((layer) => layer.id === selectedText) ?? null, [edit.text, selectedText]);
   const ready = stageSize !== null && viewport.width > 0 && viewport.height > 0;
   const panning = stageSize && ready && tool === "view" ? canPan(view, viewport, stageSize) : false;
+
+  // Folder paging (Windows-Photos style). On open, list the sibling images so left/right gestures and
+  // arrow keys page through the folder. The list is naturally sorted and pre-granted in Rust.
+  const [siblings, setSiblings] = useState<string[]>([]);
+  const navAccumRef = useRef(0);
+  const navCooldownRef = useRef(false);
+  useEffect(() => {
+    if (!onOpenSibling) return;
+    let alive = true;
+    void listSiblingImages(doc.path).then((list) => {
+      if (alive) setSiblings(list);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [doc.path, onOpenSibling]);
+  const siblingIndex = useMemo(() => siblings.indexOf(doc.path), [siblings, doc.path]);
+  const canPrev = siblingIndex > 0;
+  const canNext = siblingIndex >= 0 && siblingIndex < siblings.length - 1;
+  const goSibling = useCallback(
+    (delta: number) => {
+      if (siblingIndex < 0) return;
+      const next = siblingIndex + delta;
+      if (next < 0 || next >= siblings.length) return;
+      onOpenSibling?.(doc.path, siblings[next]);
+    },
+    [siblingIndex, siblings, doc.path, onOpenSibling],
+  );
+
+  useEffect(() => {
+    if (!displaySrc || displaySrc === shownSrc) return;
+    let alive = true;
+    const pre = new Image();
+    pre.src = displaySrc;
+    const swap = () => {
+      if (!alive) return;
+      // The new image is decoded — swap it in and reset per-image edit/view state together.
+      undoStackRef.current = [];
+      redoStackRef.current = [];
+      setCanUndoEdit(false);
+      setCanRedoEdit(false);
+      setEdit(initialNativeImageEdit());
+      setTool("view");
+      setCropDraft(null);
+      setSelectedText(null);
+      setImageSize({ width: Math.max(1, pre.naturalWidth || 1), height: Math.max(1, pre.naturalHeight || 1) });
+      setView(initialImageTransform());
+      setShownSrc(displaySrc);
+    };
+    if (pre.decode) pre.decode().then(swap).catch(swap);
+    else {
+      pre.onload = swap;
+      pre.onerror = swap;
+    }
+    return () => {
+      alive = false;
+    };
+  }, [displaySrc, shownSrc]);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -231,8 +302,39 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [deleteSelectedText, selectedText, tool]);
 
+  // Left/Right arrows page the folder when the image fits (when zoomed, the stage uses them to pan).
+  useEffect(() => {
+    if (siblings.length < 2) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (tool !== "view" || panning) return; // a zoomed image pans with arrows instead
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      goSibling(event.key === "ArrowLeft" ? -1 : 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [siblings.length, tool, panning, goSibling]);
+
   const onWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     if (!stageSize || viewport.width <= 0 || viewport.height <= 0) return;
+    // A horizontal gesture (trackpad swipe, or Shift+wheel) pages to a sibling image — but only when
+    // the picture isn't zoomed past fit, where horizontal scroll should pan the image instead.
+    const horizontalDelta =
+      event.deltaX !== 0 && Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0;
+    if (horizontalDelta !== 0 && !panning && tool === "view" && siblings.length > 1) {
+      event.preventDefault();
+      if (navCooldownRef.current) return;
+      navAccumRef.current += horizontalDelta;
+      if (Math.abs(navAccumRef.current) < SIBLING_WHEEL_THRESHOLD) return;
+      goSibling(navAccumRef.current > 0 ? 1 : -1);
+      navAccumRef.current = 0;
+      navCooldownRef.current = true;
+      window.setTimeout(() => (navCooldownRef.current = false), SIBLING_WHEEL_COOLDOWN_MS);
+      return;
+    }
     event.preventDefault();
     frameRef.current?.focus();
     const rect = event.currentTarget.getBoundingClientRect();
@@ -325,8 +427,13 @@ export function ImageViewer({ doc, onChange, registerSave }: Props) {
       />
       <ImageViewerStage
         displayName={doc.displayName}
-        displaySrc={displaySrc}
+        displaySrc={shownSrc || displaySrc}
         frameRef={frameRef}
+        siblingIndex={siblingIndex}
+        siblingTotal={siblings.length}
+        canPrev={canPrev}
+        canNext={canNext}
+        onPageSibling={goSibling}
         dragging={dragging}
         panning={!!panning}
         view={view}

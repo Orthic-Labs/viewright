@@ -30,7 +30,6 @@ function ReloadIcon() {
 
 export function HtmlNavChrome({
   activePath,
-  interactive,
   dirty,
   sourceOpen,
   viewport,
@@ -38,14 +37,11 @@ export function HtmlNavChrome({
   canGoForward,
   onBack,
   onForward,
-  onToggleScripts,
   onToggleSource,
   onViewport,
   onReload,
 }: {
   activePath: string;
-  /** Scripts ON = interactive (page JS runs); OFF = Safe (scriptless render). */
-  interactive: boolean;
   /** Active in-site page has unsaved edits (shows a `*` after the path). */
   dirty: boolean;
   /** Source drawer is open (toggles the `source` button's active state). */
@@ -56,8 +52,6 @@ export function HtmlNavChrome({
   canGoForward: boolean;
   onBack: () => void;
   onForward: () => void;
-  /** Flip scripts ON/OFF — i.e. switch the preview between Interactive and Safe. */
-  onToggleScripts: () => void;
   onToggleSource: () => void;
   onViewport: (v: Viewport) => void;
   onReload: () => void;
@@ -105,30 +99,9 @@ export function HtmlNavChrome({
         <ReloadIcon />
       </ChromeButton>
 
-      {/* scripts ON = Interactive (page JS runs in a confined, no-network sandbox); OFF = Safe
-          (scriptless static render). Red while ON to flag that code is running; green while OFF/Safe. */}
-      <button
-        type="button"
-        onClick={onToggleScripts}
-        role="switch"
-        aria-checked={interactive}
-        aria-label={interactive ? "Scripts on (Interactive) — click for Safe" : "Scripts off (Safe) — click for Interactive"}
-        title={
-          interactive
-            ? "Scripts ON — this page's JS runs in a confined, no-network sandbox. Click for Safe (scriptless render)."
-            : "Scripts OFF — Safe scriptless render. Click to run the page (Interactive)."
-        }
-        className={`vr-press vr-focus flex shrink-0 items-center gap-1.5 rounded border px-2 py-1 font-semibold ${
-          interactive
-            ? "border-[color:color-mix(in_srgb,#b3402a_55%,var(--line))] bg-[color:color-mix(in_srgb,#b3402a_16%,transparent)] text-[#e0876c]"
-            : "border-[color:color-mix(in_srgb,var(--accent-2)_55%,var(--line))] bg-[color:color-mix(in_srgb,var(--accent-2)_16%,transparent)] text-accent2"
-        }`}
-      >
-        <span className={`h-1.5 w-1.5 rounded-full ${interactive ? "bg-[#d05a3e]" : "bg-accent2"}`} aria-hidden />
-        scripts {interactive ? "ON" : "OFF"}
-      </button>
       {/* The address bar (flex-1, capped) absorbs the free space and is the first thing to shrink when
-          the window narrows — no separate spacer fighting it for width. Viewports + source trail it. */}
+          the window narrows. Scripts ON/OFF lives in the action bar above (md-style switch); the URL
+          chrome keeps navigation + viewport + source. */}
       <ViewportSwitch value={viewport} onChange={onViewport} />
       <div className="w-2 shrink-0" />
       <ChromeButton ariaLabel="Toggle source" active={sourceOpen} onClick={onToggleSource} className="px-2.5">
@@ -210,15 +183,6 @@ export function BlockedLinkPrompt({
           Dismiss
         </button>
       </div>
-    </div>
-  );
-}
-
-export function PreviewMessage({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-      <p className="font-serif text-xl font-semibold text-paper">{title}</p>
-      <p className="mt-2 max-w-xl text-sm text-muted">{body}</p>
     </div>
   );
 }

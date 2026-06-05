@@ -352,6 +352,42 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     [docxDirtyRef, editsRef, imageDirtyRef, htmlPagesRef],
   );
 
+  // Page to a neighbouring image in the same folder (Windows-Photos style): REPLACE the current
+  // image tab's document in place — same tab slot, no pile-up — so scrolling a 200-image folder
+  // never spawns 200 tabs. Guards: a current image with unsaved edits opens the neighbour as its own
+  // tab instead (never silently discards edits); a neighbour already open elsewhere just activates.
+  // The target path was pre-granted by `list_sibling_images`, so readDocument is authorized.
+  const openImageSibling = useCallback(
+    async (currentPath: string, targetPath: string) => {
+      if (targetPath === currentPath) return;
+      const cur = openDocs.find((d) => d.path === currentPath);
+      if (cur && isDirty(cur)) {
+        await open(targetPath);
+        return;
+      }
+      if (openDocs.some((d) => d.path === targetPath)) {
+        await activate(targetPath);
+        return;
+      }
+      try {
+        const loaded = await readDocument(targetPath);
+        if (loaded.fingerprint) fingerprints.current.set(targetPath, loaded.fingerprint);
+        setOpenDocs((prev) => prev.map((d) => (d.path === currentPath ? loaded : d)));
+        setViews((v) => ({ ...v, [targetPath]: "preview" }));
+        viewsRef.current[targetPath] = "preview";
+        viewMetaRef.current[targetPath] = {};
+        clearImageDirty(currentPath);
+        await activate(targetPath);
+        // Deliberately NOT recordRecent here: paging through a folder shouldn't flood the recent
+        // list with every image scrolled past (only the file you explicitly opened is "recent").
+        await syncPinned(loaded.path);
+      } catch (e) {
+        setError(String(e));
+      }
+    },
+    [openDocs, isDirty, open, activate, clearImageDirty, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef],
+  );
+
   // Closing a tab with unsaved changes prompts Save / Don't Save / Cancel (Notepad/Word-style).
   const requestClose = useCallback(
     (path: string) => {
@@ -690,6 +726,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     duplicateAsDraft,
     requestClose,
     reopenLastClosed,
+    openImageSibling,
     onTxtChange,
     onSave,
     onSaveAs,

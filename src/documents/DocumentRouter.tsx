@@ -17,6 +17,10 @@ const LivePreviewPane = lazy(() => import("./web/LivePreviewPane").then((m) => (
 const ImageViewer = lazy(() => import("./image/ImageViewer").then((m) => ({ default: m.ImageViewer })));
 const TextEditor = lazy(() => import("./txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
 
+// The image viewer's React key: the containing folder, so same-folder paging reuses one instance
+// (seamless swap) while a different folder remounts. Falls back to the full path if it has no parent.
+const imageInstanceKey = (path: string) => path.replace(/[\\/][^\\/]*$/, "") || path;
+
 const Loading = () => (
   <div className="h-full bg-ink p-4">
     <div className="h-full animate-pulse rounded border border-line bg-panel/40 p-5">
@@ -41,8 +45,6 @@ function ViewerShell({ doc, children }: { doc: LoadedDocument; children: ReactNo
 interface Props {
   doc: LoadedDocument;
   view: ViewMode;
-  /** Change the active doc's view mode (HTML scripts ON/OFF toggle drives interactive<->preview). */
-  onChangeView: (v: ViewMode) => void;
   devMode?: boolean;
   /** Live editable text (edits ?? content) + handlers, owned by App. */
   text: string;
@@ -59,6 +61,8 @@ interface Props {
   /** Lift the DOCX command surface for the app's File/Format/Insert/Help menus. */
   onDocxToolbar: (api: DocxMenuApi | null) => void;
   onImageChange: () => void;
+  /** Page to a neighbouring image in the same folder, replacing this tab in place (image branch). */
+  onOpenImageSibling: (currentPath: string, targetPath: string) => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
   /** Restored PDF view state (page/zoom/fit) and a callback to persist changes. */
   pdfInitialView?: ViewMeta;
@@ -85,7 +89,6 @@ interface Props {
 export function DocumentRouter({
   doc,
   view,
-  onChangeView,
   devMode,
   text,
   onChange,
@@ -96,6 +99,7 @@ export function DocumentRouter({
   registerImageSave,
   onDocxToolbar,
   onImageChange,
+  onOpenImageSibling,
   registerSearchProvider,
   pdfInitialView,
   onPdfViewState,
@@ -117,13 +121,17 @@ export function DocumentRouter({
     }
   }, [doc.format]);
 
-  // Every viewer is keyed by `doc.path` so switching documents REMOUNTS it. That makes the search
-  // provider register on mount and unregister on unmount through the normal lifecycle — no separate
-  // reset effect (which raced the lazy child's registration), and no "re-register on doc change"
-  // hacks inside the viewers. Same-format switches (html→html, pdf→pdf, txt→txt) previously reused
-  // one instance whose stable-deps registration effect never re-ran, so a leaving-doc reset left the
-  // provider null and Ctrl+F couldn't open. Keying fixes that whole class of bug. The key is stable
-  // while editing one doc (only switches remount), so the caret/scroll within a doc is unaffected.
+  // Every viewer EXCEPT image is keyed by `doc.path` so switching documents REMOUNTS it. That makes
+  // the search provider register on mount and unregister on unmount through the normal lifecycle — no
+  // separate reset effect (which raced the lazy child's registration), and no "re-register on doc
+  // change" hacks inside the viewers. Same-format switches (html→html, pdf→pdf, txt→txt) previously
+  // reused one instance whose stable-deps registration effect never re-ran, so a leaving-doc reset
+  // left the provider null and Ctrl+F couldn't open. Keying fixes that whole class of bug. The key is
+  // stable while editing one doc (only switches remount), so the caret/scroll within a doc is intact.
+  // The IMAGE viewer is the deliberate exception: it's keyed by its FOLDER (imageInstanceKey), not the
+  // file, so same-folder paging reuses one mounted instance (seamless swap). That's safe because the
+  // image viewer registers NO search provider and resets its per-image edit/view state internally —
+  // do NOT "fix" it back to doc.path or you'll reintroduce the remount → blank → resize on paging.
   switch (doc.format) {
     case "web":
       return (
@@ -155,7 +163,10 @@ export function DocumentRouter({
     case "image":
       return (
         <ViewerShell doc={doc}>
-          <ImageViewer key={doc.path} doc={doc} onChange={onImageChange} registerSave={registerImageSave} />
+          {/* Keyed by FOLDER, not file: paging to a sibling image keeps this instance mounted (the
+              viewport stays measured and the new image is decoded before it's swapped in), so folder
+              paging is seamless instead of a remount → blank → resize. Cross-folder images remount. */}
+          <ImageViewer key={imageInstanceKey(doc.path)} doc={doc} onChange={onImageChange} registerSave={registerImageSave} onOpenSibling={onOpenImageSibling} />
         </ViewerShell>
       );
     case "txt":
@@ -171,7 +182,6 @@ export function DocumentRouter({
             key={doc.path}
             entryPath={doc.path}
             view={view}
-            onChangeView={onChangeView}
             text={text}
             onChange={onChange}
             registerSearchProvider={registerSearchProvider}

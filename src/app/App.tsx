@@ -44,6 +44,7 @@ export function App() {
     onOpenDialog,
     newDocument,
     requestClose,
+    openImageSibling,
     onTxtChange,
     onSave,
     onSaveAs,
@@ -313,7 +314,6 @@ export function App() {
               <DocumentRouter
                 doc={active}
                 view={view}
-                onChangeView={onChangeView}
                 text={activeText}
                 onChange={(text) => onTxtChange(active.path, active.content, text)}
                 onSave={() => onSave(active)}
@@ -323,6 +323,7 @@ export function App() {
                 registerImageSave={(fn) => (imageSaver.current = fn)}
                 onDocxToolbar={setDocxMenu}
                 onImageChange={() => onImageChange(active.path)}
+                onOpenImageSibling={openImageSibling}
                 registerSearchProvider={setSearchProvider}
                 pdfInitialView={active.viewMeta}
                 onPdfViewState={onPdfViewState}
