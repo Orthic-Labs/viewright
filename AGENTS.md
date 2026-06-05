@@ -2,7 +2,7 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Last *code* checkpoint as of 2026-06-04: `59240b5` (audit remediation). Tests: `pnpm vitest run` 222/222 (50 files). See `state.md` 2026-06-04 block for this session's work (find span-highlight, deterministic source font, keyboard backlog, toast/aria-live, dev baseline).
+Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Last *code* checkpoint as of 2026-06-05: `bb96ec4` (image folder paging + HTML scripts toggle in the action bar + /audit fixes), plus a follow-up dead-code/doc-drift cleanup. Tests: `pnpm vitest run` 223/223 (50 files). See `state.md` 2026-06-05 block for the latest work.
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
@@ -25,7 +25,7 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 
 ## Verification From Last Checkpoint
 
-- `pnpm vitest run --testTimeout=15000` clean: 222/222 across 50 files (2026-06-04)
+- `pnpm vitest run --testTimeout=15000` clean: 223/223 across 50 files (2026-06-05)
 - `pnpm exec tsc --noEmit` clean · `pnpm build` clean · `cargo check` 0 warnings
 - Windows installer build succeeds with `pnpm build:exe`; latest local output: `ViewRight_0.1.0_x64-setup.exe`. Dev via `pnpm dev:tauri` (hot-reload, no installer)
 - GitHub Actions desktop installer workflow is configured for Windows, Linux, Apple Silicon macOS, and Intel macOS. The 2026-06-03 Apple Silicon and Windows jobs completed successfully; macOS notarization requires Apple Developer credentials.

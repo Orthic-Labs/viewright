@@ -2,7 +2,7 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main` — **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so any hash written here is a milestone, not the tip). Last *code* checkpoint as of 2026-06-04: `59240b5` (audit remediation: dead-export removal + `text-text` token fix).
+Current checkpoint: latest `main` — **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so any hash written here is a milestone, not the tip). Last *code* checkpoint as of 2026-06-05: `bb96ec4` (image folder paging + HTML scripts toggle moved to the action bar + /audit fixes), with a follow-up dead-code/doc-drift cleanup on top — verify the tip with `git log -1`.
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
@@ -24,7 +24,7 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 
 ## Verification (re-run before new work — tree moves fast)
 
-- `pnpm vitest run --testTimeout=15000` clean: **222/222** across 50 files (2026-06-04). Was 175/175 at `bfe516c`.
+- `pnpm vitest run --testTimeout=15000` clean: **223/223** across 50 files (2026-06-05). Was 222/222 at 2026-06-04, 175/175 at `bfe516c`.
 - `pnpm exec tsc --noEmit` clean · `pnpm build` clean.
 - `cargo test` ok · `cargo fmt --all --check` clean (CI now gates fmt + clippy — dev baseline) · `cargo clippy` non-gating (6 lint nits).
 - `pnpm lint` / `pnpm format` (Biome) available; formatting is opt-in (no repo-wide reformat committed).

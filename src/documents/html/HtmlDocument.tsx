@@ -21,7 +21,7 @@ import { HtmlViewer } from "./HtmlViewer";
 import { BackToTopButton } from "../BackToTopButton";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
-import { appColorScheme } from "./htmlInline";
+import { appColorScheme, previewBootHtml } from "./htmlInline";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt, HtmlNavChrome, type Viewport } from "./HtmlDocumentChrome";
@@ -39,11 +39,6 @@ function structuralPart(html: string): string {
 function initialSourceDrawerOpen(): boolean {
   if (typeof window === "undefined") return false;
   return new URLSearchParams(window.location.search).get("source") === "1";
-}
-
-function previewBootHtml(): string {
-  const ink = typeof window === "undefined" ? "#f7f4ee" : getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#f7f4ee";
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;min-height:100vh;background:${ink}"></body></html>`;
 }
 
 function FullscreenIcon({ restore }: { restore: boolean }) {

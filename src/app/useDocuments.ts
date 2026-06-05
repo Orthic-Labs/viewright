@@ -55,7 +55,7 @@ import { toast } from "../state/toastBus";
 const CLOSED_STACK_MAX = 10;
 
 export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
-  const { openDocs, setOpenDocs, activePath, setActivePath, edits, editsRef, writeEdits, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
+  const { openDocs, setOpenDocs, activePath, setActivePath, editsRef, writeEdits, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
   const { setViews, viewsRef, viewMetaRef } = deps.viewState;
   const { refreshLibrary, syncPinned } = deps.library;
 
@@ -711,9 +711,12 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     await getCurrentWindow().destroy();
   }, []);
 
+  // Reads only editsRef.current (a live ref), so `edits` is NOT a dep — including it just churned the
+  // callback identity each keystroke. Live untitled-title updates still work: an edit changes `edits`
+  // state → App re-renders → Sidebar (not memoized) re-invokes titleFor with the fresh ref value.
   const titleFor = useCallback(
     (doc: LoadedDocument) => (isWebDocument(doc) ? doc.displayName : isUntitled(doc.path) ? untitledTitle(editsRef.current[doc.path] ?? "") : displayTitle(doc.path)),
-    [editsRef, edits],
+    [editsRef],
   );
 
   return {

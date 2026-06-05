@@ -11,7 +11,7 @@ path: D:\Claude\viewright
 
 Last updated: 2026-06-04
 
-Current checkpoint: latest `main`; **verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Last *code* checkpoint as of 2026-06-04: `59240b5` (audit remediation). Tests: `pnpm vitest run` **222/222 (50 files)**, `tsc` clean, `cargo test` ok. `pnpm build:exe` copies the Windows installer to the repo root.
+Current checkpoint: latest `main`; **verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Last *code* checkpoint as of 2026-06-05: `bb96ec4` (image folder paging + HTML scripts toggle in the action bar + /audit fixes), plus a follow-up dead-code/doc-drift cleanup. Tests: `pnpm vitest run` **223/223 (50 files)**, `tsc` clean, `cargo test` ok. `pnpm build:exe` copies the Windows installer to the repo root.
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Check `git status --short` before editing. Build artifacts are gitignored.
 
@@ -66,7 +66,7 @@ The largest frontend files were decomposed (behavior-preserving, gated by the su
 
 ## Verification (last known clean; RE-VERIFY)
 
-Latest local verification (2026-06-04): `pnpm vitest run` **222/222** across 50 files, `pnpm exec tsc --noEmit` clean, `pnpm build` clean, `cargo test` ok, `cargo fmt --all --check` clean (CI now gates fmt + clippy — dev baseline). **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work. (Prior session 2026-06-03 was 175/175 across 42 files.)
+Latest local verification (2026-06-05): `pnpm vitest run` **223/223** across 50 files, `pnpm exec tsc --noEmit` clean, `cargo test` ok, `cargo fmt --all --check` clean (CI now gates fmt + clippy — dev baseline). **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work. (2026-06-04 was 222/222; 2026-06-03 was 175/175 across 42 files.)
 
 ## Known gaps / release blockers
 

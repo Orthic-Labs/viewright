@@ -1,4 +1,4 @@
-import { baseName, formatFromPath, type FileFingerprint, type LoadedDocument, type ViewMeta } from "../documents/types";
+import { baseName, formatFromPath, normalizeViewMode, type FileFingerprint, type LoadedDocument, type ViewMeta } from "../documents/types";
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 function inTauri(): boolean {
@@ -144,7 +144,7 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
     format,
     content: raw.content,
     assetUrl,
-    lastView: raw.last_view,
+    lastView: normalizeViewMode(raw.last_view),
     viewMeta,
     lossy: raw.lossy ?? false,
     encoding: raw.encoding ?? "UTF-8",

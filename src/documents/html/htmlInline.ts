@@ -11,6 +11,15 @@ export function appColorScheme(): "dark" | "light" {
   return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
 }
 
+/** Boot document for a freshly-mounted preview iframe: a blank page painted the app's `--ink` so the
+ *  iframe's default-white compositor surface doesn't flash before the real srcDoc commits. SSR-safe.
+ *  Shared by the interactive (HtmlDocument) and Safe (HtmlViewer) preview panes. */
+export function previewBootHtml(): string {
+  const ink =
+    typeof window === "undefined" ? "#f7f4ee" : getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#f7f4ee";
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;min-height:100vh;background:${ink}"></body></html>`;
+}
+
 /** A URL we can resolve to a local sibling file: relative, with no scheme (http:/data:/mailto:…),
  *  not protocol-relative (`//`), root-absolute (`/`), a fragment (`#`) or a bare query (`?`). */
 export function isLocalRelative(url: string | null | undefined): boolean {

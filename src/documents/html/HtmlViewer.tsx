@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import DOMPurify from "dompurify";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import { applySpanHighlights, clearSpanHighlights, findLiteralMatches, getVisibleTextNodes, type TextMatch } from "../searchUtils";
-import { appColorScheme, buildPreviewHtml, isLocalRelative } from "./htmlInline";
+import { appColorScheme, buildPreviewHtml, isLocalRelative, previewBootHtml } from "./htmlInline";
 import { grantRelativeFile, openExternal } from "../../state/bridge";
 import { BackToTopButton } from "../BackToTopButton";
 import type { HtmlInspectTarget } from "./sourceMap";
@@ -21,10 +21,6 @@ function normalizedInspectText(value: string | null | undefined): string {
   return (value ?? "").replace(/\s+/g, " ").trim();
 }
 
-function previewBootHtml(): string {
-  const ink = cssVar("--ink", "#f7f4ee");
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;min-height:100vh;background:${ink}"></body></html>`;
-}
 
 function inspectTargetFromClick(doc: Document, win: Window | null, event: MouseEvent): HtmlInspectTarget | null {
   const selectedText = normalizedInspectText(win?.getSelection?.()?.toString()).slice(0, 180);

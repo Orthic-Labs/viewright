@@ -1,5 +1,10 @@
 # DOCX Editor — UI Rebuild Plan ("build our own chrome on the engine")
 
+> **⚠ SUPERSEDED (2026-06-05).** This PROPOSED plan was not implemented as written. The shipped DOCX
+> editor uses the vendor's `renderToolbar` prop (see `src/documents/docx/` + `vendor-upgrade-guard.test.ts`),
+> NOT the `showToolbar={false}` + fully-custom-toolbar approach proposed below. Kept for history only —
+> do not treat it as the current architecture. Authoritative: `state.md` + the actual `docx/` code.
+
 Status: PROPOSED — for Codex validation before implementation.
 Date: 2026-05-23 · Repo: `github.com/adrdsouza/viewright` · Fork: `vendor/docx-editor` (`@eigenpal/*`, Apache-2.0)
 

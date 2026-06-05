@@ -1,7 +1,7 @@
 # ViewRight State
 
 Last updated: 2026-06-04
-Current checkpoint: latest `main`; **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone not the tip). Last *code* checkpoint = `59240b5` (audit remediation: dead-export removal + `text-text` token fix). Source/workflow changes are committed and pushed; local build outputs and user files may still appear as untracked.
+Current checkpoint: latest `main`; **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone not the tip). Last *code* checkpoint = `bb96ec4` (image folder paging + HTML scripts toggle in the action bar + /audit fixes), with a follow-up dead-code/doc-drift cleanup committed on top. Source/workflow changes are committed (not pushed); local build outputs, `site/blog/` (parallel agent), and `.gstack/` appear as untracked.
 Prior historical checkpoints: `bfe516c` (settings interaction states), `42e28c3` (Windows shell icon refresh), `0ed3b3d` (`pnpm build:exe` packaging).
 
 ## 2026-06-05 — image folder paging (Windows-Photos style)
@@ -26,7 +26,18 @@ Ran the 7-auditor `/audit` over the changed surfaces. No high-severity bugs; ref
 - Docs synced: `HANDOVER.md` per-format line (paging + ScriptsSwitch), this block.
 - **Accepted trade-off (documented, not fixed):** sibling grants aren't revoked until the tab closes (only the current path is) — bounded to user-opened, image-typed files; the broker `allowed` set is uncapped. Low blast-radius per the security auditor.
 - **Deleted (stale external-tool cruft):** `.commandcode/` (7 CommandCode review docs referencing removed code, no live refs) + the two `COMMANDCODE_FEATURE_GAP_PLAN.md.{input.md,verdict.json}` review sidecars. Kept the substantive `COMMANDCODE_FEATURE_GAP_PLAN.md` plan and `newaudit.md` (completed backlog, still referenced by HANDOVER).
-- **Flagged, still out-of-scope (pre-existing, not from this session):** `PreviewMessage`/`ChromeButton` duplicated in `HtmlDocumentChrome` vs `LivePreviewPane`; `titleFor` spurious `edits` dep; `interactiveCsp.test.ts` misnamed (no source sibling); `docs/viewright-v1-finished.md` frozen 2026-05-24; old historical state.md blocks (badge/Stop, Interactive/Code/Safe, App.tsx.bak) — left for a dedicated cleanup pass.
+- **`PreviewMessage` de-duplicated** + `interactiveCsp.test.ts` → `tauriCsp.test.ts` (committed `bb96ec4`).
+
+### Full-repo `/audit` + cleanup (same day)
+Re-ran `/audit` across the WHOLE repo (7 specialists, ~200 files), not just the diff. Key outcome: **the scariest findings were false positives, verified and dismissed** —
+- 8 "broken Tauri commands" (camelCase↔snake_case) — **false**: Tauri v2 auto-converts camelCase→snake_case by default and no command uses `rename_all`; pinning/recents/view-state/DOCX-save all work. ([Tauri docs](https://v2.tauri.app/develop/calling-rust/))
+- `list_sibling_images` `dedup()` "broken on symlinks" — **false**: canonicalize runs before the sort, so symlink+target collapse to one path and dedup correctly.
+- `nodeStream.ts` "dead" — **false**: it's a Vite alias shim. `dialog` capability "missing" — **false**: dialogs are custom Rust commands, not the JS plugin.
+
+Real findings fixed this batch (all TS-only, gated by tsc + 223 vitest):
+- **Dead code:** deleted unused `formatColor` (types.ts); unified the duplicated `previewBootHtml` into `htmlInline.ts` (was copy-pasted in HtmlDocument + HtmlViewer); removed dead `ViewMode` members `split`/`edit` and dead `SearchProvider.kind` `"txt"` — added `normalizeViewMode()` at the bridge read boundary so legacy persisted `split`/`edit` coerce to `source`/`preview`; removed the spurious `edits` dep from `titleFor` (reads `editsRef.current`; Sidebar isn't memoized so live untitled titles still update via the parent re-render).
+- **Doc drift:** checkpoint hash `59240b5`→`bb96ec4` + test count 222→**223** across CLAUDE.md/AGENTS.md/state.md/HANDOVER.md; Known Product Gaps PDF items marked built; `docs/DOCX_UI_REBUILD_PLAN.md` + `docs/viewright-v1-finished.md` got SUPERSEDED/staleness banners.
+- **Deferred with cause (no-regression):** `ChromeButton` dedup (the two diverge in styling — merging shifts the live-preview buttons' look, an unrequested visual change); `record_recent`/`toggle_pin` dead `_format` param (IPC-signature change not battle-testable headlessly); `inspectActive` removal (it's a *tested* Safe-mode inspect capability, not pure slop). Larger architecture items (useDocuments god-hook split, per-image view-state accumulation, `keyFor` helper, LivePreview render-time URL re-validation) noted for a dedicated pass.
 
 ## 2026-06-04 — find/UX polish + cheap-wins audit backlog + dev baseline (committed + pushed)
 
@@ -561,12 +572,12 @@ Implemented at a high level:
   - scanned/image-only PDFs
   - password/corrupt PDFs
   - text-layer selection/find alignment
-- PDF follow-ups:
-  - thumbnails
-  - outline/bookmarks
-  - rotate
-  - restore last page/zoom
-  - annotations are not implemented.
+- PDF follow-ups (✅ all shipped — see commits `6bee7c0`/`eef373a`/`b9e9858` + #11 above; runtime dogfood still owed):
+  - ✅ thumbnails
+  - ✅ outline/bookmarks
+  - ✅ rotate
+  - ✅ restore last page/zoom
+  - annotations are NOT implemented (still a real gap).
 - DOCX follow-ups:
   - real Word document round-trip testing
   - finish decoupling from Eigenpal chrome where possible

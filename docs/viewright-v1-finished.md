@@ -7,6 +7,12 @@ stack: Tauri 2 · React 19 · TypeScript · Vite 8 · Rust
 
 # ViewRight — Current As-Built
 
+> **⚠ Snapshot frozen 2026-05-24 — stale in parts.** Not reflected below: the PDF scanned-page WASM fix
+> + built thumbnails/outline/rotate/restore (2026-06-02..04); removal of the rich-text `.txt` cluster
+> (2026-06-02); image **folder paging** + the **HTML scripts toggle moved to the action-bar `ScriptsSwitch`**
+> (2026-06-05); the `html/` directory's full module set. For current state use `state.md` + `docs/HANDOVER.md`
+> (authoritative on conflict); treat this as a historical as-built.
+
 A local-first desktop document reader/editor. Opens `.md`, `.mdx`, `.txt`, `.pdf`, `.html`, `.docx`, and common image files, with **semantic rendering for markdown** (the product), faithful display for everything else, an editable text/image layer, a pinned/open-documents sidebar, full theming, and a frameless premium UI. Standalone Tauri 2 app at `D:\Claude\viewright\`. Fully offline — nothing leaves the device.
 
 > [!NOTE] What changed from the original plan

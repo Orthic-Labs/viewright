@@ -1,10 +1,27 @@
 export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image" | "web";
 
 // Shared across formats. md/mdx use preview+source; html uses `interactive` (scripts + in-page nav,
-// default) + `preview` (Safe) — its source is an in-place drawer, not a mode. A `source` persisted by
-// an older HTML session is migrated to interactive on open. `edit` remains accepted for older
-// restored image sessions, but images now edit inside their viewer shell.
-export type ViewMode = "preview" | "split" | "source" | "interactive" | "edit";
+// default) + `preview` (Safe) — its source is an in-place drawer, not a mode. Legacy persisted values
+// (`split`, `edit` from removed modes) are coerced by normalizeViewMode() on read, so they never reach
+// this type. md/html also override the restored mode on open; other formats ignore view entirely.
+export type ViewMode = "preview" | "source" | "interactive";
+
+/** Coerce a persisted/raw view string to a valid ViewMode (legacy `split`→source, `edit`→preview),
+ *  returning undefined for anything unrecognized so the open path falls back to the format default. */
+export function normalizeViewMode(raw: string | null | undefined): ViewMode | undefined {
+  switch (raw) {
+    case "preview":
+    case "source":
+    case "interactive":
+      return raw;
+    case "split":
+      return "source";
+    case "edit":
+      return "preview";
+    default:
+      return undefined;
+  }
+}
 
 // Virtual browser tab — now ONLY for Open-URL / localhost live previews. Local .html is owned by the
 // normal html document tab (HtmlDocument), which renders the interactive preview as a view mode.
@@ -108,28 +125,6 @@ export function untitledTitle(text: string): string {
   return (words.length > 28 ? words.slice(0, 28) + "…" : words) || "Untitled";
 }
 
-/** Format → chip text color (Tailwind). Distinct, readable on light + dark. */
-export function formatColor(format: DocFormat): string {
-  switch (format) {
-    case "md":
-      return "text-sky-500";
-    case "mdx":
-      return "text-violet-500";
-    case "html":
-      return "text-amber-500";
-    case "pdf":
-      return "text-rose-500";
-    case "docx":
-      return "text-blue-500";
-    case "image":
-      return "text-fuchsia-500";
-    case "web":
-      return "text-cyan-400";
-    default:
-      return "text-emerald-500"; // txt
-  }
-}
-
 const BINARY_EXTS = new Set([
   "doc", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "rtf", "pages",
   "zip", "rar", "7z", "tar", "gz", "exe", "dll", "bin",
@@ -163,7 +158,7 @@ export interface SearchResult {
  * Capability flags let the FindBar enable only the toggles a given format actually supports.
  */
 export interface SearchProvider {
-  kind: "pdf" | "txt" | "source" | "markdown-preview" | "html-preview" | "docx";
+  kind: "pdf" | "source" | "markdown-preview" | "html-preview" | "docx";
   canReplace: boolean;
   supportsMatchCase: boolean;
   supportsWholeWord: boolean;

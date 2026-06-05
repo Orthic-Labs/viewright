@@ -29,7 +29,6 @@ export function useSearchController(activePath: string | null, active: LoadedDoc
       active.format === "txt" ||
       active.format === "docx" ||
       view === "source" ||
-      view === "split" ||
       (active.format === "html" && searchProvider?.kind === "source"));
   // Open even if the provider is still racing into place (HTML Safe render registers on iframe load;
   // Interactive registers a postMessage-driven preview provider; DOCX registers when its editor view
