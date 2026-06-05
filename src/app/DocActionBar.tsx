@@ -216,20 +216,35 @@ function ViewSwitch({ format, view, onChangeView }: { format: LoadedDocument["fo
   if (!switches) return null;
   const [a, b] = switches;
   const activeIsA = view === a.mode;
-  const flipTo = activeIsA ? b.mode : a.mode;
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={!activeIsA}
-      aria-label={`View: ${activeIsA ? a.label : b.label} — click to switch to ${activeIsA ? b.label : a.label}`}
-      title={`Switch to ${activeIsA ? b.label : a.label}`}
-      onClick={() => onChangeView(flipTo)}
-      className="vr-press vr-focus flex items-center rounded-full border border-line p-0.5 select-none"
-    >
-      <span className={`rounded-full px-2.5 py-0.5 transition-colors ${activeIsA ? "bg-copper/20 text-copper-hi" : "text-muted-2"}`}>{a.label}</span>
-      <span className={`rounded-full px-2.5 py-0.5 transition-colors ${!activeIsA ? "bg-copper/20 text-copper-hi" : "text-muted-2"}`}>{b.label}</span>
-    </button>
+    <div className="flex items-center gap-2 select-none">
+      <button
+        type="button"
+        onClick={() => onChangeView(a.mode)}
+        className={`vr-press vr-focus rounded px-1 ${activeIsA ? "text-copper-hi" : "text-muted-2 hover:text-paper"}`}
+      >
+        {a.label}
+      </button>
+      {/* Knob slides toward whichever mode is active; click the knob (or a label) to flip. */}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={!activeIsA}
+        aria-label={`View — currently ${activeIsA ? a.label : b.label}. Switch to ${activeIsA ? b.label : a.label}.`}
+        title={`Switch to ${activeIsA ? b.label : a.label}`}
+        onClick={() => onChangeView(activeIsA ? b.mode : a.mode)}
+        className={`vr-focus flex h-4 w-8 shrink-0 items-center rounded-full border border-line bg-panel-2 px-0.5 ${activeIsA ? "justify-start" : "justify-end"}`}
+      >
+        <span className="h-2.5 w-2.5 rounded-full bg-copper transition-all duration-150" />
+      </button>
+      <button
+        type="button"
+        onClick={() => onChangeView(b.mode)}
+        className={`vr-press vr-focus rounded px-1 ${!activeIsA ? "text-copper-hi" : "text-muted-2 hover:text-paper"}`}
+      >
+        {b.label}
+      </button>
+    </div>
   );
 }
 

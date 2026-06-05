@@ -9,34 +9,43 @@ import { MarkdownSplitPane } from "./MarkdownSplitPane";
 afterEach(() => cleanup());
 
 describe("MarkdownSplitPane", () => {
-  it("opens a source drawer on the right and hands find to the source editor", async () => {
+  it("shows only the preview when the drawer is closed", () => {
     const calls: (SearchProvider | null)[] = [];
     const { container } = render(
       <SettingsProvider>
-        <MarkdownSplitPane
-          text="# Title\n\nPreview body"
-          onChange={vi.fn()}
-          onSave={vi.fn()}
-          registerSearchProvider={(provider) => calls.push(provider)}
-        />
+        <MarkdownSplitPane text="# Title" showSource={false} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={(p) => calls.push(p)} />
+      </SettingsProvider>,
+    );
+    expect(container.querySelector("article")?.textContent).toContain("Title");
+    expect(container.querySelector(".cm-editor")).not.toBeInTheDocument();
+    // Find is owned by the preview while the drawer is closed.
+    expect(calls.filter(Boolean).at(-1)?.kind).toBe("markdown-preview");
+  });
+
+  it("opens a source drawer (preview stays mounted) and hands find to the source editor", async () => {
+    const calls: (SearchProvider | null)[] = [];
+    const { container } = render(
+      <SettingsProvider>
+        <MarkdownSplitPane text="# Title" showSource onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={(provider) => calls.push(provider)} />
       </SettingsProvider>,
     );
 
-    await waitFor(() => expect(calls.filter(Boolean).at(-1)?.kind).toBe("source"));
-    expect(screen.queryByRole("button", { name: "Find preview" })).not.toBeInTheDocument();
-    expect(container.querySelector("article")?.textContent).toContain("Title");
-    expect(container.querySelector(".cm-editor")).toBeInTheDocument();
+    // The source editor is lazy (keeps md-open light); allow generous time for the chunk under a busy
+    // full-suite run.
+    await waitFor(() => expect(container.querySelector(".cm-editor")).toBeInTheDocument(), { timeout: 8000 });
+    await waitFor(() => expect(calls.filter(Boolean).at(-1)?.kind).toBe("source"), { timeout: 8000 });
+    expect(container.querySelector("article")?.textContent).toContain("Title"); // preview still mounted
   });
 
   it("can toggle the markdown source drawer between split and fullscreen", async () => {
     const { container } = render(
       <SettingsProvider>
-        <MarkdownSplitPane text="# Title\n\nPreview body" onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} />
+        <MarkdownSplitPane text="# Title" showSource onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} />
       </SettingsProvider>,
     );
 
     expect(container.querySelector("article")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Expand markdown source" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Expand markdown source" }, { timeout: 8000 }));
     expect(container.querySelector("article")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Restore markdown split" }));
     expect(container.querySelector("article")).toBeInTheDocument();

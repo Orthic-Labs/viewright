@@ -164,12 +164,12 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
             }
           }
         }
-        // HTML always opens in Interactive (its primary mode — scripts + in-page nav). Safe is a
-        // within-session toggle, NOT a sticky per-file default, so HTML ignores the persisted lastView
-        // (and the old "source"/Code mode is gone). Legacy Markdown "split" persisted from earlier
-        // builds is no longer a default; the Source button can still open the split source drawer.
+        // HTML always opens in Interactive; Markdown always opens in Preview. Source is a within-session
+        // drawer toggle, NOT a sticky per-file default — so neither format restores a persisted source/
+        // split view (you always land on the rendered view; hit the switch for source).
         const defaultView = loaded.format === "html" ? "interactive" : "preview";
-        const restoredView = loaded.format === "html" ? "interactive" : (loaded.format === "md" || loaded.format === "mdx") && loaded.lastView === "split" ? "preview" : loaded.lastView;
+        const restoredView =
+          loaded.format === "html" ? "interactive" : loaded.format === "md" || loaded.format === "mdx" ? "preview" : loaded.lastView;
         setViews((v) => ({ ...v, [path]: v[path] ?? restoredView ?? defaultView }));
         viewsRef.current[path] = viewsRef.current[path] ?? restoredView ?? defaultView;
         viewMetaRef.current[path] = loaded.viewMeta ?? {};

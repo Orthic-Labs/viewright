@@ -1,12 +1,20 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { SearchProvider } from "../types";
-import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
+import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { MarkdownView } from "./MarkdownView";
+
+// Source editor (CodeMirror) is lazy so md OPEN stays light — only the preview loads. DocumentRouter
+// prefetches this chunk when a md doc opens, so by the time the drawer is opened it's already warm
+// (no skeleton). The preview never unmounts, so the Suspense fallback only ever covers the drawer.
+const TextEditor = lazy(() => import("../txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
 
 interface Props {
   text: string;
   documentPath?: string;
   devMode?: boolean;
+  /** Source drawer open. The preview stays MOUNTED across this toggle (drawer-style, like HTML) — no
+   *  remount, so opening source no longer flashes a loading skeleton / re-renders / resets scroll. */
+  showSource: boolean;
   onChange: (text: string) => void;
   onSave: () => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
@@ -26,26 +34,26 @@ function FullscreenIcon({ restore }: { restore: boolean }) {
   );
 }
 
-export function MarkdownSplitPane({ text, documentPath, devMode, onChange, onSave, registerSearchProvider, findBar, onOpenPath }: Props) {
+export function MarkdownSplitPane({ text, documentPath, devMode, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const sourceProviderRef = useRef<SearchProvider | null>(null);
   const sourceViewStateRef = useRef<SourceEditorViewState | null>(null);
-  const [sourceWidth, setSourceWidth] = useState(50);
+  const [sourceWidth, setSourceWidth] = useState(34); // % — a source drawer, not a 50/50 split
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
-  const ignorePreviewSearchProvider = useCallback(() => {}, []);
 
-  useEffect(() => {
-    registerSearchProvider(sourceProviderRef.current);
-    return () => registerSearchProvider(null);
+  // The active surface owns find: the source editor while the drawer is open, else the preview. Both
+  // surfaces register into refs; `publish` exposes whichever is active, so neither child's
+  // register/unregister can clobber the other during the toggle.
+  const previewProviderRef = useRef<SearchProvider | null>(null);
+  const sourceProviderRef = useRef<SearchProvider | null>(null);
+  const showSourceRef = useRef(showSource);
+  showSourceRef.current = showSource;
+  const publish = useCallback(() => {
+    registerSearchProvider(showSourceRef.current ? sourceProviderRef.current : previewProviderRef.current);
   }, [registerSearchProvider]);
-
-  const registerSourceProvider = useCallback(
-    (provider: SearchProvider | null) => {
-      sourceProviderRef.current = provider;
-      registerSearchProvider(provider);
-    },
-    [registerSearchProvider],
-  );
+  const registerPreviewProvider = useCallback((p: SearchProvider | null) => { previewProviderRef.current = p; publish(); }, [publish]);
+  const registerSourceProvider = useCallback((p: SearchProvider | null) => { sourceProviderRef.current = p; publish(); }, [publish]);
+  useEffect(() => { publish(); }, [showSource, publish]); // re-expose the active surface when the drawer toggles
+  useEffect(() => () => registerSearchProvider(null), [registerSearchProvider]);
 
   const startResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -54,9 +62,9 @@ export function MarkdownSplitPane({ text, documentPath, devMode, onChange, onSav
     const onMove = (ev: PointerEvent) => {
       const rect = container.getBoundingClientRect();
       const minLeft = 320;
-      const minRight = 360;
+      const minRight = 300;
       const raw = rect.right - ev.clientX;
-      const clamped = Math.max(minLeft, Math.min(rect.width - minRight, raw));
+      const clamped = Math.max(minRight, Math.min(rect.width - minLeft, raw));
       setSourceWidth(Math.round((clamped / rect.width) * 100));
     };
     const onUp = () => {
@@ -67,17 +75,20 @@ export function MarkdownSplitPane({ text, documentPath, devMode, onChange, onSav
     window.addEventListener("pointerup", onUp);
   }, []);
 
+  const drawer = showSource;
+
   return (
     <div ref={containerRef} className="flex h-full min-h-0 min-w-0 bg-ink">
-      {!sourceFullscreen && (
-      <section className="relative min-h-0 min-w-0 flex-1">
-        <div data-document-scroll className="h-full overflow-auto">
-          <MarkdownView source={text} devMode={devMode} registerSearchProvider={ignorePreviewSearchProvider} documentPath={documentPath} onOpenPath={onOpenPath} />
-        </div>
-      </section>
+      {/* Preview is ALWAYS mounted (never remounts when the source drawer opens/closes). */}
+      {!(drawer && sourceFullscreen) && (
+        <section className="relative min-h-0 min-w-0 flex-1">
+          <div data-document-scroll className="h-full overflow-auto">
+            <MarkdownView source={text} devMode={devMode} registerSearchProvider={registerPreviewProvider} documentPath={documentPath} onOpenPath={onOpenPath} />
+          </div>
+        </section>
       )}
 
-      {!sourceFullscreen && (
+      {drawer && !sourceFullscreen && (
         <div
           onPointerDown={startResize}
           role="separator"
@@ -87,34 +98,38 @@ export function MarkdownSplitPane({ text, documentPath, devMode, onChange, onSav
         />
       )}
 
-      <section className={`relative flex min-h-0 min-w-0 flex-col border-l border-line bg-panel ${sourceFullscreen ? "flex-1" : "shrink-0"}`} style={sourceFullscreen ? undefined : { width: `${sourceWidth}%` }}>
-        <div className="min-h-0 flex-1">
-          <TextEditor
-            mono
-            markdownToolbar
-            text={text}
-            onChange={onChange}
-            onSave={onSave}
-            registerSearchProvider={registerSourceProvider}
-            findBar={findBar}
-            sourceToolbarActions={
-              <button
-                type="button"
-                onClick={() => setSourceFullscreen((value) => !value)}
-                className="vr-press vr-focus flex h-6 w-6 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper"
-                aria-label={sourceFullscreen ? "Restore markdown split" : "Expand markdown source"}
-                title={sourceFullscreen ? "Restore split" : "Expand source"}
-              >
-                <FullscreenIcon restore={sourceFullscreen} />
-              </button>
-            }
-            initialViewState={sourceViewStateRef.current}
-            onViewStateChange={(state) => {
-              sourceViewStateRef.current = state;
-            }}
-          />
-        </div>
-      </section>
+      {drawer && (
+        <section className={`relative flex min-h-0 min-w-0 flex-col border-l border-line bg-panel ${sourceFullscreen ? "flex-1" : "shrink-0"}`} style={sourceFullscreen ? undefined : { width: `${sourceWidth}%` }}>
+          <div className="min-h-0 flex-1">
+            <Suspense fallback={<div className="h-full w-full bg-panel" />}>
+            <TextEditor
+              mono
+              markdownToolbar
+              text={text}
+              onChange={onChange}
+              onSave={onSave}
+              registerSearchProvider={registerSourceProvider}
+              findBar={findBar}
+              sourceToolbarActions={
+                <button
+                  type="button"
+                  onClick={() => setSourceFullscreen((value) => !value)}
+                  className="vr-press vr-focus flex h-6 w-6 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper"
+                  aria-label={sourceFullscreen ? "Restore markdown split" : "Expand markdown source"}
+                  title={sourceFullscreen ? "Restore split" : "Expand source"}
+                >
+                  <FullscreenIcon restore={sourceFullscreen} />
+                </button>
+              }
+              initialViewState={sourceViewStateRef.current}
+              onViewStateChange={(state) => {
+                sourceViewStateRef.current = state;
+              }}
+            />
+            </Suspense>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

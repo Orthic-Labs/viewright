@@ -93,7 +93,7 @@ export function HtmlNavChrome({
 
       {/* Address bar: click the path to copy it; reload lives at the right edge, browser-style.
           Capped width so it doesn't stretch full-width and crowd the controls after it. */}
-      <div className="hidden min-w-0 max-w-[34rem] flex-1 items-center rounded border border-line bg-ink/50 md:flex">
+      <div className="hidden min-w-0 max-w-[54rem] flex-1 items-center rounded border border-line bg-ink/50 md:flex">
         <button
           type="button"
           onClick={copyPath}
@@ -137,10 +137,10 @@ export function HtmlNavChrome({
           </span>
         </ChromeButton>
       )}
-      {/* Push the viewport switch + source to the right; source sits at the far edge with a gap. */}
-      <div className="flex-1" />
+      {/* The address bar (flex-1, capped) absorbs the free space and is the first thing to shrink when
+          the window narrows — no separate spacer fighting it for width. Viewports + source trail it. */}
       <ViewportSwitch value={viewport} onChange={onViewport} />
-      <div className="w-3 shrink-0" />
+      <div className="w-2 shrink-0" />
       <ChromeButton ariaLabel="Toggle source" active={sourceOpen} onClick={onToggleSource} className="px-2.5">
         source
       </ChromeButton>

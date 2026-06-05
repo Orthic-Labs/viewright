@@ -7,9 +7,8 @@ import type { HtmlPageBuffer } from "./html/sessionTypes";
 import { logEvent } from "../state/telemetry";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
-// MarkdownView pulls the unified/remark engine; HtmlViewer pulls DOMPurify — both lazy so a
-// cold launch or opening a plain TXT never pays for them. Source views use the bare TextEditor.
-const MarkdownView = lazy(() => import("./markdown/MarkdownView").then((m) => ({ default: m.MarkdownView })));
+// MarkdownSplitPane pulls the unified/remark engine (its preview) + lazies the CodeMirror source;
+// HtmlViewer pulls DOMPurify — all lazy so a cold launch or opening a plain TXT never pays for them.
 const MarkdownSplitPane = lazy(() => import("./markdown/MarkdownSplitPane").then((m) => ({ default: m.MarkdownSplitPane })));
 const HtmlDocument = lazy(() => import("./html/HtmlDocument").then((m) => ({ default: m.HtmlDocument })));
 const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.DocxPane })));
@@ -187,12 +186,14 @@ export function DocumentRouter({
         </ViewerShell>
       );
     default:
-      // md / mdx
-      return view === "source" ? (
+      // md / mdx — the preview is ALWAYS mounted; the source drawer toggles via `showSource` (no
+      // component swap, so opening source no longer remounts/refreshes the preview, like HTML's drawer).
+      return (
         <ViewerShell doc={doc}>
           <MarkdownSplitPane
             key={doc.path}
             text={text}
+            showSource={view === "source"}
             devMode={devMode}
             documentPath={doc.path}
             onChange={onChange}
@@ -201,12 +202,6 @@ export function DocumentRouter({
             findBar={findBar}
             onOpenPath={onOpenPath}
           />
-        </ViewerShell>
-      ) : (
-        <ViewerShell doc={doc}>
-          {/* Markdown preview scrolls in the app container (no internal scroll), so its find can't
-              be a non-scrolling in-viewer overlay — App renders it at the content-region top. */}
-          <MarkdownView key={doc.path} source={text} devMode={devMode} registerSearchProvider={registerSearchProvider} documentPath={doc.path} onOpenPath={onOpenPath} />
         </ViewerShell>
       );
   }
