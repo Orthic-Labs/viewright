@@ -3,6 +3,7 @@ import type { LoadedDocument, WebDocument } from "../types";
 import { openExternal } from "../../state/bridge";
 import { isViewRightAppOrigin } from "./webUrl";
 import { PreviewMessage } from "../PreviewMessage";
+import { ViewportSwitch, viewportWidthPx, type Viewport } from "../previewViewport";
 
 interface Props {
   doc: LoadedDocument;
@@ -22,29 +23,47 @@ export function LivePreviewPane({ doc }: Props) {
 
 function LiveUrlPreview({ web }: { web: WebDocument }) {
   const [reloadKey, setReloadKey] = useState(0);
+  const [viewport, setViewport] = useState<Viewport>("desktop");
   const blockedOwnOrigin = isViewRightAppOrigin(web.url);
+  const width = viewportWidthPx(viewport); // null = full-width desktop; otherwise a device frame
+
+  // Security note (audited 2026-06-02): `allow-scripts allow-same-origin` is the documented
+  // sandbox-escape combo ONLY when the framed content is same-origin with this app — then it could
+  // reach window.frameElement and strip its own sandbox. Here `src` is a CROSS-ORIGIN loopback URL (a
+  // separate dev-server origin), so the framed page cannot access frameElement and cannot escape.
+  // `allow-same-origin` is required so the previewed dev server keeps its own cookies/storage/fetch +
+  // HMR. Containment is the loopback clamp in normalizeLivePreviewUrl (http/https + localhost/127/::1
+  // only) plus the self-origin block — do NOT remove allow-same-origin; no real security gain.
+  const frame = (
+    <iframe
+      key={reloadKey}
+      title="Live URL preview"
+      src={web.url}
+      sandbox="allow-scripts allow-same-origin allow-forms"
+      className="h-full w-full border-0 bg-white"
+    />
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-ink">
-      <PreviewChrome label={web.url} onReload={() => setReloadKey((n) => n + 1)} onOpenExternal={() => void openExternal(web.url)} />
+      <PreviewChrome
+        label={web.url}
+        viewport={viewport}
+        onViewport={setViewport}
+        onReload={() => setReloadKey((n) => n + 1)}
+        onOpenExternal={() => void openExternal(web.url)}
+      />
       {blockedOwnOrigin ? (
         <PreviewMessage title="ViewRight cannot frame itself" body="Open a different localhost app or port." />
+      ) : width ? (
+        // Browser-style device frame: constrain the preview width, centered on a backdrop.
+        <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-ink/50 p-4">
+          <div className="h-full overflow-hidden rounded-md border border-line bg-white shadow-2xl" style={{ width, maxWidth: "100%" }}>
+            {frame}
+          </div>
+        </div>
       ) : (
-        // Security note (audited 2026-06-02): `allow-scripts allow-same-origin` is the documented
-        // sandbox-escape combo ONLY when the framed content is same-origin with this app — then it
-        // could reach window.frameElement and strip its own sandbox. Here `src` is a CROSS-ORIGIN
-        // loopback URL (a separate dev-server origin), so the framed page cannot access frameElement
-        // and cannot escape. `allow-same-origin` is required so the previewed dev server keeps its own
-        // cookies/storage/fetch + HMR. Containment is the loopback clamp in normalizeLivePreviewUrl
-        // (http/https + localhost/127.0.0.1/::1 only) plus the self-origin block above — do NOT remove
-        // allow-same-origin here; it would break live preview for no real security gain.
-        <iframe
-          key={reloadKey}
-          title="Live URL preview"
-          src={web.url}
-          sandbox="allow-scripts allow-same-origin allow-forms"
-          className="min-h-0 flex-1 border-0 bg-white"
-        />
+        <div className="min-h-0 flex-1">{frame}</div>
       )}
     </div>
   );
@@ -52,10 +71,14 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
 
 function PreviewChrome({
   label,
+  viewport,
+  onViewport,
   onReload,
   onOpenExternal,
 }: {
   label: string;
+  viewport: Viewport;
+  onViewport: (v: Viewport) => void;
   onReload: () => void;
   onOpenExternal?: () => void;
 }) {
@@ -64,6 +87,7 @@ function PreviewChrome({
       <span className="min-w-0 flex-1 truncate rounded border border-line bg-ink/50 px-3 py-1 text-muted" title={label}>
         {label}
       </span>
+      <ViewportSwitch value={viewport} onChange={onViewport} />
       <ChromeButton ariaLabel="Reload live preview" onClick={onReload}>
         reload
       </ChromeButton>

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { toast } from "../../state/toastBus";
+import { ViewportSwitch, type Viewport } from "../previewViewport";
 
-/** Preview viewport, browser-style: full width vs. constrained device widths. */
-export type Viewport = "desktop" | "tablet" | "mobile";
+export type { Viewport };
 
 const ICON = "h-3.5 w-3.5";
 
@@ -110,49 +110,6 @@ export function HtmlNavChrome({
     </div>
   );
 }
-
-// Browser-style device toggle for the preview pane: full-width desktop vs. constrained tablet/phone.
-function ViewportSwitch({ value, onChange }: { value: Viewport; onChange: (v: Viewport) => void }) {
-  return (
-    <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Preview viewport">
-      <ViewportButton label="Desktop" active={value === "desktop"} onClick={() => onChange("desktop")}>
-        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
-          <rect x="1.5" y="2.5" width="13" height="9" rx="1" fill="none" stroke="currentColor" />
-          <path d="M6 14h4M8 11.5V14" stroke="currentColor" />
-        </svg>
-      </ViewportButton>
-      <ViewportButton label="Tablet" active={value === "tablet"} onClick={() => onChange("tablet")}>
-        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
-          <rect x="3.5" y="1.5" width="9" height="13" rx="1.2" fill="none" stroke="currentColor" />
-          <path d="M7 12.5h2" stroke="currentColor" />
-        </svg>
-      </ViewportButton>
-      <ViewportButton label="Mobile" active={value === "mobile"} onClick={() => onChange("mobile")}>
-        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
-          <rect x="5" y="1.5" width="6" height="13" rx="1.2" fill="none" stroke="currentColor" />
-          <path d="M7.5 12.5h1" stroke="currentColor" />
-        </svg>
-      </ViewportButton>
-    </div>
-  );
-}
-
-function ViewportButton({ label, active, onClick, children }: { label: string; active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      aria-label={label}
-      aria-pressed={active}
-      title={label}
-      onClick={onClick}
-      className={`vr-press vr-focus flex items-center rounded border px-1.5 py-1 ${
-        active ? "border-copper/60 bg-copper/20 text-copper-hi" : "border-line text-muted hover:border-copper hover:text-copper-hi"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
 
 export function BlockedLinkPrompt({
   href,

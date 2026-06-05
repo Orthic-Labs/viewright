@@ -24,7 +24,8 @@ import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme, previewBootHtml } from "./htmlInline";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
-import { BlockedLinkPrompt, HtmlNavChrome, type Viewport } from "./HtmlDocumentChrome";
+import { BlockedLinkPrompt, HtmlNavChrome } from "./HtmlDocumentChrome";
+import { type Viewport, viewportForPreviewWidth, viewportWidthPx } from "../previewViewport";
 import { PreviewMessage } from "../PreviewMessage";
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
@@ -51,12 +52,6 @@ function FullscreenIcon({ restore }: { restore: boolean }) {
       <path d="M6.5 2.5h-4v4M9.5 13.5h4v-4M2.5 2.5l4 4M13.5 13.5l-4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
-}
-
-export function viewportForPreviewWidth(width: number): Viewport {
-  if (width <= 520) return "mobile";
-  if (width <= 820) return "tablet";
-  return "desktop";
 }
 
 interface Props {
@@ -441,7 +436,7 @@ export function HtmlDocument({
   const activeName = activePath.split(/[\\/]/).pop() ?? activePath;
   const effectiveViewport = viewport === "desktop" ? autoViewport : viewport;
 
-  const viewportWidth = effectiveViewport === "mobile" ? 390 : effectiveViewport === "tablet" ? 768 : null;
+  const viewportWidth = viewportWidthPx(effectiveViewport);
 
   const previewBody =
     mode === "interactive" ? (

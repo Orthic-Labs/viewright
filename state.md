@@ -57,10 +57,18 @@ JS-injection inspect structurally can't reach — same-origin policy; that's why
   localhost URL, press F12, inspect/live-edit; for localhost, live edits don't persist (no source file).
 - **Phase 2 (future, not done):** custom integrated overlay inspector — element-pick from the preview,
   click→source range, driven by CDP, converging disk + localhost onto one engine with source-mapping as
-  the disk-only adapter (reusing `sourceMap.ts`). Needs runtime iteration. **Also still open from the
-  same thread:** add pc/tablet/phone device viewports to the Live-Preview pane (trivial — pure width
-  constraint, no barrier) and extract the shared chrome bar/buttons so Live Preview matches the HTML
-  chrome redesign.
+  the disk-only adapter (reusing `sourceMap.ts`). Needs runtime iteration.
+
+### Live-Preview device viewports + shared ViewportSwitch
+Closed the gap Adrian flagged: the localhost **Live-Preview pane now has pc/tablet/phone viewports**, same
+as the HTML chrome (pure iframe-width constraint — no cross-origin barrier). Extracted the device toggle
+to a shared `src/documents/previewViewport.tsx` (`Viewport`, `ViewportSwitch`, `viewportWidthPx`,
+`viewportForPreviewWidth`) and pointed BOTH `HtmlDocumentChrome` and `LivePreviewPane` at it (one
+component, no duplication). HtmlDocument's inline width map + local `viewportForPreviewWidth` now use the
+shared helpers; the test imports it from the new module. Gated: tsc clean · vitest 223/223 · prod build clean.
+- **Still open (small):** unify the remaining chrome button styling (`ChromeButton`) so Live-Preview's
+  reload/browser buttons match the HTML chrome exactly — deferred only because it's a deliberate visual
+  delta to eyeball; Adrian has since said he wants them matched, so it's a quick follow-up.
 
 ## 2026-06-04 — find/UX polish + cheap-wins audit backlog + dev baseline (committed + pushed)
 
