@@ -66,9 +66,12 @@ to a shared `src/documents/previewViewport.tsx` (`Viewport`, `ViewportSwitch`, `
 `viewportForPreviewWidth`) and pointed BOTH `HtmlDocumentChrome` and `LivePreviewPane` at it (one
 component, no duplication). HtmlDocument's inline width map + local `viewportForPreviewWidth` now use the
 shared helpers; the test imports it from the new module. Gated: tsc clean · vitest 223/223 · prod build clean.
-- **Still open (small):** unify the remaining chrome button styling (`ChromeButton`) so Live-Preview's
-  reload/browser buttons match the HTML chrome exactly — deferred only because it's a deliberate visual
-  delta to eyeball; Adrian has since said he wants them matched, so it's a quick follow-up.
+- **ChromeButton unified** (`src/documents/ChromeButton.tsx`): the rich HTML-chrome button is now the
+  single shared toolbar button; `HtmlDocumentChrome` + `LivePreviewPane` both import it, so Live-Preview's
+  reload/browser buttons match the HTML chrome exactly (px-1.5, centered, copper hover). With `PreviewMessage`
+  + `ViewportSwitch` already shared, the Live-Preview and HTML chromes now share all their primitives — the
+  only divergence left is the deliberate control SET (localhost has no source-drawer / in-app inspect / in-site
+  back-forward, by cross-origin necessity).
 
 ## 2026-06-04 — find/UX polish + cheap-wins audit backlog + dev baseline (committed + pushed)
 

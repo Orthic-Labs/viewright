@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
 import { toast } from "../../state/toastBus";
 import { ViewportSwitch, type Viewport } from "../previewViewport";
+import { ChromeButton } from "../ChromeButton";
 
 export type { Viewport };
 
@@ -144,35 +144,3 @@ export function BlockedLinkPrompt({
   );
 }
 
-function ChromeButton({
-  ariaLabel,
-  title,
-  disabled,
-  active,
-  onClick,
-  className,
-  children,
-}: {
-  ariaLabel: string;
-  title?: string;
-  disabled?: boolean;
-  active?: boolean;
-  onClick: () => void;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      aria-label={ariaLabel}
-      aria-pressed={active}
-      title={title ?? ariaLabel}
-      disabled={disabled}
-      onClick={onClick}
-      className={`vr-press vr-focus flex shrink-0 items-center justify-center rounded border px-1.5 py-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted ${
-        active ? "border-copper/60 bg-copper/20 text-copper-hi" : "border-line text-muted hover:border-copper hover:text-copper-hi"
-      } ${className ?? ""}`}
-    >
-      {children}
-    </button>
-  );
-}

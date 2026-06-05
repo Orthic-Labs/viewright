@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import type { LoadedDocument, WebDocument } from "../types";
 import { openExternal } from "../../state/bridge";
 import { isViewRightAppOrigin } from "./webUrl";
 import { PreviewMessage } from "../PreviewMessage";
 import { ViewportSwitch, viewportWidthPx, type Viewport } from "../previewViewport";
+import { ChromeButton } from "../ChromeButton";
 
 interface Props {
   doc: LoadedDocument;
@@ -100,14 +101,3 @@ function PreviewChrome({
   );
 }
 
-function ChromeButton({ ariaLabel, onClick, children }: { ariaLabel: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      aria-label={ariaLabel}
-      onClick={onClick}
-      className="vr-press vr-focus rounded border border-line px-2 py-1 text-muted hover:border-copper hover:text-copper-hi"
-    >
-      {children}
-    </button>
-  );
-}
