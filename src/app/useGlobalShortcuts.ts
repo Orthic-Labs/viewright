@@ -79,12 +79,15 @@ export function useGlobalShortcuts({
 }: Options) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      // F12 opens the WebView2 devtools (real Chromium inspector — works on the disk-HTML AND localhost
-      // previews). A meta action like in a browser: fires regardless of focus, and open-only so a
-      // possible native-accelerator double-fire stays idempotent (close via the devtools panel).
+      // F12: for an HTML doc, TOGGLE ViewRight's integrated source view (same as the "source" button)
+      // — not the detached WebView2 devtools window. A disk HTML file has a real source you can edit +
+      // save, so the source drawer is the right inspect surface. For everything else — including a
+      // localhost web preview, which has NO local source file (it's a remote dev server) — fall back to
+      // the raw WebView2 devtools, the only inspect available there.
       if (e.key === "F12" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
-        void openDevtools();
+        if (active?.format === "html") window.dispatchEvent(new Event("viewright:html-toggle-source"));
+        else void openDevtools();
         return;
       }
       // ── Bare-key shortcuts (no Ctrl/Cmd), suppressed while typing in an editor/input ──

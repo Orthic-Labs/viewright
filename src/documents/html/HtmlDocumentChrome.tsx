@@ -63,7 +63,7 @@ export function HtmlNavChrome({
       .catch(() => toast("Couldn't copy path", "error"));
   };
   return (
-    <div className="no-print vr-chrome flex min-w-0 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line bg-panel-2 px-2 py-1.5 font-mono text-xs">
+    <div className="no-print vr-chrome flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 px-2 py-1.5 font-mono text-xs">
       <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={onBack}>
         <ChevronLeft />
       </ChromeButton>
@@ -99,14 +99,16 @@ export function HtmlNavChrome({
         <ReloadIcon />
       </ChromeButton>
 
-      {/* The address bar (flex-1, capped) absorbs the free space and is the first thing to shrink when
-          the window narrows. Scripts ON/OFF lives in the action bar above (md-style switch); the URL
-          chrome keeps navigation + viewport + source. */}
-      <ViewportSwitch value={viewport} onChange={onViewport} />
-      <div className="w-2 shrink-0" />
-      <ChromeButton ariaLabel="Toggle source" active={sourceOpen} onClick={onToggleSource} className="px-2.5">
-        source
-      </ChromeButton>
+      {/* The address bar (flex-1, capped) absorbs free space and shrinks first when the window narrows.
+          `ml-auto` pins this trailing group to the far right (so `source` sits at the edge, no dead
+          space after it), with even gap-2 spacing — equidistant device icons + source. Scripts ON/OFF
+          lives in the action bar above. */}
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <ViewportSwitch value={viewport} onChange={onViewport} />
+        <ChromeButton ariaLabel="Toggle source" active={sourceOpen} onClick={onToggleSource} className="px-2.5">
+          source
+        </ChromeButton>
+      </div>
     </div>
   );
 }

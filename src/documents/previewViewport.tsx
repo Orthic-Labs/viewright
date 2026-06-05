@@ -21,7 +21,7 @@ export function viewportForPreviewWidth(width: number): Viewport {
 /** Desktop / tablet / phone toggle for a preview pane. */
 export function ViewportSwitch({ value, onChange }: { value: Viewport; onChange: (v: Viewport) => void }) {
   return (
-    <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Preview viewport">
+    <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Preview viewport">
       <ViewportButton label="Desktop" active={value === "desktop"} onClick={() => onChange("desktop")}>
         <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
           <rect x="1.5" y="2.5" width="13" height="9" rx="1" fill="none" stroke="currentColor" />

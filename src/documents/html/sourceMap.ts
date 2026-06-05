@@ -118,28 +118,42 @@ function overlapCount(a: string[], b: string[] = []): number {
 }
 
 export function findSourceRange(ranges: TaggedRange[], target: HtmlInspectTarget): SourceRange | null {
-  const needle = normalizeText(target.text);
-  if (!needle) return null;
+  // Compare entity-decoded + whitespace-normalized text on BOTH sides — the rendered DOM text the
+  // bridge captures is decoded (e.g. `&amp;`→`&`, `&nbsp;`→space) while the source still has entities,
+  // so a raw substring check silently misses. Text is only ONE signal now.
+  const needle = normalizeText(decodeEntities(target.text || "")).toLowerCase();
+  const targetClasses = target.classNames ?? [];
   const candidates = ranges
     .map((range) => {
-      const contains = range.normalizedText.toLowerCase().includes(needle.toLowerCase());
-      if (!contains) return null;
-      let score = 10;
-      if (range.normalizedText === needle) score += 30;
-      if (target.id && range.id === target.id) score += 40;
-      if (target.tagName && range.tagName === target.tagName.toLowerCase()) score += 12;
-      score += overlapCount(range.classNames, target.classNames) * 4;
-      return { range, score };
+      let score = 0;
+      if (needle) {
+        const rangeNorm = normalizeText(decodeEntities(range.normalizedText)).toLowerCase();
+        if (rangeNorm.includes(needle)) {
+          score += 10;
+          if (rangeNorm === needle) score += 30;
+        }
+      }
+      // Structural signals — these let an element resolve even when its text doesn't substring-match
+      // (entities/whitespace/dynamic text), which was the cause of "View source only works the first
+      // time": the first click happened to text-match, later clicks didn't and silently returned null.
+      if (target.id && range.id === target.id) score += 50;
+      if (target.tagName && range.tagName === target.tagName.toLowerCase()) score += 8;
+      score += overlapCount(range.classNames, targetClasses) * 6;
+      return score > 0 ? { range, score } : null;
     })
     .filter((value): value is { range: TaggedRange; score: number } => !!value)
     .sort((a, b) => b.score - a.score || a.range.start - b.range.start);
 
   const best = candidates[0]?.range;
   if (!best) return null;
-  const raw = best.text;
-  const exactIndex = raw.indexOf(target.text.trim());
-  if (exactIndex >= 0) return { start: best.start + exactIndex, end: best.start + exactIndex + target.text.trim().length };
-  const lowerIndex = raw.toLowerCase().indexOf(target.text.trim().toLowerCase());
-  if (lowerIndex >= 0) return { start: best.start + lowerIndex, end: best.start + lowerIndex + target.text.trim().length };
+  // Narrow to the exact text within the matched element when we can; else select the whole element.
+  const trimmed = (target.text || "").trim();
+  if (trimmed) {
+    const raw = best.text;
+    const exactIndex = raw.indexOf(trimmed);
+    if (exactIndex >= 0) return { start: best.start + exactIndex, end: best.start + exactIndex + trimmed.length };
+    const lowerIndex = raw.toLowerCase().indexOf(trimmed.toLowerCase());
+    if (lowerIndex >= 0) return { start: best.start + lowerIndex, end: best.start + lowerIndex + trimmed.length };
+  }
   return { start: best.start, end: best.end };
 }

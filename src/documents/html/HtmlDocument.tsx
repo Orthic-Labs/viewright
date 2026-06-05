@@ -16,6 +16,7 @@ import {
   postLiveCss,
   postInteractiveScrollTop,
   postInteractiveSelectAll,
+  postScrollToInspect,
 } from "./htmlInteractiveProtocol";
 import { HtmlViewer } from "./HtmlViewer";
 import { BackToTopButton } from "../BackToTopButton";
@@ -253,15 +254,31 @@ export function HtmlDocument({
   const handleInspectTarget = useCallback(
     (target: HtmlInspectTarget) => {
       const range = findSourceRange(inspectSourceRanges, target);
+      // Editor already mounted (drawer open) → reveal now. Drawer CLOSED → the editor is (re)mounting,
+      // so we ONLY stash the range and let onEditorReady reveal it AFTER the editor measures. Firing our
+      // own reveal here would race the mount: it can run on a not-yet-measured editor (scroll no-ops)
+      // AND clear `pending`, preempting the robust post-mount reveal — that race was the intermittent
+      // "View source works once, then not until you reopen the drawer" bug.
+      const editorReady = !!sourceEditorRef.current;
       setDrawerOpen(true);
+      // Opening the drawer narrows the preview, which can reflow the page (a CSS @media breakpoint) and
+      // scroll the clicked element out of view. Ask the frame to scroll it back — twice, so we catch the
+      // layout AFTER the iframe has finished resizing/reflowing (timing varies). Interactive only (the
+      // bridge lives in that iframe; iframeRef is null in Safe mode so this is a harmless no-op there).
+      if (mode === "interactive") {
+        window.setTimeout(() => postScrollToInspect(iframeRef.current, sessionId), 80);
+        window.setTimeout(() => postScrollToInspect(iframeRef.current, sessionId), 260);
+      }
       if (!range) return;
       pendingInspectRangeRef.current = range;
-      window.requestAnimationFrame(() => {
-        const pending = pendingInspectRangeRef.current;
-        if (pending && revealSourceRange(pending)) pendingInspectRangeRef.current = null;
-      });
+      if (editorReady) {
+        window.requestAnimationFrame(() => {
+          const pending = pendingInspectRangeRef.current;
+          if (pending && revealSourceRange(pending)) pendingInspectRangeRef.current = null;
+        });
+      }
     },
-    [inspectSourceRanges, revealSourceRange],
+    [inspectSourceRanges, revealSourceRange, mode, sessionId],
   );
 
   const openInspectMenu = useCallback((target: HtmlInspectTarget, point: { x: number; y: number }) => {
@@ -406,6 +423,14 @@ export function HtmlDocument({
     window.addEventListener("viewright:html-select-all", onSelectAll);
     return () => window.removeEventListener("viewright:html-select-all", onSelectAll);
   }, [selectInteractivePreview]);
+
+  // F12 toggles the integrated source view for HTML (dispatched from the global shortcut handler), the
+  // same drawer the "source" button opens — instead of the detached WebView2 devtools window.
+  useEffect(() => {
+    const onToggleSource = () => setDrawerOpen((o) => !o);
+    window.addEventListener("viewright:html-toggle-source", onToggleSource);
+    return () => window.removeEventListener("viewright:html-toggle-source", onToggleSource);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -630,18 +655,10 @@ export function HtmlDocument({
                 Copy image address
               </button>
             )}
+            {/* "View source" = jump to this element in ViewRight's editable source drawer (the integrated,
+                save-to-file loop). "Inspect" = open the real DevTools (any element), browser-style. */}
             <button type="button" className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper" onClick={inspectFromMenu}>
-              Inspect
-            </button>
-            <button
-              type="button"
-              className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
-              onClick={() => {
-                setInspectMenu(null);
-                setDrawerOpen(true);
-              }}
-            >
-              View page source
+              View source
             </button>
             <button
               type="button"
@@ -651,7 +668,7 @@ export function HtmlDocument({
                 void openDevtools();
               }}
             >
-              Open DevTools (F12)
+              Inspect
             </button>
           </div>
         </>

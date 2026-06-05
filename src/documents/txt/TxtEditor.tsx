@@ -923,6 +923,17 @@ export function TextEditor({
     });
     viewRef.current = view;
     onEditorReadyRef.current?.(view);
+    // When this editor mounts inside the HTML source drawer as it flexes/animates open, CodeMirror can
+    // measure a 0-height viewport at creation and render NO visible lines — the pane looks blank until a
+    // scroll forces a remeasure. Nudge a remeasure across the next two frames, once the drawer has its
+    // final size, so the content paints immediately.
+    requestAnimationFrame(() => {
+      if (viewRef.current !== view) return;
+      view.requestMeasure();
+      requestAnimationFrame(() => {
+        if (viewRef.current === view) view.requestMeasure();
+      });
+    });
     if (initialViewState) {
       requestAnimationFrame(() => {
         if (viewRef.current === view) {

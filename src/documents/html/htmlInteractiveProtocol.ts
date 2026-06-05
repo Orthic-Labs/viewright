@@ -22,6 +22,10 @@ export const INTERACTIVE_HTML_SELECT_ALL = "viewright:interactive-html-select-al
 export const INTERACTIVE_HTML_INSPECT_MODE = "viewright:interactive-html-inspect-mode";
 export const INTERACTIVE_HTML_INSPECT_TARGET = "viewright:interactive-html-inspect-target";
 export const INTERACTIVE_HTML_INSPECT_MENU = "viewright:interactive-html-inspect-menu";
+// After "View source" opens the drawer, the preview narrows and can reflow (e.g. a page @media
+// breakpoint), scrolling the clicked element out of view — so ask the frame to scroll the LAST
+// right-clicked element back into view, keeping rendered + source aligned.
+export const INTERACTIVE_HTML_SCROLL_TO_INSPECT = "viewright:interactive-html-scroll-to-inspect";
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────────────────
 
@@ -64,6 +68,11 @@ export function postInteractiveSelectAll(iframe: HTMLIFrameElement | null, sessi
 /** Scroll the sandboxed preview document back to the top. */
 export function postInteractiveScrollTop(iframe: HTMLIFrameElement | null, sessionId: string): void {
   iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_SCROLL_TOP, sessionId }, "*");
+}
+
+/** Ask the frame to scroll the most-recently right-clicked element back into view (after View source). */
+export function postScrollToInspect(iframe: HTMLIFrameElement | null, sessionId: string): void {
+  iframe?.contentWindow?.postMessage({ type: INTERACTIVE_HTML_SCROLL_TO_INSPECT, sessionId }, "*");
 }
 
 // ── Guards (validate iframe → parent messages) ──────────────────────────────────────────────────

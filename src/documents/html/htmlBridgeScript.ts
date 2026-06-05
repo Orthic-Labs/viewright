@@ -13,6 +13,7 @@ import {
   INTERACTIVE_HTML_INSPECT_MODE,
   INTERACTIVE_HTML_INSPECT_TARGET,
   INTERACTIVE_HTML_INSPECT_MENU,
+  INTERACTIVE_HTML_SCROLL_TO_INSPECT,
 } from "./htmlInteractiveProtocol";
 
 /**
@@ -46,6 +47,9 @@ export function bridgeScript(sessionId: string): string {
   const inspectModeType = ${JSON.stringify(INTERACTIVE_HTML_INSPECT_MODE)};
   const inspectTargetType = ${JSON.stringify(INTERACTIVE_HTML_INSPECT_TARGET)};
   const inspectMenuType = ${JSON.stringify(INTERACTIVE_HTML_INSPECT_MENU)};
+  const scrollToInspectType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL_TO_INSPECT)};
+  // Element under the last right-click — scrolled back into view after "View source" reflows the page.
+  let lastInspectEl = null;
 
   const open = window.open;
   window.open = function(url) {
@@ -103,6 +107,7 @@ export function bridgeScript(sessionId: string): string {
   document.addEventListener("contextmenu", (event) => {
     const target = inspectTextFromPoint(event);
     if (!target) return;
+    try { lastInspectEl = (document.elementFromPoint && document.elementFromPoint(event.clientX, event.clientY)) || event.target; } catch (_) { lastInspectEl = event.target; }
     event.preventDefault();
     event.stopPropagation();
     parent.postMessage(Object.assign({ type: inspectMenuType, sessionId, x: event.clientX, y: event.clientY }, target), parentTarget);
@@ -343,6 +348,8 @@ export function bridgeScript(sessionId: string): string {
     } else if (data.type === inspectModeType) {
       inspectActive = !!data.active;
       try { document.documentElement.style.cursor = inspectActive ? "crosshair" : ""; } catch (_) {}
+    } else if (data.type === scrollToInspectType) {
+      try { if (lastInspectEl && lastInspectEl.scrollIntoView) lastInspectEl.scrollIntoView({ block: "center", inline: "nearest" }); } catch (_) {}
     }
   });
 

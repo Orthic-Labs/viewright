@@ -166,18 +166,10 @@ describe("HtmlDocument source drawer", () => {
     expect(screen.queryByRole("button", { name: "Inspect rendered text" })).not.toBeInTheDocument();
   });
 
-  it("opens source from the HTML context menu Inspect action", async () => {
+  it("opens source from the HTML context menu View source action", async () => {
     await openSafeContextMenu();
 
-    fireEvent.click(screen.getByText("Inspect"));
-
-    expect(await screen.findByRole("textbox")).toHaveTextContent("Driver");
-  });
-
-  it("opens source from the HTML context menu View page source action", async () => {
-    await openSafeContextMenu();
-
-    fireEvent.click(screen.getByText("View page source"));
+    fireEvent.click(screen.getByText("View source"));
 
     expect(await screen.findByRole("textbox")).toHaveTextContent("Driver");
   });
