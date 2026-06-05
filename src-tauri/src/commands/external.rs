@@ -5,17 +5,14 @@ use crate::path_broker::PathBroker;
 
 /// Open the WebView2 devtools (Chromium inspector) for this window — bound to F12 in the frontend.
 /// The inspector sees the whole webview, so it works on BOTH the disk-HTML and localhost iframe
-/// previews. Real on debug builds or with the `devtools` Cargo feature (enabled); the no-op fallback
-/// keeps the command registered if a build ever drops the feature, so `generate_handler!` resolves.
-#[cfg(any(debug_assertions, feature = "devtools"))]
+/// previews. `WebviewWindow::open_devtools` is gated by tauri's own `devtools` feature, which we
+/// enable in Cargo.toml — so it's available in ALL builds (debug AND release) and needs no cfg here.
+/// (The earlier `#[cfg(feature = "devtools")]` was wrong: it referenced viewright's crate features,
+/// not tauri's, so it was always false in release and silently compiled a no-op — F12 did nothing.)
 #[tauri::command]
 pub fn open_devtools(window: tauri::WebviewWindow) {
     window.open_devtools();
 }
-
-#[cfg(not(any(debug_assertions, feature = "devtools")))]
-#[tauri::command]
-pub fn open_devtools() {}
 
 fn external_scheme_allowed(url: &str) -> bool {
     let lower = url.trim_start().to_ascii_lowercase();

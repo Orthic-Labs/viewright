@@ -22,6 +22,7 @@ import { BackToTopButton } from "../BackToTopButton";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme, previewBootHtml } from "./htmlInline";
+import { openDevtools } from "../../state/bridge";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt, HtmlNavChrome } from "./HtmlDocumentChrome";
@@ -641,6 +642,16 @@ export function HtmlDocument({
               }}
             >
               View page source
+            </button>
+            <button
+              type="button"
+              className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+              onClick={() => {
+                setInspectMenu(null);
+                void openDevtools();
+              }}
+            >
+              Open DevTools (F12)
             </button>
           </div>
         </>

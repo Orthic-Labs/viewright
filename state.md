@@ -52,9 +52,23 @@ JS-injection inspect structurally can't reach — same-origin policy; that's why
 - **Frontend:** `bridge.openDevtools()`; `useGlobalShortcuts` opens it on **F12** (meta action — fires
   regardless of focus; open-only so a possible native-accelerator double-fire is idempotent; close via
   the devtools panel).
-- **Gated:** tsc clean · cargo check (with feature) clean · cargo fmt clean · vitest 223/223. F12 runtime
-  behavior is **not** headlessly verifiable here (can't press keys) — dogfood: open any HTML or a
-  localhost URL, press F12, inspect/live-edit; for localhost, live edits don't persist (no source file).
+- **Gated:** tsc clean · cargo check (with feature) clean · cargo fmt clean · vitest 223/223.
+- **⚠ Release-only bug FIXED (caught by `tauri dev`, not by cargo check/build):** the first cut gated
+  `open_devtools` on `#[cfg(any(debug_assertions, feature = "devtools"))]` — but `feature = "devtools"`
+  is **viewright's** crate feature namespace (which has no such feature), NOT tauri's. So in RELEASE
+  (`debug_assertions` off) the gate was false → the **no-op fallback** compiled → **F12 did nothing in
+  the 17:13/17:30 installers** (worked in dev only, where `debug_assertions` masks it). cargo
+  check/build passed because the no-op compiles fine. Fix: tauri's `devtools` feature (Cargo.toml)
+  makes `WebviewWindow::open_devtools` available in all builds, so the cfg gate was removed entirely —
+  call it unconditionally. Lesson: a working **release** build does not prove a release-gated code path
+  runs; launching the actual app is what caught it.
+- **Right-click → "Open DevTools (F12)"** added to the HTML inspect context menu (`HtmlDocument`), so
+  right-click offers both ViewRight's "Inspect" (→ source-drawer → edit → save, disk) and the raw
+  Chromium inspector. Localhost's cross-origin iframe shows the native WebView2 menu (with Inspect)
+  directly, since ViewRight's app-level context-menu blocker can't reach into a cross-origin frame.
+- **Integrated CDP overlay inspector: DECLINED** (see `docs/INSPECTOR_PLAN.md`) — two `/review` rounds
+  both NEEDS-REVISION (4/4) on ROI: F12 already delivers localhost inspect/live-edit, so a custom
+  overlay is polish, not capability. Stop at F12.
 - **Phase 2 (future, not done):** custom integrated overlay inspector — element-pick from the preview,
   click→source range, driven by CDP, converging disk + localhost onto one engine with source-mapping as
   the disk-only adapter (reusing `sourceMap.ts`). Needs runtime iteration.
