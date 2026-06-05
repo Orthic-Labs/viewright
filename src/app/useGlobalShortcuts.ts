@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { openDevtools } from "../state/bridge";
 import { capabilitiesFor } from "../documents/capabilities";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
@@ -78,6 +79,14 @@ export function useGlobalShortcuts({
 }: Options) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      // F12 opens the WebView2 devtools (real Chromium inspector — works on the disk-HTML AND localhost
+      // previews). A meta action like in a browser: fires regardless of focus, and open-only so a
+      // possible native-accelerator double-fire stays idempotent (close via the devtools panel).
+      if (e.key === "F12" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        void openDevtools();
+        return;
+      }
       // ── Bare-key shortcuts (no Ctrl/Cmd), suppressed while typing in an editor/input ──
       if (!e.ctrlKey && !e.metaKey) {
         // F3 / Shift+F3 step find next/previous (works even inside an editor — it's not a character).

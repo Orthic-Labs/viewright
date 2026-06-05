@@ -3,6 +3,20 @@ use tauri::State;
 use super::common::authorize_existing_for_read;
 use crate::path_broker::PathBroker;
 
+/// Open the WebView2 devtools (Chromium inspector) for this window — bound to F12 in the frontend.
+/// The inspector sees the whole webview, so it works on BOTH the disk-HTML and localhost iframe
+/// previews. Real on debug builds or with the `devtools` Cargo feature (enabled); the no-op fallback
+/// keeps the command registered if a build ever drops the feature, so `generate_handler!` resolves.
+#[cfg(any(debug_assertions, feature = "devtools"))]
+#[tauri::command]
+pub fn open_devtools(window: tauri::WebviewWindow) {
+    window.open_devtools();
+}
+
+#[cfg(not(any(debug_assertions, feature = "devtools")))]
+#[tauri::command]
+pub fn open_devtools() {}
+
 fn external_scheme_allowed(url: &str) -> bool {
     let lower = url.trim_start().to_ascii_lowercase();
     lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:")

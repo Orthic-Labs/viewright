@@ -295,6 +295,17 @@ export async function editImageExternal(path: string): Promise<void> {
   await invoke("edit_image_external", { path });
 }
 
+/** Open the WebView2 devtools (Chromium inspector) — bound to F12. Works on the whole webview, so it
+ *  inspects both the disk-HTML and localhost previews. No-op outside Tauri / on any rejection. */
+export async function openDevtools(): Promise<void> {
+  if (!inTauri()) return;
+  try {
+    await invoke("open_devtools");
+  } catch {
+    /* devtools unavailable (e.g. feature stripped) — non-fatal */
+  }
+}
+
 export async function revealInFileExplorer(path: string): Promise<void> {
   if (isBrowserQaMode() || !inTauri()) return;
   await invoke("reveal_in_file_explorer", { path });

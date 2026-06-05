@@ -19,6 +19,8 @@ Current checkpoint: latest `main`; **verify the working tip with `git log -1 --o
 
 Find/replace status: unified on the shared `FindBar` across **all** surfaces — md/html source (CodeMirror 6), markdown preview, interactive HTML, **PDF** (read-only `SearchProvider`), and **DOCX** (ProseMirror `EditorView` bridge). HTML find now span-wraps matches (tight, Chrome-like); markdown preview stays on the CSS Custom Highlight API. F3/Shift+F3 step matches. Match-case + whole-word supported. Not yet: regex, cross-document search.
 
+DevTools: **F12 opens the real WebView2 (Chromium) inspector** — enabled in release via the `tauri` `devtools` Cargo feature + the `open_devtools` command (`commands/external.rs`), bound in `useGlobalShortcuts`. It inspects the whole webview, so it covers both the disk-HTML and localhost previews (the only browser-parity inspect for cross-origin localhost — the in-app JS-injection inspect can't cross origins). Phase-2 (custom CDP overlay inspector + Live-Preview device viewports + shared chrome) is noted in `state.md`, not built.
+
 Start with:
 
 - `state.md`

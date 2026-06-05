@@ -39,6 +39,29 @@ Real findings fixed this batch (all TS-only, gated by tsc + 223 vitest):
 - **Doc drift:** checkpoint hash `59240b5`→`bb96ec4` + test count 222→**223** across CLAUDE.md/AGENTS.md/state.md/HANDOVER.md; Known Product Gaps PDF items marked built; `docs/DOCX_UI_REBUILD_PLAN.md` + `docs/viewright-v1-finished.md` got SUPERSEDED/staleness banners.
 - **Deferred with cause (no-regression):** `ChromeButton` dedup (the two diverge in styling — merging shifts the live-preview buttons' look, an unrequested visual change); `record_recent`/`toggle_pin` dead `_format` param (IPC-signature change not battle-testable headlessly); `inspectActive` removal (it's a *tested* Safe-mode inspect capability, not pure slop). Larger architecture items (useDocuments god-hook split, per-image view-state accumulation, `keyFor` helper, LivePreview render-time URL re-validation) noted for a dedicated pass.
 
+### DevTools / F12 — browser-parity inspect (phase 1)
+Decision: bring HTML/localhost preview inspection to **browser parity** by unifying on the engine's
+CDP inspector rather than the JS-injection bridge. Phase 1 (this commit) = enable the **real WebView2
+(Chromium) devtools in release** + bind **F12** to open them. The inspector sees the whole webview, so
+it covers BOTH the disk-HTML srcDoc preview and the cross-origin localhost iframe (which the in-app
+JS-injection inspect structurally can't reach — same-origin policy; that's why "open in browser" exists).
+- **`Cargo.toml`:** `tauri` gains the `devtools` feature (enables `open_devtools` in release, not just
+  debug). macOS App-Store caveat noted (private API) — fine for ViewRight's direct-download distribution.
+- **Rust:** `open_devtools(window)` command (`commands/external.rs`, cfg-gated real impl + no-op fallback
+  so `generate_handler!` always resolves), registered in `lib.rs`.
+- **Frontend:** `bridge.openDevtools()`; `useGlobalShortcuts` opens it on **F12** (meta action — fires
+  regardless of focus; open-only so a possible native-accelerator double-fire is idempotent; close via
+  the devtools panel).
+- **Gated:** tsc clean · cargo check (with feature) clean · cargo fmt clean · vitest 223/223. F12 runtime
+  behavior is **not** headlessly verifiable here (can't press keys) — dogfood: open any HTML or a
+  localhost URL, press F12, inspect/live-edit; for localhost, live edits don't persist (no source file).
+- **Phase 2 (future, not done):** custom integrated overlay inspector — element-pick from the preview,
+  click→source range, driven by CDP, converging disk + localhost onto one engine with source-mapping as
+  the disk-only adapter (reusing `sourceMap.ts`). Needs runtime iteration. **Also still open from the
+  same thread:** add pc/tablet/phone device viewports to the Live-Preview pane (trivial — pure width
+  constraint, no barrier) and extract the shared chrome bar/buttons so Live Preview matches the HTML
+  chrome redesign.
+
 ## 2026-06-04 — find/UX polish + cheap-wins audit backlog + dev baseline (committed + pushed)
 
 Verification this session: `pnpm vitest run` **222/222 (50 files)** · `tsc --noEmit` clean · `cargo test` ok · `cargo fmt --all --check` clean · `cargo clippy` (non-gating, 6 nits).
