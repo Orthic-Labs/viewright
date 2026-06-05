@@ -201,18 +201,14 @@ function TextMenus({
  *  One click target: clicking anywhere flips to the other mode (no aiming at the right button), with
  *  the active label highlighted. Returns null for formats with no alternate view (txt/pdf/image/web). */
 function ViewSwitch({ format, view, onChangeView }: { format: LoadedDocument["format"]; view: ViewMode; onChangeView: (v: ViewMode) => void }) {
+  // HTML's interactive/safe lives in the nav chrome's scripts ON/OFF button, not here.
   const switches: [{ label: string; mode: ViewMode }, { label: string; mode: ViewMode }] | null =
     format === "md" || format === "mdx"
       ? [
           { label: "preview", mode: "preview" },
           { label: "source", mode: "source" },
         ]
-      : format === "html"
-        ? [
-            { label: "interactive", mode: "interactive" },
-            { label: "safe", mode: "preview" },
-          ]
-        : null;
+      : null;
   if (!switches) return null;
   const [a, b] = switches;
   const activeIsA = view === a.mode;

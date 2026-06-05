@@ -41,6 +41,8 @@ function ViewerShell({ doc, children }: { doc: LoadedDocument; children: ReactNo
 interface Props {
   doc: LoadedDocument;
   view: ViewMode;
+  /** Change the active doc's view mode (HTML scripts ON/OFF toggle drives interactive<->preview). */
+  onChangeView: (v: ViewMode) => void;
   devMode?: boolean;
   /** Live editable text (edits ?? content) + handlers, owned by App. */
   text: string;
@@ -83,6 +85,7 @@ interface Props {
 export function DocumentRouter({
   doc,
   view,
+  onChangeView,
   devMode,
   text,
   onChange,
@@ -168,6 +171,7 @@ export function DocumentRouter({
             key={doc.path}
             entryPath={doc.path}
             view={view}
+            onChangeView={onChangeView}
             text={text}
             onChange={onChange}
             registerSearchProvider={registerSearchProvider}

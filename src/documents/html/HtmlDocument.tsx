@@ -24,7 +24,7 @@ import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme } from "./htmlInline";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
-import { BlockedLinkPrompt, HtmlNavChrome, InteractiveStopped, PreviewMessage, type Viewport } from "./HtmlDocumentChrome";
+import { BlockedLinkPrompt, HtmlNavChrome, PreviewMessage, type Viewport } from "./HtmlDocumentChrome";
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
 import { findSourceRange, parseAndMapSource, type HtmlInspectTarget, type SourceRange } from "./sourceMap";
@@ -69,6 +69,9 @@ interface Props {
   /** Shared ViewMode; for HTML only interactive (default) / preview (Safe) apply now — Code is gone,
    *  replaced by the in-place source drawer below. A stale persisted "source" falls back to interactive. */
   view: ViewMode;
+  /** Flip the HTML view between interactive (scripts ON) and preview/Safe (scripts OFF) — driven by
+   *  the scripts ON/OFF button in the nav chrome. */
+  onChangeView: (v: ViewMode) => void;
   /** Live, editable source of the ENTRY doc (owned by App via the shared edits buffer). */
   text: string;
   onChange: (text: string) => void;
@@ -113,6 +116,7 @@ interface Props {
 export function HtmlDocument({
   entryPath,
   view,
+  onChangeView,
   text,
   onChange,
   registerSearchProvider,
@@ -139,7 +143,6 @@ export function HtmlDocument({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [srcDoc, setSrcDoc] = useState(() => previewBootHtml());
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
-  const [stopped, setStopped] = useState(false); // Stop unmounts the iframe → halts its scripts/timers
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(initialSourceDrawerOpen);
   // The content the preview currently renders. Updated only on navigation, save/apply (applyNonce),
@@ -164,7 +167,7 @@ export function HtmlDocument({
 
   // In-tab navigation/history, local-link resolution, and the blocked-link prompt.
   const { activePath, pendingFragment, blocked, setBlocked, navigate, handleHref, goHistory, locateBlocked, copyBlocked, canGoBack, canGoForward } =
-    useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStopped });
+    useHtmlNavigation({ entryPath, onOpenPath, scrollYRef });
 
   const revealSourceRange = useCallback((range: SourceRange): boolean => {
     const view = sourceEditorRef.current;
@@ -226,7 +229,7 @@ export function HtmlDocument({
 
   // Find in the rendered interactive preview (drawer closed): registers an html-preview provider that
   // drives the in-frame find engine; resolveFindResult settles each async postMessage round-trip.
-  const { resolveFindResult } = useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, stopped, error, registerSearchProvider });
+  const { resolveFindResult } = useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, error, registerSearchProvider });
 
   useEffect(
     () => () => {
@@ -236,11 +239,11 @@ export function HtmlDocument({
   );
 
   const selectInteractivePreview = useCallback((): boolean => {
-    if (mode !== "interactive" || drawerOpen || stopped || error) return false;
+    if (mode !== "interactive" || drawerOpen || error) return false;
     postInteractiveSelectAll(iframeRef.current, sessionId);
     window.getSelection()?.removeAllRanges();
     return true;
-  }, [drawerOpen, error, mode, sessionId, stopped]);
+  }, [drawerOpen, error, mode, sessionId]);
 
   const scrollInteractivePreviewToTop = useCallback(() => {
     postInteractiveScrollTop(iframeRef.current, sessionId);
@@ -477,13 +480,6 @@ export function HtmlDocument({
   const preview =
     error ? (
       <PreviewMessage title="Preview failed" body={error} />
-    ) : mode === "interactive" && stopped ? (
-      <InteractiveStopped
-        onReload={() => {
-          setStopped(false);
-          setNonce((n) => n + 1);
-        }}
-      />
     ) : viewportWidth ? (
       // Browser-style device frame: constrain the preview width, centered on a backdrop.
       <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-ink/50 p-4">
@@ -500,7 +496,6 @@ export function HtmlDocument({
       <HtmlNavChrome
         activePath={activePath}
         interactive={mode === "interactive"}
-        stopped={stopped}
         dirty={activeDirty}
         sourceOpen={drawerOpen}
         viewport={effectiveViewport}
@@ -508,13 +503,10 @@ export function HtmlDocument({
         canGoForward={canGoForward}
         onBack={() => goHistory(-1)}
         onForward={() => goHistory(1)}
-        onStop={() => setStopped(true)}
+        onToggleScripts={() => onChangeView(mode === "interactive" ? "preview" : "interactive")}
         onToggleSource={() => setDrawerOpen((o) => !o)}
         onViewport={setViewport}
-        onReload={() => {
-          setStopped(false);
-          setNonce((n) => n + 1);
-        }}
+        onReload={() => setNonce((n) => n + 1)}
       />
 
       <div ref={splitRef} className="flex min-h-0 flex-1">
@@ -527,7 +519,7 @@ export function HtmlDocument({
           )}
           {preview}
           {swapping && <div className="pointer-events-none absolute inset-0 z-20 bg-ink" aria-hidden />}
-          {mode === "interactive" && !drawerOpen && !stopped && !error && <BackToTopButton onClick={scrollInteractivePreviewToTop} />}
+          {mode === "interactive" && !drawerOpen && !error && <BackToTopButton onClick={scrollInteractivePreviewToTop} />}
         </div>
         )}
 

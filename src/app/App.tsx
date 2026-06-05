@@ -313,6 +313,7 @@ export function App() {
               <DocumentRouter
                 doc={active}
                 view={view}
+                onChangeView={onChangeView}
                 text={activeText}
                 onChange={(text) => onTxtChange(active.path, active.content, text)}
                 onSave={() => onSave(active)}

@@ -7,7 +7,6 @@ interface HtmlPreviewFindDeps {
   sessionId: string;
   mode: "interactive" | "preview";
   drawerOpen: boolean;
-  stopped: boolean;
   error: string | null;
   registerSearchProvider: (provider: SearchProvider | null) => void;
 }
@@ -22,7 +21,7 @@ interface HtmlPreviewFindDeps {
  * Extracted from HtmlDocument verbatim. The component keeps the single window `message` listener and
  * delegates FIND_RESULT messages to resolveFindResult, so the find concern owns its own pending map.
  */
-export function useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, stopped, error, registerSearchProvider }: HtmlPreviewFindDeps) {
+export function useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, error, registerSearchProvider }: HtmlPreviewFindDeps) {
   // Find in the sandboxed preview is async (postMessage round-trip): each find/step posts a requestId,
   // and the matching FIND_RESULT resolves the stored promise. A timeout clears stragglers.
   const findReqRef = useRef(0);
@@ -39,7 +38,7 @@ export function useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, sto
   }, []);
 
   useEffect(() => {
-    if (mode !== "interactive" || drawerOpen || stopped || error) return;
+    if (mode !== "interactive" || drawerOpen || error) return;
     const post = (send: (id: number) => void): Promise<SearchResult> =>
       new Promise((resolve) => {
         const id = ++findReqRef.current;
@@ -74,7 +73,7 @@ export function useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, sto
       postInteractiveFindClear(iframeRef.current, sessionId);
       registerSearchProvider(null);
     };
-  }, [mode, drawerOpen, stopped, error, sessionId, registerSearchProvider]);
+  }, [mode, drawerOpen, error, sessionId, registerSearchProvider]);
 
   return { resolveFindResult };
 }

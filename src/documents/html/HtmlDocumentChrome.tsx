@@ -27,25 +27,10 @@ function ReloadIcon() {
     </svg>
   );
 }
-function StopIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
-      <rect x="4" y="4" width="8" height="8" rx="1.2" fill="currentColor" />
-    </svg>
-  );
-}
-function PlayIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
-      <path d="M5 3.5v9l8-4.5-8-4.5Z" fill="currentColor" />
-    </svg>
-  );
-}
 
 export function HtmlNavChrome({
   activePath,
   interactive,
-  stopped,
   dirty,
   sourceOpen,
   viewport,
@@ -53,14 +38,14 @@ export function HtmlNavChrome({
   canGoForward,
   onBack,
   onForward,
-  onStop,
+  onToggleScripts,
   onToggleSource,
   onViewport,
   onReload,
 }: {
   activePath: string;
+  /** Scripts ON = interactive (page JS runs); OFF = Safe (scriptless render). */
   interactive: boolean;
-  stopped: boolean;
   /** Active in-site page has unsaved edits (shows a `*` after the path). */
   dirty: boolean;
   /** Source drawer is open (toggles the `source` button's active state). */
@@ -71,7 +56,8 @@ export function HtmlNavChrome({
   canGoForward: boolean;
   onBack: () => void;
   onForward: () => void;
-  onStop: () => void;
+  /** Flip scripts ON/OFF — i.e. switch the preview between Interactive and Safe. */
+  onToggleScripts: () => void;
   onToggleSource: () => void;
   onViewport: (v: Viewport) => void;
   onReload: () => void;
@@ -119,24 +105,28 @@ export function HtmlNavChrome({
         <ReloadIcon />
       </ChromeButton>
 
-      {interactive && (
-        <ChromeButton
-          ariaLabel={stopped ? "Run scripts" : "Stop scripts"}
-          active={!stopped}
-          onClick={stopped ? onReload : onStop}
-          className="px-2"
-          title={
-            stopped
-              ? "Scripts are stopped. Click to run this page again (confined, no-network sandbox)."
-              : "Scripts are running in a confined, no-network sandbox (opaque origin — can't read ViewRight or reach the network). Click to stop."
-          }
-        >
-          <span className="inline-flex items-center gap-1.5">
-            scripts
-            {stopped ? <PlayIcon /> : <StopIcon />}
-          </span>
-        </ChromeButton>
-      )}
+      {/* scripts ON = Interactive (page JS runs in a confined, no-network sandbox); OFF = Safe
+          (scriptless static render). Red while ON to flag that code is running; green while OFF/Safe. */}
+      <button
+        type="button"
+        onClick={onToggleScripts}
+        role="switch"
+        aria-checked={interactive}
+        aria-label={interactive ? "Scripts on (Interactive) — click for Safe" : "Scripts off (Safe) — click for Interactive"}
+        title={
+          interactive
+            ? "Scripts ON — this page's JS runs in a confined, no-network sandbox. Click for Safe (scriptless render)."
+            : "Scripts OFF — Safe scriptless render. Click to run the page (Interactive)."
+        }
+        className={`vr-press vr-focus flex shrink-0 items-center gap-1.5 rounded border px-2 py-1 font-semibold ${
+          interactive
+            ? "border-[color:color-mix(in_srgb,#b3402a_55%,var(--line))] bg-[color:color-mix(in_srgb,#b3402a_16%,transparent)] text-[#e0876c]"
+            : "border-[color:color-mix(in_srgb,var(--accent-2)_55%,var(--line))] bg-[color:color-mix(in_srgb,var(--accent-2)_16%,transparent)] text-accent2"
+        }`}
+      >
+        <span className={`h-1.5 w-1.5 rounded-full ${interactive ? "bg-[#d05a3e]" : "bg-accent2"}`} aria-hidden />
+        scripts {interactive ? "ON" : "OFF"}
+      </button>
       {/* The address bar (flex-1, capped) absorbs the free space and is the first thing to shrink when
           the window narrows — no separate spacer fighting it for width. Viewports + source trail it. */}
       <ViewportSwitch value={viewport} onChange={onViewport} />
@@ -190,19 +180,6 @@ function ViewportButton({ label, active, onClick, children }: { label: string; a
   );
 }
 
-export function InteractiveStopped({ onReload }: { onReload: () => void }) {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
-      <p className="font-serif text-xl font-semibold text-paper">Interactive preview stopped</p>
-      <p className="mt-2 max-w-md text-sm text-muted">
-        The sandbox was unmounted, halting this page's scripts and timers. Reload to run it again, or switch to Safe in the View menu for a scriptless render.
-      </p>
-      <button onClick={onReload} className="vr-press vr-focus mt-4 rounded border border-line px-4 py-2 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi">
-        reload preview
-      </button>
-    </div>
-  );
-}
 
 export function BlockedLinkPrompt({
   href,

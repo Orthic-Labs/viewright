@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useRef, useState, type MutableRefObject } from "react";
 import { grantRelativeFile, openExternal, openFileDialog } from "../../state/bridge";
 import { formatFromPath } from "../types";
 import { isLocalRelative, joinRel } from "./htmlInline";
@@ -10,8 +10,6 @@ interface HtmlNavigationDeps {
   onOpenPath?: (path: string) => void;
   /** Shared with the preview-build layer: a navigation starts the page at the top (set to 0). */
   scrollYRef: MutableRefObject<number>;
-  /** Navigating un-stops a previously-stopped interactive preview (owned by HtmlDocument). */
-  setStopped: Dispatch<SetStateAction<boolean>>;
 }
 
 /**
@@ -20,7 +18,7 @@ interface HtmlNavigationDeps {
  * local-link resolution (relative → brokered absolute path, with a mapped-link cache), and the
  * blocked-link prompt. Extracted from HtmlDocument verbatim — no behavior change.
  */
-export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStopped }: HtmlNavigationDeps) {
+export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNavigationDeps) {
   const [activePath, setActivePath] = useState(entryPath);
   const [history, setHistory] = useState<string[]>([entryPath]);
   const [historyIndex, setHistoryIndex] = useState(0);
@@ -34,7 +32,6 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStoppe
   const navigate = useCallback(
     (path: string, fragment: string | null = null) => {
       setBlocked(null);
-      setStopped(false);
       scrollByIndex.current[historyIndex] = scrollYRef.current; // remember where we were before leaving
       scrollYRef.current = 0; // a freshly-navigated page starts at the top (unless a fragment scrolls it)
       setPendingFragment(fragment);
@@ -46,7 +43,7 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStoppe
         return next;
       });
     },
-    [historyIndex, scrollYRef, setStopped],
+    [historyIndex, scrollYRef],
   );
 
   const handleResolvedPath = useCallback(
@@ -91,10 +88,9 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef, setStoppe
       setActivePath(history[next]);
       setPendingFragment(null);
       setBlocked(null);
-      setStopped(false);
       scrollYRef.current = scrollByIndex.current[next] ?? 0; // restore the target page's remembered scroll
     },
-    [history, historyIndex, scrollYRef, setStopped],
+    [history, historyIndex, scrollYRef],
   );
 
   const locateBlocked = useCallback(async () => {
