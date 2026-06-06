@@ -1,0 +1,130 @@
+import { toast } from "../state/toastBus";
+import { ViewportSwitch, type Viewport } from "./previewViewport";
+import { ChromeButton } from "./ChromeButton";
+
+export type { Viewport };
+
+const ICON = "h-3.5 w-3.5";
+
+function ChevronLeft() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
+      <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function ChevronRight() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
+      <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function ReloadIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
+      <path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.5V5h-2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** The trailing control that differs per surface: a disk file gets "source" (toggles the editable
+ *  source drawer); a localhost URL preview gets "devtools" (opens the inspector). Everything else in
+ *  the chrome is identical between the two. */
+export interface ChromeTrailing {
+  label: string;
+  ariaLabel: string;
+  active?: boolean;
+  onClick: () => void;
+}
+
+/**
+ * Shared preview chrome for BOTH the local-file HTML preview and the localhost URL preview. Identical
+ * layout — copyable address bar with an inline reload, viewport switch, trailing control — so the two
+ * surfaces match. The ONLY differences: the trailing button (`source` vs `devtools`), and Back/Forward
+ * (rendered only when nav handlers are supplied; the URL preview can't drive a cross-origin iframe's
+ * history, so it omits them).
+ */
+export function PreviewChrome({
+  address,
+  dirty = false,
+  viewport,
+  onViewport,
+  onReload,
+  canGoBack,
+  canGoForward,
+  onBack,
+  onForward,
+  trailing,
+}: {
+  /** The path (file) or URL shown in the address bar; click to copy. */
+  address: string;
+  /** File only: active page has unsaved edits (shows a `*`). */
+  dirty?: boolean;
+  viewport: Viewport;
+  onViewport: (v: Viewport) => void;
+  onReload: () => void;
+  /** Back/Forward render only when both handlers are provided (local-site nav). */
+  canGoBack?: boolean;
+  canGoForward?: boolean;
+  onBack?: () => void;
+  onForward?: () => void;
+  trailing: ChromeTrailing;
+}) {
+  const hasNav = !!onBack && !!onForward;
+  const copyAddress = () => {
+    void navigator.clipboard
+      ?.writeText(address)
+      .then(() => toast("Copied", "success"))
+      .catch(() => toast("Couldn't copy", "error"));
+  };
+  return (
+    <div className="no-print vr-chrome flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 px-2 py-1.5 font-mono text-xs">
+      {hasNav && (
+        <>
+          <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={onBack!}>
+            <ChevronLeft />
+          </ChromeButton>
+          <ChromeButton ariaLabel="Forward" disabled={!canGoForward} onClick={onForward!}>
+            <ChevronRight />
+          </ChromeButton>
+        </>
+      )}
+
+      {/* Address bar: click to copy; reload pinned at the right edge, browser-style. Capped width so it
+          doesn't crowd the trailing controls. */}
+      <div className="hidden min-w-0 max-w-[54rem] flex-1 items-center rounded border border-line bg-ink/50 md:flex">
+        <button
+          type="button"
+          onClick={copyAddress}
+          title={`${address}\n(click to copy)`}
+          className="vr-focus min-w-0 flex-1 truncate px-3 py-1 text-left text-muted hover:text-paper"
+        >
+          {address}
+          {dirty && <span className="text-copper-hi"> *</span>}
+        </button>
+        <button
+          type="button"
+          onClick={onReload}
+          aria-label="Reload preview"
+          title="Reload preview"
+          className="vr-press vr-focus shrink-0 border-l border-line px-2 py-1 text-muted hover:text-copper-hi"
+        >
+          <ReloadIcon />
+        </button>
+      </div>
+
+      {/* Narrow widths hide the address bar — keep reload reachable. */}
+      <ChromeButton ariaLabel="Reload preview" onClick={onReload} className="md:hidden">
+        <ReloadIcon />
+      </ChromeButton>
+
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <ViewportSwitch value={viewport} onChange={onViewport} />
+        <ChromeButton ariaLabel={trailing.ariaLabel} active={trailing.active} onClick={trailing.onClick} className="px-2.5">
+          {trailing.label}
+        </ChromeButton>
+      </div>
+    </div>
+  );
+}

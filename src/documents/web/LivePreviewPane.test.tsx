@@ -41,7 +41,7 @@ describe("LivePreviewPane URL mode", () => {
     render(<LivePreviewPane doc={urlDoc} />);
     const before = screen.getByTitle("Live URL preview");
 
-    fireEvent.click(screen.getByRole("button", { name: "Reload live preview" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Reload preview" })[0]);
     expect(screen.getByTitle("Live URL preview")).not.toBe(before);
 
     fireEvent.click(screen.getByRole("button", { name: "Open DevTools" }));

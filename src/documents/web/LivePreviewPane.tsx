@@ -3,8 +3,8 @@ import type { LoadedDocument, WebDocument } from "../types";
 import { openDevtools } from "../../state/bridge";
 import { isViewRightAppOrigin } from "./webUrl";
 import { PreviewMessage } from "../PreviewMessage";
-import { ViewportSwitch, viewportWidthPx, type Viewport } from "../previewViewport";
-import { ChromeButton } from "../ChromeButton";
+import { viewportWidthPx, type Viewport } from "../previewViewport";
+import { PreviewChrome } from "../PreviewChrome";
 
 interface Props {
   doc: LoadedDocument;
@@ -56,11 +56,11 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-ink">
       <PreviewChrome
-        label={web.url}
+        address={web.url}
         viewport={viewport}
         onViewport={setViewport}
         onReload={() => setReloadKey((n) => n + 1)}
-        onDevtools={() => void openDevtools()}
+        trailing={{ label: "devtools", ariaLabel: "Open DevTools", onClick: () => void openDevtools() }}
       />
       {blockedOwnOrigin ? (
         <PreviewMessage title="ViewRight cannot frame itself" body="Open a different localhost app or port." />
@@ -78,34 +78,4 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
   );
 }
 
-function PreviewChrome({
-  label,
-  viewport,
-  onViewport,
-  onReload,
-  onDevtools,
-}: {
-  label: string;
-  viewport: Viewport;
-  onViewport: (v: Viewport) => void;
-  onReload: () => void;
-  onDevtools?: () => void;
-}) {
-  return (
-    <div className="no-print vr-chrome flex shrink-0 items-center gap-2 border-b border-line bg-panel-2 px-3 py-2 font-mono text-xs">
-      <span className="min-w-0 flex-1 truncate rounded border border-line bg-ink/50 px-3 py-1 text-muted" title={label}>
-        {label}
-      </span>
-      <ViewportSwitch value={viewport} onChange={onViewport} />
-      <ChromeButton ariaLabel="Reload live preview" onClick={onReload}>
-        reload
-      </ChromeButton>
-      {onDevtools && (
-        <ChromeButton ariaLabel="Open DevTools" onClick={onDevtools}>
-          devtools
-        </ChromeButton>
-      )}
-    </div>
-  );
-}
 

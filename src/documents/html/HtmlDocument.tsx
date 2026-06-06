@@ -27,7 +27,8 @@ import { appColorScheme, previewBootHtml } from "./htmlInline";
 import { onContextViewSource, openDevtools } from "../../state/bridge";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
-import { BlockedLinkPrompt, HtmlNavChrome } from "./HtmlDocumentChrome";
+import { BlockedLinkPrompt } from "./HtmlDocumentChrome";
+import { PreviewChrome } from "../PreviewChrome";
 import { type Viewport, viewportForPreviewWidth, viewportWidthPx } from "../previewViewport";
 import { PreviewMessage } from "../PreviewMessage";
 import { useHtmlNavigation } from "./useHtmlNavigation";
@@ -551,18 +552,17 @@ export function HtmlDocument({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-ink">
-      <HtmlNavChrome
-        activePath={activePath}
+      <PreviewChrome
+        address={activePath}
         dirty={activeDirty}
-        sourceOpen={drawerOpen}
         viewport={effectiveViewport}
         canGoBack={canGoBack}
         canGoForward={canGoForward}
         onBack={() => goHistory(-1)}
         onForward={() => goHistory(1)}
-        onToggleSource={() => setDrawerOpen((o) => !o)}
         onViewport={setViewport}
         onReload={doReload}
+        trailing={{ label: "source", ariaLabel: "Toggle source", active: drawerOpen, onClick: () => setDrawerOpen((o) => !o) }}
       />
 
       <div ref={splitRef} className="flex min-h-0 flex-1">
