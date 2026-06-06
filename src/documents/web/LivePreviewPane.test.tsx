@@ -6,7 +6,7 @@ import type { LoadedDocument } from "../types";
 import { LivePreviewPane } from "./LivePreviewPane";
 
 const bridge = vi.hoisted(() => ({
-  openExternal: vi.fn(async () => {}),
+  openDevtools: vi.fn(async () => {}),
   readDocument: vi.fn(async () => ({ content: "<p>ok</p>" })),
   grantRelativeFile: vi.fn(async () => null),
   openFileDialog: vi.fn(async () => null),
@@ -37,14 +37,14 @@ describe("LivePreviewPane URL mode", () => {
     expect(screen.getByText("http://localhost:5173/")).toBeInTheDocument();
   });
 
-  it("reloads by remounting the iframe and opens the URL externally", () => {
+  it("reloads by remounting the iframe and opens DevTools", () => {
     render(<LivePreviewPane doc={urlDoc} />);
     const before = screen.getByTitle("Live URL preview");
 
     fireEvent.click(screen.getByRole("button", { name: "Reload live preview" }));
     expect(screen.getByTitle("Live URL preview")).not.toBe(before);
 
-    fireEvent.click(screen.getByRole("button", { name: "Open live preview in browser" }));
-    expect(bridge.openExternal).toHaveBeenCalledWith("http://localhost:5173/");
+    fireEvent.click(screen.getByRole("button", { name: "Open DevTools" }));
+    expect(bridge.openDevtools).toHaveBeenCalled();
   });
 });

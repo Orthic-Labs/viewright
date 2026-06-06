@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { LoadedDocument, WebDocument } from "../types";
-import { openExternal } from "../../state/bridge";
+import { openDevtools } from "../../state/bridge";
 import { isViewRightAppOrigin } from "./webUrl";
 import { PreviewMessage } from "../PreviewMessage";
 import { ViewportSwitch, viewportWidthPx, type Viewport } from "../previewViewport";
@@ -52,7 +52,7 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
         viewport={viewport}
         onViewport={setViewport}
         onReload={() => setReloadKey((n) => n + 1)}
-        onOpenExternal={() => void openExternal(web.url)}
+        onDevtools={() => void openDevtools()}
       />
       {blockedOwnOrigin ? (
         <PreviewMessage title="ViewRight cannot frame itself" body="Open a different localhost app or port." />
@@ -75,13 +75,13 @@ function PreviewChrome({
   viewport,
   onViewport,
   onReload,
-  onOpenExternal,
+  onDevtools,
 }: {
   label: string;
   viewport: Viewport;
   onViewport: (v: Viewport) => void;
   onReload: () => void;
-  onOpenExternal?: () => void;
+  onDevtools?: () => void;
 }) {
   return (
     <div className="no-print vr-chrome flex shrink-0 items-center gap-2 border-b border-line bg-panel-2 px-3 py-2 font-mono text-xs">
@@ -92,9 +92,9 @@ function PreviewChrome({
       <ChromeButton ariaLabel="Reload live preview" onClick={onReload}>
         reload
       </ChromeButton>
-      {onOpenExternal && (
-        <ChromeButton ariaLabel="Open live preview in browser" onClick={onOpenExternal}>
-          browser
+      {onDevtools && (
+        <ChromeButton ariaLabel="Open DevTools" onClick={onDevtools}>
+          devtools
         </ChromeButton>
       )}
     </div>

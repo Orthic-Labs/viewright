@@ -30,7 +30,9 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
             let (Some(core2), Some(args)) = (sender, args) else {
                 return Ok(());
             };
-            // Only the interactive iframe (about:srcdoc) — never VR's app shell.
+            // Act on PREVIEW frames only — never VR's app shell. `about:srcdoc` = the disk interactive
+            // preview (editable → gets "View source"); loopback http(s) = the LivePreviewPane URL preview
+            // (a served page → menu tidied but NOT given "View source", since it isn't VR-editable).
             let target = args.ContextMenuTarget()?;
             let mut frame_uri = PWSTR::null();
             target.FrameUri(&mut frame_uri)?;
@@ -39,34 +41,18 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
             } else {
                 frame_uri.to_string().unwrap_or_default()
             };
-            if frame != "about:srcdoc" {
+            let is_srcdoc = frame == "about:srcdoc";
+            let is_loopback = ["http://127.0.0.1", "http://localhost", "http://[::1]"]
+                .iter()
+                .chain(["https://127.0.0.1", "https://localhost", "https://[::1]"].iter())
+                .any(|p| frame.starts_with(p));
+            if !is_srcdoc && !is_loopback {
                 return Ok(());
             }
 
-            // Build the custom item from the environment that created this webview.
-            let env: ICoreWebView2Environment9 =
-                core2.cast::<ICoreWebView2_2>()?.Environment()?.cast()?;
-            let label = HSTRING::from("View source");
-            let item = env.CreateContextMenuItem(
-                &label,
-                None::<&IStream>,
-                COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
-            )?;
-
-            let app_for_item = app.clone();
-            let mut sel_token: i64 = 0;
-            item.add_CustomItemSelected(
-                &CustomItemSelectedEventHandler::create(Box::new(move |_sender, _args| {
-                    use tauri::Emitter;
-                    let _ = app_for_item.emit("viewright:context-view-source", ());
-                    Ok(())
-                })),
-                &mut sel_token,
-            )?;
-
             let items = args.MenuItems()?;
-            // Tidy: drop empty submenus (e.g. the "More tools" submenu, which is empty in this minimal
-            // preview context). Iterate from the end so removals don't shift unscanned indices.
+            // Tidy: drop empty submenus (e.g. the empty "More tools" submenu) from BOTH preview kinds.
+            // Iterate from the end so removals don't shift unscanned indices.
             let mut count: u32 = 0;
             items.Count(&mut count)?;
             let mut i = count;
@@ -87,10 +73,31 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                     }
                 }
             }
-            // Append "View source" at the end.
-            let mut new_count: u32 = 0;
-            items.Count(&mut new_count)?;
-            items.InsertValueAtIndex(new_count, &item)?;
+
+            // Graft "View source" only onto the editable disk (srcdoc) preview.
+            if is_srcdoc {
+                let env: ICoreWebView2Environment9 =
+                    core2.cast::<ICoreWebView2_2>()?.Environment()?.cast()?;
+                let label = HSTRING::from("View source");
+                let item = env.CreateContextMenuItem(
+                    &label,
+                    None::<&IStream>,
+                    COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
+                )?;
+                let app_for_item = app.clone();
+                let mut sel_token: i64 = 0;
+                item.add_CustomItemSelected(
+                    &CustomItemSelectedEventHandler::create(Box::new(move |_sender, _args| {
+                        use tauri::Emitter;
+                        let _ = app_for_item.emit("viewright:context-view-source", ());
+                        Ok(())
+                    })),
+                    &mut sel_token,
+                )?;
+                let mut new_count: u32 = 0;
+                items.Count(&mut new_count)?;
+                items.InsertValueAtIndex(new_count, &item)?;
+            }
             Ok(())
         }));
 
