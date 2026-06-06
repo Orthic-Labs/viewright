@@ -311,6 +311,17 @@ export async function revealInFileExplorer(path: string): Promise<void> {
   await invoke("reveal_in_file_explorer", { path });
 }
 
+/** "Open from clipboard": if files were copied in Explorer (CF_HDROP), returns their granted paths to
+ *  open (same flow as drag-drop). Empty when the clipboard holds no files. Windows only. */
+export async function openPathsFromClipboard(): Promise<string[]> {
+  if (!inTauri()) return [];
+  try {
+    return (await invoke<string[]>("open_paths_from_clipboard")) ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function printCurrentWebview(): Promise<boolean> {
   if (!inTauri()) return false;
   try {

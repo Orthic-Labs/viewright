@@ -23,6 +23,9 @@ interface Options {
   /** Re-read the active doc from disk (browser-style refresh) — for non-HTML formats. HTML refresh is
    *  routed through a window event so the HtmlDocument reloads its current page + rebuilds the preview. */
   reloadActiveFromDisk: (doc: LoadedDocument) => void;
+  /** Open files copied in Explorer (Ctrl+Shift+V) — only fires outside a text field so editors keep
+   *  their own paste-plain on that combo. */
+  openFromClipboard: () => void;
   /** Tab navigation: cycle next (+1) / previous (-1) through the open tabs. */
   cycleTab: (dir: 1 | -1) => void;
   /** Jump to the Nth open tab (0-based; the help overlay maps Ctrl+1..9). */
@@ -71,6 +74,7 @@ export function useGlobalShortcuts({
   openFind,
   onHtmlSaveShortcut,
   reloadActiveFromDisk,
+  openFromClipboard,
   cycleTab,
   jumpToTab,
   reopenClosed,
@@ -138,6 +142,14 @@ export function useGlobalShortcuts({
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
       const k = e.key.toLowerCase();
+
+      // Ctrl/Cmd+Shift+V → open files copied in Explorer. Suppressed inside a text field so an editor's
+      // own paste-plain keeps working there.
+      if (k === "v" && e.shiftKey && !e.altKey && !isTypingTarget(e.target)) {
+        e.preventDefault();
+        openFromClipboard();
+        return;
+      }
 
       // ── Tab navigation (independent of the active doc) ──
       if (e.key === "Tab") {
@@ -250,6 +262,7 @@ export function useGlobalShortcuts({
     openFind,
     onHtmlSaveShortcut,
     reloadActiveFromDisk,
+    openFromClipboard,
     cycleTab,
     jumpToTab,
     reopenClosed,

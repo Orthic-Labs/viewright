@@ -30,6 +30,7 @@ function makeHandlers(overrides: Partial<Handlers> = {}): Handlers {
     openFind: vi.fn(),
     onHtmlSaveShortcut: vi.fn(),
     reloadActiveFromDisk: vi.fn(),
+    openFromClipboard: vi.fn(),
     cycleTab: vi.fn(),
     jumpToTab: vi.fn(),
     reopenClosed: vi.fn(),
@@ -168,6 +169,21 @@ describe("useGlobalShortcuts", () => {
     render(<Harness handlers={handlers} />);
     pressCancelable({ key: "r", ctrlKey: true });
     expect(handlers.reloadActiveFromDisk).toHaveBeenCalledWith(md);
+  });
+
+  it("Ctrl+Shift+V opens from clipboard, but not while typing in a field", () => {
+    const handlers = makeHandlers();
+    render(<Harness handlers={handlers} />);
+    press({ key: "v", ctrlKey: true, shiftKey: true });
+    expect(handlers.openFromClipboard).toHaveBeenCalledTimes(1);
+
+    // Inside an input the combo is the editor's paste-plain — don't hijack it.
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.focus();
+    act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "v", ctrlKey: true, shiftKey: true, bubbles: true })));
+    expect(handlers.openFromClipboard).toHaveBeenCalledTimes(1); // unchanged
+    input.remove();
   });
 
   it("handles the bare-key bindings (Alt+Z word wrap, ? help) only outside text fields", () => {

@@ -265,7 +265,7 @@ export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) 
   );
 }
 
-export function EmptyState({ onNew, onOpenDialog, onOpenUrl }: { onNew: () => void; onOpenDialog: () => void; onOpenUrl: () => void }) {
+export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard }: { onNew: () => void; onOpenDialog: () => void; onOpenUrl: () => void; onOpenClipboard: () => void }) {
   return (
     <div className="flex h-full w-[342px] max-w-[calc(100vw-3rem)] min-w-0 flex-col items-center justify-center gap-4 px-4 text-center text-muted sm:w-full sm:max-w-full sm:px-6">
       <div className="w-full min-w-0 max-w-md space-y-1">
@@ -281,6 +281,9 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl }: { onNew: () => vo
         </button>
         <button onClick={onOpenUrl} className="vr-press vr-focus rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi sm:min-w-[104px]">
           Open URL…
+        </button>
+        <button onClick={onOpenClipboard} title="Open files copied in Explorer (Ctrl+Shift+V)" className="vr-press vr-focus rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi sm:min-w-[104px]">
+          From clipboard
         </button>
       </div>
       <p className="w-full min-w-0 max-w-xs font-mono text-xs text-muted-2 sm:max-w-sm">drag md, txt, pdf, html, docx, or images onto the window</p>

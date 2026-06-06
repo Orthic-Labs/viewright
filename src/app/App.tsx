@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
@@ -23,7 +23,7 @@ import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
 import { useReadyShow } from "./useReadyShow";
-import { watchFiles, saveFileDialog, writeDocument } from "../state/bridge";
+import { watchFiles, saveFileDialog, writeDocument, openPathsFromClipboard } from "../state/bridge";
 import { markdownToHtml, markdownToPlainText } from "../documents/markdown/exportMarkdown";
 
 export function App() {
@@ -145,6 +145,16 @@ export function App() {
     void watchFiles(htmlWatchKey.split("|"));
   }, [htmlWatchKey]);
 
+  // Open from clipboard: files copied in Explorer (CF_HDROP) open like a drag-drop; nothing → a toast.
+  const openFromClipboard = useCallback(async () => {
+    const paths = await openPathsFromClipboard();
+    if (paths.length === 0) {
+      toast("No files on the clipboard to open", "info");
+      return;
+    }
+    for (const p of paths) void open(p);
+  }, [open]);
+
   const paletteItems = useCommandPalette({
     openDocs,
     recents,
@@ -220,6 +230,7 @@ export function App() {
     openFind,
     onHtmlSaveShortcut: docs.onHtmlSaveShortcut,
     reloadActiveFromDisk: (doc: LoadedDocument) => docs.reload(doc.path),
+    openFromClipboard,
     cycleTab,
     jumpToTab,
     reopenClosed: docs.reopenLastClosed,
@@ -313,7 +324,7 @@ export function App() {
                 </div>
               )
             )}
-            {!active && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} />}
+            {!active && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} onOpenClipboard={openFromClipboard} />}
             {active && (
               <DocumentRouter
                 doc={active}

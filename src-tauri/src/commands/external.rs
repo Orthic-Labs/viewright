@@ -19,6 +19,63 @@ fn external_scheme_allowed(url: &str) -> bool {
     lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:")
 }
 
+/// "Open from clipboard": if files were copied in Explorer (CF_HDROP), grant + return their paths so
+/// the frontend can open them (same path as drag-drop). Returns an empty list when the clipboard holds
+/// no files (text/image are handled frontend-side). Windows only; no-op elsewhere.
+#[tauri::command]
+pub fn open_paths_from_clipboard(broker: State<PathBroker>) -> Result<Vec<String>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let paths = clipboard_file_paths()?;
+        Ok(paths
+            .iter()
+            .filter_map(|p| broker.grant_existing_file_path(p).ok())
+            .collect())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = broker;
+        Ok(Vec::new())
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn clipboard_file_paths() -> Result<Vec<std::path::PathBuf>, String> {
+    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+    use windows::Win32::System::Ole::CF_HDROP;
+    use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
+
+    unsafe {
+        OpenClipboard(None).map_err(|e| e.to_string())?;
+        // Always close the clipboard, even on early return.
+        let read = (|| -> Result<Vec<std::path::PathBuf>, String> {
+            let handle = match GetClipboardData(CF_HDROP.0 as u32) {
+                Ok(h) if !h.0.is_null() => h,
+                _ => return Ok(Vec::new()), // no file list on the clipboard
+            };
+            let hdrop = HDROP(handle.0);
+            let count = DragQueryFileW(hdrop, u32::MAX, None);
+            let mut paths = Vec::with_capacity(count as usize);
+            for i in 0..count {
+                let len = DragQueryFileW(hdrop, i, None); // length in chars, excluding NUL
+                if len == 0 {
+                    continue;
+                }
+                let mut buf = vec![0u16; (len + 1) as usize];
+                let written = DragQueryFileW(hdrop, i, Some(&mut buf));
+                if written > 0 {
+                    paths.push(std::path::PathBuf::from(String::from_utf16_lossy(
+                        &buf[..written as usize],
+                    )));
+                }
+            }
+            Ok(paths)
+        })();
+        let _ = CloseClipboard();
+        read
+    }
+}
+
 #[tauri::command]
 pub fn open_external(url: String) -> Result<(), String> {
     let trimmed = url.trim_start();
