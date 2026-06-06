@@ -60,6 +60,9 @@ pub fn run() {
             let handle = app.handle().clone();
             for window in app.webview_windows().into_values() {
                 context_menu::install_view_source_context_item(&window, handle.clone());
+                // VR owns its keyboard shortcuts — stop WebView2's built-in accelerators (Ctrl+R/F5
+                // reload were reloading the whole app; JS keydown still fires for VR's own handlers).
+                context_menu::disable_browser_accelerator_keys(&window);
             }
             Ok(())
         })

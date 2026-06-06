@@ -108,3 +108,29 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
 
 #[cfg(not(target_os = "windows"))]
 pub fn install_view_source_context_item(_window: &tauri::WebviewWindow, _app: tauri::AppHandle) {}
+
+/// Disable WebView2's built-in browser accelerator keys (Ctrl+R / F5 reload, Ctrl+P, Ctrl+F, F7, …).
+/// ViewRight is an app, not a browser — it owns these shortcuts in JS. The engine handles these
+/// accelerators BELOW page JS, so a JS `preventDefault()` cannot stop the native reload; Ctrl+R/F5
+/// were reloading the whole app (blowing away open tabs). With this off, the keydown still reaches
+/// the page (VR's own refresh/find/print handlers fire), but the engine no longer acts on it.
+#[cfg(target_os = "windows")]
+pub fn disable_browser_accelerator_keys(window: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+    use windows::core::Interface;
+
+    let _ = window.with_webview(|webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else {
+            return;
+        };
+        let Ok(settings) = core.Settings() else {
+            return;
+        };
+        if let Ok(s3) = settings.cast::<ICoreWebView2Settings3>() {
+            let _ = s3.SetAreBrowserAcceleratorKeysEnabled(false);
+        }
+    });
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn disable_browser_accelerator_keys(_window: &tauri::WebviewWindow) {}

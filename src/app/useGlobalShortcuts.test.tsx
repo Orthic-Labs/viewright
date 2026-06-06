@@ -29,6 +29,7 @@ function makeHandlers(overrides: Partial<Handlers> = {}): Handlers {
     togglePalette: vi.fn(),
     openFind: vi.fn(),
     onHtmlSaveShortcut: vi.fn(),
+    reloadActiveFromDisk: vi.fn(),
     cycleTab: vi.fn(),
     jumpToTab: vi.fn(),
     reopenClosed: vi.fn(),
@@ -117,6 +118,56 @@ describe("useGlobalShortcuts", () => {
     press({ key: "f", ctrlKey: true, shiftKey: true });
     expect(handlers.toggleDistractionFree).toHaveBeenCalled();
     expect(handlers.openFind).not.toHaveBeenCalled();
+  });
+
+  // Refresh: Ctrl+R / F5 must (a) NEVER let the default through (WebView2 would reload the whole app
+  // shell, blowing away tabs), and (b) route to the right refresh path per format. The WebView2-native
+  // accelerator suppression is a separate packaged-only layer (context_menu.rs); here we prove the JS.
+  const pressCancelable = (init: KeyboardEventInit) => {
+    const ev = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+    act(() => window.dispatchEvent(ev));
+    return ev;
+  };
+
+  it("Ctrl+R and F5 refresh an HTML doc via viewright:html-reload, and always preventDefault", () => {
+    const handlers = makeHandlers(); // active is HTML
+    render(<Harness handlers={handlers} />);
+    let fired = 0;
+    const on = () => fired++;
+    window.addEventListener("viewright:html-reload", on);
+    const ctrlR = pressCancelable({ key: "r", ctrlKey: true });
+    const f5 = pressCancelable({ key: "F5" });
+    window.removeEventListener("viewright:html-reload", on);
+    expect(fired).toBe(2);
+    expect(ctrlR.defaultPrevented).toBe(true);
+    expect(f5.defaultPrevented).toBe(true);
+  });
+
+  it("Ctrl+R refreshes a localhost (web) preview via viewright:web-reload", () => {
+    const web: LoadedDocument = {
+      path: "web:http://127.0.0.1:8799/",
+      displayName: "Live",
+      format: "web",
+      content: "",
+      web: { kind: "url", url: "http://127.0.0.1:8799/" },
+    };
+    const handlers = makeHandlers({ active: web });
+    render(<Harness handlers={handlers} />);
+    let fired = 0;
+    const on = () => fired++;
+    window.addEventListener("viewright:web-reload", on);
+    const ev = pressCancelable({ key: "r", ctrlKey: true });
+    window.removeEventListener("viewright:web-reload", on);
+    expect(fired).toBe(1);
+    expect(ev.defaultPrevented).toBe(true);
+  });
+
+  it("Ctrl+R re-reads other disk docs from disk (reloadActiveFromDisk)", () => {
+    const md: LoadedDocument = { path: "/test/notes.md", displayName: "notes.md", format: "md", content: "x" };
+    const handlers = makeHandlers({ active: md });
+    render(<Harness handlers={handlers} />);
+    pressCancelable({ key: "r", ctrlKey: true });
+    expect(handlers.reloadActiveFromDisk).toHaveBeenCalledWith(md);
   });
 
   it("handles the bare-key bindings (Alt+Z word wrap, ? help) only outside text fields", () => {
