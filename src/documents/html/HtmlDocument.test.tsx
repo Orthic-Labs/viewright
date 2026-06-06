@@ -44,6 +44,7 @@ const makeProps = (overrides: Overrides = {}) => ({
   onSetActivePage: noop,
   onSavePage: noop,
   onDiscardPage: noop,
+  onReloadFromDisk: noop,
   ...overrides,
 });
 
@@ -168,6 +169,22 @@ describe("HtmlDocument source drawer", () => {
     renderHtml({ view: "interactive" });
 
     expect(screen.queryByRole("button", { name: "Inspect rendered text" })).not.toBeInTheDocument();
+  });
+
+  // Reload regression: the button (and Ctrl+R/F5 → "viewright:html-reload") must re-read the active
+  // page from disk AND force a real re-run. The interactive iframe is keyed by the reload nonce, so a
+  // reload REMOUNTS it even when the rebuilt bytes are identical — the old code (no key, rebuild from a
+  // stale `applied`) silently did nothing. This asserts both: disk re-read + iframe remount.
+  it("Reload re-reads from disk and remounts the interactive preview", async () => {
+    const onReloadFromDisk = vi.fn();
+    renderHtml({ view: "interactive", onReloadFromDisk });
+    const before = await screen.findByTitle("Interactive HTML preview");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Reload preview" })[0]);
+
+    expect(onReloadFromDisk).toHaveBeenCalledWith("D:\\site\\index.html");
+    const after = await screen.findByTitle("Interactive HTML preview");
+    expect(after).not.toBe(before); // keyed by nonce → remounted → real re-run
   });
 
   it("opens source from the HTML context menu View source action", async () => {

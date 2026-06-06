@@ -140,6 +140,9 @@ export function HtmlDocument({
   // The element under the last right-click in the interactive iframe (recorded by the bridge without
   // suppressing the native menu). Used when the user picks the grafted native "View source" item.
   const lastContextTargetRef = useRef<HtmlInspectTarget | null>(null);
+  // True briefly after a Reload so that when the disk re-read lands (changing the buffer), we snapshot
+  // the fresh content into `applied`. Bounded by a timeout so a later keystroke isn't mistaken for it.
+  const reloadPendingRef = useRef(false);
   const [srcDoc, setSrcDoc] = useState(() => previewBootHtml());
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [error, setError] = useState<string | null>(null);
@@ -467,14 +470,29 @@ export function HtmlDocument({
   // force a preview rebuild so scripts re-run even when the bytes are unchanged. Used by the Reload
   // button and by Ctrl+R / F5 (dispatched from the global shortcut handler as "viewright:html-reload").
   const doReload = useCallback(() => {
-    onReloadFromDisk(activePath);
-    setNonce((n) => n + 1);
+    reloadPendingRef.current = true;
+    onReloadFromDisk(activePath); // re-read disk (async; prompts if the page has unsaved edits)
+    setNonce((n) => n + 1); // immediate re-run of the CURRENT content (covers the unchanged-bytes case)
+    // Clear the flag if the disk read didn't change anything, so a later edit isn't treated as a reload.
+    window.setTimeout(() => {
+      reloadPendingRef.current = false;
+    }, 1500);
   }, [onReloadFromDisk, activePath]);
 
   useEffect(() => {
     window.addEventListener("viewright:html-reload", doReload);
     return () => window.removeEventListener("viewright:html-reload", doReload);
   }, [doReload]);
+
+  // When a reload's disk re-read lands (the active buffer changes to the new on-disk content), snapshot
+  // it into `applied` and bump `nonce` so the keyed iframe remounts with the fresh data. Guarded by
+  // reloadPendingRef so ordinary keystrokes (which also change the buffer) never rebuild the preview.
+  useEffect(() => {
+    if (!reloadPendingRef.current) return;
+    reloadPendingRef.current = false;
+    setApplied(activeBuffer);
+    setNonce((n) => n + 1);
+  }, [activeBuffer]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -511,6 +529,9 @@ export function HtmlDocument({
   const previewBody =
     mode === "interactive" ? (
       <iframe
+        // Keyed by `nonce` so Reload (which bumps it) REMOUNTS the iframe — guarantees a real re-run
+        // even when the rebuilt srcDoc bytes are identical (setting the same srcDoc wouldn't reload).
+        key={`interactive:${nonce}`}
         ref={iframeRef}
         title="Interactive HTML preview"
         sandbox="allow-scripts"
@@ -522,7 +543,7 @@ export function HtmlDocument({
       />
     ) : (
       <HtmlViewer
-        key={activePath}
+        key={`${activePath}:${nonce}`}
         content={applied}
         docPath={activePath}
         rootPath={entryPath}
