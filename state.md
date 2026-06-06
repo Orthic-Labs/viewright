@@ -1,8 +1,19 @@
 # ViewRight State
 
-Last updated: 2026-06-04
+Last updated: 2026-06-06
 Current checkpoint: latest `main`; **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone not the tip). Last *code* checkpoint = `bb96ec4` (image folder paging + HTML scripts toggle in the action bar + /audit fixes), with a follow-up dead-code/doc-drift cleanup committed on top. Source/workflow changes are committed (not pushed); local build outputs, `site/blog/` (parallel agent), and `.gstack/` appear as untracked.
 Prior historical checkpoints: `bfe516c` (settings interaction states), `42e28c3` (Windows shell icon refresh), `0ed3b3d` (`pnpm build:exe` packaging).
+
+## 2026-06-06 — interactive HTML: browser-parity CSP + native inspect menu (pushed through `10e123c`)
+
+Dogfooding the HTML preview as a dev tool. Decisions (all on `main`, installer rebuilt):
+
+- **Browser-parity CSP (the headline).** The interactive `srcdoc` preview now loads remote CDN scripts/fonts/network like a browser tab, so CDN-driven pages (GSAP/ScrollTrigger/Lenis, three.js — coderight, mailright) animate. Two layers had to change because a sandboxed `srcdoc` iframe **inherits the embedder (app) CSP** and intersects it with its own meta CSP: (1) interactive meta CSP in `htmlInteractive.ts` (`script-src 'unsafe-inline' blob: http: https:`, `connect-src http: https:`, `media-src …`) + stop stripping remote `<script src>`; (2) the **Tauri app CSP** (`tauri.conf.json` `csp`/`devCsp`) `script-src`+`connect-src` now allow `http:`/`https:`. **The release build exposed this** — dev didn't enforce the inherited CSP, so CDN was silently blocked only in packaged builds (`e6fbbe4`). Security wall is unchanged: the opaque-origin sandbox (`allow-scripts`, never `allow-same-origin`). Rationale + guard locked in `docs/HTML_SECURITY_INVARIANTS.md` + `tauriCsp.test.ts` (fails loud if re-locked). `274daeb`.
+- **Native context menu for interactive preview.** Right-click no longer shows VR's custom menu; it lets WebView2's **native** menu show (engine "Inspect element" = element-accurate on the opaque-origin iframe) with a **"View source"** item grafted via `ContextMenuRequested` (`src-tauri/src/context_menu.rs`), scoped to `about:srcdoc`. Empty "More tools" submenu dropped (for `about:srcdoc` + loopback URL previews). Safe mode keeps VR's custom menu. `717df3f`.
+- **Dead-ends recorded:** the app-driven CDP "arm the picker" spike (`Overlay.setInspectMode`) was **reverted** — janky on real test (inspected the app shell, sticky picker) (`92d5878`); a Shift+right-click→native gate was an interim, superseded by the native menu above (`3f650c7`).
+- **URL preview (`LivePreviewPane`):** "browser" button → **"devtools"** (opens DevTools); More-tools tidy applies here too; no View-source graft (served page, not VR-editable).
+- **Also:** View source / Inspect robustness + preview scroll-back + chrome spacing; 5 clippy nits cleared; `Inspect` menu label note — WebView2 default items have no label setter, so the engine's "Inspect" can't be renamed. `c0c78f0`.
+- **Gated throughout:** `tsc` clean · `cargo fmt`/`0 clippy`/`cargo test` · `vitest` (interactive/CSP/HtmlDocument/LivePreview) green. Installer `ViewRight_0.1.0_x64-setup.exe` rebuilt from this tree.
 
 ## 2026-06-05 — image folder paging (Windows-Photos style)
 
