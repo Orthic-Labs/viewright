@@ -13,6 +13,7 @@ import { DocumentRouter } from "../documents/DocumentRouter";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { baseName, isUntitled } from "../documents/types";
+import type { LoadedDocument } from "../documents/types";
 import { capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
@@ -132,6 +133,7 @@ export function App() {
     onSetActivePage: docs.setHtmlActive,
     onSavePage: docs.saveHtmlPage,
     onDiscardPage: docs.discardHtmlPage,
+    onReloadFromDisk: docs.reload,
   };
   // Watch the whole HTML session (entry + visited sub-pages) so an external edit to any of them
   // prompts. Keyed on the set of paths, not the buffers, so it re-arms only when a new page is
@@ -216,6 +218,7 @@ export function App() {
     togglePalette: () => setPaletteOpen((o) => !o),
     openFind,
     onHtmlSaveShortcut: docs.onHtmlSaveShortcut,
+    reloadActiveFromDisk: (doc: LoadedDocument) => docs.reload(doc.path),
     cycleTab,
     jumpToTab,
     reopenClosed: docs.reopenLastClosed,

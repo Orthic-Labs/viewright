@@ -91,6 +91,8 @@ interface Props {
   onSavePage: (entryPath: string, pagePath: string) => void;
   /** Revert one page's buffer to its on-disk content. */
   onDiscardPage: (entryPath: string, pagePath: string) => void;
+  /** Re-read a page from disk (refresh, browser-style). Prompts if the page has unsaved edits. */
+  onReloadFromDisk: (path: string) => void;
 }
 
 /**
@@ -123,6 +125,7 @@ export function HtmlDocument({
   onSetActivePage,
   onSavePage,
   onDiscardPage,
+  onReloadFromDisk,
 }: Props) {
   const { settings } = useSettings();
   // Changes when the palette changes; rebuilds the iframe so its baked scrollbar colors follow the
@@ -459,6 +462,19 @@ export function HtmlDocument({
     return () => window.removeEventListener("viewright:html-toggle-source", onToggleSource);
   }, []);
 
+  // Browser-style refresh: re-read the CURRENT page from disk (prompts if it has unsaved edits) AND
+  // force a preview rebuild so scripts re-run even when the bytes are unchanged. Used by the Reload
+  // button and by Ctrl+R / F5 (dispatched from the global shortcut handler as "viewright:html-reload").
+  const doReload = useCallback(() => {
+    onReloadFromDisk(activePath);
+    setNonce((n) => n + 1);
+  }, [onReloadFromDisk, activePath]);
+
+  useEffect(() => {
+    window.addEventListener("viewright:html-reload", doReload);
+    return () => window.removeEventListener("viewright:html-reload", doReload);
+  }, [doReload]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "a") return;
@@ -546,7 +562,7 @@ export function HtmlDocument({
         onForward={() => goHistory(1)}
         onToggleSource={() => setDrawerOpen((o) => !o)}
         onViewport={setViewport}
-        onReload={() => setNonce((n) => n + 1)}
+        onReload={doReload}
       />
 
       <div ref={splitRef} className="flex min-h-0 flex-1">

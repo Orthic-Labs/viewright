@@ -750,6 +750,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     setConfirmQuit,
     conflict,
     setConflict,
+    reload,
     confirmSave,
     confirmDontSave,
     applyReload,

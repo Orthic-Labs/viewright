@@ -83,6 +83,7 @@ interface Props {
     onSetActivePage: (entryPath: string, pagePath: string) => void;
     onSavePage: (entryPath: string, pagePath: string) => void;
     onDiscardPage: (entryPath: string, pagePath: string) => void;
+    onReloadFromDisk: (path: string) => void;
   };
 }
 
@@ -196,6 +197,7 @@ export function DocumentRouter({
             onSetActivePage={html.onSetActivePage}
             onSavePage={html.onSavePage}
             onDiscardPage={html.onDiscardPage}
+            onReloadFromDisk={html.onReloadFromDisk}
           />
         </ViewerShell>
       );

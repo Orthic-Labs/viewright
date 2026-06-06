@@ -20,6 +20,9 @@ interface Options {
   openFind: (replace: boolean) => void;
   /** HTML Ctrl+S: one dirty page saves directly; several open the page-aware chooser. */
   onHtmlSaveShortcut: (entryPath: string) => void;
+  /** Re-read the active doc from disk (browser-style refresh) — for non-HTML formats. HTML refresh is
+   *  routed through a window event so the HtmlDocument reloads its current page + rebuilds the preview. */
+  reloadActiveFromDisk: (doc: LoadedDocument) => void;
   /** Tab navigation: cycle next (+1) / previous (-1) through the open tabs. */
   cycleTab: (dir: 1 | -1) => void;
   /** Jump to the Nth open tab (0-based; the help overlay maps Ctrl+1..9). */
@@ -67,6 +70,7 @@ export function useGlobalShortcuts({
   togglePalette,
   openFind,
   onHtmlSaveShortcut,
+  reloadActiveFromDisk,
   cycleTab,
   jumpToTab,
   reopenClosed,
@@ -78,7 +82,25 @@ export function useGlobalShortcuts({
   toggleDistractionFree,
 }: Options) {
   useEffect(() => {
+    // Browser-style refresh: HTML re-reads its current page + rebuilds the preview (via the window
+    // event HtmlDocument listens for); other disk docs re-read from disk. Always preventDefault on the
+    // caller so F5/Ctrl+R never reload the whole WebView2 app (which would blow away all open tabs).
+    const reloadActiveDoc = () => {
+      if (!active) return;
+      if (active.format === "html") window.dispatchEvent(new Event("viewright:html-reload"));
+      else if (active.format !== "web") reloadActiveFromDisk(active);
+      // (web/localhost previews refresh via their own chrome reload button.)
+    };
     const h = (e: KeyboardEvent) => {
+      // F5 / Ctrl+R — browser refresh. preventDefault unconditionally so the app shell never reloads.
+      if (
+        (e.key === "F5" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) ||
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r" && !e.altKey)
+      ) {
+        e.preventDefault();
+        reloadActiveDoc();
+        return;
+      }
       // F12: for an HTML doc, TOGGLE ViewRight's integrated source view (same as the "source" button)
       // — not the detached WebView2 devtools window. A disk HTML file has a real source you can edit +
       // save, so the source drawer is the right inspect surface. For everything else — including a
@@ -227,6 +249,7 @@ export function useGlobalShortcuts({
     togglePalette,
     openFind,
     onHtmlSaveShortcut,
+    reloadActiveFromDisk,
     cycleTab,
     jumpToTab,
     reopenClosed,
