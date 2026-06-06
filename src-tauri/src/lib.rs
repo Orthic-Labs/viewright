@@ -80,7 +80,6 @@ pub fn run() {
             commands::grant_relative_file,
             commands::open_external,
             commands::open_devtools,
-            commands::arm_inspect,
             commands::edit_image_external,
             commands::reveal_in_file_explorer,
             commands::list_system_fonts,

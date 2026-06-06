@@ -1,5 +1,12 @@
 # ViewRight — Option A ("arm the inspect picker") — Implementation Plan for Review
 
+> ## ⛔ OUTCOME: SPIKE DECLINED + REVERTED (2026-06-06)
+> Built and tested on a real run. **It's janky — do not revive without rethinking.** Two failures observed:
+> 1. **Wrong target.** Driving CDP on VR's own webview, `open_devtools()` attaches DevTools to the **app shell** (`127.0.0.1:1422/index.html` — VR's React root), not the user's page (which lives in an opaque-origin iframe). The Elements panel shows VR's DOM, not theirs.
+> 2. **Sticky state.** `Overlay.setInspectMode(searchForNode)` arms the page picker, but nothing ever resets it to `none` — so the inspect overlay **stays stuck on after DevTools is closed**, intercepting hovers/clicks on the page.
+>
+> This is exactly the §6b "STOP" case. Reverted in the commit after `274daeb`: `arm_inspect` (Rust command + CDP helpers), the `webview2-com`/`windows` direct deps, the `armInspect` bridge fn, and the menu wiring are all removed. **"Inspect" is back to plain `openDevtools()`** (clean detached DevTools, no sticky picker). The clean dev loop = **View source** (right-click → editable source jump, disk pages) + **DevTools** (F12 / Inspect → real Chromium inspector; navigate to the iframe node). A *proper* in-page picker that selects on the user's page and jumps to editable source is the **Option B** native inspector (multi-month) — see `CDP_OPTIONS.md`. The implementation below is kept only as a record of what was tried.
+
 **Reviewer ask:** validate this approach + code before we build. **Scope: Option A ONLY.** Option B (a native in-app inspector) is explicitly out of scope — do not propose it.
 
 **Date:** 2026-06-05 · **Platform:** Windows-first (WebView2 / Chromium). mac/Linux = WebKit, no CDP — A degrades to "open inspector, no armed picker" there; that's acceptable.

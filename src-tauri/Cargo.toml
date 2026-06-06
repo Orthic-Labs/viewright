@@ -39,11 +39,6 @@ serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
-# CDP bridge for the "arm inspect picker" feature (Overlay.setInspectMode via WebView2's public
-# CallDevToolsProtocolMethod). Versions MUST equal wry's, else the ICoreWebView2 types won't unify —
-# verified via `cargo tree -i webview2-com` / `-i windows` against this tree (2026-06-05).
-webview2-com = "=0.38.2"
-windows = "=0.61.3"
 
 [profile.release]
 codegen-units = 1
