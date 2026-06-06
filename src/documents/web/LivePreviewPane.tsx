@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { LoadedDocument, WebDocument } from "../types";
 import { openDevtools } from "../../state/bridge";
 import { isViewRightAppOrigin } from "./webUrl";
@@ -25,6 +25,14 @@ export function LivePreviewPane({ doc }: Props) {
 function LiveUrlPreview({ web }: { web: WebDocument }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [viewport, setViewport] = useState<Viewport>("desktop");
+
+  // Ctrl+R / F5 (dispatched from the global shortcut handler as "viewright:web-reload") remounts the
+  // iframe — same as the chrome reload button — so the loopback URL re-fetches from the dev server.
+  useEffect(() => {
+    const onReload = () => setReloadKey((n) => n + 1);
+    window.addEventListener("viewright:web-reload", onReload);
+    return () => window.removeEventListener("viewright:web-reload", onReload);
+  }, []);
   const blockedOwnOrigin = isViewRightAppOrigin(web.url);
   const width = viewportWidthPx(viewport); // null = full-width desktop; otherwise a device frame
 

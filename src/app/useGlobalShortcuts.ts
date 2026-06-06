@@ -88,8 +88,8 @@ export function useGlobalShortcuts({
     const reloadActiveDoc = () => {
       if (!active) return;
       if (active.format === "html") window.dispatchEvent(new Event("viewright:html-reload"));
-      else if (active.format !== "web") reloadActiveFromDisk(active);
-      // (web/localhost previews refresh via their own chrome reload button.)
+      else if (active.format === "web") window.dispatchEvent(new Event("viewright:web-reload"));
+      else reloadActiveFromDisk(active);
     };
     const h = (e: KeyboardEvent) => {
       // F5 / Ctrl+R — browser refresh. preventDefault unconditionally so the app shell never reloads.
