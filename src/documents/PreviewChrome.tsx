@@ -1,4 +1,4 @@
-import { toast } from "../state/toastBus";
+import { useState } from "react";
 import { ViewportSwitch, type Viewport } from "./previewViewport";
 import { ChromeButton } from "./ChromeButton";
 
@@ -72,11 +72,16 @@ export function PreviewChrome({
   trailing: ChromeTrailing;
 }) {
   const hasNav = !!onBack && !!onForward;
+  // Copy feedback shows INLINE at the address bar (a bottom toast is invisible over a white preview).
+  const [copied, setCopied] = useState(false);
   const copyAddress = () => {
     void navigator.clipboard
       ?.writeText(address)
-      .then(() => toast("Copied", "success"))
-      .catch(() => toast("Couldn't copy", "error"));
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1200);
+      })
+      .catch(() => {});
   };
   return (
     <div className="no-print vr-chrome flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 px-2 py-1.5 font-mono text-xs">
@@ -103,6 +108,11 @@ export function PreviewChrome({
           {address}
           {dirty && <span className="text-copper-hi"> *</span>}
         </button>
+        {copied && (
+          <span aria-live="polite" className="shrink-0 px-2 text-[11px] font-semibold text-emerald-400">
+            Copied
+          </span>
+        )}
         <button
           type="button"
           onClick={onReload}
