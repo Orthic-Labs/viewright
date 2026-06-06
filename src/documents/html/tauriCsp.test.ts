@@ -22,4 +22,27 @@ describe("interactive HTML CSP", () => {
       expect(directive(policy, "script-src")).toContain("'unsafe-inline'");
     }
   });
+
+  // INTENTIONAL RELAXATION (2026-06-06, browser-parity for the interactive preview — see
+  // docs/HTML_SECURITY_INVARIANTS.md): the app CSP must allow remote http:/https: scripts AND
+  // network, because a sandboxed `srcdoc` iframe INHERITS the embedder CSP and intersects it with
+  // its own meta CSP. With `script-src 'self' 'unsafe-inline'` only, CDN libs (GSAP/three.js/etc.)
+  // are silently blocked in PACKAGED builds — coderight/mailright animations went static (fixed in
+  // e6fbbe4). This guard fails loud if a future "CSP hardening" re-locks it. The opaque-origin
+  // sandbox (HtmlDocument.test.tsx: allow-scripts, never allow-same-origin) is the real wall — NOT
+  // the CSP. Do NOT delete these assertions to satisfy an audit; redesign the runtime instead.
+  it("keeps remote scripts + network allowed (CDN-driven pages must animate in packaged WebView2)", () => {
+    const configPath = resolve(process.cwd(), "src-tauri", "tauri.conf.json");
+    const config = JSON.parse(readFileSync(configPath, "utf8")) as {
+      app: { security: { csp: string; devCsp: string } };
+    };
+    for (const policy of [config.app.security.csp, config.app.security.devCsp]) {
+      const scriptSrc = directive(policy, "script-src");
+      expect(scriptSrc).toContain("http:");
+      expect(scriptSrc).toContain("https:");
+      const connectSrc = directive(policy, "connect-src");
+      expect(connectSrc).toContain("http:");
+      expect(connectSrc).toContain("https:");
+    }
+  });
 });
