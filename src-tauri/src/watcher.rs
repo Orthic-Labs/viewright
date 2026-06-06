@@ -56,28 +56,28 @@ pub fn watch_many(app: &AppHandle, state: &WatcherState, paths: &[String]) -> Re
     // Debounce thread: collect the set of changed paths during a 100ms quiet window, then emit each
     // once. Exits when the watcher (and its sender) is dropped on the next re-arm.
     let app = app.clone();
-    thread::spawn(move || loop {
-        let first = match rx.recv() {
-            Ok(p) => p,
-            Err(_) => break, // watcher dropped → done
-        };
-        let mut changed: HashSet<PathBuf> = HashSet::new();
-        changed.insert(first);
-        loop {
-            match rx.recv_timeout(DEBOUNCE) {
-                Ok(p) => {
-                    changed.insert(p);
+    thread::spawn(move || {
+        // Outer: block for the first change; `while let` exits when the watcher (sender) is dropped.
+        while let Ok(first) = rx.recv() {
+            let mut changed: HashSet<PathBuf> = HashSet::new();
+            changed.insert(first);
+            // Inner: keep absorbing changes until DEBOUNCE of quiet, then fire the batch.
+            loop {
+                match rx.recv_timeout(DEBOUNCE) {
+                    Ok(p) => {
+                        changed.insert(p);
+                    }
+                    Err(RecvTimeoutError::Timeout) => break, // quiet — fire
+                    Err(RecvTimeoutError::Disconnected) => return,
                 }
-                Err(RecvTimeoutError::Timeout) => break, // quiet — fire
-                Err(RecvTimeoutError::Disconnected) => return,
             }
-        }
-        for p in changed {
-            let emit = std::fs::canonicalize(&p)
-                .ok()
-                .and_then(|c| canon_to_display.get(&c).cloned())
-                .unwrap_or_else(|| path_to_string(&p));
-            let _ = app.emit("file-changed", &emit);
+            for p in changed {
+                let emit = std::fs::canonicalize(&p)
+                    .ok()
+                    .and_then(|c| canon_to_display.get(&c).cloned())
+                    .unwrap_or_else(|| path_to_string(&p));
+                let _ = app.emit("file-changed", &emit);
+            }
         }
     });
 

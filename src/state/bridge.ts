@@ -306,6 +306,18 @@ export async function openDevtools(): Promise<void> {
   }
 }
 
+/** Open DevTools with the element-picker armed (CDP Overlay.setInspectMode) so the next click in the
+ *  page selects that node — browser-style right-click → Inspect. Windows/WebView2 only; falls back to
+ *  a plain devtools open on non-Windows / any rejection. Wired to the HTML context-menu "Inspect". */
+export async function armInspect(): Promise<void> {
+  if (!inTauri()) return;
+  try {
+    await invoke("arm_inspect");
+  } catch {
+    await openDevtools(); // never leave the user with nothing
+  }
+}
+
 export async function revealInFileExplorer(path: string): Promise<void> {
   if (isBrowserQaMode() || !inTauri()) return;
   await invoke("reveal_in_file_explorer", { path });

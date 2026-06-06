@@ -14,6 +14,77 @@ pub fn open_devtools(window: tauri::WebviewWindow) {
     window.open_devtools();
 }
 
+/// Open DevTools AND arm the element-picker (CDP `Overlay.setInspectMode`) so the next click in the
+/// page selects that node — browser-style right-click → Inspect. Windows/WebView2 only; everywhere
+/// else (and on any failure) this is just a plain devtools open. Bound to the HTML context-menu
+/// "Inspect" item, NOT to F12 (F12 stays the source-drawer toggle).
+#[tauri::command]
+pub fn arm_inspect(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.open_devtools();
+
+    #[cfg(target_os = "windows")]
+    window
+        .with_webview(|webview| {
+            // with_webview runs this on the UI/STA thread — required for WebView2 calls.
+            unsafe {
+                if let Ok(core) = webview.controller().CoreWebView2() {
+                    arm_inspect_cdp(core);
+                }
+            }
+        })
+        .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+/// Chain the CDP calls: issue the NEXT only after the PREVIOUS completes. WebView2 dispatches CDP
+/// calls in order but may *process* them out of order if not awaited — so we drive the sequence from
+/// each completion handler rather than fire-and-forget. DOM.enable → Overlay.enable → setInspectMode.
+#[cfg(target_os = "windows")]
+fn arm_inspect_cdp(core: webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2) {
+    const STEPS: &[(&str, &str)] = &[
+        ("DOM.enable", "{}"),
+        ("Overlay.enable", "{}"),
+        (
+            "Overlay.setInspectMode",
+            r#"{"mode":"searchForNode","highlightConfig":{"showInfo":true,"showStyles":true,"contentColor":{"r":111,"g":168,"b":220,"a":0.66},"paddingColor":{"r":147,"g":196,"b":125,"a":0.55},"marginColor":{"r":246,"g":178,"b":107,"a":0.66}}}"#,
+        ),
+    ];
+    fire_cdp_step(core, STEPS, 0);
+}
+
+#[cfg(target_os = "windows")]
+fn fire_cdp_step(
+    core: webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2,
+    steps: &'static [(&'static str, &'static str)],
+    index: usize,
+) {
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    use windows::core::{HSTRING, PCWSTR};
+
+    let Some((method, params)) = steps.get(index) else {
+        return;
+    };
+    let method_w = HSTRING::from(*method);
+    let params_w = HSTRING::from(*params);
+    let core_next = core.clone();
+    // On completion, advance the chain.
+    let handler =
+        CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |_hr, _json| {
+            fire_cdp_step(core_next.clone(), steps, index + 1);
+            Ok(())
+        }));
+    unsafe {
+        // Binding is `CallDevToolsProtocolMethod` (NO `Async` — that's the .NET name). WebView2 copies
+        // the param strings synchronously, so method_w/params_w only need to live until this returns.
+        let _ = core.CallDevToolsProtocolMethod(
+            PCWSTR(method_w.as_ptr()),
+            PCWSTR(params_w.as_ptr()),
+            &handler,
+        );
+    }
+}
+
 fn external_scheme_allowed(url: &str) -> bool {
     let lower = url.trim_start().to_ascii_lowercase();
     lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:")
@@ -38,7 +109,7 @@ pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<()
             .map(|root| format!("{root}\\System32\\mspaint.exe"))
             .unwrap_or_else(|_| "mspaint.exe".to_string());
         match std::process::Command::new(&mspaint).arg(&path).spawn() {
-            Ok(_) => return Ok(()),
+            Ok(_) => Ok(()),
             Err(_) => opener::open(&path).map_err(|e| e.to_string()),
         }
     }
@@ -136,13 +207,10 @@ fn font_family_from_registry_name(name: &str) -> Option<String> {
         " Medium",
         " Light",
     ];
-    loop {
-        let Some(suffix) = STYLE_SUFFIXES
-            .iter()
-            .find(|suffix| family.len() > suffix.len() + 1 && family.ends_with(**suffix))
-        else {
-            break;
-        };
+    while let Some(suffix) = STYLE_SUFFIXES
+        .iter()
+        .find(|suffix| family.len() > suffix.len() + 1 && family.ends_with(**suffix))
+    {
         let next_len = family.len() - suffix.len();
         family.truncate(next_len);
         family = family.trim().to_string();

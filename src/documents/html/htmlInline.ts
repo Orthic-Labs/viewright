@@ -77,8 +77,9 @@ async function inlineCssUrls(css: string, baseDir: string, docPath: string, budg
 /**
  * Make an opened HTML document mostly self-contained for the sandboxed preview: inline local
  * `<img src>` and `url()` assets as `data:` URIs and fold external local stylesheets into `<style>`
- * (resolving their own `url()`s). Remote images/styles/fonts are left alone and allowed by the
- * preview CSP; scripts/connect remain blocked, and Rust refuses local reads outside the granted root.
+ * (resolving their own `url()`s). Remote images/styles/fonts/scripts and network are left alone and
+ * allowed by the interactive preview CSP (browser parity); Rust still refuses local reads outside the
+ * granted root, and the opaque-origin sandbox keeps remote code from reaching the app or OS.
  *
  * Returns the raw HTML unchanged when there is no docPath (browser/dev) or nothing to inline.
  */

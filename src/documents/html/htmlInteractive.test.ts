@@ -46,7 +46,7 @@ describe("buildInteractivePreviewHtml", () => {
     expect(html).not.toContain(`src="app.js"`);
   });
 
-  it("blocks remote and path-escaping script tags in the generated document", async () => {
+  it("keeps remote scripts but still blocks path-escaping local script tags (containment)", async () => {
     const html = await buildInteractivePreviewHtml(
       `<script src="https://cdn.example.com/app.js"></script><script src="../secret.js"></script>`,
       "D:\\site\\index.html",
@@ -54,9 +54,13 @@ describe("buildInteractivePreviewHtml", () => {
       "D:\\site\\index.html",
     );
 
-    expect(html).not.toContain("https://cdn.example.com/app.js");
+    // Remote http(s) script is now allowed through (browser parity) — the opaque-origin sandbox, not
+    // the script-src list, is what keeps it from reaching the app/OS.
+    expect(html).toContain("https://cdn.example.com/app.js");
+    // A local relative src that escapes the granted root is refused by Rust (readRelativeScript → null)
+    // and replaced with a blocked placeholder, so the original src never appears.
     expect(html).not.toContain("../secret.js");
-    expect(html).toContain('data-vr-blocked-script');
+    expect(html).toContain("data-vr-blocked-script");
   });
 
   it("allows subpages to inline shared scripts inside the entry site root", async () => {
@@ -72,21 +76,33 @@ describe("buildInteractivePreviewHtml", () => {
     expect(html).not.toContain("data-vr-blocked-script");
   });
 
-  it("injects a confined CSP and the session-scoped link bridge", async () => {
+  it("injects a browser-parity CSP (remote resources allowed) and the session-scoped link bridge", async () => {
     const html = await buildInteractivePreviewHtml(`<a href="contact.html">Contact</a>`, "D:\\site\\index.html", "session-2", "D:\\site\\index.html");
 
     expect(html).toContain(`default-src 'none'`);
-    expect(html).toContain(`connect-src 'none'`);
     expect(html).toContain(`form-action 'none'`);
     expect(html).toContain(`base-uri 'none'`);
     const csp = html.match(/Content-Security-Policy"\s+content="([^"]+)"/)?.[1] ?? "";
     expect(csp).toContain("style-src 'unsafe-inline' http: https:");
     expect(csp).toContain("img-src data: blob: http: https:");
     expect(csp).toContain("font-src data: http: https:");
-    expect(csp).toContain("connect-src 'none'");
-    expect(csp).not.toMatch(/script-src[^;]*https?:/);
+    // Remote scripts + network are allowed so CDN-driven pages render like a browser tab. App/OS
+    // safety comes from the opaque-origin sandbox (asserted in HtmlDocument.test.tsx), NOT the CSP.
+    expect(csp).toMatch(/script-src[^;]*\bhttp:\s+https:/);
+    expect(csp).toContain("connect-src http: https:");
     expect(html).toContain("session-2");
     expect(html).toContain("viewright:interactive-html-link");
+  });
+
+  it("keeps remote CDN scripts in place (browser-parity) instead of blocking them", async () => {
+    const html = await buildInteractivePreviewHtml(
+      `<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>`,
+      "D:\\site\\index.html",
+      "session-cdn",
+      "D:\\site\\index.html",
+    );
+    expect(html).toContain("https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js");
+    expect(html).not.toContain("data-vr-blocked-script");
   });
 
   it("injects a responsive viewport meta tag so constrained device frames use mobile layout", async () => {

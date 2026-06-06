@@ -43,6 +43,15 @@ function isClassicScript(type: string | null): boolean {
   return t === "" || t === "text/javascript" || t === "application/javascript" || t === "application/ecmascript" || t === "text/ecmascript";
 }
 
+/** http(s) or protocol-relative URL — a remote script the browser can load like a normal tab. The
+ *  opaque-origin sandbox (allow-scripts, never allow-same-origin) keeps even remote code unable to
+ *  reach the app or the OS, so Interactive mode may load it the way a browser does. */
+function isExternalHttp(url: string | null | undefined): boolean {
+  if (!url) return false;
+  const u = url.trim();
+  return /^https?:\/\//i.test(u) || u.startsWith("//");
+}
+
 function blockedScriptPlaceholder(doc: Document, reason: string): HTMLScriptElement {
   const script = doc.createElement("script");
   script.setAttribute("data-vr-blocked-script", reason);
@@ -68,8 +77,11 @@ function ensureResponsiveViewport(doc: Document): void {
 
 /**
  * Build a trusted-but-confined interactive local HTML document. Unlike HtmlViewer's safe mode this
- * preserves inline scripts/event handlers and inlines same-folder classic script files, but still
- * injects a no-network CSP and runs in an opaque-origin iframe (`sandbox="allow-scripts"`).
+ * preserves inline scripts/event handlers, inlines same-folder classic script files, and lets remote
+ * http(s) scripts/styles/fonts load like a browser tab — so CDN-driven pages (GSAP, three.js, etc.)
+ * render fully. Confinement is the opaque-origin iframe (`sandbox="allow-scripts"`, never
+ * `allow-same-origin`): even remote code cannot reach the app (no IPC/parent) or the OS (no file
+ * access). The CSP still pins `default-src 'none'` and blocks `base-uri`/`form-action`.
  */
 export async function buildInteractivePreviewHtml(
   rawHtml: string,
@@ -89,22 +101,28 @@ export async function buildInteractivePreviewHtml(
 
   for (const script of Array.from(doc.querySelectorAll("script[src]"))) {
     const src = script.getAttribute("src") || "";
-    if (!isLocalRelative(src) || !isClassicScript(script.getAttribute("type"))) {
-      script.replaceWith(blockedScriptPlaceholder(doc, "blocked source"));
+    // Same-folder classic scripts are INLINED (about:srcdoc has no base URL, so a relative src can't
+    // resolve — we read it off disk via Rust and inline it; works with no network).
+    if (isLocalRelative(src) && isClassicScript(script.getAttribute("type"))) {
+      const text = await readRelativeScript(docPath, joinRel("", src), rootPath);
+      if (text == null) {
+        script.replaceWith(blockedScriptPlaceholder(doc, "unreadable source"));
+        continue;
+      }
+      const inline = doc.createElement("script");
+      inline.textContent = text;
+      for (const attr of Array.from(script.attributes)) {
+        if (attr.name.toLowerCase() !== "src") inline.setAttribute(attr.name, attr.value);
+      }
+      inline.setAttribute("data-vr-inlined-script", src);
+      script.replaceWith(inline);
       continue;
     }
-    const text = await readRelativeScript(docPath, joinRel("", src), rootPath);
-    if (text == null) {
-      script.replaceWith(blockedScriptPlaceholder(doc, "unreadable source"));
-      continue;
-    }
-    const inline = doc.createElement("script");
-    inline.textContent = text;
-    for (const attr of Array.from(script.attributes)) {
-      if (attr.name.toLowerCase() !== "src") inline.setAttribute(attr.name, attr.value);
-    }
-    inline.setAttribute("data-vr-inlined-script", src);
-    script.replaceWith(inline);
+    // Remote http(s) scripts (CDN libraries like GSAP/three.js) are LEFT IN PLACE — the relaxed CSP
+    // lets the browser load them, and the opaque-origin sandbox still blocks any reach into the app.
+    if (isExternalHttp(src)) continue;
+    // Anything else (file:, exotic schemes, local non-classic/module we can't safely inline) → blocked.
+    script.replaceWith(blockedScriptPlaceholder(doc, "blocked source"));
   }
 
   const head = ensureHead(doc);
@@ -113,7 +131,7 @@ export async function buildInteractivePreviewHtml(
   csp.setAttribute("http-equiv", "Content-Security-Policy");
   csp.setAttribute(
     "content",
-    "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline' http: https:; img-src data: blob: http: https:; font-src data: http: https:; connect-src 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'none'; script-src 'unsafe-inline' blob: http: https:; style-src 'unsafe-inline' http: https:; img-src data: blob: http: https:; font-src data: http: https:; media-src data: blob: http: https:; connect-src http: https:; base-uri 'none'; form-action 'none'",
   );
   head.insertBefore(csp, head.firstChild);
 

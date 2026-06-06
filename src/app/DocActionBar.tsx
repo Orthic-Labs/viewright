@@ -262,7 +262,7 @@ function ScriptsSwitch({ format, view, onChangeView }: { format: LoadedDocument[
       className="flex select-none items-center gap-2"
       title={
         interactive
-          ? "Scripts ON — this page's JS runs in a confined, no-network sandbox. Click for Safe (scriptless render)."
+          ? "Scripts ON — the page runs like a browser tab (remote scripts, fonts, network), but in an origin-isolated sandbox that can't touch ViewRight or your files. Click for Safe (scriptless render)."
           : "Scripts OFF — Safe scriptless render. Click to run the page (Interactive)."
       }
     >

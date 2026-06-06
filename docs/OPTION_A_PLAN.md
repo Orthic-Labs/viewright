@@ -164,6 +164,7 @@ export async function armInspect(): Promise<void> {
 In severity order, least-bad first:
 
 - **A1 — arm before open.** Issue `setInspectMode`, *then* `open_devtools()`. If the front-end adopts the already-armed inspect state on attach, selection works. (Cheap to try; first spike branch.)
+  - **Ready-patch (apply if the test is outcome C):** in `external.rs::arm_inspect`, move `window.open_devtools();` from the top to *after* the `with_webview(...)` block, so the CDP `setInspectMode` is armed on the page before the DevTools front-end attaches. One-line reorder; no other change. Then rebuild + retest. If still C, the two-client model genuinely can't drive panel selection → STOP per §6b.
 - **A2 — ~~accept "armed picker, no auto-select"~~ → REJECTED per Codex.** We do not ship a half-measure as parity. If selection doesn't work, stop (see gate below), don't dress up the armed-but-not-selecting state as "browser-like."
 - **A3 — listen + highlight only.** We subscribe to `Overlay.inspectNodeRequested` on our channel and `Overlay.highlightNode` the result. Gives a persistent highlight of the picked element even if the panel doesn't select. Small; no UI.
 - **A4 — native context-menu inspect (disk only).** For the disk-HTML preview (same-origin srcdoc) we currently override the context menu with VR's own. We could add a "Inspect element" item that, on click, opens devtools and uses the bridge-known selector — but selecting in the panel still hits the §2 wall, so this mostly restacks the same problem. Listed for completeness; probably skip.

@@ -7,7 +7,7 @@ use serde::Serialize;
 const MAX_TEXT_BYTES: u64 = 20 * 1024 * 1024;
 const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
-const MAX_BINARY_BASE64_CHARS: usize = ((MAX_BINARY_BYTES as usize + 2) / 3) * 4;
+const MAX_BINARY_BASE64_CHARS: usize = (MAX_BINARY_BYTES as usize).div_ceil(3) * 4;
 
 #[derive(Debug, Serialize)]
 pub struct RawDocument {
@@ -150,7 +150,7 @@ pub fn write(path: &str, content: &str, encoding: &str) -> Result<String, String
 ///
 /// DECISION (cap, not stream): DOCX save crosses IPC as base64 (≈33% overhead), bounded by
 /// MAX_BINARY_BYTES (150 MB raw). That's well above any realistic everyday Word document, so we cap
-/// + reject rather than build a streaming/chunked save path. The base64 length is checked before
+/// and reject rather than build a streaming/chunked save path. The base64 length is checked before
 /// decoding so an oversized payload is rejected without allocating the decoded buffer. If real-world
 /// DOCX sizes ever approach the cap, revisit with a chunked/streamed writer.
 pub fn write_bytes(path: &str, content_base64: &str) -> Result<(), String> {

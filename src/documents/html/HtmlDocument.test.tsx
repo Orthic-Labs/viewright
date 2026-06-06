@@ -60,9 +60,11 @@ describe("HtmlDocument modes", () => {
     expect(viewportForPreviewWidth(1000)).toBe("desktop");
   });
 
-  // SECURITY INVARIANT: Interactive runs scripts, so it MUST be an opaque origin — allow-scripts
-  // WITHOUT allow-same-origin. If a future change adds allow-same-origin, the script could reach the
-  // parent/app and the no-network confinement breaks. This guard fails loud if that ever happens.
+  // SECURITY INVARIANT (the load-bearing one): Interactive runs scripts — including remote CDN code,
+  // now that the CSP allows http(s) — so it MUST be an opaque origin: allow-scripts WITHOUT
+  // allow-same-origin. The opaque origin (NOT the CSP) is what stops the page reaching window.parent,
+  // the Tauri IPC bridge, or the filesystem. If a future change adds allow-same-origin, remote code
+  // could reach the app/OS. This guard fails loud if that ever happens — do not weaken it.
   it("Interactive runs scripts in an opaque-origin sandbox (allow-scripts, never allow-same-origin)", async () => {
     renderHtml({ view: "interactive" });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
