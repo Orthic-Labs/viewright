@@ -655,8 +655,10 @@ export function HtmlDocument({
                 Copy image address
               </button>
             )}
-            {/* "View source" = jump to this element in ViewRight's editable source drawer (the integrated,
-                save-to-file loop). "Inspect" = open the real DevTools (any element), browser-style. */}
+            {/* "View source" = jump to this element in ViewRight's editable, save-to-file source drawer
+                (the differentiator). "Open DevTools" opens the Chromium inspector. For browser-style
+                element inspection (pick → selected in the iframe), Shift+right-click drops to WebView2's
+                native menu → "Inspect element" (handled in the bridge; verified targets the iframe). */}
             <button type="button" className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper" onClick={inspectFromMenu}>
               View source
             </button>
@@ -668,8 +670,9 @@ export function HtmlDocument({
                 void openDevtools();
               }}
             >
-              Inspect
+              Open DevTools
             </button>
+            <div className="px-3 pb-1 pt-0.5 text-[11px] text-muted-2">⇧ right-click → Inspect element</div>
           </div>
         </>
       )}

@@ -105,6 +105,9 @@ export function bridgeScript(sessionId: string): string {
   }
 
   document.addEventListener("contextmenu", (event) => {
+    // Shift+right-click → let WebView2's NATIVE menu through (its "Inspect element" correctly targets
+    // this opaque-origin iframe — verified 2026-06-06). Plain right-click → VR's custom menu below.
+    if (event.shiftKey) return;
     const target = inspectTextFromPoint(event);
     if (!target) return;
     try { lastInspectEl = (document.elementFromPoint && document.elementFromPoint(event.clientX, event.clientY)) || event.target; } catch (_) { lastInspectEl = event.target; }

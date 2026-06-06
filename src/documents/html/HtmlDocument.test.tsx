@@ -114,7 +114,7 @@ describe("HtmlDocument source drawer", () => {
     const doc = iframe.contentDocument!;
     doc.body.innerHTML = html;
     fireEvent.contextMenu(doc.querySelector("h1") ?? doc.body, { clientX: 24, clientY: 32 });
-    expect(await screen.findByText("Inspect")).toBeInTheDocument();
+    expect(await screen.findByText("Open DevTools")).toBeInTheDocument();
     return { iframe };
   }
 
@@ -181,7 +181,7 @@ describe("HtmlDocument source drawer", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Close HTML context menu" }));
 
-    expect(screen.queryByText("Inspect")).not.toBeInTheDocument();
+    expect(screen.queryByText("Open DevTools")).not.toBeInTheDocument();
   });
 });
 
