@@ -17,6 +17,8 @@ const bridge = vi.hoisted(() => ({
   openFileDialog: vi.fn(async () => null),
   readRelativeAsset: vi.fn(async () => null),
   readRelativeScript: vi.fn(async () => null),
+  openDevtools: vi.fn(async () => {}),
+  onContextViewSource: vi.fn(async () => () => {}),
 }));
 vi.mock("../../state/bridge", () => bridge);
 

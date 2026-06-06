@@ -13,6 +13,7 @@ import {
   INTERACTIVE_HTML_INSPECT_MODE,
   INTERACTIVE_HTML_INSPECT_TARGET,
   INTERACTIVE_HTML_INSPECT_MENU,
+  INTERACTIVE_HTML_CONTEXT_TARGET,
   INTERACTIVE_HTML_SCROLL_TO_INSPECT,
 } from "./htmlInteractiveProtocol";
 
@@ -47,6 +48,7 @@ export function bridgeScript(sessionId: string): string {
   const inspectModeType = ${JSON.stringify(INTERACTIVE_HTML_INSPECT_MODE)};
   const inspectTargetType = ${JSON.stringify(INTERACTIVE_HTML_INSPECT_TARGET)};
   const inspectMenuType = ${JSON.stringify(INTERACTIVE_HTML_INSPECT_MENU)};
+  const contextTargetType = ${JSON.stringify(INTERACTIVE_HTML_CONTEXT_TARGET)};
   const scrollToInspectType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL_TO_INSPECT)};
   // Element under the last right-click — scrolled back into view after "View source" reflows the page.
   let lastInspectEl = null;
@@ -105,15 +107,13 @@ export function bridgeScript(sessionId: string): string {
   }
 
   document.addEventListener("contextmenu", (event) => {
-    // Shift+right-click → let WebView2's NATIVE menu through (its "Inspect element" correctly targets
-    // this opaque-origin iframe — verified 2026-06-06). Plain right-click → VR's custom menu below.
-    if (event.shiftKey) return;
-    const target = inspectTextFromPoint(event);
-    if (!target) return;
+    // Do NOT preventDefault: WebView2's native context menu is the menu now — it carries the engine's
+    // own "Inspect element" (correctly targets this opaque-origin iframe) plus a "View source" item
+    // grafted in Rust (see context_menu.rs). We just RECORD the element under the cursor so that when
+    // the user picks "View source", the app reveals this element's source.
     try { lastInspectEl = (document.elementFromPoint && document.elementFromPoint(event.clientX, event.clientY)) || event.target; } catch (_) { lastInspectEl = event.target; }
-    event.preventDefault();
-    event.stopPropagation();
-    parent.postMessage(Object.assign({ type: inspectMenuType, sessionId, x: event.clientX, y: event.clientY }, target), parentTarget);
+    const target = inspectTextFromPoint(event);
+    if (target) parent.postMessage(Object.assign({ type: contextTargetType, sessionId }, target), parentTarget);
   }, true);
 
   document.addEventListener("click", (event) => {

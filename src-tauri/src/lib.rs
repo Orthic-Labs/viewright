@@ -1,6 +1,7 @@
 mod app_lifecycle;
 mod binary_stream;
 mod commands;
+mod context_menu;
 mod documents;
 mod path_broker;
 mod persistence;
@@ -53,6 +54,15 @@ pub fn run() {
         }))
         .manage(PathBroker::default())
         .manage(WatcherState::default())
+        .setup(|app| {
+            // Graft a "View source" item onto WebView2's native context menu (Windows) for the
+            // interactive preview iframe, so native Inspect + VR's source-jump share one menu.
+            let handle = app.handle().clone();
+            for window in app.webview_windows().into_values() {
+                context_menu::install_view_source_context_item(&window, handle.clone());
+            }
+            Ok(())
+        })
         // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
         // WebviewEvent) — registering only on_webview_event meant drops never reached the handler.
         // Handle BOTH; emitting "open-file" twice is harmless because the frontend open() is idempotent

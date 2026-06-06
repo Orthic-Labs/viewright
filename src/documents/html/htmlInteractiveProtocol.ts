@@ -22,6 +22,10 @@ export const INTERACTIVE_HTML_SELECT_ALL = "viewright:interactive-html-select-al
 export const INTERACTIVE_HTML_INSPECT_MODE = "viewright:interactive-html-inspect-mode";
 export const INTERACTIVE_HTML_INSPECT_TARGET = "viewright:interactive-html-inspect-target";
 export const INTERACTIVE_HTML_INSPECT_MENU = "viewright:interactive-html-inspect-menu";
+// On right-click, the in-iframe bridge records the element under the cursor (WITHOUT preventing the
+// native WebView2 menu) so that when the user picks the grafted native "View source" item, the app
+// can reveal that element's source. Distinct from INSPECT_TARGET, which opens the drawer immediately.
+export const INTERACTIVE_HTML_CONTEXT_TARGET = "viewright:interactive-html-context-target";
 // After "View source" opens the drawer, the preview narrows and can reflow (e.g. a page @media
 // breakpoint), scrolling the clicked element out of view — so ask the frame to scroll the LAST
 // right-clicked element back into view, keeping rendered + source aligned.
@@ -133,6 +137,16 @@ export function isInteractiveInspectTarget(
     (msg.href === undefined || typeof msg.href === "string") &&
     (msg.src === undefined || typeof msg.src === "string")
   );
+}
+
+/** The bridge's record of the element under the last right-click (native menu was NOT suppressed). */
+export function isInteractiveContextTarget(
+  data: unknown,
+  sessionId: string,
+): data is { type: typeof INTERACTIVE_HTML_CONTEXT_TARGET; sessionId: string; text: string; selectedText?: string; tagName?: string; id?: string; classNames?: string[]; href?: string; src?: string } {
+  if (!data || typeof data !== "object") return false;
+  const msg = data as { type?: unknown; sessionId?: unknown; text?: unknown };
+  return msg.type === INTERACTIVE_HTML_CONTEXT_TARGET && msg.sessionId === sessionId && typeof msg.text === "string";
 }
 
 export function isInteractiveInspectMenu(

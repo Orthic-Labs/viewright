@@ -368,4 +368,14 @@ export async function onAppEvent(event: "open-file" | "file-changed" | "drop-deb
   return un;
 }
 
+/** Fires when the user picks the "View source" item grafted onto WebView2's NATIVE context menu for
+ *  the interactive preview iframe (see src-tauri/src/context_menu.rs). Payload-less; the frontend
+ *  reveals the element captured by the in-iframe bridge on the right-click that opened the menu. */
+export async function onContextViewSource(cb: () => void): Promise<Unlisten> {
+  if (!inTauri()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  const un = await listen("viewright:context-view-source", () => cb());
+  return un;
+}
+
 export { inTauri };

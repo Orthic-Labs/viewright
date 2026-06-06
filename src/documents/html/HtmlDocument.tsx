@@ -12,6 +12,7 @@ import {
   isInteractiveHtmlLinkMessage,
   isInteractiveInspectMenu,
   isInteractiveInspectTarget,
+  isInteractiveContextTarget,
   isInteractiveZoomMessage,
   postLiveCss,
   postInteractiveScrollTop,
@@ -23,7 +24,7 @@ import { BackToTopButton } from "../BackToTopButton";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme, previewBootHtml } from "./htmlInline";
-import { openDevtools } from "../../state/bridge";
+import { onContextViewSource, openDevtools } from "../../state/bridge";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt, HtmlNavChrome } from "./HtmlDocumentChrome";
@@ -132,6 +133,9 @@ export function HtmlDocument({
     [],
   );
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  // The element under the last right-click in the interactive iframe (recorded by the bridge without
+  // suppressing the native menu). Used when the user picks the grafted native "View source" item.
+  const lastContextTargetRef = useRef<HtmlInspectTarget | null>(null);
   const [srcDoc, setSrcDoc] = useState(() => previewBootHtml());
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [error, setError] = useState<string | null>(null);
@@ -390,12 +394,35 @@ export function HtmlDocument({
         handleInspectTarget(event.data);
         return;
       }
+      if (isInteractiveContextTarget(event.data, sessionId)) {
+        // Native menu is open; just remember the target so "View source" (grafted) can reveal it.
+        lastContextTargetRef.current = event.data;
+        return;
+      }
       if (!isInteractiveHtmlLinkMessage(event.data, sessionId)) return;
       void handleHref(event.data.href);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [handleHref, sessionId, onRequestFind, resolveFindResult, handleInspectTarget, openInspectMenu]);
+
+  // The grafted native "View source" item (context_menu.rs) emits this Tauri event — reveal the element
+  // the bridge recorded on the right-click that opened the menu.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void onContextViewSource(() => {
+      const target = lastContextTargetRef.current;
+      if (target) handleInspectTarget(target);
+    }).then((un) => {
+      if (cancelled) un();
+      else unlisten = un;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [handleInspectTarget]);
 
   useEffect(() => {
     if (!inspectMenu) return;
@@ -655,10 +682,10 @@ export function HtmlDocument({
                 Copy image address
               </button>
             )}
-            {/* "View source" = jump to this element in ViewRight's editable, save-to-file source drawer
-                (the differentiator). "Open DevTools" opens the Chromium inspector. For browser-style
-                element inspection (pick → selected in the iframe), Shift+right-click drops to WebView2's
-                native menu → "Inspect element" (handled in the bridge; verified targets the iframe). */}
+            {/* Safe-mode menu (scriptless render). "View source" = jump to this element in ViewRight's
+                editable, save-to-file source drawer. "Open DevTools" opens the Chromium inspector.
+                (Interactive mode uses WebView2's native menu instead — native Inspect + a grafted
+                "View source" item; see context_menu.rs.) */}
             <button type="button" className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper" onClick={inspectFromMenu}>
               View source
             </button>
@@ -672,7 +699,6 @@ export function HtmlDocument({
             >
               Open DevTools
             </button>
-            <div className="px-3 pb-1 pt-0.5 text-[11px] text-muted-2">⇧ right-click → Inspect element</div>
           </div>
         </>
       )}
