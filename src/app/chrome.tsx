@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { isUntitled, type LoadedDocument } from "../documents/types";
+import { getRecentUrls } from "../state/recentUrls";
 
 // Presentational shell chrome for App: confirmation dialogs, the document stats bar, and the empty
 // state. Pure leaf components — no app state, no file semantics. Extracted from App.tsx so the
@@ -150,6 +151,7 @@ export function ConflictReload({ name, onReload, onKeep }: { name: string; onRel
 export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) => void; onCancel: () => void }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
+  const recent = getRecentUrls();
   const submit = () => {
     const trimmed = value.trim();
     if (!trimmed) return;
@@ -184,6 +186,24 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
           <p id="open-url-error" className="mt-2 font-mono text-xs text-red-300">
             {error}
           </p>
+        )}
+        {recent.length > 0 && (
+          <div className="mt-4">
+            <p className="mb-1.5 font-mono text-xs uppercase tracking-wide text-muted-2">Recent</p>
+            <div className="flex flex-col gap-1">
+              {recent.map((url) => (
+                <button
+                  key={url}
+                  type="button"
+                  onClick={() => onOpen(url)}
+                  title={url}
+                  className="vr-press vr-focus truncate rounded border border-line px-3 py-1 text-left font-mono text-xs text-muted hover:border-copper hover:text-paper"
+                >
+                  {url}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         <div className="mt-5 flex justify-end gap-2 font-mono text-xs">
           <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">

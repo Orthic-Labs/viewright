@@ -14,6 +14,7 @@ import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { baseName, isUntitled } from "../documents/types";
 import type { LoadedDocument } from "../documents/types";
+import { addRecentUrl } from "../state/recentUrls";
 import { capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
@@ -348,6 +349,7 @@ export function App() {
         <OpenUrlDialog
           onOpen={(input) => {
             setOpenUrlDialog(false);
+            addRecentUrl(input);
             void openLiveUrl(input);
           }}
           onCancel={() => setOpenUrlDialog(false)}
