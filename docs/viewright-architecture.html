@@ -99,7 +99,7 @@
 <body>
 <div class="wrap">
 
-  <div class="eyebrow">ViewRight · System Architecture · As-built 2026-05-22</div>
+  <div class="eyebrow">ViewRight · System Architecture · As-built 2026-05-22 · HTML preview + security updated 2026-06-07</div>
   <h1>How a file becomes a <em>document you trust</em></h1>
   <p class="sub">A local document reader. Open paths converge on the Rust backend, which
   reads (and writes) the file, owns persistence, and watches for external edits. The React webview
@@ -119,6 +119,7 @@
       <div class="box"><div class="own">Tauri · Rust</div><div class="t">FILE DIALOG</div><div class="s">tauri-plugin-dialog</div></div>
       <div class="box"><div class="own">Webview · TS</div><div class="t">DRAG &amp; DROP</div><div class="s">drop a file on the window</div></div>
       <div class="box"><div class="own">OS</div><div class="t">ASSOCIATION / Ctrl+O/N</div><div class="s">.md .txt .pdf .html .docx<br>single-instance reuse</div></div>
+      <div class="box"><div class="own">Webview · Rust</div><div class="t">CLIPBOARD / URL</div><div class="s">Ctrl+Shift+V → files (CF_HDROP)<br>Open URL → loopback live preview</div></div>
     </div>
     <div class="bar" style="margin-top:22px"></div>
     <div class="stem"><span class="cap">open(path) → read + register recent</span></div>
@@ -151,8 +152,28 @@
       <div class="box sm"><div class="t">TXT EDITOR</div><div class="s">editable · Ctrl+S<br>+ drafts</div></div>
       <div class="box lock"><div class="t">MARKDOWN <span class="star">★</span></div><div class="s">preview / source<br>(source editable)</div></div>
       <div class="box sm"><div class="t">PDF</div><div class="s">pdf.js · DPR<br>crisp render</div></div>
-      <div class="box sm"><div class="t">HTML</div><div class="s">rendered / code<br>iframe · DOMPurify</div></div>
+      <div class="box sm"><div class="t">HTML</div><div class="s">interactive / safe / live-url<br>sandbox · CSP · native inspect</div></div>
       <div class="box sm"><div class="t">DOCX EDITOR</div><div class="s">Eigenpal editor<br>round-trip save</div></div>
+    </div>
+  </div>
+
+  <!-- HTML PREVIEW deep-dive (added 2026-06-07) -->
+  <div class="layer" style="margin-top:40px"><div class="lbl">HTML preview · two trust modes + live-web parity (added 2026-06-07)</div></div>
+  <div class="row">
+    <div class="box"><div class="own">TS</div><div class="t">INTERACTIVE</div><div class="s">opaque-origin srcdoc iframe<br>sandbox=allow-scripts (never allow-same-origin)<br>inline + remote CDN scripts run</div></div>
+    <div class="box"><div class="own">TS</div><div class="t">SAFE</div><div class="s">DOMPurify · scriptless<br>allow-same-origin (no scripts)<br>app reads DOM for find</div></div>
+    <div class="box"><div class="own">TS · Rust</div><div class="t">LIVE URL</div><div class="s">LivePreviewPane · loopback-clamped<br>localhost dev server · HMR<br>shared PreviewChrome (source↔devtools)</div></div>
+    <div class="box"><div class="own">TS · Rust</div><div class="t">BRIDGE + NATIVE MENU</div><div class="s">session-scoped postMessage<br>WebView2 Inspect + grafted "View source"</div></div>
+  </div>
+
+  <!-- security gate for animations / live web -->
+  <div class="gate">
+    <div class="gt">Security model — the opaque-origin sandbox is the wall, NOT the CSP · see docs/HTML_SECURITY_INVARIANTS.md</div>
+    <div class="rules">
+      <div class="r"><span class="k">CSP = browser parity</span><span class="v">→ app CSP + interactive meta-CSP allow http:/https: in script-src/connect-src so CDN animation libs (GSAP/ScrollTrigger/Lenis/three.js) run. A srcdoc iframe INHERITS the app CSP, so BOTH must allow it — locked by tauriCsp.test.ts.</span></div>
+      <div class="r"><span class="k">the real wall</span><span class="v">→ opaque origin (allow-scripts, never allow-same-origin): even remote code can't reach the app (no window.parent / IPC) or the OS (no file access). Do not re-lock the CSP as "hardening".</span></div>
+      <div class="r"><span class="k">native context menu</span><span class="v">→ engine "Inspect element" (element-accurate on the iframe) + "View source" grafted via ContextMenuRequested (about:srcdoc only); empty "More tools" dropped.</span></div>
+      <div class="r"><span class="k">refresh</span><span class="v">→ Ctrl+R / F5: AreBrowserAcceleratorKeysEnabled=false stops the app-shell reload; instead the preview re-reads disk + remounts (file) or re-fetches (URL).</span></div>
     </div>
   </div>
 
@@ -200,6 +221,7 @@
     <div class="box"><div class="own">SQLite</div><div class="t">VIEW STATE</div><div class="s">last view mode<br>per document</div></div>
     <div class="box"><div class="own">localStorage</div><div class="t">SESSION + DRAFTS</div><div class="s">reopen tabs · unsaved<br>text survives restart</div></div>
     <div class="box"><div class="own">localStorage</div><div class="t">SETTINGS</div><div class="s">theme · accent · font<br>size · contrast · pin</div></div>
+    <div class="box"><div class="own">localStorage</div><div class="t">RECENT URLs</div><div class="s">loopback previews (cap 8)<br>shown in Open-URL dialog</div></div>
   </div>
 
   <!-- THEME + EDITING -->
@@ -233,8 +255,9 @@
 
   <div class="foot">
     As-built: markdown + 6 semantic detectors · editable txt / md-source / html-code / docx · PDF (crisp) ·<br>
-    themes (8 local presets + custom · light/dark/auto) · pinned files · session + draft restore · file-type icons.<br>
-    Deferred to V1.1+: PDF annotation/text-layer · OCR · BYOK AI · MCP · monorepo extraction. · Plan: viewright-plan.md
+    HTML preview: interactive (opaque-origin srcdoc, CDN-capable) · safe (scriptless) · live localhost URL · native Inspect + View source · disk/URL refresh ·<br>
+    open from clipboard (CF_HDROP) · recent URLs · themes (8 presets + custom) · pinned files · session + draft restore.<br>
+    Security invariants: docs/HTML_SECURITY_INVARIANTS.md. Deferred to V1.1+: PDF annotation/text-layer · OCR · BYOK AI · MCP. · Plan: viewright-plan.md
   </div>
 
 </div>
