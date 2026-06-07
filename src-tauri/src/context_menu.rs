@@ -135,9 +135,10 @@ pub fn disable_browser_accelerator_keys(window: &tauri::WebviewWindow) {
 #[cfg(not(target_os = "windows"))]
 pub fn disable_browser_accelerator_keys(_window: &tauri::WebviewWindow) {}
 
-/// Route new-window requests (e.g. `target="_blank"` links in the localhost URL preview) into a VR
-/// web tab instead of letting WebView2 spawn a detached window. Scoped to loopback http(s) URLs — the
-/// only thing the URL preview frames — so app-shell new-windows are untouched. Emits `viewright:open-url`.
+/// Route new-window requests — `target="_blank"`, middle-click, and the native "open in new window"
+/// menu item, mainly from the localhost URL preview — to match ViewRight's link policy instead of
+/// letting WebView2 spawn a detached window: a loopback URL becomes a VR web tab
+/// (`viewright:open-url`), any other http(s) URL opens in the system browser. Both `SetHandled(true)`.
 #[cfg(target_os = "windows")]
 pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
     use webview2_com::NewWindowRequestedEventHandler;
@@ -162,12 +163,23 @@ pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppH
                 args.SetHandled(true)?; // don't let the engine open its own window
                 use tauri::Emitter;
                 let _ = app.emit("viewright:open-url", url);
+            } else if is_external_http(&url) {
+                // External link → system browser (matches the in-app "external → browser" policy).
+                args.SetHandled(true)?;
+                let _ = opener::open(&url);
             }
             Ok(())
         }));
         let mut token: i64 = 0;
         let _ = core.add_NewWindowRequested(&handler, &mut token);
     });
+}
+
+/// An http(s) URL that is NOT loopback — i.e. a real external link.
+#[cfg(target_os = "windows")]
+fn is_external_http(url: &str) -> bool {
+    let u = url.trim();
+    (u.starts_with("http://") || u.starts_with("https://")) && !is_loopback_http(u)
 }
 
 #[cfg(target_os = "windows")]

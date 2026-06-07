@@ -407,7 +407,7 @@ export function HtmlDocument({
         return;
       }
       if (!isInteractiveHtmlLinkMessage(event.data, sessionId)) return;
-      void handleHref(event.data.href);
+      void handleHref(event.data.href, event.data.newTab);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

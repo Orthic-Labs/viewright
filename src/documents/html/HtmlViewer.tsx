@@ -320,21 +320,14 @@ export function HtmlViewer({
     // Broker link navigation: the sandboxed preview never navigates itself. Same-page #anchors work
     // natively; a local relative link opens the target as a ViewRight tab (brokered, dir-confined);
     // anything with a scheme (http(s)/mailto/…) opens in the system browser via the allowlist.
-    const onClick = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0) return;
-      if (inspectActiveRef.current) {
-        const target = docRef.current ? inspectTargetFromClick(docRef.current, winRef.current, e) : null;
-        if (target) {
-          e.preventDefault();
-          e.stopPropagation();
-          onInspectTargetRef.current?.(target);
-          return;
-        }
-      }
+    // Route an anchor: a local relative link opens the target as a ViewRight tab (brokered, dir-confined);
+    // anything with a scheme opens in the system browser. A safe-HTML local link already opens as its own
+    // tab, so left-click, Ctrl/Cmd+click, and middle-click all do the same thing here.
+    const routeAnchor = (e: MouseEvent): boolean => {
       const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!anchor) return;
+      if (!anchor) return false;
       const href = anchor.getAttribute("href") || "";
-      if (!href || href.startsWith("#")) return; // in-page anchor → native scroll
+      if (!href || href.startsWith("#")) return false; // in-page anchor → native scroll
       e.preventDefault();
       if (isLocalRelative(href)) {
         const base = docPathRef.current;
@@ -348,6 +341,25 @@ export function HtmlViewer({
       } else {
         void openExternal(href);
       }
+      return true;
+    };
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0) return;
+      if (inspectActiveRef.current) {
+        const target = docRef.current ? inspectTargetFromClick(docRef.current, winRef.current, e) : null;
+        if (target) {
+          e.preventDefault();
+          e.stopPropagation();
+          onInspectTargetRef.current?.(target);
+          return;
+        }
+      }
+      routeAnchor(e);
+    };
+    // Middle-click (button 1) → open in a new tab, same routing as a normal click.
+    const onAuxClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 1) return;
+      routeAnchor(e);
     };
     const onContextMenu = (e: MouseEvent) => {
       const target = docRef.current ? inspectTargetFromClick(docRef.current, winRef.current, e) : null;
@@ -360,6 +372,7 @@ export function HtmlViewer({
     const detach = () => {
       attachedDoc?.removeEventListener("keydown", onKey, true);
       attachedDoc?.removeEventListener("click", onClick, true);
+      attachedDoc?.removeEventListener("auxclick", onAuxClick, true);
       attachedDoc?.removeEventListener("contextmenu", onContextMenu, true);
       attachedWin?.removeEventListener("keydown", onKey, true);
       attachedWin?.removeEventListener("wheel", onWheel, true);
@@ -376,6 +389,7 @@ export function HtmlViewer({
         detach();
         doc.addEventListener("keydown", onKey, true);
         doc.addEventListener("click", onClick, true);
+        doc.addEventListener("auxclick", onAuxClick, true);
         doc.addEventListener("contextmenu", onContextMenu, true);
         win?.addEventListener("keydown", onKey, true);
         win?.addEventListener("wheel", onWheel, { capture: true, passive: false });

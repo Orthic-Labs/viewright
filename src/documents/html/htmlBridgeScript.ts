@@ -116,8 +116,34 @@ export function bridgeScript(sessionId: string): string {
     if (target) parent.postMessage(Object.assign({ type: contextTargetType, sessionId }, target), parentTarget);
   }, true);
 
+  // Browser-standard "open in new tab": Ctrl/Cmd+click or middle-click (auxclick button 1) on a link
+  // asks the parent to open it as a NEW tab — a local file as its own ViewRight document, an external
+  // URL in the system browser — instead of navigating this preview in place.
+  function anchorFrom(event) {
+    return event.target && event.target.closest ? event.target.closest("a[href]") : null;
+  }
+  function openInNewTab(event, anchor) {
+    const href = (anchor.getAttribute("href") || "").trim();
+    if (!href || href.charAt(0) === "#") return false; // bare #fragment can't be a useful new tab
+    event.preventDefault();
+    event.stopPropagation();
+    parent.postMessage({ type: linkType, sessionId, href, newTab: true }, parentTarget);
+    return true;
+  }
+  document.addEventListener("auxclick", (event) => {
+    if (event.button !== 1) return; // middle button only
+    const anchor = anchorFrom(event);
+    if (anchor) openInNewTab(event, anchor);
+  }, true);
+
   document.addEventListener("click", (event) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.defaultPrevented || event.button !== 0) return;
+    // Ctrl/Cmd+click on a link → new tab (Shift/Alt fall through to default).
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
+      const modAnchor = anchorFrom(event);
+      if (modAnchor && openInNewTab(event, modAnchor)) return;
+    }
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (inspectActive) {
       const target = inspectTextFromPoint(event);
       if (target) {
@@ -127,7 +153,7 @@ export function bridgeScript(sessionId: string): string {
         return;
       }
     }
-    const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    const anchor = anchorFrom(event);
     if (!anchor) return;
     const href = anchor.getAttribute("href") || "";
     if (!href) return;

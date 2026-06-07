@@ -5,16 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const bridge = vi.hoisted(() => ({
   openExternal: vi.fn(async () => {}),
-  grantRelativeFile: vi.fn(async () => null),
+  grantRelativeFile: vi.fn(async (): Promise<string | null> => null),
   openFileDialog: vi.fn(async () => null),
 }));
 vi.mock("../../state/bridge", () => bridge);
 
 import { useHtmlNavigation } from "./useHtmlNavigation";
 
-function useNav() {
+function useNav(onOpenPath?: (path: string) => void) {
   const scrollYRef = useRef(0);
-  return useHtmlNavigation({ entryPath: "D:\\site\\index.html", scrollYRef });
+  return useHtmlNavigation({ entryPath: "D:\\site\\index.html", scrollYRef, onOpenPath });
 }
 
 describe("useHtmlNavigation · handleHref link routing", () => {
@@ -50,5 +50,18 @@ describe("useHtmlNavigation · handleHref link routing", () => {
     });
     expect(bridge.openExternal).not.toHaveBeenCalled();
     expect(bridge.grantRelativeFile).toHaveBeenCalled();
+  });
+
+  // Ctrl/middle-click new-tab: a local HTML link must open as its OWN document tab (onOpenPath), not
+  // navigate the current preview in place — even though it's an .html file.
+  it("newTab on a local HTML link opens it as a new document tab (onOpenPath), not in-place", async () => {
+    bridge.grantRelativeFile.mockResolvedValueOnce("D:\\site\\page2.html");
+    const opened: string[] = [];
+    const { result } = renderHook(() => useNav((p) => opened.push(p)));
+    await act(async () => {
+      await result.current.handleHref("page2.html", true);
+    });
+    expect(opened).toEqual(["D:\\site\\page2.html"]);
+    expect(bridge.openExternal).not.toHaveBeenCalled();
   });
 });

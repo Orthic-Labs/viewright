@@ -48,22 +48,25 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
   );
 
   const handleResolvedPath = useCallback(
-    (href: string, path: string) => {
+    (href: string, path: string, newTab = false) => {
       mappedLinks.current.set(href, path);
       // Preserve a cross-page `#fragment` (e.g. `formats/#txt`) so the new page scrolls to it.
       const fragment = href.includes("#") ? href.slice(href.indexOf("#") + 1) || null : null;
-      if (formatFromPath(path) === "html") navigate(path, fragment);
-      else onOpenPath?.(path); // pdf/md/… open as their own tab
+      // newTab (Ctrl/middle-click): always open as its own ViewRight document tab — even an HTML page,
+      // which would otherwise navigate this preview in place.
+      if (!newTab && formatFromPath(path) === "html") navigate(path, fragment);
+      else onOpenPath?.(path); // pdf/md/… (or any newTab) open as their own tab
     },
     [navigate, onOpenPath],
   );
 
   const handleHref = useCallback(
-    async (href: string) => {
+    async (href: string, newTab = false) => {
       if (!href || href.startsWith("#")) return;
       if (!isLocalRelative(href)) {
         // A loopback URL (http://localhost:..) opens as a VR web tab — same as the URL preview — not
-        // the OS browser. Real external links still go to the browser.
+        // the OS browser. Real external links still go to the browser. (Both are already "new tab"-ish,
+        // so the newTab flag changes nothing on this branch.)
         const loopback = normalizeLivePreviewUrl(href);
         if (loopback) {
           window.dispatchEvent(new CustomEvent("viewright:open-url-tab", { detail: loopback }));
@@ -74,12 +77,12 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
       }
       const mapped = mappedLinks.current.get(href);
       if (mapped) {
-        handleResolvedPath(href, mapped);
+        handleResolvedPath(href, mapped, newTab);
         return;
       }
       const resolved = await grantRelativeFile(activePath, joinRel("", href), entryPath);
       if (resolved) {
-        handleResolvedPath(href, resolved);
+        handleResolvedPath(href, resolved, newTab);
         return;
       }
       setBlocked({ href, reason: "ViewRight could not resolve that linked local file inside this site folder." });

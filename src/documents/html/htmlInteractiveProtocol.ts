@@ -81,7 +81,7 @@ export function postScrollToInspect(iframe: HTMLIFrameElement | null, sessionId:
 
 // ── Guards (validate iframe → parent messages) ──────────────────────────────────────────────────
 
-export function isInteractiveHtmlLinkMessage(data: unknown, sessionId: string): data is { type: typeof INTERACTIVE_HTML_LINK_MESSAGE; sessionId: string; href: string } {
+export function isInteractiveHtmlLinkMessage(data: unknown, sessionId: string): data is { type: typeof INTERACTIVE_HTML_LINK_MESSAGE; sessionId: string; href: string; newTab?: boolean } {
   if (!data || typeof data !== "object") return false;
   const msg = data as { type?: unknown; sessionId?: unknown; href?: unknown };
   return msg.type === INTERACTIVE_HTML_LINK_MESSAGE && msg.sessionId === sessionId && typeof msg.href === "string";
