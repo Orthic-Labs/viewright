@@ -78,3 +78,17 @@ Safe HTML is a different trust mode:
 
 If a future audit flags the interactive `script-src` exception as too loose, the correct issue
 is "design an alternate interactive HTML runtime and prove it," not "delete the exception."
+
+## Live URL preview (LivePreviewPane)
+
+The localhost URL preview (`web` tabs) is a separate surface from disk HTML:
+
+- The iframe `src` is a CROSS-ORIGIN loopback dev server, sandbox
+  `allow-scripts allow-same-origin allow-forms allow-popups`. `allow-same-origin` is safe here
+  precisely because the framed content is a *different* origin (it can't reach `frameElement` to
+  strip its own sandbox); it's required so the dev server keeps cookies/storage/fetch + HMR.
+- Containment is the loopback clamp (`normalizeLivePreviewUrl`: http/https + localhost/127/::1 only)
+  plus the self-origin block — not the sandbox flags.
+- `allow-popups` is present so `target="_blank"` links raise a new-window request;
+  `context_menu::route_new_windows_to_tabs` intercepts loopback ones (`SetHandled`) and reopens them
+  as a VR web tab (`viewright:open-url` → `openLiveUrl`) instead of a detached WebView2 window.

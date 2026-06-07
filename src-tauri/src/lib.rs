@@ -63,6 +63,8 @@ pub fn run() {
                 // VR owns its keyboard shortcuts — stop WebView2's built-in accelerators (Ctrl+R/F5
                 // reload were reloading the whole app; JS keydown still fires for VR's own handlers).
                 context_menu::disable_browser_accelerator_keys(&window);
+                // target=_blank / new-window links in the localhost URL preview open as a VR web tab.
+                context_menu::route_new_windows_to_tabs(&window, handle.clone());
             }
             Ok(())
         })

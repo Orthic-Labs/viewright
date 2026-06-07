@@ -43,12 +43,15 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
   // `allow-same-origin` is required so the previewed dev server keeps its own cookies/storage/fetch +
   // HMR. Containment is the loopback clamp in normalizeLivePreviewUrl (http/https + localhost/127/::1
   // only) plus the self-origin block — do NOT remove allow-same-origin; no real security gain.
+  // `allow-popups` lets target=_blank links fire a new-window request, which Rust
+  // (context_menu::route_new_windows_to_tabs) intercepts for loopback URLs and reopens as a VR web
+  // tab — so links navigate in-app instead of spawning a detached WebView2 window.
   const frame = (
     <iframe
       key={reloadKey}
       title="Live URL preview"
       src={web.url}
-      sandbox="allow-scripts allow-same-origin allow-forms"
+      sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
       className="h-full w-full border-0 bg-white"
     />
   );

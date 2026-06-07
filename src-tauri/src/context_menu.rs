@@ -134,3 +134,56 @@ pub fn disable_browser_accelerator_keys(window: &tauri::WebviewWindow) {
 
 #[cfg(not(target_os = "windows"))]
 pub fn disable_browser_accelerator_keys(_window: &tauri::WebviewWindow) {}
+
+/// Route new-window requests (e.g. `target="_blank"` links in the localhost URL preview) into a VR
+/// web tab instead of letting WebView2 spawn a detached window. Scoped to loopback http(s) URLs — the
+/// only thing the URL preview frames — so app-shell new-windows are untouched. Emits `viewright:open-url`.
+#[cfg(target_os = "windows")]
+pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
+    use webview2_com::NewWindowRequestedEventHandler;
+    use windows::core::PWSTR;
+
+    let _ = window.with_webview(move |webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else {
+            return;
+        };
+        let handler = NewWindowRequestedEventHandler::create(Box::new(move |_sender, args| {
+            let Some(args) = args else {
+                return Ok(());
+            };
+            let mut uri = PWSTR::null();
+            args.Uri(&mut uri)?;
+            let url = if uri.is_null() {
+                String::new()
+            } else {
+                uri.to_string().unwrap_or_default()
+            };
+            if is_loopback_http(&url) {
+                args.SetHandled(true)?; // don't let the engine open its own window
+                use tauri::Emitter;
+                let _ = app.emit("viewright:open-url", url);
+            }
+            Ok(())
+        }));
+        let mut token: i64 = 0;
+        let _ = core.add_NewWindowRequested(&handler, &mut token);
+    });
+}
+
+#[cfg(target_os = "windows")]
+fn is_loopback_http(url: &str) -> bool {
+    let u = url.trim();
+    [
+        "http://127.0.0.1",
+        "http://localhost",
+        "http://[::1]",
+        "https://127.0.0.1",
+        "https://localhost",
+        "https://[::1]",
+    ]
+    .iter()
+    .any(|p| u.starts_with(p))
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn route_new_windows_to_tabs(_window: &tauri::WebviewWindow, _app: tauri::AppHandle) {}

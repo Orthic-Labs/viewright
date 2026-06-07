@@ -33,7 +33,7 @@ describe("LivePreviewPane URL mode", () => {
 
     const iframe = screen.getByTitle("Live URL preview") as HTMLIFrameElement;
     expect(iframe).toHaveAttribute("src", "http://localhost:5173/");
-    expect(iframe).toHaveAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
+    expect(iframe).toHaveAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups");
     expect(screen.getByText("http://localhost:5173/")).toBeInTheDocument();
   });
 

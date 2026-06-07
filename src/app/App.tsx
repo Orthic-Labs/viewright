@@ -23,7 +23,7 @@ import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
 import { useReadyShow } from "./useReadyShow";
-import { watchFiles, saveFileDialog, writeDocument, openPathsFromClipboard } from "../state/bridge";
+import { watchFiles, saveFileDialog, writeDocument, openPathsFromClipboard, onAppEvent } from "../state/bridge";
 import { markdownToHtml, markdownToPlainText } from "../documents/markdown/exportMarkdown";
 
 export function App() {
@@ -144,6 +144,23 @@ export function App() {
     if (!htmlWatchKey) return;
     void watchFiles(htmlWatchKey.split("|"));
   }, [htmlWatchKey]);
+
+  // A target=_blank / new-window link in the localhost URL preview (routed from Rust) opens as a VR tab.
+  useEffect(() => {
+    let un: (() => void) | undefined;
+    let cancelled = false;
+    void onAppEvent("viewright:open-url", (url) => {
+      addRecentUrl(url);
+      void openLiveUrl(url);
+    }).then((u) => {
+      if (cancelled) u();
+      else un = u;
+    });
+    return () => {
+      cancelled = true;
+      un?.();
+    };
+  }, [openLiveUrl]);
 
   // Open from clipboard: files copied in Explorer (CF_HDROP) open like a drag-drop; nothing → a toast.
   const openFromClipboard = useCallback(async () => {
