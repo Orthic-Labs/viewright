@@ -74,6 +74,79 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                 }
             }
 
+            // Is the right-click on a link? LinkUri is empty otherwise. (For srcdoc it resolves a
+            // relative href against `about:srcdoc` and is unreliable — we only use it as a yes/no link
+            // signal there and let the frontend use the bridge-captured raw href instead.)
+            let mut link_pwstr = PWSTR::null();
+            let _ = target.LinkUri(&mut link_pwstr);
+            let link_uri = if link_pwstr.is_null() {
+                String::new()
+            } else {
+                link_pwstr.to_string().unwrap_or_default()
+            };
+            let on_link = !link_uri.trim().is_empty();
+
+            // Drop the engine's link "new window"/"new tab" items — a detached WebView2 window has no
+            // place in ViewRight's tab model, and a built-in "new tab" would duplicate ours. We graft
+            // one working "Open link in new tab" below. Iterate from the end so removals don't shift.
+            {
+                let mut c: u32 = 0;
+                items.Count(&mut c)?;
+                let mut j = c;
+                while j > 0 {
+                    j -= 1;
+                    let Ok(it) = items.GetValueAtIndex(j) else {
+                        continue;
+                    };
+                    let mut name_pwstr = PWSTR::null();
+                    if it.Name(&mut name_pwstr).is_ok() && !name_pwstr.is_null() {
+                        let name = name_pwstr.to_string().unwrap_or_default();
+                        if matches!(
+                            name.as_str(),
+                            "openLinkInNewWindow" | "openLinkInNewTab" | "openLinkInNewBackgroundTab"
+                        ) {
+                            let _ = items.RemoveValueAtIndex(j);
+                        }
+                    }
+                }
+            }
+
+            // Graft "Open link in new tab" when right-clicking a link: a local file opens as its own VR
+            // document, a loopback URL as a web tab, an external URL in the browser. srcdoc uses the
+            // bridge-captured raw href (frontend); loopback/external route their LinkUri here.
+            if on_link {
+                let env: ICoreWebView2Environment9 =
+                    core2.cast::<ICoreWebView2_2>()?.Environment()?.cast()?;
+                let label = HSTRING::from("Open link in new tab");
+                let item = env.CreateContextMenuItem(
+                    &label,
+                    None::<&IStream>,
+                    COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
+                )?;
+                let app_for_link = app.clone();
+                let link_for = link_uri.clone();
+                let from_srcdoc = is_srcdoc;
+                let mut link_token: i64 = 0;
+                item.add_CustomItemSelected(
+                    &CustomItemSelectedEventHandler::create(Box::new(move |_sender, _args| {
+                        use tauri::Emitter;
+                        if from_srcdoc {
+                            // Relative LinkUri is unreliable here → frontend opens the bridge-captured href.
+                            let _ = app_for_link.emit("viewright:context-open-link-tab", ());
+                        } else if is_loopback_http(&link_for) {
+                            let _ = app_for_link.emit("viewright:open-url", link_for.clone());
+                        } else if is_external_http(&link_for) {
+                            let _ = opener::open(&link_for);
+                        }
+                        Ok(())
+                    })),
+                    &mut link_token,
+                )?;
+                let mut lc: u32 = 0;
+                items.Count(&mut lc)?;
+                items.InsertValueAtIndex(lc, &item)?;
+            }
+
             // Graft "View source" only onto the editable disk (srcdoc) preview.
             if is_srcdoc {
                 let env: ICoreWebView2Environment9 =

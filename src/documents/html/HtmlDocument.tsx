@@ -24,7 +24,7 @@ import { BackToTopButton } from "../BackToTopButton";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme, previewBootHtml } from "./htmlInline";
-import { onContextViewSource, openDevtools } from "../../state/bridge";
+import { onContextOpenLinkTab, onContextViewSource, openDevtools } from "../../state/bridge";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt } from "./HtmlDocumentChrome";
@@ -430,6 +430,24 @@ export function HtmlDocument({
       unlisten?.();
     };
   }, [handleInspectTarget]);
+
+  // The grafted native "Open link in new tab" item (context_menu.rs, srcdoc preview) emits this — open
+  // the link the bridge recorded on the right-click as a new tab (local → its own doc, external → browser).
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void onContextOpenLinkTab(() => {
+      const href = lastContextTargetRef.current?.href;
+      if (href) void handleHref(href, true);
+    }).then((un) => {
+      if (cancelled) un();
+      else unlisten = un;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [handleHref]);
 
   useEffect(() => {
     if (!inspectMenu) return;

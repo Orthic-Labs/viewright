@@ -397,4 +397,14 @@ export async function onContextViewSource(cb: () => void): Promise<Unlisten> {
   return un;
 }
 
+/** Fires when the user picks the grafted "Open link in new tab" item on the interactive preview's
+ *  NATIVE context menu (src-tauri/src/context_menu.rs). Payload-less; the frontend opens the link the
+ *  in-iframe bridge captured on the right-click (srcdoc relative hrefs aren't reliable engine-side). */
+export async function onContextOpenLinkTab(cb: () => void): Promise<Unlisten> {
+  if (!inTauri()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  const un = await listen("viewright:context-open-link-tab", () => cb());
+  return un;
+}
+
 export { inTauri };
