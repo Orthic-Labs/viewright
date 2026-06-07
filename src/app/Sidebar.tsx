@@ -4,6 +4,7 @@ import type { FileEntry } from "../state/library";
 import { FileTypeIcon } from "../documents/FileTypeIcon";
 import { AppearanceMenu } from "../settings/AppearanceMenu";
 import { revealInFileExplorer } from "../state/bridge";
+import { toast } from "../state/toastBus";
 
 interface Props {
   openDocs: LoadedDocument[];
@@ -424,7 +425,13 @@ function breadcrumbPath(path: string): string {
 }
 
 async function copyText(text: string) {
-  await navigator.clipboard?.writeText(text);
+  try {
+    await navigator.clipboard?.writeText(text);
+    toast("Copied to clipboard", "success");
+  } catch {
+    // Clipboard can reject (permissions / no focus) — don't leak an unhandled rejection.
+    toast("Couldn't copy to clipboard", "error");
+  }
 }
 
 function DocumentMenu({
