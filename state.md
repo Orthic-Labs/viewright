@@ -6,7 +6,7 @@ Last updated: 2026-06-08
 
 Triaged a 5-lens audit; fixed the real issues, **rejected the findings that contradict intentional
 design or misread the code**. Each fix is its own commit on `origin/main`. Verification now: `pnpm
-vitest run` **247/247 (53 files)**, `cargo test` **48/48**, `tsc` clean, `cargo clippy -D warnings` clean.
+vitest run` **246/246 (53 files)**, `cargo test` **48/48**, `tsc` clean, `cargo clippy -D warnings` clean.
 
 **Rejected (intentional / misread — do NOT "fix"):**
 - **Main-webview CSP `http:`/`https:`** (audit's #1 HIGH): intentional browser-parity — a sandboxed

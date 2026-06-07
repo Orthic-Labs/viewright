@@ -24,7 +24,7 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 
 ## Verification (re-run before new work — tree moves fast)
 
-- `pnpm vitest run` clean: **247/247** across 53 files (2026-06-08). Was 223/223 at 2026-06-05.
+- `pnpm vitest run` clean: **246/246** across 53 files (2026-06-08). Was 223/223 at 2026-06-05.
 - `pnpm exec tsc --noEmit` clean · `pnpm build` clean.
 - `cargo test` **48/48** · `cargo fmt --all --check` clean · `cargo clippy` **GATING now (`-D warnings`), 0 warnings** (CI gates fmt + clippy).
 - `pnpm lint` / `pnpm format` (Biome) available; formatting is opt-in (no repo-wide reformat committed).

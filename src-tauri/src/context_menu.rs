@@ -103,7 +103,9 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                         let name = name_pwstr.to_string().unwrap_or_default();
                         if matches!(
                             name.as_str(),
-                            "openLinkInNewWindow" | "openLinkInNewTab" | "openLinkInNewBackgroundTab"
+                            "openLinkInNewWindow"
+                                | "openLinkInNewTab"
+                                | "openLinkInNewBackgroundTab"
                         ) {
                             let _ = items.RemoveValueAtIndex(j);
                         }
