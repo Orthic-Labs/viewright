@@ -1,16 +1,14 @@
 name: Desktop Installers
 
+# Installers are EXPENSIVE on the included quota — the macOS matrix runs two runners at GitHub's 10×
+# minute multiplier. So they do NOT build on every push (that drains the monthly macOS quota fast).
+# Build them on demand (Actions → Run workflow) or by pushing a version tag (a release). Cheap per-push
+# checks (typecheck/tests/fmt/clippy) still run via ci.yml on every push to main.
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths:
-      - ".github/workflows/desktop-installers.yml"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "src/**"
-      - "src-tauri/**"
-      - "vendor/**"
+    tags:
+      - "v*"
 
 jobs:
   windows:
