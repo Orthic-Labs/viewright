@@ -253,12 +253,12 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     [writeEdits, setOpenDocs, setViews, setActivePath],
   );
 
-  const doClose = useCallback(
-    (path: string) => {
-      const closingDoc = openDocs.find((d) => d.path === path);
-      const remaining = openDocs.filter((d) => d.path !== path);
-      setOpenDocs(remaining);
-      if (activePath === path) setActivePath(remaining.length ? remaining[remaining.length - 1].path : null);
+  // Per-doc teardown shared by single close (doClose) and bulk close (closeAll): drop drafts, retain
+  // the reopen-stack grant, revoke HTML sub-page grants, and clear docx/image/html session state. It
+  // deliberately does NOT touch openDocs/activePath — the caller owns the tab-list mutation, so a bulk
+  // close can drop many tabs in one functional setState (a doClose loop would stale-close only one).
+  const teardownDoc = useCallback(
+    (path: string, closingDoc: LoadedDocument | undefined) => {
       // Closing an untitled buffer discards it (no backing file) — drop its cached draft.
       if (isUntitled(path)) {
         localStorage.removeItem(draftKey(path));
@@ -314,7 +314,18 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return n;
       });
     },
-    [openDocs, activePath, setOpenDocs, setActivePath, setDocxDirty, clearImageDirty, htmlPagesRef, writeHtmlPages, setHtmlActivePage, setHtmlApplyNonce],
+    [setDocxDirty, clearImageDirty, htmlPagesRef, writeHtmlPages, setHtmlActivePage, setHtmlApplyNonce],
+  );
+
+  const doClose = useCallback(
+    (path: string) => {
+      const closingDoc = openDocs.find((d) => d.path === path);
+      const remaining = openDocs.filter((d) => d.path !== path);
+      setOpenDocs(remaining);
+      if (activePath === path) setActivePath(remaining.length ? remaining[remaining.length - 1].path : null);
+      teardownDoc(path, closingDoc);
+    },
+    [openDocs, activePath, setOpenDocs, setActivePath, teardownDoc],
   );
 
   // Ctrl+Shift+T: reopen the most-recently-closed file/web tab. The retained grant (see doClose) lets
@@ -406,15 +417,26 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     [openDocs, isDirty, doClose, activePath, setActivePath],
   );
 
-  // Close every open tab. Clean docs close immediately; dirty ones go through the unsaved-guard one at
-  // a time (the first dirty tab prompts — resolve it, then Close all again clears the next). No silent
-  // data loss, no stacked dialogs.
+  // Close every open tab in one shot. A tab "needs prompting" only if it has unsaved edits AND its
+  // format actually shows a save dialog (docx/html/image — txt persists to localStorage and closes
+  // silently, like single-close; web/pdf are never dirty). Everything else is torn down and removed in
+  // a single functional setOpenDocs (a doClose loop would stale-close only one tab — the very bug this
+  // fixes). Any prompting tabs stay open and the first one raises its unsaved-changes dialog; resolve
+  // it and Close all again clears the next. No silent data loss, no stacked dialogs.
   const closeAll = useCallback(() => {
     const docs = [...openDocs];
-    const dirty = docs.filter((d) => isDirty(d));
-    for (const d of docs) if (!isDirty(d)) doClose(d.path);
-    if (dirty.length) requestClose(dirty[0].path);
-  }, [openDocs, isDirty, doClose, requestClose]);
+    const needsPrompt = docs.filter((d) => isDirty(d) && d.format !== "txt");
+    const closeNow = docs.filter((d) => !needsPrompt.includes(d));
+    const closeNowPaths = new Set(closeNow.map((d) => d.path));
+    for (const d of closeNow) teardownDoc(d.path, d);
+    setOpenDocs((prev) => prev.filter((d) => !closeNowPaths.has(d.path)));
+    if (needsPrompt.length) {
+      setActivePath(needsPrompt[0].path);
+      requestClose(needsPrompt[0].path);
+    } else {
+      setActivePath(null);
+    }
+  }, [openDocs, isDirty, teardownDoc, setOpenDocs, setActivePath, requestClose]);
 
   const onTxtChange = useCallback(
     (path: string, content: string, text: string) => {

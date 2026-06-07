@@ -315,7 +315,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard }: 
         <EmptyTile
           primary
           onClick={onOpenDialog}
-          ariaLabel="Open a file"
+          ariaLabel="Open file…"
           title="Open a file (Ctrl+O)"
           hint="Ctrl+O"
           label="Open file…"
@@ -327,7 +327,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard }: 
         />
         <EmptyTile
           onClick={onNew}
-          ariaLabel="New text document"
+          ariaLabel="New text"
           title="New text draft (Ctrl+N)"
           hint="Ctrl+N"
           label="New text"
@@ -340,7 +340,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard }: 
         />
         <EmptyTile
           onClick={onOpenUrl}
-          ariaLabel="Open a URL preview"
+          ariaLabel="Open URL…"
           title="Open a loopback URL preview"
           hint="localhost"
           label="Open URL…"
@@ -353,7 +353,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard }: 
         />
         <EmptyTile
           onClick={onOpenClipboard}
-          ariaLabel="Open from clipboard"
+          ariaLabel="From clipboard"
           title="Open files, an image, or text from the clipboard (Ctrl+Shift+V)"
           hint="Ctrl+Shift+V"
           label="From clipboard"

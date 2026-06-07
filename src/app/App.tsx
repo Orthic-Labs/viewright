@@ -314,6 +314,7 @@ export function App() {
         onTogglePin={onTogglePin}
         onOpenDialog={onOpenDialog}
         onOpenUrl={() => setOpenUrlDialog(true)}
+        onOpenClipboard={openFromClipboard}
         onNew={newDocument}
         onOpenSettings={() => setSettingsOpen(true)}
         titleFor={titleFor}

@@ -139,6 +139,21 @@ describe("App shell workflows", () => {
     expect(screen.getByTestId("editor")).toHaveValue("");
   });
 
+  it("Close all closes every open tab, not just one", async () => {
+    renderApp();
+    press("n");
+    press("n");
+    press("n"); // three untitled txt tabs (all clean — empty buffers)
+    // The expanded sidebar Row shows the doc name as text ("Untitled" for empty buffers).
+    await waitFor(() => expect(screen.getAllByText("Untitled").length).toBeGreaterThanOrEqual(3));
+    // Right-click a row to open its context menu, then choose "Close all".
+    fireEvent.contextMenu(screen.getAllByText("Untitled")[0]);
+    fireEvent.click(await screen.findByText("Close all"));
+    // Regression: the old loop stale-closed only one tab. All must go → empty state returns.
+    await waitFor(() => expect(screen.getByText("Open a document to read.")).toBeInTheDocument());
+    expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
+  });
+
   it("save-as routes through the save dialog and switches the active path", async () => {
     renderApp();
     press("n"); // new untitled

@@ -23,8 +23,8 @@ interface Options {
   /** Re-read the active doc from disk (browser-style refresh) — for non-HTML formats. HTML refresh is
    *  routed through a window event so the HtmlDocument reloads its current page + rebuilds the preview. */
   reloadActiveFromDisk: (doc: LoadedDocument) => void;
-  /** Open files copied in Explorer (Ctrl+Shift+V) — only fires outside a text field so editors keep
-   *  their own paste-plain on that combo. */
+  /** Open whatever's on the clipboard (Ctrl+V / Ctrl+Shift+V): text → new draft, image → temp .bmp,
+   *  files → open like drag-drop. Only fires outside a text field so editors keep their own paste. */
   openFromClipboard: () => void;
   /** Tab navigation: cycle next (+1) / previous (-1) through the open tabs. */
   cycleTab: (dir: 1 | -1) => void;
@@ -143,9 +143,10 @@ export function useGlobalShortcuts({
       if (!mod) return;
       const k = e.key.toLowerCase();
 
-      // Ctrl/Cmd+Shift+V → open files copied in Explorer. Suppressed inside a text field so an editor's
-      // own paste-plain keeps working there.
-      if (k === "v" && e.shiftKey && !e.altKey && !isTypingTarget(e.target)) {
+      // Ctrl/Cmd+V (and the explicit Ctrl/Cmd+Shift+V) → open whatever's on the clipboard: text → a new
+      // draft, an image → a temp .bmp tab, files → open like drag-drop. Suppressed inside a text field
+      // so an editor's own paste keeps working there; on a viewer / the empty state, paste opens it.
+      if (k === "v" && !e.altKey && !isTypingTarget(e.target)) {
         e.preventDefault();
         openFromClipboard();
         return;

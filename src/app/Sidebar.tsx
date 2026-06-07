@@ -17,6 +17,7 @@ interface Props {
   onTogglePin: (path: string) => void;
   onOpenDialog: () => void;
   onOpenUrl: () => void;
+  onOpenClipboard: () => void;
   onNew: () => void;
   onOpenSettings: () => void;
   titleFor: (doc: LoadedDocument) => string;
@@ -101,7 +102,7 @@ export function Sidebar(props: Props) {
           <ClockIcon />
         </RailBtn>
 
-        {plusOpen && <NewOpenMenu className="left-12 top-11 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} />}
+        {plusOpen && <NewOpenMenu className="left-12 top-11 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} onOpenClipboard={props.onOpenClipboard} />}
         {recentsOpen && <RecentsMenu className="left-12 top-20 w-56" onClose={() => setRecentsOpen(false)} recents={recents} onOpenRecent={props.onOpenRecent} />}
 
         {/* Open documents (tabs) BELOW the action group, with the active one marked by the copper bar. */}
@@ -172,7 +173,7 @@ export function Sidebar(props: Props) {
           </HeaderBtn>
         </div>
 
-        {plusOpen && <NewOpenMenu className="right-2 top-12 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} />}
+        {plusOpen && <NewOpenMenu className="right-2 top-12 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} onOpenClipboard={props.onOpenClipboard} />}
         {recentsOpen && <RecentsMenu className="right-2 top-12 w-56" onClose={() => setRecentsOpen(false)} recents={recents} onOpenRecent={props.onOpenRecent} />}
       </div>
 
@@ -259,18 +260,21 @@ function NewOpenMenu({
   onNew,
   onOpenDialog,
   onOpenUrl,
+  onOpenClipboard,
 }: {
   className: string;
   onClose: () => void;
   onNew: () => void;
   onOpenDialog: () => void;
   onOpenUrl: () => void;
+  onOpenClipboard: () => void;
 }) {
   return (
     <Popover onClose={onClose} className={className}>
       <PopItem onClick={pop(onNew, onClose)}>New text</PopItem>
       <PopItem onClick={pop(onOpenDialog, onClose)}>Open file…</PopItem>
       <PopItem onClick={pop(onOpenUrl, onClose)}>Open URL…</PopItem>
+      <PopItem onClick={pop(onOpenClipboard, onClose)}>From clipboard</PopItem>
     </Popover>
   );
 }

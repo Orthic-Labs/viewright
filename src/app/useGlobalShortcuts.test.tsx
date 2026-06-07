@@ -186,6 +186,22 @@ describe("useGlobalShortcuts", () => {
     input.remove();
   });
 
+  it("plain Ctrl+V opens from clipboard outside a field, but leaves an editor's own paste alone", () => {
+    const handlers = makeHandlers();
+    render(<Harness handlers={handlers} />);
+    // On a viewer / the empty state, plain Ctrl+V opens whatever's on the clipboard.
+    press({ key: "v", ctrlKey: true });
+    expect(handlers.openFromClipboard).toHaveBeenCalledTimes(1);
+
+    // Inside a text field, Ctrl+V is the editor's paste — must NOT be hijacked.
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    input.focus();
+    act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true })));
+    expect(handlers.openFromClipboard).toHaveBeenCalledTimes(1); // unchanged
+    input.remove();
+  });
+
   it("handles the bare-key bindings (Alt+Z word wrap, ? help) only outside text fields", () => {
     const handlers = makeHandlers();
     render(<Harness handlers={handlers} />);
