@@ -135,7 +135,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   );
 
   const open = useCallback(
-    async (path: string) => {
+    async (path: string, opts: { background?: boolean } = {}) => {
       const startedAt = performance.now();
       setError(null);
       logEvent("open:start", path);
@@ -173,7 +173,10 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         setViews((v) => ({ ...v, [path]: v[path] ?? restoredView ?? defaultView }));
         viewsRef.current[path] = viewsRef.current[path] ?? restoredView ?? defaultView;
         viewMetaRef.current[path] = loaded.viewMeta ?? {};
-        await activate(path);
+        // Background open (Ctrl/middle-click "open in new tab"): add the tab but DON'T switch to it —
+        // the current document stays mounted and keeps its scroll position, like a browser. Skipping
+        // activate() also skips the active-file watcher swap; clicking the tab later activates normally.
+        if (!opts.background) await activate(path);
         await recordRecent(loaded);
         await syncPinned(loaded.path);
         await refreshLibrary();
@@ -187,7 +190,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   );
 
   const openLiveUrl = useCallback(
-    async (input: string) => {
+    async (input: string, opts: { background?: boolean } = {}) => {
       setError(null);
       const url = normalizeLivePreviewUrl(input);
       if (!url) {
@@ -200,7 +203,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       }
       const path = webTabPath(url);
       if (openDocs.some((d) => d.path === path)) {
-        await activate(path);
+        if (!opts.background) await activate(path);
         return;
       }
       const web = { kind: "url" as const, url };
@@ -209,7 +212,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       setViews((v) => ({ ...v, [path]: "preview" }));
       viewsRef.current[path] = "preview";
       viewMetaRef.current[path] = {};
-      await activate(path);
+      // Background (new-tab gesture): add it without stealing focus from the current document.
+      if (!opts.background) await activate(path);
     },
     [activate, openDocs, setOpenDocs, setViews, viewsRef, viewMetaRef],
   );

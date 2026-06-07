@@ -150,13 +150,15 @@ export function App() {
   // "viewright:open-url" Tauri event) and a loopback link clicked in a disk HTML preview (the bridge →
   // "viewright:open-url-tab" window event). Both should land in-app, not the OS browser.
   useEffect(() => {
-    const openUrlInTab = (url: string) => {
+    const openUrlInTab = (url: string, background = false) => {
       addRecentUrl(url);
-      void openLiveUrl(url);
+      void openLiveUrl(url, { background });
     };
     const onWindowOpen = (e: Event) => {
-      const url = (e as CustomEvent<string>).detail;
-      if (typeof url === "string" && url) openUrlInTab(url);
+      const detail = (e as CustomEvent<string | { url: string; background?: boolean }>).detail;
+      // Detail is a bare url (normal click → foreground) or { url, background } (new-tab gesture).
+      if (typeof detail === "string" && detail) openUrlInTab(detail);
+      else if (detail && typeof detail === "object" && detail.url) openUrlInTab(detail.url, !!detail.background);
     };
     window.addEventListener("viewright:open-url-tab", onWindowOpen);
 

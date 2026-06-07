@@ -7,8 +7,9 @@ import { isLocalRelative, joinRel } from "./htmlInline";
 interface HtmlNavigationDeps {
   /** The originally-opened file — the trusted site root; never changes as you navigate. */
   entryPath: string;
-  /** Open a non-HTML linked doc (pdf/md/…) as its own ViewRight tab. */
-  onOpenPath?: (path: string) => void;
+  /** Open a linked doc as its own ViewRight tab. `background` (new-tab gesture) adds it without
+   *  switching away from the current document — like a browser's open-in-new-tab. */
+  onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
   /** Shared with the preview-build layer: a navigation starts the page at the top (set to 0). */
   scrollYRef: MutableRefObject<number>;
 }
@@ -52,10 +53,11 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
       mappedLinks.current.set(href, path);
       // Preserve a cross-page `#fragment` (e.g. `formats/#txt`) so the new page scrolls to it.
       const fragment = href.includes("#") ? href.slice(href.indexOf("#") + 1) || null : null;
-      // newTab (Ctrl/middle-click): always open as its own ViewRight document tab — even an HTML page,
-      // which would otherwise navigate this preview in place.
+      // newTab (Ctrl/middle-click): open as its own ViewRight document tab in the BACKGROUND — even an
+      // HTML page, which would otherwise navigate this preview in place. Background = don't switch away,
+      // so the current document keeps its scroll position (browser open-in-new-tab behavior).
       if (!newTab && formatFromPath(path) === "html") navigate(path, fragment);
-      else onOpenPath?.(path); // pdf/md/… (or any newTab) open as their own tab
+      else onOpenPath?.(path, newTab ? { background: true } : undefined);
     },
     [navigate, onOpenPath],
   );
@@ -69,7 +71,10 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
         // so the newTab flag changes nothing on this branch.)
         const loopback = normalizeLivePreviewUrl(href);
         if (loopback) {
-          window.dispatchEvent(new CustomEvent("viewright:open-url-tab", { detail: loopback }));
+          // newTab → background (don't switch); a normal click opens + switches as before.
+          window.dispatchEvent(
+            new CustomEvent("viewright:open-url-tab", { detail: newTab ? { url: loopback, background: true } : loopback }),
+          );
           return;
         }
         await openExternal(href);

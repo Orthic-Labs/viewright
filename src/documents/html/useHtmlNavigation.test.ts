@@ -12,7 +12,7 @@ vi.mock("../../state/bridge", () => bridge);
 
 import { useHtmlNavigation } from "./useHtmlNavigation";
 
-function useNav(onOpenPath?: (path: string) => void) {
+function useNav(onOpenPath?: (path: string, opts?: { background?: boolean }) => void) {
   const scrollYRef = useRef(0);
   return useHtmlNavigation({ entryPath: "D:\\site\\index.html", scrollYRef, onOpenPath });
 }
@@ -52,16 +52,26 @@ describe("useHtmlNavigation · handleHref link routing", () => {
     expect(bridge.grantRelativeFile).toHaveBeenCalled();
   });
 
-  // Ctrl/middle-click new-tab: a local HTML link must open as its OWN document tab (onOpenPath), not
-  // navigate the current preview in place — even though it's an .html file.
-  it("newTab on a local HTML link opens it as a new document tab (onOpenPath), not in-place", async () => {
+  // Ctrl/middle-click new-tab: a local HTML link must open as its OWN document tab (onOpenPath) in the
+  // BACKGROUND (don't switch away — keeps the current doc's scroll), not navigate the preview in place.
+  it("newTab on a local HTML link opens it as a background document tab, not in-place", async () => {
     bridge.grantRelativeFile.mockResolvedValueOnce("D:\\site\\page2.html");
-    const opened: string[] = [];
-    const { result } = renderHook(() => useNav((p) => opened.push(p)));
+    const opened: Array<{ path: string; opts?: { background?: boolean } }> = [];
+    const { result } = renderHook(() => useNav((path, opts) => opened.push({ path, opts })));
     await act(async () => {
       await result.current.handleHref("page2.html", true);
     });
-    expect(opened).toEqual(["D:\\site\\page2.html"]);
+    expect(opened).toEqual([{ path: "D:\\site\\page2.html", opts: { background: true } }]);
     expect(bridge.openExternal).not.toHaveBeenCalled();
+  });
+
+  it("a normal (non-newTab) relative link does NOT open a background tab (navigates in place)", async () => {
+    bridge.grantRelativeFile.mockResolvedValueOnce("D:\\site\\page2.html");
+    const opened: Array<{ path: string; opts?: { background?: boolean } }> = [];
+    const { result } = renderHook(() => useNav((path, opts) => opened.push({ path, opts })));
+    await act(async () => {
+      await result.current.handleHref("page2.html"); // normal click → in-place nav, not onOpenPath
+    });
+    expect(opened).toEqual([]); // html in-place navigation doesn't call onOpenPath
   });
 });
