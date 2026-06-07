@@ -224,6 +224,12 @@ fn dib_to_bmp(dib: &[u8]) -> Option<Vec<u8>> {
         clr_used
     };
     let off_bits = 14 + header_size + mask_bytes + palette_colors * 4;
+    // Reject a malformed DIB whose computed pixel offset lands past the end of the data — it would
+    // produce a BMP with bfOffBits pointing beyond the pixels (an unreadable file). Not a memory-
+    // safety issue (Rust is bounds-checked), but better to refuse than to write garbage.
+    if off_bits > 14 + dib.len() {
+        return None;
+    }
     let file_size = 14 + dib.len();
     let mut out = Vec::with_capacity(file_size);
     out.extend_from_slice(b"BM");
@@ -398,12 +404,22 @@ mod tests {
             u32::from_le_bytes([bmp[2], bmp[3], bmp[4], bmp[5]]) as usize,
             14 + dib.len()
         );
-        // 8-bit implicit 256-colour palette pushes the pixel offset past the palette.
-        let pal = dib_to_bmp(&info_header(8, 0, 0, 4)).unwrap();
+        // 8-bit implicit 256-colour palette pushes the pixel offset past the palette. The DIB must
+        // actually CONTAIN that palette (256*4 bytes) + some pixels, else the off_bits>len guard
+        // correctly rejects it as malformed.
+        let pal = dib_to_bmp(&info_header(8, 0, 0, 256 * 4 + 8)).unwrap();
         assert_eq!(off_bits(&pal), 14 + 40 + 256 * 4);
-        // BI_BITFIELDS (compression 3) adds three DWORD colour masks before the pixels.
-        let bf = dib_to_bmp(&info_header(32, 3, 0, 4)).unwrap();
+        // BI_BITFIELDS (compression 3) adds three DWORD colour masks (12 bytes) before the pixels.
+        let bf = dib_to_bmp(&info_header(32, 3, 0, 12 + 8)).unwrap();
         assert_eq!(off_bits(&bf), 14 + 40 + 12);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn dib_to_bmp_rejects_offset_past_pixels() {
+        use super::dib_to_bmp;
+        // Declares a 256-colour palette but carries none of it → pixel offset would land past EOF.
+        assert!(dib_to_bmp(&info_header(8, 0, 0, 4)).is_none());
     }
 
     #[cfg(target_os = "windows")]

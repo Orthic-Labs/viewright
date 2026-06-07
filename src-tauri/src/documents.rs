@@ -142,7 +142,9 @@ pub fn write(path: &str, content: &str, encoding: &str) -> Result<String, String
     if bytes.len() as u64 > MAX_TEXT_BYTES {
         return Err("text document is too large to save safely".into());
     }
-    std::fs::write(path, &bytes).map_err(|e| e.to_string())?;
+    // Atomic temp→fsync→rename (with .bak recovery), same as binary saves — a crash mid-write must
+    // never leave a half-written / truncated source file. (Was a bare fs::write = non-atomic.)
+    write_binary_with_backup(path, &bytes)?;
     Ok(written)
 }
 

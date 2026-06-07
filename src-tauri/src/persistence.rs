@@ -60,8 +60,17 @@ impl Db {
         Self::init(Connection::open_in_memory()?)
     }
 
+    /// Lock the connection, recovering the guard if a prior holder panicked (mutex poisoning). Release
+    /// builds use `panic = "abort"` so poisoning can't occur there, but debug builds must not turn one
+    /// panicked query into an app-wide cascade of `.unwrap()` crashes on every later DB call.
+    fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
     pub fn list_pinned(&self) -> rusqlite::Result<Vec<FileEntry>> {
-        let conn = self.0.lock().unwrap();
+        let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT path, display_name, format FROM pinned_files ORDER BY sort_order ASC",
         )?;
@@ -78,7 +87,7 @@ impl Db {
     }
 
     pub fn list_recent(&self, limit: i64) -> rusqlite::Result<Vec<FileEntry>> {
-        let conn = self.0.lock().unwrap();
+        let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT path, display_name, format FROM recent_files ORDER BY opened_at DESC LIMIT ?1",
         )?;
@@ -95,7 +104,7 @@ impl Db {
     }
 
     pub fn is_pinned(&self, path: &str) -> rusqlite::Result<bool> {
-        let conn = self.0.lock().unwrap();
+        let conn = self.conn();
         let count: i64 = conn.query_row(
             "SELECT COUNT(*) FROM pinned_files WHERE path = ?1",
             [path],
@@ -110,12 +119,19 @@ impl Db {
         display_name: &str,
         format: &str,
     ) -> rusqlite::Result<bool> {
-        if self.is_pinned(path)? {
-            let conn = self.0.lock().unwrap();
+        // Hold ONE lock across the check + write so two concurrent toggles can't both INSERT (a
+        // PRIMARY KEY violation) or both DELETE. Inlined (not self.is_pinned) because std::Mutex is
+        // not reentrant — calling is_pinned() here would re-lock and deadlock.
+        let conn = self.conn();
+        let pinned: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pinned_files WHERE path = ?1",
+            [path],
+            |r| r.get(0),
+        )?;
+        if pinned > 0 {
             conn.execute("DELETE FROM pinned_files WHERE path = ?1", [path])?;
             Ok(false)
         } else {
-            let conn = self.0.lock().unwrap();
             let next: i64 = conn.query_row(
                 "SELECT COALESCE(MAX(sort_order), 0) + 1 FROM pinned_files",
                 [],
@@ -135,7 +151,7 @@ impl Db {
         display_name: &str,
         format: &str,
     ) -> rusqlite::Result<()> {
-        let conn = self.0.lock().unwrap();
+        let conn = self.conn();
         conn.execute(
             "INSERT INTO recent_files (path, display_name, format, opened_at) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(path) DO UPDATE SET opened_at = excluded.opened_at, display_name = excluded.display_name",
@@ -150,7 +166,7 @@ impl Db {
         last_view: &str,
         view_meta: Option<&str>,
     ) -> rusqlite::Result<()> {
-        let conn = self.0.lock().unwrap();
+        let conn = self.conn();
         conn.execute(
             "UPDATE recent_files SET last_view = ?2, view_meta = ?3 WHERE path = ?1",
             rusqlite::params![path, last_view, view_meta],
@@ -159,7 +175,7 @@ impl Db {
     }
 
     pub fn view_state(&self, path: &str) -> rusqlite::Result<ViewState> {
-        let conn = self.0.lock().unwrap();
+        let conn = self.conn();
         let st = conn
             .query_row(
                 "SELECT last_view, view_meta FROM recent_files WHERE path = ?1",

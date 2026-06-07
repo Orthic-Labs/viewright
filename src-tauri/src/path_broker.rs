@@ -219,6 +219,10 @@ impl PathBroker {
             .stream_tokens
             .lock()
             .map_err(|_| "path broker lock poisoned".to_string())?;
+        // One live stream token per file: drop any prior tokens for this same path before minting a
+        // new one. Re-reading the same document (e.g. a PDF) otherwise accumulated dead tokens until
+        // the tab closed (revoke_path). Bounds memory to the count of distinct open files.
+        tokens.retain(|_, p| p != &normalized);
         let token = loop {
             let token = random_token("stream-")?;
             if !tokens.contains_key(&token) {
