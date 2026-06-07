@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type MutableRefObject } from "react";
 import { grantRelativeFile, openExternal, openFileDialog } from "../../state/bridge";
+import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { formatFromPath } from "../types";
 import { isLocalRelative, joinRel } from "./htmlInline";
 
@@ -61,6 +62,13 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
     async (href: string) => {
       if (!href || href.startsWith("#")) return;
       if (!isLocalRelative(href)) {
+        // A loopback URL (http://localhost:..) opens as a VR web tab — same as the URL preview — not
+        // the OS browser. Real external links still go to the browser.
+        const loopback = normalizeLivePreviewUrl(href);
+        if (loopback) {
+          window.dispatchEvent(new CustomEvent("viewright:open-url-tab", { detail: loopback }));
+          return;
+        }
         await openExternal(href);
         return;
       }

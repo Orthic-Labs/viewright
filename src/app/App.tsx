@@ -145,20 +145,30 @@ export function App() {
     void watchFiles(htmlWatchKey.split("|"));
   }, [htmlWatchKey]);
 
-  // A target=_blank / new-window link in the localhost URL preview (routed from Rust) opens as a VR tab.
+  // Open a loopback URL as a VR web tab. Two sources: a new-window link in the URL preview (Rust →
+  // "viewright:open-url" Tauri event) and a loopback link clicked in a disk HTML preview (the bridge →
+  // "viewright:open-url-tab" window event). Both should land in-app, not the OS browser.
   useEffect(() => {
-    let un: (() => void) | undefined;
-    let cancelled = false;
-    void onAppEvent("viewright:open-url", (url) => {
+    const openUrlInTab = (url: string) => {
       addRecentUrl(url);
       void openLiveUrl(url);
-    }).then((u) => {
+    };
+    const onWindowOpen = (e: Event) => {
+      const url = (e as CustomEvent<string>).detail;
+      if (typeof url === "string" && url) openUrlInTab(url);
+    };
+    window.addEventListener("viewright:open-url-tab", onWindowOpen);
+
+    let un: (() => void) | undefined;
+    let cancelled = false;
+    void onAppEvent("viewright:open-url", openUrlInTab).then((u) => {
       if (cancelled) u();
       else un = u;
     });
     return () => {
       cancelled = true;
       un?.();
+      window.removeEventListener("viewright:open-url-tab", onWindowOpen);
     };
   }, [openLiveUrl]);
 
