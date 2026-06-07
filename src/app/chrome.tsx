@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { isUntitled, type LoadedDocument } from "../documents/types";
 import { getRecentUrls } from "../state/recentUrls";
 
@@ -265,28 +265,116 @@ export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) 
   );
 }
 
+/** The empty-state hero: a stack of offset document cards with the accent sheet on top — reads as
+ *  "a viewer for many formats" without leaning on a logo we don't have yet. Decorative (aria-hidden). */
+function DocStackMark() {
+  return (
+    <svg viewBox="0 0 96 96" width="84" height="84" fill="none" aria-hidden="true" className="text-copper">
+      <rect x="20" y="22" width="46" height="58" rx="6" className="fill-paper/5 stroke-line" strokeWidth="2" transform="rotate(-8 43 51)" />
+      <rect x="28" y="18" width="46" height="58" rx="6" className="fill-paper/5 stroke-line" strokeWidth="2" transform="rotate(5 51 47)" />
+      <rect x="26" y="16" width="44" height="60" rx="6" className="fill-copper/15 stroke-copper/60" strokeWidth="2" />
+      <path d="M34 34h28M34 44h28M34 54h20" className="stroke-copper" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function EmptyTile({ icon, label, hint, onClick, primary, ariaLabel, title }: { icon: ReactNode; label: string; hint: string; onClick: () => void; primary?: boolean; ariaLabel: string; title: string }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={ariaLabel}
+      title={title}
+      className={`vr-press vr-focus group flex items-center gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors ${
+        primary
+          ? "border-copper/40 bg-copper/15 hover:bg-copper/25"
+          : "border-line hover:border-copper/50 hover:bg-paper/5"
+      }`}
+    >
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-md ${primary ? "bg-copper/25 text-copper-hi" : "bg-paper/5 text-muted group-hover:text-copper-hi"}`}>
+        {icon}
+      </span>
+      <span className="min-w-0">
+        <span className={`block truncate font-sans text-sm ${primary ? "text-copper-hi" : "text-paper/90"}`}>{label}</span>
+        <span className="block truncate font-mono text-[10px] uppercase tracking-wide text-muted-2">{hint}</span>
+      </span>
+    </button>
+  );
+}
+
+const EMPTY_ICON = "size-4";
+
 export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard }: { onNew: () => void; onOpenDialog: () => void; onOpenUrl: () => void; onOpenClipboard: () => void }) {
   return (
-    <div className="flex h-full w-[342px] max-w-[calc(100vw-3rem)] min-w-0 flex-col items-center justify-center gap-4 px-4 text-center text-muted sm:w-full sm:max-w-full sm:px-6">
-      <div className="w-full min-w-0 max-w-md space-y-1">
+    <div className="flex h-full w-[342px] max-w-[calc(100vw-3rem)] min-w-0 flex-col items-center justify-center gap-6 px-4 text-center text-muted sm:w-full sm:max-w-full sm:px-6">
+      <DocStackMark />
+      <div className="w-full min-w-0 max-w-md space-y-1.5">
         <p className="text-balance font-serif text-2xl text-paper/90 sm:text-3xl">Open a document to read.</p>
         <p className="font-mono text-xs text-muted">Local files stay local. Pick a document, start a draft, or open a loopback preview.</p>
       </div>
-      <div className="grid w-full max-w-[220px] grid-cols-1 gap-2 sm:flex sm:max-w-sm sm:flex-wrap sm:justify-center">
-        <button onClick={onNew} className="vr-press vr-focus rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi sm:min-w-[104px]">
-          New text
-        </button>
-        <button onClick={onOpenDialog} className="vr-press vr-focus rounded bg-copper/20 px-4 py-2 font-mono text-sm text-copper-hi hover:bg-copper/30 sm:min-w-[104px]">
-          Open file…
-        </button>
-        <button onClick={onOpenUrl} className="vr-press vr-focus rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi sm:min-w-[104px]">
-          Open URL…
-        </button>
-        <button onClick={onOpenClipboard} title="Open files copied in Explorer (Ctrl+Shift+V)" className="vr-press vr-focus rounded border border-line px-4 py-2 font-mono text-sm hover:border-copper hover:text-copper-hi sm:min-w-[104px]">
-          From clipboard
-        </button>
+      <div className="grid w-full max-w-[300px] grid-cols-1 gap-2 sm:max-w-md sm:grid-cols-2">
+        <EmptyTile
+          primary
+          onClick={onOpenDialog}
+          ariaLabel="Open a file"
+          title="Open a file (Ctrl+O)"
+          hint="Ctrl+O"
+          label="Open file…"
+          icon={
+            <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" />
+            </svg>
+          }
+        />
+        <EmptyTile
+          onClick={onNew}
+          ariaLabel="New text document"
+          title="New text draft (Ctrl+N)"
+          hint="Ctrl+N"
+          label="New text"
+          icon={
+            <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+              <path d="M14 3v5h5M12 12v6M9 15h6" />
+            </svg>
+          }
+        />
+        <EmptyTile
+          onClick={onOpenUrl}
+          ariaLabel="Open a URL preview"
+          title="Open a loopback URL preview"
+          hint="localhost"
+          label="Open URL…"
+          icon={
+            <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3 12h18M12 3c2.5 2.4 3.9 5.6 4 9-.1 3.4-1.5 6.6-4 9-2.5-2.4-3.9-5.6-4-9 .1-3.4 1.5-6.6 4-9Z" />
+            </svg>
+          }
+        />
+        <EmptyTile
+          onClick={onOpenClipboard}
+          ariaLabel="Open from clipboard"
+          title="Open files, an image, or text from the clipboard (Ctrl+Shift+V)"
+          hint="Ctrl+Shift+V"
+          label="From clipboard"
+          icon={
+            <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="8" y="3" width="8" height="4" rx="1" />
+              <path d="M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3" />
+            </svg>
+          }
+        />
       </div>
-      <p className="w-full min-w-0 max-w-xs font-mono text-xs text-muted-2 sm:max-w-sm">drag md, txt, pdf, html, docx, or images onto the window</p>
+      <div className="flex w-full min-w-0 max-w-sm flex-col items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          {["md", "txt", "pdf", "html", "docx", "images"].map((f) => (
+            <span key={f} className="rounded border border-line px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-2">
+              {f}
+            </span>
+          ))}
+        </div>
+        <p className="font-mono text-[11px] text-muted-2">…or drag them onto the window</p>
+      </div>
     </div>
   );
 }

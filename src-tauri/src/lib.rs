@@ -94,7 +94,7 @@ pub fn run() {
             commands::read_relative_script,
             commands::grant_relative_file,
             commands::open_external,
-            commands::open_paths_from_clipboard,
+            commands::read_clipboard_content,
             commands::open_devtools,
             commands::edit_image_external,
             commands::reveal_in_file_explorer,

@@ -13,6 +13,7 @@ interface Props {
   onActivate: (path: string) => void;
   onOpenRecent: (entry: FileEntry) => void;
   onClose: (path: string) => void;
+  onCloseAll: () => void;
   onTogglePin: (path: string) => void;
   onOpenDialog: () => void;
   onOpenUrl: () => void;
@@ -144,6 +145,7 @@ export function Sidebar(props: Props) {
             onClose={() => setDocMenu(null)}
             onActivate={props.onActivate}
             onCloseDoc={props.onClose}
+            onCloseAll={props.onCloseAll}
             onTogglePin={props.onTogglePin}
             titleFor={titleFor}
           />
@@ -235,6 +237,7 @@ export function Sidebar(props: Props) {
           onClose={() => setDocMenu(null)}
           onActivate={props.onActivate}
           onCloseDoc={props.onClose}
+          onCloseAll={props.onCloseAll}
           onTogglePin={props.onTogglePin}
           titleFor={titleFor}
         />
@@ -427,6 +430,7 @@ function DocumentMenu({
   onClose,
   onActivate,
   onCloseDoc,
+  onCloseAll,
   onTogglePin,
   titleFor,
 }: {
@@ -436,6 +440,7 @@ function DocumentMenu({
   onClose: () => void;
   onActivate: (path: string) => void;
   onCloseDoc: (path: string) => void;
+  onCloseAll: () => void;
   onTogglePin: (path: string) => void;
   titleFor: (doc: LoadedDocument) => string;
 }) {
@@ -457,6 +462,7 @@ function DocumentMenu({
       >
         <MenuItem onClick={run(() => onActivate(doc.path))}>Open</MenuItem>
         <MenuItem onClick={run(() => onCloseDoc(doc.path))}>Close</MenuItem>
+        <MenuItem onClick={run(onCloseAll)}>Close all</MenuItem>
         {local && <MenuItem onClick={run(() => onTogglePin(doc.path))}>{pinned ? "Unpin" : "Pin"}</MenuItem>}
         <MenuSeparator />
         <MenuItem onClick={run(() => copyText(pathText))}>{doc.format === "web" ? "Copy URL" : "Copy Path"}</MenuItem>

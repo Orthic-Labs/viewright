@@ -1,6 +1,16 @@
 # ViewRight State
 
-Last updated: 2026-06-06
+Last updated: 2026-06-07
+
+## 2026-06-07 — sidebar "Close all" + rich clipboard paste + empty-state redesign (installer rebuilt)
+
+Three dogfood asks, all on `main` (installer `ViewRight_0.1.0_x64-setup.exe` rebuilt from this tree):
+
+- **"Close all" in the sidebar right-click menu.** `useDocuments.closeAll` closes every clean tab immediately and routes the first dirty one through the existing unsaved-guard (`requestClose`) — resolve it, Close all again clears the next. No silent data loss, no stacked dialogs. Threaded `App → Sidebar (Props.onCloseAll) → DocumentMenu`; new `<MenuItem>Close all</MenuItem>` after "Close".
+- **Clipboard paste now handles text + image, not just files.** The Rust command `open_paths_from_clipboard` (CF_HDROP only) was replaced by **`read_clipboard_content`** returning a tagged `ClipboardContent` enum: **files** (CF_HDROP → granted paths, win first), **image** (CF_DIB → `dib_to_bmp()` prepends a 14-byte BITMAPFILEHEADER → granted temp `.bmp` in `%TEMP%/viewright-clipboard/` → opened as an image; `.bmp` is already supported so no image-encoding crate), then **text** (CF_UNICODETEXT → new untitled draft via `duplicateAsDraft(text, "Pasted from clipboard")`). `dib_to_bmp` computes `bfOffBits` past the info header + BI_BITFIELDS masks + palette; 2 new unit tests (valid header math for 24/8/32-bit; rejects short/legacy BITMAPCOREHEADER). Cargo gained the `Win32_System_Memory` feature (GlobalLock/Size/Unlock). Bridge: `readClipboardContent()` + `ClipboardContent` type; `App.openFromClipboard` switches on `kind`; Ctrl+Shift+V unchanged.
+- **Empty-state redesign.** `chrome.tsx` `EmptyState` gained a `DocStackMark` SVG hero (offset document cards + accent sheet), four icon **tiles** (Open file = primary, New text, Open URL, From clipboard) each with an inline SVG glyph + keyboard hint, and a row of format chips (md/txt/pdf/html/docx/images) above the drag hint. All inline SVG (offline), existing tokens (`copper` = VR blue `#244a73`, `paper`, `line`, `muted`), accessible labels/titles preserved.
+- **Gated:** `tsc --noEmit` clean · `cargo fmt --all --check` clean · `cargo clippy` 0 warnings · `cargo test` 47/47 (incl. 2 new `dib_to_bmp`) · `vitest` Sidebar 6/6. Installer rebuilt.
+
 Current checkpoint: latest `main`; **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone not the tip). Last *code* checkpoint = `bb96ec4` (image folder paging + HTML scripts toggle in the action bar + /audit fixes), with a follow-up dead-code/doc-drift cleanup committed on top. Source/workflow changes are committed (not pushed); local build outputs, `site/blog/` (parallel agent), and `.gstack/` appear as untracked.
 Prior historical checkpoints: `bfe516c` (settings interaction states), `42e28c3` (Windows shell icon refresh), `0ed3b3d` (`pnpm build:exe` packaging).
 

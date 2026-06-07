@@ -241,14 +241,14 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   // Duplicate a document's text into a new, never-saved draft (Word-style "make a copy") — leaves the
   // original untouched on disk; the copy is a scratch buffer the user can edit and Save As later.
   const duplicateAsDraft = useCallback(
-    (text: string) => {
+    (text: string, toastMsg = "Duplicated as a draft") => {
       const path = `untitled:${untitledSeq.current++}`;
       const doc: LoadedDocument = { path, displayName: docTitle(path), format: "txt", content: "" };
       setOpenDocs((prev) => [...prev, doc]);
       writeEdits((e) => ({ ...e, [path]: text }));
       setViews((v) => ({ ...v, [path]: "preview" }));
       setActivePath(path);
-      toast("Duplicated as a draft", "success");
+      toast(toastMsg, "success");
     },
     [writeEdits, setOpenDocs, setViews, setActivePath],
   );
@@ -405,6 +405,16 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     },
     [openDocs, isDirty, doClose, activePath, setActivePath],
   );
+
+  // Close every open tab. Clean docs close immediately; dirty ones go through the unsaved-guard one at
+  // a time (the first dirty tab prompts — resolve it, then Close all again clears the next). No silent
+  // data loss, no stacked dialogs.
+  const closeAll = useCallback(() => {
+    const docs = [...openDocs];
+    const dirty = docs.filter((d) => isDirty(d));
+    for (const d of docs) if (!isDirty(d)) doClose(d.path);
+    if (dirty.length) requestClose(dirty[0].path);
+  }, [openDocs, isDirty, doClose, requestClose]);
 
   const onTxtChange = useCallback(
     (path: string, content: string, text: string) => {
@@ -728,6 +738,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     newDocument,
     duplicateAsDraft,
     requestClose,
+    closeAll,
     reopenLastClosed,
     openImageSibling,
     onTxtChange,

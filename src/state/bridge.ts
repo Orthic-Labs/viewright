@@ -311,14 +311,22 @@ export async function revealInFileExplorer(path: string): Promise<void> {
   await invoke("reveal_in_file_explorer", { path });
 }
 
-/** "Open from clipboard": if files were copied in Explorer (CF_HDROP), returns their granted paths to
- *  open (same flow as drag-drop). Empty when the clipboard holds no files. Windows only. */
-export async function openPathsFromClipboard(): Promise<string[]> {
-  if (!inTauri()) return [];
+/** What the clipboard held when "Open from clipboard" / paste ran. Files win, then a bitmap (written
+ *  to a temp `.bmp`), then plain text. Mirrors the Rust `ClipboardContent` enum. */
+export type ClipboardContent =
+  | { kind: "files"; paths: string[] }
+  | { kind: "image"; path: string }
+  | { kind: "text"; text: string }
+  | { kind: "empty" };
+
+/** Read the clipboard: copied Explorer files (granted paths), a bitmap (granted temp `.bmp`), or plain
+ *  text. Returns `{ kind: "empty" }` outside Tauri or when nothing openable is present. Windows only. */
+export async function readClipboardContent(): Promise<ClipboardContent> {
+  if (!inTauri()) return { kind: "empty" };
   try {
-    return (await invoke<string[]>("open_paths_from_clipboard")) ?? [];
+    return (await invoke<ClipboardContent>("read_clipboard_content")) ?? { kind: "empty" };
   } catch {
-    return [];
+    return { kind: "empty" };
   }
 }
 

@@ -19,23 +19,51 @@ fn external_scheme_allowed(url: &str) -> bool {
     lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:")
 }
 
-/// "Open from clipboard": if files were copied in Explorer (CF_HDROP), grant + return their paths so
-/// the frontend can open them (same path as drag-drop). Returns an empty list when the clipboard holds
-/// no files (text/image are handled frontend-side). Windows only; no-op elsewhere.
+/// What "Open from clipboard" / paste found on the clipboard. Tagged for the frontend: copied files
+/// (CF_HDROP) win, then a bitmap (CF_DIB → temp `.bmp`), then plain text (CF_UNICODETEXT).
+#[derive(serde::Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum ClipboardContent {
+    /// Files copied in Explorer — granted paths the frontend opens like drag-drop.
+    Files { paths: Vec<String> },
+    /// A bitmap (e.g. a screenshot) written to a granted temp `.bmp` the frontend opens as an image.
+    Image { path: String },
+    /// Plain Unicode text — the frontend drops it into a new untitled draft.
+    Text { text: String },
+    /// Nothing we can open.
+    Empty,
+}
+
+/// "Open from clipboard" / paste: inspect the Windows clipboard and return the richest thing we can
+/// open — files, then a bitmap, then text. Windows only; everywhere else returns `Empty`.
 #[tauri::command]
-pub fn open_paths_from_clipboard(broker: State<PathBroker>) -> Result<Vec<String>, String> {
+pub fn read_clipboard_content(broker: State<PathBroker>) -> Result<ClipboardContent, String> {
     #[cfg(target_os = "windows")]
     {
         let paths = clipboard_file_paths()?;
-        Ok(paths
-            .iter()
-            .filter_map(|p| broker.grant_existing_file_path(p).ok())
-            .collect())
+        if !paths.is_empty() {
+            let granted: Vec<String> = paths
+                .iter()
+                .filter_map(|p| broker.grant_existing_file_path(p).ok())
+                .collect();
+            if !granted.is_empty() {
+                return Ok(ClipboardContent::Files { paths: granted });
+            }
+        }
+        if let Some(path) = clipboard_image_to_temp_bmp(&broker)? {
+            return Ok(ClipboardContent::Image { path });
+        }
+        if let Some(text) = clipboard_unicode_text()? {
+            if !text.is_empty() {
+                return Ok(ClipboardContent::Text { text });
+            }
+        }
+        Ok(ClipboardContent::Empty)
     }
     #[cfg(not(target_os = "windows"))]
     {
         let _ = broker;
-        Ok(Vec::new())
+        Ok(ClipboardContent::Empty)
     }
 }
 
@@ -74,6 +102,136 @@ fn clipboard_file_paths() -> Result<Vec<std::path::PathBuf>, String> {
         let _ = CloseClipboard();
         read
     }
+}
+
+/// Read the raw CF_DIB blob (a BITMAPINFO + pixels — a BMP file minus its 14-byte file header).
+#[cfg(target_os = "windows")]
+fn clipboard_dib_bytes() -> Result<Option<Vec<u8>>, String> {
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    use windows::Win32::System::Ole::CF_DIB;
+
+    unsafe {
+        OpenClipboard(None).map_err(|e| e.to_string())?;
+        let read = (|| -> Result<Option<Vec<u8>>, String> {
+            let handle = match GetClipboardData(CF_DIB.0 as u32) {
+                Ok(h) if !h.0.is_null() => h,
+                _ => return Ok(None),
+            };
+            let hglobal = HGLOBAL(handle.0);
+            let size = GlobalSize(hglobal);
+            if size == 0 {
+                return Ok(None);
+            }
+            let ptr = GlobalLock(hglobal);
+            if ptr.is_null() {
+                return Err("GlobalLock failed for clipboard bitmap".into());
+            }
+            let bytes = std::slice::from_raw_parts(ptr as *const u8, size).to_vec();
+            let _ = GlobalUnlock(hglobal);
+            Ok(Some(bytes))
+        })();
+        let _ = CloseClipboard();
+        read
+    }
+}
+
+/// Read CF_UNICODETEXT as a Rust string (trimmed at the first NUL).
+#[cfg(target_os = "windows")]
+fn clipboard_unicode_text() -> Result<Option<String>, String> {
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard};
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    use windows::Win32::System::Ole::CF_UNICODETEXT;
+
+    unsafe {
+        OpenClipboard(None).map_err(|e| e.to_string())?;
+        let read = (|| -> Result<Option<String>, String> {
+            let handle = match GetClipboardData(CF_UNICODETEXT.0 as u32) {
+                Ok(h) if !h.0.is_null() => h,
+                _ => return Ok(None),
+            };
+            let hglobal = HGLOBAL(handle.0);
+            let size = GlobalSize(hglobal); // bytes
+            if size < 2 {
+                return Ok(None);
+            }
+            let ptr = GlobalLock(hglobal);
+            if ptr.is_null() {
+                return Err("GlobalLock failed for clipboard text".into());
+            }
+            let count = size / 2;
+            let wide = std::slice::from_raw_parts(ptr as *const u16, count);
+            let end = wide.iter().position(|&c| c == 0).unwrap_or(count);
+            let text = String::from_utf16_lossy(&wide[..end]);
+            let _ = GlobalUnlock(hglobal);
+            Ok(Some(text))
+        })();
+        let _ = CloseClipboard();
+        read
+    }
+}
+
+/// A clipboard bitmap → a granted temp `.bmp` path (CF_DIB just needs the 14-byte file header
+/// prepended — `.bmp` is a format ViewRight already opens, so no image-encoding crate is needed).
+#[cfg(target_os = "windows")]
+fn clipboard_image_to_temp_bmp(broker: &PathBroker) -> Result<Option<String>, String> {
+    let Some(dib) = clipboard_dib_bytes()? else {
+        return Ok(None);
+    };
+    let Some(bmp) = dib_to_bmp(&dib) else {
+        return Ok(None);
+    };
+    let dir = std::env::temp_dir().join("viewright-clipboard");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let path = dir.join(format!("clipboard-{stamp}.bmp"));
+    std::fs::write(&path, &bmp).map_err(|e| e.to_string())?;
+    Ok(broker.grant_existing_file_path(&path).ok())
+}
+
+/// Wrap a CF_DIB blob in a BMP file: a 14-byte BITMAPFILEHEADER then the DIB verbatim. `bfOffBits`
+/// must skip the info header, any BI_BITFIELDS color masks, and the palette to point at the pixels.
+/// Returns None for unsupported/short headers (e.g. legacy BITMAPCOREHEADER). Pure — unit-tested.
+#[cfg(target_os = "windows")]
+fn dib_to_bmp(dib: &[u8]) -> Option<Vec<u8>> {
+    if dib.len() < 40 {
+        return None;
+    }
+    let header_size = u32::from_le_bytes([dib[0], dib[1], dib[2], dib[3]]) as usize;
+    if header_size < 40 || dib.len() < header_size {
+        return None; // only BITMAPINFOHEADER (40) and newer are supported
+    }
+    let bit_count = u16::from_le_bytes([dib[14], dib[15]]) as usize;
+    let compression = u32::from_le_bytes([dib[16], dib[17], dib[18], dib[19]]);
+    let clr_used = u32::from_le_bytes([dib[32], dib[33], dib[34], dib[35]]) as usize;
+    let mask_bytes = match compression {
+        3 => 12, // BI_BITFIELDS: 3 DWORD color masks
+        6 => 16, // BI_ALPHABITFIELDS: 4 DWORD masks
+        _ => 0,
+    };
+    let palette_colors = if bit_count <= 8 {
+        if clr_used != 0 {
+            clr_used
+        } else {
+            1usize << bit_count
+        }
+    } else {
+        clr_used
+    };
+    let off_bits = 14 + header_size + mask_bytes + palette_colors * 4;
+    let file_size = 14 + dib.len();
+    let mut out = Vec::with_capacity(file_size);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&(file_size as u32).to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes()); // bfReserved1/2
+    out.extend_from_slice(&(off_bits as u32).to_le_bytes());
+    out.extend_from_slice(dib);
+    Some(out)
 }
 
 #[tauri::command]
@@ -211,6 +369,52 @@ fn font_family_from_registry_name(name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::{external_scheme_allowed, font_family_from_registry_name};
+
+    #[cfg(target_os = "windows")]
+    fn info_header(bit_count: u16, compression: u32, clr_used: u32, trailing: usize) -> Vec<u8> {
+        let mut dib = vec![0u8; 40 + trailing];
+        dib[0..4].copy_from_slice(&40u32.to_le_bytes()); // biSize = BITMAPINFOHEADER
+        dib[14..16].copy_from_slice(&bit_count.to_le_bytes());
+        dib[16..20].copy_from_slice(&compression.to_le_bytes());
+        dib[32..36].copy_from_slice(&clr_used.to_le_bytes());
+        dib
+    }
+
+    #[cfg(target_os = "windows")]
+    fn off_bits(bmp: &[u8]) -> u32 {
+        u32::from_le_bytes([bmp[10], bmp[11], bmp[12], bmp[13]])
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn dib_to_bmp_writes_a_valid_file_header() {
+        use super::dib_to_bmp;
+        // 24-bit, no palette, no masks: pixels start right after the 14+40 headers.
+        let dib = info_header(24, 0, 0, 16);
+        let bmp = dib_to_bmp(&dib).expect("24-bit DIB should convert");
+        assert_eq!(&bmp[0..2], b"BM");
+        assert_eq!(off_bits(&bmp), 54); // 14 + 40
+        assert_eq!(
+            u32::from_le_bytes([bmp[2], bmp[3], bmp[4], bmp[5]]) as usize,
+            14 + dib.len()
+        );
+        // 8-bit implicit 256-colour palette pushes the pixel offset past the palette.
+        let pal = dib_to_bmp(&info_header(8, 0, 0, 4)).unwrap();
+        assert_eq!(off_bits(&pal), 14 + 40 + 256 * 4);
+        // BI_BITFIELDS (compression 3) adds three DWORD colour masks before the pixels.
+        let bf = dib_to_bmp(&info_header(32, 3, 0, 4)).unwrap();
+        assert_eq!(off_bits(&bf), 14 + 40 + 12);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn dib_to_bmp_rejects_short_or_legacy_headers() {
+        use super::dib_to_bmp;
+        assert!(dib_to_bmp(&[0u8; 8]).is_none()); // too short
+        let mut core = vec![0u8; 12];
+        core[0] = 12; // BITMAPCOREHEADER — unsupported
+        assert!(dib_to_bmp(&core).is_none());
+    }
 
     #[test]
     fn allows_web_and_mail_any_case() {

@@ -23,7 +23,7 @@ import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
 import { useReadyShow } from "./useReadyShow";
-import { watchFiles, saveFileDialog, writeDocument, openPathsFromClipboard, onAppEvent } from "../state/bridge";
+import { watchFiles, saveFileDialog, writeDocument, readClipboardContent, onAppEvent } from "../state/bridge";
 import { markdownToHtml, markdownToPlainText } from "../documents/markdown/exportMarkdown";
 
 export function App() {
@@ -46,6 +46,7 @@ export function App() {
     onOpenDialog,
     newDocument,
     requestClose,
+    closeAll,
     openImageSibling,
     onTxtChange,
     onSave,
@@ -174,13 +175,21 @@ export function App() {
 
   // Open from clipboard: files copied in Explorer (CF_HDROP) open like a drag-drop; nothing → a toast.
   const openFromClipboard = useCallback(async () => {
-    const paths = await openPathsFromClipboard();
-    if (paths.length === 0) {
-      toast("No files on the clipboard to open", "info");
-      return;
+    const clip = await readClipboardContent();
+    switch (clip.kind) {
+      case "files":
+        for (const p of clip.paths) void open(p);
+        return;
+      case "image":
+        void open(clip.path);
+        return;
+      case "text":
+        docs.duplicateAsDraft(clip.text, "Pasted from clipboard");
+        return;
+      default:
+        toast("Nothing on the clipboard to open", "info");
     }
-    for (const p of paths) void open(p);
-  }, [open]);
+  }, [open, docs]);
 
   const paletteItems = useCommandPalette({
     openDocs,
@@ -301,6 +310,7 @@ export function App() {
         onActivate={activate}
         onOpenRecent={openRecent}
         onClose={requestClose}
+        onCloseAll={closeAll}
         onTogglePin={onTogglePin}
         onOpenDialog={onOpenDialog}
         onOpenUrl={() => setOpenUrlDialog(true)}
