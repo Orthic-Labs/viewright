@@ -208,6 +208,8 @@ export function Dropdown({
         createPortal(
           <div
             ref={panelRef}
+            role="menu"
+            aria-label={title}
             style={{ position: "fixed", left: pos.left, top: pos.top, minWidth: panelWidth ?? Math.max(minWidth, pos.minW), maxWidth: "calc(100vw - 16px)" }}
             className="z-[100] max-h-72 w-max overflow-y-auto border border-line bg-panel-2 py-1 font-mono text-[11px] shadow-xl"
           >
@@ -236,6 +238,7 @@ export function Item({
   return (
     <button
       type="button"
+      role="menuitem"
       onMouseDown={focusSafe(onRun)}
       style={style}
       className={[

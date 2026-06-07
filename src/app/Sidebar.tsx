@@ -515,7 +515,7 @@ function Popover({ onClose, className, children }: { onClose: () => void; classN
   return (
     <>
       <div className="fixed inset-0 z-30" onClick={onClose} />
-      <div className={`vr-pop absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}>{children}</div>
+      <div role="menu" className={`vr-pop absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}>{children}</div>
     </>
   );
 }
@@ -523,6 +523,7 @@ function Popover({ onClose, className, children }: { onClose: () => void; classN
 function PopItem({ onClick, title, children }: { onClick: () => void; title?: string; children: React.ReactNode }) {
   return (
     <button
+      role="menuitem"
       onClick={onClick}
       title={title}
       className={menuItemClass}

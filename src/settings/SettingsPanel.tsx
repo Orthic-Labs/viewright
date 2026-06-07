@@ -50,7 +50,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
-        className="flex h-[80vh] max-h-[640px] w-[760px] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl"
+        className="flex h-[80vh] max-h-[640px] w-[760px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left nav */}

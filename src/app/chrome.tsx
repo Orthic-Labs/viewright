@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { isUntitled, type LoadedDocument } from "../documents/types";
 import { getRecentUrls } from "../state/recentUrls";
+import { ModalShell } from "./ModalShell";
 
 // Presentational shell chrome for App: confirmation dialogs, the document stats bar, and the empty
 // state. Pure leaf components — no app state, no file semantics. Extracted from App.tsx so the
@@ -21,46 +22,42 @@ function isLoopbackPreviewUrl(input: string): boolean {
 
 export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel: () => void }) {
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="vr-pop w-[440px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
-        <p className="mb-5 text-sm text-muted">
-          You have file-backed or Word documents with unsaved changes that will be lost if you quit. (Untitled text drafts are kept and restored automatically.) Quit anyway?
-        </p>
-        <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
-            Cancel
-          </button>
-          <button onClick={onQuit} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
-            Quit anyway
-          </button>
-        </div>
+    <ModalShell label="Unsaved changes" onClose={onCancel} width={440}>
+      <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
+      <p className="mb-5 text-sm text-muted">
+        You have file-backed or Word documents with unsaved changes that will be lost if you quit. (Untitled text drafts are kept and restored automatically.) Quit anyway?
+      </p>
+      <div className="flex justify-end gap-2 font-mono text-xs">
+        <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+          Cancel
+        </button>
+        <button onClick={onQuit} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          Quit anyway
+        </button>
       </div>
-    </div>
+    </ModalShell>
   );
 }
 
 export function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: string; onSave: () => void; onDontSave: () => void; onCancel: () => void }) {
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="vr-pop w-[420px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1 font-serif text-lg font-semibold text-paper">Save changes?</p>
-        <p className="mb-5 text-sm text-muted">
-          “{title}” has unsaved changes. Save before closing?
-        </p>
-        <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
-            Cancel
-          </button>
-          <button onClick={onDontSave} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
-            Don't save
-          </button>
-          <button onClick={onSave} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
-            Save
-          </button>
-        </div>
+    <ModalShell label="Save changes?" onClose={onCancel} width={420}>
+      <p className="mb-1 font-serif text-lg font-semibold text-paper">Save changes?</p>
+      <p className="mb-5 text-sm text-muted">
+        “{title}” has unsaved changes. Save before closing?
+      </p>
+      <div className="flex justify-end gap-2 font-mono text-xs">
+        <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+          Cancel
+        </button>
+        <button onClick={onDontSave} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          Don't save
+        </button>
+        <button onClick={onSave} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+          Save
+        </button>
       </div>
-    </div>
+    </ModalShell>
   );
 }
 
@@ -90,37 +87,35 @@ export function HtmlCloseConfirm({
   const closing = mode === "close";
   const n = dirtyNames.length;
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="vr-pop w-[480px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1 font-serif text-lg font-semibold text-paper">{closing ? "Save changes before closing?" : "Unsaved pages"}</p>
-        <p className="mb-3 text-sm text-muted">
-          “{title}” has {n} unsaved {n === 1 ? "page" : "pages"}
-          {closing ? " — choose what to save before closing this tab." : "."}
-        </p>
-        <ul className="mb-5 max-h-40 overflow-auto rounded border border-line bg-ink/40 px-3 py-2 font-mono text-xs text-muted-2">
-          {dirtyNames.map((name) => (
-            <li key={name} className="truncate">
-              {name}
-              <span className="text-copper-hi"> *</span>
-            </li>
-          ))}
-        </ul>
-        <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
-            Cancel
-          </button>
-          <button onClick={onDiscardAll} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
-            Discard all
-          </button>
-          <button onClick={onSaveCurrent} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi" title={`Save ${activeName}`}>
-            Save current
-          </button>
-          <button onClick={onSaveAll} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
-            Save all
-          </button>
-        </div>
+    <ModalShell label={closing ? "Save changes before closing?" : "Unsaved pages"} onClose={onCancel} width={480}>
+      <p className="mb-1 font-serif text-lg font-semibold text-paper">{closing ? "Save changes before closing?" : "Unsaved pages"}</p>
+      <p className="mb-3 text-sm text-muted">
+        “{title}” has {n} unsaved {n === 1 ? "page" : "pages"}
+        {closing ? " — choose what to save before closing this tab." : "."}
+      </p>
+      <ul className="mb-5 max-h-40 overflow-auto rounded border border-line bg-ink/40 px-3 py-2 font-mono text-xs text-muted-2">
+        {dirtyNames.map((name) => (
+          <li key={name} className="truncate">
+            {name}
+            <span className="text-copper-hi"> *</span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex justify-end gap-2 font-mono text-xs">
+        <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+          Cancel
+        </button>
+        <button onClick={onDiscardAll} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          Discard all
+        </button>
+        <button onClick={onSaveCurrent} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi" title={`Save ${activeName}`}>
+          Save current
+        </button>
+        <button onClick={onSaveAll} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+          Save all
+        </button>
       </div>
-    </div>
+    </ModalShell>
   );
 }
 
@@ -128,23 +123,21 @@ export function HtmlCloseConfirm({
 // instead of silently clobbering either side.
 export function ConflictReload({ name, onReload, onKeep }: { name: string; onReload: () => void; onKeep: () => void }) {
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onKeep}>
-      <div className="vr-pop w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1 font-serif text-lg font-semibold text-paper">File changed on disk</p>
-        <p className="mb-5 text-sm text-muted">
-          “{name}” changed outside ViewRight while you have unsaved edits. Reload from disk to discard your
-          edits, or keep your version and ignore the on-disk change.
-        </p>
-        <div className="flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onKeep} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
-            Keep my changes
-          </button>
-          <button onClick={onReload} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
-            Reload from disk
-          </button>
-        </div>
+    <ModalShell label="File changed on disk" onClose={onKeep} width={460}>
+      <p className="mb-1 font-serif text-lg font-semibold text-paper">File changed on disk</p>
+      <p className="mb-5 text-sm text-muted">
+        “{name}” changed outside ViewRight while you have unsaved edits. Reload from disk to discard your
+        edits, or keep your version and ignore the on-disk change.
+      </p>
+      <div className="flex justify-end gap-2 font-mono text-xs">
+        <button onClick={onKeep} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+          Keep my changes
+        </button>
+        <button onClick={onReload} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          Reload from disk
+        </button>
       </div>
-    </div>
+    </ModalShell>
   );
 }
 
@@ -162,11 +155,10 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
     onOpen(trimmed);
   };
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={onCancel}>
-      <div className="vr-pop w-[460px] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <p className="mb-1 font-serif text-lg font-semibold text-paper">Open URL</p>
-        <p className="mb-4 text-sm text-muted">Live Preview v1 accepts loopback developer servers only.</p>
-        <input
+    <ModalShell label="Open URL" onClose={onCancel} width={460}>
+      <p className="mb-1 font-serif text-lg font-semibold text-paper">Open URL</p>
+      <p className="mb-4 text-sm text-muted">Live Preview v1 accepts loopback developer servers only.</p>
+      <input
           autoFocus
           value={value}
           aria-invalid={!!error}
@@ -213,15 +205,13 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
             Open
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
 
 export function AppErrorNotice({ message, onClose }: { message: string; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/30 px-4 pt-24" onClick={onClose}>
-      <div className="vr-pop w-[560px] max-w-full rounded-xl border border-copper/40 bg-panel-2 p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <ModalShell label="Couldn’t open that" onClose={onClose} width={560} align="top">
         <div className="flex items-start gap-3">
           <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-copper/40 font-mono text-sm text-copper-hi">!</div>
           <div className="min-w-0 flex-1">
@@ -238,8 +228,7 @@ export function AppErrorNotice({ message, onClose }: { message: string; onClose:
             ×
           </button>
         </div>
-      </div>
-    </div>
+    </ModalShell>
   );
 }
 

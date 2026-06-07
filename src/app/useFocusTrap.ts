@@ -7,7 +7,8 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
  * the previously-focused element on close. Shared so modal surfaces (help overlay, dialogs) don't each
  * reimplement it. Scoped to the container's own keydown so a focused editor elsewhere is unaffected.
  */
-export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true) {
+export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true, opts: { autoFocus?: boolean } = {}) {
+  const { autoFocus = true } = opts;
   useEffect(() => {
     const el = ref.current;
     if (!active || !el) return;
@@ -16,7 +17,9 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true) 
     // (our overlays) and unsupported in jsdom. `:not([disabled])` in the selector is enough here.
     const items = () => Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE));
 
-    items()[0]?.focus();
+    // autoFocus=false lets a dialog keep its own smarter initial focus (e.g. LinkDialog jumping to
+    // the Address field when the display text is already filled).
+    if (autoFocus) items()[0]?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
@@ -39,5 +42,5 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true) 
       el.removeEventListener("keydown", onKeyDown);
       previouslyFocused?.focus?.();
     };
-  }, [ref, active]);
+  }, [ref, active, autoFocus]);
 }
