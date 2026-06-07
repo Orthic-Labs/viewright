@@ -52,10 +52,9 @@ jobs:
       # Dev-baseline gates: deterministic format + lint on the platform we ship.
       - name: Format check
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
-      # Clippy runs but does not yet gate on warnings — tighten to `-- -D warnings`
-      # once the lint backlog is cleared (see tools/templates/dev-baseline).
-      - name: Clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets
+      # Clippy is GATING: the Rust tree is clean at `-D warnings`, so any new lint fails the build.
+      - name: Clippy (gating)
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - name: cargo check
         run: cargo check --manifest-path src-tauri/Cargo.toml
       - name: cargo test
