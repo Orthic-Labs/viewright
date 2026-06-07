@@ -239,8 +239,12 @@ export function Item({
       onMouseDown={focusSafe(onRun)}
       style={style}
       className={[
-        "flex w-full items-center justify-between gap-4 whitespace-nowrap px-3 py-1 text-left text-[12px] leading-tight transition-colors",
-        active ? "text-copper-hi" : "text-muted hover:bg-ink/40 hover:text-paper",
+        // outline-none + focus-visible (not the default outline): the panel auto-focuses item 0 on
+        // open, and a clipped default outline showed as a stray line. hover and keyboard focus now use
+        // the SAME subtle accent wash, consistent with the active-item accent.
+        "flex w-full items-center justify-between gap-4 whitespace-nowrap px-3 py-1 text-left text-[12px] leading-tight outline-none transition-colors",
+        "hover:bg-copper/15 hover:text-copper-hi focus-visible:bg-copper/15 focus-visible:text-copper-hi",
+        active ? "text-copper-hi" : "text-muted",
       ].join(" ")}
     >
       <span className="flex min-w-0 items-center gap-2">
