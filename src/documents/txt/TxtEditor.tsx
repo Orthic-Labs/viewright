@@ -660,43 +660,6 @@ function SourceEditorToolbar({
   );
 }
 
-function PlainTextToolbar({
-  spellcheck,
-  wordWrap,
-  onToggleSpellcheck,
-  onToggleWordWrap,
-}: {
-  spellcheck: boolean;
-  wordWrap: boolean;
-  onToggleSpellcheck: () => void;
-  onToggleWordWrap: () => void;
-}) {
-  return (
-    <div className="no-print vr-chrome flex min-h-9 flex-shrink-0 items-center gap-1 border-b border-line bg-panel-2 px-2 py-1 font-mono text-[11px] text-muted">
-      <button
-        type="button"
-        title={spellcheck ? "Disable spell check" : "Enable spell check"}
-        aria-label={spellcheck ? "Disable spell check" : "Enable spell check"}
-        aria-pressed={spellcheck}
-        onClick={onToggleSpellcheck}
-        className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${spellcheck ? "text-copper-hi" : ""}`}
-      >
-        spell
-      </button>
-      <button
-        type="button"
-        title={wordWrap ? "Disable word wrap" : "Enable word wrap"}
-        aria-label={wordWrap ? "Disable word wrap" : "Enable word wrap"}
-        aria-pressed={wordWrap}
-        onClick={onToggleWordWrap}
-        className={`vr-press vr-focus rounded px-2 py-1 hover:bg-panel-2 hover:text-paper ${wordWrap ? "text-copper-hi" : ""}`}
-      >
-        wrap
-      </button>
-    </div>
-  );
-}
-
 export function TextEditor({
   text,
   onChange,
@@ -712,7 +675,7 @@ export function TextEditor({
   onViewStateChange,
   onEditorReady,
 }: Props) {
-  const { settings, update } = useSettings();
+  const { settings } = useSettings();
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const allowNextTabFocusRef = useRef(false);
@@ -1152,14 +1115,8 @@ export function TextEditor({
             onToggleInvisibles={() => setShowInvisibles((value) => !value)}
           />
         )}
-        {language === "plain" && !readOnly && (
-          <PlainTextToolbar
-            spellcheck={settings.spellcheck}
-            wordWrap={settings.wordWrap}
-            onToggleSpellcheck={() => update({ spellcheck: !settings.spellcheck })}
-            onToggleWordWrap={() => update({ wordWrap: !settings.wordWrap })}
-          />
-        )}
+        {/* Plain txt has no in-editor toolbar row — its spell-check + word-wrap toggles live in the
+            app's Edit menu (DocActionBar). md/html keep the SourceEditorToolbar / MarkdownSourceToolbar. */}
         {markdownToolbar && <MarkdownSourceToolbar setHeading={setHeading} wrapInline={wrapInline} linePrefix={linePrefix} openLink={openLink} insertBlock={insertBlock} />}
         {findBar && (
           <div className="no-print flex shrink-0 justify-end border-b border-line bg-panel px-2 py-1">

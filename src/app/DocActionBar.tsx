@@ -169,6 +169,14 @@ function TextMenus({
               <Item hint="Ctrl+C" onRun={() => { exec("copy")(); close(); }}>Copy</Item>
               <Item hint="Ctrl+V" onRun={() => { exec("paste")(); close(); }}>Paste</Item>
               <Item hint="Ctrl+A" onRun={() => { selectAll(); close(); }}>Select all</Item>
+              {/* Plain txt has no View menu, so its spell-check + word-wrap toggles live here in Edit
+                  (md/html keep word-wrap in View and spell in the source toolbar). */}
+              {!viewSwitch && (
+                <>
+                  <Item active={settings.spellcheck} onRun={() => { update({ spellcheck: !settings.spellcheck }); close(); }}>Spell check</Item>
+                  <Item active={settings.wordWrap} onRun={() => { update({ wordWrap: !settings.wordWrap }); close(); }}>Word wrap</Item>
+                </>
+              )}
             </>
           )}
         </Dropdown>
