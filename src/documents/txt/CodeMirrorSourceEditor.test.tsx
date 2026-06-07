@@ -41,7 +41,7 @@ describe("CodeMirror source editor adapter", () => {
   });
 
   // Plain txt no longer has an in-editor spell/wrap toolbar row — those toggles moved to the app's
-  // Edit menu (DocActionBar). The editor still reflects the persisted spellcheck setting on its
+  // View menu (DocActionBar). The editor still reflects the persisted spellcheck setting on its
   // source surface; the default-on + persisted-setting cases are covered in TxtEditor.test.tsx.
   it("reflects a disabled spellcheck setting on the plain-text source surface", () => {
     localStorage.setItem("vr.settings.v1", JSON.stringify({ spellcheck: false }));

@@ -169,9 +169,31 @@ function TextMenus({
               <Item hint="Ctrl+C" onRun={() => { exec("copy")(); close(); }}>Copy</Item>
               <Item hint="Ctrl+V" onRun={() => { exec("paste")(); close(); }}>Paste</Item>
               <Item hint="Ctrl+A" onRun={() => { selectAll(); close(); }}>Select all</Item>
-              {/* Plain txt has no View menu, so its spell-check + word-wrap toggles live here in Edit
-                  (md/html keep word-wrap in View and spell in the source toolbar). */}
-              {!viewSwitch && (
+            </>
+          )}
+        </Dropdown>
+      )}
+      {/* View owns the render mode (when there is one) plus Spell check + Word wrap for ALL editable
+          text — so plain txt, md, and html toggle them in the same place (consistent home). */}
+      {(viewSwitch || editable) && (
+        <Dropdown variant="menu" label="View" title="View (Alt+V)" panelWidth={150} accelerator="v">
+          {(close) => (
+            <>
+              {viewSwitch && doc.format === "html" && (
+                <>
+                  {/* Interactive = scripts + in-page nav (default); Safe = scriptless no-network render.
+                      Source is the in-place drawer (the `source` button in the page chrome), not a mode. */}
+                  <Item active={view === "interactive"} onRun={() => { onChangeView("interactive"); close(); }}>Interactive</Item>
+                  <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Safe</Item>
+                </>
+              )}
+              {viewSwitch && doc.format !== "html" && (
+                <>
+                  <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Preview</Item>
+                  <Item active={view === "source"} onRun={() => { onChangeView("source"); close(); }}>Source</Item>
+                </>
+              )}
+              {editable && (
                 <>
                   <Item active={settings.spellcheck} onRun={() => { update({ spellcheck: !settings.spellcheck }); close(); }}>Spell check</Item>
                   <Item active={settings.wordWrap} onRun={() => { update({ wordWrap: !settings.wordWrap }); close(); }}>Word wrap</Item>
@@ -179,27 +201,6 @@ function TextMenus({
               )}
             </>
           )}
-        </Dropdown>
-      )}
-      {viewSwitch && (
-        <Dropdown variant="menu" label="View" title="View (Alt+V)" panelWidth={150} accelerator="v">
-          {(close) =>
-            doc.format === "html" ? (
-              <>
-                {/* Interactive = scripts + in-page nav (default); Safe = scriptless no-network render.
-                    Source is the in-place drawer (the `source` button in the page chrome), not a mode. */}
-                <Item active={view === "interactive"} onRun={() => { onChangeView("interactive"); close(); }}>Interactive</Item>
-                <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Safe</Item>
-                <Item active={settings.wordWrap} onRun={() => { update({ wordWrap: !settings.wordWrap }); close(); }}>Word wrap</Item>
-              </>
-            ) : (
-              <>
-                <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Preview</Item>
-                <Item active={view === "source"} onRun={() => { onChangeView("source"); close(); }}>Source</Item>
-                <Item active={settings.wordWrap} onRun={() => { update({ wordWrap: !settings.wordWrap }); close(); }}>Word wrap</Item>
-              </>
-            )
-          }
         </Dropdown>
       )}
     </div>

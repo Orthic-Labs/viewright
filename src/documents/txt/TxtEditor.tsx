@@ -1116,7 +1116,8 @@ export function TextEditor({
           />
         )}
         {/* Plain txt has no in-editor toolbar row — its spell-check + word-wrap toggles live in the
-            app's Edit menu (DocActionBar). md/html keep the SourceEditorToolbar / MarkdownSourceToolbar. */}
+            app's View menu (DocActionBar), the same place md/html expose word wrap. md/html keep the
+            SourceEditorToolbar / MarkdownSourceToolbar. */}
         {markdownToolbar && <MarkdownSourceToolbar setHeading={setHeading} wrapInline={wrapInline} linePrefix={linePrefix} openLink={openLink} insertBlock={insertBlock} />}
         {findBar && (
           <div className="no-print flex shrink-0 justify-end border-b border-line bg-panel px-2 py-1">
