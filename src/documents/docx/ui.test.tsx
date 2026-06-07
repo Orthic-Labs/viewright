@@ -25,7 +25,8 @@ describe("Dropdown menu rows", () => {
 
     fireEvent.mouseDown(screen.getByRole("button", { name: "File" }));
 
-    const saveAs = await screen.findByRole("button", { name: /Save As/ });
+    // Item rows are role="menuitem" (a11y), not generic buttons.
+    const saveAs = await screen.findByRole("menuitem", { name: /Save As/ });
     expect(saveAs).toHaveClass("whitespace-nowrap");
     expect(screen.getByText("Save As...")).toHaveClass("whitespace-nowrap");
     expect(screen.getByText("Ctrl+Shift+S")).toHaveClass("whitespace-nowrap");

@@ -1,6 +1,45 @@
 # ViewRight State
 
-Last updated: 2026-06-07
+Last updated: 2026-06-08
+
+## 2026-06-08 — comprehensive-audit remediation (committed AND pushed per fix)
+
+Triaged a 5-lens audit; fixed the real issues, **rejected the findings that contradict intentional
+design or misread the code**. Each fix is its own commit on `origin/main`. Verification now: `pnpm
+vitest run` **247/247 (53 files)**, `cargo test` **48/48**, `tsc` clean, `cargo clippy -D warnings` clean.
+
+**Rejected (intentional / misread — do NOT "fix"):**
+- **Main-webview CSP `http:`/`https:`** (audit's #1 HIGH): intentional browser-parity — a sandboxed
+  `srcdoc` iframe INHERITS the embedder CSP, so restricting it re-breaks CDN interactive previews
+  (regression `e6fbbe4`, guarded by `tauriCsp.test.ts` + `HTML_SECURITY_INVARIANTS.md`).
+- **PathBroker stream-token TOCTOU** (1.4): misread — `grant_stream_token` holds the `allowed` lock
+  across the token insert, and `revoke_path` deletes the path's tokens. Not a bug.
+- **No App-root error boundary** (4.5): stale — `main.tsx` already wraps `<App/>` in `<ErrorBoundary>`.
+- **Add Playwright/Puppeteer E2E** (#23): conflicts with the CLAUDE.md QA contract (the `/qa` CDP
+  harness is the sanctioned path). The only real sliver — no runtime test in CI — is addressed by the
+  new lifecycle-hook tests, not a heavy browser driver.
+- **Biome lint/format CI gates** (#6): the repo deliberately keeps Biome formatting opt-in; `src/`
+  alone has 289 lint + 130 format violations. Gating would break CI or force a 130-file reformat. Same
+  "intentional decision" category as the CSP. (`cargo audit`/`pnpm audit` already run informational —
+  vendored `file:` overrides blind them, so failing on upstream advisories is wrong.)
+
+**Fixed (real):**
+- **Atomic text saves** (`bbdf23a`): `documents::write` now uses `write_binary_with_backup` (temp→fsync→
+  rename + `.bak`) instead of a bare `fs::write` — a crash mid-save can't truncate the file.
+- **Mutex-poison recovery** (`bbdf23a`): `persistence::Db::conn()` recovers a poisoned lock; 8 sites.
+- **Atomic `toggle_pin`** (`bbdf23a`): one lock across check+write (was a TOCTOU double-INSERT risk).
+- **Stream-token dedupe** (`bbdf23a`): drop prior tokens for a path on re-grant (was leaking until close).
+- **`dib_to_bmp` offset guard** (`bbdf23a`): reject a DIB whose pixel offset lands past EOF.
+- **Clippy gating** (`757338d`): CI now runs `cargo clippy -- -D warnings`.
+- **`Sidebar.copyText`** (`16ed1bb`): catch clipboard rejection + toast feedback (was an unhandled rejection).
+- **Accessibility** (`a75c3e4`): shared `ModalShell` (role="dialog", aria-modal, focus trap + restore,
+  Escape, `max-w-[calc(100vw-2rem)]`) for all 8 confirm/prompt dialogs; `useFocusTrap` gained an
+  `autoFocus` opt; LinkDialog labels associated (htmlFor/id); PdfPasswordPrompt input aria-label; menu
+  roles on docx `Dropdown`/`Item` + sidebar `Popover`/`PopItem`; SettingsPanel responsive max-width.
+- **Lifecycle-hook tests** (`7ae0ce1`): `useDocumentTabs` (ref mirrors vs 150ms debounce) + `useHtmlSession`
+  (sub-page dirty/discard) — the data-loss surfaces the audit named; `useDocuments` save/close/dirty
+  already covered via `App.test`.
+- **Docs**: this block + test/clippy counts synced across CLAUDE.md / AGENTS.md / HANDOVER.md.
 
 ## 2026-06-07 — sidebar "Close all" + rich clipboard paste + empty-state redesign (installer rebuilt)
 

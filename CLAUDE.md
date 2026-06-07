@@ -24,9 +24,9 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 
 ## Verification (re-run before new work — tree moves fast)
 
-- `pnpm vitest run --testTimeout=15000` clean: **223/223** across 50 files (2026-06-05). Was 222/222 at 2026-06-04, 175/175 at `bfe516c`.
+- `pnpm vitest run` clean: **247/247** across 53 files (2026-06-08). Was 223/223 at 2026-06-05.
 - `pnpm exec tsc --noEmit` clean · `pnpm build` clean.
-- `cargo test` ok · `cargo fmt --all --check` clean (CI now gates fmt + clippy — dev baseline) · `cargo clippy` non-gating (6 lint nits).
+- `cargo test` **48/48** · `cargo fmt --all --check` clean · `cargo clippy` **GATING now (`-D warnings`), 0 warnings** (CI gates fmt + clippy).
 - `pnpm lint` / `pnpm format` (Biome) available; formatting is opt-in (no repo-wide reformat committed).
 - Windows installer: `pnpm build:exe` (= `tauri build --bundles nsis` + `scripts/copy-installer.mjs`, copies `ViewRight_<ver>_x64-setup.exe` to repo root). Dev: `pnpm dev:tauri` (hot-reload, no installer).
 

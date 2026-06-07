@@ -68,7 +68,7 @@ The largest frontend files were decomposed (behavior-preserving, gated by the su
 
 ## Verification (last known clean; RE-VERIFY)
 
-Latest local verification (2026-06-05): `pnpm vitest run` **223/223** across 50 files, `pnpm exec tsc --noEmit` clean, `cargo test` ok, `cargo fmt --all --check` clean (CI now gates fmt + clippy — dev baseline). **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work. (2026-06-04 was 222/222; 2026-06-03 was 175/175 across 42 files.)
+Latest local verification (2026-06-08): `pnpm vitest run` **247/247** across 53 files, `pnpm exec tsc --noEmit` clean, `cargo test` **48/48**, `cargo fmt --all --check` clean, `cargo clippy` **gating (`-D warnings`), 0 warnings** (CI gates fmt + clippy). **Re-run before new work** — the tree moved fast across Claude, Codex, and GitHub Actions work. (2026-06-05 was 223/223 across 50 files.)
 
 ## Known gaps / release blockers
 
