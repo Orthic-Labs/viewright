@@ -495,6 +495,41 @@ function sourceWrapExtension(wordWrap: boolean, language: "markdown" | "html" | 
   return language === "plain" ? wordWrapExtension(wordWrap) : wordWrapExtension(sourceWrap);
 }
 
+// Paste an image straight into the source as a SELF-CONTAINED base64 data URI — `![](data:…)` for
+// Markdown, `<img src="data:…">` for HTML — so the document carries its own pixels (no external file,
+// no broken-link risk). The clipboard image bytes ride in on the DOM paste event (WebView2 exposes
+// them as a file item), so no Rust round-trip is needed. Plain-text source has no image syntax, and a
+// non-image paste falls through to CodeMirror's normal text paste.
+/** The self-contained image token to insert for a pasted image: Markdown `![alt](dataUrl)` or HTML
+ *  `<img src="dataUrl" alt="alt">`. Exported for tests. */
+export function buildImageEmbed(language: "markdown" | "html" | "plain", dataUrl: string, alt = ""): string {
+  return language === "html" ? `<img src="${dataUrl}" alt="${alt}" />` : `![${alt}](${dataUrl})`;
+}
+
+function imagePasteExtension(language: "markdown" | "html" | "plain"): Extension {
+  if (language === "plain") return [];
+  return EditorView.domEventHandlers({
+    paste(event, view) {
+      const items = event.clipboardData?.items;
+      if (!items) return false;
+      const image = Array.from(items).find((it) => it.kind === "file" && it.type.startsWith("image/"));
+      const file = image?.getAsFile();
+      if (!file) return false; // not an image → let CodeMirror paste text as usual
+      event.preventDefault();
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = typeof reader.result === "string" ? reader.result : "";
+        if (!dataUrl) return;
+        const snippet = buildImageEmbed(language, dataUrl);
+        const { from, to } = view.state.selection.main;
+        view.dispatch({ changes: { from, to, insert: snippet }, selection: { anchor: from + snippet.length }, scrollIntoView: true });
+      };
+      reader.readAsDataURL(file);
+      return true;
+    },
+  });
+}
+
 function diagnosticsExtension(language: "markdown" | "html" | "plain"): Extension[] {
   if (language === "plain") return [];
   // No lintGutter() — it adds a whole extra marker column to the gutter (too wide, especially in a
@@ -898,6 +933,7 @@ export function TextEditor({
       contentAttributesCompartment.of(contentAttributesExtension(settings.spellcheck, readOnly)),
       wordWrapCompartment.of(sourceWrapExtension(settings.wordWrap, language, sourceWrap)),
       invisiblesCompartment.of(invisibleCharactersExtension(showInvisibles)),
+      imagePasteExtension(language),
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return;
         const next = update.state.doc.toString();
