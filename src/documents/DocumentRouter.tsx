@@ -64,6 +64,9 @@ interface Props {
   /** Page to a neighbouring image in the same folder, replacing this tab in place (image branch). */
   onOpenImageSibling: (currentPath: string, targetPath: string) => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
+  /** Keep-alive: whether this is the visible (active) pane. The real renderer doesn't branch on it
+   *  (inactive panes stay mounted, just CSS-hidden by the parent); it's a hook for test harnesses. */
+  active?: boolean;
   /** Restored PDF view state (page/zoom/fit) and a callback to persist changes. */
   pdfInitialView?: ViewMeta;
   onPdfViewState?: (m: ViewMeta) => void;

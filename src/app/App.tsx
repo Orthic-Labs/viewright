@@ -97,16 +97,19 @@ export function App() {
   const activeDirty = active ? isDirty(active) : false;
   const activeTextLike = active ? active.format === "txt" || active.format === "md" || active.format === "mdx" || active.format === "html" : false;
 
-  // Keep-alive: HTML/web tabs stay MOUNTED (hidden) when inactive so switching never rebuilds their
-  // iframe (no re-run scripts / animation reset) — the costly "refresh". Other formats are cheap to
-  // remount and keep the simpler mount-one model (scroll restored via view-state). mountedPaths = the
-  // active tab ∪ every open html/web tab that has been activated.
+  // Keep-alive: a tab stays MOUNTED (hidden) when inactive so switching back never reloads it — scroll,
+  // scroll-state, and a live HTML iframe are all preserved (Obsidian "keep loaded" / VS Code). This is
+  // the reader's core promise. docx + image are the exception (mount-one): their Save/menu registration
+  // is established on mount, so warming them needs path-keyed registration (separate follow-up). Every
+  // other format (md/mdx/txt/pdf/html/web) stays warm. mountedPaths = active tab ∪ all warmable tabs
+  // that have been activated (lazy — a never-viewed background tab isn't mounted yet).
+  const WARMABLE = (f: LoadedDocument["format"]) => f !== "docx" && f !== "image";
   const [mountedPaths, setMountedPaths] = useState<string[]>([]);
   useEffect(() => {
     setMountedPaths((prev) => {
       const next = prev.filter((p) => {
         const d = openDocs.find((x) => x.path === p);
-        return d && (d.format === "html" || d.format === "web"); // keep warm html/web; drop closed + non-html
+        return d && WARMABLE(d.format); // keep warm formats; drop closed + docx/image
       });
       if (activePath && openDocs.some((d) => d.path === activePath) && !next.includes(activePath)) next.push(activePath);
       return next;
@@ -415,6 +418,7 @@ export function App() {
                 )}
                 <DocumentRouter
                   doc={doc}
+                  active={isActive}
                   view={dView}
                   text={dText}
                   onChange={(text) => onTxtChange(doc.path, doc.content, text)}

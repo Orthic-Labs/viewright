@@ -13,6 +13,9 @@ const h = vi.hoisted(() => ({
   writes: [] as Array<{ path: string; content: string }>,
   openPath: "/test/note.md",
   savePath: "/test/saved.txt",
+  // Per-path mount counter — proves keep-alive: a warm tab must mount ONCE and stay mounted across
+  // switches (a remount-on-switch model would increment it every time the tab is re-activated).
+  mounts: new Map<string, number>(),
 }));
 
 vi.mock("../state/bridge", () => {
@@ -56,16 +59,29 @@ vi.mock("../state/library", () => ({
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-vi.mock("../documents/DocumentRouter", () => ({
-  DocumentRouter: ({ doc, text, onChange, onSave, onPdfViewState }: any) => (
-    <div>
-      <div data-testid="active-format">{doc.format}</div>
-      <textarea data-testid="editor" value={text} onChange={(e) => onChange(e.target.value)} />
-      <button data-testid="router-save" onClick={onSave}>save</button>
-      {doc.format === "pdf" && <button data-testid="pdf-view-state" onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}>pdf state</button>}
-    </div>
-  ),
-}));
+vi.mock("../documents/DocumentRouter", async () => {
+  const { useEffect } = await import("react");
+  return {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    DocumentRouter: ({ doc, active, text, onChange, onSave, onPdfViewState }: any) => {
+      // Count mounts per path (effect runs once per real mount — keep-alive keeps it at 1).
+      useEffect(() => {
+        h.mounts.set(doc.path, (h.mounts.get(doc.path) ?? 0) + 1);
+      }, [doc.path]);
+      // Inactive warm panes stay MOUNTED but render nothing visible — so tests still see a single
+      // active set of testids while the component (and its mount count) persists.
+      if (active === false) return null;
+      return (
+        <div>
+          <div data-testid="active-format">{doc.format}</div>
+          <textarea data-testid="editor" value={text} onChange={(e) => onChange(e.target.value)} />
+          <button data-testid="router-save" onClick={onSave}>save</button>
+          {doc.format === "pdf" && <button data-testid="pdf-view-state" onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}>pdf state</button>}
+        </div>
+      );
+    },
+  };
+});
 
 import { App } from "./App";
 import { readDocument, watchFile } from "../state/bridge";
@@ -93,6 +109,7 @@ beforeEach(() => {
   h.savePath = "/test/saved.txt";
   h.files.clear();
   h.writes.length = 0;
+  h.mounts.clear();
   localStorage.clear();
   vi.clearAllMocks();
 });
@@ -137,6 +154,28 @@ describe("App shell workflows", () => {
     press("n"); // Ctrl+N
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
     expect(screen.getByTestId("editor")).toHaveValue("");
+  });
+
+  // The whole point of keep-alive: switching back to a tab must NOT reload it. A warm tab mounts ONCE
+  // and stays mounted across switches (a remount-on-switch model would bump the mount counter).
+  it("keep-alive: a warm tab is not remounted when you switch back to it", async () => {
+    h.files.set("/test/a.md", "# A");
+    h.files.set("/test/b.md", "# B");
+    renderApp();
+    h.openPath = "/test/a.md";
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# A"));
+    h.openPath = "/test/b.md";
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# B"));
+
+    // Switch back to A via its sidebar row (its title is the full path).
+    fireEvent.click(screen.getByTitle("/test/a.md"));
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# A"));
+
+    // A was kept warm the whole time → exactly one mount each, no reload-on-switch.
+    expect(h.mounts.get("/test/a.md")).toBe(1);
+    expect(h.mounts.get("/test/b.md")).toBe(1);
   });
 
   it("Close all closes every open tab, not just one", async () => {
