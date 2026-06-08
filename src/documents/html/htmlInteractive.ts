@@ -158,10 +158,13 @@ export async function buildInteractivePreviewHtml(
     scroll.textContent = `requestAnimationFrame(()=>{try{var el=document.getElementById(${id})||document.querySelector('[name='+CSS.escape(${id})+']');if(el)el.scrollIntoView();}catch(e){}});`;
     doc.body.appendChild(scroll);
   } else if (scrollY && scrollY > 0) {
-    // Restore the scroll position across a live rebuild (double rAF so it lands after layout).
+    // Restore the scroll position across a rebuild / fresh mount (tab switch). A single rAF lands at the
+    // top on content-heavy / async pages whose height grows after first paint, so STABILIZE-then-restore:
+    // each frame re-applies scrollTo (clamped to the reachable max) and keeps going until the document
+    // height is stable AND the target was reached, or a ~120-frame (~2s) cap. Never overshoots or throws.
     const scroll = doc.createElement("script");
     scroll.setAttribute("data-vr-scroll-y", "");
-    scroll.textContent = `requestAnimationFrame(()=>requestAnimationFrame(()=>{try{window.scrollTo(0, ${Math.round(scrollY)});}catch(e){}}));`;
+    scroll.textContent = `(function(){var t=${Math.round(scrollY)},n=0,p=-1;function s(){var de=document.documentElement,h=de.scrollHeight,m=Math.max(0,h-de.clientHeight),y=Math.min(t,m);try{window.scrollTo(0,y);}catch(e){}if(n++<120&&(h!==p||y<t)){p=h;requestAnimationFrame(s);}}requestAnimationFrame(s);})();`;
     doc.body.appendChild(scroll);
   }
 

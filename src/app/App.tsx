@@ -83,6 +83,9 @@ export function App() {
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
   const [zoomHud, setZoomHud] = useState<string | null>(null);
   const zoomHudTimer = useRef<number | null>(null);
+  // Durable interactive-HTML preview scroll, keyed by the html tab's entry path. Lives here (not in
+  // HtmlDocument) so it survives the unmount on tab switch and is restored when you return. (Phase 1.)
+  const previewScrollStore = useRef<Map<string, number>>(new Map());
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
   const view = active ? views[active.path] ?? "preview" : "preview";
@@ -136,6 +139,13 @@ export function App() {
     onSavePage: docs.saveHtmlPage,
     onDiscardPage: docs.discardHtmlPage,
     onReloadFromDisk: docs.reload,
+    // Phase 1 (durable scroll): the interactive preview's scroll lives in App (a ref keyed by the html
+    // tab), so it survives the unmount when you switch tabs. HtmlDocument seeds from it on mount and
+    // reports back on scroll. Restored on return — the reader's scroll is never lost.
+    initialPreviewScrollY: htmlEntry ? previewScrollStore.current.get(htmlEntry) ?? 0 : 0,
+    onPreviewScroll: (y: number) => {
+      if (htmlEntry) previewScrollStore.current.set(htmlEntry, y);
+    },
   };
   // Watch the whole HTML session (entry + visited sub-pages) so an external edit to any of them
   // prompts. Keyed on the set of paths, not the buffers, so it re-arms only when a new page is

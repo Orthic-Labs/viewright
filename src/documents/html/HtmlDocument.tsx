@@ -95,6 +95,10 @@ interface Props {
   onDiscardPage: (entryPath: string, pagePath: string) => void;
   /** Re-read a page from disk (refresh, browser-style). Prompts if the page has unsaved edits. */
   onReloadFromDisk: (path: string) => void;
+  /** Durable preview scroll (Phase 1): seeded on mount so scroll survives a tab-switch unmount. */
+  initialPreviewScrollY?: number;
+  /** Report the live preview scroll up to App's per-tab store (so it's restored on return). */
+  onPreviewScroll?: (y: number) => void;
 }
 
 /**
@@ -128,6 +132,8 @@ export function HtmlDocument({
   onSavePage,
   onDiscardPage,
   onReloadFromDisk,
+  initialPreviewScrollY,
+  onPreviewScroll,
 }: Props) {
   const { settings } = useSettings();
   // Changes when the palette changes; rebuilds the iframe so its baked scrollbar colors follow the
@@ -162,7 +168,12 @@ export function HtmlDocument({
   const [previewZoomHud, setPreviewZoomHud] = useState<string | null>(null);
   const splitRef = useRef<HTMLDivElement>(null);
   const previewZoomTimer = useRef<number | null>(null);
-  const scrollYRef = useRef(0); // last scroll position reported by the iframe, restored across live rebuilds
+  // Seed from App's durable store so the scroll survives a tab-switch unmount (Phase 1); also restored
+  // across live rebuilds within a session.
+  const scrollYRef = useRef(initialPreviewScrollY ?? 0);
+  // Ref so the bridge message effect can persist scroll without resubscribing on every render.
+  const onPreviewScrollRef = useRef(onPreviewScroll);
+  onPreviewScrollRef.current = onPreviewScroll;
   const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
   const sourceEditorRef = useRef<EditorView | null>(null);
   const pendingInspectRangeRef = useRef<SourceRange | null>(null);
@@ -375,6 +386,7 @@ export function HtmlDocument({
       const data = event.data as { type?: unknown; sessionId?: unknown; y?: unknown };
       if (data && data.type === INTERACTIVE_HTML_SCROLL && data.sessionId === sessionId && typeof data.y === "number") {
         scrollYRef.current = data.y;
+        onPreviewScrollRef.current?.(data.y); // persist to App's durable per-tab store (Phase 1)
         return;
       }
       if (isInteractiveZoomMessage(event.data, sessionId)) {

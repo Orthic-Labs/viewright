@@ -63,6 +63,34 @@ describe("buildInteractivePreviewHtml", () => {
     expect(html).toContain("data-vr-blocked-script");
   });
 
+  // Phase 1 (durable scroll): a non-zero scrollY bakes a STABILIZE-then-restore script so scroll is
+  // restored on a fresh mount (tab switch) even when the page's height grows asynchronously.
+  it("injects a height-stabilizing scroll-restore script for a non-zero scrollY, none for zero", async () => {
+    const restored = await buildInteractivePreviewHtml(
+      `<html><body><p>tall</p></body></html>`,
+      "D:\\site\\index.html",
+      "session-1",
+      "D:\\site\\index.html",
+      undefined,
+      500,
+    );
+    expect(restored).toContain("data-vr-scroll-y");
+    expect(restored).toContain("window.scrollTo(0,y)"); // clamped target, not a bare scrollY
+    expect(restored).toContain("scrollHeight"); // stabilize loop reads height
+    expect(restored).toContain("500"); // the target
+    expect(restored).toContain("n++<120"); // bounded retry cap
+
+    const none = await buildInteractivePreviewHtml(
+      `<html><body><p>tall</p></body></html>`,
+      "D:\\site\\index.html",
+      "session-1",
+      "D:\\site\\index.html",
+      undefined,
+      0,
+    );
+    expect(none).not.toContain("data-vr-scroll-y");
+  });
+
   it("allows subpages to inline shared scripts inside the entry site root", async () => {
     const html = await buildInteractivePreviewHtml(
       `<script src="../assets/app.js"></script>`,
@@ -246,7 +274,9 @@ describe("live CSS bridge", () => {
 
   it("injects a scroll-restore when given a scrollY (and not a fragment)", async () => {
     const html = await buildInteractivePreviewHtml(`<p>x</p>`, "D:\\site\\index.html", "session-5", "D:\\site\\index.html", undefined, 320);
-    expect(html).toContain("window.scrollTo(0, 320)");
+    // Stabilize-then-restore (clamped `y`), not a bare literal scrollTo — the target appears as `t=320`.
     expect(html).toContain("data-vr-scroll-y");
+    expect(html).toContain("t=320");
+    expect(html).toContain("window.scrollTo(0,y)");
   });
 });

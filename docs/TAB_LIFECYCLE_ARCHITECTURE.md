@@ -14,7 +14,34 @@ viewer (PDF.js/DOCX) in memory at a time. Any fix must not regress those.
 **Hard requirement (Phase 1):** scroll position is ALWAYS restored on return to a tab — even if the tab
 was offloaded from memory. **Quality bar (Phase 2):** no visible refresh when switching among recent tabs.
 
-## Decision: ship in 3 de-risked phases, each independently valuable and reversible
+## Precedent — how the closest tools do it (researched 2026-06)
+
+- **Obsidian** (closest peer — md reader/editor): **deferred views** (since 1.7.2) — a tab is not rendered
+  until first made visible, then it stays loaded. I.e. **lazy-load, then keep in memory**; no aggressive
+  offload of visited tabs.
+- **VS Code:** splits by cost. **Text editors** keep their model in memory with scroll/cursor preserved
+  per tab, always (text is cheap). **Webviews/iframes** (≈ our HTML interactive preview, PDF, DOCX) are
+  **destroyed when hidden and their scroll persisted + restored** (`getState`/`setState`); holding them
+  in memory (`retainContextWhenHidden`) is documented as "high memory overhead, use sparingly."
+
+**Takeaway:** keep the cheap stuff mounted (native scroll); for the expensive iframe/PDF use
+**persist-scroll-and-restore (= Phase 1)** rather than holding it in memory. The elaborate LRU + time
+eviction below is NOT what these tools do and is deferred until real memory pressure is observed.
+
+## Decision (simplified, precedent-backed): persist-scroll first; keep cheap tabs mounted; defer LRU
+
+1. **Phase 1 — durable per-tab scroll (persist + restore), default-on.** Guarantees scroll is restored on
+   tab return for every format, even when the viewer was unmounted. **Primary mechanism for the heavy
+   iframe/PDF/DOCX** (the VS Code webview pattern). Low risk — keeps the current mount-one model.
+2. **Keep cheap tabs mounted + lazy-load.** text / md / html-source are cheap → mount on first view and
+   keep mounted (Obsidian/VS-Code-text), so switching among them never rebuilds. Requires path-scoped
+   Find providers (multiple cheap viewers mounted).
+3. **Optional, off by default — keep the last 1–2 HEAVY tabs "warm"** (= `retainContextWhenHidden`), only
+   if instant heavy-tab switching is wanted. NOT a general LRU/eviction subsystem.
+4. **Deferred until real memory pressure:** the full LRU cache + time-based eviction + K_heavy gauge
+   (documented below for completeness) — only build it if a heavy-tab memory problem is actually seen.
+
+## (Deferred) ship in 3 phases — the original LRU design, kept for reference only
 
 The two concerns (scroll loss vs refresh) are **decoupled**. Scroll persistence does NOT require keeping
 tabs mounted. So we ship the safe, high-value layer first and gate the risky one behind a flag.

@@ -85,6 +85,8 @@ interface Props {
     onSavePage: (entryPath: string, pagePath: string) => void;
     onDiscardPage: (entryPath: string, pagePath: string) => void;
     onReloadFromDisk: (path: string) => void;
+    initialPreviewScrollY: number;
+    onPreviewScroll: (y: number) => void;
   };
 }
 
@@ -199,6 +201,8 @@ export function DocumentRouter({
             onSavePage={html.onSavePage}
             onDiscardPage={html.onDiscardPage}
             onReloadFromDisk={html.onReloadFromDisk}
+            initialPreviewScrollY={html.initialPreviewScrollY}
+            onPreviewScroll={html.onPreviewScroll}
           />
         </ViewerShell>
       );
