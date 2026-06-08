@@ -14,6 +14,20 @@ viewer (PDF.js/DOCX) in memory at a time. Any fix must not regress those.
 **Hard requirement (Phase 1):** scroll position is ALWAYS restored on return to a tab — even if the tab
 was offloaded from memory. **Quality bar (Phase 2):** no visible refresh when switching among recent tabs.
 
+## IMPLEMENTED (2026-06-08): keep-alive scoped to HTML/web + path-scoped Find
+
+- **HTML/web tabs stay MOUNTED (hidden) when inactive** → switching never rebuilds the iframe (no
+  re-run scripts / animation reset / scroll loss). Non-HTML (txt/pdf/docx/image) keep the cheap
+  mount-one model (scroll restored via view-state + the Phase-1 durable store). `mountedPaths` = active
+  tab ∪ every activated html/web tab; lazy (a tab mounts on first activation, so background tabs don't
+  mount until viewed).
+- App renders one scroll pane per mounted tab (`hidden` inactive); only the active pane owns the shared
+  scroll ref + wheel handlers. Per-doc wiring (view/text/html-session/callbacks); save/menu/pdf
+  registrations gated to the active pane.
+- **Find providers are path-scoped** (`useSearchController.registerSearchProvider(path, provider)`); the
+  live provider is the active tab's, re-selected on switch — no remount needed. Tested.
+- Deferred: a heavy-tab memory cap (only if real pressure appears).
+
 ## Precedent — how the closest tools do it (researched 2026-06)
 
 - **Obsidian** (closest peer — md reader/editor): **deferred views** (since 1.7.2) — a tab is not rendered

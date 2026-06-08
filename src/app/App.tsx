@@ -89,13 +89,30 @@ export function App() {
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
   const view = active ? views[active.path] ?? "preview" : "preview";
-  const { searchProvider, setSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind, findOpen } = useSearchController(activePath, active, view);
+  const { searchProvider, registerSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind, findOpen } = useSearchController(activePath, active, view);
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows type).
   const titleBarTitle = active ? (active.format === "web" || isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ViewRight";
   const activeText = active ? edits[active.path] ?? active.content : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
   const activeDirty = active ? isDirty(active) : false;
   const activeTextLike = active ? active.format === "txt" || active.format === "md" || active.format === "mdx" || active.format === "html" : false;
+
+  // Keep-alive: HTML/web tabs stay MOUNTED (hidden) when inactive so switching never rebuilds their
+  // iframe (no re-run scripts / animation reset) — the costly "refresh". Other formats are cheap to
+  // remount and keep the simpler mount-one model (scroll restored via view-state). mountedPaths = the
+  // active tab ∪ every open html/web tab that has been activated.
+  const [mountedPaths, setMountedPaths] = useState<string[]>([]);
+  useEffect(() => {
+    setMountedPaths((prev) => {
+      const next = prev.filter((p) => {
+        const d = openDocs.find((x) => x.path === p);
+        return d && (d.format === "html" || d.format === "web"); // keep warm html/web; drop closed + non-html
+      });
+      if (activePath && openDocs.some((d) => d.path === activePath) && !next.includes(activePath)) next.push(activePath);
+      return next;
+    });
+  }, [activePath, openDocs]);
+  const mountedDocs = openDocs.filter((d) => mountedPaths.includes(d.path));
 
   useEffect(
     () => () => {
@@ -129,24 +146,22 @@ export function App() {
   // HTML site-session props for the router. Sub-page buffers + apply counter come from tabs; the
   // dirty-page list is derived (reads the synchronous mirror); the handlers are stable from useDocuments.
   const htmlEntry = active?.format === "html" ? active.path : null;
-  const htmlProps = {
-    pageBuffers: (htmlEntry && tabs.htmlPages[htmlEntry]) || {},
-    applyNonce: htmlEntry ? tabs.htmlApplyNonce[htmlEntry] ?? 0 : 0,
-    dirtyPagePaths: htmlEntry ? docs.htmlDirtyPages(htmlEntry).map((d) => d.path) : [],
+  // Per-html-tab session props (keyed by the tab's entry path), so each warm html pane is wired to its
+  // OWN session — not the active one. (Was a single active-only object before keep-alive.)
+  const htmlPropsFor = (entryPath: string) => ({
+    pageBuffers: tabs.htmlPages[entryPath] ?? {},
+    applyNonce: tabs.htmlApplyNonce[entryPath] ?? 0,
+    dirtyPagePaths: docs.htmlDirtyPages(entryPath).map((d) => d.path),
     onEnsurePage: docs.ensureHtmlPage,
     onPageChange: docs.setHtmlPageEdited,
     onSetActivePage: docs.setHtmlActive,
     onSavePage: docs.saveHtmlPage,
     onDiscardPage: docs.discardHtmlPage,
     onReloadFromDisk: docs.reload,
-    // Phase 1 (durable scroll): the interactive preview's scroll lives in App (a ref keyed by the html
-    // tab), so it survives the unmount when you switch tabs. HtmlDocument seeds from it on mount and
-    // reports back on scroll. Restored on return — the reader's scroll is never lost.
-    initialPreviewScrollY: htmlEntry ? previewScrollStore.current.get(htmlEntry) ?? 0 : 0,
-    onPreviewScroll: (y: number) => {
-      if (htmlEntry) previewScrollStore.current.set(htmlEntry, y);
-    },
-  };
+    // Durable preview scroll, per tab (still useful for the rare offload / app restart).
+    initialPreviewScrollY: previewScrollStore.current.get(entryPath) ?? 0,
+    onPreviewScroll: (y: number) => previewScrollStore.current.set(entryPath, y),
+  });
   // Watch the whole HTML session (entry + visited sub-pages) so an external edit to any of them
   // prompts. Keyed on the set of paths, not the buffers, so it re-arms only when a new page is
   // visited — not on every keystroke. Non-HTML tabs keep the single-file watch from activate().
@@ -352,53 +367,76 @@ export function App() {
             inside their own page area via the `findBar` prop. Markdown preview has no internal
             scroll, so its find renders here at the content-region top-right (stays put on scroll). */}
         <div className="relative min-h-0 flex-1">
-          {/* HTML preview/interactive renders its own nav chrome at the top of this region, so the
-              floating find bar must clear it; Markdown preview has no internal bar, so top-3 is right. */}
+          {/* Active-tab overlays live at the region level (above the per-tab scroll panes). HTML renders
+              its own nav chrome, so the find bar clears it; Markdown preview has none, so top-3. */}
           {!viewerPlacesFind && findBarEl && (
             <div className={`absolute right-3 z-40 ${active?.format === "html" ? "top-[3.25rem]" : "top-3"}`}>{findBarEl}</div>
           )}
-          <div id="vr-main-content" tabIndex={-1} ref={contentScrollRef} data-document-scroll onScroll={onContentScroll} onWheelCapture={onDocumentWheel} className="absolute inset-0 overflow-auto outline-none">
-            {zoomHud && (
-              <div className="pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
-                {zoomHud}
+          {zoomHud && (
+            <div className="pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
+              {zoomHud}
+            </div>
+          )}
+          {!active && (
+            <div className="absolute inset-0 overflow-auto outline-none">
+              <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} onOpenClipboard={openFromClipboard} />
+            </div>
+          )}
+          {/* One scroll pane per MOUNTED tab. Inactive panes are display:none (hidden) — React keeps
+              their state (DOM, iframe, scroll) so switching back never rebuilds/refreshes. Only the
+              active pane owns the shared scroll ref + wheel/scroll handlers. */}
+          {mountedDocs.map((doc) => {
+            const isActive = doc.path === activePath;
+            const dView = views[doc.path] ?? "preview";
+            const dText = edits[doc.path] ?? doc.content;
+            const dTextLike = doc.format === "txt" || doc.format === "md" || doc.format === "mdx" || doc.format === "html";
+            return (
+              <div
+                key={doc.path}
+                hidden={!isActive}
+                id={isActive ? "vr-main-content" : undefined}
+                tabIndex={isActive ? -1 : undefined}
+                ref={isActive ? contentScrollRef : undefined}
+                onScroll={isActive ? onContentScroll : undefined}
+                onWheelCapture={isActive ? onDocumentWheel : undefined}
+                {...(isActive ? { "data-document-scroll": "" } : {})}
+                className="absolute inset-0 overflow-auto outline-none"
+              >
+                {dTextLike && doc.lossy ? (
+                  <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
+                    This file couldn’t be decoded cleanly even after detecting its encoding ({doc.encoding}); some bytes were shown as replacement characters. Keep a backup if the exact bytes matter.
+                  </div>
+                ) : (
+                  dTextLike && doc.encoding && doc.encoding !== "UTF-8" && (
+                    <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-mono text-xs text-muted">
+                      Detected <span className="text-copper-hi">{doc.encoding}</span> encoding. ViewRight preserves it when you save (it switches to UTF-8 only if you add characters that encoding can’t represent).
+                    </div>
+                  )
+                )}
+                <DocumentRouter
+                  doc={doc}
+                  view={dView}
+                  text={dText}
+                  onChange={(text) => onTxtChange(doc.path, doc.content, text)}
+                  onSave={() => onSave(doc)}
+                  onDocxSave={(buf) => onDocxSave(doc.path, buf)}
+                  onDocxChange={() => onDocxChange(doc.path)}
+                  registerDocxSave={isActive ? (fn) => (docxSaver.current = fn) : () => {}}
+                  registerImageSave={isActive ? (fn) => (imageSaver.current = fn) : () => {}}
+                  onDocxToolbar={isActive ? setDocxMenu : () => {}}
+                  onImageChange={() => onImageChange(doc.path)}
+                  onOpenImageSibling={openImageSibling}
+                  registerSearchProvider={(p) => registerSearchProvider(doc.path, p)}
+                  pdfInitialView={doc.viewMeta}
+                  onPdfViewState={isActive ? onPdfViewState : () => {}}
+                  findBar={isActive ? findBarEl : undefined}
+                  onRequestFind={() => openFind(false)}
+                  onOpenPath={(p, opts) => void open(p, opts)}
+                  html={htmlPropsFor(doc.path)}
+                />
               </div>
-            )}
-            {activeTextLike && active?.lossy ? (
-              <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
-                This file couldn’t be decoded cleanly even after detecting its encoding ({active.encoding}); some bytes were shown as replacement characters. Keep a backup if the exact bytes matter.
-              </div>
-            ) : (
-              activeTextLike && active && active.encoding && active.encoding !== "UTF-8" && (
-                <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-mono text-xs text-muted">
-                  Detected <span className="text-copper-hi">{active.encoding}</span> encoding. ViewRight preserves it when you save (it switches to UTF-8 only if you add characters that encoding can’t represent).
-                </div>
-              )
-            )}
-            {!active && <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} onOpenClipboard={openFromClipboard} />}
-            {active && (
-              <DocumentRouter
-                doc={active}
-                view={view}
-                text={activeText}
-                onChange={(text) => onTxtChange(active.path, active.content, text)}
-                onSave={() => onSave(active)}
-                onDocxSave={(buf) => onDocxSave(active.path, buf)}
-                onDocxChange={() => onDocxChange(active.path)}
-                registerDocxSave={(fn) => (docxSaver.current = fn)}
-                registerImageSave={(fn) => (imageSaver.current = fn)}
-                onDocxToolbar={setDocxMenu}
-                onImageChange={() => onImageChange(active.path)}
-                onOpenImageSibling={openImageSibling}
-                registerSearchProvider={setSearchProvider}
-                pdfInitialView={active.viewMeta}
-                onPdfViewState={onPdfViewState}
-                findBar={findBarEl}
-                onRequestFind={() => openFind(false)}
-                onOpenPath={(p, opts) => void open(p, opts)}
-                html={htmlProps}
-              />
-            )}
-          </div>
+            );
+          })}
         </div>
         {active && !distractionFree && <StatusBar doc={active} text={activeText} />}
       </main>

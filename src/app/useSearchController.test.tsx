@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { describe, expect, it } from "vitest";
 import type { LoadedDocument, SearchProvider, ViewMode } from "../documents/types";
@@ -20,10 +20,11 @@ const sourceProvider: SearchProvider = {
 };
 
 function Harness({ provider, view = "interactive" }: { provider: SearchProvider | null; view?: ViewMode }) {
-  const { setSearchProvider, viewerPlacesFind } = useSearchController(htmlDoc.path, htmlDoc, view);
+  const { registerSearchProvider, viewerPlacesFind } = useSearchController(htmlDoc.path, htmlDoc, view);
   useEffect(() => {
-    setSearchProvider(provider);
-  }, [provider, setSearchProvider]);
+    // Providers are now path-scoped (keep-alive): register the active doc's provider by its path.
+    registerSearchProvider(htmlDoc.path, provider);
+  }, [provider, registerSearchProvider]);
   return <div>{viewerPlacesFind ? "viewer" : "app"}</div>;
 }
 
@@ -32,5 +33,24 @@ describe("useSearchController placement", () => {
     render(<Harness provider={sourceProvider} />);
 
     expect(await screen.findByText("viewer")).toBeInTheDocument();
+  });
+
+  // Keep-alive: several panes are mounted, each registering its OWN path's provider. The LIVE provider
+  // must follow the ACTIVE tab on switch (no remount) — this is the regression risk keep-alive adds.
+  it("the live provider follows the active path across switches (path-scoped registration)", () => {
+    const { result, rerender } = renderHook(({ p }) => useSearchController(p, htmlDoc, "interactive"), {
+      initialProps: { p: "A" },
+    });
+    act(() => {
+      result.current.registerSearchProvider("A", sourceProvider); // tab A has a source provider
+      result.current.registerSearchProvider("B", null); // tab B has none
+    });
+    expect(result.current.viewerPlacesFind).toBe(true); // A active → its source provider drives placement
+
+    rerender({ p: "B" });
+    expect(result.current.viewerPlacesFind).toBe(false); // B active (no provider) → App places the bar
+
+    rerender({ p: "A" });
+    expect(result.current.viewerPlacesFind).toBe(true); // back to A's provider WITHOUT re-registering
   });
 });
