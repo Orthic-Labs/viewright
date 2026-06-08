@@ -178,6 +178,29 @@ describe("App shell workflows", () => {
     expect(recordRecent).not.toHaveBeenCalled();
   });
 
+  // Regression: open-in-new-tab must NOT switch away from the current document (browser behavior, so
+  // the current doc keeps its scroll). The original bug was an App wrapper dropping the `background`
+  // arg — this guards the App listener → openLiveUrl({background}) boundary end-to-end.
+  it("a background open-url-tab keeps the current doc active; a foreground one switches", async () => {
+    h.files.set(h.openPath, "# home");
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
+
+    // Background (new-tab gesture): tab opens but focus stays on the markdown doc.
+    act(() => {
+      window.dispatchEvent(new CustomEvent("viewright:open-url-tab", { detail: { url: "http://127.0.0.1:5173", background: true } }));
+    });
+    await Promise.resolve();
+    expect(screen.getByTestId("active-format")).toHaveTextContent("md");
+
+    // Foreground (bare url): switches to the new web tab.
+    act(() => {
+      window.dispatchEvent(new CustomEvent("viewright:open-url-tab", { detail: "http://127.0.0.1:5174" }));
+    });
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("web"));
+  });
+
   it("zooms text-like documents with Ctrl+wheel and shows a transient percentage", async () => {
     renderApp();
     press("o");

@@ -72,8 +72,9 @@ interface Props {
   registerSearchProvider: (provider: SearchProvider | null) => void;
   findBar?: ReactNode;
   onRequestFind?: () => void;
-  /** Open a non-HTML linked doc (pdf/md/…) as its own ViewRight tab. */
-  onOpenPath?: (path: string) => void;
+  /** Open a linked doc as its own ViewRight tab. `background` (new-tab gesture) adds it without
+   *  switching away from the current document. */
+  onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
 
   // ── HTML site session (sub-page buffers live at App level; see useDocumentTabs) ──
   /** Editable buffers for navigated (non-entry) pages in this session, keyed by absolute path. */
@@ -571,7 +572,7 @@ export function HtmlDocument({
         onInspectTarget={handleInspectTarget}
         onInspectMenu={openInspectMenu}
         onRequestFind={onRequestFind}
-        onOpenPath={(p) => (formatFromPath(p) === "html" ? navigate(p) : onOpenPath?.(p))}
+        onOpenPath={(p, opts) => (formatFromPath(p) === "html" && !opts?.background ? navigate(p) : onOpenPath?.(p, opts))}
       />
     );
 

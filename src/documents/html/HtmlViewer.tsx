@@ -98,7 +98,7 @@ export function HtmlViewer({
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   onRequestFind?: () => void;
   /** Open a brokered absolute path as a ViewRight tab (used for internal relative-link navigation). */
-  onOpenPath?: (path: string) => void;
+  onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
   /** Changes when the app theme/palette changes — rebuilds the srcDoc so injected scrollbar/highlight
    *  colors follow the active theme (the iframe is a separate document and bakes colors in). */
   themeKey?: string;
@@ -321,20 +321,21 @@ export function HtmlViewer({
     // natively; a local relative link opens the target as a ViewRight tab (brokered, dir-confined);
     // anything with a scheme (http(s)/mailto/…) opens in the system browser via the allowlist.
     // Route an anchor: a local relative link opens the target as a ViewRight tab (brokered, dir-confined);
-    // anything with a scheme opens in the system browser. A safe-HTML local link already opens as its own
-    // tab, so left-click, Ctrl/Cmd+click, and middle-click all do the same thing here.
+    // anything with a scheme opens in the system browser. A new-tab gesture (middle-click or
+    // Ctrl/Cmd+click) opens the local target in the BACKGROUND — don't switch away from this page.
     const routeAnchor = (e: MouseEvent): boolean => {
       const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!anchor) return false;
       const href = anchor.getAttribute("href") || "";
       if (!href || href.startsWith("#")) return false; // in-page anchor → native scroll
       e.preventDefault();
+      const newTab = e.button === 1 || e.metaKey || e.ctrlKey;
       if (isLocalRelative(href)) {
         const base = docPathRef.current;
         if (base) {
           void grantRelativeFile(base, href, rootPathRef.current)
             .then((p) => {
-              if (p) onOpenPathRef.current?.(p);
+              if (p) onOpenPathRef.current?.(p, newTab ? { background: true } : undefined);
             })
             .catch(() => {});
         }

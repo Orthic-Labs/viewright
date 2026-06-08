@@ -384,7 +384,7 @@ export function App() {
                 onPdfViewState={onPdfViewState}
                 findBar={findBarEl}
                 onRequestFind={() => openFind(false)}
-                onOpenPath={(p) => void open(p)}
+                onOpenPath={(p, opts) => void open(p, opts)}
                 html={htmlProps}
               />
             )}

@@ -71,8 +71,9 @@ interface Props {
   findBar?: ReactNode;
   /** Open the shared find UI — used by the HTML preview to intercept Ctrl+F inside its iframe. */
   onRequestFind?: () => void;
-  /** Open a brokered absolute path as a tab — used for HTML internal relative-link navigation. */
-  onOpenPath?: (path: string) => void;
+  /** Open a brokered absolute path as a tab — used for HTML internal relative-link navigation.
+   *  `background` (new-tab gesture) adds the tab without switching to it. */
+  onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
   /** HTML site-session state + handlers (consumed only by the html branch). */
   html: {
     pageBuffers: Record<string, HtmlPageBuffer>;
