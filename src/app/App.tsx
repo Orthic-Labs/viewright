@@ -384,13 +384,19 @@ export function App() {
             return (
               <div
                 key={doc.path}
-                hidden={!isActive}
+                // Hide inactive panes with VISIBILITY, never `display:none`: WebView2/Chromium reloads a
+                // srcdoc iframe when its subtree goes display:none→visible (the React component stays
+                // mounted, but the iframe content is discarded and re-run — the "reload on switch" bug).
+                // visibility:hidden keeps the iframe alive; the active pane sits on top (z-index) and is
+                // the only one that takes pointer/scroll/focus.
+                aria-hidden={!isActive}
                 id={isActive ? "vr-main-content" : undefined}
                 tabIndex={isActive ? -1 : undefined}
                 ref={isActive ? contentScrollRef : undefined}
                 onScroll={isActive ? onContentScroll : undefined}
                 onWheelCapture={isActive ? onDocumentWheel : undefined}
                 {...(isActive ? { "data-document-scroll": "" } : {})}
+                style={isActive ? { zIndex: 1 } : { visibility: "hidden", zIndex: 0, pointerEvents: "none" }}
                 className="absolute inset-0 overflow-auto outline-none"
               >
                 {dTextLike && doc.lossy ? (
