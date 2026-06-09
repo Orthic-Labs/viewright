@@ -204,7 +204,16 @@ export function HtmlDocument({
   useEffect(() => {
     const container = splitRef.current;
     if (!container) return;
-    const update = () => setAutoViewport(viewportForPreviewWidth(container.getBoundingClientRect().width));
+    // IMPORTANT (keep-alive): a hidden pane (display:none, inactive tab) reports width 0. Do NOT reset
+    // the auto-viewport from a zero width — it would pick a narrow/mobile frame, and on tab-switch-back
+    // (real width → desktop → no frame) the device-frame wrapper toggles, RE-PARENTING the iframe, which
+    // makes Chromium RELOAD the srcdoc (scripts re-run, scroll lost). Ignoring width 0 keeps the viewport
+    // stable across hide/show, so the iframe never moves and never reloads.
+    const update = () => {
+      const w = container.getBoundingClientRect().width;
+      if (w <= 0) return;
+      setAutoViewport(viewportForPreviewWidth(w));
+    };
     update();
     if (typeof ResizeObserver === "undefined") {
       window.addEventListener("resize", update);
