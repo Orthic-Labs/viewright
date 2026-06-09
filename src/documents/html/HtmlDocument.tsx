@@ -24,6 +24,7 @@ import { BackToTopButton } from "../BackToTopButton";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme, previewBootHtml } from "./htmlInline";
+import { logEvent } from "../../state/telemetry";
 import { onContextOpenLinkTab, onContextViewSource, openDevtools } from "../../state/bridge";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
@@ -174,6 +175,12 @@ export function HtmlDocument({
   // Ref so the bridge message effect can persist scroll without resubscribing on every render.
   const onPreviewScrollRef = useRef(onPreviewScroll);
   onPreviewScrollRef.current = onPreviewScroll;
+
+  // Keep-alive diagnostic: this fires ONCE per real mount. If it fires again for the same tab after a
+  // tab switch, the component is being remounted (keep-alive broken) — visible in Settings → Diagnostics.
+  useEffect(() => {
+    logEvent("html:mount", entryPath);
+  }, [entryPath]);
   const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
   const sourceEditorRef = useRef<EditorView | null>(null);
   const pendingInspectRangeRef = useRef<SourceRange | null>(null);
@@ -341,6 +348,9 @@ export function HtmlDocument({
   useEffect(() => {
     if (mode !== "interactive") return;
     let cancelled = false;
+    // Diagnostic: an iframe (re)build = scripts re-run + scroll reset (the "reload"). Logged so a tab
+    // switch that triggers one is visible in Settings → Diagnostics (it should NOT fire on switch).
+    logEvent("html:build", `${activePath} nonce=${nonce}`);
     setError(null);
     void buildInteractivePreviewHtml(applied, activePath, sessionId, entryPath, pendingFragment ?? undefined, scrollYRef.current)
       .then((built) => {

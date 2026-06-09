@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useSettings } from "./settings";
 import { THEMES, themeById } from "./themes";
 import { BUNDLED_FONTS, FONT_SIZES } from "./fonts";
-import { clearTelemetry, telemetryText } from "../state/telemetry";
+import { clearTelemetry, getTelemetry, telemetryText } from "../state/telemetry";
 
-type SectionId = "theme" | "typography" | "editor" | "privacy" | "about";
+type SectionId = "theme" | "typography" | "editor" | "privacy" | "diagnostics" | "about";
 
-const SECTION_TITLES: Record<SectionId, string> = { theme: "Theme", typography: "Typography", editor: "Editor", privacy: "Privacy", about: "About" };
+const SECTION_TITLES: Record<SectionId, string> = { theme: "Theme", typography: "Typography", editor: "Editor", privacy: "Privacy", diagnostics: "Diagnostics", about: "About" };
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>("theme");
@@ -70,6 +70,9 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <NavItem active={section === "privacy"} onClick={() => setSection("privacy")}>
             Privacy
           </NavItem>
+          <NavItem active={section === "diagnostics"} onClick={() => setSection("diagnostics")}>
+            Diagnostics
+          </NavItem>
           <NavItem active={section === "about"} onClick={() => setSection("about")}>
             About
           </NavItem>
@@ -92,6 +95,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           {section === "typography" && <TypographySection />}
           {section === "editor" && <EditorSection />}
           {section === "privacy" && <PrivacySection />}
+          {section === "diagnostics" && <DiagnosticsSection />}
           {section === "about" && <AboutSection />}
         </div>
       </div>
@@ -333,6 +337,78 @@ function PrivacySection() {
         {cleared && <span className="ml-3 font-mono text-xs text-copper-hi">cleared</span>}
       </Section>
     </>
+  );
+}
+
+function DiagnosticsSection() {
+  const { settings } = useSettings();
+  const [log, setLog] = useState(() => getTelemetry());
+  const [copied, setCopied] = useState<"" | "copied" | "failed">("");
+
+  const refresh = () => setLog(getTelemetry());
+  const copyLog = async () => {
+    try {
+      await navigator.clipboard.writeText(telemetryText());
+      setCopied("copied");
+    } catch {
+      setCopied("failed");
+    }
+    setTimeout(() => setCopied(""), 1800);
+  };
+  // mailto bodies are length-limited and can't attach, so copy the log to the clipboard AND open a
+  // prefilled email; the user pastes + sends from their own client. Nothing leaves the app itself.
+  const emailLog = async () => {
+    await copyLog();
+    const subject = encodeURIComponent(`ViewRight diagnostics — ${typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev"}`);
+    const body = encodeURIComponent("The diagnostics log has been copied to your clipboard — please paste it below this line, then send.\n\n----\n");
+    window.location.href = `mailto:hell@viewright.cc?subject=${subject}&body=${body}`;
+  };
+  const clear = () => {
+    clearTelemetry();
+    refresh();
+  };
+
+  if (settings.diagnostics === false) {
+    return (
+      <div className="space-y-3 text-sm text-muted">
+        <p>Diagnostics logging is currently off (Privacy → diagnostics). Turn it on to capture loads, document timings, and errors here.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 text-sm text-muted">
+      <p>
+        A local log of loads, document timings, and errors — stays on your machine. Use it to report a problem: it never
+        sends on its own; “Email to support” copies the log and opens a prefilled message you send yourself.
+      </p>
+      <div className="flex flex-wrap gap-2 font-mono text-xs">
+        <button onClick={emailLog} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+          Email to support
+        </button>
+        <button onClick={copyLog} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi">
+          {copied === "copied" ? "Copied ✓" : copied === "failed" ? "Copy failed" : "Copy log"}
+        </button>
+        <button onClick={refresh} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi">
+          Refresh
+        </button>
+        <button onClick={clear} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          Clear log
+        </button>
+      </div>
+      <div className="max-h-72 overflow-auto rounded border border-line bg-ink/40 p-2 font-mono text-[11px] leading-relaxed text-muted-2 select-text">
+        {log.length === 0 ? (
+          <p className="text-muted-2">No diagnostics recorded yet.</p>
+        ) : (
+          [...log].reverse().map((e, i) => (
+            <p key={`${e.t}-${i}`} className="whitespace-pre-wrap break-words">
+              <span className="text-muted">{e.t.slice(11, 19)}</span> <span className="text-copper-hi">{e.kind}</span> {e.msg}
+              {e.detail ? ` — ${e.detail}` : ""}
+            </p>
+          ))
+        )}
+      </div>
+    </div>
   );
 }
 
