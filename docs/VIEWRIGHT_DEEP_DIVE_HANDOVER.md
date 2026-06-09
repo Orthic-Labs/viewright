@@ -6,7 +6,7 @@ Use this in a fresh chat. The goal is to perform a ViewRight audit like the Mail
 
 Repo: `D:\Claude\viewright`
 
-Current checkpoint: latest `main`; **verify the working tip with `git log -1 --oneline`**. Last *code* checkpoint as of 2026-06-04: `59240b5` (audit remediation); tests 222/222 (50 files). See `state.md` 2026-06-04 block for this session's find/UX/baseline work.
+Current checkpoint: latest `main`; **verify the working tip with `git log -1 --oneline`**. Current local tip when last checked for the Markdown architecture refresh: `c703df9` (inactive tabs hidden with `visibility:hidden` to avoid WebView2 `srcdoc` reloads). Last full verification recorded in `state.md`: `pnpm vitest run` 246/246 (53 files), `cargo test` 48/48, `tsc` clean, `cargo clippy -- -D warnings` clean. Re-run before making release claims.
 
 Read first:
 
@@ -14,7 +14,7 @@ Read first:
 - `CLAUDE.md`
 - `docs/HANDOVER.md`
 - `docs/FIND_REPLACE_PLAN.md`
-- `docs/viewright-v1-finished.md`
+- `docs/viewright-v1-finished.md` (current Markdown architecture/as-built, including Mac bring-up checklist)
 - `docs/pdf-viewer-spec.md`
 - `docs/DOCX_FORK_IMPLEMENTATION.md`
 - `docs/DOCX_UI_REBUILD_PLAN.md`

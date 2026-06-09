@@ -28,7 +28,7 @@ Start with:
 - `docs/FIND_REPLACE_PLAN.md`
 - `docs/VIEWRIGHT_DEEP_DIVE_HANDOVER.md`
 
-> Cold-start brief for a fresh Claude session. Read this, then **verify everything against the current code** — the repo moved fast across two assistants (Claude + Codex) and line-level details below may have drifted. Treat `docs/viewright-v1-finished.md` (as-built) + `docs/pdf-viewer-spec.md` + `docs/viewright-architecture.html` as companions; this file is the orientation + the open task list.
+> Cold-start brief for a fresh Claude session. Read this, then **verify everything against the current code** — the repo moved fast across two assistants (Claude + Codex) and line-level details below may have drifted. Treat `docs/viewright-v1-finished.md` (current Markdown architecture/as-built) + `docs/pdf-viewer-spec.md` + `docs/viewright-architecture.html` (visual companion) as companions; this file is the orientation + the open task list.
 
 ## ⟶ Next Cold-Chat Focus
 
@@ -91,5 +91,5 @@ Latest local verification (2026-06-08): `pnpm vitest run` **246/246** across 53 
 
 ## Pointers
 
-- As-built spec: `docs/viewright-v1-finished.md` · PDF spec: `docs/pdf-viewer-spec.md` · architecture diagram: `docs/viewright-architecture.html` · historical plan: `docs/viewright-plan.md`.
+- Current Markdown architecture/as-built: `docs/viewright-v1-finished.md` · PDF spec: `docs/pdf-viewer-spec.md` · architecture diagram: `docs/viewright-architecture.html` · historical plan: `docs/viewright-plan.md`.
 - Memory: `viewright_project.md`, `feedback_complete_end_to_end.md`.

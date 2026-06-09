@@ -38,6 +38,15 @@ describe("renderNodes", () => {
     expect(screen.getByRole("heading", { level: 1, name: /title/i })).toHaveStyle({ fontSize: "1.5em" });
   });
 
+  it("renders a Markdown image, including a self-contained base64 data URI (paste-to-embed path)", () => {
+    const dataUrl = "data:image/png;base64,iVBORw0KGgo=";
+    renderMarkdown(`![logo](${dataUrl})\n\n![remote](https://x.com/i.png)`);
+    const embedded = screen.getByAltText("logo");
+    expect(embedded.tagName).toBe("IMG");
+    expect(embedded).toHaveAttribute("src", dataUrl); // not stripped/sanitized away
+    expect(screen.getByAltText("remote")).toHaveAttribute("src", "https://x.com/i.png");
+  });
+
   it("resolves relative markdown links through the broker before opening a tab", async () => {
     vi.mocked(grantRelativeFile).mockResolvedValue("D:/notes/next.md");
     const onOpenPath = vi.fn();
