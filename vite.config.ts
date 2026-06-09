@@ -1,9 +1,30 @@
 import { defineConfig, configDefaults } from "vitest/config";
+import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+
+// A build stamp the user can read in Settings → About to confirm exactly which build they're running
+// (the semver 0.1.0 never changes, so it can't distinguish builds). Short git SHA + UTC build time.
+function buildId(): string {
+  let sha = "nogit";
+  try {
+    sha = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  } catch {
+    /* not a git checkout — fine */
+  }
+  const dirty = (() => {
+    try {
+      return execSync("git status --porcelain", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim() ? "+dirty" : "";
+    } catch {
+      return "";
+    }
+  })();
+  const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+  return `${sha}${dirty} · ${stamp}Z`;
+}
 
 // pdf.js loads its image decoders (JBIG2 for B&W scans, OpenJPEG for JPEG2000, QCMS for color
 // management) by fetching EXACT filenames from a `wasmUrl` directory. Vite content-hashes any asset
@@ -72,6 +93,7 @@ function packageChunk(id: string): string | undefined {
 
 export default defineConfig({
   plugins: [tailwindcss(), react(), pdfjsWasmAssets()],
+  define: { __BUILD_ID__: JSON.stringify(buildId()) },
   clearScreen: false,
   server: {
     host: "127.0.0.1",

@@ -97,25 +97,13 @@ export function App() {
   const activeDirty = active ? isDirty(active) : false;
   const activeTextLike = active ? active.format === "txt" || active.format === "md" || active.format === "mdx" || active.format === "html" : false;
 
-  // Keep-alive: a tab stays MOUNTED (hidden) when inactive so switching back never reloads it — scroll,
-  // scroll-state, and a live HTML iframe are all preserved (Obsidian "keep loaded" / VS Code). This is
-  // the reader's core promise. docx + image are the exception (mount-one): their Save/menu registration
-  // is established on mount, so warming them needs path-keyed registration (separate follow-up). Every
-  // other format (md/mdx/txt/pdf/html/web) stays warm. mountedPaths = active tab ∪ all warmable tabs
-  // that have been activated (lazy — a never-viewed background tab isn't mounted yet).
+  // Keep-alive: EVERY open warmable tab stays MOUNTED (hidden when inactive) so switching never reloads
+  // it — scroll, scroll-state, and a live HTML iframe are all preserved (Obsidian "keep loaded"). Tabs
+  // are mounted EAGERLY (a background-opened tab loads in the background, not on first visit). docx +
+  // image are the exception (mount-one — only when active): their Save/menu registration is established
+  // on mount, so warming them needs path-keyed registration (separate follow-up). No offloading.
   const WARMABLE = (f: LoadedDocument["format"]) => f !== "docx" && f !== "image";
-  const [mountedPaths, setMountedPaths] = useState<string[]>([]);
-  useEffect(() => {
-    setMountedPaths((prev) => {
-      const next = prev.filter((p) => {
-        const d = openDocs.find((x) => x.path === p);
-        return d && WARMABLE(d.format); // keep warm formats; drop closed + docx/image
-      });
-      if (activePath && openDocs.some((d) => d.path === activePath) && !next.includes(activePath)) next.push(activePath);
-      return next;
-    });
-  }, [activePath, openDocs]);
-  const mountedDocs = openDocs.filter((d) => mountedPaths.includes(d.path));
+  const mountedDocs = openDocs.filter((d) => WARMABLE(d.format) || d.path === activePath);
 
   useEffect(
     () => () => {

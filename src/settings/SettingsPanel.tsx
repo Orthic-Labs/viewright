@@ -345,6 +345,8 @@ function AboutSection() {
       <p>A local-first document and image workstation for reading, editing, and inspecting files on your own machine.</p>
       <div className="space-y-1 font-mono text-xs text-muted-2">
         <p>Version 0.1.0 · Tauri 2 · fully offline</p>
+        {/* Per-build stamp (git SHA + build time) so you can confirm exactly which build is installed. */}
+        <p className="select-text">Build {typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev"}</p>
         <p>License: Proprietary Evaluation License</p>
         <p>
           Support:{" "}
