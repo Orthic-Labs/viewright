@@ -110,8 +110,9 @@ export function Sidebar(props: Props) {
     // lights are inset to the RIGHT of this line (see traffic_lights.rs, driven by the setWindowCollapsed
     // effect above), so the line never bisects them and the rail's top button sits just left of them.
     return (
-      <aside className="no-print vr-chrome relative flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-3 transition-[width] duration-200 ease-out">
-        {/* Action icons at the TOP — the same set that sits in a row once expanded, just stacked here. */}
+      <aside className="no-print vr-chrome relative flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel pb-3 transition-[width] duration-200 ease-out">
+        {/* Action icons at the TOP. No top padding: the first (toggle) button is h-8, so starting it at
+            y=0 centers it on the macOS traffic lights' 16px line; the rest stack below with the gap. */}
         <RailBtn title={compact ? "Sidebar compact" : "Open sidebar"} onClick={() => setOpen(true)}>
           <PanelIcon />
         </RailBtn>
