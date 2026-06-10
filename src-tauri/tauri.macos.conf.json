@@ -1,5 +1,25 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "ViewRight",
+        "url": "/index.html",
+        "width": 1100,
+        "height": 750,
+        "minWidth": 360,
+        "minHeight": 420,
+        "resizable": true,
+        "visible": false,
+        "center": true,
+        "decorations": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "dragDropEnabled": true
+      }
+    ]
+  },
   "bundle": {
     "targets": ["dmg"],
     "macOS": {

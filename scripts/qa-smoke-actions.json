@@ -1,0 +1,7 @@
+[
+  { "type": "waitForText", "text": "Open a document to read.", "timeout": 30000 },
+  { "type": "click", "selector": "button[aria-label='Open a file (Ctrl+O)']" },
+  { "type": "waitForText", "text": "Source editor QA", "timeout": 30000 },
+  { "type": "press", "key": "Control+f" },
+  { "type": "waitFor", "selector": "input[placeholder='Find']", "timeout": 10000 }
+]

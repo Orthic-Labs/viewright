@@ -7,6 +7,7 @@ import type { LoadedDocument } from "../documents/types";
 
 vi.mock("../state/bridge", () => ({
   revealInFileExplorer: vi.fn(async () => {}),
+  setWindowCollapsed: vi.fn(async () => {}),
 }));
 
 afterEach(() => cleanup());

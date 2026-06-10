@@ -1,11 +1,27 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../documents/types";
 import { Toolbar } from "./Toolbar";
 
-afterEach(cleanup);
+vi.mock("../state/bridge", () => ({
+  inTauri: () => true,
+}));
+
+const originalPlatform = window.navigator.platform;
+
+function setPlatform(platform: string) {
+  Object.defineProperty(window.navigator, "platform", {
+    configurable: true,
+    value: platform,
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  setPlatform(originalPlatform);
+});
 
 const htmlDoc: LoadedDocument = {
   path: "D:\\ViewRight QA\\local-preview.html",
@@ -27,5 +43,24 @@ describe("Toolbar", () => {
   it("falls back to the app name when no document is open", () => {
     render(<Toolbar doc={null} title="" />);
     expect(screen.getByText("ViewRight")).toBeInTheDocument();
+  });
+
+  it("renders NO custom window controls on macOS (native traffic lights own them)", () => {
+    setPlatform("MacIntel");
+    render(<Toolbar doc={htmlDoc} title="local-preview.html" />);
+
+    // macOS uses the overlay title bar's native traffic lights (tauri.macos.conf.json), so the app must
+    // not draw its own minimize/maximize/close — that was the "Windows buttons moved to the left" bug.
+    expect(screen.queryByLabelText("Close")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Minimize")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Maximize")).not.toBeInTheDocument();
+  });
+
+  it("keeps non-Mac window controls on the right in minimize/maximize/close order", () => {
+    setPlatform("Win32");
+    const { container } = render(<Toolbar doc={htmlDoc} title="local-preview.html" />);
+
+    expect(container.querySelector("header")).toHaveClass("justify-end");
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Minimize", "Maximize", "Close"]);
   });
 });

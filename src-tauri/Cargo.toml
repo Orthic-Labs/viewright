@@ -52,6 +52,14 @@ windows = { version = "=0.61.3", features = [
   "Win32_UI_Shell",
 ] }
 
+# macOS: reposition the native traffic-light buttons (close/min/zoom) when the sidebar collapses, so
+# they sit to the right of the thin rail's divider line. Versions MUST equal wry's (cargo tree -i
+# objc2-app-kit) so the AppKit (NSWindow/NSButton) types unify, same as the windows section above.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "=0.6.4"
+objc2-app-kit = { version = "=0.3.2", features = ["NSWindow", "NSButton", "NSView", "NSControl", "NSResponder"] }
+objc2-foundation = { version = "=0.3.2", features = ["NSGeometry"] }
+
 [profile.release]
 codegen-units = 1
 lto = true

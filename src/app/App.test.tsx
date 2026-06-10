@@ -33,6 +33,7 @@ vi.mock("../state/bridge", () => {
       displayName: path.split(/[\\/]/).pop(),
       format: fmt(path),
       content: h.files.get(path) ?? "",
+      assetUrl: path.toLowerCase().endsWith(".pdf") ? "viewright-stream://pdf/test" : undefined,
     })),
     writeDocument: vi.fn(async (path: string, content: string, encoding?: string) => {
       h.files.set(path, content);
@@ -47,6 +48,8 @@ vi.mock("../state/bridge", () => {
     getInitialOpenPath: vi.fn(async () => null),
     onAppEvent: vi.fn(async () => () => {}),
     openExternal: vi.fn(),
+    printCurrentWebview: vi.fn(async () => true),
+    setWindowCollapsed: vi.fn(async () => {}),
   };
 });
 
@@ -56,6 +59,10 @@ vi.mock("../state/library", () => ({
   recordRecent: vi.fn(async () => {}),
   saveViewState: vi.fn(async () => {}),
   isPinnedPath: vi.fn(async () => false),
+}));
+
+vi.mock("./documentPrinting", () => ({
+  printPdf: vi.fn(async () => {}),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,7 +91,8 @@ vi.mock("../documents/DocumentRouter", async () => {
 });
 
 import { App } from "./App";
-import { readDocument, watchFile } from "../state/bridge";
+import { printPdf } from "./documentPrinting";
+import { printCurrentWebview, readDocument, watchFile } from "../state/bridge";
 import { recordRecent } from "../state/library";
 
 function renderApp() {
@@ -262,5 +270,17 @@ describe("App shell workflows", () => {
     press("w");
     await waitFor(() => expect(screen.queryByTestId("active-format")).not.toBeInTheDocument());
     expect(screen.queryByText("Save changes?")).not.toBeInTheDocument();
+  });
+
+  it("prints PDFs through the direct PDF path instead of the slower whole-webview print path", async () => {
+    h.openPath = "/test/form.pdf";
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("pdf"));
+
+    press("p");
+
+    await waitFor(() => expect(printPdf).toHaveBeenCalledWith("viewright-stream://pdf/test"));
+    expect(printCurrentWebview).not.toHaveBeenCalled();
   });
 });

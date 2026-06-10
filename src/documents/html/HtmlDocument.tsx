@@ -752,13 +752,26 @@ export function HtmlDocument({
               Copy
             </button>
             {inspectMenu.target.href && (
-              <button
-                type="button"
-                className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
-                onClick={() => copyMenuValue(inspectMenu.target.href!)}
-              >
-                Copy link address
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+                  onClick={() => {
+                    const href = inspectMenu.target.href;
+                    setInspectMenu(null);
+                    if (href) void handleHref(href, true);
+                  }}
+                >
+                  Open link in new tab
+                </button>
+                <button
+                  type="button"
+                  className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+                  onClick={() => copyMenuValue(inspectMenu.target.href!)}
+                >
+                  Copy link address
+                </button>
+              </>
             )}
             {inspectMenu.target.src && (
               <button

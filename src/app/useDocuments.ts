@@ -638,18 +638,20 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const onPrint = useCallback((doc: LoadedDocument | null) => {
     if (doc?.format === "web") return;
+    if (doc?.format === "pdf" && doc.assetUrl) {
+      void printPdf(doc.assetUrl);
+      return;
+    }
     const isMacLike = /\bMac|iPhone|iPad|iPod\b/i.test(window.navigator.platform || window.navigator.userAgent);
     if (isMacLike) {
       void printCurrentWebview().then((printed) => {
         if (!printed) {
-          if (doc?.format === "pdf" && doc.assetUrl) void printPdf(doc.assetUrl);
-          else window.print();
+          window.print();
         }
       });
       return;
     }
-    if (doc?.format === "pdf" && doc.assetUrl) void printPdf(doc.assetUrl);
-    else window.print();
+    window.print();
   }, []);
 
   // Close dialog: Save → persist then close; Don't Save → discard + close; Cancel → keep open.

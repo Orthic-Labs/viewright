@@ -216,6 +216,16 @@ describe("interactive find bridge", () => {
     expect(html).not.toContain("window.location.origin");
     expect(html).not.toContain("const parentOrigin");
   });
+
+  it("routes macOS/WebKit context menus through the in-app inspect menu", async () => {
+    const html = await buildInteractivePreviewHtml(`<a href="next.html">Next</a>`, "D:\\site\\index.html", "session-mac-menu", "D:\\site\\index.html");
+    expect(html).toContain("const isMac");
+    expect(html).toContain("Mac|iPhone|iPad|iPod");
+    expect(html).toContain("contextmenu");
+    expect(html).toContain("viewright:interactive-html-inspect-menu");
+    expect(html).toContain("inspectMenuType");
+    expect(html).toContain("e.preventDefault()");
+  });
 });
 
 describe("isInteractiveFindOpen / isInteractiveFindResult", () => {

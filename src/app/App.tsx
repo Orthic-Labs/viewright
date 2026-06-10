@@ -13,7 +13,7 @@ import { DocumentRouter } from "../documents/DocumentRouter";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { baseName, isUntitled } from "../documents/types";
-import type { LoadedDocument } from "../documents/types";
+import type { LoadedDocument, SearchProvider } from "../documents/types";
 import { addRecentUrl } from "../state/recentUrls";
 import { capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
@@ -90,6 +90,25 @@ export function App() {
   const active = openDocs.find((d) => d.path === activePath) ?? null;
   const view = active ? views[active.path] ?? "preview" : "preview";
   const { searchProvider, registerSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind, findOpen } = useSearchController(activePath, active, view);
+  // Per-path, STABLE binding of the controller's `registerSearchProvider`. Each doc pane is rendered
+  // inside a `.map` below, so an inline `(p) => registerSearchProvider(doc.path, p)` would be a fresh
+  // function every render — and viewers (MarkdownView/MarkdownSplitPane, HTML, PDF) list their register
+  // callback in effect deps, so an unstable identity re-fires those effects every render, each minting a
+  // new provider object → setSearchProvider → re-render → infinite "Maximum update depth" loop. Caching
+  // one bound fn per path keeps the identity stable (the controller's registerSearchProvider already is).
+  const boundRegisterRef = useRef<Map<string, (provider: SearchProvider | null) => void>>(new Map());
+  const registerSearchProviderFor = useCallback(
+    (path: string) => {
+      const cache = boundRegisterRef.current;
+      let fn = cache.get(path);
+      if (!fn) {
+        fn = (provider) => registerSearchProvider(path, provider);
+        cache.set(path, fn);
+      }
+      return fn;
+    },
+    [registerSearchProvider],
+  );
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows type).
   const titleBarTitle = active ? (active.format === "web" || isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ViewRight";
   const activeText = active ? edits[active.path] ?? active.content : "";
@@ -424,7 +443,7 @@ export function App() {
                   onDocxToolbar={isActive ? setDocxMenu : () => {}}
                   onImageChange={() => onImageChange(doc.path)}
                   onOpenImageSibling={openImageSibling}
-                  registerSearchProvider={(p) => registerSearchProvider(doc.path, p)}
+                  registerSearchProvider={registerSearchProviderFor(doc.path)}
                   pdfInitialView={doc.viewMeta}
                   onPdfViewState={isActive ? onPdfViewState : () => {}}
                   findBar={isActive ? findBarEl : undefined}

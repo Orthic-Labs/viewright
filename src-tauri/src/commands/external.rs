@@ -34,8 +34,8 @@ pub enum ClipboardContent {
     Empty,
 }
 
-/// "Open from clipboard" / paste: inspect the Windows clipboard and return the richest thing we can
-/// open — files, then a bitmap, then text. Windows only; everywhere else returns `Empty`.
+/// "Open from clipboard" / paste: inspect the platform clipboard and return the richest thing we can
+/// open — files, then a bitmap/image, then text.
 #[tauri::command]
 pub fn read_clipboard_content(broker: State<PathBroker>) -> Result<ClipboardContent, String> {
     #[cfg(target_os = "windows")]
@@ -60,7 +60,29 @@ pub fn read_clipboard_content(broker: State<PathBroker>) -> Result<ClipboardCont
         }
         Ok(ClipboardContent::Empty)
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        let paths = macos_clipboard_file_paths();
+        if !paths.is_empty() {
+            let granted: Vec<String> = paths
+                .iter()
+                .filter_map(|p| broker.grant_existing_file_path(p).ok())
+                .collect();
+            if !granted.is_empty() {
+                return Ok(ClipboardContent::Files { paths: granted });
+            }
+        }
+        if let Some(path) = macos_clipboard_image_to_temp_png(&broker)? {
+            return Ok(ClipboardContent::Image { path });
+        }
+        if let Some(text) = macos_clipboard_text() {
+            if !text.is_empty() {
+                return Ok(ClipboardContent::Text { text });
+            }
+        }
+        Ok(ClipboardContent::Empty)
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     {
         let _ = broker;
         Ok(ClipboardContent::Empty)
@@ -240,6 +262,105 @@ fn dib_to_bmp(dib: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+#[cfg(target_os = "macos")]
+fn run_osascript<I, S>(lines: I) -> Result<String, String>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    let mut cmd = std::process::Command::new("/usr/bin/osascript");
+    for line in lines {
+        cmd.arg("-e").arg(line.as_ref());
+    }
+    let output = cmd.output().map_err(|e| e.to_string())?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    } else {
+        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn macos_clipboard_file_paths() -> Vec<std::path::PathBuf> {
+    let out = run_osascript([
+        "use framework \"AppKit\"",
+        "use scripting additions",
+        "set pb to current application's NSPasteboard's generalPasteboard()",
+        "set urlClass to current application's NSURL",
+        "set urls to pb's readObjectsForClasses:{urlClass} options:(missing value)",
+        "if urls is missing value then return \"\"",
+        "set out to {}",
+        "repeat with u in urls",
+        "if (u's isFileURL()) as boolean then set end of out to (u's |path|()) as text",
+        "end repeat",
+        "set AppleScript's text item delimiters to linefeed",
+        "return out as text",
+    ])
+    .unwrap_or_default();
+    out.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(std::path::PathBuf::from)
+        .collect()
+}
+
+#[cfg(target_os = "macos")]
+fn macos_clipboard_text() -> Option<String> {
+    let output = std::process::Command::new("/usr/bin/pbpaste")
+        .arg("-Prefer")
+        .arg("txt")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout).to_string();
+    (!text.is_empty()).then_some(text)
+}
+
+#[cfg(target_os = "macos")]
+fn macos_clipboard_image_to_temp_png(broker: &PathBroker) -> Result<Option<String>, String> {
+    let dir = std::env::temp_dir().join("viewright-clipboard");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let path = dir.join(format!("clipboard-{stamp}.png"));
+    let path_string = path.to_string_lossy().into_owned();
+    let script = vec![
+        "try".to_string(),
+        "set imageData to (the clipboard as «class PNGf»)".to_string(),
+        format!(
+            "set outPath to POSIX file {}",
+            applescript_string(&path_string)
+        ),
+        "set fileRef to open for access outPath with write permission".to_string(),
+        "set eof fileRef to 0".to_string(),
+        "write imageData to fileRef".to_string(),
+        "close access fileRef".to_string(),
+        "return \"ok\"".to_string(),
+        "on error".to_string(),
+        "try".to_string(),
+        "close access outPath".to_string(),
+        "end try".to_string(),
+        "return \"\"".to_string(),
+        "end try".to_string(),
+    ];
+    let wrote = run_osascript(script).unwrap_or_default() == "ok";
+    if wrote && path.is_file() {
+        return Ok(broker.grant_existing_file_path(&path).ok());
+    }
+    let _ = std::fs::remove_file(&path);
+    Ok(None)
+}
+
+#[cfg(target_os = "macos")]
+fn applescript_string(value: &str) -> String {
+    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{escaped}\"")
+}
+
 #[tauri::command]
 pub fn open_external(url: String) -> Result<(), String> {
     let trimmed = url.trim_start();
@@ -283,6 +404,17 @@ pub fn reveal_in_file_explorer(path: String, broker: State<PathBroker>) -> Resul
     #[cfg(not(target_os = "windows"))]
     {
         let path = std::path::PathBuf::from(path);
+        #[cfg(target_os = "macos")]
+        {
+            if std::process::Command::new("/usr/bin/open")
+                .arg("-R")
+                .arg(&path)
+                .spawn()
+                .is_ok()
+            {
+                return Ok(());
+            }
+        }
         let folder = path
             .parent()
             .ok_or_else(|| "file has no parent folder".to_string())?;
@@ -321,9 +453,79 @@ fn system_font_families() -> Vec<String> {
 
 #[cfg(not(windows))]
 fn system_font_families() -> Vec<String> {
-    Vec::new()
+    #[cfg(target_os = "macos")]
+    {
+        macos_system_font_families()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Vec::new()
+    }
 }
 
+#[cfg(target_os = "macos")]
+fn macos_system_font_families() -> Vec<String> {
+    use std::collections::BTreeMap;
+    use std::sync::OnceLock;
+
+    static CACHE: OnceLock<Vec<String>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let mut fonts = BTreeMap::<String, String>::new();
+            let mut dirs = vec![
+                std::path::PathBuf::from("/System/Library/Fonts"),
+                std::path::PathBuf::from("/Library/Fonts"),
+            ];
+            if let Ok(home) = std::env::var("HOME") {
+                dirs.push(std::path::PathBuf::from(home).join("Library/Fonts"));
+            }
+            for dir in dirs {
+                let Ok(entries) = std::fs::read_dir(dir) else {
+                    continue;
+                };
+                for entry in entries.filter_map(Result::ok) {
+                    let path = entry.path();
+                    if !path.is_file() {
+                        continue;
+                    }
+                    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+                        continue;
+                    };
+                    if !matches!(
+                        ext.to_ascii_lowercase().as_str(),
+                        "ttf" | "ttc" | "otf" | "dfont"
+                    ) {
+                        continue;
+                    }
+                    let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                        continue;
+                    };
+                    let family = font_family_from_file_stem(stem);
+                    if !family.is_empty() {
+                        fonts.entry(family.to_lowercase()).or_insert(family);
+                    }
+                }
+            }
+            fonts.into_values().collect()
+        })
+        .clone()
+}
+
+#[cfg(target_os = "macos")]
+fn font_family_from_file_stem(stem: &str) -> String {
+    let mut family = stem
+        .split(['-', '_'])
+        .next()
+        .unwrap_or(stem)
+        .trim()
+        .to_string();
+    if family.ends_with("UI") {
+        family = family.replace("UI", " UI");
+    }
+    family
+}
+
+#[cfg(any(windows, test))]
 fn font_family_from_registry_name(name: &str) -> Option<String> {
     let mut family = name
         .split(" (")

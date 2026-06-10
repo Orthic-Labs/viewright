@@ -107,13 +107,16 @@ export function bridgeScript(sessionId: string): string {
   }
 
   document.addEventListener("contextmenu", (event) => {
-    // Do NOT preventDefault: WebView2's native context menu is the menu now — it carries the engine's
-    // own "Inspect element" (correctly targets this opaque-origin iframe) plus a "View source" item
-    // grafted in Rust (see context_menu.rs). We just RECORD the element under the cursor so that when
-    // the user picks "View source", the app reveals this element's source.
+    // Windows/WebView2 uses the native menu plus a Rust-grafted "View source" item. macOS/WKWebView
+    // does not have that graft yet, so use ViewRight's in-app source/context menu there.
     try { lastInspectEl = (document.elementFromPoint && document.elementFromPoint(event.clientX, event.clientY)) || event.target; } catch (_) { lastInspectEl = event.target; }
     const target = inspectTextFromPoint(event);
     if (target) parent.postMessage(Object.assign({ type: contextTargetType, sessionId }, target), parentTarget);
+    const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform || "");
+    if (isMac && target) {
+      event.preventDefault();
+      parent.postMessage(Object.assign({ type: inspectMenuType, sessionId, x: event.clientX, y: event.clientY }, target), parentTarget);
+    }
   }, true);
 
   // Browser-standard "open in new tab": Ctrl/Cmd+click or middle-click (auxclick button 1) on a link

@@ -5,6 +5,7 @@ mod context_menu;
 mod documents;
 mod path_broker;
 mod persistence;
+mod traffic_lights;
 mod watcher;
 
 use path_broker::PathBroker;
@@ -54,6 +55,7 @@ pub fn run() {
         }))
         .manage(PathBroker::default())
         .manage(WatcherState::default())
+        .manage(traffic_lights::TrafficLightState::default())
         .setup(|app| {
             // Graft a "View source" item onto WebView2's native context menu (Windows) for the
             // interactive preview iframe, so native Inspect + VR's source-jump share one menu.
@@ -73,8 +75,21 @@ pub fn run() {
         // Handle BOTH; emitting "open-file" twice is harmless because the frontend open() is idempotent
         // by path (it replaces an already-open tab rather than duplicating it).
         .on_window_event(|window, event| {
-            if let WindowEvent::DragDrop(drag) = event {
-                handle_drag_drop(window.app_handle(), drag);
+            match event {
+                WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), drag),
+                // macOS clears manual traffic-light positions on resize / fullscreen-exit (which refocuses
+                // the window), so re-assert the last-applied inset from those events.
+                #[cfg(target_os = "macos")]
+                WindowEvent::Resized(_) | WindowEvent::Focused(true) => {
+                    let app = window.app_handle();
+                    if let (Some(state), Some(webview)) = (
+                        app.try_state::<traffic_lights::TrafficLightState>(),
+                        app.get_webview_window(window.label()),
+                    ) {
+                        traffic_lights::reapply(&webview, &state);
+                    }
+                }
+                _ => {}
             }
         })
         .on_webview_event(|webview, event| {
@@ -111,6 +126,7 @@ pub fn run() {
             commands::list_sibling_images,
             commands::file_fingerprint,
             commands::print_current_webview,
+            traffic_lights::set_window_collapsed,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ViewRight");

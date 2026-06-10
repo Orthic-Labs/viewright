@@ -416,7 +416,7 @@ function AboutSection() {
   return (
     <div className="space-y-3 text-sm text-muted">
       <p className="font-serif text-2xl text-paper">
-        View<span className="text-accent2">.</span>Right
+        View<span className="text-copper">Right</span>
       </p>
       <p>A local-first document and image workstation for reading, editing, and inspecting files on your own machine.</p>
       <div className="space-y-1 font-mono text-xs text-muted-2">

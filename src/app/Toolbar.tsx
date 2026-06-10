@@ -1,5 +1,6 @@
 import type { LoadedDocument } from "../documents/types";
 import { inTauri } from "../state/bridge";
+import { isMac } from "../platform";
 
 interface Props {
   doc: LoadedDocument | null;
@@ -17,10 +18,12 @@ async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?
 }
 
 // Title bar: centered document title + window controls. The Preview/Source (and Interactive/Safe)
-// view switch lives in the action bar below, next to save/print/close (DocActionBar).
+// view switch lives in the action bar below, next to save/print/close (DocActionBar). On macOS the
+// native traffic lights (overlay title bar, see tauri.macos.conf.json) own the window controls, so
+// the custom buttons render Windows-only and the header keeps them on the right.
 export function Toolbar({ doc, title }: Props) {
   return (
-    <header data-tauri-drag-region className="no-print vr-chrome relative flex h-9 items-center justify-end border-b border-line bg-panel">
+    <header data-tauri-drag-region className={`no-print vr-chrome relative flex items-center justify-end border-b border-line bg-panel ${isMac() ? "h-8" : "h-9"}`}>
       <div
         data-tauri-drag-region
         className="pointer-events-none absolute left-1/2 top-1/2 z-0 block w-[min(42rem,46vw)] -translate-x-1/2 -translate-y-1/2 text-center"
@@ -39,6 +42,9 @@ export function Toolbar({ doc, title }: Props) {
 // values) so the box model can't collapse on an HMR JIT miss.
 function WindowControls() {
   if (!inTauri()) return null;
+  // macOS draws its own traffic lights via the overlay title bar (tauri.macos.conf.json); only Windows
+  // needs the custom minimize/maximize/close cluster (the window is borderless there).
+  if (isMac()) return null;
   return (
     <div className="flex h-full items-stretch">
       <button className="tb-btn" aria-label="Minimize" onClick={(e) => windowAction("minimize", e.currentTarget)}>

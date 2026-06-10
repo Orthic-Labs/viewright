@@ -335,7 +335,9 @@ export function HtmlViewer({
         if (base) {
           void grantRelativeFile(base, href, rootPathRef.current)
             .then((p) => {
-              if (p) onOpenPathRef.current?.(p, newTab ? { background: true } : undefined);
+              if (!p) return;
+              if (newTab) onOpenPathRef.current?.(p, { background: true });
+              else onOpenPathRef.current?.(p);
             })
             .catch(() => {});
         }

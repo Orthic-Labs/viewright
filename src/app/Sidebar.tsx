@@ -3,8 +3,9 @@ import type { LoadedDocument } from "../documents/types";
 import type { FileEntry } from "../state/library";
 import { FileTypeIcon } from "../documents/FileTypeIcon";
 import { AppearanceMenu } from "../settings/AppearanceMenu";
-import { revealInFileExplorer } from "../state/bridge";
+import { revealInFileExplorer, setWindowCollapsed } from "../state/bridge";
 import { toast } from "../state/toastBus";
+import { isMac } from "../platform";
 
 interface Props {
   openDocs: LoadedDocument[];
@@ -29,6 +30,15 @@ function ClockIcon() {
     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+// New/Open "+" — an SVG icon (not a text glyph) so it matches the 14px stroke weight of the other rail icons.
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 5v14M5 12h14" />
     </svg>
   );
 }
@@ -77,6 +87,12 @@ export function Sidebar(props: Props) {
     return () => window.removeEventListener("viewright:toggle-sidebar", toggle);
   }, []);
 
+  // Keep the native window in sync with the collapsed state so macOS insets the traffic lights past the
+  // thin rail's divider line when collapsed, and returns them to the corner when expanded.
+  useEffect(() => {
+    void setWindowCollapsed(!open || compact);
+  }, [open, compact]);
+
   const sorted = [...openDocs].sort((a, b) => Number(pinnedPaths.has(b.path)) - Number(pinnedPaths.has(a.path)));
   const filterText = filter.trim().toLowerCase();
   const visibleDocs = filterText ? sorted.filter((d) => titleFor(d).toLowerCase().includes(filterText) || d.path.toLowerCase().includes(filterText)) : sorted;
@@ -90,14 +106,17 @@ export function Sidebar(props: Props) {
   };
 
   if (!open || compact) {
+    // Collapsed rail stays thin (48px) with a full-height divider line. On macOS the native traffic
+    // lights are inset to the RIGHT of this line (see traffic_lights.rs, driven by the setWindowCollapsed
+    // effect above), so the line never bisects them and the rail's top button sits just left of them.
     return (
       <aside className="no-print vr-chrome relative flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel py-3 transition-[width] duration-200 ease-out">
         {/* Action icons at the TOP — the same set that sits in a row once expanded, just stacked here. */}
         <RailBtn title={compact ? "Sidebar compact" : "Open sidebar"} onClick={() => setOpen(true)}>
           <PanelIcon />
         </RailBtn>
-        <RailBtn title="New / Open" bordered onClick={() => setPlusOpen((o) => !o)}>
-          +
+        <RailBtn title="New / Open" onClick={() => setPlusOpen((o) => !o)}>
+          <PlusIcon />
         </RailBtn>
         <RailBtn title="Recent files" onClick={() => setRecentsOpen((o) => !o)}>
           <ClockIcon />
@@ -158,13 +177,23 @@ export function Sidebar(props: Props) {
 
   return (
     <aside className="no-print vr-chrome flex w-64 shrink-0 flex-col border-r border-line bg-panel transition-[width] duration-200 ease-out">
-      <div className="relative flex items-center justify-between px-4 py-3">
-        <span className="font-mono text-sm tracking-wide text-paper">
-          View<span className="text-accent2">.</span>Right
-        </span>
+      {/* On macOS the native traffic lights sit top-left, so the action buttons go to the RIGHT edge
+          (clearly separated from the lights) and the wordmark is dropped — the app name shows in the
+          centered title when idle. The empty left half is a drag region. The header is a fixed 32px tall
+          so the buttons' centers land on the lights' centerline (16px from the window top). Windows keeps
+          the wordmark left, buttons right. */}
+      <div
+        data-tauri-drag-region
+        className={`relative flex items-center px-4 ${isMac() ? "h-8 justify-end" : "py-3 justify-between"}`}
+      >
+        {!isMac() && (
+          <span className="font-mono text-sm tracking-wide text-paper">
+            View<span className="text-accent2">Right</span>
+          </span>
+        )}
         <div className="flex items-center gap-1">
-          <HeaderBtn title="New / Open" bordered onClick={() => setPlusOpen((o) => !o)}>
-            +
+          <HeaderBtn title="New / Open" onClick={() => setPlusOpen((o) => !o)}>
+            <PlusIcon />
           </HeaderBtn>
           <HeaderBtn title="Recent files" onClick={() => setRecentsOpen((o) => !o)}>
             <ClockIcon />
