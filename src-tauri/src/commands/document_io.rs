@@ -2,6 +2,7 @@ use tauri::{AppHandle, State};
 
 use super::common::authorize_existing_for_read;
 use crate::documents::{self, FileFingerprint, RawDocument};
+use crate::error::ViewRightError;
 use crate::path_broker::PathBroker;
 use crate::persistence::Db;
 use crate::watcher::{self, WatcherState};
@@ -11,14 +12,18 @@ pub fn read_document(
     path: String,
     db: State<Db>,
     broker: State<PathBroker>,
-) -> Result<RawDocument, String> {
+) -> Result<RawDocument, ViewRightError> {
     let path = authorize_existing_for_read(&path, &broker)?;
-    let mut doc = documents::read(&path)?;
     let format = documents::format_of(&path);
+    let mut doc = documents::read(&path).map_err(|e| match format {
+        "unknown" => ViewRightError::UnsupportedFormat(e),
+        _ if e.contains("too large") => ViewRightError::DocumentTooLarge(e),
+        _ => ViewRightError::Io(e),
+    })?;
     if matches!(format, "pdf" | "docx" | "image") {
         doc.stream_token = Some(broker.grant_stream_token(&path)?);
     }
-    let st = db.view_state(&path).map_err(|e| e.to_string())?;
+    let st = db.view_state(&path)?;
     doc.last_view = st.last_view;
     doc.view_meta = st.view_meta;
     Ok(doc)

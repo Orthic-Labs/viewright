@@ -85,8 +85,56 @@ pub fn save_view_state(
     broker: State<PathBroker>,
 ) -> Result<(), String> {
     let path = broker.require_existing_file(&path)?;
-    db.save_view_state(&path, &last_view, view_meta.as_deref())
-        .map_err(|e| e.to_string())
+    let format = documents::format_of(&path).to_string();
+    let display_name = std::path::Path::new(&path)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(&path)
+        .to_string();
+    db.save_view_state(
+        &path,
+        &last_view,
+        view_meta.as_deref(),
+        &display_name,
+        &format,
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn save_session(
+    tabs: Vec<(String, bool)>,
+    db: State<Db>,
+    broker: State<PathBroker>,
+) -> Result<(), String> {
+    // Only persist paths that the broker recognizes (have a live grant). Silently skip others.
+    let valid: Vec<(String, bool)> = tabs
+        .into_iter()
+        .filter(|(path, _)| broker.require_existing_file(path).is_ok())
+        .collect();
+    let refs: Vec<(&str, bool)> = valid.iter().map(|(p, a)| (p.as_str(), *a)).collect();
+    db.save_session(&refs).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn load_session(
+    db: State<Db>,
+    broker: State<PathBroker>,
+) -> Result<Vec<(String, bool)>, String> {
+    let rows = db.load_session().map_err(|e| e.to_string())?;
+    // Map real paths to one-shot known tokens. Skip files that no longer exist.
+    let mut result = Vec::new();
+    for (path, active) in rows {
+        if let Ok(token) = broker.register_known_stored_path(&path) {
+            result.push((token, active));
+        }
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+pub fn clear_session(db: State<Db>) -> Result<(), String> {
+    db.clear_session().map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

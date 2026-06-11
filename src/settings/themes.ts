@@ -18,6 +18,8 @@ export interface ThemeTokens {
   chromeMuted2: string; // disabled / metadata on chrome
   chromeLine: string; // chrome borders
   chromeHover: string; // chrome row hover / active wash
+  danger: string; // destructive-action colour
+  dangerHi: string; // destructive hover
 }
 
 export interface ThemePreset {
@@ -33,11 +35,12 @@ export const THEMES: ThemePreset[] = [
     name: "ViewRight Night",
     mode: "dark",
     tokens: {
-      ink: "#1A1E23", panel: "#22272D", panel2: "#262C33", paper: "#E8E3D8",
-      muted: "#A39D92", muted2: "#96928C", line: "#333B43",
-      primary: "#6D93C0", primaryHi: "#86ACD8", secondary: "#9DB889",
-      chrome: "#0E1115", chrome2: "#151A20", chromePaper: "#F2EDE2",
-      chromeMuted: "#B2ACA0", chromeMuted2: "#878178", chromeLine: "#252B32", chromeHover: "#1C232B",
+      ink: "#111722", panel: "#1A2030", panel2: "#2D3037", paper: "#F4EFE7",
+      muted: "#A39A91", muted2: "#9E9790", line: "#2D3037",
+      primary: "#3B82F6", primaryHi: "#60A5FA", secondary: "#64B5F6",
+      chrome: "#0B0F18", chrome2: "#111722", chromePaper: "#F4EFE7",
+      chromeMuted: "#A39A91", chromeMuted2: "#9E9790", chromeLine: "#1E2535", chromeHover: "#1A2030",
+      danger: "#E05050", dangerHi: "#F06060",
     },
   },
   {
@@ -50,6 +53,7 @@ export const THEMES: ThemePreset[] = [
       primary: "#C46A3D", primaryHi: "#D9803F", secondary: "#9DB4A0",
       chrome: "#0F0F0E", chrome2: "#191714", chromePaper: "#FAF8F4",
       chromeMuted: "#A79F91", chromeMuted2: "#858078", chromeLine: "#2E2A23", chromeHover: "#241E18",
+      danger: "#E05050", dangerHi: "#F06060",
     },
   },
   {
@@ -62,6 +66,7 @@ export const THEMES: ThemePreset[] = [
       primary: "#E0A458", primaryHi: "#ECB874", secondary: "#6FA8DC",
       chrome: "#10141A", chrome2: "#181D25", chromePaper: "#F0F2F5",
       chromeMuted: "#AEB5C0", chromeMuted2: "#7D8592", chromeLine: "#2B333E", chromeHover: "#222936",
+      danger: "#E05050", dangerHi: "#F06060",
     },
   },
   {
@@ -74,6 +79,7 @@ export const THEMES: ThemePreset[] = [
       primary: "#A78BFA", primaryHi: "#BBA4FB", secondary: "#5EC8C8",
       chrome: "#111016", chrome2: "#1A1720", chromePaper: "#F3EFF7",
       chromeMuted: "#B3ABBF", chromeMuted2: "#857E91", chromeLine: "#2D2736", chromeHover: "#241F2D",
+      danger: "#E05050", dangerHi: "#F06060",
     },
   },
   {
@@ -81,11 +87,12 @@ export const THEMES: ThemePreset[] = [
     name: "ViewRight Paper",
     mode: "light",
     tokens: {
-      ink: "#F7F4EE", panel: "#FBFAF7", panel2: "#EDE8DE", paper: "#222222",
-      muted: "#49443F", muted2: "#6D665E", line: "rgba(34, 34, 34, 0.14)",
-      primary: "#244A73", primaryHi: "#183858", secondary: "#5D8C63",
-      chrome: "#142337", chrome2: "#1D314A", chromePaper: "#F7F4EE",
-      chromeMuted: "#C8D2DA", chromeMuted2: "#8FA1B0", chromeLine: "rgba(247, 244, 238, 0.16)", chromeHover: "#223955",
+      ink: "#F7F3EC", panel: "#FFFDF8", panel2: "#EDE8DF", paper: "#211C18",
+      muted: "#6E665F", muted2: "#5A544D", line: "#E2DAD1",
+      primary: "#0066F1", primaryHi: "#0052C2", secondary: "#1A6ED4",
+      chrome: "#1B2540", chrome2: "#243050", chromePaper: "#F7F3EC",
+      chromeMuted: "#BFC9D4", chromeMuted2: "#A0ABB8", chromeLine: "rgba(247, 243, 236, 0.16)", chromeHover: "#253558",
+      danger: "#B3402A", dangerHi: "#D4503A",
     },
   },
   {
@@ -98,6 +105,7 @@ export const THEMES: ThemePreset[] = [
       primary: "#B0653B", primaryHi: "#9D5530", secondary: "#7C8A6E",
       chrome: "#201A15", chrome2: "#2B241D", chromePaper: "#FAF8F4",
       chromeMuted: "#C9BCAE", chromeMuted2: "#968A7E", chromeLine: "rgba(250, 248, 244, 0.14)", chromeHover: "#382B22",
+      danger: "#B3402A", dangerHi: "#D4503A",
     },
   },
   {
@@ -110,6 +118,7 @@ export const THEMES: ThemePreset[] = [
       primary: "#2F6FEB", primaryHi: "#245BD0", secondary: "#C2603E",
       chrome: "#182231", chrome2: "#222F43", chromePaper: "#F5F8FC",
       chromeMuted: "#C2CCD8", chromeMuted2: "#8B97A7", chromeLine: "rgba(245, 248, 252, 0.16)", chromeHover: "#2B3B55",
+      danger: "#B3402A", dangerHi: "#D4503A",
     },
   },
   {
@@ -122,6 +131,7 @@ export const THEMES: ThemePreset[] = [
       primary: "#A5552B", primaryHi: "#8E4622", secondary: "#4F6B5B",
       chrome: "#251A12", chrome2: "#33251A", chromePaper: "#F8F1E4",
       chromeMuted: "#CEBEA7", chromeMuted2: "#9D8C77", chromeLine: "rgba(248, 241, 228, 0.16)", chromeHover: "#432F20",
+      danger: "#B3402A", dangerHi: "#D4503A",
     },
   },
 ];

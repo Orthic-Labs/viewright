@@ -167,5 +167,6 @@ export interface SearchProvider {
   prev(): SearchResult | Promise<SearchResult>;
   replace?(replacement: string): SearchResult | Promise<SearchResult>;
   replaceAll?(replacement: string): SearchResult | Promise<SearchResult>;
+  seek?(matchIndex: number): void;
   close(): void;
 }

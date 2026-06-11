@@ -8,10 +8,13 @@ export interface BundledFont {
 
 /** Fonts shipped in /public/fonts (offline). "System…" is handled separately via a free-text family. */
 export const BUNDLED_FONTS: BundledFont[] = [
+  { id: "sentient", name: "Sentient", stack: "'Sentient', Georgia, serif", kind: "serif" },
   { id: "source-serif", name: "Source Serif 4", stack: "'Source Serif 4', Georgia, serif", kind: "serif" },
   { id: "newsreader", name: "Newsreader", stack: "'Newsreader', Georgia, serif", kind: "serif" },
+  { id: "switzer", name: "Switzer", stack: "'Switzer', system-ui, sans-serif", kind: "sans" },
   { id: "inter", name: "Inter", stack: "'Inter', system-ui, sans-serif", kind: "sans" },
   { id: "geist", name: "Geist", stack: "'Geist', system-ui, sans-serif", kind: "sans" },
+  { id: "spline-sans-mono", name: "Spline Sans Mono", stack: "'Spline Sans Mono', ui-monospace, monospace", kind: "mono" },
   { id: "jetbrains", name: "JetBrains Mono", stack: "'JetBrains Mono', ui-monospace, monospace", kind: "mono" },
 ];
 

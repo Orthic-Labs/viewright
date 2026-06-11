@@ -42,6 +42,7 @@ import { printPdf } from "./documentPrinting";
 import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
 import { useFormatDirtyState } from "./useFormatDirtyState";
 import { useHtmlSession, type HtmlConfirmState, type HtmlConflictState } from "./useHtmlSession";
+import { useSettings } from "../settings/settings";
 import { logEvent, logPerf } from "../state/telemetry";
 import { toast } from "../state/toastBus";
 
@@ -55,6 +56,7 @@ import { toast } from "../state/toastBus";
 const CLOSED_STACK_MAX = 10;
 
 export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
+  const { settings } = useSettings();
   const { openDocs, setOpenDocs, activePath, setActivePath, editsRef, writeEdits, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
   const { setViews, viewsRef, viewMetaRef } = deps.viewState;
   const { refreshLibrary, syncPinned } = deps.library;
@@ -95,7 +97,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const markSelfSaved = useCallback((path: string) => {
     selfSaved.current.add(path);
-    setTimeout(() => selfSaved.current.delete(path), 1500);
+    setTimeout(() => selfSaved.current.delete(path), 500);
   }, []);
 
   const { docxSaver, imageSaver, imageDirtyRef, onDocxSave, onDocxChange, onImageChange, clearImageDirty, writeImagePayload } = useFormatDirtyState({
@@ -115,6 +117,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         await watchFile(path);
       } catch (e) {
         logEvent("watch:error", String(e));
+        toast("Couldn't watch file for changes", "info");
       }
       // The watcher only watches the active file, so a background tab's file can change on disk
       // unnoticed. On activation, compare the live fingerprint to the one captured when we last
@@ -342,7 +345,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     } else if (openDocs.some((d) => d.path === entry.path)) {
       void activate(entry.path);
     } else {
-      void open(entry.path);
+      void open(entry.path).catch(() => {
+        toast("Couldn't reopen — the file may have been removed", "info");
+      });
     }
   }, [activate, open, openLiveUrl, openDocs]);
 
@@ -516,7 +521,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       try {
         const written = await writeDocument(doc.path, text, doc.encoding);
         selfSaved.current.add(doc.path);
-        setTimeout(() => selfSaved.current.delete(doc.path), 1500);
+        setTimeout(() => selfSaved.current.delete(doc.path), 500);
         refreshFingerprint(doc.path);
         localStorage.removeItem(draftKey(doc.path));
         clearFileDraft(doc.path);
@@ -637,21 +642,17 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   }, []);
 
   const onPrint = useCallback((doc: LoadedDocument | null) => {
-    if (doc?.format === "web") return;
+    if (doc?.format === "web") {
+      toast("Printing web tabs isn't supported yet", "info");
+      return;
+    }
     if (doc?.format === "pdf" && doc.assetUrl) {
       void printPdf(doc.assetUrl);
       return;
     }
-    const isMacLike = /\bMac|iPhone|iPad|iPod\b/i.test(window.navigator.platform || window.navigator.userAgent);
-    if (isMacLike) {
-      void printCurrentWebview().then((printed) => {
-        if (!printed) {
-          window.print();
-        }
-      });
-      return;
-    }
-    window.print();
+    void printCurrentWebview().then((printed) => {
+      if (!printed) window.print();
+    });
   }, []);
 
   // Close dialog: Save → persist then close; Don't Save → discard + close; Cancel → keep open.
@@ -711,16 +712,29 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const reload = useCallback(
     (path: string) => {
       if (isWebTabKey(path)) return;
-      if (selfSaved.current.has(path)) return; // ignore our own write
-      const doc = openDocs.find((d) => d.path === path);
-      if (doc) {
-        // An open tab: if the user has unsaved edits, never silently overwrite them — prompt instead.
-        if (isDirty(doc)) setConflict(path);
-        else applyReload(path);
+      if (selfSaved.current.has(path)) return; // fast path: ignore our own write
+
+      const applyReloadForPath = (p: string) => {
+        const doc = openDocs.find((d) => d.path === p);
+        if (doc) {
+          if (isDirty(doc)) setConflict(p);
+          else applyReload(p);
+        } else {
+          reloadHtmlSubpage(p);
+        }
+      };
+
+      // Fingerprint check: if the stored post-save/post-read fingerprint matches the live one,
+      // the change was ours — suppress even if the watcher echo arrived after the selfSaved TTL.
+      const prev = fingerprints.current.get(path);
+      if (prev) {
+        void fileFingerprint(path).then((cur) => {
+          if (cur && cur.mtimeMs === prev.mtimeMs && cur.size === prev.size) return;
+          applyReloadForPath(path);
+        }).catch(() => applyReloadForPath(path));
         return;
       }
-      // Not an open tab — it may be a navigated sub-page of an open HTML site session.
-      reloadHtmlSubpage(path);
+      applyReloadForPath(path);
     },
     [openDocs, isDirty, applyReload, reloadHtmlSubpage],
   );
@@ -742,6 +756,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     reload,
     isDirty,
     setConfirmQuit,
+    restoreSession: settings.restoreSession,
   });
 
   const quitNow = useCallback(async () => {

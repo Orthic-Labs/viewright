@@ -14,10 +14,12 @@
   --color-copper: var(--copper);
   --color-copper-hi: var(--copper-hi);
   --color-accent2: var(--accent-2);
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-serif: "Source Serif 4", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --app-font: "Inter", system-ui, sans-serif;
+  --color-danger: var(--danger);
+  --color-danger-hi: var(--danger-hi);
+  --font-sans: "Switzer", system-ui, sans-serif;
+  --font-serif: "Sentient", Georgia, serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, monospace;
+  --app-font: "Switzer", system-ui, sans-serif;
 }
 
 /* Bundled fonts — served from /public/fonts, no CDN, fully offline. */
@@ -56,48 +58,67 @@
   src: url("/fonts/JetBrainsMono-Variable.woff2") format("woff2");
   font-weight: 100 800; font-style: normal; font-display: block;
 }
+@font-face {
+  font-family: "Sentient";
+  src: url("/fonts/Sentient-Variable.woff2") format("woff2");
+  font-weight: 200 900; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Switzer";
+  src: url("/fonts/Switzer-Variable.woff2") format("woff2");
+  font-weight: 100 900; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Spline Sans Mono";
+  src: url("/fonts/SplineSansMono-Variable.woff2") format("woff2");
+  font-weight: 200 800; font-style: normal; font-display: block;
+}
 
-/* Fallback tokens (ViewRight Paper). The theme engine overrides these on <html> at runtime. */
+/* Fallback tokens (ViewRight Paper — locked spec). The theme engine overrides these on <html> at runtime. */
 :root {
-  --ink: #f7f4ee;
-  --ink-rgb: 247 244 238;
-  --panel: #fbfaf7;
-  --panel-rgb: 251 250 247;
-  --panel-2: #ede8de;
-  --panel-2-rgb: 237 232 222;
-  --paper: #222222;
-  --paper-rgb: 34 34 34;
-  --muted: #49443f;
-  --muted-rgb: 73 68 63;
-  --muted-2: #6d665e;
-  --muted-2-rgb: 109 102 94;
-  --line: rgba(34, 34, 34, 0.14);
-  --copper: #244a73;
-  --copper-rgb: 36 74 115;
-  --copper-hi: #183858;
-  --copper-hi-rgb: 24 56 88;
-  --accent-2: #5d8c63;
-  --accent-2-rgb: 93 140 99;
-  --chrome: #142337;
-  --chrome-rgb: 20 35 55;
-  --chrome-2: #1d314a;
-  --chrome-2-rgb: 29 49 74;
-  --chrome-paper: #f7f4ee;
-  --chrome-paper-rgb: 247 244 238;
-  --chrome-muted: #c8d2da;
-  --chrome-muted-rgb: 200 210 218;
-  --chrome-muted-2: #8fa1b0;
-  --chrome-muted-2-rgb: 143 161 176;
-  --chrome-line: rgba(247, 244, 238, 0.16);
-  --chrome-hover: #223955;
-  --chrome-hover-rgb: 34 57 85;
+  --ink: #f7f3ec;
+  --ink-rgb: 247 243 236;
+  --panel: #fffdf8;
+  --panel-rgb: 255 253 248;
+  --panel-2: #ede8df;
+  --panel-2-rgb: 237 232 223;
+  --paper: #211c18;
+  --paper-rgb: 33 28 24;
+  --muted: #6e665f;
+  --muted-rgb: 110 102 95;
+  --muted-2: #5a544d;
+  --muted-2-rgb: 90 84 77;
+  --line: #e2dad1;
+  --copper: #0066f1;
+  --copper-rgb: 0 102 241;
+  --copper-hi: #0052c2;
+  --copper-hi-rgb: 0 82 194;
+  --accent-2: #1a6ed4;
+  --accent-2-rgb: 26 110 212;
+  --danger: #b3402a;
+  --danger-rgb: 179 64 42;
+  --danger-hi: #d4503a;
+  --danger-hi-rgb: 212 80 58;
+  --chrome: #1b2540;
+  --chrome-rgb: 27 37 64;
+  --chrome-2: #243050;
+  --chrome-2-rgb: 36 48 80;
+  --chrome-paper: #f7f3ec;
+  --chrome-paper-rgb: 247 243 236;
+  --chrome-muted: #bfc9d4;
+  --chrome-muted-rgb: 191 201 212;
+  --chrome-muted-2: #a0abb8;
+  --chrome-muted-2-rgb: 160 171 184;
+  --chrome-line: rgba(247, 243, 236, 0.16);
+  --chrome-hover: #253558;
+  --chrome-hover-rgb: 37 53 88;
 
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-serif: "Source Serif 4", Georgia, serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --app-font: "Inter", system-ui, sans-serif;
+  --font-sans: "Switzer", system-ui, sans-serif;
+  --font-serif: "Sentient", Georgia, serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, monospace;
+  --app-font: "Switzer", system-ui, sans-serif;
 
-  --doc-font: "Source Serif 4", Georgia, serif;
+  --doc-font: "Sentient", Georgia, serif;
   --doc-size: 16px;
   --doc-leading: 1.7;
   --doc-fg: color-mix(in srgb, var(--paper) 90%, transparent);

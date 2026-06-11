@@ -14,6 +14,7 @@ export function ModalShell({
   width = 440,
   align = "center",
   autoFocus = true,
+  role = "dialog",
   children,
 }: {
   label: string;
@@ -22,6 +23,7 @@ export function ModalShell({
   align?: "center" | "top";
   /** Pass false when the dialog sets its own smarter initial focus. */
   autoFocus?: boolean;
+  role?: "dialog" | "alertdialog";
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -43,7 +45,7 @@ export function ModalShell({
     >
       <div
         ref={ref}
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-label={label}
         onClick={(e) => e.stopPropagation()}

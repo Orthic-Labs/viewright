@@ -5,6 +5,9 @@ interface FindBarProps {
   provider: SearchProvider | null;
   onClose: () => void;
   initialReplaceMode?: boolean;
+  scope?: "current" | "all";
+  onScopeChange?: (scope: "current" | "all") => void;
+  canCrossDoc?: boolean;
 }
 
 const EMPTY: SearchResult = { count: 0, activeIndex: -1 };
@@ -36,7 +39,7 @@ function NextIcon() {
   );
 }
 
-export function FindBar({ provider, onClose, initialReplaceMode = false }: FindBarProps) {
+export function FindBar({ provider, onClose, initialReplaceMode = false, scope = "current", onScopeChange, canCrossDoc = false }: FindBarProps) {
   const [query, setQuery] = useState("");
   const [replaceText, setReplaceText] = useState("");
   const [result, setResult] = useState<SearchResult>(EMPTY); // provider-owned count + activeIndex
@@ -184,6 +187,17 @@ export function FindBar({ provider, onClose, initialReplaceMode = false }: FindB
               <button onClick={() => setWholeWord((v) => !v)} aria-label="Whole word" aria-pressed={wholeWord} className={toggleCls(wholeWord)} title="Whole word">W</button>
             )}
           </div>
+        )}
+        {canCrossDoc && onScopeChange && (
+          <button
+            onClick={() => onScopeChange(scope === "current" ? "all" : "current")}
+            aria-label={scope === "all" ? "Searching all tabs" : "Search this tab only"}
+            aria-pressed={scope === "all"}
+            className={toggleCls(scope === "all")}
+            title={scope === "all" ? "Searching all tabs — click to limit to this tab" : "Search this tab only — click to search all tabs"}
+          >
+            {scope === "all" ? "∀" : "1"}
+          </button>
         )}
         <span className="shrink-0 whitespace-nowrap px-1.5 text-center text-muted tabular-nums">
           {result.count > 0 ? `${result.activeIndex + 1} / ${result.count}` : "0 / 0"}

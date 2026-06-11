@@ -4,7 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ViewRight</title>
-    <link rel="preload" href="/fonts/JetBrainsMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/SplineSansMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <!-- Paint the window background before the JS bundle loads, using the last theme's ink
          color — avoids the bright white flash on cold start. -->
     <style>
@@ -13,7 +14,7 @@
       #root {
         margin: 0;
         height: 100%;
-        background: var(--vr-boot-bg, #f7f4ee);
+        background: var(--vr-boot-bg, #f7f3ec);
       }
       /* Instant, dependency-free loading state. Paints with boot.js (before the app bundle parses)
          so a slow cold WebView (notably macOS WKWebView) shows a branded window immediately instead
@@ -29,8 +30,8 @@
         width: 28px;
         height: 28px;
         border-radius: 50%;
-        border: 2px solid color-mix(in srgb, #8a8070 35%, transparent);
-        border-top-color: #8a8070;
+        border: 2px solid color-mix(in srgb, #6e665f 35%, transparent);
+        border-top-color: #6e665f;
         animation: vr-boot-spin 0.7s linear infinite;
       }
       @keyframes vr-boot-spin {

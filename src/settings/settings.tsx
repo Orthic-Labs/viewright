@@ -19,6 +19,9 @@ export interface Settings {
   spellcheck: boolean;
   /** Reformat md/mdx/html source on save (opt-in — off by default to avoid surprise diffs). */
   formatOnSave: boolean;
+  /** Restore file-backed tabs from the last desktop session. Untitled scratch buffers are always
+   *  locally draft-backed so Notepad-style notes survive relaunch. */
+  restoreSession: boolean;
   /** Persist the local diagnostic log (loads/errors) to localStorage. Never leaves the device; this
    *  toggle only controls whether it's written at all. Read by telemetry.ts at event time. */
   diagnostics: boolean;
@@ -30,7 +33,7 @@ const DEFAULTS: Settings = {
   themeId: DEFAULT_LIGHT,
   customPrimary: null,
   customSecondary: null,
-  fontFamily: "source-serif",
+  fontFamily: "sentient",
   fontSizePx: 16,
   sourceFontSizePx: 12,
   lineHeight: 1.7,
@@ -38,6 +41,7 @@ const DEFAULTS: Settings = {
   wordWrap: true,
   spellcheck: true,
   formatOnSave: false,
+  restoreSession: true,
   diagnostics: true,
   brandDefaultMigrated: true,
 };
@@ -56,6 +60,11 @@ function load(): Settings {
         parsed.customSecondary == null
       ) {
         parsed.themeId = DEFAULT_LIGHT;
+        parsed.brandDefaultMigrated = true;
+      }
+      // Migrate old default font to the locked brand spec.
+      if (parsed.brandDefaultMigrated !== true || !parsed.fontFamily || parsed.fontFamily === "source-serif") {
+        parsed.fontFamily = "sentient";
         parsed.brandDefaultMigrated = true;
       }
       return { ...DEFAULTS, ...parsed };
@@ -119,6 +128,10 @@ function applySettings(settings: Settings) {
     "--copper-hi-rgb": rgbChannels(primaryHi),
     "--accent-2": secondary,
     "--accent-2-rgb": rgbChannels(secondary),
+    "--danger": t.danger,
+    "--danger-rgb": rgbChannels(t.danger),
+    "--danger-hi": t.dangerHi,
+    "--danger-hi-rgb": rgbChannels(t.dangerHi),
     "--chrome": t.chrome,
     "--chrome-rgb": rgbChannels(t.chrome),
     "--chrome-2": t.chrome2,
@@ -133,7 +146,7 @@ function applySettings(settings: Settings) {
     "--chrome-hover": t.chromeHover,
     "--chrome-hover-rgb": rgbChannels(t.chromeHover),
     "--app-font": fontStackFor(settings.fontFamily),
-    "--doc-font": `"Source Serif 4", Georgia, serif`,
+    "--doc-font": `"Sentient", Georgia, serif`,
     "--doc-size": `${settings.fontSizePx}px`,
     "--source-size": `${settings.sourceFontSizePx}px`,
     "--doc-leading": String(settings.lineHeight),

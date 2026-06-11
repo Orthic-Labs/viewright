@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { isUntitled, type LoadedDocument } from "../documents/types";
 import { getRecentUrls } from "../state/recentUrls";
 import { ModalShell } from "./ModalShell";
@@ -22,7 +22,7 @@ function isLoopbackPreviewUrl(input: string): boolean {
 
 export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel: () => void }) {
   return (
-    <ModalShell label="Unsaved changes" onClose={onCancel} width={440}>
+    <ModalShell label="Unsaved changes" onClose={onCancel} width={440} role="alertdialog">
       <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
       <p className="mb-5 text-sm text-muted">
         You have file-backed or Word documents with unsaved changes that will be lost if you quit. (Untitled text drafts are kept and restored automatically.) Quit anyway?
@@ -31,7 +31,7 @@ export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel
         <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
-        <button onClick={onQuit} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+        <button onClick={onQuit} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
           Quit anyway
         </button>
       </div>
@@ -41,7 +41,7 @@ export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel
 
 export function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: string; onSave: () => void; onDontSave: () => void; onCancel: () => void }) {
   return (
-    <ModalShell label="Save changes?" onClose={onCancel} width={420}>
+    <ModalShell label="Save changes?" onClose={onCancel} width={420} role="alertdialog">
       <p className="mb-1 font-serif text-lg font-semibold text-paper">Save changes?</p>
       <p className="mb-5 text-sm text-muted">
         “{title}” has unsaved changes. Save before closing?
@@ -50,7 +50,7 @@ export function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: s
         <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
-        <button onClick={onDontSave} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+        <button onClick={onDontSave} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
           Don't save
         </button>
         <button onClick={onSave} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
@@ -105,7 +105,7 @@ export function HtmlCloseConfirm({
         <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
-        <button onClick={onDiscardAll} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+        <button onClick={onDiscardAll} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
           Discard all
         </button>
         <button onClick={onSaveCurrent} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi" title={`Save ${activeName}`}>
@@ -123,7 +123,7 @@ export function HtmlCloseConfirm({
 // instead of silently clobbering either side.
 export function ConflictReload({ name, onReload, onKeep }: { name: string; onReload: () => void; onKeep: () => void }) {
   return (
-    <ModalShell label="File changed on disk" onClose={onKeep} width={460}>
+    <ModalShell label="File changed on disk" onClose={onKeep} width={460} role="alertdialog">
       <p className="mb-1 font-serif text-lg font-semibold text-paper">File changed on disk</p>
       <p className="mb-5 text-sm text-muted">
         “{name}” changed outside ViewRight while you have unsaved edits. Reload from disk to discard your
@@ -133,7 +133,7 @@ export function ConflictReload({ name, onReload, onKeep }: { name: string; onRel
         <button onClick={onKeep} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Keep my changes
         </button>
-        <button onClick={onReload} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+        <button onClick={onReload} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
           Reload from disk
         </button>
       </div>
@@ -171,11 +171,11 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
             if (e.key === "Enter") submit();
             if (e.key === "Escape") onCancel();
           }}
-          className={`vr-focus w-full rounded border bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper ${error ? "border-red-500/70" : "border-line"}`}
+          className={`vr-focus w-full rounded border bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper ${error ? "border-danger/70" : "border-line"}`}
           placeholder="e.g. localhost:5173"
         />
         {error && (
-          <p id="open-url-error" className="mt-2 font-mono text-xs text-red-300">
+          <p id="open-url-error" className="mt-2 font-mono text-xs text-danger">
             {error}
           </p>
         )}
@@ -236,9 +236,11 @@ export function AppErrorNotice({ message, onClose }: { message: string; onClose:
 // (lives in the shell). PDF shows page count in its own toolbar; DOCX stats are editor-owned.
 export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) {
   if (doc.format === "pdf" || doc.format === "docx" || doc.format === "web" || doc.format === "image") return null;
-  const trimmed = text.trim();
-  const words = trimmed ? trimmed.split(/\s+/).length : 0;
-  const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
+  const { words, mins } = useMemo(() => {
+    const trimmed = text.trim();
+    const w = trimmed ? trimmed.split(/\s+/).length : 0;
+    return { words: w, mins: w ? Math.max(1, Math.round(w / 230)) : 0 };
+  }, [text]);
   return (
     <div className="no-print vr-chrome flex shrink-0 items-center justify-end gap-3 border-t border-line bg-panel px-4 py-1 font-mono text-[11px] text-muted-2 tabular-nums">
       {isUntitled(doc.path) && (
@@ -292,7 +294,7 @@ function EmptyTile({ icon, label, hint, onClick, primary, ariaLabel, title }: { 
 
 const EMPTY_ICON = "size-4";
 
-export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard }: { onNew: () => void; onOpenDialog: () => void; onOpenUrl: () => void; onOpenClipboard: () => void }) {
+export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, recents, onOpenRecent }: { onNew: () => void; onOpenDialog: () => void; onOpenUrl: () => void; onOpenClipboard: () => void; recents?: import("../state/library").FileEntry[]; onOpenRecent?: (entry: import("../state/library").FileEntry) => void }) {
   return (
     <div className="flex h-full w-[342px] max-w-[calc(100vw-3rem)] min-w-0 flex-col items-center justify-center gap-6 px-4 text-center text-muted sm:w-full sm:max-w-full sm:px-6">
       <DocStackMark />
@@ -364,6 +366,22 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard }: 
         </div>
         <p className="font-mono text-[11px] text-muted-2">…or drag them onto the window</p>
       </div>
+      {recents && recents.length > 0 && onOpenRecent && (
+        <div className="w-full max-w-[300px] sm:max-w-md">
+          <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</p>
+          <div className="flex flex-col gap-1">
+            {recents.slice(0, 5).map((r) => (
+              <button
+                key={r.path}
+                onClick={() => onOpenRecent(r)}
+                className="vr-press vr-focus truncate rounded border border-line px-3 py-1.5 text-left font-mono text-xs text-muted hover:border-copper/50 hover:text-paper"
+              >
+                {r.displayName}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

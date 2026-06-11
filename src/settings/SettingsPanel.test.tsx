@@ -45,10 +45,10 @@ describe("SettingsPanel editor settings", () => {
     );
 
     const root = document.documentElement;
-    expect(root.style.getPropertyValue("--paper-rgb")).toBe("34 34 34");
-    expect(root.style.getPropertyValue("--panel-2-rgb")).toBe("237 232 222");
-    expect(root.style.getPropertyValue("--chrome-paper-rgb")).toBe("247 244 238");
-    expect(root.style.getPropertyValue("--chrome-2-rgb")).toBe("29 49 74");
+    expect(root.style.getPropertyValue("--paper-rgb")).toBe("33 28 24");
+    expect(root.style.getPropertyValue("--panel-2-rgb")).toBe("237 232 223");
+    expect(root.style.getPropertyValue("--chrome-paper-rgb")).toBe("247 243 236");
+    expect(root.style.getPropertyValue("--chrome-2-rgb")).toBe("36 48 80");
   });
 
   it("applies font choices to the app CSS variable without changing document fonts", () => {
@@ -62,7 +62,7 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Geist" }));
 
     expect(document.documentElement.style.getPropertyValue("--app-font")).toBe("'Geist', system-ui, sans-serif");
-    expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe('"Source Serif 4", Georgia, serif');
+    expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe('"Sentient", Georgia, serif');
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("geist");
   });
 
@@ -165,6 +165,20 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Spell check off" }));
 
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").spellcheck).toBe(false);
+  });
+
+  it("persists the session restore toggle", () => {
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Privacy" }));
+    expect(screen.getByText("Session restore")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Session restore off" }));
+
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").restoreSession).toBe(false);
   });
 
   it("uses primary text color for selected segmented settings", () => {

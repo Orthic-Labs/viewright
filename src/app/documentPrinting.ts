@@ -10,17 +10,24 @@ export async function printPdf(assetUrl: string) {
   const iframe = document.createElement("iframe");
   iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
   iframe.src = objUrl;
+  const cleanup = () => {
+    URL.revokeObjectURL(objUrl);
+    iframe.remove();
+  };
+  // Fallback timer for WebView2 combos where afterprint never fires.
+  const fallback = setTimeout(cleanup, 90_000);
   iframe.onload = () => {
     try {
+      iframe.contentWindow?.addEventListener("afterprint", () => {
+        clearTimeout(fallback);
+        cleanup();
+      }, { once: true });
       iframe.contentWindow?.focus();
       iframe.contentWindow?.print();
     } catch {
-      /* ignore */
+      clearTimeout(fallback);
+      cleanup();
     }
-    setTimeout(() => {
-      URL.revokeObjectURL(objUrl);
-      iframe.remove();
-    }, 60000);
   };
   document.body.appendChild(iframe);
 }

@@ -139,6 +139,9 @@ function TextMenus({
   // execCommand acts on the focused source editor; the menu items are
   // focus-safe (onMouseDown), so the editor keeps focus + selection while the menu is used.
   const exec = (cmd: string) => () => document.execCommand(cmd);
+  const dispatchEditorCommand = (type: string) => () => {
+    window.dispatchEvent(new Event(type, { cancelable: true }));
+  };
   const selectAll = () => {
     if (doc.format === "html") {
       const event = new Event("viewright:html-select-all", { cancelable: true });
@@ -163,8 +166,8 @@ function TextMenus({
         <Dropdown variant="menu" label="Edit" title="Edit (Alt+E)" panelWidth={140} accelerator="e">
           {(close) => (
             <>
-              <Item hint="Ctrl+Z" onRun={() => { exec("undo")(); close(); }}>Undo</Item>
-              <Item hint="Ctrl+Y" onRun={() => { exec("redo")(); close(); }}>Redo</Item>
+              <Item hint="Ctrl+Z" onRun={() => { dispatchEditorCommand("viewright:undo")(); close(); }}>Undo</Item>
+              <Item hint="Ctrl+Y" onRun={() => { dispatchEditorCommand("viewright:redo")(); close(); }}>Redo</Item>
               <Item hint="Ctrl+X" onRun={() => { exec("cut")(); close(); }}>Cut</Item>
               <Item hint="Ctrl+C" onRun={() => { exec("copy")(); close(); }}>Copy</Item>
               <Item hint="Ctrl+V" onRun={() => { exec("paste")(); close(); }}>Paste</Item>
@@ -284,11 +287,11 @@ function ScriptsSwitch({ format, view, onChangeView }: { format: LoadedDocument[
         onClick={() => onChangeView(interactive ? "preview" : "interactive")}
         className={`vr-focus flex h-4 w-8 shrink-0 items-center rounded-full border px-0.5 ${
           interactive
-            ? "justify-end border-[color:color-mix(in_srgb,#b3402a_60%,var(--line))] bg-[color:color-mix(in_srgb,#b3402a_20%,transparent)]"
+            ? "justify-end border-[color:color-mix(in_srgb,var(--danger)_60%,var(--line))] bg-[color:color-mix(in_srgb,var(--danger)_20%,transparent)]"
             : "justify-start border-[color:color-mix(in_srgb,var(--accent-2)_60%,var(--line))] bg-[color:color-mix(in_srgb,var(--accent-2)_20%,transparent)]"
         }`}
       >
-        <span className={`h-2.5 w-2.5 rounded-full transition-all duration-150 ${interactive ? "bg-[#d05a3e]" : "bg-accent2"}`} />
+        <span className={`h-2.5 w-2.5 rounded-full transition-all duration-150 ${interactive ? "bg-danger-hi" : "bg-accent2"}`} />
       </button>
     </div>
   );

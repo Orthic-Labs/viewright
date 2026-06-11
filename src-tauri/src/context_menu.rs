@@ -178,6 +178,9 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
 
         let mut token: i64 = 0;
         let _ = wv11.add_ContextMenuRequested(&handler, &mut token);
+        // `token` is intentionally not stored: the handler lives for the window's lifetime and is
+        // never unregistered. WebView2 holds a COM reference to the handler, keeping it alive.
+        let _ = token;
     });
 }
 

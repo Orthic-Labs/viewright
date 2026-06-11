@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { Compartment, EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore, toggleComment } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore, redo, toggleComment, undo } from "@codemirror/commands";
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { bracketMatching, foldAll, foldGutter, foldKeymap, HighlightStyle, indentOnInput, LanguageDescription, syntaxHighlighting, unfoldAll } from "@codemirror/language";
 import { html } from "@codemirror/lang-html";
@@ -922,6 +922,12 @@ export function TextEditor({
     });
     viewRef.current = view;
     onEditorReadyRef.current?.(view);
+
+    // Listen for undo/redo dispatched from the Edit menu (DocActionBar).
+    const onUndo = () => { undo(view); };
+    const onRedo = () => { redo(view); };
+    window.addEventListener("viewright:undo", onUndo);
+    window.addEventListener("viewright:redo", onRedo);
     // When this editor mounts inside the HTML source drawer as it flexes/animates open, CodeMirror can
     // measure a 0-height viewport at creation and render NO visible lines — the pane looks blank until a
     // scroll forces a remeasure. Nudge a remeasure across the next two frames, once the drawer has its
@@ -961,6 +967,8 @@ export function TextEditor({
     registerSearchProviderRef.current(provider);
 
     return () => {
+      window.removeEventListener("viewright:undo", onUndo);
+      window.removeEventListener("viewright:redo", onRedo);
       const sel = view.state.selection.main;
       onViewStateChangeRef.current?.({
         anchor: sel.anchor,

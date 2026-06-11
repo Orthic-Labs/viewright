@@ -3,6 +3,7 @@ mod binary_stream;
 mod commands;
 mod context_menu;
 mod documents;
+mod error;
 mod path_broker;
 mod persistence;
 mod traffic_lights;
@@ -29,7 +30,11 @@ fn configure_webview2_profile(app_name: &str) {
     let dir = base.join("webview2");
 
     if std::fs::create_dir_all(&dir).is_ok() {
-        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", dir);
+        // SAFETY: called at the very start of `run()`, before Tauri spawns any threads.
+        // `set_var` is UB only when called concurrently with readers on other threads.
+        unsafe {
+            std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", dir);
+        }
     }
 }
 
@@ -57,17 +62,40 @@ pub fn run() {
         .manage(WatcherState::default())
         .manage(traffic_lights::TrafficLightState::default())
         .setup(|app| {
+            // macOS: build a standard menu bar so Cmd+H (Hide), Cmd+Q (Quit), Cmd+M (Minimize),
+            // and the Edit menu shortcuts (Cmd+Z undo, Cmd+C copy, etc.) work natively.
+            #[cfg(target_os = "macos")]
+            {
+                use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+                let handle = app.handle();
+                let undo = MenuItemBuilder::with_id("undo", "Undo").accelerator("CmdOrCtrl+Z").build(handle)?;
+                let redo = MenuItemBuilder::with_id("redo", "Redo").accelerator("CmdOrCtrl+Shift+Z").build(handle)?;
+                let cut = MenuItemBuilder::with_id("cut", "Cut").accelerator("CmdOrCtrl+X").build(handle)?;
+                let copy = MenuItemBuilder::with_id("copy", "Copy").accelerator("CmdOrCtrl+C").build(handle)?;
+                let paste = MenuItemBuilder::with_id("paste", "Paste").accelerator("CmdOrCtrl+V").build(handle)?;
+                let select_all = MenuItemBuilder::with_id("select_all", "Select All").accelerator("CmdOrCtrl+A").build(handle)?;
+                let edit_menu = SubmenuBuilder::with_items(handle, "Edit", true, &[&undo, &redo, &cut, &copy, &paste, &select_all])?.build()?;
+                let close_window = MenuItemBuilder::with_id("close_window", "Close Window").accelerator("CmdOrCtrl+W").build(handle)?;
+                let file_menu = SubmenuBuilder::with_items(handle, "File", true, &[&close_window])?.build()?;
+                let minimize = MenuItemBuilder::with_id("minimize", "Minimize").accelerator("CmdOrCtrl+M").build(handle)?;
+                let window_menu = SubmenuBuilder::with_items(handle, "Window", true, &[&minimize])?.build()?;
+                let menu = MenuBuilder::new(handle)
+                    .item(&file_menu)
+                    .item(&edit_menu)
+                    .item(&window_menu)
+                    .build()?;
+                app.set_menu(menu)?;
+            }
             // Graft a "View source" item onto WebView2's native context menu (Windows) for the
             // interactive preview iframe, so native Inspect + VR's source-jump share one menu.
             let handle = app.handle().clone();
             for window in app.webview_windows().into_values() {
                 context_menu::install_view_source_context_item(&window, handle.clone());
-                // VR owns its keyboard shortcuts — stop WebView2's built-in accelerators (Ctrl+R/F5
-                // reload were reloading the whole app; JS keydown still fires for VR's own handlers).
                 context_menu::disable_browser_accelerator_keys(&window);
-                // target=_blank / new-window links in the localhost URL preview open as a VR web tab.
                 context_menu::route_new_windows_to_tabs(&window, handle.clone());
             }
+            // Pre-warm the macOS font cache on a background thread.
+            commands::warm_font_cache();
             Ok(())
         })
         // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
@@ -120,6 +148,9 @@ pub fn run() {
             commands::toggle_pin,
             commands::record_recent,
             commands::save_view_state,
+            commands::save_session,
+            commands::load_session,
+            commands::clear_session,
             commands::watch_file,
             commands::watch_files,
             commands::revoke_path,

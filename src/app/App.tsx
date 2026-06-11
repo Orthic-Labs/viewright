@@ -79,6 +79,8 @@ export function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [distractionFree, setDistractionFree] = useState(false);
   const [openUrlDialog, setOpenUrlDialog] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const dragCounter = useRef(0);
   const { settings, update } = useSettings();
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
   const [zoomHud, setZoomHud] = useState<string | null>(null);
@@ -89,7 +91,7 @@ export function App() {
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
   const view = active ? views[active.path] ?? "preview" : "preview";
-  const { searchProvider, registerSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind, findOpen } = useSearchController(activePath, active, view);
+  const { searchProvider, registerSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind, findOpen } = useSearchController(activePath, active, view, openDocs, activate);
   // Per-path, STABLE binding of the controller's `registerSearchProvider`. Each doc pane is rendered
   // inside a `.map` below, so an inline `(p) => registerSearchProvider(doc.path, p)` would be a fresh
   // function every render — and viewers (MarkdownView/MarkdownSplitPane, HTML, PDF) list their register
@@ -109,6 +111,18 @@ export function App() {
     },
     [registerSearchProvider],
   );
+  // Auto-evict when tabs close: compare previous openDocs to current and evict removed paths.
+  const prevOpenDocsRef = useRef(openDocs);
+  useEffect(() => {
+    const prev = prevOpenDocsRef.current;
+    if (prev !== openDocs) {
+      const current = new Set(openDocs.map((d) => d.path));
+      for (const doc of prev) {
+        if (!current.has(doc.path)) boundRegisterRef.current.delete(doc.path);
+      }
+      prevOpenDocsRef.current = openDocs;
+    }
+  }, [openDocs]);
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows type).
   const titleBarTitle = active ? (active.format === "web" || isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ViewRight";
   const activeText = active ? edits[active.path] ?? active.content : "";
@@ -116,13 +130,9 @@ export function App() {
   const activeDirty = active ? isDirty(active) : false;
   const activeTextLike = active ? active.format === "txt" || active.format === "md" || active.format === "mdx" || active.format === "html" : false;
 
-  // Keep-alive: EVERY open warmable tab stays MOUNTED (hidden when inactive) so switching never reloads
-  // it — scroll, scroll-state, and a live HTML iframe are all preserved (Obsidian "keep loaded"). Tabs
-  // are mounted EAGERLY (a background-opened tab loads in the background, not on first visit). docx +
-  // image are the exception (mount-one — only when active): their Save/menu registration is established
-  // on mount, so warming them needs path-keyed registration (separate follow-up). No offloading.
-  const WARMABLE = (f: LoadedDocument["format"]) => f !== "docx" && f !== "image";
-  const mountedDocs = openDocs.filter((d) => WARMABLE(d.format) || d.path === activePath);
+  // Keep-alive: EVERY open tab stays MOUNTED (hidden when inactive) so switching never reloads
+  // it — scroll, scroll-state, and a live HTML iframe are all preserved.
+  const mountedDocs = openDocs;
 
   useEffect(
     () => () => {
@@ -333,7 +343,39 @@ export function App() {
   }, [distractionFree, settingsOpen, paletteOpen, helpOpen, openUrlDialog]);
 
   return (
-    <div className="flex h-full w-full bg-ink text-paper">
+    <div
+      className="flex h-full w-full bg-ink text-paper"
+      onDragEnter={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer?.types.includes("Files")) {
+          dragCounter.current++;
+          setDragOver(true);
+        }
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={(e) => {
+        e.preventDefault();
+        dragCounter.current--;
+        if (dragCounter.current <= 0) {
+          dragCounter.current = 0;
+          setDragOver(false);
+        }
+      }}
+      onDrop={() => {
+        dragCounter.current = 0;
+        setDragOver(false);
+      }}
+    >
+      {dragOver && (
+        <div className="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center bg-copper/10 border-2 border-dashed border-copper/50">
+          <div className="rounded-lg bg-panel-2 px-6 py-4 shadow-2xl border border-copper/30 font-mono text-sm text-copper-hi">
+            Drop to open
+          </div>
+        </div>
+      )}
       {/* Keyboard/screen-reader users can jump straight past the sidebar + toolbars to the document. */}
       <a href="#vr-main-content" className="vr-skip-link">
         Skip to content
@@ -389,7 +431,7 @@ export function App() {
           )}
           {!active && (
             <div className="absolute inset-0 overflow-auto outline-none">
-              <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} onOpenClipboard={openFromClipboard} />
+              <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} onOpenClipboard={openFromClipboard} recents={recents} onOpenRecent={openRecent} />
             </div>
           )}
           {/* One scroll pane per MOUNTED tab. Inactive panes are display:none (hidden) — React keeps

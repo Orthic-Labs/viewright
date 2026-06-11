@@ -50,6 +50,9 @@ vi.mock("../state/bridge", () => {
     openExternal: vi.fn(),
     printCurrentWebview: vi.fn(async () => true),
     setWindowCollapsed: vi.fn(async () => {}),
+    saveSession: vi.fn(async () => {}),
+    loadSession: vi.fn(async () => []),
+    clearSession: vi.fn(async () => {}),
   };
 });
 

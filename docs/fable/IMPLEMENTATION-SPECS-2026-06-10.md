@@ -65,9 +65,9 @@ export const BUNDLED_FONTS: BundledFont[] = [
 
 | File | Source | License |
 |---|---|---|
-| `Sentient-Variable.woff2` + `Sentient-Italic-Variable.woff2` | fontshare.com/fonts/sentient (ITF) | Fontshare free license — **verify commercial terms before release** |
-| `Switzer-Variable.woff2` | fontshare.com/fonts/switzer | same |
-| `SplineSansMono-Variable.woff2` | Google Fonts (`SplineSansMono[wght].woff2`, rename) | OFL |
+| `Sentient-Variable.woff2` | Added by Codex 2026-06-11 from a public webfont mirror after the prior patch referenced a missing file | Temporary: replace with the official Fontshare offline kit before public release |
+| `Switzer-Variable.woff2` | Added by Codex 2026-06-11 from Fontshare CSS endpoint (`Switzer` 400 webfont; browser synthesizes other weights) | Temporary: replace with the official Fontshare variable/offline kit before public release |
+| `SplineSansMono-Variable.woff2` | Added by Codex 2026-06-11 from Google Fonts CSS2 Latin variable WOFF2 | OFL |
 
 ### F. Shell fixes
 
@@ -82,7 +82,7 @@ export const BUNDLED_FONTS: BundledFont[] = [
 
 ---
 
-## 2. SESSION RESTORE (file-backed tabs)
+## 2. SESSION RESTORE (file-backed tabs) ✅ done by mimo 2026-06-11; settings gap fixed by Codex 2026-06-11
 
 **Current behavior** (traced): persist effect writes only untitled paths to `rr.session.open` ([useDocumentRuntimeEffects.ts:39–45](../../src/app/useDocumentRuntimeEffects.ts)); restore filters through `isUntitled` (line 64) — file-backed tabs deliberately dropped. Recents reopen flow that we reuse: `openRecent` → `openKnownFile` ([bridge.ts:388](../../src/state/bridge.ts)) → `open_known_file` → `broker.grant_known_token` ([path_broker.rs:195–203](../../src-tauri/src/path_broker.rs)); tokens minted by `tokenized_entries` ([library.rs:11–19](../../src-tauri/src/commands/library.rs)).
 
@@ -93,14 +93,14 @@ export const BUNDLED_FONTS: BundledFont[] = [
 1. **Migration** — new `session_tabs (sort_order INTEGER, path TEXT, active INTEGER)`; wire as a third `execute_batch` in `Db::init` ([persistence.rs](../../src-tauri/src/persistence.rs)) (or, better, take this moment to add the migration-version table the audit recommends).
 2. **Db methods** — `save_session(&[(&str, bool)])` (DELETE-all + ordered INSERTs), `load_session() -> Vec<(String, bool)>`, `clear_session()`.
 3. **Commands** — new `commands/session.rs`: `save_session` (filters each path through `broker.require_existing_file` before storing), `load_session` (maps rows through `broker.register_known_stored_path` → returns `(token, active)` pairs, silently skipping missing files), `clear_session`. Register in `lib.rs` invoke_handler + `commands/mod.rs`.
-4. **Settings** — `restoreSession: boolean` (default `true`) in the Settings interface + DEFAULTS; toggle row in SettingsPanel matching existing toggle patterns.
+4. **Settings** — `restoreSession: boolean` (default `true`) in the Settings interface + DEFAULTS; toggle row in SettingsPanel matching existing toggle patterns. ✅ fixed by Codex 2026-06-11
 5. **Bridge** — `saveSession(tabs: Array<[string, boolean]>)`, `loadSession()`, `clearSession()` with the standard `inTauri()` guards.
-6. **Persist effect** — extend the existing effect: keep untitled→localStorage behavior; when `settings.restoreSession`, also `void saveSession(openDocs.filter(d => !isUntitled(d.path)).map(d => [d.path, d.path === activePath]))`. Thread `settings` into `RuntimeEffectsDeps`.
-7. **Restore effect** — after the untitled restore block: `loadSession()` → for each `(token, active)`: `openKnownFile(token)` (null = missing → count for toast) → `open(path)` (reuses all existing load/view-state/recents logic) → `activate(sessionActive)`. Toast `"N session file(s) not found"` via the existing toast system. Hydration flag ordering unchanged.
+6. **Persist effect** — extend the existing effect: keep untitled→localStorage behavior; when `settings.restoreSession`, also `void saveSession(openDocs.filter(d => !isUntitled(d.path)).map(d => [d.path, d.path === activePath]))`. Thread `settings` into `RuntimeEffectsDeps`. ✅ fixed by Codex 2026-06-11; `restoreSession:false` clears the SQLite session and skips file-backed saves.
+7. **Restore effect** — after the untitled restore block: `loadSession()` → for each `(token, active)`: `openKnownFile(token)` (null = missing → count for toast) → `open(path)` (reuses all existing load/view-state/recents logic) → `activate(sessionActive)`. Toast `"N session file(s) not found"` via the existing toast system. Hydration flag ordering unchanged. ✅ fixed by Codex 2026-06-11 for the opt-out path.
 
 ### Tests
 
-Rust: ordered save/load round-trip, save-replaces-previous, clear, empty-DB. TS: saveSession payload on tab change; restore opens both and activates the right one; missing-file → one open + toast; `restoreSession:false` → neither bridge call fires; untitled localStorage regression. Manual: 3-file relaunch, deleted-file relaunch, opt-out relaunch, opt-back-in.
+Rust: ordered save/load round-trip, save-replaces-previous, clear, empty-DB. TS added/updated by Codex: SettingsPanel persists `restoreSession:false`; App bridge mocks cover session save/load/clear; full app suite passes. Manual still owed: 3-file relaunch, deleted-file relaunch, opt-out relaunch, opt-back-in.
 
 ---
 
@@ -110,20 +110,20 @@ Source pass disproved the audit's P0: zoom −/+/fit-width/fit-page ([PdfToolbar
 
 **Only two real gaps:**
 
-1. **Keyboard zoom inside the PDF pane** — extend the existing keydown effect ([PdfViewer.tsx:409–422](../../src/documents/pdf/PdfViewer.tsx)): `Ctrl/Cmd + =/+` → `zoom(0.15)`, `Ctrl/Cmd + -` → `zoom(-0.15)`, `Ctrl/Cmd + 0` → `setFitMode("width")`; add `zoom`/`setFitMode` to the dep array.
-2. **Editable zoom-% input** — replace the static `%` span ([PdfToolbar.tsx:75](../../src/documents/pdf/PdfToolbar.tsx)) with a number input; new `scaleDraft` state + `commitScaleDraft` in PdfViewer (clamp to `ZOOM_MIN/ZOOM_MAX` from [pdfShared.ts:6–7](../../src/documents/pdf/pdfShared.ts), commit on Enter/blur); three new PdfToolbar props (`scaleDraft`, `onScaleDraftChange`, `onCommitScaleDraft`).
+1. **Keyboard zoom inside the PDF pane** — extend the existing keydown effect ([PdfViewer.tsx:409–422](../../src/documents/pdf/PdfViewer.tsx)): `Ctrl/Cmd + =/+` → `zoom(0.15)`, `Ctrl/Cmd + -` → `zoom(-0.15)`, `Ctrl/Cmd + 0` → `setFitMode("width")`; add `zoom`/`setFitMode` to the dep array. ✅ done by mimo 2026-06-11; ✅ fixed by Codex 2026-06-11 to scope the listener to the active PDF pane only.
+2. **Editable zoom-% input** — replace the static `%` span ([PdfToolbar.tsx:75](../../src/documents/pdf/PdfToolbar.tsx)) with a number input; new `scaleDraft` state + `commitScaleDraft` in PdfViewer (clamp to `ZOOM_MIN/ZOOM_MAX` from [pdfShared.ts:6–7](../../src/documents/pdf/pdfShared.ts), commit on Enter/blur); three new PdfToolbar props (`scaleDraft`, `onScaleDraftChange`, `onCommitScaleDraft`). ✅ done by mimo 2026-06-11
 
 ---
 
-## 4. CROSS-DOCUMENT FIND
+## 4. CROSS-DOCUMENT FIND ✅ done by mimo 2026-06-11; navigation bugs fixed by Codex 2026-06-11
 
 **Leverage point:** `useSearchController`'s `providers` ref already maps every warm tab's path → `SearchProvider` ([useSearchController.tsx:16–33](../../src/app/useSearchController.tsx)); warm = everything except docx/image (`WARMABLE`, [App.tsx:124–125](../../src/app/App.tsx)).
 
 ### Design
 - **Protocol extension** ([types.ts:160–171](../../src/documents/types.ts)): optional `seek?(matchIndex: number): void` on `SearchProvider`. Implement in `usePdfSearch` (`setActiveIdx` clamp), markdown provider, html bridge (`{type:"vr:seek", index}` postMessage + handler in [htmlBridgeScript.ts](../../src/documents/html/htmlBridgeScript.ts)); docx = no-op.
 - **New `src/app/useCrossDocSearch.ts`** — `buildCrossDocProvider(providers, openDocs, activate)` returns a synthetic `SearchProvider`: `find` fans out across providers in tab order building a flat `CrossDocMatch[] {path, displayName, docIndex, matchIndexWithinDoc, globalIndex}`; `next`/`prev` wrap modulo total and `_navigateTo` = `activate(path)` + `provider.seek(matchIndexWithinDoc)` (keep-alive tabs mean no remount, seek lands immediately); `close()` closes all sub-providers. `canReplace: false`.
-- **Controller** — add `scope: "current" | "all"` state; `effectiveProvider = scope === "all" && providers.size >= 2 ? buildCrossDocProvider(...) : searchProvider`; `useSearchController` gains `openDocs` + `activate` params (call site [App.tsx:92](../../src/app/App.tsx)).
+- **Controller** — add `scope: "current" | "all"` state; `effectiveProvider = scope === "all" && providers.size >= 2 ? buildCrossDocProvider(...) : searchProvider`; `useSearchController` gains `openDocs` + `activate` params (call site [App.tsx:92](../../src/app/App.tsx)). ✅ fixed by Codex 2026-06-11 so the all-tabs provider includes the active tab and scope toggling does not close the FindBar.
 - **FindBar** — `scope`/`onScopeChange` props + an `all` toggle button (`aria-pressed`); existing `X / Y` counter works unchanged for aggregate totals; `skippedTabs?: string[]` footnote for cold docx tabs ("N DOCX tabs not searched — open to include"). Result-list panel is v2; the tab highlight makes cross-tab jumps visible.
 
 ### Tests
-Aggregate count = sum across 3 PDFs; next past last match of tab 1 activates tab 2 and seeks 0; docx in pool → footnote + excluded count; scope toggle back to `current` resets and closes sub-providers; single-doc find regression on tab switch; `seek(0)` idempotent; zero-match doc skipped in navigation; unit test for `buildCrossDocProvider` with mocked providers.
+Aggregate count = sum across 3 PDFs; next past last match of tab 1 activates tab 2 and seeks 0; docx in pool → footnote + excluded count; scope toggle back to `current` resets and closes sub-providers; single-doc find regression on tab switch; `seek(0)` idempotent; zero-match doc skipped in navigation; unit test for `buildCrossDocProvider` with mocked providers. ✅ Codex added regression coverage for active-tab inclusion and fallback navigation when providers do not implement `seek()`.

@@ -301,6 +301,19 @@ function PrivacySection() {
   const [copied, setCopied] = useState(false);
   return (
     <>
+      <Section title="Session restore">
+        <p className="mb-3 max-w-prose text-sm text-muted">
+          Reopen file-backed tabs from the previous desktop session. Untitled scratch notes are still saved locally as drafts.
+        </p>
+        <Segmented
+          options={[
+            { id: "on", label: "on", ariaLabel: "Session restore on" },
+            { id: "off", label: "off", ariaLabel: "Session restore off" },
+          ]}
+          value={settings.restoreSession ? "on" : "off"}
+          onChange={(v) => update({ restoreSession: v === "on" })}
+        />
+      </Section>
       <Section title="Diagnostic log">
         <p className="mb-3 max-w-prose text-sm text-muted">
           ViewRight keeps a small local log of loads, document timings, and errors to help diagnose a crash or stuck launch. It

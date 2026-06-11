@@ -21,12 +21,14 @@ const pdfJsWasmUrl = "/pdfjs/";
 
 export function PdfViewer({
   url,
+  active = true,
   initialView,
   onViewState,
   registerSearchProvider,
   findBar,
 }: {
   url?: string;
+  active?: boolean;
   initialView?: ViewMeta;
   onViewState?: (m: ViewMeta) => void;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
@@ -53,6 +55,7 @@ export function PdfViewer({
   const [error, setError] = useState<string | null>(null);
   const [renderErrors, setRenderErrors] = useState<Map<number, string>>(new Map());
   const [fitMode, setFitMode] = useState<"width" | "page" | null>("width");
+  const [scaleDraft, setScaleDraft] = useState(() => String(Math.round(100 * 100)));
   const currentRaf = useRef<number | null>(null);
   // Password prompt, lifted into React so it renders as an app-native modal (not window.prompt).
   const [pwPrompt, setPwPrompt] = useState<{ retry: boolean; onSubmit: (pw: string) => void; onCancel: () => void } | null>(null);
@@ -395,6 +398,18 @@ export function PdfViewer({
     setFitMode(null);
     setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s + delta).toFixed(2))));
   };
+  // Keep scaleDraft in sync with the actual scale (from zoom, fit, wheel).
+  useEffect(() => {
+    setScaleDraft(String(Math.round(scale * 100)));
+  }, [scale]);
+  const commitScaleDraft = () => {
+    const parsed = parseInt(scaleDraft, 10);
+    if (isNaN(parsed)) { setScaleDraft(String(Math.round(scale * 100))); return; }
+    const clamped = Math.max(Math.round(ZOOM_MIN * 100), Math.min(Math.round(ZOOM_MAX * 100), parsed));
+    setFitMode(null);
+    setScale(clamped / 100);
+    setScaleDraft(String(clamped));
+  };
   const onWheelZoom = (e: ReactWheelEvent<HTMLDivElement>) => {
     if (!(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
@@ -404,22 +419,41 @@ export function PdfViewer({
   // Rotate all pages by ±90°, normalized to 0/90/180/270. Fit recomputes via the rotation dep.
   const rotate = (delta: number) => setRotation((r) => (((r + delta) % 360) + 360) % 360);
 
-  // Keyboard: Home/End page nav when the scroll area is focused. (Ctrl+F is handled app-wide by
-  // useGlobalShortcuts, which opens the shared FindBar bound to our SearchProvider.)
+  // Keyboard: Home/End page nav, Ctrl/Cmd + =/+/-/0 zoom when the scroll area is focused.
   useEffect(() => {
+    if (!active) return;
     const el = scrollRef.current;
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTypingTarget =
+        !!target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable ||
+          target.closest("[contenteditable='true']"));
+      if (isTypingTarget) return;
       if (e.key === "Home" && el && document.activeElement === el) {
         goToPage(1);
         e.preventDefault();
       } else if (e.key === "End" && el && document.activeElement === el) {
         goToPage(numPages);
         e.preventDefault();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === "=" || e.key === "+")) {
+        setFitMode(null);
+        setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s + 0.15).toFixed(2))));
+        e.preventDefault();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "-") {
+        setFitMode(null);
+        setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s - 0.15).toFixed(2))));
+        e.preventDefault();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "0") {
+        setFitMode("width");
+        e.preventDefault();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goToPage, numPages]);
+  }, [active, goToPage, numPages]);
 
   // Restore the saved page once the document is loaded and its slots exist (run once per doc).
   useEffect(() => {
@@ -469,12 +503,14 @@ export function PdfViewer({
         numPages={numPages}
         pageDraft={pageDraft}
         pageShake={pageShake}
-        scale={scale}
+        scaleDraft={scaleDraft}
         fitMode={fitMode}
         onTogglePanel={(p) => setPanel((cur) => (cur === p ? null : p))}
         onPageDraftChange={setPageDraft}
         onCommitPageDraft={commitPageDraft}
         onZoom={zoom}
+        onScaleDraftChange={setScaleDraft}
+        onCommitScaleDraft={commitScaleDraft}
         onSetFit={setFitMode}
         onRotate={rotate}
       />

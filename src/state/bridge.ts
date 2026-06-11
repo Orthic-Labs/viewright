@@ -358,6 +358,21 @@ export async function listSystemFonts(): Promise<string[]> {
   return invoke<string[]>("list_system_fonts");
 }
 
+export async function saveSession(tabs: Array<[string, boolean]>): Promise<void> {
+  if (!inTauri()) return;
+  await invoke("save_session", { tabs });
+}
+
+export async function loadSession(): Promise<Array<[string, boolean]>> {
+  if (!inTauri()) return [];
+  return invoke<Array<[string, boolean]>>("load_session");
+}
+
+export async function clearSession(): Promise<void> {
+  if (!inTauri()) return;
+  await invoke("clear_session");
+}
+
 /** Route every window.open(url) through the brokered external-link allowlist. The vendored DOCX
  *  editor opens hyperlinks via raw window.open(href), bypassing openExternal — and the editor runs
  *  from a prebuilt package, so this app-level guard closes the bypass without forking the vendor.

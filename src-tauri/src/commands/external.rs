@@ -207,6 +207,7 @@ fn clipboard_image_to_temp_bmp(broker: &PathBroker) -> Result<Option<String>, St
     };
     let dir = std::env::temp_dir().join("viewright-clipboard");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    purge_stale_clipboard_files(&dir);
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -214,6 +215,24 @@ fn clipboard_image_to_temp_bmp(broker: &PathBroker) -> Result<Option<String>, St
     let path = dir.join(format!("clipboard-{stamp}.bmp"));
     std::fs::write(&path, &bmp).map_err(|e| e.to_string())?;
     Ok(broker.grant_existing_file_path(&path).ok())
+}
+
+/// Delete clipboard temp files older than 1 hour from the given directory. Ignores individual
+/// deletion failures (the file may have been cleaned up already).
+fn purge_stale_clipboard_files(dir: &std::path::Path) {
+    let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let Ok(meta) = entry.metadata() else { continue };
+        let Ok(modified) = meta.modified() else {
+            continue;
+        };
+        if modified < cutoff {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// Wrap a CF_DIB blob in a BMP file: a 14-byte BITMAPFILEHEADER then the DIB verbatim. `bfOffBits`
@@ -322,6 +341,7 @@ fn macos_clipboard_text() -> Option<String> {
 fn macos_clipboard_image_to_temp_png(broker: &PathBroker) -> Result<Option<String>, String> {
     let dir = std::env::temp_dir().join("viewright-clipboard");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    purge_stale_clipboard_files(&dir);
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
@@ -462,6 +482,18 @@ fn system_font_families() -> Vec<String> {
         Vec::new()
     }
 }
+
+#[cfg(target_os = "macos")]
+pub fn warm_font_cache() {
+    // Pre-warm the font family cache on a background thread so the first `list_system_fonts` call
+    // doesn't block the IPC thread with a filesystem dir-walk.
+    std::thread::spawn(|| {
+        let _ = macos_system_font_families();
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn warm_font_cache() {}
 
 #[cfg(target_os = "macos")]
 fn macos_system_font_families() -> Vec<String> {

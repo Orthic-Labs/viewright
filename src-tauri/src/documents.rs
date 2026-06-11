@@ -75,7 +75,8 @@ pub fn format_of(path: &str) -> &'static str {
         Some("docx") => "docx",
         Some("png") | Some("jpg") | Some("jpeg") | Some("webp") | Some("gif") | Some("bmp")
         | Some("svg") | Some("ico") | Some("avif") => "image",
-        _ => "txt",
+        None => "txt",
+        _ => "unknown",
     }
 }
 
@@ -213,21 +214,12 @@ fn write_binary_with_backup(path: &str, bytes: &[u8]) -> Result<(), String> {
 }
 
 fn backup_path_for(path: &Path) -> PathBuf {
-    PathBuf::from(format!("{}.bak", path_to_lossy_without_verbatim(path)))
-}
-
-fn path_to_lossy_without_verbatim(path: &Path) -> String {
-    let raw = path.to_string_lossy();
-    #[cfg(windows)]
-    {
-        if let Some(stripped) = raw.strip_prefix(r"\\?\UNC\") {
-            return format!(r"\\{stripped}");
-        }
-        if let Some(stripped) = raw.strip_prefix(r"\\?\") {
-            return stripped.to_string();
-        }
-    }
-    raw.into_owned()
+    let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("doc");
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    parent.join(format!(".{file_name}.vr-bak-{}", std::process::id()))
 }
 
 /// Read a document off disk. PDF/DOCX return metadata only; the webview streams bytes through a
@@ -235,6 +227,9 @@ fn path_to_lossy_without_verbatim(path: &Path) -> String {
 /// content, and images also return a data URL for canvas-safe editing/export.
 pub fn read(path: &str) -> Result<RawDocument, String> {
     let format = format_of(path);
+    if format == "unknown" {
+        return Err("unsupported file type; ViewRight does not open this format".into());
+    }
     let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
     let (mtime_ms, size) = fingerprint_of(&meta);
     if format == "pdf" || format == "docx" {

@@ -108,6 +108,7 @@ export function DocumentRouter({
   onImageChange,
   onOpenImageSibling,
   registerSearchProvider,
+  active = false,
   pdfInitialView,
   onPdfViewState,
   findBar,
@@ -149,7 +150,7 @@ export function DocumentRouter({
     case "pdf":
       return (
         <ViewerShell doc={doc}>
-          <PdfViewer key={doc.path} url={doc.assetUrl} initialView={pdfInitialView} onViewState={onPdfViewState} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+          <PdfViewer key={doc.path} url={doc.assetUrl} active={active} initialView={pdfInitialView} onViewState={onPdfViewState} registerSearchProvider={registerSearchProvider} findBar={findBar} />
         </ViewerShell>
       );
     case "docx":

@@ -7,12 +7,14 @@ export function PdfToolbar({
   numPages,
   pageDraft,
   pageShake,
-  scale,
+  scaleDraft,
   fitMode,
   onTogglePanel,
   onPageDraftChange,
   onCommitPageDraft,
   onZoom,
+  onScaleDraftChange,
+  onCommitScaleDraft,
   onSetFit,
   onRotate,
 }: {
@@ -22,12 +24,14 @@ export function PdfToolbar({
   numPages: number;
   pageDraft: string | null;
   pageShake: boolean;
-  scale: number;
+  scaleDraft: string;
   fitMode: "width" | "page" | null;
   onTogglePanel: (p: "outline" | "thumbs") => void;
   onPageDraftChange: (v: string) => void;
   onCommitPageDraft: () => void;
   onZoom: (delta: number) => void;
+  onScaleDraftChange: (v: string) => void;
+  onCommitScaleDraft: () => void;
   onSetFit: (mode: "width" | "page") => void;
   onRotate: (delta: number) => void;
 }) {
@@ -66,13 +70,27 @@ export function PdfToolbar({
             }
           }}
           onBlur={onCommitPageDraft}
-          className={`w-12 rounded border bg-ink px-1 py-0.5 text-center text-paper outline-none focus:border-copper ${pageShake ? "vr-shake border-[#b3402a]" : "border-line"}`}
+          className={`w-12 rounded border bg-ink px-1 py-0.5 text-center text-paper outline-none focus:border-copper ${pageShake ? "vr-shake border-danger" : "border-line"}`}
         />
         <span className="text-muted-2">/ {numPages || "…"}</span>
       </div>
       <div className="flex items-center gap-1">
         <button onClick={() => onZoom(-0.15)} aria-label="Zoom out" title="Zoom out" className="vr-press vr-focus rounded px-2 py-0.5 hover:text-paper">−</button>
-        <span className="w-12 text-center text-muted-2">{Math.round(scale * 100)}%</span>
+        <input
+          type="number"
+          value={scaleDraft}
+          aria-label="Zoom percentage"
+          onChange={(e) => onScaleDraftChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              onCommitScaleDraft();
+              (e.target as HTMLInputElement).blur();
+            }
+          }}
+          onBlur={onCommitScaleDraft}
+          className="w-14 rounded border border-line bg-ink px-1 py-0.5 text-center text-paper outline-none focus:border-copper"
+        />
+        <span className="text-muted-2">%</span>
         <button onClick={() => onZoom(0.15)} aria-label="Zoom in" title="Zoom in" className="vr-press vr-focus rounded px-2 py-0.5 hover:text-paper">+</button>
         <span className="mx-1 text-muted-2">|</span>
         <button onClick={() => onSetFit("width")} aria-pressed={fitMode === "width"} title="Fit to width" className={`vr-press vr-focus rounded px-2 py-0.5 ${fitMode === "width" ? "text-copper-hi" : "hover:text-paper"}`}>fit width</button>

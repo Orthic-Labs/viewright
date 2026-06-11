@@ -1,6 +1,8 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { docTitle, isUntitled, type LoadedDocument, type ViewMode } from "../documents/types";
-import { getInitialOpenPath, inTauri, onAppEvent } from "../state/bridge";
+import { getInitialOpenPath, inTauri, onAppEvent, openKnownFile } from "../state/bridge";
+import { clearSession, loadSession, saveSession } from "../state/bridge";
+import { toast } from "../state/toastBus";
 import { draftKey } from "./documentDrafts";
 
 interface RuntimeEffectsDeps {
@@ -17,6 +19,7 @@ interface RuntimeEffectsDeps {
   reload: (path: string) => void;
   isDirty: (doc: LoadedDocument) => boolean;
   setConfirmQuit: Dispatch<SetStateAction<boolean>>;
+  restoreSession: boolean;
 }
 
 export function useDocumentRuntimeEffects({
@@ -33,6 +36,7 @@ export function useDocumentRuntimeEffects({
   reload,
   isDirty,
   setConfirmQuit,
+  restoreSession,
 }: RuntimeEffectsDeps) {
   // Persist the open-tab session (all tabs incl. untitled, + active) so it restores on next launch.
   // Guarded until after restore — otherwise the empty initial state would wipe the saved session.
@@ -42,7 +46,16 @@ export function useDocumentRuntimeEffects({
     localStorage.setItem("rr.session.open", JSON.stringify(untitledPaths));
     if (activePath && isUntitled(activePath)) localStorage.setItem("rr.session.active", activePath);
     else localStorage.removeItem("rr.session.active");
-  }, [hydrated, openDocs, activePath]);
+    if (!restoreSession) {
+      void clearSession();
+      return;
+    }
+    // Also persist file-backed tabs to SQLite for cross-launch restore.
+    const fileTabs: Array<[string, boolean]> = openDocs
+      .filter((d) => !isUntitled(d.path))
+      .map((d) => [d.path, d.path === activePath]);
+    void saveSession(fileTabs);
+  }, [hydrated, openDocs, activePath, restoreSession]);
 
   // Launch: restore only never-saved buffers. Real files must re-enter through an OS-level
   // grant (dialog, drag/drop, file association, or confirmed recent).
@@ -78,11 +91,35 @@ export function useDocumentRuntimeEffects({
       }
       const toActivate = savedActive && isUntitled(savedActive) && paths.includes(savedActive) ? savedActive : paths[0];
       if (toActivate) await activate(toActivate);
+
+      if (restoreSession) {
+        // Restore file-backed tabs from the SQLite session.
+        let fileMissing = 0;
+        let sessionActivePath: string | null = null;
+        try {
+          const session = await loadSession();
+          for (const [token, active] of session) {
+            try {
+              const restored = await openKnownFile(token);
+              if (!restored) { fileMissing++; continue; }
+              await open(restored);
+              if (active) sessionActivePath = restored;
+            } catch {
+              fileMissing++;
+            }
+          }
+        } catch {
+          /* session load failed — non-fatal */
+        }
+        if (sessionActivePath) await activate(sessionActivePath);
+        if (fileMissing > 0) toast(`${fileMissing} session file(s) not found`, "info");
+      }
+
       hydrated.current = true;
       if (initialOpenPath) await open(initialOpenPath);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activate, open]);
+  }, [activate, open, restoreSession]);
 
   // OS / drag-drop / watcher events.
   useEffect(() => {
