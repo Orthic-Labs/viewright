@@ -504,57 +504,26 @@ fn macos_system_font_families() -> Vec<String> {
     CACHE
         .get_or_init(|| {
             let mut fonts = BTreeMap::<String, String>::new();
-            let mut dirs = vec![
-                std::path::PathBuf::from("/System/Library/Fonts"),
-                std::path::PathBuf::from("/Library/Fonts"),
-            ];
-            if let Ok(home) = std::env::var("HOME") {
-                dirs.push(std::path::PathBuf::from(home).join("Library/Fonts"));
-            }
-            for dir in dirs {
-                let Ok(entries) = std::fs::read_dir(dir) else {
-                    continue;
-                };
-                for entry in entries.filter_map(Result::ok) {
-                    let path = entry.path();
-                    if !path.is_file() {
-                        continue;
-                    }
-                    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
-                        continue;
-                    };
-                    if !matches!(
-                        ext.to_ascii_lowercase().as_str(),
-                        "ttf" | "ttc" | "otf" | "dfont"
-                    ) {
-                        continue;
-                    }
-                    let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-                        continue;
-                    };
-                    let family = font_family_from_file_stem(stem);
-                    if !family.is_empty() {
-                        fonts.entry(family.to_lowercase()).or_insert(family);
-                    }
-                }
+            let out = run_osascript([
+                "use framework \"AppKit\"",
+                "use scripting additions",
+                "set families to current application's NSFontManager's sharedFontManager()'s availableFontFamilies()",
+                "set out to {}",
+                "repeat with f in families",
+                "set end of out to f as text",
+                "end repeat",
+                "set AppleScript's text item delimiters to linefeed",
+                "return out as text",
+            ])
+            .unwrap_or_default();
+            for family in out.lines().map(str::trim).filter(|line| !line.is_empty()) {
+                fonts
+                    .entry(family.to_lowercase())
+                    .or_insert_with(|| family.to_string());
             }
             fonts.into_values().collect()
         })
         .clone()
-}
-
-#[cfg(target_os = "macos")]
-fn font_family_from_file_stem(stem: &str) -> String {
-    let mut family = stem
-        .split(['-', '_'])
-        .next()
-        .unwrap_or(stem)
-        .trim()
-        .to_string();
-    if family.ends_with("UI") {
-        family = family.replace("UI", " UI");
-    }
-    family
 }
 
 #[cfg(any(windows, test))]

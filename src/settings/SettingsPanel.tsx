@@ -3,6 +3,7 @@ import { useSettings } from "./settings";
 import { THEMES, themeById } from "./themes";
 import { BUNDLED_FONTS, FONT_SIZES } from "./fonts";
 import { clearTelemetry, getTelemetry, telemetryText } from "../state/telemetry";
+import { openExternal } from "../state/bridge";
 
 type SectionId = "theme" | "typography" | "editor" | "privacy" | "diagnostics" | "about";
 
@@ -426,6 +427,33 @@ function DiagnosticsSection() {
 }
 
 function AboutSection() {
+  const [updateState, setUpdateState] = useState<"idle" | "checking" | "current" | "available" | "failed">("idle");
+  const [latestVersion, setLatestVersion] = useState("");
+  const checkUpdates = async () => {
+    setUpdateState("checking");
+    try {
+      const response = await fetch("https://api.github.com/repos/adrdsouza/viewright/releases/latest", {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (response.status === 404) {
+        setUpdateState("current");
+        return;
+      }
+      if (!response.ok) throw new Error(`release check failed: ${response.status}`);
+      const latest = (await response.json()) as { tag_name?: string; html_url?: string };
+      const tag = latest.tag_name ?? "";
+      setLatestVersion(tag);
+      if (isNewerVersion(tag, APP_VERSION)) {
+        setUpdateState("available");
+        if (latest.html_url) await openExternal(latest.html_url);
+      } else {
+        setUpdateState("current");
+      }
+    } catch {
+      setUpdateState("failed");
+    }
+  };
+
   return (
     <div className="space-y-3 text-sm text-muted">
       <p className="font-serif text-2xl text-paper">
@@ -433,7 +461,7 @@ function AboutSection() {
       </p>
       <p>A local-first document and image workstation for reading, editing, and inspecting files on your own machine.</p>
       <div className="space-y-1 font-mono text-xs text-muted-2">
-        <p>Version 0.1.0 · Tauri 2 · fully offline</p>
+        <p>Version {APP_VERSION} · Tauri 2 · fully offline</p>
         {/* Per-build stamp (git SHA + build time) so you can confirm exactly which build is installed. */}
         <p className="select-text">Build {typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev"}</p>
         <p>License: Proprietary Evaluation License</p>
@@ -450,8 +478,39 @@ function AboutSection() {
           </a>
         </p>
       </div>
+      <div className="flex flex-wrap items-center gap-2 pt-2 font-mono text-xs">
+        <button
+          onClick={() => void checkUpdates()}
+          disabled={updateState === "checking"}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi disabled:cursor-wait disabled:opacity-60"
+        >
+          {updateState === "checking" ? "Checking…" : "Check for updates"}
+        </button>
+        {updateState === "current" && <span className="text-copper-hi">No newer release found.</span>}
+        {updateState === "available" && <span className="text-copper-hi">Update {latestVersion} opened in your browser.</span>}
+        {updateState === "failed" && <span className="text-red-300">Couldn’t check releases.</span>}
+      </div>
     </div>
   );
+}
+
+const APP_VERSION = "0.1.0";
+
+function isNewerVersion(candidate: string, current: string): boolean {
+  const parse = (value: string) =>
+    value
+      .trim()
+      .replace(/^v/i, "")
+      .split(/[.-]/)
+      .slice(0, 3)
+      .map((part) => Number(part.replace(/\D.*$/, "")) || 0);
+  const a = parse(candidate);
+  const b = parse(current);
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] ?? 0) > (b[i] ?? 0)) return true;
+    if ((a[i] ?? 0) < (b[i] ?? 0)) return false;
+  }
+  return false;
 }
 
 function activePrimary(themeId: string): string {

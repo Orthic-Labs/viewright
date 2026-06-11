@@ -133,6 +133,20 @@ export function App() {
   // Keep-alive: EVERY open tab stays MOUNTED (hidden when inactive) so switching never reloads
   // it — scroll, scroll-state, and a live HTML iframe are all preserved.
   const mountedDocs = openDocs;
+  const reorderTabs = useCallback(
+    (fromPath: string, toPath: string) => {
+      tabs.setOpenDocs((prev) => {
+        const from = prev.findIndex((doc) => doc.path === fromPath);
+        const to = prev.findIndex((doc) => doc.path === toPath);
+        if (from < 0 || to < 0 || from === to) return prev;
+        const next = [...prev];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        return next;
+      });
+    },
+    [tabs],
+  );
 
   useEffect(
     () => () => {
@@ -391,6 +405,7 @@ export function App() {
         onClose={requestClose}
         onCloseAll={closeAll}
         onTogglePin={onTogglePin}
+        onReorderTabs={reorderTabs}
         onOpenDialog={onOpenDialog}
         onOpenUrl={() => setOpenUrlDialog(true)}
         onOpenClipboard={openFromClipboard}

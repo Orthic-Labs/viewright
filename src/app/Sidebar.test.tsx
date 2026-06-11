@@ -183,4 +183,49 @@ describe("Sidebar", () => {
     expect(settings).toHaveClass("hover:text-paper");
     expect(settings).not.toHaveClass("hover:text-copper-hi");
   });
+
+  it("emits a tab reorder when an open document is dropped on another tab", () => {
+    const onReorderTabs = vi.fn();
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onCloseAll={vi.fn()}
+        onTogglePin={vi.fn()}
+        onReorderTabs={onReorderTabs}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const one = screen.getByTitle("/one.md").closest("[draggable='true']")!;
+    const two = screen.getByTitle("/two.md").closest("[draggable='true']")!;
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      types: ["application/x-viewright-tab"],
+      effectAllowed: "",
+      dropEffect: "",
+      setData: vi.fn((key: string, value: string) => data.set(key, value)),
+      getData: vi.fn((key: string) => data.get(key) ?? ""),
+    };
+
+    fireEvent.dragStart(one, { dataTransfer });
+    fireEvent.dragOver(two, { dataTransfer });
+    fireEvent.drop(two, { dataTransfer });
+
+    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
+  });
 });

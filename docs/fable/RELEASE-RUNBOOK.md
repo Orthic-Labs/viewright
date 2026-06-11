@@ -30,8 +30,8 @@ Notes:
 
 ## Phase 3 — Update channel
 
-- v0.1.0 ships with no update path (audit P1). Before any non-beta release, add the **`tauri-plugin-updater`**: static `latest.json` manifest + signed update artifacts on GitHub Releases (or the Cloudflare Pages site later). The updater has its own Ed25519 keypair (`tauri signer generate`) — independent of both code signing and the licensing keys; store the private key with the same care as the future license signing key.
-- Minimum viable: check-on-launch, "Update available" toast → opens the release page. Full in-app update can come later.
+- v0.1.0 now has a minimum About-panel update check: it queries GitHub Releases latest, reports "no newer release" / "update available" / failure, and opens the release page for newer versions. Before any non-beta release, add the **`tauri-plugin-updater`**: static `latest.json` manifest + signed update artifacts on GitHub Releases (or the Cloudflare Pages site later). The updater has its own Ed25519 keypair (`tauri signer generate`) — independent of both code signing and the licensing keys; store the private key with the same care as the future license signing key.
+- Next step: check-on-launch, "Update available" toast → opens the release page. Full in-app update can come later.
 
 ## Phase 4 — Prod release checklist (the 1.0 gate)
 

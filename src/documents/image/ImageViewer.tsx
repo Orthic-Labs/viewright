@@ -188,6 +188,10 @@ export function ImageViewer({ doc, onChange, registerSave, onOpenSibling }: Prop
     (factor: number) => withReadyState((current, v, image) => zoomAtPoint(current, v, image, current.zoom * factor, { x: v.width / 2, y: v.height / 2 })),
     [withReadyState],
   );
+  const zoomToPercent = useCallback(
+    (percent: number) => withReadyState((current, v, image) => zoomAtPoint(current, v, image, percent / 100, { x: v.width / 2, y: v.height / 2 })),
+    [withReadyState],
+  );
   const reset = useCallback(() => {
     if (edited && !window.confirm("Reset all image edits?")) return;
     if (edited) {
@@ -408,6 +412,7 @@ export function ImageViewer({ doc, onChange, registerSave, onOpenSibling }: Prop
         onActual={actual}
         onZoomIn={() => zoomAtCenter(CENTER_ZOOM_STEP)}
         onZoomOut={() => zoomAtCenter(1 / CENTER_ZOOM_STEP)}
+        onZoomPreset={zoomToPercent}
         onRotateLeft={() => rotate(-90)}
         onRotateRight={() => rotate(90)}
         onFlipX={() => mutateEdit((current) => ({ ...current, flipX: !current.flipX }))}

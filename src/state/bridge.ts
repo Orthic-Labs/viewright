@@ -59,6 +59,14 @@ console.log(product);
     lastView: "preview",
     content: "Plain text QA\n\nThis surface should not show a source gutter.\nSpellcheck and find should still work.",
   },
+  image: {
+    path: "D:\\ViewRight QA\\sample.svg",
+    content:
+      "data:image/svg+xml," +
+      encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#f7f3ec"/><circle cx="180" cy="180" r="96" fill="#1a6ed4"/><rect x="320" y="96" width="188" height="168" rx="18" fill="#16213f"/><text x="320" y="310" font-family="monospace" font-size="30" fill="#16213f">ViewRight image QA</text></svg>`,
+      ),
+  },
 };
 
 function qaDocKey(): keyof typeof qaDocs | null {

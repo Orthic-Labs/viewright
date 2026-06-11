@@ -5,9 +5,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsPanel } from "./SettingsPanel";
 import { SettingsProvider } from "./settings";
 
+const openExternal = vi.fn(async () => {});
+
+vi.mock("../state/bridge", () => ({
+  openExternal: (url: string) => openExternal(url),
+}));
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.restoreAllMocks();
+  openExternal.mockClear();
 });
 
 describe("SettingsPanel editor settings", () => {
@@ -205,5 +213,45 @@ describe("SettingsPanel editor settings", () => {
     expect(screen.getByText("License: Proprietary Evaluation License")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "hello@viewright.cc" })).toHaveAttribute("href", "mailto:hello@viewright.cc");
     expect(screen.getByRole("link", { name: "viewright.cc" })).toHaveAttribute("href", "https://viewright.cc");
+  });
+
+  it("checks for updates from About and opens a newer release", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ tag_name: "v0.2.0", html_url: "https://github.com/adrdsouza/viewright/releases/tag/v0.2.0" }),
+    } as Response);
+
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "About" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+
+    expect(await screen.findByText("Update v0.2.0 opened in your browser.")).toBeInTheDocument();
+    expect(openExternal).toHaveBeenCalledWith("https://github.com/adrdsouza/viewright/releases/tag/v0.2.0");
+  });
+
+  it("reports current when GitHub has no latest release yet", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({}),
+    } as Response);
+
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "About" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+
+    expect(await screen.findByText("No newer release found.")).toBeInTheDocument();
+    expect(openExternal).not.toHaveBeenCalled();
   });
 });

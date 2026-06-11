@@ -23,6 +23,7 @@ export function ImageViewerToolbar({
   onActual,
   onZoomIn,
   onZoomOut,
+  onZoomPreset,
   onRotateLeft,
   onRotateRight,
   onFlipX,
@@ -59,6 +60,7 @@ export function ImageViewerToolbar({
   onActual: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
+  onZoomPreset: (zoom: number) => void;
   onRotateLeft: () => void;
   onRotateRight: () => void;
   onFlipX: () => void;
@@ -84,7 +86,7 @@ export function ImageViewerToolbar({
           <ToolButton active={actualActive} disabled={disabled} onClick={onActual} title="Actual size">100%</ToolButton>
           <Sep />
           <ToolButton disabled={disabled} onClick={onZoomOut} title="Zoom out">−</ToolButton>
-          <span className="w-14 text-center text-muted-2" aria-live="polite">{zoomLabel}</span>
+          <ZoomSelect disabled={disabled} zoomLabel={zoomLabel} onZoomPreset={onZoomPreset} />
           <ToolButton disabled={disabled} onClick={onZoomIn} title="Zoom in">+</ToolButton>
           <Sep />
           <ToolButton active={tool === "crop"} disabled={disabled} onClick={() => onTool(tool === "crop" ? "view" : "crop")} title="Crop">crop</ToolButton>
@@ -107,6 +109,35 @@ export function ImageViewerToolbar({
       {tool === "text" && <TextPanel selected={selectedText} onAdd={onAddText} onPatch={onTextPatch} onDelete={onTextDelete} />}
       {tool === "resize" && <ResizePanel resize={resize} onChange={onResize} />}
     </div>
+  );
+}
+
+function zoomPresetValue(label: string): string {
+  const numeric = Number(label.replace("%", ""));
+  if (!Number.isFinite(numeric)) return "100";
+  return String(Math.max(1, Math.round(numeric)));
+}
+
+const ZOOM_PRESETS = ["25", "50", "75", "100", "125", "150", "200", "400"];
+
+function ZoomSelect({ disabled, zoomLabel, onZoomPreset }: { disabled: boolean; zoomLabel: string; onZoomPreset: (zoom: number) => void }) {
+  const value = zoomPresetValue(zoomLabel);
+  return (
+    <select
+      aria-label="Zoom percent"
+      title={`Zoom ${zoomLabel}`}
+      disabled={disabled}
+      value={value}
+      onChange={(event) => onZoomPreset(Number(event.target.value))}
+      className="vr-focus h-7 w-[4.75rem] rounded border border-line bg-ink px-1 text-center font-mono text-xs text-muted-2 disabled:cursor-not-allowed disabled:opacity-35"
+    >
+      {ZOOM_PRESETS.map((preset) => (
+        <option key={preset} value={preset}>
+          {preset}%
+        </option>
+      ))}
+      {!ZOOM_PRESETS.includes(value) && <option value={value}>{zoomLabel}</option>}
+    </select>
   );
 }
 

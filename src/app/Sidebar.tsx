@@ -17,6 +17,7 @@ interface Props {
   onClose: (path: string) => void;
   onCloseAll: () => void;
   onTogglePin: (path: string) => void;
+  onReorderTabs: (fromPath: string, toPath: string) => void;
   onOpenDialog: () => void;
   onOpenUrl: () => void;
   onOpenClipboard: () => void;
@@ -141,6 +142,21 @@ export function Sidebar(props: Props) {
                   }
                 }}
                 onContextMenu={openDocumentMenu(d)}
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.setData("application/x-viewright-tab", d.path);
+                  event.dataTransfer.effectAllowed = "move";
+                }}
+                onDragOver={(event) => {
+                  if (event.dataTransfer.types.includes("application/x-viewright-tab")) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                  }
+                }}
+                onDrop={(event) => {
+                  const from = event.dataTransfer.getData("application/x-viewright-tab");
+                  if (from && from !== d.path) props.onReorderTabs(from, d.path);
+                }}
                 title={titleFor(d)}
                 aria-label={titleFor(d)}
                 className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded ${
@@ -240,6 +256,7 @@ export function Sidebar(props: Props) {
               onActivate={props.onActivate}
               onClose={props.onClose}
               onTogglePin={props.onTogglePin}
+              onReorder={props.onReorderTabs}
               onContextMenu={openDocumentMenu(d)}
             />
           ))
@@ -358,6 +375,7 @@ function Row({
   onActivate,
   onClose,
   onTogglePin,
+  onReorder,
   onContextMenu,
 }: {
   doc: LoadedDocument;
@@ -367,11 +385,27 @@ function Row({
   onActivate: (p: string) => void;
   onClose: (p: string) => void;
   onTogglePin: (p: string) => void;
+  onReorder: (fromPath: string, toPath: string) => void;
   onContextMenu: (event: MouseEvent) => void;
 }) {
   return (
     <div
       onContextMenu={onContextMenu}
+      draggable
+      onDragStart={(event) => {
+        event.dataTransfer.setData("application/x-viewright-tab", doc.path);
+        event.dataTransfer.effectAllowed = "move";
+      }}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("application/x-viewright-tab")) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+        }
+      }}
+      onDrop={(event) => {
+        const from = event.dataTransfer.getData("application/x-viewright-tab");
+        if (from && from !== doc.path) onReorder(from, doc.path);
+      }}
       className={`group relative flex items-center gap-2 py-1.5 pl-4 pr-2 ${
         active ? "bg-ink/50 text-paper" : "text-paper/80 hover:bg-ink/30"
       }`}
