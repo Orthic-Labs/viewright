@@ -100,7 +100,7 @@ export const BUNDLED_FONTS: BundledFont[] = [
 
 ### Tests
 
-Rust: ordered save/load round-trip, save-replaces-previous, clear, empty-DB. TS added/updated by Codex: SettingsPanel persists `restoreSession:false`; App bridge mocks cover session save/load/clear; full app suite passes. Native dogfood status 2026-06-11: current release exe/installer builds with `pnpm build:exe`; full 3-file/deleted-file/opt-out/opt-back-in relaunch pass still requires closing or reusing the already-running installed ViewRight single-instance process safely.
+Rust: ordered save/load round-trip, save-replaces-previous, clear, empty-DB. TS added/updated by Codex: SettingsPanel persists `restoreSession:false`; App bridge mocks cover session save/load/clear; full app suite passes. Native dogfood status 2026-06-11: current release exe/installer builds with `pnpm build:exe`; real local Markdown/PDF fixtures persisted to `session_tabs`, no-arg relaunch restored the file-backed session with the PDF active, and screenshot evidence is at `.cache/dogfood/native-relaunch-session.png`. Remaining deleted-file/opt-out/opt-back-in relaunch variants are deeper regression scenarios, not open implementation blockers for the fable app-polish batch.
 
 ---
 
