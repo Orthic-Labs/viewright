@@ -83,7 +83,7 @@ Evidence file: `docs/qa-evidence/2026-06-12-audit-remediation.md`.
 | TXT plain | ✅ | ✅ | ⬜ | ⬜ | ✅ | Installed executable accepted disposable `.txt`; persisted to recents/session. |
 | Markdown README/sample | ✅ | ✅ | ⬜ | ⬜ | ✅ | Rapid six-file handoff missed Markdown once; isolated installed launch opened/persisted cleanly. |
 | HTML inline CSS/sample | ✅ | ✅ | ⬜ | ⬜ | ✅ | Installed executable accepted disposable HTML; persisted to recents/session. |
-| PDF scanned | ✅ | ✅ | ⬜ | n/a | ✅ | Real `real-pcr.pdf` copy opened as 2-page scanned PDF; screenshot captured. |
+| PDF scanned | ✅ | ✅ | ⬜ | n/a | ✅ | Real `real-pcr.pdf` copy opened as 2-page scanned PDF. Side-by-side with Adobe exposed intrinsic `/Rotate 180`; fixed so page rendering and thumbnails preserve PDF rotation metadata. |
 | Image scan/JPEG | ✅ | ✅ | n/a | ⬜ | ✅ | Real `real-scan-page.jpg` copy opened with image toolbar/zoom controls visible. |
 | DOCX minimal synthetic | ✅ | ✅ | ⬜ | ⬜ | ✅ | Synthetic minimal DOCX opened/rendered during installed six-format smoke. |
 | DOCX real file | ✅ | ⚠️ | ⬜ | ❌ | ❌ | Real DOCX copy contains 70 text runs; editable page still risks blank rendering, but the current release exe shows a read-only extracted-text fallback instead of an empty document. WYSIWYG fidelity and round-trip remain unproven. |
@@ -93,7 +93,7 @@ Additional installed-app checks:
 - ✅ Current-tree NSIS installer built, installed silently, created Start shortcut, launched, uninstalled silently, reinstalled silently, and launched again.
 - ✅ ViewRight Open With ProgIDs and open commands registered for supported classes.
 - ⚠️ Windows `UserChoice` preserves existing default apps, so Explorer double-click uses ViewRight only after the user explicitly chooses it as default/Open With handler.
-- ⬜ Image external-edit/save-as remains unproven.
+- ⚠️ Image external-edit/save-as has app-shell regression coverage; installed-app dogfood remains to run.
 - ⬜ DOCX WYSIWYG render and round-trip against Word/LibreOffice/default handler remain unproven beyond the extracted-text fallback.
 
 ---

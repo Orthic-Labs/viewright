@@ -169,6 +169,32 @@ Verification for the fallback:
 This closes the "real DOCX is mistaken for empty" P0, but it is not a WYSIWYG render fix and does not
 prove edit/save round-trip fidelity against Word or LibreOffice.
 
+## PDF Side-By-Side Rotation Fix
+
+Follow-up from checkpoint `a33dd19` compared the same scanned PDF in ViewRight and Adobe Acrobat:
+`.cache/dogfood/installer-2026-06-12/real-corpus/real-pcr.pdf`.
+
+| Surface | Result | Evidence |
+|---|---:|---|
+| Adobe Acrobat first-page render | PASS reference | Header rendered upright; screenshot: `.cache/dogfood/installer-2026-06-12/real-pcr-adobe.png` |
+| ViewRight previous first-page render | FAIL before fix | Earlier ViewRight screenshot showed the same page upside-down: `.cache/dogfood/installer-2026-06-12/real-pcr-pdf.png` |
+| PDF structure check | FAIL supports blocker | `pypdf` reported `/Rotate 180` on both pages; ViewRight was passing `rotation: 0` to pdf.js and overriding the intrinsic page rotation |
+| ViewRight rotation fix | PASS | `viewportRotation(page.rotate, userRotation)` now feeds main page rendering and thumbnails, so ViewRight user rotation is additive rather than replacing PDF metadata |
+
+Verification for the PDF/image follow-up:
+
+| Check | Result | Evidence |
+|---|---:|---|
+| PDF focused Vitest | PASS | `pnpm exec vitest run src/documents/pdf/pdfShared.test.ts src/documents/pdf/PdfViewer.test.tsx` → 2 files, 5 tests passed |
+| Image shell workflow Vitest | PASS | `pnpm exec vitest run src/app/App.test.tsx` → 16 tests passed, including image Save As, dirty image Save, and `paint` external-edit wiring |
+| TypeScript | PASS | `pnpm exec tsc --noEmit` exited 0 |
+| Vite production build | PASS | `pnpm exec vite build` exited 0 and emitted `dist/` |
+| Release exe build | PASS | `cargo build --release` rebuilt `src-tauri\target\release\viewright.exe` |
+
+This closes the concrete scanned-PDF intrinsic-rotation failure found by the side-by-side pass. Broader
+PDF corpus dogfood is still needed for long text PDFs, mixed orientation, search alignment, scroll feel,
+and fit-width/fit-page comfort.
+
 ## Remediation Verified
 
 - Save As for an existing file now releases the replaced broker grant.
@@ -183,14 +209,17 @@ prove edit/save round-trip fidelity against Word or LibreOffice.
   Open With handlers for supported document classes.
 - Real DOCX files that parse text but render blank now show a read-only extracted-text fallback instead
   of an apparently empty document.
+- PDF rendering now preserves each page's intrinsic `/Rotate` metadata while keeping ViewRight's rotate
+  controls additive; thumbnails use the same rotation calculation.
+- Image Save As / Save / external `paint` routing have shell-level regression coverage.
 
 ## Still Requires Installed-App Dogfood
 
 These are not proven by this evidence file:
 
-- Real PDF side-by-side fidelity/performance checks.
+- Broader real PDF side-by-side fidelity/performance checks beyond the scanned `/Rotate 180` case.
 - Real DOCX WYSIWYG render and round-trip checks against Word/LibreOffice/default handler.
-- Image external-edit/save-as dogfood.
+- Installed-app image external-edit/save-as dogfood.
 - Subjective product feel and release-readiness judgment.
 - macOS CI/runtime proof for macOS-only menu/titlebar/font behavior.
 - Explorer double-click as the default app after the user explicitly chooses ViewRight for an extension.

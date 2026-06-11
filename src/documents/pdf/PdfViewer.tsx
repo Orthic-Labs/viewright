@@ -5,7 +5,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
 import type { SearchProvider, ViewMeta } from "../types";
-import { ZOOM_MIN, ZOOM_MAX, boundedCanvasDpr, highlightSpan, type OutlineNode, type Size } from "./pdfShared";
+import { ZOOM_MIN, ZOOM_MAX, boundedCanvasDpr, highlightSpan, viewportRotation, type OutlineNode, type Size } from "./pdfShared";
 import { PdfToolbar } from "./PdfToolbar";
 import { PdfViewerBody } from "./PdfViewerBody";
 import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
@@ -240,7 +240,8 @@ export function PdfViewer({
       try {
         const page = await pdf.getPage(n);
         if (disposed) return;
-        const viewport = page.getViewport({ scale, rotation });
+        const pageRotation = viewportRotation(page.rotate, rotation);
+        const viewport = page.getViewport({ scale, rotation: pageRotation });
         slot.style.width = `${viewport.width}px`;
         slot.style.height = `${viewport.height}px`;
         slot.style.setProperty("--scale-factor", String(scale));

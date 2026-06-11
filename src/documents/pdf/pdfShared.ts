@@ -26,6 +26,12 @@ export function boundedCanvasDpr(viewport: { width: number; height: number }, de
   return Math.min(Math.max(0.1, dpr), maxDpr);
 }
 
+export function viewportRotation(pageRotation: number | undefined, userRotation: number): number {
+  const page = Number.isFinite(pageRotation) ? pageRotation ?? 0 : 0;
+  const user = Number.isFinite(userRotation) ? userRotation : 0;
+  return ((page + user) % 360 + 360) % 360;
+}
+
 export interface Match {
   page: number;
   occ: number; // 0-based occurrence index within that page (text order)

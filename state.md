@@ -113,6 +113,38 @@ Remaining DOCX caveat:
 - This mitigates the P0 "real DOCX looks empty" failure, but it is not a WYSIWYG render fix and does not
   prove DOCX edit/save round-trip fidelity against Word or LibreOffice.
 
+## 2026-06-12 — PDF intrinsic rotation and image save coverage
+
+Follow-up from checkpoint `a33dd19`. The real scanned PDF side-by-side pass compared
+`.cache/dogfood/installer-2026-06-12/real-corpus/real-pcr.pdf` against Adobe Acrobat. Acrobat rendered
+the hospital header upright; ViewRight's earlier screenshot showed the page upside-down. `pypdf`
+confirmed both pages have `/Rotate 180`, and the bug was in ViewRight's renderer: passing
+`rotation: 0` to `page.getViewport()` overrode pdf.js' intrinsic page rotation instead of adding the
+user's rotation on top of it.
+
+Fixed PDF rendering and thumbnails to use `viewportRotation(page.rotate, userRotation)`. Added
+regressions in `src/documents/pdf/pdfShared.test.ts` and `src/documents/pdf/PdfViewer.test.tsx` so a
+fresh `/Rotate 180` PDF renders with rotation 180, while ViewRight's rotate controls remain additive.
+
+Also hardened image workflow coverage in `src/app/App.test.tsx`: image Save As now has shell-level
+coverage for binary export, active-tab replacement, and broker grant release; dirty image Save writes
+in place through `writeDocumentBytes`; the `paint` action routes through `editImageExternal`.
+
+Evidence:
+- Adobe comparison screenshot: `.cache/dogfood/installer-2026-06-12/real-pcr-adobe.png`.
+- Earlier upside-down ViewRight screenshot: `.cache/dogfood/installer-2026-06-12/real-pcr-pdf.png`.
+- `pypdf` reported page rotations: page 1 = 180, page 2 = 180.
+- `pnpm exec vitest run src/documents/pdf/pdfShared.test.ts src/documents/pdf/PdfViewer.test.tsx`
+- `pnpm exec vitest run src/app/App.test.tsx`
+- `pnpm exec tsc --noEmit`
+- `pnpm exec vite build`
+- `cargo build --release`
+
+Remaining caveat:
+- PDF side-by-side is no longer blank for scanned/JBIG2/JPEG2000 and now preserves intrinsic rotation,
+  but long text PDFs, mixed orientation, search alignment, and scroll-feel comparisons still need broader
+  corpus dogfood before a public release claim.
+
 ## 2026-06-12 — loopback browser dogfood follow-up
 
 Current pushed checkpoint before this follow-up: `02d8c54` (`fix(viewright): use native macOS menu

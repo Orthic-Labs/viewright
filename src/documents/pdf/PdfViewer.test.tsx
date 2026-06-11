@@ -6,10 +6,15 @@ import { PdfViewer } from "./PdfViewer";
 
 const { getDocument } = vi.hoisted(() => ({ getDocument: vi.fn() }));
 
+type ObserverCallback = (entries: Array<{ target: Element; isIntersecting: boolean }>) => void;
+
 vi.mock("pdfjs-dist", () => ({
   GlobalWorkerOptions: {},
   getDocument,
-  TextLayer: vi.fn(),
+  TextLayer: vi.fn(() => ({
+    render: vi.fn(async () => {}),
+    cancel: vi.fn(),
+  })),
 }));
 
 function makePdfDoc() {
@@ -61,6 +66,41 @@ describe("PdfViewer", () => {
         isImageDecoderSupported: false,
       }),
     );
+  });
+
+  it("adds the PDF page's intrinsic rotation to ViewRight's user rotation", async () => {
+    const getViewport = vi.fn().mockReturnValue({ width: 612, height: 792 });
+    const renderPage = vi.fn().mockReturnValue({ promise: Promise.resolve(), cancel: vi.fn() });
+    const page = {
+      rotate: 180,
+      getViewport,
+      render: renderPage,
+      streamTextContent: vi.fn(() => ({})),
+    };
+    getDocument.mockReturnValue({
+      promise: Promise.resolve({
+        numPages: 1,
+        getOutline: vi.fn().mockResolvedValue(null),
+        getPage: vi.fn().mockResolvedValue(page),
+      }),
+      destroy: vi.fn(),
+      onPassword: null,
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as CanvasRenderingContext2D);
+    vi.stubGlobal(
+      "IntersectionObserver",
+      vi.fn(function (this: unknown, cb: ObserverCallback) {
+        return {
+          observe: (target: Element) => cb([{ target, isIntersecting: true }]),
+          disconnect: vi.fn(),
+        };
+      }),
+    );
+
+    render(<PdfViewer url="viewright-stream://localhost/rotated-pdf" />);
+
+    await waitFor(() => expect(getViewport).toHaveBeenCalledWith(expect.objectContaining({ rotation: 180 })));
+    expect(renderPage).toHaveBeenCalled();
   });
 
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { boundedCanvasDpr, THUMB_W } from "./pdfShared";
+import { boundedCanvasDpr, THUMB_W, viewportRotation } from "./pdfShared";
 
 // Page-thumbnail rail. Lazily renders each page to a small canvas as it scrolls into the rail
 // (IntersectionObserver), caches the result, and re-renders when rotation changes. Clicking a
@@ -34,9 +34,10 @@ export function PdfThumbnails({
       }
       try {
         const page = await pdf.getPage(n);
-        const unit = page.getViewport({ scale: 1, rotation });
+        const pageRotation = viewportRotation(page.rotate, rotation);
+        const unit = page.getViewport({ scale: 1, rotation: pageRotation });
         const scale = THUMB_W / unit.width;
-        const vp = page.getViewport({ scale, rotation });
+        const vp = page.getViewport({ scale, rotation: pageRotation });
         const dpr = boundedCanvasDpr(vp, window.devicePixelRatio || 1);
         const canvas = document.createElement("canvas");
         canvas.width = Math.floor(vp.width * dpr);

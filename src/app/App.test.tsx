@@ -11,6 +11,7 @@ import { SettingsProvider } from "../settings/settings";
 const h = vi.hoisted(() => ({
   files: new Map<string, string>(),
   writes: [] as Array<{ path: string; content: string }>,
+  byteWrites: [] as Array<{ path: string; bytes: number[] }>,
   openPath: "/test/note.md",
   savePath: "/test/saved.txt",
   // Per-path mount counter — proves keep-alive: a warm tab must mount ONCE and stay mounted across
@@ -21,7 +22,17 @@ const h = vi.hoisted(() => ({
 vi.mock("../state/bridge", () => {
   const fmt = (p: string) => {
     const e = p.split(".").pop()?.toLowerCase();
-    return e === "md" ? "md" : e === "html" ? "html" : e === "pdf" ? "pdf" : e === "docx" ? "docx" : "txt";
+    return e === "md"
+      ? "md"
+      : e === "html"
+        ? "html"
+        : e === "pdf"
+          ? "pdf"
+          : e === "docx"
+            ? "docx"
+            : e === "png" || e === "jpg" || e === "jpeg" || e === "webp"
+              ? "image"
+              : "txt";
   };
   return {
     inTauri: () => false, // skip the Tauri window-close listener (no @tauri-apps/api in jsdom)
@@ -33,14 +44,20 @@ vi.mock("../state/bridge", () => {
       displayName: path.split(/[\\/]/).pop(),
       format: fmt(path),
       content: h.files.get(path) ?? "",
-      assetUrl: path.toLowerCase().endsWith(".pdf") ? "viewright-stream://pdf/test" : undefined,
+      assetUrl: path.toLowerCase().endsWith(".pdf")
+        ? "viewright-stream://pdf/test"
+        : fmt(path) === "image"
+          ? "viewright-stream://image/test"
+          : undefined,
     })),
     writeDocument: vi.fn(async (path: string, content: string, encoding?: string) => {
       h.files.set(path, content);
       h.writes.push({ path, content });
       return encoding ?? "UTF-8";
     }),
-    writeDocumentBytes: vi.fn(async () => {}),
+    writeDocumentBytes: vi.fn(async (path: string, data: ArrayBuffer) => {
+      h.byteWrites.push({ path, bytes: Array.from(new Uint8Array(data)) });
+    }),
     watchFile: vi.fn(async () => {}),
     revokePath: vi.fn(async () => {}),
     fileFingerprint: vi.fn(async () => null),
@@ -48,6 +65,7 @@ vi.mock("../state/bridge", () => {
     getInitialOpenPath: vi.fn(async () => null),
     onAppEvent: vi.fn(async () => () => {}),
     openExternal: vi.fn(),
+    editImageExternal: vi.fn(async () => {}),
     printCurrentWebview: vi.fn(async () => true),
     setWindowCollapsed: vi.fn(async () => {}),
     saveSession: vi.fn(async () => {}),
@@ -73,11 +91,20 @@ vi.mock("../documents/DocumentRouter", async () => {
   const { useEffect } = await import("react");
   return {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    DocumentRouter: ({ doc, active, text, onChange, onSave, onPdfViewState }: any) => {
+    DocumentRouter: ({ doc, active, text, onChange, onSave, onPdfViewState, onImageChange, registerImageSave }: any) => {
       // Count mounts per path (effect runs once per real mount — keep-alive keeps it at 1).
       useEffect(() => {
         h.mounts.set(doc.path, (h.mounts.get(doc.path) ?? 0) + 1);
       }, [doc.path]);
+      useEffect(() => {
+        if (doc.format !== "image") return;
+        registerImageSave(async (ext = "png") => ({
+          buffer: new Uint8Array(ext === "jpg" || ext === "jpeg" ? [9, 8, 7] : [1, 2, 3]).buffer,
+          extension: ext,
+          mime: ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "image/png",
+        }));
+        return () => registerImageSave(null);
+      }, [doc.format, registerImageSave]);
       // Inactive warm panes stay MOUNTED but render nothing visible — so tests still see a single
       // active set of testids while the component (and its mount count) persists.
       if (active === false) return null;
@@ -86,6 +113,7 @@ vi.mock("../documents/DocumentRouter", async () => {
           <div data-testid="active-format">{doc.format}</div>
           <textarea data-testid="editor" value={text} onChange={(e) => onChange(e.target.value)} />
           <button data-testid="router-save" onClick={onSave}>save</button>
+          {doc.format === "image" && <button data-testid="image-edit" onClick={onImageChange}>edit image</button>}
           {doc.format === "pdf" && <button data-testid="pdf-view-state" onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}>pdf state</button>}
         </div>
       );
@@ -95,7 +123,7 @@ vi.mock("../documents/DocumentRouter", async () => {
 
 import { App } from "./App";
 import { printPdf } from "./documentPrinting";
-import { printCurrentWebview, readDocument, revokePath, watchFile } from "../state/bridge";
+import { editImageExternal, printCurrentWebview, readDocument, revokePath, watchFile } from "../state/bridge";
 import { recordRecent } from "../state/library";
 
 function renderApp() {
@@ -120,6 +148,7 @@ beforeEach(() => {
   h.savePath = "/test/saved.txt";
   h.files.clear();
   h.writes.length = 0;
+  h.byteWrites.length = 0;
   h.mounts.clear();
   localStorage.clear();
   vi.clearAllMocks();
@@ -226,6 +255,45 @@ describe("App shell workflows", () => {
 
     await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "copy body" }));
     expect(revokePath).toHaveBeenCalledWith("/test/original.txt");
+  });
+
+  it("image save-as writes exported bytes, switches to the saved copy, and releases the old grant", async () => {
+    h.openPath = "/test/source.png";
+    h.savePath = "/test/export.jpg";
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("image"));
+
+    press("s", { shiftKey: true });
+
+    await waitFor(() => expect(h.byteWrites.at(-1)).toEqual({ path: "/test/export.jpg", bytes: [9, 8, 7] }));
+    expect(revokePath).toHaveBeenCalledWith("/test/source.png");
+    await waitFor(() => expect(watchFile).toHaveBeenLastCalledWith("/test/export.jpg"));
+  });
+
+  it("image edits save in place through the binary writer", async () => {
+    h.openPath = "/test/photo.png";
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("image"));
+    fireEvent.click(screen.getByTestId("image-edit"));
+    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+
+    press("s");
+
+    await waitFor(() => expect(h.byteWrites.at(-1)).toEqual({ path: "/test/photo.png", bytes: [1, 2, 3] }));
+    await waitFor(() => expect(screen.queryByText("unsaved")).not.toBeInTheDocument());
+  });
+
+  it("image paint action routes through the brokered external image command", async () => {
+    h.openPath = "/test/photo.png";
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("image"));
+
+    fireEvent.click(screen.getByRole("button", { name: "paint" }));
+
+    expect(editImageExternal).toHaveBeenCalledWith("/test/photo.png");
   });
 
   it("opens a loopback URL as a virtual web tab without file lifecycle calls", async () => {
