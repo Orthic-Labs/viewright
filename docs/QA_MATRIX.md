@@ -74,9 +74,14 @@ Also confirm per RC:
 
 ---
 
-## RC: 2026-06-12 — installed current-tree dogfood (`2e3a0d1`)
+## RC: 2026-06-12 — final audit-remediation installer (`28f37b3`, code checkpoint `7a18368`)
 
 Evidence file: `docs/qa-evidence/2026-06-12-audit-remediation.md`.
+
+Final installer artifact: `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe`, 6,610,769 bytes,
+SHA-256 `A9E7582412BE9687BCFBEC0C690C40D8542C4DDD8503D3E6A70BD5F2697D1BC2`. A final installed-app
+smoke after docs checkpoint `28f37b3` silently installed the artifact, launched the installed exe,
+closed it cleanly, and restored the local app profile afterward.
 
 | Format | Open (dialog/drag/recent) | Render fidelity | Find / Replace | Edit + Save in place | Reopen round-trip | Notes |
 |---|:--:|:--:|:--:|:--:|:--:|---|
@@ -90,7 +95,8 @@ Evidence file: `docs/qa-evidence/2026-06-12-audit-remediation.md`.
 
 Additional installed-app checks:
 
-- ✅ Current-tree NSIS installer built, installed silently, created Start shortcut, launched, uninstalled silently, reinstalled silently, and launched again.
+- ✅ Final audit-remediation NSIS installer built, installed silently, launched, closed cleanly, and restored the local app profile after smoke.
+- ✅ Earlier installed-app lifecycle pass created the Start shortcut, launched from Start, uninstalled silently, reinstalled silently, and launched again.
 - ✅ ViewRight Open With ProgIDs and open commands registered for supported classes.
 - ⚠️ Windows `UserChoice` preserves existing default apps, so Explorer double-click uses ViewRight only after the user explicitly chooses it as default/Open With handler.
 - ⚠️ Image external-edit/save-as has app-shell regression coverage; installed-app dogfood remains to run.

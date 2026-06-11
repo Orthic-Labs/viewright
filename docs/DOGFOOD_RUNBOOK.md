@@ -13,8 +13,8 @@ Latest automated evidence:
 
 `docs/qa-evidence/2026-06-12-audit-remediation.md`
 
-Fresh current-tree installer from that pass: 6,608,838 bytes, SHA-256
-`9AD9207E3EDDFDCD6B482DEE57889A3B7E175143B5A97BD6191FDE09A52E2864`.
+Final audit-remediation installer from that pass: 6,610,769 bytes, SHA-256
+`A9E7582412BE9687BCFBEC0C690C40D8542C4DDD8503D3E6A70BD5F2697D1BC2`.
 
 Related broad matrix:
 
@@ -332,6 +332,34 @@ Full run:
 - Everything in the Codex section, plus PDF/DOCX synthetic smoke if fixtures are available.
 
 ## Result Log
+
+### Run: 2026-06-12 04:59
+
+Installer: `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe`
+Commit: `28f37b3` docs checkpoint / code checkpoint `7a18368`
+Machine: Windows local
+Mode: installed app
+
+| Area | Result | Evidence | Notes |
+|---|:--:|---|---|
+| Installer lifecycle | ✅ | `.cache/dogfood/final-installer-20260612-045908/final-installer-smoke.txt`; installer SHA-256 `A9E7582412BE9687BCFBEC0C690C40D8542C4DDD8503D3E6A70BD5F2697D1BC2` | Silent install exited 0. Installed exe existed at `%LOCALAPPDATA%\ViewRight\viewright.exe`, launched, and closed cleanly via `CloseMainWindow()`. |
+| Basic open/save | ⚠️ | `docs/qa-evidence/2026-06-12-audit-remediation.md` | Earlier installed-app and real-corpus smoke opened txt/md/html/pdf/png/docx copies. Full edit/save matrix was not rerun in this final-artifact smoke. |
+| Tab context menu | ⬜ | | Not run in this final-artifact smoke. |
+| Recents/path authorization | ⚠️ | `docs/qa-evidence/2026-06-12-audit-remediation.md` | Earlier six-format native/installed smoke persisted recents and session tabs; full authorization negative test not run. |
+| File associations | ⚠️ | `docs/qa-evidence/2026-06-12-audit-remediation.md` | ProgIDs/open commands registered in earlier installed-app pass; Windows `UserChoice` requires the user to choose ViewRight for Explorer double-click defaults. |
+| Source editor behavior | ⬜ | | Not run in this final-artifact smoke. |
+| Markdown smoke | ⚠️ | `docs/qa-evidence/2026-06-12-audit-remediation.md` | Covered by earlier installed and loopback smoke, not rerun here. |
+| HTML interactive/source | ⚠️ | `docs/qa-evidence/2026-06-12-audit-remediation.md` | Covered by earlier installed and loopback smoke, not rerun here. |
+| Security/broker smoke | ⚠️ | `docs/qa-evidence/2026-06-12-audit-remediation.md` | Save As grant release and broker behavior covered by regression tests; full installed security smoke not run. |
+| Regression commands | ✅ | `state.md`; `docs/qa-evidence/2026-06-12-audit-remediation.md` | `tsc`, full Vitest, Vite build, `cargo check`, `cargo test`, `cargo build --release`, and `pnpm build:exe` passed before the final installer smoke. |
+
+Blockers:
+
+- No new blocker found in the final installer install/launch/close smoke.
+
+Follow-ups:
+
+- Run the full installed-app dogfood matrix before a public release claim, especially DOCX WYSIWYG round-trip, broader PDF comparison, image external-edit/save-as, and Explorer default-app selection after user opt-in.
 
 Copy this block for each run.
 

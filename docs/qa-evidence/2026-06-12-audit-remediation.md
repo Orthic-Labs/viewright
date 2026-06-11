@@ -47,6 +47,16 @@ Final audit-remediation installer after checkpoint `7a18368`:
 |---|---:|---|---|
 | `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe` | 6,610,769 bytes | 2026-06-12 04:56:30 local | `A9E7582412BE9687BCFBEC0C690C40D8542C4DDD8503D3E6A70BD5F2697D1BC2` |
 
+Final-artifact installed smoke after docs checkpoint `28f37b3`:
+
+| Surface | Result | Evidence |
+|---|---:|---|
+| Silent install | PASS | Final installer `/S` exited 0 |
+| Installed binary | PASS | `%LOCALAPPDATA%\ViewRight\viewright.exe`, 9,487,360 bytes, SHA-256 `347B844B0AEC86A52C0E3A7A53E557A193C87221714CA8A585DB3458E866AD3B` |
+| Launch/close | PASS | Installed exe launched and `CloseMainWindow()` closed it cleanly |
+| Profile hygiene | PASS | `%APPDATA%\ViewRight` was backed up before the launch smoke and restored afterward |
+| Evidence log | PASS | `.cache/dogfood/final-installer-20260612-045908/final-installer-smoke.txt` |
+
 ## Browser/Loopback Smoke
 
 Started Vite on `http://127.0.0.1:5187/` and verified these URLs returned HTTP 200:
@@ -213,6 +223,8 @@ and fit-width/fit-page comfort.
 - Frontend error messages now render structured Tauri errors as readable text instead of `[object Object]`.
 - Current-tree installer installs, uninstalls, reinstalls, launches from Start, and registers ViewRight
   Open With handlers for supported document classes.
+- Final audit-remediation installer installs silently, launches, closes cleanly, and leaves the local
+  app profile restored after the smoke run.
 - Real DOCX files that parse text but render blank now show a read-only extracted-text fallback instead
   of an apparently empty document.
 - PDF rendering now preserves each page's intrinsic `/Rotate` metadata while keeping ViewRight's rotate

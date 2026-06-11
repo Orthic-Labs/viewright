@@ -153,6 +153,14 @@ Artifact copied to repo root:
 - Size: 6,610,769 bytes
 - SHA-256: `A9E7582412BE9687BCFBEC0C690C40D8542C4DDD8503D3E6A70BD5F2697D1BC2`
 
+Final installed-artifact smoke after docs checkpoint `28f37b3`:
+- Silent install `/S` exited 0.
+- Installed binary: `%LOCALAPPDATA%\ViewRight\viewright.exe`, 9,487,360 bytes, SHA-256
+  `347B844B0AEC86A52C0E3A7A53E557A193C87221714CA8A585DB3458E866AD3B`.
+- Installed exe launched and closed cleanly via `CloseMainWindow()`.
+- `%APPDATA%\ViewRight` was backed up before launch smoke and restored afterward.
+- Evidence log: `.cache/dogfood/final-installer-20260612-045908/final-installer-smoke.txt`.
+
 Pre-build verification from this checkpoint:
 - `pnpm exec tsc --noEmit`
 - `pnpm exec vitest run` (282/282 across 57 files)
