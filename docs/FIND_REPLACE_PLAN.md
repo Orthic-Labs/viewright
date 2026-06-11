@@ -1,6 +1,6 @@
 # Find / Replace — Architecture Reference
 
-Status: **Shared Find v2 complete.** All surfaces unified on the shared `FindBar` with per-format `SearchProvider` backends. Match-case and whole-word supported across all formats. Runtime dogfood still owed on some surfaces.
+Status: **Shared Find v2 complete.** All document surfaces are unified on the shared `FindBar` with per-format `SearchProvider` backends. Match-case and whole-word are supported across all formats, and cross-document search is available across currently mounted/warm open tabs. Runtime dogfood still owed on some surfaces.
 
 ## What is done
 
@@ -14,6 +14,7 @@ Status: **Shared Find v2 complete.** All surfaces unified on the shared `FindBar
 - `usePdfSearch.ts` — PDF provider over pdf.js's text layer; migrated off the old internal bar.
 - `docxFind.ts` — DOCX provider over the vendored editor's live ProseMirror `EditorView`; highlights via a ViewRight-owned decoration plugin; replace preserves run marks.
 - `searchUtils.ts` centralizes literal matching, word-boundary logic, and CSS Custom Highlight helpers.
+- `useCrossDocSearch.ts` — synthetic provider that aggregates registered providers for mounted open tabs and navigates between matching tabs.
 
 ## Current provider table
 
@@ -25,6 +26,7 @@ Status: **Shared Find v2 complete.** All surfaces unified on the shared `FindBar
 | **safe HTML** | Same-origin iframe | `html-preview` — CSS Custom Highlight API | No |
 | **pdf** | pdf.js text layer | `pdf` — per-page text extraction + `highlightSpan` | No (read-only) |
 | **docx** | ProseMirror `EditorView` | `docx` — decoration plugin, offset→PM-position map | Yes |
+| **open warm tabs** | Mounted tab providers | `source` synthetic cross-doc provider — fans out to registered providers in tab order | No |
 
 ## Architecture
 
@@ -39,7 +41,7 @@ SearchProvider (interface — src/documents/types.ts)
    close()                               // clear highlights
 ```
 
-The active editor registers its provider (via `registerSearchProvider` prop). The FindBar opens on Ctrl+F / Ctrl+H (intercepted at the window level) and drives whatever provider is active.
+Each mounted editor registers a path-scoped provider (via `registerSearchProvider(path, provider)`). The FindBar opens on Ctrl+F / Ctrl+H (intercepted at the window level) and drives either the active tab's provider or the synthetic cross-document provider when the scope toggle is set to all tabs.
 
 ## Important implementation notes
 
@@ -49,6 +51,7 @@ The active editor registers its provider (via `registerSearchProvider` prop). Th
 - Provider registration is stable (created once); `onChange` identity changes don't cause churn (held in a ref).
 - Interactive HTML find runs entirely inside the iframe (the parent can't read its opaque DOM); results come back over a requestId-correlated postMessage round-trip with a 1.5s timeout.
 - DOCX: `prosemirror-state/view/model` are declared as direct deps matching the vendor's versions so the decoration plugin interoperates with the vendor's single ProseMirror instances.
+- Cross-document search only sees providers that are currently registered by mounted/warm tabs. It does not crawl unopened files or cold session rows.
 
 ## Intercepting WebView2 find
 
@@ -57,5 +60,5 @@ Each editor (and a global guard) calls `preventDefault()` on Ctrl+F / Ctrl+H whe
 ## Out of scope (v1)
 
 - Regex search.
-- Find across all open documents.
+- Repository-wide or filesystem-wide search.
 - Find in live web / loopback preview tabs (no file authority over external origins).

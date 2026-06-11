@@ -1,9 +1,9 @@
 ---
 title: ViewRight - Current Architecture And As-Built
 status: current local architecture reference
-updated: 2026-06-10
+updated: 2026-06-12
 stack: Tauri 2 · React 19 · TypeScript · Vite 8 · Rust
-current_local_tip: c703df9
+current_local_tip: dccefc9
 ---
 
 # ViewRight - Current Architecture And As-Built
@@ -18,10 +18,10 @@ The HTML diagram at `docs/viewright-architecture.html` is a visual companion. Th
 Current local tip when this was updated:
 
 ```text
-c703df9 fix(viewright): hide inactive tabs with visibility:hidden, not display:none - stop WebView2 reloading the srcdoc iframe
+dccefc9 fix(viewright): make macOS menu bar actually compile (SubmenuBuilder API)
 ```
 
-The local working tree had unrelated dirty/untracked files when this doc was updated; check `git status --short` before editing or tagging.
+The local working tree had unrelated dirty/untracked site/font files when this doc was updated; check `git status --short` before editing or tagging.
 
 ---
 
@@ -494,10 +494,10 @@ Packaging:
 
 Current last-known full verification from `state.md`:
 
-- `pnpm vitest run`: 246/246 across 53 files.
-- `cargo test`: 48/48.
+- `pnpm exec vitest run`: 272/272 across 56 files.
+- `cargo test`: 54/54.
 - `pnpm exec tsc --noEmit`: clean.
-- `pnpm build`: clean.
+- `pnpm exec vite build`: clean.
 - `cargo clippy -- -D warnings`: clean.
 
 Re-run these before cutting a Mac baseline.
@@ -562,7 +562,7 @@ Release readiness:
 ## Known Gaps
 
 - Runtime dogfooding remains the main release blocker, especially PDF edge cases, DOCX round-trip fidelity, and Mac-native behavior.
-- Regex search and cross-document search are not built.
+- Regex search and filesystem/repository-wide search are not built. Cross-document search is available across mounted/warm open tabs.
 - Live web / loopback find is intentionally not provided because the app has no DOM authority over external origins.
 - PDF annotation, OCR, BYOK AI, MCP server, and native Markdown-to-DOCX export are future work.
 - Brand/trademark clearance is still required before public release.

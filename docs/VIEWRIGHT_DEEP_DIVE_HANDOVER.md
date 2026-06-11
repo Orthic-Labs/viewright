@@ -6,7 +6,7 @@ Use this in a fresh chat. The goal is to perform a ViewRight audit like the Mail
 
 Repo: `D:\Claude\viewright`
 
-Current checkpoint: latest `main`; **verify the working tip with `git log -1 --oneline`**. Current local tip when last checked for the Markdown architecture refresh: `c703df9` (inactive tabs hidden with `visibility:hidden` to avoid WebView2 `srcdoc` reloads). Last full verification recorded in `state.md`: `pnpm vitest run` 246/246 (53 files), `cargo test` 48/48, `tsc` clean, `cargo clippy -- -D warnings` clean. Re-run before making release claims.
+Current checkpoint: latest `main`; **verify the working tip with `git log -1 --oneline`**. Current verified tip during the 2026-06-12 audit/remediation pass: `dccefc9` (`fix(viewright): make macOS menu bar actually compile`). Latest local verification from that pass: `pnpm exec vitest run` 272/272 (56 files), `cargo test` 54/54, `tsc` clean, Vite build clean, `cargo fmt --all --check` clean, `cargo clippy -- -D warnings` clean. Re-run before making release claims.
 
 Read first:
 
@@ -42,7 +42,7 @@ Still pending for find/replace:
 
 - Runtime dogfood across DOCX, interactive HTML, and PDF edge cases.
 - Live web / loopback preview find (no DOM authority over external origins).
-- Regex and cross-document search.
+- Regex search, plus broader filesystem/repository-wide search beyond the shipped mounted/warm-tab cross-document scope.
 
 ## Deep-Dive Assignment
 

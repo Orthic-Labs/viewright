@@ -449,9 +449,10 @@ export function App() {
               <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} onOpenClipboard={openFromClipboard} recents={recents} onOpenRecent={openRecent} />
             </div>
           )}
-          {/* One scroll pane per MOUNTED tab. Inactive panes are display:none (hidden) — React keeps
-              their state (DOM, iframe, scroll) so switching back never rebuilds/refreshes. Only the
-              active pane owns the shared scroll ref + wheel/scroll handlers. */}
+          {/* One scroll pane per MOUNTED tab. Inactive panes stay in layout with visibility:hidden —
+              React keeps their state (DOM, iframe, scroll), and WebView2 doesn't discard srcdoc
+              iframes the way it can on display:none transitions. Only the active pane owns the
+              shared scroll ref + wheel/scroll handlers. */}
           {mountedDocs.map((doc) => {
             const isActive = doc.path === activePath;
             const dView = views[doc.path] ?? "preview";

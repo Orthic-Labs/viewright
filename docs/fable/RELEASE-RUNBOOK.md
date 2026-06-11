@@ -6,7 +6,7 @@
 
 ## Phase 0 — GitHub beta (unsigned; can ship now)
 
-1. Pre-flight: `pnpm vitest run` + `pnpm exec tsc --noEmit` + `pnpm build` + `cargo test` + `cargo clippy -- -D warnings` all clean (state.md baseline: 246/246, 48/48).
+1. Pre-flight: `pnpm exec vitest run` + `pnpm exec tsc --noEmit` + `pnpm exec vite build` + `cargo test` + `cargo fmt --all --check` + `cargo clippy -- -D warnings` all clean (state.md baseline: 272/272, 54/54 on 2026-06-12).
 2. Land the audit's trust-hygiene batch first (temp-file purge, recent_files prune, `.bak` rename, binary-extension reject — execute-ready snippets in APP-AUDIT §6). An unsigned beta that litters %TEMP% confirms the warning dialog's suspicion.
 3. Build: `pnpm build:exe` → `ViewRight_<ver>_x64-setup.exe` at repo root ([package.json](../../package.json) `build:exe` = `tauri build --bundles nsis` + `scripts/copy-installer.mjs`).
 4. Publish: public GitHub repo (decide: source-open vs binary-only releases repo — **decision item**; LICENSING implies proprietary, so binary-only releases repo is the safe default), release tag `v0.1.0-beta.1`, SHA-256 of the installer in the release notes, explicit "beta, unsigned — SmartScreen will warn; More info → Run anyway" honesty note.

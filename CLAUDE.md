@@ -2,7 +2,7 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main` — **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so any hash written here is a milestone, not the tip). Last *code* checkpoint as of 2026-06-05: `bb96ec4` (image folder paging + HTML scripts toggle moved to the action bar + /audit fixes), with a follow-up dead-code/doc-drift cleanup on top — verify the tip with `git log -1`.
+Current checkpoint: latest `main` — **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so any hash written here is a milestone, not the tip). Latest verified audit/remediation checkpoint on 2026-06-12: `dccefc9` plus local P0/P1 cleanup; see `state.md`.
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
@@ -10,7 +10,7 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 
 - Check `state.md` first for current app state and pending work.
 - Check `docs/HANDOVER.md` for a cold-start brief.
-- Check `docs/FIND_REPLACE_PLAN.md` for find/replace history (Phase 1–3 are shipped; treat its "pending" notes as stale and verify against code).
+- Check `docs/FIND_REPLACE_PLAN.md` for current find/replace behavior, including cross-document search across mounted/warm tabs.
 - Check `docs/VIEWRIGHT_DEEP_DIVE_HANDOVER.md` for the next planned audit prompt.
 - `AGENTS.md` mirrors this file for non-Claude agents.
 
@@ -18,15 +18,15 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 
 - Local-first Tauri 2 + React + TS + Vite + Rust document app. **Edits** md/mdx/txt/html/docx; **views** pdf and images. Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02 (txt now edits as plain source in CodeMirror).
 - PDF: scanned/image-only pages (JBIG2/JPEG2000/color-managed) now render natively — pdf.js decoder WASM is served at a stable `/pdfjs/` path via the `pdfjsWasmAssets` Vite plugin (content-hashing previously 404'd the decoders and pages painted blank). The old `pdfImageFallback.ts` workaround was deleted.
-- Find is unified on the shared `FindBar` across md/html source, markdown preview, interactive HTML, PDF (read-only provider), and DOCX (ProseMirror bridge). Match-case + whole-word supported; regex/cross-doc not yet.
+- Find is unified on the shared `FindBar` across md/html source, markdown preview, interactive HTML, PDF (read-only provider), and DOCX (ProseMirror bridge). Match-case + whole-word supported; cross-document search works across mounted/warm tabs; regex and filesystem-wide search are not yet built.
 - Vendor DOCX editor (`vendor/docx-editor/`) is **intentionally tracked** for reproducibility; only its `node_modules/` is gitignored. Must not contain nested `.git`/`.github`.
 - Site files live under `site/` (privacy + terms pages exist; deploy via `docs/CLOUDFLARE_PAGES_DEPLOY.md`, publishes only `site/`).
 
 ## Verification (re-run before new work — tree moves fast)
 
-- `pnpm vitest run` clean: **246/246** across 53 files (2026-06-08). Was 223/223 at 2026-06-05.
-- `pnpm exec tsc --noEmit` clean · `pnpm build` clean.
-- `cargo test` **48/48** · `cargo fmt --all --check` clean · `cargo clippy` **GATING now (`-D warnings`), 0 warnings** (CI gates fmt + clippy).
+- `pnpm exec vitest run` clean: **272/272** across 56 files (2026-06-12).
+- `pnpm exec tsc --noEmit` clean · `pnpm exec vite build` clean.
+- `cargo test` **54/54** · `cargo fmt --all --check` clean · `cargo clippy -- -D warnings` clean (CI gates fmt + clippy).
 - `pnpm lint` / `pnpm format` (Biome) available; formatting is opt-in (no repo-wide reformat committed).
 - Windows installer: `pnpm build:exe` (= `tauri build --bundles nsis` + `scripts/copy-installer.mjs`, copies `ViewRight_<ver>_x64-setup.exe` to repo root). Dev: `pnpm dev:tauri` (hot-reload, no installer).
 

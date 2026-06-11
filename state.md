@@ -1,6 +1,41 @@
 # ViewRight State
 
-Last updated: 2026-06-08
+Last updated: 2026-06-12
+
+## 2026-06-12 — audit P0/P1/P2 remediation pass
+
+Pulled latest `main` to `dccefc9` (`fix(viewright): make macOS menu bar actually compile`) and ran a
+whole-app audit pass. Verification from this tree: `pnpm exec tsc --noEmit` clean, `pnpm exec vitest
+run` **272/272 (56 files)**, `pnpm exec vite build` clean, `cargo check` clean, `cargo test` **54/54**,
+`cargo fmt --all --check` clean, `cargo clippy -- -D warnings` clean, `pnpm run preflight:site` clean.
+
+Fixed:
+- **Broker grant cleanup for Save As tab replacement.** Text, DOCX, and image Save As replace the active
+  tab with the newly saved path; the old file-backed path is now released via `revokePath` (unless it is
+  the same path, untitled, or a virtual web tab). This keeps the broker authorization set aligned with
+  the tab model after replacement. Added App-shell regressions: existing-file Save As revokes the old
+  grant; untitled first-save does not revoke a fake path.
+- **Docs synced to current find behavior.** `docs/FIND_REPLACE_PLAN.md` now records the shipped
+  cross-document search scope across mounted/warm tabs instead of listing it as out-of-scope.
+- **Cold-start docs synced.** `docs/HANDOVER.md`, `docs/VIEWRIGHT_DEEP_DIVE_HANDOVER.md`, and
+  `docs/viewright-v1-finished.md` now point at the current verified tip and verification counts, and no
+  longer list the old PDF `window.prompt` password gap.
+- **Keep-alive wording corrected.** `docs/TAB_LIFECYCLE_ARCHITECTURE.md`, `App.tsx`, and
+  `HtmlDocument.tsx` now consistently describe the `visibility:hidden` inactive-pane invariant.
+- **Fresh Windows installer built from the remediated tree.** `pnpm build:exe` succeeded and copied
+  `ViewRight_0.1.0_x64-setup.exe` to the repo root (6,608,838 bytes, SHA-256
+  `9AD9207E3EDDFDCD6B482DEE57889A3B7E175143B5A97BD6191FDE09A52E2864`). Automated evidence recorded in
+  `docs/qa-evidence/2026-06-12-audit-remediation.md`.
+
+Accepted / still intentional:
+- **Image sibling paging grants.** Same-folder image paging pre-grants sibling image paths so the user can
+  page forward and backward without repeated dialogs. Do not revoke the previous image on each sibling
+  replacement; doing so breaks back-navigation. Revoke/cleanup remains bounded by tab/session teardown
+  and is a documented trade-off, not an immediate P0.
+
+Remaining release gate:
+- Runtime desktop dogfood is still required before public release claims: installer/file associations,
+  PDF edge cases, DOCX fidelity, image edit/save-as, and HTML interactive/source workflows.
 
 ## 2026-06-08 — comprehensive-audit remediation (committed AND pushed per fix)
 
@@ -659,7 +694,7 @@ Implemented:
 Not done:
 
 - Find in live web / loopback preview tabs (no DOM authority over external origins).
-- Regex and cross-document search are out of scope.
+- Regex remains out of scope; cross-document search later shipped for mounted/warm open tabs.
 - Desktop runtime dogfooding still owed on DOCX and interactive HTML find.
 
 Verification (2026-06-03):
@@ -712,7 +747,7 @@ Implemented at a high level:
   - Interactive HTML find bridge shipped; live loopback URL tabs still do not expose file/DOM find.
 - Search follow-ups:
   - runtime dogfood shared `FindBar`
-  - optional regex and cross-document search
+  - optional regex and broader filesystem/repository-wide search
 - Website follow-ups:
   - review copy and screenshots once product runtime is stable
   - connect waitlist form/email backend if needed.

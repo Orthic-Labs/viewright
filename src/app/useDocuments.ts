@@ -100,6 +100,13 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     setTimeout(() => selfSaved.current.delete(path), 500);
   }, []);
 
+  const releaseReplacedBackingPath = useCallback((oldPath: string, newPath: string) => {
+    if (oldPath === newPath || isUntitled(oldPath) || isWebTabKey(oldPath)) return;
+    fingerprints.current.delete(oldPath);
+    clearFileDraft(oldPath);
+    void revokePath(oldPath);
+  }, []);
+
   const { docxSaver, imageSaver, imageDirtyRef, onDocxSave, onDocxChange, onImageChange, clearImageDirty, writeImagePayload } = useFormatDirtyState({
     setError,
     setDocxDirty,
@@ -479,6 +486,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         await writeImagePayload(target, payload);
         const loaded = await readDocument(target);
         if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
+        releaseReplacedBackingPath(doc.path, target);
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? loaded : d)));
         setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
         clearImageDirty(doc.path);
@@ -492,7 +500,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return null;
       }
     },
-    [clearImageDirty, refreshLibrary, setActivePath, setOpenDocs, setViews, writeImagePayload],
+    [clearImageDirty, refreshLibrary, releaseReplacedBackingPath, setActivePath, setOpenDocs, setViews, writeImagePayload],
   );
 
   const onSave = useCallback(
@@ -553,6 +561,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         markSelfSaved(target);
         const loaded = await readDocument(target);
         if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
+        releaseReplacedBackingPath(doc.path, target);
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? loaded : d)));
         setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
         setDocxDirty((s) => {
@@ -571,7 +580,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return null;
       }
     },
-    [markSelfSaved, refreshLibrary, setOpenDocs, setViews, setDocxDirty, setActivePath],
+    [markSelfSaved, refreshLibrary, releaseReplacedBackingPath, setOpenDocs, setViews, setDocxDirty, setActivePath],
   );
 
   const onSaveAs = useCallback(
@@ -586,6 +595,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         const written = await writeDocument(target, text, doc.encoding);
         markSelfSaved(target); // suppress the watcher echo from our own write on the newly-watched target
         refreshFingerprint(target);
+        releaseReplacedBackingPath(doc.path, target);
         const newDoc: LoadedDocument = { path: target, displayName: baseName(target), format: formatFromPath(target), content: text, encoding: written };
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? newDoc : d)));
         setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
@@ -608,7 +618,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return null;
       }
     },
-    [refreshLibrary, markSelfSaved, writeEdits, onDocxSaveAs, onImageSaveAs, editsRef, setOpenDocs, setViews, setActivePath, refreshFingerprint],
+    [refreshLibrary, markSelfSaved, releaseReplacedBackingPath, writeEdits, onDocxSaveAs, onImageSaveAs, editsRef, setOpenDocs, setViews, setActivePath, refreshFingerprint],
   );
   onSaveAsRef.current = onSaveAs;
 

@@ -95,7 +95,7 @@ vi.mock("../documents/DocumentRouter", async () => {
 
 import { App } from "./App";
 import { printPdf } from "./documentPrinting";
-import { printCurrentWebview, readDocument, watchFile } from "../state/bridge";
+import { printCurrentWebview, readDocument, revokePath, watchFile } from "../state/bridge";
 import { recordRecent } from "../state/library";
 
 function renderApp() {
@@ -211,6 +211,21 @@ describe("App shell workflows", () => {
     fireEvent.change(editor, { target: { value: "draft body" } });
     press("s", { shiftKey: true }); // Ctrl+Shift+S → Save As (untitled → save dialog)
     await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "draft body" }));
+    expect(revokePath).not.toHaveBeenCalled();
+  });
+
+  it("save-as for an existing file releases the replaced broker grant", async () => {
+    h.openPath = "/test/original.txt";
+    h.savePath = "/test/copy.txt";
+    h.files.set(h.openPath, "original body");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    fireEvent.change(editor, { target: { value: "copy body" } });
+    press("s", { shiftKey: true });
+
+    await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "copy body" }));
+    expect(revokePath).toHaveBeenCalledWith("/test/original.txt");
   });
 
   it("opens a loopback URL as a virtual web tab without file lifecycle calls", async () => {

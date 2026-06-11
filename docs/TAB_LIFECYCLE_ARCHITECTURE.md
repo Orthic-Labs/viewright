@@ -124,8 +124,9 @@ top or short. The restore must:
 - `mountedPaths`: the K most-recently-*activated* paths, always including `activePath`. K default 4;
   **heavy formats (pdf/docx) use a separate `K_heavy = 2`** counted independently so PDF.js/DOCX workers
   can't pile up.
-- Render the mounted set, hiding inactive panes with `hidden`/`display:none` so React **preserves** state
-  (DOM, iframe, scroll). Switching among warm tabs never remounts → no refresh.
+- Render the mounted set, hiding inactive panes with `visibility:hidden` plus `pointer-events:none` so
+  React **preserves** state (DOM, iframe, scroll) without triggering WebView2's `srcdoc` reload behavior
+  on `display:none` → visible transitions. Switching among warm tabs never remounts → no refresh.
 - Activating a path outside `mountedPaths` adds it (LRU-evict least-recently-active beyond K/K_heavy); it
   remounts once and restores scroll from Phase 1's store.
 

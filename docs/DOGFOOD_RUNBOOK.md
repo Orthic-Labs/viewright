@@ -9,6 +9,13 @@ Current installer candidate:
 
 `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe`
 
+Latest automated evidence:
+
+`docs/qa-evidence/2026-06-12-audit-remediation.md`
+
+Fresh current-tree installer from that pass: 6,608,838 bytes, SHA-256
+`9AD9207E3EDDFDCD6B482DEE57889A3B7E175143B5A97BD6191FDE09A52E2864`.
+
 Related broad matrix:
 
 `docs/QA_MATRIX.md`
@@ -27,7 +34,7 @@ These are suitable for an unattended run when the system is free.
 
 ### 1. Installer Lifecycle
 
-- [ ] Confirm the installer exists and has a fresh timestamp.
+- [x] Confirm the installer exists and has a fresh timestamp. See `docs/qa-evidence/2026-06-12-audit-remediation.md`.
 - [ ] Install ViewRight from `ViewRight_0.1.0_x64-setup.exe`.
 - [ ] Launch ViewRight from the Start menu shortcut.
 - [ ] Confirm the app opens without a blank first paint.

@@ -2,7 +2,7 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Tests: `pnpm vitest run` 246/246 (53 files); `cargo test` 48/48. See the latest `state.md` block (2026-06-08 audit-remediation round) for current work.
+Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Latest verified audit/remediation checkpoint on 2026-06-12: `dccefc9` plus local P0/P1 cleanup. Tests: `pnpm exec vitest run` 272/272 (56 files); `cargo test` 54/54. See the latest `state.md` block for current work.
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
@@ -16,7 +16,7 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 ## Current Status
 
 - The Antigravity find/replace task takeover is complete and committed; later work added CodeMirror 6 source editing, cross-platform installer workflows, theme/default-brand cleanup, icon refresh, and an AA contrast guard for all local themes.
-- Find is unified on the shared `FindBar` (md/html source, markdown preview, interactive HTML, PDF read-only provider, DOCX ProseMirror bridge); match-case + whole-word supported, regex/cross-doc not yet.
+- Find is unified on the shared `FindBar` (md/html source, markdown preview, interactive HTML, PDF read-only provider, DOCX ProseMirror bridge); match-case + whole-word supported, cross-document search works across mounted/warm tabs; regex and filesystem-wide search are not yet built.
 - PDF scanned/image pages (JBIG2/JPEG2000/color-managed) render natively — decoder WASM served at a stable `/pdfjs/` path (Vite `pdfjsWasmAssets` plugin). The old `pdfImageFallback.ts` workaround is gone.
 - Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02; txt edits as plain CodeMirror source.
 - Vendor DOCX editor files are intentionally tracked for reproducibility.
@@ -25,8 +25,8 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 
 ## Verification From Last Checkpoint
 
-- `pnpm vitest run` clean: 246/246 across 53 files (2026-06-08); `cargo test` 48/48; `cargo clippy` gating (`-D warnings`), 0 warnings
-- `pnpm exec tsc --noEmit` clean · `pnpm build` clean · `cargo check` 0 warnings
+- `pnpm exec vitest run` clean: 272/272 across 56 files (2026-06-12); `cargo test` 54/54; `cargo clippy -- -D warnings` clean
+- `pnpm exec tsc --noEmit` clean · `pnpm exec vite build` clean · `cargo check` clean
 - Windows installer build succeeds with `pnpm build:exe`; latest local output: `ViewRight_0.1.0_x64-setup.exe`. Dev via `pnpm dev:tauri` (hot-reload, no installer)
 - GitHub Actions desktop installer workflow is configured for Windows, Linux, Apple Silicon macOS, and Intel macOS. The 2026-06-03 Apple Silicon and Windows jobs completed successfully; macOS notarization requires Apple Developer credentials.
 
