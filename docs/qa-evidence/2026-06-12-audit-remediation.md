@@ -128,6 +128,22 @@ Follow-up run using the current-tree NSIS installer from commit `8b505bf`.
 The app profile database files under `%APPDATA%\ViewRight` were backed up before fixture smoke and
 restored after evidence capture, so disposable recents/session entries were not left in the local profile.
 
+## Real-Corpus Installed-App Smoke
+
+Follow-up installed-app run copied local real documents into
+`.cache\dogfood\installer-2026-06-12\real-corpus\` and opened the copies, not the originals.
+
+| Surface | Result | Evidence |
+|---|---:|---|
+| Real scanned PDF | PASS | `real-pcr.pdf` opened as a 2-page PDF with page controls and rendered scanned content; screenshot: `.cache/dogfood/installer-2026-06-12/real-pcr-pdf.png` |
+| Real scan-page image | PASS | `real-scan-page.jpg` opened in the image viewer with fit/100%/zoom controls visible; screenshot: `.cache/dogfood/installer-2026-06-12/real-scan-image.png` |
+| Real DOCX copy | FAIL | `real-wechat-docx-copy.docx` opened the DOCX shell but rendered a blank page; screenshots: `.cache/dogfood/installer-2026-06-12/real-corpus-docx-active.png`, `.cache/dogfood/installer-2026-06-12/real-corpus-docx-after-pagedown.png` |
+| DOCX structure check | FAIL supports blocker | The DOCX contains 70 `w:t` text runs, including `装箱单（Packing List）`, seller/company/address fields, one table, black run colors, and no obvious altChunk/drawing-only body |
+
+This promotes DOCX real-file fidelity from "needs dogfood" to a proven release blocker. Synthetic DOCX
+fixtures are not enough: at least one real DOCX with extractable text currently renders blank in the
+installed app.
+
 ## Remediation Verified
 
 - Save As for an existing file now releases the replaced broker grant.
@@ -151,3 +167,4 @@ These are not proven by this evidence file:
 - Subjective product feel and release-readiness judgment.
 - macOS CI/runtime proof for macOS-only menu/titlebar/font behavior.
 - Explorer double-click as the default app after the user explicitly chooses ViewRight for an extension.
+- A DOCX engine/render fix or fallback for real files that currently render blank despite extractable text.

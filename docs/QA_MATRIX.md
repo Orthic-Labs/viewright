@@ -74,6 +74,30 @@ Also confirm per RC:
 
 ---
 
+## RC: 2026-06-12 — installed current-tree dogfood (`2e3a0d1`)
+
+Evidence file: `docs/qa-evidence/2026-06-12-audit-remediation.md`.
+
+| Format | Open (dialog/drag/recent) | Render fidelity | Find / Replace | Edit + Save in place | Reopen round-trip | Notes |
+|---|:--:|:--:|:--:|:--:|:--:|---|
+| TXT plain | ✅ | ✅ | ⬜ | ⬜ | ✅ | Installed executable accepted disposable `.txt`; persisted to recents/session. |
+| Markdown README/sample | ✅ | ✅ | ⬜ | ⬜ | ✅ | Rapid six-file handoff missed Markdown once; isolated installed launch opened/persisted cleanly. |
+| HTML inline CSS/sample | ✅ | ✅ | ⬜ | ⬜ | ✅ | Installed executable accepted disposable HTML; persisted to recents/session. |
+| PDF scanned | ✅ | ✅ | ⬜ | n/a | ✅ | Real `real-pcr.pdf` copy opened as 2-page scanned PDF; screenshot captured. |
+| Image scan/JPEG | ✅ | ✅ | n/a | ⬜ | ✅ | Real `real-scan-page.jpg` copy opened with image toolbar/zoom controls visible. |
+| DOCX minimal synthetic | ✅ | ✅ | ⬜ | ⬜ | ✅ | Synthetic minimal DOCX opened/rendered during installed six-format smoke. |
+| DOCX real file | ✅ | ❌ | ⬜ | ❌ | ❌ | Real DOCX copy contains 70 text runs but rendered blank in the installed app. This is a release blocker. |
+
+Additional installed-app checks:
+
+- ✅ Current-tree NSIS installer built, installed silently, created Start shortcut, launched, uninstalled silently, reinstalled silently, and launched again.
+- ✅ ViewRight Open With ProgIDs and open commands registered for supported classes.
+- ⚠️ Windows `UserChoice` preserves existing default apps, so Explorer double-click uses ViewRight only after the user explicitly chooses it as default/Open With handler.
+- ⬜ Image external-edit/save-as remains unproven.
+- ⬜ DOCX round-trip against Word/LibreOffice/default handler remains blocked by the real-DOCX blank-render failure.
+
+---
+
 ## RC: 2026-05-23 — post-audit fixes (live dogfood, `pnpm tauri dev`)
 
 Verified interactively with Adrian in the running desktop app. Fixtures in `dogfood-fixtures/`.

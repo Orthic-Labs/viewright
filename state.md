@@ -63,6 +63,30 @@ Remaining release gate:
   as default app is blocked by Windows `UserChoice` until the user selects ViewRight; Open With registration
   is present.
 
+## 2026-06-12 — real-corpus PDF/image/DOCX dogfood
+
+Follow-up from installed checkpoint `2e3a0d1`. Copied local real files into
+`.cache/dogfood/installer-2026-06-12/real-corpus/` before opening them in the installed app:
+- `real-pcr.pdf` (345,231 bytes) opened and rendered as a 2-page scanned PDF; screenshot:
+  `.cache/dogfood/installer-2026-06-12/real-pcr-pdf.png`.
+- `real-scan-page.jpg` (222,369 bytes) opened in the image viewer with fit/100%/zoom controls visible;
+  screenshot: `.cache/dogfood/installer-2026-06-12/real-scan-image.png`.
+- `real-wechat-docx-copy.docx` (14,107 bytes) opened the DOCX editor shell but rendered a blank page.
+  The source DOCX contains 70 `w:t` text runs (`装箱单（Packing List）`, seller/company/address fields,
+  etc.), normal paragraphs/tables, black text, and no obvious altChunk/drawing-only body. Screenshots:
+  `.cache/dogfood/installer-2026-06-12/real-corpus-docx-active.png` and
+  `.cache/dogfood/installer-2026-06-12/real-corpus-docx-after-pagedown.png`.
+
+Release blocker newly proven:
+- **DOCX real-file fidelity is not release-ready.** Synthetic/minimal DOCX opens, but at least one real
+  DOCX with extractable text renders blank in the installed app. Treat this as a P0 for public release:
+  either fix the DOCX engine/render path or ship an explicit fallback/read-only text extraction path
+  instead of a blank editor.
+
+Still not fully proven:
+- DOCX round-trip against Word/LibreOffice/default handler, image external-edit/save-as, PDF side-by-side
+  comparison against another reader, macOS runtime, and subjective release-readiness.
+
 ## 2026-06-12 — loopback browser dogfood follow-up
 
 Current pushed checkpoint before this follow-up: `02d8c54` (`fix(viewright): use native macOS menu
