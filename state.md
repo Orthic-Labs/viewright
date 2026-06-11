@@ -145,6 +145,22 @@ Remaining caveat:
   but long text PDFs, mixed orientation, search alignment, and scroll-feel comparisons still need broader
   corpus dogfood before a public release claim.
 
+## 2026-06-12 — final Windows installer build after audit remediation
+
+Built the final requested Windows installer from pushed checkpoint `7a18368` with `pnpm build:exe`.
+Artifact copied to repo root:
+- `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe`
+- Size: 6,610,769 bytes
+- SHA-256: `A9E7582412BE9687BCFBEC0C690C40D8542C4DDD8503D3E6A70BD5F2697D1BC2`
+
+Pre-build verification from this checkpoint:
+- `pnpm exec tsc --noEmit`
+- `pnpm exec vitest run` (282/282 across 57 files)
+- `pnpm exec vite build`
+- `cargo check`
+- `cargo test` (56/56)
+- `cargo build --release`
+
 ## 2026-06-12 — loopback browser dogfood follow-up
 
 Current pushed checkpoint before this follow-up: `02d8c54` (`fix(viewright): use native macOS menu

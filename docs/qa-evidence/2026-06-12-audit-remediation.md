@@ -41,6 +41,12 @@ Follow-up current-tree installer after commit `8b505bf`:
 |---|---:|---|---|
 | `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe` | 6,610,640 bytes | 2026-06-12 04:15:49 local | `A997F9BFED80286125B7CAB0BF9541D5D520DA3CF2C0E5D7EA03E081CCAC1F24` |
 
+Final audit-remediation installer after checkpoint `7a18368`:
+
+| Artifact | Size | Last write time | SHA-256 |
+|---|---:|---|---|
+| `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe` | 6,610,769 bytes | 2026-06-12 04:56:30 local | `A9E7582412BE9687BCFBEC0C690C40D8542C4DDD8503D3E6A70BD5F2697D1BC2` |
+
 ## Browser/Loopback Smoke
 
 Started Vite on `http://127.0.0.1:5187/` and verified these URLs returned HTTP 200:
