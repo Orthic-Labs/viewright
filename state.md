@@ -2,6 +2,24 @@
 
 Last updated: 2026-06-12
 
+## 2026-06-12 — loopback browser dogfood follow-up
+
+Current pushed checkpoint before this follow-up: `02d8c54` (`fix(viewright): use native macOS menu
+items`). The worktree still contains pre-existing uncommitted `site/` redesign/font changes; this pass
+did not touch or stage them.
+
+Added runtime evidence to `docs/qa-evidence/2026-06-12-audit-remediation.md` using Vite on
+`http://127.0.0.1:5188/?qa=1` and the Codex in-app Browser:
+- Markdown QA doc opened; `Ctrl+F` opened the shared FindBar; searching `ViewRight` produced `1 / 1`
+  with next/previous enabled.
+- Settings dialog opened; Privacy session-restore controls toggled off and back on; Theme showed the
+  locked `#0066F1` primary accent.
+- HTML QA doc opened in Interactive mode; scripts toggle, navigation/reload, viewport controls, iframe,
+  and source drawer were present; source drawer exposed the HTML source while the iframe remained mounted.
+- Image QA doc opened; structured image toolbar controls were present (fit, 100%, zoom +/-, percent
+  presets, crop/adjust/text/size, rotate/flip/reset) and zoom interaction kept the toolbar stable.
+- In-app Browser console reported no warnings/errors after the run.
+
 ## 2026-06-12 — audit P0/P1/P2 remediation pass
 
 Pulled latest `main` to `dccefc9` (`fix(viewright): make macOS menu bar actually compile`) and ran a
@@ -34,8 +52,10 @@ Accepted / still intentional:
   and is a documented trade-off, not an immediate P0.
 
 Remaining release gate:
-- Runtime desktop dogfood is still required before public release claims: installer/file associations,
-  PDF edge cases, DOCX fidelity, image edit/save-as, and HTML interactive/source workflows.
+- Installed/native desktop dogfood is still required before public release claims: installer lifecycle,
+  file associations, real PDF edge cases/performance, real DOCX fidelity, image external-edit/save-as,
+  and macOS CI/runtime behavior. Loopback Browser dogfood now covers the mocked app shell, settings,
+  HTML interactive/source surface, and image toolbar polish, but not those native/file-backed paths.
 
 ## 2026-06-08 — comprehensive-audit remediation (committed AND pushed per fix)
 

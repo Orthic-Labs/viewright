@@ -2,7 +2,7 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Latest verified audit/remediation checkpoint on 2026-06-12: `dccefc9` plus local P0/P1 cleanup. Tests: `pnpm exec vitest run` 272/272 (56 files); `cargo test` 54/54. See the latest `state.md` block for current work.
+Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Latest verified audit/remediation checkpoints on 2026-06-12 include `dc1a028` (Save As broker-grant cleanup), `02d8c54` (native macOS predefined menu items), and a loopback Browser dogfood evidence pass recorded in `state.md`. Tests: `pnpm exec vitest run` 272/272 (56 files); `cargo test` 54/54.
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
@@ -32,7 +32,7 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 
 ## Important Cautions
 
-- Do not assume ViewRight is release-ready because the repo is committed. It needs a deep-dive audit and real runtime dogfooding.
+- Do not assume ViewRight is release-ready because the repo is committed. Installed/native desktop dogfood is still needed for installer lifecycle, file associations, real PDF/DOCX fidelity, image external-edit/save-as, and macOS CI/runtime behavior.
 - Browser QA is the default for ViewRight and sibling Tauri apps. Use a free loopback port, explicit `?qa=1` mocks at the Tauri IPC boundary, and hidden Codex Browser interaction/screenshot flows. Real foreground Tauri windows or native capture are opt-in only when Adrian asks or when the issue genuinely depends on native-window behavior.
 - Do not delete or rewrite vendored DOCX packages without checking package path dependencies in `package.json` and `pnpm-lock.yaml`.
 - Preserve user and other-agent changes.

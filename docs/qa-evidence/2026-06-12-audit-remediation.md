@@ -45,6 +45,25 @@ Started Vite on `http://127.0.0.1:5187/` and verified these URLs returned HTTP 2
 
 Playwright-driven hidden browser interaction was not run because Playwright is not installed in this repo/runtime, and no new dependency was added for this evidence pass.
 
+## Browser Interaction Pass
+
+Follow-up run from the current `main` tip after the macOS menu checkpoint (`02d8c54`). Started Vite on
+`http://127.0.0.1:5188/?qa=1` using the built-in browser QA mocks and drove it with the Codex in-app
+Browser.
+
+| Surface | Result | Evidence |
+|---|---:|---|
+| Markdown preview + FindBar | PASS | `/?qa=1&doc=md` opened `source-notes.md`; `Ctrl+F` opened the shared FindBar; searching `ViewRight` showed `1 / 1` and enabled previous/next controls |
+| Settings / session restore | PASS | Settings opened as a dialog; Privacy showed `Session restore on/off`; toggling off and back on moved the selected ring/class between the two controls |
+| Locked brand defaults | PASS | Theme settings exposed primary accent `#0066F1`; app loaded without missing-font console errors |
+| HTML interactive/source surface | PASS | `/?qa=1&doc=html` opened Interactive mode with scripts toggle, back/forward/reload, viewport controls, iframe, and source drawer; toggling source exposed the HTML source actions and `data-mode="qa"` source text while the iframe stayed mounted |
+| Image viewer polish | PASS | `/?qa=1&doc=image` opened the image toolbar with fit/100%/zoom +/-/percentage presets plus crop/adjust/text/size/rotate/flip/reset controls; zoom interaction kept the toolbar stable |
+| Browser console | PASS | No warning/error entries reported by the in-app Browser console after the Markdown, Settings, HTML, and image checks |
+
+This is still loopback browser evidence, not installed-desktop evidence. It narrows the runtime gap for
+app-shell, settings, HTML, and image-polish flows, but it does not prove native file associations,
+installer lifecycle, real PDF fidelity/performance, DOCX round-trip fidelity, or macOS behavior.
+
 ## Remediation Verified
 
 - Save As for an existing file now releases the replaced broker grant.
@@ -62,3 +81,4 @@ These are not proven by this evidence file:
 - Real PDF side-by-side fidelity/performance checks.
 - Real DOCX round-trip checks against Word/LibreOffice/default handler.
 - Subjective product feel and release-readiness judgment.
+- macOS CI/runtime proof for macOS-only menu/titlebar/font behavior.

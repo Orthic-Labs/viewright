@@ -2,7 +2,7 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main` — **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so any hash written here is a milestone, not the tip). Latest verified audit/remediation checkpoint on 2026-06-12: `dccefc9` plus local P0/P1 cleanup; see `state.md`.
+Current checkpoint: latest `main` — **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so any hash written here is a milestone, not the tip). Latest verified audit/remediation checkpoints on 2026-06-12 include `dc1a028` (Save As broker-grant cleanup), `02d8c54` (native macOS predefined menu items), and a loopback Browser dogfood evidence pass recorded in `state.md`.
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
@@ -44,7 +44,7 @@ See `state.md` 2026-06-04 block for detail. Highlights: HTML find highlight rewr
 
 ## Important Cautions
 
-- Do not assume ViewRight is release-ready because the repo is committed. It needs a deep-dive audit and real runtime dogfooding (esp. PDF fidelity on scanned/100+ page/password docs).
+- Do not assume ViewRight is release-ready because the repo is committed. Installed/native desktop dogfood is still needed for installer lifecycle, file associations, real PDF/DOCX fidelity, image external-edit/save-as, and macOS CI/runtime behavior.
 - Do not delete or rewrite vendored DOCX packages without checking package path dependencies in `package.json` and `pnpm-lock.yaml`.
 - Preserve user and other-agent changes; only `git add` files you modified.
 - Thread context may be stale. Verify against code before making claims.
