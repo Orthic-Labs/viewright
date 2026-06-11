@@ -35,6 +35,12 @@ Result:
 
 The same file exists under `src-tauri\target\release\bundle\nsis\ViewRight_0.1.0_x64-setup.exe`.
 
+Follow-up current-tree installer after commit `8b505bf`:
+
+| Artifact | Size | Last write time | SHA-256 |
+|---|---:|---|---|
+| `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe` | 6,610,640 bytes | 2026-06-12 04:15:49 local | `A997F9BFED80286125B7CAB0BF9541D5D520DA3CF2C0E5D7EA03E081CCAC1F24` |
+
 ## Browser/Loopback Smoke
 
 Started Vite on `http://127.0.0.1:5187/` and verified these URLs returned HTTP 200:
@@ -102,6 +108,26 @@ Verification for this native fix:
 This is native release-exe evidence, not installer lifecycle or Explorer file-association proof. It does
 not replace the remaining installed-app dogfood items below.
 
+## Installed-App Lifecycle Smoke
+
+Follow-up run using the current-tree NSIS installer from commit `8b505bf`.
+
+| Surface | Result | Evidence |
+|---|---:|---|
+| Silent install | PASS | `ViewRight_0.1.0_x64-setup.exe /S` exited 0 |
+| Installed binary | PASS | `%LOCALAPPDATA%\ViewRight\viewright.exe`, 9,486,336 bytes, SHA-256 `D6C5116187AEBE8D28E763EBFE5E6FBAAC2D959F5F52704D80D0B5A95F0CCEE0` |
+| Start Menu shortcut | PASS | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\ViewRight.lnk` points to the installed exe; screenshot after launch: `.cache/dogfood/installer-2026-06-12/start-menu-launch.png` |
+| Installed six-format open | PASS | Installed exe opened disposable TXT/Markdown/HTML/PDF/PNG/DOCX fixtures; screenshot with DOCX active: `.cache/dogfood/installer-2026-06-12/installed-six-format.png`; Markdown isolated retry screenshot: `.cache/dogfood/installer-2026-06-12/installed-markdown-isolated.png` |
+| Persistence | PASS with timing note | SQLite showed TXT/HTML/PDF/PNG/DOCX in `recent_files` and `session_tabs` after rapid launch; Markdown was not recorded in the rapid batch but persisted when launched alone immediately afterward |
+| Open With registration | PASS | HKCU/HKCR ViewRight ProgIDs and `shell\open\command` entries exist for text, Markdown, HTML, PDF, image, and Word/DOCX document classes |
+| Default double-click ownership | EXPECTED LIMITATION | Windows `UserChoice` retained existing default apps (`BraveHTML`, `Word.Document.12`, Photos/Notepad-style AppX handlers, etc.); Explorer double-click will not use ViewRight until the user explicitly chooses it as the default/Open With handler |
+| Silent uninstall | PASS | `uninstall.exe /S` exited 0 and removed the installed exe, Start shortcut, and uninstall registry entry |
+| Silent reinstall | PASS | Installer `/S` restored the installed exe, Start shortcut, and uninstall registry entry |
+| Post-reinstall launch/close | PASS | Start shortcut launched the installed app and `CloseMainWindow()` closed it cleanly |
+
+The app profile database files under `%APPDATA%\ViewRight` were backed up before fixture smoke and
+restored after evidence capture, so disposable recents/session entries were not left in the local profile.
+
 ## Remediation Verified
 
 - Save As for an existing file now releases the replaced broker grant.
@@ -112,15 +138,16 @@ not replace the remaining installed-app dogfood items below.
 - Native cold-start `.txt` launch now opens and persists through the same broker/session path as other
   file-backed formats.
 - Frontend error messages now render structured Tauri errors as readable text instead of `[object Object]`.
+- Current-tree installer installs, uninstalls, reinstalls, launches from Start, and registers ViewRight
+  Open With handlers for supported document classes.
 
 ## Still Requires Installed-App Dogfood
 
 These are not proven by this evidence file:
 
-- Installing the NSIS bundle, launching from Start, closing/relaunching, uninstall/reinstall.
-- Windows file associations and Explorer double-click open paths.
 - Real PDF side-by-side fidelity/performance checks.
 - Real DOCX round-trip checks against Word/LibreOffice/default handler.
 - Image external-edit/save-as dogfood.
 - Subjective product feel and release-readiness judgment.
 - macOS CI/runtime proof for macOS-only menu/titlebar/font behavior.
+- Explorer double-click as the default app after the user explicitly chooses ViewRight for an extension.

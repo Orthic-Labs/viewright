@@ -33,6 +33,36 @@ Remaining release gate:
   the mocked app shell, settings, HTML interactive/source surface, image toolbar polish, native startup
   args, and native recents/session persistence for txt/md/html/pdf/image/docx.
 
+## 2026-06-12 — installed-app lifecycle dogfood
+
+Current pushed checkpoint before this follow-up: `8b505bf` (`fix(viewright): open text files from native
+launch`). Built a fresh NSIS installer from that tree with `pnpm build:exe`: repo-root artifact
+`ViewRight_0.1.0_x64-setup.exe`, 6,610,640 bytes, SHA-256
+`A997F9BFED80286125B7CAB0BF9541D5D520DA3CF2C0E5D7EA03E081CCAC1F24`.
+
+Installed-app evidence recorded in `docs/qa-evidence/2026-06-12-audit-remediation.md`:
+- Silent install exited 0 and replaced the old installed binary with
+  `%LOCALAPPDATA%\ViewRight\viewright.exe` (9,486,336 bytes, SHA-256
+  `D6C5116187AEBE8D28E763EBFE5E6FBAAC2D959F5F52704D80D0B5A95F0CCEE0`).
+- Start Menu shortcut was created at `%APPDATA%\Microsoft\Windows\Start Menu\Programs\ViewRight.lnk`;
+  launching it opened the installed app and closing via `CloseMainWindow()` exited cleanly.
+- Installed executable accepted disposable txt/md/html/pdf/png/docx fixtures. A rapid six-file handoff
+  persisted five immediately; Markdown persisted when retried in isolation, so the format path is good but
+  rapid second-instance timing remains worth watching. Screenshots captured under
+  `.cache/dogfood/installer-2026-06-12/`.
+- Silent uninstall exited 0 and removed the executable, Start shortcut, and uninstall registry entry;
+  silent reinstall exited 0 and restored all three; a post-reinstall Start shortcut launch/close was clean.
+- ViewRight ProgIDs and open commands were registered for text/markdown/html/pdf/image/docx. Windows
+  `UserChoice` still preserved existing default apps for common extensions, so Explorer double-click is
+  not ViewRight unless the user chooses ViewRight as the default/Open With handler.
+- The app profile database was backed up before fixture smoke and restored afterward.
+
+Remaining release gate:
+- Real PDF side-by-side fidelity/performance, real DOCX round-trip fidelity, image external-edit/save-as,
+  macOS CI/runtime behavior, and subjective release-readiness/product feel remain. Explorer double-click
+  as default app is blocked by Windows `UserChoice` until the user selects ViewRight; Open With registration
+  is present.
+
 ## 2026-06-12 — loopback browser dogfood follow-up
 
 Current pushed checkpoint before this follow-up: `02d8c54` (`fix(viewright): use native macOS menu
