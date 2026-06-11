@@ -87,6 +87,32 @@ Still not fully proven:
 - DOCX round-trip against Word/LibreOffice/default handler, image external-edit/save-as, PDF side-by-side
   comparison against another reader, macOS runtime, and subjective release-readiness.
 
+## 2026-06-12 — DOCX blank-render fallback mitigation
+
+Follow-up from real-corpus blocker checkpoint `dc0794d`. Diagnosed the failing
+`real-wechat-docx-copy.docx` through the vendored DOCX pipeline: package parsing, ProseMirror conversion,
+and flow-block conversion all contain the expected Chinese/English text, so the failure is in the
+editable renderer/paint path rather than DOCX extraction.
+
+Implemented a guarded read-only fallback in `src/documents/docx/DocxPane.tsx`: when ViewRight has parsed
+DOCX text but the rendered page is blank, or when a CJK document hits the known blank-render risk, the
+app keeps the DOCX editor mounted and overlays extracted text instead of showing an apparently empty
+document. The fallback logic lives in `src/documents/docx/docxFallback.ts` with focused tests in
+`src/documents/docx/DocxPane.test.tsx`.
+
+Verification:
+- `pnpm exec tsc --noEmit`
+- `pnpm exec vitest run src/documents/docx/DocxPane.test.tsx src/documents/docx/docxFind.test.ts src/documents/docx/vendor-upgrade-guard.test.ts`
+- `pnpm exec vitest run` (276/276 across 57 files)
+- `pnpm exec vite build`
+- `cargo build --release`
+- Release-exe dogfood on the same failing real DOCX copy showed the extracted-text overlay; screenshot:
+  `.cache/dogfood/installer-2026-06-12/real-docx-cjk-fallback.png`.
+
+Remaining DOCX caveat:
+- This mitigates the P0 "real DOCX looks empty" failure, but it is not a WYSIWYG render fix and does not
+  prove DOCX edit/save round-trip fidelity against Word or LibreOffice.
+
 ## 2026-06-12 — loopback browser dogfood follow-up
 
 Current pushed checkpoint before this follow-up: `02d8c54` (`fix(viewright): use native macOS menu

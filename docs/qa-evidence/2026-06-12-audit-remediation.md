@@ -144,6 +144,31 @@ This promotes DOCX real-file fidelity from "needs dogfood" to a proven release b
 fixtures are not enough: at least one real DOCX with extractable text currently renders blank in the
 installed app.
 
+## DOCX Blank-Render Fallback
+
+Follow-up from checkpoint `dc0794d` mitigated the blank real-DOCX failure. The failing
+`real-wechat-docx-copy.docx` was diagnosed through the vendored pipeline: the DOCX package parser,
+ProseMirror document, and flow-block conversion all contained the expected Chinese/English text. The
+failure is therefore in editable page rendering/paint, not text extraction.
+
+ViewRight now keeps the DOCX editor mounted but overlays read-only extracted text when parsed text exists
+and the renderer produces a blank page, with a conservative guard for CJK documents affected by this real
+fixture. Release-exe dogfood against the same failing copy showed the fallback instead of an empty page;
+screenshot: `.cache/dogfood/installer-2026-06-12/real-docx-cjk-fallback.png`.
+
+Verification for the fallback:
+
+| Check | Result | Evidence |
+|---|---:|---|
+| TypeScript | PASS | `pnpm exec tsc --noEmit` exited 0 |
+| Focused DOCX Vitest | PASS | `pnpm exec vitest run src/documents/docx/DocxPane.test.tsx src/documents/docx/docxFind.test.ts src/documents/docx/vendor-upgrade-guard.test.ts` → 3 files, 11 tests passed |
+| Full Vitest | PASS | `pnpm exec vitest run` → 57 files, 276 tests passed |
+| Vite production build | PASS | `pnpm exec vite build` exited 0 and emitted `dist/` |
+| Release exe build | PASS | `cargo build --release` rebuilt `src-tauri\target\release\viewright.exe` |
+
+This closes the "real DOCX is mistaken for empty" P0, but it is not a WYSIWYG render fix and does not
+prove edit/save round-trip fidelity against Word or LibreOffice.
+
 ## Remediation Verified
 
 - Save As for an existing file now releases the replaced broker grant.
@@ -156,15 +181,17 @@ installed app.
 - Frontend error messages now render structured Tauri errors as readable text instead of `[object Object]`.
 - Current-tree installer installs, uninstalls, reinstalls, launches from Start, and registers ViewRight
   Open With handlers for supported document classes.
+- Real DOCX files that parse text but render blank now show a read-only extracted-text fallback instead
+  of an apparently empty document.
 
 ## Still Requires Installed-App Dogfood
 
 These are not proven by this evidence file:
 
 - Real PDF side-by-side fidelity/performance checks.
-- Real DOCX round-trip checks against Word/LibreOffice/default handler.
+- Real DOCX WYSIWYG render and round-trip checks against Word/LibreOffice/default handler.
 - Image external-edit/save-as dogfood.
 - Subjective product feel and release-readiness judgment.
 - macOS CI/runtime proof for macOS-only menu/titlebar/font behavior.
 - Explorer double-click as the default app after the user explicitly chooses ViewRight for an extension.
-- A DOCX engine/render fix or fallback for real files that currently render blank despite extractable text.
+- A full DOCX engine/render fix for real files that trigger the extracted-text fallback.

@@ -7,6 +7,7 @@ import { ViewRightDocxToolbar } from "./ViewRightDocxToolbar";
 import type { DocxMenuApi } from "./menuApi";
 import type { SearchProvider } from "../types";
 import { createDocxFindController, type DocxFindController } from "./docxFind";
+import { detectBlankDocxRender } from "./docxFallback";
 
 interface Props {
   /** Asset-protocol URL for the .docx; bytes are fetched from disk, not passed as base64. */
@@ -29,10 +30,13 @@ interface Props {
  *  ViewRight owns the visible toolbar; Eigenpal owns the DOCX engine/canvas. */
 export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, registerSearchProvider, findBar }: Props) {
   const ref = useRef<DocxEditorRef>(null);
+  const paneRef = useRef<HTMLDivElement | null>(null);
   const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [textFallback, setTextFallback] = useState<string | null>(null);
   const { settings } = useSettings();
   const findControllerRef = useRef<DocxFindController | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
   // Outline panel: vendor-rendered (headings nav + scroll-to-heading), but driven by OUR toolbar
   // toggle and with the vendor's floating button hidden — so it's docked like the PDF outline, not
   // a floating icon overlapping the page. `showOutline` is a live-controlled vendor prop.
@@ -92,10 +96,24 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
         replaceAll: (r) => controller.replaceAll(r),
         close: () => controller.clear(),
       });
+      const sourceText = view.state.doc.textContent;
+      if (fallbackTimerRef.current != null) window.clearTimeout(fallbackTimerRef.current);
+      const checkFallback = (attempt: number) => {
+        fallbackTimerRef.current = null;
+        const fallback = detectBlankDocxRender(paneRef.current, sourceText);
+        const hasPages = !!paneRef.current?.querySelector(".layout-page");
+        if (fallback || hasPages || attempt >= 6) {
+          setTextFallback(fallback);
+          return;
+        }
+        fallbackTimerRef.current = window.setTimeout(() => checkFallback(attempt + 1), 500);
+      };
+      fallbackTimerRef.current = window.setTimeout(() => checkFallback(1), 1200);
     },
     [registerSearchProvider],
   );
   useEffect(() => () => {
+    if (fallbackTimerRef.current != null) window.clearTimeout(fallbackTimerRef.current);
     findControllerRef.current?.clear();
     registerSearchProvider?.(null);
   }, [registerSearchProvider]);
@@ -114,6 +132,11 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
     }
     let cancelled = false;
     setLoadError(null);
+    setTextFallback(null);
+    if (fallbackTimerRef.current != null) {
+      window.clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
     fetch(url)
       .then((r) => {
         if (!r.ok) throw new Error(`could not load Word document (${r.status})`);
@@ -161,21 +184,37 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
       {findBar && <div className="absolute right-3 top-14 z-40">{findBar}</div>}
       <div className="vr-docx h-full w-full overflow-auto" onWheel={onWheelZoom}>
         <style>{epThemeCss}</style>
-        <DocxEditor
-          ref={ref}
-          documentBuffer={buffer}
-          onSave={onSave}
-          onChange={() => onChange()}
-          showOutline={outlineOpen}
-          showOutlineButton={false}
-          disableFindReplaceShortcuts
-          onEditorViewReady={onEditorViewReady}
-          renderToolbar={(context) => {
-            ctxRef.current = context;
-            return <ViewRightDocxToolbar context={context} outlineOpen={outlineOpen} onToggleOutline={() => setOutlineOpen((o) => !o)} />;
-          }}
-        />
+        <div ref={paneRef} className="h-full w-full">
+          <DocxEditor
+            ref={ref}
+            documentBuffer={buffer}
+            onSave={onSave}
+            onChange={() => onChange()}
+            showOutline={outlineOpen}
+            showOutlineButton={false}
+            disableFindReplaceShortcuts
+            onEditorViewReady={onEditorViewReady}
+            renderToolbar={(context) => {
+              ctxRef.current = context;
+              return <ViewRightDocxToolbar context={context} outlineOpen={outlineOpen} onToggleOutline={() => setOutlineOpen((o) => !o)} />;
+            }}
+          />
+        </div>
+        {textFallback && <DocxTextFallback text={textFallback} />}
       </div>
+    </div>
+  );
+}
+
+function DocxTextFallback({ text }: { text: string }) {
+  return (
+    <div className="absolute inset-x-6 bottom-6 top-24 z-30 overflow-auto rounded border border-copper/40 bg-paper/95 p-5 shadow-xl">
+      <div className="mb-3 font-mono text-[11px] uppercase tracking-wide text-copper-hi">DOCX text fallback</div>
+      <p className="mb-4 max-w-3xl font-mono text-xs leading-5 text-muted">
+        ViewRight could read text from this DOCX, but the editable page renderer produced a blank page.
+        Showing extracted text read-only so the document is not mistaken for empty.
+      </p>
+      <pre className="whitespace-pre-wrap font-sans text-sm leading-6 text-ink">{text}</pre>
     </div>
   );
 }

@@ -86,7 +86,7 @@ Evidence file: `docs/qa-evidence/2026-06-12-audit-remediation.md`.
 | PDF scanned | ✅ | ✅ | ⬜ | n/a | ✅ | Real `real-pcr.pdf` copy opened as 2-page scanned PDF; screenshot captured. |
 | Image scan/JPEG | ✅ | ✅ | n/a | ⬜ | ✅ | Real `real-scan-page.jpg` copy opened with image toolbar/zoom controls visible. |
 | DOCX minimal synthetic | ✅ | ✅ | ⬜ | ⬜ | ✅ | Synthetic minimal DOCX opened/rendered during installed six-format smoke. |
-| DOCX real file | ✅ | ❌ | ⬜ | ❌ | ❌ | Real DOCX copy contains 70 text runs but rendered blank in the installed app. This is a release blocker. |
+| DOCX real file | ✅ | ⚠️ | ⬜ | ❌ | ❌ | Real DOCX copy contains 70 text runs; editable page still risks blank rendering, but the current release exe shows a read-only extracted-text fallback instead of an empty document. WYSIWYG fidelity and round-trip remain unproven. |
 
 Additional installed-app checks:
 
@@ -94,7 +94,7 @@ Additional installed-app checks:
 - ✅ ViewRight Open With ProgIDs and open commands registered for supported classes.
 - ⚠️ Windows `UserChoice` preserves existing default apps, so Explorer double-click uses ViewRight only after the user explicitly chooses it as default/Open With handler.
 - ⬜ Image external-edit/save-as remains unproven.
-- ⬜ DOCX round-trip against Word/LibreOffice/default handler remains blocked by the real-DOCX blank-render failure.
+- ⬜ DOCX WYSIWYG render and round-trip against Word/LibreOffice/default handler remain unproven beyond the extracted-text fallback.
 
 ---
 
