@@ -66,21 +66,18 @@ pub fn run() {
             // and the Edit menu shortcuts (Cmd+Z undo, Cmd+C copy, etc.) work natively.
             #[cfg(target_os = "macos")]
             {
-                use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+                use tauri::menu::{MenuBuilder, SubmenuBuilder};
                 let handle = app.handle();
-                let undo = MenuItemBuilder::with_id("undo", "Undo").accelerator("CmdOrCtrl+Z").build(handle)?;
-                let redo = MenuItemBuilder::with_id("redo", "Redo").accelerator("CmdOrCtrl+Shift+Z").build(handle)?;
-                let cut = MenuItemBuilder::with_id("cut", "Cut").accelerator("CmdOrCtrl+X").build(handle)?;
-                let copy = MenuItemBuilder::with_id("copy", "Copy").accelerator("CmdOrCtrl+C").build(handle)?;
-                let paste = MenuItemBuilder::with_id("paste", "Paste").accelerator("CmdOrCtrl+V").build(handle)?;
-                let select_all = MenuItemBuilder::with_id("select_all", "Select All").accelerator("CmdOrCtrl+A").build(handle)?;
                 let edit_menu = SubmenuBuilder::new(handle, "Edit")
-                    .items(&[&undo, &redo, &cut, &copy, &paste, &select_all])
+                    .undo()
+                    .redo()
+                    .cut()
+                    .copy()
+                    .paste()
+                    .select_all()
                     .build()?;
-                let close_window = MenuItemBuilder::with_id("close_window", "Close Window").accelerator("CmdOrCtrl+W").build(handle)?;
-                let file_menu = SubmenuBuilder::new(handle, "File").items(&[&close_window]).build()?;
-                let minimize = MenuItemBuilder::with_id("minimize", "Minimize").accelerator("CmdOrCtrl+M").build(handle)?;
-                let window_menu = SubmenuBuilder::new(handle, "Window").items(&[&minimize]).build()?;
+                let file_menu = SubmenuBuilder::new(handle, "File").close_window().build()?;
+                let window_menu = SubmenuBuilder::new(handle, "Window").minimize().build()?;
                 let menu = MenuBuilder::new(handle)
                     .item(&file_menu)
                     .item(&edit_menu)
