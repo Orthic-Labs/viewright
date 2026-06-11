@@ -74,11 +74,13 @@ pub fn run() {
                 let copy = MenuItemBuilder::with_id("copy", "Copy").accelerator("CmdOrCtrl+C").build(handle)?;
                 let paste = MenuItemBuilder::with_id("paste", "Paste").accelerator("CmdOrCtrl+V").build(handle)?;
                 let select_all = MenuItemBuilder::with_id("select_all", "Select All").accelerator("CmdOrCtrl+A").build(handle)?;
-                let edit_menu = SubmenuBuilder::with_items(handle, "Edit", true, &[&undo, &redo, &cut, &copy, &paste, &select_all])?.build()?;
+                let edit_menu = SubmenuBuilder::new(handle, "Edit")
+                    .items(&[&undo, &redo, &cut, &copy, &paste, &select_all])
+                    .build()?;
                 let close_window = MenuItemBuilder::with_id("close_window", "Close Window").accelerator("CmdOrCtrl+W").build(handle)?;
-                let file_menu = SubmenuBuilder::with_items(handle, "File", true, &[&close_window])?.build()?;
+                let file_menu = SubmenuBuilder::new(handle, "File").items(&[&close_window]).build()?;
                 let minimize = MenuItemBuilder::with_id("minimize", "Minimize").accelerator("CmdOrCtrl+M").build(handle)?;
-                let window_menu = SubmenuBuilder::with_items(handle, "Window", true, &[&minimize])?.build()?;
+                let window_menu = SubmenuBuilder::new(handle, "Window").items(&[&minimize]).build()?;
                 let menu = MenuBuilder::new(handle)
                     .item(&file_menu)
                     .item(&edit_menu)

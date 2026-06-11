@@ -27,6 +27,8 @@ Notes:
 - Apple Developer Program **$99/yr**; notarization included, no per-submission fee ([developer.apple.com/programs](https://developer.apple.com/programs/), [notarization docs](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)).
 - Replace `signingIdentity: "-"` in [tauri.macos.conf.json:24-28](../../src-tauri/tauri.macos.conf.json) with the Developer ID Application identity; Tauri handles notarization via `APPLE_API_ISSUER`/`APPLE_API_KEY` env vars (App Store Connect API key) during `tauri build` — staple the ticket to the DMG.
 - Prereqs from audit §8 before any Mac release: menu bar (`tauri::menu`), Core Text font enumeration (M), the S items. Gatekeeper hard-blocks unsigned DMGs on 10.15+ — there is no "unsigned Mac beta" path equivalent to SmartScreen's Run-anyway.
+- **Native build verified 2026-06-12 (first real Mac compile).** `cargo build`/`tauri build` now compile natively after fixing a menu-bar API bug (`SubmenuBuilder::with_items` → `.new(...).items(...)` — it had never compiled on Mac, the block is `cfg(target_os = "macos")` so Windows CI never built it). `ViewRight.app` (arm64, ad-hoc signed, valid on disk, 11 MB) builds clean. Full gate green on Mac: 271 vitest, 49 cargo test, clippy `-D warnings` clean.
+- **DMG packaging needs an interactive session.** `tauri build` builds + signs the `.app` headless, but `bundle_dmg.sh` fails in a headless/agent shell — its Finder/AppleScript window-layout step (icon positions, background) requires a real GUI login session (leaves a leftover `rw.*.dmg` temp). Run the DMG bundle from a logged-in desktop session, or in CI use a runner with a GUI session / a no-Finder-layout DMG path. The `.app` is unaffected.
 
 ## Phase 3 — Update channel
 
