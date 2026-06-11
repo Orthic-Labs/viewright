@@ -1,14 +1,52 @@
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::Mutex;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::path_broker::PathBroker;
 
-#[tauri::command]
-pub fn initial_open_path(broker: State<PathBroker>) -> Result<Option<String>, String> {
-    match std::env::args().skip(1).find(|arg| !arg.starts_with('-')) {
-        Some(path) => Ok(broker.grant_existing_file_path(path).ok()),
-        None => Ok(None),
+#[derive(Default)]
+pub struct PendingOpenPaths(Mutex<VecDeque<PathBuf>>);
+
+impl PendingOpenPaths {
+    pub fn from_env() -> Self {
+        Self::from_args(std::env::args_os().skip(1))
     }
+
+    fn from_args<I, S>(args: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<std::ffi::OsString>,
+    {
+        let paths = args
+            .into_iter()
+            .map(Into::into)
+            .filter(|arg| !arg.to_string_lossy().starts_with('-'))
+            .map(PathBuf::from)
+            .collect();
+        Self(Mutex::new(paths))
+    }
+
+    fn pop_front(&self) -> Result<Option<PathBuf>, String> {
+        self.0
+            .lock()
+            .map_err(|_| "pending open path lock poisoned".to_string())
+            .map(|mut paths| paths.pop_front())
+    }
+}
+
+#[tauri::command]
+pub fn initial_open_path(
+    pending: State<PendingOpenPaths>,
+    broker: State<PathBroker>,
+) -> Result<Option<String>, String> {
+    while let Some(path) = pending.pop_front()? {
+        if let Ok(granted) = broker.grant_existing_file_path(path) {
+            return Ok(Some(granted));
+        }
+    }
+    Ok(None)
 }
 
 #[tauri::command]
@@ -64,4 +102,31 @@ pub async fn save_file_dialog(
 #[tauri::command]
 pub fn open_known_file(token: String, broker: State<PathBroker>) -> Result<Option<String>, String> {
     broker.grant_known_token(&token).map(Some)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PendingOpenPaths;
+    use std::ffi::OsString;
+    use std::path::PathBuf;
+
+    #[test]
+    fn pending_open_paths_filters_flags_and_preserves_order() {
+        let pending = PendingOpenPaths::from_args([
+            OsString::from("--flag"),
+            OsString::from("C:\\docs\\first.md"),
+            OsString::from("-psn_0_1"),
+            OsString::from("C:\\docs\\second.txt"),
+        ]);
+
+        assert_eq!(
+            pending.pop_front().unwrap(),
+            Some(PathBuf::from("C:\\docs\\first.md"))
+        );
+        assert_eq!(
+            pending.pop_front().unwrap(),
+            Some(PathBuf::from("C:\\docs\\second.txt"))
+        );
+        assert_eq!(pending.pop_front().unwrap(), None);
+    }
 }

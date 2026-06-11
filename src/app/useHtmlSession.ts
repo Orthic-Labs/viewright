@@ -1,5 +1,6 @@
 import { useCallback, type Dispatch, type SetStateAction } from "react";
 import { fileFingerprint, readDocument, writeDocument } from "../state/bridge";
+import { errorMessage } from "../state/errors";
 import { baseName, type LoadedDocument } from "../documents/types";
 import type { DocumentTabs } from "./useDocumentTabs";
 
@@ -101,7 +102,7 @@ export function useHtmlSession({
           },
         }));
       } catch (e) {
-        setError(String(e));
+        setError(errorMessage(e));
       }
     },
     [htmlPagesRef, writeHtmlPages, setError],
@@ -182,7 +183,7 @@ export function useHtmlSession({
         bumpHtmlApply(entryPath);
         return true;
       } catch (e) {
-        setError(String(e));
+        setError(errorMessage(e));
         return false;
       }
     },
@@ -281,7 +282,7 @@ export function useHtmlSession({
       }));
       bumpHtmlApply(c.entryPath);
     } catch (e) {
-      setError(String(e));
+      setError(errorMessage(e));
     }
   }, [htmlConflict, writeHtmlPages, bumpHtmlApply, setHtmlConflict, setError]);
 

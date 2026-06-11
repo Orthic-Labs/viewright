@@ -2,6 +2,37 @@
 
 Last updated: 2026-06-12
 
+## 2026-06-12 — native release-exe six-format dogfood
+
+Current pushed checkpoint before this follow-up: `a761941` (`docs(viewright): record loopback browser
+dogfood`). The worktree still contains pre-existing uncommitted `site/` redesign/font changes; this pass
+did not touch or stage them.
+
+Native release-exe dogfood found and fixed a real cold-open gap: `.txt` files launched from the native
+process were rejected because the Rust document classifier only treated extensionless files as `txt`.
+The backend now recognizes `.txt`/`.text`, captures pending cold-start file args before plugin setup, and
+drains them through the broker. Frontend error display now normalizes structured Tauri errors instead of
+showing `[object Object]`.
+
+Evidence recorded in `docs/qa-evidence/2026-06-12-audit-remediation.md`:
+- Rebuilt the frontend and release exe with `pnpm exec vite build` + `cargo build --release`.
+- Cold-launched `src-tauri\target\release\viewright.exe` with a disposable `notes-copy.txt` fixture;
+  before the fix it showed a modal error, after the fix it opened as an editable TXT document and
+  persisted to `recent_files` and `session_tabs` as `txt`.
+- Second-instance native launches added Markdown, HTML, PDF, PNG, and DOCX fixtures. SQLite showed all six
+  disposable files in both `recent_files` and `session_tabs`, with PDF view metadata recorded; the app
+  closed cleanly via `CloseMainWindow()`.
+- Verification after the fix: `cargo fmt --all --check`, `cargo check`, `cargo test` **56/56**,
+  `pnpm exec tsc --noEmit`, focused Vitest for App/HTML surfaces **37/37**, `pnpm exec vite build`, and
+  `cargo build --release`.
+
+Remaining release gate:
+- Installed desktop dogfood is still required before public release claims: installer lifecycle, Explorer
+  file associations, real PDF edge cases/performance, real DOCX fidelity/round-trip, image
+  external-edit/save-as, and macOS CI/runtime behavior. Loopback Browser and release-exe dogfood now cover
+  the mocked app shell, settings, HTML interactive/source surface, image toolbar polish, native startup
+  args, and native recents/session persistence for txt/md/html/pdf/image/docx.
+
 ## 2026-06-12 — loopback browser dogfood follow-up
 
 Current pushed checkpoint before this follow-up: `02d8c54` (`fix(viewright): use native macOS menu

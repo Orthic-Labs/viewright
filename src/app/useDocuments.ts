@@ -43,6 +43,7 @@ import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
 import { useFormatDirtyState } from "./useFormatDirtyState";
 import { useHtmlSession, type HtmlConfirmState, type HtmlConflictState } from "./useHtmlSession";
 import { useSettings } from "../settings/settings";
+import { errorMessage } from "../state/errors";
 import { logEvent, logPerf } from "../state/telemetry";
 import { toast } from "../state/toastBus";
 
@@ -91,7 +92,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         if (fp) fingerprints.current.set(path, fp);
       })
       .catch((e) => {
-        logEvent("fingerprint:error", String(e));
+        logEvent("fingerprint:error", errorMessage(e));
       });
   }, []);
 
@@ -123,7 +124,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       try {
         await watchFile(path);
       } catch (e) {
-        logEvent("watch:error", String(e));
+        logEvent("watch:error", errorMessage(e));
         toast("Couldn't watch file for changes", "info");
       }
       // The watcher only watches the active file, so a background tab's file can change on disk
@@ -133,7 +134,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       // tab, or a file that can't be stat'd) is treated as "can't tell" — never as changed.
       const prev = fingerprints.current.get(path);
       const cur = await fileFingerprint(path).catch((e) => {
-        logEvent("fingerprint:error", String(e));
+        logEvent("fingerprint:error", errorMessage(e));
         return null;
       });
       if (seq !== activateSeq.current) return;
@@ -192,8 +193,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         await refreshLibrary();
         logPerf("open:ready", startedAt, `${loaded.format}:${loaded.displayName}`);
       } catch (e) {
-        setError(String(e));
-        logPerf("open:error", startedAt, String(e));
+        const message = errorMessage(e);
+        setError(message);
+        logPerf("open:error", startedAt, message);
       }
     },
     [activate, refreshLibrary, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef],
@@ -409,7 +411,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         // list with every image scrolled past (only the file you explicitly opened is "recent").
         await syncPinned(loaded.path);
       } catch (e) {
-        setError(String(e));
+        setError(errorMessage(e));
       }
     },
     [openDocs, isDirty, open, activate, clearImageDirty, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef],
@@ -496,7 +498,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         await refreshLibrary();
         return target;
       } catch (e) {
-        setError(String(e));
+        setError(errorMessage(e));
         return null;
       }
     },
@@ -519,8 +521,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
           toast(`Saved ${baseName(doc.path)}`, "success");
           return doc.path;
         } catch (e) {
-          setError(String(e));
-          logPerf("save:error", startedAt, String(e));
+          const message = errorMessage(e);
+          setError(message);
+          logPerf("save:error", startedAt, message);
           return null;
         }
       }
@@ -539,8 +542,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         toast(`Saved ${baseName(doc.path)}`, "success");
         return doc.path;
       } catch (e) {
-        setError(String(e));
-        logPerf("save:error", startedAt, String(e));
+        const message = errorMessage(e);
+        setError(message);
+        logPerf("save:error", startedAt, message);
         return null;
       }
     },
@@ -576,7 +580,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         await refreshLibrary();
         return target;
       } catch (e) {
-        setError(String(e));
+        setError(errorMessage(e));
         return null;
       }
     },
@@ -614,7 +618,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         toast(`Saved ${baseName(target)}`, "success");
         return target;
       } catch (e) {
-        setError(String(e));
+        setError(errorMessage(e));
         return null;
       }
     },
@@ -648,7 +652,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const onEditImageExternal = useCallback((doc: LoadedDocument | null) => {
     if (doc?.format !== "image") return;
-    void editImageExternal(doc.path).catch((e) => setError(String(e)));
+    void editImageExternal(doc.path).catch((e) => setError(errorMessage(e)));
   }, []);
 
   const onPrint = useCallback((doc: LoadedDocument | null) => {

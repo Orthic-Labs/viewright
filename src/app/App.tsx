@@ -24,6 +24,7 @@ import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
 import { useReadyShow } from "./useReadyShow";
 import { watchFiles, saveFileDialog, writeDocument, readClipboardContent, onAppEvent } from "../state/bridge";
+import { errorMessage } from "../state/errors";
 import { markdownToHtml, markdownToPlainText } from "../documents/markdown/exportMarkdown";
 
 export function App() {
@@ -291,7 +292,7 @@ export function App() {
               if (!path) return;
               writeDocument(path, output)
                 .then(() => toast(`Exported ${baseName(path)}`, "success"))
-                .catch((e) => toast(`Export failed: ${String(e)}`, "error"));
+                .catch((e) => toast(`Export failed: ${errorMessage(e)}`, "error"));
             });
           }
         : null,

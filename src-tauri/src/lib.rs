@@ -43,6 +43,8 @@ pub fn run() {
     #[cfg(target_os = "windows")]
     configure_webview2_profile("ViewRight");
 
+    let pending_open_paths = commands::PendingOpenPaths::from_env();
+
     tauri::Builder::default()
         .register_uri_scheme_protocol("viewright-stream", |ctx, request| {
             let broker = ctx.app_handle().state::<PathBroker>();
@@ -59,6 +61,7 @@ pub fn run() {
             Db::open_in_memory().expect("failed to open in-memory database")
         }))
         .manage(PathBroker::default())
+        .manage(pending_open_paths)
         .manage(WatcherState::default())
         .manage(traffic_lights::TrafficLightState::default())
         .setup(|app| {

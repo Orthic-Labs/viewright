@@ -70,6 +70,7 @@ pub fn format_of(path: &str) -> &'static str {
     {
         Some("md") | Some("markdown") => "md",
         Some("mdx") => "mdx",
+        Some("txt") | Some("text") => "txt",
         Some("pdf") => "pdf",
         Some("html") | Some("htm") => "html",
         Some("docx") => "docx",
@@ -372,6 +373,13 @@ mod tests {
         assert_eq!(super::format_of("portrait.JPG"), "image");
         assert_eq!(super::format_of("cover.webp"), "image");
         assert_eq!(super::format_of("diagram.svg"), "image");
+    }
+
+    #[test]
+    fn text_extensions_are_txt_format() {
+        assert_eq!(super::format_of("notes.txt"), "txt");
+        assert_eq!(super::format_of("readme.TEXT"), "txt");
+        assert_eq!(super::format_of("LICENSE"), "txt");
     }
 
     #[test]

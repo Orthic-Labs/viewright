@@ -26,6 +26,7 @@ import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme, previewBootHtml } from "./htmlInline";
 import { logEvent } from "../../state/telemetry";
 import { onContextOpenLinkTab, onContextViewSource, openDevtools } from "../../state/bridge";
+import { errorMessage } from "../../state/errors";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt } from "./HtmlDocumentChrome";
@@ -367,7 +368,7 @@ export function HtmlDocument({
         setSrcDoc(built);
       })
       .catch((e) => {
-        if (!cancelled) setError(String(e));
+        if (!cancelled) setError(errorMessage(e));
       });
     return () => {
       cancelled = true;

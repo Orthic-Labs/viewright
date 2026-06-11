@@ -64,6 +64,44 @@ This is still loopback browser evidence, not installed-desktop evidence. It narr
 app-shell, settings, HTML, and image-polish flows, but it does not prove native file associations,
 installer lifecycle, real PDF fidelity/performance, DOCX round-trip fidelity, or macOS behavior.
 
+## Native Release-Exe File-Backed Smoke
+
+Follow-up run from current `main` after the loopback Browser checkpoint (`a761941`). Used the rebuilt
+release executable at `D:\Claude\viewright\src-tauri\target\release\viewright.exe` and disposable file
+fixtures under `D:\Claude\viewright\.cache\dogfood\native-2026-06-12b`.
+
+The run found a real cold-start bug: launching a `.txt` file into the native process opened an app error
+instead of the file. Before error normalization, the modal displayed `[object Object]`; after normalizing
+structured frontend errors it displayed the backend message, `unsupported file type`, which pointed to
+the Rust classifier. The classifier now maps `.txt` and `.text` to `txt`, and cold-start pending paths are
+captured at app startup before plugin setup.
+
+| Surface | Result | Evidence |
+|---|---:|---|
+| Native TXT cold launch | PASS after fix | `notes-copy.txt` opened as TXT; screenshot: `.cache/dogfood/native-2026-06-12b/txt-cold-launch-fixed.png` |
+| Native multi-format launch | PASS | Started with TXT, then second-instance-launched Markdown, HTML, PDF, PNG, and DOCX fixtures into the same release exe |
+| Persistence | PASS | SQLite showed all six disposable fixture paths in both `recent_files` and `session_tabs`; PDF retained `view_meta` with page/scale/fit-width/rotation |
+| Shutdown | PASS | Main window closed cleanly via `CloseMainWindow()`; no forced process kill was needed |
+
+The app database files under `%APPDATA%\ViewRight` were backed up before this smoke run and restored
+after evidence capture, so the disposable fixture recents/session rows were not left in the local app
+profile.
+
+Verification for this native fix:
+
+| Check | Result | Evidence |
+|---|---:|---|
+| Rust format | PASS | `cargo fmt --all --check` exited 0 |
+| Rust check | PASS | `cargo check` exited 0 |
+| Rust tests | PASS | `cargo test` → 56 tests passed |
+| TypeScript | PASS | `pnpm exec tsc --noEmit` exited 0 |
+| Focused Vitest | PASS | `pnpm exec vitest run src/app/App.test.tsx src/app/useHtmlSession.test.ts src/documents/html/HtmlDocument.test.tsx` → 37 tests passed |
+| Vite production build | PASS | `pnpm exec vite build` exited 0 and emitted `dist/` |
+| Release exe build | PASS | `cargo build --release` rebuilt `src-tauri\target\release\viewright.exe` |
+
+This is native release-exe evidence, not installer lifecycle or Explorer file-association proof. It does
+not replace the remaining installed-app dogfood items below.
+
 ## Remediation Verified
 
 - Save As for an existing file now releases the replaced broker grant.
@@ -71,6 +109,9 @@ installer lifecycle, real PDF fidelity/performance, DOCX round-trip fidelity, or
 - Current documentation no longer claims cross-document search is unbuilt; it documents the shipped mounted/warm-tab scope.
 - Current documentation no longer lists the old PDF `window.prompt` password gap.
 - Keep-alive docs/comments now consistently describe `visibility:hidden`, not `display:none`.
+- Native cold-start `.txt` launch now opens and persists through the same broker/session path as other
+  file-backed formats.
+- Frontend error messages now render structured Tauri errors as readable text instead of `[object Object]`.
 
 ## Still Requires Installed-App Dogfood
 
@@ -80,5 +121,6 @@ These are not proven by this evidence file:
 - Windows file associations and Explorer double-click open paths.
 - Real PDF side-by-side fidelity/performance checks.
 - Real DOCX round-trip checks against Word/LibreOffice/default handler.
+- Image external-edit/save-as dogfood.
 - Subjective product feel and release-readiness judgment.
 - macOS CI/runtime proof for macOS-only menu/titlebar/font behavior.

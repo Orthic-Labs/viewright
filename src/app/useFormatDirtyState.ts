@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { writeDocumentBytes } from "../state/bridge";
+import { errorMessage } from "../state/errors";
 import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/imageSave";
 
 interface FormatDirtyStateDeps {
@@ -38,7 +39,7 @@ export function useFormatDirtyState({
           return n;
         });
       } catch (e) {
-        setError(String(e));
+        setError(errorMessage(e));
       }
     },
     [markSelfSaved, refreshFingerprint, setDocxDirty, setError],
