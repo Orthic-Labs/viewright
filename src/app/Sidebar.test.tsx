@@ -184,8 +184,7 @@ describe("Sidebar", () => {
     expect(settings).not.toHaveClass("hover:text-copper-hi");
   });
 
-  it("emits a tab reorder when an open document is dropped on another tab", () => {
-    const onReorderTabs = vi.fn();
+  it("does not expose tab rows as native draggable elements", () => {
     const docs = [
       { path: "/one.md", displayName: "one", format: "md", content: "" },
       { path: "/two.md", displayName: "two", format: "md", content: "" },
@@ -202,7 +201,7 @@ describe("Sidebar", () => {
         onClose={vi.fn()}
         onCloseAll={vi.fn()}
         onTogglePin={vi.fn()}
-        onReorderTabs={onReorderTabs}
+        onReorderTabs={vi.fn()}
         onOpenDialog={vi.fn()}
         onOpenUrl={vi.fn()}
         onNew={vi.fn()}
@@ -211,73 +210,11 @@ describe("Sidebar", () => {
       />,
     );
 
-    const one = screen.getByTitle("/one.md").closest("[draggable='true']")!;
-    const two = screen.getByTitle("/two.md").closest("[draggable='true']")!;
-    const data = new Map<string, string>();
-    const dataTransfer = {
-      types: ["application/x-viewright-tab"],
-      effectAllowed: "",
-      dropEffect: "",
-      setData: vi.fn((key: string, value: string) => data.set(key, value)),
-      getData: vi.fn((key: string) => data.get(key) ?? ""),
-    };
-
-    fireEvent.dragStart(one, { dataTransfer });
-    fireEvent.dragOver(two, { dataTransfer });
-    fireEvent.drop(two, { dataTransfer });
-
-    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
+    expect(screen.getByTitle("/one.md").closest("[draggable='true']")).toBeNull();
+    expect(screen.getByTitle("/two.md").closest("[draggable='true']")).toBeNull();
   });
 
-  it("accepts tab reorder drags when WebView exposes drag types as a DOMStringList", () => {
-    const onReorderTabs = vi.fn();
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
-
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onCloseAll={vi.fn()}
-        onTogglePin={vi.fn()}
-        onReorderTabs={onReorderTabs}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
-
-    const one = screen.getByTitle("/one.md").closest("[draggable='true']")!;
-    const two = screen.getByTitle("/two.md").closest("[draggable='true']")!;
-    const data = new Map<string, string>();
-    const dataTransfer = {
-      types: {
-        contains: (key: string) => key === "application/x-viewright-tab",
-      },
-      effectAllowed: "",
-      dropEffect: "",
-      setData: vi.fn((key: string, value: string) => data.set(key, value)),
-      getData: vi.fn((key: string) => data.get(key) ?? ""),
-    };
-
-    fireEvent.dragStart(one, { dataTransfer });
-
-    expect(() => fireEvent.dragOver(two, { dataTransfer })).not.toThrow();
-    fireEvent.drop(two, { dataTransfer });
-
-    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
-  });
-
-  it("keeps tab reorder drag-over events out of parent file-drop handlers", () => {
+  it("keeps tab pointer drags out of parent file-drop handlers", () => {
     const onReorderTabs = vi.fn();
     const onParentDragOver = vi.fn();
     const docs = [
@@ -307,21 +244,18 @@ describe("Sidebar", () => {
       </div>,
     );
 
-    const one = screen.getByTitle("/one.md").closest("[draggable='true']")!;
-    const two = screen.getByTitle("/two.md").closest("[draggable='true']")!;
-    const data = new Map<string, string>();
-    const dataTransfer = {
-      types: ["application/x-viewright-tab"],
-      effectAllowed: "",
-      dropEffect: "",
-      setData: vi.fn((key: string, value: string) => data.set(key, value)),
-      getData: vi.fn((key: string) => data.get(key) ?? ""),
-    };
+    const one = screen.getByTitle("/one.md").closest("[data-vr-tab-path]")!;
+    const two = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
+    one.setPointerCapture = vi.fn();
+    one.releasePointerCapture = vi.fn();
+    const originalElementsFromPoint = document.elementsFromPoint;
+    document.elementsFromPoint = vi.fn(() => [two]);
 
-    fireEvent.dragStart(one, { dataTransfer });
-    fireEvent.dragOver(two, { dataTransfer });
-    fireEvent.drop(two, { dataTransfer });
+    fireEvent.pointerDown(one, { button: 0, clientX: 12, clientY: 12, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 40, pointerId: 1 });
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 40, pointerId: 1 });
 
+    document.elementsFromPoint = originalElementsFromPoint;
     expect(onParentDragOver).not.toHaveBeenCalled();
     expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
   });
@@ -355,14 +289,231 @@ describe("Sidebar", () => {
 
     const one = screen.getByTitle("/one.md").closest("[data-vr-tab-path]")!;
     const two = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
-    const originalElementFromPoint = document.elementFromPoint;
-    document.elementFromPoint = vi.fn(() => two);
+    one.setPointerCapture = vi.fn();
+    one.releasePointerCapture = vi.fn();
+    const originalElementsFromPoint = document.elementsFromPoint;
+    document.elementsFromPoint = vi.fn(() => [two]);
 
-    fireEvent.pointerDown(one, { button: 0, clientX: 12, clientY: 12 });
-    fireEvent.pointerMove(window, { clientX: 12, clientY: 40 });
-    fireEvent.pointerUp(window, { clientX: 12, clientY: 40 });
+    fireEvent.pointerDown(one, { button: 0, clientX: 12, clientY: 12, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 40, pointerId: 1 });
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 40, pointerId: 1 });
 
-    document.elementFromPoint = originalElementFromPoint;
+    document.elementsFromPoint = originalElementsFromPoint;
     expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
+  });
+
+  it("reorders when dragging from the child title button", () => {
+    const onReorderTabs = vi.fn();
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onCloseAll={vi.fn()}
+        onTogglePin={vi.fn()}
+        onReorderTabs={onReorderTabs}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const oneButton = screen.getByTitle("/one.md");
+    const oneRow = oneButton.closest("[data-vr-tab-path]")!;
+    const twoRow = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
+    oneRow.setPointerCapture = vi.fn();
+    oneRow.releasePointerCapture = vi.fn();
+    const originalElementsFromPoint = document.elementsFromPoint;
+    document.elementsFromPoint = vi.fn(() => [twoRow]);
+
+    fireEvent.pointerDown(oneButton, { button: 0, clientX: 20, clientY: 20, pointerId: 7 });
+    fireEvent.pointerMove(window, { clientX: 20, clientY: 54, pointerId: 7 });
+    fireEvent.pointerUp(window, { clientX: 20, clientY: 54, pointerId: 7 });
+
+    document.elementsFromPoint = originalElementsFromPoint;
+    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
+  });
+
+  it("ignores pointer reorders across pinned and unpinned groups", () => {
+    const onReorderTabs = vi.fn();
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set(["/two.md"])}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onCloseAll={vi.fn()}
+        onTogglePin={vi.fn()}
+        onReorderTabs={onReorderTabs}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const one = screen.getByTitle("/one.md").closest("[data-vr-tab-path]")!;
+    const two = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
+    one.setPointerCapture = vi.fn();
+    one.releasePointerCapture = vi.fn();
+    const originalElementsFromPoint = document.elementsFromPoint;
+    document.elementsFromPoint = vi.fn(() => [two]);
+
+    fireEvent.pointerDown(one, { button: 0, clientX: 12, clientY: 12, pointerId: 2 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 40, pointerId: 2 });
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 40, pointerId: 2 });
+
+    document.elementsFromPoint = originalElementsFromPoint;
+    expect(onReorderTabs).not.toHaveBeenCalled();
+  });
+
+  it("reorders collapsed rail tabs with pointer drag gestures", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const onReorderTabs = vi.fn();
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onCloseAll={vi.fn()}
+        onTogglePin={vi.fn()}
+        onReorderTabs={onReorderTabs}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const one = screen.getByTitle("one").closest("[data-vr-tab-path]")!;
+    const two = screen.getByTitle("two").closest("[data-vr-tab-path]")!;
+    one.setPointerCapture = vi.fn();
+    one.releasePointerCapture = vi.fn();
+    const originalElementsFromPoint = document.elementsFromPoint;
+    document.elementsFromPoint = vi.fn(() => [two]);
+
+    fireEvent.pointerDown(one, { button: 0, clientX: 12, clientY: 64, pointerId: 3 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 104, pointerId: 3 });
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 104, pointerId: 3 });
+
+    document.elementsFromPoint = originalElementsFromPoint;
+    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
+  });
+
+  it("does not start tab reorders from row action buttons", () => {
+    const onReorderTabs = vi.fn();
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onCloseAll={vi.fn()}
+        onTogglePin={vi.fn()}
+        onReorderTabs={onReorderTabs}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const pin = screen.getByLabelText("Pin one");
+    const two = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
+    const originalElementsFromPoint = document.elementsFromPoint;
+    document.elementsFromPoint = vi.fn(() => [two]);
+
+    fireEvent.pointerDown(pin, { button: 0, clientX: 12, clientY: 12, pointerId: 4 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 60, pointerId: 4 });
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 60, pointerId: 4 });
+
+    document.elementsFromPoint = originalElementsFromPoint;
+    expect(onReorderTabs).not.toHaveBeenCalled();
+  });
+
+  it("suppresses the activation click that follows a completed drag", () => {
+    vi.useFakeTimers();
+    const onActivate = vi.fn();
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={onActivate}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onCloseAll={vi.fn()}
+        onTogglePin={vi.fn()}
+        onReorderTabs={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const oneButton = screen.getByTitle("/one.md");
+    const one = oneButton.closest("[data-vr-tab-path]")!;
+    const two = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
+    one.setPointerCapture = vi.fn();
+    one.releasePointerCapture = vi.fn();
+    const originalElementsFromPoint = document.elementsFromPoint;
+    document.elementsFromPoint = vi.fn(() => [two]);
+
+    fireEvent.pointerDown(one, { button: 0, clientX: 12, clientY: 12, pointerId: 5 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 54, pointerId: 5 });
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 54, pointerId: 5 });
+    fireEvent.click(oneButton);
+
+    document.elementsFromPoint = originalElementsFromPoint;
+    expect(onActivate).not.toHaveBeenCalled();
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
   });
 });
