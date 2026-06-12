@@ -57,6 +57,18 @@ function isCompactSidebar() {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches;
 }
 
+const TAB_DRAG_TYPE = "application/x-viewright-tab";
+
+type DragTypeList = DataTransfer["types"] | { contains?: (type: string) => boolean; includes?: (type: string) => boolean };
+
+function hasTabDragType(types: DragTypeList | null | undefined): boolean {
+  if (!types) return false;
+  if (typeof types.includes === "function") return types.includes(TAB_DRAG_TYPE);
+  const domStringList = types as { contains?: (type: string) => boolean };
+  if (typeof domStringList.contains === "function") return domStringList.contains(TAB_DRAG_TYPE);
+  return false;
+}
+
 export function Sidebar(props: Props) {
   const { openDocs, activePath, pinnedPaths, recents, titleFor } = props;
   const [recentsOpen, setRecentsOpen] = useState(false);
@@ -146,18 +158,24 @@ export function Sidebar(props: Props) {
                 onContextMenu={openDocumentMenu(d)}
                 draggable
                 onDragStart={(event) => {
-                  event.dataTransfer.setData("application/x-viewright-tab", d.path);
+                  event.stopPropagation();
+                  event.dataTransfer.setData(TAB_DRAG_TYPE, d.path);
                   event.dataTransfer.effectAllowed = "move";
                 }}
                 onDragOver={(event) => {
-                  if (event.dataTransfer.types.includes("application/x-viewright-tab")) {
+                  if (hasTabDragType(event.dataTransfer.types)) {
                     event.preventDefault();
+                    event.stopPropagation();
                     event.dataTransfer.dropEffect = "move";
                   }
                 }}
                 onDrop={(event) => {
-                  const from = event.dataTransfer.getData("application/x-viewright-tab");
-                  if (from && from !== d.path) props.onReorderTabs(from, d.path);
+                  const from = event.dataTransfer.getData(TAB_DRAG_TYPE);
+                  if (from && from !== d.path) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    props.onReorderTabs(from, d.path);
+                  }
                 }}
                 title={titleFor(d)}
                 aria-label={titleFor(d)}
@@ -395,18 +413,24 @@ function Row({
       onContextMenu={onContextMenu}
       draggable
       onDragStart={(event) => {
-        event.dataTransfer.setData("application/x-viewright-tab", doc.path);
+        event.stopPropagation();
+        event.dataTransfer.setData(TAB_DRAG_TYPE, doc.path);
         event.dataTransfer.effectAllowed = "move";
       }}
       onDragOver={(event) => {
-        if (event.dataTransfer.types.includes("application/x-viewright-tab")) {
+        if (hasTabDragType(event.dataTransfer.types)) {
           event.preventDefault();
+          event.stopPropagation();
           event.dataTransfer.dropEffect = "move";
         }
       }}
       onDrop={(event) => {
-        const from = event.dataTransfer.getData("application/x-viewright-tab");
-        if (from && from !== doc.path) onReorder(from, doc.path);
+        const from = event.dataTransfer.getData(TAB_DRAG_TYPE);
+        if (from && from !== doc.path) {
+          event.preventDefault();
+          event.stopPropagation();
+          onReorder(from, doc.path);
+        }
       }}
       className={`group relative flex items-center gap-2 py-1.5 pl-4 pr-2 ${
         active ? "bg-ink/50 text-paper" : "text-paper/80 hover:bg-ink/30"

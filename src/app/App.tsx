@@ -134,6 +134,12 @@ export function App() {
   // Keep-alive: EVERY open tab stays MOUNTED (hidden when inactive) so switching never reloads
   // it — scroll, scroll-state, and a live HTML iframe are all preserved.
   const mountedDocs = openDocs;
+  const hasFileDrag = (types: DataTransfer["types"] | null | undefined) => {
+    if (!types) return false;
+    if (typeof types.includes === "function") return types.includes("Files");
+    const domStringList = types as { contains?: (type: string) => boolean };
+    return typeof domStringList.contains === "function" && domStringList.contains("Files");
+  };
   const reorderTabs = useCallback(
     (fromPath: string, toPath: string) => {
       tabs.setOpenDocs((prev) => {
@@ -361,22 +367,26 @@ export function App() {
     <div
       className="flex h-full w-full bg-ink text-paper"
       onDragEnter={(e) => {
-        e.preventDefault();
-        if (e.dataTransfer?.types.includes("Files")) {
+        if (hasFileDrag(e.dataTransfer?.types)) {
+          e.preventDefault();
           dragCounter.current++;
           setDragOver(true);
         }
       }}
       onDragOver={(e) => {
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+        if (hasFileDrag(e.dataTransfer?.types)) {
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+        }
       }}
       onDragLeave={(e) => {
-        e.preventDefault();
-        dragCounter.current--;
-        if (dragCounter.current <= 0) {
-          dragCounter.current = 0;
-          setDragOver(false);
+        if (dragOver || hasFileDrag(e.dataTransfer?.types)) {
+          e.preventDefault();
+          dragCounter.current--;
+          if (dragCounter.current <= 0) {
+            dragCounter.current = 0;
+            setDragOver(false);
+          }
         }
       }}
       onDrop={() => {
