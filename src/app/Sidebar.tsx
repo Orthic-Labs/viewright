@@ -459,16 +459,17 @@ function Row({
       data-vr-tab-path={doc.path}
       onContextMenu={onContextMenu}
       onPointerDown={onPointerTabDragStart}
+      onClick={(event) => {
+        if ((event.target as HTMLElement | null)?.closest("[data-vr-tab-action]")) return;
+        if (onConsumeSuppressedClick(doc.path, event)) return;
+        onActivate(doc.path);
+      }}
       className={`group relative flex items-center gap-2 py-1.5 pl-4 pr-2 ${
         active ? "bg-ink/50 text-paper" : "text-paper/80 hover:bg-ink/30"
       }`}
     >
       {active && <span className="absolute left-0 top-0 h-full w-[3px] bg-copper" />}
       <button
-        onClick={(event) => {
-          if (onConsumeSuppressedClick(doc.path, event)) return;
-          onActivate(doc.path);
-        }}
         onAuxClick={(e) => {
           if (e.button === 1) {
             e.preventDefault();

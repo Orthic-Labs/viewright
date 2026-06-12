@@ -516,4 +516,67 @@ describe("Sidebar", () => {
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
   });
+
+  it("activates expanded tabs when the click lands on the captured row", () => {
+    const onActivate = vi.fn();
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={onActivate}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onCloseAll={vi.fn()}
+        onTogglePin={vi.fn()}
+        onReorderTabs={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    fireEvent.click(screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!);
+
+    expect(onActivate).toHaveBeenCalledWith("/two.md");
+  });
+
+  it("does not activate the row when clicking expanded tab action buttons", () => {
+    const onActivate = vi.fn();
+    const onTogglePin = vi.fn();
+    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={onActivate}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onCloseAll={vi.fn()}
+        onTogglePin={onTogglePin}
+        onReorderTabs={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText("Pin one"));
+
+    expect(onTogglePin).toHaveBeenCalledWith("/one.md");
+    expect(onActivate).not.toHaveBeenCalled();
+  });
 });
