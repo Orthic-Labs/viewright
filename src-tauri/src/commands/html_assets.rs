@@ -93,6 +93,28 @@ fn resolve_link_file(
     }
 }
 
+fn is_safe_relative_document_link(path: &std::path::Path) -> bool {
+    if !documents::is_openable_format(&path.to_string_lossy()) {
+        return false;
+    }
+
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let ext = path
+        .extension()
+        .and_then(|name| name.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+
+    !matches!(
+        file_name.as_str(),
+        ".env" | ".npmrc" | ".gitignore" | ".gitattributes" | ".editorconfig"
+    ) && !matches!(ext.as_str(), "env")
+}
+
 #[tauri::command]
 pub fn grant_relative_file(
     doc_path: String,
@@ -109,7 +131,7 @@ pub fn grant_relative_file(
         .ok_or_else(|| "document has no parent directory".to_string())?;
     let root_dir = authorized_relative_root_dir(&html, root_path.as_deref(), &broker)?;
     let target = resolve_link_file(base_dir, &rel, &root_dir)?;
-    if !documents::is_openable_format(&target.to_string_lossy()) {
+    if !is_safe_relative_document_link(&target) {
         return Err("linked file type is not openable in ViewRight".into());
     }
     broker.grant_normalized(target)
@@ -297,6 +319,9 @@ mod tests {
         assert!(crate::documents::is_openable_format("preview.png"));
         assert!(crate::documents::is_openable_format("diagram.svg"));
         assert!(crate::documents::is_openable_format("photo.avif"));
-        assert!(!crate::documents::is_openable_format("secret.env"));
+        assert!(crate::documents::is_openable_format("secret.env"));
+        assert!(!super::is_safe_relative_document_link(
+            std::path::Path::new("secret.env")
+        ));
     }
 }

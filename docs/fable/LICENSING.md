@@ -6,28 +6,31 @@ Companion: [STRATEGY-MOAT-POSITIONING.md](STRATEGY-MOAT-POSITIONING.md) §8.4 (f
 
 ---
 
-## 1. Tier ladder — RECOMMENDED (Adrian locks; numbers are proposals, not decisions)
+## 1. Launch monetization — free app, paid updates
 
-| Tier | Yearly | Decade license | Contents |
-|---|---|---|---|
-| **Free** | $0 | — | The full *viewer*: open/view pdf, images, md/mdx/txt/html/docx (read), tabs + keep-alive, in-document find, recent files, themes. Permanently free — it's the funnel, and it competes with free incumbents (Sumatra, Acrobat Reader) anyway |
-| **Plus** | **$29.99/yr** (RECOMMENDED) | **$149** (RECOMMENDED) | Everything editable: save/edit md/mdx/txt/html/docx, session restore, cross-document find (when shipped), image edit round-trip, HTML multi-page sessions, unlimited pins, view-state persistence |
-| **Pro** | — deferred | — | Reserved for a future BYOK AI layer (summarize/ask-document), consistent with the suite BYOK rule. Do NOT announce; create only when the feature exists |
+**Decision update 2026-06-12:** do not split ViewRight features into Free/Plus/Pro for launch. The public
+app includes all built features. The paid product is update access, not feature unlocks.
 
-Rationale for the ladder (vs MailRight's $39.99/$59.99): ViewRight's nearest paid anchors are Typora $14.99-once and PDF-XChange $62-once; MailRight's are $50–240/yr subscriptions. $29.99/yr with a $149 decade keeps the suite's "pay for five, use for ten" math (≈5× yearly), undercuts Foxit's $210 single-device perpetual with a 3-seat decade, and stays defensible against the one-time-purchase crowd. **Never propose pay-once/lifetime — retired suite-wide.** Pricing stays RECOMMENDED until Adrian locks.
+| Offer | Price | Contents |
+|---|---:|---|
+| **Free public build** | $0 | Current GitHub/site build. All features included, no feature gating, no data lock-in. |
+| **Update pass** | TBD small fee | Direct in-app access to future signed updates for a defined period. Existing installed versions keep working. |
+| **Pro / AI** | Deferred | Do not announce. Only revisit if a concrete BYOK workflow exists (summarize/ask across open docs, extract tables, compare documents, etc.). |
 
-Decisions inherited from the suite standard (not re-decided here):
-- Decade license = 10 years of updates from purchase, then keep-what-you-have. No remote kill.
-- Expiry drops to Free — **never locks user data.** For ViewRight this is unusually clean: Free *is* the full viewer, so a lapsed user keeps reading everything; only saving edits gates.
-- Team/seat licensing out of scope for v1.
+This matches the launch intent: one generous free version on GitHub, paid updates later for people who want
+the maintained stream. Avoid claiming a Pro tier, Plus tier, or feature gating unless/until the app and
+server actually enforce it.
 
 ## 2. Payments — Merchant of Record
 
-Identical to suite standard: **ONE MoR account (Paddle recommended, Lemon Squeezy fallback) shared across the suite** — one product per app/tier. Checkout on the ViewRight site (Cloudflare Pages, direct-upload — see deploy memory) → MoR webhook → the shared license Worker issues the key. Refunds 14 days via MoR; revocation via webhook.
+Use the shared suite MoR when paid updates launch. Checkout on the ViewRight site (Cloudflare Pages,
+direct-upload) → MoR webhook → shared Worker issues an update-access key. Refunds and revocation can
+follow the suite standard, but there is no feature entitlement at launch.
 
 ## 3. License format — offline-first signed blobs (suite standard, verbatim)
 
-Ed25519-signed JSON blob, verifiable offline against a public key compiled into the binary. Same schema as MailRight with the **`"app"` claim set to `"viewright"`**:
+Future paid-update access can still use an Ed25519-signed JSON blob, verifiable offline against a public
+key compiled into the binary. Same schema as MailRight with the **`"app"` claim set to `"viewright"`**:
 
 ```json
 {
@@ -55,7 +58,7 @@ Ed25519-signed JSON blob, verifiable offline against a public key compiled into 
 
 Build note: the MailRight doc's own extraction rule says build `rightkit-license` against two consumers. ViewRight is a natural second consumer — when ViewRight licensing is implemented, consume the shared `rightkit-license` crate; do not fork a local copy.
 
-## 5. In-app enforcement — ViewRight gating points
+## 5. In-app enforcement — update access, not feature gates
 
 ```rust
 // src-tauri/src/license.rs (new) — thin wrapper over the shared rightkit-license crate
@@ -71,35 +74,37 @@ pub fn current_entitlements(state: &AppState) -> Entitlements {
 }
 ```
 
-**Gating points (Rust is the enforcement layer; UI badges are cosmetic).** All write/edit paths funnel through `src-tauri/src/documents.rs` — `documents::write` and `write_binary_with_backup` ([documents.rs:171-213](../../src-tauri/src/documents.rs)) — which makes gating unusually centralized:
+Do not gate save/edit/session/image features. For paid updates, enforcement belongs at the update manifest
+or artifact endpoint:
 
 | Gate | Where | Requires |
 |---|---|---|
-| Saving any document (md/mdx/txt/html/docx) | the Tauri save command(s) wrapping `documents::write` / `write_binary_with_backup` — **confirm exact `#[tauri::command]` names in `commands/` at implementation time** | Plus |
-| Session restore of file-backed tabs | the restore path in `useDocumentRuntimeEffects` + its backend grant replay (feature ships post-audit §5.3) | Plus |
-| Image edit round-trip | `edit_image_external` ([external.rs:387-391](../../src-tauri/src/commands/external.rs)) + the re-save path | Plus |
-| Everything else — open, view, find, tabs, recents (`list_recent`, [library.rs:7-9](../../src-tauri/src/commands/library.rs)), clipboard open, print | ungated | Free |
+| Update manifest | `https://viewright.cc/releases/latest.json` or Worker equivalent | Valid update-access key / paid status |
+| Update artifact download | Signed installer/NSIS artifact URL | Same access check or short-lived signed URL |
+| Installed app features | Local app code | Ungated |
 
-Deliberately NOT gated: printing, clipboard-open, recents, view-state *reading* — gating read-side features in a viewer poisons the free funnel and the "never locks your data" story.
-
-Frontend mirror: a `license` field in the existing state bridge ([bridge.ts](../../src/state/bridge.ts)) for locked badges/upgrade prompts on the save/edit affordances (`DocActionBar`, save shortcuts) — cosmetic only.
+App-side updater plumbing exists as of 2026-06-12: Tauri updater/process plugins are wired, About checks
+for signed updates, downloads/installs them, and relaunches. Server-side paid entitlement and manifest
+generation are still TODO.
 
 ## 6. User lifecycle flows
 
-Identical to MailRight LICENSING §6 (purchase → key email; activate in Settings; MoR renewal/dunning → 30-day grace → drop to Free with "your files are untouched" notice; Sub→Decade swap; self-service lost key; manage-devices for the 3 seats). The only ViewRight-specific copy rule: the downgrade notice must say **"ViewRight keeps viewing everything — saving edits needs an active license."**
+Purchase → update key email → enter key in Settings/About (future) → app sends it to the update Worker
+when checking/downloading updates. If the key expires, the installed app keeps working; it simply does not
+receive paid update manifests.
 
 ## 7. Build order
 
-1. Consume/extract `rightkit-license` (verification, device UUID, clock guard, refresh client) — coordinate with whichever suite app implements first; do not build a ViewRight-only variant.
-2. Add `viewright:` products + KV prefix to the existing suite Worker; sandbox Paddle product.
-3. `license.rs` + gating at the save command boundary, behind a feature flag, testable with a dev-signed key.
-4. Settings UI: license entry, status, manage devices (Settings panel already has the section architecture — [SettingsPanel.tsx](../../src/settings/SettingsPanel.tsx)).
-5. Site pricing page (decade framing; STRATEGY §5.3) — only after Adrian locks the numbers in §1.
-6. Gate flip for beta builds; beta testers get dev-key Plus.
+1. Keep app features ungated for the free public build.
+2. Implement the update Worker: validate update-access key, return Tauri updater manifest for paid users,
+   and issue short-lived signed artifact URLs.
+3. Add Settings/About update-key storage and pass it as updater request headers.
+4. Publish free GitHub/site releases separately from the paid update stream.
+5. Add pricing copy only after the update period/fee is locked.
 
 ## 8. Open items (Adrian)
 
-- **Lock the ladder:** $29.99/yr / $149 decade as recommended, or align flat with MailRight Plus ($39.99/$199) for one-suite-one-price simplicity? Recommendation stands at $29.99/$149 — category anchors are materially cheaper than email clients.
-- Free-tier edge: should **plain `.txt`/`.md` saving** be free (goodwill, Notepad parity) with Plus gating only docx/html/mdx + sessions? Recommendation: **no** for v1 — one clean line ("viewing free, editing paid") beats a fuzzy one; revisit if conversion data argues.
-- Whether ViewRight launches with licensing at all, or ships a free beta first and adds the gate at 1.0 (recommendation: free beta first — distribution trust, signing, SmartScreen all precede revenue; see STRATEGY §7 gates).
+- Lock the update-pass price and duration.
+- Decide whether paid updates are private artifacts only or a delayed public GitHub release cadence.
+- Build the update Worker + key storage when monetization is real.
 - Same suite-level opens as MailRight: MoR final pick + selling entity.

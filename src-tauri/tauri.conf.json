@@ -32,6 +32,12 @@
       }
     ]
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5Mzk1RjlGRjQ2NjI2MUQKUldRZEptYjBuMTg1S1VSUXlBdFM4WmtzaHArYko0U2hRMDVlSDJmSExVZG82Q0hoQ2srUlhqanAK",
+      "endpoints": ["https://viewright.cc/releases/latest.json"]
+    }
+  },
   "bundle": {
     "active": true,
     "publisher": "Adrian D'Souza",
@@ -45,7 +51,18 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "fileAssociations": [
       { "ext": ["md", "mdx", "markdown"], "name": "ViewRight Markdown Document", "role": "Editor" },
-      { "ext": ["txt"], "name": "ViewRight Text Document", "role": "Editor" },
+      {
+        "ext": [
+          "txt", "text", "log", "csv", "tsv", "json", "jsonc", "xml", "yml", "yaml", "toml",
+          "ini", "cfg", "conf", "config", "env", "gitignore", "gitattributes", "editorconfig",
+          "npmrc", "css", "scss", "sass", "less", "js", "jsx", "ts", "tsx", "mjs", "cjs",
+          "vue", "svelte", "astro", "py", "rb", "php", "java", "kt", "kts", "cs", "c", "h",
+          "cpp", "cc", "cxx", "hpp", "rs", "go", "swift", "sh", "bash", "zsh", "fish",
+          "ps1", "psm1", "bat", "cmd", "sql", "lua", "pl", "r", "dockerfile", "makefile"
+        ],
+        "name": "ViewRight Text and Code Document",
+        "role": "Editor"
+      },
       { "ext": ["pdf"], "name": "ViewRight PDF Document", "role": "Viewer" },
       { "ext": ["html", "htm"], "name": "ViewRight HTML Document", "role": "Editor" },
       { "ext": ["docx"], "name": "ViewRight Word Document", "role": "Editor" },

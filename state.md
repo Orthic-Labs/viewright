@@ -2,6 +2,58 @@
 
 Last updated: 2026-06-12
 
+## 2026-06-12 — launch-prep text/code, updater, PDF/DOCX dogfood
+
+Current working checkpoint after the tab-reorder docs sync: launch-prep changes added broad
+Notepad-style text/code file support and app-side signed updater plumbing.
+
+App changes:
+- **Text/code opens as TXT.** Common Notepad-style and developer text files now route through the safe
+  `txt` editor path instead of `unknown`: JSON/JSONC, XML, YAML, TOML, INI/config/env, logs, CSV/TSV,
+  CSS/SCSS/Less, JS/TS/JSX/TSX, shell/PowerShell/batch, SQL, Python/Ruby/PHP/Java/C#/C/C++/Rust/Go/Swift,
+  Dockerfile/Makefile, and related dotfiles. Binary Office/archive/media formats remain blocked.
+- **Installer associations expanded.** The NSIS bundle now registers the text/code extension set as
+  `ViewRight Text and Code Document`. Installed-app registry proof showed `.json`, `.ts`, `.ps1`, and
+  `.log` mapped to that ProgID after silent install.
+- **Real updater plumbing.** Added `@tauri-apps/plugin-updater`, `@tauri-apps/plugin-process`, Rust plugins,
+  updater/process permissions, and `plugins.updater` config pointing at
+  `https://viewright.cc/releases/latest.json`. About now attempts a signed in-app update
+  (`check` -> `downloadAndInstall` -> `relaunch`) and falls back to the GitHub latest-release check if the
+  updater manifest is unavailable. The updater public key is committed; the private key was generated
+  outside the repo at `%APPDATA%\ViewRight\updater.key` and is required for signing update artifacts.
+
+Dogfood evidence:
+- `ViewRight_0.1.0_x64-setup.exe` rebuilt with updater signing environment
+  (`TAURI_SIGNING_PRIVATE_KEY_PATH=%APPDATA%\ViewRight\updater.key`), SHA-256
+  `DDFB18CEB196AE32DF60C4F615C997DC62A648BFF965302A15AD2F77D27FB04B`.
+- Installed exe SHA-256:
+  `ABDE5CBE750EC7530449F409D945FEECB1E9C17BC307A9FDE3541F0FD0BD4BE6`.
+- Installed app opened disposable `.json`, `.ts`, `.ps1`, and `.log` fixtures as `txt`; SQLite
+  `recent_files` and `session_tabs` recorded the format as `txt`.
+- Explicit `.env` opens remain supported, but HTML relative-link grants reject `.env` and common dot-config
+  files so a local HTML page cannot silently open neighboring secrets through the app.
+- PDF dogfood covered the real scanned/rotated `real-pcr.pdf`, the real 26-page incorporation PDF, and a
+  generated 130-page stress PDF derived from that real document. The stress file opened as PDF and stored
+  view metadata. testfile.org direct downloads were attempted but returned 403 from this environment.
+- Word COM verified the real CJK `real-wechat-docx-copy.docx` opens in Word with 1,232 chars, 1 table, and
+  62 paragraphs. ViewRight opened the same file and showed both editable text and the existing extracted
+  text fallback instead of blank content.
+- Word-authored DOCX round-trip was proven: Word created a DOCX, ViewRight edited/saved a sentinel
+  (`VR_SAVED_ROUNDTRIP_2026_06_12`), and Word reopened the saved file with the sentinel present.
+- Disposable QA files and session rows were removed afterward; SQLite integrity check remained `ok`.
+
+Verification:
+- `pnpm exec vitest run src/documents/types.test.ts src/app/App.test.tsx src/settings/SettingsPanel.test.tsx`:
+  **36/36**.
+- `pnpm exec vitest run src/documents/types.test.ts src/documents/capabilities.test.ts src/settings/SettingsPanel.test.tsx`:
+  **21/21**.
+- `pnpm exec tsc --noEmit` clean.
+- `pnpm exec vite build` clean.
+- `cargo fmt --manifest-path src-tauri/Cargo.toml --all --check` clean after formatting.
+- `cargo test --manifest-path src-tauri/Cargo.toml documents::tests`: **9/9**.
+- `cargo check --manifest-path src-tauri/Cargo.toml` clean.
+- `pnpm build:exe` clean with updater signing key path set.
+
 ## 2026-06-12 — full audit-remediation and mac DMG
 
 Pulled latest `main` to `32240b1` (`docs(viewright): record final installer smoke`) and ran a full app

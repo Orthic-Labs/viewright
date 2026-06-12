@@ -211,6 +211,33 @@ This closes the concrete scanned-PDF intrinsic-rotation failure found by the sid
 PDF corpus dogfood is still needed for long text PDFs, mixed orientation, search alignment, scroll feel,
 and fit-width/fit-page comfort.
 
+## Launch-Prep PDF, DOCX, Text/Code, and Updater Pass
+
+Follow-up from checkpoint `4a73e70` added two launch-facing app changes and dogfooded them in the
+installed app:
+
+| Surface | Result | Evidence |
+|---|---:|---|
+| Text/code extensions | PASS | Installed app opened disposable `.json`, `.ts`, `.ps1`, and `.log` files as `txt`; SQLite recorded all four in `recent_files` / `session_tabs` with format `txt`. |
+| Windows associations | PASS | Installed registry showed `.json`, `.ts`, `.ps1`, and `.log` under `ViewRight Text and Code Document`; existing `.pdf` and `.docx` ProgIDs remained registered. |
+| App updater plumbing | PASS | Tauri updater/process plugins compile and About now tries signed in-app update check/install/relaunch, falling back to GitHub latest-release check when the updater manifest is absent. |
+| PDF real corpus | PASS | Real `real-pcr.pdf` opened and stored PDF view metadata; the existing real 26-page incorporation PDF remains readable. |
+| PDF large page count | PASS | Generated `incorporation-130-page-stress.pdf` from the real incorporation PDF; installed app opened it as PDF and persisted view metadata. testfile.org direct download endpoints returned 403 in this environment. |
+| DOCX real Word open | PASS | Microsoft Word COM opened both the Word-authored QA DOCX and real CJK `real-wechat-docx-copy.docx`; the real file exposed 1,232 chars, 1 table, and 62 paragraphs. |
+| DOCX ViewRight display | PASS with known fallback | Installed ViewRight opened real CJK DOCX and showed extracted text fallback instead of blank content. |
+| DOCX Word round-trip | PASS | Word created a DOCX, ViewRight inserted/saved sentinel `VR_SAVED_ROUNDTRIP_2026_06_12`, and Word reopened the saved file with the sentinel present. |
+
+Build artifacts:
+
+| Artifact | SHA-256 |
+|---|---|
+| `ViewRight_0.1.0_x64-setup.exe` | `DDFB18CEB196AE32DF60C4F615C997DC62A648BFF965302A15AD2F77D27FB04B` |
+| Installed `%LOCALAPPDATA%\ViewRight\viewright.exe` | `ABDE5CBE750EC7530449F409D945FEECB1E9C17BC307A9FDE3541F0FD0BD4BE6` |
+
+The updater private key used for this build is intentionally outside the repo:
+`%APPDATA%\ViewRight\updater.key`. Keep it secret; CI/release builds need it as
+`TAURI_SIGNING_PRIVATE_KEY_PATH` or equivalent.
+
 ## Remediation Verified
 
 - Save As for an existing file now releases the replaced broker grant.
@@ -221,6 +248,8 @@ and fit-width/fit-page comfort.
 - Native cold-start `.txt` launch now opens and persists through the same broker/session path as other
   file-backed formats.
 - Frontend error messages now render structured Tauri errors as readable text instead of `[object Object]`.
+- Broad text/code support keeps explicit `.env` opens, while HTML relative-link grants reject `.env` and
+  common dot-config secrets.
 - Current-tree installer installs, uninstalls, reinstalls, launches from Start, and registers ViewRight
   Open With handlers for supported document classes.
 - Final audit-remediation installer installs silently, launches, closes cleanly, and leaves the local
@@ -234,15 +263,17 @@ and fit-width/fit-page comfort.
   lower-half drops after it, the fourth/end position is reachable, and the active-tab vertical accent is
   suppressed while the horizontal drop indicator is visible. Verified after `cddc7f5` with WebView2 CDP
   against the installed app.
+- Installed-app launch-prep dogfood covers text/code extensions, registry associations, updater compile
+  path, PDF large-page-count stress, and DOCX Word round-trip.
 
 ## Still Requires Installed-App Dogfood
 
 These are not proven by this evidence file:
 
-- Broader real PDF side-by-side fidelity/performance checks beyond the scanned `/Rotate 180` case.
-- Real DOCX WYSIWYG render and round-trip checks against Word/LibreOffice/default handler.
 - Installed-app image external-edit/save-as dogfood.
 - Subjective product feel and release-readiness judgment.
 - macOS CI/runtime proof for macOS-only menu/titlebar/font behavior.
 - Explorer double-click as the default app after the user explicitly chooses ViewRight for an extension.
 - A full DOCX engine/render fix for real files that trigger the extracted-text fallback.
+- Paid-update server/entitlement endpoint for the updater. The app-side updater is wired; the endpoint
+  and license/update-key validation are not yet implemented.

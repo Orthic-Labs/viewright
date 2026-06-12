@@ -10,7 +10,7 @@
 2. Land the audit's trust-hygiene batch first (temp-file purge, recent_files prune, `.bak` rename, binary-extension reject — execute-ready snippets in APP-AUDIT §6). An unsigned beta that litters %TEMP% confirms the warning dialog's suspicion.
 3. Build: `pnpm build:exe` → `ViewRight_<ver>_x64-setup.exe` at repo root ([package.json](../../package.json) `build:exe` = `tauri build --bundles nsis` + `scripts/copy-installer.mjs`).
 4. Publish: public GitHub repo (decide: source-open vs binary-only releases repo — **decision item**; LICENSING implies proprietary, so binary-only releases repo is the safe default), release tag `v0.1.0-beta.1`, SHA-256 of the installer in the release notes, explicit "beta, unsigned — SmartScreen will warn; More info → Run anyway" honesty note.
-5. README: what it is (one paragraph from STRATEGY §1), formats table, screenshots **only after the retheme** (locked-brand rule), known-gaps list (no PDF annotations, no full in-app updater yet, broader PDF/DOCX/image installed dogfood still owed), link to Issues as the feedback channel.
+5. README: what it is (one paragraph from STRATEGY §1), formats table, screenshots **only after the retheme** (locked-brand rule), known-gaps list (no PDF annotations, no paid-update endpoint yet, installed image external-edit/save-as dogfood still owed), link to Issues as the feedback channel.
 6. Versioning: bump in [tauri.conf.json](../../src-tauri/tauri.conf.json) + package.json together; tag = `v<same>`.
 
 ## Phase 1 — Windows signing (kills SmartScreen over time)
@@ -32,8 +32,15 @@ Notes:
 
 ## Phase 3 — Update channel
 
-- v0.1.0 now has a minimum About-panel update check: it queries GitHub Releases latest, reports "no newer release" / "update available" / failure, and opens the release page for newer versions. Before any non-beta release, add the **`tauri-plugin-updater`**: static `latest.json` manifest + signed update artifacts on GitHub Releases (or the Cloudflare Pages site later). The updater has its own Ed25519 keypair (`tauri signer generate`) — independent of both code signing and the licensing keys; store the private key with the same care as the future license signing key.
-- Next step: check-on-launch, "Update available" toast → opens the release page. Full in-app update can come later.
+- v0.1.0 now has app-side full updater plumbing: `tauri-plugin-updater` + `tauri-plugin-process`,
+  signed update public key in `tauri.conf.json`, updater endpoint
+  `https://viewright.cc/releases/latest.json`, and About check/install/relaunch UI with GitHub
+  latest-release fallback. The updater private key is outside the repo at
+  `%APPDATA%\ViewRight\updater.key`; release builds need it via `TAURI_SIGNING_PRIVATE_KEY_PATH` (or the
+  equivalent CI secret).
+- Next step: implement/publish the updater manifest endpoint. For paid updates, the endpoint must validate
+  an update-access key and return signed manifests/artifact URLs only for eligible users. Without that
+  server side, the app updater is technically wired but not monetized.
 
 ## Phase 4 — Prod release checklist (the 1.0 gate)
 

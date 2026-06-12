@@ -427,30 +427,27 @@ function DiagnosticsSection() {
 }
 
 function AboutSection() {
-  const [updateState, setUpdateState] = useState<"idle" | "checking" | "current" | "available" | "failed">("idle");
+  const [updateState, setUpdateState] = useState<"idle" | "checking" | "current" | "available" | "installing" | "failed">("idle");
   const [latestVersion, setLatestVersion] = useState("");
   const checkUpdates = async () => {
     setUpdateState("checking");
     try {
-      const response = await fetch("https://api.github.com/repos/adrdsouza/viewright/releases/latest", {
-        headers: { Accept: "application/vnd.github+json" },
-      });
-      if (response.status === 404) {
-        setUpdateState("current");
+      const [{ check }, { relaunch }] = await Promise.all([import("@tauri-apps/plugin-updater"), import("@tauri-apps/plugin-process")]);
+      const update = await check();
+      if (update) {
+        setLatestVersion(update.version);
+        setUpdateState("installing");
+        await update.downloadAndInstall();
+        await relaunch();
         return;
       }
-      if (!response.ok) throw new Error(`release check failed: ${response.status}`);
-      const latest = (await response.json()) as { tag_name?: string; html_url?: string };
-      const tag = latest.tag_name ?? "";
-      setLatestVersion(tag);
-      if (isNewerVersion(tag, APP_VERSION)) {
-        setUpdateState("available");
-        if (latest.html_url) await openExternal(latest.html_url);
-      } else {
-        setUpdateState("current");
-      }
+      setUpdateState("current");
     } catch {
-      setUpdateState("failed");
+      try {
+        await checkGithubReleaseFallback(setLatestVersion, setUpdateState);
+      } catch {
+        setUpdateState("failed");
+      }
     }
   };
 
@@ -481,17 +478,41 @@ function AboutSection() {
       <div className="flex flex-wrap items-center gap-2 pt-2 font-mono text-xs">
         <button
           onClick={() => void checkUpdates()}
-          disabled={updateState === "checking"}
+          disabled={updateState === "checking" || updateState === "installing"}
           className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi disabled:cursor-wait disabled:opacity-60"
         >
-          {updateState === "checking" ? "Checking…" : "Check for updates"}
+          {updateState === "checking" ? "Checking..." : updateState === "installing" ? "Installing..." : "Check for updates"}
         </button>
         {updateState === "current" && <span className="text-copper-hi">No newer release found.</span>}
         {updateState === "available" && <span className="text-copper-hi">Update {latestVersion} opened in your browser.</span>}
-        {updateState === "failed" && <span className="text-red-300">Couldn’t check releases.</span>}
+        {updateState === "installing" && <span className="text-copper-hi">Installing {latestVersion}...</span>}
+        {updateState === "failed" && <span className="text-red-300">Couldn't check releases.</span>}
       </div>
     </div>
   );
+}
+
+async function checkGithubReleaseFallback(
+  setLatestVersion: (version: string) => void,
+  setUpdateState: (state: "current" | "available") => void,
+) {
+      const response = await fetch("https://api.github.com/repos/adrdsouza/viewright/releases/latest", {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (response.status === 404) {
+        setUpdateState("current");
+        return;
+      }
+      if (!response.ok) throw new Error(`release check failed: ${response.status}`);
+      const latest = (await response.json()) as { tag_name?: string; html_url?: string };
+      const tag = latest.tag_name ?? "";
+      setLatestVersion(tag);
+      if (isNewerVersion(tag, APP_VERSION)) {
+        setUpdateState("available");
+        if (latest.html_url) await openExternal(latest.html_url);
+      } else {
+        setUpdateState("current");
+      }
 }
 
 const APP_VERSION = "0.1.0";

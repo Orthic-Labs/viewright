@@ -1,5 +1,73 @@
 export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image" | "web" | "unknown";
 
+export const TEXT_EXTENSIONS = [
+  "txt",
+  "text",
+  "log",
+  "csv",
+  "tsv",
+  "json",
+  "jsonc",
+  "xml",
+  "yml",
+  "yaml",
+  "toml",
+  "ini",
+  "cfg",
+  "conf",
+  "config",
+  "env",
+  "gitignore",
+  "gitattributes",
+  "editorconfig",
+  "npmrc",
+  "css",
+  "scss",
+  "sass",
+  "less",
+  "js",
+  "jsx",
+  "ts",
+  "tsx",
+  "mjs",
+  "cjs",
+  "vue",
+  "svelte",
+  "astro",
+  "py",
+  "rb",
+  "php",
+  "java",
+  "kt",
+  "kts",
+  "cs",
+  "c",
+  "h",
+  "cpp",
+  "cc",
+  "cxx",
+  "hpp",
+  "rs",
+  "go",
+  "swift",
+  "sh",
+  "bash",
+  "zsh",
+  "fish",
+  "ps1",
+  "psm1",
+  "bat",
+  "cmd",
+  "sql",
+  "lua",
+  "pl",
+  "r",
+  "dockerfile",
+  "makefile",
+] as const;
+
+const TEXT_EXTENSION_SET = new Set<string>(TEXT_EXTENSIONS);
+
 // Shared across formats. md/mdx use preview+source; html uses `interactive` (scripts + in-page nav,
 // default) + `preview` (Safe) — its source is an in-place drawer, not a mode. Legacy persisted values
 // (`split`, `edit` from removed modes) are coerced by normalizeViewMode() on read, so they never reach
@@ -80,6 +148,9 @@ export function formatFromPath(path: string): DocFormat {
       return "md";
     case "mdx":
       return "mdx";
+    case "txt":
+    case "text":
+      return "txt";
     case "pdf":
       return "pdf";
     case "html":
@@ -98,6 +169,7 @@ export function formatFromPath(path: string): DocFormat {
     case "avif":
       return "image";
     default:
+      if (TEXT_EXTENSION_SET.has(ext)) return "txt";
       return "unknown";
   }
 }
@@ -117,7 +189,10 @@ export function docTitle(path: string): string {
 
 /** Display name with the recognized document extension stripped (the icon shows the type). */
 export function displayTitle(path: string): string {
-  return baseName(path).replace(/\.(md|mdx|markdown|txt|text|pdf|html?|docx|png|jpe?g|webp|gif|bmp|svg|ico|avif)$/i, "");
+  return baseName(path).replace(
+    /\.(md|mdx|markdown|txt|text|log|csv|tsv|jsonc?|xml|ya?ml|toml|ini|cfg|conf|config|env|gitignore|gitattributes|editorconfig|npmrc|css|scss|sass|less|jsx?|tsx?|mjs|cjs|vue|svelte|astro|py|rb|php|java|kts?|cs|c|h|cpp|cc|cxx|hpp|rs|go|swift|sh|bash|zsh|fish|ps1|psm1|bat|cmd|sql|lua|pl|r|dockerfile|makefile|pdf|html?|docx|png|jpe?g|webp|gif|bmp|svg|ico|avif)$/i,
+    "",
+  );
 }
 
 /** Notepad-style: name an unsaved doc by its first 1-2 words. */
