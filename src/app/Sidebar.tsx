@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { LoadedDocument } from "../documents/types";
 import type { FileEntry } from "../state/library";
 import { FileTypeIcon } from "../documents/FileTypeIcon";
@@ -71,6 +71,7 @@ function hasTabDragType(types: DragTypeList | null | undefined): boolean {
 
 export function Sidebar(props: Props) {
   const { openDocs, activePath, pinnedPaths, recents, titleFor } = props;
+  const pointerDrag = useRef<{ path: string; startX: number; startY: number; moved: boolean } | null>(null);
   const [recentsOpen, setRecentsOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -112,6 +113,33 @@ export function Sidebar(props: Props) {
   const filterText = filter.trim().toLowerCase();
   const visibleDocs = filterText ? sorted.filter((d) => titleFor(d).toLowerCase().includes(filterText) || d.path.toLowerCase().includes(filterText)) : sorted;
   const openLocalPaths = sorted.filter(isLocalFileDoc).map((d) => d.path);
+  const beginPointerTabDrag = (path: string) => (event: ReactPointerEvent) => {
+    if (event.button !== 0) return;
+    pointerDrag.current = { path, startX: event.clientX, startY: event.clientY, moved: false };
+  };
+
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      const drag = pointerDrag.current;
+      if (!drag) return;
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6) drag.moved = true;
+    };
+    const onUp = (event: PointerEvent) => {
+      const drag = pointerDrag.current;
+      pointerDrag.current = null;
+      if (!drag?.moved) return;
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-vr-tab-path]");
+      const to = target?.dataset.vrTabPath;
+      if (to && to !== drag.path) props.onReorderTabs(drag.path, to);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+  }, [props]);
+
   const openDocumentMenu = (doc: LoadedDocument) => (event: MouseEvent) => {
     event.preventDefault();
     setPlusOpen(false);
@@ -148,7 +176,9 @@ export function Sidebar(props: Props) {
             return (
               <button
                 key={d.path}
+                data-vr-tab-path={d.path}
                 onClick={() => props.onActivate(d.path)}
+                onPointerDown={beginPointerTabDrag(d.path)}
                 onAuxClick={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
@@ -277,6 +307,7 @@ export function Sidebar(props: Props) {
               onClose={props.onClose}
               onTogglePin={props.onTogglePin}
               onReorder={props.onReorderTabs}
+              onPointerTabDragStart={beginPointerTabDrag(d.path)}
               onContextMenu={openDocumentMenu(d)}
             />
           ))
@@ -396,6 +427,7 @@ function Row({
   onClose,
   onTogglePin,
   onReorder,
+  onPointerTabDragStart,
   onContextMenu,
 }: {
   doc: LoadedDocument;
@@ -406,11 +438,14 @@ function Row({
   onClose: (p: string) => void;
   onTogglePin: (p: string) => void;
   onReorder: (fromPath: string, toPath: string) => void;
+  onPointerTabDragStart: (event: ReactPointerEvent) => void;
   onContextMenu: (event: MouseEvent) => void;
 }) {
   return (
     <div
+      data-vr-tab-path={doc.path}
       onContextMenu={onContextMenu}
+      onPointerDown={onPointerTabDragStart}
       draggable
       onDragStart={(event) => {
         event.stopPropagation();
