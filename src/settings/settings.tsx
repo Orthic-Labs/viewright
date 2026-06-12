@@ -25,6 +25,8 @@ export interface Settings {
   /** Persist the local diagnostic log (loads/errors) to localStorage. Never leaves the device; this
    *  toggle only controls whether it's written at all. Read by telemetry.ts at event time. */
   diagnostics: boolean;
+  /** Check for updates automatically while the app is running. Installs still require user action. */
+  autoCheckUpdates: boolean;
   /** Hidden migration marker: older builds briefly defaulted to the copper theme. */
   brandDefaultMigrated: boolean;
 }
@@ -43,6 +45,7 @@ const DEFAULTS: Settings = {
   formatOnSave: false,
   restoreSession: true,
   diagnostics: true,
+  autoCheckUpdates: false,
   brandDefaultMigrated: true,
 };
 
@@ -63,7 +66,11 @@ function load(): Settings {
         parsed.brandDefaultMigrated = true;
       }
       // Migrate old default font to the locked brand spec.
-      if (parsed.brandDefaultMigrated !== true || !parsed.fontFamily || parsed.fontFamily === "source-serif") {
+      if (
+        parsed.brandDefaultMigrated !== true ||
+        !parsed.fontFamily ||
+        parsed.fontFamily === "source-serif"
+      ) {
         parsed.fontFamily = "sentient";
         parsed.brandDefaultMigrated = true;
       }
@@ -76,7 +83,9 @@ function load(): Settings {
 }
 
 function prefersDark(): boolean {
-  return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+  return (
+    typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches
+  );
 }
 
 export function resolveTheme(settings: Settings): ThemePreset {
@@ -151,9 +160,7 @@ function applySettings(settings: Settings) {
     "--source-size": `${settings.sourceFontSizePx}px`,
     "--doc-leading": String(settings.lineHeight),
     "--doc-fg":
-      settings.contrast === "high"
-        ? t.paper
-        : `color-mix(in srgb, ${t.paper} 90%, transparent)`,
+      settings.contrast === "high" ? t.paper : `color-mix(in srgb, ${t.paper} 90%, transparent)`,
   };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.setAttribute("data-theme", theme.mode);
@@ -194,7 +201,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener("change", onChange);
   }, [settings]);
 
-  const update = useCallback((patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch })), []);
+  const update = useCallback(
+    (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch })),
+    [],
+  );
   const reset = useCallback(() => setSettings(DEFAULTS), []);
 
   const value = useMemo<Ctx>(() => ({ settings, update, reset }), [settings, update, reset]);

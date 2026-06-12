@@ -28,11 +28,16 @@ describe("SettingsPanel editor settings", () => {
       </SettingsProvider>,
     );
 
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe("viewright-paper");
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe(
+      "viewright-paper",
+    );
   });
 
   it("preserves an explicitly customized copper theme", () => {
-    localStorage.setItem("vr.settings.v1", JSON.stringify({ themeId: "ink-copper", customPrimary: "#C46A3D" }));
+    localStorage.setItem(
+      "vr.settings.v1",
+      JSON.stringify({ themeId: "ink-copper", customPrimary: "#C46A3D" }),
+    );
 
     render(
       <SettingsProvider>
@@ -69,8 +74,12 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Typography" }));
     fireEvent.click(screen.getByRole("button", { name: "Geist" }));
 
-    expect(document.documentElement.style.getPropertyValue("--app-font")).toBe("'Geist', system-ui, sans-serif");
-    expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe('"Sentient", Georgia, serif');
+    expect(document.documentElement.style.getPropertyValue("--app-font")).toBe(
+      "'Geist', system-ui, sans-serif",
+    );
+    expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe(
+      '"Sentient", Georgia, serif',
+    );
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("geist");
   });
 
@@ -98,6 +107,10 @@ describe("SettingsPanel editor settings", () => {
     expect(screen.getByText("Spell check")).toBeInTheDocument();
     expect(screen.getByText("Word wrap")).toBeInTheDocument();
     expect(screen.queryByText("App font")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+    expect(screen.getByText("Update license")).toBeInTheDocument();
+    expect(screen.queryByText("Spell check")).not.toBeInTheDocument();
 
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Settings" }), { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -132,7 +145,9 @@ describe("SettingsPanel editor settings", () => {
     const primary = screen.getByLabelText("Primary accent color");
     fireEvent.change(primary, { target: { value: "#336699" } });
 
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").customPrimary).toBe("#336699");
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").customPrimary).toBe(
+      "#336699",
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Reset Primary accent" }));
 
@@ -197,8 +212,12 @@ describe("SettingsPanel editor settings", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Typography" }));
-    expect(screen.getByRole("button", { name: "Normal reading contrast" })).toHaveClass("text-paper");
-    expect(screen.getByRole("button", { name: "Normal reading contrast" })).not.toHaveClass("text-copper-hi");
+    expect(screen.getByRole("button", { name: "Normal reading contrast" })).toHaveClass(
+      "text-paper",
+    );
+    expect(screen.getByRole("button", { name: "Normal reading contrast" })).not.toHaveClass(
+      "text-copper-hi",
+    );
   });
 
   it("shows product contact and license details in About", () => {
@@ -211,15 +230,24 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "About" }));
 
     expect(screen.getByText("License: Proprietary Evaluation License")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "hello@viewright.cc" })).toHaveAttribute("href", "mailto:hello@viewright.cc");
-    expect(screen.getByRole("link", { name: "viewright.cc" })).toHaveAttribute("href", "https://viewright.cc");
+    expect(screen.getByRole("link", { name: "hello@viewright.cc" })).toHaveAttribute(
+      "href",
+      "mailto:hello@viewright.cc",
+    );
+    expect(screen.getByRole("link", { name: "viewright.cc" })).toHaveAttribute(
+      "href",
+      "https://viewright.cc",
+    );
   });
 
-  it("checks for updates from About and opens a newer release", async () => {
+  it("checks for updates from Updates and opens a newer public release fallback", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ tag_name: "v0.2.0", html_url: "https://github.com/adrdsouza/viewright/releases/tag/v0.2.0" }),
+      json: async () => ({
+        tag_name: "v0.2.0",
+        html_url: "https://github.com/adrdsouza/viewright/releases/tag/v0.2.0",
+      }),
     } as Response);
 
     render(
@@ -228,14 +256,16 @@ describe("SettingsPanel editor settings", () => {
       </SettingsProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "About" }));
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
 
     expect(await screen.findByText("Update v0.2.0 opened in your browser.")).toBeInTheDocument();
-    expect(openExternal).toHaveBeenCalledWith("https://github.com/adrdsouza/viewright/releases/tag/v0.2.0");
+    expect(openExternal).toHaveBeenCalledWith(
+      "https://github.com/adrdsouza/viewright/releases/tag/v0.2.0",
+    );
   });
 
-  it("reports current when GitHub has no latest release yet", async () => {
+  it("reports current from Updates when GitHub has no latest release yet", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: false,
       status: 404,
@@ -248,10 +278,68 @@ describe("SettingsPanel editor settings", () => {
       </SettingsProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "About" }));
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
 
     expect(await screen.findByText("No newer release found.")).toBeInTheDocument();
     expect(openExternal).not.toHaveBeenCalled();
+  });
+
+  it("opens the update license purchase page", () => {
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buy update license" }));
+
+    expect(openExternal).toHaveBeenCalledWith("https://viewright.cc/updates");
+  });
+
+  it("activates and stores a one-device update license", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        licenseId: "lic_123",
+        message: "Activated",
+        ok: true,
+        status: "active",
+        updatesUntil: null,
+      }),
+    } as Response);
+
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+    fireEvent.change(screen.getByLabelText("Update license key"), {
+      target: { value: "VR-TEST-KEY" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Activate" }));
+
+    expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
+    const stored = JSON.parse(localStorage.getItem("vr.updateLicense.v1") ?? "{}");
+    expect(stored.key).toBe("VR-TEST-KEY");
+    expect(stored.status).toBe("active");
+    expect(stored.licenseId).toBe("lic_123");
+  });
+
+  it("persists automatic update check preference", () => {
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Automatic update checks on" }));
+
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").autoCheckUpdates).toBe(true);
   });
 });
