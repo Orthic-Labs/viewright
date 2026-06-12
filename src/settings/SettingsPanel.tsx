@@ -8,6 +8,7 @@ import {
   APP_VERSION,
   UPDATE_LICENSE_URL,
   activateUpdateLicense,
+  cachedUpdateLicense,
   deviceId,
   loadUpdateLicense,
   runUpdaterCheck,
@@ -531,18 +532,30 @@ function DiagnosticsSection() {
 
 function UpdatesSection() {
   const { settings, update } = useSettings();
-  const [license, setLicense] = useState<StoredUpdateLicense | null>(() => loadUpdateLicense());
-  const [draftKey, setDraftKey] = useState(() => loadUpdateLicense()?.key ?? "");
+  const [license, setLicense] = useState<StoredUpdateLicense | null>(() => cachedUpdateLicense());
+  const [draftKey, setDraftKey] = useState(() => cachedUpdateLicense()?.key ?? "");
   const [licenseBusy, setLicenseBusy] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState>("idle");
   const [latestVersion, setLatestVersion] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadUpdateLicense().then((next) => {
+      if (cancelled) return;
+      setLicense(next);
+      setDraftKey((current) => current || next?.key || "");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const activate = async () => {
     if (!draftKey.trim()) return;
     setLicenseBusy(true);
     try {
       const next = await activateUpdateLicense(draftKey);
-      saveUpdateLicense(next);
+      await saveUpdateLicense(next);
       setLicense(next);
     } catch {
       const failed = {
@@ -551,15 +564,15 @@ function UpdatesSection() {
         message: "Could not reach the activation server.",
         status: "failed" as const,
       };
-      saveUpdateLicense(failed);
+      await saveUpdateLicense(failed);
       setLicense(failed);
     } finally {
       setLicenseBusy(false);
     }
   };
 
-  const clearLicense = () => {
-    saveUpdateLicense(null);
+  const clearLicense = async () => {
+    await saveUpdateLicense(null);
     setLicense(null);
     setDraftKey("");
   };
@@ -617,7 +630,7 @@ function UpdatesSection() {
             </button>
             {license && (
               <button
-                onClick={clearLicense}
+                onClick={() => void clearLicense()}
                 className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-red-500/60 hover:text-paper"
               >
                 Remove

@@ -61,15 +61,18 @@ vi.mock("../state/bridge", () => {
     writeDocumentBytes: vi.fn(async (path: string, data: ArrayBuffer) => {
       h.byteWrites.push({ path, bytes: Array.from(new Uint8Array(data)) });
     }),
+    deleteSecureValue: vi.fn(async () => false),
     watchFile: vi.fn(async () => {}),
     revokePath: vi.fn(async () => {}),
     fileFingerprint: vi.fn(async () => null),
+    getSecureValue: vi.fn(async () => null),
     grantKnownFileToken: vi.fn(async (t: string) => t),
     getInitialOpenPath: vi.fn(async () => null),
     onAppEvent: vi.fn(async () => () => {}),
     openExternal: vi.fn(),
     editImageExternal: vi.fn(async () => {}),
     printCurrentWebview: vi.fn(async () => true),
+    setSecureValue: vi.fn(async () => false),
     setWindowCollapsed: vi.fn(async () => {}),
     saveSession: vi.fn(async () => {}),
     loadSession: vi.fn(async () => []),

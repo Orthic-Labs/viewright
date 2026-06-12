@@ -1,4 +1,4 @@
-import { openExternal } from "./bridge";
+import { deleteSecureValue, getSecureValue, openExternal, setSecureValue } from "./bridge";
 
 export type UpdateState =
   | "idle"
@@ -13,8 +13,9 @@ export type LicenseStatus = "none" | "active" | "invalid" | "failed";
 
 export type StoredUpdateLicense = {
   activatedAt?: string;
+  activationToken?: string;
   deviceId: string;
-  key: string;
+  key?: string;
   licenseId?: string;
   message?: string;
   status: LicenseStatus;
@@ -40,17 +41,56 @@ export function deviceId(): string {
   }
 }
 
-export function loadUpdateLicense(): StoredUpdateLicense | null {
+export function cachedUpdateLicense(): StoredUpdateLicense | null {
+  return localUpdateLicense();
+}
+
+export async function loadUpdateLicense(): Promise<StoredUpdateLicense | null> {
+  const secure = await getSecureValue<StoredUpdateLicense>("secure_update_license_get");
+  if (secure) {
+    removeLocalUpdateLicense();
+    return secure;
+  }
+
+  const local = localUpdateLicense();
+  if (local) {
+    await saveUpdateLicense(local);
+    return local;
+  }
+
+  return null;
+}
+
+export async function saveUpdateLicense(license: StoredUpdateLicense | null) {
+  const secureSaved = license
+    ? await setSecureValue("secure_update_license_set", license)
+    : await deleteSecureValue("secure_update_license_delete");
+
+  if (secureSaved) {
+    removeLocalUpdateLicense();
+    return;
+  }
+
+  try {
+    if (license) localStorage.setItem(LICENSE_STORE_KEY, JSON.stringify(license));
+    else localStorage.removeItem(LICENSE_STORE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+function localUpdateLicense(): StoredUpdateLicense | null {
   try {
     const raw = localStorage.getItem(LICENSE_STORE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredUpdateLicense>;
-    if (!parsed.key) return null;
+    if (!parsed.key && !parsed.activationToken) return null;
     return {
       deviceId: parsed.deviceId || deviceId(),
       key: parsed.key,
       status: parsed.status ?? "none",
       activatedAt: parsed.activatedAt,
+      activationToken: parsed.activationToken,
       licenseId: parsed.licenseId,
       message: parsed.message,
       updatesUntil: parsed.updatesUntil,
@@ -60,22 +100,22 @@ export function loadUpdateLicense(): StoredUpdateLicense | null {
   }
 }
 
-export function saveUpdateLicense(license: StoredUpdateLicense | null) {
+function removeLocalUpdateLicense() {
   try {
-    if (license) localStorage.setItem(LICENSE_STORE_KEY, JSON.stringify(license));
-    else localStorage.removeItem(LICENSE_STORE_KEY);
+    localStorage.removeItem(LICENSE_STORE_KEY);
   } catch {
     /* ignore */
   }
 }
 
 function licenseHeaders(license: StoredUpdateLicense | null): HeadersInit | undefined {
-  if (!license?.key || license.status !== "active") return undefined;
+  const credential = license?.activationToken || license?.key;
+  if (!credential || license.status !== "active") return undefined;
   return {
-    Authorization: `Bearer ${license.key}`,
+    Authorization: `Bearer ${credential}`,
     "X-ViewRight-App": "viewright",
     "X-ViewRight-Device": license.deviceId,
-    "X-ViewRight-License": license.key,
+    "X-ViewRight-License": credential,
   };
 }
 
@@ -149,6 +189,7 @@ export async function activateUpdateLicense(key: string): Promise<StoredUpdateLi
     };
   }
   const body = (await response.json()) as {
+    activationToken?: string;
     licenseId?: string;
     message?: string;
     ok?: boolean;
@@ -165,8 +206,9 @@ export async function activateUpdateLicense(key: string): Promise<StoredUpdateLi
   }
   return {
     activatedAt: new Date().toISOString(),
+    activationToken: body.activationToken,
     deviceId: id,
-    key: trimmed,
+    key: body.activationToken ? undefined : trimmed,
     licenseId: body.licenseId,
     message: body.message,
     status: "active",

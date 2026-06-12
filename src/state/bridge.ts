@@ -1,4 +1,11 @@
-import { baseName, formatFromPath, normalizeViewMode, type FileFingerprint, type LoadedDocument, type ViewMeta } from "../documents/types";
+import {
+  baseName,
+  formatFromPath,
+  normalizeViewMode,
+  type FileFingerprint,
+  type LoadedDocument,
+  type ViewMeta,
+} from "../documents/types";
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 function inTauri(): boolean {
@@ -11,7 +18,10 @@ export function isBrowserQaMode(): boolean {
   return params.has("qa") || import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
 }
 
-const qaDocs: Record<string, { path: string; content: string; lastView?: LoadedDocument["lastView"]; viewMeta?: ViewMeta }> = {
+const qaDocs: Record<
+  string,
+  { path: string; content: string; lastView?: LoadedDocument["lastView"]; viewMeta?: ViewMeta }
+> = {
   md: {
     path: "D:\\ViewRight QA\\source-notes.md",
     lastView: "source",
@@ -57,7 +67,8 @@ console.log(product);
   txt: {
     path: "D:\\ViewRight QA\\scratch.txt",
     lastView: "preview",
-    content: "Plain text QA\n\nThis surface should not show a source gutter.\nSpellcheck and find should still work.",
+    content:
+      "Plain text QA\n\nThis surface should not show a source gutter.\nSpellcheck and find should still work.",
   },
   image: {
     path: "D:\\ViewRight QA\\sample.svg",
@@ -186,10 +197,18 @@ export async function getInitialOpenPath(): Promise<string | null> {
  *  Returns null (skip this asset) outside Tauri or on any backend rejection (missing / too large /
  *  off-allowlist / escapes the granted root). `rel` is resolved against the current doc's folder in
  *  Rust; `rootPath` optionally widens containment to the original site entry folder. */
-export async function readRelativeAsset(docPath: string, rel: string, rootPath?: string): Promise<{ mime: string; base64: string } | null> {
+export async function readRelativeAsset(
+  docPath: string,
+  rel: string,
+  rootPath?: string,
+): Promise<{ mime: string; base64: string } | null> {
   if (!inTauri()) return null;
   try {
-    return await invoke<{ mime: string; base64: string }>("read_relative_asset", { docPath, rel, rootPath });
+    return await invoke<{ mime: string; base64: string }>("read_relative_asset", {
+      docPath,
+      rel,
+      rootPath,
+    });
   } catch {
     return null;
   }
@@ -198,7 +217,11 @@ export async function readRelativeAsset(docPath: string, rel: string, rootPath?:
 /** Read a same-folder JavaScript file for an explicitly requested interactive local HTML preview.
  *  This is intentionally separate from `readRelativeAsset`: safe HTML preview still cannot inline
  *  scripts, and Rust keeps a script-specific allowlist + size cap. */
-export async function readRelativeScript(docPath: string, rel: string, rootPath?: string): Promise<string | null> {
+export async function readRelativeScript(
+  docPath: string,
+  rel: string,
+  rootPath?: string,
+): Promise<string | null> {
   if (!inTauri()) return null;
   try {
     return await invoke<string>("read_relative_script", { docPath, rel, rootPath });
@@ -210,7 +233,11 @@ export async function readRelativeScript(docPath: string, rel: string, rootPath?
 /** Grant + resolve a document linked relatively from an opened HTML doc (e.g. "chapter-2.html"),
  *  so it can open as a tab. Returns the granted absolute path, or null (skip) outside Tauri / on
  *  rejection (escapes the granted root, not an openable type). The grant is brokered in Rust. */
-export async function grantRelativeFile(docPath: string, rel: string, rootPath?: string): Promise<string | null> {
+export async function grantRelativeFile(
+  docPath: string,
+  rel: string,
+  rootPath?: string,
+): Promise<string | null> {
   if (!inTauri()) return null;
   try {
     return await invoke<string>("grant_relative_file", { docPath, rel, rootPath });
@@ -259,7 +286,11 @@ export async function revokePath(path: string): Promise<void> {
 
 /** Write text, preserving the file's `encoding` (default UTF-8). Returns the encoding actually
  *  written — UTF-8 if the edited content couldn't be represented in the requested legacy encoding. */
-export async function writeDocument(path: string, content: string, encoding?: string): Promise<string> {
+export async function writeDocument(
+  path: string,
+  content: string,
+  encoding?: string,
+): Promise<string> {
   if (isBrowserQaMode()) return encoding ?? "UTF-8";
   if (!inTauri()) throw new Error("Saving requires the desktop app.");
   return invoke<string>("write_document", { path, content, encoding });
@@ -361,7 +392,8 @@ export async function setWindowCollapsed(collapsed: boolean): Promise<void> {
 }
 
 export async function listSystemFonts(): Promise<string[]> {
-  if (isBrowserQaMode()) return ["Inter", "Source Serif 4", "JetBrains Mono", "Geist", "Newsreader"];
+  if (isBrowserQaMode())
+    return ["Inter", "Source Serif 4", "JetBrains Mono", "Geist", "Newsreader"];
   if (!inTauri()) return [];
   return invoke<string[]>("list_system_fonts");
 }
@@ -379,6 +411,35 @@ export async function loadSession(): Promise<Array<[string, boolean]>> {
 export async function clearSession(): Promise<void> {
   if (!inTauri()) return;
   await invoke("clear_session");
+}
+
+export async function getSecureValue<T>(command: string): Promise<T | null> {
+  if (!inTauri()) return null;
+  try {
+    return await invoke<T | null>(command);
+  } catch {
+    return null;
+  }
+}
+
+export async function setSecureValue(command: string, value: unknown): Promise<boolean> {
+  if (!inTauri()) return false;
+  try {
+    await invoke(command, { license: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteSecureValue(command: string): Promise<boolean> {
+  if (!inTauri()) return false;
+  try {
+    await invoke(command);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Route every window.open(url) through the brokered external-link allowlist. The vendored DOCX
@@ -399,7 +460,10 @@ export function installExternalLinkGuard(): void {
   }) as typeof window.open;
 }
 
-export async function saveFileDialog(defaultName?: string, format?: string): Promise<string | null> {
+export async function saveFileDialog(
+  defaultName?: string,
+  format?: string,
+): Promise<string | null> {
   if (isBrowserQaMode()) return `D:\\ViewRight QA\\${defaultName ?? `untitled.${format ?? "txt"}`}`;
   if (!inTauri()) return null;
   return invoke<string | null>("save_file_dialog", { defaultName, format });
@@ -415,7 +479,10 @@ type Unlisten = () => void;
 
 /** Fires when another launch passes a file (single-instance) or the watched file changes on disk.
  *  `drop-debug` is a diagnostic stream from the Rust drag-drop handler (see lib.rs). */
-export async function onAppEvent(event: "open-file" | "file-changed" | "drop-debug" | "viewright:open-url", cb: (path: string) => void): Promise<Unlisten> {
+export async function onAppEvent(
+  event: "open-file" | "file-changed" | "drop-debug" | "viewright:open-url",
+  cb: (path: string) => void,
+): Promise<Unlisten> {
   if (!inTauri()) return () => {};
   const { listen } = await import("@tauri-apps/api/event");
   const un = await listen<string>(event, (e) => cb(e.payload));

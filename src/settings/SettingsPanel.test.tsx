@@ -6,9 +6,17 @@ import { SettingsPanel } from "./SettingsPanel";
 import { SettingsProvider } from "./settings";
 
 const openExternal = vi.fn(async () => {});
+const secureStore = vi.hoisted(() => ({
+  delete: vi.fn(async () => false),
+  get: vi.fn(async () => null),
+  set: vi.fn(async () => false),
+}));
 
 vi.mock("../state/bridge", () => ({
+  deleteSecureValue: secureStore.delete,
+  getSecureValue: secureStore.get,
   openExternal: (url: string) => openExternal(url),
+  setSecureValue: secureStore.set,
 }));
 
 afterEach(() => {
@@ -16,6 +24,9 @@ afterEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
   openExternal.mockClear();
+  secureStore.delete.mockReset().mockResolvedValue(false);
+  secureStore.get.mockReset().mockResolvedValue(null);
+  secureStore.set.mockReset().mockResolvedValue(false);
 });
 
 describe("SettingsPanel editor settings", () => {
@@ -303,6 +314,7 @@ describe("SettingsPanel editor settings", () => {
       ok: true,
       status: 200,
       json: async () => ({
+        activationToken: "act_abc",
         licenseId: "lic_123",
         message: "Activated",
         ok: true,
@@ -325,9 +337,48 @@ describe("SettingsPanel editor settings", () => {
 
     expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
     const stored = JSON.parse(localStorage.getItem("vr.updateLicense.v1") ?? "{}");
-    expect(stored.key).toBe("VR-TEST-KEY");
+    expect(stored.activationToken).toBe("act_abc");
+    expect(stored.key).toBeUndefined();
     expect(stored.status).toBe("active");
     expect(stored.licenseId).toBe("lic_123");
+  });
+
+  it("stores activation in secure storage when the desktop backend is available", async () => {
+    secureStore.set.mockResolvedValue(true);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        activationToken: "act_secure",
+        licenseId: "lic_secure",
+        ok: true,
+        status: "active",
+      }),
+    } as Response);
+
+    render(
+      <SettingsProvider>
+        <SettingsPanel onClose={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+    fireEvent.change(screen.getByLabelText("Update license key"), {
+      target: { value: "VR-SECURE-KEY" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Activate" }));
+
+    expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
+    expect(secureStore.set).toHaveBeenCalledWith(
+      "secure_update_license_set",
+      expect.objectContaining({
+        activationToken: "act_secure",
+        key: undefined,
+        licenseId: "lic_secure",
+        status: "active",
+      }),
+    );
+    expect(localStorage.getItem("vr.updateLicense.v1")).toBeNull();
   });
 
   it("persists automatic update check preference", () => {

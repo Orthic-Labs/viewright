@@ -44,6 +44,9 @@ pub fn run() {
     configure_webview2_profile("ViewRight");
 
     let pending_open_paths = commands::PendingOpenPaths::from_env();
+    if let Err(e) = commands::init_secure_license_store() {
+        eprintln!("ViewRight: secure update license storage unavailable ({e})");
+    }
 
     tauri::Builder::default()
         .register_uri_scheme_protocol("viewright-stream", |ctx, request| {
@@ -155,6 +158,9 @@ pub fn run() {
             commands::save_session,
             commands::load_session,
             commands::clear_session,
+            commands::secure_update_license_get,
+            commands::secure_update_license_set,
+            commands::secure_update_license_delete,
             commands::watch_file,
             commands::watch_files,
             commands::revoke_path,

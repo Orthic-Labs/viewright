@@ -210,7 +210,8 @@ export function App() {
     if (!settings.autoCheckUpdates || autoUpdateCheckRan.current) return;
     autoUpdateCheckRan.current = true;
     let cancelled = false;
-    void checkForBackgroundUpdate(loadUpdateLicense())
+    void loadUpdateLicense()
+      .then((license) => checkForBackgroundUpdate(license))
       .then((update) => {
         if (!update || cancelled) return;
         toast(`ViewRight ${update.version} is ready. Open Settings > Updates to install.`, "info");
