@@ -174,7 +174,7 @@ export function DocumentRouter({
           {/* Keyed by FOLDER, not file: paging to a sibling image keeps this instance mounted (the
               viewport stays measured and the new image is decoded before it's swapped in), so folder
               paging is seamless instead of a remount → blank → resize. Cross-folder images remount. */}
-          <ImageViewer key={imageInstanceKey(doc.path)} doc={doc} onChange={onImageChange} registerSave={registerImageSave} onOpenSibling={onOpenImageSibling} />
+          <ImageViewer key={imageInstanceKey(doc.path)} doc={doc} active={active} onChange={onImageChange} registerSave={registerImageSave} onOpenSibling={onOpenImageSibling} />
         </ViewerShell>
       );
     case "txt":
@@ -196,6 +196,7 @@ export function DocumentRouter({
             findBar={findBar}
             onRequestFind={onRequestFind}
             onOpenPath={onOpenPath}
+            active={active}
             pageBuffers={html.pageBuffers}
             applyNonce={html.applyNonce}
             dirtyPagePaths={html.dirtyPagePaths}

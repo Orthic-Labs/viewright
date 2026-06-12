@@ -3,6 +3,13 @@ import { inTauri, isBrowserQaMode } from "./bridge";
 
 export interface FileEntry {
   /** Opaque backend token for a known file. This is not a filesystem path. */
+  token: string;
+  displayName: string;
+  format: DocFormat;
+}
+
+export interface OpenFileEntry {
+  /** Authorized real filesystem path for an already-open file. */
   path: string;
   displayName: string;
   format: DocFormat;
@@ -20,7 +27,7 @@ interface RawEntry {
 }
 
 function map(rows: RawEntry[]): FileEntry[] {
-  return rows.map((r) => ({ path: r.path, displayName: r.display_name, format: r.format }));
+  return rows.map((r) => ({ token: r.path, displayName: r.display_name, format: r.format }));
 }
 
 export async function listPinned(): Promise<FileEntry[]> {
@@ -32,16 +39,16 @@ export async function listPinned(): Promise<FileEntry[]> {
 export async function listRecent(): Promise<FileEntry[]> {
   if (isBrowserQaMode()) {
     return [
-      { path: "D:\\ViewRight QA\\source-notes.md", displayName: "source-notes.md", format: "md" },
-      { path: "D:\\ViewRight QA\\local-preview.html", displayName: "local-preview.html", format: "html" },
-      { path: "D:\\ViewRight QA\\scratch.txt", displayName: "scratch.txt", format: "txt" },
+      { token: "D:\\ViewRight QA\\source-notes.md", displayName: "source-notes.md", format: "md" },
+      { token: "D:\\ViewRight QA\\local-preview.html", displayName: "local-preview.html", format: "html" },
+      { token: "D:\\ViewRight QA\\scratch.txt", displayName: "scratch.txt", format: "txt" },
     ];
   }
   if (!inTauri()) return [];
   return map(await invoke<RawEntry[]>("list_recent", { limit: 20 }));
 }
 
-export async function togglePin(entry: FileEntry): Promise<boolean> {
+export async function togglePin(entry: OpenFileEntry): Promise<boolean> {
   if (isBrowserQaMode()) return true;
   if (!inTauri()) return false;
   return invoke("toggle_pin", {

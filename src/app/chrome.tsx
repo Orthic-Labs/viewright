@@ -372,7 +372,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
           <div className="flex flex-col gap-1">
             {recents.slice(0, 5).map((r) => (
               <button
-                key={r.path}
+                key={r.token}
                 onClick={() => onOpenRecent(r)}
                 className="vr-press vr-focus truncate rounded border border-line px-3 py-1.5 text-left font-mono text-xs text-muted hover:border-copper/50 hover:text-paper"
               >

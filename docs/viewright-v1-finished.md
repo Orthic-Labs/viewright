@@ -3,7 +3,7 @@ title: ViewRight - Current Architecture And As-Built
 status: current local architecture reference
 updated: 2026-06-12
 stack: Tauri 2 · React 19 · TypeScript · Vite 8 · Rust
-current_local_tip: dccefc9
+current_local_tip: verify with git log -1 --oneline
 ---
 
 # ViewRight - Current Architecture And As-Built
@@ -15,13 +15,13 @@ This is the Markdown architecture/as-built reference for ViewRight. It covers bo
 
 The HTML diagram at `docs/viewright-architecture.html` is a visual companion. This Markdown file is the better cold-start document when planning Mac bring-up or a deep runtime dogfood pass.
 
-Current local tip when this was updated:
+Verify the current local tip before relying on this document:
 
 ```text
-dccefc9 fix(viewright): make macOS menu bar actually compile (SubmenuBuilder API)
+git log -1 --oneline
 ```
 
-The local working tree had unrelated dirty/untracked site/font files when this doc was updated; check `git status --short` before editing or tagging.
+Check `git status --short` before editing or tagging; local build artifacts may be present but are gitignored.
 
 ---
 
@@ -99,9 +99,9 @@ Tabs are managed in `src/app/App.tsx`, `src/app/useDocumentTabs.ts`, `src/app/us
 
 Current behavior:
 
-- Most open tabs stay mounted after activation so switching does not lose scroll or rebuild previews.
+- Open tabs stay mounted so switching does not lose scroll or rebuild previews.
 - Inactive panes are hidden with `visibility:hidden`, not `display:none`, because WebView2 discards/reloads a `srcdoc` iframe when it comes back from `display:none`.
-- DOCX and image tabs still use the active-only mount model because save/menu registration is mount-sensitive.
+- Save/menu registrations are gated to the active pane, and inactive HTML/image global handlers ignore app-wide events until reactivated.
 - The shared Find bar no longer depends on a single mounted active document. `useSearchController` stores providers by path and selects the active tab's provider.
 
 Search provider coverage:
@@ -492,15 +492,9 @@ Packaging:
 - GitHub Actions has on-demand/tag installer builds for Windows, Linux, Apple Silicon macOS, and Intel macOS.
 - macOS notarization requires Apple Developer credentials and is not complete yet.
 
-Current last-known full verification from `state.md`:
-
-- `pnpm exec vitest run`: 272/272 across 56 files.
-- `cargo test`: 54/54.
-- `pnpm exec tsc --noEmit`: clean.
-- `pnpm exec vite build`: clean.
-- `cargo clippy -- -D warnings`: clean.
-
-Re-run these before cutting a Mac baseline.
+Re-run the full verification block before cutting a Mac baseline. The latest audit pass kept Vitest,
+TypeScript, Vite build, Rust tests, fmt, clippy, and `pnpm build:mac` green, but counts are not stable
+enough to hard-code in this architecture reference.
 
 ---
 
@@ -562,7 +556,7 @@ Release readiness:
 ## Known Gaps
 
 - Runtime dogfooding remains the main release blocker, especially PDF edge cases, DOCX round-trip fidelity, and Mac-native behavior.
-- Regex search and filesystem/repository-wide search are not built. Cross-document search is available across mounted/warm open tabs.
+- Regex search and filesystem/repository-wide search are not built. Cross-document search is available across mounted open tabs.
 - Live web / loopback find is intentionally not provided because the app has no DOM authority over external origins.
 - PDF annotation, OCR, BYOK AI, MCP server, and native Markdown-to-DOCX export are future work.
 - Brand/trademark clearance is still required before public release.

@@ -1,6 +1,6 @@
 # Find / Replace — Architecture Reference
 
-Status: **Shared Find v2 complete.** All document surfaces are unified on the shared `FindBar` with per-format `SearchProvider` backends. Match-case and whole-word are supported across all formats, and cross-document search is available across currently mounted/warm open tabs. Runtime dogfood still owed on some surfaces.
+Status: **Shared Find v2 complete.** All document surfaces are unified on the shared `FindBar` with per-format `SearchProvider` backends. Match-case and whole-word are supported across all formats, and cross-document search is available across currently mounted open tabs. Runtime dogfood still owed on some surfaces.
 
 ## What is done
 
@@ -51,7 +51,7 @@ Each mounted editor registers a path-scoped provider (via `registerSearchProvide
 - Provider registration is stable (created once); `onChange` identity changes don't cause churn (held in a ref).
 - Interactive HTML find runs entirely inside the iframe (the parent can't read its opaque DOM); results come back over a requestId-correlated postMessage round-trip with a 1.5s timeout.
 - DOCX: `prosemirror-state/view/model` are declared as direct deps matching the vendor's versions so the decoration plugin interoperates with the vendor's single ProseMirror instances.
-- Cross-document search only sees providers that are currently registered by mounted/warm tabs. It does not crawl unopened files or cold session rows.
+- Cross-document search only sees providers that are currently registered by mounted open tabs. It does not crawl unopened files or cold session rows.
 
 ## Intercepting WebView2 find
 

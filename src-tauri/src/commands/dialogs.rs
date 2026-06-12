@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::documents;
 use crate::path_broker::PathBroker;
 
 #[derive(Default)]
@@ -57,13 +58,7 @@ pub async fn open_file_dialog(
     let selected = app
         .dialog()
         .file()
-        .add_filter(
-            "Documents",
-            &[
-                "md", "mdx", "markdown", "txt", "pdf", "html", "htm", "docx", "png", "jpg", "jpeg",
-                "webp", "gif", "bmp", "svg", "ico", "avif",
-            ],
-        )
+        .add_filter("Documents", documents::OPENABLE_EXTENSIONS)
         .blocking_pick_file();
     match selected {
         Some(path) => broker
@@ -100,7 +95,10 @@ pub async fn save_file_dialog(
 }
 
 #[tauri::command]
-pub fn open_known_file(token: String, broker: State<PathBroker>) -> Result<Option<String>, String> {
+pub fn grant_known_file_token(
+    token: String,
+    broker: State<PathBroker>,
+) -> Result<Option<String>, String> {
     broker.grant_known_token(&token).map(Some)
 }
 

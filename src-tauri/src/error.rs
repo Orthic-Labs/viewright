@@ -1,8 +1,8 @@
 use serde::Serialize;
 
-/// Typed error codes for the frontend. Every Tauri command returns `Result<T, ViewRightError>` so the
-/// frontend can distinguish error categories (e.g. "file locked" vs "broker denied" vs "unsupported
-/// format") instead of pattern-matching on free-form strings.
+/// Typed error codes for frontend-facing command failures. The read/open path uses this envelope now;
+/// older command groups still return strings and should be migrated when their error UX needs category
+/// handling instead of a plain message.
 #[derive(Debug, Serialize, Clone, PartialEq, Eq)]
 #[serde(tag = "code", content = "message", rename_all = "snake_case")]
 #[allow(dead_code)] // variants are API surface adopted incrementally by commands

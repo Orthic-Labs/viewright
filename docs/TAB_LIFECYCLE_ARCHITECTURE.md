@@ -1,32 +1,33 @@
 # ViewRight — Tab Lifecycle & Scroll Persistence Architecture (v2)
 
-Status: PROPOSAL, revised after `/review` (review-plan jury, v1 = NEEDS-REVISION 5.7).
+Status: IMPLEMENTED architecture note. Earlier proposal details remain below as history.
 Diagnostics moved to its own deliverable: `docs/DIAGNOSTICS_SURFACE.md`.
 
 ## Problem & hard requirement
 
-Only the active document is mounted; switching tabs unmounts the old viewer and remounts the target.
-For HTML this rebuilds the sandboxed iframe (re-runs scripts, scroll → top) = a visible "refresh"; for
-every format, **scroll position is lost**. Per Adrian: *a reader is useless if scroll isn't maintained.*
-The remount is *intentional* — it wires each tab's Find/Ctrl+F via mount/unmount and keeps one heavy
-viewer (PDF.js/DOCX) in memory at a time. Any fix must not regress those.
+Earlier builds mounted only the active document; switching tabs unmounted the old viewer and remounted
+the target. For HTML this rebuilt the sandboxed iframe (re-ran scripts, scroll -> top) and for every
+format risked losing reader position. Per Adrian: *a reader is useless if scroll isn't maintained.*
 
-**Hard requirement (Phase 1):** scroll position is ALWAYS restored on return to a tab — even if the tab
-was offloaded from memory. **Quality bar (Phase 2):** no visible refresh when switching among recent tabs.
+The current implementation is intentionally keep-alive first: each open document gets a stable
+`tabKey`, App renders all open panes, inactive panes are hidden with `visibility:hidden`, and global
+viewer handlers are gated by an explicit `active` prop. This preserves scroll/editor/iframe state during
+normal tab switches while still letting active-only registrations (menu/save/find) remain scoped.
 
-## IMPLEMENTED (2026-06-08): keep-alive scoped to HTML/web + path-scoped Find
+## IMPLEMENTED (2026-06-12): all-open-tab keep-alive + active-scoped handlers
 
-- **HTML/web tabs stay MOUNTED (hidden) when inactive** → switching never rebuilds the iframe (no
-  re-run scripts / animation reset / scroll loss). Non-HTML (txt/pdf/docx/image) keep the cheap
-  mount-one model (scroll restored via view-state + the Phase-1 durable store). `mountedPaths` = active
-  tab ∪ every activated html/web tab; lazy (a tab mounts on first activation, so background tabs don't
-  mount until viewed).
+- **All open tabs stay MOUNTED** → switching does not rebuild iframes, source editors, PDF viewers, image
+  state, or DOCX surfaces. Panes use a stable `doc.tabKey` rather than `doc.path`, so image sibling paging
+  can replace the document path without remounting the whole pane.
 - App renders one scroll pane per mounted tab (`hidden` inactive); only the active pane owns the shared
   scroll ref + wheel handlers. Per-doc wiring (view/text/html-session/callbacks); save/menu/pdf
   registrations gated to the active pane.
 - **Find providers are path-scoped** (`useSearchController.registerSearchProvider(path, provider)`); the
   live provider is the active tab's, re-selected on switch — no remount needed. Tested.
-- Deferred: a heavy-tab memory cap (only if real pressure appears).
+- **Inactive panes do not own app-wide shortcuts/events.** HTML reload/toggle-source/select-all and image
+  Delete/Arrow sibling paging handlers return early unless their pane is active.
+- Deferred: memory-pressure dogfood and any future heavy-tab cap. The implementation currently favors
+  preserving reader state over offloading.
 
 ## Precedent — how the closest tools do it (researched 2026-06)
 

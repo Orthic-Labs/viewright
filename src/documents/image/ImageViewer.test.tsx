@@ -6,6 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../types";
 import { ImageViewer } from "./ImageViewer";
 
+const bridge = vi.hoisted(() => ({
+  listSiblingImages: vi.fn(async () => [
+    "D:\\ViewRight QA\\first.png",
+    "D:\\ViewRight QA\\image.png",
+    "D:\\ViewRight QA\\third.png",
+  ]),
+}));
+
+vi.mock("../../state/bridge", () => bridge);
+
 vi.mock("./ImageViewerToolbar", () => ({
   ImageViewerToolbar: ({ onTool }: { onTool: (tool: "text") => void }) => (
     <div>
@@ -55,5 +65,20 @@ describe("ImageViewer text keyboard deletion", () => {
     fireEvent.keyDown(screen.getByLabelText("Toolbar text input"), { key: "Delete" });
 
     expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1");
+  });
+
+  it("ignores global Delete and Arrow keys while mounted inactive", async () => {
+    const onOpenSibling = vi.fn();
+    render(<ImageViewer doc={imageDoc} active={false} onChange={vi.fn()} registerSave={vi.fn()} onOpenSibling={onOpenSibling} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "text" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+    await waitFor(() => expect(bridge.listSiblingImages).toHaveBeenCalled());
+
+    fireEvent.keyDown(window, { key: "Delete" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+
+    expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1");
+    expect(onOpenSibling).not.toHaveBeenCalled();
   });
 });

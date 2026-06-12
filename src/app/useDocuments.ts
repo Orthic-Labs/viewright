@@ -24,7 +24,7 @@ import {
   writeDocument,
   writeDocumentBytes,
   saveFileDialog,
-  openKnownFile,
+  grantKnownFileToken,
   revokePath,
   fileFingerprint,
   editImageExternal,
@@ -37,7 +37,7 @@ import {
   editableImageOutputForPath,
 } from "../documents/image/imageSave";
 import type { LibraryDeps, ViewStateDeps } from "./documentDeps";
-import { draftKey, readFileDraft, writeFileDraft, clearFileDraft } from "./documentDrafts";
+import { clearDraft, readFileDraft, writeDraft, writeFileDraft, clearFileDraft } from "./documentDrafts";
 import { printPdf } from "./documentPrinting";
 import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
 import { useFormatDirtyState } from "./useFormatDirtyState";
@@ -83,6 +83,15 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   // latest reload (with its current openDocs/dirty closure) without a hook-ordering cycle.
   const reloadRef = useRef<((path: string) => void) | null>(null);
   const activateSeq = useRef(0);
+  const tabSeq = useRef(1);
+
+  const withTabKey = useCallback(
+    <T extends LoadedDocument>(doc: T, existingKey?: string): T => ({
+      ...doc,
+      tabKey: existingKey ?? doc.tabKey ?? `tab:${tabSeq.current++}`,
+    }),
+    [],
+  );
 
   // Capture a file's current fingerprint after our own write so a later activation doesn't mistake
   // our save for an external change. A miss just means the next activation reloads.
@@ -161,7 +170,11 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         const loaded = await readDocument(path);
         logPerf("open:read", startedAt, `${loaded.format}:${loaded.displayName}`);
         if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
-        setOpenDocs((prev) => (prev.some((d) => d.path === path) ? prev.map((d) => (d.path === path ? loaded : d)) : [...prev, loaded]));
+        setOpenDocs((prev) => {
+          const existing = prev.find((d) => d.path === path);
+          const next = withTabKey(loaded, existing?.tabKey);
+          return existing ? prev.map((d) => (d.path === path ? next : d)) : [...prev, next];
+        });
         // Notepad-style restore for file-backed txt: if the user left unsaved edits last session and
         // the file hasn't changed on disk since, silently restore the in-progress text. If the file
         // changed on disk (base mismatch), the draft is stale — discard it so the user sees fresh disk.
@@ -198,7 +211,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         logPerf("open:error", startedAt, message);
       }
     },
-    [activate, refreshLibrary, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef],
+    [activate, refreshLibrary, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef, withTabKey],
   );
 
   const openLiveUrl = useCallback(
@@ -219,7 +232,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return;
       }
       const web = { kind: "url" as const, url };
-      const doc: LoadedDocument = { path, displayName: webDisplayTitle(web), format: "web", content: "", web };
+      const doc: LoadedDocument = withTabKey({ path, displayName: webDisplayTitle(web), format: "web", content: "", web });
       setOpenDocs((prev) => [...prev, doc]);
       setViews((v) => ({ ...v, [path]: "preview" }));
       viewsRef.current[path] = "preview";
@@ -227,12 +240,12 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       // Background (new-tab gesture): add it without stealing focus from the current document.
       if (!opts.background) await activate(path);
     },
-    [activate, openDocs, setOpenDocs, setViews, viewsRef, viewMetaRef],
+    [activate, openDocs, setOpenDocs, setViews, viewsRef, viewMetaRef, withTabKey],
   );
 
   const openRecent = useCallback(
     async (entry: FileEntry) => {
-      const path = await openKnownFile(entry.path);
+      const path = await grantKnownFileToken(entry.token);
       if (!path) return;
       if (openDocs.some((d) => d.path === path)) return activate(path);
       return open(path);
@@ -247,26 +260,26 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const newDocument = useCallback(() => {
     const path = `untitled:${untitledSeq.current++}`;
-    const doc: LoadedDocument = { path, displayName: docTitle(path), format: "txt", content: "" };
+    const doc: LoadedDocument = withTabKey({ path, displayName: docTitle(path), format: "txt", content: "" });
     setOpenDocs((prev) => [...prev, doc]);
     writeEdits((e) => ({ ...e, [path]: "" }));
     setViews((v) => ({ ...v, [path]: "preview" }));
     setActivePath(path);
-  }, [writeEdits, setOpenDocs, setViews, setActivePath]);
+  }, [writeEdits, setOpenDocs, setViews, setActivePath, withTabKey]);
 
   // Duplicate a document's text into a new, never-saved draft (Word-style "make a copy") — leaves the
   // original untouched on disk; the copy is a scratch buffer the user can edit and Save As later.
   const duplicateAsDraft = useCallback(
     (text: string, toastMsg = "Duplicated as a draft") => {
       const path = `untitled:${untitledSeq.current++}`;
-      const doc: LoadedDocument = { path, displayName: docTitle(path), format: "txt", content: "" };
+      const doc: LoadedDocument = withTabKey({ path, displayName: docTitle(path), format: "txt", content: "" });
       setOpenDocs((prev) => [...prev, doc]);
       writeEdits((e) => ({ ...e, [path]: text }));
       setViews((v) => ({ ...v, [path]: "preview" }));
       setActivePath(path);
       toast(toastMsg, "success");
     },
-    [writeEdits, setOpenDocs, setViews, setActivePath],
+    [writeEdits, setOpenDocs, setViews, setActivePath, withTabKey],
   );
 
   // Per-doc teardown shared by single close (doClose) and bulk close (closeAll): drop drafts, retain
@@ -277,7 +290,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     (path: string, closingDoc: LoadedDocument | undefined) => {
       // Closing an untitled buffer discards it (no backing file) — drop its cached draft.
       if (isUntitled(path)) {
-        localStorage.removeItem(draftKey(path));
+        clearDraft(path);
       } else {
         // File-backed txt draft: clear on explicit close (Don't Save / after Save).
         clearFileDraft(path);
@@ -401,7 +414,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       try {
         const loaded = await readDocument(targetPath);
         if (loaded.fingerprint) fingerprints.current.set(targetPath, loaded.fingerprint);
-        setOpenDocs((prev) => prev.map((d) => (d.path === currentPath ? loaded : d)));
+        setOpenDocs((prev) => prev.map((d) => (d.path === currentPath ? withTabKey(loaded, d.tabKey) : d)));
         setViews((v) => ({ ...v, [targetPath]: "preview" }));
         viewsRef.current[targetPath] = "preview";
         viewMetaRef.current[targetPath] = {};
@@ -414,7 +427,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         setError(errorMessage(e));
       }
     },
-    [openDocs, isDirty, open, activate, clearImageDirty, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef],
+    [openDocs, isDirty, open, activate, clearImageDirty, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef, withTabKey],
   );
 
   // Closing a tab with unsaved changes prompts Save / Don't Save / Cancel (Notepad/Word-style).
@@ -461,8 +474,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       writeEdits((e) => ({ ...e, [path]: text }));
       // Untitled buffers: persist to draftKey so they restore on next launch.
       if (isUntitled(path)) {
-        if (text === content) localStorage.removeItem(draftKey(path));
-        else localStorage.setItem(draftKey(path), text);
+        if (text === content) clearDraft(path);
+        else writeDraft(path, text);
         return;
       }
       // File-backed txt (Notepad-style): persist edit + the disk base so we can detect stale drafts.
@@ -489,7 +502,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         const loaded = await readDocument(target);
         if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
         releaseReplacedBackingPath(doc.path, target);
-        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? loaded : d)));
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)));
         setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
         clearImageDirty(doc.path);
         setActivePath(target);
@@ -502,7 +515,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return null;
       }
     },
-    [clearImageDirty, refreshLibrary, releaseReplacedBackingPath, setActivePath, setOpenDocs, setViews, writeImagePayload],
+    [clearImageDirty, refreshLibrary, releaseReplacedBackingPath, setActivePath, setOpenDocs, setViews, writeImagePayload, withTabKey],
   );
 
   const onSave = useCallback(
@@ -534,7 +547,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         selfSaved.current.add(doc.path);
         setTimeout(() => selfSaved.current.delete(doc.path), 500);
         refreshFingerprint(doc.path);
-        localStorage.removeItem(draftKey(doc.path));
+        clearDraft(doc.path);
         clearFileDraft(doc.path);
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? { ...d, content: text, encoding: written } : d)));
         writeEdits((e) => ({ ...e, [doc.path]: text }));
@@ -566,7 +579,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         const loaded = await readDocument(target);
         if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
         releaseReplacedBackingPath(doc.path, target);
-        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? loaded : d)));
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)));
         setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
         setDocxDirty((s) => {
           if (!s.has(doc.path)) return s;
@@ -584,7 +597,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return null;
       }
     },
-    [markSelfSaved, refreshLibrary, releaseReplacedBackingPath, setOpenDocs, setViews, setDocxDirty, setActivePath],
+    [markSelfSaved, refreshLibrary, releaseReplacedBackingPath, setOpenDocs, setViews, setDocxDirty, setActivePath, withTabKey],
   );
 
   const onSaveAs = useCallback(
@@ -601,7 +614,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         refreshFingerprint(target);
         releaseReplacedBackingPath(doc.path, target);
         const newDoc: LoadedDocument = { path: target, displayName: baseName(target), format: formatFromPath(target), content: text, encoding: written };
-        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? newDoc : d)));
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? withTabKey(newDoc, d.tabKey) : d)));
         setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
         writeEdits((e) => {
           const n = { ...e };
@@ -609,7 +622,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
           n[target] = text;
           return n;
         });
-        localStorage.removeItem(draftKey(doc.path));
+        clearDraft(doc.path);
         clearFileDraft(doc.path);
         setActivePath(target);
         await recordRecent(newDoc);
@@ -622,7 +635,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return null;
       }
     },
-    [refreshLibrary, markSelfSaved, releaseReplacedBackingPath, writeEdits, onDocxSaveAs, onImageSaveAs, editsRef, setOpenDocs, setViews, setActivePath, refreshFingerprint],
+    [refreshLibrary, markSelfSaved, releaseReplacedBackingPath, writeEdits, onDocxSaveAs, onImageSaveAs, editsRef, setOpenDocs, setViews, setActivePath, refreshFingerprint, withTabKey],
   );
   onSaveAsRef.current = onSaveAs;
 
@@ -709,7 +722,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       void readDocument(path)
         .then((loaded) => {
           if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
-          setOpenDocs((prev) => prev.map((d) => (d.path === path ? loaded : d)));
+          setOpenDocs((prev) => prev.map((d) => (d.path === path ? withTabKey(loaded, d.tabKey) : d)));
           // Drop any cached edits for this path so the editor shows the on-disk content (clean).
           writeEdits((e) => {
             if (!(path in e)) return e;
@@ -720,7 +733,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         })
         .catch(() => {});
     },
-    [writeEdits, setOpenDocs],
+    [writeEdits, setOpenDocs, withTabKey],
   );
 
   const reload = useCallback(

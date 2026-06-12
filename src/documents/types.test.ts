@@ -14,6 +14,10 @@ describe("document type detection", () => {
     expect(isUnsupportedBinary("slides.pptx")).toBe(true);
   });
 
+  it("does not silently classify unknown extensions as text", () => {
+    expect(formatFromPath("notes.customext")).toBe("unknown");
+  });
+
   it("strips image extensions from display titles", () => {
     expect(displayTitle("D:/Pictures/summer.photo.JPG")).toBe("summer.photo");
     expect(displayTitle("C:/icons/viewright.svg")).toBe("viewright");

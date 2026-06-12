@@ -61,7 +61,7 @@ vi.mock("../state/bridge", () => {
     watchFile: vi.fn(async () => {}),
     revokePath: vi.fn(async () => {}),
     fileFingerprint: vi.fn(async () => null),
-    openKnownFile: vi.fn(async (t: string) => t),
+    grantKnownFileToken: vi.fn(async (t: string) => t),
     getInitialOpenPath: vi.fn(async () => null),
     onAppEvent: vi.fn(async () => () => {}),
     openExternal: vi.fn(),

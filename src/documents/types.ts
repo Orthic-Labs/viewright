@@ -1,4 +1,4 @@
-export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image" | "web";
+export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image" | "web" | "unknown";
 
 // Shared across formats. md/mdx use preview+source; html uses `interactive` (scripts + in-page nav,
 // default) + `preview` (Safe) — its source is an in-place drawer, not a mode. Legacy persisted values
@@ -39,6 +39,9 @@ export interface ViewMeta {
 }
 
 export interface LoadedDocument {
+  /** Stable identity for the tab slot. The backing `path` can change after Save As or image paging,
+   *  but the pane should stay mounted unless the user really opened a different tab. */
+  tabKey?: string;
   path: string;
   displayName: string;
   format: DocFormat;
@@ -95,7 +98,7 @@ export function formatFromPath(path: string): DocFormat {
     case "avif":
       return "image";
     default:
-      return "txt";
+      return "unknown";
   }
 }
 

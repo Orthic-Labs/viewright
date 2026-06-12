@@ -1,9 +1,10 @@
 // Lightweight client telemetry. Captures uncaught errors, unhandled rejections, and each page
 // load into a localStorage ring buffer that SURVIVES reloads — so a "stuck on load → unexpected
 // restart" leaves a readable trail (in dev the Vite server log shows reload reasons; this catches
-// real app-side errors, incl. in the production build). Read via `window.rrTelemetry()` in console.
+// real app-side errors, incl. in the production build). Read via `window.vrTelemetry()` in console.
 
-const KEY = "rr.telemetry";
+const KEY = "vr.telemetry";
+const LEGACY_KEY = "rr.telemetry";
 const MAX = 80;
 // Mirrors settings.tsx STORE_KEY. telemetry runs before the React settings context, so it reads the
 // persisted settings directly to honor the diagnostics toggle. Default ON (absent settings = on).
@@ -28,10 +29,11 @@ function diagnosticsEnabled(): boolean {
   }
 }
 
-/** Erase the persisted diagnostic log. Exposed in Settings → Privacy and on `window.rrClearTelemetry`. */
+/** Erase the persisted diagnostic log. Exposed in Settings → Privacy and on `window.vrClearTelemetry`. */
 export function clearTelemetry() {
   try {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(LEGACY_KEY);
   } catch {
     /* unavailable — non-fatal */
   }
@@ -40,16 +42,18 @@ export function clearTelemetry() {
 function push(entry: Entry) {
   if (diagnosticsEnabled()) {
     try {
-      const log: Entry[] = JSON.parse(localStorage.getItem(KEY) || "[]");
+      const legacy = localStorage.getItem(LEGACY_KEY);
+      const log: Entry[] = JSON.parse(localStorage.getItem(KEY) || legacy || "[]");
       log.push(entry);
       while (log.length > MAX) log.shift();
       localStorage.setItem(KEY, JSON.stringify(log));
+      if (legacy != null) localStorage.removeItem(LEGACY_KEY);
     } catch {
       /* storage full / unavailable — non-fatal */
     }
   }
   if (entry.kind === "error" || entry.kind === "rejection") {
-    console.error(`[rr] ${entry.kind}: ${entry.msg}`, entry.detail ?? "");
+    console.error(`[vr] ${entry.kind}: ${entry.msg}`, entry.detail ?? "");
   }
 }
 
@@ -66,7 +70,7 @@ export function logPerf(msg: string, startedAt: number, detail?: string) {
 
 export function getTelemetry(): Entry[] {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || "[]");
+    return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || "[]");
   } catch {
     return [];
   }
@@ -85,7 +89,18 @@ export function installTelemetry() {
     push({ t: new Date().toISOString(), kind: "rejection", msg: String((e as PromiseRejectionEvent).reason ?? "unknown") }),
   );
   // Console helpers to dump / clear the trail after a restart.
-  const w = window as unknown as { rrTelemetry?: () => Entry[]; rrTelemetryText?: () => string; rrClearTelemetry?: () => void };
+  const w = window as unknown as {
+    vrTelemetry?: () => Entry[];
+    vrTelemetryText?: () => string;
+    vrClearTelemetry?: () => void;
+    rrTelemetry?: () => Entry[];
+    rrTelemetryText?: () => string;
+    rrClearTelemetry?: () => void;
+  };
+  w.vrTelemetry = getTelemetry;
+  w.vrTelemetryText = telemetryText;
+  w.vrClearTelemetry = clearTelemetry;
+  // Legacy aliases for old dogfood notes / console muscle memory.
   w.rrTelemetry = getTelemetry;
   w.rrTelemetryText = telemetryText;
   w.rrClearTelemetry = clearTelemetry;

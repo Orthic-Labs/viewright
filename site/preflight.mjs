@@ -7,6 +7,7 @@
 //   node site/preflight.mjs
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,6 +62,15 @@ function scanContent(full, rel) {
 
 statSync(SITE_DIR); // throws if the site dir is missing
 walk(SITE_DIR);
+
+const fontCheck = spawnSync(process.execPath, ["scripts/check-site-fonts.mjs"], {
+  cwd: join(SITE_DIR, ".."),
+  stdio: "inherit",
+  shell: false,
+});
+if (fontCheck.status !== 0) {
+  failures.push("site font copies do not match public/fonts");
+}
 
 if (failures.length > 0) {
   console.error(`✗ site preflight FAILED — ${failures.length} issue(s):`);

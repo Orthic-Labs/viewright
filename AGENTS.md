@@ -2,7 +2,7 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Latest verified audit/remediation checkpoints on 2026-06-12 include `dc1a028` (Save As broker-grant cleanup), `02d8c54` (native macOS predefined menu items), and a loopback Browser dogfood evidence pass recorded in `state.md`. Tests: `pnpm exec vitest run` 272/272 (56 files); `cargo test` 54/54.
+Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Latest verified audit/remediation checkpoints on 2026-06-12 include native macOS build fixes, loopback Browser dogfood, Windows installer smoke evidence, and the full audit-remediation pass recorded in `state.md`. Re-run tests before release claims; counts move with audit regressions.
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
@@ -16,7 +16,7 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 ## Current Status
 
 - The Antigravity find/replace task takeover is complete and committed; later work added CodeMirror 6 source editing, cross-platform installer workflows, theme/default-brand cleanup, icon refresh, and an AA contrast guard for all local themes.
-- Find is unified on the shared `FindBar` (md/html source, markdown preview, interactive HTML, PDF read-only provider, DOCX ProseMirror bridge); match-case + whole-word supported, cross-document search works across mounted/warm tabs; regex and filesystem-wide search are not yet built.
+- Find is unified on the shared `FindBar` (md/html source, markdown preview, interactive HTML, PDF read-only provider, DOCX ProseMirror bridge); match-case + whole-word supported, cross-document search works across mounted open tabs; regex and filesystem-wide search are not yet built.
 - PDF scanned/image pages (JBIG2/JPEG2000/color-managed) render natively — decoder WASM served at a stable `/pdfjs/` path (Vite `pdfjsWasmAssets` plugin). The old `pdfImageFallback.ts` workaround is gone.
 - Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02; txt edits as plain CodeMirror source.
 - Vendor DOCX editor files are intentionally tracked for reproducibility.
@@ -25,14 +25,14 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 
 ## Verification From Last Checkpoint
 
-- `pnpm exec vitest run` clean: 272/272 across 56 files (2026-06-12); `cargo test` 54/54; `cargo clippy -- -D warnings` clean
+- `pnpm exec vitest run`, `cargo test`, `cargo clippy -- -D warnings`, TypeScript, and Vite build were clean in the latest audit pass; re-run before making release claims.
 - `pnpm exec tsc --noEmit` clean · `pnpm exec vite build` clean · `cargo check` clean
 - Windows installer build succeeds with `pnpm build:exe`; latest local output: `ViewRight_0.1.0_x64-setup.exe`. Dev via `pnpm dev:tauri` (hot-reload, no installer)
 - GitHub Actions desktop installer workflow is configured for Windows, Linux, Apple Silicon macOS, and Intel macOS. The 2026-06-03 Apple Silicon and Windows jobs completed successfully; macOS notarization requires Apple Developer credentials.
 
 ## Important Cautions
 
-- Do not assume ViewRight is release-ready because the repo is committed. Installed/native desktop dogfood is still needed for installer lifecycle, file associations, real PDF/DOCX fidelity, image external-edit/save-as, and macOS CI/runtime behavior.
+- Do not assume ViewRight is release-ready because the repo is committed. Installed/native desktop dogfood is still needed for broad PDF/DOCX fidelity, image external-edit/save-as, Explorer/Finder default-app behavior after user opt-in, and signed/notarized macOS runtime behavior.
 - Browser QA is the default for ViewRight and sibling Tauri apps. Use a free loopback port, explicit `?qa=1` mocks at the Tauri IPC boundary, and hidden Codex Browser interaction/screenshot flows. Real foreground Tauri windows or native capture are opt-in only when Adrian asks or when the issue genuinely depends on native-window behavior.
 - Do not delete or rewrite vendored DOCX packages without checking package path dependencies in `package.json` and `pnpm-lock.yaml`.
 - Preserve user and other-agent changes.

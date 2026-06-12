@@ -6,7 +6,7 @@ import { useDocxCommandBridge } from "./useDocxCommandBridge";
 // dependency on @eigenpal/docx-editor-core (it's a transitive dep, not hoisted).
 const halfToPt = (hp: number) => hp / 2;
 const ptToHalf = (pt: number) => pt * 2;
-import { TBtn, Sep, Group, Dropdown, Item, ColorGrid } from "./ui";
+import { TBtn, Sep, Group, Dropdown, Item, ColorGrid } from "../toolbarPrimitives";
 import {
   IconUndo, IconRedo, IconAlignLeft, IconAlignCenter, IconAlignRight, IconAlignJustify,
   IconBullet, IconNumbered, IconIndent, IconOutdent, IconHighlight, IconImage, IconLink, IconOutline,

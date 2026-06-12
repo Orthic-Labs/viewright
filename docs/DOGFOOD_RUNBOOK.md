@@ -35,11 +35,14 @@ These are suitable for an unattended run when the system is free.
 ### 1. Installer Lifecycle
 
 - [x] Confirm the installer exists and has a fresh timestamp. See `docs/qa-evidence/2026-06-12-audit-remediation.md`.
-- [ ] Install ViewRight from `ViewRight_0.1.0_x64-setup.exe`.
-- [ ] Launch ViewRight from the Start menu shortcut.
-- [ ] Confirm the app opens without a blank first paint.
-- [ ] Close and relaunch the app.
-- [ ] Uninstall and reinstall once.
+- [x] Install ViewRight from `ViewRight_0.1.0_x64-setup.exe`.
+- [x] Launch ViewRight from the Start menu shortcut.
+- [x] Confirm the app opens without a blank first paint.
+- [x] Close and relaunch the app.
+- [x] Uninstall and reinstall once.
+
+The checklist above reflects the 2026-06-12 Windows installer smoke pass. Re-run it for each fresh
+release candidate because installer state and file associations are machine-local.
 
 Evidence to collect:
 
@@ -132,6 +135,9 @@ Evidence to collect:
 - short notes on caret, scroll, selection, and readability
 
 ### 7. Markdown Reader / Editor Smoke
+
+Use `samples/showcase.md` and `samples/feature-tour.md` for a fast committed-fixture pass, then repeat
+against real local documents from the QA matrix before making release claims.
 
 - [ ] Open a Markdown file with headings, lists, tables, links, code fences, images.
 - [ ] Confirm Preview renders without layout breakage.

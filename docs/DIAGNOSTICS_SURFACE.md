@@ -4,7 +4,7 @@ Status: PROPOSAL (separate, smaller deliverable from the tab-lifecycle work).
 
 ## Problem
 
-The telemetry ring buffer (`window.rrTelemetry()` — uncaught errors, unhandled rejections, reload
+The telemetry ring buffer (`window.vrTelemetry()`; legacy `window.rrTelemetry()` remains as an alias — uncaught errors, unhandled rejections, reload
 reasons, perf marks, persisted in localStorage) is only reachable via the console. **F12 only opens
 WebView2 devtools for the URL/web preview; on a disk HTML doc F12 toggles the source drawer**, so most
 users can't reach the log. We need an in-app way for a user to see and (optionally) send diagnostics —
@@ -24,7 +24,7 @@ fully opt-in, no silent phone-home.
     can't attach files, the flow is: copy the log to the clipboard AND open the prefilled email, with one
     line in the body: *"Paste the copied diagnostics below."* The user pastes + sends from their own mail
     client. (Optional later: write the log to a temp `.txt` and reveal it so they can attach it.)
-  - **Clear log** — wipes the ring buffer (already exists as `clearTelemetry` / `window.rrClearTelemetry`).
+  - **Clear log** — wipes the ring buffer (already exists as `clearTelemetry` / `window.vrClearTelemetry`).
 - **Privacy guarantees (must hold):**
   - The app NEVER sends anything itself — the only egress is the user's own mail client, user-initiated.
   - No PII beyond what's already in the log (paths/filenames may appear in error details — note this in
@@ -33,8 +33,8 @@ fully opt-in, no silent phone-home.
 
 ## Implementation notes
 
-- `telemetry.ts` already owns the ring buffer (`KEY = "rr.telemetry"`, `MAX = 80`) + `clearTelemetry`.
-  Add a small `readTelemetry(): Entry[]` export (currently exposed only as `window.rrTelemetry`).
+- `telemetry.ts` already owns the ring buffer (`KEY = "vr.telemetry"`, `MAX = 80`) + `clearTelemetry`.
+  Add a small `readTelemetry(): Entry[]` export (currently exposed only as `window.vrTelemetry`).
 - New `DiagnosticsSection.tsx` under settings; reads `readTelemetry()`, renders rows, wires the three
   actions. `mailto` built with `encodeURIComponent` on subject only (keep body tiny).
 - App version comes from the Tauri/package version already shown in About.

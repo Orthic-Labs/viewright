@@ -9,6 +9,11 @@ const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
 const MAX_BINARY_BASE64_CHARS: usize = (MAX_BINARY_BYTES as usize).div_ceil(3) * 4;
 
+pub const OPENABLE_EXTENSIONS: &[&str] = &[
+    "md", "mdx", "markdown", "txt", "text", "pdf", "html", "htm", "docx", "png", "jpg", "jpeg",
+    "webp", "gif", "bmp", "svg", "ico", "avif",
+];
+
 #[derive(Debug, Serialize)]
 pub struct RawDocument {
     pub path: String,
@@ -98,6 +103,19 @@ fn image_mime(path: &str) -> Option<&'static str> {
         Some("avif") => Some("image/avif"),
         _ => None,
     }
+}
+
+pub fn document_mime(path: &str) -> Option<&'static str> {
+    match format_of(path) {
+        "pdf" => Some("application/pdf"),
+        "docx" => Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        "image" => image_mime(path),
+        _ => None,
+    }
+}
+
+pub fn is_openable_format(path: &str) -> bool {
+    !matches!(format_of(path), "unknown")
 }
 
 /// Decode raw file bytes into text, returning (content, encoding_name, lossy). UTF-8 is the fast

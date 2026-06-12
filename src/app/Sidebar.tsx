@@ -64,12 +64,14 @@ export function Sidebar(props: Props) {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [docMenu, setDocMenu] = useState<{ doc: LoadedDocument; x: number; y: number } | null>(null);
   const [filter, setFilter] = useState("");
-  // Manual open/close only — no hover auto-expand. Persisted across sessions (key kept for back-compat).
-  const [open, setOpen] = useState(() => localStorage.getItem("rr.sidebar.pinned") !== "0");
+  // Manual open/close only — no hover auto-expand. Dual-read the old ReaderRight key once, then write
+  // the ViewRight namespace.
+  const [open, setOpen] = useState(() => (localStorage.getItem("vr.sidebar.pinned") ?? localStorage.getItem("rr.sidebar.pinned")) !== "0");
   const [compact, setCompact] = useState(isCompactSidebar);
 
   useEffect(() => {
-    localStorage.setItem("rr.sidebar.pinned", open ? "1" : "0");
+    localStorage.setItem("vr.sidebar.pinned", open ? "1" : "0");
+    localStorage.removeItem("rr.sidebar.pinned");
   }, [open]);
 
   useEffect(() => {
@@ -355,7 +357,7 @@ function RecentsMenu({
         <div className="px-3 py-1 font-mono text-xs text-muted-2">Nothing yet.</div>
       ) : (
         recents.slice(0, 12).map((r) => (
-          <PopItem key={r.path} title={r.displayName} onClick={pop(() => onOpenRecent(r), onClose)}>
+          <PopItem key={r.token} title={r.displayName} onClick={pop(() => onOpenRecent(r), onClose)}>
             <span className="mr-2 shrink-0">
               <FileTypeIcon format={r.format} size={18} />
             </span>

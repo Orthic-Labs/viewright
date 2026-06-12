@@ -45,7 +45,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
   const { openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents, exportMarkdown, duplicate } = d;
   return useMemo<PaletteItem[]>(() => {
     const tabItems: PaletteItem[] = openDocs.map((doc) => ({ id: `tab:${doc.path}`, label: titleFor(doc), hint: "open tab", run: () => void activate(doc.path) }));
-    const recentItems: PaletteItem[] = recents.map((r) => ({ id: `recent:${r.path}`, label: displayTitle(r.displayName), hint: "recent", run: () => void openRecent(r) }));
+    const recentItems: PaletteItem[] = recents.map((r) => ({ id: `recent:${r.token}`, label: displayTitle(r.displayName), hint: "recent", run: () => void openRecent(r) }));
     const cmds: PaletteItem[] = [
       { id: "cmd:new", label: "New text document", hint: "Ctrl+N", run: newDocument },
       { id: "cmd:open", label: "Open file…", hint: "Ctrl+O", run: () => void onOpenDialog() },

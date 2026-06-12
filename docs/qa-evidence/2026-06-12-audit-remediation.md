@@ -215,7 +215,7 @@ and fit-width/fit-page comfort.
 
 - Save As for an existing file now releases the replaced broker grant.
 - Untitled first-save does not attempt to revoke a fake `untitled:` path.
-- Current documentation no longer claims cross-document search is unbuilt; it documents the shipped mounted/warm-tab scope.
+- Current documentation no longer claims cross-document search is unbuilt; it documents the shipped mounted-open-tab scope.
 - Current documentation no longer lists the old PDF `window.prompt` password gap.
 - Keep-alive docs/comments now consistently describe `visibility:hidden`, not `display:none`.
 - Native cold-start `.txt` launch now opens and persists through the same broker/session path as other

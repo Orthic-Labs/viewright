@@ -10,7 +10,7 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 
 - Check `state.md` first for current app state and pending work.
 - Check `docs/HANDOVER.md` for a cold-start brief.
-- Check `docs/FIND_REPLACE_PLAN.md` for current find/replace behavior, including cross-document search across mounted/warm tabs.
+- Check `docs/FIND_REPLACE_PLAN.md` for current find/replace behavior, including cross-document search across mounted open tabs.
 - Check `docs/VIEWRIGHT_DEEP_DIVE_HANDOVER.md` for the next planned audit prompt.
 - `AGENTS.md` mirrors this file for non-Claude agents.
 
@@ -18,15 +18,13 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 
 - Local-first Tauri 2 + React + TS + Vite + Rust document app. **Edits** md/mdx/txt/html/docx; **views** pdf and images. Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02 (txt now edits as plain source in CodeMirror).
 - PDF: scanned/image-only pages (JBIG2/JPEG2000/color-managed) now render natively — pdf.js decoder WASM is served at a stable `/pdfjs/` path via the `pdfjsWasmAssets` Vite plugin (content-hashing previously 404'd the decoders and pages painted blank). The old `pdfImageFallback.ts` workaround was deleted.
-- Find is unified on the shared `FindBar` across md/html source, markdown preview, interactive HTML, PDF (read-only provider), and DOCX (ProseMirror bridge). Match-case + whole-word supported; cross-document search works across mounted/warm tabs; regex and filesystem-wide search are not yet built.
+- Find is unified on the shared `FindBar` across md/html source, markdown preview, interactive HTML, PDF (read-only provider), and DOCX (ProseMirror bridge). Match-case + whole-word supported; cross-document search works across mounted open tabs; regex and filesystem-wide search are not yet built.
 - Vendor DOCX editor (`vendor/docx-editor/`) is **intentionally tracked** for reproducibility; only its `node_modules/` is gitignored. Must not contain nested `.git`/`.github`.
 - Site files live under `site/` (privacy + terms pages exist; deploy via `docs/CLOUDFLARE_PAGES_DEPLOY.md`, publishes only `site/`).
 
 ## Verification (re-run before new work — tree moves fast)
 
-- `pnpm exec vitest run` clean: **272/272** across 56 files (2026-06-12).
-- `pnpm exec tsc --noEmit` clean · `pnpm exec vite build` clean.
-- `cargo test` **54/54** · `cargo fmt --all --check` clean · `cargo clippy -- -D warnings` clean (CI gates fmt + clippy).
+- Latest audit verification was clean for Vitest, TypeScript, Vite build, `cargo test`, `cargo fmt --all --check`, and `cargo clippy -- -D warnings`; re-run before release claims because counts move with audit regressions.
 - `pnpm lint` / `pnpm format` (Biome) available; formatting is opt-in (no repo-wide reformat committed).
 - Windows installer: `pnpm build:exe` (= `tauri build --bundles nsis` + `scripts/copy-installer.mjs`, copies `ViewRight_<ver>_x64-setup.exe` to repo root). Dev: `pnpm dev:tauri` (hot-reload, no installer).
 
@@ -44,7 +42,7 @@ See `state.md` 2026-06-04 block for detail. Highlights: HTML find highlight rewr
 
 ## Important Cautions
 
-- Do not assume ViewRight is release-ready because the repo is committed. Installed/native desktop dogfood is still needed for installer lifecycle, file associations, real PDF/DOCX fidelity, image external-edit/save-as, and macOS CI/runtime behavior.
+- Do not assume ViewRight is release-ready because the repo is committed. Installed/native desktop dogfood is still needed for broad PDF/DOCX fidelity, image external-edit/save-as, Explorer/Finder default-app behavior after user opt-in, and signed/notarized macOS runtime behavior.
 - Do not delete or rewrite vendored DOCX packages without checking package path dependencies in `package.json` and `pnpm-lock.yaml`.
 - Preserve user and other-agent changes; only `git add` files you modified.
 - Thread context may be stale. Verify against code before making claims.

@@ -57,7 +57,7 @@ grep -oE '\.bg-slate-[0-9]+\{' "$css"   # .bg-slate-900 only (deliberately dark)
 ## 4. How it's wired into ViewRight
 
 - **`package.json`** → `pnpm.overrides` point all 4 `@eigenpal/*` packages at `file:./vendor/docx-editor/packages/*`. `pnpm install` swapped the npm versions for the local fork (`+4 -4`). `pnpm-lock.yaml` reflects the `file:` resolutions (grep `docx-editor` in it).
-- **`src/documents/docx/eptheme.ts`** (new, pure module — no React/CSS imports) exports `buildEpThemeCss(tokens, primary, mode)` → a CSS string declaring the full variable palette on `:root,.ep-root`.
+- **`src/documents/docx/eigenpalTheme.ts`** (pure module — no React/CSS imports) exports `buildEigenpalThemeCss(tokens, primary, mode)` → a CSS string declaring the full variable palette on `:root,.ep-root`.
 - **`src/documents/docx/DocxPane.tsx`** injects it at runtime: `<style>{epThemeCss}</style>` inside a `.vr-docx` wrapper, recomputed from `useSettings()` on theme change. Source-order wins over the bundled stylesheet; `.ep-root` re-declaration beats the editor's own scoped vars.
 
 ---
@@ -70,7 +70,7 @@ The fork reads **two** variable sets:
 
 The original bug was **11 of 22 `--doc-*` vars defined**; the rest fell back to *unset* (transparent/white). There was no test.
 
-**`src/documents/docx/eptheme.test.ts`** is the guard. It parses the *shipped fork dist* for every `var(--doc-*)` and `hsl(var(--x))` reference and asserts `buildEpThemeCss` defines each. It already earned its keep: it caught **`--doc-hover`** (referenced as `var(--doc-hover, <fallback>)`, which a trailing-`)` grep missed) — a 23rd var that would otherwise have used the fork's hardcoded fallback instead of the theme. If the fork is ever re-pulled and adds a var, this fails loudly.
+**`src/documents/docx/eigenpalTheme.test.ts`** is the guard. It parses the *shipped fork dist* for every `var(--doc-*)` and `hsl(var(--x))` reference and asserts `buildEigenpalThemeCss` defines each. It already earned its keep: it caught **`--doc-hover`** (referenced as `var(--doc-hover, <fallback>)`, which a trailing-`)` grep missed) — a 23rd var that would otherwise have used the fork's hardcoded fallback instead of the theme. If the fork is ever re-pulled and adds a var, this fails loudly.
 
 ```bash
 pnpm test    # 2 files, 11 tests pass; vendor/ excluded
@@ -84,7 +84,7 @@ pnpm test    # 2 files, 11 tests pass; vendor/ excluded
 |---|---|---|
 | 1 | Fork re-theme is colors-only | `git -C vendor/docx-editor diff` audit → 200 lines, 0 non-color (§3) |
 | 2 | `pnpm test` passes, fork's bun tests not collected | 11 pass; `vite.config.ts` `test.exclude` adds `vendor/**` |
-| 3 | Full var coverage (no unset fallback) | `eptheme.test.ts` green (§5) |
+| 3 | Full var coverage (no unset fallback) | `eigenpalTheme.test.ts` green (§5) |
 | 4 | Runtime inline style/script allowances documented | `tauri.conf.json`: `style-src 'self' 'unsafe-inline'`, `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'`, and `dangerousDisableAssetCspModification:["style-src","script-src"]`. The `script-src` exception is required by Interactive HTML `srcdoc` in packaged WebView2; see `docs/HTML_SECURITY_INVARIANTS.md`. |
 | 5 | Chrome themes correctly (light + dark) | Browser-harness computed styles (§8): `.ep-root` bg = `#161513` (ink-copper dark), `#FBF7EF` (parchment light); `--doc-text` flips `#FAF8F4`↔`#2A2017`; of 220 descendants, 7 white = `.layout-page` paper |
 | 6 | Installer builds with embedded frontend | `pnpm tauri build` → `viewright.exe` 9.16 MB (not the 4.38 MB dev-mode binary), `ViewRight_0.1.0_x64-setup.exe` ~6.4 MB |
@@ -106,7 +106,7 @@ The 7 `.layout-page` paper sheets render white in all themes. The page backgroun
 `persistence.rs::display_name_for_path` is still `never used`. `path_broker` now owns OS-random recent-file tokens and revocable binary stream tokens; do not delete those token paths as dead code.
 
 ### 7.5 Test files excluded from the app `tsc`
-`tsconfig.json` excludes `**/*.test.ts` because `eptheme.test.ts` uses `node:` builtins the browser-targeted app build must not typecheck against. Tests still execute under vitest (esbuild, node env). Conventional Vite tradeoff; the cost is no build-time type-check of test files.
+`tsconfig.json` excludes `**/*.test.ts` because `eigenpalTheme.test.ts` uses `node:` builtins the browser-targeted app build must not typecheck against. Tests still execute under vitest (esbuild, node env). Conventional Vite tradeoff; the cost is no build-time type-check of test files.
 
 ### 7.6 Minor color edge cases (low risk)
 `--doc-bg-input: t.ink` is near-white in light themes (subtle input boundary, still readable). `shade()` clamps at [0,255] so no invalid output, but `--doc-primary-light` at extreme lightening could be muddy. Not observed as a problem.
@@ -117,7 +117,7 @@ The 7 `.layout-page` paper sheets render white in all themes. The page backgroun
 
 The screenshot tool was unreliable in this environment, so theming was verified by reading **computed styles** (which the preview tooling itself recommends over screenshots for color checks). The harness was removed from the tree (it required a 2.1 MB fixture that must not ship). To reproduce:
 
-1. Create `src/DocxHarness.tsx` that imports `buildEpThemeCss` from `./documents/docx/eptheme`, `DocxEditor` + `@eigenpal/docx-editor-react/styles.css`, and `THEMES`; fetches a `.docx` ArrayBuffer; renders `<div className="vr-docx"><style>{css}</style><DocxEditor documentBuffer={buf}/></div>` with theme-switch buttons.
+1. Create `src/DocxHarness.tsx` that imports `buildEigenpalThemeCss` from `./documents/docx/eigenpalTheme`, `DocxEditor` + `@eigenpal/docx-editor-react/styles.css`, and `THEMES`; fetches a `.docx` ArrayBuffer; renders `<div className="vr-docx"><style>{css}</style><DocxEditor documentBuffer={buf}/></div>` with theme-switch buttons.
 2. Branch `main.tsx` on `?docxharness` to mount it.
 3. `pnpm dev`, open `/?docxharness`, then read computed styles:
 ```js
@@ -155,7 +155,7 @@ Ran `/review-self` (kind: code), four role cards. **Verdict: NEEDS-REVISION → 
 
 - **Lead Architect:** vendor-gitignored + uncommitted-fork-working-tree = non-durable fix (P0, §7.1). Fork = ongoing maintenance/upstream-drift burden. *Resolved-as-documented; P0 fix pending author decision.*
 - **Senior Developer:** `--doc-bg-input` contrast + `shade()` extremes (low, §7.6). Vestigial `.vr-docx` wrapper (harmless). `file:` deps require pre-built `dist` to be present (it is). *Accepted.*
-- **QA/Test Lead:** the original bug had no test → **added `eptheme.test.ts`** (now catches the var-coverage class, found `--doc-hover`). Save round-trip not exercised end-to-end (proxied by the colors-only diff). Live click-through not done (§7.2). *Highest-value item closed.*
+- **QA/Test Lead:** the original bug had no test → **added `eigenpalTheme.test.ts`** (now catches the var-coverage class, found `--doc-hover`). Save round-trip not exercised end-to-end (proxied by the colors-only diff). Live click-through not done (§7.2). *Highest-value item closed.*
 - **Security/Reliability:** `style-src 'unsafe-inline'` is loosened deliberately for runtime theming. `script-src 'unsafe-inline'` and the `script-src` Tauri CSP-modification exception are also deliberate: Interactive HTML is an opaque-origin `srcdoc` iframe whose bridge must execute in packaged WebView2. Safe HTML/Markdown rendered content remains sanitized or isolated (DOMPurify on md/html; docx via ProseMirror, not raw HTML). Apache-2.0 LICENSE must be retained on vendoring (§9). *Accepted.*
 
 ---

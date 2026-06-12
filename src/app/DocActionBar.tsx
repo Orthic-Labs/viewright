@@ -2,7 +2,7 @@ import { useSettings } from "../settings/settings";
 import type { LoadedDocument, ViewMode } from "../documents/types";
 import { capabilitiesFor } from "../documents/capabilities";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
-import { Dropdown, Item } from "../documents/docx/ui";
+import { Dropdown, Item } from "../documents/toolbarPrimitives";
 
 // Image is excluded from the text Edit menu because images edit inside their viewer shell,
 // not via a text surface — but they are saveable (capabilitiesFor().canEdit covers both).

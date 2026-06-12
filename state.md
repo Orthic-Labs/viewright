@@ -2,6 +2,55 @@
 
 Last updated: 2026-06-12
 
+## 2026-06-12 — full audit-remediation and mac DMG
+
+Pulled latest `main` to `32240b1` (`docs(viewright): record final installer smoke`) and ran a full app
+audit with extra attention on macOS readiness. The code audit found no new macOS compile blocker: the
+current mac build produces a `.app` and `.dmg`. The remaining mac distribution blocker is signing and
+notarization: the app is ad-hoc signed (`Signature=adhoc`, `TeamIdentifier=not set`) and Gatekeeper
+rejects it until Apple Developer credentials are configured.
+
+Fixes landed in this pass:
+- **Tab keep-alive correctness.** Open tabs now keep a stable `tabKey`, so image sibling paging no longer
+  remounts the whole pane when `doc.path` changes. Inactive HTML panes ignore app-wide reload/source/select
+  events, and inactive image panes ignore Delete/Backspace and Arrow sibling-paging shortcuts.
+- **Format and broker naming cleanup.** Unknown extensions now classify as `unknown` instead of silently
+  becoming `txt`; unknown formats do not expose edit/save-as/print shell actions. Recent-file grants were
+  renamed from `open_known_file`/`openKnownFile` to `grant_known_file_token`/`grantKnownFileToken`.
+- **Backend allowlist convergence.** Rust document MIME/openability checks now share
+  `OPENABLE_EXTENSIONS`, `document_mime`, and `is_openable_format` instead of duplicating extension lists
+  across binary streaming, HTML relative links, and dialogs.
+- **State namespace migration.** Renderer-local storage moved from the old `rr.*` keys to `vr.*` keys with
+  legacy migration/cleanup for drafts, file drafts, session tabs, sidebar state, and telemetry. Console
+  telemetry helpers are now `vrTelemetry`, `vrTelemetryText`, and `vrClearTelemetry`, with `rr*` aliases.
+- **Naming/dead-file cleanup.** Shared toolbar primitives moved out of `docx/ui` to
+  `src/documents/toolbarPrimitives.tsx`; `eptheme` became `eigenpalTheme`; the root `newaudit.md`
+  backlog moved to `docs/history/newaudit-2026-06.md`; dead `postcss.config.js` and
+  `scripts/qa-smoke-actions.json` were removed; site font duplication now has a hash guard wired into
+  `pnpm preflight:site`.
+- **Docs sync.** Handover, architecture, find/replace, dogfood, DOCX, diagnostics, site, and release docs
+  now describe mounted-open-tab behavior, `vr.*` telemetry, the moved historical backlog, installer
+  dogfood evidence, and the current mac signing/notarization status.
+
+Verification after fixes:
+- `node ./node_modules/typescript/bin/tsc --noEmit` clean.
+- `node ./node_modules/vitest/vitest.mjs run`: **287/287** across 57 files.
+- `cargo fmt --manifest-path src-tauri/Cargo.toml --all --check` clean.
+- `cargo check --manifest-path src-tauri/Cargo.toml` clean.
+- `cargo test --manifest-path src-tauri/Cargo.toml`: **51/51**.
+- `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` clean.
+- `node ./node_modules/vite/bin/vite.js build` clean.
+- `pnpm preflight:site` clean, including the site font hash guard.
+- `pnpm build:mac` clean; produced
+  `src-tauri/target/release/bundle/dmg/ViewRight_0.1.0_aarch64.dmg` (9.0 MB, SHA-256
+  `5cb88f0b0b0e2f61b5c33c86672eda3738c2c5893be9838bc28bab529ad4973f`).
+
+Remaining release gates:
+- Configure Developer ID signing/notarization for macOS before distributing outside local/manual test
+  paths.
+- Continue real-file dogfood: broader PDF corpus/performance, DOCX fidelity/round-trip, installed image
+  external-edit/save-as, and Explorer/Finder default-app behavior after user opt-in.
+
 ## 2026-06-12 — native release-exe six-format dogfood
 
 Current pushed checkpoint before this follow-up: `a761941` (`docs(viewright): record loopback browser

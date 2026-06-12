@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { buildEpThemeCss } from "./eptheme";
+import { buildEigenpalThemeCss } from "./eigenpalTheme";
 import { THEMES } from "../../settings/themes";
 
 // Regression guard for the original toolbar bug: the @eigenpal fork reads a fixed set of CSS vars
 // and silently falls back to *unset* (transparent/white) for any DocxPane forgets to define. The
 // first integration defined 11 of 22 --doc-* vars → white chrome. This test parses the SHIPPED fork
-// dist for every var it references and asserts buildEpThemeCss covers all of them. If the fork is
+// dist for every var it references and asserts buildEigenpalThemeCss covers all of them. If the fork is
 // re-pulled and adds a var, this fails loudly instead of regressing the theme.
 
 function readDist(pkg: string): string {
@@ -31,7 +31,7 @@ describe("eigenpal fork CSS var coverage", () => {
   // document "paper" page, intentionally left white.
   const dist = readDist("@eigenpal/docx-editor-react");
   const theme = THEMES[0];
-  const css = buildEpThemeCss(theme.tokens, theme.tokens.primary, theme.mode);
+  const css = buildEigenpalThemeCss(theme.tokens, theme.tokens.primary, theme.mode);
   const defined = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1].toLowerCase()));
 
   it("defines every --doc-* var the fork chrome references", () => {

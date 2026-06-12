@@ -25,7 +25,7 @@ export function capabilitiesFor(format: DocFormat): DocumentCapabilities {
   return {
     canEdit: EDITABLE.has(format),
     canSaveAs: EDITABLE.has(format),
-    canPrintInApp: format !== "docx" && format !== "web",
+    canPrintInApp: format !== "docx" && format !== "web" && format !== "unknown",
     canSwitchView: VIEW_SWITCH.has(format),
     canReplace: TEXT_REPLACE.has(format),
   };

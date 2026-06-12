@@ -6,7 +6,7 @@ Use this in a fresh chat. The goal is to perform a ViewRight audit like the Mail
 
 Repo: `D:\Claude\viewright`
 
-Current checkpoint: latest `main`; **verify the working tip with `git log -1 --oneline`**. Current verified tip during the 2026-06-12 audit/remediation pass: `dccefc9` (`fix(viewright): make macOS menu bar actually compile`). Latest local verification from that pass: `pnpm exec vitest run` 272/272 (56 files), `cargo test` 54/54, `tsc` clean, Vite build clean, `cargo fmt --all --check` clean, `cargo clippy -- -D warnings` clean. Re-run before making release claims.
+Current checkpoint: latest `main`; **verify the working tip with `git log -1 --oneline`**. Current verified pre-audit tip during the 2026-06-12 audit/remediation pass: `32240b1` (`docs(viewright): record final installer smoke`). Latest local verification from that pass: `pnpm exec vitest run` 287/287 (57 files), `cargo test` 51/51, `tsc` clean, Vite build clean, `cargo fmt --all --check` clean, `cargo clippy -- -D warnings` clean, `pnpm preflight:site` clean, `pnpm build:mac` clean. Re-run before making release claims.
 
 Read first:
 
@@ -42,7 +42,7 @@ Still pending for find/replace:
 
 - Runtime dogfood across DOCX, interactive HTML, and PDF edge cases.
 - Live web / loopback preview find (no DOM authority over external origins).
-- Regex search, plus broader filesystem/repository-wide search beyond the shipped mounted/warm-tab cross-document scope.
+- Regex search, plus broader filesystem/repository-wide search beyond the shipped mounted-open-tab cross-document scope.
 
 ## Deep-Dive Assignment
 
@@ -162,7 +162,7 @@ Test real workflows:
 - Close dirty tab.
 - Window close with dirty docs.
 - Markdown preview/source switch.
-- TXT rich editor.
+- TXT CodeMirror source editor: word wrap, save/reopen, encoding banner, and no revived rich-text/WYSIWYG path.
 - HTML source/rendered.
 - PDF navigation/find/zoom/password.
 - DOCX open/edit/save/reopen.

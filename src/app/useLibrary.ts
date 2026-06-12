@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { listRecent, togglePin as dbTogglePin, isPinnedPath, type FileEntry } from "../state/library";
+import { listRecent, togglePin as dbTogglePin, isPinnedPath, type FileEntry, type OpenFileEntry } from "../state/library";
 import { baseName, formatFromPath, isUntitled, type LoadedDocument } from "../documents/types";
 import { isWebTabKey } from "../documents/web/webUrl";
 
@@ -38,7 +38,7 @@ export function useLibrary(openDocs: LoadedDocument[]) {
     async (path: string) => {
       if (isUntitled(path) || isWebTabKey(path)) return; // can't pin an unsaved/virtual doc
       const doc = openDocs.find((d) => d.path === path);
-      const entry: FileEntry = { path, displayName: baseName(path), format: doc?.format ?? formatFromPath(path) };
+      const entry: OpenFileEntry = { path, displayName: baseName(path), format: doc?.format ?? formatFromPath(path) };
       const pinnedNow = await dbTogglePin(entry);
       setPinned(path, pinnedNow);
       await refreshLibrary();

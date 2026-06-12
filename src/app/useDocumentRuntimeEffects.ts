@@ -1,9 +1,9 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { docTitle, isUntitled, type LoadedDocument, type ViewMode } from "../documents/types";
-import { getInitialOpenPath, inTauri, onAppEvent, openKnownFile } from "../state/bridge";
+import { getInitialOpenPath, inTauri, onAppEvent, grantKnownFileToken } from "../state/bridge";
 import { clearSession, loadSession, saveSession } from "../state/bridge";
 import { toast } from "../state/toastBus";
-import { draftKey } from "./documentDrafts";
+import { legacyDraftKey, readDraft, writeDraft } from "./documentDrafts";
 
 interface RuntimeEffectsDeps {
   openDocs: LoadedDocument[];
@@ -43,9 +43,15 @@ export function useDocumentRuntimeEffects({
   useEffect(() => {
     if (!hydrated.current) return;
     const untitledPaths = openDocs.map((d) => d.path).filter(isUntitled);
-    localStorage.setItem("rr.session.open", JSON.stringify(untitledPaths));
-    if (activePath && isUntitled(activePath)) localStorage.setItem("rr.session.active", activePath);
-    else localStorage.removeItem("rr.session.active");
+    localStorage.setItem("vr.session.open", JSON.stringify(untitledPaths));
+    localStorage.removeItem("rr.session.open");
+    if (activePath && isUntitled(activePath)) {
+      localStorage.setItem("vr.session.active", activePath);
+      localStorage.removeItem("rr.session.active");
+    } else {
+      localStorage.removeItem("vr.session.active");
+      localStorage.removeItem("rr.session.active");
+    }
     if (!restoreSession) {
       void clearSession();
       return;
@@ -66,23 +72,30 @@ export function useDocumentRuntimeEffects({
 
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
-        if (key?.startsWith("rr.draft.") && !key.startsWith("rr.draft.untitled:")) {
+        if (
+          (key?.startsWith("vr.draft.") && !key.startsWith("vr.draft.untitled:")) ||
+          (key?.startsWith("rr.draft.") && !key.startsWith("rr.draft.untitled:"))
+        ) {
           localStorage.removeItem(key);
         }
       }
 
       let sessionPaths: string[] = [];
       try {
-        const parsed = JSON.parse(localStorage.getItem("rr.session.open") ?? "[]");
+        const parsed = JSON.parse(localStorage.getItem("vr.session.open") ?? localStorage.getItem("rr.session.open") ?? "[]");
         sessionPaths = Array.isArray(parsed) ? parsed.filter(isUntitled) : [];
       } catch {
         /* ignore */
       }
-      const savedActive = localStorage.getItem("rr.session.active");
+      const savedActive = localStorage.getItem("vr.session.active") ?? localStorage.getItem("rr.session.active");
       const paths = [...new Set(sessionPaths)];
 
       for (const path of paths) {
-        const draft = localStorage.getItem(draftKey(path)) ?? "";
+        const draft = readDraft(path) ?? "";
+        if (localStorage.getItem(legacyDraftKey(path)) != null) {
+          if (draft) writeDraft(path, draft);
+          localStorage.removeItem(legacyDraftKey(path));
+        }
         setOpenDocs((prev) => (prev.some((x) => x.path === path) ? prev : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }]));
         writeEdits((e) => ({ ...e, [path]: draft }));
         setViews((v) => ({ ...v, [path]: "preview" }));
@@ -100,7 +113,7 @@ export function useDocumentRuntimeEffects({
           const session = await loadSession();
           for (const [token, active] of session) {
             try {
-              const restored = await openKnownFile(token);
+              const restored = await grantKnownFileToken(token);
               if (!restored) { fileMissing++; continue; }
               await open(restored);
               if (active) sessionActivePath = restored;

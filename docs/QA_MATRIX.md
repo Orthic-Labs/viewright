@@ -24,6 +24,10 @@ Keep these somewhere outside the repo (they are not committed):
 - **PDF:** large multi-hundred-page, mixed page orientation, password-protected, scanned/no text layer, outline/bookmarked, image-heavy, with forms/annotations.
 - **DOCX:** tables, embedded images, headers/footers, footnotes, comments, tracked changes, multiple fonts, manual page breaks, a TOC; round-trip each by reopening in Word/LibreOffice after a ViewRight save.
 
+Tracked synthetic Markdown fixtures for quick local smoke live in `samples/showcase.md` and
+`samples/feature-tour.md`. They are not a substitute for the real corpus above, but they are the
+canonical committed docs for renderer sanity checks.
+
 ---
 
 ## RC template (copy per candidate)

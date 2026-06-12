@@ -4,34 +4,11 @@ use std::path::Path;
 
 use tauri::http::{header, Method, Request, Response, StatusCode};
 
-use crate::documents::format_of;
+use crate::documents::{document_mime, format_of};
 use crate::path_broker::PathBroker;
 
 const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
-
-fn stream_mime(path: &Path) -> Option<&'static str> {
-    match path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|s| s.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("pdf") => Some("application/pdf"),
-        Some("docx") => {
-            Some("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-        }
-        Some("png") => Some("image/png"),
-        Some("jpg") | Some("jpeg") => Some("image/jpeg"),
-        Some("webp") => Some("image/webp"),
-        Some("gif") => Some("image/gif"),
-        Some("bmp") => Some("image/bmp"),
-        Some("svg") => Some("image/svg+xml"),
-        Some("ico") => Some("image/x-icon"),
-        Some("avif") => Some("image/avif"),
-        _ => None,
-    }
-}
 
 fn max_stream_bytes(path: &Path) -> Option<u64> {
     match format_of(&path.to_string_lossy()) {
@@ -123,7 +100,7 @@ pub fn serve_token_request(broker: &PathBroker, request: &Request<Vec<u8>>) -> R
     let Ok(target) = broker.resolve_stream_token(&token) else {
         return empty_response(StatusCode::FORBIDDEN);
     };
-    let Some(mime) = stream_mime(&target.path) else {
+    let Some(mime) = document_mime(&target.path.to_string_lossy()) else {
         return empty_response(StatusCode::UNSUPPORTED_MEDIA_TYPE);
     };
     let Ok(meta) = std::fs::metadata(&target.path) else {

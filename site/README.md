@@ -13,6 +13,8 @@ Static marketing site for ViewRight. This directory is the public web root.
   - `/pdf-reader/`
   - `/docx-editor/`
   - `/local-first/`
+  - `/blog/`
+  - `/blog/*/`
   - `/waitlist/`
   - `/privacy/`
   - `/terms/`
@@ -21,6 +23,8 @@ Static marketing site for ViewRight. This directory is the public web root.
   - `assets/site.js`
   - `assets/fonts/*`
   - `assets/hero-reading-atmosphere.webp`
+  - `blog/blog.css`
+  - `llms.txt`
   - `robots.txt`
   - `sitemap.xml`
 

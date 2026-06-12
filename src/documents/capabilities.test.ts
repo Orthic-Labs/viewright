@@ -19,4 +19,13 @@ describe("document capabilities", () => {
     expect(caps.canSwitchView).toBe(false);
     expect(caps.canReplace).toBe(false);
   });
+
+  it("keeps unknown formats read-only and out of shell actions", () => {
+    const caps = capabilitiesFor("unknown");
+    expect(caps.canEdit).toBe(false);
+    expect(caps.canSaveAs).toBe(false);
+    expect(caps.canPrintInApp).toBe(false);
+    expect(caps.canSwitchView).toBe(false);
+    expect(caps.canReplace).toBe(false);
+  });
 });

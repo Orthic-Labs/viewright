@@ -461,7 +461,7 @@ export function App() {
             const dTextLike = doc.format === "txt" || doc.format === "md" || doc.format === "mdx" || doc.format === "html";
             return (
               <div
-                key={doc.path}
+                key={doc.tabKey ?? doc.path}
                 // Hide inactive panes with VISIBILITY, never `display:none`: WebView2/Chromium reloads a
                 // srcdoc iframe when its subtree goes display:none→visible (the React component stays
                 // mounted, but the iframe content is discarded and re-run — the "reload on switch" bug).

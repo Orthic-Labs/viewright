@@ -101,7 +101,7 @@ Our `ViewRightDocxToolbar` takes `editorRef: RefObject<DocxEditorRef>` and rende
 - Comments sidebar (CommentCard / ReplyThread …)
 - Title bar, rulers
 
-**Phase 1 disposition:** leave these as eigenpal components, themed via the existing CSS-variable injection (`DocxPane`/`eptheme.ts`) which already covers them, guarded by `eptheme.test.ts`. They are on-demand and far fewer surfaces than rebuilding everything. The toolbar — the part you actually look at constantly — is ours.
+**Phase 1 disposition:** leave these as eigenpal components, themed via the existing CSS-variable injection (`DocxPane`/`eigenpalTheme.ts`) which already covers them, guarded by `eigenpalTheme.test.ts`. They are on-demand and far fewer surfaces than rebuilding everything. The toolbar — the part you actually look at constantly — is ours.
 
 **Phase 2 (optional, later):** progressively replace each on-demand surface with our own component driven by the same ref + core commands, retiring eigenpal chrome entirely. Incremental, no big-bang.
 
@@ -110,7 +110,7 @@ Our `ViewRightDocxToolbar` takes `editorRef: RefObject<DocxEditorRef>` and rende
 ## 6. Disposition of the current color-patch work
 
 - The **toolbar** color edits (`Toolbar.tsx`, pickers) become **moot** once `showToolbar={false}` — that chrome no longer renders. They can be reverted or left as dead code in the fork (harmless).
-- The **dialog / sidebar / context-menu / title-bar** color edits **remain useful** (those surfaces still render in Phase 1) and stay guarded by `eptheme.test.ts`.
+- The **dialog / sidebar / context-menu / title-bar** color edits **remain useful** (those surfaces still render in Phase 1) and stay guarded by `eigenpalTheme.test.ts`.
 - Net: we stop chasing toolbar colors entirely; the remaining themed surfaces are a bounded, test-guarded set, not an open-ended sweep.
 
 ---
@@ -120,7 +120,7 @@ Our `ViewRightDocxToolbar` takes `editorRef: RefObject<DocxEditorRef>` and rende
 1. `ViewRightDocxToolbar.tsx` (ViewRight) — themed toolbar component; props `{ editorRef }`; controls per §4. Pure ViewRight theme tokens.
 2. `DocxPane.tsx` — render `<ViewRightDocxToolbar editorRef={ref}/>` above `<DocxEditor showToolbar={false} ref={ref} …/>`.
 3. Wire active-state via `onSelectionChange`; debounce re-render.
-4. Keep `eptheme.ts` var injection for the remaining on-demand eigenpal chrome.
+4. Keep `eigenpalTheme.ts` var injection for the remaining on-demand eigenpal chrome.
 5. Verify checklist (§9). Rebuild installer.
 
 ---
@@ -152,5 +152,5 @@ Our `ViewRightDocxToolbar` takes `editorRef: RefObject<DocxEditorRef>` and rende
 
 - `ViewRightDocxToolbar` drives bold/italic/font/size/color/align/lists/heading/undo/redo/zoom/save/print on a real `.docx` (manual + a vitest that asserts a command reaches the view via a mocked ref).
 - No viewright-authored chrome contains a hardcoded hex/gray (lint/test).
-- Remaining eigenpal on-demand chrome passes `eptheme.test.ts` var coverage.
+- Remaining eigenpal on-demand chrome passes `eigenpalTheme.test.ts` var coverage.
 - App build (`tsc && vite build`) + `tauri build` green; open installer, theme-switch, confirm toolbar follows theme and the page renders a real docx.

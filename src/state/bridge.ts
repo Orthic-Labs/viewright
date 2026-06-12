@@ -405,10 +405,10 @@ export async function saveFileDialog(defaultName?: string, format?: string): Pro
   return invoke<string | null>("save_file_dialog", { defaultName, format });
 }
 
-export async function openKnownFile(token: string): Promise<string | null> {
+export async function grantKnownFileToken(token: string): Promise<string | null> {
   if (isBrowserQaMode()) return token;
   if (!inTauri()) return null;
-  return invoke<string | null>("open_known_file", { token });
+  return invoke<string | null>("grant_known_file_token", { token });
 }
 
 type Unlisten = () => void;

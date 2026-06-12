@@ -77,6 +77,8 @@ interface Props {
   /** Open a linked doc as its own ViewRight tab. `background` (new-tab gesture) adds it without
    *  switching away from the current document. */
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
+  /** Inactive keep-alive panes stay mounted but must not own global shortcut events. */
+  active?: boolean;
 
   // ── HTML site session (sub-page buffers live at App level; see useDocumentTabs) ──
   /** Editable buffers for navigated (non-entry) pages in this session, keyed by absolute path. */
@@ -125,6 +127,7 @@ export function HtmlDocument({
   findBar,
   onRequestFind,
   onOpenPath,
+  active = true,
   pageBuffers,
   applyNonce,
   dirtyPagePaths,
@@ -501,21 +504,23 @@ export function HtmlDocument({
   }, [drawerOpen]);
 
   useEffect(() => {
+    if (!active) return;
     const onSelectAll = (event: Event) => {
       if (!selectInteractivePreview()) return;
       event.preventDefault();
     };
     window.addEventListener("viewright:html-select-all", onSelectAll);
     return () => window.removeEventListener("viewright:html-select-all", onSelectAll);
-  }, [selectInteractivePreview]);
+  }, [active, selectInteractivePreview]);
 
   // F12 toggles the integrated source view for HTML (dispatched from the global shortcut handler), the
   // same drawer the "source" button opens — instead of the detached WebView2 devtools window.
   useEffect(() => {
+    if (!active) return;
     const onToggleSource = () => setDrawerOpen((o) => !o);
     window.addEventListener("viewright:html-toggle-source", onToggleSource);
     return () => window.removeEventListener("viewright:html-toggle-source", onToggleSource);
-  }, []);
+  }, [active]);
 
   // Browser-style refresh: re-read the CURRENT page from disk (prompts if it has unsaved edits) AND
   // force a preview rebuild so scripts re-run even when the bytes are unchanged. Used by the Reload
@@ -531,9 +536,10 @@ export function HtmlDocument({
   }, [onReloadFromDisk, activePath]);
 
   useEffect(() => {
+    if (!active) return;
     window.addEventListener("viewright:html-reload", doReload);
     return () => window.removeEventListener("viewright:html-reload", doReload);
-  }, [doReload]);
+  }, [active, doReload]);
 
   // When a reload's disk re-read lands (the active buffer changes to the new on-disk content), snapshot
   // it into `applied` and bump `nonce` so the keyed iframe remounts with the fresh data. Guarded by

@@ -35,7 +35,7 @@ function contrast(a: string, b: string): number {
 }
 
 describe("FileTypeIcon", () => {
-  it.each(["pdf", "md", "mdx", "html", "docx", "image", "web", "txt"] as DocFormat[])(
+  it.each(["pdf", "md", "mdx", "html", "docx", "image", "web", "txt", "unknown"] as DocFormat[])(
     "keeps the %s badge text at AA contrast",
     (format) => {
       render(<FileTypeIcon format={format} />);

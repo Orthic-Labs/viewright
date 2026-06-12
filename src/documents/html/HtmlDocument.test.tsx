@@ -97,6 +97,21 @@ describe("HtmlDocument modes", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it("ignores app-wide HTML events while mounted as an inactive keep-alive pane", async () => {
+    const onReloadFromDisk = vi.fn();
+    renderHtml({ view: "interactive", active: false, onReloadFromDisk });
+    await screen.findByTitle("Interactive HTML preview");
+
+    const selectAll = new Event("viewright:html-select-all", { cancelable: true });
+    window.dispatchEvent(selectAll);
+    window.dispatchEvent(new Event("viewright:html-toggle-source"));
+    window.dispatchEvent(new Event("viewright:html-reload"));
+
+    expect(selectAll.defaultPrevented).toBe(false);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(onReloadFromDisk).not.toHaveBeenCalled();
+  });
+
   it("leaves select-all alone when the source drawer is open", async () => {
     renderHtml({ view: "interactive" });
     await screen.findByTitle("Interactive HTML preview");

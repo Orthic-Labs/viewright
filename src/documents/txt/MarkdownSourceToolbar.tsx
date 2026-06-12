@@ -1,4 +1,4 @@
-import { TBtn, Sep, Group, Dropdown, Item } from "../docx/ui";
+import { TBtn, Sep, Group, Dropdown, Item } from "../toolbarPrimitives";
 
 const HEADINGS = [
   { label: "Paragraph", level: 0 },

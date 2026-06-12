@@ -1,6 +1,7 @@
 use base64::Engine as _;
 use tauri::State;
 
+use crate::documents;
 use crate::path_broker::{self, PathBroker};
 
 const MAX_ASSET_BYTES: u64 = 8 * 1024 * 1024;
@@ -75,11 +76,6 @@ fn authorized_relative_root_dir(
     Ok(root_dir)
 }
 
-const OPENABLE_EXTS: &[&str] = &[
-    "md", "mdx", "markdown", "txt", "pdf", "html", "htm", "docx", "png", "jpg", "jpeg", "webp",
-    "gif", "bmp", "svg", "ico", "avif",
-];
-
 fn resolve_link_file(
     base_dir: &std::path::Path,
     rel: &str,
@@ -113,12 +109,7 @@ pub fn grant_relative_file(
         .ok_or_else(|| "document has no parent directory".to_string())?;
     let root_dir = authorized_relative_root_dir(&html, root_path.as_deref(), &broker)?;
     let target = resolve_link_file(base_dir, &rel, &root_dir)?;
-    let ext = target
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    if !OPENABLE_EXTS.contains(&ext.as_str()) {
+    if !documents::is_openable_format(&target.to_string_lossy()) {
         return Err("linked file type is not openable in ViewRight".into());
     }
     broker.grant_normalized(target)
@@ -188,9 +179,7 @@ pub fn read_relative_script(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        asset_mime, resolve_contained_asset, resolve_link_file, script_ext_allowed, OPENABLE_EXTS,
-    };
+    use super::{asset_mime, resolve_contained_asset, resolve_link_file, script_ext_allowed};
     use std::path::PathBuf;
 
     #[test]
@@ -305,8 +294,9 @@ mod tests {
 
     #[test]
     fn html_relative_links_can_open_supported_image_documents() {
-        assert!(OPENABLE_EXTS.contains(&"png"));
-        assert!(OPENABLE_EXTS.contains(&"svg"));
-        assert!(OPENABLE_EXTS.contains(&"avif"));
+        assert!(crate::documents::is_openable_format("preview.png"));
+        assert!(crate::documents::is_openable_format("diagram.svg"));
+        assert!(crate::documents::is_openable_format("photo.avif"));
+        assert!(!crate::documents::is_openable_format("secret.env"));
     }
 }

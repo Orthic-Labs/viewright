@@ -38,13 +38,14 @@ const SIBLING_WHEEL_COOLDOWN_MS = 320;
 
 interface Props {
   doc: LoadedDocument;
+  active?: boolean;
   onChange: () => void;
   registerSave: (fn: ImageSaveFunction | null) => void;
   /** Page to the previous/next image in the same folder, replacing this tab in place. */
   onOpenSibling?: (currentPath: string, targetPath: string) => void;
 }
 
-export function ImageViewer({ doc, onChange, registerSave, onOpenSibling }: Props) {
+export function ImageViewer({ doc, active = true, onChange, registerSave, onOpenSibling }: Props) {
   const displaySrc = doc.assetUrl || doc.content;
   const exportSrc = doc.content || displaySrc;
   // What's actually painted. When the document changes (folder paging keeps this component mounted),
@@ -294,6 +295,7 @@ export function ImageViewer({ doc, onChange, registerSave, onOpenSibling }: Prop
   }, [mutateEdit, selectedText]);
 
   useEffect(() => {
+    if (!active) return;
     if (tool !== "text" || !selectedText) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || (event.key !== "Delete" && event.key !== "Backspace")) return;
@@ -304,10 +306,11 @@ export function ImageViewer({ doc, onChange, registerSave, onOpenSibling }: Prop
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [deleteSelectedText, selectedText, tool]);
+  }, [active, deleteSelectedText, selectedText, tool]);
 
   // Left/Right arrows page the folder when the image fits (when zoomed, the stage uses them to pan).
   useEffect(() => {
+    if (!active) return;
     if (siblings.length < 2) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -320,7 +323,7 @@ export function ImageViewer({ doc, onChange, registerSave, onOpenSibling }: Prop
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [siblings.length, tool, panning, goSibling]);
+  }, [active, siblings.length, tool, panning, goSibling]);
 
   const onWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     if (!stageSize || viewport.width <= 0 || viewport.height <= 0) return;

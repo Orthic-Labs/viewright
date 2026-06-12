@@ -131,7 +131,7 @@ pub fn run() {
             commands::initial_open_path,
             commands::open_file_dialog,
             commands::save_file_dialog,
-            commands::open_known_file,
+            commands::grant_known_file_token,
             commands::read_document,
             commands::write_document,
             commands::write_document_base64,

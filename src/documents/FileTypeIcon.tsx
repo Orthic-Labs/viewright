@@ -12,6 +12,7 @@ const STYLE: Record<DocFormat, { label: string; color: string }> = {
   image: { label: "IMG", color: "#8A3B8E" },
   web: { label: "WEB", color: "#0F737A" },
   txt: { label: "TXT", color: "#68707A" },
+  unknown: { label: "?", color: "#68707A" },
 };
 
 export function FileTypeIcon({ format, size = 18 }: { format: DocFormat; size?: number }) {

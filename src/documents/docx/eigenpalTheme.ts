@@ -3,7 +3,7 @@ import { shade, type ThemeTokens } from "../../settings/themes";
 // We run a FORKED build of @eigenpal (vendor/docx-editor) re-themed at source so every surface
 // reads CSS variables instead of hardcoded slate/white. It consumes TWO var sets we must supply:
 // (1) raw `--doc-*` colors for the document surface, toolbar, menus, dialogs (all used — see
-// eptheme.test.ts), and (2) shadcn-style vars consumed as `hsl(var(--x))` by its Radix bits (select
+// eigenpalTheme.test.ts), and (2) shadcn-style vars consumed as `hsl(var(--x))` by its Radix bits (select
 // dropdowns) — these need HSL TRIPLETS, not hex. The editor scopes its vars on `.ep-root`, so we
 // re-declare there (plus `:root`); DocxPane injects this at runtime via <style>, winning by source
 // order over the bundled stylesheet.
@@ -33,7 +33,7 @@ function hexToHslTriplet(hex: string): string {
   return `${(h * 360).toFixed(1)} ${(s * 100).toFixed(1)}% ${(l * 100).toFixed(1)}%`;
 }
 
-export function buildEpThemeCss(t: ThemeTokens, primary: string, mode: "light" | "dark"): string {
+export function buildEigenpalThemeCss(t: ThemeTokens, primary: string, mode: "light" | "dark"): string {
   const H = hexToHslTriplet;
   const dark = mode === "dark";
   const decls = [

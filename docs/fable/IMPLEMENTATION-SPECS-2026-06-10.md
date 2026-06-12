@@ -84,7 +84,7 @@ export const BUNDLED_FONTS: BundledFont[] = [
 
 ## 2. SESSION RESTORE (file-backed tabs) ✅ done by mimo 2026-06-11; settings gap fixed by Codex 2026-06-11
 
-**Current behavior** (traced): persist effect writes only untitled paths to `rr.session.open` ([useDocumentRuntimeEffects.ts:39–45](../../src/app/useDocumentRuntimeEffects.ts)); restore filters through `isUntitled` (line 64) — file-backed tabs deliberately dropped. Recents reopen flow that we reuse: `openRecent` → `openKnownFile` ([bridge.ts:388](../../src/state/bridge.ts)) → `open_known_file` → `broker.grant_known_token` ([path_broker.rs:195–203](../../src-tauri/src/path_broker.rs)); tokens minted by `tokenized_entries` ([library.rs:11–19](../../src-tauri/src/commands/library.rs)).
+**Historical traced behavior:** the session persistence and recent-token flow described here predated the `vr.session.*` namespace migration and `grantKnownFileToken` / `grant_known_file_token` rename. Verify the current flow in `useDocumentRuntimeEffects.ts`, `bridge.ts`, and `commands/dialogs.rs` before implementing against this plan.
 
 **Decision: persist in SQLite, not localStorage** — paths live with the other persisted data, and restore reuses the one-shot `known:` token gateway instead of adding a path-accepting open command (no new security surface).
 
@@ -96,7 +96,7 @@ export const BUNDLED_FONTS: BundledFont[] = [
 4. **Settings** — `restoreSession: boolean` (default `true`) in the Settings interface + DEFAULTS; toggle row in SettingsPanel matching existing toggle patterns. ✅ fixed by Codex 2026-06-11
 5. **Bridge** — `saveSession(tabs: Array<[string, boolean]>)`, `loadSession()`, `clearSession()` with the standard `inTauri()` guards.
 6. **Persist effect** — extend the existing effect: keep untitled→localStorage behavior; when `settings.restoreSession`, also `void saveSession(openDocs.filter(d => !isUntitled(d.path)).map(d => [d.path, d.path === activePath]))`. Thread `settings` into `RuntimeEffectsDeps`. ✅ fixed by Codex 2026-06-11; `restoreSession:false` clears the SQLite session and skips file-backed saves.
-7. **Restore effect** — after the untitled restore block: `loadSession()` → for each `(token, active)`: `openKnownFile(token)` (null = missing → count for toast) → `open(path)` (reuses all existing load/view-state/recents logic) → `activate(sessionActive)`. Toast `"N session file(s) not found"` via the existing toast system. Hydration flag ordering unchanged. ✅ fixed by Codex 2026-06-11 for the opt-out path.
+7. **Restore effect** — after the untitled restore block: `loadSession()` → for each `(token, active)`: `grantKnownFileToken(token)` (null = missing → count for toast) → `open(path)` (reuses all existing load/view-state/recents logic) → `activate(sessionActive)`. Toast `"N session file(s) not found"` via the existing toast system. Hydration flag ordering unchanged. ✅ fixed by Codex 2026-06-11 for the opt-out path.
 
 ### Tests
 
