@@ -66,10 +66,16 @@ type PointerTabDrag = {
   startY: number;
 };
 
+type TabDragVisual = {
+  fromPath: string;
+  toPath: string | null;
+} | null;
+
 export function Sidebar(props: Props) {
   const { openDocs, activePath, pinnedPaths, recents, titleFor, onReorderTabs } = props;
   const pointerDrag = useRef<PointerTabDrag | null>(null);
   const suppressClickPath = useRef<string | null>(null);
+  const [tabDragVisual, setTabDragVisual] = useState<TabDragVisual>(null);
   const [recentsOpen, setRecentsOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -118,6 +124,12 @@ export function Sidebar(props: Props) {
     element.setPointerCapture?.(event.pointerId);
     pointerDrag.current = { element, path, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
   };
+  const pointerTabTarget = (event: PointerEvent, fromPath: string) => {
+    const target = document.elementsFromPoint(event.clientX, event.clientY).find((el) => el instanceof HTMLElement && el.dataset.vrTabPath) as HTMLElement | undefined;
+    const to = target?.dataset.vrTabPath ?? null;
+    if (!to || to === fromPath || pinnedPaths.has(to) !== pinnedPaths.has(fromPath)) return null;
+    return to;
+  };
   const consumeSuppressedClick = (path: string, event: MouseEvent) => {
     if (suppressClickPath.current !== path) return false;
     event.preventDefault();
@@ -134,6 +146,8 @@ export function Sidebar(props: Props) {
       if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6) {
         drag.moved = true;
         document.body.style.userSelect = "none";
+        const toPath = pointerTabTarget(event, drag.path);
+        setTabDragVisual((current) => (current?.fromPath === drag.path && current.toPath === toPath ? current : { fromPath: drag.path, toPath }));
         event.preventDefault();
       }
     };
@@ -143,15 +157,15 @@ export function Sidebar(props: Props) {
       if (!drag) return;
       drag.element.releasePointerCapture?.(drag.pointerId);
       document.body.style.userSelect = "";
+      setTabDragVisual(null);
       if (!drag?.moved) return;
       event.preventDefault();
       suppressClickPath.current = drag.path;
       window.setTimeout(() => {
         if (suppressClickPath.current === drag.path) suppressClickPath.current = null;
       }, 0);
-      const target = document.elementsFromPoint(event.clientX, event.clientY).find((el) => el instanceof HTMLElement && el.dataset.vrTabPath) as HTMLElement | undefined;
-      const to = target?.dataset.vrTabPath;
-      if (to && to !== drag.path && pinnedPaths.has(to) === pinnedPaths.has(drag.path)) onReorderTabs(drag.path, to);
+      const to = pointerTabTarget(event, drag.path);
+      if (to) onReorderTabs(drag.path, to);
     };
     const onCancel = (event: PointerEvent) => {
       const drag = pointerDrag.current;
@@ -159,6 +173,7 @@ export function Sidebar(props: Props) {
       pointerDrag.current = null;
       drag.element.releasePointerCapture?.(drag.pointerId);
       document.body.style.userSelect = "";
+      setTabDragVisual(null);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -168,6 +183,7 @@ export function Sidebar(props: Props) {
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
       document.body.style.userSelect = "";
+      setTabDragVisual(null);
     };
   }, [pinnedPaths, onReorderTabs]);
 
@@ -208,6 +224,8 @@ export function Sidebar(props: Props) {
               <button
                 key={d.path}
                 data-vr-tab-path={d.path}
+                data-vr-tab-dragging={tabDragVisual?.fromPath === d.path ? "true" : undefined}
+                data-vr-tab-drop-target={tabDragVisual?.toPath === d.path ? "true" : undefined}
                 onClick={(event) => {
                   if (consumeSuppressedClick(d.path, event)) return;
                   props.onActivate(d.path);
@@ -222,11 +240,12 @@ export function Sidebar(props: Props) {
                 onContextMenu={openDocumentMenu(d)}
                 title={titleFor(d)}
                 aria-label={titleFor(d)}
-                className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded ${
+                className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded transition-[opacity,transform,box-shadow] ${
                   active ? "bg-ink/60 text-paper" : "text-muted hover:bg-ink/40 hover:text-paper"
-                }`}
+                } ${tabDragVisual?.fromPath === d.path ? "scale-95 opacity-55" : ""} ${tabDragVisual?.toPath === d.path ? "ring-2 ring-copper/80 ring-offset-2 ring-offset-panel" : ""}`}
               >
                 {active && <span className="absolute left-0 top-1.5 h-5 w-[3px] rounded-r bg-copper" />}
+                {tabDragVisual?.toPath === d.path && <span className="absolute -top-1 left-1 right-1 h-0.5 rounded-full bg-copper" />}
                 <FileTypeIcon format={d.format} size={18} />
               </button>
             );
@@ -321,6 +340,8 @@ export function Sidebar(props: Props) {
               onTogglePin={props.onTogglePin}
               onPointerTabDragStart={beginPointerTabDrag(d.path)}
               onConsumeSuppressedClick={consumeSuppressedClick}
+              dragging={tabDragVisual?.fromPath === d.path}
+              dropTarget={tabDragVisual?.toPath === d.path}
               onContextMenu={openDocumentMenu(d)}
             />
           ))
@@ -441,6 +462,8 @@ function Row({
   onTogglePin,
   onPointerTabDragStart,
   onConsumeSuppressedClick,
+  dragging,
+  dropTarget,
   onContextMenu,
 }: {
   doc: LoadedDocument;
@@ -452,11 +475,15 @@ function Row({
   onTogglePin: (p: string) => void;
   onPointerTabDragStart: (event: ReactPointerEvent) => void;
   onConsumeSuppressedClick: (path: string, event: MouseEvent) => boolean;
+  dragging?: boolean;
+  dropTarget?: boolean;
   onContextMenu: (event: MouseEvent) => void;
 }) {
   return (
     <div
       data-vr-tab-path={doc.path}
+      data-vr-tab-dragging={dragging ? "true" : undefined}
+      data-vr-tab-drop-target={dropTarget ? "true" : undefined}
       onContextMenu={onContextMenu}
       onPointerDown={onPointerTabDragStart}
       onClick={(event) => {
@@ -464,11 +491,12 @@ function Row({
         if (onConsumeSuppressedClick(doc.path, event)) return;
         onActivate(doc.path);
       }}
-      className={`group relative flex items-center gap-2 py-1.5 pl-4 pr-2 ${
+      className={`group relative flex items-center gap-2 py-1.5 pl-4 pr-2 transition-[opacity,transform,box-shadow] ${
         active ? "bg-ink/50 text-paper" : "text-paper/80 hover:bg-ink/30"
-      }`}
+      } ${dragging ? "scale-[0.99] opacity-55" : ""} ${dropTarget ? "shadow-[inset_0_2px_0_var(--copper)] bg-copper/10" : ""}`}
     >
       {active && <span className="absolute left-0 top-0 h-full w-[3px] bg-copper" />}
+      {dropTarget && <span className="pointer-events-none absolute left-3 right-3 top-0 h-0.5 rounded-full bg-copper" />}
       <button
         onAuxClick={(e) => {
           if (e.button === 1) {

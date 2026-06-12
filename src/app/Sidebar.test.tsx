@@ -302,6 +302,52 @@ describe("Sidebar", () => {
     expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
   });
 
+  it("shows a drag source and drop target while pointer-reordering tabs", () => {
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onCloseAll={vi.fn()}
+        onTogglePin={vi.fn()}
+        onReorderTabs={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const one = screen.getByTitle("/one.md").closest("[data-vr-tab-path]")!;
+    const two = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
+    one.setPointerCapture = vi.fn();
+    one.releasePointerCapture = vi.fn();
+    const originalElementsFromPoint = document.elementsFromPoint;
+    document.elementsFromPoint = vi.fn(() => [two]);
+
+    fireEvent.pointerDown(one, { button: 0, clientX: 12, clientY: 12, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 40, pointerId: 1 });
+
+    expect(one).toHaveAttribute("data-vr-tab-dragging", "true");
+    expect(two).toHaveAttribute("data-vr-tab-drop-target", "true");
+
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 40, pointerId: 1 });
+
+    document.elementsFromPoint = originalElementsFromPoint;
+    expect(one).not.toHaveAttribute("data-vr-tab-dragging");
+    expect(two).not.toHaveAttribute("data-vr-tab-drop-target");
+  });
+
   it("reorders when dragging from the child title button", () => {
     const onReorderTabs = vi.fn();
     const docs = [
