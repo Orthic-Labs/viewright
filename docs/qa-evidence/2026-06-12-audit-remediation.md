@@ -230,6 +230,10 @@ and fit-width/fit-page comfort.
 - PDF rendering now preserves each page's intrinsic `/Rotate` metadata while keeping ViewRight's rotate
   controls additive; thumbnails use the same rotation calculation.
 - Image Save As / Save / external `paint` routing have shell-level regression coverage.
+- Installed-app tab drag-reorder now has before/after edge behavior: upper-half drops before the target,
+  lower-half drops after it, the fourth/end position is reachable, and the active-tab vertical accent is
+  suppressed while the horizontal drop indicator is visible. Verified after `cddc7f5` with WebView2 CDP
+  against the installed app.
 
 ## Still Requires Installed-App Dogfood
 

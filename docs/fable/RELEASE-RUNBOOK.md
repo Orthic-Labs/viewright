@@ -10,7 +10,7 @@
 2. Land the audit's trust-hygiene batch first (temp-file purge, recent_files prune, `.bak` rename, binary-extension reject — execute-ready snippets in APP-AUDIT §6). An unsigned beta that litters %TEMP% confirms the warning dialog's suspicion.
 3. Build: `pnpm build:exe` → `ViewRight_<ver>_x64-setup.exe` at repo root ([package.json](../../package.json) `build:exe` = `tauri build --bundles nsis` + `scripts/copy-installer.mjs`).
 4. Publish: public GitHub repo (decide: source-open vs binary-only releases repo — **decision item**; LICENSING implies proprietary, so binary-only releases repo is the safe default), release tag `v0.1.0-beta.1`, SHA-256 of the installer in the release notes, explicit "beta, unsigned — SmartScreen will warn; More info → Run anyway" honesty note.
-5. README: what it is (one paragraph from STRATEGY §1), formats table, screenshots **only after the retheme** (locked-brand rule), known-gaps list (no session restore yet, no annotations), link to Issues as the feedback channel.
+5. README: what it is (one paragraph from STRATEGY §1), formats table, screenshots **only after the retheme** (locked-brand rule), known-gaps list (no PDF annotations, no full in-app updater yet, broader PDF/DOCX/image installed dogfood still owed), link to Issues as the feedback channel.
 6. Versioning: bump in [tauri.conf.json](../../src-tauri/tauri.conf.json) + package.json together; tag = `v<same>`.
 
 ## Phase 1 — Windows signing (kills SmartScreen over time)

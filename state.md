@@ -51,6 +51,26 @@ Remaining release gates:
 - Continue real-file dogfood: broader PDF corpus/performance, DOCX fidelity/round-trip, installed image
   external-edit/save-as, and Explorer/Finder default-app behavior after user opt-in.
 
+## 2026-06-12 — tab drag-reorder placement follow-up
+
+Current pushed checkpoint: `cddc7f5` (`fix(viewright): support before and after tab drops`).
+
+The tab reorder UX now treats the target tab's upper half as "drop before" and lower half as "drop after".
+This fixes the installed-app case where the indicator appeared between the third and fourth tabs but the
+drop landed in the wrong slot, and it restores the ability to drop at the fourth/end position. The active
+tab's left accent is hidden while it is the drag source or drop target so the drop indicator is only the
+horizontal top/bottom line.
+
+Verification:
+- `pnpm exec vitest run src/app/App.test.tsx src/app/Sidebar.test.tsx`: **35/35**.
+- `pnpm exec tsc --noEmit` clean.
+- `pnpm build:exe` clean.
+- Silent install succeeded for `ViewRight_0.1.0_x64-setup.exe` (SHA-256
+  `68B064087EDE9F606EE84538E9298A98140A1B30FB2E75884AA1D7818A71644B`).
+- Installed-app WebView2 CDP dogfood confirmed: second tab dragged to the upper half of the fourth tab
+  lands between third/fourth; second tab dragged to the lower half of the fourth lands at the end; the
+  drop target had no active vertical accent during the indicator state.
+
 ## 2026-06-12 — native release-exe six-format dogfood
 
 Current pushed checkpoint before this follow-up: `a761941` (`docs(viewright): record loopback browser
