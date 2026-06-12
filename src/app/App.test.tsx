@@ -218,6 +218,36 @@ describe("App shell workflows", () => {
     expect(h.mounts.get("/test/b.md")).toBe(1);
   });
 
+  it("reorders a downward tab drag before the indicated target", async () => {
+    h.files.set("/test/a.md", "# A");
+    h.files.set("/test/b.md", "# B");
+    h.files.set("/test/c.md", "# C");
+    h.files.set("/test/d.md", "# D");
+    renderApp();
+
+    for (const path of ["/test/a.md", "/test/b.md", "/test/c.md", "/test/d.md"]) {
+      h.openPath = path;
+      press("o");
+      await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`));
+    }
+
+    const rows = () => [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")];
+    await waitFor(() => expect(rows().map((row) => row.dataset.vrTabPath)).toEqual(["/test/a.md", "/test/b.md", "/test/c.md", "/test/d.md"]));
+    const source = rows().find((row) => row.dataset.vrTabPath === "/test/b.md")!;
+    const target = rows().find((row) => row.dataset.vrTabPath === "/test/d.md")!;
+    source.setPointerCapture = vi.fn();
+    source.releasePointerCapture = vi.fn();
+    const originalElementsFromPoint = document.elementsFromPoint;
+    document.elementsFromPoint = vi.fn(() => [target]);
+
+    fireEvent.pointerDown(source, { button: 0, clientX: 12, clientY: 12, pointerId: 6 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 80, pointerId: 6 });
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 80, pointerId: 6 });
+
+    document.elementsFromPoint = originalElementsFromPoint;
+    await waitFor(() => expect(rows().map((row) => row.dataset.vrTabPath)).toEqual(["/test/a.md", "/test/c.md", "/test/b.md", "/test/d.md"]));
+  });
+
   it("Close all closes every open tab, not just one", async () => {
     renderApp();
     press("n");

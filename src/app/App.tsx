@@ -148,7 +148,8 @@ export function App() {
         if (from < 0 || to < 0 || from === to) return prev;
         const next = [...prev];
         const [moved] = next.splice(from, 1);
-        next.splice(to, 0, moved);
+        const insertAt = from < to ? to - 1 : to;
+        next.splice(insertAt, 0, moved);
         return next;
       });
     },
