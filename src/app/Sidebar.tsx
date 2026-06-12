@@ -255,7 +255,7 @@ export function Sidebar(props: Props) {
                 {tabDragVisual?.toPath === d.path && (
                   <span className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`} />
                 )}
-                <FileTypeIcon format={d.format} size={18} />
+                <FileTypeIcon format={d.format} path={d.path} size={18} />
               </button>
             );
           })}
@@ -452,7 +452,7 @@ function RecentsMenu({
         recents.slice(0, 12).map((r) => (
           <PopItem key={r.token} title={r.displayName} onClick={pop(() => onOpenRecent(r), onClose)}>
             <span className="mr-2 shrink-0">
-              <FileTypeIcon format={r.format} size={18} />
+              <FileTypeIcon format={r.format} path={r.token} size={18} />
             </span>
             <span className="truncate">{r.displayName}</span>
           </PopItem>
@@ -523,7 +523,7 @@ function Row({
         title={doc.path}
       >
         <span className="shrink-0">
-          <FileTypeIcon format={doc.format} size={18} />
+          <FileTypeIcon format={doc.format} path={doc.path} size={18} />
         </span>
         <span className="truncate">{title}</span>
       </button>

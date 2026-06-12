@@ -46,8 +46,26 @@ describe("FileTypeIcon", () => {
     },
   );
 
+  it("renders four-letter extensions as a deliberate 2x2 badge", () => {
+    render(<FileTypeIcon format="docx" path="D:\\docs\\contract.docx" />);
+    const badge = screen.getByRole("img", { name: "DOCX file" });
+    expect(badge).toHaveTextContent("DOCX");
+    expect(badge).toHaveStyle({ display: "inline-grid" });
+  });
+
+  it("uses the real text/code extension instead of the internal TXT renderer format", () => {
+    render(<FileTypeIcon format="txt" path="D:\\project\\app.tsx" />);
+    const badge = screen.getByRole("img", { name: "TSX file" });
+    expect(badge).toHaveTextContent("TSX");
+  });
+
+  it("keeps plain TXT as TXT", () => {
+    render(<FileTypeIcon format="txt" path="D:\\notes\\scratch.txt" />);
+    expect(screen.getByRole("img", { name: "TXT file" })).toHaveTextContent("TXT");
+  });
+
   it("renders HTML as a deliberate 2x2 HTML badge", () => {
-    render(<FileTypeIcon format="html" />);
+    render(<FileTypeIcon format="html" path="D:\\site\\index.html" />);
     const badge = screen.getByRole("img", { name: "HTML file" });
     expect(badge).toHaveTextContent("HTML");
     expect(badge).toHaveStyle({ display: "inline-grid" });

@@ -124,7 +124,7 @@ export function App() {
       prevOpenDocsRef.current = openDocs;
     }
   }, [openDocs]);
-  // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows type).
+  // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows extension).
   const titleBarTitle = active ? (active.format === "web" || isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ViewRight";
   const activeText = active ? edits[active.path] ?? active.content : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;

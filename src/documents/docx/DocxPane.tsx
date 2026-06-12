@@ -208,13 +208,13 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
 
 function DocxTextFallback({ text }: { text: string }) {
   return (
-    <div className="absolute inset-x-6 bottom-6 top-24 z-30 overflow-auto rounded border border-copper/40 bg-paper/95 p-5 shadow-xl">
-      <div className="mb-3 font-mono text-[11px] uppercase tracking-wide text-copper-hi">DOCX text fallback</div>
-      <p className="mb-4 max-w-3xl font-mono text-xs leading-5 text-muted">
+    <div className="absolute left-6 top-24 z-30 max-h-72 w-[min(720px,calc(100%-3rem))] overflow-auto rounded border border-copper/35 bg-panel-2/95 p-4 shadow-xl">
+      <div className="mb-2 font-mono text-[11px] uppercase tracking-wide text-copper-hi">DOCX text fallback</div>
+      <p className="mb-3 max-w-2xl font-mono text-xs leading-5 text-muted">
         ViewRight could read text from this DOCX, but the editable page renderer produced a blank page.
         Showing extracted text read-only so the document is not mistaken for empty.
       </p>
-      <pre className="whitespace-pre-wrap font-sans text-sm leading-6 text-ink">{text}</pre>
+      <pre className="whitespace-pre-wrap font-sans text-sm leading-6 text-paper">{text}</pre>
     </div>
   );
 }
