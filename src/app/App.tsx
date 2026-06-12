@@ -141,14 +141,15 @@ export function App() {
     return typeof domStringList.contains === "function" && domStringList.contains("Files");
   };
   const reorderTabs = useCallback(
-    (fromPath: string, toPath: string) => {
+    (fromPath: string, toPath: string, position: "before" | "after" = "before") => {
       tabs.setOpenDocs((prev) => {
         const from = prev.findIndex((doc) => doc.path === fromPath);
         const to = prev.findIndex((doc) => doc.path === toPath);
         if (from < 0 || to < 0 || from === to) return prev;
         const next = [...prev];
         const [moved] = next.splice(from, 1);
-        const insertAt = from < to ? to - 1 : to;
+        const targetAfterRemoval = from < to ? to - 1 : to;
+        const insertAt = position === "after" ? targetAfterRemoval + 1 : targetAfterRemoval;
         next.splice(insertAt, 0, moved);
         return next;
       });

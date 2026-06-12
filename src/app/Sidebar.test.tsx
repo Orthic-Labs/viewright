@@ -257,7 +257,7 @@ describe("Sidebar", () => {
 
     document.elementsFromPoint = originalElementsFromPoint;
     expect(onParentDragOver).not.toHaveBeenCalled();
-    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
+    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md", "after");
   });
 
   it("reorders tabs with pointer drag gestures when native HTML drag does not fire", () => {
@@ -299,7 +299,7 @@ describe("Sidebar", () => {
     fireEvent.pointerUp(window, { clientX: 12, clientY: 40, pointerId: 1 });
 
     document.elementsFromPoint = originalElementsFromPoint;
-    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
+    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md", "after");
   });
 
   it("shows a drag source and drop target while pointer-reordering tabs", () => {
@@ -340,12 +340,14 @@ describe("Sidebar", () => {
 
     expect(one).toHaveAttribute("data-vr-tab-dragging", "true");
     expect(two).toHaveAttribute("data-vr-tab-drop-target", "true");
+    expect(two).toHaveAttribute("data-vr-tab-drop-position", "after");
 
     fireEvent.pointerUp(window, { clientX: 12, clientY: 40, pointerId: 1 });
 
     document.elementsFromPoint = originalElementsFromPoint;
     expect(one).not.toHaveAttribute("data-vr-tab-dragging");
     expect(two).not.toHaveAttribute("data-vr-tab-drop-target");
+    expect(two).not.toHaveAttribute("data-vr-tab-drop-position");
   });
 
   it("reorders when dragging from the child title button", () => {
@@ -388,7 +390,7 @@ describe("Sidebar", () => {
     fireEvent.pointerUp(window, { clientX: 20, clientY: 54, pointerId: 7 });
 
     document.elementsFromPoint = originalElementsFromPoint;
-    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
+    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md", "after");
   });
 
   it("ignores pointer reorders across pinned and unpinned groups", () => {
@@ -473,7 +475,7 @@ describe("Sidebar", () => {
     fireEvent.pointerUp(window, { clientX: 12, clientY: 104, pointerId: 3 });
 
     document.elementsFromPoint = originalElementsFromPoint;
-    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md");
+    expect(onReorderTabs).toHaveBeenCalledWith("/one.md", "/two.md", "after");
   });
 
   it("does not start tab reorders from row action buttons", () => {

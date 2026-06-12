@@ -17,7 +17,7 @@ interface Props {
   onClose: (path: string) => void;
   onCloseAll: () => void;
   onTogglePin: (path: string) => void;
-  onReorderTabs: (fromPath: string, toPath: string) => void;
+  onReorderTabs: (fromPath: string, toPath: string, position?: "before" | "after") => void;
   onOpenDialog: () => void;
   onOpenUrl: () => void;
   onOpenClipboard: () => void;
@@ -69,6 +69,7 @@ type PointerTabDrag = {
 type TabDragVisual = {
   fromPath: string;
   toPath: string | null;
+  position: "before" | "after";
 } | null;
 
 export function Sidebar(props: Props) {
@@ -127,8 +128,10 @@ export function Sidebar(props: Props) {
   const pointerTabTarget = (event: PointerEvent, fromPath: string) => {
     const target = document.elementsFromPoint(event.clientX, event.clientY).find((el) => el instanceof HTMLElement && el.dataset.vrTabPath) as HTMLElement | undefined;
     const to = target?.dataset.vrTabPath ?? null;
-    if (!to || to === fromPath || pinnedPaths.has(to) !== pinnedPaths.has(fromPath)) return null;
-    return to;
+    if (!target || !to || to === fromPath || pinnedPaths.has(to) !== pinnedPaths.has(fromPath)) return null;
+    const rect = target.getBoundingClientRect();
+    const position: "before" | "after" = event.clientY > rect.top + rect.height / 2 ? "after" : "before";
+    return { path: to, position };
   };
   const consumeSuppressedClick = (path: string, event: MouseEvent) => {
     if (suppressClickPath.current !== path) return false;
@@ -146,8 +149,11 @@ export function Sidebar(props: Props) {
       if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6) {
         drag.moved = true;
         document.body.style.userSelect = "none";
-        const toPath = pointerTabTarget(event, drag.path);
-        setTabDragVisual((current) => (current?.fromPath === drag.path && current.toPath === toPath ? current : { fromPath: drag.path, toPath }));
+        const target = pointerTabTarget(event, drag.path);
+        const nextVisual: NonNullable<TabDragVisual> = { fromPath: drag.path, toPath: target?.path ?? null, position: target?.position ?? "before" };
+        setTabDragVisual((current) =>
+          current?.fromPath === nextVisual.fromPath && current.toPath === nextVisual.toPath && current.position === nextVisual.position ? current : nextVisual,
+        );
         event.preventDefault();
       }
     };
@@ -164,8 +170,8 @@ export function Sidebar(props: Props) {
       window.setTimeout(() => {
         if (suppressClickPath.current === drag.path) suppressClickPath.current = null;
       }, 0);
-      const to = pointerTabTarget(event, drag.path);
-      if (to) onReorderTabs(drag.path, to);
+      const target = pointerTabTarget(event, drag.path);
+      if (target) onReorderTabs(drag.path, target.path, target.position);
     };
     const onCancel = (event: PointerEvent) => {
       const drag = pointerDrag.current;
@@ -226,6 +232,7 @@ export function Sidebar(props: Props) {
                 data-vr-tab-path={d.path}
                 data-vr-tab-dragging={tabDragVisual?.fromPath === d.path ? "true" : undefined}
                 data-vr-tab-drop-target={tabDragVisual?.toPath === d.path ? "true" : undefined}
+                data-vr-tab-drop-position={tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined}
                 onClick={(event) => {
                   if (consumeSuppressedClick(d.path, event)) return;
                   props.onActivate(d.path);
@@ -244,8 +251,10 @@ export function Sidebar(props: Props) {
                   active ? "bg-ink/60 text-paper" : "text-muted hover:bg-ink/40 hover:text-paper"
                 } ${tabDragVisual?.fromPath === d.path ? "scale-95 opacity-55" : ""} ${tabDragVisual?.toPath === d.path ? "ring-2 ring-copper/80 ring-offset-2 ring-offset-panel" : ""}`}
               >
-                {active && <span className="absolute left-0 top-1.5 h-5 w-[3px] rounded-r bg-copper" />}
-                {tabDragVisual?.toPath === d.path && <span className="absolute -top-1 left-1 right-1 h-0.5 rounded-full bg-copper" />}
+                {active && tabDragVisual?.toPath !== d.path && tabDragVisual?.fromPath !== d.path && <span className="absolute left-0 top-1.5 h-5 w-[3px] rounded-r bg-copper" />}
+                {tabDragVisual?.toPath === d.path && (
+                  <span className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`} />
+                )}
                 <FileTypeIcon format={d.format} size={18} />
               </button>
             );
@@ -342,6 +351,7 @@ export function Sidebar(props: Props) {
               onConsumeSuppressedClick={consumeSuppressedClick}
               dragging={tabDragVisual?.fromPath === d.path}
               dropTarget={tabDragVisual?.toPath === d.path}
+              dropPosition={tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined}
               onContextMenu={openDocumentMenu(d)}
             />
           ))
@@ -464,6 +474,7 @@ function Row({
   onConsumeSuppressedClick,
   dragging,
   dropTarget,
+  dropPosition,
   onContextMenu,
 }: {
   doc: LoadedDocument;
@@ -477,6 +488,7 @@ function Row({
   onConsumeSuppressedClick: (path: string, event: MouseEvent) => boolean;
   dragging?: boolean;
   dropTarget?: boolean;
+  dropPosition?: "before" | "after";
   onContextMenu: (event: MouseEvent) => void;
 }) {
   return (
@@ -484,6 +496,7 @@ function Row({
       data-vr-tab-path={doc.path}
       data-vr-tab-dragging={dragging ? "true" : undefined}
       data-vr-tab-drop-target={dropTarget ? "true" : undefined}
+      data-vr-tab-drop-position={dropTarget ? dropPosition : undefined}
       onContextMenu={onContextMenu}
       onPointerDown={onPointerTabDragStart}
       onClick={(event) => {
@@ -495,8 +508,10 @@ function Row({
         active ? "bg-ink/50 text-paper" : "text-paper/80 hover:bg-ink/30"
       } ${dragging ? "scale-[0.99] opacity-55" : ""} ${dropTarget ? "shadow-[inset_0_2px_0_var(--copper)] bg-copper/10" : ""}`}
     >
-      {active && <span className="absolute left-0 top-0 h-full w-[3px] bg-copper" />}
-      {dropTarget && <span className="pointer-events-none absolute left-3 right-3 top-0 h-0.5 rounded-full bg-copper" />}
+      {active && !dragging && !dropTarget && <span className="absolute left-0 top-0 h-full w-[3px] bg-copper" />}
+      {dropTarget && (
+        <span className={`pointer-events-none absolute left-3 right-3 h-0.5 rounded-full bg-copper ${dropPosition === "after" ? "bottom-0" : "top-0"}`} />
+      )}
       <button
         onAuxClick={(e) => {
           if (e.button === 1) {
