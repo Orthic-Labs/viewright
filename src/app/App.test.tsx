@@ -18,6 +18,9 @@ const h = vi.hoisted(() => ({
   // switches (a remount-on-switch model would increment it every time the tab is re-activated).
   mounts: new Map<string, number>(),
 }));
+const updater = vi.hoisted(() => ({
+  check: vi.fn(),
+}));
 
 vi.mock("../state/bridge", () => {
   const fmt = (p: string) => {
@@ -86,12 +89,25 @@ vi.mock("./documentPrinting", () => ({
   printPdf: vi.fn(async () => {}),
 }));
 
+vi.mock("@tauri-apps/plugin-updater", () => ({
+  check: updater.check,
+}));
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 vi.mock("../documents/DocumentRouter", async () => {
   const { useEffect } = await import("react");
   return {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    DocumentRouter: ({ doc, active, text, onChange, onSave, onPdfViewState, onImageChange, registerImageSave }: any) => {
+    DocumentRouter: ({
+      doc,
+      active,
+      text,
+      onChange,
+      onSave,
+      onPdfViewState,
+      onImageChange,
+      registerImageSave,
+    }: any) => {
       // Count mounts per path (effect runs once per real mount — keep-alive keeps it at 1).
       useEffect(() => {
         h.mounts.set(doc.path, (h.mounts.get(doc.path) ?? 0) + 1);
@@ -112,9 +128,22 @@ vi.mock("../documents/DocumentRouter", async () => {
         <div>
           <div data-testid="active-format">{doc.format}</div>
           <textarea data-testid="editor" value={text} onChange={(e) => onChange(e.target.value)} />
-          <button data-testid="router-save" onClick={onSave}>save</button>
-          {doc.format === "image" && <button data-testid="image-edit" onClick={onImageChange}>edit image</button>}
-          {doc.format === "pdf" && <button data-testid="pdf-view-state" onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}>pdf state</button>}
+          <button data-testid="router-save" onClick={onSave}>
+            save
+          </button>
+          {doc.format === "image" && (
+            <button data-testid="image-edit" onClick={onImageChange}>
+              edit image
+            </button>
+          )}
+          {doc.format === "pdf" && (
+            <button
+              data-testid="pdf-view-state"
+              onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}
+            >
+              pdf state
+            </button>
+          )}
         </div>
       );
     },
@@ -123,7 +152,13 @@ vi.mock("../documents/DocumentRouter", async () => {
 
 import { App } from "./App";
 import { printPdf } from "./documentPrinting";
-import { editImageExternal, printCurrentWebview, readDocument, revokePath, watchFile } from "../state/bridge";
+import {
+  editImageExternal,
+  printCurrentWebview,
+  readDocument,
+  revokePath,
+  watchFile,
+} from "../state/bridge";
 import { recordRecent } from "../state/library";
 
 function renderApp() {
@@ -136,7 +171,9 @@ function renderApp() {
 
 const press = (key: string, opts: Partial<KeyboardEventInit> = {}) =>
   act(() => {
-    window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true, ...opts }));
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key, ctrlKey: true, bubbles: true, ...opts }),
+    );
   });
 
 afterEach(() => {
@@ -150,6 +187,7 @@ beforeEach(() => {
   h.writes.length = 0;
   h.byteWrites.length = 0;
   h.mounts.clear();
+  updater.check.mockResolvedValue(null);
   localStorage.clear();
   vi.clearAllMocks();
 });
@@ -228,16 +266,35 @@ describe("App shell workflows", () => {
     for (const path of ["/test/a.md", "/test/b.md", "/test/c.md", "/test/d.md"]) {
       h.openPath = path;
       press("o");
-      await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`));
+      await waitFor(() =>
+        expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`),
+      );
     }
 
     const rows = () => [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")];
-    await waitFor(() => expect(rows().map((row) => row.dataset.vrTabPath)).toEqual(["/test/a.md", "/test/b.md", "/test/c.md", "/test/d.md"]));
+    await waitFor(() =>
+      expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
+        "/test/a.md",
+        "/test/b.md",
+        "/test/c.md",
+        "/test/d.md",
+      ]),
+    );
     const source = rows().find((row) => row.dataset.vrTabPath === "/test/b.md")!;
     const target = rows().find((row) => row.dataset.vrTabPath === "/test/d.md")!;
     source.setPointerCapture = vi.fn();
     source.releasePointerCapture = vi.fn();
-    target.getBoundingClientRect = vi.fn(() => ({ left: 0, right: 240, top: 60, bottom: 100, width: 240, height: 40, x: 0, y: 60, toJSON: () => ({}) }));
+    target.getBoundingClientRect = vi.fn(() => ({
+      left: 0,
+      right: 240,
+      top: 60,
+      bottom: 100,
+      width: 240,
+      height: 40,
+      x: 0,
+      y: 60,
+      toJSON: () => ({}),
+    }));
     const originalElementsFromPoint = document.elementsFromPoint;
     document.elementsFromPoint = vi.fn(() => [target]);
 
@@ -246,7 +303,14 @@ describe("App shell workflows", () => {
     fireEvent.pointerUp(window, { clientX: 12, clientY: 68, pointerId: 6 });
 
     document.elementsFromPoint = originalElementsFromPoint;
-    await waitFor(() => expect(rows().map((row) => row.dataset.vrTabPath)).toEqual(["/test/a.md", "/test/c.md", "/test/b.md", "/test/d.md"]));
+    await waitFor(() =>
+      expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
+        "/test/a.md",
+        "/test/c.md",
+        "/test/b.md",
+        "/test/d.md",
+      ]),
+    );
   });
 
   it("reorders a downward tab drag after the indicated target", async () => {
@@ -259,16 +323,35 @@ describe("App shell workflows", () => {
     for (const path of ["/test/a.md", "/test/b.md", "/test/c.md", "/test/d.md"]) {
       h.openPath = path;
       press("o");
-      await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`));
+      await waitFor(() =>
+        expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`),
+      );
     }
 
     const rows = () => [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")];
-    await waitFor(() => expect(rows().map((row) => row.dataset.vrTabPath)).toEqual(["/test/a.md", "/test/b.md", "/test/c.md", "/test/d.md"]));
+    await waitFor(() =>
+      expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
+        "/test/a.md",
+        "/test/b.md",
+        "/test/c.md",
+        "/test/d.md",
+      ]),
+    );
     const source = rows().find((row) => row.dataset.vrTabPath === "/test/b.md")!;
     const target = rows().find((row) => row.dataset.vrTabPath === "/test/d.md")!;
     source.setPointerCapture = vi.fn();
     source.releasePointerCapture = vi.fn();
-    target.getBoundingClientRect = vi.fn(() => ({ left: 0, right: 240, top: 60, bottom: 100, width: 240, height: 40, x: 0, y: 60, toJSON: () => ({}) }));
+    target.getBoundingClientRect = vi.fn(() => ({
+      left: 0,
+      right: 240,
+      top: 60,
+      bottom: 100,
+      width: 240,
+      height: 40,
+      x: 0,
+      y: 60,
+      toJSON: () => ({}),
+    }));
     const originalElementsFromPoint = document.elementsFromPoint;
     document.elementsFromPoint = vi.fn(() => [target]);
 
@@ -277,7 +360,14 @@ describe("App shell workflows", () => {
     fireEvent.pointerUp(window, { clientX: 12, clientY: 92, pointerId: 7 });
 
     document.elementsFromPoint = originalElementsFromPoint;
-    await waitFor(() => expect(rows().map((row) => row.dataset.vrTabPath)).toEqual(["/test/a.md", "/test/c.md", "/test/d.md", "/test/b.md"]));
+    await waitFor(() =>
+      expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
+        "/test/a.md",
+        "/test/c.md",
+        "/test/d.md",
+        "/test/b.md",
+      ]),
+    );
   });
 
   it("Close all closes every open tab, not just one", async () => {
@@ -301,7 +391,9 @@ describe("App shell workflows", () => {
     const editor = await screen.findByTestId("editor");
     fireEvent.change(editor, { target: { value: "draft body" } });
     press("s", { shiftKey: true }); // Ctrl+Shift+S → Save As (untitled → save dialog)
-    await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "draft body" }));
+    await waitFor(() =>
+      expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "draft body" }),
+    );
     expect(revokePath).not.toHaveBeenCalled();
   });
 
@@ -315,7 +407,9 @@ describe("App shell workflows", () => {
     fireEvent.change(editor, { target: { value: "copy body" } });
     press("s", { shiftKey: true });
 
-    await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "copy body" }));
+    await waitFor(() =>
+      expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "copy body" }),
+    );
     expect(revokePath).toHaveBeenCalledWith("/test/original.txt");
   });
 
@@ -328,7 +422,9 @@ describe("App shell workflows", () => {
 
     press("s", { shiftKey: true });
 
-    await waitFor(() => expect(h.byteWrites.at(-1)).toEqual({ path: "/test/export.jpg", bytes: [9, 8, 7] }));
+    await waitFor(() =>
+      expect(h.byteWrites.at(-1)).toEqual({ path: "/test/export.jpg", bytes: [9, 8, 7] }),
+    );
     expect(revokePath).toHaveBeenCalledWith("/test/source.png");
     await waitFor(() => expect(watchFile).toHaveBeenLastCalledWith("/test/export.jpg"));
   });
@@ -343,7 +439,9 @@ describe("App shell workflows", () => {
 
     press("s");
 
-    await waitFor(() => expect(h.byteWrites.at(-1)).toEqual({ path: "/test/photo.png", bytes: [1, 2, 3] }));
+    await waitFor(() =>
+      expect(h.byteWrites.at(-1)).toEqual({ path: "/test/photo.png", bytes: [1, 2, 3] }),
+    );
     await waitFor(() => expect(screen.queryByText("unsaved")).not.toBeInTheDocument());
   });
 
@@ -384,14 +482,20 @@ describe("App shell workflows", () => {
 
     // Background (new-tab gesture): tab opens but focus stays on the markdown doc.
     act(() => {
-      window.dispatchEvent(new CustomEvent("viewright:open-url-tab", { detail: { url: "http://127.0.0.1:5173", background: true } }));
+      window.dispatchEvent(
+        new CustomEvent("viewright:open-url-tab", {
+          detail: { url: "http://127.0.0.1:5173", background: true },
+        }),
+      );
     });
     await Promise.resolve();
     expect(screen.getByTestId("active-format")).toHaveTextContent("md");
 
     // Foreground (bare url): switches to the new web tab.
     act(() => {
-      window.dispatchEvent(new CustomEvent("viewright:open-url-tab", { detail: "http://127.0.0.1:5174" }));
+      window.dispatchEvent(
+        new CustomEvent("viewright:open-url-tab", { detail: "http://127.0.0.1:5174" }),
+      );
     });
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("web"));
   });
@@ -430,5 +534,17 @@ describe("App shell workflows", () => {
 
     await waitFor(() => expect(printPdf).toHaveBeenCalledWith("viewright-stream://pdf/test"));
     expect(printCurrentWebview).not.toHaveBeenCalled();
+  });
+
+  it("checks for updates automatically when enabled and announces an available build", async () => {
+    localStorage.setItem("vr.settings.v1", JSON.stringify({ autoCheckUpdates: true }));
+    updater.check.mockResolvedValueOnce({ version: "0.2.0" });
+
+    renderApp();
+
+    await waitFor(() => expect(updater.check).toHaveBeenCalled());
+    expect(
+      await screen.findByText("ViewRight 0.2.0 is ready. Open Settings > Updates to install."),
+    ).toBeInTheDocument();
   });
 });

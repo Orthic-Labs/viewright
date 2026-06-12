@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type WheelEvent as ReactWheelEvent,
+} from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocActionBar } from "./DocActionBar";
@@ -6,7 +12,16 @@ import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { ToastViewport } from "./ToastViewport";
 import { toast } from "../state/toastBus";
-import { QuitConfirm, CloseConfirm, HtmlCloseConfirm, ConflictReload, StatusBar, EmptyState, OpenUrlDialog, AppErrorNotice } from "./chrome";
+import {
+  QuitConfirm,
+  CloseConfirm,
+  HtmlCloseConfirm,
+  ConflictReload,
+  StatusBar,
+  EmptyState,
+  OpenUrlDialog,
+  AppErrorNotice,
+} from "./chrome";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { useSettings } from "../settings/settings";
 import { DocumentRouter } from "../documents/DocumentRouter";
@@ -23,9 +38,16 @@ import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
 import { useReadyShow } from "./useReadyShow";
-import { watchFiles, saveFileDialog, writeDocument, readClipboardContent, onAppEvent } from "../state/bridge";
+import {
+  watchFiles,
+  saveFileDialog,
+  writeDocument,
+  readClipboardContent,
+  onAppEvent,
+} from "../state/bridge";
 import { errorMessage } from "../state/errors";
 import { markdownToHtml, markdownToPlainText } from "../documents/markdown/exportMarkdown";
+import { checkForBackgroundUpdate, loadUpdateLicense } from "../state/updateLicense";
 
 export function App() {
   // Document state + lifecycle, composed from focused hooks. useDocumentTabs owns the shared tab /
@@ -86,20 +108,31 @@ export function App() {
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
   const [zoomHud, setZoomHud] = useState<string | null>(null);
   const zoomHudTimer = useRef<number | null>(null);
+  const autoUpdateCheckRan = useRef(false);
   // Durable interactive-HTML preview scroll, keyed by the html tab's entry path. Lives here (not in
   // HtmlDocument) so it survives the unmount on tab switch and is restored when you return. (Phase 1.)
   const previewScrollStore = useRef<Map<string, number>>(new Map());
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
-  const view = active ? views[active.path] ?? "preview" : "preview";
-  const { searchProvider, registerSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind, findOpen } = useSearchController(activePath, active, view, openDocs, activate);
+  const view = active ? (views[active.path] ?? "preview") : "preview";
+  const {
+    searchProvider,
+    registerSearchProvider,
+    openFind,
+    findBarEl,
+    viewerPlacesFind,
+    canOpenFind,
+    findOpen,
+  } = useSearchController(activePath, active, view, openDocs, activate);
   // Per-path, STABLE binding of the controller's `registerSearchProvider`. Each doc pane is rendered
   // inside a `.map` below, so an inline `(p) => registerSearchProvider(doc.path, p)` would be a fresh
   // function every render — and viewers (MarkdownView/MarkdownSplitPane, HTML, PDF) list their register
   // callback in effect deps, so an unstable identity re-fires those effects every render, each minting a
   // new provider object → setSearchProvider → re-render → infinite "Maximum update depth" loop. Caching
   // one bound fn per path keeps the identity stable (the controller's registerSearchProvider already is).
-  const boundRegisterRef = useRef<Map<string, (provider: SearchProvider | null) => void>>(new Map());
+  const boundRegisterRef = useRef<Map<string, (provider: SearchProvider | null) => void>>(
+    new Map(),
+  );
   const registerSearchProviderFor = useCallback(
     (path: string) => {
       const cache = boundRegisterRef.current;
@@ -125,11 +158,20 @@ export function App() {
     }
   }, [openDocs]);
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows extension).
-  const titleBarTitle = active ? (active.format === "web" || isUntitled(active.path) ? titleFor(active) : baseName(active.path)) : "ViewRight";
-  const activeText = active ? edits[active.path] ?? active.content : "";
+  const titleBarTitle = active
+    ? active.format === "web" || isUntitled(active.path)
+      ? titleFor(active)
+      : baseName(active.path)
+    : "ViewRight";
+  const activeText = active ? (edits[active.path] ?? active.content) : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
   const activeDirty = active ? isDirty(active) : false;
-  const activeTextLike = active ? active.format === "txt" || active.format === "md" || active.format === "mdx" || active.format === "html" : false;
+  const activeTextLike = active
+    ? active.format === "txt" ||
+      active.format === "md" ||
+      active.format === "mdx" ||
+      active.format === "html"
+    : false;
 
   // Keep-alive: EVERY open tab stays MOUNTED (hidden when inactive) so switching never reloads
   // it — scroll, scroll-state, and a live HTML iframe are all preserved.
@@ -164,12 +206,31 @@ export function App() {
     [],
   );
 
+  useEffect(() => {
+    if (!settings.autoCheckUpdates || autoUpdateCheckRan.current) return;
+    autoUpdateCheckRan.current = true;
+    let cancelled = false;
+    void checkForBackgroundUpdate(loadUpdateLicense())
+      .then((update) => {
+        if (!update || cancelled) return;
+        toast(`ViewRight ${update.version} is ready. Open Settings > Updates to install.`, "info");
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.autoCheckUpdates]);
+
   const onDocumentWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
     if (!(e.ctrlKey || e.metaKey) || !active) return;
     const target = e.target as HTMLElement | null;
     const sourceZoomable =
-      (active.format === "md" || active.format === "mdx") && view === "source" ? true : active.format === "html" && !!target?.closest?.(".cm-editor");
-    const readingZoomable = active.format === "txt" || ((active.format === "md" || active.format === "mdx") && view !== "source");
+      (active.format === "md" || active.format === "mdx") && view === "source"
+        ? true
+        : active.format === "html" && !!target?.closest?.(".cm-editor");
+    const readingZoomable =
+      active.format === "txt" ||
+      ((active.format === "md" || active.format === "mdx") && view !== "source");
     if (!sourceZoomable && !readingZoomable) return;
     e.preventDefault();
     e.stopPropagation();
@@ -208,7 +269,9 @@ export function App() {
   // Watch the whole HTML session (entry + visited sub-pages) so an external edit to any of them
   // prompts. Keyed on the set of paths, not the buffers, so it re-arms only when a new page is
   // visited — not on every keystroke. Non-HTML tabs keep the single-file watch from activate().
-  const htmlWatchKey = htmlEntry ? [htmlEntry, ...Object.keys(tabs.htmlPages[htmlEntry] ?? {})].sort().join("|") : "";
+  const htmlWatchKey = htmlEntry
+    ? [htmlEntry, ...Object.keys(tabs.htmlPages[htmlEntry] ?? {})].sort().join("|")
+    : "";
   useEffect(() => {
     if (!htmlWatchKey) return;
     void watchFiles(htmlWatchKey.split("|"));
@@ -226,7 +289,8 @@ export function App() {
       const detail = (e as CustomEvent<string | { url: string; background?: boolean }>).detail;
       // Detail is a bare url (normal click → foreground) or { url, background } (new-tab gesture).
       if (typeof detail === "string" && detail) openUrlInTab(detail);
-      else if (detail && typeof detail === "object" && detail.url) openUrlInTab(detail.url, !!detail.background);
+      else if (detail && typeof detail === "object" && detail.url)
+        openUrlInTab(detail.url, !!detail.background);
     };
     window.addEventListener("viewright:open-url-tab", onWindowOpen);
 
@@ -295,8 +359,14 @@ export function App() {
       active && (active.format === "md" || active.format === "mdx")
         ? (target: "html" | "txt") => {
             const stem = baseName(active.path).replace(/\.(md|mdx|markdown)$/i, "");
-            const output = target === "html" ? markdownToHtml(activeText, stem) : markdownToPlainText(activeText);
-            void saveFileDialog(`${stem}.${target === "html" ? "html" : "txt"}`, target === "html" ? "html" : "txt").then((path) => {
+            const output =
+              target === "html"
+                ? markdownToHtml(activeText, stem)
+                : markdownToPlainText(activeText);
+            void saveFileDialog(
+              `${stem}.${target === "html" ? "html" : "txt"}`,
+              target === "html" ? "html" : "txt",
+            ).then((path) => {
               if (!path) return;
               writeDocument(path, output)
                 .then(() => toast(`Exported ${baseName(path)}`, "success"))
@@ -311,7 +381,7 @@ export function App() {
     if (openDocs.length < 2) return;
     const i = openDocs.findIndex((d) => d.path === activePath);
     const n = openDocs.length;
-    activate(openDocs[(((i < 0 ? 0 : i) + dir) % n + n) % n].path);
+    activate(openDocs[((((i < 0 ? 0 : i) + dir) % n) + n) % n].path);
   };
   const jumpToTab = (index: number) => {
     if (!openDocs.length) return;
@@ -408,24 +478,24 @@ export function App() {
         Skip to content
       </a>
       {!distractionFree && (
-      <Sidebar
-        openDocs={openDocs}
-        activePath={activePath}
-        pinnedPaths={pinnedPaths}
-        recents={recents}
-        onActivate={activate}
-        onOpenRecent={openRecent}
-        onClose={requestClose}
-        onCloseAll={closeAll}
-        onTogglePin={onTogglePin}
-        onReorderTabs={reorderTabs}
-        onOpenDialog={onOpenDialog}
-        onOpenUrl={() => setOpenUrlDialog(true)}
-        onOpenClipboard={openFromClipboard}
-        onNew={newDocument}
-        onOpenSettings={() => setSettingsOpen(true)}
-        titleFor={titleFor}
-      />
+        <Sidebar
+          openDocs={openDocs}
+          activePath={activePath}
+          pinnedPaths={pinnedPaths}
+          recents={recents}
+          onActivate={activate}
+          onOpenRecent={openRecent}
+          onClose={requestClose}
+          onCloseAll={closeAll}
+          onTogglePin={onTogglePin}
+          onReorderTabs={reorderTabs}
+          onOpenDialog={onOpenDialog}
+          onOpenUrl={() => setOpenUrlDialog(true)}
+          onOpenClipboard={openFromClipboard}
+          onNew={newDocument}
+          onOpenSettings={() => setSettingsOpen(true)}
+          titleFor={titleFor}
+        />
       )}
       <main className="flex min-w-0 flex-1 flex-col">
         {!distractionFree && <Toolbar doc={active} title={titleBarTitle} />}
@@ -434,7 +504,9 @@ export function App() {
             doc={active}
             dirty={activeDirty}
             view={view}
-            onSave={() => (active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active))}
+            onSave={() =>
+              active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active)
+            }
             onSaveAs={() => onSaveAs(active)}
             onPrint={() => onPrint(active)}
             onClose={() => requestClose(active.path)}
@@ -450,7 +522,11 @@ export function App() {
           {/* Active-tab overlays live at the region level (above the per-tab scroll panes). HTML renders
               its own nav chrome, so the find bar clears it; Markdown preview has none, so top-3. */}
           {!viewerPlacesFind && findBarEl && (
-            <div className={`absolute right-3 z-40 ${active?.format === "html" ? "top-[3.25rem]" : "top-3"}`}>{findBarEl}</div>
+            <div
+              className={`absolute right-3 z-40 ${active?.format === "html" ? "top-[3.25rem]" : "top-3"}`}
+            >
+              {findBarEl}
+            </div>
           )}
           {zoomHud && (
             <div className="pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
@@ -459,7 +535,14 @@ export function App() {
           )}
           {!active && (
             <div className="absolute inset-0 overflow-auto outline-none">
-              <EmptyState onNew={newDocument} onOpenDialog={onOpenDialog} onOpenUrl={() => setOpenUrlDialog(true)} onOpenClipboard={openFromClipboard} recents={recents} onOpenRecent={openRecent} />
+              <EmptyState
+                onNew={newDocument}
+                onOpenDialog={onOpenDialog}
+                onOpenUrl={() => setOpenUrlDialog(true)}
+                onOpenClipboard={openFromClipboard}
+                recents={recents}
+                onOpenRecent={openRecent}
+              />
             </div>
           )}
           {/* One scroll pane per MOUNTED tab. Inactive panes stay in layout with visibility:hidden —
@@ -470,7 +553,11 @@ export function App() {
             const isActive = doc.path === activePath;
             const dView = views[doc.path] ?? "preview";
             const dText = edits[doc.path] ?? doc.content;
-            const dTextLike = doc.format === "txt" || doc.format === "md" || doc.format === "mdx" || doc.format === "html";
+            const dTextLike =
+              doc.format === "txt" ||
+              doc.format === "md" ||
+              doc.format === "mdx" ||
+              doc.format === "html";
             return (
               <div
                 key={doc.tabKey ?? doc.path}
@@ -486,17 +573,27 @@ export function App() {
                 onScroll={isActive ? onContentScroll : undefined}
                 onWheelCapture={isActive ? onDocumentWheel : undefined}
                 {...(isActive ? { "data-document-scroll": "" } : {})}
-                style={isActive ? { zIndex: 1 } : { visibility: "hidden", zIndex: 0, pointerEvents: "none" }}
+                style={
+                  isActive
+                    ? { zIndex: 1 }
+                    : { visibility: "hidden", zIndex: 0, pointerEvents: "none" }
+                }
                 className="absolute inset-0 overflow-auto outline-none"
               >
                 {dTextLike && doc.lossy ? (
                   <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
-                    This file couldn’t be decoded cleanly even after detecting its encoding ({doc.encoding}); some bytes were shown as replacement characters. Keep a backup if the exact bytes matter.
+                    This file couldn’t be decoded cleanly even after detecting its encoding (
+                    {doc.encoding}); some bytes were shown as replacement characters. Keep a backup
+                    if the exact bytes matter.
                   </div>
                 ) : (
-                  dTextLike && doc.encoding && doc.encoding !== "UTF-8" && (
+                  dTextLike &&
+                  doc.encoding &&
+                  doc.encoding !== "UTF-8" && (
                     <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-mono text-xs text-muted">
-                      Detected <span className="text-copper-hi">{doc.encoding}</span> encoding. ViewRight preserves it when you save (it switches to UTF-8 only if you add characters that encoding can’t represent).
+                      Detected <span className="text-copper-hi">{doc.encoding}</span> encoding.
+                      ViewRight preserves it when you save (it switches to UTF-8 only if you add
+                      characters that encoding can’t represent).
                     </div>
                   )
                 )}
@@ -545,7 +642,14 @@ export function App() {
       {error && <AppErrorNotice message={error} onClose={() => setError(null)} />}
       {confirmClose && (
         <CloseConfirm
-          title={titleFor(openDocs.find((d) => d.path === confirmClose) ?? { path: confirmClose, displayName: "", format: "txt", content: "" })}
+          title={titleFor(
+            openDocs.find((d) => d.path === confirmClose) ?? {
+              path: confirmClose,
+              displayName: "",
+              format: "txt",
+              content: "",
+            },
+          )}
           onSave={confirmSave}
           onDontSave={confirmDontSave}
           onCancel={() => setConfirmClose(null)}
@@ -566,7 +670,9 @@ export function App() {
         <HtmlCloseConfirm
           title={baseName(docs.htmlConfirm.entryPath)}
           mode={docs.htmlConfirm.mode}
-          activeName={baseName(tabs.htmlActivePage[docs.htmlConfirm.entryPath] ?? docs.htmlConfirm.entryPath)}
+          activeName={baseName(
+            tabs.htmlActivePage[docs.htmlConfirm.entryPath] ?? docs.htmlConfirm.entryPath,
+          )}
           dirtyNames={docs.htmlDirtyPages(docs.htmlConfirm.entryPath).map((d) => d.name)}
           onSaveCurrent={docs.htmlSaveCurrent}
           onSaveAll={docs.htmlSaveAll}
