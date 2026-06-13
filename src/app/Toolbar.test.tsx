@@ -35,7 +35,7 @@ describe("Toolbar", () => {
     render(<Toolbar doc={htmlDoc} title="local-preview.html" />);
 
     expect(screen.getByText("local-preview.html")).toBeInTheDocument();
-    // The Preview/Source · Interactive/Safe switch now lives in DocActionBar.
+    // The Preview/Source · Interactive/Safe switch now lives in the bottom document bar.
     expect(screen.queryByText("interactive")).not.toBeInTheDocument();
     expect(screen.queryByText("safe")).not.toBeInTheDocument();
   });
@@ -43,6 +43,20 @@ describe("Toolbar", () => {
   it("falls back to the app name when no document is open", () => {
     render(<Toolbar doc={null} title="" />);
     expect(screen.getByText("ViewRight")).toBeInTheDocument();
+  });
+
+  it("renders document menus in the non-Mac titlebar", () => {
+    setPlatform("Win32");
+    render(<Toolbar doc={htmlDoc} title="local-preview.html" menuSlot={<button type="button">File</button>} />);
+
+    expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
+  });
+
+  it("renders document menus in the macOS titlebar too", () => {
+    setPlatform("MacIntel");
+    render(<Toolbar doc={htmlDoc} title="local-preview.html" menuSlot={<button type="button">File</button>} />);
+
+    expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
   });
 
   it("renders NO custom window controls on macOS (native traffic lights own them)", () => {
@@ -60,7 +74,7 @@ describe("Toolbar", () => {
     setPlatform("Win32");
     const { container } = render(<Toolbar doc={htmlDoc} title="local-preview.html" />);
 
-    expect(container.querySelector("header")).toHaveClass("justify-end");
+    expect(container.querySelector("header")).toHaveClass("justify-between");
     expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Minimize", "Maximize", "Close"]);
   });
 });

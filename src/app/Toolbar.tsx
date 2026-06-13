@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { LoadedDocument } from "../documents/types";
 import { inTauri } from "../state/bridge";
 import { isMac } from "../platform";
@@ -5,6 +6,7 @@ import { isMac } from "../platform";
 interface Props {
   doc: LoadedDocument | null;
   title: string;
+  menuSlot?: ReactNode;
 }
 
 async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?: HTMLButtonElement) {
@@ -17,13 +19,15 @@ async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?
   else await w.close();
 }
 
-// Title bar: centered document title + window controls. The Preview/Source (and Interactive/Safe)
-// view switch lives in the action bar below, next to save/print/close (DocActionBar). On macOS the
-// native traffic lights (overlay title bar, see tauri.macos.conf.json) own the window controls, so
-// the custom buttons render Windows-only and the header keeps them on the right.
-export function Toolbar({ doc, title }: Props) {
+// Title bar: document menus, centered title, and window controls. macOS gets extra left padding so
+// the in-window menus clear the native traffic lights.
+export function Toolbar({ doc, title, menuSlot }: Props) {
+  const mac = isMac();
   return (
-    <header data-tauri-drag-region className={`no-print vr-chrome relative flex items-center justify-end border-b border-line bg-panel ${isMac() ? "h-8" : "h-9"}`}>
+    <header data-tauri-drag-region className={`no-print vr-chrome relative flex items-center justify-between border-b border-line bg-panel ${mac ? "h-8" : "h-9"}`}>
+      <div className={`relative z-10 flex h-full min-w-0 items-center ${mac ? "pl-24" : "pl-3"}`}>
+        {menuSlot}
+      </div>
       <div
         data-tauri-drag-region
         className="pointer-events-none absolute left-1/2 top-1/2 z-0 block w-[min(42rem,46vw)] -translate-x-1/2 -translate-y-1/2 text-center"

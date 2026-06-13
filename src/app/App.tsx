@@ -7,7 +7,7 @@ import {
 } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
-import { DocActionBar } from "./DocActionBar";
+import { DocumentBottomBar, DocumentMenus } from "./DocActionBar";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { ToastViewport } from "./ToastViewport";
@@ -17,7 +17,6 @@ import {
   CloseConfirm,
   HtmlCloseConfirm,
   ConflictReload,
-  StatusBar,
   EmptyState,
   OpenUrlDialog,
   AppErrorNotice,
@@ -543,21 +542,25 @@ export function App() {
         />
       )}
       <main className="flex min-w-0 flex-1 flex-col">
-        {!distractionFree && <Toolbar doc={active} title={titleBarTitle} />}
-        {active && !distractionFree && (
-          <DocActionBar
+        {!distractionFree && (
+          <Toolbar
             doc={active}
-            dirty={activeDirty}
-            view={view}
-            onSave={() =>
-              active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active)
+            title={titleBarTitle}
+            menuSlot={
+              active ? (
+                <DocumentMenus
+                  doc={active}
+                  view={view}
+                  onSave={() =>
+                    active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active)
+                  }
+                  onSaveAs={() => onSaveAs(active)}
+                  onPrint={() => onPrint(active)}
+                  onChangeView={onChangeView}
+                  docxMenu={active.format === "docx" ? docxMenu : null}
+                />
+              ) : null
             }
-            onSaveAs={() => onSaveAs(active)}
-            onPrint={() => onPrint(active)}
-            onClose={() => requestClose(active.path)}
-            onChangeView={onChangeView}
-            onEditImageExternal={() => onEditImageExternal(active)}
-            docxMenu={active.format === "docx" ? docxMenu : null}
           />
         )}
         {/* Content region. Scroll-owning viewers (PDF, DOCX, source editors) place the FindBar
@@ -668,7 +671,21 @@ export function App() {
             );
           })}
         </div>
-        {active && !distractionFree && <StatusBar doc={active} text={activeText} />}
+        {active && !distractionFree && (
+          <DocumentBottomBar
+            doc={active}
+            dirty={activeDirty}
+            text={activeText}
+            view={view}
+            onSave={() =>
+              active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active)
+            }
+            onClose={() => requestClose(active.path)}
+            onChangeView={onChangeView}
+            onEditImageExternal={() => onEditImageExternal(active)}
+            docxMenu={active.format === "docx" ? docxMenu : null}
+          />
+        )}
       </main>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && <CommandPalette items={paletteItems} onClose={() => setPaletteOpen(false)} />}

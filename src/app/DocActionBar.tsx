@@ -22,50 +22,71 @@ interface Props {
   docxMenu?: DocxMenuApi | null;
 }
 
-/** Per-document action bar (below the title bar). Consistent across formats: menus on the left,
- *  save · print · close on the right. docx routes save/print through the editor bridge; text
- *  formats through the app handlers; pdf is a read-only viewer (File + print/close only). */
-export function DocActionBar({ doc, dirty, view, onSave, onSaveAs, onPrint, onClose, onChangeView, onEditImageExternal, docxMenu }: Props) {
+export function DocumentMenus({
+  doc,
+  view,
+  onSave,
+  onSaveAs,
+  onPrint,
+  onChangeView,
+  docxMenu,
+}: Pick<Props, "doc" | "view" | "onSave" | "onSaveAs" | "onPrint" | "onChangeView" | "docxMenu">) {
+  if (doc.format === "docx" && docxMenu) return <DocxMenus api={docxMenu} onSaveAs={onSaveAs} />;
+  if (doc.format === "web") return null;
+  return <TextMenus doc={doc} view={view} onSave={onSave} onSaveAs={onSaveAs} onPrint={onPrint} onChangeView={onChangeView} />;
+}
+
+export function DocumentBottomBar({
+  doc,
+  dirty,
+  text,
+  view,
+  onSave,
+  onClose,
+  onChangeView,
+  onEditImageExternal,
+  docxMenu,
+}: Omit<Props, "onSaveAs" | "onPrint"> & { text: string }) {
   const isDocx = doc.format === "docx";
   const isImage = doc.format === "image";
   const cap = capabilitiesFor(doc.format);
-  // Images edit inside the viewer shell; show the quick save action once there are inline edits.
   const showSave = isDocx ? !!docxMenu : isImage ? dirty : cap.canEdit;
-  const showPrint = doc.format !== "web";
   const save = isDocx ? docxMenu?.save : onSave;
-  const print = isDocx && docxMenu ? docxMenu.print : onPrint;
+  const stats = documentStats(doc, text);
 
   return (
-    <div className="no-print vr-chrome relative flex items-center justify-between border-b border-line bg-panel px-4 py-1.5 font-mono text-[11px]">
-      <div className="flex items-center">
-        {isDocx && docxMenu ? (
-          <DocxMenus api={docxMenu} onSaveAs={onSaveAs} />
-        ) : (
-          doc.format === "web" ? null : (
-            <TextMenus doc={doc} view={view} onSave={onSave} onSaveAs={onSaveAs} onPrint={onPrint} onChangeView={onChangeView} />
-          )
-        )}
-      </div>
-      {/* Unsaved status — centered under the (centered) document title. */}
-      {dirty && (
-        <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-copper-hi">unsaved</span>
-      )}
-      <div className="flex items-center gap-3 text-muted">
+    <div className="no-print vr-chrome relative grid h-8 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-line bg-panel px-4 font-mono text-[11px] text-muted-2">
+      <div className="flex min-w-0 items-center gap-3">
         <ViewSwitch format={doc.format} view={view} onChangeView={onChangeView} />
         <ScriptsSwitch format={doc.format} view={view} onChangeView={onChangeView} />
+      </div>
+      <div className="pointer-events-none flex min-w-0 items-center justify-center gap-3 text-center tabular-nums">
+        {stats.map((stat) => (
+          <span key={stat}>{stat}</span>
+        ))}
+      </div>
+      <div className="flex min-w-0 items-center justify-end gap-3 text-muted">
+        {dirty && <span className="text-copper-hi">unsaved</span>}
         {showSave && (
           <Action onClick={() => save?.()} accent={dirty}>
             save
           </Action>
         )}
         {isImage && onEditImageExternal && <Action onClick={onEditImageExternal}>paint</Action>}
-        {showPrint && <Action onClick={() => print()}>print</Action>}
         <Action onClick={onClose} title="Close this document">
           close
         </Action>
       </div>
     </div>
   );
+}
+
+function documentStats(doc: LoadedDocument, text: string): string[] {
+  if (doc.format === "pdf" || doc.format === "docx" || doc.format === "web" || doc.format === "image") return [];
+  const trimmed = text.trim();
+  const words = trimmed ? trimmed.split(/\s+/).length : 0;
+  const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
+  return [`${words.toLocaleString()} words`, `${text.length.toLocaleString()} chars`, `~${mins} min read`];
 }
 
 /** ViewRight's own DOCX menu bar (File/Format/Insert) — drives the lifted bridge API, no Eigenpal UI.
