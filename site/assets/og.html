@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1200">
+<link rel="stylesheet" href="/assets/fonts.css">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1200px;height:630px;overflow:hidden}
+  body{
+    background:#F7F3EC;
+    font-family:'Switzer',ui-sans-serif,system-ui,sans-serif;
+    color:#211C18;
+    display:flex;
+    align-items:center;
+    padding:0 88px;
+    position:relative;
+  }
+  /* subtle grid texture */
+  body::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    opacity:0.18;
+    background-image:linear-gradient(rgba(34,34,34,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(34,34,34,.14) 1px,transparent 1px);
+    background-size:48px 48px;
+    pointer-events:none;
+  }
+  /* accent gradient wash top-left */
+  body::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:radial-gradient(circle at 0% 0%,rgba(0,102,241,.08),transparent 55%);
+    pointer-events:none;
+  }
+  .card{position:relative;z-index:1;max-width:760px}
+  .wordmark{
+    font-family:'Spline Sans Mono','SFMono-Regular',Consolas,monospace;
+    font-size:22px;
+    font-weight:600;
+    letter-spacing:0.02em;
+    color:#211C18;
+    margin-bottom:40px;
+  }
+  .wordmark .a{color:#0066F1}
+  h1{
+    font-family:'Sentient',Georgia,serif;
+    font-size:72px;
+    font-weight:640;
+    line-height:0.95;
+    letter-spacing:-0.01em;
+    color:#211C18;
+    margin-bottom:32px;
+  }
+  h1 .a{color:#0066F1}
+  .tagline{
+    font-size:24px;
+    color:#6E665F;
+    line-height:1.4;
+    max-width:580px;
+  }
+  /* decorative right edge document glyph */
+  .deco{
+    position:absolute;
+    right:88px;
+    top:50%;
+    transform:translateY(-50%);
+    opacity:0.22;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="wordmark">View<span class="a">Right</span></div>
+    <h1>Every document.<br><span class="a">One app.</span><br>Your machine.</h1>
+    <p class="tagline">Markdown, PDF, Word, HTML, text and images — fast, local, private.</p>
+  </div>
+  <svg class="deco" width="220" height="280" viewBox="0 0 220 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect x="2" y="2" width="160" height="210" rx="14" stroke="#0066F1" stroke-width="3"/>
+    <polyline points="122,2 162,2 162,42 122,42 122,2" fill="#F7F3EC" stroke="#0066F1" stroke-width="3" stroke-linejoin="round"/>
+    <line x1="122" y1="2" x2="162" y2="42" stroke="#0066F1" stroke-width="3"/>
+    <line x1="32" y1="90" x2="132" y2="90" stroke="#0066F1" stroke-width="3" stroke-linecap="round"/>
+    <line x1="32" y1="115" x2="132" y2="115" stroke="#0066F1" stroke-width="3" stroke-linecap="round"/>
+    <line x1="32" y1="140" x2="100" y2="140" stroke="#0066F1" stroke-width="3" stroke-linecap="round"/>
+    <polyline points="110,210 140,270 170,210" fill="none" stroke="#0066F1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</body>
+</html>

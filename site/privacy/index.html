@@ -9,19 +9,29 @@
       content="How ViewRight handles your data: a local-first desktop app that keeps your files on your machine, and a marketing site that only collects a waitlist email if you choose to give it."
     />
     <link rel="canonical" href="https://viewright.cc/privacy/" />
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://viewright.cc/privacy/">
+    <meta property="og:title" content="Privacy | ViewRight">
+    <meta property="og:description" content="How ViewRight handles your data: a local-first desktop app that keeps your files on your machine, and a marketing site that only collects a waitlist email if you choose to give it.">
+    <meta property="og:image" content="https://viewright.cc/assets/og.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://viewright.cc/assets/og.png">
+    <meta name="theme-color" content="#F7F3EC">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="../assets/site.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="container nav-shell">
-        <a class="brand" href="../" aria-label="ViewRight home"><span class="brand-mark">V</span><span>ViewRight</span></a>
+        <a class="brand" href="../" aria-label="ViewRight home">View<span class="vr-a">Right</span></a>
         <nav class="nav-links" aria-label="Primary">
           <a href="../formats/">Formats</a>
           <a href="../markdown-reader/">Markdown</a>
           <a href="../pdf-reader/">PDF</a>
           <a href="../docx-editor/">DOCX</a>
           <a href="../local-first/">Local-first</a>
+          <a href="../blog/">Blog</a>
         </nav>
         <a class="nav-cta" href="../waitlist/">Join waitlist</a>
       </div>
@@ -76,8 +86,8 @@
             <div class="ledger-row">
               <span class="ledger-key">Waitlist email</span>
               <div>
-                <strong>Collected only if you join.</strong>
-                <p>If you submit the waitlist form, we receive the email address you enter and use it for ViewRight early-access builds, release notes and product updates.</p>
+                <strong>Sent to our Cloudflare Worker, stored in Cloudflare KV.</strong>
+                <p>If you submit the waitlist form, your email is sent to <code>api.viewright.cc</code> and stored in Cloudflare KV. We use it only for ViewRight early-access builds, release notes and product updates. A <code>mailto:</code> fallback is used when JavaScript is off or the endpoint is unreachable. You can ask us to delete it any time.</p>
               </div>
               <span class="ledger-status">You opt in</span>
             </div>
@@ -121,11 +131,14 @@
           <h2>One email, used for ViewRight updates.</h2>
           <p>
             The only personal information this site collects is the email address you enter on the
-            waitlist forms. Submitting a form opens your own email app to send that request to
-            <a href="mailto:hello@viewright.cc">hello@viewright.cc</a>, so your address reaches us
-            directly rather than sitting in a third-party form database. We use it to send early-access
-            builds, release notes and product updates for ViewRight and related Right-family products. We
-            do not sell it, rent it or share it with advertisers.
+            waitlist forms. When JavaScript is available and the endpoint is reachable, the form sends
+            your email directly to the ViewRight waitlist endpoint — a Cloudflare Worker at
+            <code>api.viewright.cc</code> — which stores it in Cloudflare KV solely to send you
+            early-access builds, release notes and product updates. If JavaScript is off or the endpoint
+            is unreachable, the form falls back to a <code>mailto:</code> link that opens your local
+            email app as a backup. We do not sell your email, rent it or share it with advertisers.
+            To have your email removed from the list, email
+            <a href="mailto:hello@viewright.cc">hello@viewright.cc</a> any time.
           </p>
         </div>
       </section>
@@ -167,13 +180,14 @@
 
     <footer class="site-footer">
       <div class="container footer-grid">
-        <div><a class="brand" href="../"><span class="brand-mark">V</span><span>ViewRight</span></a><p>Fast. Beautiful. Private.</p></div>
+        <div><a class="brand" href="../">View<span class="vr-a">Right</span></a><p>Fast. Beautiful. Private.</p></div>
         <nav aria-label="Footer">
           <a href="../formats/">Formats</a>
           <a href="../markdown-reader/">Markdown</a>
           <a href="../pdf-reader/">PDF</a>
           <a href="../docx-editor/">DOCX</a>
           <a href="../local-first/">Local-first</a>
+          <a href="../broker/">Access model</a>
           <a href="../waitlist/">Waitlist</a>
           <a href="../privacy/">Privacy</a>
           <a href="../terms/">Terms</a>

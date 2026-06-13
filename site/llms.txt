@@ -14,6 +14,7 @@ ViewRight is a single native Windows app for everyday document and image work. I
 - [Markdown reader and editor for Windows](https://viewright.cc/markdown-reader/) — source + live preview
 - [Local PDF reader for Windows](https://viewright.cc/pdf-reader/) — fast, private PDF reading
 - [Local DOCX editor](https://viewright.cc/docx-editor/) — open and edit Word documents without Word
+- [Access model — the path broker](https://viewright.cc/broker/) — how ViewRight limits file access to only what you explicitly open
 - [Waitlist](https://viewright.cc/waitlist/) — join the early-access list
 - [Privacy](https://viewright.cc/privacy/) — what data ViewRight collects and how it is handled
 - [Terms & License](https://viewright.cc/terms/) — private evaluation license terms
@@ -21,9 +22,9 @@ ViewRight is a single native Windows app for everyday document and image work. I
 ## Key facts
 
 - **Platform:** Windows (Windows 10, Windows 11)
-- **Formats:** Markdown, TXT, HTML, DOCX (read + edit); PDF (read); images (view + light edit). Local HTML also gets an interactive, sandboxed (no-network) preview with in-page navigation and live source editing.
-- **Architecture:** local-first — files are opened and edited on your machine, not uploaded to a server
-- **Use case:** a single fast app to replace juggling a Markdown editor, a Word viewer, a PDF reader, and an image viewer
+- **Formats:** Markdown, TXT, HTML, DOCX (read + edit); PDF (read); images (view + edit — crop, rotate, flip, add text layers, export). Local HTML also gets an interactive, sandboxed (no-network) preview with in-page navigation and live source editing.
+- **Architecture:** local-first — files are opened and edited on your machine, not uploaded to a server. A path broker enforces least-access: the app can only touch files you explicitly open, via a one-shot revocable token. No blanket disk access, no background indexer.
+- **Use case:** a single fast app to replace juggling a Markdown editor, a Word viewer, a PDF reader, and an image viewer/editor
 - **Site:** https://viewright.cc
 
 ## How it differs

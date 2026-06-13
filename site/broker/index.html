@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What ViewRight can touch — the access model | ViewRight</title>
+    <meta
+      name="description"
+      content="Most document apps can read your whole disk. ViewRight can only touch the files you explicitly open, through a one-shot, revocable token — canonicalized paths, no blanket disk access, no server, no background indexer."
+    />
+    <link rel="canonical" href="https://viewright.cc/broker/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://viewright.cc/broker/" />
+    <meta property="og:title" content="An app shouldn't see your whole disk — ViewRight's access model" />
+    <meta property="og:description" content="ViewRight can only touch the files you explicitly open, through a one-shot revocable token. Here is exactly how." />
+    <meta property="og:image" content="https://viewright.cc/assets/og.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://viewright.cc/assets/og.png">
+    <meta name="theme-color" content="#F7F3EC">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://viewright.cc/"},{"@type":"ListItem","position":2,"name":"Access model","item":"https://viewright.cc/broker/"}]}</script>
+    <link rel="stylesheet" href="../assets/site.css" />
+    <style>
+      .bk-flow{display:grid;grid-template-columns:1.1fr auto 1fr auto 0.95fr;align-items:center;gap:14px;margin-top:8px}
+      .bk-lane{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+      .bk-lane-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+      .bk-files{display:flex;flex-wrap:wrap;gap:7px}
+      .bk-file{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);border-radius:7px;padding:5px 9px;color:var(--faint);background:var(--paper-soft);position:relative}
+      .bk-file.lock::before{content:"\1F512";font-size:9px;margin-right:5px;opacity:.5}
+      .bk-file.open{color:#fff;background:var(--ink);border-color:var(--ink);font-weight:600}
+      .bk-note{margin-top:14px;font-size:13px;color:var(--muted)}.bk-note b{color:var(--ink)}
+      .bk-arrow{font-family:var(--mono);color:var(--ink);font-size:22px;text-align:center}
+      .bk-token-h{font-family:var(--mono);font-size:12px;color:var(--ink);font-weight:600;margin-bottom:10px}
+      .bk-token ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+      .bk-token li{font-size:12.5px;color:var(--muted);display:flex;gap:8px}.bk-token li::before{content:"\2713";color:var(--ink);font-weight:700}
+      .bk-app{font-size:14px;color:var(--text);line-height:1.5}.bk-app b{color:var(--ink)}
+      .bk-denied{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+      .bk-deny{flex:1;min-width:200px;display:flex;align-items:center;gap:9px;border:1px dashed var(--line-strong);border-radius:10px;padding:13px 16px;font-size:13.5px;color:var(--muted);background:transparent}
+      .bk-deny .x{color:#C2543F;font-weight:700;font-family:var(--mono)}
+      @media(max-width:860px){.bk-flow{grid-template-columns:1fr;text-align:left}.bk-arrow{transform:rotate(90deg)}}
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container nav-shell">
+        <a class="brand" href="../" aria-label="ViewRight home">View<span class="vr-a">Right</span></a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="../formats/">Formats</a>
+          <a href="../markdown-reader/">Markdown</a>
+          <a href="../pdf-reader/">PDF</a>
+          <a href="../local-first/">Local-first</a>
+          <a href="../broker/">Access model</a>
+        </nav>
+        <a class="nav-cta" href="../waitlist/">Join waitlist</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="page-hero">
+        <div class="container">
+          <nav class="crumbs" aria-label="Breadcrumb"><a href="../">Home</a><span>/</span><span>Access model</span></nav>
+          <p class="eyebrow">Access model</p>
+          <h1>An app shouldn't see your whole disk.</h1>
+          <p class="lede">
+            Most document apps get broad read access to your files the moment you install them. ViewRight is built
+            the other way around: it can only touch the files you explicitly open — through a single-use,
+            revocable token. Here is exactly how that works.
+          </p>
+          <div class="link-row">
+            <a class="button-link" href="../waitlist/">Join the waitlist</a>
+            <a class="button-link secondary" href="../local-first/">Local-first promise</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container section-head">
+          <p class="chapter-label">The path broker</p>
+          <h2>You open one file. The app gets a key to that file. Nothing else.</h2>
+          <p>
+            ViewRight's backend has no direct filesystem access. Opening a document mints a grant in the
+            <strong>path broker</strong>; every read and write is mediated by it.
+          </p>
+        </div>
+        <div class="container">
+          <div class="bk-flow">
+            <div class="bk-lane">
+              <div class="bk-lane-label">Your disk</div>
+              <div class="bk-files">
+                <span class="bk-file lock">payroll.xlsx</span>
+                <span class="bk-file lock">passwords.txt</span>
+                <span class="bk-file open">Q3-Review.pdf</span>
+                <span class="bk-file lock">photos/</span>
+                <span class="bk-file lock">taxes/</span>
+                <span class="bk-file lock">contracts/</span>
+                <span class="bk-file lock">id-scan.png</span>
+              </div>
+              <div class="bk-note">You open <b>one</b> file.</div>
+            </div>
+            <div class="bk-arrow" aria-hidden="true">&rarr;</div>
+            <div class="bk-lane">
+              <div class="bk-lane-label">Path broker</div>
+              <div class="bk-token-h">grant &middot; Q3-Review.pdf</div>
+              <ul class="bk-token">
+                <li>canonicalized path</li>
+                <li>opaque 16-byte token</li>
+                <li>single-use — replay fails</li>
+                <li>revoked when you close it</li>
+              </ul>
+            </div>
+            <div class="bk-arrow" aria-hidden="true">&rarr;</div>
+            <div class="bk-lane">
+              <div class="bk-lane-label">ViewRight</div>
+              <div class="bk-app">Reads <b>only</b> that file — and the assets inside its own folder. It cannot reach up or out.</div>
+            </div>
+          </div>
+          <div class="bk-denied">
+            <div class="bk-deny"><span class="x">&times;</span> Everything else on your disk</div>
+            <div class="bk-deny"><span class="x">&times;</span> No server reads or stores your documents</div>
+            <div class="bk-deny"><span class="x">&times;</span> No background indexer crawling files</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="proof-section">
+        <div class="container proof-shell">
+          <div class="proof-header">
+            <span class="proof-kicker">How the broker holds</span>
+            <span class="proof-meta">Verified in the source, not just promised</span>
+          </div>
+          <div class="privacy-ledger">
+            <div class="ledger-row">
+              <span class="ledger-key">Every access</span>
+              <div>
+                <strong>Brokered, not direct.</strong>
+                <p>No code path touches the filesystem on its own — every read and write goes through the broker.</p>
+              </div>
+              <span class="ledger-status">Mediated</span>
+            </div>
+            <div class="ledger-row">
+              <span class="ledger-key">Paths</span>
+              <div>
+                <strong>No escaping the grant.</strong>
+                <p>Paths are canonicalized, so <code>..</code> and symlinks can't reach a file you didn't open.</p>
+              </div>
+              <span class="ledger-status">Contained</span>
+            </div>
+            <div class="ledger-row">
+              <span class="ledger-key">The token</span>
+              <div>
+                <strong>A single-use key.</strong>
+                <p>Each grant is an opaque 16-byte token, exchanged once. A replayed token does nothing.</p>
+              </div>
+              <span class="ledger-status">One-shot</span>
+            </div>
+            <div class="ledger-row">
+              <span class="ledger-key">Revocation</span>
+              <div>
+                <strong>Gone when you're done.</strong>
+                <p>Grants revoke in both directions — close the document and the access is withdrawn.</p>
+              </div>
+              <span class="ledger-status">Revocable</span>
+            </div>
+            <div class="ledger-row">
+              <span class="ledger-key">Folders</span>
+              <div>
+                <strong>A folder stays a folder.</strong>
+                <p>Listing sibling images, or an HTML page's assets, is canonicalized to stay inside the one directory you opened.</p>
+              </div>
+              <span class="ledger-status">Scoped</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container section-head">
+          <p class="chapter-label">Why it matters</p>
+          <h2>Least access is the whole point.</h2>
+          <p>
+            A document reader does not need to see your tax folder, your password file, or your photos to open the
+            PDF you double-clicked. Most can. ViewRight is built so it simply can't.
+          </p>
+        </div>
+        <div class="container card-grid four">
+          <article class="plain-card">
+            <h3>No account</h3>
+            <p>Open and edit your files without signing in to anything.</p>
+          </article>
+          <article class="plain-card">
+            <h3>No telemetry</h3>
+            <p>The app doesn't phone home about what you open or do, by default.</p>
+          </article>
+          <article class="plain-card">
+            <h3>No cloud copy</h3>
+            <p>Your documents are read and edited in place — never uploaded to a hosted workspace to be processed.</p>
+          </article>
+          <article class="plain-card">
+            <h3>No index service</h3>
+            <p>Nothing scans your disk in the background. The app only ever sees what you hand it.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div><a class="brand" href="../">View<span class="vr-a">Right</span></a><p>Fast. Beautiful. Private.</p></div>
+        <nav aria-label="Footer">
+          <a href="../formats/">Formats</a>
+          <a href="../markdown-reader/">Markdown</a>
+          <a href="../pdf-reader/">PDF</a>
+          <a href="../docx-editor/">DOCX</a>
+          <a href="../local-first/">Local-first</a>
+          <a href="../broker/">Access model</a>
+          <a href="../waitlist/">Waitlist</a>
+          <a href="../privacy/">Privacy</a>
+          <a href="../terms/">Terms</a>
+        </nav>
+      </div>
+    </footer>
+    <script src="../assets/site.js"></script>
+  </body>
+</html>
