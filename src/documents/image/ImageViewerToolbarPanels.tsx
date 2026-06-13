@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { listSystemFonts } from "../../state/bridge";
 import { cssFontFamilyForImageText, DEFAULT_IMAGE_FONT_ID, isViewRightImageFontId, VIEWRIGHT_IMAGE_FONTS } from "./imageFonts";
 import type { ExportResize, ImageAdjustments, TextLayer } from "./nativeImageEdit";
+import { TBtn } from "../toolbarPrimitives";
 
 type FontLoadState = "idle" | "loading" | "ready" | "failed";
 
@@ -27,12 +28,12 @@ export function CropPanel({
   onClear: () => void;
 }) {
   return (
-    <div className="flex items-center justify-center gap-2 border-t border-line px-3 py-2">
+    <div className="flex items-center justify-center gap-2 border-t border-line bg-panel px-3 py-2">
       <span className="text-muted-2">aspect</span>
       <select
         value={ratio ?? "free"}
         onChange={(e) => onRatio(e.target.value === "free" ? null : Number(e.target.value))}
-        className="h-7 border border-line bg-ink px-2 text-paper outline-none focus:border-copper"
+        className="vr-focus h-7 border border-line bg-ink px-2 text-paper outline-none focus:border-copper"
       >
         <option value="free">free</option>
         <option value={1}>1:1</option>
@@ -41,16 +42,16 @@ export function CropPanel({
         <option value={16 / 9}>16:9</option>
         <option value={9 / 16}>9:16</option>
       </select>
-      <PanelButton onClick={onApply} title="Apply crop">apply</PanelButton>
-      <PanelButton onClick={onCancel} title="Cancel crop">cancel</PanelButton>
-      <PanelButton onClick={onClear} title="Clear crop">clear</PanelButton>
+      <TBtn onRun={onApply} title="Apply crop" label="apply" width={48} />
+      <TBtn onRun={onCancel} title="Cancel crop" label="cancel" width={54} />
+      <TBtn onRun={onClear} title="Clear crop" label="clear" width={48} />
     </div>
   );
 }
 
 export function AdjustPanel({ adjustments, onChange }: { adjustments: ImageAdjustments; onChange: (key: keyof ImageAdjustments, value: number) => void }) {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-line px-3 py-2">
+    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-line bg-panel px-3 py-2">
       <Slider label="brightness" value={adjustments.brightness} min={0} max={200} onChange={(v) => onChange("brightness", v)} />
       <Slider label="contrast" value={adjustments.contrast} min={0} max={200} onChange={(v) => onChange("contrast", v)} />
       <Slider label="saturation" value={adjustments.saturation} min={0} max={200} onChange={(v) => onChange("saturation", v)} />
@@ -65,14 +66,14 @@ export function AdjustPanel({ adjustments, onChange }: { adjustments: ImageAdjus
 export function ResizePanel({ resize, onChange }: { resize: ExportResize; onChange: (resize: ExportResize) => void }) {
   const value = resize.mode === "original" ? "" : String(resize.value);
   return (
-    <div className="flex items-center justify-center gap-2 border-t border-line px-3 py-2">
+    <div className="flex items-center justify-center gap-2 border-t border-line bg-panel px-3 py-2">
       <select
         value={resize.mode}
         onChange={(e) => {
           const mode = e.target.value as ExportResize["mode"];
           onChange(mode === "original" ? { mode } : { mode, value: mode === "percent" ? 100 : 1200 });
         }}
-        className="h-7 border border-line bg-ink px-2 text-paper outline-none focus:border-copper"
+        className="vr-focus h-7 border border-line bg-ink px-2 text-paper outline-none focus:border-copper"
       >
         <option value="original">original</option>
         <option value="percent">percent</option>
@@ -86,7 +87,7 @@ export function ResizePanel({ resize, onChange }: { resize: ExportResize; onChan
           max={resize.mode === "percent" ? 800 : 32000}
           value={value}
           onChange={(e) => onChange({ mode: resize.mode, value: Number(e.target.value) || 1 })}
-          className="h-7 w-24 border border-line bg-ink px-2 text-paper outline-none focus:border-copper"
+          className="vr-focus h-7 w-24 border border-line bg-ink px-2 text-paper outline-none focus:border-copper"
         />
       )}
       <span className="text-muted-2">applied on Save / Save As</span>
@@ -136,13 +137,13 @@ export function TextPanel({
   }, []);
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2 border-t border-line px-3 py-2">
-      <PanelButton onClick={onAdd} title="Add text">add</PanelButton>
+    <div className="flex flex-wrap items-center justify-center gap-2 border-t border-line bg-panel px-3 py-2">
+      <TBtn onRun={onAdd} title="Add text" label="add" width={38} />
       <input
         value={selected?.text ?? ""}
         disabled={!selected}
         onChange={(e) => onPatch({ text: e.target.value })}
-        className="h-7 w-56 border border-line bg-ink px-2 text-paper outline-none focus:border-copper disabled:opacity-40"
+        className="vr-focus h-7 w-56 border border-line bg-ink px-2 text-paper outline-none focus:border-copper disabled:opacity-40"
         placeholder="select text"
       />
       <label className="flex items-center gap-1">
@@ -151,7 +152,7 @@ export function TextPanel({
           value={viewRightFontValue}
           disabled={!selected}
           onChange={(e) => e.target.value && onPatch({ fontFamily: e.target.value })}
-          className="h-7 w-36 border border-line bg-ink px-2 text-paper outline-none focus:border-copper disabled:opacity-40"
+          className="vr-focus h-7 w-36 border border-line bg-ink px-2 text-paper outline-none focus:border-copper disabled:opacity-40"
           title="ViewRight fonts"
         >
           <option value="">ViewRight</option>
@@ -168,7 +169,7 @@ export function TextPanel({
           value={systemFontValue}
           disabled={!selected || fontState === "loading" || fontState === "failed"}
           onChange={(e) => e.target.value && onPatch({ fontFamily: e.target.value })}
-          className="h-7 w-40 border border-line bg-ink px-2 text-paper outline-none focus:border-copper disabled:opacity-40"
+          className="vr-focus h-7 w-40 border border-line bg-ink px-2 text-paper outline-none focus:border-copper disabled:opacity-40"
           title="Installed system fonts"
         >
           <option value="">{systemFontLabel(fontState, systemFontOptions.length)}</option>
@@ -179,11 +180,16 @@ export function TextPanel({
           ))}
         </select>
       </label>
-      <label className="flex h-7 items-center gap-1 rounded border border-line bg-ink px-1.5 text-muted-2 hover:border-copper/60" title="Text color">
-        <span className="font-serif text-sm leading-none" aria-hidden="true">
-          A
+      <label className="vr-focus flex h-7 items-center gap-2 border border-line bg-ink px-2 text-muted hover:border-copper/60 hover:text-paper" title="Text color">
+        <span className="font-mono text-[11px] leading-none" aria-hidden="true">
+          color
         </span>
-        <span className="relative h-4 w-5 overflow-hidden rounded-sm border border-paper/40 bg-[conic-gradient(#fff,#ddd,#fff)]">
+        <span
+          className="relative h-4 w-6 overflow-hidden border border-line shadow-[inset_0_0_0_1px_rgba(0,0,0,0.24)]"
+          style={{ backgroundColor: selected?.color ?? "#ffffff" }}
+          aria-hidden="true"
+        >
+          <span className="absolute inset-0 bg-[linear-gradient(135deg,transparent_0_48%,rgba(0,0,0,.35)_48%_52%,transparent_52%)] opacity-60" />
           <input
             type="color"
             value={selected?.color ?? "#ffffff"}
@@ -201,11 +207,11 @@ export function TextPanel({
         value={selected?.size ?? 56}
         disabled={!selected}
         onChange={(e) => onPatch({ size: Number(e.target.value) || 56 })}
-        className="h-7 w-16 border border-line bg-ink px-2 text-paper outline-none focus:border-copper disabled:opacity-40"
+        className="vr-focus h-7 w-16 border border-line bg-ink px-2 text-paper outline-none focus:border-copper disabled:opacity-40"
         title="Text size"
       />
-      <PanelButton active={!!selected?.bold} disabled={!selected} onClick={() => onPatch({ bold: !selected?.bold })} title="Bold">B</PanelButton>
-      <PanelButton disabled={!selected} onClick={onDelete} title="Delete text">delete</PanelButton>
+      <TBtn active={!!selected?.bold} disabled={!selected} onRun={() => onPatch({ bold: !selected?.bold })} title="Bold" label="B" bold />
+      <TBtn disabled={!selected} onRun={onDelete} title="Delete text" label="delete" width={54} />
     </div>
   );
 }
@@ -223,24 +229,5 @@ function Slider({ label, value, min, max, step = 1, onChange }: { label: string;
       <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-28 accent-copper" />
       <span className="w-9 text-right text-muted-2">{Math.round(value)}</span>
     </label>
-  );
-}
-
-function PanelButton({ active, disabled, onClick, title, children }: { active?: boolean; disabled?: boolean; onClick: () => void; title: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      title={title}
-      aria-label={title}
-      onClick={onClick}
-      className={[
-        "grid h-7 min-w-7 place-items-center rounded px-2 leading-none transition-colors",
-        active ? "bg-copper/15 text-copper-hi" : "hover:bg-ink/60 hover:text-paper",
-        disabled ? "cursor-not-allowed opacity-35 hover:bg-transparent hover:text-muted" : "",
-      ].join(" ")}
-    >
-      {children}
-    </button>
   );
 }

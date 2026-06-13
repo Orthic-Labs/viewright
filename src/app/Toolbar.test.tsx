@@ -31,13 +31,25 @@ const htmlDoc: LoadedDocument = {
 };
 
 describe("Toolbar", () => {
-  it("shows the centered document title and no longer carries the view switch (moved to the action bar)", () => {
+  it("shows the centered document title without document mode controls by default", () => {
     render(<Toolbar doc={htmlDoc} title="local-preview.html" />);
 
     expect(screen.getByText("local-preview.html")).toBeInTheDocument();
-    // The Preview/Source · Interactive/Safe switch now lives in the bottom document bar.
     expect(screen.queryByText("interactive")).not.toBeInTheDocument();
     expect(screen.queryByText("safe")).not.toBeInTheDocument();
+  });
+
+  it("renders supplied document mode controls beside the window controls", () => {
+    setPlatform("Win32");
+    render(<Toolbar doc={htmlDoc} title="local-preview.html" modeSlot={<button type="button">scripts</button>} />);
+
+    expect(screen.getByRole("button", { name: "scripts" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+      "scripts",
+      "Minimize",
+      "Maximize",
+      "Close",
+    ]);
   });
 
   it("falls back to the app name when no document is open", () => {

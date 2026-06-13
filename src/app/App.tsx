@@ -7,7 +7,7 @@ import {
 } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
-import { DocumentBottomBar, DocumentMenus } from "./DocActionBar";
+import { DocumentBottomBar, DocumentMenus, DocumentModeControls } from "./DocActionBar";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { ToastViewport } from "./ToastViewport";
@@ -561,6 +561,15 @@ export function App() {
                 />
               ) : null
             }
+            modeSlot={
+              active ? (
+                <DocumentModeControls
+                  doc={active}
+                  view={view}
+                  onChangeView={onChangeView}
+                />
+              ) : null
+            }
           />
         )}
         {/* Content region. Scroll-owning viewers (PDF, DOCX, source editors) place the FindBar
@@ -676,12 +685,10 @@ export function App() {
             doc={active}
             dirty={activeDirty}
             text={activeText}
-            view={view}
             onSave={() =>
               active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active)
             }
             onClose={() => requestClose(active.path)}
-            onChangeView={onChangeView}
             onEditImageExternal={() => onEditImageExternal(active)}
             docxMenu={active.format === "docx" ? docxMenu : null}
           />

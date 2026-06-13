@@ -390,6 +390,14 @@ body {
   height: auto;
 }
 
+.vr-source-focus .cm-line:not(.cm-activeLine) {
+  opacity: 0.62;
+}
+
+.vr-source-focus .cm-activeLine {
+  opacity: 1;
+}
+
 .vr-focus {
   outline: none;
 }

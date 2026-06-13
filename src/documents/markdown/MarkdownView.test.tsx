@@ -67,4 +67,21 @@ describe("MarkdownView keyboard selection", () => {
 
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
   });
+
+  it("renders [toc] from document headings", () => {
+    render(<MarkdownView source={"[toc]\n\n# Alpha\n\n## Beta"} registerSearchProvider={vi.fn()} />);
+
+    expect(screen.getByText("Table of contents")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Alpha" })[0]).toHaveAttribute("href", "#alpha");
+    expect(screen.getAllByRole("link", { name: "Beta" })[0]).toHaveAttribute("href", "#beta");
+  });
+
+  it("reports the clicked rendered block's source line", () => {
+    const onSourceJump = vi.fn();
+    render(<MarkdownView source={"# Alpha\n\nParagraph body"} registerSearchProvider={vi.fn()} onSourceJump={onSourceJump} />);
+
+    fireEvent.click(screen.getByText("Paragraph body"));
+
+    expect(onSourceJump).toHaveBeenCalledWith(3);
+  });
 });

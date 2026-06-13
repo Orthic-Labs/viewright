@@ -3,6 +3,7 @@ import type { RootContent, PhrasingContent } from "mdast";
 import { nodeText } from "./detectors/nodeText";
 import { FootnotesContext, slug } from "./footnotes";
 import { HeadingSlugContext } from "./headingSlugs";
+import type { OutlineHeading } from "./Outline";
 import { CodeBlock } from "./CodeBlock";
 import { Math } from "./Math";
 import { MermaidBlock } from "./MermaidBlock";
@@ -13,6 +14,7 @@ export const MarkdownLinkContext = createContext<{
   documentPath?: string;
   onOpenPath?: (path: string) => void;
 } | null>(null);
+export const TableOfContentsContext = createContext<OutlineHeading[]>([]);
 
 /** Minimal, dependency-free mdast → React renderer for plain (non-semantic) blocks. */
 export function renderNodes(nodes: RootContent[]): ReactNode {
@@ -52,8 +54,11 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
         </Tag>
       );
     }
-    case "paragraph":
+    case "paragraph": {
+      const text = nodeText(node).trim().toLowerCase();
+      if (text === "[toc]") return <TableOfContentsMarker />;
       return <p className="my-3 text-pretty leading-relaxed">{inline(node.children)}</p>;
+    }
     case "footnoteReference": {
       const id = node.identifier;
       const num = footnotes?.get(id)?.num;
@@ -143,8 +148,10 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
         );
       }
       return <li>{children(node)}</li>;
-    case "code":
-      return node.lang === "mermaid" ? <MermaidBlock code={node.value} /> : <CodeBlock code={node.value} lang={node.lang ?? null} />;
+    case "code": {
+      const diagram = mermaidCodeFor(node.lang ?? null, node.value);
+      return diagram ? <MermaidBlock code={diagram} /> : <CodeBlock code={node.value} lang={node.lang ?? null} />;
+    }
     case "table": {
       const align = (node as typeof node & { align?: Array<"left" | "right" | "center" | null> }).align ?? [];
       return (
@@ -172,6 +179,48 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
     default:
       return null;
   }
+}
+
+function TableOfContentsMarker() {
+  const headings = useContext(TableOfContentsContext);
+  if (headings.length === 0) return null;
+  return (
+    <nav data-vr-toc-marker className="my-5 rounded-lg border border-line bg-panel p-4">
+      <div className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Table of contents</div>
+      <ol className="space-y-1">
+        {headings.map((heading) => (
+          <li key={`${heading.id}-${heading.text}`} style={{ paddingLeft: (heading.depth - 1) * 12 }}>
+            <a href={`#${heading.id}`} className="text-sm text-muted no-underline hover:text-copper-hi">
+              {heading.text}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+function mermaidCodeFor(lang: string | null, code: string): string | null {
+  const key = (lang ?? "").toLowerCase();
+  if (key === "mermaid" || key === "mmd") return code;
+  if (key === "flowchart" || key === "graph") return /^\s*(flowchart|graph)\b/i.test(code) ? code : `flowchart TD\n${code}`;
+  if (key === "sequence") return /^\s*sequenceDiagram\b/i.test(code) ? code : `sequenceDiagram\n${code}`;
+  if (key === "classdiagram" || key === "class") return /^\s*classDiagram\b/i.test(code) ? code : `classDiagram\n${code}`;
+  if (key === "statediagram" || key === "state") return /^\s*stateDiagram/i.test(code) ? code : `stateDiagram-v2\n${code}`;
+  if (key === "erdiagram" || key === "er") return /^\s*erDiagram\b/i.test(code) ? code : `erDiagram\n${code}`;
+  if (key === "journey") return /^\s*journey\b/i.test(code) ? code : `journey\n${code}`;
+  if (key === "gantt") return /^\s*gantt\b/i.test(code) ? code : `gantt\n${code}`;
+  if (key === "pie") return /^\s*pie\b/i.test(code) ? code : `pie\n${code}`;
+  if (key === "gitgraph" || key === "git") return /^\s*gitGraph\b/i.test(code) ? code : `gitGraph\n${code}`;
+  if (key === "mindmap") return /^\s*mindmap\b/i.test(code) ? code : `mindmap\n${code}`;
+  if (key === "timeline") return /^\s*timeline\b/i.test(code) ? code : `timeline\n${code}`;
+  if (key === "quadrant" || key === "quadrantchart") return /^\s*quadrantChart\b/i.test(code) ? code : `quadrantChart\n${code}`;
+  if (key === "requirement" || key === "requirementdiagram") return /^\s*requirementDiagram\b/i.test(code) ? code : `requirementDiagram\n${code}`;
+  if (key === "sankey") return /^\s*sankey-beta\b/i.test(code) ? code : `sankey-beta\n${code}`;
+  if (key === "xy" || key === "xychart") return /^\s*xychart-beta\b/i.test(code) ? code : `xychart-beta\n${code}`;
+  if (key === "block") return /^\s*block-beta\b/i.test(code) ? code : `block-beta\n${code}`;
+  if (key === "packet") return /^\s*packet-beta\b/i.test(code) ? code : `packet-beta\n${code}`;
+  return null;
 }
 
 function isMarkdownLocalRelative(url: string): boolean {

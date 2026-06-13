@@ -1,7 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { EditorView } from "@codemirror/view";
 import type { SearchProvider } from "../types";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { MarkdownView } from "./MarkdownView";
+import { collectMarkdownHeadings } from "./markdownTools";
+import { Dropdown, Item, Sep, TBtn } from "../toolbarPrimitives";
 
 // Source editor (CodeMirror) is lazy so md OPEN stays light — only the preview loads. DocumentRouter
 // prefetches this chunk when a md doc opens, so by the time the drawer is opened it's already warm
@@ -37,8 +40,13 @@ function FullscreenIcon({ restore }: { restore: boolean }) {
 export function MarkdownSplitPane({ text, documentPath, devMode, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sourceViewStateRef = useRef<SourceEditorViewState | null>(null);
-  const [sourceWidth, setSourceWidth] = useState(34); // % — a source drawer, not a 50/50 split
+  const sourceEditorRef = useRef<EditorView | null>(null);
+  const syncOriginRef = useRef<"source" | "preview" | null>(null);
+  const [sourceWidth, setSourceWidth] = useState(42); // % — wide enough for Markdown tools while keeping preview visible
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
+  const [sourceFocusMode, setSourceFocusMode] = useState(false);
+  const [sourceTypewriterMode, setSourceTypewriterMode] = useState(false);
+  const headings = collectMarkdownHeadings(text);
 
   // The active surface owns find: the source editor while the drawer is open, else the preview. Both
   // surfaces register into refs; `publish` exposes whichever is active, so neither child's
@@ -77,13 +85,63 @@ export function MarkdownSplitPane({ text, documentPath, devMode, showSource, onC
 
   const drawer = showSource;
 
+  const jumpSourceToLine = useCallback((lineNumber: number) => {
+    const view = sourceEditorRef.current;
+    if (!view) return;
+    const line = view.state.doc.line(Math.max(1, Math.min(lineNumber, view.state.doc.lines)));
+    syncOriginRef.current = "preview";
+    view.focus();
+    view.dispatch({
+      selection: { anchor: line.from },
+      effects: EditorView.scrollIntoView(line.from, { y: "center" }),
+    });
+    window.setTimeout(() => {
+      if (syncOriginRef.current === "preview") syncOriginRef.current = null;
+    }, 180);
+  }, []);
+
+  const jumpPreviewToLine = useCallback((lineNumber: number) => {
+    const root = containerRef.current;
+    const scroller = root?.querySelector<HTMLElement>("[data-document-scroll]");
+    const blocks = Array.from(root?.querySelectorAll<HTMLElement>("[data-md-line]") ?? []);
+    const target =
+      blocks.find((block) => Number(block.dataset.mdLine) >= lineNumber) ??
+      [...blocks].reverse().find((block) => Number(block.dataset.mdLine) <= lineNumber);
+    if (!target || !scroller) return;
+    syncOriginRef.current = "source";
+    scroller.scrollTo({ top: Math.max(0, target.offsetTop - 24), behavior: "auto" });
+    window.setTimeout(() => {
+      if (syncOriginRef.current === "source") syncOriginRef.current = null;
+    }, 180);
+  }, []);
+
+  const onPreviewLineChange = useCallback((line: number) => {
+    if (!drawer || syncOriginRef.current === "source") return;
+    jumpSourceToLine(line);
+  }, [drawer, jumpSourceToLine]);
+
+  const onSourceScrollLine = useCallback((line: number) => {
+    if (!drawer || syncOriginRef.current === "preview") return;
+    jumpPreviewToLine(line);
+  }, [drawer, jumpPreviewToLine]);
+
   return (
     <div ref={containerRef} className="flex h-full min-h-0 min-w-0 bg-ink">
       {/* Preview is ALWAYS mounted (never remounts when the source drawer opens/closes). */}
       {!(drawer && sourceFullscreen) && (
         <section className="relative min-h-0 min-w-0 flex-1">
           <div data-document-scroll className="h-full overflow-auto">
-            <MarkdownView source={text} devMode={devMode} registerSearchProvider={registerPreviewProvider} documentPath={documentPath} onOpenPath={onOpenPath} />
+            <MarkdownView
+              source={text}
+              devMode={devMode}
+              registerSearchProvider={registerPreviewProvider}
+              documentPath={documentPath}
+              onOpenPath={onOpenPath}
+              onSourceJump={(line) => {
+                if (drawer) jumpSourceToLine(line);
+              }}
+              onPreviewLineChange={drawer ? onPreviewLineChange : undefined}
+            />
           </div>
         </section>
       )}
@@ -111,25 +169,82 @@ export function MarkdownSplitPane({ text, documentPath, devMode, showSource, onC
               registerSearchProvider={registerSourceProvider}
               findBar={findBar}
               sourceToolbarActions={
-                <button
-                  type="button"
-                  onClick={() => setSourceFullscreen((value) => !value)}
-                  className="vr-press vr-focus flex h-6 w-6 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper"
-                  aria-label={sourceFullscreen ? "Restore markdown split" : "Expand markdown source"}
-                  title={sourceFullscreen ? "Restore split" : "Expand source"}
-                >
-                  <FullscreenIcon restore={sourceFullscreen} />
-                </button>
+                <MarkdownSourceActions
+                  headings={headings}
+                  focusMode={sourceFocusMode}
+                  typewriterMode={sourceTypewriterMode}
+                  sourceFullscreen={sourceFullscreen}
+                  onJumpLine={jumpSourceToLine}
+                  onToggleFocus={() => setSourceFocusMode((value) => !value)}
+                  onToggleTypewriter={() => setSourceTypewriterMode((value) => !value)}
+                  onToggleFullscreen={() => setSourceFullscreen((value) => !value)}
+                />
               }
               initialViewState={sourceViewStateRef.current}
               onViewStateChange={(state) => {
                 sourceViewStateRef.current = state;
               }}
+              onEditorReady={(view) => {
+                sourceEditorRef.current = view;
+              }}
+              onSourceScrollLine={onSourceScrollLine}
+              sourceFocusMode={sourceFocusMode}
+              sourceTypewriterMode={sourceTypewriterMode}
             />
             </Suspense>
           </div>
         </section>
       )}
     </div>
+  );
+}
+
+function MarkdownSourceActions({
+  headings,
+  focusMode,
+  typewriterMode,
+  sourceFullscreen,
+  onJumpLine,
+  onToggleFocus,
+  onToggleTypewriter,
+  onToggleFullscreen,
+}: {
+  headings: ReturnType<typeof collectMarkdownHeadings>;
+  focusMode: boolean;
+  typewriterMode: boolean;
+  sourceFullscreen: boolean;
+  onJumpLine: (line: number) => void;
+  onToggleFocus: () => void;
+  onToggleTypewriter: () => void;
+  onToggleFullscreen: () => void;
+}) {
+  return (
+    <>
+      {headings.length > 0 && (
+        <Dropdown label="outline" title="Jump to heading" minWidth={72} panelWidth={220}>
+          {(close) =>
+            headings.map((heading) => (
+              <Item
+                key={`${heading.line}-${heading.text}`}
+                onRun={() => {
+                  onJumpLine(heading.line);
+                  close();
+                }}
+              >
+                <span style={{ paddingLeft: (heading.depth - 1) * 10 }}>{heading.text || `Line ${heading.line}`}</span>
+              </Item>
+            ))
+          }
+        </Dropdown>
+      )}
+      <Sep />
+      <TBtn label="focus" title="Focus current source line" active={focusMode} onRun={onToggleFocus} width={50} />
+      <TBtn label="type" title="Typewriter source mode" active={typewriterMode} onRun={onToggleTypewriter} width={42} />
+      <TBtn
+        label={<FullscreenIcon restore={sourceFullscreen} />}
+        title={sourceFullscreen ? "Restore markdown split" : "Expand markdown source"}
+        onRun={onToggleFullscreen}
+      />
+    </>
   );
 }

@@ -48,6 +48,8 @@ function initialSourceDrawerOpen(): boolean {
   return new URLSearchParams(window.location.search).get("source") === "1";
 }
 
+type ViewportMode = "auto" | Viewport;
+
 function FullscreenIcon({ restore }: { restore: boolean }) {
   return restore ? (
     <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
@@ -165,7 +167,7 @@ export function HtmlDocument({
   const [applied, setApplied] = useState("");
   const [drawerWidth, setDrawerWidth] = useState(460); // px; user-draggable via the splitter
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
-  const [viewport, setViewport] = useState<Viewport>("desktop");
+  const [viewportMode, setViewportMode] = useState<ViewportMode>("auto");
   // Mask the Interactive<->Safe swap with an opaque ink layer (effect below, once `mode` is in scope).
   const [swapping, setSwapping] = useState(false);
   const swapFirstRun = useRef(true);
@@ -597,7 +599,7 @@ export function HtmlDocument({
   }, [onSavePage, entryPath, activePath]);
 
   const activeName = activePath.split(/[\\/]/).pop() ?? activePath;
-  const effectiveViewport = viewport === "desktop" ? autoViewport : viewport;
+  const effectiveViewport = viewportMode === "auto" ? autoViewport : viewportMode;
 
   const viewportWidth = viewportWidthPx(effectiveViewport);
 
@@ -656,12 +658,12 @@ export function HtmlDocument({
         canGoForward={canGoForward}
         onBack={() => goHistory(-1)}
         onForward={() => goHistory(1)}
-        onViewport={setViewport}
+        onViewport={(next) => setViewportMode(next === "desktop" ? "auto" : next)}
         onReload={doReload}
         trailing={{ label: "source", ariaLabel: "Toggle source", active: drawerOpen, onClick: () => setDrawerOpen((o) => !o) }}
       />
 
-      <div ref={splitRef} className="flex min-h-0 flex-1">
+      <div ref={splitRef} data-html-preview-split className="flex min-h-0 flex-1">
         {!sourceFullscreen && (
         <div className="relative flex min-h-0 flex-1 flex-col">
           {previewZoomHud && (

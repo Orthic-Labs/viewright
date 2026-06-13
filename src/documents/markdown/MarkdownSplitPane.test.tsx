@@ -45,9 +45,26 @@ describe("MarkdownSplitPane", () => {
     );
 
     expect(container.querySelector("article")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("button", { name: "Expand markdown source" }, { timeout: 8000 }));
+    fireEvent.mouseDown(await screen.findByRole("button", { name: "Expand markdown source" }, { timeout: 8000 }));
     expect(container.querySelector("article")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Restore markdown split" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Restore markdown split" }));
     expect(container.querySelector("article")).toBeInTheDocument();
+  });
+
+  it("shows source aids for outline, focus, and typewriter mode", async () => {
+    render(
+      <SettingsProvider>
+        <MarkdownSplitPane text={"# Alpha\n\n## Beta"} showSource onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} />
+      </SettingsProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: "Jump to heading" }, { timeout: 8000 })).toBeInTheDocument();
+    const focus = screen.getByRole("button", { name: "Focus current source line" });
+    const type = screen.getByRole("button", { name: "Typewriter source mode" });
+    fireEvent.mouseDown(focus);
+    fireEvent.mouseDown(type);
+
+    expect(focus).toHaveAttribute("aria-pressed", "true");
+    expect(type).toHaveAttribute("aria-pressed", "true");
   });
 });

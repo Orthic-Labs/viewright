@@ -25,6 +25,7 @@ import type { SearchProvider } from "../types";
 import { useSettings } from "../../settings/settings";
 import { LinkDialog } from "./LinkDialog";
 import { MarkdownSourceToolbar } from "./MarkdownSourceToolbar";
+import { formatMarkdownTables } from "../markdown/markdownTools";
 import { findLiteralMatches, type TextMatch } from "../searchUtils";
 import { scrollPosIntoView } from "./cmScroll";
 
@@ -48,6 +49,9 @@ interface Props {
   initialViewState?: SourceEditorViewState | null;
   onViewStateChange?: (state: SourceEditorViewState) => void;
   onEditorReady?: (view: EditorView | null) => void;
+  onSourceScrollLine?: (line: number) => void;
+  sourceFocusMode?: boolean;
+  sourceTypewriterMode?: boolean;
 }
 
 export interface SourceEditorViewState {
@@ -198,23 +202,36 @@ const setSearchHighlights = StateEffect.define<{ matches: TextMatch[]; activeInd
 const sourceTone = {
   text: "var(--paper)",
   tag: "color-mix(in srgb, var(--copper) 88%, var(--paper) 12%)",
+  heading1: "color-mix(in srgb, var(--accent) 86%, var(--paper) 14%)",
+  heading2: "color-mix(in srgb, var(--accent) 74%, var(--paper) 26%)",
+  heading: "color-mix(in srgb, var(--accent) 66%, var(--paper) 34%)",
+  list: "color-mix(in srgb, var(--accent-2) 72%, var(--paper) 28%)",
+  quote: "color-mix(in srgb, var(--copper-hi) 72%, var(--paper) 28%)",
   attribute: "color-mix(in srgb, var(--accent-2) 76%, var(--paper) 24%)",
   value: "color-mix(in srgb, var(--accent-2) 68%, var(--paper) 32%)",
   punctuation: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
   comment: "color-mix(in srgb, var(--muted-2) 76%, var(--paper) 24%)",
   literal: "color-mix(in srgb, var(--copper-hi) 88%, var(--paper) 12%)",
+  code: "color-mix(in srgb, var(--paper) 82%, var(--accent-2) 18%)",
 };
 const sourceHighlightStyle = HighlightStyle.define([
   { tag: [t.content], color: sourceTone.text },
-  { tag: [t.tagName, t.heading, t.keyword, t.operatorKeyword], color: sourceTone.tag },
+  { tag: [t.heading1], color: sourceTone.heading1, fontWeight: "700" },
+  { tag: [t.heading2], color: sourceTone.heading2, fontWeight: "700" },
+  { tag: [t.heading3, t.heading4, t.heading5, t.heading6, t.heading], color: sourceTone.heading, fontWeight: "700" },
+  { tag: [t.tagName, t.keyword, t.operatorKeyword], color: sourceTone.tag },
   { tag: [t.attributeName, t.propertyName, t.variableName], color: sourceTone.attribute },
   { tag: [t.string, t.attributeValue, t.url], color: sourceTone.value },
   { tag: [t.number, t.atom], color: sourceTone.literal },
   { tag: [t.comment, t.docComment], color: sourceTone.comment, fontStyle: "italic" },
   { tag: [t.angleBracket, t.operator, t.punctuation, t.separator], color: sourceTone.punctuation },
-  { tag: t.link, color: sourceTone.tag, textDecoration: "underline" },
-  { tag: t.strong, fontWeight: "700" },
-  { tag: t.emphasis, fontStyle: "italic" },
+  { tag: t.list, color: sourceTone.list },
+  { tag: t.quote, color: sourceTone.quote, fontStyle: "italic" },
+  { tag: t.link, color: sourceTone.heading2, textDecoration: "underline", textUnderlineOffset: "2px" },
+  { tag: t.monospace, color: sourceTone.code, backgroundColor: "color-mix(in srgb, var(--panel-2) 72%, transparent)" },
+  { tag: t.strong, color: sourceTone.heading2, fontWeight: "700" },
+  { tag: t.emphasis, color: sourceTone.quote, fontStyle: "italic" },
+  { tag: t.strikethrough, textDecoration: "line-through" },
 ]);
 const searchHighlightField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -674,6 +691,9 @@ export function TextEditor({
   initialViewState = null,
   onViewStateChange,
   onEditorReady,
+  onSourceScrollLine,
+  sourceFocusMode = false,
+  sourceTypewriterMode = false,
 }: Props) {
   const { settings } = useSettings();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -686,6 +706,7 @@ export function TextEditor({
   const formatOnSaveRef = useRef(false);
   const onViewStateChangeRef = useRef(onViewStateChange);
   const onEditorReadyRef = useRef(onEditorReady);
+  const onSourceScrollLineRef = useRef(onSourceScrollLine);
   const readOnlyRef = useRef(readOnly);
   const registerSearchProviderRef = useRef(registerSearchProvider);
   const registeredProviderRef = useRef<SearchProvider | null>(null);
@@ -737,6 +758,9 @@ export function TextEditor({
     onEditorReadyRef.current = onEditorReady;
   }, [onEditorReady]);
   useEffect(() => {
+    onSourceScrollLineRef.current = onSourceScrollLine;
+  }, [onSourceScrollLine]);
+  useEffect(() => {
     const previousRegister = registerSearchProviderRef.current;
     if (previousRegister === registerSearchProvider) return;
     registerSearchProviderRef.current = registerSearchProvider;
@@ -773,6 +797,20 @@ export function TextEditor({
     if (!view || readOnlyRef.current) return;
     const current = view.state.doc.toString();
     const next = formatSource(language, current);
+    if (next === current) return;
+    view.focus();
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: next },
+      selection: { anchor: Math.min(view.state.selection.main.head, next.length) },
+      userEvent: "input.format",
+    });
+  }, [language]);
+
+  const formatTablesFromEditor = useCallback(() => {
+    const view = viewRef.current;
+    if (!view || readOnlyRef.current || language !== "markdown") return;
+    const current = view.state.doc.toString();
+    const next = formatMarkdownTables(current);
     if (next === current) return;
     view.focus();
     view.dispatch({
@@ -898,6 +936,10 @@ export function TextEditor({
       invisiblesCompartment.of(invisibleCharactersExtension(showInvisibles)),
       imagePasteExtension(language),
       EditorView.updateListener.of((update) => {
+        if (update.selectionSet && sourceTypewriterMode) {
+          const head = update.state.selection.main.head;
+          update.view.dispatch({ effects: EditorView.scrollIntoView(head, { y: "center" }) });
+        }
         if (!update.docChanged) return;
         const next = update.state.doc.toString();
         textRef.current = next;
@@ -922,6 +964,11 @@ export function TextEditor({
     });
     viewRef.current = view;
     onEditorReadyRef.current?.(view);
+    const onSourceScroll = () => {
+      const block = view.lineBlockAtHeight(view.scrollDOM.scrollTop + 12);
+      onSourceScrollLineRef.current?.(view.state.doc.lineAt(block.from).number);
+    };
+    view.scrollDOM.addEventListener("scroll", onSourceScroll, { passive: true });
 
     // Listen for undo/redo dispatched from the Edit menu (DocActionBar).
     const onUndo = () => { undo(view); };
@@ -969,6 +1016,7 @@ export function TextEditor({
     return () => {
       window.removeEventListener("viewright:undo", onUndo);
       window.removeEventListener("viewright:redo", onRedo);
+      view.scrollDOM.removeEventListener("scroll", onSourceScroll);
       const sel = view.state.selection.main;
       onViewStateChangeRef.current?.({
         anchor: sel.anchor,
@@ -1126,7 +1174,16 @@ export function TextEditor({
         {/* Plain txt has no in-editor toolbar row — its spell-check + word-wrap toggles live in the
             app's View menu (DocActionBar), the same place md/html expose word wrap. md/html keep the
             SourceEditorToolbar / MarkdownSourceToolbar. */}
-        {markdownToolbar && <MarkdownSourceToolbar setHeading={setHeading} wrapInline={wrapInline} linePrefix={linePrefix} openLink={openLink} insertBlock={insertBlock} />}
+        {markdownToolbar && (
+          <MarkdownSourceToolbar
+            setHeading={setHeading}
+            wrapInline={wrapInline}
+            linePrefix={linePrefix}
+            openLink={openLink}
+            insertBlock={insertBlock}
+            formatTables={formatTablesFromEditor}
+          />
+        )}
         {findBar && (
           <div className="no-print flex shrink-0 justify-end border-b border-line bg-panel px-2 py-1">
             {findBar}
@@ -1172,7 +1229,11 @@ export function TextEditor({
               (styles/index.css). CodeMirror's per-instance EditorView.theme injection proved flaky
               for these size-critical props — its generated class could be applied while its StyleModule
               was unmounted, dropping the source font-size back to the inherited 16px. */}
-          <div ref={hostRef} data-vr-density={useReadingFont ? "reading" : language === "plain" ? "plain" : "source"} className="h-full w-full min-w-0" />
+          <div
+            ref={hostRef}
+            data-vr-density={useReadingFont ? "reading" : language === "plain" ? "plain" : "source"}
+            className={`h-full w-full min-w-0 ${sourceFocusMode ? "vr-source-focus" : ""}`}
+          />
         </div>
       </div>
     </>

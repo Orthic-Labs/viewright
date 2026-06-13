@@ -41,6 +41,7 @@ export function TBtn({
     <button
       type="button"
       aria-label={title}
+      aria-pressed={active}
       title={title}
       disabled={disabled}
       onMouseDown={disabled ? undefined : focusSafe(onRun)}

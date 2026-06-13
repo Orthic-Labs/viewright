@@ -1,10 +1,10 @@
 // MarkdownView with SearchProvider integration
-import { useMemo, useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import type { Heading } from "mdast";
 import { parseToTree } from "./parseMarkdown";
 import { buildBlocks } from "./detectors";
 import { SemanticBlock } from "./components";
-import { MarkdownLinkContext, renderNodes } from "./renderNodes";
+import { MarkdownLinkContext, TableOfContentsContext, renderNodes } from "./renderNodes";
 import { collectFootnotes, FootnotesContext } from "./footnotes";
 import { buildHeadingSlugs, HeadingSlugContext } from "./headingSlugs";
 import { nodeText } from "./detectors/nodeText";
@@ -15,6 +15,7 @@ import type { TextMatch } from "../searchUtils";
 import { isEditableSelectionTarget, isSelectAllShortcut, selectElementContents, selectionIntersectsElement } from "../scopedSelectAll";
 import { BackToTopButton } from "../BackToTopButton";
 import { scrollBehaviorForMotion } from "../../state/motion";
+import { firstSourceLine } from "./markdownTools";
 
 interface Props {
   source: string;
@@ -23,9 +24,11 @@ interface Props {
   registerSearchProvider: (provider: SearchProvider | null) => void;
   documentPath?: string;
   onOpenPath?: (path: string) => void;
+  onSourceJump?: (line: number) => void;
+  onPreviewLineChange?: (line: number) => void;
 }
 
-export function MarkdownView({ source, devMode = false, registerSearchProvider, documentPath, onOpenPath }: Props) {
+export function MarkdownView({ source, devMode = false, registerSearchProvider, documentPath, onOpenPath, onSourceJump, onPreviewLineChange }: Props) {
   const debouncedSource = useDebouncedValue(source, 150);
   const { blocks, footnotes, headings, headingSlugs } = useMemo(() => {
     const tree = parseToTree(debouncedSource);
@@ -46,6 +49,40 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
 
   const scrollToTop = () => {
     rootRef.current?.closest<HTMLElement>("[data-document-scroll]")?.scrollTo({ top: 0, behavior: scrollBehaviorForMotion() });
+  };
+
+  useEffect(() => {
+    if (!onPreviewLineChange) return;
+    const scroller = rootRef.current?.closest<HTMLElement>("[data-document-scroll]");
+    if (!scroller) return;
+    let frame = 0;
+    const report = () => {
+      frame = 0;
+      const blocks = Array.from(rootRef.current?.querySelectorAll<HTMLElement>("[data-md-line]") ?? []);
+      const top = scroller.getBoundingClientRect().top + 24;
+      const visible = blocks.find((block) => block.getBoundingClientRect().bottom >= top) ?? blocks[0];
+      const line = Number(visible?.dataset.mdLine);
+      if (Number.isFinite(line) && line > 0) onPreviewLineChange(line);
+    };
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(report);
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    report();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      scroller.removeEventListener("scroll", onScroll);
+    };
+  }, [onPreviewLineChange, blocks]);
+
+  const jumpFromClick = (event: ReactMouseEvent<HTMLElement>) => {
+    if (!onSourceJump) return;
+    const target = event.target as HTMLElement | null;
+    if (!target || target.closest("a,button,input,select,textarea,[role='button']")) return;
+    const block = target.closest<HTMLElement>("[data-md-line]");
+    const line = Number(block?.dataset.mdLine);
+    if (Number.isFinite(line) && line > 0) onSourceJump(line);
   };
 
   useEffect(() => {
@@ -155,14 +192,26 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
   return (
     <FootnotesContext.Provider value={footnotes}>
       <HeadingSlugContext.Provider value={headingSlugs}>
+      <TableOfContentsContext.Provider value={headings}>
       <MarkdownLinkContext.Provider value={{ documentPath, onOpenPath }}>
       <div className="min-h-full overflow-x-hidden">
       <Outline headings={headings} />
-      <article ref={rootRef} className="reading mx-auto box-border w-full max-w-[96rem] px-6 py-10 sm:px-8 lg:px-12">
+      <article ref={rootRef} onClick={jumpFromClick} className="reading mx-auto box-border w-full max-w-[96rem] px-6 py-10 sm:px-8 lg:px-12">
         {blocks.map((block, i) => {
-          if (block.kind === "plain") return <div key={i}>{renderNodes(block.nodes)}</div>;
+          const sourceLine = block.kind === "plain" ? firstSourceLine(block.nodes) : null;
+          if (block.kind === "plain") {
+            return (
+              <div key={i}>
+                {block.nodes.map((node, nodeIndex) => (
+                  <div key={nodeIndex} data-md-line={node.position?.start.line ?? sourceLine ?? undefined}>
+                    {renderNodes([node])}
+                  </div>
+                ))}
+              </div>
+            );
+          }
           return (
-            <div key={i} className="relative">
+            <div key={i} data-md-line={sourceLine ?? undefined} className="relative">
               {devMode && (
                 <span className="absolute -left-2 -top-2 z-10 rounded bg-copper/20 px-1.5 py-0.5 font-mono text-[10px] text-copper-hi">
                   {block.hit.kind} · {(block.hit.confidence * 100).toFixed(0)}%{block.hit.forced ? " · forced" : ""}
@@ -196,6 +245,7 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
       <BackToTopButton onClick={scrollToTop} />
       </div>
       </MarkdownLinkContext.Provider>
+      </TableOfContentsContext.Provider>
       </HeadingSlugContext.Provider>
     </FootnotesContext.Provider>
   );

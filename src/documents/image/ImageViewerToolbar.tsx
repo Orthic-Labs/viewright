@@ -1,5 +1,6 @@
 import type { ImageAdjustments, ExportResize, TextLayer } from "./nativeImageEdit";
 import { AdjustPanel, CropPanel, ResizePanel, TextPanel } from "./ImageViewerToolbarPanels";
+import { Group, Sep, TBtn } from "../toolbarPrimitives";
 
 export type ImageTool = "view" | "crop" | "adjust" | "text" | "resize";
 
@@ -79,29 +80,39 @@ export function ImageViewerToolbar({
   onResize: (resize: ExportResize) => void;
 }) {
   return (
-    <div className="no-print flex flex-shrink-0 flex-col border-b border-line bg-panel font-mono text-xs text-muted">
-      <div className="flex h-10 items-center justify-center px-3">
+    <div className="no-print vr-chrome flex flex-shrink-0 flex-col border-b border-line bg-panel-2 font-mono text-[11px] text-muted">
+      <div className="flex min-h-11 items-center justify-center overflow-x-auto px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex items-center gap-1">
-          <ToolButton active={fitActive} disabled={disabled} onClick={onFit} title="Fit to window">fit</ToolButton>
-          <ToolButton active={actualActive} disabled={disabled} onClick={onActual} title="Actual size">100%</ToolButton>
+          <Group>
+            <TBtn active={fitActive} disabled={disabled} onRun={onFit} title="Fit to window" label="fit" width={36} />
+            <TBtn active={actualActive} disabled={disabled} onRun={onActual} title="Actual size" label="100%" width={44} />
+          </Group>
           <Sep />
-          <ToolButton disabled={disabled} onClick={onZoomOut} title="Zoom out">−</ToolButton>
-          <ZoomSelect disabled={disabled} zoomLabel={zoomLabel} onZoomPreset={onZoomPreset} />
-          <ToolButton disabled={disabled} onClick={onZoomIn} title="Zoom in">+</ToolButton>
+          <Group>
+            <TBtn disabled={disabled} onRun={onZoomOut} title="Zoom out" label="-" />
+            <ZoomSelect disabled={disabled} zoomLabel={zoomLabel} onZoomPreset={onZoomPreset} />
+            <TBtn disabled={disabled} onRun={onZoomIn} title="Zoom in" label="+" />
+          </Group>
           <Sep />
-          <ToolButton active={tool === "crop"} disabled={disabled} onClick={() => onTool(tool === "crop" ? "view" : "crop")} title="Crop">crop</ToolButton>
-          <ToolButton active={tool === "adjust"} disabled={disabled} onClick={() => onTool(tool === "adjust" ? "view" : "adjust")} title="Adjust">adjust</ToolButton>
-          <ToolButton active={tool === "text"} disabled={disabled} onClick={() => onTool(tool === "text" ? "view" : "text")} title="Add text">text</ToolButton>
-          <ToolButton active={tool === "resize"} disabled={disabled} onClick={() => onTool(tool === "resize" ? "view" : "resize")} title="Export size">size</ToolButton>
+          <Group>
+            <TBtn active={tool === "crop"} disabled={disabled} onRun={() => onTool(tool === "crop" ? "view" : "crop")} title="Crop" label="crop" width={44} />
+            <TBtn active={tool === "adjust"} disabled={disabled} onRun={() => onTool(tool === "adjust" ? "view" : "adjust")} title="Adjust" label="adjust" width={54} />
+            <TBtn active={tool === "text"} disabled={disabled} onRun={() => onTool(tool === "text" ? "view" : "text")} title="Add text" label="text" width={42} />
+            <TBtn active={tool === "resize"} disabled={disabled} onRun={() => onTool(tool === "resize" ? "view" : "resize")} title="Export size" label="size" width={42} />
+          </Group>
           <Sep />
-          <ToolButton disabled={disabled} onClick={onRotateLeft} title="Rotate left">↺</ToolButton>
-          <ToolButton disabled={disabled} onClick={onRotateRight} title="Rotate right">↻</ToolButton>
-          <ToolButton active={flippedX} disabled={disabled} onClick={onFlipX} title="Flip horizontal">H↔</ToolButton>
-          <ToolButton active={flippedY} disabled={disabled} onClick={onFlipY} title="Flip vertical">V↕</ToolButton>
+          <Group>
+            <TBtn disabled={disabled} onRun={onRotateLeft} title="Rotate left" label="↺" />
+            <TBtn disabled={disabled} onRun={onRotateRight} title="Rotate right" label="↻" />
+            <TBtn active={flippedX} disabled={disabled} onRun={onFlipX} title="Flip horizontal" label="H↔" width={34} />
+            <TBtn active={flippedY} disabled={disabled} onRun={onFlipY} title="Flip vertical" label="V↕" width={34} />
+          </Group>
           <Sep />
-          <ToolButton disabled={disabled || !canUndo} onClick={onUndo} title="Undo last edit">undo</ToolButton>
-          <ToolButton disabled={disabled || !canRedo} onClick={onRedo} title="Redo edit">redo</ToolButton>
-          <ToolButton active={edited} disabled={disabled} onClick={onReset} title="Reset edits and view">reset</ToolButton>
+          <Group>
+            <TBtn disabled={disabled || !canUndo} onRun={onUndo} title="Undo last edit" label="undo" width={46} />
+            <TBtn disabled={disabled || !canRedo} onRun={onRedo} title="Redo edit" label="redo" width={42} />
+            <TBtn active={edited} disabled={disabled} onRun={onReset} title="Reset edits and view" label="reset" width={48} />
+          </Group>
         </div>
       </div>
       {tool === "crop" && <CropPanel ratio={cropRatio} onRatio={onCropRatio} onApply={onCropApply} onCancel={onCropCancel} onClear={onCropClear} />}
@@ -138,28 +149,5 @@ function ZoomSelect({ disabled, zoomLabel, onZoomPreset }: { disabled: boolean; 
       ))}
       {!ZOOM_PRESETS.includes(value) && <option value={value}>{zoomLabel}</option>}
     </select>
-  );
-}
-
-function Sep() {
-  return <span className="mx-1 h-5 w-px bg-line" />;
-}
-
-function ToolButton({ active, disabled, onClick, title, children }: { active?: boolean; disabled?: boolean; onClick: () => void; title: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      title={title}
-      aria-label={title}
-      onClick={onClick}
-      className={[
-        "grid h-7 min-w-7 place-items-center rounded px-2 leading-none transition-colors",
-        active ? "bg-copper/15 text-copper-hi" : "hover:bg-ink/60 hover:text-paper",
-        disabled ? "cursor-not-allowed opacity-35 hover:bg-transparent hover:text-muted" : "",
-      ].join(" ")}
-    >
-      {children}
-    </button>
   );
 }

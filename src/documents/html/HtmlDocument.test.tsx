@@ -58,11 +58,52 @@ const renderHtml = (overrides: Overrides = {}) =>
     </SettingsProvider>,
   );
 
+const toggleSource = () => window.dispatchEvent(new Event("viewright:html-toggle-source"));
+
 describe("HtmlDocument modes", () => {
   it("maps narrow preview widths to the visible viewport selector state", () => {
     expect(viewportForPreviewWidth(390)).toBe("mobile");
     expect(viewportForPreviewWidth(700)).toBe("tablet");
     expect(viewportForPreviewWidth(1000)).toBe("desktop");
+  });
+
+  it("keeps auto viewport responsive to real container resizes while ignoring hidden width zero", async () => {
+    const originalResizeObserver = window.ResizeObserver;
+    let resizeCallback: ResizeObserverCallback | null = null;
+    class TestResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resizeCallback = callback;
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+    window.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      renderHtml({ view: "interactive" });
+      await screen.findByTitle("Interactive HTML preview");
+      const split = document.querySelector("[data-html-preview-split]") as HTMLElement;
+      const setWidth = (width: number) => {
+        split.getBoundingClientRect = () =>
+          ({ width, height: 600, top: 0, right: width, bottom: 600, left: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+        resizeCallback?.([], {} as ResizeObserver);
+      };
+
+      setWidth(1000);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Desktop" })).toHaveAttribute("aria-pressed", "true"));
+
+      setWidth(700);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Tablet" })).toHaveAttribute("aria-pressed", "true"));
+
+      setWidth(390);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Mobile" })).toHaveAttribute("aria-pressed", "true"));
+
+      setWidth(0);
+      expect(screen.getByRole("button", { name: "Mobile" })).toHaveAttribute("aria-pressed", "true");
+    } finally {
+      window.ResizeObserver = originalResizeObserver;
+    }
   });
 
   // SECURITY INVARIANT (the load-bearing one): Interactive runs scripts — including remote CDN code,
@@ -116,7 +157,7 @@ describe("HtmlDocument modes", () => {
   it("leaves select-all alone when the source drawer is open", async () => {
     renderHtml({ view: "interactive" });
     await screen.findByTitle("Interactive HTML preview");
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
     await screen.findByRole("textbox");
 
     const event = new Event("viewright:html-select-all", { cancelable: true });
@@ -156,7 +197,7 @@ describe("HtmlDocument source drawer", () => {
         if (p?.kind === "source") provider = p;
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
     await screen.findByRole("textbox");
     await waitFor(() => expect(provider?.kind).toBe("source"));
     provider!.find("Hi", { matchCase: false, wholeWord: false });
@@ -166,18 +207,18 @@ describe("HtmlDocument source drawer", () => {
 
   it("disables Discard for a clean active page and enables it when dirty", async () => {
     const { unmount } = renderHtml({ dirtyPagePaths: [] });
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
     expect(await screen.findByText("discard")).toBeDisabled();
     unmount();
 
     renderHtml({ dirtyPagePaths: ["D:\\site\\index.html"] });
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
     expect(await screen.findByText("discard")).toBeEnabled();
   });
 
   it("keeps source-drawer spellcheck wired in Safe mode", async () => {
     renderHtml({ view: "preview" });
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
 
     expect(await screen.findByRole("textbox")).toHaveAttribute("spellcheck", "true");
   });
@@ -252,7 +293,7 @@ describe("HtmlDocument live preview (no save needed)", () => {
     });
 
     // Edit in the source drawer; never press save.
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
     await screen.findByRole("textbox");
     await waitFor(() => expect(provider?.kind).toBe("source"));
     provider!.find("Hi", { matchCase: false, wholeWord: false });
@@ -285,7 +326,7 @@ describe("HtmlDocument find provider routing", () => {
   it("hands find to the source drawer (a 'source' provider) when the drawer is open", async () => {
     const registerSearchProvider = vi.fn();
     renderHtml({ view: "interactive", registerSearchProvider });
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
     await screen.findByRole("textbox");
     await waitFor(() => {
       const provided = providersFrom(registerSearchProvider);
@@ -302,7 +343,7 @@ describe("HtmlDocument find provider routing", () => {
     });
     renderHtml({ view: "interactive", text: "<h1>Hello</h1>", registerSearchProvider });
     await waitFor(() => expect(calls.includes("html-preview")).toBe(true));
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
     await screen.findByRole("textbox");
     // The RAW last call (including nulls) must be a source provider — a trailing null would mean the
     // preview provider's cleanup clobbered the drawer's source provider.
@@ -331,7 +372,7 @@ describe("HtmlDocument + FindBar integration — source-drawer find", () => {
   it("the bound FindBar finds matches in the source once the drawer is open", async () => {
     render(<FindHarness />);
     // Open the source drawer (registers the source provider; the preview provider deregisters).
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
     // Type into the FindBar's own input (placeholder "Find...") — NOT the source textarea.
     const findInput = (await screen.findByPlaceholderText("Find...")) as HTMLInputElement;
     fireEvent.change(findInput, { target: { value: "mail" } });
@@ -346,7 +387,7 @@ describe("HtmlDocument + FindBar integration — source-drawer find", () => {
     const findInput = (await screen.findByPlaceholderText("Find...")) as HTMLInputElement;
     fireEvent.change(findInput, { target: { value: "mail" } });
     // Now open the drawer mid-search → provider switches to source → the FindBar must re-find.
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
     await waitFor(() => expect(screen.getByText("1 / 3")).toBeInTheDocument(), { timeout: 2500 });
   });
 
@@ -370,7 +411,7 @@ describe("HtmlDocument + FindBar integration — source-drawer find", () => {
       );
     }
     render(<ChurnHarness />);
-    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+    toggleSource();
     const findInput = (await screen.findByPlaceholderText("Find...")) as HTMLInputElement;
     fireEvent.change(findInput, { target: { value: "mail" } });
     await waitFor(() => expect(screen.getByText("1 / 3")).toBeInTheDocument(), { timeout: 3000 });

@@ -1,4 +1,5 @@
 import { TBtn, Sep, Group, Dropdown, Item } from "../toolbarPrimitives";
+import { DIAGRAM_TEMPLATES, insertTableTemplate, mermaidBlock } from "../markdown/markdownTools";
 
 const HEADINGS = [
   { label: "Paragraph", level: 0 },
@@ -10,20 +11,20 @@ const HEADINGS = [
   { label: "Heading 6", level: 6 },
 ];
 
-const TABLE = "| Column | Column |\n| --- | --- |\n| Cell | Cell |\n";
-
 export function MarkdownSourceToolbar({
   setHeading,
   wrapInline,
   linePrefix,
   openLink,
   insertBlock,
+  formatTables,
 }: {
   setHeading: (level: number) => void;
   wrapInline: (before: string, after: string) => void;
   linePrefix: (prefix: string) => void;
   openLink: (prefix: "[" | "![") => void;
   insertBlock: (block: string, caretOffset?: number) => void;
+  formatTables: () => void;
 }) {
   return (
     <div className="no-print vr-chrome flex min-h-11 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1 font-mono text-[11px] text-muted">
@@ -63,9 +64,32 @@ export function MarkdownSourceToolbar({
       </Group>
       <Sep />
       <Group>
-        <TBtn label="▦" title="Table" onRun={() => insertBlock(TABLE, TABLE.length)} />
+        <TBtn label="▦" title="Insert table" onRun={() => {
+          const table = insertTableTemplate(3, 3);
+          insertBlock(table, table.length);
+        }} />
+        <TBtn label="fmt|" title="Format tables" width={42} onRun={formatTables} />
         <TBtn label="―" title="Horizontal rule" onRun={() => insertBlock("---\n")} />
         <TBtn label="{ }" title="Code block" width={32} onRun={() => insertBlock("```\n\n```\n", 4)} />
+      </Group>
+      <Sep />
+      <Group>
+        <TBtn label="toc" title="Insert table of contents" width={38} onRun={() => insertBlock("[toc]\n\n")} />
+        <Dropdown label="diagram" title="Insert Mermaid diagram" minWidth={74} panelWidth={158}>
+          {(close) =>
+            DIAGRAM_TEMPLATES.map((template) => (
+              <Item
+                key={template.label}
+                onRun={() => {
+                  insertBlock(mermaidBlock(template.code));
+                  close();
+                }}
+              >
+                {template.label}
+              </Item>
+            ))
+          }
+        </Dropdown>
       </Group>
     </div>
   );

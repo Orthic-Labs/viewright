@@ -7,6 +7,7 @@ interface Props {
   doc: LoadedDocument | null;
   title: string;
   menuSlot?: ReactNode;
+  modeSlot?: ReactNode;
 }
 
 async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?: HTMLButtonElement) {
@@ -21,7 +22,7 @@ async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?
 
 // Title bar: document menus, centered title, and window controls. macOS gets extra left padding so
 // the in-window menus clear the native traffic lights.
-export function Toolbar({ doc, title, menuSlot }: Props) {
+export function Toolbar({ doc, title, menuSlot, modeSlot }: Props) {
   const mac = isMac();
   return (
     <header data-tauri-drag-region className={`no-print vr-chrome relative flex items-center justify-between border-b border-line bg-panel ${mac ? "h-8" : "h-9"}`}>
@@ -34,7 +35,8 @@ export function Toolbar({ doc, title, menuSlot }: Props) {
       >
         <span className="block truncate font-mono text-xs text-muted">{doc ? title : "ViewRight"}</span>
       </div>
-      <div className="relative z-10 flex h-full items-stretch">
+      <div className="relative z-10 flex h-full items-center">
+        {modeSlot && <div className="mr-3 flex items-center">{modeSlot}</div>}
         <WindowControls />
       </div>
     </header>

@@ -40,13 +40,11 @@ export function DocumentBottomBar({
   doc,
   dirty,
   text,
-  view,
   onSave,
   onClose,
-  onChangeView,
   onEditImageExternal,
   docxMenu,
-}: Omit<Props, "onSaveAs" | "onPrint"> & { text: string }) {
+}: Omit<Props, "onSaveAs" | "onPrint" | "view" | "onChangeView"> & { text: string }) {
   const isDocx = doc.format === "docx";
   const isImage = doc.format === "image";
   const cap = capabilitiesFor(doc.format);
@@ -56,10 +54,7 @@ export function DocumentBottomBar({
 
   return (
     <div className="no-print vr-chrome relative grid h-8 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-line bg-panel px-4 font-mono text-[11px] text-muted-2">
-      <div className="flex min-w-0 items-center gap-3">
-        <ViewSwitch format={doc.format} view={view} onChangeView={onChangeView} />
-        <ScriptsSwitch format={doc.format} view={view} onChangeView={onChangeView} />
-      </div>
+      <div />
       <div className="pointer-events-none flex min-w-0 items-center justify-center gap-3 text-center tabular-nums">
         {stats.map((stat) => (
           <span key={stat}>{stat}</span>
@@ -77,6 +72,19 @@ export function DocumentBottomBar({
           close
         </Action>
       </div>
+    </div>
+  );
+}
+
+export function DocumentModeControls({
+  doc,
+  view,
+  onChangeView,
+}: Pick<Props, "doc" | "view" | "onChangeView">) {
+  return (
+    <div className="flex min-w-0 items-center gap-3 font-mono text-[11px] text-muted-2">
+      <ViewSwitch format={doc.format} view={view} onChangeView={onChangeView} />
+      <ScriptsSwitch format={doc.format} view={view} onChangeView={onChangeView} />
     </div>
   );
 }
