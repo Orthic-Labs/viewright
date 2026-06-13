@@ -31,8 +31,8 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                 return Ok(());
             };
             // Act on PREVIEW frames only — never VR's app shell. `about:srcdoc` = the disk interactive
-            // preview (editable → gets "View source"); loopback http(s) = the LivePreviewPane URL preview
-            // (a served page → menu tidied but NOT given "View source", since it isn't VR-editable).
+            // preview (editable → gets "View source"); http(s) = the LivePreviewPane URL preview
+            // (a served page → link menu tidied but NOT given "View source", since it isn't VR-editable).
             let target = args.ContextMenuTarget()?;
             let mut frame_uri = PWSTR::null();
             target.FrameUri(&mut frame_uri)?;
@@ -42,11 +42,8 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                 frame_uri.to_string().unwrap_or_default()
             };
             let is_srcdoc = frame == "about:srcdoc";
-            let is_loopback = ["http://127.0.0.1", "http://localhost", "http://[::1]"]
-                .iter()
-                .chain(["https://127.0.0.1", "https://localhost", "https://[::1]"].iter())
-                .any(|p| frame.starts_with(p));
-            if !is_srcdoc && !is_loopback {
+            let is_web_preview = frame.starts_with("http://") || frame.starts_with("https://");
+            if !is_srcdoc && !is_web_preview {
                 return Ok(());
             }
 
@@ -113,13 +110,13 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                 }
             }
 
-            // Graft "Open link in new tab" when right-clicking a link: a local file opens as its own VR
-            // document, a loopback URL as a web tab, an external URL in the browser. srcdoc uses the
-            // bridge-captured raw href (frontend); loopback/external route their LinkUri here.
+            // Graft link actions when right-clicking a link. "Open link in new tab" keeps the user in
+            // ViewRight (srcdoc uses the bridge-captured raw href; http(s) URLs route directly here).
+            // "Open link in browser" is the explicit escape hatch for real external URLs.
             if on_link {
                 let env: ICoreWebView2Environment9 =
                     core2.cast::<ICoreWebView2_2>()?.Environment()?.cast()?;
-                let label = HSTRING::from("Open link in new tab");
+                let label = HSTRING::from("Open link in ViewRight tab");
                 let item = env.CreateContextMenuItem(
                     &label,
                     None::<&IStream>,
@@ -135,10 +132,8 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                         if from_srcdoc {
                             // Relative LinkUri is unreliable here → frontend opens the bridge-captured href.
                             let _ = app_for_link.emit("viewright:context-open-link-tab", ());
-                        } else if is_loopback_http(&link_for) {
+                        } else if is_http(&link_for) {
                             let _ = app_for_link.emit("viewright:open-url", link_for.clone());
-                        } else if is_external_http(&link_for) {
-                            let _ = opener::open(&link_for);
                         }
                         Ok(())
                     })),
@@ -147,6 +142,32 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                 let mut lc: u32 = 0;
                 items.Count(&mut lc)?;
                 items.InsertValueAtIndex(lc, &item)?;
+
+                let external_label = HSTRING::from("Open link in browser");
+                let external_item = env.CreateContextMenuItem(
+                    &external_label,
+                    None::<&IStream>,
+                    COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
+                )?;
+                let app_for_external = app.clone();
+                let external_link = link_uri.clone();
+                let external_from_srcdoc = is_srcdoc;
+                let mut external_token: i64 = 0;
+                external_item.add_CustomItemSelected(
+                    &CustomItemSelectedEventHandler::create(Box::new(move |_sender, _args| {
+                        use tauri::Emitter;
+                        if external_from_srcdoc {
+                            let _ = app_for_external.emit("viewright:context-open-link-external", ());
+                        } else if is_http(&external_link) {
+                            let _ = opener::open(&external_link);
+                        }
+                        Ok(())
+                    })),
+                    &mut external_token,
+                )?;
+                let mut external_count: u32 = 0;
+                items.Count(&mut external_count)?;
+                items.InsertValueAtIndex(external_count, &external_item)?;
             }
 
             // Graft "View source" only onto the editable disk (srcdoc) preview.
@@ -214,9 +235,9 @@ pub fn disable_browser_accelerator_keys(window: &tauri::WebviewWindow) {
 pub fn disable_browser_accelerator_keys(_window: &tauri::WebviewWindow) {}
 
 /// Route new-window requests — `target="_blank"`, middle-click, and the native "open in new window"
-/// menu item, mainly from the localhost URL preview — to match ViewRight's link policy instead of
-/// letting WebView2 spawn a detached window: a loopback URL becomes a VR web tab
-/// (`viewright:open-url`), any other http(s) URL opens in the system browser. Both `SetHandled(true)`.
+/// menu item — to match ViewRight's link policy instead of letting WebView2 spawn a detached window:
+/// http(s) URLs become VR web tabs (`viewright:open-url`). Explicit browser escape lives in the
+/// native context menu item above. `SetHandled(true)` prevents unmanaged WebView2 windows.
 #[cfg(target_os = "windows")]
 pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
     use webview2_com::NewWindowRequestedEventHandler;
@@ -237,14 +258,10 @@ pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppH
             } else {
                 uri.to_string().unwrap_or_default()
             };
-            if is_loopback_http(&url) {
+            if is_http(&url) {
                 args.SetHandled(true)?; // don't let the engine open its own window
                 use tauri::Emitter;
                 let _ = app.emit("viewright:open-url", url);
-            } else if is_external_http(&url) {
-                // External link → system browser (matches the in-app "external → browser" policy).
-                args.SetHandled(true)?;
-                let _ = opener::open(&url);
             }
             Ok(())
         }));
@@ -253,26 +270,10 @@ pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppH
     });
 }
 
-/// An http(s) URL that is NOT loopback — i.e. a real external link.
 #[cfg(target_os = "windows")]
-fn is_external_http(url: &str) -> bool {
+fn is_http(url: &str) -> bool {
     let u = url.trim();
-    (u.starts_with("http://") || u.starts_with("https://")) && !is_loopback_http(u)
-}
-
-#[cfg(target_os = "windows")]
-fn is_loopback_http(url: &str) -> bool {
-    let u = url.trim();
-    [
-        "http://127.0.0.1",
-        "http://localhost",
-        "http://[::1]",
-        "https://127.0.0.1",
-        "https://localhost",
-        "https://[::1]",
-    ]
-    .iter()
-    .any(|p| u.starts_with(p))
+    u.starts_with("http://") || u.starts_with("https://")
 }
 
 #[cfg(not(target_os = "windows"))]

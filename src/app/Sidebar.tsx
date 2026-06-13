@@ -504,7 +504,7 @@ function Row({
         if (onConsumeSuppressedClick(doc.path, event)) return;
         onActivate(doc.path);
       }}
-      className={`group relative flex items-center gap-2 py-1.5 pl-4 pr-2 transition-[opacity,transform,box-shadow] ${
+      className={`group relative flex items-center gap-1.5 py-1.5 pl-4 pr-2 transition-[opacity,transform,box-shadow] ${
         active ? "bg-ink/50 text-paper" : "text-paper/80 hover:bg-ink/30"
       } ${dragging ? "scale-[0.99] opacity-55" : ""} ${dropTarget ? "shadow-[inset_0_2px_0_var(--copper)] bg-copper/10" : ""}`}
     >
@@ -527,28 +527,30 @@ function Row({
         </span>
         <span className="truncate">{title}</span>
       </button>
-      {doc.format !== "web" && (
+      <span className="flex shrink-0 items-center gap-0.5">
+        {doc.format !== "web" && (
+          <button
+            onClick={() => onTogglePin(doc.path)}
+            data-vr-tab-action
+            title={pinned ? "Unpin" : "Pin"}
+            aria-label={pinned ? `Unpin ${title}` : `Pin ${title}`}
+            className={`vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-mono text-base ${
+              pinned ? "text-paper" : "text-muted-2 opacity-80 hover:bg-ink/40 group-hover:opacity-100"
+            }`}
+          >
+            {pinned ? "★" : "☆"}
+          </button>
+        )}
         <button
-          onClick={() => onTogglePin(doc.path)}
+          onClick={() => onClose(doc.path)}
           data-vr-tab-action
-          title={pinned ? "Unpin" : "Pin"}
-          aria-label={pinned ? `Unpin ${title}` : `Pin ${title}`}
-          className={`vr-press vr-focus flex h-7 w-7 shrink-0 items-center justify-center rounded font-mono text-sm ${
-            pinned ? "text-paper" : "text-muted-2 opacity-70 hover:bg-ink/40 group-hover:opacity-100"
-          }`}
+          title="Close"
+          aria-label={`Close ${title}`}
+          className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-mono text-base text-muted-2 opacity-80 hover:bg-ink/40 hover:text-paper group-hover:opacity-100"
         >
-          {pinned ? "★" : "☆"}
+          &#x2715;
         </button>
-      )}
-      <button
-        onClick={() => onClose(doc.path)}
-        data-vr-tab-action
-        title="Close"
-        aria-label={`Close ${title}`}
-        className="vr-press vr-focus flex h-7 w-7 shrink-0 items-center justify-center rounded font-mono text-sm text-muted-2 opacity-70 hover:bg-ink/40 hover:text-paper group-hover:opacity-100"
-      >
-        &#x2715;
-      </button>
+      </span>
     </div>
   );
 }

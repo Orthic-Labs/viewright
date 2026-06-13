@@ -7,6 +7,7 @@ import { CodeBlock } from "./CodeBlock";
 import { Math } from "./Math";
 import { MermaidBlock } from "./MermaidBlock";
 import { grantRelativeFile, openExternal } from "../../state/bridge";
+import { normalizeLivePreviewUrl } from "../web/webUrl";
 
 export const MarkdownLinkContext = createContext<{
   documentPath?: string;
@@ -102,7 +103,12 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
                       })
                       .catch(() => {});
                   } else {
-                    void openExternal(url);
+                    const normalized = normalizeLivePreviewUrl(url);
+                    if (normalized) {
+                      window.dispatchEvent(new CustomEvent("viewright:open-url-tab", { detail: normalized }));
+                    } else {
+                      void openExternal(url);
+                    }
                   }
                 }
           }

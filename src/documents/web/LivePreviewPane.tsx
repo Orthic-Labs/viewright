@@ -11,9 +11,9 @@ interface Props {
 }
 
 /**
- * Live preview of a loopback URL (Open URL → http(s)://localhost). Local `.html` files are NOT
+ * Preview of an explicit URL (Open URL → http(s)://...). Local `.html` files are NOT
  * handled here anymore — they're owned by the normal html document tab (HtmlDocument), which renders
- * the interactive/code/safe modes. `web` tabs are exclusively Open-URL / localhost live previews.
+ * the interactive/code/safe modes. `web` tabs are session-only URL previews.
  */
 export function LivePreviewPane({ doc }: Props) {
   if (!doc.web) {
@@ -27,7 +27,7 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
   const [viewport, setViewport] = useState<Viewport>("desktop");
 
   // Ctrl+R / F5 (dispatched from the global shortcut handler as "viewright:web-reload") remounts the
-  // iframe — same as the chrome reload button — so the loopback URL re-fetches from the dev server.
+  // iframe — same as the chrome reload button — so the URL re-fetches from its server.
   useEffect(() => {
     const onReload = () => setReloadKey((n) => n + 1);
     window.addEventListener("viewright:web-reload", onReload);
@@ -38,14 +38,13 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
 
   // Security note (audited 2026-06-02): `allow-scripts allow-same-origin` is the documented
   // sandbox-escape combo ONLY when the framed content is same-origin with this app — then it could
-  // reach window.frameElement and strip its own sandbox. Here `src` is a CROSS-ORIGIN loopback URL (a
-  // separate dev-server origin), so the framed page cannot access frameElement and cannot escape.
-  // `allow-same-origin` is required so the previewed dev server keeps its own cookies/storage/fetch +
-  // HMR. Containment is the loopback clamp in normalizeLivePreviewUrl (http/https + localhost/127/::1
-  // only) plus the self-origin block — do NOT remove allow-same-origin; no real security gain.
+  // reach window.frameElement and strip its own sandbox. Here `src` is a CROSS-ORIGIN web URL, so the
+  // framed page cannot access frameElement and cannot escape. `allow-same-origin` is required so the
+  // previewed page keeps its own cookies/storage/fetch + HMR. The self-origin block prevents the app
+  // from framing itself — do NOT remove allow-same-origin; no real security gain.
   // `allow-popups` lets target=_blank links fire a new-window request, which Rust
   // (context_menu::route_new_windows_to_tabs) intercepts for loopback URLs and reopens as a VR web
-  // tab — so links navigate in-app instead of spawning a detached WebView2 window.
+  // tab; external target=_blank links still go to the OS browser by design.
   const frame = (
     <iframe
       key={reloadKey}
@@ -80,5 +79,3 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
     </div>
   );
 }
-
-

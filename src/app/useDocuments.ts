@@ -219,7 +219,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       setError(null);
       const url = normalizeLivePreviewUrl(input);
       if (!url) {
-        setError("Live Preview v1 only opens loopback http(s) URLs: localhost, 127.0.0.1, or [::1].");
+        setError("Open URL accepts http(s) URLs, localhost previews, and bare domains.");
         return;
       }
       if (isViewRightAppOrigin(url)) {

@@ -66,14 +66,14 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
     async (href: string, newTab = false) => {
       if (!href || href.startsWith("#")) return;
       if (!isLocalRelative(href)) {
-        // A loopback URL (http://localhost:..) opens as a VR web tab — same as the URL preview — not
-        // the OS browser. Real external links still go to the browser. (Both are already "new tab"-ish,
-        // so the newTab flag changes nothing on this branch.)
-        const loopback = normalizeLivePreviewUrl(href);
-        if (loopback) {
+        // An http(s) URL opens as a VR web tab — same as the explicit URL preview — not the OS browser.
+        // The native context menu still provides the external-browser escape hatch for users who want
+        // to send a link out of ViewRight.
+        const normalized = normalizeLivePreviewUrl(href);
+        if (normalized) {
           // newTab → background (don't switch); a normal click opens + switches as before.
           window.dispatchEvent(
-            new CustomEvent("viewright:open-url-tab", { detail: newTab ? { url: loopback, background: true } : loopback }),
+            new CustomEvent("viewright:open-url-tab", { detail: newTab ? { url: normalized, background: true } : normalized }),
           );
           return;
         }

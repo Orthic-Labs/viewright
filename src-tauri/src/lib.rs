@@ -8,6 +8,7 @@ mod path_broker;
 mod persistence;
 mod traffic_lights;
 mod watcher;
+mod webview_idle;
 
 use path_broker::PathBroker;
 use persistence::Db;
@@ -69,6 +70,7 @@ pub fn run() {
         .manage(pending_open_paths)
         .manage(WatcherState::default())
         .manage(traffic_lights::TrafficLightState::default())
+        .manage(webview_idle::WebviewIdleState::default())
         .setup(|app| {
             // macOS: build a standard menu bar so Cmd+H (Hide), Cmd+Q (Quit), Cmd+M (Minimize),
             // and the Edit menu shortcuts (Cmd+Z undo, Cmd+C copy, etc.) work natively.
@@ -112,16 +114,41 @@ pub fn run() {
         .on_window_event(|window, event| {
             match event {
                 WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), drag),
-                // macOS clears manual traffic-light positions on resize / fullscreen-exit (which refocuses
-                // the window), so re-assert the last-applied inset from those events.
-                #[cfg(target_os = "macos")]
-                WindowEvent::Resized(_) | WindowEvent::Focused(true) => {
-                    let app = window.app_handle();
-                    if let (Some(state), Some(webview)) = (
-                        app.try_state::<traffic_lights::TrafficLightState>(),
-                        app.get_webview_window(window.label()),
-                    ) {
-                        traffic_lights::reapply(&webview, &state);
+                WindowEvent::Resized(_) => {
+                    if let Some(state) = window.app_handle().try_state::<webview_idle::WebviewIdleState>() {
+                        webview_idle::schedule_if_idle(window, &state);
+                    }
+                    #[cfg(target_os = "macos")]
+                    {
+                        let app = window.app_handle();
+                        if let (Some(state), Some(webview)) = (
+                            app.try_state::<traffic_lights::TrafficLightState>(),
+                            app.get_webview_window(window.label()),
+                        ) {
+                            traffic_lights::reapply(&webview, &state);
+                        }
+                    }
+                }
+                WindowEvent::Focused(false) => {
+                    if let Some(state) = window.app_handle().try_state::<webview_idle::WebviewIdleState>() {
+                        webview_idle::schedule_if_idle(window, &state);
+                    }
+                }
+                WindowEvent::Focused(true) => {
+                    if let Some(state) = window.app_handle().try_state::<webview_idle::WebviewIdleState>() {
+                        webview_idle::resume(window, &state);
+                    }
+                    // macOS clears manual traffic-light positions on resize / fullscreen-exit (which
+                    // refocuses the window), so re-assert the last-applied inset from those events.
+                    #[cfg(target_os = "macos")]
+                    {
+                        let app = window.app_handle();
+                        if let (Some(state), Some(webview)) = (
+                            app.try_state::<traffic_lights::TrafficLightState>(),
+                            app.get_webview_window(window.label()),
+                        ) {
+                            traffic_lights::reapply(&webview, &state);
+                        }
                     }
                 }
                 _ => {}

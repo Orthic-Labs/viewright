@@ -1,0 +1,151 @@
+# ViewRight Architecture
+
+Updated: 2026-06-13
+Current tip when this doc was written: `6f6875d`
+Stack: Tauri 2, Rust, React 19, TypeScript, Vite 8, SQLite, Cloudflare Pages Functions.
+
+ViewRight is a local-first desktop document app. The product principle is simple:
+the user opens a file, the Rust backend grants exactly that file, and the React
+renderer presents the right editing or viewing surface without gaining blanket
+disk access.
+
+## System Shape
+
+```text
+OS entry points / dialogs / drag-drop / recents
+  -> Rust path broker and document commands
+  -> brokered document token or stream token
+  -> React app shell
+  -> format-specific pane
+  -> active-pane save/find/print handlers
+```
+
+Major layers:
+
+| Layer | Owner | Responsibility |
+|---|---|---|
+| Desktop shell | Tauri and Rust | windows, menus, file associations, dialogs, commands |
+| File authority | `src-tauri/src/path_broker.rs` | canonicalize and grant file access, stream binary files, reject arbitrary renderer paths |
+| Document IO | `src-tauri/src/commands/document_io.rs`, `src-tauri/src/documents.rs` | classify, decode, read, write, backup-safe saves |
+| Persistence | `src-tauri/src/persistence.rs` | recents, pinned files, session tabs, view state |
+| Renderer bridge | `src/state/bridge.ts` | typed frontend boundary for Tauri commands |
+| App shell | `src/app/*` | tabs, sidebar, command palette, settings, session restore |
+| Format panes | `src/documents/*` | Markdown, TXT/source, HTML, PDF, DOCX, image, web preview |
+| Site/server | `site/`, `functions/` | marketing site, checkout proxy, license/update endpoints |
+
+## File Authority
+
+The renderer should not manufacture file access.
+
+Allowed entry points:
+
+- native open/save dialogs
+- drag and drop
+- OS file association and cold launch
+- second-instance file handoff
+- recents and pinned files
+- same-folder image paging after the active image is granted
+- HTML relative links/assets after folder containment checks
+
+Security invariants:
+
+- The renderer receives opaque broker grants, not arbitrary authority.
+- Binary documents are served through revocable `viewright-stream` tokens.
+- Unsupported binaries are rejected cleanly.
+- Local HTML relative access is folder-confined.
+- Explicit web navigation is allowlisted to `http` and `https` and opens in ViewRight web tabs by default; `mailto` and the right-click "open in browser" escape hatch route through the OS opener.
+- Interactive HTML may run scripts, but it runs in an opaque-origin sandbox and never has same-origin access to the app.
+
+## App Shell
+
+The shell is tab-first:
+
+- open tabs remain mounted for fast switching
+- inactive panes are hidden with `visibility:hidden` so WebView2 iframes do not reload
+- on Windows, a minimized/hidden window schedules WebView2 `TrySuspend()` after an idle delay; restore/focus cancels the timer and calls `Resume()`. Rust-side file watching, session state, single-instance handoff, and other native services continue independently.
+- save, print, find, and global key handlers are active-pane scoped
+- session restore brings back file-backed tabs across relaunches
+- unsaved drafts and close prompts protect local edits
+
+The command palette, menus, sidebar, and settings are shell features. Format panes register their current capabilities upward instead of letting the shell guess what can be saved, printed, searched, or switched.
+
+## Format Surfaces
+
+| Format | Surface | Engine |
+|---|---|---|
+| TXT and code-like text | source editor | CodeMirror 6 |
+| Markdown/MDX | preview plus source | unified/remark, custom semantic detectors, CodeMirror |
+| HTML | interactive preview, safe preview, source drawer | sandboxed iframe, DOMPurify, CodeMirror |
+| loopback URL | dev preview | sandboxed iframe plus device-width chrome |
+| PDF | read-only viewer | pdf.js plus decoder WASM served at `/pdfjs/` |
+| DOCX | editable document surface | vendored Eigenpal DOCX editor and ProseMirror |
+| images | viewer/editor | browser decoding plus Fabric-based editing |
+
+## Search Architecture
+
+Search is provider-based. The shared Find bar talks to whichever provider the active surface registers.
+
+| Surface | Find | Replace |
+|---|---:|---:|
+| TXT, Markdown source, HTML source | yes | yes |
+| Markdown preview | yes | no |
+| HTML interactive/safe preview | yes | no |
+| PDF | yes | no |
+| DOCX | yes | yes |
+
+Cross-document search runs across mounted open tabs. Regex and filesystem-wide search are not built.
+
+## Licensing And Updates
+
+The app is free with all features. A license unlocks lifetime access to the paid update stream.
+
+Server components live in Cloudflare Pages Functions:
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/licenses/activate` | exchange a `VR-...` key for an activation token |
+| `POST /api/licenses/deactivate` | release a device activation |
+| `POST /api/licenses/issue` | SellRight server-to-server key minting |
+| `GET /releases/latest.json` | token-gated Tauri updater manifest |
+| `POST /api/checkout/intent` | thin ViewRight proxy to SellRight's Stripe PaymentIntent endpoint |
+
+Activation tokens are stored in the OS keyring. The installed app keeps working forever without a token; the token only gates the paid updater manifest.
+
+Remaining revenue gates:
+
+- configure the SellRight create-intent endpoint and Stripe webhook
+- set the Cloudflare secrets used by SellRight and the checkout proxy
+- publish the first signed paid-release manifest to KV
+
+## Release Architecture
+
+Packaging targets:
+
+- Windows: NSIS installer, Start menu shortcut, file associations
+- macOS: `.app` and `.dmg`, currently blocked for public distribution by Developer ID signing and notarization
+- Linux: AppImage and deb builds
+
+Verification baseline from the latest recorded audit pass was green for TypeScript, Vitest, Vite build, Rust tests, fmt, clippy, and platform builds. Counts move; re-run before release claims.
+
+## Platform Strategy
+
+ViewRight should remain one app on `main`, not separate Windows and Mac products.
+
+Shared code:
+
+- React shell, panes, settings, themes
+- Markdown/TXT/HTML/PDF/DOCX/image logic where browser APIs are portable
+- Rust broker, document IO, persistence, and update/license commands
+
+Platform adapters:
+
+- Windows: WebView2 DevTools/context menus, NSIS, Registry/file association behavior, Windows clipboard formats
+- macOS: WKWebView behavior, Finder associations, NSPasteboard, app menu conventions, Developer ID signing/notarization
+
+## Known Gaps
+
+- PDF is read-only; annotation and form editing are not built.
+- DOCX editing is functional but still needs broad real-Word fidelity testing.
+- macOS is not public-release ready until signed and notarized.
+- Regex find and filesystem-wide search are not built.
+- Public benchmark numbers are Windows-only until the same methodology is run elsewhere.

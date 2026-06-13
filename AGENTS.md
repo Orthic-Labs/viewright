@@ -9,9 +9,10 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 ## Ground Truth
 
 - Check `state.md` first for current app state and pending work.
-- Check `docs/FIND_REPLACE_PLAN.md` for the current find/replace implementation status.
-- Check `docs/HANDOVER.md` for a cold-start brief.
-- Check `docs/VIEWRIGHT_DEEP_DIVE_HANDOVER.md` for the next planned audit prompt.
+- Check `docs/README.md` for the canonical documentation index.
+- Check `docs/ARCHITECTURE.md` for current app architecture, file authority, licensing, and release surfaces.
+- Check `docs/FEATURES.md` for current feature scope and known caveats.
+- Check `docs/GO-TO-MARKET.md` before making pricing, launch, checkout, or public-claim changes.
 
 ## Current Status
 
@@ -19,7 +20,7 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 
 - Local-first Tauri 2 + React + TS + Vite + Rust document app. **Edits** md/mdx/txt/html/docx; **views** pdf; **edits and views** images (crop/rotate/text overlay/export via Fabric, `src/documents/image/`). Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02; txt edits as plain CodeMirror source.
 - **Pricing decision (Adrian, 2026-06-13):** free app, ALL features, forever. Paid = **lifetime updates**. "Lifetime" is deliberate for ViewRight (local-first; existing binary keeps working if development stops). Tiers: Personal ~$24–29 one-time (founders ~$15, 2 devices); Household ~$49–59 (founders ~$39, 5 devices).
-- **License/updater wiring (app-side shipped 2026-06-12):** `src-tauri/src/commands/license.rs` (keyring: Windows Credential Manager / macOS Keychain / libsecret); `src/state/updateLicense.ts` (deviceId, `/activate` POST, Bearer-header update checks, GitHub fallback); `SettingsPanel.tsx` (license key input + activate UI). Minisign pubkey + updater endpoint in `tauri.conf.json`. **Server side is the remaining gate:** `/activate` endpoint, signed `latest.json` manifest, checkout/MoR. See `docs/fable/LICENSING.md`.
+- **License/updater wiring (app-side + server live 2026-06-13):** `src-tauri/src/commands/license.rs` (keyring: Windows Credential Manager / macOS Keychain / libsecret); `src/state/updateLicense.ts` (deviceId, `/activate` POST, Bearer-header update checks, GitHub fallback); `SettingsPanel.tsx` (license key input + activate UI); Cloudflare Pages Functions in `functions/` for activate/deactivate/issue/latest manifest/checkout intent. Minisign pubkey + updater endpoint in `tauri.conf.json`. Remaining revenue gate: wire SellRight create-intent/webhook secrets and publish first signed paid release. See `docs/ARCHITECTURE.md` and `docs/GO-TO-MARKET.md`.
 - **Brand (retheme shipped 2026-06-11):** Sentient/Switzer/Spline Sans Mono; accent `#3B82F6` dark / `#0066F1` light. Remaining caveat: replace temp Fontshare mirrors in `public/fonts/` with the official offline kit before public release.
 - **Session restore (shipped 2026-06-11):** file-backed tabs persist across relaunches; `restoreSession` setting under Privacy.
 - Find is unified on the shared `FindBar` (md/html source, markdown preview, interactive HTML, PDF read-only provider, DOCX ProseMirror bridge); match-case + whole-word supported, cross-document search works across mounted open tabs; regex and filesystem-wide search are not yet built.
@@ -56,5 +57,5 @@ $env:GITHUB_TOKEN = $env:GH_TOKEN
 
 - Do not print, log, commit, or paste token values. It is fine to print boolean presence checks and API status codes.
 - The token is intended for `adrdsouza/viewright` automation: repository metadata, Actions workflow dispatch/status, and Actions secret rotation.
-- Cloudflare Pages deploy details live in `docs/CLOUDFLARE_PAGES_DEPLOY.md`.
+- Cloudflare Pages deploy details live in `site/README.md`; launch/revenue context lives in `docs/GO-TO-MARKET.md`.
 - The `Deploy Site to Cloudflare Pages` workflow publishes only `site/` to the existing Cloudflare Pages project `viewright`.

@@ -56,7 +56,8 @@ CLOUDFLARE_API_TOKEN
 CLOUDFLARE_ACCOUNT_ID
 ```
 
-See `docs/CLOUDFLARE_PAGES_DEPLOY.md` for the full deploy runbook.
+This file is the deploy runbook. Launch and revenue context lives in
+`../docs/GO-TO-MARKET.md`.
 
 ## Cloudflare Pages Project Settings
 

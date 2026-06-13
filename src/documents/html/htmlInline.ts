@@ -54,6 +54,37 @@ interface Budget {
   n: number;
 }
 
+function escapeSvgText(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => {
+    switch (c) {
+      case "&":
+        return "&amp;";
+      case "<":
+        return "&lt;";
+      case ">":
+        return "&gt;";
+      case '"':
+        return "&quot;";
+      case "'":
+        return "&apos;";
+      default:
+        return c;
+    }
+  });
+}
+
+function brokenImageDataUri(src: string, alt: string | null): string {
+  const label = (alt || src.split(/[\\/]/).pop() || "missing image").slice(0, 48);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="96" viewBox="0 0 320 96" role="img" aria-label="Missing image">
+  <rect width="319" height="95" x=".5" y=".5" fill="#f8f8f8" stroke="#cfcfcf"/>
+  <path d="M22 58l20-22 16 17 11-12 31 33H22z" fill="#d7d7d7"/>
+  <circle cx="72" cy="31" r="8" fill="#d7d7d7"/>
+  <text x="116" y="42" fill="#555" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700">Image not found</text>
+  <text x="116" y="64" fill="#777" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12">${escapeSvgText(label)}</text>
+</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
 // Rewrite `url(...)` references inside a CSS string to inlined `data:` URIs. `baseDir` is the CSS
 // file's own directory (so its relative urls resolve correctly against the document folder).
 async function inlineCssUrls(css: string, baseDir: string, docPath: string, budget: Budget, rootPath?: string): Promise<string> {
@@ -95,6 +126,10 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPa
     budget.n += 1;
     const asset = await readRelativeAsset(docPath, src!, rootPath);
     if (asset) img.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
+    else {
+      img.setAttribute("src", brokenImageDataUri(src!, img.getAttribute("alt")));
+      img.setAttribute("data-vr-missing-src", src!);
+    }
   }
 
   for (const link of Array.from(doc.querySelectorAll('link[rel~="stylesheet"][href]'))) {

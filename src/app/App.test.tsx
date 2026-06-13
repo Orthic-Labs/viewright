@@ -464,7 +464,7 @@ describe("App shell workflows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open URL…" }));
     const input = screen.getByRole("textbox");
     expect(input).toHaveValue("");
-    expect(input).toHaveAttribute("placeholder", "e.g. localhost:5173");
+    expect(input).toHaveAttribute("placeholder", "e.g. localhost:5173 or dev.example.com");
     fireEvent.change(input, { target: { value: "localhost:5173" } });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
 

@@ -179,14 +179,21 @@ export function TextPanel({
           ))}
         </select>
       </label>
-      <input
-        type="color"
-        value={selected?.color ?? "#ffffff"}
-        disabled={!selected}
-        onChange={(e) => onPatch({ color: e.target.value })}
-        className="h-7 w-9 bg-transparent disabled:opacity-40"
-        title="Text color"
-      />
+      <label className="flex h-7 items-center gap-1 rounded border border-line bg-ink px-1.5 text-muted-2 hover:border-copper/60" title="Text color">
+        <span className="font-serif text-sm leading-none" aria-hidden="true">
+          A
+        </span>
+        <span className="relative h-4 w-5 overflow-hidden rounded-sm border border-paper/40 bg-[conic-gradient(#fff,#ddd,#fff)]">
+          <input
+            type="color"
+            value={selected?.color ?? "#ffffff"}
+            disabled={!selected}
+            onChange={(e) => onPatch({ color: e.target.value })}
+            className="absolute -left-1 -top-1 h-7 w-8 cursor-pointer border-0 bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label="Text color"
+          />
+        </span>
+      </label>
       <input
         type="number"
         min={8}

@@ -29,6 +29,7 @@ import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { baseName, isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
+import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
 import { capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
@@ -278,9 +279,9 @@ export function App() {
     void watchFiles(htmlWatchKey.split("|"));
   }, [htmlWatchKey]);
 
-  // Open a loopback URL as a VR web tab. Two sources: a new-window link in the URL preview (Rust →
-  // "viewright:open-url" Tauri event) and a loopback link clicked in a disk HTML preview (the bridge →
-  // "viewright:open-url-tab" window event). Both should land in-app, not the OS browser.
+  // Open an explicit URL preview as a VR web tab. Sources: the Open URL dialog/clipboard, a
+  // new-window link in a URL preview (Rust → "viewright:open-url" Tauri event), and web links
+  // followed from document previews (bridge → "viewright:open-url-tab").
   useEffect(() => {
     const openUrlInTab = (url: string, background = false) => {
       addRecentUrl(url);
@@ -319,6 +320,11 @@ export function App() {
         void open(clip.path);
         return;
       case "text":
+        if (normalizeLivePreviewUrl(clip.text)) {
+          addRecentUrl(clip.text.trim());
+          void openLiveUrl(clip.text);
+          return;
+        }
         docs.duplicateAsDraft(clip.text, "Pasted from clipboard");
         return;
       default:

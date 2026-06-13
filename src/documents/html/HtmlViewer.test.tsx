@@ -116,6 +116,26 @@ describe("HtmlViewer find bridge", () => {
     expect(onOpenPath).toHaveBeenCalledWith("D:/site/other.html");
   });
 
+  it("opens safe-mode http links as ViewRight web tabs", async () => {
+    render(<HtmlViewer content="<a href='https://example.com/docs'>Docs</a>" docPath="D:/site/current.html" />);
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    const doc = iframe.contentDocument!;
+    doc.body.innerHTML = `<a href="https://example.com/docs">Docs</a>`;
+    const opened: string[] = [];
+    const on = (e: Event) => opened.push((e as CustomEvent<string>).detail);
+    window.addEventListener("viewright:open-url-tab", on);
+
+    act(() => {
+      doc.querySelector("a")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    });
+
+    await waitFor(() => expect(opened).toEqual(["https://example.com/docs"]));
+    window.removeEventListener("viewright:open-url-tab", on);
+    expect(bridge.openExternal).not.toHaveBeenCalled();
+  });
+
   it("reports clicked text for safe-mode source inspect", async () => {
     const onInspectTarget = vi.fn();
     render(<HtmlViewer content="<main><h1 id='hero'>Driver</h1></main>" inspectActive onInspectTarget={onInspectTarget} />);

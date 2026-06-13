@@ -1,24 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { isUntitled, type LoadedDocument } from "../documents/types";
+import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { getRecentUrls } from "../state/recentUrls";
 import { ModalShell } from "./ModalShell";
 
 // Presentational shell chrome for App: confirmation dialogs, the document stats bar, and the empty
 // state. Pure leaf components — no app state, no file semantics. Extracted from App.tsx so the
 // shell composition stays readable.
-
-function isLoopbackPreviewUrl(input: string): boolean {
-  const trimmed = input.trim();
-  if (!trimmed) return false;
-  try {
-    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-    const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
-    return host === "localhost" || host === "127.0.0.1" || host === "::1";
-  } catch (_) {
-    return false;
-  }
-}
 
 export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel: () => void }) {
   return (
@@ -148,8 +136,8 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
   const submit = () => {
     const trimmed = value.trim();
     if (!trimmed) return;
-    if (!isLoopbackPreviewUrl(trimmed)) {
-      setError("Use localhost, 127.0.0.1, or [::1].");
+    if (!normalizeLivePreviewUrl(trimmed)) {
+      setError("Enter an http(s) URL, localhost preview, or bare domain.");
       return;
     }
     onOpen(trimmed);
@@ -157,7 +145,7 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
   return (
     <ModalShell label="Open URL" onClose={onCancel} width={460}>
       <p className="mb-1 font-serif text-lg font-semibold text-paper">Open URL</p>
-      <p className="mb-4 text-sm text-muted">Live Preview v1 accepts loopback developer servers only.</p>
+      <p className="mb-4 text-sm text-muted">Open a localhost preview, staging site, or web URL in a ViewRight tab.</p>
       <input
           autoFocus
           value={value}
@@ -172,7 +160,7 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
             if (e.key === "Escape") onCancel();
           }}
           className={`vr-focus w-full rounded border bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper ${error ? "border-danger/70" : "border-line"}`}
-          placeholder="e.g. localhost:5173"
+          placeholder="e.g. localhost:5173 or dev.example.com"
         />
         {error && (
           <p id="open-url-error" className="mt-2 font-mono text-xs text-danger">
@@ -300,7 +288,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
       <DocStackMark />
       <div className="w-full min-w-0 max-w-md space-y-1.5">
         <p className="text-balance font-serif text-2xl text-paper/90 sm:text-3xl">Open a document to read.</p>
-        <p className="font-mono text-xs text-muted">Local files stay local. Pick a document, start a draft, or open a loopback preview.</p>
+        <p className="font-mono text-xs text-muted">Local files stay local. Pick a document, start a draft, or open a URL preview.</p>
       </div>
       <div className="grid w-full max-w-[300px] grid-cols-1 gap-2 sm:max-w-md sm:grid-cols-2">
         <EmptyTile
@@ -332,7 +320,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
         <EmptyTile
           onClick={onOpenUrl}
           ariaLabel="Open URL…"
-          title="Open a loopback URL preview"
+          title="Open a URL preview"
           hint="localhost"
           label="Open URL…"
           icon={

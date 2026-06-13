@@ -28,7 +28,7 @@ const urlDoc: LoadedDocument = {
 };
 
 describe("LivePreviewPane URL mode", () => {
-  it("renders loopback URL previews with the intended sandbox and chrome", () => {
+  it("renders URL previews with the intended sandbox and chrome", () => {
     render(<LivePreviewPane doc={urlDoc} />);
 
     const iframe = screen.getByTitle("Live URL preview") as HTMLIFrameElement;

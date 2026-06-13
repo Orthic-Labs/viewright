@@ -49,7 +49,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
     const cmds: PaletteItem[] = [
       { id: "cmd:new", label: "New text document", hint: "Ctrl+N", run: newDocument },
       { id: "cmd:open", label: "Open file…", hint: "Ctrl+O", run: () => void onOpenDialog() },
-      { id: "cmd:open-url", label: "Open URL…", hint: "loopback", run: onOpenUrl },
+      { id: "cmd:open-url", label: "Open URL…", hint: "web", run: onOpenUrl },
       { id: "cmd:reopen", label: "Reopen closed tab", hint: "Ctrl+Shift+T", run: reopenClosed },
       { id: "cmd:settings", label: "Settings", run: openSettings },
       { id: "cmd:shortcuts", label: "Keyboard shortcuts", hint: "?", run: showHelp },

@@ -58,4 +58,17 @@ describe("renderNodes", () => {
     expect(onOpenPath).toHaveBeenCalledWith("D:/notes/next.md");
     expect(openExternal).not.toHaveBeenCalled();
   });
+
+  it("opens followed web links as ViewRight web tabs", async () => {
+    renderMarkdown("[docs](https://example.com/docs)");
+    const opened: string[] = [];
+    const on = (e: Event) => opened.push((e as CustomEvent<string>).detail);
+    window.addEventListener("viewright:open-url-tab", on);
+
+    fireEvent.click(screen.getByRole("link", { name: "docs" }), { ctrlKey: true });
+
+    window.removeEventListener("viewright:open-url-tab", on);
+    expect(opened).toEqual(["https://example.com/docs"]);
+    expect(openExternal).not.toHaveBeenCalled();
+  });
 });

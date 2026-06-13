@@ -9,9 +9,10 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 ## Ground Truth
 
 - Check `state.md` first for current app state and pending work.
-- Check `docs/HANDOVER.md` for a cold-start brief.
-- Check `docs/FIND_REPLACE_PLAN.md` for current find/replace behavior, including cross-document search across mounted open tabs.
-- Check `docs/VIEWRIGHT_DEEP_DIVE_HANDOVER.md` for the next planned audit prompt.
+- Check `docs/README.md` for the canonical documentation index.
+- Check `docs/ARCHITECTURE.md` for current app architecture, file authority, licensing, and release surfaces.
+- Check `docs/FEATURES.md` for current feature scope and known caveats.
+- Check `docs/GO-TO-MARKET.md` before making pricing, launch, checkout, or public-claim changes.
 - `AGENTS.md` mirrors this file for non-Claude agents.
 
 ## Current Status
@@ -20,13 +21,13 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 
 - Local-first Tauri 2 + React + TS + Vite + Rust document app. **Edits** md/mdx/txt/html/docx; **views** pdf; **edits and views** images (crop/rotate/text overlay/export via Fabric, `src/documents/image/`). Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02 (txt now edits as plain source in CodeMirror).
 - **Pricing LOCKED (Adrian, 2026-06-13):** free app, ALL features, forever. Paid = **lifetime updates** (pay once). **Personal $29 (founders $15) / 2 devices · Household $59 (founders $39) / 5 devices.** Launch model = **founders presale**. Checkout/MoR = **SellRight** (own backend), not Paddle/Lemon Squeezy. "Lifetime" is deliberate for ViewRight (local-first, zero per-user marginal cost; binary keeps working if dev stops).
-- **License/updater (app-side + server LIVE 2026-06-13):** app — `src-tauri/src/commands/license.rs` keyring storage (license + durable device id); `src/state/updateLicense.ts` (activation; two-step `checkForUpdate`→`installPendingUpdate` — never auto-installs on check; GitHub fallback); `SettingsPanel.tsx` license UI. **Server LIVE** — Cloudflare Pages Functions in `functions/`: `/api/licenses/activate` (seat enforcement), `/deactivate`, `/issue` (SellRight→server, secret-gated `LICENSE_ISSUE_SECRET`), `/releases/latest.json` (token-gated Tauri manifest). KV namespace `LICENSES`. Docs: `docs/LICENSE-SERVER.md`, `docs/SIGNING.md`, `docs/LAUNCH-CHECKLIST.md`. **Remaining for revenue:** set `LICENSE_ISSUE_SECRET` + wire SellRight webhook; publish first signed paid release.
+- **License/updater (app-side + server LIVE 2026-06-13):** app — `src-tauri/src/commands/license.rs` keyring storage (license + durable device id); `src/state/updateLicense.ts` (activation; two-step `checkForUpdate`→`installPendingUpdate` — never auto-installs on check; GitHub fallback); `SettingsPanel.tsx` license UI. **Server LIVE** — Cloudflare Pages Functions in `functions/`: `/api/licenses/activate` (seat enforcement), `/deactivate`, `/issue` (SellRight→server, secret-gated `LICENSE_ISSUE_SECRET`), `/releases/latest.json` (token-gated Tauri manifest). KV namespace `LICENSES`. Canonical docs: `docs/ARCHITECTURE.md`, `docs/GO-TO-MARKET.md`. **Remaining for revenue:** set SellRight/Cloudflare secrets, wire SellRight webhook/create-intent, and publish first signed paid release.
 - **Brand (retheme shipped 2026-06-11):** Sentient (display) / Switzer (body) / Spline Sans Mono; accent `#3B82F6` dark / `#0066F1` light. Remaining caveat: replace temp Fontshare mirrors in `public/fonts/` with the official offline kit before public release.
 - **Session restore (shipped 2026-06-11):** file-backed tabs persist across relaunches; `restoreSession` setting (default on) under Privacy.
 - PDF: scanned/image-only pages (JBIG2/JPEG2000/color-managed) now render natively — pdf.js decoder WASM is served at a stable `/pdfjs/` path via the `pdfjsWasmAssets` Vite plugin (content-hashing previously 404'd the decoders and pages painted blank). The old `pdfImageFallback.ts` workaround was deleted.
 - Find is unified on the shared `FindBar` across md/html source, markdown preview, interactive HTML, PDF (read-only provider), and DOCX (ProseMirror bridge). Match-case + whole-word supported; cross-document search works across mounted open tabs; regex and filesystem-wide search are not yet built.
 - Vendor DOCX editor (`vendor/docx-editor/`) is **intentionally tracked** for reproducibility; only its `node_modules/` is gitignored. Must not contain nested `.git`/`.github`.
-- Site files live under `site/` (privacy + terms pages exist; deploy via `docs/CLOUDFLARE_PAGES_DEPLOY.md`, publishes only `site/`).
+- Site files live under `site/` (privacy + terms pages exist; deploy publishes only `site/`; see `site/README.md` and `docs/GO-TO-MARKET.md` for launch/deploy context).
 
 ## Verification (re-run before new work — tree moves fast)
 

@@ -1,0 +1,27 @@
+# ViewRight Docs
+
+This folder is the canonical product and business documentation for ViewRight.
+It intentionally replaces the older handovers, audit notes, launch drafts, and
+fable-era strategy files.
+
+Read in this order:
+
+1. [Architecture](ARCHITECTURE.md) - how the app, file authority, licensing, and release surfaces fit together.
+2. [Features](FEATURES.md) - what ViewRight does today, by format and workflow.
+3. [Competitors](COMPETITORS.md) - what ViewRight does versus named alternatives.
+4. [Market Placement](MARKET-PLACEMENT.md) - where ViewRight sits in the document-app market.
+5. [Moat And Disruption](MOAT-AND-DISRUPTION.md) - why the wedge is hard to copy and how to attack the market.
+6. [Go To Market](GO-TO-MARKET.md) - launch motion, proof assets, pricing, and operating guardrails.
+
+Operational appendices:
+
+- [License Server](LICENSE-SERVER.md) - Cloudflare Pages Functions, KV schema, activation, SellRight checkout contract.
+- [Signing](SIGNING.md) - Windows code signing and macOS Developer ID/notarization setup.
+- [Mac Release Handoff](MAC-RELEASE-HANDOFF.md) - Mac-specific build, signing, notarization, and runtime verification packet.
+
+Ground rules:
+
+- Verify implementation details against the code before making release claims.
+- Re-run tests before publishing a public release or updating benchmark numbers.
+- Re-verify competitor pricing before using it in public copy.
+- Keep historical scratch, audits, and launch drafts out of this folder unless they become canonical.

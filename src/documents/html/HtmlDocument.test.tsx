@@ -20,6 +20,7 @@ const bridge = vi.hoisted(() => ({
   openDevtools: vi.fn(async () => {}),
   onContextViewSource: vi.fn(async () => () => {}),
   onContextOpenLinkTab: vi.fn(async () => () => {}),
+  onContextOpenLinkExternal: vi.fn(async () => () => {}),
 }));
 vi.mock("../../state/bridge", () => bridge);
 

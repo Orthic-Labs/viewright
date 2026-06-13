@@ -24,7 +24,7 @@ describe("interactive HTML CSP", () => {
   });
 
   // INTENTIONAL RELAXATION (2026-06-06, browser-parity for the interactive preview — see
-  // docs/HTML_SECURITY_INVARIANTS.md): the app CSP must allow remote http:/https: scripts AND
+  // docs/ARCHITECTURE.md): the app CSP must allow remote http:/https: scripts AND
   // network, because a sandboxed `srcdoc` iframe INHERITS the embedder CSP and intersects it with
   // its own meta CSP. With `script-src 'self' 'unsafe-inline'` only, CDN libs (GSAP/three.js/etc.)
   // are silently blocked in PACKAGED builds — coderight/mailright animations went static (fixed in

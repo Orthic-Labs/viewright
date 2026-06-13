@@ -25,7 +25,7 @@ import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme, previewBootHtml } from "./htmlInline";
 import { logEvent } from "../../state/telemetry";
-import { onContextOpenLinkTab, onContextViewSource, openDevtools } from "../../state/bridge";
+import { onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource, openDevtools, openExternal } from "../../state/bridge";
 import { errorMessage } from "../../state/errors";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
@@ -468,7 +468,7 @@ export function HtmlDocument({
   }, [handleInspectTarget]);
 
   // The grafted native "Open link in new tab" item (context_menu.rs, srcdoc preview) emits this — open
-  // the link the bridge recorded on the right-click as a new tab (local → its own doc, external → browser).
+  // the link the bridge recorded on the right-click as a new tab (local doc or VR web tab).
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     let cancelled = false;
@@ -484,6 +484,24 @@ export function HtmlDocument({
       unlisten?.();
     };
   }, [handleHref]);
+
+  // Explicit escape hatch: keep normal link following in ViewRight, but let right-click send a captured
+  // link to the OS browser/email handler when the user asks for it.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void onContextOpenLinkExternal(() => {
+      const href = lastContextTargetRef.current?.href;
+      if (href) void openExternal(href);
+    }).then((un) => {
+      if (cancelled) un();
+      else unlisten = un;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!inspectMenu) return;

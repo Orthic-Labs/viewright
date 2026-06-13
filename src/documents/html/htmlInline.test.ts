@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { buildPreviewHtml, isLocalRelative, dirOf, joinRel } from "./htmlInline";
 
@@ -54,5 +55,13 @@ describe("buildPreviewHtml", () => {
 
     expect(html).toContain('href="https://cdn.example.com/site.css"');
     expect(html).toContain('src="https://cdn.example.com/photo.jpg"');
+  });
+
+  it("shows an explicit placeholder for missing local images", async () => {
+    const html = await buildPreviewHtml(`<html><body><img src="assets/app-store.svg" alt="Download on the App Store"></body></html>`, "D:\\site\\index.html");
+
+    expect(html).toContain("data-vr-missing-src=\"assets/app-store.svg\"");
+    expect(html).toContain("data:image/svg+xml");
+    expect(html).toContain("Image%20not%20found");
   });
 });

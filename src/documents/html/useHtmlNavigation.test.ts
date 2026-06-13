@@ -35,12 +35,17 @@ describe("useHtmlNavigation · handleHref link routing", () => {
     expect(bridge.openExternal).not.toHaveBeenCalled();
   });
 
-  it("real external URL → opens in the OS browser (openExternal)", async () => {
+  it("real external URL → opens a VR web tab, not the OS browser", async () => {
     const { result } = renderHook(() => useNav());
+    const opened: string[] = [];
+    const on = (e: Event) => opened.push((e as CustomEvent<string>).detail);
+    window.addEventListener("viewright:open-url-tab", on);
     await act(async () => {
       await result.current.handleHref("https://example.com/");
     });
-    expect(bridge.openExternal).toHaveBeenCalledWith("https://example.com/");
+    window.removeEventListener("viewright:open-url-tab", on);
+    expect(opened).toEqual(["https://example.com/"]);
+    expect(bridge.openExternal).not.toHaveBeenCalled();
   });
 
   it("relative local link → never goes to the browser (resolves in-app)", async () => {

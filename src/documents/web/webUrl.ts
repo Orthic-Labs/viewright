@@ -14,10 +14,25 @@ function isLoopbackHost(hostname: string): boolean {
   return LOOPBACK_HOSTS.has(hostname.toLowerCase());
 }
 
+export function isLoopbackWebUrl(input: string): boolean {
+  try {
+    const url = new URL(input);
+    return (url.protocol === "http:" || url.protocol === "https:") && isLoopbackHost(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function looksLikeBareWebHost(input: string): boolean {
+  if (input.includes("/") || input.includes(":")) return true;
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(input);
+}
+
 export function normalizeLivePreviewUrl(input: string): string | null {
   const raw = input.trim();
   if (!raw || /\s/.test(raw)) return null;
-  const withScheme = hasScheme(raw) && !looksLikeBareLoopback(raw) ? raw : `http://${raw}`;
+  const withScheme = hasScheme(raw) && !looksLikeBareLoopback(raw) ? raw : looksLikeBareLoopback(raw) ? `http://${raw}` : `https://${raw}`;
+  if (!hasScheme(raw) && !looksLikeBareWebHost(raw)) return null;
   let url: URL;
   try {
     url = new URL(withScheme);
@@ -25,7 +40,6 @@ export function normalizeLivePreviewUrl(input: string): string | null {
     return null;
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-  if (!isLoopbackHost(url.hostname)) return null;
   return url.toString();
 }
 
@@ -54,8 +68,8 @@ export function webDisplayTitle(web: WebDocument): string {
   try {
     const u = new URL(web.url);
     const path = u.pathname && u.pathname !== "/" ? u.pathname : "";
-    return `Live: ${u.host}${path}`;
+    return `${isLoopbackWebUrl(web.url) ? "Live" : "Web"}: ${u.host}${path}`;
   } catch {
-    return "Live preview";
+    return "Web preview";
   }
 }

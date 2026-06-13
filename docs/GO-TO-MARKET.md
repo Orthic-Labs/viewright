@@ -1,0 +1,166 @@
+# Go To Market
+
+Updated: 2026-06-13
+
+This is the operating GTM doc. It links to the durable docs:
+
+- [Architecture](ARCHITECTURE.md)
+- [Features](FEATURES.md)
+- [Competitors](COMPETITORS.md)
+- [Market Placement](MARKET-PLACEMENT.md)
+- [Moat And Disruption](MOAT-AND-DISRUPTION.md)
+
+## Launch Position
+
+One-line:
+
+> One app for Markdown, DOCX, HTML, images, and PDF. Local-first, Windows, no account.
+
+Expanded:
+
+> ViewRight replaces the small app zoo around local documents: Notepad for text, a Markdown editor, a browser for HTML, Word for DOCX, Acrobat or Sumatra for PDF, and Photos/Paint for images. It keeps files on your machine and includes every feature for free; paid users buy lifetime update access.
+
+## Proof Assets
+
+Every public claim needs a receipt.
+
+| Claim | Proof needed | Status |
+|---|---|---|
+| small installer | measured installer size and installed footprint | measured on Windows 2026-06-13; re-check before publishing |
+| local-first | PathBroker architecture and network-call statement | documented in [Architecture](ARCHITECTURE.md) |
+| format breadth | screenshots/video across Markdown, PDF, DOCX, HTML, image, TXT | needs launch-ready capture |
+| PDF support | real scanned/large/password/outline PDF dogfood | partial evidence exists; rerun before strong claims |
+| DOCX editing | real Word round-trip corpus | not strong enough for aggressive claims |
+| pricing | live pricing page and checkout | pricing page built; SellRight live payment path still gated |
+| Windows install trust | signed installer | not complete |
+| macOS | signed/notarized Mac build | not complete; do not market Mac availability |
+
+## Pricing
+
+The app is free with all features forever.
+
+Paid product: lifetime update access.
+
+| Tier | Standard | Founder | Devices |
+|---|---:|---:|---:|
+| Personal | $29 one-time | $15 | 2 |
+| Household | $59 one-time | $39 | 5 |
+
+Checkout shape:
+
+```text
+/pricing/
+  -> /checkout/?plan=personal|household
+  -> POST /api/checkout/intent
+  -> ViewRight proxy calls SellRight create-intent endpoint
+  -> Stripe Payment Element confirms payment
+  -> SellRight Stripe webhook calls /api/licenses/issue
+  -> ViewRight license key minted and emailed
+```
+
+Until SellRight keys/endpoints are wired, checkout fails closed to a reservation. Do not show fake payment success.
+
+## Launch Gates
+
+Do not run the broad launch until:
+
+1. Current Windows installer is built from the launch commit.
+2. `pnpm preflight:site` passes.
+3. TypeScript, Vitest, Vite build, Rust tests, fmt, and clippy are re-run or explicitly skipped with a reason.
+4. The installed app is smoke-tested on real files: Markdown, TXT, HTML, PDF, DOCX, image.
+5. Pricing page, checkout page, and reservation/payment path are smoke-tested.
+6. Competitor pricing used in public copy is re-verified.
+7. Windows signing status is decided and honestly messaged.
+8. Mac claims are removed unless a signed/notarized Mac build exists.
+
+## Channel Plan
+
+| Channel | Lead angle | Notes |
+|---|---|---|
+| Hacker News / Show HN | small Tauri app, local-first PathBroker, honest benchmark table | lead with proof and caveats |
+| Product Hunt | one app for the document mix | needs strong screenshots/video |
+| r/windowsapps | Windows-native, local, no account, small installer | be direct, not salesy |
+| r/software | app zoo pain | answer as a builder, not an ad |
+| r/SideProject | indie story and free/lifetime-update model | transparent build-in-public framing |
+| X / LinkedIn | footprint graphic, mixed-format demo | one claim per post |
+| SEO blog | exact pain queries | "open DOCX without Word", "Markdown editor with PDF viewer", "local document app no cloud" |
+| GitHub Releases | trust and distribution | release notes, hashes, known caveats |
+
+## Message Map
+
+| Audience | Message |
+|---|---|
+| Windows power users | "Stop bouncing between five apps for local files." |
+| Privacy-aware users | "Your documents stay on your machine; the app only touches files you explicitly open." |
+| Markdown users | "A beautiful Markdown workspace that also handles PDFs, DOCX, HTML, and images." |
+| Acrobat-light users | "If you mostly read PDFs and edit other formats, you may not need a subscription PDF suite." |
+| Developers | "A document app for docs, not an IDE pretending every file is a project." |
+
+## Launch Sequence
+
+1. Freeze launch commit.
+2. Run verification and installed-app smoke.
+3. Capture screenshots/video from the verified build.
+4. Deploy site and pricing/checkout pages.
+5. Cut GitHub release with installer, hash, and caveats.
+6. Soft launch to one small channel.
+7. Fix any first-hour breakage.
+8. Publish Show HN.
+9. Publish Product Hunt.
+10. Email waitlist.
+11. Monitor issues, downloads, orders, and comments for 48 hours.
+
+## Metrics
+
+Track:
+
+- site visits to pricing and checkout
+- reservation/payment starts
+- completed purchases
+- GitHub release downloads
+- GitHub stars and issues
+- waitlist email opens/clicks
+- HN/Product Hunt engagement
+- format-specific bug reports
+
+Decision rules:
+
+- High downloads, low purchases: revisit pricing/checkout copy.
+- High checkout starts, low completion: inspect SellRight/Stripe friction.
+- Many DOCX issues: narrow DOCX marketing and prioritize fidelity.
+- Many PDF annotation requests: validate annotation as next paid-update feature.
+- Many install trust complaints: prioritize signing before more launch channels.
+
+## Public Claim Guardrails
+
+Allowed:
+
+- "Windows-first"
+- "local-first"
+- "no account"
+- "no telemetry"
+- "PDF viewing is read-only"
+- "DOCX editing is experimental"
+- "free app, all features, forever"
+- "paid lifetime update access"
+
+Not allowed:
+
+- "Acrobat replacement"
+- "Word replacement"
+- "fastest"
+- "lower RAM than Typora"
+- "Mac available"
+- "PDF annotations"
+- "perfect DOCX fidelity"
+- "AI document assistant"
+
+## Post-Launch Product Loop
+
+Use launch data to choose only one major next bet:
+
+1. PDF annotation if PDF requests dominate.
+2. DOCX fidelity if Word documents are the blocker.
+3. Better search if users open many files/tabs.
+4. ePub/MOBI only if reader breadth demand appears.
+5. macOS only after Windows launch proves real demand and signing is ready.

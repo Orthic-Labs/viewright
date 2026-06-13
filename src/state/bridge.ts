@@ -509,4 +509,14 @@ export async function onContextOpenLinkTab(cb: () => void): Promise<Unlisten> {
   return un;
 }
 
+/** Fires when the user picks "Open link in browser" from the interactive preview's native context
+ *  menu. For srcdoc links the frontend owns the captured href; for normal web URLs Rust may open the
+ *  URL directly and this event is not needed. */
+export async function onContextOpenLinkExternal(cb: () => void): Promise<Unlisten> {
+  if (!inTauri()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  const un = await listen("viewright:context-open-link-external", () => cb());
+  return un;
+}
+
 export { inTauri };

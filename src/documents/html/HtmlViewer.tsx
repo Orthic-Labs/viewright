@@ -3,6 +3,7 @@ import DOMPurify from "dompurify";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import { applySpanHighlights, clearSpanHighlights, findLiteralMatches, getVisibleTextNodes, type TextMatch } from "../searchUtils";
 import { appColorScheme, buildPreviewHtml, isLocalRelative, previewBootHtml } from "./htmlInline";
+import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { grantRelativeFile, openExternal } from "../../state/bridge";
 import { BackToTopButton } from "../BackToTopButton";
 import type { HtmlInspectTarget } from "./sourceMap";
@@ -318,11 +319,8 @@ export function HtmlViewer({
       adjustSafeZoom(e.deltaY);
     };
     // Broker link navigation: the sandboxed preview never navigates itself. Same-page #anchors work
-    // natively; a local relative link opens the target as a ViewRight tab (brokered, dir-confined);
-    // anything with a scheme (http(s)/mailto/…) opens in the system browser via the allowlist.
-    // Route an anchor: a local relative link opens the target as a ViewRight tab (brokered, dir-confined);
-    // anything with a scheme opens in the system browser. A new-tab gesture (middle-click or
-    // Ctrl/Cmd+click) opens the local target in the BACKGROUND — don't switch away from this page.
+    // natively; local relative links open as ViewRight file tabs; http(s) links open as ViewRight web
+    // tabs. mailto/other supported external schemes still go through the OS allowlist.
     const routeAnchor = (e: MouseEvent): boolean => {
       const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!anchor) return false;
@@ -342,7 +340,14 @@ export function HtmlViewer({
             .catch(() => {});
         }
       } else {
-        void openExternal(href);
+        const normalized = normalizeLivePreviewUrl(href);
+        if (normalized) {
+          window.dispatchEvent(
+            new CustomEvent("viewright:open-url-tab", { detail: newTab ? { url: normalized, background: true } : normalized }),
+          );
+        } else {
+          void openExternal(href);
+        }
       }
       return true;
     };

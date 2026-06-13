@@ -2,6 +2,23 @@
 
 Last updated: 2026-06-12
 
+## 2026-06-13 — canonical docs cleanup
+
+The `docs/` folder was consolidated into a small canonical set:
+
+- `docs/README.md`
+- `docs/ARCHITECTURE.md`
+- `docs/FEATURES.md`
+- `docs/COMPETITORS.md`
+- `docs/MARKET-PLACEMENT.md`
+- `docs/MOAT-AND-DISRUPTION.md`
+- `docs/GO-TO-MARKET.md`
+
+Old audits, fable strategy docs, implementation plans, handovers, launch drafts, and QA evidence files were
+removed from the live docs tree. Operational appendices remain for license server and signing/macOS
+notarization. `docs/launch/assets/` remains because the README uses the hero image.
+Historical references below may mention deleted docs; treat the canonical index above as the current source.
+
 ## 2026-06-12 — launch-prep text/code, updater, PDF/DOCX dogfood
 
 Current working checkpoint after the tab-reorder docs sync: launch-prep changes added broad

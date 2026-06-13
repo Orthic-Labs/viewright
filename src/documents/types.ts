@@ -91,8 +91,8 @@ export function normalizeViewMode(raw: string | null | undefined): ViewMode | un
   }
 }
 
-// Virtual browser tab — now ONLY for Open-URL / localhost live previews. Local .html is owned by the
-// normal html document tab (HtmlDocument), which renders the interactive preview as a view mode.
+// Virtual browser tab for explicit Open-URL previews. Local .html is owned by the normal html document
+// tab (HtmlDocument), which renders the interactive preview as a view mode.
 export type WebDocument = { kind: "url"; url: string };
 
 /** Per-format restored view state. scroll = text/markdown/html outer-container scrollTop;
