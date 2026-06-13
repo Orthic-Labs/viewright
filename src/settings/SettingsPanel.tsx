@@ -11,7 +11,8 @@ import {
   cachedUpdateLicense,
   deviceId,
   loadUpdateLicense,
-  runUpdaterCheck,
+  checkForUpdate,
+  installPendingUpdate,
   saveUpdateLicense,
   type StoredUpdateLicense,
   type UpdateState,
@@ -596,7 +597,7 @@ function UpdatesSection() {
               <p className="mt-1 text-xs text-muted">
                 {license?.status === "active"
                   ? `License is bound to this device${license.updatesUntil ? ` through ${license.updatesUntil}` : " for lifetime updates"}.`
-                  : "A one-device update license unlocks direct signed app updates. The app itself keeps working without one."}
+                  : "An update license unlocks signed in-app updates (your plan's device limit applies). The app itself keeps working without one."}
               </p>
             </div>
             <button
@@ -662,7 +663,7 @@ function UpdatesSection() {
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
           <button
-            onClick={() => void runUpdaterCheck(license, setLatestVersion, setUpdateState)}
+            onClick={() => void checkForUpdate(license, setLatestVersion, setUpdateState)}
             disabled={updateState === "checking" || updateState === "installing"}
             className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi disabled:cursor-wait disabled:opacity-60"
           >
@@ -676,6 +677,17 @@ function UpdatesSection() {
             <span className="text-copper-hi">No newer release found.</span>
           )}
           {updateState === "available" && (
+            <>
+              <span className="text-copper-hi">ViewRight {latestVersion} is ready.</span>
+              <button
+                onClick={() => void installPendingUpdate(license, setUpdateState)}
+                className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
+              >
+                Install &amp; relaunch
+              </button>
+            </>
+          )}
+          {updateState === "available-external" && (
             <span className="text-copper-hi">Update {latestVersion} opened in your browser.</span>
           )}
           {updateState === "installing" && (

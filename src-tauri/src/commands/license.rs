@@ -91,3 +91,40 @@ pub fn secure_update_license_delete() -> Result<(), String> {
 fn entry() -> Result<Entry, String> {
     Entry::new(SERVICE, USER).map_err(|e| format!("could not open secure update license: {e}"))
 }
+
+// ─── Durable device id ───────────────────────────────────────────────────────
+// Kept in the keyring so it survives an app-data / browser-storage clear; the renderer
+// caches it in localStorage for synchronous access and reconciles via ensureDeviceId().
+const DEVICE_SERVICE: &str = "cc.viewright.device";
+const DEVICE_USER: &str = "device-id";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredDeviceId {
+    pub id: String,
+}
+
+fn device_entry() -> Result<Entry, String> {
+    Entry::new(DEVICE_SERVICE, DEVICE_USER)
+        .map_err(|e| format!("could not open secure device id: {e}"))
+}
+
+#[tauri::command]
+pub fn secure_device_id_get() -> Result<Option<StoredDeviceId>, String> {
+    match device_entry()?.get_password() {
+        Ok(raw) => serde_json::from_str(&raw)
+            .map(Some)
+            .map_err(|e| format!("stored device id is malformed: {e}")),
+        Err(KeyringError::NoEntry) => Ok(None),
+        Err(e) => Err(format!("could not read device id from secure storage: {e}")),
+    }
+}
+
+#[tauri::command]
+pub fn secure_device_id_set(value: StoredDeviceId) -> Result<(), String> {
+    let raw =
+        serde_json::to_string(&value).map_err(|e| format!("could not serialize device id: {e}"))?;
+    device_entry()?
+        .set_password(&raw)
+        .map_err(|e| format!("could not save device id to secure storage: {e}"))
+}

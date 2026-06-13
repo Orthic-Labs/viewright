@@ -4,7 +4,8 @@ export type UpdateState =
   | "idle"
   | "checking"
   | "current"
-  | "available"
+  | "available" // a signed update is downloaded-ready; install is a separate, explicit step
+  | "available-external" // a newer GitHub release exists but must be installed manually (browser)
   | "installing"
   | "failed"
   | "license-required";
@@ -28,21 +29,55 @@ export const DEVICE_STORE_KEY = "vr.deviceId.v1";
 export const LICENSE_ACTIVATE_URL = "https://viewright.cc/api/licenses/activate";
 export const UPDATE_LICENSE_URL = "https://viewright.cc/updates";
 
-// TODO(server): move deviceId to the OS keyring before seat enforcement ships.
-// Today it lives in localStorage, so clearing app data resets it and would let one
-// machine re-register as a new device. Not yet exploitable — server-side seat limits
-// do not exist yet — so this hardening is deferred to land with the activation server.
+// Durable device id. Source of truth is the OS keyring (it survives an app-data / browser-storage
+// clear, so re-activation on the same machine stays idempotent and does not burn a seat).
+// localStorage is a synchronous cache so deviceId() can remain sync for existing call sites;
+// ensureDeviceId() runs once at startup to reconcile the keyring and the cache.
+let deviceIdCache: string | null = null;
+
 export function deviceId(): string {
+  if (deviceIdCache) return deviceIdCache;
   try {
     const stored = localStorage.getItem(DEVICE_STORE_KEY);
-    if (stored) return stored;
+    if (stored) {
+      deviceIdCache = stored;
+      return stored;
+    }
     const generated =
       crypto.randomUUID?.() ?? `device-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     localStorage.setItem(DEVICE_STORE_KEY, generated);
+    deviceIdCache = generated;
     return generated;
   } catch {
-    return "device-unavailable";
+    return deviceIdCache ?? "device-unavailable";
   }
+}
+
+// Reconcile the device id with the OS keyring. Prefer the keyring value (durable); if absent,
+// seed it from the local value. Safe to call repeatedly; falls back to local-only when the
+// secure store is unavailable (browser/QA builds).
+export async function ensureDeviceId(): Promise<string> {
+  try {
+    const secure = await getSecureValue<{ id: string }>("secure_device_id_get");
+    if (secure?.id) {
+      deviceIdCache = secure.id;
+      try {
+        localStorage.setItem(DEVICE_STORE_KEY, secure.id);
+      } catch {
+        /* ignore */
+      }
+      return secure.id;
+    }
+  } catch {
+    /* keyring unavailable — fall back to the local value below */
+  }
+  const id = deviceId();
+  try {
+    await setSecureValue("secure_device_id_set", { id });
+  } catch {
+    /* ignore — local value still works */
+  }
+  return id;
 }
 
 export function cachedUpdateLicense(): StoredUpdateLicense | null {
@@ -50,6 +85,7 @@ export function cachedUpdateLicense(): StoredUpdateLicense | null {
 }
 
 export async function loadUpdateLicense(): Promise<StoredUpdateLicense | null> {
+  await ensureDeviceId(); // reconcile durable device id before any activation/check uses it
   const secure = await getSecureValue<StoredUpdateLicense>("secure_update_license_get");
   if (secure) {
     removeLocalUpdateLicense();
@@ -124,37 +160,42 @@ function licenseHeaders(license: StoredUpdateLicense | null): HeadersInit | unde
   };
 }
 
-export async function runUpdaterCheck(
+// Handle to a downloaded-ready signed update from the last checkForUpdate() call. "Check" and
+// "install" are deliberately two steps — we never auto-install/relaunch on a check.
+let pendingUpdate: {
+  version: string;
+  downloadAndInstall: (onEvent?: unknown, options?: unknown) => Promise<void>;
+} | null = null;
+
+export function hasPendingUpdate(): boolean {
+  return pendingUpdate !== null;
+}
+
+// Step 1: check only. Sets "available" (signed, installable in-app) or "available-external"
+// (newer GitHub release, install manually). Never installs.
+export async function checkForUpdate(
   license: StoredUpdateLicense | null,
   setLatestVersion: (version: string) => void,
   setUpdateState: (state: UpdateState) => void,
 ) {
-  // FIX 5: if a license record exists but is not active, surface the
-  // "license-required" state immediately rather than silently falling
-  // through to the GitHub public-release path.
+  pendingUpdate = null;
   if (license && license.status !== "active") {
     setUpdateState("license-required");
     return;
   }
-
   setUpdateState("checking");
   try {
-    const [{ check }, { relaunch }] = await Promise.all([
-      import("@tauri-apps/plugin-updater"),
-      import("@tauri-apps/plugin-process"),
-    ]);
+    const { check } = await import("@tauri-apps/plugin-updater");
     const headers = licenseHeaders(license);
     const update = await check(headers ? { headers } : undefined);
     if (update) {
+      pendingUpdate = update as unknown as typeof pendingUpdate;
       setLatestVersion(update.version);
-      setUpdateState("installing");
-      await update.downloadAndInstall(undefined, headers ? { headers } : undefined);
-      await relaunch();
+      setUpdateState("available");
       return;
     }
     setUpdateState("current");
   } catch (err) {
-    // FIX 5: prefer "license-required" when the error looks like an auth rejection.
     if (
       err instanceof Error &&
       (err.message.includes("401") || err.message.includes("403") || err.message.includes("Unauthorized"))
@@ -167,6 +208,23 @@ export async function runUpdaterCheck(
     } catch {
       setUpdateState("failed");
     }
+  }
+}
+
+// Step 2: explicit install of the update found by checkForUpdate(), then relaunch.
+export async function installPendingUpdate(
+  license: StoredUpdateLicense | null,
+  setUpdateState: (state: UpdateState) => void,
+) {
+  if (!pendingUpdate) return;
+  setUpdateState("installing");
+  try {
+    const { relaunch } = await import("@tauri-apps/plugin-process");
+    const headers = licenseHeaders(license);
+    await pendingUpdate.downloadAndInstall(undefined, headers ? { headers } : undefined);
+    await relaunch();
+  } catch {
+    setUpdateState("failed");
   }
 }
 
@@ -250,7 +308,7 @@ async function checkGithubReleaseFallback(
   }
   setLatestVersion(latest.tag);
   if (isNewerVersion(latest.tag, APP_VERSION)) {
-    setUpdateState("available");
+    setUpdateState("available-external");
     if (latest.htmlUrl) await openExternal(latest.htmlUrl);
   } else {
     setUpdateState("current");

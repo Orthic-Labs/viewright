@@ -9,7 +9,7 @@ vi.mock("./bridge", () => ({
   setSecureValue: vi.fn(async () => false),
 }));
 
-// Mock Tauri plugins (not available in jsdom) — make check() throw so runUpdaterCheck
+// Mock Tauri plugins (not available in jsdom) — make check() throw so checkForUpdate
 // falls through to the GitHub fallback, and import resolves cleanly.
 vi.mock("@tauri-apps/plugin-updater", () => ({
   check: vi.fn(async () => {
@@ -27,7 +27,7 @@ import {
   activateUpdateLicense,
   checkForBackgroundUpdate,
   deviceId,
-  runUpdaterCheck,
+  checkForUpdate,
 } from "./updateLicense";
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -72,9 +72,9 @@ describe("deviceId", () => {
   });
 });
 
-// ─── isNewerVersion — exercised via GitHub fallback in runUpdaterCheck ────────
+// ─── isNewerVersion — exercised via GitHub fallback in checkForUpdate ────────
 
-describe("isNewerVersion (via runUpdaterCheck GitHub fallback)", () => {
+describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     const { openExternal } = await import("./bridge");
@@ -90,7 +90,7 @@ describe("isNewerVersion (via runUpdaterCheck GitHub fallback)", () => {
     } as Response);
 
     const setState = vi.fn();
-    await runUpdaterCheck(null, vi.fn(), setState);
+    await checkForUpdate(null, vi.fn(), setState);
 
     // Same version → not newer → state "current", no external open
     expect(setState).toHaveBeenCalledWith("current");
@@ -107,11 +107,11 @@ describe("isNewerVersion (via runUpdaterCheck GitHub fallback)", () => {
 
     const setLatest = vi.fn();
     const setState = vi.fn();
-    await runUpdaterCheck(null, setLatest, setState);
+    await checkForUpdate(null, setLatest, setState);
 
     // 0.2.0 > 0.1.0 → available + setLatestVersion called + external opened
     expect(setLatest).toHaveBeenCalledWith("v0.2.0");
-    expect(setState).toHaveBeenCalledWith("available");
+    expect(setState).toHaveBeenCalledWith("available-external");
     expect(openExternal).toHaveBeenCalled();
   });
 
@@ -124,7 +124,7 @@ describe("isNewerVersion (via runUpdaterCheck GitHub fallback)", () => {
     } as Response);
 
     const setState = vi.fn();
-    await runUpdaterCheck(null, vi.fn(), setState);
+    await checkForUpdate(null, vi.fn(), setState);
 
     expect(setState).toHaveBeenCalledWith("current");
     expect(openExternal).not.toHaveBeenCalled();
@@ -139,10 +139,10 @@ describe("isNewerVersion (via runUpdaterCheck GitHub fallback)", () => {
     } as Response);
 
     const setState = vi.fn();
-    await runUpdaterCheck(null, vi.fn(), setState);
+    await checkForUpdate(null, vi.fn(), setState);
 
     // 0.2 > 0.1 → newer regardless of pre-release suffix
-    expect(setState).toHaveBeenCalledWith("available");
+    expect(setState).toHaveBeenCalledWith("available-external");
     expect(openExternal).toHaveBeenCalled();
   });
 });
@@ -246,15 +246,15 @@ describe("activateUpdateLicense", () => {
   });
 });
 
-// ─── runUpdaterCheck — license-required state (FIX 5) ────────────────────────
+// ─── checkForUpdate — license-required state (FIX 5) ────────────────────────
 
-describe("runUpdaterCheck — license-required", () => {
+describe("checkForUpdate — license-required", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("sets license-required immediately when license is present but status: invalid", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const setState = vi.fn();
-    await runUpdaterCheck(inactiveLicense("invalid"), vi.fn(), setState);
+    await checkForUpdate(inactiveLicense("invalid"), vi.fn(), setState);
     expect(setState).toHaveBeenCalledWith("license-required");
     expect(setState).not.toHaveBeenCalledWith("checking");
     // Network must NOT be hit for the updater check path
@@ -264,7 +264,7 @@ describe("runUpdaterCheck — license-required", () => {
   it("sets license-required for status: failed without hitting the network", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const setState = vi.fn();
-    await runUpdaterCheck(inactiveLicense("failed"), vi.fn(), setState);
+    await checkForUpdate(inactiveLicense("failed"), vi.fn(), setState);
     expect(setState).toHaveBeenCalledWith("license-required");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -272,7 +272,7 @@ describe("runUpdaterCheck — license-required", () => {
   it("sets license-required for status: none without hitting the network", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const setState = vi.fn();
-    await runUpdaterCheck(inactiveLicense("none"), vi.fn(), setState);
+    await checkForUpdate(inactiveLicense("none"), vi.fn(), setState);
     expect(setState).toHaveBeenCalledWith("license-required");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -285,7 +285,7 @@ describe("runUpdaterCheck — license-required", () => {
       json: async () => ({}),
     } as Response);
     const setState = vi.fn();
-    await runUpdaterCheck(null, vi.fn(), setState);
+    await checkForUpdate(null, vi.fn(), setState);
     expect(setState).toHaveBeenCalledWith("checking");
     expect(setState).not.toHaveBeenCalledWith("license-required");
   });

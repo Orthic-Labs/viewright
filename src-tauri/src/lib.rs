@@ -161,6 +161,8 @@ pub fn run() {
             commands::secure_update_license_get,
             commands::secure_update_license_set,
             commands::secure_update_license_delete,
+            commands::secure_device_id_get,
+            commands::secure_device_id_set,
             commands::watch_file,
             commands::watch_files,
             commands::revoke_path,
