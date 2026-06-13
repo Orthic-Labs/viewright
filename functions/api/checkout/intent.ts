@@ -1,0 +1,90 @@
+// POST https://viewright.cc/api/checkout/intent
+// Thin proxy: the checkout PAGE is on viewright.cc; SellRight is the payment BACKEND that owns the
+// Stripe account (the "through SellRight" model, like Vendure for Rotten Hand). This asks SellRight to
+// create a Stripe PaymentIntent for a ViewRight founder license and returns the clientSecret +
+// publishable key for the Stripe Payment Element to render against. On a paid order, SellRight's Stripe
+// webhook calls /api/licenses/issue to mint + email the key.
+//
+// Until SELLRIGHT_INTENT_URL is configured this fails CLOSED to a reservation (no fake payment).
+//
+// Request:  { plan: "personal" | "household", email, name? }
+// Response: { ok:true, clientSecret, publishableKey, paymentIntentId }  (live)
+//        |  { ok:true, mode:"reserved" }                                (not yet configured)
+
+interface Env {
+  LICENSES: KVNamespace;
+  SELLRIGHT_INTENT_URL?: string; // SellRight create-payment-intent endpoint
+  SELLRIGHT_API_KEY?: string; // shared secret with SellRight
+}
+
+const PLANS: Record<string, { seats: number; founder: number; price: number }> = {
+  personal: { seats: 2, founder: 15, price: 29 },
+  household: { seats: 5, founder: 39, price: 59 },
+};
+
+const json = (body: unknown, status: number) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+const isEmail = (s: unknown): s is string =>
+  typeof s === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim()) && s.trim().length <= 254;
+
+export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  let body: { plan?: string; email?: string; name?: string };
+  try {
+    body = await request.json();
+  } catch {
+    return json({ ok: false, error: "malformed request" }, 400);
+  }
+  const plan = String(body.plan || "").toLowerCase();
+  if (!PLANS[plan]) return json({ ok: false, error: "unknown plan" }, 400);
+  if (!isEmail(body.email)) return json({ ok: false, error: "invalid email" }, 400);
+  const email = body.email.trim().toLowerCase();
+  const name = typeof body.name === "string" ? body.name.slice(0, 120) : undefined;
+  const spec = PLANS[plan];
+
+  // Live path — SellRight creates the PaymentIntent (server owns the amount).
+  if (env.SELLRIGHT_INTENT_URL) {
+    try {
+      const res = await fetch(env.SELLRIGHT_INTENT_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(env.SELLRIGHT_API_KEY ? { Authorization: `Bearer ${env.SELLRIGHT_API_KEY}` } : {}),
+        },
+        body: JSON.stringify({
+          app: "viewright",
+          plan,
+          email,
+          name,
+          seats: spec.seats,
+          amount: spec.founder, // founders price, in dollars; SellRight converts to the smallest unit
+          currency: "USD",
+          founder: true,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json().catch(() => ({}))) as {
+          clientSecret?: string;
+          publishableKey?: string;
+          paymentIntentId?: string;
+        };
+        if (data.clientSecret && data.publishableKey) {
+          return json(
+            { ok: true, clientSecret: data.clientSecret, publishableKey: data.publishableKey, paymentIntentId: data.paymentIntentId },
+            200,
+          );
+        }
+      }
+      // SellRight didn't return a usable intent → fall through to reservation
+    } catch {
+      // network error → fall through to reservation
+    }
+  }
+
+  // Fail-closed reservation — capture founder intent; no fake payment shown.
+  await env.LICENSES.put(
+    `reserve:${email}`,
+    JSON.stringify({ email, plan, seats: spec.seats, founderPrice: spec.founder, reservedAt: new Date().toISOString() }),
+  );
+  return json({ ok: true, mode: "reserved" }, 200);
+};

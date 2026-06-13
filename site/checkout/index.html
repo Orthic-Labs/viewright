@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout — ViewRight founder license</title>
+    <meta name="description" content="Complete your ViewRight founder license — lifetime updates, pay once." />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href="https://viewright.cc/checkout/" />
+    <meta name="theme-color" content="#111722" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../assets/site.css" />
+    <style>
+      .co-wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); min-height: calc(100vh - 64px); }
+      @media (max-width: 880px) { .co-wrap { grid-template-columns: 1fr; min-height: 0; } }
+      /* LEFT — order summary on the brand slate (matches the dark-hero / light-body split) */
+      .co-summary { background: #111722; color: #F4EFE7; padding: 56px clamp(24px, 5vw, 72px); }
+      .co-summary .inner { max-width: 420px; margin-left: auto; }
+      .co-summary .back { color: #A39A91; font-size: 0.9rem; text-decoration: none; }
+      .co-summary .total { font-family: var(--display); font-size: 2.6rem; font-weight: 600; margin: 18px 0 28px; }
+      .co-line { display: flex; gap: 16px; align-items: flex-start; padding: 18px 0; border-top: 1px solid #2D3037; }
+      .co-line .meta { flex: 1; }
+      .co-line .name { font-weight: 600; }
+      .co-line .sub { color: #A39A91; font-size: 0.9rem; margin-top: 2px; }
+      .co-line .tag { display: inline-block; margin-top: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #3B82F6; border: 1px solid #2D3037; border-radius: 4px; padding: 3px 7px; }
+      .co-line .amt { font-family: var(--display); font-size: 1.2rem; }
+      .co-line .amt .was { display: block; text-align: right; color: #6E665F; text-decoration: line-through; font-size: 0.85rem; }
+      .co-rows { margin-top: 6px; }
+      .co-row { display: flex; justify-content: space-between; padding: 8px 0; color: #A39A91; font-size: 0.95rem; }
+      .co-row.grand { border-top: 1px solid #2D3037; margin-top: 8px; padding-top: 16px; color: #F4EFE7; font-weight: 600; font-size: 1.05rem; }
+      .co-trust { margin-top: 28px; color: #A39A91; font-size: 0.85rem; line-height: 1.6; }
+      /* RIGHT — details + payment on cream */
+      .co-form { background: var(--paper); padding: 56px clamp(24px, 5vw, 72px); }
+      .co-form .inner { max-width: 520px; }
+      .co-steps { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+      .co-step { display: flex; align-items: center; gap: 8px; color: var(--faint); }
+      .co-step .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line-strong); font-size: 11px; }
+      .co-step.active { color: var(--text); }
+      .co-step.active .n { background: var(--text); color: var(--paper); border-color: var(--text); }
+      .co-steps .rail { flex: 1; height: 1px; background: var(--line); }
+      .co-form h1 { font-family: var(--display); font-size: 1.9rem; margin: 0 0 18px; }
+      .co-form label.field { display: block; font-size: 0.9rem; color: var(--muted); margin: 14px 0 6px; }
+      .co-form input[type="email"], .co-form input[type="text"] { width: 100%; padding: 13px 14px; border: 1px solid var(--line-strong); border-radius: 10px; font: inherit; background: var(--surface); }
+      #payment-element { margin-top: 8px; min-height: 40px; }
+      .co-pay-btn { margin-top: 22px; width: 100%; justify-content: center; }
+      .co-note { margin-top: 14px; font-size: 0.85rem; color: var(--faint); }
+      .co-note[data-state="error"] { color: #b3402a; }
+      .co-note[data-state="ok"] { color: var(--success); }
+      .co-secure { margin-top: 18px; display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 0.8rem; }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-shell">
+        <a class="brand" href="../" aria-label="ViewRight home">View<span class="vr-a">Right</span></a>
+        <span aria-hidden="true"></span>
+        <a class="nav-cta" href="../pricing/">Plans</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="co-wrap">
+        <!-- LEFT: order summary -->
+        <aside class="co-summary">
+          <div class="inner">
+            <a class="back" href="../pricing/">← Back to plans</a>
+            <p style="color:#A39A91;font-size:0.85rem;margin-top:22px;text-transform:uppercase;letter-spacing:0.1em;font-family:var(--mono)">Your order</p>
+            <div class="total" data-total>$15.00</div>
+            <div class="co-line">
+              <div class="meta">
+                <div class="name" data-plan-name>ViewRight — Personal</div>
+                <div class="sub" data-plan-sub>Lifetime updates · 2 devices</div>
+                <span class="tag">Founders price</span>
+              </div>
+              <div class="amt"><span data-plan-price>$15</span><span class="was" data-plan-was>$29</span></div>
+            </div>
+            <div class="co-rows">
+              <div class="co-row"><span>One-time</span><span data-row-price>$15.00</span></div>
+              <div class="co-row"><span>Tax</span><span>Calculated at payment</span></div>
+              <div class="co-row grand"><span>Total</span><span data-row-total>$15.00</span></div>
+            </div>
+            <p class="co-trust">
+              The ViewRight app is free forever. This is one-time <strong>lifetime update access</strong> —
+              every future version, no subscription. Local-first; your documents never leave your machine.
+            </p>
+          </div>
+        </aside>
+
+        <!-- RIGHT: details + payment -->
+        <section class="co-form">
+          <div class="inner">
+            <div class="co-steps">
+              <div class="co-step active" data-step="1"><span class="n">1</span> Your details</div>
+              <span class="rail"></span>
+              <div class="co-step" data-step="2"><span class="n">2</span> Payment</div>
+            </div>
+
+            <form data-checkout>
+              <h1>Your details</h1>
+              <label class="field" for="co-email">Email — where your license key is sent</label>
+              <input id="co-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required />
+              <label class="field" for="co-name">Name (optional, for your receipt)</label>
+              <input id="co-name" name="name" type="text" autocomplete="name" placeholder="" />
+
+              <button class="button-link co-pay-btn" type="submit" data-continue>Continue to payment</button>
+
+              <div class="hidden" data-payment-step>
+                <h1 style="margin-top:32px">Payment</h1>
+                <div id="payment-element"></div>
+                <button class="button-link co-pay-btn" type="button" data-pay>Place order</button>
+              </div>
+
+              <p class="co-note" data-note>Secure payment by Stripe. Your card details never touch ViewRight's servers.</p>
+              <div class="co-secure">🔒 Encrypted checkout · we store only your email, to deliver and support your license</div>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script src="https://js.stripe.com/v3/"></script>
+    <script>
+      const PLANS = {
+        personal: { name: "ViewRight — Personal", sub: "Lifetime updates · 2 devices", price: 15, was: 29 },
+        household: { name: "ViewRight — Household", sub: "Lifetime updates · 5 devices", price: 39, was: 59 },
+      };
+      const params = new URLSearchParams(location.search);
+      const plan = PLANS[params.get("plan")] ? params.get("plan") : "personal";
+      const p = PLANS[plan];
+      const usd = (n) => "$" + n.toFixed(2);
+      // Render order summary
+      document.querySelector("[data-total]").textContent = usd(p.price);
+      document.querySelector("[data-plan-name]").textContent = p.name;
+      document.querySelector("[data-plan-sub]").textContent = p.sub;
+      document.querySelector("[data-plan-price]").textContent = "$" + p.price;
+      document.querySelector("[data-plan-was]").textContent = "$" + p.was;
+      document.querySelector("[data-row-price]").textContent = usd(p.price);
+      document.querySelector("[data-row-total]").textContent = usd(p.price);
+
+      const form = document.querySelector("[data-checkout]");
+      const note = document.querySelector("[data-note]");
+      const continueBtn = document.querySelector("[data-continue]");
+      const paymentStep = document.querySelector("[data-payment-step]");
+      const payBtn = document.querySelector("[data-pay]");
+      const step2 = document.querySelector('[data-step="2"]');
+      let stripe = null, elements = null;
+
+      function setNote(msg, state) {
+        note.textContent = msg;
+        if (state) note.setAttribute("data-state", state); else note.removeAttribute("data-state");
+      }
+
+      // Step 1 → create the PaymentIntent (via SellRight, proxied) and mount the Stripe Payment Element.
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!paymentStep.classList.contains("hidden")) return; // already past step 1
+        const email = form.querySelector('input[type="email"]').value.trim();
+        if (!email) return;
+        continueBtn.disabled = true;
+        setNote("Preparing secure payment…");
+        try {
+          const res = await fetch("/api/checkout/intent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ plan, email, name: form.querySelector("#co-name").value.trim() || undefined }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.clientSecret && data.publishableKey) {
+            stripe = Stripe(data.publishableKey);
+            elements = stripe.elements({ clientSecret: data.clientSecret, appearance: { theme: "stripe", variables: { colorPrimary: "#0066F1" } } });
+            elements.create("payment").mount("#payment-element");
+            paymentStep.classList.remove("hidden");
+            continueBtn.classList.add("hidden");
+            step2.classList.add("active");
+            setNote("Secure payment by Stripe. Your card details never touch ViewRight's servers.");
+          } else if (data.mode === "reserved" || (res.ok && data.ok)) {
+            // Checkout not live yet → reservation captured.
+            setNote("Founders checkout isn't open yet — you're reserved. We'll email your checkout link the moment it opens.", "ok");
+            continueBtn.disabled = true;
+          } else {
+            throw new Error(data.error || "unavailable");
+          }
+        } catch {
+          setNote("Couldn't start checkout. Email hello@viewright.cc and we'll sort it.", "error");
+          continueBtn.disabled = false;
+        }
+      });
+
+      // Step 2 → confirm payment. SellRight's Stripe webhook mints + emails the key on success.
+      payBtn?.addEventListener("click", async () => {
+        if (!stripe || !elements) return;
+        payBtn.disabled = true;
+        setNote("Processing payment…");
+        const { error } = await stripe.confirmPayment({
+          elements,
+          confirmParams: { return_url: location.origin + "/checkout/confirmation/" },
+        });
+        if (error) {
+          setNote(error.message || "Payment could not be completed.", "error");
+          payBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

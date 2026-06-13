@@ -121,6 +121,35 @@ CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secr
 The `issue` endpoint refuses to clobber an existing key (409) and mints lifetime by default
 (`updatesUntil: null`). Pass an ISO `updatesUntil` to cap the window.
 
+### Checkout — Stripe via SellRight ("through SellRight" model)
+
+The checkout PAGE is on viewright.cc (`/checkout/`, `/pricing/` → it); SellRight owns the Stripe
+account and the PaymentIntent (the same shape Vendure uses for Rotten Hand). viewright.cc only proxies
+and renders the Stripe Payment Element.
+
+```text
+/pricing/  →  /checkout/?plan=personal|household   (matched 2-column page, Stripe Payment Element)
+   page → POST /api/checkout/intent {plan,email,name}
+        → functions/api/checkout/intent.ts proxies to SellRight:
+             POST <SELLRIGHT_INTENT_URL>  Authorization: Bearer <SELLRIGHT_API_KEY>
+             { app:"viewright", plan, email, name, seats, amount, currency:"USD", founder:true }
+          ← { clientSecret, publishableKey, paymentIntentId }   (SellRight creates the Stripe PaymentIntent)
+   page mounts Stripe Payment Element (publishableKey + clientSecret), confirmPayment()
+   Stripe → SellRight webhook (payment success) → SellRight POSTs /api/licenses/issue (Bearer LICENSE_ISSUE_SECRET) → key minted + emailed
+```
+
+**SellRight must expose** (the two server-side pieces ViewRight cannot build from this repo):
+1. A **create-intent endpoint** matching the contract above (returns `clientSecret` + `publishableKey`; server owns the amount — do not trust a client amount).
+2. A **Stripe webhook** (verify signature) that, on `payment_intent.succeeded`, calls `/api/licenses/issue` with `{ tier: plan, email, orderId }`.
+
+**Pages env to set** (until then `/api/checkout/intent` fails CLOSED to a reservation in KV — no fake payment):
+```bash
+CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secret put SELLRIGHT_INTENT_URL --project-name viewright
+CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secret put SELLRIGHT_API_KEY   --project-name viewright
+```
+The checkout page loads `js.stripe.com` (required for PCI-safe card entry) only on `/checkout/`; card
+data never touches viewright.cc or SellRight directly — Stripe handles it.
+
 ## Still TODO (revenue path)
 
 1. **Set `LICENSE_ISSUE_SECRET`** on the Pages project + SellRight, and wire SellRight's post-purchase webhook to call `/api/licenses/issue`.

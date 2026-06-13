@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thank you — ViewRight</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#F7F3EC" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../../assets/site.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-shell">
+        <a class="brand" href="../../" aria-label="ViewRight home">View<span class="vr-a">Right</span></a>
+        <span aria-hidden="true"></span>
+        <a class="nav-cta" href="../../waitlist/">Get the app</a>
+      </div>
+    </header>
+    <main id="main">
+      <section class="page-hero">
+        <div class="container">
+          <p class="eyebrow" data-status>Payment received</p>
+          <h1 data-title>Thank you. Your license key is on its way.</h1>
+          <p class="lede" data-body>
+            We've emailed your ViewRight license key and receipt. Open ViewRight, go to
+            <strong>Settings ▸ Updates</strong>, and paste the key to unlock lifetime updates. The app
+            itself is already free to use — download it from the link in your email or the button below.
+          </p>
+          <p style="margin-top:24px"><a class="button-link" href="../../waitlist/">Get the app</a></p>
+          <p class="checkout-note" style="margin-top:18px;color:var(--faint)">
+            Didn't get the email within a few minutes? Check spam, or write <a href="mailto:hello@viewright.cc">hello@viewright.cc</a>.
+          </p>
+        </div>
+      </section>
+    </main>
+    <script>
+      // Reflect the Stripe redirect status if present (Payment Element appends redirect_status).
+      const status = new URLSearchParams(location.search).get("redirect_status");
+      if (status && status !== "succeeded") {
+        document.querySelector("[data-status]").textContent = "Payment status: " + status;
+        document.querySelector("[data-title]").textContent = "We're confirming your payment.";
+        document.querySelector("[data-body]").innerHTML =
+          "If your bank required an extra step, your payment may still be completing. We'll email your license key as soon as it settles. Questions? <a href='mailto:hello@viewright.cc'>hello@viewright.cc</a>.";
+      }
+    </script>
+  </body>
+</html>
