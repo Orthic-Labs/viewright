@@ -56,6 +56,7 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
   const [shownSrc, setShownSrc] = useState(displaySrc);
   const frameRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const textSeqRef = useRef(0);
   const [viewport, setViewport] = useState<ImageSize>({ width: 0, height: 0 });
   const [imageSize, setImageSize] = useState<ImageSize | null>(null);
   const [view, setView] = useState<ImageTransform>(() => initialImageTransform());
@@ -239,11 +240,14 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
   };
 
   const addText = () => {
-    const id = `text-${Date.now().toString(36)}`;
+    const id = `text-${Date.now().toString(36)}-${textSeqRef.current++}`;
     const visible = displaySize ?? imageSize;
     const width = visible ? Math.min(360, Math.max(160, Math.round(visible.width * 0.42))) : 240;
-    const x = imageSize && edit.crop ? (edit.crop.x + edit.crop.width / 2) / imageSize.width : 0.5;
-    const y = imageSize && edit.crop ? (edit.crop.y + edit.crop.height / 2) / imageSize.height : 0.5;
+    const offset = Math.min(edit.text.length, 6) * 0.035;
+    const centerX = imageSize && edit.crop ? (edit.crop.x + edit.crop.width / 2) / imageSize.width : 0.5;
+    const centerY = imageSize && edit.crop ? (edit.crop.y + edit.crop.height / 2) / imageSize.height : 0.5;
+    const x = Math.min(0.85, centerX + offset);
+    const y = Math.min(0.85, centerY + offset);
     const layer: TextLayer = { id, text: "Text", fontFamily: DEFAULT_IMAGE_FONT_ID, x, y, width, size: 56, color: "#ffffff", bold: true, angle: 0 };
     mutateEdit((current) => ({ ...current, text: [...current.text, layer] }));
     setSelectedText(id);
@@ -256,7 +260,7 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
       setCropDraft(null);
     }
     if (next === "text") {
-      if (edit.text.length === 0) addText();
+      if (tool === "text" || edit.text.length === 0) addText();
     }
     setTool(next);
   };

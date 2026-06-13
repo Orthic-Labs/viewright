@@ -67,6 +67,17 @@ describe("ImageViewer text keyboard deletion", () => {
     expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1");
   });
 
+  it("adds another text layer when the text tool is clicked again", async () => {
+    render(<ImageViewer doc={imageDoc} onChange={vi.fn()} registerSave={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "text" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+
+    fireEvent.click(screen.getByRole("button", { name: "text" }));
+
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"));
+  });
+
   it("ignores global Delete and Arrow keys while mounted inactive", async () => {
     const onOpenSibling = vi.fn();
     render(<ImageViewer doc={imageDoc} active={false} onChange={vi.fn()} registerSave={vi.fn()} onOpenSibling={onOpenSibling} />);
