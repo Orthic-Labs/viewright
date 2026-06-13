@@ -27,7 +27,7 @@ import { useSettings } from "../settings/settings";
 import { DocumentRouter } from "../documents/DocumentRouter";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { SettingsPanel } from "../settings/SettingsPanel";
-import { baseName, isUntitled } from "../documents/types";
+import { baseName, formatFromPath, isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
@@ -44,11 +44,38 @@ import {
   saveFileDialog,
   writeDocument,
   readClipboardContent,
+  grantExistingFilePath,
   onAppEvent,
 } from "../state/bridge";
 import { errorMessage } from "../state/errors";
 import { markdownToHtml, markdownToPlainText } from "../documents/markdown/exportMarkdown";
 import { checkForBackgroundUpdate, loadUpdateLicense } from "../state/updateLicense";
+
+function localPathFromClipboardText(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed || /\r|\n/.test(trimmed)) return null;
+  const unquoted = trimmed.replace(/^(['"`])(.+)\1$/, "$2").trim();
+  const path = fileUrlToLocalPath(unquoted) ?? unquoted;
+  const isWindowsDrive = /^[a-z]:[\\/].+/i.test(path);
+  const isUnc = /^\\\\[^\\\/]+[\\\/][^\\\/]+[\\\/].+/.test(path);
+  const isPosixAbsolute = /^\/[^/].+/.test(path);
+  if (!isWindowsDrive && !isUnc && !isPosixAbsolute) return null;
+  return formatFromPath(path) === "unknown" ? null : path;
+}
+
+function fileUrlToLocalPath(input: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(input);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "file:") return null;
+  const decoded = decodeURIComponent(url.pathname);
+  if (/^\/[a-z]:\//i.test(decoded)) return decoded.slice(1).replace(/\//g, "\\");
+  if (url.hostname) return `\\\\${url.hostname}${decoded.replace(/\//g, "\\")}`;
+  return decoded;
+}
 
 export function App() {
   // Document state + lifecycle, composed from focused hooks. useDocumentTabs owns the shared tab /
@@ -325,12 +352,23 @@ export function App() {
           void openLiveUrl(clip.text);
           return;
         }
+        {
+          const localPath = localPathFromClipboardText(clip.text);
+          if (localPath) {
+            const granted = await grantExistingFilePath(localPath).catch((e) => {
+              setError(errorMessage(e));
+              return null;
+            });
+            if (granted) void open(granted);
+            return;
+          }
+        }
         docs.duplicateAsDraft(clip.text, "Pasted from clipboard");
         return;
       default:
         toast("Nothing on the clipboard to open", "info");
     }
-  }, [open, docs]);
+  }, [open, openLiveUrl, docs]);
 
   const paletteItems = useCommandPalette({
     openDocs,

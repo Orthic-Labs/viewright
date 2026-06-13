@@ -164,6 +164,7 @@ pub fn run() {
             commands::open_file_dialog,
             commands::save_file_dialog,
             commands::grant_known_file_token,
+            commands::grant_existing_file_path,
             commands::read_document,
             commands::write_document,
             commands::write_document_base64,

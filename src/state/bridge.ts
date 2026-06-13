@@ -475,6 +475,12 @@ export async function grantKnownFileToken(token: string): Promise<string | null>
   return invoke<string | null>("grant_known_file_token", { token });
 }
 
+export async function grantExistingFilePath(path: string): Promise<string | null> {
+  if (isBrowserQaMode()) return path;
+  if (!inTauri()) return null;
+  return invoke<string | null>("grant_existing_file_path", { path });
+}
+
 type Unlisten = () => void;
 
 /** Fires when another launch passes a file (single-instance) or the watched file changes on disk.

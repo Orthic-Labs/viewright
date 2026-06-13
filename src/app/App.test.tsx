@@ -14,6 +14,11 @@ const h = vi.hoisted(() => ({
   byteWrites: [] as Array<{ path: string; bytes: number[] }>,
   openPath: "/test/note.md",
   savePath: "/test/saved.txt",
+  clipboard: { kind: "empty" } as
+    | { kind: "empty" }
+    | { kind: "files"; paths: string[] }
+    | { kind: "image"; path: string }
+    | { kind: "text"; text: string },
   // Per-path mount counter — proves keep-alive: a warm tab must mount ONCE and stay mounted across
   // switches (a remount-on-switch model would increment it every time the tab is re-activated).
   mounts: new Map<string, number>(),
@@ -63,10 +68,13 @@ vi.mock("../state/bridge", () => {
     }),
     deleteSecureValue: vi.fn(async () => false),
     watchFile: vi.fn(async () => {}),
+    watchFiles: vi.fn(async () => {}),
     revokePath: vi.fn(async () => {}),
     fileFingerprint: vi.fn(async () => null),
     getSecureValue: vi.fn(async () => null),
     grantKnownFileToken: vi.fn(async (t: string) => t),
+    grantExistingFilePath: vi.fn(async (p: string) => p),
+    readClipboardContent: vi.fn(async () => h.clipboard),
     getInitialOpenPath: vi.fn(async () => null),
     onAppEvent: vi.fn(async () => () => {}),
     openExternal: vi.fn(),
@@ -157,7 +165,9 @@ import { App } from "./App";
 import { printPdf } from "./documentPrinting";
 import {
   editImageExternal,
+  grantExistingFilePath,
   printCurrentWebview,
+  readClipboardContent,
   readDocument,
   revokePath,
   watchFile,
@@ -190,6 +200,7 @@ beforeEach(() => {
   h.writes.length = 0;
   h.byteWrites.length = 0;
   h.mounts.clear();
+  h.clipboard = { kind: "empty" };
   updater.check.mockResolvedValue(null);
   localStorage.clear();
   vi.clearAllMocks();
@@ -472,6 +483,33 @@ describe("App shell workflows", () => {
     expect(readDocument).not.toHaveBeenCalled();
     expect(watchFile).not.toHaveBeenCalled();
     expect(recordRecent).not.toHaveBeenCalled();
+  });
+
+  it("opens a supported local path pasted through open-from-clipboard", async () => {
+    const path = "D:/Claude/damnedventures.com/mockups/option-a-verification-ledger.html";
+    h.clipboard = { kind: "text", text: path };
+    h.files.set(path, "<h1>Ledger</h1>");
+
+    renderApp();
+    press("v");
+
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("html"));
+    expect(readClipboardContent).toHaveBeenCalled();
+    expect(grantExistingFilePath).toHaveBeenCalledWith(path);
+    expect(readDocument).toHaveBeenCalledWith(path);
+    expect(screen.getByTestId("editor")).toHaveValue("<h1>Ledger</h1>");
+  });
+
+  it("opens a quoted local path pasted through open-from-clipboard", async () => {
+    const path = "D:\\Claude\\viewright\\Welcome v2.html";
+    h.clipboard = { kind: "text", text: `"${path}"` };
+    h.files.set(path, "<p>Welcome</p>");
+
+    renderApp();
+    press("v");
+
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("html"));
+    expect(grantExistingFilePath).toHaveBeenCalledWith(path);
   });
 
   // Regression: open-in-new-tab must NOT switch away from the current document (browser behavior, so

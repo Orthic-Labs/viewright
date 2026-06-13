@@ -102,6 +102,14 @@ pub fn grant_known_file_token(
     broker.grant_known_token(&token).map(Some)
 }
 
+#[tauri::command]
+pub fn grant_existing_file_path(
+    path: String,
+    broker: State<PathBroker>,
+) -> Result<Option<String>, String> {
+    broker.grant_existing_file_path(path).map(Some)
+}
+
 #[cfg(test)]
 mod tests {
     use super::PendingOpenPaths;
