@@ -28,6 +28,10 @@ export const DEVICE_STORE_KEY = "vr.deviceId.v1";
 export const LICENSE_ACTIVATE_URL = "https://viewright.cc/api/licenses/activate";
 export const UPDATE_LICENSE_URL = "https://viewright.cc/updates";
 
+// TODO(server): move deviceId to the OS keyring before seat enforcement ships.
+// Today it lives in localStorage, so clearing app data resets it and would let one
+// machine re-register as a new device. Not yet exploitable — server-side seat limits
+// do not exist yet — so this hardening is deferred to land with the activation server.
 export function deviceId(): string {
   try {
     const stored = localStorage.getItem(DEVICE_STORE_KEY);
@@ -109,13 +113,14 @@ function removeLocalUpdateLicense() {
 }
 
 function licenseHeaders(license: StoredUpdateLicense | null): HeadersInit | undefined {
-  const credential = license?.activationToken || license?.key;
-  if (!credential || license.status !== "active") return undefined;
+  // Only attach auth when license is confirmed active and we have an activation token.
+  // The raw purchase key (license.key) NEVER flows on update checks — it only goes out
+  // during the activation POST. If only a key exists (no token) we send no auth header.
+  if (!license || license.status !== "active" || !license.activationToken) return undefined;
   return {
-    Authorization: `Bearer ${credential}`,
+    Authorization: `Bearer ${license.activationToken}`,
     "X-ViewRight-App": "viewright",
     "X-ViewRight-Device": license.deviceId,
-    "X-ViewRight-License": credential,
   };
 }
 
@@ -124,6 +129,14 @@ export async function runUpdaterCheck(
   setLatestVersion: (version: string) => void,
   setUpdateState: (state: UpdateState) => void,
 ) {
+  // FIX 5: if a license record exists but is not active, surface the
+  // "license-required" state immediately rather than silently falling
+  // through to the GitHub public-release path.
+  if (license && license.status !== "active") {
+    setUpdateState("license-required");
+    return;
+  }
+
   setUpdateState("checking");
   try {
     const [{ check }, { relaunch }] = await Promise.all([
@@ -140,7 +153,15 @@ export async function runUpdaterCheck(
       return;
     }
     setUpdateState("current");
-  } catch {
+  } catch (err) {
+    // FIX 5: prefer "license-required" when the error looks like an auth rejection.
+    if (
+      err instanceof Error &&
+      (err.message.includes("401") || err.message.includes("403") || err.message.includes("Unauthorized"))
+    ) {
+      setUpdateState("license-required");
+      return;
+    }
     try {
       await checkGithubReleaseFallback(setLatestVersion, setUpdateState);
     } catch {
@@ -196,7 +217,9 @@ export async function activateUpdateLicense(key: string): Promise<StoredUpdateLi
     status?: string;
     updatesUntil?: string | null;
   };
-  if (!body.ok && body.status !== "active") {
+  // FIX 2: status is the single canonical success signal.
+  // body.ok === true with status !== "active" (e.g. "pending") is NOT a success.
+  if (body.status !== "active") {
     return {
       deviceId: id,
       key: trimmed,

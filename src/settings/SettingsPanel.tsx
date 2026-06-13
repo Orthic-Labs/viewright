@@ -555,16 +555,21 @@ function UpdatesSection() {
     setLicenseBusy(true);
     try {
       const next = await activateUpdateLicense(draftKey);
-      await saveUpdateLicense(next);
+      // FIX 4: only persist to secure storage when activation actually succeeded.
+      // Non-active results (invalid, failed) are shown in component state only;
+      // a transient network failure must not leave a sticky failed record in the keyring.
+      if (next.status === "active") {
+        await saveUpdateLicense(next);
+      }
       setLicense(next);
     } catch {
+      // Network-level error: display in UI only, do not write to storage.
       const failed = {
         deviceId: deviceId(),
         key: draftKey.trim(),
         message: "Could not reach the activation server.",
         status: "failed" as const,
       };
-      await saveUpdateLicense(failed);
       setLicense(failed);
     } finally {
       setLicenseBusy(false);

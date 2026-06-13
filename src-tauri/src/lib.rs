@@ -186,18 +186,20 @@ fn grant_dropped_file_paths(broker: &PathBroker, paths: &[PathBuf]) -> Vec<Strin
 fn handle_drag_drop(app: &tauri::AppHandle, drag: &DragDropEvent) {
     match drag {
         DragDropEvent::Enter { paths, .. } => {
+            #[cfg(debug_assertions)]
             eprintln!("[viewright][dragdrop] enter: {} path(s)", paths.len());
             let _ = app.emit("drop-debug", format!("enter: {} path(s)", paths.len()));
         }
         DragDropEvent::Drop { paths, .. } => {
+            // NOTE: full paths are NOT printed in release builds to avoid PII in logs.
+            #[cfg(debug_assertions)]
             eprintln!(
                 "[viewright][dragdrop] DROP: {} path(s): {paths:?}",
                 paths.len()
             );
-            let _ = app.emit(
-                "drop-debug",
-                format!("DROP: {} path(s): {paths:?}", paths.len()),
-            );
+            #[cfg(not(debug_assertions))]
+            eprintln!("[viewright][dragdrop] DROP: {} path(s)", paths.len());
+            let _ = app.emit("drop-debug", format!("DROP: {} path(s)", paths.len()));
             if let Some(broker) = app.try_state::<PathBroker>() {
                 for path in grant_dropped_file_paths(&broker, paths) {
                     let _ = app.emit("open-file", path);
@@ -205,6 +207,7 @@ fn handle_drag_drop(app: &tauri::AppHandle, drag: &DragDropEvent) {
             }
         }
         DragDropEvent::Leave => {
+            #[cfg(debug_assertions)]
             eprintln!("[viewright][dragdrop] leave");
             let _ = app.emit("drop-debug", "leave".to_string());
         }
