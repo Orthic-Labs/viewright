@@ -1,0 +1,11 @@
+# Cloudflare Pages config for viewright.cc — static site (site/) + license Pages Functions (functions/).
+# Deploy (manual + CI):  npx wrangler@4 pages deploy --branch main
+# This file is what binds the LICENSES KV namespace into the Pages Functions runtime.
+name = "viewright"
+pages_build_output_dir = "site"
+compatibility_date = "2025-04-01"
+
+# Update-access license store. Used by functions/api/licenses/* and functions/releases/latest.json.
+[[kv_namespaces]]
+binding = "LICENSES"
+id = "a5e9caf0b946436e9713f4f416226f82"

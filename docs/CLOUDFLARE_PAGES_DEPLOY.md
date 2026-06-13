@@ -10,9 +10,15 @@ GitHub Actions deploys the static site to the existing Cloudflare Pages project:
 push to main
   -> .github/workflows/site-deploy.yml
   -> node site/preflight.mjs
-  -> npx wrangler@4 pages deploy site --project-name viewright --branch main
-  -> Cloudflare Pages production deploy
+  -> npx wrangler@4 pages deploy --branch main     # config-driven (reads wrangler.toml)
+  -> Cloudflare Pages production deploy (static site/ + functions/ + LICENSES KV binding)
 ```
+
+The deploy is **config-driven** via the root `wrangler.toml` (`pages_build_output_dir = "site"` plus the
+`LICENSES` KV binding). That single command publishes the static `site/` assets AND the `functions/`
+license Pages Functions with KV attached. Do not pass a positional directory or `--project-name` — they
+come from `wrangler.toml`. The `CLOUDFLARE_API_TOKEN` must have **Pages:Edit + Workers KV Storage:Read**.
+See [LICENSE-SERVER.md](LICENSE-SERVER.md).
 
 The workflow also supports manual runs from GitHub Actions via `workflow_dispatch`.
 
@@ -95,7 +101,9 @@ From the repo root:
 
 ```powershell
 node site/preflight.mjs
-npx wrangler@4 pages deploy site --project-name viewright --branch main
+npx wrangler@4 pages deploy --branch main
 ```
 
-Use the manual command only from a clean repo state. It uploads the local `site/` folder exactly as it exists on disk.
+Use the manual command only from a clean repo state. It uploads the local `site/` folder plus the
+`functions/` Pages Functions exactly as they exist on disk, with the `LICENSES` KV binding from
+`wrangler.toml`.
