@@ -16,7 +16,13 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 
 ## Current Status
 
-- Local-first Tauri 2 + React + TS + Vite + Rust document app. **Edits** md/mdx/txt/html/docx; **views** pdf and images. Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02 (txt now edits as plain source in CodeMirror).
+*Updated 2026-06-13.*
+
+- Local-first Tauri 2 + React + TS + Vite + Rust document app. **Edits** md/mdx/txt/html/docx; **views** pdf; **edits and views** images (crop/rotate/text overlay/export via Fabric, `src/documents/image/`). Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02 (txt now edits as plain source in CodeMirror).
+- **Pricing decision (Adrian, 2026-06-13):** free app, ALL features, forever. Paid = **lifetime updates**. "Lifetime" is deliberate for ViewRight (local-first, zero per-user marginal cost; existing binary keeps working if development stops). Tiers: Personal ~$24–29 one-time (founders ~$15, 2 devices); Household ~$49–59 (founders ~$39, 5 devices). Anchored above Typora on breadth-per-dollar.
+- **License/updater wiring (app-side shipped 2026-06-12):** `src-tauri/src/commands/license.rs` stores keys in native keyring (Windows Credential Manager / macOS Keychain / libsecret); `src/state/updateLicense.ts` handles device ID, activation POST to `https://viewright.cc/api/licenses/activate`, and `runUpdaterCheck` with Bearer header + GitHub fallback; `SettingsPanel.tsx` has the full license UI. Tauri updater + minisign pubkey wired in `tauri.conf.json`. **Server side (the remaining gate to revenue):** `/activate` endpoint, minisign-signed `latest.json` manifest, checkout/MoR. See `docs/fable/LICENSING.md`.
+- **Brand (retheme shipped 2026-06-11):** Sentient (display) / Switzer (body) / Spline Sans Mono; accent `#3B82F6` dark / `#0066F1` light. Remaining caveat: replace temp Fontshare mirrors in `public/fonts/` with the official offline kit before public release.
+- **Session restore (shipped 2026-06-11):** file-backed tabs persist across relaunches; `restoreSession` setting (default on) under Privacy.
 - PDF: scanned/image-only pages (JBIG2/JPEG2000/color-managed) now render natively — pdf.js decoder WASM is served at a stable `/pdfjs/` path via the `pdfjsWasmAssets` Vite plugin (content-hashing previously 404'd the decoders and pages painted blank). The old `pdfImageFallback.ts` workaround was deleted.
 - Find is unified on the shared `FindBar` across md/html source, markdown preview, interactive HTML, PDF (read-only provider), and DOCX (ProseMirror bridge). Match-case + whole-word supported; cross-document search works across mounted open tabs; regex and filesystem-wide search are not yet built.
 - Vendor DOCX editor (`vendor/docx-editor/`) is **intentionally tracked** for reproducibility; only its `node_modules/` is gitignored. Must not contain nested `.git`/`.github`.
@@ -24,7 +30,7 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 
 ## Verification (re-run before new work — tree moves fast)
 
-- Latest audit verification was clean for Vitest, TypeScript, Vite build, `cargo test`, `cargo fmt --all --check`, and `cargo clippy -- -D warnings`; re-run before release claims because counts move with audit regressions.
+- Latest verified baseline (2026-06-12): **287/287 vitest (57 files)**, **51/51 cargo test**, clippy `-D warnings` clean, TypeScript clean, Vite build clean. Re-run before release claims because counts move with audit regressions. `state.md` is the live source.
 - `pnpm lint` / `pnpm format` (Biome) available; formatting is opt-in (no repo-wide reformat committed).
 - Windows installer: `pnpm build:exe` (= `tauri build --bundles nsis` + `scripts/copy-installer.mjs`, copies `ViewRight_<ver>_x64-setup.exe` to repo root). Dev: `pnpm dev:tauri` (hot-reload, no installer).
 
@@ -46,3 +52,4 @@ See `state.md` 2026-06-04 block for detail. Highlights: HTML find highlight rewr
 - Do not delete or rewrite vendored DOCX packages without checking package path dependencies in `package.json` and `pnpm-lock.yaml`.
 - Preserve user and other-agent changes; only `git add` files you modified.
 - Thread context may be stale. Verify against code before making claims.
+- Source Serif 4 is **kept** as a user-selectable font option in `src/settings/fonts.ts`; it is not the default but is not removed.

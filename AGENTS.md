@@ -15,17 +15,23 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 
 ## Current Status
 
-- The Antigravity find/replace task takeover is complete and committed; later work added CodeMirror 6 source editing, cross-platform installer workflows, theme/default-brand cleanup, icon refresh, and an AA contrast guard for all local themes.
+*Updated 2026-06-13.*
+
+- Local-first Tauri 2 + React + TS + Vite + Rust document app. **Edits** md/mdx/txt/html/docx; **views** pdf; **edits and views** images (crop/rotate/text overlay/export via Fabric, `src/documents/image/`). Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02; txt edits as plain CodeMirror source.
+- **Pricing decision (Adrian, 2026-06-13):** free app, ALL features, forever. Paid = **lifetime updates**. "Lifetime" is deliberate for ViewRight (local-first; existing binary keeps working if development stops). Tiers: Personal ~$24–29 one-time (founders ~$15, 2 devices); Household ~$49–59 (founders ~$39, 5 devices).
+- **License/updater wiring (app-side shipped 2026-06-12):** `src-tauri/src/commands/license.rs` (keyring: Windows Credential Manager / macOS Keychain / libsecret); `src/state/updateLicense.ts` (deviceId, `/activate` POST, Bearer-header update checks, GitHub fallback); `SettingsPanel.tsx` (license key input + activate UI). Minisign pubkey + updater endpoint in `tauri.conf.json`. **Server side is the remaining gate:** `/activate` endpoint, signed `latest.json` manifest, checkout/MoR. See `docs/fable/LICENSING.md`.
+- **Brand (retheme shipped 2026-06-11):** Sentient/Switzer/Spline Sans Mono; accent `#3B82F6` dark / `#0066F1` light. Remaining caveat: replace temp Fontshare mirrors in `public/fonts/` with the official offline kit before public release.
+- **Session restore (shipped 2026-06-11):** file-backed tabs persist across relaunches; `restoreSession` setting under Privacy.
 - Find is unified on the shared `FindBar` (md/html source, markdown preview, interactive HTML, PDF read-only provider, DOCX ProseMirror bridge); match-case + whole-word supported, cross-document search works across mounted open tabs; regex and filesystem-wide search are not yet built.
 - PDF scanned/image pages (JBIG2/JPEG2000/color-managed) render natively — decoder WASM served at a stable `/pdfjs/` path (Vite `pdfjsWasmAssets` plugin). The old `pdfImageFallback.ts` workaround is gone.
-- Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02; txt edits as plain CodeMirror source.
 - Vendor DOCX editor files are intentionally tracked for reproducibility.
 - `vendor/docx-editor/` should not contain nested `.git`, `.github`, or `node_modules`.
 - Site files live under `site/`.
+- Source Serif 4 is **kept** as a user-selectable font option in `src/settings/fonts.ts`; it is not the default but is not removed.
 
 ## Verification From Last Checkpoint
 
-- `pnpm exec vitest run`, `cargo test`, `cargo clippy -- -D warnings`, TypeScript, and Vite build were clean in the latest audit pass; re-run before making release claims.
+- Latest verified baseline (2026-06-12): **287/287 vitest (57 files)**, **51/51 cargo test**, clippy `-D warnings` clean, TypeScript clean, Vite build clean. `state.md` is the live source; re-run before release claims.
 - `pnpm exec tsc --noEmit` clean · `pnpm exec vite build` clean · `cargo check` clean
 - Windows installer build succeeds with `pnpm build:exe`; latest local output: `ViewRight_0.1.0_x64-setup.exe`. Dev via `pnpm dev:tauri` (hot-reload, no installer)
 - GitHub Actions desktop installer workflow is configured for Windows, Linux, Apple Silicon macOS, and Intel macOS. The 2026-06-03 Apple Silicon and Windows jobs completed successfully; macOS notarization requires Apple Developer credentials.

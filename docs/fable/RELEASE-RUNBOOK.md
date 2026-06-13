@@ -1,13 +1,13 @@
 # ViewRight — Release Runbook (beta → signed prod)
 
-*Created 2026-06-10. The distribution/trust layer the audit's "not covered" section flagged. Facts verified by WebSearch 2026-06-10 where noted — re-verify prices/terms at execution time. Companion: [STRATEGY-MOAT-POSITIONING.md](STRATEGY-MOAT-POSITIONING.md) §7 gates, [LICENSING.md](LICENSING.md).*
+*Created 2026-06-10. Updated 2026-06-13 — Phase 0 step 2 and Phase 4 items 1 + 3 marked DONE; app-side updater/license wiring noted; server-side remaining work clarified. Facts verified by WebSearch 2026-06-10 where noted — re-verify prices/terms at execution time. Companion: [STRATEGY-MOAT-POSITIONING.md](STRATEGY-MOAT-POSITIONING.md) §7 gates, [LICENSING.md](LICENSING.md).*
 
 ---
 
 ## Phase 0 — GitHub beta (unsigned; can ship now)
 
 1. Pre-flight: `pnpm exec vitest run` + `pnpm exec tsc --noEmit` + `pnpm exec vite build` + `cargo test` + `cargo fmt --all --check` + `cargo clippy -- -D warnings` all clean (re-run from the current tip; counts move with audit regressions).
-2. Land the audit's trust-hygiene batch first (temp-file purge, recent_files prune, `.bak` rename, binary-extension reject — execute-ready snippets in APP-AUDIT §6). An unsigned beta that litters %TEMP% confirms the warning dialog's suspicion.
+2. ✅ **DONE 2026-06-11** — trust-hygiene batch landed: temp-file purge, recent_files prune, `.bak` rename, binary-extension reject, watchFile toast.
 3. Build: `pnpm build:exe` → `ViewRight_<ver>_x64-setup.exe` at repo root ([package.json](../../package.json) `build:exe` = `tauri build --bundles nsis` + `scripts/copy-installer.mjs`).
 4. Publish: public GitHub repo (decide: source-open vs binary-only releases repo — **decision item**; LICENSING implies proprietary, so binary-only releases repo is the safe default), release tag `v0.1.0-beta.1`, SHA-256 of the installer in the release notes, explicit "beta, unsigned — SmartScreen will warn; More info → Run anyway" honesty note.
 5. README: what it is (one paragraph from STRATEGY §1), formats table, screenshots **only after the retheme** (locked-brand rule), known-gaps list (no PDF annotations, no paid-update endpoint yet, installed image external-edit/save-as dogfood still owed), link to Issues as the feedback channel.
@@ -32,27 +32,35 @@ Notes:
 
 ## Phase 3 — Update channel
 
-- v0.1.0 now has app-side full updater plumbing: `tauri-plugin-updater` + `tauri-plugin-process`,
-  signed update public key in `tauri.conf.json`, updater endpoint
-  `https://viewright.cc/releases/latest.json`, and About check/install/relaunch UI with GitHub
-  latest-release fallback. The updater private key is outside the repo at
-  `%APPDATA%\ViewRight\updater.key`; release builds need it via `TAURI_SIGNING_PRIVATE_KEY_PATH` (or the
-  equivalent CI secret).
-- Next step: implement/publish the updater manifest endpoint. For paid updates, the endpoint must validate
-  an update-access key and return signed manifests/artifact URLs only for eligible users. Without that
-  server side, the app updater is technically wired but not monetized.
+*Updated 2026-06-13.*
+
+App-side is fully wired:
+- `tauri-plugin-updater` + `tauri-plugin-process` installed and configured.
+- Minisign public key in `tauri.conf.json` (`plugins.updater.pubkey`).
+- Updater endpoint `https://viewright.cc/releases/latest.json` in `tauri.conf.json`.
+- About UI: check for updates, download, install, relaunch — with GitHub latest-release fallback.
+- License wiring: `src-tauri/src/commands/license.rs` (keyring), `src/state/updateLicense.ts` (activation + Bearer token), `SettingsPanel.tsx` (key input + activate button).
+- The updater private key is outside the repo at `%APPDATA%\ViewRight\updater.key`; release builds need it via `TAURI_SIGNING_PRIVATE_KEY_PATH` (or equivalent CI secret).
+
+**Server-side TODO (the remaining gate to monetization):**
+- Implement `https://viewright.cc/api/licenses/activate` — validate `VR-XXXX` key, enforce device seats, return `{ activationToken, updatesUntil }`.
+- Implement `https://viewright.cc/releases/latest.json` — minisign-signed Tauri updater manifest; gated on valid Bearer token, falls back to public GitHub release for free users.
+- Wire checkout + MoR → key email → user enters key in app.
+
+Without the server side, the app updater is technically wired but not monetized.
 
 ## Phase 4 — Prod release checklist (the 1.0 gate)
 
 In order; each gates the next:
-1. Retheme to locked brand (IMPLEMENTATION-SPECS §1) — gates all screenshots/site visuals.
-2. Trust-hygiene batch + quick wins (APP-AUDIT §4/§6).
-3. Session restore (IMPLEMENTATION-SPECS §2) + PDF polish (§3).
-4. Signed Windows installer (Phase 1) + updater (Phase 3).
-5. Benchmark doc (cold start, RAM, installer size vs Acrobat/Foxit/Sumatra/Typora) — gates every speed claim (STRATEGY §4).
-6. Website + pricing page — only after Adrian locks LICENSING §1 numbers; licensing implementation per LICENSING §7.
-7. Dogfooding pass state.md still flags: scanned/100+ page/password PDF fidelity on real files.
-8. macOS: Phase 2 + audit §8 S/M items.
+1. ✅ **DONE 2026-06-11** — Retheme to locked brand (Sentient/Switzer/Spline Sans Mono, `#3B82F6`/`#0066F1` blue). Gates all screenshots/site visuals. Remaining caveat: replace temp Fontshare mirrors with official offline kit before public release.
+2. ✅ **DONE 2026-06-11** — Trust-hygiene batch + quick wins (APP-AUDIT §4/§6).
+3. ✅ **DONE 2026-06-11** — Session restore (file-backed tabs persist across relaunches) + PDF polish.
+4. App-side updater/license wiring ✅ shipped (keyring storage, activation UI, Bearer-header update checks, minisign pubkey in `tauri.conf.json`). **Remaining: server endpoints** (`/activate`, `/releases/latest.json`, checkout) — see LICENSING §7.
+5. Signed Windows installer (Phase 1) + updater manifest endpoint (Phase 3, server TODO).
+6. Benchmark doc (cold start, RAM, installer size vs Acrobat/Foxit/Sumatra/Typora) — gates every speed claim (STRATEGY §4).
+7. Website + pricing page — only after Adrian locks LICENSING §1 numbers and checkout is live.
+8. Dogfooding pass state.md still flags: scanned/100+ page/password PDF fidelity on real files.
+9. macOS: Phase 2 + audit §8 S/M items.
 
 ## Standing rules
 

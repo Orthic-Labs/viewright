@@ -1,6 +1,6 @@
 # ViewRight — Implementation Specs (gap-fillers for the audit)
 
-*Created 2026-06-10. Closes the four areas [APP-AUDIT-2026-06-10.md](APP-AUDIT-2026-06-10.md) identified but did not spec: retheme, session restore, PDF polish, cross-document find. Written from source reads; identifiers are real. Each section is implementable cold in a fresh session.*
+*Created 2026-06-10. Updated 2026-06-13 — corrected Source Serif 4 status (kept as option, not removed); updated test count baseline. Closes the four areas [APP-AUDIT-2026-06-10.md](APP-AUDIT-2026-06-10.md) identified but did not spec: retheme, session restore, PDF polish, cross-document find. Written from source reads; identifiers are real. Each section is implementable cold in a fresh session.*
 
 ---
 
@@ -52,7 +52,7 @@ export const BUNDLED_FONTS: BundledFont[] = [
 ### C. `src/settings/settings.tsx`
 
 - `DEFAULTS.fontFamily: "source-serif"` → `"sentient"`.
-- Extend the `brandDefaultMigrated` guard (lines 51–58): also migrate `fontFamily == null || "source-serif"` → `"sentient"` when `brandDefaultMigrated !== true`; set the flag. Users who explicitly chose Source Serif (flag already true) are untouched. *(Note: Source Serif 4 itself is removed from BUNDLED_FONTS — if keeping it as an option is desired, add it back; default policy here is drop it, keep Newsreader/Inter/Geist/JetBrains.)*
+- Extend the `brandDefaultMigrated` guard (lines 51–58): also migrate `fontFamily == null || "source-serif"` → `"sentient"` when `brandDefaultMigrated !== true`; set the flag. Users who explicitly chose Source Serif (flag already true) are untouched. *(Note: Source Serif 4 is **kept** in `BUNDLED_FONTS` as a user option — `src/settings/fonts.ts` retains it. It is no longer the default but remains selectable. Do not remove it.)*
 
 ### D. `src/styles/index.css`
 
@@ -78,7 +78,7 @@ export const BUNDLED_FONTS: BundledFont[] = [
 
 ### G. Tests that will break
 
-`themes.test.ts` hex assertions; SettingsPanel default-font assertions (`source-serif`→`sentient`); wordmark `text-accent2` string-contains; any `#f7f4ee` literal. Regression net: `pnpm vitest run` (246 passing baseline).
+`themes.test.ts` hex assertions; SettingsPanel default-font assertions (`source-serif`→`sentient`); wordmark `text-accent2` string-contains; any `#f7f4ee` literal. Regression net: `pnpm vitest run` — **current baseline is 287/287 (57 files)** as of 2026-06-12 (the 246 baseline here was pre-remediation; `state.md` is the live source). The Fontshare offline-kit replacement (§1.E) is a tracked release gate: replace temporary `public/fonts/` mirrors with the official Sentient + Switzer variable WOFF2 downloads before public release.
 
 ---
 

@@ -34,3 +34,6 @@ src/app/App.tsx.bak
 # Tool scratch dirs (CommandCode review, gstack) — never part of the repo
 /.commandcode/
 /.gstack/
+
+# Repository audit artifacts (/audit skill)
+/.audit/
