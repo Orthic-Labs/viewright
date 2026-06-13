@@ -5,6 +5,7 @@ marketing site, so it serves the exact URLs the app already calls — no app reb
 
 - Activation:  `POST https://viewright.cc/api/licenses/activate`   → [functions/api/licenses/activate.ts](../functions/api/licenses/activate.ts)
 - Deactivate:  `POST https://viewright.cc/api/licenses/deactivate` → [functions/api/licenses/deactivate.ts](../functions/api/licenses/deactivate.ts)
+- Issue (SellRight→server):  `POST https://viewright.cc/api/licenses/issue` → [functions/api/licenses/issue.ts](../functions/api/licenses/issue.ts)
 - Manifest:    `GET  https://viewright.cc/releases/latest.json`    → [functions/releases/latest.json.ts](../functions/releases/latest.json.ts) (also the Tauri updater endpoint in `src-tauri/tauri.conf.json`)
 
 Client side: [src/state/updateLicense.ts](../src/state/updateLicense.ts) + Settings ▸ Updates.
@@ -86,8 +87,42 @@ CI ([.github/workflows/site-deploy.yml](../.github/workflows/site-deploy.yml)) r
 push to `main`. The `CLOUDFLARE_API_TOKEN` secret must have **Pages:Edit** and **Workers KV Storage:Read**
 on the account, or the KV binding will not attach.
 
+## SellRight integration (the checkout / Merchant-of-Record)
+
+ViewRight uses **SellRight** (Adrian's own commerce backend) as the checkout, not Paddle/Lemon Squeezy.
+Flow: buyer pays in SellRight → SellRight calls `POST /api/licenses/issue` (server-to-server) → a key
+is minted into KV → SellRight emails the key → buyer enters it in Settings ▸ Updates.
+
+```text
+SellRight checkout (pay)
+  └─ POST https://viewright.cc/api/licenses/issue
+       Authorization: Bearer <LICENSE_ISSUE_SECRET>
+       { "tier": "personal", "email": "buyer@x.com", "orderId": "sr_123" }
+  └─ 200 { ok:true, key:"VR-XXXX-XXXX-XXXX", licenseId, tier, seats, updatesUntil }
+  └─ SellRight emails the key to the buyer
+```
+
+**Pricing (LOCKED 2026-06-13):** Personal **$29** one-time (founders **$15**) / 2 devices ·
+Household **$59** one-time (founders **$39**) / 5 devices. Free app, all features, forever; the paid
+product is lifetime update access.
+
+**Founders presale:** sell `tier=personal|household` at the founders price now; the key is valid
+immediately (activation works), and `/releases/latest.json` simply returns 204 until the first paid
+release is published — so presale buyers lose nothing.
+
+**Set the shared secret (both sides):**
+
+```bash
+# Cloudflare Pages (fails closed until this is set):
+CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secret put LICENSE_ISSUE_SECRET --project-name viewright
+# then configure the SAME value in SellRight as the ViewRight issue secret.
+```
+
+The `issue` endpoint refuses to clobber an existing key (409) and mints lifetime by default
+(`updatesUntil: null`). Pass an ISO `updatesUntil` to cap the window.
+
 ## Still TODO (revenue path)
 
-1. **Checkout / Merchant-of-Record** → webhook that calls the mint logic automatically and emails the key.
-2. **Publish the first signed paid release** (sets `release:latest`).
+1. **Set `LICENSE_ISSUE_SECRET`** on the Pages project + SellRight, and wire SellRight's post-purchase webhook to call `/api/licenses/issue`.
+2. **Publish the first signed paid release** (sets `release:latest`) — see §"Publishing a paid release".
 3. Decide whether free users get a separate public manifest or only the GitHub fallback (today: GitHub fallback).

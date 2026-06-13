@@ -22,10 +22,10 @@
 
 | # | Item | Owner | Notes |
 |---|---|---|---|
-| B1 | **Lock the price** (founders + standard, per tier) | 🧑 | Recommended: Personal **$29** (founders **$15**) / 2 devices; Household **$59** (founders **$39**) / 5 devices. Everything else is ready for these numbers — say the word and 🤖 updates README + site + mint defaults. |
-| B2 | **Build the launch installer from current source + verify it is on-brand** | 🤖 build / 🧑 eyes | The *installed* build on this PC is pre-retheme (cream/copper). Current source builds blue `#0066F1`. Run `pnpm build:exe`, launch it, confirm default theme is blue, then capture the real hero screenshot (replace `docs/launch/assets/viewright-hero.png`). |
-| B3 | **Decide: free-only launch, or sell updates from day one** | 🧑 | Free-only = simplest (waitlist→free download, sell updates later). Selling day one also needs B4. |
-| B4 | **Checkout / Merchant-of-Record** (only if B3 = sell now) | 🧑 | Pick MoR (Paddle / Lemon Squeezy) → webhook calls the mint logic → emails the key. Until then, founder keys are minted by hand with `node scripts/mint-license.mjs`. |
+| B1 | ✅ **Price LOCKED (2026-06-13):** Personal **$29** (founders **$15**) / 2 devices · Household **$59** (founders **$39**) / 5 devices | done | Propagated to README, LICENSE-SERVER, fable docs. Site pricing/founders section still to build (C). |
+| B2 | **Build the launch installer + verify on-brand** | 🤖 build / 🧑 eyes | The *installed* build on this PC is pre-retheme (cream/copper). Current source builds blue `#0066F1`. `pnpm build:exe` running this session; confirm blue + recapture `docs/launch/assets/viewright-hero.png`. |
+| B3 | ✅ **Launch model DECIDED: founders presale** | done | Free app + waitlist now; sell discounted founder licenses ($15/$39) before the paid update stream ships. Presale keys are valid immediately; `/releases/latest.json` returns 204 until the first paid release. |
+| B4 | **SellRight checkout → set `LICENSE_ISSUE_SECRET` + wire the webhook** | 🧑 | MoR = SellRight (your backend). The `/api/licenses/issue` endpoint is built + secret-gated. Set the shared secret on the Pages project **and** in SellRight, then point SellRight's post-purchase webhook at it. Until then, mint by hand: `node scripts/mint-license.mjs`. |
 | B5 | **Windows code signing** (Azure Trusted Signing ~$9.99/mo) | 🧑 | Optional for an honest unsigned beta (SmartScreen "More info → Run anyway"), but it kills the warning over time. Never change the signing identity once set. |
 | B6 | **CI token scope** — add **Workers KV Storage: Read** to the `CLOUDFLARE_API_TOKEN` GitHub secret | 🧑 | Without it, a CI push-deploy can drop the license KV binding. Manual deploys already work. |
 | B7 | **Re-verify competitor pricing** before any public comparison | 🤖 | Acrobat / Typora / Obsidian numbers were captured 2026-06-10. |
@@ -58,8 +58,7 @@
 
 ## Pricing — status
 
-**Locked:** free app, all features, forever; paid product = **lifetime update access** (pay once, no subscription); per-device tiers (2 / 5). "Lifetime" is deliberate and accurate for ViewRight (local-first, zero per-user marginal cost; if dev stops, the binary keeps working).
-**Not yet locked:** the exact number (B1). Recommendation stands: **$29 / $15 founders / 2 devices** and **$59 / $39 founders / 5 devices**.
+**LOCKED 2026-06-13:** free app, all features, forever; paid product = **lifetime update access** (pay once, no subscription). **Personal $29 (founders $15) / 2 devices · Household $59 (founders $39) / 5 devices.** Checkout = **SellRight** (own backend). Launch = **founders presale**. "Lifetime" is deliberate and accurate for ViewRight (local-first, zero per-user marginal cost; if dev stops, the binary keeps working).
 
 ## Honest-claims guardrails (do not violate at launch)
 

@@ -1,0 +1,119 @@
+# ViewRight — Code Signing & Notarization (Windows + macOS)
+
+*Step-by-step. Supersedes the high-level RELEASE-RUNBOOK §Phase 1/2. Vendor portal UIs and prices
+change — re-verify Azure tier terms and Apple fees at execution. Tauri config syntax below targets
+Tauri v2 (the version this app uses).*
+
+Two independent tracks. Do Windows first (you can ship an honest unsigned beta meanwhile; signing
+just removes the SmartScreen warning over time). macOS has no unsigned path — Gatekeeper hard-blocks.
+
+---
+
+## Windows — Azure Trusted Signing (~$9.99/mo)
+
+EV/OV no longer matter for SmartScreen (Microsoft treats them the same since Aug 2024); reputation
+builds from download volume on a **stable identity**, so never change the identity once set.
+
+### 1. One-time Azure setup
+1. Azure portal → create a **Trusted Signing Account** (pick a region that offers it).
+2. Complete **identity validation** (individual or organization). Individual is allowed; allow a few business days.
+3. Create a **Certificate Profile** under the account (type: Public Trust).
+4. Create an **App Registration** (service principal) and grant it the **Trusted Signing Certificate Profile Signer** role on the account. Record: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, the account **endpoint** (e.g. `https://eus.codesigning.azure.net/`), the **account name**, and the **profile name**.
+
+### 2. Tooling
+```powershell
+# dotnet tool or cargo install — trusted-signing-cli wraps Azure's signing dlib + signtool
+cargo install trusted-signing-cli   # or: dotnet tool install --global sign
+```
+
+### 3. Wire it into Tauri (`src-tauri/tauri.conf.json`)
+Add a `signCommand` under `bundle.windows`. Tauri substitutes `%1` with each artifact (it signs the
+exe AND the NSIS installer):
+```jsonc
+"bundle": {
+  "windows": {
+    "signCommand": "trusted-signing-cli -e %AZURE_ENDPOINT% -a %AZURE_ACCOUNT% -c %AZURE_PROFILE% %1"
+  }
+}
+```
+Keep the Azure creds in environment variables (never in the repo). `trusted-signing-cli` reads
+`AZURE_TENANT_ID` / `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET` from the environment.
+
+### 4. Build (local)
+```powershell
+$env:AZURE_TENANT_ID="…"; $env:AZURE_CLIENT_ID="…"; $env:AZURE_CLIENT_SECRET="…"
+$env:AZURE_ENDPOINT="https://eus.codesigning.azure.net/"; $env:AZURE_ACCOUNT="…"; $env:AZURE_PROFILE="…"
+$env:TAURI_SIGNING_PRIVATE_KEY_PATH="$env:APPDATA\ViewRight\updater.key"   # the UPDATER key (separate from code signing)
+pnpm build:exe
+```
+Two different signatures are involved and must not be confused:
+- **Code signing** (Azure) → makes Windows trust the installer/exe (SmartScreen).
+- **Updater signing** (`TAURI_SIGNING_PRIVATE_KEY_PATH`, minisign) → lets the Tauri updater verify the update artifact against the `pubkey` in `tauri.conf.json`. Already in place.
+
+### 5. Verify
+```powershell
+signtool verify /pa /v .\ViewRight_0.1.0_x64-setup.exe
+```
+
+### 6. CI (GitHub Actions, windows-latest)
+Add secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_ENDPOINT`,
+`AZURE_ACCOUNT`, `AZURE_PROFILE`, plus the updater key. Install `trusted-signing-cli`, export the
+env, run `pnpm build:exe`. Expect SmartScreen warnings for weeks even when signed — ship the GitHub
+beta first so reputation seasons.
+
+---
+
+## macOS — Apple Developer ID + notarization ($99/yr — you have it)
+
+No unsigned path: Gatekeeper blocks unsigned DMGs on 10.15+. The app currently builds ad-hoc signed
+(`signingIdentity: "-"`); replace that with your Developer ID.
+
+### 1. Certificates & keys (one-time)
+1. In the Apple Developer portal create a **Developer ID Application** certificate (NOT "Apple Distribution" — that's for the App Store). Download + install it into the login keychain on the build Mac. Note the identity string: `Developer ID Application: Your Name (TEAMID)`.
+2. Create an **App Store Connect API key** (Users and Access → Integrations → App Store Connect API). Download the `.p8` once. Record: **Issuer ID**, **Key ID**, and keep the `.p8` safe. This is what notarization authenticates with (no Apple-ID password / app-specific password needed).
+
+### 2. Wire it into Tauri (`src-tauri/tauri.macos.conf.json`)
+```jsonc
+"bundle": {
+  "macOS": {
+    "signingIdentity": "Developer ID Application: Your Name (TEAMID)",
+    "hardenedRuntime": true,
+    "entitlements": "entitlements.plist"   // only if you need specific entitlements; often omittable
+  }
+}
+```
+
+### 3. Build + notarize (local, logged-in desktop session)
+Tauri notarizes + staples automatically during `tauri build` when these env vars are set:
+```bash
+export APPLE_API_ISSUER="<issuer-id>"
+export APPLE_API_KEY="<key-id>"            # the Key ID
+export APPLE_API_KEY_PATH="/path/to/AuthKey_<KeyID>.p8"
+export TAURI_SIGNING_PRIVATE_KEY_PATH="$HOME/.viewright/updater.key"   # updater key (as on Windows)
+pnpm build:mac
+```
+**GUI gotcha (verified 2026-06-12):** `tauri build` signs the `.app` headless, but the DMG step
+(`bundle_dmg.sh`) runs Finder/AppleScript to lay out the window and **requires a real logged-in
+desktop session** — it fails in a headless/agent shell (leaves a stray `rw.*.dmg`). Run the DMG
+bundle from a logged-in Mac, or in CI use a runner with a GUI login.
+
+### 4. Verify
+```bash
+codesign --verify --deep --strict --verbose=2 "ViewRight.app"
+spctl --assess --type execute --verbose "ViewRight.app"     # should say: accepted, Developer ID
+xcrun stapler validate "ViewRight_0.1.0_aarch64.dmg"
+```
+
+### 5. CI (GitHub Actions, macos-latest)
+Secrets: base64 the Developer ID `.p12` (`APPLE_CERTIFICATE` + `APPLE_CERTIFICATE_PASSWORD`),
+`APPLE_API_ISSUER`, `APPLE_API_KEY`, the `.p8` contents, the team id, and the updater key. The
+`tauri-action` imports the cert into a temporary keychain, builds, signs, notarizes, and staples.
+A GUI session is needed for the DMG layout — `tauri-action` on `macos-latest` handles this.
+
+---
+
+## Order of operations for launch
+1. Ship the **unsigned Windows beta** now (GitHub release; honest "SmartScreen will warn" note).
+2. Set up Azure Trusted Signing → re-cut the Windows release **signed** (same version or next).
+3. Set up Apple Developer ID + notarization → first **macOS** release (no unsigned Mac beta exists).
+4. Never change either signing identity afterward — reputation/trust attaches to it.

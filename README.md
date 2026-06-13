@@ -116,11 +116,12 @@ WebView2 ships with Windows 10 (20H1+) and Windows 11. If it is missing for any 
 
 **The app is free, with all features, forever.** No trial. No feature gate. No account.
 
-The paid product is **lifetime update access** — pay once, receive every future version. The free app keeps working forever without a license.
+The paid product is **lifetime update access** — pay once, receive every future version, no subscription. The free app keeps working forever without a license.
 
-> **Recommended pricing (pending final lock):**
-> - Personal: ~$29 one-time · founders price ~$15 · 2 devices
-> - Household: ~$59 one-time · founders price ~$39 · 5 devices
+| Plan | Price | Founders | Devices |
+|---|---|---|---|
+| **Personal** | $29 one-time | $15 | 2 |
+| **Household** | $59 one-time | $39 | 5 |
 
 For comparison: Adobe Acrobat runs $156–240/yr. Typora is $15 one-time (15-day trial, then paid).
 
