@@ -23,7 +23,8 @@
   "bundle": {
     "targets": ["dmg"],
     "macOS": {
-      "signingIdentity": "-"
+      "signingIdentity": "Developer ID Application: Adrian D'souza (6KLGD3LLKF)",
+      "hardenedRuntime": true
     }
   }
 }

@@ -34,6 +34,7 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 - Latest verified baseline (2026-06-12): **287/287 vitest (57 files)**, **51/51 cargo test**, clippy `-D warnings` clean, TypeScript clean, Vite build clean. Re-run before release claims because counts move with audit regressions. `state.md` is the live source.
 - `pnpm lint` / `pnpm format` (Biome) available; formatting is opt-in (no repo-wide reformat committed).
 - Windows installer: `pnpm build:exe` (= `tauri build --bundles nsis` + `scripts/copy-installer.mjs`, copies `ViewRight_<ver>_x64-setup.exe` to repo root). Dev: `pnpm dev:tauri` (hot-reload, no installer).
+- macOS DMG rule: if Adrian asks for a "DMG" without saying signed/notarized or unsigned, ask which one before building. `pnpm build:mac` runs `scripts/build-mac-notarized.sh`, signs with `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`, notarizes through notarytool Keychain profile `apple-dev-notary`, staples, and verifies. `pnpm build:mac:unsigned` runs `scripts/build-mac-unsigned.sh` for local/CI smoke only; never label it a release.
 
 ## 2026-06-04 session (find/UX polish + cheap-wins backlog + dev baseline — committed)
 
@@ -50,6 +51,7 @@ See `state.md` 2026-06-04 block for detail. Highlights: HTML find highlight rewr
 ## Important Cautions
 
 - Do not assume ViewRight is release-ready because the repo is committed. Installed/native desktop dogfood is still needed for broad PDF/DOCX fidelity, image external-edit/save-as, Explorer/Finder default-app behavior after user opt-in, and signed/notarized macOS runtime behavior.
+- For local macOS notarization, use the saved Keychain profile `apple-dev-notary`; do not request, print, or commit the app-specific password.
 - Do not delete or rewrite vendored DOCX packages without checking package path dependencies in `package.json` and `pnpm-lock.yaml`.
 - Preserve user and other-agent changes; only `git add` files you modified.
 - Thread context may be stale. Verify against code before making claims.

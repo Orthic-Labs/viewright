@@ -66,9 +66,18 @@ describe("Toolbar", () => {
 
   it("renders document menus in the macOS titlebar too", () => {
     setPlatform("MacIntel");
-    render(<Toolbar doc={htmlDoc} title="local-preview.html" menuSlot={<button type="button">File</button>} />);
+    const { container } = render(<Toolbar doc={htmlDoc} title="local-preview.html" menuSlot={<button type="button">File</button>} />);
 
     expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
+    expect(container.querySelector("header > div")).toHaveClass("pl-3");
+  });
+
+  it("pads macOS document menus only when the sidebar is collapsed", () => {
+    setPlatform("MacIntel");
+    const { container } = render(<Toolbar doc={htmlDoc} title="local-preview.html" menuSlot={<button type="button">File</button>} sidebarCollapsed />);
+
+    // Clears the collapsed-sidebar inset traffic lights without pushing the menu deep into the titlebar.
+    expect(container.querySelector("header > div")).toHaveClass("pl-24");
   });
 
   it("renders NO custom window controls on macOS (native traffic lights own them)", () => {

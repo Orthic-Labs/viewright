@@ -8,6 +8,7 @@ interface Props {
   title: string;
   menuSlot?: ReactNode;
   modeSlot?: ReactNode;
+  sidebarCollapsed?: boolean;
 }
 
 async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?: HTMLButtonElement) {
@@ -20,13 +21,14 @@ async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?
   else await w.close();
 }
 
-// Title bar: document menus, centered title, and window controls. macOS gets extra left padding so
-// the in-window menus clear the native traffic lights.
-export function Toolbar({ doc, title, menuSlot, modeSlot }: Props) {
+// Title bar: document menus, centered title, and window controls. On macOS the sidebar tells us when
+// the native traffic lights are inside the content titlebar; only that collapsed state needs padding.
+export function Toolbar({ doc, title, menuSlot, modeSlot, sidebarCollapsed = false }: Props) {
   const mac = isMac();
+  const menuPadding = mac && sidebarCollapsed ? "pl-24" : "pl-3";
   return (
     <header data-tauri-drag-region className={`no-print vr-chrome relative flex items-center justify-between border-b border-line bg-panel ${mac ? "h-8" : "h-9"}`}>
-      <div className={`relative z-10 flex h-full min-w-0 items-center ${mac ? "pl-24" : "pl-3"}`}>
+      <div className={`relative z-10 flex h-full min-w-0 items-center ${menuPadding}`}>
         {menuSlot}
       </div>
       <div

@@ -65,12 +65,19 @@ beta first so reputation seasons.
 
 ## macOS — Apple Developer ID + notarization ($99/yr — you have it)
 
-No unsigned path: Gatekeeper blocks unsigned DMGs on 10.15+. The app currently builds ad-hoc signed
-(`signingIdentity: "-"`); replace that with your Developer ID.
+No unsigned release path: Gatekeeper blocks unsigned DMGs on 10.15+. ViewRight's local release path is
+`pnpm build:mac`, which signs with Developer ID, submits the DMG to Apple's notarization service using
+the saved notarytool Keychain profile `apple-dev-notary`, staples, and verifies the result.
+
+If Adrian asks for a "DMG" without specifying signed/notarized or unsigned, ask which one before
+building. Use `pnpm build:mac` for signed/notarized release/share builds and `pnpm build:mac:unsigned`
+only for local/CI smoke builds.
 
 ### 1. Certificates & keys (one-time)
 1. In the Apple Developer portal create a **Developer ID Application** certificate (NOT "Apple Distribution" — that's for the App Store). Download + install it into the login keychain on the build Mac. Note the identity string: `Developer ID Application: Your Name (TEAMID)`.
-2. Create an **App Store Connect API key** (Users and Access → Integrations → App Store Connect API). Download the `.p8` once. Record: **Issuer ID**, **Key ID**, and keep the `.p8` safe. This is what notarization authenticates with (no Apple-ID password / app-specific password needed).
+2. Create notarization credentials. Current local setup uses an Apple ID app-specific password stored in
+   Keychain as notarytool profile `apple-dev-notary`. An App Store Connect API key also works, but do not
+   commit `.p8` files or secret values.
 
 ### 2. Wire it into Tauri (`src-tauri/tauri.macos.conf.json`)
 ```jsonc
@@ -84,14 +91,19 @@ No unsigned path: Gatekeeper blocks unsigned DMGs on 10.15+. The app currently b
 ```
 
 ### 3. Build + notarize (local, logged-in desktop session)
-Tauri notarizes + staples automatically during `tauri build` when these env vars are set:
+Use the guarded release command:
 ```bash
-export APPLE_API_ISSUER="<issuer-id>"
-export APPLE_API_KEY="<key-id>"            # the Key ID
-export APPLE_API_KEY_PATH="/path/to/AuthKey_<KeyID>.p8"
-export TAURI_SIGNING_PRIVATE_KEY_PATH="$HOME/.viewright/updater.key"   # updater key (as on Windows)
 pnpm build:mac
 ```
+
+This runs `scripts/build-mac-notarized.sh`, checks the Developer ID cert, checks the notarytool
+Keychain profile, builds the app/DMG, submits with:
+
+```bash
+xcrun notarytool submit <dmg> --keychain-profile apple-dev-notary --wait
+```
+
+then staples and verifies. `pnpm build:mac:unsigned` is CI/smoke-only and must not be called a release.
 **GUI gotcha (verified 2026-06-12):** `tauri build` signs the `.app` headless, but the DMG step
 (`bundle_dmg.sh`) runs Finder/AppleScript to lay out the window and **requires a real logged-in
 desktop session** — it fails in a headless/agent shell (leaves a stray `rw.*.dmg`). Run the DMG
@@ -105,10 +117,10 @@ xcrun stapler validate "ViewRight_0.1.0_aarch64.dmg"
 ```
 
 ### 5. CI (GitHub Actions, macos-latest)
-Secrets: base64 the Developer ID `.p12` (`APPLE_CERTIFICATE` + `APPLE_CERTIFICATE_PASSWORD`),
-`APPLE_API_ISSUER`, `APPLE_API_KEY`, the `.p8` contents, the team id, and the updater key. The
-`tauri-action` imports the cert into a temporary keychain, builds, signs, notarizes, and staples.
-A GUI session is needed for the DMG layout — `tauri-action` on `macos-latest` handles this.
+The current desktop installer workflow uses `pnpm build:mac:unsigned` for macOS smoke artifacts only.
+To publish release DMGs from CI, import the Developer ID certificate into a temporary keychain and
+create a temporary notarytool profile or pass API-key env vars, then use the guarded notarized build
+path. A GUI session is needed for DMG layout.
 
 ---
 

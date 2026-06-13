@@ -104,7 +104,7 @@ function documentStats(doc: LoadedDocument, text: string): string[] {
 function DocxMenus({ api, onSaveAs }: { api: DocxMenuApi; onSaveAs: () => void }) {
   const fmt = (a: Parameters<DocxMenuApi["format"]>[0]) => () => api.format(a);
   return (
-    <div className="-ml-2 flex items-center text-[12px]">
+    <div className="-ml-2 flex items-center font-sans text-[12px]">
       <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={176} accelerator="f">
         {(close) => (
           <>
@@ -180,7 +180,7 @@ function TextMenus({
     document.execCommand("selectAll");
   };
   return (
-    <div className="-ml-2 flex items-center text-[12px]">
+    <div className="-ml-2 flex items-center font-sans text-[12px]">
       <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={176} accelerator="f">
         {(close) => (
           <>

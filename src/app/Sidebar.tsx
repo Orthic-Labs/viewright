@@ -23,6 +23,7 @@ interface Props {
   onOpenClipboard: () => void;
   onNew: () => void;
   onOpenSettings: () => void;
+  onCollapsedChange?: (collapsed: boolean) => void;
   titleFor: (doc: LoadedDocument) => string;
 }
 
@@ -73,7 +74,7 @@ type TabDragVisual = {
 } | null;
 
 export function Sidebar(props: Props) {
-  const { openDocs, activePath, pinnedPaths, recents, titleFor, onReorderTabs } = props;
+  const { openDocs, activePath, pinnedPaths, recents, titleFor, onReorderTabs, onCollapsedChange } = props;
   const pointerDrag = useRef<PointerTabDrag | null>(null);
   const suppressClickPath = useRef<string | null>(null);
   const [tabDragVisual, setTabDragVisual] = useState<TabDragVisual>(null);
@@ -86,6 +87,7 @@ export function Sidebar(props: Props) {
   // the ViewRight namespace.
   const [open, setOpen] = useState(() => (localStorage.getItem("vr.sidebar.pinned") ?? localStorage.getItem("rr.sidebar.pinned")) !== "0");
   const [compact, setCompact] = useState(isCompactSidebar);
+  const collapsed = !open || compact;
 
   useEffect(() => {
     localStorage.setItem("vr.sidebar.pinned", open ? "1" : "0");
@@ -111,8 +113,9 @@ export function Sidebar(props: Props) {
   // Keep the native window in sync with the collapsed state so macOS insets the traffic lights past the
   // thin rail's divider line when collapsed, and returns them to the corner when expanded.
   useEffect(() => {
-    void setWindowCollapsed(!open || compact);
-  }, [open, compact]);
+    onCollapsedChange?.(collapsed);
+    void setWindowCollapsed(collapsed);
+  }, [collapsed, onCollapsedChange]);
 
   const sorted = [...openDocs].sort((a, b) => Number(pinnedPaths.has(b.path)) - Number(pinnedPaths.has(a.path)));
   const filterText = filter.trim().toLowerCase();
@@ -201,7 +204,7 @@ export function Sidebar(props: Props) {
     setDocMenu({ doc, x: event.clientX, y: event.clientY });
   };
 
-  if (!open || compact) {
+  if (collapsed) {
     // Collapsed rail stays thin (48px) with a full-height divider line. On macOS the native traffic
     // lights are inset to the RIGHT of this line (see traffic_lights.rs, driven by the setWindowCollapsed
     // effect above), so the line never bisects them and the rail's top button sits just left of them.

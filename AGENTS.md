@@ -35,11 +35,13 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 - Latest verified baseline (2026-06-12): **287/287 vitest (57 files)**, **51/51 cargo test**, clippy `-D warnings` clean, TypeScript clean, Vite build clean. `state.md` is the live source; re-run before release claims.
 - `pnpm exec tsc --noEmit` clean · `pnpm exec vite build` clean · `cargo check` clean
 - Windows installer build succeeds with `pnpm build:exe`; latest local output: `ViewRight_0.1.0_x64-setup.exe`. Dev via `pnpm dev:tauri` (hot-reload, no installer)
-- GitHub Actions desktop installer workflow is configured for Windows, Linux, Apple Silicon macOS, and Intel macOS. The 2026-06-03 Apple Silicon and Windows jobs completed successfully; macOS notarization requires Apple Developer credentials.
+- If Adrian asks for a "DMG" without saying signed/notarized or unsigned, ask which one before building. Local signed/notarized release build is `pnpm build:mac`: it signs with `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`, submits the DMG with notarytool keychain profile `apple-dev-notary`, staples, and verifies. Unsigned local/CI smoke build is `pnpm build:mac:unsigned`; do **not** distribute it or call it a Mac release.
+- GitHub Actions desktop installer workflow is configured for Windows, Linux, Apple Silicon macOS, and Intel macOS. The macOS CI jobs intentionally use `build:mac:unsigned` unless Developer ID certs and notary credentials are imported into the runner.
 
 ## Important Cautions
 
 - Do not assume ViewRight is release-ready because the repo is committed. Installed/native desktop dogfood is still needed for broad PDF/DOCX fidelity, image external-edit/save-as, Explorer/Finder default-app behavior after user opt-in, and signed/notarized macOS runtime behavior.
+- For local macOS notarization, the saved Keychain profile is `apple-dev-notary` (`xcrun notarytool ... --keychain-profile apple-dev-notary`). Never ask for or commit the app-specific password; it is already stored in Keychain.
 - Browser QA is the default for ViewRight and sibling Tauri apps. Use a free loopback port, explicit `?qa=1` mocks at the Tauri IPC boundary, and hidden Codex Browser interaction/screenshot flows. Real foreground Tauri windows or native capture are opt-in only when Adrian asks or when the issue genuinely depends on native-window behavior.
 - Do not delete or rewrite vendored DOCX packages without checking package path dependencies in `package.json` and `pnpm-lock.yaml`.
 - Preserve user and other-agent changes.

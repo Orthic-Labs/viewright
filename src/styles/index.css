@@ -19,7 +19,7 @@
   --font-sans: "Switzer", system-ui, sans-serif;
   --font-serif: "Sentient", Georgia, serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
-  --app-font: "Switzer", system-ui, sans-serif;
+  --app-font: "Spline Sans Mono", ui-monospace, monospace;
 }
 
 /* Bundled fonts — served from /public/fonts, no CDN, fully offline. */
@@ -116,7 +116,7 @@
   --font-sans: "Switzer", system-ui, sans-serif;
   --font-serif: "Sentient", Georgia, serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
-  --app-font: "Switzer", system-ui, sans-serif;
+  --app-font: "Spline Sans Mono", ui-monospace, monospace;
 
   --doc-font: "Sentient", Georgia, serif;
   --doc-size: 16px;

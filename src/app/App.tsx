@@ -76,6 +76,13 @@ function fileUrlToLocalPath(input: string): string | null {
   return decoded;
 }
 
+function initialSidebarCollapsed() {
+  if (typeof window === "undefined") return false;
+  const pinned = localStorage.getItem("vr.sidebar.pinned") ?? localStorage.getItem("rr.sidebar.pinned");
+  const compact = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches;
+  return pinned === "0" || compact;
+}
+
 export function App() {
   // Document state + lifecycle, composed from focused hooks. useDocumentTabs owns the shared tab /
   // edit state; useViewState + useLibrary take it; useDocuments owns open/save/dirty/close + the
@@ -130,6 +137,7 @@ export function App() {
   const [distractionFree, setDistractionFree] = useState(false);
   const [openUrlDialog, setOpenUrlDialog] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
   const dragCounter = useRef(0);
   const { settings, update } = useSettings();
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
@@ -538,6 +546,7 @@ export function App() {
           onOpenClipboard={openFromClipboard}
           onNew={newDocument}
           onOpenSettings={() => setSettingsOpen(true)}
+          onCollapsedChange={setSidebarCollapsed}
           titleFor={titleFor}
         />
       )}
@@ -546,6 +555,7 @@ export function App() {
           <Toolbar
             doc={active}
             title={titleBarTitle}
+            sidebarCollapsed={sidebarCollapsed}
             menuSlot={
               active ? (
                 <DocumentMenus

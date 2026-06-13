@@ -75,6 +75,41 @@ describe("SettingsPanel editor settings", () => {
     expect(root.style.getPropertyValue("--chrome-2-rgb")).toBe("36 48 80");
   });
 
+  it("uses Spline Sans Mono as the default app UI font while keeping document typography separate", () => {
+    render(
+      <SettingsProvider>
+        <div />
+      </SettingsProvider>,
+    );
+
+    expect(document.documentElement.style.getPropertyValue("--app-font")).toBe(
+      "'Spline Sans Mono', ui-monospace, monospace",
+    );
+    expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe(
+      '"Sentient", Georgia, serif',
+    );
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe(
+      "spline-sans-mono",
+    );
+  });
+
+  it("migrates the old brand app-font default to the mono UI default", () => {
+    localStorage.setItem(
+      "vr.settings.v1",
+      JSON.stringify({ fontFamily: "sentient", brandDefaultMigrated: true }),
+    );
+
+    render(
+      <SettingsProvider>
+        <div />
+      </SettingsProvider>,
+    );
+
+    const saved = JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}");
+    expect(saved.fontFamily).toBe("spline-sans-mono");
+    expect(saved.appFontDefaultMigrated).toBe(true);
+  });
+
   it("applies font choices to the app CSS variable without changing document fonts", () => {
     render(
       <SettingsProvider>

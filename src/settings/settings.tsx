@@ -29,13 +29,15 @@ export interface Settings {
   autoCheckUpdates: boolean;
   /** Hidden migration marker: older builds briefly defaulted to the copper theme. */
   brandDefaultMigrated: boolean;
+  /** Hidden migration marker: app chrome moved from brand/display typography to mono UI. */
+  appFontDefaultMigrated: boolean;
 }
 
 const DEFAULTS: Settings = {
   themeId: DEFAULT_LIGHT,
   customPrimary: null,
   customSecondary: null,
-  fontFamily: "sentient",
+  fontFamily: "spline-sans-mono",
   fontSizePx: 16,
   sourceFontSizePx: 12,
   lineHeight: 1.7,
@@ -47,6 +49,7 @@ const DEFAULTS: Settings = {
   diagnostics: true,
   autoCheckUpdates: false,
   brandDefaultMigrated: true,
+  appFontDefaultMigrated: true,
 };
 
 const STORE_KEY = "vr.settings.v1";
@@ -73,6 +76,12 @@ function load(): Settings {
       ) {
         parsed.fontFamily = "sentient";
         parsed.brandDefaultMigrated = true;
+      }
+      // The website keeps the brand/display type. App chrome uses the mono UI font by default; document
+      // reading typography is still controlled separately through --doc-font below.
+      if (parsed.appFontDefaultMigrated !== true && parsed.fontFamily === "sentient") {
+        parsed.fontFamily = "spline-sans-mono";
+        parsed.appFontDefaultMigrated = true;
       }
       return { ...DEFAULTS, ...parsed };
     }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type MouseEventHandler } from "react";
 import { createPortal } from "react-dom";
 
-// Native ViewRight toolbar/menu primitives — square, copper-on-theme, JetBrains Mono.
+// Native ViewRight toolbar/menu primitives — square, copper-on-theme, compact app UI.
 // Zero eigenpal UI. Every interactive element uses onMouseDown + preventDefault so clicking
 // a control never steals the document selection before the command bridge formats it.
 
@@ -212,7 +212,7 @@ export function Dropdown({
             role="menu"
             aria-label={title}
             style={{ position: "fixed", left: pos.left, top: pos.top, minWidth: panelWidth ?? Math.max(minWidth, pos.minW), maxWidth: "calc(100vw - 16px)" }}
-            className="z-[100] max-h-72 w-max overflow-y-auto border border-line bg-panel-2 py-1 font-mono text-[11px] shadow-xl"
+            className="z-[100] max-h-72 w-max overflow-y-auto border border-line bg-panel-2 py-1 font-sans text-[11px] shadow-xl"
           >
             {children(() => setOpen(false))}
           </div>,
