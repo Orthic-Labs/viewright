@@ -90,7 +90,10 @@ jobs:
         run: pnpm test
 
       - name: Build unsigned DMG
-        run: pnpm build:mac
+        # `build:mac` is the notarized path — it requires Developer ID + a notarytool keychain
+        # profile on the runner. The default CI path is the unsigned DMG; signed/notarized builds
+        # run from a developer's machine (see docs/MAC-RELEASE-HANDOFF.md).
+        run: pnpm build:mac:unsigned
 
       - name: Upload macOS bundles
         uses: actions/upload-artifact@v4

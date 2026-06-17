@@ -8,7 +8,7 @@ export async function printPdf(assetUrl: string) {
     return;
   }
   const iframe = document.createElement("iframe");
-  iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+  iframe.style.cssText = "position:fixed;left:-10000px;top:0;width:800px;height:1000px;border:0;";
   iframe.src = objUrl;
   const cleanup = () => {
     URL.revokeObjectURL(objUrl);
@@ -31,4 +31,3 @@ export async function printPdf(assetUrl: string) {
   };
   document.body.appendChild(iframe);
 }
-

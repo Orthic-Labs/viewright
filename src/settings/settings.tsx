@@ -129,6 +129,11 @@ function applySettings(settings: Settings) {
   const vars: Record<string, string> = {
     "--ink": t.ink,
     "--ink-rgb": rgbChannels(t.ink),
+    "--reader-surface": t.ink,
+    "--reader-surface-rgb": rgbChannels(t.ink),
+    "--reader-text": t.paper,
+    "--reader-text-rgb": rgbChannels(t.paper),
+    "--reader-line": t.line,
     "--panel": t.panel,
     "--panel-rgb": rgbChannels(t.panel),
     "--panel-2": t.panel2,

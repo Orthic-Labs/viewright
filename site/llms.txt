@@ -18,6 +18,8 @@ ViewRight is a single native Windows app for everyday document and image work. I
 - [Waitlist](https://viewright.cc/waitlist/) — join the early-access list
 - [Privacy](https://viewright.cc/privacy/) — what data ViewRight collects and how it is handled
 - [Terms & License](https://viewright.cc/terms/) — private evaluation license terms
+- [Refund Policy](https://viewright.cc/refund/) — 30-day digital-license refund policy
+- [Contact](https://viewright.cc/contact/) — Damned Ventures LLC support and business contact
 
 ## Key facts
 
@@ -25,6 +27,8 @@ ViewRight is a single native Windows app for everyday document and image work. I
 - **Formats:** Markdown, TXT, HTML, DOCX (read + edit); PDF (read); images (view + edit — crop, rotate, flip, add text layers, export). Local HTML also gets an interactive, sandboxed (no-network) preview with in-page navigation and live source editing.
 - **Architecture:** local-first — files are opened and edited on your machine, not uploaded to a server. A path broker enforces least-access: the app can only touch files you explicitly open, via a one-shot revocable token. No blanket disk access, no background indexer.
 - **Use case:** a single fast app to replace juggling a Markdown editor, a Word viewer, a PDF reader, and an image viewer/editor
+- **Company:** Damned Ventures LLC, Wyoming, USA.
+- **Support:** hello@viewright.cc · 337-602-9228.
 - **Site:** https://viewright.cc
 
 ## How it differs

@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "dev:tauri": "tauri dev",
+    "dev:tauri": "node scripts/dev-tauri.mjs",
     "dev:tauri:win": "powershell -ExecutionPolicy Bypass -File scripts/dev-tauri.ps1",
     "build": "tsc && vite build",
     "preview": "vite preview",
@@ -45,7 +45,7 @@
     "@tauri-apps/api": "^2.11.0",
     "@tauri-apps/plugin-process": "^2.3.1",
     "@tauri-apps/plugin-updater": "^2.10.1",
-    "dompurify": "^3.4.7",
+    "dompurify": "^3.4.9",
     "fabric": "^7.4.0",
     "github-slugger": "^2.0.0",
     "katex": "^0.17.0",

@@ -22,6 +22,7 @@ const h = vi.hoisted(() => ({
   // Per-path mount counter — proves keep-alive: a warm tab must mount ONCE and stay mounted across
   // switches (a remount-on-switch model would increment it every time the tab is re-activated).
   mounts: new Map<string, number>(),
+  docxSaverCalls: 0,
 }));
 const updater = vi.hoisted(() => ({
   check: vi.fn(),
@@ -113,11 +114,14 @@ vi.mock("../documents/DocumentRouter", async () => {
       doc,
       active,
       text,
+      view,
       onChange,
       onSave,
+      onDocxSave,
       onPdfViewState,
       onImageChange,
       registerImageSave,
+      registerDocxSave,
     }: any) => {
       // Count mounts per path (effect runs once per real mount — keep-alive keeps it at 1).
       useEffect(() => {
@@ -132,12 +136,21 @@ vi.mock("../documents/DocumentRouter", async () => {
         }));
         return () => registerImageSave(null);
       }, [doc.format, registerImageSave]);
+      useEffect(() => {
+        if (doc.format !== "docx") return;
+        registerDocxSave(async () => {
+          h.docxSaverCalls += 1;
+          return new Uint8Array([5, 4, 3, 2]).buffer;
+        });
+        return () => registerDocxSave(null);
+      }, [doc.format, registerDocxSave]);
       // Inactive warm panes stay MOUNTED but render nothing visible — so tests still see a single
       // active set of testids while the component (and its mount count) persists.
       if (active === false) return null;
       return (
         <div>
           <div data-testid="active-format">{doc.format}</div>
+          <div data-testid="active-view">{view}</div>
           <textarea data-testid="editor" value={text} onChange={(e) => onChange(e.target.value)} />
           <button data-testid="router-save" onClick={onSave}>
             save
@@ -153,6 +166,11 @@ vi.mock("../documents/DocumentRouter", async () => {
               onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}
             >
               pdf state
+            </button>
+          )}
+          {doc.format === "docx" && (
+            <button data-testid="docx-direct-save" onClick={() => onDocxSave(new Uint8Array([8, 6, 7, 5]).buffer)}>
+              docx direct save
             </button>
           )}
         </div>
@@ -200,19 +218,73 @@ beforeEach(() => {
   h.writes.length = 0;
   h.byteWrites.length = 0;
   h.mounts.clear();
+  h.docxSaverCalls = 0;
   h.clipboard = { kind: "empty" };
   updater.check.mockResolvedValue(null);
   localStorage.clear();
   vi.clearAllMocks();
+  Object.defineProperty(window, "print", { value: vi.fn(), configurable: true });
 });
 
 describe("App shell workflows", () => {
+  it("clips the document region into the unified chrome frame", () => {
+    const { container } = renderApp();
+    const root = container.firstElementChild;
+    const plane = container.querySelector("[data-vr-content-plane]");
+
+    expect(root).toHaveClass("bg-[var(--chrome)]");
+    expect(plane).toHaveClass("overflow-hidden");
+    expect(plane).toHaveClass("rounded-tl-[24px]");
+    expect(plane).toHaveClass("bg-[var(--reader-surface)]");
+    expect(container.querySelector("[data-vr-content-corner-seal]")).toBeNull();
+  });
+
   it("opens a file via the brokered dialog and routes it by format", async () => {
     h.files.set(h.openPath, "# hello");
     renderApp();
     press("o"); // Ctrl+O
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
     expect(screen.getByTestId("editor")).toHaveValue("# hello");
+  });
+
+  it("creates new Markdown in source mode from the New menu", async () => {
+    renderApp();
+
+    fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
+    fireEvent.click(screen.getByText("New Markdown"));
+
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
+    expect(screen.getByTestId("active-view")).toHaveTextContent("source");
+  });
+
+  it("save-as for a new DOCX grants the saved path before reopening it", async () => {
+    h.savePath = "/test/created.docx";
+    renderApp();
+
+    fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
+    fireEvent.click(screen.getByText("New DOCX"));
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("docx"));
+
+    fireEvent.click(screen.getByTestId("router-save"));
+
+    await waitFor(() => expect(h.byteWrites.at(-1)).toEqual({ path: "/test/created.docx", bytes: [5, 4, 3, 2] }));
+    expect(grantExistingFilePath).toHaveBeenCalledWith("/test/created.docx");
+    expect(readDocument).toHaveBeenCalledWith("/test/created.docx");
+  });
+
+  it("editor-originated save for a new DOCX uses the supplied buffer instead of recursively saving", async () => {
+    h.savePath = "/test/direct.docx";
+    renderApp();
+
+    fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
+    fireEvent.click(screen.getByText("New DOCX"));
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("docx"));
+
+    fireEvent.click(screen.getByTestId("docx-direct-save"));
+
+    await waitFor(() => expect(h.byteWrites).toEqual([{ path: "/test/direct.docx", bytes: [8, 6, 7, 5] }]));
+    expect(h.docxSaverCalls).toBe(0);
+    expect(grantExistingFilePath).toHaveBeenCalledWith("/test/direct.docx");
   });
 
   it("marks dirty on edit and saves to the same path", async () => {
@@ -399,6 +471,26 @@ describe("App shell workflows", () => {
     expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
   });
 
+  it("closing the active tab returns to home instead of activating a neighbour", async () => {
+    h.files.set("/test/a.md", "# A");
+    h.files.set("/test/b.md", "# B");
+    renderApp();
+
+    h.openPath = "/test/a.md";
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# A"));
+
+    h.openPath = "/test/b.md";
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# B"));
+
+    press("w");
+
+    await waitFor(() => expect(screen.getByText("Open a document to read.")).toBeInTheDocument());
+    expect(screen.getByTitle("/test/a.md")).toBeInTheDocument();
+    expect(screen.queryByTestId("editor")).not.toBeInTheDocument();
+  });
+
   it("save-as routes through the save dialog and switches the active path", async () => {
     renderApp();
     press("n"); // new untitled
@@ -575,6 +667,19 @@ describe("App shell workflows", () => {
 
     await waitFor(() => expect(printPdf).toHaveBeenCalledWith("viewright-stream://pdf/test"));
     expect(printCurrentWebview).not.toHaveBeenCalled();
+  });
+
+  it("prints text-like documents through the browser print path so print CSS owns the output", async () => {
+    h.files.set(h.openPath, "# printable");
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
+
+    press("p");
+
+    expect(window.print).toHaveBeenCalledTimes(1);
+    expect(printCurrentWebview).not.toHaveBeenCalled();
+    expect(printPdf).not.toHaveBeenCalled();
   });
 
   it("checks for updates automatically when enabled and announces an available build", async () => {

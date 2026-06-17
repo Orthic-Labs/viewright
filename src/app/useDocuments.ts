@@ -28,7 +28,7 @@ import {
   revokePath,
   fileFingerprint,
   editImageExternal,
-  printCurrentWebview,
+  grantExistingFilePath,
 } from "../state/bridge";
 import { recordRecent, type FileEntry } from "../state/library";
 import type { DocumentTabs } from "./useDocumentTabs";
@@ -36,6 +36,7 @@ import {
   defaultImageSaveName,
   editableImageOutputForPath,
 } from "../documents/image/imageSave";
+import { bufferToBase64, createBlankDocxBuffer } from "../documents/docx/blankDocx";
 import type { LibraryDeps, ViewStateDeps } from "./documentDeps";
 import { clearDraft, readFileDraft, writeDraft, writeFileDraft, clearFileDraft } from "./documentDrafts";
 import { printPdf } from "./documentPrinting";
@@ -258,12 +259,13 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     if (path) await open(path);
   }, [open]);
 
-  const newDocument = useCallback(() => {
+  const newDocument = useCallback((format: "txt" | "md" | "docx" = "txt") => {
     const path = `untitled:${untitledSeq.current++}`;
-    const doc: LoadedDocument = withTabKey({ path, displayName: docTitle(path), format: "txt", content: "" });
+    const content = format === "docx" ? bufferToBase64(createBlankDocxBuffer()) : "";
+    const doc: LoadedDocument = withTabKey({ path, displayName: docTitle(path), format, content });
     setOpenDocs((prev) => [...prev, doc]);
-    writeEdits((e) => ({ ...e, [path]: "" }));
-    setViews((v) => ({ ...v, [path]: "preview" }));
+    if (format !== "docx") writeEdits((e) => ({ ...e, [path]: "" }));
+    setViews((v) => ({ ...v, [path]: format === "md" ? "source" : "preview" }));
     setActivePath(path);
   }, [writeEdits, setOpenDocs, setViews, setActivePath, withTabKey]);
 
@@ -351,7 +353,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       const closingDoc = openDocs.find((d) => d.path === path);
       const remaining = openDocs.filter((d) => d.path !== path);
       setOpenDocs(remaining);
-      if (activePath === path) setActivePath(remaining.length ? remaining[remaining.length - 1].path : null);
+      if (activePath === path) setActivePath(null);
       teardownDoc(path, closingDoc);
     },
     [openDocs, activePath, setOpenDocs, setActivePath, teardownDoc],
@@ -499,7 +501,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       if (!payload) return null;
       try {
         await writeImagePayload(target, payload);
-        const loaded = await readDocument(target);
+        const readableTarget = (await grantExistingFilePath(target)) ?? target;
+        const loaded = await readDocument(readableTarget);
         if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
         releaseReplacedBackingPath(doc.path, target);
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)));
@@ -568,15 +571,16 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   // active tab with the saved copy (mirrors text Save As — Word-style "you're now editing the new
   // file", not two tabs). Re-reading the saved file mints a fresh revocable stream token.
   const onDocxSaveAs = useCallback(
-    async (doc: LoadedDocument): Promise<string | null> => {
-      const ab = await docxSaver.current?.();
+    async (doc: LoadedDocument, buffer?: ArrayBuffer): Promise<string | null> => {
+      const ab = buffer ?? await docxSaver.current?.();
       if (!ab) return null;
-      const target = await saveFileDialog(baseName(doc.path), "docx");
+      const target = await saveFileDialog(isUntitled(doc.path) ? "untitled.docx" : baseName(doc.path), "docx");
       if (!target) return null;
       try {
         await writeDocumentBytes(target, ab);
-        markSelfSaved(target);
-        const loaded = await readDocument(target);
+        const readableTarget = (await grantExistingFilePath(target)) ?? target;
+        markSelfSaved(readableTarget);
+        const loaded = await readDocument(readableTarget);
         if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
         releaseReplacedBackingPath(doc.path, target);
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)));
@@ -606,7 +610,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       if (doc.format === "docx") return onDocxSaveAs(doc);
       if (doc.format === "image") return onImageSaveAs(doc);
       const text = editsRef.current[doc.path] ?? doc.content;
-      const target = await saveFileDialog(isUntitled(doc.path) ? "untitled.txt" : baseName(doc.path), doc.format);
+      const target = await saveFileDialog(isUntitled(doc.path) ? `untitled.${doc.format === "mdx" ? "mdx" : doc.format}` : baseName(doc.path), doc.format);
       if (!target) return null;
       try {
         const written = await writeDocument(target, text, doc.encoding);
@@ -677,9 +681,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       void printPdf(doc.assetUrl);
       return;
     }
-    void printCurrentWebview().then((printed) => {
-      if (!printed) window.print();
-    });
+    window.print();
   }, []);
 
   // Close dialog: Save → persist then close; Don't Save → discard + close; Cancel → keep open.
@@ -692,6 +694,12 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       return;
     }
     if (doc.format === "docx") {
+      if (isUntitled(doc.path)) {
+        const savedPath = await onDocxSaveAs(doc);
+        if (savedPath) doClose(path);
+        setConfirmClose(null);
+        return;
+      }
       const ab = await docxSaver.current?.();
       if (ab) {
         await onDocxSave(path, ab);
@@ -814,6 +822,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     onTxtChange,
     onSave,
     onSaveAs,
+    onDocxSaveAs,
     onPrint,
     onDocxSave,
     onDocxChange,

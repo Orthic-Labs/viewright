@@ -27,6 +27,7 @@ describe("Dropdown menu rows", () => {
 
     // Item rows are role="menuitem" (a11y), not generic buttons.
     const saveAs = await screen.findByRole("menuitem", { name: /Save As/ });
+    expect(saveAs.closest('[role="menu"]')).toHaveClass("no-print");
     expect(saveAs).toHaveClass("whitespace-nowrap");
     expect(screen.getByText("Save As...")).toHaveClass("whitespace-nowrap");
     expect(screen.getByText("Ctrl+Shift+S")).toHaveClass("whitespace-nowrap");

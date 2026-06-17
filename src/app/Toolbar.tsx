@@ -27,7 +27,7 @@ export function Toolbar({ doc, title, menuSlot, modeSlot, sidebarCollapsed = fal
   const mac = isMac();
   const menuPadding = mac && sidebarCollapsed ? "pl-24" : "pl-3";
   return (
-    <header data-tauri-drag-region className={`no-print vr-chrome relative flex items-center justify-between border-b border-line bg-panel ${mac ? "h-8" : "h-9"}`}>
+    <header data-tauri-drag-region className={`no-print vr-chrome relative flex items-center justify-between bg-panel ${mac ? "h-8" : "h-9"}`}>
       <div className={`relative z-10 flex h-full min-w-0 items-center ${menuPadding}`}>
         {menuSlot}
       </div>
@@ -35,7 +35,7 @@ export function Toolbar({ doc, title, menuSlot, modeSlot, sidebarCollapsed = fal
         data-tauri-drag-region
         className="pointer-events-none absolute left-1/2 top-1/2 z-0 block w-[min(42rem,46vw)] -translate-x-1/2 -translate-y-1/2 text-center"
       >
-        <span className="block truncate font-mono text-xs text-muted">{doc ? title : "ViewRight"}</span>
+        {doc ? <span className="block truncate font-sans text-xs font-medium text-muted">{title}</span> : null}
       </div>
       <div className="relative z-10 flex h-full items-center">
         {modeSlot && <div className="mr-3 flex items-center">{modeSlot}</div>}

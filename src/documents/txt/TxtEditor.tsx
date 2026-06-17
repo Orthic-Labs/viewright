@@ -50,6 +50,7 @@ interface Props {
   onViewStateChange?: (state: SourceEditorViewState) => void;
   onEditorReady?: (view: EditorView | null) => void;
   onSourceScrollLine?: (line: number) => void;
+  autoFocus?: boolean;
   sourceFocusMode?: boolean;
   sourceTypewriterMode?: boolean;
 }
@@ -201,18 +202,18 @@ export function sourceDiagnostics(language: "markdown" | "html" | "plain", sourc
 const setSearchHighlights = StateEffect.define<{ matches: TextMatch[]; activeIndex: number }>();
 const sourceTone = {
   text: "var(--paper)",
-  tag: "color-mix(in srgb, var(--copper) 88%, var(--paper) 12%)",
-  heading1: "color-mix(in srgb, var(--accent) 86%, var(--paper) 14%)",
-  heading2: "color-mix(in srgb, var(--accent) 74%, var(--paper) 26%)",
-  heading: "color-mix(in srgb, var(--accent) 66%, var(--paper) 34%)",
-  list: "color-mix(in srgb, var(--accent-2) 72%, var(--paper) 28%)",
-  quote: "color-mix(in srgb, var(--copper-hi) 72%, var(--paper) 28%)",
-  attribute: "color-mix(in srgb, var(--accent-2) 76%, var(--paper) 24%)",
-  value: "color-mix(in srgb, var(--accent-2) 68%, var(--paper) 32%)",
-  punctuation: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
-  comment: "color-mix(in srgb, var(--muted-2) 76%, var(--paper) 24%)",
-  literal: "color-mix(in srgb, var(--copper-hi) 88%, var(--paper) 12%)",
-  code: "color-mix(in srgb, var(--paper) 82%, var(--accent-2) 18%)",
+  tag: "color-mix(in srgb, var(--copper) 76%, var(--paper) 24%)",
+  heading1: "color-mix(in srgb, var(--copper) 70%, var(--paper) 30%)",
+  heading2: "color-mix(in srgb, var(--copper) 62%, var(--paper) 38%)",
+  heading: "color-mix(in srgb, var(--copper) 58%, var(--paper) 42%)",
+  list: "color-mix(in srgb, var(--accent-2) 58%, var(--paper) 42%)",
+  quote: "color-mix(in srgb, var(--copper-hi) 58%, var(--paper) 42%)",
+  attribute: "color-mix(in srgb, var(--accent-2) 64%, var(--paper) 36%)",
+  value: "color-mix(in srgb, var(--accent-2) 52%, var(--paper) 48%)",
+  punctuation: "color-mix(in srgb, var(--muted) 72%, var(--paper) 28%)",
+  comment: "color-mix(in srgb, var(--muted-2) 70%, var(--paper) 30%)",
+  literal: "color-mix(in srgb, var(--copper-hi) 68%, var(--paper) 32%)",
+  code: "color-mix(in srgb, var(--paper) 86%, var(--accent-2) 14%)",
 };
 const sourceHighlightStyle = HighlightStyle.define([
   { tag: [t.content], color: sourceTone.text },
@@ -692,6 +693,7 @@ export function TextEditor({
   onViewStateChange,
   onEditorReady,
   onSourceScrollLine,
+  autoFocus = false,
   sourceFocusMode = false,
   sourceTypewriterMode = false,
 }: Props) {
@@ -964,6 +966,11 @@ export function TextEditor({
     });
     viewRef.current = view;
     onEditorReadyRef.current?.(view);
+    if (autoFocus && !readOnlyRef.current) {
+      requestAnimationFrame(() => {
+        if (viewRef.current === view) view.focus();
+      });
+    }
     const onSourceScroll = () => {
       const block = view.lineBlockAtHeight(view.scrollDOM.scrollTop + 12);
       onSourceScrollLineRef.current?.(view.state.doc.lineAt(block.from).number);

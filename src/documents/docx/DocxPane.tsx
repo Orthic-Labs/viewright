@@ -8,10 +8,13 @@ import type { DocxMenuApi } from "./menuApi";
 import type { SearchProvider } from "../types";
 import { createDocxFindController, type DocxFindController } from "./docxFind";
 import { detectBlankDocxRender } from "./docxFallback";
+import { base64ToBuffer } from "./blankDocx";
 
 interface Props {
   /** Asset-protocol URL for the .docx; bytes are fetched from disk, not passed as base64. */
   url?: string;
+  /** Base64 DOCX bytes for never-saved documents. */
+  initialBase64?: string;
   /** Fires when the user saves inside the editor (File→Save / Ctrl+S) → write to disk. */
   onSave: (buffer: ArrayBuffer) => void;
   /** Fires on edits so the app can track unsaved state (close warning). */
@@ -28,7 +31,7 @@ interface Props {
 
 /** Editable DOCX pane (round-trip via Eigenpal's Apache-2.0 engine, client-side).
  *  ViewRight owns the visible toolbar; Eigenpal owns the DOCX engine/canvas. */
-export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, registerSearchProvider, findBar }: Props) {
+export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, registerMenu, registerSearchProvider, findBar }: Props) {
   const ref = useRef<DocxEditorRef>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
   const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
@@ -125,6 +128,12 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
 
   // Stream the .docx bytes from the asset URL (broker-scoped) instead of decoding base64 IPC.
   useEffect(() => {
+    if (initialBase64) {
+      setBuffer(base64ToBuffer(initialBase64));
+      setLoadError(null);
+      setTextFallback(null);
+      return;
+    }
     if (!url) {
       setBuffer(null);
       setLoadError(null);
@@ -152,7 +161,7 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
     return () => {
       cancelled = true;
     };
-  }, [url]);
+  }, [url, initialBase64]);
 
   useEffect(() => {
     registerSave(async () => {
@@ -168,7 +177,7 @@ export function DocxPane({ url, onSave, onChange, registerSave, registerMenu, re
     return () => registerSave(null);
   }, [registerSave]);
 
-  if (!url) {
+  if (!url && !initialBase64) {
     return <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Open via the desktop app.</div>;
   }
   if (loadError) {

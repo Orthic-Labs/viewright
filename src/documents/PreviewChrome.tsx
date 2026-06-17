@@ -84,7 +84,7 @@ export function PreviewChrome({
       .catch(() => {});
   };
   return (
-    <div className="no-print vr-chrome flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 px-2 py-1.5 font-mono text-xs">
+    <div className="no-print vr-chrome vr-document-toolbar flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 py-1.5 pl-5 pr-3 font-mono text-xs">
       {hasNav && (
         <>
           <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={onBack!}>

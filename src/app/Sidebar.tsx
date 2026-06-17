@@ -21,7 +21,7 @@ interface Props {
   onOpenDialog: () => void;
   onOpenUrl: () => void;
   onOpenClipboard: () => void;
-  onNew: () => void;
+  onNew: (format?: "txt" | "md" | "docx") => void;
   onOpenSettings: () => void;
   onCollapsedChange?: (collapsed: boolean) => void;
   titleFor: (doc: LoadedDocument) => string;
@@ -73,16 +73,39 @@ type TabDragVisual = {
   position: "before" | "after";
 } | null;
 
+const SIDEBAR_DEFAULT_WIDTH = 256;
+const SIDEBAR_MIN_WIDTH = 224;
+const SIDEBAR_MAX_WIDTH = 420;
+const SIDEBAR_COLLAPSE_WIDTH = 80;
+
+function initialSidebarWidth() {
+  if (typeof localStorage === "undefined") return SIDEBAR_DEFAULT_WIDTH;
+  const raw = localStorage.getItem("vr.sidebar.width");
+  if (raw == null) return SIDEBAR_DEFAULT_WIDTH;
+  const stored = Number(raw);
+  if (!Number.isFinite(stored)) return SIDEBAR_DEFAULT_WIDTH;
+  return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, stored));
+}
+
 export function Sidebar(props: Props) {
   const { openDocs, activePath, pinnedPaths, recents, titleFor, onReorderTabs, onCollapsedChange } = props;
   const pointerDrag = useRef<PointerTabDrag | null>(null);
+  const widthDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const suppressClickPath = useRef<string | null>(null);
+  const collapsedRailRef = useRef<HTMLElement | null>(null);
+  const collapsedHoveredPathRef = useRef<string | null>(null);
+  const collapsedCloseRef = useRef<{ doc: LoadedDocument; top: number } | null>(null);
+  // Debounce timer for hiding the X when the cursor leaves it, so moving from the tab wrapper
+  // (which fires pointerleave as the cursor enters the X) doesn't make the X flicker off.
+  const collapsedCloseHideTimer = useRef<number | null>(null);
   const [tabDragVisual, setTabDragVisual] = useState<TabDragVisual>(null);
+  const [collapsedClose, _setCollapsedClose] = useState<{ doc: LoadedDocument; top: number } | null>(null);
   const [recentsOpen, setRecentsOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [docMenu, setDocMenu] = useState<{ doc: LoadedDocument; x: number; y: number } | null>(null);
   const [filter, setFilter] = useState("");
+  const [sidebarWidth, setSidebarWidth] = useState(initialSidebarWidth);
   // Manual open/close only — no hover auto-expand. Dual-read the old ReaderRight key once, then write
   // the ViewRight namespace.
   const [open, setOpen] = useState(() => (localStorage.getItem("vr.sidebar.pinned") ?? localStorage.getItem("rr.sidebar.pinned")) !== "0");
@@ -143,6 +166,89 @@ export function Sidebar(props: Props) {
     suppressClickPath.current = null;
     return true;
   };
+  const setCollapsedClose = (next: { doc: LoadedDocument; top: number } | null) => {
+    collapsedCloseRef.current = next;
+    _setCollapsedClose(next);
+  };
+  const showCollapsedCloseFor = (doc: LoadedDocument, element: HTMLElement) => {
+    const rail = collapsedRailRef.current;
+    const railRect = rail?.getBoundingClientRect();
+    const tabRect = element.getBoundingClientRect();
+    // Ref = identity source-of-truth for the close action.
+    collapsedHoveredPathRef.current = doc.path;
+    setCollapsedClose({
+      doc,
+      top: railRect ? tabRect.top - railRect.top + tabRect.height / 2 : tabRect.top + tabRect.height / 2,
+    });
+  };
+  // After the close button closes a tab, the surrounding tab list reflows and the cursor (which
+  // is still at the same screen coordinates) may now sit over a different tab — or over empty
+  // reader space. Without re-anchoring, the next click would land on whatever elementFromPoint
+  // returns at the cursor, which is rarely the close button itself. Walk the DOM at the cursor and,
+  // if it's a tab wrapper, show the X for that tab so the next click closes it.
+  const reanchorCollapsedCloseAt = (clientX: number, clientY: number) => {
+    const rail = collapsedRailRef.current;
+    if (!rail) return;
+    // Some test environments (jsdom) don't implement elementFromPoint. Bail out gracefully so
+    // post-close re-anchoring is a best-effort enhancement, not a hard dependency.
+    if (typeof document.elementFromPoint !== "function") return;
+    const railRect = rail.getBoundingClientRect();
+    // The X hangs outside the rail (left: 34–58 vs the 40px rail). If the cursor is in that
+    // overhanging part, re-anchor to the tab at the same y by querying the rail's own x band.
+    const probeX = Math.min(clientX, railRect.left + railRect.width / 2);
+    const el = document.elementFromPoint(probeX, clientY);
+    const tabEl = el?.closest?.("[data-vr-tab-path]") as HTMLElement | null;
+    if (!tabEl) return;
+    const path = tabEl.dataset.vrTabPath;
+    if (!path) return;
+    const doc = openDocs.find((d) => d.path === path);
+    if (!doc) return;
+    showCollapsedCloseFor(doc, tabEl);
+  };
+  const hideCollapsedClose = () => {
+    if (collapsedCloseHideTimer.current != null) {
+      window.clearTimeout(collapsedCloseHideTimer.current);
+      collapsedCloseHideTimer.current = null;
+    }
+    collapsedHoveredPathRef.current = null;
+    setCollapsedClose(null);
+  };
+  // Debounced hide: lets the cursor cross from a tab wrapper into the X (which lives as a sibling, so
+  // the wrapper fires pointerleave the moment the cursor enters the X) without unmounting the X.
+  const hideCollapsedCloseSoon = () => {
+    if (collapsedCloseHideTimer.current != null) {
+      window.clearTimeout(collapsedCloseHideTimer.current);
+      collapsedCloseHideTimer.current = null;
+    }
+    collapsedCloseHideTimer.current = window.setTimeout(() => {
+      collapsedCloseHideTimer.current = null;
+      hideCollapsedClose();
+    }, 80);
+  };
+  const cancelCollapsedCloseHide = () => {
+    if (collapsedCloseHideTimer.current != null) {
+      window.clearTimeout(collapsedCloseHideTimer.current);
+      collapsedCloseHideTimer.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!collapsedClose) return;
+    if (!openDocs.some((doc) => doc.path === collapsedClose.doc.path)) setCollapsedClose(null);
+  }, [collapsedClose, openDocs]);
+
+  useEffect(() => {
+    return () => {
+      if (collapsedCloseHideTimer.current != null) {
+        window.clearTimeout(collapsedCloseHideTimer.current);
+        collapsedCloseHideTimer.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!collapsed) hideCollapsedClose();
+  }, [collapsed, activePath]);
 
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
@@ -204,34 +310,90 @@ export function Sidebar(props: Props) {
     setDocMenu({ doc, x: event.clientX, y: event.clientY });
   };
 
+  const startWidthResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    widthDrag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: sidebarWidth };
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+  };
+
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      const drag = widthDrag.current;
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const raw = drag.startWidth + event.clientX - drag.startX;
+      if (raw <= SIDEBAR_COLLAPSE_WIDTH) {
+        setOpen(false);
+        return;
+      }
+      const next = Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, raw));
+      setSidebarWidth(next);
+      localStorage.setItem("vr.sidebar.width", String(Math.round(next)));
+    };
+    const finish = (event: PointerEvent) => {
+      const drag = widthDrag.current;
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      widthDrag.current = null;
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      if (widthDrag.current) {
+        document.body.style.cursor = "";
+        document.body.style.userSelect = "";
+      }
+      widthDrag.current = null;
+    };
+  }, []);
+
   if (collapsed) {
-    // Collapsed rail stays thin (48px) with a full-height divider line. On macOS the native traffic
-    // lights are inset to the RIGHT of this line (see traffic_lights.rs, driven by the setWindowCollapsed
-    // effect above), so the line never bisects them and the rail's top button sits just left of them.
+    // Collapsed rail stays thin (48px). The first control is nudged down 2px so its centerline matches
+    // the Windows titlebar menu row without introducing a divider sliver at the rounded content corner.
     return (
-      <aside className="no-print vr-chrome relative flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-panel pb-3 transition-[width] duration-200 ease-out">
-        {/* Action icons at the TOP. No top padding: the first (toggle) button is h-8, so starting it at
-            y=0 centers it on the macOS traffic lights' 16px line; the rest stack below with the gap. */}
-        <RailBtn title={compact ? "Sidebar compact" : "Open sidebar"} onClick={() => setOpen(true)}>
+      <aside ref={collapsedRailRef} className="no-print vr-chrome relative z-30 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3 transition-[width] duration-200 ease-out">
+        <RailBtn title={compact ? "Sidebar compact" : "Show sidebar"} onClick={() => setOpen(true)} shellControl="sidebar-toggle" className="mt-0.5">
           <PanelIcon />
         </RailBtn>
-        <RailBtn title="New / Open" onClick={() => setPlusOpen((o) => !o)}>
+        <RailBtn title="New or open document" onClick={() => setPlusOpen((o) => !o)}>
           <PlusIcon />
         </RailBtn>
-        <RailBtn title="Recent files" onClick={() => setRecentsOpen((o) => !o)}>
+        <RailBtn title="Recent documents" onClick={() => setRecentsOpen((o) => !o)}>
           <ClockIcon />
         </RailBtn>
 
-        {plusOpen && <NewOpenMenu className="left-12 top-11 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} onOpenClipboard={props.onOpenClipboard} />}
-        {recentsOpen && <RecentsMenu className="left-12 top-20 w-56" onClose={() => setRecentsOpen(false)} recents={recents} onOpenRecent={props.onOpenRecent} />}
+        {plusOpen && <NewOpenMenu className="left-10 top-11 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} onOpenClipboard={props.onOpenClipboard} />}
+        {recentsOpen && <RecentsMenu className="left-10 top-20 w-56" onClose={() => setRecentsOpen(false)} recents={recents} onOpenRecent={props.onOpenRecent} />}
 
-        {/* Open documents (tabs) BELOW the action group, with the active one marked by the copper bar. */}
-        <div className="mt-1 flex min-h-0 flex-1 flex-col items-center gap-1 self-stretch overflow-y-auto overflow-x-hidden">
+        {/* Open documents (tabs) BELOW the action group. Active tabs fuse into the reader surface. */}
+        <div
+          className="mt-1 flex min-h-0 flex-1 flex-col items-stretch gap-1 self-stretch overflow-y-auto overflow-x-hidden"
+        >
           {sorted.map((d) => {
             const active = d.path === activePath;
             return (
-              <button
+              <div
                 key={d.path}
+                className="group relative h-8 w-full overflow-visible"
+                onPointerEnter={(event) => {
+                  cancelCollapsedCloseHide();
+                  showCollapsedCloseFor(d, event.currentTarget);
+                }}
+                onPointerLeave={() => {
+                  // Keep the close button target stable unless we leave the tab target itself.
+                  // The X is a sibling, so this also fires as the cursor crosses into it — the
+                  // debounced hide gives the X's onPointerEnter a chance to cancel the timer.
+                  hideCollapsedCloseSoon();
+                }}
+                onFocus={(event) => showCollapsedCloseFor(d, event.currentTarget)}
+              >
+              <button
                 data-vr-tab-path={d.path}
                 data-vr-tab-dragging={tabDragVisual?.fromPath === d.path ? "true" : undefined}
                 data-vr-tab-drop-target={tabDragVisual?.toPath === d.path ? "true" : undefined}
@@ -250,19 +412,76 @@ export function Sidebar(props: Props) {
                 onContextMenu={openDocumentMenu(d)}
                 title={titleFor(d)}
                 aria-label={titleFor(d)}
-                className={`relative mx-auto flex h-8 w-8 items-center justify-center rounded transition-[opacity,transform,box-shadow] ${
-                  active ? "bg-ink/60 text-paper" : "text-muted hover:bg-ink/40 hover:text-paper"
+                className={`relative flex h-8 items-center justify-center transition-[opacity,transform,box-shadow,background-color,color] ${
+                  active
+                    ? "vr-collapsed-tab-fuse z-10 w-full rounded-l-lg rounded-r-none bg-[var(--reader-surface)] text-[var(--reader-text)]"
+                    : "mx-auto w-8 rounded-md text-muted hover:bg-panel-2 hover:text-paper"
                 } ${tabDragVisual?.fromPath === d.path ? "scale-95 opacity-55" : ""} ${tabDragVisual?.toPath === d.path ? "ring-2 ring-copper/80 ring-offset-2 ring-offset-panel" : ""}`}
               >
-                {active && tabDragVisual?.toPath !== d.path && tabDragVisual?.fromPath !== d.path && <span className="absolute left-0 top-1.5 h-5 w-[3px] rounded-r bg-copper" />}
+                {active && tabDragVisual?.toPath !== d.path && tabDragVisual?.fromPath !== d.path && (
+                  <span data-vr-active-marker className="absolute left-1 top-1.5 h-5 w-0.5 rounded-full bg-copper" />
+                )}
                 {tabDragVisual?.toPath === d.path && (
                   <span className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`} />
                 )}
                 <FileTypeIcon format={d.format} path={d.path} size={18} />
               </button>
+              </div>
             );
           })}
         </div>
+
+        {collapsedClose && (
+          <button
+            type="button"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+
+              // State is the source-of-truth for which tab the X is anchored to; the ref is only
+              // a hint updated by hover. Reading both at click time keeps stale-closure no-ops away.
+              const current = collapsedCloseRef.current;
+              const desiredPath = current?.doc.path ?? collapsedClose.doc.path;
+              hideCollapsedClose();
+              if (!desiredPath) return;
+              if (!openDocs.some((d) => d.path === desiredPath)) return;
+              const { clientX, clientY } = event;
+              props.onClose(desiredPath);
+              // After the close commits, the tab list reflows. Re-anchor the X to whatever tab is
+              // now under the cursor so a follow-up click closes that tab without an extra move.
+              // queueMicrotask runs after the current React commit, when A is removed and the new
+              // tab has taken its place — so elementFromPoint reads the post-close DOM.
+              queueMicrotask(() => reanchorCollapsedCloseAt(clientX, clientY));
+            }}
+            data-vr-tab-action
+            aria-label={`Close ${titleFor(collapsedClose.doc)} from sidebar`}
+            title={`Close ${titleFor(collapsedClose.doc)}`}
+            style={{ top: collapsedClose.top }}
+            onPointerEnter={() => {
+              // X is a sibling of the tab wrapper, so pointerenter doesn't fire when the cursor is
+              // already inside it on mount. Re-sync the ref from current state and cancel any
+              // pending hide so the X stays put while the cursor sits on it.
+              cancelCollapsedCloseHide();
+              const current = collapsedCloseRef.current;
+              if (current) collapsedHoveredPathRef.current = current.doc.path;
+            }}
+            onPointerLeave={() => {
+              // Without this, the X (positioned at left-[34px], outside the rail) would persist when
+              // the cursor leaves it into the reader pane — the tab wrapper's pointerleave already
+              // fired when the cursor entered the X, and nothing else ever cleared it.
+              hideCollapsedClose();
+            }}
+            className="vr-collapsed-tab-close vr-press vr-focus absolute left-[34px] z-[80] flex h-6 w-6 items-center justify-center rounded-lg bg-panel-2 text-[10px] text-paper/80 opacity-85 shadow-[0_4px_12px_rgba(0,0,0,0.25)]"
+          >
+            <span className="vr-collapsed-tab-close-glyph" aria-hidden="true">
+              &#x2715;
+            </span>
+          </button>
+        )}
 
         <div className="mt-auto">
           <RailBtn title="Settings" onClick={props.onOpenSettings}>
@@ -290,39 +509,36 @@ export function Sidebar(props: Props) {
   }
 
   return (
-    <aside className="no-print vr-chrome flex w-64 shrink-0 flex-col border-r border-line bg-panel transition-[width] duration-200 ease-out">
-      {/* On macOS the native traffic lights sit top-left, so the action buttons go to the RIGHT edge
-          (clearly separated from the lights) and the wordmark is dropped — the app name shows in the
-          centered title when idle. The empty left half is a drag region. The header is a fixed 32px tall
-          so the buttons' centers land on the lights' centerline (16px from the window top). Windows keeps
-          the wordmark left, buttons right. */}
+    <aside
+      className="no-print vr-chrome relative flex shrink-0 flex-col bg-panel transition-[width] duration-200 ease-out"
+      style={{ width: sidebarWidth }}
+    >
+      {/* On macOS the native traffic lights sit top-left, so the collapse button goes to the RIGHT edge
+          (clearly separated from the lights). The empty left side remains a drag region. */}
       <div
+        data-vr-sidebar-titlebar
         data-tauri-drag-region
-        className={`relative flex items-center px-4 ${isMac() ? "h-8 justify-end" : "py-3 justify-between"}`}
+        className={`relative flex items-center justify-end px-3 ${isMac() ? "h-8" : "h-9"}`}
       >
-        {!isMac() && (
-          <span className="font-mono text-sm tracking-wide text-paper">
-            View<span className="text-copper">Right</span>
-          </span>
-        )}
-        <div className="flex items-center gap-1">
-          <HeaderBtn title="New / Open" onClick={() => setPlusOpen((o) => !o)}>
-            <PlusIcon />
-          </HeaderBtn>
-          <HeaderBtn title="Recent files" onClick={() => setRecentsOpen((o) => !o)}>
-            <ClockIcon />
-          </HeaderBtn>
-          <HeaderBtn title="Collapse sidebar" onClick={() => setOpen(false)}>
-            <PanelIcon />
-          </HeaderBtn>
-        </div>
-
-        {plusOpen && <NewOpenMenu className="right-2 top-12 w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} onOpenClipboard={props.onOpenClipboard} />}
-        {recentsOpen && <RecentsMenu className="right-2 top-12 w-56" onClose={() => setRecentsOpen(false)} recents={recents} onOpenRecent={props.onOpenRecent} />}
+        <HeaderBtn title="Collapse sidebar" onClick={() => setOpen(false)}>
+          <PanelIcon />
+        </HeaderBtn>
       </div>
 
-      <div className="mt-1 min-h-0 flex-1 overflow-auto">
-        <div className="px-4 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Open</div>
+      <div data-vr-sidebar-documents-list className="mt-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <div data-vr-sidebar-documents-header className="flex items-center justify-between px-4 py-1">
+          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Documents</div>
+          <div className="-mr-1 flex items-center gap-1">
+            <HeaderBtn title="New or open document" onClick={() => setPlusOpen((o) => !o)}>
+              <PlusIcon />
+            </HeaderBtn>
+            <HeaderBtn title="Recent documents" onClick={() => setRecentsOpen((o) => !o)}>
+              <ClockIcon />
+            </HeaderBtn>
+          </div>
+          {plusOpen && <NewOpenMenu className="right-3 top-[4.25rem] w-44" onClose={() => setPlusOpen(false)} onNew={props.onNew} onOpenDialog={props.onOpenDialog} onOpenUrl={props.onOpenUrl} onOpenClipboard={props.onOpenClipboard} />}
+          {recentsOpen && <RecentsMenu className="right-3 top-[4.25rem] w-56" onClose={() => setRecentsOpen(false)} recents={recents} onOpenRecent={props.onOpenRecent} />}
+        </div>
         {sorted.length > 4 && (
           <div className="px-3 pb-1.5">
             <input
@@ -361,31 +577,52 @@ export function Sidebar(props: Props) {
         )}
       </div>
 
-      {/* Footer — Settings (left, text) + appearance (right, icon) */}
+      {/* Footer — wordmark on the left, settings + appearance as icon buttons on the right. */}
       <div className="relative flex items-center justify-between border-t border-line px-3 py-2">
+        <span data-vr-sidebar-footer-brand className="min-w-0 truncate px-1 font-sans text-sm font-semibold text-paper">
+          View<span className="text-copper">Right</span>
+        </span>
+        <div className="flex items-center gap-1">
         <button
           onClick={props.onOpenSettings}
-          className="vr-press vr-focus flex items-center gap-1.5 rounded px-2 py-1 font-mono text-xs text-muted hover:bg-ink/40 hover:text-paper"
+          title="Settings"
+          aria-label="Settings"
+          data-vr-tooltip="Settings"
+          data-vr-tooltip-side="top"
+          className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
         >
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
             <circle cx="12" cy="12" r="3" />
           </svg>
-          Settings
         </button>
         <button
           onClick={() => setAppearanceOpen((o) => !o)}
           title="Appearance"
           aria-label="Appearance"
-          className="vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
+          data-vr-tooltip="Appearance"
+          data-vr-tooltip-side="top"
+          className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
         >
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 3a9 9 0 0 1 0 18" fill="currentColor" stroke="none" />
           </svg>
         </button>
+        </div>
         {appearanceOpen && <AppearanceMenu onClose={() => setAppearanceOpen(false)} onMore={props.onOpenSettings} />}
       </div>
+      <div
+        role="separator"
+        aria-label="Resize sidebar"
+        aria-orientation="vertical"
+        aria-valuemin={SIDEBAR_MIN_WIDTH}
+        aria-valuemax={SIDEBAR_MAX_WIDTH}
+        aria-valuenow={Math.round(sidebarWidth)}
+        onPointerDown={startWidthResize}
+        className="absolute bottom-0 right-0 top-0 z-30 w-2 translate-x-1 cursor-col-resize"
+        title="Resize sidebar"
+      />
       {docMenu && (
         <DocumentMenu
           menu={docMenu}
@@ -420,14 +657,16 @@ function NewOpenMenu({
 }: {
   className: string;
   onClose: () => void;
-  onNew: () => void;
+  onNew: (format?: "txt" | "md" | "docx") => void;
   onOpenDialog: () => void;
   onOpenUrl: () => void;
   onOpenClipboard: () => void;
 }) {
   return (
     <Popover onClose={onClose} className={className}>
-      <PopItem onClick={pop(onNew, onClose)}>New text</PopItem>
+      <PopItem onClick={pop(() => onNew("txt"), onClose)}>New text</PopItem>
+      <PopItem onClick={pop(() => onNew("md"), onClose)}>New Markdown</PopItem>
+      <PopItem onClick={pop(() => onNew("docx"), onClose)}>New DOCX</PopItem>
       <PopItem onClick={pop(onOpenDialog, onClose)}>Open file…</PopItem>
       <PopItem onClick={pop(onOpenUrl, onClose)}>Open URL…</PopItem>
       <PopItem onClick={pop(onOpenClipboard, onClose)}>From clipboard</PopItem>
@@ -500,6 +739,7 @@ function Row({
       data-vr-tab-dragging={dragging ? "true" : undefined}
       data-vr-tab-drop-target={dropTarget ? "true" : undefined}
       data-vr-tab-drop-position={dropTarget ? dropPosition : undefined}
+      data-vr-row-active={active ? "true" : undefined}
       onContextMenu={onContextMenu}
       onPointerDown={onPointerTabDragStart}
       onClick={(event) => {
@@ -507,11 +747,13 @@ function Row({
         if (onConsumeSuppressedClick(doc.path, event)) return;
         onActivate(doc.path);
       }}
-      className={`group relative flex items-center gap-1.5 py-1.5 pl-4 pr-2 transition-[opacity,transform,box-shadow] ${
-        active ? "bg-ink/50 text-paper" : "text-paper/80 hover:bg-ink/30"
+      className={`group relative flex items-center gap-1.5 py-1.5 pl-3 pr-2 ml-2 transition-[opacity,transform,box-shadow,background-color,color] ${
+        active
+          ? "vr-sidebar-tab-fuse z-10 rounded-l-xl rounded-r-none bg-[var(--reader-surface)] text-[var(--reader-text)]"
+          : "mr-2 rounded-xl text-paper/80 hover:bg-panel-2"
       } ${dragging ? "scale-[0.99] opacity-55" : ""} ${dropTarget ? "shadow-[inset_0_2px_0_var(--copper)] bg-copper/10" : ""}`}
     >
-      {active && !dragging && !dropTarget && <span className="absolute left-0 top-0 h-full w-[3px] bg-copper" />}
+      {active && !dragging && !dropTarget && <span data-vr-active-marker className="absolute left-1.5 top-2 bottom-2 w-0.5 rounded-full bg-copper" />}
       {dropTarget && (
         <span className={`pointer-events-none absolute left-3 right-3 h-0.5 rounded-full bg-copper ${dropPosition === "after" ? "bottom-0" : "top-0"}`} />
       )}
@@ -645,11 +887,11 @@ function DocumentMenu({
 
   return (
     <>
-      <div className="fixed inset-0 z-50" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())} />
+      <div className="no-print fixed inset-0 z-50" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())} />
       <div
         role="menu"
         aria-label={`${titleFor(doc)} tab options`}
-        className="vr-pop fixed z-[55] min-w-56 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl"
+        className="vr-pop no-print fixed z-[55] min-w-56 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl"
         style={{ left: Math.max(8, Math.min(x, window.innerWidth - 244)), top: Math.max(8, Math.min(y, window.innerHeight - 320)) }}
       >
         <MenuItem onClick={run(() => onActivate(doc.path))}>Open</MenuItem>
@@ -695,8 +937,8 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: React.
 function Popover({ onClose, className, children }: { onClose: () => void; className: string; children: React.ReactNode }) {
   return (
     <>
-      <div className="fixed inset-0 z-30" onClick={onClose} />
-      <div role="menu" className={`vr-pop absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}>{children}</div>
+      <div className="no-print fixed inset-0 z-30" onClick={onClose} />
+      <div role="menu" className={`vr-pop no-print absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}>{children}</div>
     </>
   );
 }
@@ -714,13 +956,25 @@ function PopItem({ onClick, title, children }: { onClick: () => void; title?: st
   );
 }
 
-function HeaderBtn({ title, bordered, onClick, children }: { title: string; bordered?: boolean; onClick: () => void; children: React.ReactNode }) {
+function HeaderBtn({
+  title,
+  bordered,
+  onClick,
+  children,
+}: {
+  title: string;
+  bordered?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <button
       onClick={onClick}
       title={title}
       aria-label={title}
-      className={`vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 font-mono text-xs text-muted hover:text-paper ${
+      data-vr-tooltip={title}
+      data-vr-tooltip-side="bottom"
+      className={`vr-icon-tooltip vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 font-mono text-xs text-muted hover:text-paper ${
         bordered ? "border border-line hover:border-muted" : "hover:bg-ink/40"
       }`}
     >
@@ -729,15 +983,32 @@ function HeaderBtn({ title, bordered, onClick, children }: { title: string; bord
   );
 }
 
-function RailBtn({ title, bordered, onClick, children }: { title: string; bordered?: boolean; onClick: () => void; children: React.ReactNode }) {
+function RailBtn({
+  title,
+  bordered,
+  onClick,
+  children,
+  className = "",
+  shellControl,
+}: {
+  title: string;
+  bordered?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  className?: string;
+  shellControl?: string;
+}) {
   return (
     <button
       onClick={onClick}
       title={title}
       aria-label={title}
-      className={`vr-press vr-focus flex h-8 w-8 items-center justify-center rounded font-mono text-sm text-muted hover:text-paper ${
+      data-vr-tooltip={title}
+      data-vr-tooltip-side="right"
+      data-vr-shell-control={shellControl}
+      className={`vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded font-mono text-sm text-muted hover:text-paper ${
         bordered ? "border border-line hover:border-muted" : "hover:bg-ink/40"
-      }`}
+      } ${className}`}
     >
       {children}
     </button>

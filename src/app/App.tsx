@@ -108,6 +108,7 @@ export function App() {
     onTxtChange,
     onSave,
     onSaveAs,
+    onDocxSaveAs,
     onPrint,
     onDocxSave,
     onDocxChange,
@@ -207,7 +208,6 @@ export function App() {
       active.format === "mdx" ||
       active.format === "html"
     : false;
-
   // Keep-alive: EVERY open tab stays MOUNTED (hidden when inactive) so switching never reloads
   // it — scroll, scroll-state, and a live HTML iframe are all preserved.
   const mountedDocs = openDocs;
@@ -489,7 +489,7 @@ export function App() {
 
   return (
     <div
-      className="flex h-full w-full bg-ink text-paper"
+      className="flex h-full w-full bg-[var(--chrome)] text-paper"
       onDragEnter={(e) => {
         if (hasFileDrag(e.dataTransfer?.types)) {
           e.preventDefault();
@@ -585,7 +585,10 @@ export function App() {
         {/* Content region. Scroll-owning viewers (PDF, DOCX, source editors) place the FindBar
             inside their own page area via the `findBar` prop. Markdown preview has no internal
             scroll, so its find renders here at the content-region top-right (stays put on scroll). */}
-        <div className="relative min-h-0 flex-1">
+        <div
+          data-vr-content-plane
+          className="relative min-h-0 flex-1 overflow-hidden rounded-tl-[24px] bg-[var(--reader-surface)]"
+        >
           {/* Active-tab overlays live at the region level (above the per-tab scroll panes). HTML renders
               its own nav chrome, so the find bar clears it; Markdown preview has none, so top-3. */}
           {!viewerPlacesFind && findBarEl && (
@@ -601,7 +604,7 @@ export function App() {
             </div>
           )}
           {!active && (
-            <div className="absolute inset-0 overflow-auto outline-none">
+            <div className="absolute inset-0 overflow-auto bg-[var(--reader-surface)] outline-none">
               <EmptyState
                 onNew={newDocument}
                 onOpenDialog={onOpenDialog}
@@ -671,7 +674,13 @@ export function App() {
                   text={dText}
                   onChange={(text) => onTxtChange(doc.path, doc.content, text)}
                   onSave={() => onSave(doc)}
-                  onDocxSave={(buf) => onDocxSave(doc.path, buf)}
+                  onDocxSave={(buf) => {
+                    if (isUntitled(doc.path)) {
+                      void onDocxSaveAs(doc, buf);
+                    } else {
+                      void onDocxSave(doc.path, buf);
+                    }
+                  }}
                   onDocxChange={() => onDocxChange(doc.path)}
                   registerDocxSave={isActive ? (fn) => (docxSaver.current = fn) : () => {}}
                   registerImageSave={isActive ? (fn) => (imageSaver.current = fn) : () => {}}

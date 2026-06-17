@@ -187,6 +187,7 @@ export function MarkdownSplitPane({ text, documentPath, devMode, showSource, onC
               onEditorReady={(view) => {
                 sourceEditorRef.current = view;
               }}
+              autoFocus
               onSourceScrollLine={onSourceScrollLine}
               sourceFocusMode={sourceFocusMode}
               sourceTypewriterMode={sourceTypewriterMode}

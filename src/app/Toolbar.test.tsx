@@ -52,9 +52,9 @@ describe("Toolbar", () => {
     ]);
   });
 
-  it("falls back to the app name when no document is open", () => {
+  it("does not show the app name in the titlebar when no document is open", () => {
     render(<Toolbar doc={null} title="" />);
-    expect(screen.getByText("ViewRight")).toBeInTheDocument();
+    expect(screen.queryByText("ViewRight")).not.toBeInTheDocument();
   });
 
   it("renders document menus in the non-Mac titlebar", () => {

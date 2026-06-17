@@ -42,7 +42,10 @@ fn configure_webview2_profile(app_name: &str) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(target_os = "windows")]
-    configure_webview2_profile("ViewRight");
+    {
+        let profile = if cfg!(debug_assertions) { "ViewRightDev" } else { "ViewRight" };
+        configure_webview2_profile(profile);
+    }
 
     let pending_open_paths = commands::PendingOpenPaths::from_env();
     if let Err(e) = commands::init_secure_license_store() {

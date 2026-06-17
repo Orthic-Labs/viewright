@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
 import type { LoadedDocument } from "../documents/types";
@@ -15,6 +15,7 @@ beforeEach(() => localStorage.clear());
 
 describe("Sidebar", () => {
   it("exposes Open URL from the plus menu", () => {
+    const onNew = vi.fn();
     render(
       <Sidebar
         openDocs={[]}
@@ -27,13 +28,21 @@ describe("Sidebar", () => {
         onTogglePin={vi.fn()}
         onOpenDialog={vi.fn()}
         onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
+        onNew={onNew}
         onOpenSettings={vi.fn()}
         titleFor={(doc) => doc.displayName}
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "New / Open" }));
+    fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
+    fireEvent.click(screen.getByText("New Markdown"));
+    expect(onNew).toHaveBeenCalledWith("md");
+
+    fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
+    fireEvent.click(screen.getByText("New DOCX"));
+    expect(onNew).toHaveBeenCalledWith("docx");
+
+    fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
     expect(screen.getByText("Open URL…")).toBeInTheDocument();
   });
 
@@ -58,7 +67,7 @@ describe("Sidebar", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "New / Open" }));
+    fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
     expect(screen.getByText("New text").parentElement).toHaveClass("top-11");
   });
 
@@ -95,8 +104,8 @@ describe("Sidebar", () => {
 
     // No hover: the rail only expands via the explicit toggle.
     expect(screen.queryByText("Open")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Open sidebar" }));
-    expect(screen.getByText("Open")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show sidebar" }));
+    expect(screen.getByText("Documents")).toBeInTheDocument();
   });
 
   it("opens a document context menu with copy path actions", async () => {
@@ -182,6 +191,461 @@ describe("Sidebar", () => {
     const settings = screen.getByRole("button", { name: "Settings" });
     expect(settings).toHaveClass("hover:text-paper");
     expect(settings).not.toHaveClass("hover:text-copper-hi");
+  });
+
+  it("moves the ViewRight wordmark to the expanded sidebar footer and keeps settings icon-only", () => {
+    render(
+      <Sidebar
+        openDocs={[]}
+        activePath={null}
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const sidebar = screen.getByRole("complementary");
+    const wordmark = sidebar.querySelector("[data-vr-sidebar-footer-brand]")!;
+    expect(wordmark.closest("[data-vr-sidebar-footer-brand]")).toBeTruthy();
+    expect(wordmark).toHaveTextContent("ViewRight");
+    expect(sidebar.querySelector("[data-vr-sidebar-header-brand]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Settings" })).toHaveTextContent("");
+  });
+
+  it("does not draw a sidebar divider through the rounded content corner", () => {
+    const { container } = render(
+      <Sidebar
+        openDocs={[]}
+        activePath={null}
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const sidebar = container.querySelector("aside")!;
+    expect(sidebar).not.toHaveClass("border-r");
+    expect(sidebar.querySelector("[data-vr-sidebar-divider]")).toBeNull();
+  });
+
+  it("aligns the collapsed sidebar toggle with the titlebar menu row", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    render(
+      <Sidebar
+        openDocs={[]}
+        activePath={null}
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const toggle = screen.getByRole("button", { name: "Show sidebar" });
+    expect(toggle).toHaveAttribute("data-vr-shell-control", "sidebar-toggle");
+    expect(toggle).toHaveClass("mt-0.5");
+  });
+
+  it("keeps expanded document actions beside the Documents label while the collapse button stays in the titlebar row", () => {
+    const { container } = render(
+      <Sidebar
+        openDocs={[]}
+        activePath={null}
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const titlebar = container.querySelector("[data-vr-sidebar-titlebar]")!;
+    const documentsHeader = container.querySelector("[data-vr-sidebar-documents-header]")!;
+    expect(titlebar).toHaveClass("h-9");
+    expect(titlebar).toContainElement(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(titlebar).not.toContainElement(screen.getByRole("button", { name: "New or open document" }));
+    expect(titlebar).not.toContainElement(screen.getByRole("button", { name: "Recent documents" }));
+    expect(documentsHeader).toHaveTextContent("Documents");
+    expect(documentsHeader).toContainElement(screen.getByRole("button", { name: "New or open document" }));
+    expect(documentsHeader).toContainElement(screen.getByRole("button", { name: "Recent documents" }));
+  });
+
+  it("adds accessible names and visible tooltip hooks to shell icon buttons", () => {
+    render(
+      <Sidebar
+        openDocs={[]}
+        activePath={null}
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    for (const name of ["Collapse sidebar", "New or open document", "Recent documents", "Settings", "Appearance"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveAttribute("aria-label", name);
+      expect(button).toHaveAttribute("title", name);
+      expect(button).toHaveAttribute("data-vr-tooltip", name);
+    }
+  });
+
+  it("clips horizontal overflow in the expanded document list", () => {
+    const docs = [
+      { path: "/a-very-wide-file-name-that-should-truncate-not-scroll-horizontally.md", displayName: "a-very-wide-file-name-that-should-truncate-not-scroll-horizontally", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    const { container } = render(
+      <Sidebar
+        openDocs={docs}
+        activePath={docs[0].path}
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    expect(container.querySelector("[data-vr-sidebar-documents-list]")).toHaveClass("overflow-x-hidden", "overflow-y-auto");
+    expect(container.querySelector("[data-vr-sidebar-documents-list]")).not.toHaveClass("overflow-auto");
+  });
+
+  it("uses a default expanded width, persists resized width, and collapses when dragged to the rail", () => {
+    const { container } = render(
+      <Sidebar
+        openDocs={[]}
+        activePath={null}
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const sidebar = container.querySelector("aside")!;
+    const resizer = screen.getByRole("separator", { name: "Resize sidebar" });
+    expect(sidebar).toHaveStyle({ width: "256px" });
+    expect(resizer).toHaveAttribute("aria-valuemin", "224");
+    expect(resizer).toHaveAttribute("aria-valuemax", "420");
+
+    fireEvent.pointerDown(resizer, { pointerId: 4, clientX: 256 });
+    fireEvent.pointerMove(window, { pointerId: 4, clientX: 320 });
+    fireEvent.pointerUp(window, { pointerId: 4, clientX: 320 });
+
+    expect(sidebar).toHaveStyle({ width: "320px" });
+    expect(localStorage.getItem("vr.sidebar.width")).toBe("320");
+
+    fireEvent.pointerDown(resizer, { pointerId: 5, clientX: 320 });
+    fireEvent.pointerMove(window, { pointerId: 5, clientX: 24 });
+    fireEvent.pointerUp(window, { pointerId: 5, clientX: 24 });
+
+    expect(screen.getByRole("button", { name: "Show sidebar" })).toBeInTheDocument();
+  });
+
+  it("keeps the collapsed tab close control hidden until tab hover and does not activate the tab", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const onActivate = vi.fn();
+    const onClose = vi.fn();
+    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={onActivate}
+        onOpenRecent={vi.fn()}
+        onClose={onClose}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Close one from sidebar" })).toBeNull();
+
+    const tab = screen.getByRole("button", { name: "one" });
+    fireEvent.pointerEnter(tab.parentElement!);
+
+    const close = screen.getByRole("button", { name: "Close one from sidebar" });
+    expect(close).toHaveClass("vr-collapsed-tab-close");
+    expect(close).toHaveClass("left-[34px]");
+    expect(close).toHaveClass("w-6");
+    expect(close).toHaveClass("h-6");
+    expect(close).toHaveClass("bg-panel-2");
+
+    fireEvent.click(close);
+
+    expect(onClose).toHaveBeenCalledWith("/one.md");
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it("hides the collapsed close X when the cursor leaves it (no stranded overlay)", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const one = screen.getByRole("button", { name: "one" });
+    fireEvent.pointerEnter(one.parentElement!);
+    const close = screen.getByRole("button", { name: "Close one from sidebar" });
+    expect(close).toBeInTheDocument();
+
+    // The X is positioned outside the rail (left-[34px]) — when the cursor leaves it, the close
+    // control must unmount instead of persisting over the reader.
+    fireEvent.pointerLeave(close);
+    expect(screen.queryByRole("button", { name: "Close one from sidebar" })).toBeNull();
+  });
+
+  it("closes the right tab when a second tab is hovered immediately after a close (no stale ref)", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const onClose = vi.fn();
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    const { rerender } = render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={onClose}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    // Hover /one.md, then click its close X. With the old code the X click could close the wrong
+    // tab on a subsequent hover because the ref-to-current-state was stale.
+    const one = screen.getByRole("button", { name: "one" });
+    fireEvent.pointerEnter(one.parentElement!);
+    fireEvent.click(screen.getByRole("button", { name: "Close one from sidebar" }));
+    expect(onClose).toHaveBeenCalledWith("/one.md");
+    onClose.mockClear();
+
+    // Simulate the parent removing /one.md from openDocs after the close fires.
+    rerender(
+      <Sidebar
+        openDocs={[docs[1]]}
+        activePath="/two.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={onClose}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    // Now hover /two.md and click its close X — must call onClose with /two.md, not /one.md.
+    const two = screen.getByRole("button", { name: "two" });
+    fireEvent.pointerEnter(two.parentElement!);
+    const twoClose = screen.getByRole("button", { name: "Close two from sidebar" });
+    expect(twoClose).toBeInTheDocument();
+    fireEvent.click(twoClose);
+    expect(onClose).toHaveBeenCalledWith("/two.md");
+    expect(onClose).not.toHaveBeenCalledWith("/one.md");
+  });
+
+  it("reanchors the collapsed close X to the next tab after a close without extra mouse movement", async () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const originalElementFromPoint = document.elementFromPoint;
+    let docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    const renderSidebar = (onClose: (path: string) => void) => (
+      <Sidebar
+        openDocs={docs}
+        activePath={docs[0]?.path ?? null}
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={onClose}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />
+    );
+
+    const onClose = vi.fn((path: string) => {
+      docs = docs.filter((doc) => doc.path !== path);
+      rerender(renderSidebar(onClose));
+    });
+
+    const { rerender } = render(renderSidebar(onClose));
+
+    document.elementFromPoint = vi.fn(() => screen.queryByRole("button", { name: "two" }));
+    try {
+      const one = screen.getByRole("button", { name: "one" });
+      fireEvent.pointerEnter(one.parentElement!);
+      const close = screen.getByRole("button", { name: "Close one from sidebar" });
+
+      fireEvent.click(close, { clientX: 52, clientY: 120 });
+      expect(onClose).toHaveBeenCalledWith("/one.md");
+
+      await screen.findByRole("button", { name: "two" });
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Close two from sidebar" })).toBeInTheDocument();
+      });
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+  });
+
+  it("centers inactive collapsed tabs while only the active tab bridges to the reader", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const active = screen.getByRole("button", { name: "one" });
+    const inactive = screen.getByRole("button", { name: "two" });
+
+    expect(active).toHaveClass("vr-collapsed-tab-fuse");
+    expect(active).toHaveClass("w-full");
+    expect(inactive).toHaveClass("mx-auto");
+    expect(inactive).toHaveClass("w-8");
+    expect(inactive).not.toHaveClass("vr-collapsed-tab-fuse");
+    expect(inactive).not.toHaveClass("w-full");
+  });
+
+  it("gives the active expanded row a surface bridge toward the reader body", () => {
+    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onCloseAll={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const row = screen.getByTitle("/one.md").closest("[data-vr-tab-path]")!;
+    expect(row).toHaveAttribute("data-vr-row-active", "true");
+    expect(row).toHaveClass("vr-sidebar-tab-fuse");
+    expect(row).toHaveClass("bg-[var(--reader-surface)]");
   });
 
   it("does not expose tab rows as native draggable elements", () => {

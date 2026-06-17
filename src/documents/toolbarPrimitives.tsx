@@ -47,7 +47,7 @@ export function TBtn({
       onMouseDown={disabled ? undefined : focusSafe(onRun)}
       style={{ width }}
       className={[
-        "grid h-7 flex-shrink-0 place-items-center border text-center text-[12px] leading-none transition-colors",
+        "grid h-7 flex-shrink-0 place-items-center rounded-md border text-center text-[12px] leading-none transition-colors",
         active ? "border-copper bg-copper/15 text-copper-hi" : "border-transparent text-muted hover:border-line hover:text-paper",
         disabled ? "cursor-not-allowed opacity-35 hover:border-transparent hover:text-muted" : "",
         bold ? "font-bold" : "",
@@ -161,9 +161,7 @@ export function Dropdown({
     document.addEventListener("mousedown", onDown, true);
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", onResize);
-    const focusTimer = requestAnimationFrame(() => items()[0]?.focus());
     return () => {
-      cancelAnimationFrame(focusTimer);
       document.removeEventListener("mousedown", onDown, true);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
@@ -189,7 +187,7 @@ export function Dropdown({
                 disabled ? "cursor-not-allowed opacity-35" : "",
               ].join(" ")
             : [
-                "flex h-7 items-center justify-between gap-1.5 border px-2 text-[12px] leading-none transition-colors",
+                "flex h-7 items-center justify-between gap-1.5 rounded-md border px-2 text-[12px] leading-none transition-colors",
                 open ? "border-copper text-paper" : "border-line text-muted hover:text-paper",
                 disabled ? "cursor-not-allowed opacity-35" : "",
               ].join(" ")
@@ -212,7 +210,7 @@ export function Dropdown({
             role="menu"
             aria-label={title}
             style={{ position: "fixed", left: pos.left, top: pos.top, minWidth: panelWidth ?? Math.max(minWidth, pos.minW), maxWidth: "calc(100vw - 16px)" }}
-            className="z-[100] max-h-72 w-max overflow-y-auto border border-line bg-panel-2 py-1 font-sans text-[11px] shadow-xl"
+            className="no-print z-[100] max-h-72 w-max overflow-y-auto rounded-lg border border-line bg-panel-2 py-1 font-sans text-[11px] shadow-xl"
           >
             {children(() => setOpen(false))}
           </div>,

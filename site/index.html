@@ -4,27 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('anim');}catch(e){}</script>
-<title>ViewRight — every document, one local app for Windows</title>
-<meta name="description" content="Open and edit Markdown, PDF, Word, HTML and images in one fast local Windows window. No cloud, no account, no app zoo. One app for every document on your machine.">
+<title>ViewRight â€” every document, one local app for Windows and macOS</title>
+<meta name="description" content="Open Markdown, PDF, Word, HTML, text and images in one fast local app for Windows and macOS. No cloud, no account, no app zoo â€” every document on your machine.">
 <link rel="canonical" href="https://viewright.cc/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://viewright.cc/">
-<meta property="og:title" content="ViewRight — every document, one local app for Windows">
+<meta property="og:title" content="ViewRight â€” every document, one local app for Windows and macOS">
 <meta property="og:description" content="Open and edit Markdown, PDF, Word, HTML, text and images in one fast, private local window. No cloud, no account, no app zoo.">
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:image" content="https://viewright.cc/assets/og.png">
 <meta name="twitter:image" content="https://viewright.cc/assets/og.png">
 <meta name="theme-color" content="#F7F3EC">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ViewRight","applicationCategory":"ProductivityApplication","operatingSystem":"Windows","description":"A local-first desktop app for viewing and editing Markdown, TXT, HTML, DOCX, PDF and image files in one window.","url":"https://viewright.cc/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://viewright.cc/#website","url":"https://viewright.cc/","name":"ViewRight","description":"A local-first document and image workstation for Windows","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://viewright.cc/?q={search_term_string}"},"query-input":"required name=search_term_string"}},{"@type":"Organization","@id":"https://viewright.cc/#organization","name":"ViewRight","url":"https://viewright.cc/","description":"Local-first desktop software for viewing and editing documents on Windows"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ViewRight","applicationCategory":"ProductivityApplication","operatingSystem":"Windows, macOS","description":"A local-first desktop app for viewing and editing Markdown, TXT, HTML, DOCX, PDF and image files in one window.","url":"https://viewright.cc/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://viewright.cc/#website","url":"https://viewright.cc/","name":"ViewRight","description":"A local-first document and image workstation for Windows and Mac"},{"@type":"Organization","@id":"https://viewright.cc/#organization","name":"ViewRight","url":"https://viewright.cc/","description":"Local-first desktop software for viewing and editing documents on Windows and Mac"}]}</script>
 <link rel="stylesheet" href="assets/fonts.css">
 <style>
   :root{
-    /* LOCKED Right Suite — ViewRight (light) */
+    /* LOCKED Right Suite â€” ViewRight (light) */
     --bg:#F7F3EC; --surface:#FFFDF8; --paper2:#EDE8DE; --ink:#211C18; --muted:#6E665F; --muted2:#8A8278; --line:#E2DAD1;
     --accent:#0066F1; --accentHi:#0052C2; --accentDark:#3B82F6;
-    /* dark editor / strip chrome — locked dark base family */
+    /* dark editor / strip chrome â€” locked dark base family */
     --chrome:#111722; --chrome2:#2D3037; --chromeText:#F4EFE7; --chromeMuted:#9DA6B4; --chromeLine:rgba(244,239,231,.12);
     --srcbg:#0E1521;
     --pass:#3FA46B;
@@ -38,7 +38,7 @@
   a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
   .skip-link{position:absolute;left:-999px;top:0;background:var(--accent);color:#fff;padding:10px 16px;border-radius:0 0 8px 0;z-index:100}.skip-link:focus{left:0}
 
-  /* entrance reveals — visible by default; hidden only when JS will reveal */
+  /* entrance reveals â€” visible by default; hidden only when JS will reveal */
   .anim [data-h],.anim [data-rise],.anim [data-card]{opacity:0;transform:translateY(20px)}
   .anim [data-h].in,.anim [data-rise].in,.anim [data-card].in{opacity:1;transform:none;transition:opacity .7s ease,transform .7s ease}
   @media(prefers-reduced-motion:reduce){[data-h],[data-rise],[data-card]{opacity:1!important;transform:none!important}.src .car{animation:none!important}}
@@ -53,7 +53,7 @@
   .btn:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,102,241,.26)}
   .ghost{font-weight:600;font-size:14px;color:var(--muted);padding:10px 4px}.ghost:hover{color:var(--ink)}
 
-  /* ===== HERO — breadth led, editor demo as proof ===== */
+  /* ===== HERO â€” breadth led, editor demo as proof ===== */
   .hero{min-height:100vh;display:grid;grid-template-columns:1fr 1.1fr;gap:48px;align-items:center;max-width:1200px;margin:0 auto;padding:110px 40px 50px}
   .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:16px}
   h1{font-family:var(--display);font-weight:600;font-size:clamp(38px,4.8vw,62px);line-height:1.02;letter-spacing:-.01em;max-width:13ch}
@@ -127,7 +127,7 @@
   /* ===== MOBILE OVERFLOW GUARD ===== */
   html,body{overflow-x:clip}
   @media(max-width:640px){
-    /* Hide nav CTA — in-hero CTA stays */
+    /* Hide nav CTA â€” in-hero CTA stays */
     #nav .btn{display:none}
     /* Collapse hero to single column, constrain text */
     .hero{grid-template-columns:1fr;padding:88px 20px 40px}
@@ -156,9 +156,9 @@
 <main id="main">
 <div class="hero">
   <div class="htext">
-    <div class="kicker" data-h>Local-first document app · Windows</div>
+    <div class="kicker" data-h>Local-first document app Â· Windows</div>
     <h1 data-h>Every document. <em>One app.</em> Your machine.</h1>
-    <p class="sub" data-h>Markdown, PDF, Word, HTML, text and images — opened fast and local in one window, and edited where editing makes sense. No cloud, no account, no app zoo. And the Markdown engine doesn't just preview; it renders real callouts, tables and steppers as you type.</p>
+    <p class="sub" data-h>Markdown, PDF, Word, HTML, text and images â€” opened fast and local in one window, and edited where editing makes sense. No cloud, no account, no app zoo. And the Markdown engine doesn't just preview; it renders real callouts, tables and steppers as you type.</p>
     <div class="fmtrow" data-h>
       <span class="fchip"><span class="ext">.md</span> Markdown</span>
       <span class="fchip"><span class="ext">.pdf</span> PDF</span>
@@ -167,7 +167,7 @@
       <span class="fchip"><span class="ext">.txt</span> Text</span>
       <span class="fchip"><span class="ext">.png</span> Images</span>
     </div>
-    <div class="heroctas" data-h><a class="btn" href="#get">Join the waitlist</a><a class="ghost" href="#blocks">See it render →</a></div>
+    <div class="heroctas" data-h><a class="btn" href="#get">Join the waitlist</a><a class="ghost" href="#blocks">See it render â†’</a></div>
   </div>
   <div class="editor" data-h>
     <div class="etop"><i></i><i></i><i></i><span class="w">View<span>Right</span></span><span class="rt"><span>Q3-Review.md</span><b>Split</b></span></div>
@@ -184,28 +184,28 @@
 
 <div class="proof"><div class="wrap">
   <div class="stat" data-rise><div class="n a" data-count="6" data-suffix="">6</div><div class="l">file types, one window</div></div>
-  <div class="stat" data-rise><div class="n">md · txt · html · docx</div><div class="l">editable formats</div></div>
+  <div class="stat" data-rise><div class="n">md Â· txt Â· html Â· docx</div><div class="l">editable formats</div></div>
   <div class="stat" data-rise><div class="n a">Local</div><div class="l">renders on your machine</div></div>
-  <div class="stat" data-rise><div class="n">+ pdf · img</div><div class="l">viewed in the same app</div></div>
+  <div class="stat" data-rise><div class="n">+ pdf Â· img</div><div class="l">viewed in the same app</div></div>
 </div></div>
 
 <section id="blocks"><div class="wrap">
-  <div class="secthead"><div class="eyebrow" data-rise>The semantic engine</div><h2 data-rise>Plain Markdown in. Real blocks out.</h2><p class="lead" data-rise>Six block types render from plain Markdown — callouts, FAQs, steppers, comparison tables and more. No plugins, no HTML. Here are four:</p></div>
+  <div class="secthead"><div class="eyebrow" data-rise>The semantic engine</div><h2 data-rise>Plain Markdown in. Real blocks out.</h2><p class="lead" data-rise>Six block types render from plain Markdown â€” callouts, FAQs, steppers, comparison tables and more. No plugins, no HTML. Here are four:</p></div>
   <div class="blocks">
     <div class="block" data-card><div class="bsrc"><span class="q">&gt; [!note]</span>
 <span class="q">&gt;</span> Ship the refactor now.</div><div class="brend"><div class="name">Callout</div><div class="co"><span style="color:var(--accent)">&#9733;</span><div><b>Note.</b> Ship the refactor now.</div></div></div></div>
     <div class="block" data-card><div class="bsrc"><span class="h">### FAQ</span>
-**Is it offline?** Yes, always.</div><div class="brend"><div class="name">FAQ</div><div class="faq"><div class="q">Is it offline?</div><div class="a">Mail you've opened renders without a network — nothing leaves your machine.</div></div></div></div>
+**Is it offline?** Yes, always.</div><div class="brend"><div class="name">FAQ</div><div class="faq"><div class="q">Is it offline?</div><div class="a">Mail you've opened renders without a network â€” nothing leaves your machine.</div></div></div></div>
     <div class="block" data-card><div class="bsrc">1. Open the file
 2. Edit in place
-3. Save — it stays local</div><div class="brend"><div class="name">Stepper</div><div class="step"><span class="num">1</span>Open the file</div><div class="step"><span class="num">2</span>Edit in place</div><div class="step" style="margin-bottom:0"><span class="num">3</span>Save — it stays local</div></div></div>
+3. Save â€” it stays local</div><div class="brend"><div class="name">Stepper</div><div class="step"><span class="num">1</span>Open the file</div><div class="step"><span class="num">2</span>Edit in place</div><div class="step" style="margin-bottom:0"><span class="num">3</span>Save â€” it stays local</div></div></div>
     <div class="block" data-card><div class="bsrc"><span class="t">| Option | Risk |</span>
 | Ship   | low  |</div><div class="brend"><div class="name">Rich table</div><table class="ctbl"><thead><tr><th>Option</th><th>Risk</th></tr></thead><tbody><tr><td>Ship now</td><td class="y">low</td></tr><tr><td>Hold</td><td>medium</td></tr></tbody></table></div></div>
   </div>
 </div></section>
 
 <section id="find" style="padding-top:0"><div class="wrap">
-  <div class="secthead"><div class="eyebrow" data-rise>Move without the mouse</div><h2 data-rise>Find, outline, palette — keyboard-first.</h2></div>
+  <div class="secthead"><div class="eyebrow" data-rise>Move without the mouse</div><h2 data-rise>Find, outline, palette â€” keyboard-first.</h2></div>
   <div class="blocks" style="grid-template-columns:repeat(3,1fr)">
     <div class="block kcard" data-card><div class="name">Find</div><b>Match-case, whole-word.</b><p>One find bar across Markdown, HTML, PDF and Word.</p></div>
     <div class="block kcard" data-card><div class="name">Outline</div><b>Jump by heading.</b><p>A live outline tracks the document as you scroll.</p></div>
@@ -214,15 +214,15 @@
 </div></section>
 
 <div class="strip"><div class="wrap">
-  <div class="sp" data-rise><div class="ic">On-device</div><h3>Nothing uploads.</h3><p>Files render locally. A file-access broker means the app only touches the files you explicitly open — no blanket disk access, no server.</p></div>
-  <div class="sp" data-rise><div class="ic">Native, not Electron</div><h3>Tauri + Rust.</h3><p>Starts fast, stays light — a real Windows app, not a browser tab pretending to be one.</p></div>
-  <div class="sp" data-rise><div class="ic">Eight themes</div><h3>Paper to Night.</h3><p>The editor and preview share one calm surface, lit the way you like it — eight presets, day to dark.</p></div>
+  <div class="sp" data-rise><div class="ic">On-device</div><h3>Nothing uploads.</h3><p>Files render locally. A file-access broker means the app only touches the files you explicitly open â€” no blanket disk access, no server.</p></div>
+  <div class="sp" data-rise><div class="ic">Native, not Electron</div><h3>Tauri + Rust.</h3><p>Starts fast, stays light â€” a real Windows app, not a browser tab pretending to be one.</p></div>
+  <div class="sp" data-rise><div class="ic">Eight themes</div><h3>Paper to Night.</h3><p>The editor and preview share one calm surface, lit the way you like it â€” eight presets, day to dark.</p></div>
 </div></div>
 
 <div class="final" id="get"><div class="wrap">
-  <div class="eyebrow" data-rise style="color:var(--accent)">Windows · local-first · pre-launch</div>
+  <div class="eyebrow" data-rise style="color:var(--accent)">Windows Â· local-first Â· pre-launch</div>
   <h2 data-rise>Stop opening five apps to read your files.</h2>
-  <p class="subc" data-rise>Join the waitlist — early Windows builds and release notes, nothing else.</p>
+  <p class="subc" data-rise>Join the waitlist â€” early Windows builds and release notes, nothing else.</p>
   <form class="waitform" data-rise action="mailto:hello@viewright.cc?subject=Join%20the%20ViewRight%20waitlist" method="post" enctype="text/plain" data-waitlist-form data-waitlist-source="home">
     <label class="vh" for="wl-email">Email</label>
     <input id="wl-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
@@ -235,10 +235,11 @@
 <footer><div class="wrap">
   <div>
     <a class="word" href="/">View<span class="a">Right</span></a>
-    <p class="foot-tag">Local-first document viewer &amp; editor · viewright.cc</p>
+    <p class="foot-tag">Local-first document viewer &amp; editor Â· viewright.cc</p>
+    <p class="foot-tag">Damned Ventures LLC Â· 169 Madison Ave, New York, NY 10016 Â· <a href="tel:+13376029228">337-602-9228</a> Â· <a href="mailto:hello@viewright.cc">hello@viewright.cc</a></p>
   </div>
   <nav class="footnav" aria-label="Footer">
-    <a href="formats/">Formats</a><a href="markdown-reader/">Markdown</a><a href="pdf-reader/">PDF</a><a href="docx-editor/">DOCX</a><a href="local-first/">Local-first</a><a href="blog/">Blog</a><a href="broker/">Access model</a><a href="privacy/">Privacy</a><a href="terms/">Terms</a>
+    <a href="formats/">Formats</a><a href="markdown-reader/">Markdown</a><a href="pdf-reader/">PDF</a><a href="docx-editor/">DOCX</a><a href="local-first/">Local-first</a><a href="blog/">Blog</a><a href="broker/">Access model</a><a href="privacy/">Privacy</a><a href="terms/">Terms</a><a href="refund/">Refunds</a><a href="contact/">Contact</a>
   </nav>
 </div></footer>
 
@@ -246,7 +247,7 @@
 (function(){
   var reduce=false; try{reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
   window.addEventListener('scroll',function(){document.getElementById('nav').classList.toggle('stuck',window.scrollY>16)},{passive:true});
-  /* reveals + counters via IntersectionObserver — paints on load, no CDN libs, no FOUC */
+  /* reveals + counters via IntersectionObserver â€” paints on load, no CDN libs, no FOUC */
   function runCount(el){ if(el.dataset.counted)return; el.dataset.counted='1';
     var target=+el.dataset.count, sfx=el.dataset.suffix||''; if(reduce){el.textContent=target+sfx;return;}
     var start=null, dur=900;
@@ -260,7 +261,7 @@
     setTimeout(function(){ revealAll(); document.querySelectorAll('[data-count]').forEach(runCount); },1300);
   } else { revealAll(); document.querySelectorAll('[data-count]').forEach(runCount); }
 
-  /* hero: type the markdown source (reduced-motion → final state shown statically) */
+  /* hero: type the markdown source (reduced-motion â†’ final state shown statically) */
   (function(){
     var src=document.getElementById('src'); if(!src) return;
     var car='<span class="car"></span>';

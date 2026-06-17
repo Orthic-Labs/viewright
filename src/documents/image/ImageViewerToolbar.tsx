@@ -80,8 +80,8 @@ export function ImageViewerToolbar({
   onResize: (resize: ExportResize) => void;
 }) {
   return (
-    <div className="no-print vr-chrome flex flex-shrink-0 flex-col border-b border-line bg-panel-2 font-mono text-[11px] text-muted">
-      <div className="flex min-h-11 items-center justify-center overflow-x-auto px-2 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="no-print vr-chrome vr-document-toolbar flex flex-shrink-0 flex-col border-b border-line bg-panel-2 font-mono text-[11px] text-muted">
+      <div className="flex min-h-11 items-center justify-center overflow-x-auto py-1 pl-5 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex items-center gap-1">
           <Group>
             <TBtn active={fitActive} disabled={disabled} onRun={onFit} title="Fit to window" label="fit" width={36} />
@@ -140,7 +140,7 @@ function ZoomSelect({ disabled, zoomLabel, onZoomPreset }: { disabled: boolean; 
       disabled={disabled}
       value={value}
       onChange={(event) => onZoomPreset(Number(event.target.value))}
-      className="vr-focus h-7 w-[4.75rem] rounded border border-line bg-ink px-1 text-center font-mono text-xs text-muted-2 disabled:cursor-not-allowed disabled:opacity-35"
+      className="vr-focus h-7 w-[4.75rem] rounded-md border border-line bg-ink px-1 text-center font-mono text-xs text-muted-2 disabled:cursor-not-allowed disabled:opacity-35"
     >
       {ZOOM_PRESETS.map((preset) => (
         <option key={preset} value={preset}>

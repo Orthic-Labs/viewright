@@ -159,6 +159,7 @@ export function DocumentRouter({
           <DocxPane
             key={doc.path}
             url={doc.assetUrl}
+            initialBase64={doc.assetUrl ? undefined : doc.content}
             onSave={onDocxSave}
             onChange={onDocxChange}
             registerSave={registerDocxSave}

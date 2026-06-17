@@ -47,6 +47,12 @@
       .co-note[data-state="error"] { color: #b3402a; }
       .co-note[data-state="ok"] { color: var(--success); }
       .co-secure { margin-top: 18px; display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 0.8rem; }
+      .co-legal { margin-top: 14px; font-size: 0.82rem; color: var(--faint); line-height: 1.6; }
+      .co-legal a { color: inherit; }
+      .co-footer { border-top: 1px solid var(--line); background: var(--paper); }
+      .co-footer .inner { display: flex; gap: 20px; justify-content: space-between; align-items: center; padding: 18px 0 28px; flex-wrap: wrap; color: var(--faint); font-size: 0.85rem; }
+      .co-footer nav { display: flex; gap: 14px; flex-wrap: wrap; }
+      .co-footer a { color: inherit; text-decoration: none; }
       .hidden { display: none; }
     </style>
   </head>
@@ -113,11 +119,23 @@
 
               <p class="co-note" data-note>Secure payment by Stripe. Your card details never touch ViewRight's servers.</p>
               <div class="co-secure">🔒 Encrypted checkout · we store only your email, to deliver and support your license</div>
+              <p class="co-legal">By continuing, you agree to the <a href="../terms/">Terms</a> and <a href="../refund/">Refund Policy</a> and acknowledge the <a href="../privacy/">Privacy Policy</a>. Support: <a href="mailto:hello@viewright.cc">hello@viewright.cc</a>.</p>
             </form>
           </div>
         </section>
       </div>
     </main>
+    <footer class="co-footer">
+      <div class="container inner">
+        <div>Damned Ventures LLC · 169 Madison Ave, New York, NY 10016 · <a href="tel:+13376029228">337-602-9228</a> · <a href="mailto:hello@viewright.cc">hello@viewright.cc</a></div>
+        <nav aria-label="Legal">
+          <a href="../privacy/">Privacy</a>
+          <a href="../terms/">Terms</a>
+          <a href="../refund/">Refunds</a>
+          <a href="../contact/">Contact</a>
+        </nav>
+      </div>
+    </footer>
 
     <script src="https://js.stripe.com/v3/"></script>
     <script>
