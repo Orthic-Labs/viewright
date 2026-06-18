@@ -129,8 +129,13 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
   // Stream the .docx bytes from the asset URL (broker-scoped) instead of decoding base64 IPC.
   useEffect(() => {
     if (initialBase64) {
-      setBuffer(base64ToBuffer(initialBase64));
-      setLoadError(null);
+      try {
+        setBuffer(base64ToBuffer(initialBase64));
+        setLoadError(null);
+      } catch (error) {
+        setBuffer(null);
+        setLoadError(`could not load Word document (${error instanceof Error ? error.message : String(error)})`);
+      }
       setTextFallback(null);
       return;
     }

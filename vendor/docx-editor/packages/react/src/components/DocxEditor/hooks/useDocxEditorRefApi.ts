@@ -5,7 +5,7 @@ import type { Comment } from '@eigenpal/docx-editor-core/types/content';
 import { DocumentAgent } from '../../../coreAgent';
 import { applyStyle } from '@eigenpal/docx-editor-core/prosemirror/commands';
 import { createStyleResolver, type SelectionState } from '@eigenpal/docx-editor-core/prosemirror';
-import type { DocxInput } from '@eigenpal/docx-editor-core/utils';
+import type { DocxInput } from '../../../coreUtils';
 import type { DocxEditorRef } from '../../DocxEditor';
 import type { PagedEditorRef } from '../PagedEditor';
 import { findParaIdRange } from '../internals/pmAnchors';

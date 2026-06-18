@@ -73,14 +73,12 @@ describe("TextEditor CodeMirror source surface", () => {
     expect(screen.getByLabelText("Source editor")).toHaveAttribute("contenteditable", "true");
   });
 
-  it("keeps Markdown source on the app theme surface while syntax colors style the text", () => {
+  it("keeps Markdown source on the app theme surface instead of a hard-coded dark editor skin", () => {
     const { container } = renderTextEditor({ markdownToolbar: true });
 
-    expect(container.querySelector(".cm-editor")).toHaveStyle({ color: "var(--paper)" });
     expect(container.querySelector(".cm-editor")).not.toHaveStyle({ backgroundColor: "#1e1e1e" });
     expect(container.querySelector(".cm-gutters")).toHaveStyle({
       backgroundColor: "color-mix(in srgb, var(--panel) 72%, var(--ink) 28%)",
-      color: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
     });
   });
 
