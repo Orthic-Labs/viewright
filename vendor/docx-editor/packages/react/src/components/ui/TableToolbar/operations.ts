@@ -13,7 +13,7 @@ import {
   computeSplitDialogDefaults,
   redistributeColumnWidths,
   buildAnchorMaps,
-} from '@eigenpal/docx-editor-core/utils';
+} from '../../../coreUtils';
 import type { TableAction, TableContext, TableSelection, TableSplitConfig } from '../TableToolbar';
 
 // ============================================================================

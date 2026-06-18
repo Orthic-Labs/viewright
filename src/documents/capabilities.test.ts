@@ -28,4 +28,18 @@ describe("document capabilities", () => {
     expect(caps.canSwitchView).toBe(false);
     expect(caps.canReplace).toBe(false);
   });
+
+  // MDX is JSX-execution content rendered in a sandboxed iframe, but the SHELL capabilities are
+  // identical to .md: editable text, view switch (preview/source), text replace, save-as,
+  // print. The preview's security model (sandbox) is owned by the viewer, not the capabilities.
+  it("treats MDX as editable + view-switch + replace, identical to md", () => {
+    const mdx = capabilitiesFor("mdx");
+    const md = capabilitiesFor("md");
+    expect(mdx).toEqual(md);
+    expect(mdx.canEdit).toBe(true);
+    expect(mdx.canSaveAs).toBe(true);
+    expect(mdx.canPrintInApp).toBe(true);
+    expect(mdx.canSwitchView).toBe(true);
+    expect(mdx.canReplace).toBe(true);
+  });
 });

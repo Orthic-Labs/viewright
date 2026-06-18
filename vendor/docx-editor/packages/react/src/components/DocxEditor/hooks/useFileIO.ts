@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import type { Comment } from '@eigenpal/docx-editor-core/types/content';
-import { DocumentAgent } from '@eigenpal/docx-editor-core/agent';
+import { DocumentAgent } from '../../../coreAgent';
 import {
   injectReplyRangeMarkers,
   injectTCReplyRangeMarkers,
@@ -11,7 +11,7 @@ import {
   hasUntrackedChanges,
   clearTrackedChanges,
 } from '@eigenpal/docx-editor-core/prosemirror/extensions';
-import { readDocxFileFromInput, type DocxInput } from '@eigenpal/docx-editor-core/utils';
+import { readDocxFileFromInput, type DocxInput } from '../../../coreUtils';
 import type { EditorView } from 'prosemirror-view';
 import type { PagedEditorRef } from '../PagedEditor';
 

@@ -10,7 +10,7 @@ import type {
   ParagraphFormatting,
   Theme,
 } from '@eigenpal/docx-editor-core/types/document';
-import { resolveColorToHex } from '@eigenpal/docx-editor-core/utils';
+import { resolveColorToHex } from '../coreUtils';
 import { pointsToHalfPoints } from './ui/FontSizePicker';
 import { createDefaultListState } from './ui/ListButtons';
 import type { SelectionFormatting, FormattingAction } from './Toolbar';

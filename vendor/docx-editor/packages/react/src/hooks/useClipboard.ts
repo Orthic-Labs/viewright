@@ -12,9 +12,9 @@ import {
   parseClipboardHtml,
   runsToClipboardContent,
   type ParsedClipboardContent,
-} from '@eigenpal/docx-editor-core/utils';
-import { getSelectionRuns, createSelectionFromDOM } from '@eigenpal/docx-editor-core';
-import type { ClipboardSelection, Theme } from '@eigenpal/docx-editor-core';
+} from '../coreUtils';
+import { getSelectionRuns, createSelectionFromDOM, type ClipboardSelection } from '../coreManagers';
+import type { Theme } from '@eigenpal/docx-editor-core/types/document';
 
 // ============================================================================
 // RE-EXPORTS (backwards compat)

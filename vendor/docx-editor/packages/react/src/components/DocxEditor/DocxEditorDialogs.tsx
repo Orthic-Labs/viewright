@@ -8,10 +8,11 @@ import type {
 import { setTableProperties } from '@eigenpal/docx-editor-core/prosemirror/commands';
 import type { EditorView } from 'prosemirror-view';
 import type { useFindReplace } from '../../hooks/useFindReplace';
-import type { useHyperlinkDialog, HyperlinkData } from '../dialogs/HyperlinkDialog';
+import type { HyperlinkData } from '../dialogs/HyperlinkDialog';
 import type { FindMatch, FindOptions, FindResult } from '../dialogs/FindReplaceDialog';
 import type { ImagePositionData } from '../dialogs/ImagePositionDialog';
 import type { ImagePropertiesData } from '../dialogs/ImagePropertiesDialog';
+import type { useHyperlinkDialog } from '../dialogs/useHyperlinkDialog';
 
 // Same lazy() imports as the parent — pulled in here so the dialog chunk
 // is owned by this component instead of the orchestrator. `lazy()` runs at

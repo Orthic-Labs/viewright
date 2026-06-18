@@ -6,7 +6,7 @@ import {
   type TableContextInfo,
   createStyleResolver,
 } from '@eigenpal/docx-editor-core/prosemirror';
-import { resolveColorToHex } from '@eigenpal/docx-editor-core/utils';
+import { resolveColorToHex } from '../../../coreUtils';
 import type { EditorView } from 'prosemirror-view';
 import type { SelectionFormatting } from '../../Toolbar';
 

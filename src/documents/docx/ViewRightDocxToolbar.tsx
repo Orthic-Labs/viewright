@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { DocxHostToolbarContext } from "@eigenpal/docx-editor-react";
+import type { DocxHostToolbarContext } from "./eigenpalReact";
 import { useDocxCommandBridge } from "./useDocxCommandBridge";
 
 // OOXML font size is in half-points (22 = 11pt). Inlined so we don't take a direct

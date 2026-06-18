@@ -39,7 +39,7 @@ import {
   hitTestImage,
 } from '@eigenpal/docx-editor-core/layout-painter';
 import type { WrapType } from '@eigenpal/docx-editor-core/docx/wrapTypes';
-import { findWordBoundaries } from '@eigenpal/docx-editor-core/utils';
+import { findWordBoundaries } from '../../../coreUtils';
 
 import type { HiddenProseMirrorRef } from '../HiddenProseMirror';
 import type { ImageSelectionInfo } from '../overlays/ImageSelectionOverlay';

@@ -51,13 +51,12 @@ import type { Comment } from '@eigenpal/docx-editor-core/types/content';
 import type { Translations } from '@eigenpal/docx-editor-i18n';
 import { type PrintOptions } from './ui/PrintPreview';
 // Dialog hooks and utilities (static imports — lightweight, no UI)
-import { useFindReplace } from './dialogs/FindReplaceDialog';
-import { useHyperlinkDialog } from './dialogs/HyperlinkDialog';
+import { useFindReplace } from '../hooks/useFindReplace';
+import { useHyperlinkDialog } from './dialogs/useHyperlinkDialog';
 import { type InlineHeaderFooterEditorRef } from './InlineHeaderFooterEditor';
-import { DocumentAgent } from '@eigenpal/docx-editor-core/agent';
+import { DocumentAgent } from '../coreAgent';
 import { DefaultLoadingIndicator, DefaultPlaceholder, ParseError } from './DocxEditorHelpers';
-import { type DocxInput } from '@eigenpal/docx-editor-core/utils';
-import { onFontsLoaded } from '@eigenpal/docx-editor-core/utils';
+import { type DocxInput, onFontsLoaded } from '../coreUtils';
 import { useTableSelection } from '../hooks/useTableSelection';
 import { useDocumentHistory } from '../hooks/useHistory';
 
@@ -79,7 +78,7 @@ import {
   type TableContextInfo,
 } from '@eigenpal/docx-editor-core/prosemirror';
 import { acceptChange, rejectChange } from '@eigenpal/docx-editor-core/prosemirror/commands';
-import { collectHeadings } from '@eigenpal/docx-editor-core/utils';
+import { collectHeadings } from '../coreUtils';
 
 // Paginated editor
 import { type PagedEditorRef, DEFAULT_PAGE_WIDTH } from './DocxEditor/PagedEditor';

@@ -10,8 +10,8 @@ import {
   resolveColor,
   resolveColorToHex,
   resolveHighlightColor,
-} from '@eigenpal/docx-editor-core/utils';
-import type { ThemeMatrixCell } from '@eigenpal/docx-editor-core/utils';
+  type ThemeMatrixCell,
+} from '../../coreUtils';
 import { useFixedDropdown } from '../../hooks/useFixedDropdown';
 import { MaterialSymbol } from './MaterialSymbol';
 import { useTranslation } from '../../i18n';

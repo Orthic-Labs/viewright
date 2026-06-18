@@ -33,15 +33,17 @@ vi.mock("../state/bridge", () => {
     const e = p.split(".").pop()?.toLowerCase();
     return e === "md"
       ? "md"
-      : e === "html"
-        ? "html"
-        : e === "pdf"
-          ? "pdf"
-          : e === "docx"
-            ? "docx"
-            : e === "png" || e === "jpg" || e === "jpeg" || e === "webp"
-              ? "image"
-              : "txt";
+      : e === "mdx"
+        ? "mdx"
+        : e === "html"
+          ? "html"
+          : e === "pdf"
+            ? "pdf"
+            : e === "docx"
+              ? "docx"
+              : e === "png" || e === "jpg" || e === "jpeg" || e === "webp"
+                ? "image"
+                : "txt";
   };
   return {
     inTauri: () => false, // skip the Tauri window-close listener (no @tauri-apps/api in jsdom)
@@ -245,6 +247,14 @@ describe("App shell workflows", () => {
     press("o"); // Ctrl+O
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
     expect(screen.getByTestId("editor")).toHaveValue("# hello");
+  });
+
+  it("opens a .mdx file via the brokered dialog and routes it as mdx", async () => {
+    h.openPath = "/test/page.mdx";
+    h.files.set(h.openPath, "# MDX body\n\n<Callout>Hi</Callout>");
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("mdx"));
   });
 
   it("creates new Markdown in source mode from the New menu", async () => {

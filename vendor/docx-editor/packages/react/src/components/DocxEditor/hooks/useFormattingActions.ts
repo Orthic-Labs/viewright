@@ -36,7 +36,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { FormattingAction } from '../../Toolbar';
 import { pointsToHalfPoints } from '../../ui/FontSizePicker';
 import { mapHexToHighlightName } from '../../toolbarUtils';
-import type { useHyperlinkDialog } from '../../dialogs/HyperlinkDialog';
+import type { useHyperlinkDialog } from '../../dialogs/useHyperlinkDialog';
 import type { PagedEditorRef } from '../PagedEditor';
 
 /**

@@ -9,6 +9,7 @@
  */
 
 import type { Document, BlockContent } from '../types/document';
+import JSZip from 'jszip';
 import { serializeDocument } from './serializer/documentSerializer';
 import {
   serializeCommentsWithInfo,
@@ -97,7 +98,6 @@ export async function attemptSelectiveSave(
   const headerFooterUpdates = collectHeaderFooterUpdates(doc);
 
   try {
-    const JSZip = (await import('jszip')).default;
     const zip = await JSZip.loadAsync(originalBuffer);
     const updates = new Map<string, string>();
 

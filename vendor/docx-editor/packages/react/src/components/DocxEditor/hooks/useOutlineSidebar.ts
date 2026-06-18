@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { collectHeadings, type HeadingInfo } from '@eigenpal/docx-editor-core/utils';
+import { collectHeadings, type HeadingInfo } from '../../../coreUtils';
 import type { PagedEditorRef } from '../PagedEditor';
 
 /**

@@ -56,37 +56,70 @@ function pdfjsWasmAssets(): Plugin {
 const envPort = Number(process.env.VIEWRIGHT_TAURI_DEV_PORT ?? process.env.VITE_PORT ?? 0);
 
 function packageChunk(id: string): string | undefined {
-  if (!id.includes("node_modules")) return undefined;
+  const normalizedId = id.replace(/\\/g, "/");
+  const isVendorDocxTemplate =
+    normalizedId.includes("/vendor/docx-editor/packages/core/src/utils/processTemplate") ||
+    normalizedId.includes("/vendor/docx-editor/packages/core/src/core-plugins/docxtemplater/") ||
+    normalizedId.includes("/vendor/docx-editor/packages/core/src/mcp/");
+  const isInstalledDocxTemplate =
+    normalizedId.includes("/@eigenpal/docx-editor-core/dist/processTemplate-") ||
+    normalizedId.includes("/@eigenpal/docx-editor-core/dist/core-plugins") ||
+    normalizedId.includes("/@eigenpal/docx-editor-core/dist/mcp");
+  const isVendorReact = normalizedId.includes("/vendor/docx-editor/packages/react/");
+  const isVendorCore = normalizedId.includes("/vendor/docx-editor/packages/core/");
+  const isVendorI18n = normalizedId.includes("/vendor/docx-editor/packages/i18n/");
+  const isVendorAgents = normalizedId.includes("/vendor/docx-editor/packages/agents/");
+
+  if (isVendorDocxTemplate) return "format-docx-template";
+  if (isInstalledDocxTemplate) return "format-docx-template";
+  if (isVendorReact) return "format-docx-eigenpal-react";
+  if (isVendorCore) return "format-docx-eigenpal-core";
+  if (isVendorI18n) return "format-docx-eigenpal-i18n";
+  if (isVendorAgents) return "format-docx-eigenpal-agents";
+
+  if (!normalizedId.includes("node_modules")) return undefined;
 
   // App shell essentials. Keep React and Tauri IPC separate from document-format payloads.
-  if (id.includes("/react/") || id.includes("/react-dom/") || id.includes("/scheduler/")) return "vendor-react";
-  if (id.includes("/@tauri-apps/")) return "vendor-tauri";
+  if (normalizedId.includes("/react/") || normalizedId.includes("/react-dom/") || normalizedId.includes("/scheduler/")) return "vendor-react";
+  if (normalizedId.includes("/@tauri-apps/")) return "vendor-tauri";
 
   // Format-specific islands. These are loaded only when their corresponding viewer opens.
-  if (id.includes("/@eigenpal/docx-editor-react/")) return "format-docx-eigenpal-react";
-  if (id.includes("/@eigenpal/docx-editor-core/")) return "format-docx-eigenpal-core";
-  if (id.includes("/@eigenpal/docx-editor-i18n/")) return "format-docx-eigenpal-i18n";
-  if (id.includes("/@eigenpal/docx-editor-agents/")) return "format-docx-eigenpal-agents";
-  if (id.includes("/prosemirror-")) return "format-docx-prosemirror";
-  if (id.includes("/pdfjs-dist/")) return "format-pdf";
-  if (id.includes("/fabric/") || id.includes("/react-image-crop/")) return "format-image";
+  if (normalizedId.includes("/@eigenpal/docx-editor-react/")) return "format-docx-eigenpal-react";
+  if (normalizedId.includes("/@eigenpal/docx-editor-core/")) return "format-docx-eigenpal-core";
+  if (normalizedId.includes("/@eigenpal/docx-editor-i18n/")) return "format-docx-eigenpal-i18n";
+  if (normalizedId.includes("/@eigenpal/docx-editor-agents/")) return "format-docx-eigenpal-agents";
+  if (normalizedId.includes("/docxtemplater/") || normalizedId.includes("/pizzip/")) return "format-docx-template";
+  if (normalizedId.includes("/prosemirror-")) return "format-docx-prosemirror";
+  if (normalizedId.includes("/pdfjs-dist/")) return "format-pdf";
+  if (normalizedId.includes("/fabric/") || normalizedId.includes("/react-image-crop/")) return "format-image";
 
   // Markdown preview stack. Do not force Shiki/Mermaid into one manual chunk: both libraries use
   // their own dynamic imports for languages/diagram modules, and grouping them regresses into giant
   // payloads. Let Rollup preserve those internal splits.
-  if (id.includes("/katex/")) return "format-md-katex";
+  if (normalizedId.includes("/katex/")) return "format-md-katex";
   if (
-    id.includes("/unified/") ||
-    id.includes("/remark-") ||
-    id.includes("/mdast-util-") ||
-    id.includes("/micromark") ||
-    id.includes("/unist-util-") ||
-    id.includes("/github-slugger/")
+    normalizedId.includes("/unified/") ||
+    normalizedId.includes("/remark-") ||
+    normalizedId.includes("/mdast-util-") ||
+    normalizedId.includes("/micromark") ||
+    normalizedId.includes("/unist-util-") ||
+    normalizedId.includes("/github-slugger/")
   ) {
     return "format-md-parser";
   }
 
-  if (id.includes("/dompurify/")) return "format-html-sanitize";
+  if (normalizedId.includes("/dompurify/")) return "format-html-sanitize";
+
+  // MDX runtime — lazy so .md never pays for it. Keep the contained-module transpiler in the same
+  // island so opening .mdx fetches one coherent preview/compiler payload.
+  if (
+    normalizedId.includes("/@mdx-js/") ||
+    normalizedId.includes("/estree-util-") ||
+    normalizedId.includes("/micromark-extension-mdx/") ||
+    normalizedId.includes("/sucrase/")
+  ) {
+    return "format-mdx";
+  }
 
   return undefined;
 }
@@ -136,6 +169,8 @@ export default defineConfig({
       "@codemirror/language",
       "@codemirror/lang-markdown",
       "@codemirror/lang-html",
+      "@mdx-js/mdx",
+      "sucrase",
     ],
     // Unused sibling packages in the vendored fork; excluding them stops Vite's dep scanner
     // from failing to resolve their entry points.

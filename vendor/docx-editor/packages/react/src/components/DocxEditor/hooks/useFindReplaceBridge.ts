@@ -1,13 +1,13 @@
 import { useCallback, useRef } from 'react';
 import type { Document } from '@eigenpal/docx-editor-core/types/document';
-import { executeCommand } from '@eigenpal/docx-editor-core/agent';
+import { executeCommand } from '../../../coreAgent';
 import {
   findInDocument,
   scrollToMatch,
   type FindMatch,
   type FindOptions,
   type FindResult,
-} from '../../dialogs/FindReplaceDialog';
+} from '../../dialogs/findReplaceUtils';
 import type { useFindReplace } from '../../../hooks/useFindReplace';
 
 /**

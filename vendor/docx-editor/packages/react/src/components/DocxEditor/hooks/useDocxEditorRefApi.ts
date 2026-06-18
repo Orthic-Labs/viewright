@@ -2,7 +2,7 @@ import { useImperativeHandle } from 'react';
 import { TextSelection } from 'prosemirror-state';
 import type { Document } from '@eigenpal/docx-editor-core/types/document';
 import type { Comment } from '@eigenpal/docx-editor-core/types/content';
-import { DocumentAgent } from '@eigenpal/docx-editor-core/agent';
+import { DocumentAgent } from '../../../coreAgent';
 import { applyStyle } from '@eigenpal/docx-editor-core/prosemirror/commands';
 import { createStyleResolver, type SelectionState } from '@eigenpal/docx-editor-core/prosemirror';
 import type { DocxInput } from '@eigenpal/docx-editor-core/utils';

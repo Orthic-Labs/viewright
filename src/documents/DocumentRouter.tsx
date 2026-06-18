@@ -10,6 +10,7 @@ import { logEvent } from "../state/diagnostics";
 // MarkdownSplitPane pulls the unified/remark engine (its preview) + lazies the CodeMirror source;
 // HtmlViewer pulls DOMPurify — all lazy so a cold launch or opening a plain TXT never pays for them.
 const MarkdownSplitPane = lazy(() => import("./markdown/MarkdownSplitPane").then((m) => ({ default: m.MarkdownSplitPane })));
+const MdxSplitPane = lazy(() => import("./mdx/MdxSplitPane").then((m) => ({ default: m.MdxSplitPane })));
 const HtmlDocument = lazy(() => import("./html/HtmlDocument").then((m) => ({ default: m.HtmlDocument })));
 const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.DocxPane })));
 const PdfViewer = lazy(() => import("./pdf/PdfViewer").then((m) => ({ default: m.PdfViewer })));
@@ -121,8 +122,16 @@ export function DocumentRouter({
   }, [doc.displayName, doc.format, view]);
 
   useEffect(() => {
-    if (doc.format === "md" || doc.format === "mdx") {
+    if (doc.format === "md") {
       void import("./markdown/MarkdownSplitPane");
+      void import("./txt/TxtEditor");
+    } else if (doc.format === "mdx") {
+      // MDX preview is a separate subtree (sandboxed iframe). The compile path lives in mdxCompiler
+      // and the iframe runtime is bundled in mdxBridgeScript; the splitter + source editor are
+      // shared with the markdown side, so we prefetch both formats' chunks on first open.
+      void import("./mdx/MdxSplitPane");
+      void import("./mdx/mdxCompiler");
+      void import("./markdown/MarkdownSplitPane"); // shared TxtEditor + outline code
       void import("./txt/TxtEditor");
     } else if (doc.format === "html") {
       void import("./txt/TxtEditor");
@@ -212,8 +221,29 @@ export function DocumentRouter({
           />
         </ViewerShell>
       );
+    case "mdx":
+      // MDX is JSX-execution content — it can NEVER mount in the app's React tree (it would
+      // share window/Tauri/localStorage with the shell). The MdxSplitPane owns a sandboxed
+      // iframe (`sandbox="allow-scripts"`, never `allow-same-origin`) and keeps the markdown
+      // source drawer verbatim. Compile + postMessage live in MdxPreviewFrame.
+      return (
+        <ViewerShell doc={doc}>
+          <MdxSplitPane
+            key={doc.path}
+            text={text}
+            showSource={view === "source"}
+            devMode={devMode}
+            documentPath={doc.path}
+            onChange={onChange}
+            onSave={onSave}
+            registerSearchProvider={registerSearchProvider}
+            findBar={findBar}
+            onOpenPath={onOpenPath}
+          />
+        </ViewerShell>
+      );
     default:
-      // md / mdx — the preview is ALWAYS mounted; the source drawer toggles via `showSource` (no
+      // md — preview is ALWAYS mounted; the source drawer toggles via `showSource` (no
       // component swap, so opening source no longer remounts/refreshes the preview, like HTML's drawer).
       return (
         <ViewerShell doc={doc}>

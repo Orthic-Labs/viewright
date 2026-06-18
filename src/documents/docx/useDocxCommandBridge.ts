@@ -1,4 +1,4 @@
-import type { DocxHostToolbarContext } from "@eigenpal/docx-editor-react";
+import type { DocxHostToolbarContext } from "./eigenpalReact";
 
 type FormatAction = Parameters<DocxHostToolbarContext["format"]>[0];
 

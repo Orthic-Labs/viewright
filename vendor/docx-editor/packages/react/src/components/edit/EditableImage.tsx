@@ -23,7 +23,7 @@ import {
   isDecorativeImage,
   getWrapDistancesPx,
 } from '@eigenpal/docx-editor-core/docx';
-import { pixelsToEmu } from '@eigenpal/docx-editor-core/utils';
+import { pixelsToEmu } from '../../coreUtils';
 
 // ============================================================================
 // TYPES

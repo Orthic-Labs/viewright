@@ -7,7 +7,8 @@ import {
   insertHyperlink,
 } from '@eigenpal/docx-editor-core/prosemirror/commands';
 import type { EditorView } from 'prosemirror-view';
-import type { HyperlinkData, useHyperlinkDialog } from '../../dialogs/HyperlinkDialog';
+import type { HyperlinkData } from '../../dialogs/HyperlinkDialog';
+import type { useHyperlinkDialog } from '../../dialogs/useHyperlinkDialog';
 import type { HyperlinkPopupData } from '../../ui/HyperlinkPopup';
 
 /**

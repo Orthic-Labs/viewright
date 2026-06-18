@@ -33,7 +33,7 @@ import {
   measureTableBlock,
   setCachedParagraphMeasure,
 } from '@eigenpal/docx-editor-core/layout-bridge';
-import { emuToPixels } from '@eigenpal/docx-editor-core/utils';
+import { emuToPixels } from '../../../coreUtils';
 import { isTextWrappingFloatingImageRun } from '@eigenpal/docx-editor-core/layout-painter';
 
 /**
