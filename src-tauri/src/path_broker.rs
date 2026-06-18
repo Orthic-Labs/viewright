@@ -39,6 +39,18 @@ pub fn path_to_string(path: &Path) -> String {
     raw.into_owned()
 }
 
+fn display_matches(path: &Path, display: &str) -> bool {
+    let normalized = path_to_string(path);
+    #[cfg(windows)]
+    {
+        normalized.to_lowercase() == display.to_lowercase()
+    }
+    #[cfg(not(windows))]
+    {
+        normalized == display
+    }
+}
+
 pub fn normalize_existing_file(path: impl AsRef<Path>) -> Result<PathBuf, String> {
     let path = path.as_ref();
     let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
@@ -175,7 +187,7 @@ impl PathBroker {
             .lock()
             .map_err(|_| "path broker lock poisoned".to_string())?
             .retain(|p| {
-                let keep = path_to_string(p) != display;
+                let keep = !display_matches(p, display);
                 if !keep {
                     revoked.push(p.clone());
                 }
@@ -389,6 +401,20 @@ mod tests {
         // Re-granting after revoke works (revoke does not forbid the path permanently).
         broker.grant_existing_file_path(&path).unwrap();
         assert!(broker.require_existing_file(path.to_str().unwrap()).is_ok());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn revoke_matches_windows_case_variants() {
+        let path = fixture("revoke-case.txt");
+        std::fs::write(&path, "ok").unwrap();
+        let broker = PathBroker::default();
+        let granted = broker.grant_existing_file_path(&path).unwrap();
+        let variant = granted.to_uppercase();
+        broker.revoke_path(&variant).unwrap();
+        assert!(broker
+            .require_existing_file(path.to_str().unwrap())
+            .is_err());
     }
 
     #[test]

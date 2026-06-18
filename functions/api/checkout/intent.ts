@@ -5,11 +5,14 @@
 // publishable key for the Stripe Payment Element to render against. On a paid order, SellRight's Stripe
 // webhook calls /api/licenses/issue to mint + email the key.
 //
-// Until SELLRIGHT_INTENT_URL is configured this fails CLOSED to a reservation (no fake payment).
+// If SELLRIGHT_INTENT_URL is absent or unusable, this fails CLOSED to a reservation (no fake payment).
 //
 // Request:  { plan: "personal" | "household", email, name? }
 // Response: { ok:true, clientSecret, publishableKey, paymentIntentId }  (live)
 //        |  { ok:true, mode:"reserved" }                                (not yet configured)
+
+import { clientIp, hitRateLimit } from "../../_lib/rateLimit";
+import { jsonWithCors, noContentWithCors } from "../../_lib/responses";
 
 interface Env {
   LICENSES: KVNamespace;
@@ -22,23 +25,35 @@ const PLANS: Record<string, { seats: number; founder: number; price: number }> =
   household: { seats: 5, founder: 39, price: 59 },
 };
 
-const json = (body: unknown, status: number) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const METHODS = "POST, OPTIONS";
 
 const isEmail = (s: unknown): s is string =>
   typeof s === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim()) && s.trim().length <= 254;
 
+export const onRequestOptions: PagesFunction<Env> = ({ request }) =>
+  noContentWithCors(request.headers.get("Origin"), METHODS);
+
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  const origin = request.headers.get("Origin");
+  const ip = clientIp(request);
+
+  if (!(await hitRateLimit(env.LICENSES, "checkout:ip", ip, 40)).ok) {
+    return jsonWithCors({ ok: false, error: "rate_limited" }, 429, origin, METHODS);
+  }
+
   let body: { plan?: string; email?: string; name?: string };
   try {
     body = await request.json();
   } catch {
-    return json({ ok: false, error: "malformed request" }, 400);
+    return jsonWithCors({ ok: false, error: "malformed request" }, 400, origin, METHODS);
   }
   const plan = String(body.plan || "").toLowerCase();
-  if (!PLANS[plan]) return json({ ok: false, error: "unknown plan" }, 400);
-  if (!isEmail(body.email)) return json({ ok: false, error: "invalid email" }, 400);
+  if (!PLANS[plan]) return jsonWithCors({ ok: false, error: "unknown plan" }, 400, origin, METHODS);
+  if (!isEmail(body.email)) return jsonWithCors({ ok: false, error: "invalid email" }, 400, origin, METHODS);
   const email = body.email.trim().toLowerCase();
+  if (!(await hitRateLimit(env.LICENSES, "checkout:email", email, 5)).ok) {
+    return jsonWithCors({ ok: false, error: "rate_limited" }, 429, origin, METHODS);
+  }
   const name = typeof body.name === "string" ? body.name.slice(0, 120) : undefined;
   const spec = PLANS[plan];
 
@@ -69,9 +84,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           paymentIntentId?: string;
         };
         if (data.clientSecret && data.publishableKey) {
-          return json(
+          return jsonWithCors(
             { ok: true, clientSecret: data.clientSecret, publishableKey: data.publishableKey, paymentIntentId: data.paymentIntentId },
             200,
+            origin,
+            METHODS,
           );
         }
       }
@@ -86,5 +103,5 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     `reserve:${email}`,
     JSON.stringify({ email, plan, seats: spec.seats, founderPrice: spec.founder, reservedAt: new Date().toISOString() }),
   );
-  return json({ ok: true, mode: "reserved" }, 200);
+  return jsonWithCors({ ok: true, mode: "reserved" }, 200, origin, METHODS);
 };

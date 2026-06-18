@@ -190,10 +190,10 @@ export function HtmlViewer({
       const copper = cssVar("--copper", "#c46a3d");
       const paper = cssVar("--paper", "#faf8f4");
       const panel = cssVar("--panel", "#161513");
-      // Strict CSP: no network of any kind, inline styles + data assets only. Injected at the START
+      // Strict CSP: no network of any kind, inline styles + local/data assets only. Injected at the START
       // of <head> so it governs everything that follows.
       const viewport = `<meta name="viewport" content="width=device-width, initial-scale=1">`;
-      const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: http: https:; style-src 'unsafe-inline' http: https:; font-src data: http: https:; base-uri 'none'; form-action 'none'">`;
+      const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`;
       // Find-highlight styling. Matches are wrapped in <span> (content-box paint, tight to the text,
       // like Chrome) rather than the ::highlight API (full line-box, overlapped neighbouring lines).
       const highlightCss = `<style>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import type { LoadedDocument } from "../types";
 import type { ImageSaveFunction } from "./imageSave";
 import { defaultCrop } from "./ImageCropTool";
@@ -150,7 +150,7 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     setView((current) => (current.mode === "fit" ? fitTransform(current, viewport, stageSize) : clampOffset(current, viewport, stageSize)));
   }, [ready, stageSize, viewport]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!exportSrc) {
       registerSave(null);
       return;

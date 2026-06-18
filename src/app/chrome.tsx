@@ -305,7 +305,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
           }
         />
         <EmptyTile
-          onClick={onNew}
+          onClick={() => onNew()}
           ariaLabel="New text"
           title="New text draft (Ctrl+N)"
           hint="Ctrl+N"

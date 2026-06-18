@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import {
   baseName,
   displayTitle,
@@ -8,6 +8,8 @@ import {
   isUntitled,
   untitledTitle,
   type LoadedDocument,
+  type ViewMeta,
+  type ViewMode,
 } from "../documents/types";
 import {
   isViewRightAppOrigin,
@@ -37,7 +39,6 @@ import {
   editableImageOutputForPath,
 } from "../documents/image/imageSave";
 import { bufferToBase64, createBlankDocxBuffer } from "../documents/docx/blankDocx";
-import type { LibraryDeps, ViewStateDeps } from "./documentDeps";
 import { clearDraft, readFileDraft, writeDraft, writeFileDraft, clearFileDraft } from "./documentDrafts";
 import { printPdf } from "./documentPrinting";
 import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
@@ -45,7 +46,7 @@ import { useFormatDirtyState } from "./useFormatDirtyState";
 import { useHtmlSession, type HtmlConfirmState, type HtmlConflictState } from "./useHtmlSession";
 import { useSettings } from "../settings/settings";
 import { errorMessage } from "../state/errors";
-import { logEvent, logPerf } from "../state/telemetry";
+import { logEvent, logPerf } from "../state/diagnostics";
 import { toast } from "../state/toastBus";
 
 /**
@@ -56,6 +57,17 @@ import { toast } from "../state/toastBus";
  * App — just relocated behind one cohesive surface so App.tsx is a thin shell.
  */
 const CLOSED_STACK_MAX = 10;
+
+interface ViewStateDeps {
+  setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
+  viewsRef: MutableRefObject<Record<string, ViewMode>>;
+  viewMetaRef: MutableRefObject<Record<string, ViewMeta>>;
+}
+
+interface LibraryDeps {
+  refreshLibrary: () => Promise<void>;
+  syncPinned: (path: string) => Promise<void>;
+}
 
 export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
   const { settings } = useSettings();

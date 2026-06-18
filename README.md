@@ -1,6 +1,6 @@
 # View**Right**
 
-One app for Markdown, DOCX, HTML, images, and PDF — local-first, Windows, no account required.
+One app for Markdown, DOCX, HTML, images, and PDF — local-first, Windows and Mac, no account required.
 
 ![ViewRight](docs/launch/assets/viewright-hero.png)
 
@@ -8,7 +8,7 @@ One app for Markdown, DOCX, HTML, images, and PDF — local-first, Windows, no a
 
 ## What it is
 
-ViewRight is a native Windows desktop document editor and viewer. It opens the formats you actually work with, without requiring a different app for each one.
+ViewRight is a native desktop document editor and viewer for Windows and Mac. It opens the formats you actually work with, without requiring a different app for each one.
 
 | Format | Edit | View |
 |---|---|---|
@@ -26,7 +26,7 @@ PDF viewing is read-only. No annotation layer yet. DOCX editing is functional bu
 
 ## Small download — here is why
 
-ViewRight uses [Tauri](https://tauri.app), which means the installer ships only the app, not a bundled copy of Chromium. It uses the **WebView2 runtime already installed on your Windows machine** (ships with Windows 10/11 and updates silently via Windows Update).
+ViewRight uses [Tauri](https://tauri.app), which means the installer ships only the app, not a bundled copy of Chromium. On Windows, it uses the **WebView2 runtime already installed on your machine** (ships with Windows 10/11 and updates silently via Windows Update). On macOS, it uses the system WebKit runtime.
 
 The result:
 
@@ -82,13 +82,14 @@ The result:
 
 ViewRight uses a **PathBroker**: the app can only read files you explicitly open. There is no blanket disk access. The Rust backend generates an opaque token per file; the renderer never sees raw filesystem paths.
 
-No cloud. No account. No analytics. No telemetry. No background processes.
+No cloud. No account. No analytics. No remote telemetry. No background processes.
 
-The only outbound network calls are:
-- An update check when you open the About page (or on launch if update access is licensed).
-- A license activation call to `viewright.cc` if you purchase lifetime update access.
+Outbound network behavior is explicit and user-driven:
+- Update checks and manual-release fallback checks when you use Settings -> Updates.
+- License activation/update-access checks after you enter a purchased license key.
+- Web preview, external links, remote Markdown/HTML assets, or Interactive HTML resources when you open content that points at the web.
 
-Neither call happens without your action or knowledge.
+Opening, editing, and saving your own local files does not require a network connection.
 
 ---
 
@@ -98,10 +99,8 @@ Neither call happens without your action or knowledge.
 
 > **SmartScreen warning.** The installer is unsigned in this beta. Windows will show "Windows protected your PC." Click **More info → Run anyway** to proceed. This will go away when the release build is signed.
 
-[Download ViewRight_0.1.0_x64-setup.exe](https://github.com/adrdsouza/viewright/releases/latest)
-
-**SHA-256 (installer):** `DDFB18CEB196AE32DF60C4F615C997DC62A648BFF965302A15AD2F77D27FB04B`  
-**SHA-256 (installed exe):** `ABDE5CBE750EC7530449F409D945FEECB1E9C17BC307A9FDE3541F0FD0BD4BE6`
+When a Windows beta build is published on GitHub Releases, use the SHA-256 listed in the release
+notes for the exact asset you download.
 
 Verify before running:
 ```powershell
@@ -131,10 +130,22 @@ For comparison: Adobe Acrobat runs $156–240/yr. Typora is $15 one-time (15-day
 
 The following are under active consideration. Nothing here is a commitment.
 
-- **macOS** — a build compiles and produces a `.dmg`; Gatekeeper signing and notarization are the remaining gate. Not yet publicly distributed.
+- **macOS** — signed, notarized local DMG builds are wired through `pnpm build:mac`; remaining work is release dogfood and publication hygiene, not Developer ID setup.
 - **PDF annotations** — highlights, comments. Not yet built.
 - **Signed Windows installer** — removes the SmartScreen prompt on release builds.
 - **Regex find and filesystem-wide search** — not yet built.
+
+---
+
+## Verification
+
+Before a release handoff, broad audit closeout, or installer build, run:
+
+```powershell
+pnpm verify
+```
+
+That command runs the canonical gate: TypeScript, Vitest, named regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit.
 
 ---
 

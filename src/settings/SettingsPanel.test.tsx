@@ -305,7 +305,9 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
 
-    expect(await screen.findByText("Update v0.2.0 opened in your browser.")).toBeInTheDocument();
+    expect(await screen.findByText("ViewRight v0.2.0 is available as a manual download.")).toBeInTheDocument();
+    expect(openExternal).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Open release page" }));
     expect(openExternal).toHaveBeenCalledWith(
       "https://github.com/adrdsouza/viewright/releases/tag/v0.2.0",
     );

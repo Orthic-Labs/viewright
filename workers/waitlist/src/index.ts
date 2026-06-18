@@ -84,7 +84,7 @@ export default {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     if (env.RATELIMIT) {
       const rateKey = `rl:${ip}`;
-      const count = parseInt((await env.RATELIMIT.get(rateKey)) || "0", 10);
+      const count = Number.parseInt((await env.RATELIMIT.get(rateKey)) || "0", 10);
       if (count >= 10) return json({ error: "rate_limited" }, 429, origin);
       await env.RATELIMIT.put(rateKey, String(count + 1), { expirationTtl: 3600 });
     }

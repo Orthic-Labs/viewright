@@ -15,7 +15,7 @@ function srgb(channel: number): number {
 function rgb(color: string): [number, number, number] {
   const hex = /^#?([0-9a-f]{6})$/i.exec(color);
   if (hex) {
-    const value = parseInt(hex[1], 16);
+    const value = Number.parseInt(hex[1], 16);
     return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
   }
   const fn = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/i.exec(color);

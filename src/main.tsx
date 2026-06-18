@@ -3,12 +3,12 @@ import ReactDOM from "react-dom/client";
 import { App } from "./app/App";
 import { ErrorBoundary } from "./app/ErrorBoundary";
 import { SettingsProvider } from "./settings/settings";
-import { installTelemetry } from "./state/telemetry";
+import { installDiagnostics } from "./state/diagnostics";
 import { installExternalLinkGuard } from "./state/bridge";
 import { installNativeContextMenuBlocker } from "./state/contextMenu";
 import "./styles/index.css";
 
-installTelemetry();
+installDiagnostics();
 installExternalLinkGuard();
 installNativeContextMenuBlocker();
 

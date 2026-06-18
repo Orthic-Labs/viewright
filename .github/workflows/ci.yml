@@ -7,7 +7,7 @@ on:
 
 jobs:
   frontend:
-    name: Frontend (tsc · vitest · build · site preflight)
+    name: Frontend (verify:js)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,17 +17,11 @@ jobs:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Typecheck
-        run: pnpm exec tsc --noEmit
-      - name: Unit tests
-        run: pnpm test
-      - name: Production build
-        run: pnpm build
-      - name: Static site preflight
-        # _qa/ and .chrome*/ are git-ignored, so the committed tree should be clean.
-        run: node site/preflight.mjs
-      - name: JS dependency audit (informational)
-        run: pnpm audit --prod || true
+      - name: Frontend verify
+        # Keep CI aligned with the local release/audit gate in package.json.
+        run: pnpm verify:js
+      - name: JS dependency audit (gating)
+        run: pnpm audit --prod
       - name: EigenPal vendored-version currency (informational)
         # The file: override blinds Dependabot/Renovate, so this is how "are we behind upstream?"
         # surfaces on every PR. Informational — never fails the build. Adoption is human-gated
@@ -62,6 +56,8 @@ jobs:
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - name: cargo check
         run: cargo check --manifest-path src-tauri/Cargo.toml
+      - name: Rust test inventory guard
+        run: node scripts/check-rust-regression-guards.mjs
       - name: cargo test
         run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: cargo audit (informational)

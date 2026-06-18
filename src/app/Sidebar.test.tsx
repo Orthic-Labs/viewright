@@ -427,6 +427,7 @@ describe("Sidebar", () => {
     expect(close).toHaveClass("w-6");
     expect(close).toHaveClass("h-6");
     expect(close).toHaveClass("bg-panel-2");
+    expect(fireEvent.pointerDown(close)).toBe(true);
 
     fireEvent.click(close);
 
@@ -533,9 +534,8 @@ describe("Sidebar", () => {
     expect(onClose).not.toHaveBeenCalledWith("/one.md");
   });
 
-  it("reanchors the collapsed close X to the next tab after a close without extra mouse movement", async () => {
+  it("hides the collapsed close X after close instead of leaving a stale overhanging target", async () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
-    const originalElementFromPoint = document.elementFromPoint;
     let docs = [
       { path: "/one.md", displayName: "one", format: "md", content: "" },
       { path: "/two.md", displayName: "two", format: "md", content: "" },
@@ -566,22 +566,19 @@ describe("Sidebar", () => {
 
     const { rerender } = render(renderSidebar(onClose));
 
-    document.elementFromPoint = vi.fn(() => screen.queryByRole("button", { name: "two" }));
-    try {
-      const one = screen.getByRole("button", { name: "one" });
-      fireEvent.pointerEnter(one.parentElement!);
-      const close = screen.getByRole("button", { name: "Close one from sidebar" });
+    const one = screen.getByRole("button", { name: "one" });
+    fireEvent.pointerEnter(one.parentElement!);
+    fireEvent.click(screen.getByRole("button", { name: "Close one from sidebar" }));
+    expect(onClose).toHaveBeenCalledWith("/one.md");
 
-      fireEvent.click(close, { clientX: 52, clientY: 120 });
-      expect(onClose).toHaveBeenCalledWith("/one.md");
+    await screen.findByRole("button", { name: "two" });
+    expect(screen.queryByRole("button", { name: "Close two from sidebar" })).toBeNull();
 
-      await screen.findByRole("button", { name: "two" });
-      await waitFor(() => {
-        expect(screen.getByRole("button", { name: "Close two from sidebar" })).toBeInTheDocument();
-      });
-    } finally {
-      document.elementFromPoint = originalElementFromPoint;
-    }
+    const two = screen.getByRole("button", { name: "two" });
+    fireEvent.pointerEnter(two.parentElement!);
+    const twoClose = screen.getByRole("button", { name: "Close two from sidebar" });
+    fireEvent.click(twoClose);
+    expect(onClose).toHaveBeenLastCalledWith("/two.md");
   });
 
   it("centers inactive collapsed tabs while only the active tab bridges to the reader", () => {

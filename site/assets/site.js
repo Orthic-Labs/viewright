@@ -1,6 +1,6 @@
 const WAITLIST_ENDPOINT = "https://api.viewright.cc/waitlist";
 
-document.querySelectorAll("[data-waitlist-form]").forEach((form) => {
+for (const form of document.querySelectorAll("[data-waitlist-form]")) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
@@ -36,7 +36,7 @@ document.querySelectorAll("[data-waitlist-form]").forEach((form) => {
         setNote(
           data.already_subscribed
             ? "You're already on the waitlist — we'll be in touch."
-            : "You're in. We'll email you when the Windows build is ready.",
+            : "You're in. We'll email you the next early build and release notes.",
         );
         return;
       }
@@ -59,14 +59,14 @@ document.querySelectorAll("[data-waitlist-form]").forEach((form) => {
         button.disabled = false;
         button.textContent = originalButton;
       }
-      window.location.href =
-        "mailto:hello@viewright.cc?subject=Join%20the%20ViewRight%20waitlist&body=" +
-        encodeURIComponent("Please add " + email + " to the ViewRight waitlist.");
+      window.location.href = `mailto:hello@viewright.cc?subject=Join%20the%20ViewRight%20waitlist&body=${encodeURIComponent(
+        `Please add ${email} to the ViewRight waitlist.`,
+      )}`;
     }
   });
-});
+}
 
-document.querySelectorAll(".reader-switcher").forEach((switcher) => {
+for (const switcher of document.querySelectorAll(".reader-switcher")) {
   const states = [
     ["markdown", "source"],
     ["markdown", "rendered"],
@@ -100,15 +100,15 @@ document.querySelectorAll(".reader-switcher").forEach((switcher) => {
     switcher.dataset.mode = mode;
     activeIndex = states.findIndex(([stateFormat, stateMode]) => stateFormat === format && stateMode === mode);
 
-    formatButtons.forEach((button) => {
+    for (const button of formatButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.demoFormat === format));
-    });
-    modeButtons.forEach((button) => {
+    }
+    for (const button of modeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.demoMode === mode));
-    });
-    panes.forEach((pane) => {
+    }
+    for (const pane of panes) {
       pane.classList.toggle("is-active", pane.dataset.demoPane === key);
-    });
+    }
     if (title) title.textContent = label[0];
     if (status) status.textContent = label[1];
 
@@ -131,23 +131,23 @@ document.querySelectorAll(".reader-switcher").forEach((switcher) => {
     cycleTimer = null;
   }
 
-  formatButtons.forEach((button) => {
+  for (const button of formatButtons) {
     button.addEventListener("click", () => {
       setState(button.dataset.demoFormat, switcher.dataset.mode || "source");
     });
-  });
+  }
 
-  modeButtons.forEach((button) => {
+  for (const button of modeButtons) {
     button.addEventListener("click", () => {
       setState(switcher.dataset.format || "markdown", button.dataset.demoMode);
     });
-  });
+  }
 
   switcher.addEventListener("mouseenter", stopCycle);
   switcher.addEventListener("focusin", stopCycle);
 
   const debugState = new URLSearchParams(window.location.search).get("demo");
-  const debugMatch = debugState && debugState.match(/^(markdown|html)-(source|rendered)$/);
+  const debugMatch = debugState?.match(/^(markdown|html)-(source|rendered)$/);
 
   if (debugMatch) {
     setState(debugMatch[1], debugMatch[2], false);
@@ -155,9 +155,9 @@ document.querySelectorAll(".reader-switcher").forEach((switcher) => {
     setState("markdown", "source", false);
     startCycle();
   }
-});
+}
 
-document.querySelectorAll(".source-switcher").forEach((switcher) => {
+for (const switcher of document.querySelectorAll(".source-switcher")) {
   const formats = ["markdown", "html"];
   let activeIndex = 0;
   let cycleTimer = null;
@@ -175,12 +175,12 @@ document.querySelectorAll(".source-switcher").forEach((switcher) => {
 
     switcher.dataset.sourceFormat = format;
     activeIndex = formats.indexOf(format);
-    buttons.forEach((button) => {
+    for (const button of buttons) {
       button.setAttribute("aria-pressed", String(button.dataset.sourceFormatButton === format));
-    });
-    panes.forEach((pane) => {
+    }
+    for (const pane of panes) {
       pane.classList.toggle("is-active", pane.dataset.sourcePane === format);
-    });
+    }
     if (title) title.textContent = titles[format];
 
     if (shouldPause) stopCycle();
@@ -201,11 +201,11 @@ document.querySelectorAll(".source-switcher").forEach((switcher) => {
     cycleTimer = null;
   }
 
-  buttons.forEach((button) => {
+  for (const button of buttons) {
     button.addEventListener("click", () => {
       setFormat(button.dataset.sourceFormatButton);
     });
-  });
+  }
 
   switcher.addEventListener("mouseenter", stopCycle);
   switcher.addEventListener("focusin", stopCycle);
@@ -213,4 +213,4 @@ document.querySelectorAll(".source-switcher").forEach((switcher) => {
   const debugFormat = new URLSearchParams(window.location.search).get("source");
   setFormat(debugFormat || "markdown", false);
   startCycle();
-});
+}

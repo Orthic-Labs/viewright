@@ -1,6 +1,6 @@
 # Market Placement
 
-Updated: 2026-06-13
+Updated: 2026-06-18
 
 ## Category
 
@@ -12,11 +12,11 @@ It is not a PDF suite, not a PKM/vault, not a browser editor, not an Office suit
 
 ## Positioning Statement
 
-For people whose work scatters across Markdown, PDFs, Word files, HTML, text, and images, ViewRight is one calm local app that opens all of it and edits the formats that should be editable. No cloud, no account, no telemetry, no per-format app zoo.
+For people whose work scatters across Markdown, PDFs, Word files, HTML, text, and images, ViewRight is one calm local app that opens all of it and edits the formats that should be editable. No cloud, no account, no remote telemetry, no per-format app zoo.
 
 ## Primary Market
 
-Windows users who:
+Windows and Mac users who:
 
 - work with several document formats every week
 - care about local files and privacy
@@ -31,7 +31,7 @@ Primary buyer/user profiles:
 | Technical writers and documentation people | Markdown, PDFs, screenshots, HTML previews, DOCX handoff | one workspace for writing, reading, previewing, and lightweight image edits |
 | Solo operators and founders | contracts, PDFs, notes, HTML/site files, screenshots | less app switching, no account, local files stay local |
 | Developers who handle docs | Markdown plus local HTML, README files, PDFs, config files | document-first alternative to opening VS Code for everything |
-| Privacy-aware Windows users | cloud docs and account prompts feel wrong for local files | PathBroker, no telemetry, no cloud upload |
+| Privacy-aware Windows users | cloud docs and account prompts feel wrong for local files | PathBroker, no remote telemetry, no cloud upload |
 | Acrobat-light users | pay for a PDF suite but mostly read PDFs and edit other formats | free app plus optional lifetime updates |
 
 ## Market Map
@@ -84,7 +84,7 @@ ViewRight should not claim:
 - VS Code-level development tooling
 - Google Docs collaboration
 - lower RAM than every Electron app
-- macOS availability before signing/notarization is done
+- broad macOS release claims before current signed/notarized native dogfood is complete
 
 ## Messaging Spine
 
@@ -98,7 +98,7 @@ Use this order:
 
 ## Beachhead
 
-Launch as a Windows-first beta for people who already feel the problem. Do not try to educate the whole market at once.
+Launch as a Windows and Mac beta for people who already feel the problem. Do not try to educate the whole market at once.
 
 Best first channels:
 

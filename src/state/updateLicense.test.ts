@@ -23,7 +23,7 @@ vi.mock("@tauri-apps/plugin-process", () => ({
 import {
   APP_VERSION,
   LICENSE_ACTIVATE_URL,
-  StoredUpdateLicense,
+  type StoredUpdateLicense,
   activateUpdateLicense,
   checkForBackgroundUpdate,
   deviceId,
@@ -109,10 +109,10 @@ describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
     const setState = vi.fn();
     await checkForUpdate(null, setLatest, setState);
 
-    // 0.2.0 > 0.1.0 → available + setLatestVersion called + external opened
+    // 0.2.0 > 0.1.0 → available + setLatestVersion called, but the browser waits for explicit user action
     expect(setLatest).toHaveBeenCalledWith("v0.2.0");
     expect(setState).toHaveBeenCalledWith("available-external");
-    expect(openExternal).toHaveBeenCalled();
+    expect(openExternal).not.toHaveBeenCalled();
   });
 
   it("detects an older candidate as not-newer (no URL opened, state=current)", async () => {
@@ -141,9 +141,41 @@ describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
     const setState = vi.fn();
     await checkForUpdate(null, vi.fn(), setState);
 
-    // 0.2 > 0.1 → newer regardless of pre-release suffix
+    // 0.2 > 0.1 → newer regardless of pre-release suffix, but still no auto-open
     expect(setState).toHaveBeenCalledWith("available-external");
-    expect(openExternal).toHaveBeenCalled();
+    expect(openExternal).not.toHaveBeenCalled();
+  });
+
+  it("treats updater 429 errors as transient and falls back to the public release check", async () => {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("429 too many update checks"));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ tag_name: APP_VERSION, html_url: "https://github.com/r" }),
+    } as Response);
+
+    const setState = vi.fn();
+    await checkForUpdate(activeLicense(), vi.fn(), setState);
+
+    expect(setState).toHaveBeenCalledWith("current");
+    expect(setState).not.toHaveBeenCalledWith("license-required");
+  });
+
+  it("opens the cached manual-download URL only after explicit user action", async () => {
+    const { openExternal } = await import("./bridge");
+    const { openPendingExternalUpdate } = await import("./updateLicense");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ tag_name: "v0.2.0", html_url: "https://github.com/r" }),
+    } as Response);
+
+    await checkForUpdate(null, vi.fn(), vi.fn());
+    expect(openExternal).not.toHaveBeenCalled();
+
+    await openPendingExternalUpdate();
+    expect(openExternal).toHaveBeenCalledWith("https://github.com/r");
   });
 });
 

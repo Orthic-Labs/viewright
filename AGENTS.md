@@ -2,7 +2,7 @@
 
 ViewRight lives at `D:\Claude\viewright`.
 
-Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). Latest verified audit/remediation checkpoints on 2026-06-12 include native macOS build fixes, loopback Browser dogfood, Windows installer smoke evidence, and the full audit-remediation pass recorded in `state.md`. Re-run tests before release claims; counts move with audit regressions.
+Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). The canonical local release/audit gate is `pnpm verify`; it runs TypeScript, Vitest, regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit. Re-run it before release claims; counts move with audit regressions.
 
 > **Working tree note (2026-06-04):** source/workflow changes are committed and pushed. Run `git status --short` before editing; local build outputs and user files may still appear as untracked.
 
@@ -16,11 +16,11 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 
 ## Current Status
 
-*Updated 2026-06-13.*
+*Updated 2026-06-18.*
 
 - Local-first Tauri 2 + React + TS + Vite + Rust document app. **Edits** md/mdx/txt/html/docx; **views** pdf; **edits and views** images (crop/rotate/text overlay/export via Fabric, `src/documents/image/`). Direction is **view-first**: the rich-text WYSIWYG `.txt` experiment was removed 2026-06-02; txt edits as plain CodeMirror source.
 - **Pricing decision (Adrian, 2026-06-13):** free app, ALL features, forever. Paid = **lifetime updates**. "Lifetime" is deliberate for ViewRight (local-first; existing binary keeps working if development stops). Tiers: Personal ~$24–29 one-time (founders ~$15, 2 devices); Household ~$49–59 (founders ~$39, 5 devices).
-- **License/updater wiring (app-side + server live 2026-06-13):** `src-tauri/src/commands/license.rs` (keyring: Windows Credential Manager / macOS Keychain / libsecret); `src/state/updateLicense.ts` (deviceId, `/activate` POST, Bearer-header update checks, GitHub fallback); `SettingsPanel.tsx` (license key input + activate UI); Cloudflare Pages Functions in `functions/` for activate/deactivate/issue/latest manifest/checkout intent. Minisign pubkey + updater endpoint in `tauri.conf.json`. Remaining revenue gate: wire SellRight create-intent/webhook secrets and publish first signed paid release. See `docs/ARCHITECTURE.md` and `docs/GO-TO-MARKET.md`.
+- **License/updater wiring (app-side + server live 2026-06-13):** `src-tauri/src/commands/license.rs` (keyring: Windows Credential Manager / macOS Keychain / libsecret); `src/state/updateLicense.ts` (deviceId, `/activate` POST, Bearer-header update checks, GitHub fallback); `SettingsPanel.tsx` (license key input + activate UI); Cloudflare Pages Functions in `functions/` for activate/deactivate/issue/latest manifest/checkout intent. Minisign pubkey + updater endpoint in `tauri.conf.json`. SellRight/RightApps checkout and Cloudflare credentials are configured outside the repo; keep smoke-testing the live payment/webhook path before public launch. Remaining Windows release blocker is Azure Trusted Signing verification. See `docs/ARCHITECTURE.md` and `docs/GO-TO-MARKET.md`.
 - **Brand (retheme shipped 2026-06-11):** Sentient/Switzer/Spline Sans Mono; accent `#3B82F6` dark / `#0066F1` light. Remaining caveat: replace temp Fontshare mirrors in `public/fonts/` with the official offline kit before public release.
 - **Session restore (shipped 2026-06-11):** file-backed tabs persist across relaunches; `restoreSession` setting under Privacy.
 - Find is unified on the shared `FindBar` (md/html source, markdown preview, interactive HTML, PDF read-only provider, DOCX ProseMirror bridge); match-case + whole-word supported, cross-document search works across mounted open tabs; regex and filesystem-wide search are not yet built.
@@ -32,9 +32,8 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 
 ## Verification From Last Checkpoint
 
-- Latest verified baseline (2026-06-12): **287/287 vitest (57 files)**, **51/51 cargo test**, clippy `-D warnings` clean, TypeScript clean, Vite build clean. `state.md` is the live source; re-run before release claims.
-- `pnpm exec tsc --noEmit` clean · `pnpm exec vite build` clean · `cargo check` clean
-- Windows installer build succeeds with `pnpm build:exe`; latest local output: `ViewRight_0.1.0_x64-setup.exe`. Dev via `pnpm dev:tauri` (hot-reload, no installer)
+- Run `pnpm verify` before broad audit closeout, release handoff, or installer-build claims. `state.md` is the live source for the latest counts and release evidence.
+- Windows installer build succeeds with `pnpm build:exe`; latest local output: `ViewRight_0.1.0_x64-setup.exe`. After the build and `state.md` evidence update, run `pnpm verify:installer-evidence` so the recorded hash/size/signature matches the artifact. Dev via `pnpm dev:tauri` (hot-reload, no installer)
 - If Adrian asks for a "DMG" without saying signed/notarized or unsigned, ask which one before building. Local signed/notarized release build is `pnpm build:mac`: it signs with `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`, submits the DMG with notarytool keychain profile `apple-dev-notary`, staples, and verifies. Unsigned local/CI smoke build is `pnpm build:mac:unsigned`; do **not** distribute it or call it a Mac release.
 - GitHub Actions desktop installer workflow is configured for Windows, Linux, Apple Silicon macOS, and Intel macOS. The macOS CI jobs intentionally use `build:mac:unsigned` unless Developer ID certs and notary credentials are imported into the runner.
 

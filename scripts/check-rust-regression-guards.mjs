@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// Rust-side guardrail for "green but weakened" verification. `cargo test`
+// can pass after tests are accidentally deleted, so pin the collected test floor too.
+
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { extname, join, relative } from "node:path";
+
+const MIN_RUST_TESTS = 57;
+const RUST_SRC = join(process.cwd(), "src-tauri", "src");
+const IGNORED_TEST_RE = /#\s*\[\s*ignore\s*(?:\([^)]*\))?\s*\]/;
+
+const failures = [];
+
+function walkRust(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkRust(full, out);
+    } else if (extname(entry.name).toLowerCase() === ".rs") {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+const output = execFileSync(
+  "cargo",
+  ["test", "--manifest-path", "src-tauri/Cargo.toml", "--", "--list"],
+  { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+);
+
+const collectedTests = output
+  .split(/\r?\n/)
+  .filter((line) => line.trimEnd().endsWith(": test"));
+
+if (collectedTests.length < MIN_RUST_TESTS) {
+  failures.push(
+    `rust regression guard failed: collected Rust test count dropped below ${MIN_RUST_TESTS}: found ${collectedTests.length}`,
+  );
+}
+
+for (const file of walkRust(RUST_SRC)) {
+  const text = readFileSync(file, "utf8");
+  const match = text.match(IGNORED_TEST_RE);
+  if (match) {
+    failures.push(`${relative(process.cwd(), file)} contains disabled Rust test marker: ${match[0]}`);
+  }
+}
+
+if (failures.length > 0) {
+  console.error(`rust regression guard failed (${failures.length}):`);
+  for (const failure of failures) console.error(`- ${failure}`);
+  process.exit(1);
+}
+
+console.log(`rust regression guard passed (${collectedTests.length} collected Rust tests, no #[ignore] markers).`);

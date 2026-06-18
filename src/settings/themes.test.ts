@@ -10,7 +10,7 @@ interface Rgb {
 function parseColor(value: string, background?: Rgb): Rgb {
   const hex = /^#([0-9a-f]{6})$/i.exec(value.trim());
   if (hex) {
-    const n = parseInt(hex[1], 16);
+    const n = Number.parseInt(hex[1], 16);
     return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
   }
 

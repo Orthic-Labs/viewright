@@ -2,45 +2,45 @@
 // Frees a device seat so the user can move their license to a new machine without contacting support.
 // Request:  { activationToken: string }
 // Response: { ok: true }   (idempotent — unknown/already-removed tokens still return ok)
+// Rate-limit: 429 { ok:false, message } when the same IP/token is retried too aggressively.
+
+import { clientIp, hitRateLimit } from "../../_lib/rateLimit";
+import { jsonWithCors, noContentWithCors } from "../../_lib/responses";
 
 interface Env {
   LICENSES: KVNamespace;
 }
 
-const cors = (origin: string | null): Record<string, string> => ({
-  "Access-Control-Allow-Origin": origin || "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-ViewRight-App, X-ViewRight-Device",
-  "Access-Control-Max-Age": "86400",
-  Vary: "Origin",
-});
-
-const json = (body: unknown, status: number, origin: string | null) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", ...cors(origin) },
-  });
+const METHODS = "POST, OPTIONS";
 
 export const onRequestOptions: PagesFunction<Env> = ({ request }) =>
-  new Response(null, { status: 204, headers: cors(request.headers.get("Origin")) });
+  noContentWithCors(request.headers.get("Origin"), METHODS);
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
+  const ip = clientIp(request);
+
+  if (!(await hitRateLimit(env.LICENSES, "deactivate:ip", ip, 20)).ok) {
+    return jsonWithCors({ ok: false, message: "Too many deactivation attempts. Try again shortly." }, 429, origin, METHODS);
+  }
 
   let body: { activationToken?: string };
   try {
     body = await request.json();
   } catch {
-    return json({ ok: false, message: "Malformed request." }, 200, origin);
+    return jsonWithCors({ ok: false, message: "Malformed request." }, 200, origin, METHODS);
   }
   const token = body.activationToken;
   if (typeof token !== "string" || !token) {
-    return json({ ok: false, message: "Missing activation token." }, 200, origin);
+    return jsonWithCors({ ok: false, message: "Missing activation token." }, 200, origin, METHODS);
+  }
+  if (!(await hitRateLimit(env.LICENSES, "deactivate:token", token, 10)).ok) {
+    return jsonWithCors({ ok: false, message: "Too many deactivation attempts for this token. Try again shortly." }, 429, origin, METHODS);
   }
 
   const tokenRaw = await env.LICENSES.get(`token:${token}`);
   if (!tokenRaw) {
-    return json({ ok: true }, 200, origin); // already gone — nothing to do
+    return jsonWithCors({ ok: true }, 200, origin, METHODS); // already gone — nothing to do
   }
 
   try {
@@ -56,5 +56,5 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
   await env.LICENSES.delete(`token:${token}`);
 
-  return json({ ok: true }, 200, origin);
+  return jsonWithCors({ ok: true }, 200, origin, METHODS);
 };

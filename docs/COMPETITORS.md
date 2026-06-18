@@ -1,6 +1,6 @@
 # ViewRight Versus Specific Competitors
 
-Updated: 2026-06-13
+Updated: 2026-06-18
 Pricing and product facts are time-sensitive. Re-check before publishing public comparisons.
 
 ## Summary
@@ -109,5 +109,5 @@ Positioning:
 
 - Never say "Acrobat replacement" until PDF annotation/form workflows exist.
 - Never claim lower Markdown RAM than Typora. Existing measurement showed ViewRight and Typora in the same range.
-- Never claim Mac availability until signed/notarized builds are public.
+- Never overstate Mac readiness: signed/notarized local builds are ready, but broad release claims need current native dogfood and release validation.
 - Never publish competitor pricing without checking it in the same launch session.

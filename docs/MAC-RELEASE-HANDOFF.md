@@ -1,14 +1,14 @@
 # Mac Release Handoff
 
-Updated: 2026-06-13
+Updated: 2026-06-18
 
-Purpose: give a Mac-specific agent the smallest complete packet for turning the current unsigned/ad-hoc macOS build into a signed, notarized, user-testable release.
+Purpose: give a Mac-specific agent the smallest complete packet for validating and maintaining the signed, notarized, user-testable macOS release path.
 
 ## Current State
 
-- The app builds for macOS and the desktop installer workflow has Apple Silicon and Intel jobs.
-- Public macOS distribution is blocked by Developer ID signing and notarization.
-- The current source is Windows-first in QA evidence; Mac runtime behavior must be verified directly.
+- Local `pnpm build:mac` signs, notarizes, staples, and verifies the DMG using `Developer ID Application: Adrian D'souza (6KLGD3LLKF)` and the `apple-dev-notary` notarytool keychain profile.
+- The desktop installer workflow has Apple Silicon and Intel jobs. CI intentionally uses unsigned Mac smoke builds unless Developer ID certificates and notarization credentials are imported into the runner.
+- Remaining Mac work is release dogfood and publication hygiene, not Developer ID signing/notarization setup.
 - `docs/SIGNING.md` is the source of truth for Apple Developer ID, notarization env vars, verification commands, and CI secret shape.
 
 ## Files To Read First
@@ -137,12 +137,12 @@ Use this as the audit map. The Windows app working is not proof that these work 
 
 ## Primary Task
 
-Make the macOS release path produce signed and notarized Apple Silicon and Intel artifacts without changing product scope.
+Validate the macOS release path for signed and notarized Apple Silicon and Intel artifacts without changing product scope.
 
 Expected output:
 
 1. exact current build status on a Mac
-2. exact signing/notarization config gap
+2. exact signing/notarization verification status
 3. minimal repo changes needed, if any
 4. required GitHub secrets
 5. local verification commands and results
@@ -150,14 +150,20 @@ Expected output:
 
 ## Build Commands
 
+Run the full local release/audit gate first:
+
 ```bash
 pnpm install --frozen-lockfile
-pnpm exec tsc --noEmit
-pnpm test
+pnpm verify
+```
+
+Then build the signed/notarized local Mac artifact:
+
+```bash
 pnpm build:mac
 ```
 
-If signing credentials are available:
+On this local release machine, `pnpm build:mac` uses the saved `apple-dev-notary` keychain profile. On a fresh machine or CI runner, provide signing credentials through secrets/env vars:
 
 ```bash
 export APPLE_API_ISSUER="<issuer-id>"
@@ -221,7 +227,7 @@ Run against the built `.app` or installed DMG, not only a dev server.
 
 ## Do Not Do
 
-- Do not market macOS availability until signed and notarized artifacts are verified.
+- Do not publish or market a specific macOS artifact without current signed/notarized verification evidence for that artifact.
 - Do not change ViewRight pricing or feature scope.
 - Do not add PDF annotation, OCR, AI, or new platform features as part of Mac release work.
 - Do not remove the Windows release path while wiring Mac signing.

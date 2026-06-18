@@ -2,6 +2,8 @@
 param(
     [string]$Out = ".cache\qa-shots\viewright.png",
     [string]$Route = "/?qa=1",
+    [string]$Url = "",
+    [string]$QaEnv = "VITE_VIEWRIGHT_BROWSER_QA=1",
     [int]$Width = 1365,
     [int]$Height = 900,
     [int]$Port = 0
@@ -10,30 +12,32 @@ param(
 $ErrorActionPreference = "Stop"
 
 function Get-FreeLoopbackPort {
-    param([int]$StartAt = 1422)
-
-    for ($candidate = $StartAt; $candidate -lt ($StartAt + 100); $candidate++) {
-        $inUse = Get-NetTCPConnection -LocalPort $candidate -ErrorAction SilentlyContinue
-        if (-not $inUse) {
-            return $candidate
-        }
+    $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Parse("127.0.0.1"), 0)
+    try {
+        $listener.Start()
+        return ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
+    } finally {
+        $listener.Stop()
     }
-    throw "No free loopback port found from $StartAt to $($StartAt + 99)."
 }
 
-function Find-Browser {
+function Find-Browsers {
     $candidates = @(
         "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
         "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
         "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
         "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
     )
+    $found = @()
     foreach ($candidate in $candidates) {
         if ($candidate -and (Test-Path $candidate)) {
-            return $candidate
+            $found += $candidate
         }
     }
-    throw "No Edge/Chrome executable found for headless screenshot."
+    if ($found.Count -eq 0) {
+        throw "No Edge/Chrome executable found for headless screenshot."
+    }
+    return $found
 }
 
 if ($Port -le 0) {
@@ -43,67 +47,67 @@ if ($Port -le 0) {
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $outPath = if ([System.IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $repoRoot $Out }
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $outPath) | Out-Null
+Remove-Item -LiteralPath $outPath -Force -ErrorAction SilentlyContinue
 
 $profileDir = Join-Path $repoRoot ".cache\qa-browser-profile-$Port"
+Remove-Item -LiteralPath $profileDir -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
+$logDir = Join-Path $repoRoot ".cache\qa-shot"
+New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+$viteOut = Join-Path $logDir "vite-$Port.out.log"
+$viteErr = Join-Path $logDir "vite-$Port.err.log"
 
 $node = (Get-Command node).Source
 $vite = Resolve-Path (Join-Path $repoRoot "node_modules\vite\bin\vite.js")
-$env:VITE_VIEWRIGHT_BROWSER_QA = "1"
+$waitForUrl = Resolve-Path (Join-Path $repoRoot "scripts\qa-wait-for-url.mjs")
+$browserShot = Resolve-Path (Join-Path $repoRoot "scripts\qa-browser-shot.mjs")
+$qaEnvParts = $QaEnv.Split("=", 2)
+if ($qaEnvParts[0]) {
+    $qaEnvName = $qaEnvParts[0]
+    $qaEnvValue = if ($qaEnvParts.Count -gt 1) { $qaEnvParts[1] } else { "1" }
+    Set-Item -Path "Env:$qaEnvName" -Value $qaEnvValue
+}
 $viteArgs = @($vite, "--host", "127.0.0.1", "--port", "$Port", "--strictPort")
 
-$viteProcess = Start-Process -FilePath $node -ArgumentList $viteArgs -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru
+$viteProcess = $null
+if (-not $Url) {
+    $viteProcess = Start-Process -FilePath $node -ArgumentList $viteArgs -WorkingDirectory $repoRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $viteOut -RedirectStandardError $viteErr
+}
 try {
-    $url = "http://127.0.0.1:$Port$Route"
-    $deadline = (Get-Date).AddSeconds(25)
-    do {
-        $listening = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-        if ($listening) {
-            break
-        }
-        Start-Sleep -Milliseconds 250
-    } while ((Get-Date) -lt $deadline)
-
-    if ((Get-Date) -ge $deadline) {
-        throw "Timed out waiting for Vite on port $Port."
+    $url = if ($Url) { $Url } else { "http://127.0.0.1:$Port$Route" }
+    & $node $waitForUrl $url 45000
+    if ($LASTEXITCODE -ne 0) {
+        throw "Timed out waiting for Vite QA route: $url. Logs: $viteOut $viteErr"
     }
     # Vite can be listening before the React bundle and browser QA mocks are ready to paint.
     # A short real-time settle avoids black/stale first frames from headless one-shot capture.
     Start-Sleep -Seconds 3
 
-    $browser = Find-Browser
-    $browserArgs = @(
-        "--headless=new",
-        "--disable-gpu",
-        "--no-default-browser-check",
-        "--no-first-run",
-        "--force-device-scale-factor=1",
-        "--virtual-time-budget=5000",
-        "--user-data-dir=$profileDir",
-        "--window-size=$Width,$Height",
-        "--screenshot=$outPath",
-        $url
-    )
-    $shotStartedAt = Get-Date
-    $shot = Start-Process -FilePath $browser -ArgumentList $browserArgs -WindowStyle Hidden -PassThru
-    $timedOut = $false
-    if (-not $shot.WaitForExit(45000)) {
-        $timedOut = $true
-        Stop-Process -Id $shot.Id -Force -ErrorAction SilentlyContinue
-        $existingShot = Get-Item $outPath -ErrorAction SilentlyContinue
-        if (-not $existingShot -or $existingShot.LastWriteTime -lt $shotStartedAt) {
-            throw "Timed out waiting for headless browser screenshot."
-        }
+    if ($viteProcess -and $viteProcess.HasExited) {
+        throw "Vite exited before screenshot capture. Logs: $viteOut $viteErr"
     }
 
-    if (-not $timedOut -and $shot.ExitCode -ne 0) {
-        $existingShot = Get-Item $outPath -ErrorAction SilentlyContinue
-        if (-not $existingShot -or $existingShot.LastWriteTime -lt $shotStartedAt) {
-            throw "Headless browser screenshot failed with exit code $($shot.ExitCode)."
+    $browsers = Find-Browsers
+    $captured = $false
+    $attempt = 0
+    foreach ($browser in $browsers) {
+        $attempt += 1
+        $attemptProfileDir = "$profileDir-$attempt"
+        Remove-Item -LiteralPath $attemptProfileDir -Recurse -Force -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Force -Path $attemptProfileDir | Out-Null
+        Remove-Item -LiteralPath $outPath -Force -ErrorAction SilentlyContinue
+        & $node $browserShot --browser $browser --url $url --out $outPath --profile $attemptProfileDir --width $Width --height $Height --log-dir $logDir --port "$Port-$attempt"
+        if ($LASTEXITCODE -eq 0) {
+            $captured = $true
+            break
         }
+        Write-Warning "Headless browser screenshot attempt failed with $browser. Trying next candidate if available."
     }
-    if (-not (Test-Path $outPath)) {
-        throw "Headless browser finished but did not create a screenshot."
+    if (-not $captured) {
+        throw "Headless browser screenshot failed after trying $($browsers.Count) browser candidate(s). Logs: $logDir"
+    }
+    if ($viteProcess -and $viteProcess.HasExited) {
+        throw "Vite exited during screenshot capture. Logs: $viteOut $viteErr"
     }
 
     Write-Host "ViewRight QA URL: $url"

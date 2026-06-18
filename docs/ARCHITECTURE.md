@@ -1,7 +1,7 @@
 # ViewRight Architecture
 
-Updated: 2026-06-13
-Current tip when this doc was written: `6f6875d`
+Updated: 2026-06-18
+Current tip when this doc was last audited: `3b585fa`
 Stack: Tauri 2, Rust, React 19, TypeScript, Vite 8, SQLite, Cloudflare Pages Functions.
 
 ViewRight is a local-first desktop document app. The product principle is simple:
@@ -66,6 +66,9 @@ The shell is tab-first:
 - save, print, find, and global key handlers are active-pane scoped
 - session restore brings back file-backed tabs across relaunches
 - unsaved drafts and close prompts protect local edits
+- collapsed-sidebar close controls are hover-scoped, not sticky: closing an inactive tab leaves the
+  active document visible, closing the active tab clears `activePath` and shows the empty state, and the
+  overhanging close X hides after every close instead of re-anchoring to another tab
 
 The command palette, menus, sidebar, and settings are shell features. Format panes register their current capabilities upward instead of letting the shell guess what can be saved, printed, searched, or switched.
 
@@ -111,21 +114,21 @@ Server components live in Cloudflare Pages Functions:
 
 Activation tokens are stored in the OS keyring. The installed app keeps working forever without a token; the token only gates the paid updater manifest.
 
-Remaining revenue gates:
+Remaining release/revenue gates:
 
-- configure the SellRight create-intent endpoint and Stripe webhook
-- set the Cloudflare secrets used by SellRight and the checkout proxy
+- smoke-test the live SellRight/RightApps create-intent and webhook path in the deployed Cloudflare environment
 - publish the first signed paid-release manifest to KV
+- complete Windows Azure Trusted Signing verification for signed Windows distribution
 
 ## Release Architecture
 
 Packaging targets:
 
 - Windows: NSIS installer, Start menu shortcut, file associations
-- macOS: `.app` and `.dmg`, currently blocked for public distribution by Developer ID signing and notarization
+- macOS: `.app` and `.dmg`; signed/notarized local builds work, but broader native release dogfood is still required before broad public rollout
 - Linux: AppImage and deb builds
 
-Verification baseline from the latest recorded audit pass was green for TypeScript, Vitest, Vite build, Rust tests, fmt, clippy, and platform builds. Counts move; re-run before release claims.
+The canonical local release/audit gate is `pnpm verify`: TypeScript, Vitest, named regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit. Counts move; re-run it before release claims.
 
 ## Platform Strategy
 
@@ -146,6 +149,6 @@ Platform adapters:
 
 - PDF is read-only; annotation and form editing are not built.
 - DOCX editing is functional but still needs broad real-Word fidelity testing.
-- macOS is not public-release ready until signed and notarized.
+- macOS signed/notarized local builds are working, but broader native release validation is still pending.
 - Regex find and filesystem-wide search are not built.
 - Public benchmark numbers are Windows-only until the same methodology is run elsewhere.

@@ -1,0 +1,122 @@
+// Lightweight local diagnostics. Captures uncaught errors, unhandled rejections, and each page
+// load into a localStorage ring buffer that SURVIVES reloads — so a "stuck on load → unexpected
+// restart" leaves a readable trail. Read via `window.vrDiagnostics()` in console.
+
+const KEY = "vr.diagnostics";
+const LEGACY_KEYS = ["vr.telemetry", "rr.telemetry"];
+const MAX = 80;
+// Mirrors settings.tsx STORE_KEY. diagnostics runs before the React settings context, so it reads
+// the persisted settings directly to honor the diagnostics toggle. Default ON (absent settings = on).
+const SETTINGS_KEY = "vr.settings.v1";
+let installed = false;
+
+interface Entry {
+  t: string;
+  kind: "load" | "error" | "rejection" | "event" | "perf";
+  msg: string;
+  detail?: string;
+}
+
+function loadStoredEntries(): Entry[] {
+  try {
+    const raw = localStorage.getItem(KEY) ?? LEGACY_KEYS.map((legacy) => localStorage.getItem(legacy)).find(Boolean) ?? "[]";
+    return JSON.parse(raw);
+  } catch {
+    return [];
+  }
+}
+
+/** Whether the local diagnostic log should be persisted. Errors are always console-logged regardless;
+ *  this gates only the localStorage ring buffer (the persisted-renderer-data the privacy toggle owns). */
+function diagnosticsEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return true;
+    return (JSON.parse(raw) as { diagnostics?: boolean }).diagnostics !== false;
+  } catch {
+    return true;
+  }
+}
+
+/** Erase the persisted diagnostic log. Exposed in Settings → Privacy and on `window.vrClearDiagnostics`. */
+export function clearDiagnostics() {
+  try {
+    localStorage.removeItem(KEY);
+    for (const legacy of LEGACY_KEYS) localStorage.removeItem(legacy);
+  } catch {
+    /* unavailable — non-fatal */
+  }
+}
+
+function push(entry: Entry) {
+  if (diagnosticsEnabled()) {
+    try {
+      const log = loadStoredEntries();
+      log.push(entry);
+      while (log.length > MAX) log.shift();
+      localStorage.setItem(KEY, JSON.stringify(log));
+      for (const legacy of LEGACY_KEYS) localStorage.removeItem(legacy);
+    } catch {
+      /* storage full / unavailable — non-fatal */
+    }
+  }
+  if (entry.kind === "error" || entry.kind === "rejection") {
+    console.error(`[vr] ${entry.kind}: ${entry.msg}`, entry.detail ?? "");
+  }
+}
+
+/** Record a named lifecycle event (e.g. opening/rendering a document) for trace context. */
+export function logEvent(msg: string, detail?: string) {
+  push({ t: new Date().toISOString(), kind: "event", msg, detail });
+}
+
+/**
+ * Record elapsed time for local pressure-test breadcrumbs.
+ * @param startedAt Timestamp from performance.now(), not Date.now().
+ */
+export function logPerf(msg: string, startedAt: number, detail?: string) {
+  const elapsedMs = Math.max(0, Math.round(performance.now() - startedAt));
+  push({ t: new Date().toISOString(), kind: "perf", msg, detail: detail ? `${detail}; ${elapsedMs}ms` : `${elapsedMs}ms` });
+}
+
+export function getDiagnostics(): Entry[] {
+  return loadStoredEntries();
+}
+
+export function diagnosticsText(): string {
+  return JSON.stringify(getDiagnostics(), null, 2);
+}
+
+export function installDiagnostics() {
+  if (installed) return;
+  installed = true;
+  push({ t: new Date().toISOString(), kind: "load", msg: `loaded ${location.pathname}${location.search}` });
+  window.addEventListener("error", (e) =>
+    push({ t: new Date().toISOString(), kind: "error", msg: e.message || "error", detail: `${e.filename}:${e.lineno}:${e.colno}` }),
+  );
+  window.addEventListener("unhandledrejection", (e) =>
+    push({ t: new Date().toISOString(), kind: "rejection", msg: String((e as PromiseRejectionEvent).reason ?? "unknown") }),
+  );
+  // Console helpers to dump / clear the trail after a restart.
+  const w = window as unknown as {
+    vrDiagnostics?: () => Entry[];
+    vrDiagnosticsText?: () => string;
+    vrClearDiagnostics?: () => void;
+    vrTelemetry?: () => Entry[];
+    vrTelemetryText?: () => string;
+    vrClearTelemetry?: () => void;
+    rrTelemetry?: () => Entry[];
+    rrTelemetryText?: () => string;
+    rrClearTelemetry?: () => void;
+  };
+  w.vrDiagnostics = getDiagnostics;
+  w.vrDiagnosticsText = diagnosticsText;
+  w.vrClearDiagnostics = clearDiagnostics;
+  // Legacy aliases for old dogfood notes / console muscle memory.
+  w.vrTelemetry = getDiagnostics;
+  w.vrTelemetryText = diagnosticsText;
+  w.vrClearTelemetry = clearDiagnostics;
+  w.rrTelemetry = getDiagnostics;
+  w.rrTelemetryText = diagnosticsText;
+  w.rrClearTelemetry = clearDiagnostics;
+}

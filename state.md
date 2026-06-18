@@ -1,6 +1,206 @@
 # ViewRight State
 
-Last updated: 2026-06-12
+Last updated: 2026-06-18
+
+## 2026-06-18 — audit hardening, border regression fix, and installer rebuild
+
+Current working tip verified before this pass: `3b585fa fix(viewright): land audit remediation and
+coderabbit follow-ups`.
+
+Fixes and guardrails added in this working tree:
+
+- Restored the HeardRight-style app/content plane curve after the text-border regression pass: the shell
+  keeps its rounded/clipped reader frame, while the focused TXT CodeMirror inset border is removed.
+- Locked the collapsed-sidebar close-X rule: closing an inactive tab leaves the active document alone,
+  closing the active tab shows the empty state, and the overhanging X hides after every close instead of
+  trying to re-anchor to another tab.
+- Hardened Cloudflare license/update endpoints with CORS/rate-limit helpers, hashed rate-limit subjects,
+  activation-contract tests, and updater fallback tests.
+- Pinned those endpoint helpers in the central regression guard: CORS allowlist/fallback behavior,
+  hashed-subject rate limiting, and SellRight unusable-intent reservation fallback are now named guards
+  rather than incidental coverage.
+- Added checkout endpoint contract tests for the SellRight live intent path and the fail-closed founder
+  reservation path, including a guard that server-owned founder pricing cannot be overridden by the client.
+- Hardened the checkout intent endpoint itself with the shared CORS/OPTIONS contract plus IP and email
+  rate limits, so the public checkout form cannot silently become a reservation/SellRight spam path.
+- Updated GTM, architecture, license-server docs, and AGENTS memory so SellRight/RightApps is no longer
+  described as an unwired blocker; the repo still documents the fail-closed reservation fallback for absent
+  or unusable checkout env, and Azure Trusted Signing remains the Windows release blocker.
+- Added `pnpm verify` as the canonical local release/audit gate, wired PR CI through `verify:js` plus the
+  Rust matrix and production dependency audit, and added `scripts/check-regression-guards.mjs` so named bug
+  regressions and skipped/focused tests are caught explicitly.
+- Hardened installer workflows so every on-demand/tagged installer job runs the full `pnpm verify` gate
+  before packaging, installs Rust fmt/clippy components explicitly, and mirrors Trusted Signing secrets
+  through job env before evaluating step conditions.
+- Hardened the regression guard's disabled/focused-test detector so common Vitest forms such as
+  `it.skip`, `test.only`, `describe.todo`, and chained/table variants are covered by self-tests before
+  the tree scan runs.
+- Added package-script enforcement to the regression guard so `pnpm verify`, `verify:js`, `verify:rust`,
+  `verify:guards`, and serial Vitest settings cannot be weakened while the docs/workflows still appear
+  aligned.
+- Hardened the border-regression guard beyond test-name pinning: `pnpm verify:guards` now also requires
+  the restored rounded/clipped app content frame, rejects the obsolete corner-seal shim, and rejects the
+  focused TXT inset-shadow implementation directly.
+- Fixed `pnpm qa:shot` and `pnpm qa:functional` so their shared QA skill wrappers resolve from
+  environment overrides, the Windows tools root, or the current user's home directory instead of a stale
+  one-machine absolute path; the central regression guard now pins the portable resolver and rejects the
+  stale path.
+- Fixed the Windows `pnpm qa:shot` execution path so it uses the local PowerShell/Edge screenshot flow,
+  waits for the exact Vite QA route through `scripts/qa-wait-for-url.mjs`, and rejects the old
+  `Start-Process`/`WaitForExit` browser-launch path that could produce false-green browser error
+  screenshots.
+- Fixed the Windows `pnpm qa:shot` wrapper dispatch so the local hardened PowerShell screenshot path runs
+  before resolving the shared QA skill path; clean Windows machines no longer need a local skills checkout
+  just to reach the Windows screenshot flow, and Windows help now documents only supported options.
+- Hardened Windows screenshot capture against single-browser hangs: the PowerShell runner now tries all
+  installed Chrome/Edge candidates, uses a fresh browser profile per attempt, and keeps per-attempt logs.
+- Hardened `pnpm qa:shot` evidence freshness: the Windows screenshot path now removes stale output before
+  capture and requires the browser to write a fresh, non-empty PNG before reporting success.
+- Hardened `pnpm qa:shot` image integrity: the Windows screenshot path now validates the PNG signature
+  and IHDR dimensions against the requested viewport, so a malformed or wrong-size capture cannot pass as
+  visual evidence.
+- Split screenshot capture into a bounded Node browser helper (`scripts/qa-browser-shot.mjs`) plus a
+  deterministic PNG validator (`scripts/qa-assert-png.mjs`); the central guard now self-tests valid,
+  invalid, and wrong-dimension PNG fixtures without launching a browser.
+- Added deterministic self-test modes to `scripts/qa-browser-shot.mjs`, and wired the central guard to
+  prove helper success, missing-screenshot, bad-PNG, timeout, and non-zero-browser-exit behavior without
+  launching Chrome/Edge.
+- Fixed a default-port screenshot flake: Windows QA screenshots now ask the OS for an ephemeral loopback
+  port instead of repeatedly preferring `1422`, recreate the per-run browser profile, disable background
+  browser networking, capture browser logs, and clean up QA-profile browser processes on timeout/error.
+- Hardened `pnpm qa:shot` server-liveness evidence: the Windows screenshot path now fails if Vite exits
+  before or during browser capture, so a fresh browser error page cannot be mistaken for app evidence.
+- Hardened `pnpm qa:shot` argument handling: Windows screenshot mode now rejects unsupported or mistyped
+  flags, supports already-running app capture through `--url`, and gives Vite's first transform enough
+  per-request time while preserving the overall route deadline.
+- Pinned `package.json` QA entrypoints (`qa:shot`, `qa:shot:win`, `qa:functional`) in the central
+  regression guard so the hardened wrappers cannot be bypassed by package-script drift.
+- Added site preflight self-checks for forbidden local paths, mojibake, stale public release claims,
+  local-link resolution, release-asset detection, inline-tag collisions, and JSON-LD parsing; the
+  regression guard now also pins the preflight self-check harness.
+- Added a preflight self-check floor, pinned to the current known-good **35** site preflight self-checks,
+  and pinned that floor from the central regression guard.
+- Added guard coverage for ghost tests: any non-vendored, non-generated `*.test.*` / `*.spec.*` file
+  outside the collected `src/**` and `functions/**` TypeScript Vitest patterns now fails
+  `pnpm verify:guards`.
+- Added a collected-test-file floor to the regression guard, pinned to the current known-good **65**
+  Vitest files, so future config drift cannot silently drop whole test files while the suite stays green.
+- Added a collected-test-case floor to the regression guard, pinned to the current known-good **395**
+  Vitest cases from `vitest list --json`, so individual test deletions cannot hide behind a green run.
+- Added a Rust test inventory guard, pinned to the current known-good **57** collected Rust tests from
+  `cargo test -- --list`; `verify:rust` and the 3-OS Rust CI matrix now fail if Rust tests are silently
+  deleted while `cargo test` remains green.
+- The Rust guard also rejects `#[ignore]` test markers under `src-tauri/src`, so Rust coverage cannot be
+  quietly disabled while the test command still exits successfully.
+- Expanded the central regression guard to pin the load-bearing HTML security/rendering split: Safe HTML
+  preview stays no-network, Interactive HTML keeps browser-parity remote resources, and the iframe remains
+  opaque-origin sandboxed rather than relying on CSP as the app/OS boundary.
+- Fixed a Browser QA/empty-state regression found during visual verification: the empty-state **New text**
+  tile now calls `onNew()` explicitly instead of passing the React click event as the document format,
+  so it reliably creates a TXT draft and mounts the CodeMirror editor.
+- Added that empty-state New text regression to the named guard list, so the canonical guard fails if the
+  test is deleted or renamed away.
+- Fixed an image save/save-as registration race found during the full gate: image export callbacks now
+  register in a layout effect, so Ctrl+S/Ctrl+Shift+S cannot observe a rendered image tab before its save
+  handler exists.
+- Pinned the image save-as race guard and the Settings/update-license manual release-page behavior in the
+  central regression guard, so future green runs cannot silently lose those tests.
+- Updated canonical docs and AGENTS memory so Mac release status is not treated as blocked by Windows/Azure
+  signing; local signed/notarized Mac builds remain wired through `pnpm build:mac`.
+- Removed stale README installer download/hash claims after verifying GitHub has no latest release asset yet;
+  the site preflight now rejects unverified `releases/latest` download claims and hard-coded README installer
+  hashes so local handoff evidence cannot drift from public release copy again.
+- Removed stale public download-availability copy from site checkout/blog pages; the site preflight now
+  rejects free-download, app-details-and-download, and checkout download-button claims unless an actual
+  public release path is wired.
+- Fixed checkout confirmation default copy so direct visits stay neutral until Stripe returns
+  `redirect_status=succeeded`; the site preflight now rejects payment-success default copy on that page.
+- Aligned waitlist CTAs that implied immediate app availability (app-get, trial, try-now, and download-ready
+  wording) to current release-status/waitlist copy and added those exact phrase patterns to the public-claim
+  preflight.
+- Aligned the waitlist success message with Windows+Mac positioning and added a preflight guard against
+  stale Windows-only waitlist-success copy.
+- Aligned broad platform-availability blog copy to distinguish Mac runtime readiness from public rollout
+  status, and added preflight guards for ambiguous platform-availability phrasing.
+- Removed remaining public copy that implied immediate app availability via action-style CTAs, immediate
+  platform-availability wording, and generic onboarding-as-availability wording; pinned those phrase
+  classes in the site preflight so generated blog copy cannot reintroduce them silently.
+- Aligned stale public/memory claims after the diagnostics rename and SellRight/RightApps clarification:
+  README now says "no remote telemetry", `CLAUDE.md` no longer says SellRight/Cloudflare secrets are a
+  remaining revenue blocker, and site preflight now scans `CLAUDE.md` plus rejects unqualified
+  telemetry-zeroing copy that omits "remote".
+- Aligned over-narrow outbound-network wording across README, features docs, and the privacy page: local
+  file workflows stay offline, while update/license checks, web preview, external links, and remote
+  content resources are documented as user-driven network paths; the site preflight now rejects drift back
+  to the narrower claim.
+- Fixed CodeRabbit follow-ups from the whole-repo audit: PNG test fixtures now emit complete PNGs with
+  IHDR/IDAT/IEND chunks and CRCs, and Cloudflare rate limiting now trusts only `CF-Connecting-IP` instead
+  of falling back to spoofable `X-Forwarded-For`.
+- Applied Ponytail simplifications in the endpoint/test-helper layer: removed the extra document-deps
+  module, kept native `Response.json` where possible, and left shared CORS helpers only where they carry
+  endpoint behavior.
+- Removed stale public Markdown copy that implied ViewRight has WYSIWYG Markdown editing. The Markdown
+  page now states the actual behavior - source editing with a live rendered preview - and site preflight
+  rejects the stale WYSIWYG claim shapes in page body or JSON-LD.
+- Added focused diagnostics regression tests for legacy telemetry migration, the local diagnostics privacy
+  toggle, legacy console aliases, idempotent install, and clearing current plus legacy logs.
+- Added `pnpm verify:installer-evidence`, a local post-`build:exe` guard that compares `state.md`'s current
+  installer path/hash/size/Authenticode evidence against the root `ViewRight_0.1.0_x64-setup.exe`.
+
+Verification from this pass:
+
+- `pnpm verify` clean: TypeScript, Vitest **395/395 (65 files)**, regression guards **26/26**, Vite build,
+  site preflight **35** self-checks, Rust fmt/check/test/clippy with Rust tests **57/57**, and
+  `pnpm audit --prod` clean.
+- `pnpm exec vitest run src/state/diagnostics.test.ts --no-file-parallelism --maxWorkers=1` clean:
+  **4/4**, covering migration from `vr.telemetry`, the diagnostics privacy toggle, legacy console aliases,
+  and clearing current plus legacy logs.
+- `pnpm verify:guards` clean after pinning the exact border-regression implementation constraints in the
+  central guard.
+- Focused close-X/Ponytail regression suite clean:
+  `pnpm exec vitest run functions/_lib/rateLimit.test.ts functions/_lib/cors.test.ts functions/api/licenses/licenseEndpoints.test.ts functions/api/checkout/intent.test.ts src/documents/image/imageSave.test.ts src/documents/html/HtmlDocument.test.tsx src/documents/html/HtmlViewer.test.tsx src/app/Sidebar.test.tsx src/app/App.test.tsx --no-file-parallelism --maxWorkers=1`
+  (**110/110**).
+- `node scripts/qa-shot.mjs --help` and `node scripts/qa-functional.mjs --help` both resolve and execute
+  the shared QA engine on Windows.
+- `pnpm qa:shot -- --route '/?qa=1&doc=txt' --out '.cache\qa-shots\txt-wrapper-httpwait4.png' --width
+  390 --height 844` clean twice against the same output path; produced a fresh real TXT editor screenshot
+  with the QA route preserved.
+- `pnpm qa:shot -- --route '/?qa=1&doc=txt' --out '.cache\qa-shots\txt-png-assert.png' --width
+  640 --height 360` clean after adding PNG signature and exact-dimension validation; the screenshot was
+  visually inspected and shows the border-free TXT surface.
+- `pnpm qa:shot -- --route '/?qa=1&doc=txt' --out
+  '.cache\qa-shots\txt-node-png-assert-default.png' --width 640 --height 360` clean through the default
+  OS-assigned-port path after splitting browser capture into the bounded Node helper; the screenshot was
+  visually inspected and shows the border-free TXT surface.
+- `pnpm qa:shot -- --route '/?qa=1&doc=txt' --out
+  '.cache\qa-shots\txt-browser-helper-selftested.png' --width 640 --height 360` clean after adding
+  deterministic `qa-browser-shot` self-tests; the screenshot was visually inspected and shows the
+  border-free TXT surface.
+- `pnpm qa:shot -- --route '/?qa=1&doc=txt' --out
+  '.cache\qa-shots\txt-browser-fallback-isolated.png' --width 640 --height 360` clean after adding
+  multi-browser fallback and per-attempt browser profiles; the screenshot was visually inspected and shows
+  the border-free TXT surface.
+- `node scripts/qa-shot.mjs --bogus` and `node scripts/qa-shot.mjs --start 'pnpm dev'` fail loudly on
+  Windows instead of silently running a different screenshot scenario.
+- `node scripts/qa-shot.mjs --url http://127.0.0.1:<port>/?qa=1&doc=txt --out
+  '.cache\qa-shots\txt-wrapper-urlmode.png' --width 390 --height 844` clean against an already-running
+  Vite server; produced a fresh TXT editor screenshot.
+- `pnpm qa:functional:browser` clean after the close-X rule update: MD/TXT/HTML/image QA routes all kept
+  the rounded/clipped content plane; inactive collapsed-tab closes left the active document unchanged,
+  hid the overhanging X after each close, and closing the active collapsed tab showed the empty state.
+- `pnpm verify:installer-evidence` clean against the current root installer: SHA-256
+  `27C2996EBAE5159768D86B4530E2D61E0F9E2333D02F0E9CB7132243910A7431`, size `7,580,513` bytes,
+  Authenticode `NotSigned`.
+- Focused App workflow checks clean after the image save registration fix:
+  `pnpm exec vitest run src/app/App.test.tsx --no-file-parallelism --maxWorkers=1` (**28/28**) and the
+  image save-as test in isolation.
+- `pnpm build:exe` rebuilt the Windows NSIS installer from the verified runtime tree earlier in this
+  2026-06-18 pass. Later CodeRabbit/Ponytail/audit follow-ups were server, test-helper, guard, and public
+  copy changes; the root installer was not rebuilt after those later follow-ups. Local Azure Trusted
+  Signing credentials were not present in this shell, so the artifact is intentionally unsigned.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe`, SHA-256
+  `27C2996EBAE5159768D86B4530E2D61E0F9E2333D02F0E9CB7132243910A7431`, size `7,580,513` bytes,
+  last written `2026-06-18 12:17:05`, Authenticode `NotSigned`.
 
 ## 2026-06-13 — canonical docs cleanup
 
@@ -74,10 +274,10 @@ Verification:
 ## 2026-06-12 — full audit-remediation and mac DMG
 
 Pulled latest `main` to `32240b1` (`docs(viewright): record final installer smoke`) and ran a full app
-audit with extra attention on macOS readiness. The code audit found no new macOS compile blocker: the
-current mac build produces a `.app` and `.dmg`. The remaining mac distribution blocker is signing and
-notarization: the app is ad-hoc signed (`Signature=adhoc`, `TeamIdentifier=not set`) and Gatekeeper
-rejects it until Apple Developer credentials are configured.
+audit with extra attention on macOS readiness. At that 2026-06-12 checkpoint, the code audit found no
+new macOS compile blocker and the mac build produced a `.app` and `.dmg`, but the artifact still needed
+Developer ID signing/notarization before it could be treated as a public Mac release. Current Mac release
+status is superseded by the 2026-06-18 notes above and the canonical signing docs.
 
 Fixes landed in this pass:
 - **Tab keep-alive correctness.** Open tabs now keep a stable `tabKey`, so image sibling paging no longer
@@ -90,15 +290,16 @@ Fixes landed in this pass:
   `OPENABLE_EXTENSIONS`, `document_mime`, and `is_openable_format` instead of duplicating extension lists
   across binary streaming, HTML relative links, and dialogs.
 - **State namespace migration.** Renderer-local storage moved from the old `rr.*` keys to `vr.*` keys with
-  legacy migration/cleanup for drafts, file drafts, session tabs, sidebar state, and telemetry. Console
-  telemetry helpers are now `vrTelemetry`, `vrTelemetryText`, and `vrClearTelemetry`, with `rr*` aliases.
+  legacy migration/cleanup for drafts, file drafts, session tabs, sidebar state, and diagnostics. Console
+  helpers are now `vrDiagnostics`, `vrDiagnosticsText`, and `vrClearDiagnostics`, with legacy
+  `vrTelemetry`/`rr*` aliases preserved for compatibility.
 - **Naming/dead-file cleanup.** Shared toolbar primitives moved out of `docx/ui` to
   `src/documents/toolbarPrimitives.tsx`; `eptheme` became `eigenpalTheme`; the root `newaudit.md`
   backlog moved to `docs/history/newaudit-2026-06.md`; dead `postcss.config.js` and
   `scripts/qa-smoke-actions.json` were removed; site font duplication now has a hash guard wired into
   `pnpm preflight:site`.
 - **Docs sync.** Handover, architecture, find/replace, dogfood, DOCX, diagnostics, site, and release docs
-  now describe mounted-open-tab behavior, `vr.*` telemetry, the moved historical backlog, installer
+  now describe mounted-open-tab behavior, `vr.*` diagnostics, the moved historical backlog, installer
   dogfood evidence, and the current mac signing/notarization status.
 
 Verification after fixes:
@@ -115,8 +316,8 @@ Verification after fixes:
   `5cb88f0b0b0e2f61b5c33c86672eda3738c2c5893be9838bc28bab529ad4973f`).
 
 Remaining release gates:
-- Configure Developer ID signing/notarization for macOS before distributing outside local/manual test
-  paths.
+- Run current signed/notarized macOS release dogfood before distributing broadly; the Developer ID
+  signing/notarization path itself is wired through `pnpm build:mac`.
 - Continue real-file dogfood: broader PDF corpus/performance, DOCX fidelity/round-trip, installed image
   external-edit/save-as, and Explorer/Finder default-app behavior after user opt-in.
 
@@ -753,7 +954,7 @@ vite build clean · cargo 27/27 incl. new tests). **Done (code):**
   reload/conflict flow (dirty → conflict dialog, clean → reload). `0`/missing fp = "can't tell", never
   "changed".
 - **Interactive HTML framing + kill switch (P1):** `HtmlDocument` Interactive chrome bar shows a
-  "scripts run" badge (tooltip explains the opaque-origin no-network confinement) and a **Stop** button
+  "scripts run" badge (tooltip explains the opaque-origin sandbox boundary) and a **Stop** button
   that unmounts the iframe (halts its scripts/timers), with a reload-to-restart placeholder. Default
   stays Interactive (deliberate product decision) — the explicit label is the trust hint the audit asked
   for. View menu already labelled Interactive/Code/Safe.
@@ -763,8 +964,8 @@ vite build clean · cargo 27/27 incl. new tests). **Done (code):**
   original encoding (byte-for-byte round trip), upgrading to UTF-8 only if the edited content has
   characters that encoding can't represent (never silently inserts numeric refs). `lossy` now means
   "even the detected encoding couldn't decode cleanly." 6 new Rust tests.
-- **Local telemetry controls (P2):** `Settings.diagnostics` toggle (default on) gates the localStorage
-  ring buffer in `telemetry.ts`; new `clearTelemetry()` + `window.rrClearTelemetry`. New Settings →
+- **Local diagnostics controls (P2):** `Settings.diagnostics` toggle (default on) gates the localStorage
+  ring buffer; clear helpers and console aliases are available for local debugging. New Settings →
   Privacy section with the toggle + "Clear diagnostic log" button. Errors still console-log regardless.
 
 **Deferred (need resources I can't synthesize autonomously) — still open:**
@@ -776,14 +977,15 @@ vite build clean · cargo 27/27 incl. new tests). **Done (code):**
 
 **Runtime dogfood still owed for the code changes above:** background-tab change detection on activate;
 revoke-then-reopen a file; Stop/reload a runaway interactive page; open a real Windows-1252 .txt, confirm
-it reads cleanly and round-trips on save; Privacy toggle actually stops new telemetry writes.
+it reads cleanly and round-trips on save; Privacy toggle actually stops new diagnostics writes.
 
 ## HTML local-site preview — shipped 2026-05-24
 
 One HTML tab = a local-site session. `entryPath` (opened file) is the trusted root; `activePath` roams
 to sub-pages. Modes (title-bar toggle + View menu): **Interactive** (default; scripts in an
-opaque-origin `allow-scripts` sandbox + no-network CSP; in-page nav contained under the entry root by
-Rust), **Safe** (scriptless render). `web` format is now Open-URL/localhost only. Ctrl+F **and Ctrl+G**
+opaque-origin `allow-scripts` sandbox with browser-parity network access, while in-page nav stays
+contained under the entry root by Rust), **Safe** (scriptless render with a locked no-network CSP).
+`web` format is now Open-URL/localhost only. Ctrl+F **and Ctrl+G**
 swallowed (no WebView2 native find leak). Cross-page `#anchor` links scroll to the fragment after nav.
 Preview scrollbar follows the app theme (rebuilds on theme change).
 

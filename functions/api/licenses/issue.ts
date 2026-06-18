@@ -19,9 +19,6 @@ interface Env {
 const SEATS: Record<string, number> = { personal: 2, household: 5 };
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I — hand-typable
 
-const json = (body: unknown, status: number) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-
 function rand(len: number): Uint8Array {
   const b = new Uint8Array(len);
   crypto.getRandomValues(b);
@@ -46,29 +43,29 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const secret = env.LICENSE_ISSUE_SECRET;
   const provided = /^Bearer\s+(.+)$/i.exec(request.headers.get("Authorization") || "")?.[1]?.trim();
   if (!secret || !provided || provided !== secret) {
-    return json({ ok: false, error: "unauthorized" }, 401);
+    return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 
   let body: { tier?: string; email?: string; orderId?: string; updatesUntil?: string; key?: string };
   try {
     body = await request.json();
   } catch {
-    return json({ ok: false, error: "malformed request" }, 400);
+    return Response.json({ ok: false, error: "malformed request" }, { status: 400 });
   }
 
   const tier = String(body.tier || "").toLowerCase();
   if (!SEATS[tier]) {
-    return json({ ok: false, error: "unknown tier — use personal | household" }, 400);
+    return Response.json({ ok: false, error: "unknown tier — use personal | household" }, { status: 400 });
   }
 
   const key = typeof body.key === "string" && body.key ? body.key.toUpperCase() : genKey();
   // Refuse to clobber an existing key (idempotency / accidental reuse guard).
   if (await env.LICENSES.get(`key:${key}`)) {
-    return json({ ok: false, error: "key already exists" }, 409);
+    return Response.json({ ok: false, error: "key already exists" }, { status: 409 });
   }
 
   const record = {
-    licenseId: "lic_" + hex(8),
+    licenseId: `lic_${hex(8)}`,
     tier,
     seats: SEATS[tier],
     updatesUntil: typeof body.updatesUntil === "string" ? body.updatesUntil : null, // null = lifetime
@@ -81,8 +78,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   await env.LICENSES.put(`key:${key}`, JSON.stringify(record));
 
-  return json(
+  return Response.json(
     { ok: true, key, licenseId: record.licenseId, tier, seats: record.seats, updatesUntil: record.updatesUntil },
-    200,
+    { status: 200 },
   );
 };

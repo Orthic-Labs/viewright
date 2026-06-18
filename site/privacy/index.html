@@ -79,7 +79,7 @@
               <span class="ledger-key">In-app analytics</span>
               <div>
                 <strong>None.</strong>
-                <p>The app sends no usage analytics or telemetry. It does not need a network connection to open and edit your files.</p>
+                <p>The app sends no remote usage analytics or remote telemetry. Optional local diagnostics stay on your device and can be turned off in Settings. It does not need a network connection to open and edit your files.</p>
               </div>
               <span class="ledger-status">None</span>
             </div>
@@ -127,8 +127,11 @@
             ViewRight opens Markdown, TXT, HTML, DOCX, PDF and image files directly from your computer.
             Nothing is uploaded to use the app, and no account is required to read or edit your own files.
             The optional diagnostic log lives only in local storage on your device — you can clear or turn
-            it off at any time in Settings → Privacy. Local HTML previews run in a sandboxed, no-network
-            container, so a page you open cannot reach the internet or read anything outside its folder.
+            it off at any time in Settings → Privacy. Local HTML offers a safe scriptless no-network
+            preview mode for locked-down inspection, plus a separate interactive sandbox for script-driven
+            pages. Interactive mode may load remote resources referenced by the page, like a browser; use
+            Safe preview when you want no-network inspection. In both modes, a page you open cannot read
+            anything outside its folder.
           </p>
           <p>
             ViewRight does not currently include AI or hosted document-processing features. If a future

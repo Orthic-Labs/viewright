@@ -15,7 +15,7 @@ One app for:
 - images
 - PDF viewing
 
-No account. No cloud upload. No analytics. No telemetry.
+No account. No cloud upload. No remote analytics. No remote telemetry.
 
 ## Format Matrix
 
@@ -175,10 +175,12 @@ Built:
 
 - local file opens by explicit user action
 - PathBroker limits app access to granted files
-- no analytics
-- no telemetry
+- no remote analytics
+- no remote telemetry
+- optional local diagnostics log that stays on-device and can be turned off
 - no account for the free app
-- outbound calls limited to update checks and license activation/update access
+- opening, editing, and saving local files does not require a network connection
+- outbound calls are user-driven: update/license checks, web preview/external links, and remote resources referenced by content opened in browser-parity modes
 
 ## Pricing Behavior
 

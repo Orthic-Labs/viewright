@@ -147,7 +147,7 @@ export function themeById(id: string): ThemePreset {
 export function shade(hex: string, amount: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return hex;
-  const n = parseInt(m[1], 16);
+  const n = Number.parseInt(m[1], 16);
   const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
   const r = clamp(((n >> 16) & 255) + 255 * amount);
   const g = clamp(((n >> 8) & 255) + 255 * amount);

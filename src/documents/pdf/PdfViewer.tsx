@@ -404,7 +404,7 @@ export function PdfViewer({
     setScaleDraft(String(Math.round(scale * 100)));
   }, [scale]);
   const commitScaleDraft = () => {
-    const parsed = parseInt(scaleDraft, 10);
+    const parsed = Number.parseInt(scaleDraft, 10);
     if (isNaN(parsed)) { setScaleDraft(String(Math.round(scale * 100))); return; }
     const clamped = Math.max(Math.round(ZOOM_MIN * 100), Math.min(Math.round(ZOOM_MAX * 100), parsed));
     setFitMode(null);

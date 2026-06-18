@@ -50,6 +50,12 @@ describe("TextEditor CodeMirror source surface", () => {
     expect(screen.getByLabelText("Source editor")).toHaveAttribute("contenteditable", "true");
   });
 
+  it("does not draw a focused inset border around the text surface", () => {
+    renderTextEditor({ language: "plain" });
+
+    expect(document.head.textContent).not.toContain("inset 0 0 0 2px");
+  });
+
   it("uses the reading font variable for plain TXT but keeps Markdown source mono", () => {
     const plain = renderTextEditor({ language: "plain" });
     expect(plain.container.querySelector(".cm-scroller")).toHaveStyle({ fontFamily: "var(--doc-font)" });

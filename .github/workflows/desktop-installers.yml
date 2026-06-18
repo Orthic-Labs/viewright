@@ -12,8 +12,15 @@ on:
 
 jobs:
   windows:
-    name: Build unsigned Windows installer
+    name: Build Windows installer
     runs-on: windows-latest
+    env:
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      AZURE_ENDPOINT: ${{ secrets.AZURE_ENDPOINT }}
+      AZURE_ACCOUNT: ${{ secrets.AZURE_ACCOUNT }}
+      AZURE_PROFILE: ${{ secrets.AZURE_PROFILE }}
     steps:
       - uses: actions/checkout@v4
 
@@ -25,6 +32,8 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -33,11 +42,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
-        run: pnpm exec tsc --noEmit
+      - name: Release verify
+        # Keep installer releases aligned with the local release/audit gate in package.json.
+        run: pnpm verify
 
-      - name: Unit tests
-        run: pnpm test
+      - name: Install Trusted Signing CLI
+        if: ${{ env.AZURE_TENANT_ID != '' && env.AZURE_CLIENT_ID != '' && env.AZURE_CLIENT_SECRET != '' && env.AZURE_ENDPOINT != '' && env.AZURE_ACCOUNT != '' && env.AZURE_PROFILE != '' }}
+        run: cargo install trusted-signing-cli
 
       - name: Build Windows installer
         run: pnpm build:exe
@@ -45,7 +56,7 @@ jobs:
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: ViewRight-Windows-unsigned
+          name: ViewRight-Windows-installer
           if-no-files-found: error
           path: |
             ViewRight_*_x64-setup.exe
@@ -75,6 +86,8 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -83,11 +96,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
-        run: pnpm exec tsc --noEmit
-
-      - name: Unit tests
-        run: pnpm test
+      - name: Release verify
+        # Keep installer releases aligned with the local release/audit gate in package.json.
+        run: pnpm verify
 
       - name: Build unsigned DMG
         # `build:mac` is the notarized path — it requires Developer ID + a notarytool keychain
@@ -118,6 +129,8 @@ jobs:
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -131,11 +144,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
-        run: pnpm exec tsc --noEmit
-
-      - name: Unit tests
-        run: pnpm test
+      - name: Release verify
+        # Keep installer releases aligned with the local release/audit gate in package.json.
+        run: pnpm verify
 
       - name: Build Linux packages
         run: pnpm build:linux

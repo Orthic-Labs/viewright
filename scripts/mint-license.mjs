@@ -55,7 +55,7 @@ const updatesUntil =
 const key = typeof arg("key") === "string" ? String(arg("key")).toUpperCase() : generateKey();
 
 const record = {
-  licenseId: "lic_" + randomBytes(8).toString("hex"),
+  licenseId: `lic_${randomBytes(8).toString("hex")}`,
   tier,
   seats: SEATS[tier],
   updatesUntil,
@@ -95,8 +95,7 @@ try {
 } catch (err) {
   console.error(`\n✗ KV write failed: ${err.message}`);
   process.exit(1);
-}
-finally {
+} finally {
   try {
     unlinkSync(tmp);
   } catch {

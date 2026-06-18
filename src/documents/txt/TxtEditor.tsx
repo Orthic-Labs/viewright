@@ -349,7 +349,6 @@ function viewRightTheme(language: "markdown" | "html" | "plain", useReadingFont:
     },
     "&.cm-focused": {
       outline: "none",
-      boxShadow: "inset 0 0 0 2px color-mix(in srgb, var(--copper) 34%, transparent)",
     },
     ".cm-scroller": {
       fontFamily: textFont,

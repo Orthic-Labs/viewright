@@ -40,7 +40,7 @@ return `status: "invalid"` with a human message.
 - Bearer valid but `updatesUntil` passed → **403** (client shows "license required")
 - Bearer valid, no `release:latest` yet → **204**; once a release is published → **200** + manifest
 
-## Minting keys (founders / manual sales until checkout is wired)
+## Minting keys (support / manual sales)
 
 ```bash
 node scripts/mint-license.mjs --tier personal  --email buyer@x.com                    # 2 devices, lifetime
@@ -49,7 +49,8 @@ node scripts/mint-license.mjs --tier personal  --email buyer@x.com --updates-unt
 node scripts/mint-license.mjs --tier personal  --dry-run                              # preview only
 ```
 
-Prints the key to give the buyer. They enter it in Settings ▸ Updates.
+Prints the key to give the buyer. They enter it in Settings ▸ Updates. This remains useful for support,
+founder backfills, and manual recovery even when SellRight is the normal purchase path.
 
 ## Revoke / inspect
 
@@ -110,10 +111,10 @@ product is lifetime update access.
 immediately (activation works), and `/releases/latest.json` simply returns 204 until the first paid
 release is published — so presale buyers lose nothing.
 
-**Set the shared secret (both sides):**
+**Shared secret rotation (both sides):**
 
 ```bash
-# Cloudflare Pages (fails closed until this is set):
+# Cloudflare Pages:
 CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secret put LICENSE_ISSUE_SECRET --project-name viewright
 # then configure the SAME value in SellRight as the ViewRight issue secret.
 ```
@@ -138,11 +139,11 @@ and renders the Stripe Payment Element.
    Stripe → SellRight webhook (payment success) → SellRight POSTs /api/licenses/issue (Bearer LICENSE_ISSUE_SECRET) → key minted + emailed
 ```
 
-**SellRight must expose** (the two server-side pieces ViewRight cannot build from this repo):
+**SellRight/RightApps contract** (the two server-side pieces owned outside this repo):
 1. A **create-intent endpoint** matching the contract above (returns `clientSecret` + `publishableKey`; server owns the amount — do not trust a client amount).
 2. A **Stripe webhook** (verify signature) that, on `payment_intent.succeeded`, calls `/api/licenses/issue` with `{ tier: plan, email, orderId }`.
 
-**Pages env to set** (until then `/api/checkout/intent` fails CLOSED to a reservation in KV — no fake payment):
+**Pages env / secret rotation** (`/api/checkout/intent` still fails CLOSED to a reservation if these are absent or unusable — no fake payment):
 ```bash
 CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secret put SELLRIGHT_INTENT_URL --project-name viewright
 CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secret put SELLRIGHT_API_KEY   --project-name viewright
@@ -150,8 +151,8 @@ CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secr
 The checkout page loads `js.stripe.com` (required for PCI-safe card entry) only on `/checkout/`; card
 data never touches viewright.cc or SellRight directly — Stripe handles it.
 
-## Still TODO (revenue path)
+## Still TODO (release path)
 
-1. **Set `LICENSE_ISSUE_SECRET`** on the Pages project + SellRight, and wire SellRight's post-purchase webhook to call `/api/licenses/issue`.
+1. Smoke-test the deployed SellRight/RightApps create-intent and webhook path end-to-end before broad launch.
 2. **Publish the first signed paid release** (sets `release:latest`) — see §"Publishing a paid release".
 3. Decide whether free users get a separate public manifest or only the GitHub fallback (today: GitHub fallback).

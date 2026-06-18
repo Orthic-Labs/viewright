@@ -142,7 +142,7 @@ export default defineConfig({
     exclude: ["@eigenpal/docx-editor-vue", "@eigenpal/nuxt-docx-editor"],
   },
   test: {
-    include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    include: ["src/**/*.{test,spec}.{ts,tsx}", "functions/**/*.{test,spec}.{ts,tsx}"],
     // The vendored @eigenpal fork (vendor/) ships its own Bun-based tests (`bun:test`) — they must
     // not be collected by ViewRight's vitest run, or every one fails on the unknown import.
     exclude: [...configDefaults.exclude, "vendor/**", ".cache/**", "artifacts/**", "dist/**"],

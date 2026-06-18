@@ -181,30 +181,6 @@ export function Sidebar(props: Props) {
       top: railRect ? tabRect.top - railRect.top + tabRect.height / 2 : tabRect.top + tabRect.height / 2,
     });
   };
-  // After the close button closes a tab, the surrounding tab list reflows and the cursor (which
-  // is still at the same screen coordinates) may now sit over a different tab — or over empty
-  // reader space. Without re-anchoring, the next click would land on whatever elementFromPoint
-  // returns at the cursor, which is rarely the close button itself. Walk the DOM at the cursor and,
-  // if it's a tab wrapper, show the X for that tab so the next click closes it.
-  const reanchorCollapsedCloseAt = (clientX: number, clientY: number) => {
-    const rail = collapsedRailRef.current;
-    if (!rail) return;
-    // Some test environments (jsdom) don't implement elementFromPoint. Bail out gracefully so
-    // post-close re-anchoring is a best-effort enhancement, not a hard dependency.
-    if (typeof document.elementFromPoint !== "function") return;
-    const railRect = rail.getBoundingClientRect();
-    // The X hangs outside the rail (left: 34–58 vs the 40px rail). If the cursor is in that
-    // overhanging part, re-anchor to the tab at the same y by querying the rail's own x band.
-    const probeX = Math.min(clientX, railRect.left + railRect.width / 2);
-    const el = document.elementFromPoint(probeX, clientY);
-    const tabEl = el?.closest?.("[data-vr-tab-path]") as HTMLElement | null;
-    if (!tabEl) return;
-    const path = tabEl.dataset.vrTabPath;
-    if (!path) return;
-    const doc = openDocs.find((d) => d.path === path);
-    if (!doc) return;
-    showCollapsedCloseFor(doc, tabEl);
-  };
   const hideCollapsedClose = () => {
     if (collapsedCloseHideTimer.current != null) {
       window.clearTimeout(collapsedCloseHideTimer.current);
@@ -248,7 +224,7 @@ export function Sidebar(props: Props) {
 
   useEffect(() => {
     if (!collapsed) hideCollapsedClose();
-  }, [collapsed, activePath]);
+  }, [collapsed]);
 
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
@@ -434,28 +410,19 @@ export function Sidebar(props: Props) {
         {collapsedClose && (
           <button
             type="button"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            }}
+            onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
 
-              // State is the source-of-truth for which tab the X is anchored to; the ref is only
-              // a hint updated by hover. Reading both at click time keeps stale-closure no-ops away.
               const current = collapsedCloseRef.current;
               const desiredPath = current?.doc.path ?? collapsedClose.doc.path;
+              // Do not re-anchor this overhanging X after close. Active close shows the empty state;
+              // inactive close leaves the active doc alone. A fresh hover creates the next close target.
               hideCollapsedClose();
               if (!desiredPath) return;
               if (!openDocs.some((d) => d.path === desiredPath)) return;
-              const { clientX, clientY } = event;
               props.onClose(desiredPath);
-              // After the close commits, the tab list reflows. Re-anchor the X to whatever tab is
-              // now under the cursor so a follow-up click closes that tab without an extra move.
-              // queueMicrotask runs after the current React commit, when A is removed and the new
-              // tab has taken its place — so elementFromPoint reads the post-close DOM.
-              queueMicrotask(() => reanchorCollapsedCloseAt(clientX, clientY));
             }}
             data-vr-tab-action
             aria-label={`Close ${titleFor(collapsedClose.doc)} from sidebar`}

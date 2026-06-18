@@ -129,6 +129,18 @@ describe("HtmlDocument modes", () => {
     expect(sandbox).not.toContain("allow-scripts");
   });
 
+  it("Safe preview keeps a no-network CSP in its srcdoc", async () => {
+    renderHtml({ view: "preview" });
+    const iframe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("Content-Security-Policy"));
+    const srcDoc = iframe.getAttribute("srcdoc") ?? "";
+    expect(srcDoc).toContain("img-src data: blob:");
+    expect(srcDoc).toContain("style-src 'unsafe-inline'");
+    expect(srcDoc).toContain("font-src data:");
+    expect(srcDoc).not.toContain("http:");
+    expect(srcDoc).not.toContain("https:");
+  });
+
   it("routes HTML interactive select-all into the iframe instead of the app chrome", async () => {
     renderHtml({ view: "interactive" });
     await screen.findByTitle("Interactive HTML preview");

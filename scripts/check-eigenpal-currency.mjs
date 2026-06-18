@@ -34,7 +34,7 @@ const gate = args.has("--check");
 function cmpSemver(a, b) {
   const parse = (v) => {
     const [core, pre = ""] = String(v).split("-", 2);
-    const nums = core.split(".").map((n) => parseInt(n, 10) || 0);
+    const nums = core.split(".").map((n) => Number.parseInt(n, 10) || 0);
     return { nums, pre };
   };
   const pa = parse(a);

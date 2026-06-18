@@ -28,6 +28,7 @@ export const LICENSE_STORE_KEY = "vr.updateLicense.v1";
 export const DEVICE_STORE_KEY = "vr.deviceId.v1";
 export const LICENSE_ACTIVATE_URL = "https://viewright.cc/api/licenses/activate";
 export const UPDATE_LICENSE_URL = "https://viewright.cc/updates";
+const DEFAULT_EXTERNAL_RELEASE_URL = "https://github.com/adrdsouza/viewright/releases/latest";
 
 // Durable device id. Source of truth is the OS keyring (it survives an app-data / browser-storage
 // clear, so re-activation on the same machine stays idempotent and does not burn a seat).
@@ -166,9 +167,15 @@ let pendingUpdate: {
   version: string;
   downloadAndInstall: (onEvent?: unknown, options?: unknown) => Promise<void>;
 } | null = null;
+let pendingExternalUpdateUrl: string | null = null;
 
 export function hasPendingUpdate(): boolean {
   return pendingUpdate !== null;
+}
+
+export async function openPendingExternalUpdate(): Promise<void> {
+  if (!pendingExternalUpdateUrl) return;
+  await openExternal(pendingExternalUpdateUrl);
 }
 
 // Step 1: check only. Sets "available" (signed, installable in-app) or "available-external"
@@ -179,6 +186,7 @@ export async function checkForUpdate(
   setUpdateState: (state: UpdateState) => void,
 ) {
   pendingUpdate = null;
+  pendingExternalUpdateUrl = null;
   if (license && license.status !== "active") {
     setUpdateState("license-required");
     return;
@@ -308,8 +316,8 @@ async function checkGithubReleaseFallback(
   }
   setLatestVersion(latest.tag);
   if (isNewerVersion(latest.tag, APP_VERSION)) {
+    pendingExternalUpdateUrl = latest.htmlUrl || DEFAULT_EXTERNAL_RELEASE_URL;
     setUpdateState("available-external");
-    if (latest.htmlUrl) await openExternal(latest.htmlUrl);
   } else {
     setUpdateState("current");
   }

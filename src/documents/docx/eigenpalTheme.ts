@@ -13,7 +13,7 @@ import { shade, type ThemeTokens } from "../../settings/themes";
 function hexToHslTriplet(hex: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return "0 0% 0%";
-  const n = parseInt(m[1], 16);
+  const n = Number.parseInt(m[1], 16);
   const r = ((n >> 16) & 255) / 255;
   const g = ((n >> 8) & 255) / 255;
   const b = (n & 255) / 255;

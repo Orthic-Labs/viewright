@@ -7,6 +7,10 @@
       "src-tauri/target",
       "node_modules",
       ".cache",
+      ".commandcode",
+      ".gstack",
+      "artifacts",
+      "release-artifacts",
       "vendor"
     ]
   },

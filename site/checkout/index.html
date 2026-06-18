@@ -193,8 +193,8 @@
             step2.classList.add("active");
             setNote("Secure payment by Stripe. Your card details never touch ViewRight's servers.");
           } else if (data.mode === "reserved" || (res.ok && data.ok)) {
-            // Checkout not live yet → reservation captured.
-            setNote("Founders checkout isn't open yet — you're reserved. We'll email your checkout link the moment it opens.", "ok");
+            // Fail-closed reservation: never imply a payment happened without a Stripe intent.
+            setNote("You're reserved. We'll email your checkout link if payment is not available yet.", "ok");
             continueBtn.disabled = true;
           } else {
             throw new Error(data.error || "unavailable");

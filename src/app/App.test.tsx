@@ -107,7 +107,7 @@ vi.mock("@tauri-apps/plugin-updater", () => ({
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 vi.mock("../documents/DocumentRouter", async () => {
-  const { useEffect } = await import("react");
+  const { useEffect, useLayoutEffect } = await import("react");
   return {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     DocumentRouter: ({
@@ -127,7 +127,7 @@ vi.mock("../documents/DocumentRouter", async () => {
       useEffect(() => {
         h.mounts.set(doc.path, (h.mounts.get(doc.path) ?? 0) + 1);
       }, [doc.path]);
-      useEffect(() => {
+      useLayoutEffect(() => {
         if (doc.format !== "image") return;
         registerImageSave(async (ext = "png") => ({
           buffer: new Uint8Array(ext === "jpg" || ext === "jpeg" ? [9, 8, 7] : [1, 2, 3]).buffer,
@@ -227,7 +227,7 @@ beforeEach(() => {
 });
 
 describe("App shell workflows", () => {
-  it("clips the document region into the unified chrome frame", () => {
+  it("clips the document region into the unified chrome frame without a corner seal overlay", () => {
     const { container } = renderApp();
     const root = container.firstElementChild;
     const plane = container.querySelector("[data-vr-content-plane]");
@@ -316,6 +316,15 @@ describe("App shell workflows", () => {
   it("creates a new untitled text document", async () => {
     renderApp();
     press("n"); // Ctrl+N
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
+    expect(screen.getByTestId("editor")).toHaveValue("");
+  });
+
+  it("creates empty-state New text as a txt draft instead of passing the click event as the format", async () => {
+    renderApp();
+
+    fireEvent.click(screen.getByRole("button", { name: "New text" }));
+
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
     expect(screen.getByTestId("editor")).toHaveValue("");
   });
@@ -513,8 +522,9 @@ describe("App shell workflows", () => {
     fireEvent.change(editor, { target: { value: "copy body" } });
     press("s", { shiftKey: true });
 
-    await waitFor(() =>
-      expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "copy body" }),
+    await waitFor(
+      () => expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "copy body" }),
+      { timeout: 3000 },
     );
     expect(revokePath).toHaveBeenCalledWith("/test/original.txt");
   });
@@ -652,7 +662,7 @@ describe("App shell workflows", () => {
     fireEvent.click(screen.getByTestId("pdf-view-state"));
 
     expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
-    press("w");
+    fireEvent.click(screen.getByTitle("Close this document"));
     await waitFor(() => expect(screen.queryByTestId("active-format")).not.toBeInTheDocument());
     expect(screen.queryByText("Save changes?")).not.toBeInTheDocument();
   });

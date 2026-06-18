@@ -4,7 +4,7 @@ import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types
 import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
 import type { HtmlPageBuffer } from "./html/sessionTypes";
-import { logEvent } from "../state/telemetry";
+import { logEvent } from "../state/diagnostics";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
 // MarkdownSplitPane pulls the unified/remark engine (its preview) + lazies the CodeMirror source;

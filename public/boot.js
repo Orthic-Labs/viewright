@@ -2,7 +2,7 @@
 // avoid a bright white flash on cold start. External (not inline) so it satisfies a strict
 // `script-src 'self'` CSP without needing 'unsafe-inline' or a per-build hash.
 try {
-  var ink = localStorage.getItem("vr.lastInk") || localStorage.getItem("rr.lastInk");
+  const ink = localStorage.getItem("vr.lastInk") || localStorage.getItem("rr.lastInk");
   if (ink) document.documentElement.style.setProperty("--vr-boot-bg", ink);
 } catch (e) {
   /* ignore */
@@ -15,11 +15,11 @@ try {
 // useReadyShow() still shows the window after first paint, so this can only make the window appear
 // sooner, never later.
 try {
-  var internals = window.__TAURI_INTERNALS__;
+  const internals = window.__TAURI_INTERNALS__;
   if (internals && typeof internals.invoke === "function") {
     // The app has exactly one window, labelled "main" (tauri.conf.json). Hardcode it rather than
     // reading it back from the injected metadata, so the command target can't be influenced.
-    requestAnimationFrame(function () {
+    requestAnimationFrame(() => {
       try {
         internals.invoke("plugin:window|show", { label: "main" });
       } catch (e) {

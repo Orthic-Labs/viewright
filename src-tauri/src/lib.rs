@@ -43,7 +43,11 @@ fn configure_webview2_profile(app_name: &str) {
 pub fn run() {
     #[cfg(target_os = "windows")]
     {
-        let profile = if cfg!(debug_assertions) { "ViewRightDev" } else { "ViewRight" };
+        let profile = if cfg!(debug_assertions) {
+            "ViewRightDev"
+        } else {
+            "ViewRight"
+        };
         configure_webview2_profile(profile);
     }
 

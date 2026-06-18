@@ -16,6 +16,17 @@ const EDITABLE_OUTPUTS: Record<string, ImageSaveExtension> = {
   jpeg: "jpeg",
   webp: "webp",
 };
+const IMAGE_MIMES: Record<string, string> = {
+  avif: "image/avif",
+  bmp: "image/bmp",
+  gif: "image/gif",
+  ico: "image/x-icon",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
+  png: "image/png",
+  svg: "image/svg+xml",
+  webp: "image/webp",
+};
 
 function extOf(path: string): string {
   return path.split(".").pop()?.toLowerCase() ?? "";
@@ -35,27 +46,7 @@ export function editableImageOutputForPath(path: string): ImageSaveExtension | n
 }
 
 export function imageMimeFromPath(path: string): string | null {
-  switch (extOf(path)) {
-    case "png":
-      return "image/png";
-    case "jpg":
-    case "jpeg":
-      return "image/jpeg";
-    case "webp":
-      return "image/webp";
-    case "gif":
-      return "image/gif";
-    case "bmp":
-      return "image/bmp";
-    case "svg":
-      return "image/svg+xml";
-    case "ico":
-      return "image/x-icon";
-    case "avif":
-      return "image/avif";
-    default:
-      return null;
-  }
+  return IMAGE_MIMES[extOf(path)] ?? null;
 }
 
 export function mimeForOutputExtension(ext: ImageSaveExtension): string {
@@ -74,17 +65,8 @@ export function ensureImageOutputPath(path: string, outputExt: ImageSaveExtensio
   return `${path}.${ext}`;
 }
 
-function base64ToArrayBuffer(base64: string): ArrayBuffer {
-  const bin = atob(base64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-  return bytes.buffer;
-}
-
 export async function dataUrlToArrayBuffer(dataUrl: string): Promise<ArrayBuffer> {
-  const comma = dataUrl.indexOf(",");
-  if (comma === -1) return base64ToArrayBuffer(dataUrl);
-  return base64ToArrayBuffer(dataUrl.slice(comma + 1));
+  return fetch(dataUrl).then((response) => response.arrayBuffer());
 }
 
 export async function canvasToArrayBuffer(canvas: HTMLCanvasElement, mime: string, quality = 0.92): Promise<ArrayBuffer> {

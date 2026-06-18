@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { logPerf } from "../state/telemetry";
+import { logPerf } from "../state/diagnostics";
 
 // Captured at module load (early in the import graph) so app:shown measures from near-boot.
 const bootStartedAt = performance.now();

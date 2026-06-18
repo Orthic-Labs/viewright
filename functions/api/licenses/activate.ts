@@ -11,6 +11,9 @@
 // and only a non-200 status maps to a hard failure. A 404 here would be read as "server not live",
 // so an unknown key is reported as 200 + status:"invalid", not 404.
 
+import { clientIp, hitRateLimit } from "../../_lib/rateLimit";
+import { jsonWithCors, noContentWithCors } from "../../_lib/responses";
+
 interface Device {
   deviceId: string;
   activationToken: string;
@@ -31,19 +34,7 @@ interface Env {
   LICENSES: KVNamespace;
 }
 
-const cors = (origin: string | null): Record<string, string> => ({
-  "Access-Control-Allow-Origin": origin || "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-ViewRight-App, X-ViewRight-Device",
-  "Access-Control-Max-Age": "86400",
-  Vary: "Origin",
-});
-
-const json = (body: unknown, status: number, origin: string | null) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", ...cors(origin) },
-  });
+const METHODS = "POST, OPTIONS";
 
 const normalizeKey = (raw: string) => raw.trim().toUpperCase().replace(/\s+/g, "");
 
@@ -54,46 +45,54 @@ const newToken = () => {
 };
 
 export const onRequestOptions: PagesFunction<Env> = ({ request }) =>
-  new Response(null, { status: 204, headers: cors(request.headers.get("Origin")) });
+  noContentWithCors(request.headers.get("Origin"), METHODS);
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
+  const ip = clientIp(request);
+
+  if (!(await hitRateLimit(env.LICENSES, "activate:ip", ip, 30)).ok) {
+    return jsonWithCors({ ok: false, status: "invalid", message: "Too many activation attempts. Try again shortly." }, 200, origin, METHODS);
+  }
 
   let body: { app?: string; deviceId?: string; licenseKey?: string; version?: string };
   try {
     body = await request.json();
   } catch {
-    return json({ ok: false, status: "invalid", message: "Malformed request." }, 200, origin);
+    return jsonWithCors({ ok: false, status: "invalid", message: "Malformed request." }, 200, origin, METHODS);
   }
 
   if (body.app !== "viewright") {
-    return json({ ok: false, status: "invalid", message: "Unknown app." }, 200, origin);
+    return jsonWithCors({ ok: false, status: "invalid", message: "Unknown app." }, 200, origin, METHODS);
   }
   if (typeof body.deviceId !== "string" || !body.deviceId || typeof body.licenseKey !== "string" || !body.licenseKey) {
-    return json({ ok: false, status: "invalid", message: "Missing device or license key." }, 200, origin);
+    return jsonWithCors({ ok: false, status: "invalid", message: "Missing device or license key." }, 200, origin, METHODS);
   }
 
   const key = normalizeKey(body.licenseKey);
+  if (!(await hitRateLimit(env.LICENSES, "activate:key", key, 10)).ok) {
+    return jsonWithCors({ ok: false, status: "invalid", message: "Too many activation attempts for this key. Try again shortly." }, 200, origin, METHODS);
+  }
   const raw = await env.LICENSES.get(`key:${key}`);
   if (!raw) {
-    return json({ ok: false, status: "invalid", message: "License key was not recognized." }, 200, origin);
+    return jsonWithCors({ ok: false, status: "invalid", message: "License key was not recognized." }, 200, origin, METHODS);
   }
 
   let rec: LicenseRecord;
   try {
     rec = JSON.parse(raw) as LicenseRecord;
   } catch {
-    return json({ ok: false, status: "invalid", message: "License record is corrupt — contact support." }, 200, origin);
+    return jsonWithCors({ ok: false, status: "invalid", message: "License record is corrupt — contact support." }, 200, origin, METHODS);
   }
   if (rec.revoked) {
-    return json({ ok: false, status: "invalid", message: "This license has been revoked." }, 200, origin);
+    return jsonWithCors({ ok: false, status: "invalid", message: "This license has been revoked." }, 200, origin, METHODS);
   }
   rec.devices = Array.isArray(rec.devices) ? rec.devices : [];
 
   let device = rec.devices.find((d) => d.deviceId === body.deviceId);
   if (!device) {
     if (rec.devices.length >= rec.seats) {
-      return json(
+      return jsonWithCors(
         {
           ok: false,
           status: "invalid",
@@ -101,6 +100,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         },
         200,
         origin,
+        METHODS,
       );
     }
     device = {
@@ -120,7 +120,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
   await env.LICENSES.put(`key:${key}`, JSON.stringify(rec));
 
-  return json(
+  return jsonWithCors(
     {
       ok: true,
       status: "active",
@@ -131,5 +131,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     },
     200,
     origin,
+    METHODS,
   );
 };

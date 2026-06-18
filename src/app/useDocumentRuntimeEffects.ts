@@ -99,7 +99,7 @@ export function useDocumentRuntimeEffects({
         setOpenDocs((prev) => (prev.some((x) => x.path === path) ? prev : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }]));
         writeEdits((e) => ({ ...e, [path]: draft }));
         setViews((v) => ({ ...v, [path]: "preview" }));
-        const n = parseInt(path.split(":")[1] ?? "0", 10);
+        const n = Number.parseInt(path.split(":")[1] ?? "0", 10);
         if (Number.isFinite(n) && n >= untitledSeq.current) untitledSeq.current = n + 1;
       }
       const toActivate = savedActive && isUntitled(savedActive) && paths.includes(savedActive) ? savedActive : paths[0];

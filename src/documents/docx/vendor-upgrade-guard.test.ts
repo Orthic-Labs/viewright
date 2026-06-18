@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 function readProjectFile(path: string): string {
@@ -42,6 +42,21 @@ describe("EigenPal upgrade guards", () => {
         [...versions],
         `${dep} must resolve to exactly one version — multiple copies make docxFind's decorations silently no-op`,
       ).toHaveLength(1);
+    }
+  });
+
+  it("vendor tree records its pinned upstream version", () => {
+    const versionFile = readProjectFile("vendor/docx-editor/VERSION");
+    expect(versionFile).toContain("@eigenpal/docx-editor-core 1.0.2");
+    expect(versionFile).toContain("@eigenpal/docx-editor-react 1.0.2");
+  });
+
+  it("vendor tree does not carry nested repo metadata or node_modules", () => {
+    for (const forbidden of [".git", ".github", "node_modules"]) {
+      expect(
+        existsSync(join(process.cwd(), "vendor/docx-editor", forbidden)),
+        `vendor/docx-editor must not contain ${forbidden}`,
+      ).toBe(false);
     }
   });
 });

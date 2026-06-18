@@ -1,6 +1,6 @@
 # Go To Market
 
-Updated: 2026-06-13
+Updated: 2026-06-18
 
 This is the operating GTM doc. It links to the durable docs:
 
@@ -14,7 +14,7 @@ This is the operating GTM doc. It links to the durable docs:
 
 One-line:
 
-> One app for Markdown, DOCX, HTML, images, and PDF. Local-first, Windows, no account.
+> One app for Markdown, DOCX, HTML, images, and PDF. Local-first, Windows and Mac, no account.
 
 Expanded:
 
@@ -31,9 +31,9 @@ Every public claim needs a receipt.
 | format breadth | screenshots/video across Markdown, PDF, DOCX, HTML, image, TXT | needs launch-ready capture |
 | PDF support | real scanned/large/password/outline PDF dogfood | partial evidence exists; rerun before strong claims |
 | DOCX editing | real Word round-trip corpus | not strong enough for aggressive claims |
-| pricing | live pricing page and checkout | pricing page built; SellRight live payment path still gated |
+| pricing | live pricing page and checkout | pricing page built; SellRight/RightApps path configured externally; run live smoke before launch |
 | Windows install trust | signed installer | not complete |
-| macOS | signed/notarized Mac build | not complete; do not market Mac availability |
+| macOS | signed/notarized Mac build plus native dogfood evidence | signed/notarized local build works; broad release still needs current native dogfood and release validation |
 
 ## Pricing
 
@@ -58,20 +58,20 @@ Checkout shape:
   -> ViewRight license key minted and emailed
 ```
 
-Until SellRight keys/endpoints are wired, checkout fails closed to a reservation. Do not show fake payment success.
+If the SellRight/RightApps endpoint is absent, misconfigured, or returns an unusable intent, checkout fails closed to a reservation. Do not show fake payment success.
 
 ## Launch Gates
 
 Do not run the broad launch until:
 
 1. Current Windows installer is built from the launch commit.
-2. `pnpm preflight:site` passes.
-3. TypeScript, Vitest, Vite build, Rust tests, fmt, and clippy are re-run or explicitly skipped with a reason.
+2. `pnpm verify` passes from the launch commit; this includes TypeScript, Vitest, regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit.
+3. Any intentionally skipped native/runtime checks are listed with a concrete reason and owner.
 4. The installed app is smoke-tested on real files: Markdown, TXT, HTML, PDF, DOCX, image.
 5. Pricing page, checkout page, and reservation/payment path are smoke-tested.
 6. Competitor pricing used in public copy is re-verified.
-7. Windows signing status is decided and honestly messaged.
-8. Mac claims are removed unless a signed/notarized Mac build exists.
+7. Windows signing status is decided and honestly messaged; Azure Trusted Signing verification is the current Windows blocker.
+8. Mac claims match artifact evidence: signed/notarized local builds are ready; broad release claims still need current native dogfood and release validation.
 
 ## Channel Plan
 
@@ -135,10 +135,10 @@ Decision rules:
 
 Allowed:
 
-- "Windows-first"
+- "Windows and Mac"
 - "local-first"
 - "no account"
-- "no telemetry"
+- "no remote telemetry"
 - "PDF viewing is read-only"
 - "DOCX editing is experimental"
 - "free app, all features, forever"
@@ -150,7 +150,7 @@ Not allowed:
 - "Word replacement"
 - "fastest"
 - "lower RAM than Typora"
-- "Mac available"
+- "Mac runtime fully dogfooded"
 - "PDF annotations"
 - "perfect DOCX fidelity"
 - "AI document assistant"
@@ -163,4 +163,4 @@ Use launch data to choose only one major next bet:
 2. DOCX fidelity if Word documents are the blocker.
 3. Better search if users open many files/tabs.
 4. ePub/MOBI only if reader breadth demand appears.
-5. macOS only after Windows launch proves real demand and signing is ready.
+5. macOS release validation and native dogfood if Mac feedback becomes the next bottleneck.

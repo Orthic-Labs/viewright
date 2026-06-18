@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { EditorView } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import { formatFromPath, type SearchProvider, type ViewMode } from "../types";
 import {
   buildInteractivePreviewHtml,
@@ -24,7 +24,7 @@ import { BackToTopButton } from "../BackToTopButton";
 import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme, previewBootHtml } from "./htmlInline";
-import { logEvent } from "../../state/telemetry";
+import { logEvent } from "../../state/diagnostics";
 import { onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource, openDevtools, openExternal } from "../../state/bridge";
 import { errorMessage } from "../../state/errors";
 import { useSettings } from "../../settings/settings";

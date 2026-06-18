@@ -27,17 +27,18 @@ cargo install trusted-signing-cli   # or: dotnet tool install --global sign
 ```
 
 ### 3. Wire it into Tauri (`src-tauri/tauri.conf.json`)
-Add a `signCommand` under `bundle.windows`. Tauri substitutes `%1` with each artifact (it signs the
-exe AND the NSIS installer):
+ViewRight now routes Windows signing through `scripts/sign-windows.ps1`. Tauri substitutes `%1` with
+each artifact (it signs the exe AND the NSIS installer when Azure creds are present; otherwise the
+wrapper exits successfully and leaves the build unsigned for local smoke/CI use):
 ```jsonc
 "bundle": {
   "windows": {
-    "signCommand": "trusted-signing-cli -e %AZURE_ENDPOINT% -a %AZURE_ACCOUNT% -c %AZURE_PROFILE% %1"
+    "signCommand": "powershell -ExecutionPolicy Bypass -File ../scripts/sign-windows.ps1 %1"
   }
 }
 ```
-Keep the Azure creds in environment variables (never in the repo). `trusted-signing-cli` reads
-`AZURE_TENANT_ID` / `AZURE_CLIENT_ID` / `AZURE_CLIENT_SECRET` from the environment.
+Keep the Azure creds in environment variables (never in the repo). The wrapper requires
+`trusted-signing-cli` only when the Azure vars are present.
 
 ### 4. Build (local)
 ```powershell
@@ -56,10 +57,11 @@ signtool verify /pa /v .\ViewRight_0.1.0_x64-setup.exe
 ```
 
 ### 6. CI (GitHub Actions, windows-latest)
-Add secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_ENDPOINT`,
-`AZURE_ACCOUNT`, `AZURE_PROFILE`, plus the updater key. Install `trusted-signing-cli`, export the
-env, run `pnpm build:exe`. Expect SmartScreen warnings for weeks even when signed — ship the GitHub
-beta first so reputation seasons.
+The desktop installer workflow is now wired to install `trusted-signing-cli` and export
+`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_ENDPOINT`, `AZURE_ACCOUNT`, and
+`AZURE_PROFILE` when those secrets are present. Without them, the same workflow still produces an
+unsigned installer. Expect SmartScreen warnings for weeks even when signed — ship the GitHub beta
+first so reputation seasons.
 
 ---
 
@@ -125,7 +127,7 @@ path. A GUI session is needed for DMG layout.
 ---
 
 ## Order of operations for launch
-1. Ship the **unsigned Windows beta** now (GitHub release; honest "SmartScreen will warn" note).
-2. Set up Azure Trusted Signing → re-cut the Windows release **signed** (same version or next).
-3. Set up Apple Developer ID + notarization → first **macOS** release (no unsigned Mac beta exists).
+1. Ship the **unsigned Windows beta** now if Azure validation is still pending (GitHub release; honest "SmartScreen will warn" note).
+2. Finish Azure Trusted Signing validation -> re-cut the Windows release **signed** (same version or next).
+3. Use the existing Apple Developer ID + notarization path (`pnpm build:mac`) for **macOS** release builds; do not distribute unsigned Mac smoke artifacts.
 4. Never change either signing identity afterward — reputation/trust attaches to it.

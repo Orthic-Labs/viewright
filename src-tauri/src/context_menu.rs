@@ -157,7 +157,8 @@ pub fn install_view_source_context_item(window: &tauri::WebviewWindow, app: taur
                     &CustomItemSelectedEventHandler::create(Box::new(move |_sender, _args| {
                         use tauri::Emitter;
                         if external_from_srcdoc {
-                            let _ = app_for_external.emit("viewright:context-open-link-external", ());
+                            let _ =
+                                app_for_external.emit("viewright:context-open-link-external", ());
                         } else if is_http(&external_link) {
                             let _ = opener::open(&external_link);
                         }

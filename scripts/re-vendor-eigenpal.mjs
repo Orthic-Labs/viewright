@@ -46,7 +46,7 @@ function sh(cmd, opts = {}) {
 // Resolve `latest` to a concrete version so the whole set is pinned to the same number.
 let version = versionArg;
 if (version === "latest") {
-  version = sh(`npm view @eigenpal/docx-editor-core dist-tags.latest`).trim();
+  version = sh("npm view @eigenpal/docx-editor-core dist-tags.latest").trim();
   console.log(`Resolved latest → ${version}`);
 }
 

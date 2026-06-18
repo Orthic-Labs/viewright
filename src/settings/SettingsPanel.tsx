@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSettings } from "./settings";
 import { THEMES, themeById } from "./themes";
 import { BUNDLED_FONTS, FONT_SIZES } from "./fonts";
-import { clearTelemetry, getTelemetry, telemetryText } from "../state/telemetry";
+import { clearDiagnostics, diagnosticsText, getDiagnostics } from "../state/diagnostics";
 import { openExternal } from "../state/bridge";
 import {
   APP_VERSION,
@@ -13,6 +13,7 @@ import {
   loadUpdateLicense,
   checkForUpdate,
   installPendingUpdate,
+  openPendingExternalUpdate,
   saveUpdateLicense,
   type StoredUpdateLicense,
   type UpdateState,
@@ -414,7 +415,7 @@ function PrivacySection() {
         <button
           onClick={() => {
             void navigator.clipboard
-              ?.writeText(telemetryText())
+              ?.writeText(diagnosticsText())
               .then(() => setCopied(true))
               .catch(() => {});
           }}
@@ -424,7 +425,7 @@ function PrivacySection() {
         </button>
         <button
           onClick={() => {
-            clearTelemetry();
+            clearDiagnostics();
             setCleared(true);
           }}
           className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
@@ -440,13 +441,13 @@ function PrivacySection() {
 
 function DiagnosticsSection() {
   const { settings } = useSettings();
-  const [log, setLog] = useState(() => getTelemetry());
+  const [log, setLog] = useState(() => getDiagnostics());
   const [copied, setCopied] = useState<"" | "copied" | "failed">("");
 
-  const refresh = () => setLog(getTelemetry());
+  const refresh = () => setLog(getDiagnostics());
   const copyLog = async () => {
     try {
-      await navigator.clipboard.writeText(telemetryText());
+      await navigator.clipboard.writeText(diagnosticsText());
       setCopied("copied");
     } catch {
       setCopied("failed");
@@ -463,10 +464,10 @@ function DiagnosticsSection() {
     const body = encodeURIComponent(
       "The diagnostics log has been copied to your clipboard — please paste it below this line, then send.\n\n----\n",
     );
-    window.location.href = `mailto:hell@viewright.cc?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:hello@viewright.cc?subject=${subject}&body=${body}`;
   };
   const clear = () => {
-    clearTelemetry();
+    clearDiagnostics();
     refresh();
   };
 
@@ -688,7 +689,15 @@ function UpdatesSection() {
             </>
           )}
           {updateState === "available-external" && (
-            <span className="text-copper-hi">Update {latestVersion} opened in your browser.</span>
+            <>
+              <span className="text-copper-hi">ViewRight {latestVersion} is available as a manual download.</span>
+              <button
+                onClick={() => void openPendingExternalUpdate()}
+                className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
+              >
+                Open release page
+              </button>
+            </>
           )}
           {updateState === "installing" && (
             <span className="text-copper-hi">Installing {latestVersion}...</span>

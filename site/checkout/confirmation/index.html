@@ -14,20 +14,19 @@
       <div class="container nav-shell">
         <a class="brand" href="../../" aria-label="ViewRight home">View<span class="vr-a">Right</span></a>
         <span aria-hidden="true"></span>
-        <a class="nav-cta" href="../../waitlist/">Get the app</a>
+        <a class="nav-cta" href="../../waitlist/">Join waitlist</a>
       </div>
     </header>
     <main id="main">
       <section class="page-hero">
         <div class="container">
-          <p class="eyebrow" data-status>Payment received</p>
-          <h1 data-title>Thank you. Your license key is on its way.</h1>
+          <p class="eyebrow" data-status>Payment status</p>
+          <h1 data-title>We are checking your payment.</h1>
           <p class="lede" data-body>
-            We've emailed your ViewRight license key and receipt. Open ViewRight, go to
-            <strong>Settings ▸ Updates</strong>, and paste the key to unlock lifetime updates. The app
-            itself is already free to use — download it from the link in your email or the button below.
+            If you just completed checkout, Stripe is sending us the payment result. We'll email your
+            ViewRight license key and receipt after the payment is confirmed.
           </p>
-          <p style="margin-top:24px"><a class="button-link" href="../../waitlist/">Get the app</a></p>
+          <p style="margin-top:24px"><a class="button-link" href="../../waitlist/">Join the waitlist</a></p>
           <p class="checkout-note" style="margin-top:18px;color:var(--faint)">
             Didn't get the email within a few minutes? Check spam, or write <a href="mailto:hello@viewright.cc">hello@viewright.cc</a>.
           </p>
@@ -48,11 +47,20 @@
     <script>
       // Reflect the Stripe redirect status if present (Payment Element appends redirect_status).
       const status = new URLSearchParams(location.search).get("redirect_status");
-      if (status && status !== "succeeded") {
+      if (status === "succeeded") {
+        document.querySelector("[data-status]").textContent = "Payment received";
+        document.querySelector("[data-title]").textContent = "Thank you. Your license key is on its way.";
+        document.querySelector("[data-body]").innerHTML =
+          "We've emailed your ViewRight license key and receipt. Open ViewRight, go to <strong>Settings ▸ Updates</strong>, and paste the key to unlock lifetime updates. The app itself is free to use; if your fulfillment email does not include a build link yet, join the waitlist below and we'll send the next public build.";
+      } else if (status) {
         document.querySelector("[data-status]").textContent = "Payment status: " + status;
         document.querySelector("[data-title]").textContent = "We're confirming your payment.";
         document.querySelector("[data-body]").innerHTML =
           "If your bank required an extra step, your payment may still be completing. We'll email your license key as soon as it settles. Questions? <a href='mailto:hello@viewright.cc'>hello@viewright.cc</a>.";
+      } else {
+        document.querySelector("[data-title]").textContent = "We can't confirm a payment from this link.";
+        document.querySelector("[data-body]").innerHTML =
+          "If you were redirected here after checkout, wait a moment and check your email. If no receipt arrives, contact <a href='mailto:hello@viewright.cc'>hello@viewright.cc</a>.";
       }
     </script>
   </body>

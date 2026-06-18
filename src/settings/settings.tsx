@@ -23,7 +23,7 @@ export interface Settings {
    *  locally draft-backed so Notepad-style notes survive relaunch. */
   restoreSession: boolean;
   /** Persist the local diagnostic log (loads/errors) to localStorage. Never leaves the device; this
-   *  toggle only controls whether it's written at all. Read by telemetry.ts at event time. */
+   *  toggle only controls whether it's written at all. Read by diagnostics.ts at event time. */
   diagnostics: boolean;
   /** Check for updates automatically while the app is running. Installs still require user action. */
   autoCheckUpdates: boolean;
@@ -105,7 +105,7 @@ export function resolveTheme(settings: Settings): ThemePreset {
 function rgbChannels(color: string): string {
   const hex = /^#?([0-9a-f]{6})$/i.exec(color.trim());
   if (hex) {
-    const n = parseInt(hex[1], 16);
+    const n = Number.parseInt(hex[1], 16);
     return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
   }
 
