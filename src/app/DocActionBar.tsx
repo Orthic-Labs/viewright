@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useSettings } from "../settings/settings";
 import type { LoadedDocument, ViewMode } from "../documents/types";
 import { capabilitiesFor, isTextLike } from "../documents/capabilities";
@@ -18,7 +19,9 @@ interface Props {
   docxMenu?: DocxMenuApi | null;
 }
 
-export function DocumentMenus({
+export const DocumentMenus = memo(DocumentMenusImpl);
+
+function DocumentMenusImpl({
   doc,
   view,
   onSave,
@@ -32,7 +35,9 @@ export function DocumentMenus({
   return <TextMenus doc={doc} view={view} onSave={onSave} onSaveAs={onSaveAs} onPrint={onPrint} onChangeView={onChangeView} />;
 }
 
-export function DocumentBottomBar({
+export const DocumentBottomBar = memo(DocumentBottomBarImpl);
+
+function DocumentBottomBarImpl({
   doc,
   dirty,
   text,
@@ -72,7 +77,9 @@ export function DocumentBottomBar({
   );
 }
 
-export function DocumentModeControls({
+export const DocumentModeControls = memo(DocumentModeControlsImpl);
+
+function DocumentModeControlsImpl({
   doc,
   view,
   onChangeView,

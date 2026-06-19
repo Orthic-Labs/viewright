@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useMemo,
   useEffect,
   useRef,
   useState,
@@ -503,6 +504,41 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [distractionFree, settingsOpen, paletteOpen, helpOpen, openUrlDialog]);
 
+  // Stabilized chrome props so the memoized Sidebar/Toolbar/DocumentBottomBar skip the per-keystroke
+  // App re-render (a keystroke only bumps `edits`). Slots are memoized on the data they actually read.
+  const handleOpenUrl = useCallback(() => setOpenUrlDialog(true), []);
+  const handleOpenSettings = useCallback(() => setSettingsOpen(true), []);
+  const bottomBarSave = useCallback(() => {
+    if (!active) return;
+    if (active.format === "html") void docs.onHtmlSaveShortcut(active.path);
+    else void onSave(active);
+  }, [active, docs, onSave]);
+  const bottomBarClose = useCallback(() => {
+    if (active) requestClose(active.path);
+  }, [active, requestClose]);
+  const bottomBarEditExternal = useCallback(() => {
+    if (active) onEditImageExternal(active);
+  }, [active, onEditImageExternal]);
+  const menuSlot = useMemo(
+    () =>
+      active ? (
+        <DocumentMenus
+          doc={active}
+          view={view}
+          onSave={() => (active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active))}
+          onSaveAs={() => onSaveAs(active)}
+          onPrint={() => onPrint(active)}
+          onChangeView={onChangeView}
+          docxMenu={active.format === "docx" ? docxMenu : null}
+        />
+      ) : null,
+    [active, view, docxMenu, onChangeView, onSave, onSaveAs, onPrint, docs],
+  );
+  const modeSlot = useMemo(
+    () => (active ? <DocumentModeControls doc={active} view={view} onChangeView={onChangeView} /> : null),
+    [active, view, onChangeView],
+  );
+
   return (
     <div
       className="flex h-full w-full bg-[var(--chrome)] text-paper"
@@ -558,10 +594,10 @@ export function App() {
           onTogglePin={onTogglePin}
           onReorderTabs={reorderTabs}
           onOpenDialog={onOpenDialog}
-          onOpenUrl={() => setOpenUrlDialog(true)}
+          onOpenUrl={handleOpenUrl}
           onOpenClipboard={openFromClipboard}
           onNew={newDocument}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={handleOpenSettings}
           onCollapsedChange={setSidebarCollapsed}
           titleFor={titleFor}
         />
@@ -572,30 +608,8 @@ export function App() {
             doc={active}
             title={titleBarTitle}
             sidebarCollapsed={sidebarCollapsed}
-            menuSlot={
-              active ? (
-                <DocumentMenus
-                  doc={active}
-                  view={view}
-                  onSave={() =>
-                    active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active)
-                  }
-                  onSaveAs={() => onSaveAs(active)}
-                  onPrint={() => onPrint(active)}
-                  onChangeView={onChangeView}
-                  docxMenu={active.format === "docx" ? docxMenu : null}
-                />
-              ) : null
-            }
-            modeSlot={
-              active ? (
-                <DocumentModeControls
-                  doc={active}
-                  view={view}
-                  onChangeView={onChangeView}
-                />
-              ) : null
-            }
+            menuSlot={menuSlot}
+            modeSlot={modeSlot}
           />
         )}
         {/* Content region. Scroll-owning viewers (PDF, DOCX, source editors) place the FindBar
@@ -716,11 +730,9 @@ export function App() {
             doc={active}
             dirty={activeDirty}
             text={activeText}
-            onSave={() =>
-              active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active)
-            }
-            onClose={() => requestClose(active.path)}
-            onEditImageExternal={() => onEditImageExternal(active)}
+            onSave={bottomBarSave}
+            onClose={bottomBarClose}
+            onEditImageExternal={bottomBarEditExternal}
             docxMenu={active.format === "docx" ? docxMenu : null}
           />
         )}

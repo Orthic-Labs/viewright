@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import type { LoadedDocument } from "../documents/types";
 import { inTauri } from "../state/bridge";
 import { isMac } from "../platform";
@@ -23,7 +23,9 @@ async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?
 
 // Title bar: document menus, centered title, and window controls. On macOS the sidebar tells us when
 // the native traffic lights are inside the content titlebar; only that collapsed state needs padding.
-export function Toolbar({ doc, title, menuSlot, modeSlot, sidebarCollapsed = false }: Props) {
+export const Toolbar = memo(ToolbarImpl);
+
+function ToolbarImpl({ doc, title, menuSlot, modeSlot, sidebarCollapsed = false }: Props) {
   const mac = isMac();
   const menuPadding = mac && sidebarCollapsed ? "pl-24" : "pl-3";
   return (

@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useRef,
   useState,
@@ -112,7 +113,12 @@ function pointInRect(x: number, y: number, rect: { bottom: number; left: number;
   return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 }
 
-export function Sidebar(props: Props) {
+// Memoized: App re-renders on every keystroke (edits state), but the sidebar's inputs
+// (openDocs/activePath/pinnedPaths/recents/titleFor + stable callbacks) don't change on a keystroke,
+// so it must skip that re-render instead of re-running its sort/filter + reconciling every tab row.
+export const Sidebar = memo(SidebarImpl);
+
+function SidebarImpl(props: Props) {
   const { openDocs, activePath, pinnedPaths, recents, titleFor, onReorderTabs, onCollapsedChange } = props;
   const pointerDrag = useRef<PointerTabDrag | null>(null);
   const widthDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
