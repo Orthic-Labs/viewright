@@ -229,14 +229,17 @@ beforeEach(() => {
 });
 
 describe("App shell workflows", () => {
-  it("clips the document region into the unified chrome frame without a corner seal overlay", () => {
+  it("rounds the document region corner via a masked CSS overlay, not a border-radius clip or seal element", () => {
     const { container } = renderApp();
     const root = container.firstElementChild;
     const plane = container.querySelector("[data-vr-content-plane]");
 
     expect(root).toHaveClass("bg-[var(--chrome)]");
     expect(plane).toHaveClass("overflow-hidden");
-    expect(plane).toHaveClass("rounded-tl-[24px]");
+    // The top-left corner is painted by a masked ::before overlay (see index.css `[data-vr-content-plane]::before`),
+    // NOT a border-radius clip: clipping the light reader-surface/bg-ink layers behind the dark toolbar left a 1px
+    // anti-aliased seam in dark-shell + light-reader themes. The overlay is CSS-only (no DOM seal element).
+    expect(plane).not.toHaveClass("rounded-tl-[24px]");
     expect(plane).toHaveClass("bg-[var(--reader-surface)]");
     expect(container.querySelector("[data-vr-content-corner-seal]")).toBeNull();
   });
@@ -720,7 +723,10 @@ describe("App shell workflows", () => {
 
     press("p");
 
-    await waitFor(() => expect(printPdf).toHaveBeenCalledWith("viewright-stream://pdf/test"));
+    // Generous timeout: the print flow (press → resolve the PDF stream URL → printPdf) is async and
+    // can exceed testing-library's 1000ms waitFor default under heavy parallel-suite load — this test
+    // passed in isolation but intermittently timed out at ~1042ms in the full suite.
+    await waitFor(() => expect(printPdf).toHaveBeenCalledWith("viewright-stream://pdf/test"), { timeout: 5000 });
     expect(printCurrentWebview).not.toHaveBeenCalled();
   });
 

@@ -47,7 +47,7 @@ import {
   onAppEvent,
 } from "../state/bridge";
 import { errorMessage } from "../state/errors";
-import { markdownToHtml, markdownToPlainText } from "../documents/markdown/exportMarkdown";
+import { markdownToHtml, markdownToHtmlFragment, markdownToPlainText } from "../documents/markdown/exportMarkdown";
 import { checkForBackgroundUpdate, loadUpdateLicense } from "../state/updateLicense";
 
 function localPathFromClipboardText(text: string): string | null {
@@ -426,6 +426,27 @@ export function App() {
             });
           }
         : null,
+    copyRendered:
+      active && (active.format === "md" || active.format === "mdx")
+        ? () => {
+            // Copy the RENDERED markdown for pasting elsewhere: rich HTML (same remark pipeline as the
+            // preview) so formatting survives in email/docs/chat, plus a plain-text fallback. Degrade to
+            // text-only if the clipboard can't take an HTML item.
+            const html = markdownToHtmlFragment(activeText);
+            const text = markdownToPlainText(activeText);
+            const clip = navigator.clipboard;
+            const ok = () => toast("Rendered Markdown copied", "success");
+            const fail = () => toast("Couldn't copy to clipboard", "error");
+            if (clip?.write && typeof ClipboardItem !== "undefined") {
+              void clip
+                .write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })])
+                .then(ok)
+                .catch(() => void clip.writeText(text).then(ok).catch(fail));
+            } else {
+              void clip?.writeText(text).then(ok).catch(fail);
+            }
+          }
+        : null,
   });
 
   // Tab navigation operates on the visible open-tab order; Ctrl+9 maps to the last tab (browser-style).
@@ -587,7 +608,7 @@ export function App() {
             scroll, so its find renders here at the content-region top-right (stays put on scroll). */}
         <div
           data-vr-content-plane
-          className="relative min-h-0 flex-1 overflow-hidden rounded-tl-[24px] bg-[var(--reader-surface)]"
+          className="relative min-h-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
         >
           {/* Active-tab overlays live at the region level (above the per-tab scroll panes). HTML renders
               its own nav chrome, so the find bar clears it; Markdown preview has none, so top-3. */}

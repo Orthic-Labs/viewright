@@ -57,6 +57,12 @@ ${body}
 `;
 }
 
+/** Render Markdown source to an HTML body fragment (no doctype/head/style) — for clipboard rich-text,
+ *  where the paste target (email, docs, chat) applies its own styling to the semantic tags. */
+export function markdownToHtmlFragment(source: string): string {
+  return String(htmlProcessor.processSync(source));
+}
+
 /** Strip Markdown to readable plain text (top-level blocks separated by blank lines). */
 export function markdownToPlainText(source: string): string {
   const tree = parseToTree(source);

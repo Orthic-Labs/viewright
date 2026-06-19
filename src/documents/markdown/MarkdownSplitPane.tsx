@@ -117,6 +117,11 @@ export function MarkdownSplitPane({ text, documentPath, devMode, showSource, onC
 
   const onPreviewLineChange = useCallback((line: number) => {
     if (!drawer || syncOriginRef.current === "source") return;
+    // Never let the preview's passive scroll-sync move the source caret while the user is editing the
+    // source: pressing Enter at the bottom scrolls the source → syncs the preview → fires this back
+    // (sometimes past the 180ms syncOrigin guard), and jumpSourceToLine sets the selection, yanking the
+    // caret to the preview's top line. hasFocus means the user is in the source, so leave it alone.
+    if (sourceEditorRef.current?.hasFocus) return;
     jumpSourceToLine(line);
   }, [drawer, jumpSourceToLine]);
 

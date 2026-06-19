@@ -647,7 +647,7 @@ export function Sidebar(props: Props) {
                 width: `${collapsedClose.zoneWidth}px`,
                 height: `${collapsedClose.zoneHeight}px`,
               }}
-              className="pointer-events-auto fixed z-[90]"
+              className="pointer-events-none fixed z-[90]"
             >
               <button
                 ref={collapsedCloseButtonRef}
@@ -674,7 +674,7 @@ export function Sidebar(props: Props) {
                 }}
                 aria-label={`Close ${collapsedCloseDoc ? titleFor(collapsedCloseDoc) : collapsedClose.path} from sidebar`}
                 title={`Close ${collapsedCloseDoc ? titleFor(collapsedCloseDoc) : collapsedClose.path}`}
-                className="vr-collapsed-tab-close vr-press vr-focus absolute left-[18px] top-1/2 flex h-6 w-6 items-center justify-center rounded-lg bg-panel-2 text-[10px] text-paper/80 opacity-85 shadow-[0_4px_12px_rgba(0,0,0,0.25)]"
+                className="pointer-events-auto vr-collapsed-tab-close vr-press vr-focus absolute left-[18px] top-1/2 flex h-6 w-6 items-center justify-center rounded-lg bg-panel-2 text-[10px] text-paper/80 opacity-85 shadow-[0_4px_12px_rgba(0,0,0,0.25)]"
               >
                 <span className="vr-collapsed-tab-close-glyph" aria-hidden="true">
                   &#x2715;

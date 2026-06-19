@@ -32,6 +32,8 @@ interface PaletteDeps {
   copyContents: (() => void) | null;
   /** Export the active Markdown doc to HTML / plain text; null hides the commands. */
   exportMarkdown: ((target: "html" | "txt") => void) | null;
+  /** Copy the active Markdown's RENDERED output to the clipboard (rich HTML + text); null hides it. */
+  copyRendered: (() => void) | null;
   /** Duplicate the active text doc into a new unsaved draft; null hides the command. */
   duplicate: (() => void) | null;
 }
@@ -42,7 +44,7 @@ interface PaletteDeps {
  * Format-specific commands (save/print/view) gate on `capabilitiesFor`, not ad-hoc format checks.
  */
 export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
-  const { openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents, exportMarkdown, duplicate } = d;
+  const { openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents, exportMarkdown, copyRendered, duplicate } = d;
   return useMemo<PaletteItem[]>(() => {
     const tabItems: PaletteItem[] = openDocs.map((doc) => ({ id: `tab:${doc.path}`, label: titleFor(doc), hint: "open tab", run: () => void activate(doc.path) }));
     const recentItems: PaletteItem[] = recents.map((r) => ({ id: `recent:${r.token}`, label: displayTitle(r.displayName), hint: "recent", run: () => void openRecent(r) }));
@@ -60,6 +62,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
     if (active) {
       const c = capabilitiesFor(active.format);
       if (copyContents) cmds.push({ id: "cmd:copy-contents", label: "Copy document contents", hint: "clipboard", run: copyContents });
+      if (copyRendered) cmds.push({ id: "cmd:copy-rendered", label: "Copy rendered Markdown (for sharing)", hint: "clipboard", run: copyRendered });
       if (duplicate) cmds.push({ id: "cmd:duplicate", label: "Duplicate as draft", hint: "new copy", run: duplicate });
       if (exportMarkdown) {
         cmds.push({ id: "cmd:export-html", label: "Export as HTML…", hint: "markdown", run: () => exportMarkdown("html") });

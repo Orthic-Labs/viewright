@@ -306,16 +306,39 @@ body {
   mask: radial-gradient(9px at 0% 100%, transparent 9px, #000 9px);
 }
 
-.vr-content-plane {
-  isolation: isolate;
-  --corner-bg: var(--reader-surface);
-  /* 2px outer shadow fully covers the high-DPI subpixel fringe.
-     The inset shadow creates a subtle top-bevel highlight exactly like HeardRight. */
-  box-shadow: 0 0 0 2px var(--corner-bg), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+/* Rounded top-left corner of the content plane, drawn as a masked overlay (the same technique as the
+   sidebar tab "fuse") instead of `border-radius + overflow:hidden`.
+
+   Why not just clip: the plane's light reader-surface background AND the document container's light
+   `bg-ink` both sit BEHIND the dark document toolbar. Clipping that stack to a rounded corner left a
+   ~1px anti-aliased sliver of the light layer at the curve (a Chromium/WebView2 seam) — visible only
+   in dark-shell + light-reader themes, where light is behind a dark toolbar. Rounding the toolbar
+   itself doesn't help: the light is the layer *behind* it.
+
+   This overlay paints the corner's outside in the shell colour ON TOP of everything, so the visible
+   curve is shell-on-toolbar (dark on dark) and no light layer can reach the seam. App.tsx drops
+   `rounded-tl-[24px]` from the plane (it keeps `overflow-hidden` to clip content to the square box).
+   (The former `.vr-content-plane { --corner-bg / box-shadow }` rules here were DEAD — the element
+   carries the `data-vr-content-plane` attribute, not the class — which is why earlier edits to them
+   had no effect.) */
+[data-vr-content-plane]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  z-index: 5;
+  background: var(--chrome);
+  -webkit-mask: radial-gradient(24px at 100% 100%, transparent 24px, #000 24px);
+  mask: radial-gradient(24px at 100% 100%, transparent 24px, #000 24px);
+  pointer-events: none;
 }
 
-.vr-content-plane:has(> .vr-document-toolbar:first-child) {
-  --corner-bg: var(--panel-2);
+@media print {
+  [data-vr-content-plane]::before {
+    display: none;
+  }
 }
 
 .vr-icon-tooltip {
