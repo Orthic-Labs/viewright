@@ -162,6 +162,19 @@ describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
     expect(setState).not.toHaveBeenCalledWith("license-required");
   });
 
+  it("flags license-required from a 403 manifest probe, not just from error-text matching", async () => {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    // Updater rejects with an opaque message containing NO status code — the old error-text sniff would
+    // miss it and fall through to the public-release fallback. The direct manifest probe (403) catches it.
+    (check as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("update check failed"));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: false, status: 403 } as Response);
+
+    const setState = vi.fn();
+    await checkForUpdate(activeLicense(), vi.fn(), setState);
+
+    expect(setState).toHaveBeenCalledWith("license-required");
+  });
+
   it("opens the cached manual-download URL only after explicit user action", async () => {
     const { openExternal } = await import("./bridge");
     const { openPendingExternalUpdate } = await import("./updateLicense");

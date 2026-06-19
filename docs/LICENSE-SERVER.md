@@ -5,7 +5,7 @@ marketing site, so it serves the exact URLs the app already calls — no app reb
 
 - Activation:  `POST https://viewright.cc/api/licenses/activate`   → [functions/api/licenses/activate.ts](../functions/api/licenses/activate.ts)
 - Deactivate:  `POST https://viewright.cc/api/licenses/deactivate` → [functions/api/licenses/deactivate.ts](../functions/api/licenses/deactivate.ts)
-- Issue (SellRight→server):  `POST https://viewright.cc/api/licenses/issue` → [functions/api/licenses/issue.ts](../functions/api/licenses/issue.ts)
+- Issue (RightApps→server):  `POST https://viewright.cc/api/licenses/issue` → [functions/api/licenses/issue.ts](../functions/api/licenses/issue.ts)
 - Manifest:    `GET  https://viewright.cc/releases/latest.json`    → [functions/releases/latest.json.ts](../functions/releases/latest.json.ts) (also the Tauri updater endpoint in `src-tauri/tauri.conf.json`)
 
 Client side: [src/state/updateLicense.ts](../src/state/updateLicense.ts) + Settings ▸ Updates.
@@ -50,7 +50,7 @@ node scripts/mint-license.mjs --tier personal  --dry-run                        
 ```
 
 Prints the key to give the buyer. They enter it in Settings ▸ Updates. This remains useful for support,
-founder backfills, and manual recovery even when SellRight is the normal purchase path.
+founder backfills, and manual recovery even when RightApps is the normal purchase path.
 
 ## Revoke / inspect
 
@@ -88,19 +88,19 @@ CI ([.github/workflows/site-deploy.yml](../.github/workflows/site-deploy.yml)) r
 push to `main`. The `CLOUDFLARE_API_TOKEN` secret must have **Pages:Edit** and **Workers KV Storage:Read**
 on the account, or the KV binding will not attach.
 
-## SellRight integration (the checkout / Merchant-of-Record)
+## RightApps integration (the checkout / Merchant-of-Record)
 
-ViewRight uses **SellRight** (Adrian's own commerce backend) as the checkout, not Paddle/Lemon Squeezy.
-Flow: buyer pays in SellRight → SellRight calls `POST /api/licenses/issue` (server-to-server) → a key
-is minted into KV → SellRight emails the key → buyer enters it in Settings ▸ Updates.
+ViewRight uses **RightApps** (Adrian's own commerce backend, deployed on Hetzner, built on the SellRight product) as the checkout, not Paddle/Lemon Squeezy.
+Flow: buyer pays in RightApps → RightApps calls `POST /api/licenses/issue` (server-to-server) → a key
+is minted into KV → RightApps emails the key → buyer enters it in Settings ▸ Updates.
 
 ```text
-SellRight checkout (pay)
+RightApps checkout (pay)
   └─ POST https://viewright.cc/api/licenses/issue
        Authorization: Bearer <LICENSE_ISSUE_SECRET>
        { "tier": "personal", "email": "buyer@x.com", "orderId": "sr_123" }
   └─ 200 { ok:true, key:"VR-XXXX-XXXX-XXXX", licenseId, tier, seats, updatesUntil }
-  └─ SellRight emails the key to the buyer
+  └─ RightApps emails the key to the buyer
 ```
 
 **Pricing (LOCKED 2026-06-13):** Personal **$29** one-time (founders **$15**) / 2 devices ·
@@ -122,24 +122,24 @@ CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secr
 The `issue` endpoint refuses to clobber an existing key (409) and mints lifetime by default
 (`updatesUntil: null`). Pass an ISO `updatesUntil` to cap the window.
 
-### Checkout — Stripe via SellRight ("through SellRight" model)
+### Checkout — Stripe via RightApps ("through RightApps" model)
 
-The checkout PAGE is on viewright.cc (`/checkout/`, `/pricing/` → it); SellRight owns the Stripe
+The checkout PAGE is on viewright.cc (`/checkout/`, `/pricing/` → it); RightApps (the Hetzner deployment) owns the Stripe
 account and the PaymentIntent (the same shape Vendure uses for Rotten Hand). viewright.cc only proxies
 and renders the Stripe Payment Element.
 
 ```text
 /pricing/  →  /checkout/?plan=personal|household   (matched 2-column page, Stripe Payment Element)
    page → POST /api/checkout/intent {plan,email,name}
-        → functions/api/checkout/intent.ts proxies to SellRight:
+        → functions/api/checkout/intent.ts proxies to RightApps backend:
              POST <SELLRIGHT_INTENT_URL>  Authorization: Bearer <SELLRIGHT_API_KEY>
              { app:"viewright", plan, email, name, seats, amount, currency:"USD", founder:true }
-          ← { clientSecret, publishableKey, paymentIntentId }   (SellRight creates the Stripe PaymentIntent)
+          ← { clientSecret, publishableKey, paymentIntentId }   (RightApps backend creates the Stripe PaymentIntent)
    page mounts Stripe Payment Element (publishableKey + clientSecret), confirmPayment()
-   Stripe → SellRight webhook (payment success) → SellRight POSTs /api/licenses/issue (Bearer LICENSE_ISSUE_SECRET) → key minted + emailed
+   Stripe → RightApps webhook (payment success) → RightApps POSTs /api/licenses/issue (Bearer LICENSE_ISSUE_SECRET) → key minted + emailed
 ```
 
-**SellRight/RightApps contract** (the two server-side pieces owned outside this repo):
+**RightApps contract** (the two server-side pieces owned outside this repo, deployed on Hetzner):
 1. A **create-intent endpoint** matching the contract above (returns `clientSecret` + `publishableKey`; server owns the amount — do not trust a client amount).
 2. A **Stripe webhook** (verify signature) that, on `payment_intent.succeeded`, calls `/api/licenses/issue` with `{ tier: plan, email, orderId }`.
 

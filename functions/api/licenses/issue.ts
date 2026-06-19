@@ -1,7 +1,7 @@
 // POST https://viewright.cc/api/licenses/issue
-// Server-to-server: SellRight (the checkout / Merchant-of-Record) calls this on a successful
-// purchase or founders preorder to mint a license key into the LICENSES KV. The key is returned
-// so SellRight can email it to the buyer.
+// Server-to-server: RightApps (the Hetzner-deployed checkout backend, built on SellRight) calls
+// this on a successful purchase or founders preorder to mint a license key into the LICENSES KV.
+// The key is returned so RightApps can email it to the buyer.
 //
 // Auth: Authorization: Bearer <LICENSE_ISSUE_SECRET> — a shared secret set on BOTH the Pages
 // project (wrangler pages secret put LICENSE_ISSUE_SECRET) and in SellRight. Fails CLOSED:
@@ -91,7 +91,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     seats: SEATS[tier],
     updatesUntil: typeof body.updatesUntil === "string" ? body.updatesUntil : null, // null = lifetime
     email: typeof body.email === "string" ? body.email : undefined,
-    orderId: typeof body.orderId === "string" ? body.orderId : undefined, // SellRight order ref
+    orderId: typeof body.orderId === "string" ? body.orderId : undefined, // RightApps order ref
     createdAt: new Date().toISOString(),
     revoked: false,
     devices: [],

@@ -1,11 +1,12 @@
 // POST https://viewright.cc/api/checkout/intent
-// Thin proxy: the checkout PAGE is on viewright.cc; SellRight is the payment BACKEND that owns the
-// Stripe account (the "through SellRight" model, like Vendure for Rotten Hand). This asks SellRight to
-// create a Stripe PaymentIntent for a ViewRight founder license and returns the clientSecret +
-// publishable key for the Stripe Payment Element to render against. On a paid order, SellRight's Stripe
-// webhook calls /api/licenses/issue to mint + email the key.
+// Thin proxy: the checkout PAGE is on viewright.cc; RightApps (the Hetzner-deployed fork of SellRight)
+// is the payment BACKEND that owns the Stripe account. This asks the RightApps backend to create a
+// Stripe PaymentIntent for a ViewRight founder license and returns the clientSecret + publishable key
+// for the Stripe Payment Element to render against. On a paid order, the RightApps Stripe webhook calls
+// /api/licenses/issue to mint + email the key.
 //
 // If SELLRIGHT_INTENT_URL is absent or unusable, this fails CLOSED to a reservation (no fake payment).
+// (SELLRIGHT_INTENT_URL and SELLRIGHT_API_KEY are the env-var names for the RightApps backend endpoint.)
 //
 // Request:  { plan: "personal" | "household", email, name? }
 // Response: { ok:true, clientSecret, publishableKey, paymentIntentId }  (live)
@@ -57,7 +58,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const name = typeof body.name === "string" ? body.name.slice(0, 120) : undefined;
   const spec = PLANS[plan];
 
-  // Live path — SellRight creates the PaymentIntent (server owns the amount).
+  // Live path — RightApps backend creates the PaymentIntent (server owns the amount).
   if (env.SELLRIGHT_INTENT_URL) {
     try {
       const res = await fetch(env.SELLRIGHT_INTENT_URL, {
@@ -92,7 +93,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           );
         }
       }
-      // SellRight didn't return a usable intent → fall through to reservation
+      // RightApps backend didn't return a usable intent → fall through to reservation
     } catch {
       // network error → fall through to reservation
     }

@@ -52,9 +52,9 @@ Checkout shape:
 /pricing/
   -> /checkout/?plan=personal|household
   -> POST /api/checkout/intent
-  -> ViewRight proxy calls SellRight create-intent endpoint
+  -> ViewRight proxy calls RightApps backend create-intent endpoint
   -> Stripe Payment Element confirms payment
-  -> SellRight Stripe webhook calls /api/licenses/issue
+  -> RightApps Stripe webhook calls /api/licenses/issue
   -> ViewRight license key minted and emailed
 ```
 

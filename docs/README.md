@@ -15,7 +15,7 @@ Read in this order:
 
 Operational appendices:
 
-- [License Server](LICENSE-SERVER.md) - Cloudflare Pages Functions, KV schema, activation, SellRight checkout contract.
+- [License Server](LICENSE-SERVER.md) - Cloudflare Pages Functions, KV schema, activation, RightApps checkout contract.
 - [Signing](SIGNING.md) - Windows code signing and macOS Developer ID/notarization setup.
 - [Mac Release Handoff](MAC-RELEASE-HANDOFF.md) - Mac-specific build, signing, notarization, and runtime verification packet.
 

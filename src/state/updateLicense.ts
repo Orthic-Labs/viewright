@@ -31,6 +31,9 @@ export const LICENSE_DEACTIVATE_URL = "https://viewright.cc/api/licenses/deactiv
 // Purchase CTA. /pricing is the real route (→ /checkout); /updates does not exist (was a 404).
 export const UPDATE_LICENSE_URL = "https://viewright.cc/pricing/";
 const DEFAULT_EXTERNAL_RELEASE_URL = "https://github.com/adrdsouza/viewright/releases/latest";
+// Mirrors the Tauri updater endpoint in src-tauri/tauri.conf.json. Probed directly (HTTP status) to
+// detect a license-rejected paid stream, instead of string-sniffing the updater's opaque error text.
+const RELEASES_MANIFEST_URL = "https://viewright.cc/releases/latest.json";
 
 // Durable device id. Source of truth is the OS keyring (it survives an app-data / browser-storage
 // clear, so re-activation on the same machine stays idempotent and does not burn a seat).
@@ -163,6 +166,19 @@ function licenseHeaders(license: StoredUpdateLicense | null): HeadersInit | unde
   };
 }
 
+// Deterministic license-state probe: read the manifest endpoint's HTTP status directly. 401/403 means
+// the paid update stream rejected this license. A network error returns false so the caller falls back
+// rather than falsely claiming "license-required".
+async function manifestRejectsLicense(license: StoredUpdateLicense | null): Promise<boolean> {
+  try {
+    const headers = licenseHeaders(license);
+    const res = await fetch(RELEASES_MANIFEST_URL, { headers: headers ?? undefined, cache: "no-store" });
+    return res.status === 401 || res.status === 403;
+  } catch {
+    return false;
+  }
+}
+
 // Handle to a downloaded-ready signed update from the last checkForUpdate() call. "Check" and
 // "install" are deliberately two steps — we never auto-install/relaunch on a check.
 let pendingUpdate: {
@@ -206,9 +222,12 @@ export async function checkForUpdate(
     }
     setUpdateState("current");
   } catch (err) {
+    // Primary, deterministic signal: probe the manifest and read the actual HTTP status. Fall back to
+    // the updater's error text only if the probe is inconclusive (e.g. it hit a network error).
     if (
-      err instanceof Error &&
-      (err.message.includes("401") || err.message.includes("403") || err.message.includes("Unauthorized"))
+      (await manifestRejectsLicense(license)) ||
+      (err instanceof Error &&
+        (err.message.includes("401") || err.message.includes("403") || err.message.includes("Unauthorized")))
     ) {
       setUpdateState("license-required");
       return;

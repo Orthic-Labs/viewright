@@ -108,9 +108,9 @@ Server components live in Cloudflare Pages Functions:
 |---|---|
 | `POST /api/licenses/activate` | exchange a `VR-...` key for an activation token |
 | `POST /api/licenses/deactivate` | release a device activation |
-| `POST /api/licenses/issue` | SellRight server-to-server key minting |
+| `POST /api/licenses/issue` | RightApps server-to-server key minting |
 | `GET /releases/latest.json` | token-gated Tauri updater manifest |
-| `POST /api/checkout/intent` | thin ViewRight proxy to SellRight's Stripe PaymentIntent endpoint |
+| `POST /api/checkout/intent` | thin ViewRight proxy to the RightApps backend's Stripe PaymentIntent endpoint |
 
 Activation tokens are stored in the OS keyring. The installed app keeps working forever without a token; the token only gates the paid updater manifest.
 
