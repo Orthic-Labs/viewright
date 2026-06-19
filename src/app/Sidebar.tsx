@@ -1,9 +1,19 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent as ReactFocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { createPortal } from "react-dom";
 import type { LoadedDocument } from "../documents/types";
 import type { FileEntry } from "../state/library";
 import { FileTypeIcon } from "../documents/FileTypeIcon";
 import { AppearanceMenu } from "../settings/AppearanceMenu";
 import { revealInFileExplorer, setWindowCollapsed } from "../state/bridge";
+import { logEvent } from "../state/diagnostics";
 import { toast } from "../state/toastBus";
 import { isMac } from "../platform";
 
@@ -73,6 +83,17 @@ type TabDragVisual = {
   position: "before" | "after";
 } | null;
 
+type CollapsedCloseState = {
+  path: string;
+  railRight: number;
+  rowBottom: number;
+  rowTop: number;
+  top: number;
+  zoneHeight: number;
+  zoneLeft: number;
+  zoneWidth: number;
+};
+
 const SIDEBAR_DEFAULT_WIDTH = 256;
 const SIDEBAR_MIN_WIDTH = 224;
 const SIDEBAR_MAX_WIDTH = 420;
@@ -87,19 +108,24 @@ function initialSidebarWidth() {
   return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, stored));
 }
 
+function pointInRect(x: number, y: number, rect: { bottom: number; left: number; right: number; top: number }) {
+  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+
 export function Sidebar(props: Props) {
   const { openDocs, activePath, pinnedPaths, recents, titleFor, onReorderTabs, onCollapsedChange } = props;
   const pointerDrag = useRef<PointerTabDrag | null>(null);
   const widthDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const suppressClickPath = useRef<string | null>(null);
   const collapsedRailRef = useRef<HTMLElement | null>(null);
-  const collapsedHoveredPathRef = useRef<string | null>(null);
-  const collapsedCloseRef = useRef<{ doc: LoadedDocument; top: number } | null>(null);
-  // Debounce timer for hiding the X when the cursor leaves it, so moving from the tab wrapper
-  // (which fires pointerleave as the cursor enters the X) doesn't make the X flicker off.
+  const collapsedCloseRef = useRef<CollapsedCloseState | null>(null);
+  const collapsedCloseButtonRef = useRef<HTMLButtonElement | null>(null);
   const collapsedCloseHideTimer = useRef<number | null>(null);
+  const collapsedCloseLockedPath = useRef<string | null>(null);
+  const collapsedTabButtons = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const collapsedTabRows = useRef<Map<string, HTMLDivElement>>(new Map());
   const [tabDragVisual, setTabDragVisual] = useState<TabDragVisual>(null);
-  const [collapsedClose, _setCollapsedClose] = useState<{ doc: LoadedDocument; top: number } | null>(null);
+  const [collapsedClose, setCollapsedClose] = useState<CollapsedCloseState | null>(null);
   const [recentsOpen, setRecentsOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -144,6 +170,31 @@ export function Sidebar(props: Props) {
   const filterText = filter.trim().toLowerCase();
   const visibleDocs = filterText ? sorted.filter((d) => titleFor(d).toLowerCase().includes(filterText) || d.path.toLowerCase().includes(filterText)) : sorted;
   const openLocalPaths = sorted.filter(isLocalFileDoc).map((d) => d.path);
+  const collapsedCloseDoc = collapsedClose ? openDocs.find((doc) => doc.path === collapsedClose.path) ?? null : null;
+  const collapsedCloseDetail = (path: string | null, reason: string) =>
+    `reason=${reason}; path=${path ?? "none"}; active=${activePath ?? "none"}; tabs=${openDocs.length}`;
+  const isWithinCollapsedTabTarget = (path: string, node: EventTarget | Node | null) =>
+    node instanceof HTMLElement && node.closest("[data-vr-tab-path]")?.getAttribute("data-vr-tab-path") === path;
+  const isWithinCollapsedCloseTarget = (path: string, node: EventTarget | Node | null) =>
+    node instanceof HTMLElement && node.closest("[data-vr-collapsed-close-path]")?.getAttribute("data-vr-collapsed-close-path") === path;
+  const collapsedPathHasFocus = (path: string) => isWithinCollapsedTabTarget(path, document.activeElement) || isWithinCollapsedCloseTarget(path, document.activeElement);
+  const setCollapsedCloseState = (next: CollapsedCloseState | null) => {
+    collapsedCloseRef.current = next;
+    if (!next) collapsedCloseButtonRef.current = null;
+    setCollapsedClose(next);
+  };
+  const setCollapsedTabRowRef =
+    (path: string) =>
+    (node: HTMLDivElement | null) => {
+      if (node) collapsedTabRows.current.set(path, node);
+      else collapsedTabRows.current.delete(path);
+    };
+  const setCollapsedTabButtonRef =
+    (path: string) =>
+    (node: HTMLButtonElement | null) => {
+      if (node) collapsedTabButtons.current.set(path, node);
+      else collapsedTabButtons.current.delete(path);
+    };
   const beginPointerTabDrag = (path: string) => (event: ReactPointerEvent) => {
     if (event.button !== 0) return;
     if ((event.target as HTMLElement | null)?.closest("[data-vr-tab-action]")) return;
@@ -166,40 +217,62 @@ export function Sidebar(props: Props) {
     suppressClickPath.current = null;
     return true;
   };
-  const setCollapsedClose = (next: { doc: LoadedDocument; top: number } | null) => {
-    collapsedCloseRef.current = next;
-    _setCollapsedClose(next);
-  };
-  const showCollapsedCloseFor = (doc: LoadedDocument, element: HTMLElement) => {
-    const rail = collapsedRailRef.current;
-    const railRect = rail?.getBoundingClientRect();
-    const tabRect = element.getBoundingClientRect();
-    // Ref = identity source-of-truth for the close action.
-    collapsedHoveredPathRef.current = doc.path;
-    setCollapsedClose({
-      doc,
-      top: railRect ? tabRect.top - railRect.top + tabRect.height / 2 : tabRect.top + tabRect.height / 2,
-    });
-  };
-  const hideCollapsedClose = () => {
+  const showCollapsedCloseFor = (path: string, element: HTMLElement, reason: "pointerenter" | "focus") => {
+    if (collapsedCloseLockedPath.current && collapsedCloseLockedPath.current !== path) return;
     if (collapsedCloseHideTimer.current != null) {
       window.clearTimeout(collapsedCloseHideTimer.current);
       collapsedCloseHideTimer.current = null;
     }
-    collapsedHoveredPathRef.current = null;
-    setCollapsedClose(null);
+    const tabRect = element.getBoundingClientRect();
+    const railRect = collapsedRailRef.current?.getBoundingClientRect();
+    if (!railRect) return;
+    const zoneHeight = Math.max(48, tabRect.height + 16);
+    const next: CollapsedCloseState = {
+      path,
+      railRight: railRect.right,
+      rowBottom: tabRect.bottom,
+      rowTop: tabRect.top,
+      top: railRect ? tabRect.top - railRect.top : tabRect.top,
+      zoneHeight,
+      zoneLeft: railRect.left + 16,
+      zoneWidth: 58,
+    };
+    const current = collapsedCloseRef.current;
+    if (
+      current?.path === next.path &&
+      current.rowTop === next.rowTop &&
+      current.zoneLeft === next.zoneLeft &&
+      current.zoneHeight === next.zoneHeight
+    ) {
+      return;
+    }
+    if (reason === "focus") collapsedCloseLockedPath.current = path;
+    logEvent("sidebar:collapsed-close:show", `${collapsedCloseDetail(path, reason)}; top=${Math.round(next.top)}`);
+    setCollapsedCloseState(next);
   };
-  // Debounced hide: lets the cursor cross from a tab wrapper into the X (which lives as a sibling, so
-  // the wrapper fires pointerleave the moment the cursor enters the X) without unmounting the X.
+  const hideCollapsedClose = (reason: string) => {
+    if (collapsedCloseHideTimer.current != null) {
+      window.clearTimeout(collapsedCloseHideTimer.current);
+      collapsedCloseHideTimer.current = null;
+    }
+    const current = collapsedCloseRef.current;
+    if (!current) return;
+    collapsedCloseLockedPath.current = null;
+    logEvent("sidebar:collapsed-close:hide", collapsedCloseDetail(current.path, reason));
+    setCollapsedCloseState(null);
+  };
   const hideCollapsedCloseSoon = () => {
     if (collapsedCloseHideTimer.current != null) {
       window.clearTimeout(collapsedCloseHideTimer.current);
-      collapsedCloseHideTimer.current = null;
     }
     collapsedCloseHideTimer.current = window.setTimeout(() => {
       collapsedCloseHideTimer.current = null;
-      hideCollapsedClose();
-    }, 80);
+      const current = collapsedCloseRef.current;
+      if (!current) return;
+      collapsedCloseLockedPath.current = null;
+      logEvent("sidebar:collapsed-close:hide", collapsedCloseDetail(current.path, "pointerleave-timeout"));
+      setCollapsedCloseState(null);
+    }, 220);
   };
   const cancelCollapsedCloseHide = () => {
     if (collapsedCloseHideTimer.current != null) {
@@ -207,24 +280,148 @@ export function Sidebar(props: Props) {
       collapsedCloseHideTimer.current = null;
     }
   };
+  const hideCollapsedCloseOnBlur = (path: string) => (event: ReactFocusEvent<HTMLDivElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    if (isWithinCollapsedCloseTarget(path, event.relatedTarget)) return;
+    hideCollapsedClose("blur");
+  };
+  // Single close path for mouse (pointerdown) and keyboard (Enter/Space). Hide first so the portal
+  // unmounts before onClose re-renders the list; guard against a path that's already gone.
+  const closeCollapsedTab = (path: string, reason: string) => {
+    logEvent("sidebar:collapsed-close:click", collapsedCloseDetail(path, reason));
+    hideCollapsedClose(reason);
+    if (!openDocs.some((doc) => doc.path === path)) return;
+    props.onClose(path);
+  };
+  const focusCollapsedTabButton = (path: string) => {
+    collapsedTabButtons.current.get(path)?.focus();
+  };
+  const handleCollapsedTabKeyDown = (path: string) => (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "Tab" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (collapsedCloseRef.current?.path !== path) return;
+    event.preventDefault();
+    collapsedCloseLockedPath.current = path;
+    collapsedCloseButtonRef.current?.focus();
+  };
+  const handleCollapsedCloseKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if ((event.key === "Enter" || event.key === " ") && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      const path = collapsedCloseRef.current?.path;
+      if (!path) return;
+      // onClick is neutralized (close runs on pointerdown for mouse), so keyboard activation must
+      // close here and preventDefault stops the button's default synthetic click.
+      event.preventDefault();
+      closeCollapsedTab(path, "keyboard");
+      return;
+    }
+    if (event.key === "Tab" && event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      const path = collapsedCloseRef.current?.path;
+      if (!path) return;
+      event.preventDefault();
+      focusCollapsedTabButton(path);
+      return;
+    }
+    if (event.key === "Escape" && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      const path = collapsedCloseRef.current?.path;
+      if (!path) return;
+      event.preventDefault();
+      hideCollapsedClose("keyboard-escape");
+      focusCollapsedTabButton(path);
+    }
+  };
 
   useEffect(() => {
     if (!collapsedClose) return;
-    if (!openDocs.some((doc) => doc.path === collapsedClose.doc.path)) setCollapsedClose(null);
+    if (!openDocs.some((doc) => doc.path === collapsedClose.path)) {
+      logEvent("sidebar:collapsed-close:hide", collapsedCloseDetail(collapsedClose.path, "openDocs-changed"));
+      collapsedCloseLockedPath.current = null;
+      setCollapsedCloseState(null);
+    }
   }, [collapsedClose, openDocs]);
+
+  useEffect(() => {
+    if (!collapsed) hideCollapsedClose("sidebar-expanded");
+  }, [collapsed]);
+
+  useEffect(() => {
+    if (!collapsed || !collapsedClose) {
+      collapsedCloseLockedPath.current = null;
+      return;
+    }
+    const onPointerMove = (event: PointerEvent) => {
+      const current = collapsedCloseRef.current;
+      const railRect = collapsedRailRef.current?.getBoundingClientRect();
+      const rowEl = current ? collapsedTabRows.current.get(current.path) ?? null : null;
+      if (!current || !railRect || !rowEl) {
+        hideCollapsedClose("geometry-missing");
+        return;
+      }
+      if (collapsedPathHasFocus(current.path)) {
+        cancelCollapsedCloseHide();
+        return;
+      }
+      const rowRect = rowEl.getBoundingClientRect();
+      const safeRect = {
+        left: railRect.left + 14,
+        right: railRect.left + 72,
+        top: rowRect.top - 10,
+        bottom: rowRect.bottom + 10,
+      };
+      const buttonRect = {
+        left: railRect.left + 30,
+        right: railRect.left + 62,
+        top: rowRect.top,
+        bottom: rowRect.bottom,
+      };
+      const hoveredRow =
+        typeof document.elementsFromPoint === "function"
+          ? (document
+              .elementsFromPoint(event.clientX, event.clientY)
+              .find((el) => el instanceof HTMLElement && el.dataset.vrCollapsedTabRowPath) as HTMLElement | undefined)
+          : undefined;
+      const hoveredPath = hoveredRow?.dataset.vrCollapsedTabRowPath ?? null;
+      const withinRail = event.clientX <= railRect.right + 2;
+      const insideCurrent =
+        pointInRect(event.clientX, event.clientY, rowRect) ||
+        pointInRect(event.clientX, event.clientY, safeRect) ||
+        pointInRect(event.clientX, event.clientY, buttonRect);
+
+      if (insideCurrent) {
+        cancelCollapsedCloseHide();
+        if (event.clientX > railRect.right - 2) {
+          collapsedCloseLockedPath.current = current.path;
+        } else if (collapsedCloseLockedPath.current === current.path) {
+          collapsedCloseLockedPath.current = null;
+        }
+        return;
+      }
+
+      if (hoveredPath && withinRail && collapsedCloseLockedPath.current !== current.path) {
+        const hoveredEl = collapsedTabRows.current.get(hoveredPath);
+        if (hoveredEl) {
+          showCollapsedCloseFor(hoveredPath, hoveredEl, "pointerenter");
+          return;
+        }
+      }
+
+      if (withinRail) collapsedCloseLockedPath.current = null;
+      hideCollapsedCloseSoon();
+    };
+    const onResize = () => hideCollapsedClose("resize");
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [collapsed, collapsedClose]);
 
   useEffect(() => {
     return () => {
       if (collapsedCloseHideTimer.current != null) {
         window.clearTimeout(collapsedCloseHideTimer.current);
-        collapsedCloseHideTimer.current = null;
       }
     };
   }, []);
-
-  useEffect(() => {
-    if (!collapsed) hideCollapsedClose();
-  }, [collapsed]);
 
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
@@ -333,7 +530,8 @@ export function Sidebar(props: Props) {
     // Collapsed rail stays thin (48px). The first control is nudged down 2px so its centerline matches
     // the Windows titlebar menu row without introducing a divider sliver at the rounded content corner.
     return (
-      <aside ref={collapsedRailRef} className="no-print vr-chrome relative z-30 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3 transition-[width] duration-200 ease-out">
+      <>
+        <aside ref={collapsedRailRef} className="no-print vr-chrome relative z-40 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3 transition-[width] duration-200 ease-out">
         <RailBtn title={compact ? "Sidebar compact" : "Show sidebar"} onClick={() => setOpen(true)} shellControl="sidebar-toggle" className="mt-0.5">
           <PanelIcon />
         </RailBtn>
@@ -349,106 +547,63 @@ export function Sidebar(props: Props) {
 
         {/* Open documents (tabs) BELOW the action group. Active tabs fuse into the reader surface. */}
         <div
+          data-vr-collapsed-sidebar-documents-list
           className="mt-1 flex min-h-0 flex-1 flex-col items-stretch gap-1 self-stretch overflow-y-auto overflow-x-hidden"
+          onScroll={() => hideCollapsedClose("scroll")}
         >
           {sorted.map((d) => {
             const active = d.path === activePath;
             return (
               <div
                 key={d.path}
+                ref={setCollapsedTabRowRef(d.path)}
+                data-vr-collapsed-tab-row-path={d.path}
                 className="group relative h-8 w-full overflow-visible"
-                onPointerEnter={(event) => {
-                  cancelCollapsedCloseHide();
-                  showCollapsedCloseFor(d, event.currentTarget);
-                }}
-                onPointerLeave={() => {
-                  // Keep the close button target stable unless we leave the tab target itself.
-                  // The X is a sibling, so this also fires as the cursor crosses into it — the
-                  // debounced hide gives the X's onPointerEnter a chance to cancel the timer.
-                  hideCollapsedCloseSoon();
-                }}
-                onFocus={(event) => showCollapsedCloseFor(d, event.currentTarget)}
+                onPointerEnter={(event) => showCollapsedCloseFor(d.path, event.currentTarget, "pointerenter")}
+                onPointerLeave={hideCollapsedCloseSoon}
+                onFocus={(event) => showCollapsedCloseFor(d.path, event.currentTarget, "focus")}
+                onBlur={hideCollapsedCloseOnBlur(d.path)}
               >
-              <button
-                data-vr-tab-path={d.path}
-                data-vr-tab-dragging={tabDragVisual?.fromPath === d.path ? "true" : undefined}
-                data-vr-tab-drop-target={tabDragVisual?.toPath === d.path ? "true" : undefined}
-                data-vr-tab-drop-position={tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined}
-                onClick={(event) => {
-                  if (consumeSuppressedClick(d.path, event)) return;
-                  props.onActivate(d.path);
-                }}
-                onPointerDown={beginPointerTabDrag(d.path)}
-                onAuxClick={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault();
-                    props.onClose(d.path);
-                  }
-                }}
-                onContextMenu={openDocumentMenu(d)}
-                title={titleFor(d)}
-                aria-label={titleFor(d)}
-                className={`relative flex h-8 items-center justify-center transition-[opacity,transform,box-shadow,background-color,color] ${
-                  active
-                    ? "vr-collapsed-tab-fuse z-10 w-full rounded-l-lg rounded-r-none bg-[var(--reader-surface)] text-[var(--reader-text)]"
-                    : "mx-auto w-8 rounded-md text-muted hover:bg-panel-2 hover:text-paper"
-                } ${tabDragVisual?.fromPath === d.path ? "scale-95 opacity-55" : ""} ${tabDragVisual?.toPath === d.path ? "ring-2 ring-copper/80 ring-offset-2 ring-offset-panel" : ""}`}
-              >
-                {active && tabDragVisual?.toPath !== d.path && tabDragVisual?.fromPath !== d.path && (
-                  <span data-vr-active-marker className="absolute left-1 top-1.5 h-5 w-0.5 rounded-full bg-copper" />
-                )}
-                {tabDragVisual?.toPath === d.path && (
-                  <span className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`} />
-                )}
-                <FileTypeIcon format={d.format} path={d.path} size={18} />
-              </button>
+                <button
+                  ref={setCollapsedTabButtonRef(d.path)}
+                  data-vr-tab-path={d.path}
+                  data-vr-tab-dragging={tabDragVisual?.fromPath === d.path ? "true" : undefined}
+                  data-vr-tab-drop-target={tabDragVisual?.toPath === d.path ? "true" : undefined}
+                  data-vr-tab-drop-position={tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined}
+                  onKeyDown={handleCollapsedTabKeyDown(d.path)}
+                  onClick={(event) => {
+                    if (consumeSuppressedClick(d.path, event)) return;
+                    logEvent("sidebar:collapsed-tab:activate", collapsedCloseDetail(d.path, "click"));
+                    props.onActivate(d.path);
+                  }}
+                  onPointerDown={beginPointerTabDrag(d.path)}
+                  onAuxClick={(e) => {
+                    if (e.button === 1) {
+                      e.preventDefault();
+                      props.onClose(d.path);
+                    }
+                  }}
+                  onContextMenu={openDocumentMenu(d)}
+                  title={titleFor(d)}
+                  aria-label={titleFor(d)}
+                  className={`relative flex h-8 items-center justify-center transition-[opacity,transform,box-shadow,background-color,color] ${
+                    active
+                      ? "vr-collapsed-tab-fuse z-10 w-full rounded-l-lg rounded-r-none bg-[var(--reader-surface)] text-[var(--reader-text)]"
+                      : "mx-auto w-8 rounded-md text-muted hover:bg-panel-2 hover:text-paper"
+                  } ${tabDragVisual?.fromPath === d.path ? "scale-95 opacity-55" : ""} ${tabDragVisual?.toPath === d.path ? "ring-2 ring-copper/80 ring-offset-2 ring-offset-panel" : ""}`}
+                >
+                  {active && tabDragVisual?.toPath !== d.path && tabDragVisual?.fromPath !== d.path && (
+                    <span data-vr-active-marker className="absolute left-1 top-1.5 h-5 w-0.5 rounded-full bg-copper" />
+                  )}
+                  {tabDragVisual?.toPath === d.path && (
+                    <span className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`} />
+                  )}
+                  <FileTypeIcon format={d.format} path={d.path} size={18} />
+                </button>
               </div>
             );
           })}
         </div>
-
-        {collapsedClose && (
-          <button
-            type="button"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-
-              const current = collapsedCloseRef.current;
-              const desiredPath = current?.doc.path ?? collapsedClose.doc.path;
-              // Do not re-anchor this overhanging X after close. Active close shows the empty state;
-              // inactive close leaves the active doc alone. A fresh hover creates the next close target.
-              hideCollapsedClose();
-              if (!desiredPath) return;
-              if (!openDocs.some((d) => d.path === desiredPath)) return;
-              props.onClose(desiredPath);
-            }}
-            data-vr-tab-action
-            aria-label={`Close ${titleFor(collapsedClose.doc)} from sidebar`}
-            title={`Close ${titleFor(collapsedClose.doc)}`}
-            style={{ top: collapsedClose.top }}
-            onPointerEnter={() => {
-              // X is a sibling of the tab wrapper, so pointerenter doesn't fire when the cursor is
-              // already inside it on mount. Re-sync the ref from current state and cancel any
-              // pending hide so the X stays put while the cursor sits on it.
-              cancelCollapsedCloseHide();
-              const current = collapsedCloseRef.current;
-              if (current) collapsedHoveredPathRef.current = current.doc.path;
-            }}
-            onPointerLeave={() => {
-              // Without this, the X (positioned at left-[34px], outside the rail) would persist when
-              // the cursor leaves it into the reader pane — the tab wrapper's pointerleave already
-              // fired when the cursor entered the X, and nothing else ever cleared it.
-              hideCollapsedClose();
-            }}
-            className="vr-collapsed-tab-close vr-press vr-focus absolute left-[34px] z-[80] flex h-6 w-6 items-center justify-center rounded-lg bg-panel-2 text-[10px] text-paper/80 opacity-85 shadow-[0_4px_12px_rgba(0,0,0,0.25)]"
-          >
-            <span className="vr-collapsed-tab-close-glyph" aria-hidden="true">
-              &#x2715;
-            </span>
-          </button>
-        )}
 
         <div className="mt-auto">
           <RailBtn title="Settings" onClick={props.onOpenSettings}>
@@ -471,7 +626,64 @@ export function Sidebar(props: Props) {
             titleFor={titleFor}
           />
         )}
-      </aside>
+        </aside>
+        {collapsedClose &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              data-vr-collapsed-close-path={collapsedClose.path}
+              data-vr-collapsed-close-zone
+              onPointerEnter={cancelCollapsedCloseHide}
+              onPointerLeave={hideCollapsedCloseSoon}
+              onFocus={cancelCollapsedCloseHide}
+              onBlur={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                if (isWithinCollapsedTabTarget(collapsedClose.path, event.relatedTarget)) return;
+                hideCollapsedClose("close-button-blur");
+              }}
+              style={{
+                left: `${collapsedClose.zoneLeft}px`,
+                top: `${collapsedClose.rowTop - (collapsedClose.zoneHeight - (collapsedClose.rowBottom - collapsedClose.rowTop)) / 2}px`,
+                width: `${collapsedClose.zoneWidth}px`,
+                height: `${collapsedClose.zoneHeight}px`,
+              }}
+              className="pointer-events-auto fixed z-[90]"
+            >
+              <button
+                ref={collapsedCloseButtonRef}
+                type="button"
+                data-vr-tab-action
+                data-vr-collapsed-close-path={collapsedClose.path}
+                onKeyDown={handleCollapsedCloseKeyDown}
+                onPointerDown={(event) => {
+                  // Primary button only — pointerdown also fires for right/middle click, where the
+                  // committed onClick path never closed. Mirror beginPointerTabDrag's guard.
+                  if (event.button !== 0) return;
+                  // Close on the first committed press: this X lives in a portal the hover/blur state
+                  // machine can tear down between pointerdown and click, so a real click is sometimes
+                  // lost. pointerdown lands before retargeting can steal it.
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeCollapsedTab(collapsedClose.path, "pointerdown");
+                }}
+                onClick={(event) => {
+                  // pointerdown already closed it; neutralize the trailing mouse click so it can't
+                  // reactivate the tab or reader. Keyboard Enter/Space closes via onKeyDown.
+                  event.preventDefault();
+                  event.stopPropagation();
+                }}
+                aria-label={`Close ${collapsedCloseDoc ? titleFor(collapsedCloseDoc) : collapsedClose.path} from sidebar`}
+                title={`Close ${collapsedCloseDoc ? titleFor(collapsedCloseDoc) : collapsedClose.path}`}
+                className="vr-collapsed-tab-close vr-press vr-focus absolute left-[18px] top-1/2 flex h-6 w-6 items-center justify-center rounded-lg bg-panel-2 text-[10px] text-paper/80 opacity-85 shadow-[0_4px_12px_rgba(0,0,0,0.25)]"
+              >
+                <span className="vr-collapsed-tab-close-glyph" aria-hidden="true">
+                  &#x2715;
+                </span>
+              </button>
+            </div>,
+            document.body,
+          )}
+      </>
     );
   }
 

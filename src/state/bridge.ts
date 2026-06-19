@@ -425,7 +425,10 @@ export async function getSecureValue<T>(command: string): Promise<T | null> {
 export async function setSecureValue(command: string, value: unknown): Promise<boolean> {
   if (!inTauri()) return false;
   try {
-    await invoke(command, { license: value });
+    // Generic secure-storage setter: pass the payload under the generic arg key `value`. Every
+    // secure_*_set command must name its param `value` to match (a hardcoded `license` key here
+    // silently broke secure_device_id_set, which expects `value`).
+    await invoke(command, { value });
     return true;
   } catch {
     return false;

@@ -1,17 +1,42 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
 import type { LoadedDocument } from "../documents/types";
+
+const { logEventMock } = vi.hoisted(() => ({
+  logEventMock: vi.fn(),
+}));
 
 vi.mock("../state/bridge", () => ({
   revealInFileExplorer: vi.fn(async () => {}),
   setWindowCollapsed: vi.fn(async () => {}),
 }));
 
+vi.mock("../state/diagnostics", () => ({
+  logEvent: (...args: unknown[]) => logEventMock(...args),
+}));
+
 afterEach(() => cleanup());
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  logEventMock.mockReset();
+});
+
+function rect({ left, top, width, height }: { left: number; top: number; width: number; height: number }): DOMRect {
+  return {
+    x: left,
+    y: top,
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    toJSON: () => "",
+  } as DOMRect;
+}
 
 describe("Sidebar", () => {
   it("exposes Open URL from the plus menu", () => {
@@ -398,7 +423,7 @@ describe("Sidebar", () => {
     const onClose = vi.fn();
     const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
 
-    render(
+    const { container } = render(
       <Sidebar
         openDocs={docs}
         activePath="/one.md"
@@ -422,27 +447,167 @@ describe("Sidebar", () => {
     fireEvent.pointerEnter(tab.parentElement!);
 
     const close = screen.getByRole("button", { name: "Close one from sidebar" });
+    const closeZone = document.querySelector("[data-vr-collapsed-close-zone]") as HTMLElement;
+    const collapsedList = container.querySelector("[data-vr-collapsed-sidebar-documents-list]") as HTMLElement;
     expect(close).toHaveClass("vr-collapsed-tab-close");
-    expect(close).toHaveClass("left-[34px]");
     expect(close).toHaveClass("w-6");
     expect(close).toHaveClass("h-6");
     expect(close).toHaveClass("bg-panel-2");
-    expect(fireEvent.pointerDown(close)).toBe(true);
-
-    fireEvent.click(close);
+    expect(close).toHaveClass("left-[18px]");
+    expect(closeZone).toHaveClass("fixed");
+    expect(closeZone).toHaveClass("z-[90]");
+    expect(collapsedList).toHaveClass("overflow-x-hidden", "overflow-y-auto");
+    expect(collapsedList.contains(close)).toBe(false);
+    fireEvent.pointerLeave(tab.parentElement!);
+    fireEvent.pointerEnter(closeZone);
+    fireEvent.pointerDown(close);
 
     expect(onClose).toHaveBeenCalledWith("/one.md");
     expect(onActivate).not.toHaveBeenCalled();
   });
 
-  it("hides the collapsed close X when the cursor leaves it (no stranded overlay)", () => {
+  it("logs collapsed close diagnostics with reason-tagged show, hide, and click events", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const onClose = vi.fn();
+    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+
+    const { container } = render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={onClose}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const tab = screen.getByRole("button", { name: "one" });
+    fireEvent.pointerEnter(tab.parentElement!);
+    const close = screen.getByRole("button", { name: "Close one from sidebar" });
+    fireEvent.pointerLeave(tab.parentElement!);
+    fireEvent.pointerEnter(document.querySelector("[data-vr-collapsed-close-zone]") as HTMLElement);
+    fireEvent.pointerDown(close);
+
+    expect(onClose).toHaveBeenCalledWith("/one.md");
+    expect(logEventMock).toHaveBeenCalledWith("sidebar:collapsed-close:show", expect.stringContaining("reason=pointerenter"));
+    expect(logEventMock).toHaveBeenCalledWith("sidebar:collapsed-close:click", expect.stringContaining("reason=pointerdown"));
+    expect(logEventMock).toHaveBeenCalledWith("sidebar:collapsed-close:hide", expect.stringContaining("reason=pointerdown"));
+  });
+
+  it("closes the collapsed tab via keyboard Enter on the focused close button", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const onClose = vi.fn();
+    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={onClose}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const tab = screen.getByRole("button", { name: "one" });
+    fireEvent.pointerEnter(tab.parentElement!);
+    const close = screen.getByRole("button", { name: "Close one from sidebar" });
+    fireEvent.keyDown(close, { key: "Enter" });
+
+    expect(onClose).toHaveBeenCalledWith("/one.md");
+  });
+
+  it("does not close the collapsed tab on a non-primary pointer press", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const onClose = vi.fn();
+    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={onClose}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const tab = screen.getByRole("button", { name: "one" });
+    fireEvent.pointerEnter(tab.parentElement!);
+    const close = screen.getByRole("button", { name: "Close one from sidebar" });
+    fireEvent.pointerDown(close, { button: 2 });
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("lets keyboard focus move from a collapsed tab to its overhanging close button and back", async () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    const tab = screen.getByRole("button", { name: "one" });
+    tab.focus();
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Close one from sidebar" })).toBeInTheDocument());
+    expect(logEventMock).toHaveBeenCalledWith("sidebar:collapsed-close:show", expect.stringContaining("reason=focus"));
+
+    fireEvent.keyDown(tab, { key: "Tab" });
+    const close = screen.getByRole("button", { name: "Close one from sidebar" });
+    expect(close).toHaveFocus();
+
+    fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+    expect(tab).toHaveFocus();
+  });
+
+  it("hides the collapsed close X when the cursor leaves it (no stranded overlay)", async () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
     const docs = [
       { path: "/one.md", displayName: "one", format: "md", content: "" },
       { path: "/two.md", displayName: "two", format: "md", content: "" },
     ] as LoadedDocument[];
 
-    render(
+    const { container } = render(
       <Sidebar
         openDocs={docs}
         activePath="/one.md"
@@ -463,12 +628,89 @@ describe("Sidebar", () => {
     const one = screen.getByRole("button", { name: "one" });
     fireEvent.pointerEnter(one.parentElement!);
     const close = screen.getByRole("button", { name: "Close one from sidebar" });
+    const closeZone = document.querySelector("[data-vr-collapsed-close-zone]") as HTMLElement;
     expect(close).toBeInTheDocument();
 
-    // The X is positioned outside the rail (left-[34px]) — when the cursor leaves it, the close
-    // control must unmount instead of persisting over the reader.
-    fireEvent.pointerLeave(close);
+    // The overhanging X should disappear when the cursor leaves it, without lingering over the reader.
+    fireEvent.pointerLeave(closeZone);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Close one from sidebar" })).toBeNull());
+  });
+
+  it("hides the collapsed close X on resize instead of keeping stale portal geometry", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+
+    render(
+      <Sidebar
+        openDocs={docs}
+        activePath="/one.md"
+        pinnedPaths={new Set()}
+        recents={[]}
+        onActivate={vi.fn()}
+        onOpenRecent={vi.fn()}
+        onClose={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenDialog={vi.fn()}
+        onOpenUrl={vi.fn()}
+        onNew={vi.fn()}
+        onOpenSettings={vi.fn()}
+        titleFor={(doc) => doc.displayName}
+      />,
+    );
+
+    fireEvent.pointerEnter(screen.getByRole("button", { name: "one" }).parentElement!);
+    expect(screen.getByRole("button", { name: "Close one from sidebar" })).toBeInTheDocument();
+
+    fireEvent.resize(window);
     expect(screen.queryByRole("button", { name: "Close one from sidebar" })).toBeNull();
+  });
+
+  it("keeps the collapsed close X alive while the pointer travels diagonally through its overhang corridor", () => {
+    vi.useFakeTimers();
+    try {
+      localStorage.setItem("vr.sidebar.pinned", "0");
+      const docs = [
+        { path: "/one.md", displayName: "one", format: "md", content: "" },
+        { path: "/two.md", displayName: "two", format: "md", content: "" },
+      ] as LoadedDocument[];
+
+      const { container } = render(
+        <Sidebar
+          openDocs={docs}
+          activePath="/one.md"
+          pinnedPaths={new Set()}
+          recents={[]}
+          onActivate={vi.fn()}
+          onOpenRecent={vi.fn()}
+          onClose={vi.fn()}
+          onTogglePin={vi.fn()}
+          onOpenDialog={vi.fn()}
+          onOpenUrl={vi.fn()}
+          onNew={vi.fn()}
+          onOpenSettings={vi.fn()}
+          titleFor={(doc) => doc.displayName}
+        />,
+      );
+
+      const rail = container.querySelector("aside") as HTMLElement;
+      const row = screen.getByRole("button", { name: "one" }).parentElement as HTMLElement;
+      rail.getBoundingClientRect = vi.fn(() => rect({ left: 0, top: 0, width: 40, height: 320 }));
+      row.getBoundingClientRect = vi.fn(() => rect({ left: 0, top: 96, width: 40, height: 32 }));
+
+      fireEvent.pointerEnter(row);
+      expect(screen.getByRole("button", { name: "Close one from sidebar" })).toBeInTheDocument();
+
+      fireEvent.pointerLeave(row);
+      fireEvent.pointerMove(window, { clientX: 55, clientY: 110 });
+      act(() => vi.advanceTimersByTime(250));
+      expect(screen.getByRole("button", { name: "Close one from sidebar" })).toBeInTheDocument();
+
+      fireEvent.pointerMove(window, { clientX: 180, clientY: 240 });
+      act(() => vi.advanceTimersByTime(250));
+      expect(screen.queryByRole("button", { name: "Close one from sidebar" })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("closes the right tab when a second tab is hovered immediately after a close (no stale ref)", () => {
@@ -501,7 +743,7 @@ describe("Sidebar", () => {
     // tab on a subsequent hover because the ref-to-current-state was stale.
     const one = screen.getByRole("button", { name: "one" });
     fireEvent.pointerEnter(one.parentElement!);
-    fireEvent.click(screen.getByRole("button", { name: "Close one from sidebar" }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Close one from sidebar" }));
     expect(onClose).toHaveBeenCalledWith("/one.md");
     onClose.mockClear();
 
@@ -529,7 +771,7 @@ describe("Sidebar", () => {
     fireEvent.pointerEnter(two.parentElement!);
     const twoClose = screen.getByRole("button", { name: "Close two from sidebar" });
     expect(twoClose).toBeInTheDocument();
-    fireEvent.click(twoClose);
+    fireEvent.pointerDown(twoClose);
     expect(onClose).toHaveBeenCalledWith("/two.md");
     expect(onClose).not.toHaveBeenCalledWith("/one.md");
   });
@@ -568,7 +810,7 @@ describe("Sidebar", () => {
 
     const one = screen.getByRole("button", { name: "one" });
     fireEvent.pointerEnter(one.parentElement!);
-    fireEvent.click(screen.getByRole("button", { name: "Close one from sidebar" }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Close one from sidebar" }));
     expect(onClose).toHaveBeenCalledWith("/one.md");
 
     await screen.findByRole("button", { name: "two" });
@@ -577,7 +819,7 @@ describe("Sidebar", () => {
     const two = screen.getByRole("button", { name: "two" });
     fireEvent.pointerEnter(two.parentElement!);
     const twoClose = screen.getByRole("button", { name: "Close two from sidebar" });
-    fireEvent.click(twoClose);
+    fireEvent.pointerDown(twoClose);
     expect(onClose).toHaveBeenLastCalledWith("/two.md");
   });
 

@@ -70,8 +70,8 @@ pub fn secure_update_license_get() -> Result<Option<StoredUpdateLicense>, String
 }
 
 #[tauri::command]
-pub fn secure_update_license_set(license: StoredUpdateLicense) -> Result<(), String> {
-    let raw = serde_json::to_string(&license)
+pub fn secure_update_license_set(value: StoredUpdateLicense) -> Result<(), String> {
+    let raw = serde_json::to_string(&value)
         .map_err(|e| format!("could not serialize update license: {e}"))?;
     entry()?
         .set_password(&raw)

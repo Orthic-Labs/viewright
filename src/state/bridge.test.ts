@@ -8,7 +8,7 @@ const core = vi.hoisted(() => ({
 
 vi.mock("@tauri-apps/api/core", () => core);
 
-import { listSystemFonts, printCurrentWebview, readDocument } from "./bridge";
+import { listSystemFonts, printCurrentWebview, readDocument, setSecureValue } from "./bridge";
 
 describe("readDocument binary stream URLs", () => {
   beforeEach(() => {
@@ -55,5 +55,15 @@ describe("readDocument binary stream URLs", () => {
     core.invoke.mockRejectedValueOnce(new Error("unsupported"));
 
     await expect(printCurrentWebview()).resolves.toBe(false);
+  });
+
+  it("passes secure values under the generic `value` arg key (not a hardcoded `license`)", async () => {
+    // Regression: secure_device_id_set takes `value`; a hardcoded `license` key silently dropped
+    // the device id so it never reached the keyring. Both secure_*_set commands name their param `value`.
+    core.invoke.mockResolvedValueOnce(undefined);
+
+    await expect(setSecureValue("secure_device_id_set", { id: "dev-1" })).resolves.toBe(true);
+
+    expect(core.invoke).toHaveBeenCalledWith("secure_device_id_set", { value: { id: "dev-1" } });
   });
 });
