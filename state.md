@@ -1,6 +1,35 @@
 # ViewRight State
 
-Last updated: 2026-06-18
+Last updated: 2026-06-20
+
+## 2026-06-20 — external edits store: typing only re-renders what changed
+
+Implemented `docs/plans/2026-06-19-edits-render-isolation.md`, then took it to the best architecture: the
+unsaved-text store is now a true **external store** (`editsRef` + a per-path pub/sub), and every live
+consumer subscribes to exactly its slice. A keystroke re-renders only the active editor pane, the bottom
+bar (word-count/dirty), and that one tab's title — never App, the Sidebar, or the Toolbar.
+
+- `useDocumentTabs.ts`: `editsRef` + `editsSubsRef` ARE the store. `writeEditsLive(path, text)` is the
+  keystroke path (mutate ref + notify that path's subscribers, **no React state**). `writeEdits(updater)`
+  is the EXTERNAL path (reopen/conflict/restore/save/duplicate) — notifies changed paths + bumps a
+  `useReducer` so App re-renders once and the controlled editor re-syncs. `writeHtmlPages` notifies the
+  entry path so html sub-page dirty re-evaluates live. `subscribeEdits`/`getEditSnapshot` exported.
+  **Removed** the `edits` `useState`, the 150ms `setEdits` debounce (`editsFlushRef` + cleanup effect),
+  and the `LIVE_EDITS` flag — dead weight once nothing reads `edits` for render.
+- `useEditText.ts` (new): the one shared `useSyncExternalStore` hook every live consumer uses.
+- `LiveTitle.tsx` (new): subscribes to a doc's edit slice and renders its title via an injected `compute`
+  fn — so an untitled doc's first-line title stays live while typing, without re-rendering the memoized
+  Sidebar/Toolbar around it. Used by the sidebar tab row **and** the titlebar.
+- `useDocuments.ts`: `onTxtChange` calls `writeEditsLive` directly (flag gone).
+- `App.tsx`: reads `editsRef.current` (live) for the controlled editor + command-palette text; passes the
+  subscription into Sidebar + Toolbar; bottom bar takes `isDirty`/`subscribeEdits`/`getEditSnapshot`/
+  `nonTextDirty`. `Toolbar`/`Sidebar` take optional subscription props (no-op defaults → standalone
+  renders/tests unchanged).
+- Tests: store render-count contract (keystroke = 0 App renders, external = 1) + html-notify
+  (`useDocumentTabs.test.ts`), bottom-bar live subscription (`DocActionBar.test.tsx`), end-to-end external
+  conflict-reload re-sync + live untitled-title proof (`App.test.tsx`). Guards pin the store surface, the
+  sole `writeEditsLive` call site, and the `useEditText`/`LiveTitle` wiring.
+- `pnpm verify` green: 437 tests / 71 files, 26 named guards, vite build, 57 Rust tests + clippy, audit clean.
 
 ## 2026-06-18 — audit hardening, border regression fix, and installer rebuild
 
