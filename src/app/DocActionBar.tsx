@@ -1,12 +1,8 @@
 import { useSettings } from "../settings/settings";
 import type { LoadedDocument, ViewMode } from "../documents/types";
-import { capabilitiesFor } from "../documents/capabilities";
+import { capabilitiesFor, isTextLike } from "../documents/capabilities";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/toolbarPrimitives";
-
-// Image is excluded from the text Edit menu because images edit inside their viewer shell,
-// not via a text surface — but they are saveable (capabilitiesFor().canEdit covers both).
-const EDITABLE_TEXT = new Set<LoadedDocument["format"]>(["txt", "md", "mdx", "html"]);
 
 interface Props {
   doc: LoadedDocument;
@@ -161,7 +157,9 @@ function TextMenus({
 }) {
   const { settings, update } = useSettings();
   const cap = capabilitiesFor(doc.format);
-  const editable = EDITABLE_TEXT.has(doc.format);
+  // Text-only Edit menu: image is saveable but edits in its own viewer shell, so isTextLike
+  // (txt/md/mdx/html) is the right gate here, not canEdit.
+  const editable = isTextLike(doc.format);
   const saveable = cap.canEdit;
   const saveAs = cap.canSaveAs;
   const viewSwitch = cap.canSwitchView;

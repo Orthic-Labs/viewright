@@ -1,7 +1,7 @@
 # ViewRight Architecture
 
 Updated: 2026-06-18
-Current tip when this doc was last audited: `3b585fa`
+Current tip: Run `git log -1 --oneline` to verify the working tip (pinned hashes go stale).
 Stack: Tauri 2, Rust, React 19, TypeScript, Vite 8, SQLite, Cloudflare Pages Functions.
 
 ViewRight is a local-first desktop document app. The product principle is simple:

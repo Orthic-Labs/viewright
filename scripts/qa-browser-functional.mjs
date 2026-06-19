@@ -260,10 +260,19 @@ try {
       const frame = await evaluateJson(
         cdp,
         `${doc} frame`,
-        `(() => ({ planeClass: String(document.querySelector('[data-vr-content-plane]').getAttribute('class')), bootVisible: !!document.querySelector('#vr-boot') }))()`,
+        `(() => {
+          const plane = document.querySelector('[data-vr-content-plane]');
+          const before = plane ? getComputedStyle(plane, '::before') : null;
+          return {
+            planeClass: String(plane?.getAttribute('class') ?? ''),
+            cornerMask: before ? (before.maskImage || before.webkitMaskImage || '') : '',
+            bootVisible: !!document.querySelector('#vr-boot'),
+          };
+        })()`,
       );
-      if (!frame.planeClass.includes("rounded-tl-[24px]") || !frame.planeClass.includes("overflow-hidden")) {
-        throw new Error(`${doc} route lost the curved content frame: ${frame.planeClass}`);
+      // The curved corner is now a masked ::before overlay (radial-gradient), not a border-radius clip.
+      if (!frame.planeClass.includes("overflow-hidden") || !frame.cornerMask.includes("radial-gradient")) {
+        throw new Error(`${doc} route lost the curved content frame: class=${frame.planeClass} mask=${frame.cornerMask}`);
       }
       if (frame.bootVisible) throw new Error(`${doc} route still shows boot screen after app readiness.`);
       routeResults.push({ doc, expectedTitle, screenshot: await screenshot(cdp, shotName) });

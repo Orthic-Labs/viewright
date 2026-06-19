@@ -19,13 +19,12 @@ function ensureSearchHighlightStyles(win: Window) {
   style.id = SEARCH_HIGHLIGHT_STYLE_ID;
   style.textContent = `
 ::highlight(search-match) {
-  background-color: rgba(196, 106, 61, 0.4);
-  background-color: color-mix(in srgb, var(--copper, #c46a3d) 40%, transparent);
+  background-color: color-mix(in srgb, var(--copper, #0066f1) 40%, transparent);
   color: inherit;
 }
 
 ::highlight(search-match-active) {
-  background-color: var(--copper, #c46a3d);
+  background-color: var(--copper, #0066f1);
   color: var(--paper, #faf8f4);
 }
 `;

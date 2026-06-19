@@ -27,7 +27,9 @@ export const APP_VERSION = "0.1.0";
 export const LICENSE_STORE_KEY = "vr.updateLicense.v1";
 export const DEVICE_STORE_KEY = "vr.deviceId.v1";
 export const LICENSE_ACTIVATE_URL = "https://viewright.cc/api/licenses/activate";
-export const UPDATE_LICENSE_URL = "https://viewright.cc/updates";
+export const LICENSE_DEACTIVATE_URL = "https://viewright.cc/api/licenses/deactivate";
+// Purchase CTA. /pricing is the real route (→ /checkout); /updates does not exist (was a 404).
+export const UPDATE_LICENSE_URL = "https://viewright.cc/pricing/";
 const DEFAULT_EXTERNAL_RELEASE_URL = "https://github.com/adrdsouza/viewright/releases/latest";
 
 // Durable device id. Source of truth is the OS keyring (it survives an app-data / browser-storage
@@ -248,6 +250,21 @@ export async function checkForBackgroundUpdate(
     const latest = await latestGithubRelease();
     if (!latest || !isNewerVersion(latest.tag, APP_VERSION)) return null;
     return { version: latest.tag };
+  }
+}
+
+/** Best-effort release of this device's server-side seat. The deactivate endpoint is idempotent, so
+ *  a failure just leaves the seat to be reclaimed later — never block the local license clear on it. */
+export async function deactivateUpdateLicense(activationToken: string): Promise<void> {
+  if (!activationToken) return;
+  try {
+    await fetch(LICENSE_DEACTIVATE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ activationToken }),
+    });
+  } catch {
+    /* best-effort — local clear proceeds regardless */
   }
 }
 

@@ -30,3 +30,9 @@ export function capabilitiesFor(format: DocFormat): DocumentCapabilities {
     canReplace: TEXT_REPLACE.has(format),
   };
 }
+
+/** The txt/md/mdx/html "source-editable text" set, exposed as a predicate so the shell, action bar,
+ *  and search controller stop re-hand-rolling the same `format === "txt" || …` chain. */
+export function isTextLike(format: DocFormat): boolean {
+  return TEXT_REPLACE.has(format);
+}

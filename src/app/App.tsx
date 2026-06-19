@@ -30,7 +30,7 @@ import { baseName, formatFromPath, isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
-import { capabilitiesFor } from "../documents/capabilities";
+import { capabilitiesFor, isTextLike } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
 import { useDocumentTabs } from "./useDocumentTabs";
@@ -202,12 +202,7 @@ export function App() {
   const activeText = active ? (edits[active.path] ?? active.content) : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
   const activeDirty = active ? isDirty(active) : false;
-  const activeTextLike = active
-    ? active.format === "txt" ||
-      active.format === "md" ||
-      active.format === "mdx" ||
-      active.format === "html"
-    : false;
+  const activeTextLike = active ? isTextLike(active.format) : false;
   // Keep-alive: EVERY open tab stays MOUNTED (hidden when inactive) so switching never reloads
   // it — scroll, scroll-state, and a live HTML iframe are all preserved.
   const mountedDocs = openDocs;
@@ -644,11 +639,7 @@ export function App() {
             const isActive = doc.path === activePath;
             const dView = views[doc.path] ?? "preview";
             const dText = edits[doc.path] ?? doc.content;
-            const dTextLike =
-              doc.format === "txt" ||
-              doc.format === "md" ||
-              doc.format === "mdx" ||
-              doc.format === "html";
+            const dTextLike = isTextLike(doc.format);
             return (
               <div
                 key={doc.tabKey ?? doc.path}

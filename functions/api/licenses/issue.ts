@@ -11,6 +11,8 @@
 //             updatesUntil?: string (ISO; omit = lifetime), key?: string (override) }
 // Response: { ok: true, key, licenseId, tier, seats, updatesUntil }
 
+import { clientIp, hitRateLimit } from "../../_lib/rateLimit";
+
 interface Env {
   LICENSES: KVNamespace;
   LICENSE_ISSUE_SECRET?: string;
@@ -39,10 +41,29 @@ function hex(n: number): string {
     .join("");
 }
 
+async function timingSafeEqual(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  const va = new Uint8Array(ha);
+  const vb = new Uint8Array(hb);
+  if (va.length !== vb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < va.length; i++) diff |= va[i] ^ vb[i];
+  return diff === 0;
+}
+
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  const ip = clientIp(request);
+  if (!(await hitRateLimit(env.LICENSES, "issue:ip", ip, 30)).ok) {
+    return Response.json({ ok: false, status: "invalid", message: "Too many requests. Try again shortly." }, { status: 200 });
+  }
+
   const secret = env.LICENSE_ISSUE_SECRET;
   const provided = /^Bearer\s+(.+)$/i.exec(request.headers.get("Authorization") || "")?.[1]?.trim();
-  if (!secret || !provided || provided !== secret) {
+  if (!secret || !provided || !(await timingSafeEqual(provided, secret))) {
     return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 

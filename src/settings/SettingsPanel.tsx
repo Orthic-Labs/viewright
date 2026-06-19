@@ -8,6 +8,7 @@ import {
   APP_VERSION,
   UPDATE_LICENSE_URL,
   activateUpdateLicense,
+  deactivateUpdateLicense,
   cachedUpdateLicense,
   deviceId,
   loadUpdateLicense,
@@ -579,9 +580,13 @@ function UpdatesSection() {
   };
 
   const clearLicense = async () => {
+    const token = license?.activationToken;
     await saveUpdateLicense(null);
     setLicense(null);
     setDraftKey("");
+    // Best-effort: free this device's server-side seat so the user can re-activate elsewhere, exactly
+    // as the seat-limit error instructs. The endpoint is idempotent — don't block the local clear on it.
+    if (token) void deactivateUpdateLicense(token);
   };
 
   return (

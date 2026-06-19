@@ -1,8 +1,8 @@
 # ViewRight Features
 
-Updated: 2026-06-13
+Updated: 2026-06-19
 
-ViewRight is a local-first Windows document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps.
+ViewRight is a local-first cross-platform (Windows, macOS, and Linux) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps.
 
 ## Product Promise
 
@@ -48,6 +48,7 @@ Built:
 - semantic block detectors for callouts, step lists, comparisons, FAQ sections, and rich tables
 - Markdown toolbar
 - image paste as data URI markdown
+- sandboxed MDX preview with live component rendering
 - export commands for HTML and plain text
 
 Detector rule: high-confidence structures render as designed components; low-confidence structures fall back to ordinary Markdown.

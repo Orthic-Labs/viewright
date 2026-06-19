@@ -218,7 +218,7 @@ const requiredFileSnippets = [
     file: "scripts/qa-browser-functional.mjs",
     snippets: [
       "document.querySelector('[data-vr-content-plane]')",
-      "rounded-tl-[24px]",
+      "lost the curved content frame",
       "viewright-functional-close-x-before.png",
       "viewright-functional-close-x-active-before.png",
       "Collapsed inactive close did not leave the active document alone",
@@ -294,7 +294,7 @@ const requiredFileSnippets = [
     snippets: [
       'className="flex h-full w-full bg-[var(--chrome)] text-paper"',
       "data-vr-content-plane",
-      'className="relative min-h-0 flex-1 overflow-hidden rounded-tl-[24px] bg-[var(--reader-surface)]"',
+      'className="relative min-h-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"',
     ],
   },
   {
@@ -356,7 +356,7 @@ const forbiddenFileSnippets = [
 const requiredGuards = [
   {
     file: "src/app/App.test.tsx",
-    text: "clips the document region into the unified chrome frame without a corner seal overlay",
+    text: "rounds the document region corner via a masked CSS overlay, not a border-radius clip or seal element",
   },
   {
     file: "src/app/App.test.tsx",

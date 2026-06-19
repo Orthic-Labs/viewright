@@ -343,7 +343,7 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Buy update license" }));
 
-    expect(openExternal).toHaveBeenCalledWith("https://viewright.cc/updates");
+    expect(openExternal).toHaveBeenCalledWith("https://viewright.cc/pricing/");
   });
 
   it("activates and stores a one-device update license", async () => {
