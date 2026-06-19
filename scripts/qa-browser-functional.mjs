@@ -96,7 +96,7 @@ function connect(wsUrl) {
           return new Promise((resolve, reject) => pending.set(callId, { resolve, reject, method }));
         },
         close() {
-          ws.close();
+          ws.terminate();
         },
       }),
     );
@@ -238,6 +238,7 @@ try {
     ],
     { stdio: "ignore", windowsHide: true },
   );
+  browser.unref?.();
 
   const page = await waitForPage(debugPort);
   const cdp = await connect(page.webSocketDebuggerUrl);
@@ -284,6 +285,54 @@ try {
       "close-X before",
       `(() => ({ count: document.querySelectorAll('[data-vr-tab-path]').length, activePath: document.querySelector('[data-vr-tab-path].vr-collapsed-tab-fuse')?.dataset.vrTabPath || null }))()`,
     );
+    const focusRoute = await evaluateJson(
+      cdp,
+      "close-X focus target",
+      `(() => {
+        const tabs = [...document.querySelectorAll('[data-vr-tab-path]')];
+        const el = tabs[1];
+        if (!(el instanceof HTMLButtonElement)) return { ok: false, reason: "missing tab" };
+        el.focus();
+        return { ok: true, label: el.getAttribute("aria-label") || el.getAttribute("title") || null };
+      })()`,
+    );
+    if (!focusRoute.ok) throw new Error(`Collapsed close-X focus setup failed: ${JSON.stringify(focusRoute)}`);
+    await waitFor(cdp, "focus close-X appears", "!!document.querySelector('.vr-collapsed-tab-close')");
+    await key(cdp, "Tab", "Tab", 9);
+    const focusCloseState = await evaluateJson(
+      cdp,
+      "close-X focus state",
+      `(() => {
+        const close = document.querySelector('.vr-collapsed-tab-close');
+        const active = document.activeElement;
+        return {
+          closeFocused: !!close && active === close,
+          activeLabel: active?.getAttribute?.("aria-label") || active?.getAttribute?.("title") || active?.textContent || null,
+          closeLabel: close?.getAttribute("aria-label") || null
+        };
+      })()`,
+    );
+    if (!focusCloseState.closeFocused) {
+      throw new Error(`Collapsed close-X did not receive keyboard focus: ${JSON.stringify(focusCloseState)}`);
+    }
+    await screenshot(cdp, "viewright-functional-close-x-focus.png");
+    await key(cdp, "Tab", "Tab", 9, 8);
+    const focusReturnState = await evaluateJson(
+      cdp,
+      "close-X focus return",
+      `(() => {
+        const tabs = [...document.querySelectorAll('[data-vr-tab-path]')];
+        const el = tabs[1];
+        return {
+          returnedToTab: !!el && document.activeElement === el,
+          activeLabel: document.activeElement?.getAttribute?.("aria-label") || document.activeElement?.getAttribute?.("title") || document.activeElement?.textContent || null
+        };
+      })()`,
+    );
+    if (!focusReturnState.returnedToTab) {
+      throw new Error(`Collapsed close-X Shift+Tab did not return focus to the tab: ${JSON.stringify(focusReturnState)}`);
+    }
+
     const target = await evaluateJson(
       cdp,
       "close-X target",
@@ -349,7 +398,18 @@ try {
         {
           status: "ok",
           routes: routeResults,
-          collapsedClose: { beforeClose, afterFirst, afterSecond, afterActive, firstLabel: close1.label, secondLabel: close2.label, activeLabel: activeClose.label },
+          collapsedClose: {
+            beforeClose,
+            focusRoute,
+            focusCloseState,
+            focusReturnState,
+            afterFirst,
+            afterSecond,
+            afterActive,
+            firstLabel: close1.label,
+            secondLabel: close2.label,
+            activeLabel: activeClose.label,
+          },
         },
         null,
         2,

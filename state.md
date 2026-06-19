@@ -4,8 +4,7 @@ Last updated: 2026-06-18
 
 ## 2026-06-18 — audit hardening, border regression fix, and installer rebuild
 
-Current working tip verified before this pass: `3b585fa fix(viewright): land audit remediation and
-coderabbit follow-ups`.
+Current working tip verified before this pass: `7bcf9b9 fix(viewright): address coderabbit follow-ups`.
 
 Fixes and guardrails added in this working tree:
 
@@ -14,6 +13,15 @@ Fixes and guardrails added in this working tree:
 - Locked the collapsed-sidebar close-X rule: closing an inactive tab leaves the active document alone,
   closing the active tab shows the empty state, and the overhanging X hides after every close instead of
   trying to re-anchor to another tab.
+- Restored the collapsed-sidebar close X to an overlay outside the clipped rail scroller while keeping
+  the simpler path-based close behavior. The button now hangs over the reader again, survives the
+  tab-to-X hover crossing, and still closes the exact hovered tab without stale-ref re-anchoring.
+- Added targeted collapsed-sidebar close diagnostics so local logs now record
+  `sidebar:collapsed-close:show`, `sidebar:collapsed-close:hide`, `sidebar:collapsed-close:click`, and
+  `sidebar:collapsed-tab:activate` with reason/path/active-tab context. Repro logs can now distinguish
+  hover-show, timeout-hide, blur/scroll hide, open-doc removal, and activation-before-close paths.
+- Updated `dompurify` from `3.4.10` to `3.4.11` after a fresh `pnpm audit --prod` advisory for the
+  incomplete 3.4.7 hook-pollution fix.
 - Hardened Cloudflare license/update endpoints with CORS/rate-limit helpers, hashed rate-limit subjects,
   activation-contract tests, and updater fallback tests.
 - Pinned those endpoint helpers in the central regression guard: CORS allowlist/fallback behavior,
@@ -149,9 +157,12 @@ Fixes and guardrails added in this working tree:
 
 Verification from this pass:
 
-- `pnpm verify` clean: TypeScript, Vitest **395/395 (65 files)**, regression guards **26/26**, Vite build,
+- `pnpm verify` clean: TypeScript, Vitest **425/425 (70 files)**, regression guards **26/26**, Vite build,
   site preflight **35** self-checks, Rust fmt/check/test/clippy with Rust tests **57/57**, and
   `pnpm audit --prod` clean.
+- Focused sidebar diagnostics checks clean:
+  `pnpm exec vitest run src/app/Sidebar.test.tsx src/app/App.test.tsx src/state/diagnostics.test.ts --no-file-parallelism --maxWorkers=1`
+  (**64/64**).
 - `pnpm exec vitest run src/state/diagnostics.test.ts --no-file-parallelism --maxWorkers=1` clean:
   **4/4**, covering migration from `vr.telemetry`, the diagnostics privacy toggle, legacy console aliases,
   and clearing current plus legacy logs.
@@ -189,18 +200,17 @@ Verification from this pass:
   the rounded/clipped content plane; inactive collapsed-tab closes left the active document unchanged,
   hid the overhanging X after each close, and closing the active collapsed tab showed the empty state.
 - `pnpm verify:installer-evidence` clean against the current root installer: SHA-256
-  `27C2996EBAE5159768D86B4530E2D61E0F9E2333D02F0E9CB7132243910A7431`, size `7,580,513` bytes,
+  `5B59C0EE7A1964694B4BDB15778EA5DABA4FC0C14A9859E5329872682E86438C`, size `7,700,452` bytes,
   Authenticode `NotSigned`.
 - Focused App workflow checks clean after the image save registration fix:
   `pnpm exec vitest run src/app/App.test.tsx --no-file-parallelism --maxWorkers=1` (**28/28**) and the
   image save-as test in isolation.
-- `pnpm build:exe` rebuilt the Windows NSIS installer from the verified runtime tree earlier in this
-  2026-06-18 pass. Later CodeRabbit/Ponytail/audit follow-ups were server, test-helper, guard, and public
-  copy changes; the root installer was not rebuilt after those later follow-ups. Local Azure Trusted
-  Signing credentials were not present in this shell, so the artifact is intentionally unsigned.
+- `pnpm build:exe` rebuilt the Windows NSIS installer again after widening the collapsed-sidebar close-X
+  hover zone and lifting the collapsed rail above the reader hit plane. Local Azure Trusted Signing
+  credentials were not present in this shell, so the artifact is intentionally unsigned.
 - Current root installer: `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe`, SHA-256
-  `27C2996EBAE5159768D86B4530E2D61E0F9E2333D02F0E9CB7132243910A7431`, size `7,580,513` bytes,
-  last written `2026-06-18 12:17:05`, Authenticode `NotSigned`.
+  `5B59C0EE7A1964694B4BDB15778EA5DABA4FC0C14A9859E5329872682E86438C`, size `7,700,452` bytes,
+  last written `2026-06-18 22:56:10`, Authenticode `NotSigned`.
 
 ## 2026-06-13 — canonical docs cleanup
 

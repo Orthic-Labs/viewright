@@ -510,6 +510,41 @@ describe("App shell workflows", () => {
     expect(screen.queryByTestId("editor")).not.toBeInTheDocument();
   });
 
+  it("closing multiple sidebar tabs in sequence does not reuse a stale open-doc list", async () => {
+    h.files.set("/test/a.md", "# A");
+    h.files.set("/test/b.md", "# B");
+    h.files.set("/test/c.md", "# C");
+    renderApp();
+
+    h.openPath = "/test/a.md";
+    press("o");
+    await waitFor(() => expect(screen.getByTitle("/test/a.md")).toBeInTheDocument());
+
+    h.openPath = "/test/b.md";
+    press("o");
+    await waitFor(() => expect(screen.getByTitle("/test/b.md")).toBeInTheDocument());
+
+    h.openPath = "/test/c.md";
+    press("o");
+    await waitFor(() => expect(screen.getByTitle("/test/c.md")).toBeInTheDocument());
+
+    const closeSidebarTab = (path: string) => {
+      const row = screen.getByTitle(path).closest("[data-vr-tab-path]") as HTMLElement;
+      const close = row.querySelector('button[title="Close"]') as HTMLButtonElement;
+      fireEvent.click(close);
+    };
+
+    closeSidebarTab("/test/b.md");
+    await waitFor(() => expect(screen.queryByTitle("/test/b.md")).toBeNull());
+    expect(screen.getByTitle("/test/a.md")).toBeInTheDocument();
+    expect(screen.getByTitle("/test/c.md")).toBeInTheDocument();
+
+    closeSidebarTab("/test/a.md");
+    await waitFor(() => expect(screen.queryByTitle("/test/a.md")).toBeNull());
+    expect(screen.getByTitle("/test/c.md")).toBeInTheDocument();
+    expect(screen.queryByTitle("/test/b.md")).toBeNull();
+  });
+
   it("save-as routes through the save dialog and switches the active path", async () => {
     renderApp();
     press("n"); // new untitled

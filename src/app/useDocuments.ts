@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import {
   baseName,
   displayTitle,
@@ -97,6 +97,11 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const reloadRef = useRef<((path: string) => void) | null>(null);
   const activateSeq = useRef(0);
   const tabSeq = useRef(1);
+  const openDocsRef = useRef(openDocs);
+
+  useEffect(() => {
+    openDocsRef.current = openDocs;
+  }, [openDocs]);
 
   const withTabKey = useCallback(
     <T extends LoadedDocument>(doc: T, existingKey?: string): T => ({
@@ -362,13 +367,14 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const doClose = useCallback(
     (path: string) => {
-      const closingDoc = openDocs.find((d) => d.path === path);
-      const remaining = openDocs.filter((d) => d.path !== path);
-      setOpenDocs(remaining);
-      if (activePath === path) setActivePath(null);
+      const closingDoc = openDocsRef.current.find((d) => d.path === path);
+      setOpenDocs((prev) => {
+        return prev.filter((d) => d.path !== path);
+      });
+      setActivePath((current) => (current === path ? null : current));
       teardownDoc(path, closingDoc);
     },
-    [openDocs, activePath, setOpenDocs, setActivePath, teardownDoc],
+    [setOpenDocs, setActivePath, teardownDoc],
   );
 
   // Ctrl+Shift+T: reopen the most-recently-closed file/web tab. The retained grant (see doClose) lets
