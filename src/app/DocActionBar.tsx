@@ -4,10 +4,10 @@ import type { LoadedDocument, ViewMode } from "../documents/types";
 import { capabilitiesFor, isTextLike } from "../documents/capabilities";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/toolbarPrimitives";
+import { useEditText } from "./useEditText";
 
 interface Props {
   doc: LoadedDocument;
-  dirty: boolean;
   view: ViewMode;
   onSave: () => void;
   onSaveAs: () => void;
@@ -39,19 +39,35 @@ export const DocumentBottomBar = memo(DocumentBottomBarImpl);
 
 function DocumentBottomBarImpl({
   doc,
-  dirty,
-  text,
+  isDirty,
+  subscribeEdits,
+  getEditSnapshot,
+  nonTextDirty,
   onSave,
   onClose,
   onEditImageExternal,
   docxMenu,
-}: Omit<Props, "onSaveAs" | "onPrint" | "view" | "onChangeView"> & { text: string }) {
+}: {
+  doc: LoadedDocument;
+  isDirty: (doc: LoadedDocument) => boolean;
+  subscribeEdits: (path: string, cb: () => void) => () => void;
+  getEditSnapshot: (path: string) => string | undefined;
+  nonTextDirty: boolean;
+  onSave: () => void;
+  onClose: () => void;
+  onEditImageExternal?: () => void;
+  docxMenu: DocxMenuApi | null;
+}) {
+  // Subscribe to this doc's live edit buffer so a keystroke updates the word-count + dirty here WITHOUT
+  // re-rendering App. docx/image edits aren't in editsRef, so their dirty comes in as `nonTextDirty`.
+  const liveText = useEditText(subscribeEdits, getEditSnapshot, doc.path) ?? doc.content;
   const isDocx = doc.format === "docx";
   const isImage = doc.format === "image";
   const cap = capabilitiesFor(doc.format);
+  const dirty = isDocx || isImage ? nonTextDirty : isDirty(doc);
   const showSave = isDocx ? !!docxMenu : isImage ? dirty : cap.canEdit;
   const save = isDocx ? docxMenu?.save : onSave;
-  const stats = documentStats(doc, text);
+  const stats = documentStats(doc, liveText);
 
   return (
     <div className="no-print vr-chrome relative grid h-8 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-line bg-panel px-4 font-mono text-[11px] text-muted-2">

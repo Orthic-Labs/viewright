@@ -90,7 +90,7 @@ export function App() {
   // watcher/session/launch wiring. App is just the shell: compose, derive, render.
   useReadyShow(); // show the launch-hidden window after first paint (not a fixed timer)
   const tabs = useDocumentTabs();
-  const { openDocs, activePath, edits } = tabs;
+  const { openDocs, activePath, editsRef, subscribeEdits, getEditSnapshot } = tabs;
   const viewState = useViewState(activePath, openDocs);
   const { views, contentScrollRef, onChangeView, onContentScroll, onPdfViewState } = viewState;
   const library = useLibrary(openDocs);
@@ -195,14 +195,16 @@ export function App() {
     }
   }, [openDocs]);
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows extension).
-  const titleBarTitle = active
-    ? active.format === "web" || isUntitled(active.path)
-      ? titleFor(active)
-      : baseName(active.path)
-    : "ViewRight";
-  const activeText = active ? (edits[active.path] ?? active.content) : "";
+  // As a function so the Toolbar's LiveTitle can recompute it live while typing an untitled doc.
+  const titleBarTitleFor = useCallback(
+    (d: LoadedDocument) => (d.format === "web" || isUntitled(d.path) ? titleFor(d) : baseName(d.path)),
+    [titleFor],
+  );
+  const titleBarTitle = active ? titleBarTitleFor(active) : "ViewRight";
+  // Read the live editsRef (not the debounced `edits` state) so the controlled editor + command-palette
+  // text actions see the latest keystroke without App re-rendering on every keystroke.
+  const activeText = active ? (editsRef.current[active.path] ?? active.content) : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
-  const activeDirty = active ? isDirty(active) : false;
   const activeTextLike = active ? isTextLike(active.format) : false;
   // Keep-alive: EVERY open tab stays MOUNTED (hidden when inactive) so switching never reloads
   // it — scroll, scroll-state, and a live HTML iframe are all preserved.
@@ -505,7 +507,9 @@ export function App() {
   }, [distractionFree, settingsOpen, paletteOpen, helpOpen, openUrlDialog]);
 
   // Stabilized chrome props so the memoized Sidebar/Toolbar/DocumentBottomBar skip the per-keystroke
-  // App re-render (a keystroke only bumps `edits`). Slots are memoized on the data they actually read.
+  // App re-render — a keystroke goes through writeEditsLive (editsRef + a per-path notify), so App does
+  // NOT re-render at all; the bottom bar self-updates via its own subscribeEdits subscription. Slots are
+  // memoized on the data they actually read.
   const handleOpenUrl = useCallback(() => setOpenUrlDialog(true), []);
   const handleOpenSettings = useCallback(() => setSettingsOpen(true), []);
   const bottomBarSave = useCallback(() => {
@@ -600,6 +604,8 @@ export function App() {
           onOpenSettings={handleOpenSettings}
           onCollapsedChange={setSidebarCollapsed}
           titleFor={titleFor}
+          subscribeEdits={subscribeEdits}
+          getEditSnapshot={getEditSnapshot}
         />
       )}
       <main className="flex min-w-0 flex-1 flex-col">
@@ -607,6 +613,9 @@ export function App() {
           <Toolbar
             doc={active}
             title={titleBarTitle}
+            compute={titleBarTitleFor}
+            subscribeEdits={subscribeEdits}
+            getEditSnapshot={getEditSnapshot}
             sidebarCollapsed={sidebarCollapsed}
             menuSlot={menuSlot}
             modeSlot={modeSlot}
@@ -652,7 +661,7 @@ export function App() {
           {mountedDocs.map((doc) => {
             const isActive = doc.path === activePath;
             const dView = views[doc.path] ?? "preview";
-            const dText = edits[doc.path] ?? doc.content;
+            const dText = editsRef.current[doc.path] ?? doc.content;
             const dTextLike = isTextLike(doc.format);
             return (
               <div
@@ -728,8 +737,12 @@ export function App() {
         {active && !distractionFree && (
           <DocumentBottomBar
             doc={active}
-            dirty={activeDirty}
-            text={activeText}
+            isDirty={isDirty}
+            subscribeEdits={subscribeEdits}
+            getEditSnapshot={getEditSnapshot}
+            // docx/image dirty isn't in editsRef; pass it as a primitive (App re-renders on those state
+            // changes). Text dirty is derived live inside the bar from its subscription.
+            nonTextDirty={active.format === "docx" || active.format === "image" ? isDirty(active) : false}
             onSave={bottomBarSave}
             onClose={bottomBarClose}
             onEditImageExternal={bottomBarEditExternal}

@@ -1,44 +1,62 @@
 // @vitest-environment jsdom
 import { renderHook, act } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { HtmlSessionPages } from "../documents/html/sessionTypes";
 import { useDocumentTabs } from "./useDocumentTabs";
 
-// The subtle, data-loss-adjacent core: the synchronous *Ref mirrors (so a save/close in the same tick
-// as a keystroke reads the latest text) vs the debounced React `edits` state. A bug here = saving
-// stale content or a dirty check that misses unsaved edits.
+// editsRef + the per-path pub/sub ARE the unsaved-text store. A keystroke (writeEditsLive) mutates the
+// ref and notifies ONLY that path's subscribers — no React state, so App never re-renders on a
+// keystroke. An external write (writeEdits) also bumps so App re-renders once and the controlled editor
+// re-syncs. A bug here = saving stale text, a dirty check that misses edits, or a stranded editor.
 describe("useDocumentTabs", () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  it("a keystroke (writeEditsLive) mutates the ref + notifies subscribers but does NOT re-render App", () => {
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useDocumentTabs();
+    });
+    const base = renders;
+    const calls: string[] = [];
+    let unsub = () => {};
+    act(() => {
+      unsub = result.current.subscribeEdits("a", () => calls.push("a"));
+    });
 
-  it("writeEdits mirrors synchronously but debounces the edits state by 150ms", () => {
-    const { result } = renderHook(() => useDocumentTabs());
     act(() => {
-      result.current.writeEdits((e) => ({ ...e, a: "hello" }));
+      result.current.writeEditsLive("a", "hello");
     });
-    // The ref is the source of truth for save/dirty — readable immediately.
     expect(result.current.editsRef.current.a).toBe("hello");
-    // The React state is still empty until the debounce fires.
-    expect(result.current.edits.a).toBeUndefined();
+    expect(result.current.getEditSnapshot("a")).toBe("hello");
+    expect(calls).toEqual(["a"]); // subscriber fired
+    expect(renders).toBe(base); // no App re-render on a keystroke
+
     act(() => {
-      vi.advanceTimersByTime(150);
+      unsub();
+      result.current.writeEditsLive("a", "world");
     });
-    expect(result.current.edits.a).toBe("hello");
+    expect(calls).toEqual(["a"]); // unsubscribed → no further notify
+    expect(result.current.editsRef.current.a).toBe("world");
+    expect(renders).toBe(base); // still no App re-render
   });
 
-  it("coalesces rapid writes — only the latest value flushes once", () => {
-    const { result } = renderHook(() => useDocumentTabs());
-    act(() => {
-      result.current.writeEdits((e) => ({ ...e, a: "1" }));
-      result.current.writeEdits((e) => ({ ...e, a: "2" }));
-      result.current.writeEdits((e) => ({ ...e, a: "3" }));
+  it("an external write (writeEdits) updates the ref, notifies changed paths, and re-renders App once", () => {
+    let renders = 0;
+    const { result } = renderHook(() => {
+      renders += 1;
+      return useDocumentTabs();
     });
-    expect(result.current.editsRef.current.a).toBe("3");
-    expect(result.current.edits.a).toBeUndefined(); // nothing flushed mid-burst
+    const calls: string[] = [];
     act(() => {
-      vi.advanceTimersByTime(150);
+      result.current.subscribeEdits("a", () => calls.push("a"));
     });
-    expect(result.current.edits.a).toBe("3");
+    const base = renders;
+    act(() => {
+      result.current.writeEdits((e) => ({ ...e, a: "external" }));
+    });
+    expect(result.current.editsRef.current.a).toBe("external");
+    expect(result.current.getEditSnapshot("a")).toBe("external");
+    expect(calls).toEqual(["a"]); // changed path notified so the bottom bar / tab title re-evaluate
+    expect(renders).toBe(base + 1); // exactly one App re-render so the controlled editor re-syncs
   });
 
   it("setDocxDirty updates the sync ref + state for both a direct value and an updater fn", () => {
@@ -70,5 +88,20 @@ describe("useDocumentTabs", () => {
     });
     expect(result.current.htmlPagesRef.current).toBe(pages);
     expect(result.current.htmlPages).toBe(pages);
+  });
+
+  it("writeHtmlPages notifies the entry-path subscriber so the bottom bar's html dirty re-evaluates live", () => {
+    const { result } = renderHook(() => useDocumentTabs());
+    const entry = "D:\\site\\index.html";
+    let fired = 0;
+    act(() => {
+      result.current.subscribeEdits(entry, () => {
+        fired += 1;
+      });
+    });
+    act(() => {
+      result.current.writeHtmlPages(() => ({ [entry]: { [entry]: { original: "a", edited: "b" } } }) as unknown as HtmlSessionPages);
+    });
+    expect(fired).toBe(1);
   });
 });

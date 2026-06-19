@@ -2,6 +2,7 @@ import { memo, type ReactNode } from "react";
 import type { LoadedDocument } from "../documents/types";
 import { inTauri } from "../state/bridge";
 import { isMac } from "../platform";
+import { LiveTitle } from "./LiveTitle";
 
 interface Props {
   doc: LoadedDocument | null;
@@ -9,6 +10,11 @@ interface Props {
   menuSlot?: ReactNode;
   modeSlot?: ReactNode;
   sidebarCollapsed?: boolean;
+  // When provided, the centered title stays live as you type an untitled doc (no App re-render). Falls
+  // back to the static `title` string when absent (standalone renders/tests).
+  compute?: (doc: LoadedDocument) => string;
+  subscribeEdits?: (path: string, cb: () => void) => () => void;
+  getEditSnapshot?: (path: string) => string | undefined;
 }
 
 async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?: HTMLButtonElement) {
@@ -25,9 +31,15 @@ async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?
 // the native traffic lights are inside the content titlebar; only that collapsed state needs padding.
 export const Toolbar = memo(ToolbarImpl);
 
-function ToolbarImpl({ doc, title, menuSlot, modeSlot, sidebarCollapsed = false }: Props) {
+function ToolbarImpl({ doc, title, menuSlot, modeSlot, sidebarCollapsed = false, compute, subscribeEdits, getEditSnapshot }: Props) {
   const mac = isMac();
   const menuPadding = mac && sidebarCollapsed ? "pl-24" : "pl-3";
+  const titleNode =
+    doc && compute && subscribeEdits && getEditSnapshot ? (
+      <LiveTitle doc={doc} compute={compute} subscribeEdits={subscribeEdits} getEditSnapshot={getEditSnapshot} />
+    ) : (
+      title
+    );
   return (
     <header data-tauri-drag-region className={`no-print vr-chrome relative flex items-center justify-between bg-panel ${mac ? "h-8" : "h-9"}`}>
       <div className={`relative z-10 flex h-full min-w-0 items-center ${menuPadding}`}>
@@ -37,7 +49,7 @@ function ToolbarImpl({ doc, title, menuSlot, modeSlot, sidebarCollapsed = false 
         data-tauri-drag-region
         className="pointer-events-none absolute left-1/2 top-1/2 z-0 block w-[min(42rem,46vw)] -translate-x-1/2 -translate-y-1/2 text-center"
       >
-        {doc ? <span className="block truncate font-sans text-xs font-medium text-muted">{title}</span> : null}
+        {doc ? <span className="block truncate font-sans text-xs font-medium text-muted">{titleNode}</span> : null}
       </div>
       <div className="relative z-10 flex h-full items-center">
         {modeSlot && <div className="mr-3 flex items-center">{modeSlot}</div>}

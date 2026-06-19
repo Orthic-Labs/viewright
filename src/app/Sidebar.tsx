@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import type { LoadedDocument } from "../documents/types";
 import type { FileEntry } from "../state/library";
 import { FileTypeIcon } from "../documents/FileTypeIcon";
+import { LiveTitle } from "./LiveTitle";
 import { AppearanceMenu } from "../settings/AppearanceMenu";
 import { revealInFileExplorer, setWindowCollapsed } from "../state/bridge";
 import { logEvent } from "../state/diagnostics";
@@ -36,6 +37,10 @@ interface Props {
   onOpenSettings: () => void;
   onCollapsedChange?: (collapsed: boolean) => void;
   titleFor: (doc: LoadedDocument) => string;
+  // Edits-store subscription so an untitled tab's first-line title stays live while typing without
+  // re-rendering the memoized sidebar. Optional with no-op defaults so standalone renders/tests work.
+  subscribeEdits?: (path: string, cb: () => void) => () => void;
+  getEditSnapshot?: (path: string) => string | undefined;
 }
 
 function ClockIcon() {
@@ -119,7 +124,17 @@ function pointInRect(x: number, y: number, rect: { bottom: number; left: number;
 export const Sidebar = memo(SidebarImpl);
 
 function SidebarImpl(props: Props) {
-  const { openDocs, activePath, pinnedPaths, recents, titleFor, onReorderTabs, onCollapsedChange } = props;
+  const {
+    openDocs,
+    activePath,
+    pinnedPaths,
+    recents,
+    titleFor,
+    onReorderTabs,
+    onCollapsedChange,
+    subscribeEdits = () => () => {},
+    getEditSnapshot = () => undefined,
+  } = props;
   const pointerDrag = useRef<PointerTabDrag | null>(null);
   const widthDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const suppressClickPath = useRef<string | null>(null);
@@ -746,6 +761,9 @@ function SidebarImpl(props: Props) {
               key={d.path}
               doc={d}
               title={titleFor(d)}
+              titleFor={titleFor}
+              subscribeEdits={subscribeEdits}
+              getEditSnapshot={getEditSnapshot}
               active={d.path === activePath}
               pinned={pinnedPaths.has(d.path)}
               onActivate={props.onActivate}
@@ -892,6 +910,9 @@ function RecentsMenu({
 function Row({
   doc,
   title,
+  titleFor,
+  subscribeEdits,
+  getEditSnapshot,
   active,
   pinned,
   onActivate,
@@ -905,7 +926,11 @@ function Row({
   onContextMenu,
 }: {
   doc: LoadedDocument;
+  /** Static title for button title/aria-labels (the visible label uses the live LiveTitle below). */
   title: string;
+  titleFor: (doc: LoadedDocument) => string;
+  subscribeEdits: (path: string, cb: () => void) => () => void;
+  getEditSnapshot: (path: string) => string | undefined;
   active: boolean;
   pinned: boolean;
   onActivate: (p: string) => void;
@@ -955,7 +980,9 @@ function Row({
         <span className="shrink-0">
           <FileTypeIcon format={doc.format} path={doc.path} size={18} />
         </span>
-        <span className="truncate">{title}</span>
+        <span className="truncate">
+          <LiveTitle doc={doc} compute={titleFor} subscribeEdits={subscribeEdits} getEditSnapshot={getEditSnapshot} />
+        </span>
       </button>
       <span className="flex shrink-0 items-center gap-0.5">
         {doc.format !== "web" && (

@@ -71,7 +71,7 @@ interface LibraryDeps {
 
 export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
   const { settings } = useSettings();
-  const { openDocs, setOpenDocs, activePath, setActivePath, editsRef, writeEdits, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
+  const { openDocs, setOpenDocs, activePath, setActivePath, editsRef, writeEdits, writeEditsLive, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
   const { setViews, viewsRef, viewMetaRef } = deps.viewState;
   const { refreshLibrary, syncPinned } = deps.library;
 
@@ -491,7 +491,10 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const onTxtChange = useCallback(
     (path: string, content: string, text: string) => {
-      writeEdits((e) => ({ ...e, [path]: text }));
+      // Keystroke path: writeEditsLive mutates editsRef + notifies only this path's live subscribers
+      // (the bottom-bar word-count/dirty and this tab's title) — App does NOT re-render. The save/dirty
+      // path reads editsRef, so it always sees the latest text.
+      writeEditsLive(path, text);
       // Untitled buffers: persist to draftKey so they restore on next launch.
       if (isUntitled(path)) {
         if (text === content) clearDraft(path);
@@ -502,7 +505,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       if (text === content) clearFileDraft(path);
       else writeFileDraft(path, { base: content, text });
     },
-    [writeEdits],
+    [writeEditsLive],
   );
 
   const onImageSaveAs = useCallback(

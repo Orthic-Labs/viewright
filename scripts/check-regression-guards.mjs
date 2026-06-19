@@ -298,6 +298,41 @@ const requiredFileSnippets = [
     ],
   },
   {
+    // Render isolation (docs/plans/2026-06-19-edits-render-isolation.md): editsRef + the per-path pub/sub
+    // ARE the store; keystrokes mutate the ref + notify, and only an EXTERNAL write bumps App. These pin
+    // that surface (and that the old debounced setEdits is gone — `bumpEdits`, not a 150ms flush).
+    file: "src/app/useDocumentTabs.ts",
+    snippets: [
+      "const [, bumpEdits] = useReducer",
+      "const writeEditsLive = useCallback",
+      "const subscribeEdits = useCallback",
+      "const getEditSnapshot = useCallback",
+    ],
+  },
+  {
+    // The one shared subscription hook every live consumer (bottom bar, tab/titlebar LiveTitle) uses.
+    file: "src/app/useEditText.ts",
+    snippets: ["useSyncExternalStore", "subscribeEdits(path, cb)"],
+  },
+  {
+    file: "src/app/useDocuments.ts",
+    snippets: ["writeEditsLive(path, text)"],
+  },
+  {
+    // The bottom bar must derive word-count/dirty from its OWN subscription, not props App pushes per
+    // keystroke (which would force an App re-render).
+    file: "src/app/DocActionBar.tsx",
+    snippets: [
+      "useEditText(subscribeEdits, getEditSnapshot, doc.path)",
+      "documentStats(doc, liveText)",
+    ],
+  },
+  {
+    // Untitled tab + titlebar titles stay live via a per-doc subscription, not an App re-render.
+    file: "src/app/LiveTitle.tsx",
+    snippets: ["useEditText(subscribeEdits, getEditSnapshot, doc.path)", "compute(doc)"],
+  },
+  {
     file: "src/documents/txt/TxtEditor.tsx",
     snippets: [
       '"&.cm-focused"',
@@ -726,6 +761,29 @@ if (
   failures.push(
     "scripts/qa-shot.mjs must dispatch Windows screenshot capture before resolving the shared QA skill path",
   );
+}
+
+// R5 — lock the sole-funnel invariant: writeEditsLive (the keystroke path that deliberately does NOT
+// re-render App) may be CALLED only from onTxtChange in useDocuments.ts. A second high-frequency caller
+// would silently re-couple App to typing — the exact regression this refactor removed.
+{
+  const callSites = [];
+  for (const file of walk(join(ROOT, "src"))) {
+    const rel = relative(ROOT, file).replace(/\\/g, "/");
+    if (TEST_FILE_RE.test(rel)) continue;
+    if (rel === "src/app/useDocumentTabs.ts") continue; // definition + return, not a call site
+    if (/writeEditsLive\(/.test(readFileSync(file, "utf8"))) callSites.push(rel);
+  }
+  if (callSites.length !== 1 || callSites[0] !== "src/app/useDocuments.ts") {
+    failures.push(
+      `writeEditsLive must be called only from onTxtChange in src/app/useDocuments.ts; found call sites: ${callSites.join(", ") || "none"}`,
+    );
+  }
+  const useDocuments = readFileSync(join(ROOT, "src/app/useDocuments.ts"), "utf8");
+  const liveCalls = (useDocuments.match(/writeEditsLive\(path, text\)/g) ?? []).length;
+  if (liveCalls !== 1) {
+    failures.push(`expected exactly one writeEditsLive(path, text) keystroke call in useDocuments.ts; found ${liveCalls}`);
+  }
 }
 
 for (const guard of requiredGuards) {

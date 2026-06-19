@@ -23,6 +23,8 @@ const h = vi.hoisted(() => ({
   // switches (a remount-on-switch model would increment it every time the tab is re-activated).
   mounts: new Map<string, number>(),
   docxSaverCalls: 0,
+  // Captured app-event handlers (e.g. "file-changed") so a test can drive the watcher deterministically.
+  appEvents: new Map<string, (arg: unknown) => void>(),
 }));
 const updater = vi.hoisted(() => ({
   check: vi.fn(),
@@ -79,7 +81,10 @@ vi.mock("../state/bridge", () => {
     grantExistingFilePath: vi.fn(async (p: string) => p),
     readClipboardContent: vi.fn(async () => h.clipboard),
     getInitialOpenPath: vi.fn(async () => null),
-    onAppEvent: vi.fn(async () => () => {}),
+    onAppEvent: vi.fn(async (name: string, cb: (arg: unknown) => void) => {
+      h.appEvents.set(name, cb);
+      return () => h.appEvents.delete(name);
+    }),
     openExternal: vi.fn(),
     editImageExternal: vi.fn(async () => {}),
     printCurrentWebview: vi.fn(async () => true),
@@ -221,6 +226,7 @@ beforeEach(() => {
   h.byteWrites.length = 0;
   h.mounts.clear();
   h.docxSaverCalls = 0;
+  h.appEvents.clear();
   h.clipboard = { kind: "empty" };
   updater.check.mockResolvedValue(null);
   localStorage.clear();
@@ -326,11 +332,53 @@ describe("App shell workflows", () => {
     await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.openPath, content: "dirty" }));
   });
 
+  // Render-isolation regression (plan Task 6): keystrokes go through writeEditsLive (no App re-render),
+  // so an EXTERNAL change must still re-sync the controlled editor. Open dirty → on-disk change →
+  // conflict reload → the editor must show the on-disk content, not the stranded typed text.
+  it("re-syncs the editor when an external on-disk change reloads a dirty document", async () => {
+    h.openPath = "/test/a.md";
+    h.files.set("/test/a.md", "v1");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    await waitFor(() => expect(editor).toHaveValue("v1"));
+
+    // Type — keystroke routes through writeEditsLive; editsRef holds the edit, App does not re-render.
+    fireEvent.change(editor, { target: { value: "typed" } });
+    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+
+    // The file changes on disk and the watcher fires; a dirty tab prompts the conflict dialog.
+    h.files.set("/test/a.md", "v2 from disk");
+    act(() => h.appEvents.get("file-changed")?.("/test/a.md"));
+    await waitFor(() => expect(screen.getByText("File changed on disk")).toBeInTheDocument());
+
+    // Reload from disk = external writeEdits (drops the cached edit) + setOpenDocs → editor re-syncs.
+    fireEvent.click(screen.getByRole("button", { name: "Reload from disk" }));
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("v2 from disk"));
+    expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
+  });
+
   it("creates a new untitled text document", async () => {
     renderApp();
     press("n"); // Ctrl+N
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
     expect(screen.getByTestId("editor")).toHaveValue("");
+  });
+
+  // Best-architecture proof: an untitled tab's first-line-derived title stays LIVE as you type, even
+  // though a keystroke goes through writeEditsLive (no App re-render). The sidebar tab + the titlebar
+  // each subscribe to the doc's edit slice via LiveTitle, so they update on their own.
+  it("keeps an untitled tab's title live as you type (chrome subscribes, App does not re-render)", async () => {
+    renderApp();
+    press("n");
+    const editor = await screen.findByTestId("editor");
+    await waitFor(() => expect(screen.getAllByText("Untitled").length).toBeGreaterThanOrEqual(1));
+
+    fireEvent.change(editor, { target: { value: "Hello world from viewright" } });
+
+    // untitledTitle() names the buffer by its first two words; both the sidebar tab and titlebar show it.
+    await waitFor(() => expect(screen.getAllByText("Hello world").length).toBeGreaterThanOrEqual(1));
+    expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
   });
 
   it("creates empty-state New text as a txt draft instead of passing the click event as the format", async () => {

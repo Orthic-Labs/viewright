@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
+import { useCallback, useReducer, useRef, useState, type SetStateAction } from "react";
 import type { LoadedDocument } from "../documents/types";
 import type { HtmlSessionPages } from "../documents/html/sessionTypes";
 
@@ -12,22 +12,50 @@ import type { HtmlSessionPages } from "../documents/html/sessionTypes";
 export function useDocumentTabs() {
   const [openDocs, setOpenDocs] = useState<LoadedDocument[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
-  const [edits, setEdits] = useState<Record<string, string>>({}); // unsaved txt content per path
+  // editsRef + a per-path pub/sub ARE the unsaved-text store (the single source of truth — NOT React
+  // state). A keystroke mutates the ref and notifies ONLY that path's subscribers (the active editor's
+  // bottom-bar word-count/dirty and that tab's title), so App and the rest of the chrome never re-render
+  // on a keystroke. `bumpEdits` exists only to re-render App on the rare EXTERNAL write
+  // (reopen/conflict/restore/save) so the controlled editor's `text` prop re-reads the ref.
   const editsRef = useRef<Record<string, string>>({});
-  const editsFlushRef = useRef<number | null>(null);
-  const writeEdits = useCallback((updater: (prev: Record<string, string>) => Record<string, string>) => {
-    editsRef.current = updater(editsRef.current);
-    if (editsFlushRef.current != null) window.clearTimeout(editsFlushRef.current);
-    editsFlushRef.current = window.setTimeout(() => {
-      editsFlushRef.current = null;
-      setEdits(editsRef.current);
-    }, 150);
+  const [, bumpEdits] = useReducer((n: number) => n + 1, 0);
+  const editsSubsRef = useRef<Map<string, Set<() => void>>>(new Map());
+  const notifyEdits = useCallback((path: string) => {
+    editsSubsRef.current.get(path)?.forEach((cb) => cb());
   }, []);
-  useEffect(
-    () => () => {
-      if (editsFlushRef.current != null) window.clearTimeout(editsFlushRef.current);
+  const subscribeEdits = useCallback((path: string, cb: () => void) => {
+    let set = editsSubsRef.current.get(path);
+    if (!set) {
+      set = new Set();
+      editsSubsRef.current.set(path, set);
+    }
+    set.add(cb);
+    return () => {
+      set.delete(cb);
+      if (set.size === 0) editsSubsRef.current.delete(path);
+    };
+  }, []);
+  const getEditSnapshot = useCallback((path: string) => editsRef.current[path], []);
+  // Keystroke path: mutate the ref + notify this path's live subscribers. No App re-render.
+  const writeEditsLive = useCallback(
+    (path: string, text: string) => {
+      editsRef.current = { ...editsRef.current, [path]: text };
+      notifyEdits(path);
     },
-    [],
+    [notifyEdits],
+  );
+  // External path (reopen/conflict/restore/save/duplicate): mutate the ref, notify any changed path's
+  // subscribers, and bump so App re-renders once and the controlled editor re-syncs from the ref.
+  const writeEdits = useCallback(
+    (updater: (prev: Record<string, string>) => Record<string, string>) => {
+      const prev = editsRef.current;
+      editsRef.current = updater(prev);
+      for (const path of editsSubsRef.current.keys()) {
+        if (editsRef.current[path] !== prev[path]) notifyEdits(path);
+      }
+      bumpEdits();
+    },
+    [notifyEdits],
   );
   const [docxDirty, setDocxDirtyState] = useState<Set<string>>(new Set());
   const docxDirtyRef = useRef<Set<string>>(new Set());
@@ -45,8 +73,11 @@ export function useDocumentTabs() {
   const htmlPagesRef = useRef<HtmlSessionPages>({});
   const writeHtmlPages = useCallback((updater: (prev: HtmlSessionPages) => HtmlSessionPages) => {
     htmlPagesRef.current = updater(htmlPagesRef.current);
+    // Notify entry-path subscribers so the bottom bar's isDirty(htmlDoc) — which folds in sub-page
+    // dirtiness — re-evaluates live while editing a navigated sub-page (no tab switch needed).
+    for (const entryPath of Object.keys(htmlPagesRef.current)) notifyEdits(entryPath);
     setHtmlPages(htmlPagesRef.current);
-  }, []);
+  }, [notifyEdits]);
   // entryPath → the in-site page currently shown in that HTML tab (roams as the user navigates).
   // App needs it for Ctrl+S / Save targeting and the per-page dirty indicator.
   const [htmlActivePage, setHtmlActivePage] = useState<Record<string, string>>({});
@@ -60,9 +91,11 @@ export function useDocumentTabs() {
     setOpenDocs,
     activePath,
     setActivePath,
-    edits,
     editsRef,
     writeEdits,
+    writeEditsLive,
+    subscribeEdits,
+    getEditSnapshot,
     docxDirty,
     docxDirtyRef,
     setDocxDirty,
