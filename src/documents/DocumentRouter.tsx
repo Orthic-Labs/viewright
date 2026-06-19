@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, memo, Suspense, useEffect, type ReactNode } from "react";
 import { ErrorBoundary } from "../app/ErrorBoundary";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
@@ -94,7 +94,7 @@ interface Props {
   };
 }
 
-export function DocumentRouter({
+function DocumentRouterImpl({
   doc,
   view,
   devMode,
@@ -263,3 +263,13 @@ export function DocumentRouter({
       );
   }
 }
+
+// Every open tab stays MOUNTED for keep-alive (see App.tsx), and a keystroke in the ACTIVE doc bumps
+// app-level `edits` state, re-rendering App. Without this memo that re-render cascades into EVERY
+// mounted pane on every key — with many tabs open the main thread can't keep up and drops keystrokes.
+// Skip re-rendering an INACTIVE pane unless its own doc/view/text changed; the active pane always
+// re-renders so its editor, find bar, and live HTML stay current.
+export const DocumentRouter = memo(DocumentRouterImpl, (prev, next) => {
+  if (prev.active || next.active) return false;
+  return prev.doc === next.doc && prev.view === next.view && prev.text === next.text;
+});
