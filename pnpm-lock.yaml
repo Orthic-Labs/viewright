@@ -67,10 +67,13 @@ importers:
         version: 2.2.6(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@rightkit/license':
         specifier: git+https://github.com/adrdsouza/rightkit.git
-        version: git+https://github.com/adrdsouza/rightkit.git#05fa04b7c59ce31ccaa3f2470eb3fb9cfc1ab6dc
+        version: git+https://github.com/adrdsouza/rightkit.git#b7183510904e04c366a331275376303c4c9b19af(@tauri-apps/plugin-http@2.5.9)
       '@tauri-apps/api':
         specifier: ^2.11.0
         version: 2.11.0
+      '@tauri-apps/plugin-http':
+        specifier: ^2.5.9
+        version: 2.5.9
       '@tauri-apps/plugin-process':
         specifier: ^2.3.1
         version: 2.3.1
@@ -921,9 +924,14 @@ packages:
   '@radix-ui/rect@1.1.1':
     resolution: {integrity: sha512-HPwpGIzkl28mWyZqG52jiqDJ12waP11Pa1lGoiyUkIEuMLBP0oeK/C89esbXrxsky5we7dfd8U58nm0SgAWpVw==}
 
-  '@rightkit/license@git+https://github.com/adrdsouza/rightkit.git#05fa04b7c59ce31ccaa3f2470eb3fb9cfc1ab6dc':
-    resolution: {commit: 05fa04b7c59ce31ccaa3f2470eb3fb9cfc1ab6dc, repo: https://github.com/adrdsouza/rightkit.git, type: git}
-    version: 0.1.0
+  '@rightkit/license@git+https://github.com/adrdsouza/rightkit.git#b7183510904e04c366a331275376303c4c9b19af':
+    resolution: {commit: b7183510904e04c366a331275376303c4c9b19af, repo: https://github.com/adrdsouza/rightkit.git, type: git}
+    version: 0.1.2
+    peerDependencies:
+      '@tauri-apps/plugin-http': ^2
+    peerDependenciesMeta:
+      '@tauri-apps/plugin-http':
+        optional: true
 
   '@rolldown/binding-android-arm64@1.0.3':
     resolution: {integrity: sha512-454rs7jHngixp/NMxd5srYD57OnzSlZ/eFTETjORQHLwJG1lRtmNOJcBerZlfu4GjKqeq8aCCIQrMdHyhI51Hw==}
@@ -1229,6 +1237,9 @@ packages:
     resolution: {integrity: sha512-bk3HemqvGRoy+5D/dVMUQHKMYLglD0jVnMm/0iGMH6ufZ+p8r14m6BpIixwij3PBvZdvORUp1YifTD8QxVZ1Nw==}
     engines: {node: '>= 10'}
     hasBin: true
+
+  '@tauri-apps/plugin-http@2.5.9':
+    resolution: {integrity: sha512-lCiY0+vs4HvIUSvZrBs8TC3TiCB0MOPRmiUjTq4prW7SlcJE2jdLeT6KBsJrT9Tlplufl7W1pY6SFAO3gCWxDA==}
 
   '@tauri-apps/plugin-process@2.3.1':
     resolution: {integrity: sha512-nCa4fGVaDL/B9ai03VyPOjfAHRHSBz5v6F/ObsB73r/dA3MHHhZtldaDMIc0V/pnUw9ehzr2iEG+XkSEyC0JJA==}
@@ -3788,7 +3799,9 @@ snapshots:
 
   '@radix-ui/rect@1.1.1': {}
 
-  '@rightkit/license@git+https://github.com/adrdsouza/rightkit.git#05fa04b7c59ce31ccaa3f2470eb3fb9cfc1ab6dc': {}
+  '@rightkit/license@git+https://github.com/adrdsouza/rightkit.git#b7183510904e04c366a331275376303c4c9b19af(@tauri-apps/plugin-http@2.5.9)':
+    optionalDependencies:
+      '@tauri-apps/plugin-http': 2.5.9
 
   '@rolldown/binding-android-arm64@1.0.3':
     optional: true
@@ -3999,6 +4012,10 @@ snapshots:
       '@tauri-apps/cli-win32-arm64-msvc': 2.11.2
       '@tauri-apps/cli-win32-ia32-msvc': 2.11.2
       '@tauri-apps/cli-win32-x64-msvc': 2.11.2
+
+  '@tauri-apps/plugin-http@2.5.9':
+    dependencies:
+      '@tauri-apps/api': 2.11.0
 
   '@tauri-apps/plugin-process@2.3.1':
     dependencies:

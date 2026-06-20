@@ -67,6 +67,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_http::init())
         .manage(Db::open().unwrap_or_else(|e| {
             // Don't hard-crash on a locked/unwritable data dir — fall back to an in-memory DB so the
             // app still opens (this session won't persist recents/pins/view-state).
