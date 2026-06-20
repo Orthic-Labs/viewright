@@ -1,5 +1,6 @@
 import {
   memo,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -221,13 +222,15 @@ function SidebarImpl(props: Props) {
       if (node) collapsedTabButtons.current.set(path, node);
       else collapsedTabButtons.current.delete(path);
     };
-  const beginPointerTabDrag = (path: string) => (event: ReactPointerEvent) => {
+  // Stable (useCallback) so the memoized Row's props don't change identity each Sidebar render — a tab
+  // switch then re-renders only the two rows whose `active` flipped, not all N.
+  const beginPointerTabDrag = useCallback((path: string, event: ReactPointerEvent) => {
     if (event.button !== 0) return;
     if ((event.target as HTMLElement | null)?.closest("[data-vr-tab-action]")) return;
     const element = event.currentTarget as HTMLElement;
     element.setPointerCapture?.(event.pointerId);
     pointerDrag.current = { element, path, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
-  };
+  }, []);
   const pointerTabTarget = (event: PointerEvent, fromPath: string) => {
     const target = document.elementsFromPoint(event.clientX, event.clientY).find((el) => el instanceof HTMLElement && el.dataset.vrTabPath) as HTMLElement | undefined;
     const to = target?.dataset.vrTabPath ?? null;
@@ -236,13 +239,13 @@ function SidebarImpl(props: Props) {
     const position: "before" | "after" = event.clientY > rect.top + rect.height / 2 ? "after" : "before";
     return { path: to, position };
   };
-  const consumeSuppressedClick = (path: string, event: MouseEvent) => {
+  const consumeSuppressedClick = useCallback((path: string, event: MouseEvent) => {
     if (suppressClickPath.current !== path) return false;
     event.preventDefault();
     event.stopPropagation();
     suppressClickPath.current = null;
     return true;
-  };
+  }, []);
   const showCollapsedCloseFor = (path: string, element: HTMLElement, reason: "pointerenter" | "focus") => {
     if (collapsedCloseLockedPath.current && collapsedCloseLockedPath.current !== path) return;
     if (collapsedCloseHideTimer.current != null) {
@@ -506,13 +509,13 @@ function SidebarImpl(props: Props) {
     };
   }, [pinnedPaths, onReorderTabs]);
 
-  const openDocumentMenu = (doc: LoadedDocument) => (event: MouseEvent) => {
+  const openDocumentMenu = useCallback((doc: LoadedDocument, event: MouseEvent) => {
     event.preventDefault();
     setPlusOpen(false);
     setRecentsOpen(false);
     setAppearanceOpen(false);
     setDocMenu({ doc, x: event.clientX, y: event.clientY });
-  };
+  }, []);
 
   const startWidthResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -607,14 +610,14 @@ function SidebarImpl(props: Props) {
                     logEvent("sidebar:collapsed-tab:activate", collapsedCloseDetail(d.path, "click"));
                     props.onActivate(d.path);
                   }}
-                  onPointerDown={beginPointerTabDrag(d.path)}
+                  onPointerDown={(e) => beginPointerTabDrag(d.path, e)}
                   onAuxClick={(e) => {
                     if (e.button === 1) {
                       e.preventDefault();
                       props.onClose(d.path);
                     }
                   }}
-                  onContextMenu={openDocumentMenu(d)}
+                  onContextMenu={(e) => openDocumentMenu(d, e)}
                   // title/aria read titleFor(d); the whole sidebar re-renders when the active untitled doc
                   // is typed (the sidebar-level subscription above), so the active tab's name stays live in
                   // both modes without a per-item subscription.
@@ -779,12 +782,12 @@ function SidebarImpl(props: Props) {
               onActivate={props.onActivate}
               onClose={props.onClose}
               onTogglePin={props.onTogglePin}
-              onPointerTabDragStart={beginPointerTabDrag(d.path)}
+              onPointerDragStart={beginPointerTabDrag}
               onConsumeSuppressedClick={consumeSuppressedClick}
               dragging={tabDragVisual?.fromPath === d.path}
               dropTarget={tabDragVisual?.toPath === d.path}
               dropPosition={tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined}
-              onContextMenu={openDocumentMenu(d)}
+              onContextMenu={openDocumentMenu}
             />
           ))
         )}
@@ -917,7 +920,12 @@ function RecentsMenu({
   );
 }
 
-function Row({
+// Memoized so a tab switch (activePath change re-renders the whole sidebar) only re-renders the two
+// rows whose `active` actually flipped — not all N. Requires every prop to be referentially stable:
+// the callbacks are useCallback'd in SidebarImpl and take the path/doc as an argument (not pre-bound).
+const Row = memo(RowImpl);
+
+function RowImpl({
   doc,
   title,
   active,
@@ -925,7 +933,7 @@ function Row({
   onActivate,
   onClose,
   onTogglePin,
-  onPointerTabDragStart,
+  onPointerDragStart,
   onConsumeSuppressedClick,
   dragging,
   dropTarget,
@@ -939,12 +947,12 @@ function Row({
   onActivate: (p: string) => void;
   onClose: (p: string) => void;
   onTogglePin: (p: string) => void;
-  onPointerTabDragStart: (event: ReactPointerEvent) => void;
+  onPointerDragStart: (path: string, event: ReactPointerEvent) => void;
   onConsumeSuppressedClick: (path: string, event: MouseEvent) => boolean;
   dragging?: boolean;
   dropTarget?: boolean;
   dropPosition?: "before" | "after";
-  onContextMenu: (event: MouseEvent) => void;
+  onContextMenu: (doc: LoadedDocument, event: MouseEvent) => void;
 }) {
   return (
     <div
@@ -953,8 +961,8 @@ function Row({
       data-vr-tab-drop-target={dropTarget ? "true" : undefined}
       data-vr-tab-drop-position={dropTarget ? dropPosition : undefined}
       data-vr-row-active={active ? "true" : undefined}
-      onContextMenu={onContextMenu}
-      onPointerDown={onPointerTabDragStart}
+      onContextMenu={(event) => onContextMenu(doc, event)}
+      onPointerDown={(event) => onPointerDragStart(doc.path, event)}
       onClick={(event) => {
         if ((event.target as HTMLElement | null)?.closest("[data-vr-tab-action]")) return;
         if (onConsumeSuppressedClick(doc.path, event)) return;
