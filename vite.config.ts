@@ -131,7 +131,7 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     // Prefer ViewRight's familiar port, but allow plain browser QA to slide upward when another
-    // app owns it. Tauri dev uses scripts/dev-tauri.ps1, which selects a free port and pins it.
+    // app owns it. Tauri dev uses scripts/dev-tauri.mjs, which selects a free port and pins it.
     port: envPort > 0 ? envPort : 1422,
     strictPort: envPort > 0,
   },

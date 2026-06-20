@@ -2,10 +2,10 @@
 // Cross-platform free-port dev launcher for the Tauri shell.
 //
 // Why this exists: tauri.conf.json pins devUrl to http://localhost:1422, which collides with
-// anything else using that port. The PowerShell variant (scripts/dev-tauri.ps1) handled this
-// on Windows; the macOS/Linux path had no equivalent. This script gives every platform the
-// same collision-safe flow: pick a free loopback port from 1422, write a tauri config override
-// to .cache/tauri-dev/tauri.dev.<port>.json, then invoke tauri dev with it.
+// anything else using that port. This is the single cross-platform launcher (it replaced an older
+// Windows-only PowerShell variant): every platform gets the same collision-safe flow — pick a free
+// loopback port from 1422, write a tauri config override to .cache/tauri-dev/tauri.dev.<port>.json,
+// then invoke tauri dev with it.
 //
 // The override is necessary because the shell CSP, devUrl, beforeDevCommand, and window title
 // all depend on the chosen port. Writing a per-launch config keeps tauri.conf.json committed
