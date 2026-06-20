@@ -605,6 +605,12 @@ function SidebarImpl(props: Props) {
                     }
                   }}
                   onContextMenu={openDocumentMenu(d)}
+                  // ponytail: collapsed-rail title/aria use the static titleFor — for an untitled doc
+                  // being typed, the name updates on the next sidebar render (tab switch/open/close), not
+                  // per keystroke. The expanded Row + titlebar are live via LiveTitle; this is icon-only,
+                  // hover-only chrome and making the attributes live needs the whole collapsed item
+                  // extracted into a subscribing component — not worth it. Revisit if collapsed becomes
+                  // a primary mode.
                   title={titleFor(d)}
                   aria-label={titleFor(d)}
                   className={`relative flex h-8 items-center justify-center transition-[opacity,transform,box-shadow,background-color,color] ${
