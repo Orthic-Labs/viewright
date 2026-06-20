@@ -1,5 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { isUntitled, type LoadedDocument } from "../documents/types";
+import { useState, type ReactNode } from "react";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { getRecentUrls } from "../state/recentUrls";
 import { ModalShell } from "./ModalShell";
@@ -217,30 +216,6 @@ export function AppErrorNotice({ message, onClose }: { message: string; onClose:
           </button>
         </div>
     </ModalShell>
-  );
-}
-
-// Document stats — words / chars / reading time for text-bearing formats. Zero startup cost
-// (lives in the shell). PDF shows page count in its own toolbar; DOCX stats are editor-owned.
-export function StatusBar({ doc, text }: { doc: LoadedDocument; text: string }) {
-  if (doc.format === "pdf" || doc.format === "docx" || doc.format === "web" || doc.format === "image") return null;
-  const { words, mins } = useMemo(() => {
-    const trimmed = text.trim();
-    const w = trimmed ? trimmed.split(/\s+/).length : 0;
-    return { words: w, mins: w ? Math.max(1, Math.round(w / 230)) : 0 };
-  }, [text]);
-  return (
-    <div className="no-print vr-chrome flex shrink-0 items-center justify-end gap-3 border-t border-line bg-panel px-4 py-1 font-mono text-[11px] text-muted-2 tabular-nums">
-      {isUntitled(doc.path) && (
-        <span className="mr-auto inline-flex items-center gap-1 normal-case text-muted" title="Unsaved drafts are kept locally and restored next launch">
-          <span className="h-1.5 w-1.5 rounded-full bg-accent2" aria-hidden="true" />
-          draft saved
-        </span>
-      )}
-      <span>{words.toLocaleString()} words</span>
-      <span>{text.length.toLocaleString()} chars</span>
-      <span>~{mins} min read</span>
-    </div>
   );
 }
 

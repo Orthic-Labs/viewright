@@ -7,7 +7,7 @@ import type { SearchOptions, SearchResult } from "../types";
 // Find decorations live in a ViewRight-owned ProseMirror plugin appended to the editor's live view.
 // We use the SAME prosemirror-state/view instances the vendored editor uses (pnpm dedupes them),
 // so the plugin + decorations interoperate. The vendored editor is never modified.
-const findKey = new PluginKey<DecorationSet>("rrDocxFind");
+const findKey = new PluginKey<DecorationSet>("vrDocxFind");
 
 interface Range {
   from: number;

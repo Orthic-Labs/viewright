@@ -1,6 +1,6 @@
 export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image" | "web" | "unknown";
 
-export const TEXT_EXTENSIONS = [
+const TEXT_EXTENSIONS = [
   "txt",
   "text",
   "log",

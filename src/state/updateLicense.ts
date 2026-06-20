@@ -319,8 +319,8 @@ export async function activateUpdateLicense(key: string): Promise<StoredUpdateLi
     status?: string;
     updatesUntil?: string | null;
   };
-  // FIX 2: status is the single canonical success signal.
-  // body.ok === true with status !== "active" (e.g. "pending") is NOT a success.
+  // status is the single canonical success signal: ok === true but status !== "active"
+  // (e.g. "pending") is NOT a success.
   if (body.status !== "active") {
     return {
       deviceId: id,

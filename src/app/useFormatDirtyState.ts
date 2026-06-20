@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useReducer, useRef, type Dispatch, type SetStateAction } from "react";
 import { writeDocumentBytes } from "../state/bridge";
 import { errorMessage } from "../state/errors";
 import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/imageSave";
@@ -18,12 +18,14 @@ export function useFormatDirtyState({
 }: FormatDirtyStateDeps) {
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
   const imageSaver = useRef<ImageSaveFunction | null>(null);
-  const [imageDirty, setImageDirty] = useState<Set<string>>(new Set());
   const imageDirtyRef = useRef<Set<string>>(new Set());
+  // The image-dirty SET is consumed only through imageDirtyRef (App derives the bottom-bar "unsaved" via
+  // isDirty). A bump just re-renders App so that derivation re-runs — no need to also hold the Set in state.
+  const [, bumpImageDirty] = useReducer((n: number) => n + 1, 0);
   const writeImageDirty = useCallback((next: SetStateAction<Set<string>>) => {
     const value = typeof next === "function" ? (next as (prev: Set<string>) => Set<string>)(imageDirtyRef.current) : next;
     imageDirtyRef.current = value;
-    setImageDirty(value);
+    bumpImageDirty();
   }, []);
 
   const onDocxSave = useCallback(
@@ -78,7 +80,6 @@ export function useFormatDirtyState({
   return {
     docxSaver,
     imageSaver,
-    imageDirty,
     imageDirtyRef,
     onDocxSave,
     onDocxChange,

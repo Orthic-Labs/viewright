@@ -30,12 +30,6 @@ function map(rows: RawEntry[]): FileEntry[] {
   return rows.map((r) => ({ token: r.path, displayName: r.display_name, format: r.format }));
 }
 
-export async function listPinned(): Promise<FileEntry[]> {
-  if (isBrowserQaMode()) return [];
-  if (!inTauri()) return [];
-  return map(await invoke<RawEntry[]>("list_pinned"));
-}
-
 export async function listRecent(): Promise<FileEntry[]> {
   if (isBrowserQaMode()) {
     return [
