@@ -31,6 +31,25 @@ bar (word-count/dirty), and that one tab's title — never App, the Sidebar, or 
   sole `writeEditsLive` call site, and the `useEditText`/`LiveTitle` wiring.
 - `pnpm verify` green: 437 tests / 71 files, 26 named guards, vite build, 57 Rust tests + clippy, audit clean.
 
+**Follow-up — adversarial multi-agent review of the change, then hardening (same day):**
+- `notifyEdits` now snapshots the subscriber Set before iterating (`[...cbs]`) so a future subscriber that
+  unsubscribes inside its own callback can't make `Set.forEach` skip not-yet-visited callbacks.
+- `writeEditsLive` mutates `editsRef.current[path]` **in place** (was an O(open-tabs) `{...}` spread every
+  keystroke) — the keystroke path never re-renders App and no consumer depends on the record's identity.
+- `teardownDoc` now purges the closed path from `editsRef` (mirrors `onSaveAs`/`applyReload`): fixes a
+  latent bug where reopening a file closed-without-saving showed the discarded edits, and stops closed
+  tabs accumulating in `editsRef`.
+- Collapsed sidebar rail: the icon-only tab tooltip/aria-label is **now live** for an untitled active doc
+  (the rail subscribes to the active path's edit slice while collapsed). This supersedes the earlier
+  "collapsed tooltip intentionally not live" note — it's the last stale-chrome surface, now gone.
+- Tests: added a component-level render-isolation proof (the active pane's render counter stays flat
+  across typing while the bottom bar updates) and a reopen-after-close regression; the hook-level
+  render-count test was reworded to not overclaim App-level isolation.
+- Two review findings were dismissed as false alarms with reasons: the command palette is never stale
+  (opening it via `setPaletteOpen` re-renders App, refreshing `activeText` + the memoized items). One
+  out-of-scope UX idea (seed Save-As with the live untitled title, needs filename sanitization) was
+  spun off as a separate task. `pnpm verify` green: 439 tests / 71 files.
+
 ## 2026-06-18 — audit hardening, border regression fix, and installer rebuild
 
 Current working tip verified before this pass: `7bcf9b9 fix(viewright): address coderabbit follow-ups`.
