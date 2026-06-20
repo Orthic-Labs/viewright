@@ -573,6 +573,36 @@ describe("App shell workflows", () => {
     );
   });
 
+  // Regression: a tab "click" with a little pointer jitter (drag past the threshold) that lands on NO
+  // reorder target must still ACTIVATE the tab — previously the click was always swallowed when moved,
+  // so a slightly-imprecise click did nothing (the "tab activation is buggy/laggy" report).
+  it("a tab drag that lands on no reorder target still activates the tab", async () => {
+    h.files.set("/test/a.md", "# A");
+    h.files.set("/test/b.md", "# B");
+    renderApp();
+    for (const path of ["/test/a.md", "/test/b.md"]) {
+      h.openPath = path;
+      press("o");
+      await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`));
+    }
+    // b.md is active. Drag a.md a few px and release over empty space (no tab under the pointer).
+    const source = [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")].find(
+      (r) => r.dataset.vrTabPath === "/test/a.md",
+    )!;
+    source.setPointerCapture = vi.fn();
+    source.releasePointerCapture = vi.fn();
+    const originalElementsFromPoint = document.elementsFromPoint;
+    document.elementsFromPoint = vi.fn(() => []); // nothing under the pointer → no reorder target
+
+    fireEvent.pointerDown(source, { button: 0, clientX: 12, clientY: 12, pointerId: 9 });
+    fireEvent.pointerMove(window, { clientX: 12, clientY: 24, pointerId: 9 }); // moved >8px, no target
+    fireEvent.pointerUp(window, { clientX: 12, clientY: 24, pointerId: 9 });
+    fireEvent.click(source); // the trailing click must NOT be suppressed
+
+    document.elementsFromPoint = originalElementsFromPoint;
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# A"));
+  });
+
   it("Close all closes every open tab, not just one", async () => {
     renderApp();
     press("n");

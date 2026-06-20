@@ -454,7 +454,7 @@ function SidebarImpl(props: Props) {
       const drag = pointerDrag.current;
       if (!drag) return;
       if (event.pointerId !== drag.pointerId) return;
-      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 6) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 8) {
         drag.moved = true;
         document.body.style.userSelect = "none";
         const target = pointerTabTarget(event, drag.path);
@@ -474,12 +474,17 @@ function SidebarImpl(props: Props) {
       setTabDragVisual(null);
       if (!drag?.moved) return;
       event.preventDefault();
-      suppressClickPath.current = drag.path;
-      window.setTimeout(() => {
-        if (suppressClickPath.current === drag.path) suppressClickPath.current = null;
-      }, 0);
+      // Only swallow the click when the drag lands on a REAL reorder target. A small jitter past the
+      // threshold with no target should still let the tab ACTIVATE — otherwise a slightly-imprecise
+      // click is eaten and the tab won't select (the "tab activation is buggy/laggy" report).
       const target = pointerTabTarget(event, drag.path);
-      if (target) onReorderTabs(drag.path, target.path, target.position);
+      if (target) {
+        suppressClickPath.current = drag.path;
+        window.setTimeout(() => {
+          if (suppressClickPath.current === drag.path) suppressClickPath.current = null;
+        }, 0);
+        onReorderTabs(drag.path, target.path, target.position);
+      }
     };
     const onCancel = (event: PointerEvent) => {
       const drag = pointerDrag.current;
