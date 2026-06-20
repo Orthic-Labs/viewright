@@ -1,27 +1,28 @@
 // GET https://viewright.cc/releases/latest.json
-// The Tauri updater manifest endpoint (also the app's configured updater endpoint in tauri.conf.json).
-// It gates the PAID update stream on a valid activation token; the installed app keeps working either way.
+// The Tauri updater manifest endpoint (also the app's configured updater endpoint
+// in tauri.conf.json). THIN PROXY (Phase 3, 2026-06-20) → unified RightApps backend,
+// which is the licensing authority and gates the paid update stream on the
+// activation token. KV is rate-limit only. The installed app keeps working either way.
 //
-// Behaviour:
-//   - No Authorization header (free build / no license)        -> 204 No Content (Tauri: "no update")
-//   - Bearer present but token unknown / license revoked       -> 401  (client maps to "license-required")
-//   - Bearer valid but updates window expired                  -> 403  (client maps to "license-required")
-//   - Too many checks from the same client                     -> 429  (client treats as transient)
-//   - Bearer valid, no published paid release yet              -> 204 No Content
-//   - Bearer valid, a release is published                     -> 200 + Tauri updater manifest JSON
-//
-// The manifest itself is produced at app-build time (tauri signs the artifact) and stored in KV under
-// "release:latest" by the release pipeline. This endpoint never signs anything — it only gates delivery.
+// Behaviour (preserved for the Tauri updater + the client license probe):
+//   - No Authorization (free build)                         -> 204 No Content
+//   - Bearer present, token unknown / revoked               -> 401 (client: "license required")
+//   - Bearer valid but updates window expired               -> 403 (client: "license required")
+//   - Too many checks from the same client                  -> 429 (client: transient)
+//   - Bearer valid, no published paid release yet           -> 204
+//   - Bearer valid, a release is published                  -> 200 + Tauri updater manifest JSON
 
 import { clientIp, hitRateLimit } from "../_lib/rateLimit";
 import { corsHeaders } from "../_lib/cors";
 import { jsonWithCors, noContentWithCors } from "../_lib/responses";
 
 interface Env {
-  LICENSES: KVNamespace;
+  LICENSES: KVNamespace; // rate-limit counters only
+  RIGHTAPPS_API_URL?: string;
 }
 
 const METHODS = "GET, OPTIONS";
+const DEFAULT_API = "https://api.spoares.com";
 
 export const onRequestOptions: PagesFunction<Env> = ({ request }) =>
   noContentWithCors(request.headers.get("Origin"), METHODS);
@@ -36,35 +37,28 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   const auth = request.headers.get("Authorization");
   if (!auth) return noContentWithCors(origin, METHODS); // free channel — no paid manifest
+  if (!/^Bearer\s+.+$/i.test(auth)) return noContentWithCors(origin, METHODS);
 
-  const m = /^Bearer\s+(.+)$/i.exec(auth);
-  if (!m) return noContentWithCors(origin, METHODS);
-  const token = m[1].trim();
-
-  const tokenRaw = await env.LICENSES.get(`token:${token}`);
-  if (!tokenRaw) return jsonWithCors({ error: "license not recognized" }, 401, origin, METHODS);
-
-  let key: string;
-  let rec: { revoked?: boolean; updatesUntil: string | null };
+  const base = env.RIGHTAPPS_API_URL || DEFAULT_API;
+  let upstream: Response;
   try {
-    key = (JSON.parse(tokenRaw) as { key: string }).key;
-    const recRaw = await env.LICENSES.get(`key:${key}`);
-    if (!recRaw) return jsonWithCors({ error: "license not found" }, 401, origin, METHODS);
-    rec = JSON.parse(recRaw) as { revoked?: boolean; updatesUntil: string | null };
+    const headers: Record<string, string> = { Authorization: auth, "X-ViewRight-App": "viewright" };
+    const device = request.headers.get("X-ViewRight-Device");
+    if (device) headers["X-ViewRight-Device"] = device;
+    upstream = await fetch(`${base}/releases/latest.json`, { headers, cache: "no-store" });
   } catch {
-    return jsonWithCors({ error: "license record unreadable" }, 401, origin, METHODS);
-  }
-  if (rec.revoked) return jsonWithCors({ error: "license revoked" }, 401, origin, METHODS);
-  if (rec.updatesUntil && Date.parse(rec.updatesUntil) < Date.now()) {
-    return jsonWithCors({ error: "update window expired" }, 403, origin, METHODS);
+    return noContentWithCors(origin, METHODS); // transient — treat as "no update"
   }
 
-  // updatesUntil === null means lifetime — always allowed.
-  const manifest = await env.LICENSES.get("release:latest");
-  if (!manifest) return noContentWithCors(origin, METHODS); // no paid release published yet
-
-  return new Response(manifest, {
-    status: 200,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders(origin, METHODS) },
-  });
+  if (upstream.status === 200) {
+    const text = await upstream.text();
+    return new Response(text, {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders(origin, METHODS) },
+    });
+  }
+  if (upstream.status === 401) return jsonWithCors({ error: "license not recognized" }, 401, origin, METHODS);
+  if (upstream.status === 403) return jsonWithCors({ error: "update window expired" }, 403, origin, METHODS);
+  // 404 (no release published yet) or anything else -> no update.
+  return noContentWithCors(origin, METHODS);
 };
