@@ -5,11 +5,13 @@ import type { HtmlSessionPages } from "../documents/html/sessionTypes";
 import { useDocumentTabs } from "./useDocumentTabs";
 
 // editsRef + the per-path pub/sub ARE the unsaved-text store. A keystroke (writeEditsLive) mutates the
-// ref and notifies ONLY that path's subscribers — no React state, so App never re-renders on a
-// keystroke. An external write (writeEdits) also bumps so App re-renders once and the controlled editor
-// re-syncs. A bug here = saving stale text, a dirty check that misses edits, or a stranded editor.
+// ref and notifies ONLY that path's subscribers — no React state, so the reducer does NOT fire. An
+// external write (writeEdits) bumps the reducer so App re-renders once and the controlled editor
+// re-syncs. (Component-level proof that App itself doesn't re-render on a keystroke lives in
+// App.test.tsx — the active pane's render counter staying flat.) A bug here = saving stale text, a
+// dirty check that misses edits, or a stranded editor.
 describe("useDocumentTabs", () => {
-  it("a keystroke (writeEditsLive) mutates the ref + notifies subscribers but does NOT re-render App", () => {
+  it("a keystroke (writeEditsLive) mutates the ref + notifies subscribers without firing the reducer", () => {
     let renders = 0;
     const { result } = renderHook(() => {
       renders += 1;
@@ -28,7 +30,7 @@ describe("useDocumentTabs", () => {
     expect(result.current.editsRef.current.a).toBe("hello");
     expect(result.current.getEditSnapshot("a")).toBe("hello");
     expect(calls).toEqual(["a"]); // subscriber fired
-    expect(renders).toBe(base); // no App re-render on a keystroke
+    expect(renders).toBe(base); // the store hook did not re-render (no setState/reducer on a keystroke)
 
     act(() => {
       unsub();
@@ -36,7 +38,7 @@ describe("useDocumentTabs", () => {
     });
     expect(calls).toEqual(["a"]); // unsubscribed → no further notify
     expect(result.current.editsRef.current.a).toBe("world");
-    expect(renders).toBe(base); // still no App re-render
+    expect(renders).toBe(base); // still no reducer fire
   });
 
   it("an external write (writeEdits) updates the ref, notifies changed paths, and re-renders App once", () => {

@@ -21,7 +21,10 @@ export function useDocumentTabs() {
   const [, bumpEdits] = useReducer((n: number) => n + 1, 0);
   const editsSubsRef = useRef<Map<string, Set<() => void>>>(new Map());
   const notifyEdits = useCallback((path: string) => {
-    editsSubsRef.current.get(path)?.forEach((cb) => cb());
+    // Snapshot the Set before iterating: a subscriber that unsubscribes inside its own callback would
+    // otherwise make Set.forEach skip not-yet-visited callbacks in the same pass.
+    const cbs = editsSubsRef.current.get(path);
+    if (cbs) for (const cb of [...cbs]) cb();
   }, []);
   const subscribeEdits = useCallback((path: string, cb: () => void) => {
     let set = editsSubsRef.current.get(path);
@@ -36,10 +39,13 @@ export function useDocumentTabs() {
     };
   }, []);
   const getEditSnapshot = useCallback((path: string) => editsRef.current[path], []);
-  // Keystroke path: mutate the ref + notify this path's live subscribers. No App re-render.
+  // Keystroke path: mutate the ref + notify this path's live subscribers. No App re-render. Mutate the
+  // record IN PLACE — the keystroke path never triggers an App render and no consumer depends on the
+  // record's object identity (subscribers + App both read editsRef.current[path]), so the old O(open-tabs)
+  // spread-per-keystroke was pure waste.
   const writeEditsLive = useCallback(
     (path: string, text: string) => {
-      editsRef.current = { ...editsRef.current, [path]: text };
+      editsRef.current[path] = text;
       notifyEdits(path);
     },
     [notifyEdits],

@@ -330,6 +330,14 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         }
       }
       fingerprints.current.delete(path);
+      // Drop the in-memory unsaved text so reopening a closed-without-saving file shows disk content
+      // (not the discarded edits), and closed tabs don't accumulate in editsRef across the session.
+      writeEdits((e) => {
+        if (!(path in e)) return e;
+        const n = { ...e };
+        delete n[path];
+        return n;
+      });
       setDocxDirty((s) => {
         if (!s.has(path)) return s;
         const n = new Set(s);
@@ -362,7 +370,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return n;
       });
     },
-    [setDocxDirty, clearImageDirty, htmlPagesRef, writeHtmlPages, setHtmlActivePage, setHtmlApplyNonce],
+    [writeEdits, setDocxDirty, clearImageDirty, htmlPagesRef, writeHtmlPages, setHtmlActivePage, setHtmlApplyNonce],
   );
 
   const doClose = useCallback(
@@ -820,9 +828,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     await getCurrentWindow().destroy();
   }, []);
 
-  // Reads only editsRef.current (a live ref), so `edits` is NOT a dep — including it just churned the
-  // callback identity each keystroke. Live untitled-title updates still work: an edit changes `edits`
-  // state → App re-renders → Sidebar (not memoized) re-invokes titleFor with the fresh ref value.
+  // Reads editsRef.current (a live ref). Keystrokes never re-render App; the expanded-sidebar rows +
+  // the titlebar get LIVE untitled titles by subscribing to this doc's edit slice (LiveTitle/useEditText),
+  // which re-renders just that label and re-invokes titleFor with the fresh ref value.
   const titleFor = useCallback(
     (doc: LoadedDocument) => (isWebDocument(doc) ? doc.displayName : isUntitled(doc.path) ? untitledTitle(editsRef.current[doc.path] ?? "") : displayTitle(doc.path)),
     [editsRef],

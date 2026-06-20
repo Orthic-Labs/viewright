@@ -22,6 +22,9 @@ const h = vi.hoisted(() => ({
   // Per-path mount counter — proves keep-alive: a warm tab must mount ONCE and stay mounted across
   // switches (a remount-on-switch model would increment it every time the tab is re-activated).
   mounts: new Map<string, number>(),
+  // Per-path RENDER counter (the mock fn body runs once per render) — proves render isolation: a
+  // keystroke must not re-render the active document pane (which only happens if App re-renders).
+  routerRenders: new Map<string, number>(),
   docxSaverCalls: 0,
   // Captured app-event handlers (e.g. "file-changed") so a test can drive the watcher deterministically.
   appEvents: new Map<string, (arg: unknown) => void>(),
@@ -130,6 +133,8 @@ vi.mock("../documents/DocumentRouter", async () => {
       registerImageSave,
       registerDocxSave,
     }: any) => {
+      // Runs every render of this pane → render counter (distinct from the mount effect below).
+      h.routerRenders.set(doc.path, (h.routerRenders.get(doc.path) ?? 0) + 1);
       // Count mounts per path (effect runs once per real mount — keep-alive keeps it at 1).
       useEffect(() => {
         h.mounts.set(doc.path, (h.mounts.get(doc.path) ?? 0) + 1);
@@ -225,6 +230,7 @@ beforeEach(() => {
   h.writes.length = 0;
   h.byteWrites.length = 0;
   h.mounts.clear();
+  h.routerRenders.clear();
   h.docxSaverCalls = 0;
   h.appEvents.clear();
   h.clipboard = { kind: "empty" };
@@ -379,6 +385,46 @@ describe("App shell workflows", () => {
     // untitledTitle() names the buffer by its first two words; both the sidebar tab and titlebar show it.
     await waitFor(() => expect(screen.getAllByText("Hello world").length).toBeGreaterThanOrEqual(1));
     expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
+  });
+
+  // Component-level isolation proof (stronger than the hook-level reducer check): a keystroke updates the
+  // bottom bar via its own subscription, but App does NOT re-render — so the active document pane (the
+  // mocked DocumentRouter) is not re-rendered. Its per-render counter must stay flat across typing.
+  it("a keystroke updates the bottom bar without re-rendering App (active pane render count stays flat)", async () => {
+    h.files.set(h.openPath, "one");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    await waitFor(() => expect(editor).toHaveValue("one"));
+    const before = h.routerRenders.get(h.openPath) ?? 0;
+
+    fireEvent.change(editor, { target: { value: "one two three" } });
+
+    // Bottom-bar word count updates live (its useEditText subscription)...
+    await waitFor(() => expect(screen.getByText(/3 words/)).toBeInTheDocument());
+    // ...but App never re-rendered: the active pane was not re-invoked.
+    expect(h.routerRenders.get(h.openPath)).toBe(before);
+  });
+
+  // Regression (review F7): closing a dirty file without saving must purge its in-memory edits, so
+  // reopening shows DISK content, not the discarded text.
+  it("reopening a file closed without saving shows disk content, not the discarded edits", async () => {
+    h.openPath = "/test/a.txt";
+    h.files.set("/test/a.txt", "disk");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    await waitFor(() => expect(editor).toHaveValue("disk"));
+
+    fireEvent.change(editor, { target: { value: "discarded edit" } });
+    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+
+    press("w"); // txt closes without a prompt (discards), back to empty state
+    await waitFor(() => expect(screen.queryByTestId("editor")).not.toBeInTheDocument());
+
+    press("t", { shiftKey: true }); // Ctrl+Shift+T reopen
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("disk"));
+    expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
   });
 
   it("creates empty-state New text as a txt draft instead of passing the click event as the format", async () => {

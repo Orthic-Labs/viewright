@@ -13,6 +13,7 @@ import type { LoadedDocument } from "../documents/types";
 import type { FileEntry } from "../state/library";
 import { FileTypeIcon } from "../documents/FileTypeIcon";
 import { LiveTitle } from "./LiveTitle";
+import { useEditText } from "./useEditText";
 import { AppearanceMenu } from "../settings/AppearanceMenu";
 import { revealInFileExplorer, setWindowCollapsed } from "../state/bridge";
 import { logEvent } from "../state/diagnostics";
@@ -158,6 +159,12 @@ function SidebarImpl(props: Props) {
   const [open, setOpen] = useState(() => (localStorage.getItem("vr.sidebar.pinned") ?? localStorage.getItem("rr.sidebar.pinned")) !== "0");
   const [compact, setCompact] = useState(isCompactSidebar);
   const collapsed = !open || compact;
+  // The collapsed rail is icon-only — a tab's name lives only in its button title/aria-label (an
+  // attribute, so it can't be a child <LiveTitle>). To keep an untitled active doc's name live there too,
+  // subscribe the whole rail to the ACTIVE doc's edit slice WHILE collapsed: a keystroke then re-renders
+  // the rail and re-reads titleFor(d) fresh. Expanded → subscribe to "" (never fires), so only the
+  // per-row <LiveTitle> re-renders and the rest of the sidebar stays put.
+  useEditText(subscribeEdits, getEditSnapshot, collapsed ? (activePath ?? "") : "");
 
   useEffect(() => {
     localStorage.setItem("vr.sidebar.pinned", open ? "1" : "0");
