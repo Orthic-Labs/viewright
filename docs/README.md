@@ -18,6 +18,8 @@ Operational appendices:
 - [License Server](LICENSE-SERVER.md) - Cloudflare Pages Functions, KV schema, activation, RightApps checkout contract.
 - [Signing](SIGNING.md) - Windows code signing and macOS Developer ID/notarization setup.
 - [Mac Release Handoff](MAC-RELEASE-HANDOFF.md) - Mac-specific build, signing, notarization, and runtime verification packet.
+- [HTML Security Invariants](HTML_SECURITY_INVARIANTS.md) - the opaque-origin sandbox wall + browser-parity CSP for interactive HTML; runtime invariants, not "hardening" suggestions.
+- [EigenPal Upgrade](EIGENPAL_UPGRADE.md) - vendored DOCX editor currency tracking and upgrade procedure.
 
 Ground rules:
 
