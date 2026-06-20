@@ -265,8 +265,8 @@ Verification from this pass:
   hover zone and lifting the collapsed rail above the reader hit plane. Local Azure Trusted Signing
   credentials were not present in this shell, so the artifact is intentionally unsigned.
 - Current root installer: `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe`, SHA-256
-  `AE25DD40027F1034E6043741AE96FA1210548E9791F4DC4D4AA0D96044093272`, size `7,702,890` bytes,
-  last written `2026-06-20 19:09`, Authenticode `NotSigned`.
+  `41D1FC95FC7B2CA38D973DA92F6C60FB41B3D7975603830789A5EE6ADBB046B3`, size `7,701,948` bytes,
+  last written `2026-06-20 21:25`, Authenticode `NotSigned`.
 
 ## 2026-06-13 — canonical docs cleanup
 
