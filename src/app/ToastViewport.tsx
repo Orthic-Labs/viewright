@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { subscribeToasts, type Toast } from "../state/toastBus";
 
 const TTL: Record<Toast["kind"], number> = { info: 3000, success: 3000, error: 6000 };
 
-function ToastRow({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
+function ToastRow({ toast, dismissing, onDismiss }: { toast: Toast; dismissing: boolean; onDismiss: () => void }) {
   const tone =
     toast.kind === "error"
       ? "border-[color:color-mix(in_srgb,#b3402a_55%,var(--line))] text-paper"
@@ -11,7 +11,10 @@ function ToastRow({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
         ? "border-[color:color-mix(in_srgb,var(--accent-2)_50%,var(--line))] text-paper"
         : "border-line text-paper/90";
   return (
-    <div role={toast.kind === "error" ? "alert" : undefined} className={`pointer-events-auto flex items-start gap-2 rounded-lg border ${tone} bg-panel px-3 py-2 font-mono text-xs shadow-2xl`}>
+    <div
+      role={toast.kind === "error" ? "alert" : undefined}
+      className={`vr-toast-row${dismissing ? " vr-toast-exit" : ""} pointer-events-auto flex items-start gap-2 rounded-lg border ${tone} bg-panel px-3 py-2 font-mono text-xs shadow-2xl`}
+    >
       <span
         aria-hidden="true"
         className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${toast.kind === "error" ? "bg-[#b3402a]" : toast.kind === "success" ? "bg-accent2" : "bg-copper"}`}
@@ -33,16 +36,24 @@ function ToastRow({ toast, onDismiss }: { toast: Toast; onDismiss: () => void })
 // assistive tech (polite for info/success, the error rows carry role="alert").
 export function ToastViewport() {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [dismissing, setDismissing] = useState<Set<number>>(() => new Set());
   const timers = useRef<Map<number, number>>(new Map());
 
-  const dismiss = (id: number) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-    const timer = timers.current.get(id);
-    if (timer != null) {
-      window.clearTimeout(timer);
-      timers.current.delete(id);
-    }
-  };
+  const dismiss = useCallback((id: number) => {
+    setDismissing((prev) => {
+      if (prev.has(id)) return prev; // already animating out
+      // cancel any pending TTL timer
+      const ttl = timers.current.get(id);
+      if (ttl != null) window.clearTimeout(ttl);
+      // schedule actual removal after exit animation
+      const exit = window.setTimeout(() => {
+        setToasts((t) => t.filter((x) => x.id !== id));
+        setDismissing((d) => { const n = new Set(d); n.delete(id); return n; });
+      }, 150);
+      timers.current.set(id, exit);
+      return new Set([...prev, id]);
+    });
+  }, []);
 
   useEffect(() => {
     const unsubscribe = subscribeToasts((toast) => {
@@ -56,12 +67,12 @@ export function ToastViewport() {
       for (const timer of pending.values()) window.clearTimeout(timer);
       pending.clear();
     };
-  }, []);
+  }, [dismiss]);
 
   return (
     <div className="no-print pointer-events-none fixed bottom-4 right-4 z-[95] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite" aria-atomic="false">
       {toasts.map((toast) => (
-        <ToastRow key={toast.id} toast={toast} onDismiss={() => dismiss(toast.id)} />
+        <ToastRow key={toast.id} toast={toast} dismissing={dismissing.has(toast.id)} onDismiss={() => dismiss(toast.id)} />
       ))}
     </div>
   );

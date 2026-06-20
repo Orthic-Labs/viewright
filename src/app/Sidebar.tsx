@@ -71,6 +71,24 @@ function PanelIcon() {
   );
 }
 
+function StarIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="13"
+      height="13"
+      aria-hidden="true"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ fill: filled ? "currentColor" : "none", transition: "fill 150ms ease" }}
+    >
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+    </svg>
+  );
+}
+
 function isCompactSidebar() {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches;
 }
@@ -565,7 +583,7 @@ function SidebarImpl(props: Props) {
     // the Windows titlebar menu row without introducing a divider sliver at the rounded content corner.
     return (
       <>
-        <aside ref={collapsedRailRef} className="no-print vr-chrome relative z-40 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3 transition-[width] duration-200 ease-out">
+        <aside ref={collapsedRailRef} data-vr-sidebar="collapsed" className="no-print vr-chrome relative z-40 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3 transition-[width] duration-200 ease-out">
         <RailBtn title={compact ? "Sidebar compact" : "Show sidebar"} onClick={() => setOpen(true)} shellControl="sidebar-toggle" className="mt-0.5">
           <PanelIcon />
         </RailBtn>
@@ -726,6 +744,7 @@ function SidebarImpl(props: Props) {
 
   return (
     <aside
+      data-vr-sidebar="expanded"
       className="no-print vr-chrome relative flex shrink-0 flex-col bg-panel transition-[width] duration-200 ease-out"
       style={{ width: sidebarWidth }}
     >
@@ -758,6 +777,7 @@ function SidebarImpl(props: Props) {
         {sorted.length > 4 && (
           <div className="px-3 pb-1.5">
             <input
+              data-vr-filter-input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setFilter("")}
@@ -1000,11 +1020,11 @@ function RowImpl({
             data-vr-tab-action
             title={pinned ? "Unpin" : "Pin"}
             aria-label={pinned ? `Unpin ${title}` : `Pin ${title}`}
-            className={`vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-mono text-base ${
+            className={`vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded ${
               pinned ? "text-paper" : "text-muted-2 opacity-80 hover:bg-ink/40 group-hover:opacity-100"
             }`}
           >
-            {pinned ? "★" : "☆"}
+            <StarIcon filled={pinned} />
           </button>
         )}
         <button
@@ -1102,17 +1122,25 @@ function DocumentMenu({
   const { doc, x, y } = menu;
   const local = isLocalFileDoc(doc);
   const pathText = doc.web?.url ?? doc.path;
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<number | null>(null);
+  const close = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(onClose, 80);
+  }, [closing, onClose]);
+  useEffect(() => () => { if (closeTimer.current != null) window.clearTimeout(closeTimer.current); }, []);
   const run = (fn: () => void | Promise<void>) => () => {
-    void Promise.resolve(fn()).finally(onClose);
+    void Promise.resolve(fn()).finally(close);
   };
 
   return (
     <>
-      <div className="no-print fixed inset-0 z-50" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())} />
+      <div className="no-print fixed inset-0 z-50" onClick={close} onContextMenu={(e) => { e.preventDefault(); close(); }} />
       <div
         role="menu"
         aria-label={`${titleFor(doc)} tab options`}
-        className="vr-pop no-print fixed z-[55] min-w-56 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl"
+        className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print fixed z-[55] min-w-56 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl`}
         style={{ left: Math.max(8, Math.min(x, window.innerWidth - 244)), top: Math.max(8, Math.min(y, window.innerHeight - 320)) }}
       >
         <MenuItem onClick={run(() => onActivate(doc.path))}>Open</MenuItem>
@@ -1156,10 +1184,18 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: React.
 }
 
 function Popover({ onClose, className, children }: { onClose: () => void; className: string; children: React.ReactNode }) {
+  const [closing, setClosing] = useState(false);
+  const t = useRef<number | null>(null);
+  const close = () => {
+    if (closing) return;
+    setClosing(true);
+    t.current = window.setTimeout(onClose, 80);
+  };
+  useEffect(() => () => { if (t.current != null) window.clearTimeout(t.current); }, []);
   return (
     <>
-      <div className="no-print fixed inset-0 z-30" onClick={onClose} />
-      <div role="menu" className={`vr-pop no-print absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}>{children}</div>
+      <div className="no-print fixed inset-0 z-30" onClick={close} />
+      <div role="menu" className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}>{children}</div>
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export interface PaletteItem {
   id: string;
@@ -33,11 +33,22 @@ function score(query: string, label: string): number | null {
 export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClose: () => void }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
+  const [closing, setClosing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const closeTimer = useRef<number | null>(null);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  // Intercept close: play exit animation (80ms), then call onClose
+  const close = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(onClose, 80);
+  }, [closing, onClose]);
+
+  useEffect(() => () => { if (closeTimer.current != null) window.clearTimeout(closeTimer.current); }, []);
 
   const filtered = useMemo(() => {
     const scored: { it: PaletteItem; s: number }[] = [];
@@ -55,13 +66,20 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
 
   const run = (it?: PaletteItem) => {
     if (!it) return;
-    onClose();
+    close();
     it.run();
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 pt-[12vh]" onClick={onClose}>
-      <div className="w-[560px] max-w-[90vw] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <div
+      className={`fixed inset-0 z-[70] flex items-start justify-center pt-[12vh] transition-opacity duration-[80ms] ease-out ${closing ? "opacity-0" : "opacity-100"} bg-black/40`}
+      style={{ transitionDelay: "0ms" }}
+      onClick={close}
+    >
+      <div
+        className={`vr-pop vr-pop-modal w-[560px] max-w-[90vw] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl ${closing ? "vr-pop-exit" : ""}`}
+        onClick={(e) => e.stopPropagation()}
+      >
         <input
           ref={inputRef}
           value={q}
@@ -78,7 +96,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
               run(filtered[sel]);
             } else if (e.key === "Escape") {
               e.preventDefault();
-              onClose();
+              close();
             }
           }}
           placeholder="Go to a file or run a command…"

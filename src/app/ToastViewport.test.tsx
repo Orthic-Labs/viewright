@@ -9,11 +9,18 @@ afterEach(() => cleanup());
 
 describe("ToastViewport", () => {
   it("shows a toast pushed onto the bus and dismisses it on click", () => {
-    render(<ToastViewport />);
-    act(() => void toast("Saved notes.md", "success"));
-    expect(screen.getByText("Saved notes.md")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
-    expect(screen.queryByText("Saved notes.md")).not.toBeInTheDocument();
+    vi.useFakeTimers();
+    try {
+      render(<ToastViewport />);
+      act(() => void toast("Saved notes.md", "success"));
+      expect(screen.getByText("Saved notes.md")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
+      // exit animation plays for 150ms before the element is removed
+      act(() => vi.advanceTimersByTime(160));
+      expect(screen.queryByText("Saved notes.md")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("marks error toasts as alerts and lives in a polite live region", () => {
@@ -29,7 +36,9 @@ describe("ToastViewport", () => {
       render(<ToastViewport />);
       act(() => void toast("Heads up", "info"));
       expect(screen.getByText("Heads up")).toBeInTheDocument();
+      // TTL fires at 3000ms; separate act for the 150ms exit animation timer
       act(() => vi.advanceTimersByTime(3001));
+      act(() => vi.advanceTimersByTime(200));
       expect(screen.queryByText("Heads up")).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();

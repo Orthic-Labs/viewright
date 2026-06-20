@@ -215,6 +215,7 @@ body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 .tb-btn:focus,
 .tb-btn:focus-visible {
@@ -363,7 +364,9 @@ body {
   line-height: 1;
   opacity: 0;
   box-shadow: 0 10px 24px rgb(0 0 0 / 0.28);
+  /* Dismiss instantly; appear after a short delay to prevent cursor-passing flashes */
   transition: opacity 120ms ease, transform 120ms ease;
+  transition-delay: 0ms;
 }
 
 .vr-icon-tooltip[data-vr-tooltip-side="right"]::after {
@@ -392,16 +395,25 @@ body {
 .vr-icon-tooltip[data-vr-tooltip-side="right"]:hover::after,
 .vr-icon-tooltip[data-vr-tooltip-side="right"]:focus-visible::after {
   transform: translate(0, -50%);
+  transition-delay: 350ms;
 }
 
 .vr-icon-tooltip[data-vr-tooltip-side="bottom"]:hover::after,
 .vr-icon-tooltip[data-vr-tooltip-side="bottom"]:focus-visible::after {
   transform: translate(-50%, 0);
+  transition-delay: 350ms;
 }
 
 .vr-icon-tooltip[data-vr-tooltip-side="top"]:hover::after,
 .vr-icon-tooltip[data-vr-tooltip-side="top"]:focus-visible::after {
   transform: translate(-50%, 0);
+  transition-delay: 350ms;
+}
+
+/* When any sibling tooltip is already visible, subsequent ones open instantly */
+.vr-tooltips-instant .vr-icon-tooltip:hover::after,
+.vr-tooltips-instant .vr-icon-tooltip:focus-visible::after {
+  transition-delay: 0ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -439,6 +451,44 @@ body {
 }
 [data-theme="dark"] .shiki-host .shiki span {
   color: var(--shiki-dark);
+}
+
+/* Toast — slide up from bottom on enter, slide down on exit. Uses CSS transition +
+   @starting-style so new toasts animate in without JS and exit via a class swap. */
+.vr-toast-row {
+  transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1), opacity 250ms ease;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.vr-toast-exit {
+  animation: vr-toast-exit 150ms cubic-bezier(0.55, 0, 1, 0.45) forwards;
+}
+
+@keyframes vr-toast-exit {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+/* Sidebar pane — fade in after collapse/expand remount so the swap feels deliberate */
+[data-vr-sidebar] {
+  @starting-style {
+    opacity: 0;
+  }
+  transition: opacity 120ms ease;
+}
+
+/* Filter input — slide down from above when it appears (>4 tabs) */
+[data-vr-filter-input] {
+  transition: opacity 120ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 /* Invalid-input shake (e.g. an out-of-range PDF page number). Respects reduced-motion. */
@@ -579,9 +629,13 @@ body {
 }
 
 .vr-pop {
-  transform-origin: top center;
   animation: vr-pop-in 140ms cubic-bezier(0.23, 1, 0.32, 1);
 }
+
+/* Origin variants — popovers scale from their trigger; modals from center */
+.vr-pop-menu-tl { transform-origin: top left; }
+.vr-pop-menu-tr { transform-origin: top right; }
+.vr-pop-modal   { transform-origin: center; }
 
 @keyframes vr-pop-in {
   from {
@@ -591,6 +645,18 @@ body {
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+/* Exit animation — asymmetric: exit faster than enter */
+.vr-pop-exit {
+  animation: vr-pop-out 80ms cubic-bezier(0.55, 0, 1, 0.45) forwards;
+}
+
+@keyframes vr-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97) translateY(2px);
   }
 }
 

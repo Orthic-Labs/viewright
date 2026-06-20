@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFocusTrap } from "./useFocusTrap";
 
 /**
@@ -27,21 +27,33 @@ export function ModalShell({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<number | null>(null);
   useFocusTrap(ref, true, { autoFocus });
+
+  const close = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(onClose, 80);
+  }, [closing, onClose]);
+
+  useEffect(() => () => { if (closeTimer.current != null) window.clearTimeout(closeTimer.current); }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        close();
       }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+  }, [close]);
+
   return (
     <div
-      className={`fixed inset-0 z-[60] flex justify-center bg-black/50 p-4 ${align === "top" ? "items-start pt-24" : "items-center"}`}
-      onClick={onClose}
+      className={`fixed inset-0 z-[60] flex justify-center p-4 transition-opacity duration-[80ms] ease-out ${closing ? "opacity-0" : "opacity-100"} bg-black/50 ${align === "top" ? "items-start pt-24" : "items-center"}`}
+      onClick={close}
     >
       <div
         ref={ref}
@@ -50,7 +62,7 @@ export function ModalShell({
         aria-label={label}
         onClick={(e) => e.stopPropagation()}
         style={{ width }}
-        className="vr-pop max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl"
+        className={`vr-pop vr-pop-modal${closing ? " vr-pop-exit" : ""} max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-panel-2 p-6 shadow-2xl`}
       >
         {children}
       </div>
