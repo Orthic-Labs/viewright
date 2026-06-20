@@ -79,7 +79,7 @@ function fileUrlToLocalPath(input: string): string | null {
 
 function initialSidebarCollapsed() {
   if (typeof window === "undefined") return false;
-  const pinned = localStorage.getItem("vr.sidebar.pinned") ?? localStorage.getItem("rr.sidebar.pinned");
+  const pinned = localStorage.getItem("vr.sidebar.pinned");
   const compact = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches;
   return pinned === "0" || compact;
 }

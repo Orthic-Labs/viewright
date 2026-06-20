@@ -154,9 +154,8 @@ function SidebarImpl(props: Props) {
   const [docMenu, setDocMenu] = useState<{ doc: LoadedDocument; x: number; y: number } | null>(null);
   const [filter, setFilter] = useState("");
   const [sidebarWidth, setSidebarWidth] = useState(initialSidebarWidth);
-  // Manual open/close only — no hover auto-expand. Dual-read the old ReaderRight key once, then write
-  // the ViewRight namespace.
-  const [open, setOpen] = useState(() => (localStorage.getItem("vr.sidebar.pinned") ?? localStorage.getItem("rr.sidebar.pinned")) !== "0");
+  // Manual open/close only — no hover auto-expand.
+  const [open, setOpen] = useState(() => localStorage.getItem("vr.sidebar.pinned") !== "0");
   const [compact, setCompact] = useState(isCompactSidebar);
   const collapsed = !open || compact;
   // The collapsed rail is icon-only — a tab's name lives only in its button title/aria-label (an
@@ -168,7 +167,6 @@ function SidebarImpl(props: Props) {
 
   useEffect(() => {
     localStorage.setItem("vr.sidebar.pinned", open ? "1" : "0");
-    localStorage.removeItem("rr.sidebar.pinned");
   }, [open]);
 
   useEffect(() => {

@@ -72,7 +72,7 @@ describe("Sidebar", () => {
   });
 
   it("aligns the collapsed New/Open popover with the plus button", () => {
-    localStorage.setItem("rr.sidebar.pinned", "0");
+    localStorage.setItem("vr.sidebar.pinned", "0");
 
     render(
       <Sidebar
@@ -97,7 +97,7 @@ describe("Sidebar", () => {
   });
 
   it("collapsed rail lists open documents and toggles open (no hover needed)", () => {
-    localStorage.setItem("rr.sidebar.pinned", "0"); // start collapsed
+    localStorage.setItem("vr.sidebar.pinned", "0"); // start collapsed
     const onActivate = vi.fn();
     const docs = [
       { path: "/notes.md", displayName: "notes", format: "md", content: "" },
@@ -193,7 +193,7 @@ describe("Sidebar", () => {
   });
 
   it("keeps collapsed rail settings hover text on the chrome foreground color", () => {
-    localStorage.setItem("rr.sidebar.pinned", "0");
+    localStorage.setItem("vr.sidebar.pinned", "0");
 
     render(
       <Sidebar
