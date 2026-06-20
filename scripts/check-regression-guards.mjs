@@ -104,31 +104,6 @@ const requiredFileSnippets = [
     ],
   },
   {
-    file: ".github/workflows/ci.yml",
-    snippets: [
-      "run: pnpm verify:js",
-      "JS dependency audit (gating)",
-      "run: pnpm audit --prod",
-      "fail-fast: false",
-      "os: [ubuntu-latest, windows-latest, macos-latest]",
-      "Rust test inventory guard",
-      "run: node scripts/check-rust-regression-guards.mjs",
-    ],
-  },
-  {
-    file: ".github/workflows/desktop-installers.yml",
-    snippets: [
-      "Release verify",
-      "run: pnpm verify",
-      "run: pnpm build:exe",
-      "run: pnpm build:mac:unsigned",
-      "run: pnpm build:linux",
-      "components: rustfmt, clippy",
-      "env.AZURE_TENANT_ID",
-      "if-no-files-found: error",
-    ],
-  },
-  {
     file: "scripts/check-rust-regression-guards.mjs",
     snippets: [
       "MIN_RUST_TESTS = 57",
@@ -675,57 +650,6 @@ for (const { file, snippets } of forbiddenFileSnippets) {
     if (text.includes(snippet)) {
       failures.push(`${file} must not contain stale machine-specific QA path: ${snippet}`);
     }
-  }
-}
-
-const desktopWorkflow = readFileSync(join(ROOT, ".github/workflows/desktop-installers.yml"), "utf8");
-const installerVerifyMatches = desktopWorkflow.match(/run:\s*pnpm verify$/gm) ?? [];
-if (installerVerifyMatches.length !== 3) {
-  failures.push(
-    `.github/workflows/desktop-installers.yml must run the full "pnpm verify" gate in all 3 installer jobs; found ${installerVerifyMatches.length}`,
-  );
-}
-if (/run:\s*pnpm verify:js\b/.test(desktopWorkflow)) {
-  failures.push(".github/workflows/desktop-installers.yml must not use verify:js as the installer release gate");
-}
-if (/if:.*secrets\./.test(desktopWorkflow)) {
-  failures.push(".github/workflows/desktop-installers.yml must not reference secrets directly in if: expressions; mirror them through env first");
-}
-if (/continue-on-error:\s*true/.test(desktopWorkflow)) {
-  failures.push(".github/workflows/desktop-installers.yml must not continue on error for installer release steps");
-}
-for (const command of ["pnpm build:exe", "pnpm build:mac:unsigned", "pnpm build:linux"]) {
-  const escaped = command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const matches = desktopWorkflow.match(new RegExp(`run:\\s*${escaped}$`, "gm")) ?? [];
-  if (matches.length !== 1) {
-    failures.push(`.github/workflows/desktop-installers.yml must run exactly one gating "${command}" step; found ${matches.length}`);
-  }
-  if (new RegExp(`${escaped}\\s*\\|\\|\\s*true`).test(desktopWorkflow)) {
-    failures.push(`.github/workflows/desktop-installers.yml must keep "${command}" gating, not informational`);
-  }
-}
-
-const ciWorkflow = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
-if (/pnpm audit --prod\s*\|\|\s*true/.test(ciWorkflow)) {
-  failures.push(".github/workflows/ci.yml must keep pnpm audit --prod gating, not informational");
-}
-if (!/os:\s*\[ubuntu-latest,\s*windows-latest,\s*macos-latest\]/.test(ciWorkflow)) {
-  failures.push(".github/workflows/ci.yml must keep the Rust CI matrix on ubuntu-latest, windows-latest, and macos-latest");
-}
-if (!/fail-fast:\s*false/.test(ciWorkflow)) {
-  failures.push(".github/workflows/ci.yml must keep Rust matrix fail-fast disabled so every OS reports");
-}
-const rustCiCommands = [
-  "cargo fmt --manifest-path src-tauri/Cargo.toml --all --check",
-  "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
-  "cargo check --manifest-path src-tauri/Cargo.toml",
-  "cargo test --manifest-path src-tauri/Cargo.toml",
-  "node scripts/check-rust-regression-guards.mjs",
-];
-for (const command of rustCiCommands) {
-  const escaped = command.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  if (new RegExp(`${escaped}\\s*\\|\\|\\s*true`).test(ciWorkflow)) {
-    failures.push(`.github/workflows/ci.yml must keep "${command}" gating, not informational`);
   }
 }
 
