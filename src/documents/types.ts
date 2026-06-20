@@ -203,6 +203,36 @@ export function untitledTitle(text: string): string {
   return (words.length > 28 ? words.slice(0, 28) + "…" : words) || "Untitled";
 }
 
+// Windows reserved device names — illegal as a base file name (with or without an extension).
+const WINDOWS_RESERVED_NAMES = new Set([
+  "CON", "PRN", "AUX", "NUL",
+  "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+  "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+]);
+
+/**
+ * Turn an arbitrary title (e.g. an untitled doc's first-line name) into a filesystem-safe filename STEM
+ * (no extension), or `null` if nothing usable remains. Used to seed the Save-As dialog; the caller falls
+ * back to "untitled" on null. Strips path separators + Windows-illegal characters + control chars,
+ * collapses whitespace, trims leading/trailing dots/spaces (which Windows mangles), caps length at 50,
+ * and rejects reserved device names (CON, NUL, COM1…). Conservative cross-platform: applies the Windows
+ * rules everywhere so the same buffer suggests the same name on every OS.
+ */
+export function safeFileStem(title: string): string | null {
+  let s = "";
+  for (const ch of title) {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code < 0x20) continue; // control characters
+    if ("\\/:*?\"<>|".includes(ch)) continue; // path separators + Windows-illegal characters
+    s += ch;
+  }
+  s = s.replace(/\s+/g, " ").replace(/^[.\s]+|[.\s]+$/g, "");
+  if (s.length > 50) s = s.slice(0, 50).replace(/[.\s]+$/g, "");
+  if (!s) return null;
+  if (WINDOWS_RESERVED_NAMES.has(s.toUpperCase())) return null;
+  return s;
+}
+
 const BINARY_EXTS = new Set([
   "doc", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "rtf", "pages",
   "zip", "rar", "7z", "tar", "gz", "exe", "dll", "bin",

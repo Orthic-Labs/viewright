@@ -50,6 +50,14 @@ bar (word-count/dirty), and that one tab's title — never App, the Sidebar, or 
   out-of-scope UX idea (seed Save-As with the live untitled title, needs filename sanitization) was
   spun off as a separate task. `pnpm verify` green: 439 tests / 71 files.
 
+**Follow-up — Save-As live filename (review F11, done same day):** Save-As for an untitled doc now seeds
+the OS dialog with the doc's sanitized first-line title (the name shown in the tab/titlebar), e.g.
+"Quarterly report.txt" instead of "untitled.txt"; empty/unusable buffers still fall back to
+"untitled.<ext>". New pure `safeFileStem(title)` in `src/documents/types.ts` strips path separators +
+Windows-illegal chars + control chars, collapses whitespace, trims dots/spaces, caps at 50, and rejects
+reserved device names (CON/NUL/COM1…) — unit-tested in `types.test.ts`. Wired into `onSaveAs` +
+`onDocxSaveAs` (docx has no editsRef text, so it stays "untitled.docx"). `pnpm verify` green: 451 tests.
+
 ## 2026-06-18 — audit hardening, border regression fix, and installer rebuild
 
 Current working tip verified before this pass: `7bcf9b9 fix(viewright): address coderabbit follow-ups`.

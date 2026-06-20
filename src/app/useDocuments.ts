@@ -6,6 +6,7 @@ import {
   formatFromPath,
   isUnsupportedBinary,
   isUntitled,
+  safeFileStem,
   untitledTitle,
   type LoadedDocument,
   type ViewMeta,
@@ -57,6 +58,13 @@ import { toast } from "../state/toastBus";
  * App — just relocated behind one cohesive surface so App.tsx is a thin shell.
  */
 const CLOSED_STACK_MAX = 10;
+
+// Save-As default name for an untitled buffer: seed the dialog with the same first-line title shown in
+// the tab/titlebar (filesystem-sanitized), or "untitled.<ext>" when the buffer is empty/unusable.
+function untitledSaveName(text: string, ext: string): string {
+  const stem = safeFileStem(untitledTitle(text));
+  return stem && stem !== "Untitled" ? `${stem}.${ext}` : `untitled.${ext}`;
+}
 
 interface ViewStateDeps {
   setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
@@ -603,7 +611,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     async (doc: LoadedDocument, buffer?: ArrayBuffer): Promise<string | null> => {
       const ab = buffer ?? await docxSaver.current?.();
       if (!ab) return null;
-      const target = await saveFileDialog(isUntitled(doc.path) ? "untitled.docx" : baseName(doc.path), "docx");
+      const target = await saveFileDialog(isUntitled(doc.path) ? untitledSaveName(editsRef.current[doc.path] ?? "", "docx") : baseName(doc.path), "docx");
       if (!target) return null;
       try {
         await writeDocumentBytes(target, ab);
@@ -639,7 +647,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       if (doc.format === "docx") return onDocxSaveAs(doc);
       if (doc.format === "image") return onImageSaveAs(doc);
       const text = editsRef.current[doc.path] ?? doc.content;
-      const target = await saveFileDialog(isUntitled(doc.path) ? `untitled.${doc.format === "mdx" ? "mdx" : doc.format}` : baseName(doc.path), doc.format);
+      const target = await saveFileDialog(isUntitled(doc.path) ? untitledSaveName(editsRef.current[doc.path] ?? "", doc.format === "mdx" ? "mdx" : doc.format) : baseName(doc.path), doc.format);
       if (!target) return null;
       try {
         const written = await writeDocument(target, text, doc.encoding);

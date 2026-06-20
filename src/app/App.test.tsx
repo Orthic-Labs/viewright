@@ -200,6 +200,7 @@ import {
   readClipboardContent,
   readDocument,
   revokePath,
+  saveFileDialog,
   watchFile,
 } from "../state/bridge";
 import { recordRecent } from "../state/library";
@@ -652,6 +653,18 @@ describe("App shell workflows", () => {
       expect(h.writes.at(-1)).toEqual({ path: h.savePath, content: "draft body" }),
     );
     expect(revokePath).not.toHaveBeenCalled();
+  });
+
+  // Review F11: Save-As for an untitled doc seeds the OS dialog with its sanitized live first-line title
+  // (the same name shown in the tab), not the literal "untitled.<ext>".
+  it("seeds Save-As for an untitled doc with its sanitized live first-line title", async () => {
+    renderApp();
+    press("n"); // new untitled txt
+    const editor = await screen.findByTestId("editor");
+    fireEvent.change(editor, { target: { value: "Quarterly report draft" } });
+    press("s", { shiftKey: true });
+    // untitledTitle keeps the first two words → "Quarterly report"; sanitized + extension.
+    await waitFor(() => expect(saveFileDialog).toHaveBeenCalledWith("Quarterly report.txt", "txt"));
   });
 
   it("save-as for an existing file releases the replaced broker grant", async () => {
