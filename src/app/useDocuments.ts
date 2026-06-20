@@ -23,7 +23,6 @@ import {
 import {
   openFileDialog,
   readDocument,
-  watchFile,
   writeDocument,
   writeDocumentBytes,
   saveFileDialog,
@@ -100,10 +99,6 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   // Recently-closed file/web tabs for Ctrl+Shift+T reopen (most-recent last). Bounded; evicting an
   // entry revokes its retained broker grant (see doClose).
   const closedTabs = useRef<Array<{ path: string; url?: string }>>([]);
-  // `activate` is defined before `reload`; route through a ref so the activation check can call the
-  // latest reload (with its current openDocs/dirty closure) without a hook-ordering cycle.
-  const reloadRef = useRef<((path: string) => void) | null>(null);
-  const activateSeq = useRef(0);
   const tabSeq = useRef(1);
   const openDocsRef = useRef(openDocs);
 
@@ -153,29 +148,11 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const activate = useCallback(
     async (path: string) => {
-      const seq = ++activateSeq.current;
+      // Pure state change. Every open file is watched (App's watch effect re-arms on the open set), so an
+      // external change to ANY tab — active or background — arrives via the `file-changed` event and
+      // reloads that tab when it happens. So activation does NOT re-stat or reload-on-switch; switching
+      // tabs is instant, and a background tab is already fresh by the time you click it.
       setActivePath(path);
-      if (isUntitled(path) || isWebTabKey(path)) return;
-      try {
-        await watchFile(path);
-      } catch (e) {
-        logEvent("watch:error", errorMessage(e));
-        toast("Couldn't watch file for changes", "info");
-      }
-      // The watcher only watches the active file, so a background tab's file can change on disk
-      // unnoticed. On activation, compare the live fingerprint to the one captured when we last
-      // read/saved this file; if it moved, run the normal reload flow (which prompts a conflict if
-      // the tab has unsaved edits, else reloads from disk). A missing prev/cur fingerprint (new
-      // tab, or a file that can't be stat'd) is treated as "can't tell" — never as changed.
-      const prev = fingerprints.current.get(path);
-      const cur = await fileFingerprint(path).catch((e) => {
-        logEvent("fingerprint:error", errorMessage(e));
-        return null;
-      });
-      if (seq !== activateSeq.current) return;
-      if (prev && cur && (cur.mtimeMs !== prev.mtimeMs || cur.size !== prev.size)) {
-        reloadRef.current?.(path);
-      }
     },
     [setActivePath],
   );
@@ -547,7 +524,6 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         clearImageDirty(doc.path);
         setActivePath(target);
         await recordRecent(loaded);
-        await watchFile(target);
         await refreshLibrary();
         return target;
       } catch (e) {
@@ -630,7 +606,6 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         });
         setActivePath(target);
         await recordRecent(loaded);
-        await watchFile(target);
         await refreshLibrary();
         return target;
       } catch (e) {
@@ -667,7 +642,6 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         clearFileDraft(doc.path);
         setActivePath(target);
         await recordRecent(newDoc);
-        await watchFile(target);
         await refreshLibrary();
         toast(`Saved ${baseName(target)}`, "success");
         return target;
@@ -810,9 +784,6 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     },
     [openDocs, isDirty, applyReload, reloadHtmlSubpage],
   );
-  // Keep the ref pointed at the latest reload so `activate`'s background-change check uses the
-  // current openDocs/dirty closure (activate is declared earlier, hence the ref indirection).
-  reloadRef.current = reload;
 
   useDocumentRuntimeEffects({
     openDocs,

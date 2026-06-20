@@ -283,7 +283,6 @@ export function App() {
 
   // HTML site-session props for the router. Sub-page buffers + apply counter come from tabs; the
   // dirty-page list is derived (reads the synchronous mirror); the handlers are stable from useDocuments.
-  const htmlEntry = active?.format === "html" ? active.path : null;
   // Per-html-tab session props (keyed by the tab's entry path), so each warm html pane is wired to its
   // OWN session — not the active one. (Was a single active-only object before keep-alive.)
   const htmlPropsFor = (entryPath: string) => ({
@@ -300,16 +299,19 @@ export function App() {
     initialPreviewScrollY: previewScrollStore.current.get(entryPath) ?? 0,
     onPreviewScroll: (y: number) => previewScrollStore.current.set(entryPath, y),
   });
-  // Watch the whole HTML session (entry + visited sub-pages) so an external edit to any of them
-  // prompts. Keyed on the set of paths, not the buffers, so it re-arms only when a new page is
-  // visited — not on every keystroke. Non-HTML tabs keep the single-file watch from activate().
-  const htmlWatchKey = htmlEntry
-    ? [htmlEntry, ...Object.keys(tabs.htmlPages[htmlEntry] ?? {})].sort().join("|")
-    : "";
+  // Watch EVERY open file-backed tab plus each HTML session's visited sub-pages, in the one watcher.
+  // An external edit to ANY of them (active or background) arrives via the `file-changed` event and
+  // reloads that tab when it happens — so tab activation is a pure state change (no re-stat /
+  // reload-on-switch) and a background tab is already fresh by the time you click it. Keyed on the
+  // sorted path set so it re-arms only when a tab opens/closes/navigates, not on every keystroke.
+  const watchKey = useMemo(() => {
+    const files = openDocs.filter((d) => d.format !== "web" && !isUntitled(d.path)).map((d) => d.path);
+    const subPages = Object.values(tabs.htmlPages).flatMap((session) => Object.keys(session));
+    return [...new Set([...files, ...subPages])].sort().join("|");
+  }, [openDocs, tabs.htmlPages]);
   useEffect(() => {
-    if (!htmlWatchKey) return;
-    void watchFiles(htmlWatchKey.split("|"));
-  }, [htmlWatchKey]);
+    void watchFiles(watchKey ? watchKey.split("|") : []);
+  }, [watchKey]);
 
   // Open an explicit URL preview as a VR web tab. Sources: the Open URL dialog/clipboard, a
   // new-window link in a URL preview (Rust → "viewright:open-url" Tauri event), and web links

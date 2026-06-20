@@ -15,11 +15,11 @@ const DEBOUNCE: Duration = Duration::from_millis(100);
 /// Holds the single active watcher so it isn't dropped (which would stop watching). Replacing it
 /// drops the previous watcher, which disconnects its debounce thread cleanly.
 ///
-/// MODEL (active-context, by design): ViewRight watches exactly one *context* at a time — re-armed
-/// on each tab activation / HTML in-tab navigation. For most formats that context is a single file;
-/// for an HTML site session it's the whole set the tab has visited (entry + sub-pages), so editing a
-/// sub-page in another program still prompts. Switching tabs re-arms on the new context and stops
-/// watching the previous one, keeping the watcher cost bounded regardless of how many tabs are open.
+/// MODEL: ViewRight watches EVERY open file-backed tab at once (entry pages + each HTML session's
+/// visited sub-pages), all in this one watcher — re-armed when a tab opens/closes or an HTML tab
+/// navigates. So an external edit to any tab (active or background) is pushed via `file-changed`, and
+/// tab activation stays a pure state change (no re-stat / reload-on-switch). Watching N files is
+/// cheap: notify watches each file's parent directory, so cost is bounded by distinct dirs, not tabs.
 #[derive(Default)]
 pub struct WatcherState(pub Mutex<Option<RecommendedWatcher>>);
 
@@ -45,9 +45,14 @@ pub fn watch_many(app: &AppHandle, state: &WatcherState, paths: &[String]) -> Re
     // renderer keys its open docs / session buffers by (notify can report a differently-formatted path).
     let mut canon_to_display: HashMap<PathBuf, String> = HashMap::new();
     for path in paths {
-        watcher
+        // Skip individual paths we can't watch (e.g. a file deleted on disk while still open) so one
+        // bad path doesn't disarm the watcher for every other open tab.
+        if watcher
             .watch(Path::new(path), RecursiveMode::NonRecursive)
-            .map_err(|e| e.to_string())?;
+            .is_err()
+        {
+            continue;
+        }
         if let Ok(canon) = std::fs::canonicalize(path) {
             canon_to_display.insert(canon, path.clone());
         }

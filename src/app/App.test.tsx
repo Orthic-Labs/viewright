@@ -202,6 +202,7 @@ import {
   revokePath,
   saveFileDialog,
   watchFile,
+  watchFiles,
 } from "../state/bridge";
 import { recordRecent } from "../state/library";
 
@@ -727,7 +728,8 @@ describe("App shell workflows", () => {
       expect(h.byteWrites.at(-1)).toEqual({ path: "/test/export.jpg", bytes: [9, 8, 7] }),
     );
     expect(revokePath).toHaveBeenCalledWith("/test/source.png");
-    await waitFor(() => expect(watchFile).toHaveBeenLastCalledWith("/test/export.jpg"));
+    // Watch-all model: the saved-as file is picked up by the open-set watch effect, not a per-file watchFile.
+    await waitFor(() => expect(watchFiles).toHaveBeenCalledWith(expect.arrayContaining(["/test/export.jpg"])));
   });
 
   it("image edits save in place through the binary writer", async () => {
