@@ -12,7 +12,6 @@ import { createPortal } from "react-dom";
 import type { LoadedDocument } from "../documents/types";
 import type { FileEntry } from "../state/library";
 import { FileTypeIcon } from "../documents/FileTypeIcon";
-import { LiveTitle } from "./LiveTitle";
 import { useEditText } from "./useEditText";
 import { AppearanceMenu } from "../settings/AppearanceMenu";
 import { revealInFileExplorer, setWindowCollapsed } from "../state/bridge";
@@ -158,12 +157,13 @@ function SidebarImpl(props: Props) {
   const [open, setOpen] = useState(() => localStorage.getItem("vr.sidebar.pinned") !== "0");
   const [compact, setCompact] = useState(isCompactSidebar);
   const collapsed = !open || compact;
-  // The collapsed rail is icon-only — a tab's name lives only in its button title/aria-label (an
-  // attribute, so it can't be a child <LiveTitle>). To keep an untitled active doc's name live there too,
-  // subscribe the whole rail to the ACTIVE doc's edit slice WHILE collapsed: a keystroke then re-renders
-  // the rail and re-reads titleFor(d) fresh. Expanded → subscribe to "" (never fires), so only the
-  // per-row <LiveTitle> re-renders and the rest of the sidebar stays put.
-  useEditText(subscribeEdits, getEditSnapshot, collapsed ? (activePath ?? "") : "");
+  // Live tab titles via ONE sidebar-level subscription (not 14 per-row ones): an untitled doc's name is
+  // derived from its first line, and only the ACTIVE doc can be typed into, so subscribing to the active
+  // path's edit slice — only while it's an untitled buffer — re-renders the sidebar on a keystroke and
+  // re-reads titleFor(d) fresh. File-backed active docs don't subscribe (their title is path-based, so a
+  // keystroke changes nothing), keeping typing isolated. Per-row useSyncExternalStore was ~14× heavier on
+  // every tab switch (the expanded-sidebar lag); this matches the collapsed rail, which was already fast.
+  useEditText(subscribeEdits, getEditSnapshot, activePath?.startsWith("untitled:") ? activePath : "");
 
   useEffect(() => {
     localStorage.setItem("vr.sidebar.pinned", open ? "1" : "0");
@@ -615,12 +615,9 @@ function SidebarImpl(props: Props) {
                     }
                   }}
                   onContextMenu={openDocumentMenu(d)}
-                  // ponytail: collapsed-rail title/aria use the static titleFor — for an untitled doc
-                  // being typed, the name updates on the next sidebar render (tab switch/open/close), not
-                  // per keystroke. The expanded Row + titlebar are live via LiveTitle; this is icon-only,
-                  // hover-only chrome and making the attributes live needs the whole collapsed item
-                  // extracted into a subscribing component — not worth it. Revisit if collapsed becomes
-                  // a primary mode.
+                  // title/aria read titleFor(d); the whole sidebar re-renders when the active untitled doc
+                  // is typed (the sidebar-level subscription above), so the active tab's name stays live in
+                  // both modes without a per-item subscription.
                   title={titleFor(d)}
                   aria-label={titleFor(d)}
                   className={`relative flex h-8 items-center justify-center transition-[opacity,transform,box-shadow,background-color,color] ${
@@ -777,9 +774,6 @@ function SidebarImpl(props: Props) {
               key={d.path}
               doc={d}
               title={titleFor(d)}
-              titleFor={titleFor}
-              subscribeEdits={subscribeEdits}
-              getEditSnapshot={getEditSnapshot}
               active={d.path === activePath}
               pinned={pinnedPaths.has(d.path)}
               onActivate={props.onActivate}
@@ -926,9 +920,6 @@ function RecentsMenu({
 function Row({
   doc,
   title,
-  titleFor,
-  subscribeEdits,
-  getEditSnapshot,
   active,
   pinned,
   onActivate,
@@ -942,11 +933,7 @@ function Row({
   onContextMenu,
 }: {
   doc: LoadedDocument;
-  /** Static title for button title/aria-labels (the visible label uses the live LiveTitle below). */
   title: string;
-  titleFor: (doc: LoadedDocument) => string;
-  subscribeEdits: (path: string, cb: () => void) => () => void;
-  getEditSnapshot: (path: string) => string | undefined;
   active: boolean;
   pinned: boolean;
   onActivate: (p: string) => void;
@@ -996,9 +983,7 @@ function Row({
         <span className="shrink-0">
           <FileTypeIcon format={doc.format} path={doc.path} size={18} />
         </span>
-        <span className="truncate">
-          <LiveTitle doc={doc} compute={titleFor} subscribeEdits={subscribeEdits} getEditSnapshot={getEditSnapshot} />
-        </span>
+        <span className="truncate">{title}</span>
       </button>
       <span className="flex shrink-0 items-center gap-0.5">
         {doc.format !== "web" && (
