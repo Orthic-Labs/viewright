@@ -15,7 +15,7 @@ interface RuntimeEffectsDeps {
   writeEdits: (updater: (prev: Record<string, string>) => Record<string, string>) => void;
   setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
   activate: (path: string) => Promise<void>;
-  open: (path: string) => Promise<void>;
+  open: (path: string, opts?: { background?: boolean }) => Promise<void>;
   reload: (path: string) => void;
   isDirty: (doc: LoadedDocument) => boolean;
   setConfirmQuit: Dispatch<SetStateAction<boolean>>;
@@ -96,16 +96,20 @@ export function useDocumentRuntimeEffects({
       if (toActivate) await activate(toActivate);
 
       if (restoreSession) {
-        // Restore file-backed tabs from the SQLite session.
+        // Restore file-backed tabs from the SQLite session. Open them in the BACKGROUND (no activation)
+        // so each tab is a lazy placeholder, then activate exactly ONE at the end — otherwise every tab
+        // would flash active as it opens and render up front, defeating the lazy first-render.
         let fileMissing = 0;
         let sessionActivePath: string | null = null;
+        let firstRestored: string | null = null;
         try {
           const session = await loadSession();
           for (const [token, active] of session) {
             try {
               const restored = await grantKnownFileToken(token);
               if (!restored) { fileMissing++; continue; }
-              await open(restored);
+              await open(restored, { background: true });
+              firstRestored ??= restored;
               if (active) sessionActivePath = restored;
             } catch {
               fileMissing++;
@@ -114,7 +118,11 @@ export function useDocumentRuntimeEffects({
         } catch {
           /* session load failed — non-fatal */
         }
+        // Activate one tab so only it renders now. Prefer the saved-active file; else, if no untitled
+        // buffer was already activated above, fall back to the first restored file (never land on the
+        // empty state while file tabs are open).
         if (sessionActivePath) await activate(sessionActivePath);
+        else if (!toActivate && firstRestored) await activate(firstRestored);
         if (fileMissing > 0) toast(`${fileMissing} session file(s) not found`, "info");
       }
 
