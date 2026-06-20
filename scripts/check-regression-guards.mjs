@@ -106,7 +106,7 @@ const requiredFileSnippets = [
   {
     file: "scripts/check-rust-regression-guards.mjs",
     snippets: [
-      "MIN_RUST_TESTS = 57",
+      "MIN_RUST_TESTS = 51",
       "IGNORED_TEST_RE",
       '"--list"',
       "no #[ignore] markers",
