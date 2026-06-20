@@ -65,6 +65,9 @@ importers:
       '@radix-ui/react-select':
         specifier: 2.2.6
         version: 2.2.6(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      '@rightkit/license':
+        specifier: git+https://github.com/adrdsouza/rightkit.git
+        version: git+https://github.com/adrdsouza/rightkit.git#05fa04b7c59ce31ccaa3f2470eb3fb9cfc1ab6dc
       '@tauri-apps/api':
         specifier: ^2.11.0
         version: 2.11.0
@@ -917,6 +920,10 @@ packages:
 
   '@radix-ui/rect@1.1.1':
     resolution: {integrity: sha512-HPwpGIzkl28mWyZqG52jiqDJ12waP11Pa1lGoiyUkIEuMLBP0oeK/C89esbXrxsky5we7dfd8U58nm0SgAWpVw==}
+
+  '@rightkit/license@git+https://github.com/adrdsouza/rightkit.git#05fa04b7c59ce31ccaa3f2470eb3fb9cfc1ab6dc':
+    resolution: {commit: 05fa04b7c59ce31ccaa3f2470eb3fb9cfc1ab6dc, repo: https://github.com/adrdsouza/rightkit.git, type: git}
+    version: 0.1.0
 
   '@rolldown/binding-android-arm64@1.0.3':
     resolution: {integrity: sha512-454rs7jHngixp/NMxd5srYD57OnzSlZ/eFTETjORQHLwJG1lRtmNOJcBerZlfu4GjKqeq8aCCIQrMdHyhI51Hw==}
@@ -3780,6 +3787,8 @@ snapshots:
       '@types/react-dom': 19.2.3(@types/react@19.2.15)
 
   '@radix-ui/rect@1.1.1': {}
+
+  '@rightkit/license@git+https://github.com/adrdsouza/rightkit.git#05fa04b7c59ce31ccaa3f2470eb3fb9cfc1ab6dc': {}
 
   '@rolldown/binding-android-arm64@1.0.3':
     optional: true

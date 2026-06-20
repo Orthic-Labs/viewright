@@ -1,4 +1,9 @@
 import { deleteSecureValue, getSecureValue, openExternal, setSecureValue } from "./bridge";
+import {
+  createLicenseClient,
+  type StoredLicense as SdkLicense,
+  type LicenseStorage,
+} from "@rightkit/license";
 
 export type UpdateState =
   | "idle"
@@ -26,8 +31,9 @@ export type StoredUpdateLicense = {
 export const APP_VERSION = "0.1.0";
 export const LICENSE_STORE_KEY = "vr.updateLicense.v1";
 export const DEVICE_STORE_KEY = "vr.deviceId.v1";
-export const LICENSE_ACTIVATE_URL = "https://viewright.cc/api/licenses/activate";
-export const LICENSE_DEACTIVATE_URL = "https://viewright.cc/api/licenses/deactivate";
+// Brand host forwards /v1/* to the unified RightApps backend (rightapps-api). Must
+// equal the shared client's activate endpoint so call sites + tests stay in sync.
+export const LICENSE_ACTIVATE_URL = "https://viewright.cc/v1/licenses/activate";
 // Purchase CTA. /pricing is the real route (→ /checkout); /updates does not exist (was a 404).
 export const UPDATE_LICENSE_URL = "https://viewright.cc/pricing/";
 const DEFAULT_EXTERNAL_RELEASE_URL = "https://github.com/adrdsouza/viewright/releases/latest";
@@ -86,64 +92,101 @@ export async function ensureDeviceId(): Promise<string> {
   return id;
 }
 
+// ── @rightkit/license — the shared Right Suite license client. Replaces the
+//    bespoke activate/deactivate/storage below; ViewRight keeps only its Tauri
+//    updater-gating. Talks to viewright.cc/v1/* -> the unified RightApps backend. ──
+const sdkStorage: LicenseStorage = {
+  async get() {
+    const secure = await getSecureValue<SdkLicense>("secure_update_license_get");
+    if (secure) {
+      removeLocalUpdateLicense();
+      return secure;
+    }
+    return localSdkLicense();
+  },
+  async set(lic) {
+    const saved = lic
+      ? await setSecureValue("secure_update_license_set", lic)
+      : await deleteSecureValue("secure_update_license_delete");
+    if (saved) {
+      removeLocalUpdateLicense();
+      return;
+    }
+    try {
+      if (lic) localStorage.setItem(LICENSE_STORE_KEY, JSON.stringify(lic));
+      else localStorage.removeItem(LICENSE_STORE_KEY);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
+const licenseClient = createLicenseClient({
+  app: "viewright",
+  host: "viewright.cc",
+  appVersion: APP_VERSION,
+  storage: sdkStorage,
+  deviceId,
+});
+
+function localSdkLicense(): SdkLicense | null {
+  try {
+    const raw = localStorage.getItem(LICENSE_STORE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SdkLicense>;
+    if (!parsed.key && !parsed.activationToken) return null;
+    return { ...parsed, status: parsed.status ?? "none", deviceId: parsed.deviceId || deviceId() } as SdkLicense;
+  } catch {
+    return null;
+  }
+}
+
+// Map the shared StoredLicense <-> ViewRight's surface (updatesUntil; ViewRight's
+// gate is updates-only, so tier/features are not stored).
+function toVr(lic: SdkLicense | null): StoredUpdateLicense | null {
+  if (!lic) return null;
+  return {
+    status: lic.status,
+    deviceId: lic.deviceId,
+    activationToken: lic.activationToken,
+    licenseId: lic.licenseId,
+    key: lic.key,
+    message: lic.message,
+    activatedAt: lic.activatedAt,
+    updatesUntil: lic.validUntil ?? null,
+  };
+}
+
+function fromVr(lic: StoredUpdateLicense): SdkLicense {
+  return {
+    status: lic.status,
+    deviceId: lic.deviceId,
+    activationToken: lic.activationToken,
+    licenseId: lic.licenseId,
+    key: lic.key,
+    message: lic.message,
+    activatedAt: lic.activatedAt,
+    validUntil: lic.updatesUntil ?? null,
+  };
+}
+
 export function cachedUpdateLicense(): StoredUpdateLicense | null {
-  return localUpdateLicense();
+  return toVr(localSdkLicense());
 }
 
 export async function loadUpdateLicense(): Promise<StoredUpdateLicense | null> {
   await ensureDeviceId(); // reconcile durable device id before any activation/check uses it
-  const secure = await getSecureValue<StoredUpdateLicense>("secure_update_license_get");
-  if (secure) {
-    removeLocalUpdateLicense();
-    return secure;
-  }
-
-  const local = localUpdateLicense();
-  if (local) {
-    await saveUpdateLicense(local);
-    return local;
-  }
-
-  return null;
+  return toVr(await licenseClient.load());
 }
 
 export async function saveUpdateLicense(license: StoredUpdateLicense | null) {
-  const secureSaved = license
-    ? await setSecureValue("secure_update_license_set", license)
-    : await deleteSecureValue("secure_update_license_delete");
-
-  if (secureSaved) {
-    removeLocalUpdateLicense();
+  // Clearing routes through the shared client (frees the server-side seat + clears
+  // storage); a non-null save persists the mapped shape.
+  if (!license) {
+    await licenseClient.deactivate();
     return;
   }
-
-  try {
-    if (license) localStorage.setItem(LICENSE_STORE_KEY, JSON.stringify(license));
-    else localStorage.removeItem(LICENSE_STORE_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
-function localUpdateLicense(): StoredUpdateLicense | null {
-  try {
-    const raw = localStorage.getItem(LICENSE_STORE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredUpdateLicense>;
-    if (!parsed.key && !parsed.activationToken) return null;
-    return {
-      deviceId: parsed.deviceId || deviceId(),
-      key: parsed.key,
-      status: parsed.status ?? "none",
-      activatedAt: parsed.activatedAt,
-      activationToken: parsed.activationToken,
-      licenseId: parsed.licenseId,
-      message: parsed.message,
-      updatesUntil: parsed.updatesUntil,
-    };
-  } catch {
-    return null;
-  }
+  await sdkStorage.set(fromVr(license));
 }
 
 function removeLocalUpdateLicense() {
@@ -272,73 +315,17 @@ export async function checkForBackgroundUpdate(
   }
 }
 
-/** Best-effort release of this device's server-side seat. The deactivate endpoint is idempotent, so
- *  a failure just leaves the seat to be reclaimed later — never block the local license clear on it. */
-export async function deactivateUpdateLicense(activationToken: string): Promise<void> {
-  if (!activationToken) return;
-  try {
-    await fetch(LICENSE_DEACTIVATE_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ activationToken }),
-    });
-  } catch {
-    /* best-effort — local clear proceeds regardless */
-  }
+export async function activateUpdateLicense(key: string): Promise<StoredUpdateLicense> {
+  // Exchange the key via the shared client (POSTs viewright.cc/v1/licenses/activate
+  // and persists the result); map back to ViewRight's surface. Same canonical
+  // semantics as before: status==="active" is the only success; 404 -> "not live".
+  return toVr(await licenseClient.activate(key)) as StoredUpdateLicense;
 }
 
-export async function activateUpdateLicense(key: string): Promise<StoredUpdateLicense> {
-  const trimmed = key.trim();
-  const id = deviceId();
-  const response = await fetch(LICENSE_ACTIVATE_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({
-      app: "viewright",
-      deviceId: id,
-      licenseKey: trimmed,
-      version: APP_VERSION,
-    }),
-  });
-  if (!response.ok) {
-    return {
-      deviceId: id,
-      key: trimmed,
-      message:
-        response.status === 404
-          ? "Activation server is not live yet."
-          : `Activation failed (${response.status}).`,
-      status: "failed",
-    };
-  }
-  const body = (await response.json()) as {
-    activationToken?: string;
-    licenseId?: string;
-    message?: string;
-    ok?: boolean;
-    status?: string;
-    updatesUntil?: string | null;
-  };
-  // status is the single canonical success signal: ok === true but status !== "active"
-  // (e.g. "pending") is NOT a success.
-  if (body.status !== "active") {
-    return {
-      deviceId: id,
-      key: trimmed,
-      message: body.message || "License key was not accepted.",
-      status: "invalid",
-    };
-  }
-  return {
-    activatedAt: new Date().toISOString(),
-    activationToken: body.activationToken,
-    deviceId: id,
-    key: body.activationToken ? undefined : trimmed,
-    licenseId: body.licenseId,
-    message: body.message,
-    status: "active",
-    updatesUntil: body.updatesUntil ?? null,
-  };
+/** Re-validate with the server (revocation + fresh entitlements). Call on launch
+ *  + on a cadence; offline it keeps the cached license. */
+export async function refreshUpdateLicense(): Promise<StoredUpdateLicense | null> {
+  return toVr(await licenseClient.refresh());
 }
 
 async function checkGithubReleaseFallback(
