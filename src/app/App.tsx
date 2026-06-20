@@ -209,6 +209,14 @@ export function App() {
   // Keep-alive: EVERY open tab stays MOUNTED (hidden when inactive) so switching never reloads
   // it — scroll, scroll-state, and a live HTML iframe are all preserved.
   const mountedDocs = openDocs;
+  // Lazy first render: a restored/background tab renders its heavy viewer only once it's first
+  // ACTIVATED, then stays mounted (keep-alive) so every later switch is instant. This keeps launch
+  // fast — session-restore mounts placeholders for all tabs but only the active one parses up front,
+  // not all N — and a never-viewed tab whose file changes on disk doesn't re-parse either.
+  const renderedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (activePath) renderedRef.current.add(activePath);
+  }, [activePath]);
   const hasFileDrag = (types: DataTransfer["types"] | null | undefined) => {
     if (!types) return false;
     if (typeof types.includes === "function") return types.includes("Files");
@@ -665,6 +673,9 @@ export function App() {
             const dView = views[doc.path] ?? "preview";
             const dText = editsRef.current[doc.path] ?? doc.content;
             const dTextLike = isTextLike(doc.format);
+            // Render the viewer once the tab has been activated at least once; until then the pane is an
+            // empty (hidden) keep-alive slot. Avoids parsing every restored tab on launch.
+            const hasRendered = isActive || renderedRef.current.has(doc.path);
             return (
               <div
                 key={doc.tabKey ?? doc.path}
@@ -687,6 +698,8 @@ export function App() {
                 }
                 className="absolute inset-0 overflow-auto outline-none"
               >
+                {!hasRendered ? null : (
+                <>
                 {dTextLike && doc.lossy ? (
                   <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
                     This file couldn’t be decoded cleanly even after detecting its encoding (
@@ -732,6 +745,8 @@ export function App() {
                   onOpenPath={(p, opts) => void open(p, opts)}
                   html={htmlPropsFor(doc.path)}
                 />
+                </>
+                )}
               </div>
             );
           })}
