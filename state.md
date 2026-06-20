@@ -1,6 +1,24 @@
 # ViewRight State
 
-Last updated: 2026-06-20
+Last updated: 2026-06-21
+
+## 2026-06-21 — Emil animation polish + signed/notarized macOS DMG
+
+- Exit animations on CommandPalette, ModalShell, Sidebar Popover/DocumentMenu: 80ms `vr-pop-exit`
+  scale+translateY ease-in plays before component unmounts.
+- Origin-aware popovers: `vr-pop-menu-tl`/`vr-pop-menu-tr` scale from the trigger corner; `vr-pop-modal`
+  scales from center (modal). Removed the single overriding `transform-origin: top center`.
+- Toast enter/exit: `@starting-style` slide-up entry; 150ms `vr-toast-exit` before DOM removal.
+- Sidebar/filter-input: `@starting-style` opacity fades on mount.
+- Tooltip delay: 350ms on first hover, 0ms on dismiss; `vr-tooltips-instant` class for
+  subsequent hovers so toolbar feels instant after first open.
+- `tb-btn` background/color transition 120ms.
+- ToastViewport tests updated to account for 150ms exit animation timer.
+- `pnpm verify` green: 452 tests, 51 Rust tests.
+- `pnpm build:mac` clean — signed and notarized DMG produced:
+  `src-tauri/target/release/bundle/dmg/ViewRight_0.1.0_aarch64.dmg`
+  (11,275,128 bytes, SHA-256 `28AC1D3636E5AA61BF0E44D1C88E0516B001B01476AD6AD572660F88EFF7FEE0`,
+  notarization ID `4d5a9ed8-75f7-4268-8c1b-47ece79b6b05`, status Accepted, staple validated).
 
 ## 2026-06-20 — external edits store: typing only re-renders what changed
 
@@ -377,9 +395,8 @@ Verification after fixes:
 - `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` clean.
 - `node ./node_modules/vite/bin/vite.js build` clean.
 - `pnpm preflight:site` clean, including the site font hash guard.
-- `pnpm build:mac` clean; produced
-  `src-tauri/target/release/bundle/dmg/ViewRight_0.1.0_aarch64.dmg` (9.0 MB, SHA-256
-  `5cb88f0b0b0e2f61b5c33c86672eda3738c2c5893be9838bc28bab529ad4973f`).
+- `pnpm build:mac` clean at this checkpoint (2026-06-12); superseded by 2026-06-21 build
+  (11,275,128 bytes, notarization ID `4d5a9ed8-75f7-4268-8c1b-47ece79b6b05`).
 
 Remaining release gates:
 - Run current signed/notarized macOS release dogfood before distributing broadly; the Developer ID
