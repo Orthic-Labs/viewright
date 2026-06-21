@@ -62,9 +62,48 @@ CLOUDFLARE_ACCOUNT_ID=$ACC npx wrangler@4 kv key get   "key:VR-XXXX-XXXX-XXXX" -
 CLOUDFLARE_ACCOUNT_ID=$ACC npx wrangler@4 kv key delete "key:VR-XXXX-XXXX-XXXX" --namespace-id $NS --remote
 ```
 
-## Publishing a paid release (future)
+## R2 artifact lanes
 
-When a signed paid build exists, write its Tauri updater manifest to KV under `release:latest`:
+Live buckets:
+
+| Lane | Bucket | Use | URL shape |
+|---|---|---|---|
+| Public installers | `rightapps-downloads` | Site-linked Windows/Mac installers and public assets such as the Whisper model | `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/<path>` |
+| Private updates | `rightapps-updates` | Tauri updater bundles only; never link these from the site | gated by RightApps / updater manifest |
+
+ViewRight uses four release artifacts per shipped version:
+
+| Artifact | R2 lane | Path |
+|---|---|---|
+| Mac installer | public | `viewright/installers/mac/<version>/ViewRight_<version>_aarch64.dmg` |
+| Windows installer | public | `viewright/installers/windows/<version>/ViewRight_<version>_x64-setup.exe` |
+| Mac updater bundle | private | `viewright/updates/mac/<version>/<bundle>` |
+| Windows updater bundle | private | `viewright/updates/windows/<version>/<bundle>` |
+
+Publish uploads with:
+
+```bash
+pnpm publish:r2:dry
+pnpm publish:r2
+```
+
+Useful env overrides:
+
+```bash
+VR_MAC_DMG=src-tauri/target/release/bundle/dmg/ViewRight_0.1.0_aarch64.dmg
+VR_WINDOWS_EXE=ViewRight_0.1.0_x64-setup.exe
+VR_UPDATE_MAC=/path/to/mac-update-bundle
+VR_UPDATE_MAC_SIG=/path/to/mac-update-bundle.sig
+VR_UPDATE_WINDOWS=/path/to/windows-update-bundle
+VR_UPDATE_WINDOWS_SIG=/path/to/windows-update-bundle.sig
+RIGHTAPPS_ADMIN_TOKEN=... pnpm publish:r2 -- --register
+```
+
+`CLOUDFLARE_API_TOKEN` is what `wrangler` uses for R2 uploads. The S3 Access Key ID + Secret belong in the RightApps box env as `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` when `/v1/apps/{appKey}/downloads/{artifactKey}` starts returning presigned URLs for private update objects.
+
+## Publishing a paid release
+
+When signed paid update bundles exist, register the Tauri updater manifest in RightApps:
 
 ```jsonc
 { "version": "0.2.0", "notes": "…", "pub_date": "2026-…Z",
@@ -73,6 +112,10 @@ When a signed paid build exists, write its Tauri updater manifest to KV under `r
 
 `tauri build` produces the `.sig` against the private key matching the `pubkey` in `tauri.conf.json`.
 The endpoint never signs — it only gates delivery on a valid token.
+
+Today, ViewRight proxies `https://viewright.cc/releases/latest.json` to RightApps. Register the release with
+`pnpm publish:r2 -- --register` after the update bundles and `.sig` files exist. Do not publish private R2 object
+URLs directly in the manifest; use RightApps-gated URLs/presigned URLs.
 
 ## Deploy
 

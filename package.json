@@ -32,7 +32,9 @@
     "build:exe": "tauri build --bundles nsis && node scripts/copy-installer.mjs",
     "build:mac": "bash scripts/build-mac-notarized.sh",
     "build:mac:unsigned": "bash scripts/build-mac-unsigned.sh",
-    "build:linux": "tauri build --bundles appimage,deb"
+    "build:linux": "tauri build --bundles appimage,deb",
+    "publish:r2": "node scripts/publish-r2-release.mjs",
+    "publish:r2:dry": "node scripts/publish-r2-release.mjs --dry-run"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.2",
