@@ -17,6 +17,37 @@ pub struct StoredUpdateLicense {
     pub message: Option<String>,
     pub status: String,
     pub updates_until: Option<String>,
+    /// v2 signed entitlement token (carried by @rightkit/license v0.1.3+). Persisted
+    /// here so the Rust enforcement layer can verify it offline; see `pro_entitlement()`.
+    pub signed_token: Option<String>,
+}
+
+// Suite license-signing PUBLIC key (Ed25519) — the ONE production key shared by every
+// Right Suite app. Verifies server-signed entitlement tokens offline. Private half
+// lives only on the box (~/.rightapps-license-signing-key.pem); never rotate casually
+// (a rotation means re-releasing every app with the new key).
+#[allow(dead_code)]
+const LICENSE_PUBKEY: [u8; 32] = [
+    115, 7, 50, 136, 83, 85, 196, 64, 12, 17, 85, 146, 164, 44, 145, 184, 176, 39, 125, 70, 12,
+    178, 181, 213, 156, 30, 40, 21, 167, 77, 93, 34,
+];
+
+/// The verified Pro entitlement for this device, or `None`. **Pre-wired, not yet
+/// used:** ViewRight gates nothing on the license today — its only Pro benefit (paid
+/// updates) is enforced server-side by the update endpoint. When a *local* Pro
+/// feature is added, gate it at the Rust command boundary, e.g.
+/// `if !license::pro_entitlement().map_or(false, |e| e.has_feature("x")) { return Err(..) }`.
+/// Verifies signature + app + exp; device-binding is a follow-up (deviceId still lives
+/// in the webview).
+#[allow(dead_code)]
+pub fn pro_entitlement() -> Option<rightkit_license::Entitlement> {
+    let lic = secure_update_license_get().ok().flatten()?;
+    let token = lic.signed_token.as_deref()?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    rightkit_license::verify_token(token, &LICENSE_PUBKEY, "viewright", &lic.device_id, now).ok()
 }
 
 pub fn init_secure_license_store() -> Result<(), String> {
