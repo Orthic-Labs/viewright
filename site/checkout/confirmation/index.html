@@ -14,7 +14,7 @@
       <div class="container nav-shell">
         <a class="brand" href="../../" aria-label="ViewRight home">View<span class="vr-a">Right</span></a>
         <span aria-hidden="true"></span>
-        <a class="nav-cta" href="../../waitlist/">Join waitlist</a>
+        <a class="nav-cta" href="../../downloads/#download">Download</a>
       </div>
     </header>
     <main id="main">
@@ -26,7 +26,7 @@
             If you just completed checkout, Stripe is sending us the payment result. We'll email your
             ViewRight license key and receipt after the payment is confirmed.
           </p>
-          <p style="margin-top:24px"><a class="button-link" href="../../waitlist/">Join the waitlist</a></p>
+          <p style="margin-top:24px"><a class="button-link" href="../../downloads/#download">Download ViewRight</a></p>
           <p class="checkout-note" style="margin-top:18px;color:var(--faint)">
             Didn't get the email within a few minutes? Check spam, or write <a href="mailto:hello@viewright.cc">hello@viewright.cc</a>.
           </p>
@@ -51,7 +51,7 @@
         document.querySelector("[data-status]").textContent = "Payment received";
         document.querySelector("[data-title]").textContent = "Thank you. Your license key is on its way.";
         document.querySelector("[data-body]").innerHTML =
-          "We've emailed your ViewRight license key and receipt. Open ViewRight, go to <strong>Settings ▸ Updates</strong>, and paste the key to unlock lifetime updates. The app itself is free to use; if your fulfillment email does not include a build link yet, join the waitlist below and we'll send the next public build.";
+          "We've emailed your ViewRight license key and receipt. Open ViewRight, go to <strong>Settings ▸ Updates</strong>, and paste the key to unlock lifetime updates. The app itself is free to use; use the download button on this page if you still need the installer.";
       } else if (status) {
         document.querySelector("[data-status]").textContent = "Payment status: " + status;
         document.querySelector("[data-title]").textContent = "We're confirming your payment.";

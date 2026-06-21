@@ -29,6 +29,12 @@ fn asset_mime(ext: &str) -> Option<&'static str> {
         "ttf" => "font/ttf",
         "otf" => "font/otf",
         "eot" => "application/vnd.ms-fontobject",
+        "wav" => "audio/wav",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "ogg" | "oga" => "audio/ogg",
+        "webm" => "video/webm",
+        "mp4" | "m4v" => "video/mp4",
         _ => return None,
     })
 }
@@ -210,6 +216,8 @@ mod tests {
         assert_eq!(asset_mime("PNG"), Some("image/png"));
         assert_eq!(asset_mime("woff2"), Some("font/woff2"));
         assert_eq!(asset_mime("svg"), Some("image/svg+xml"));
+        assert_eq!(asset_mime("wav"), Some("audio/wav"));
+        assert_eq!(asset_mime("mp4"), Some("video/mp4"));
         assert_eq!(asset_mime("html"), None);
         assert_eq!(asset_mime("js"), None);
         assert_eq!(asset_mime("json"), None);

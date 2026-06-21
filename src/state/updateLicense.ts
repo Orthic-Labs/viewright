@@ -167,7 +167,7 @@ function fromVr(lic: StoredUpdateLicense): SdkLicense {
     message: lic.message,
     activatedAt: lic.activatedAt,
     validUntil: lic.updatesUntil ?? null,
-  };
+  } satisfies SdkLicense;
 }
 
 export function cachedUpdateLicense(): StoredUpdateLicense | null {

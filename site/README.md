@@ -15,7 +15,7 @@ Static marketing site for ViewRight. This directory is the public web root.
   - `/local-first/`
   - `/blog/`
   - `/blog/*/`
-  - `/waitlist/`
+  - `/downloads/`
   - `/privacy/`
   - `/terms/`
 - Assets:
@@ -35,29 +35,24 @@ This is a plain static HTML/CSS/JS site. No build step is required.
 1. Do not expose the whole `D:\Claude\viewright` repo. Only publish `site/`.
 2. Do not upload generated QA screenshots or scratch folders such as `_qa/` if present locally.
 3. Confirm the production domain. The HTML currently uses `https://viewright.cc/` in canonical URLs and sitemap.
-4. The waitlist forms POST to the Cloudflare Worker at `https://api.viewright.cc/waitlist` (source in `workers/waitlist/`), which stores signups in KV. A `mailto:hello@viewright.cc` fallback fires only if JS is disabled or the Worker is unreachable. Read signups with `cd workers/waitlist && npm run kv:list`. Confirmation emails are wired via Resend but stay inert until `RESEND_API_KEY` is set as a Worker secret.
+4. The newsletter forms POST to the Cloudflare Worker at `https://api.viewright.cc/waitlist` (source in `workers/waitlist/`), which stores signups in KV. A `mailto:hello@viewright.cc` fallback fires only if JS is disabled or the Worker is unreachable. Read signups with `cd workers/waitlist && npm run kv:list`. Confirmation emails are wired via Resend but stay inert until `RESEND_API_KEY` is set as a Worker secret.
 
 ## Cloudflare Pages Deploy
 
 Use Cloudflare Pages, not Workers, unless Adrian explicitly asks to mirror HeardRight's `wrangler.toml` Workers-static setup.
 
-Primary deploy path: GitHub Actions deploys `site/` to the existing Cloudflare Pages project `viewright` on every `main` push that changes `site/**` or the deploy workflow.
+There is no GitHub Actions deploy workflow in this repo. Direct deploy from the repo root with a
+Pages-capable Cloudflare token; the R2 upload token is not enough.
 
-Workflow:
-
-```text
-.github/workflows/site-deploy.yml
+```powershell
+$env:CLOUDFLARE_API_TOKEN = [Environment]::GetEnvironmentVariable("CLOUDFLARE_PAGES_API_TOKEN", "User")
+$env:CLOUDFLARE_ACCOUNT_ID = "03ae77ccd7a07bcbb2dcfde47fa7ba3a"
+pnpm preflight:site
+npx wrangler@4 pages deploy --branch main --commit-dirty=true
 ```
 
-Required GitHub Actions secrets:
-
-```text
-CLOUDFLARE_API_TOKEN
-CLOUDFLARE_ACCOUNT_ID
-```
-
-This file is the deploy runbook. Launch and revenue context lives in
-`../docs/GO-TO-MARKET.md`.
+Smoke the token first with `npx wrangler@4 pages deployment list --project-name viewright`. Launch and
+revenue context lives in `../docs/GO-TO-MARKET.md`.
 
 ## Cloudflare Pages Project Settings
 
@@ -73,25 +68,17 @@ Root directory: repo root
 Environment variables: none
 ```
 
-If Cloudflare asks for a root directory instead, use:
-
-```text
-Root directory: site
-Build command: (empty)
-Build output directory: .
-```
-
 Do not configure this as a single-page app. This is a real multi-page static site with directory `index.html` files.
 
 ## Direct Upload Fallback
 
-If GitHub Actions is unavailable, direct upload the folder:
+If GitHub Actions is unavailable, deploy from the repo root so Wrangler reads `wrangler.toml` and includes Pages Functions:
 
 ```powershell
-npx wrangler@4 pages deploy D:\Claude\viewright\site --project-name viewright --branch main
+npx wrangler@4 pages deploy --branch main --commit-dirty=true
 ```
 
-Before direct upload, make sure `_qa/` is absent or excluded. Direct upload will send whatever is inside the folder.
+Do not upload `site/` directly. All Right Suite Pages sites deploy from the repo root through `wrangler.toml`.
 
 ## Preflight Checks
 
@@ -120,7 +107,7 @@ Manual browser checks before deploy:
 - `site/pdf-reader/index.html`
 - `site/docx-editor/index.html`
 - `site/local-first/index.html`
-- `site/waitlist/index.html`
+- `site/downloads/index.html`
 - `site/privacy/index.html`
 - `site/terms/index.html`
 
@@ -137,7 +124,7 @@ Open these URLs on the Cloudflare Pages preview and then on the custom domain:
 /pdf-reader/
 /docx-editor/
 /local-first/
-/waitlist/
+/downloads/
 /privacy/
 /terms/
 /robots.txt
@@ -152,7 +139,7 @@ Confirm:
 - The Markdown/HTML source switcher works.
 - Mobile hero uses the source switcher without horizontal overflow.
 - Canonical URLs match the final domain.
-- Waitlist CTA behavior is intentional.
+- Newsletter CTA behavior is intentional.
 
 ## Notes For Claude
 

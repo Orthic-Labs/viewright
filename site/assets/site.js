@@ -19,7 +19,7 @@ for (const form of document.querySelectorAll("[data-waitlist-form]")) {
 
     if (button) {
       button.disabled = true;
-      button.textContent = "Joining…";
+      button.textContent = "Subscribing…";
     }
 
     try {
@@ -32,11 +32,11 @@ for (const form of document.querySelectorAll("[data-waitlist-form]")) {
 
       if (res.ok && data.ok) {
         if (input) input.disabled = true;
-        if (button) button.textContent = data.already_subscribed ? "Already on the list" : "You're on the list";
+        if (button) button.textContent = data.already_subscribed ? "Already subscribed" : "You're subscribed";
         setNote(
           data.already_subscribed
-            ? "You're already on the waitlist — we'll be in touch."
-            : "You're in. We'll email you the next early build and release notes.",
+            ? "You're already on the newsletter — we'll be in touch."
+            : "You're in. We'll email release notes and new builds.",
         );
         return;
       }
@@ -59,8 +59,8 @@ for (const form of document.querySelectorAll("[data-waitlist-form]")) {
         button.disabled = false;
         button.textContent = originalButton;
       }
-      window.location.href = `mailto:hello@viewright.cc?subject=Join%20the%20ViewRight%20waitlist&body=${encodeURIComponent(
-        `Please add ${email} to the ViewRight waitlist.`,
+      window.location.href = `mailto:hello@viewright.cc?subject=Join%20ViewRight%20updates&body=${encodeURIComponent(
+        `Please add ${email} to the ViewRight newsletter.`,
       )}`;
     }
   });

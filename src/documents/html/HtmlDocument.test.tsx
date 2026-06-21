@@ -135,6 +135,7 @@ describe("HtmlDocument modes", () => {
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("Content-Security-Policy"));
     const srcDoc = iframe.getAttribute("srcdoc") ?? "";
     expect(srcDoc).toContain("img-src data: blob:");
+    expect(srcDoc).toContain("media-src data: blob:");
     expect(srcDoc).toContain("style-src 'unsafe-inline'");
     expect(srcDoc).toContain("font-src data:");
     expect(srcDoc).not.toContain("http:");

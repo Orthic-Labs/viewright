@@ -586,6 +586,8 @@ function UpdatesSection() {
     setDraftKey("");
   };
 
+  const activeLicense = license?.status === "active";
+
   return (
     <div className="space-y-5 text-sm text-muted">
       <Section title="Update license">
@@ -603,12 +605,14 @@ function UpdatesSection() {
                   : "An update license unlocks signed in-app updates (your plan's device limit applies). The app itself keeps working without one."}
               </p>
             </div>
-            <button
-              onClick={() => void openExternal(UPDATE_LICENSE_URL)}
-              className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 font-mono text-xs text-copper-hi hover:bg-copper/30"
-            >
-              Buy update license
-            </button>
+            {activeLicense ? null : (
+              <button
+                onClick={() => void openExternal(UPDATE_LICENSE_URL)}
+                className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 font-mono text-xs text-copper-hi hover:bg-copper/30"
+              >
+                Buy update license
+              </button>
+            )}
           </div>
           {license?.message && (
             <p
@@ -621,31 +625,43 @@ function UpdatesSection() {
               {license.message}
             </p>
           )}
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <input
-              value={draftKey}
-              onChange={(e) => setDraftKey(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void activate()}
-              aria-label="Update license key"
-              placeholder="VR-XXXX-XXXX-XXXX"
-              className="min-w-0 flex-1 rounded border border-line bg-ink px-2 py-1.5 font-mono text-xs text-paper outline-none focus:border-copper"
-            />
-            <button
-              onClick={() => void activate()}
-              disabled={!draftKey.trim() || licenseBusy}
-              className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {licenseBusy ? "Activating..." : "Activate"}
-            </button>
-            {license && (
+          {activeLicense ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-paper">Plan</span>
+                <span className="rounded bg-ink px-2 py-1 font-mono text-xs text-paper">
+                  Lifetime updates — active
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-paper">Manage</span>
+                <button
+                  onClick={() => void clearLicense()}
+                  className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-red-500/60 hover:text-paper"
+                >
+                  Remove license
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <input
+                value={draftKey}
+                onChange={(e) => setDraftKey(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && void activate()}
+                aria-label="Update license key"
+                placeholder="VR-XXXX-XXXX-XXXX"
+                className="min-w-0 flex-1 rounded border border-line bg-ink px-2 py-1.5 font-mono text-xs text-paper outline-none focus:border-copper"
+              />
               <button
-                onClick={() => void clearLicense()}
-                className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-red-500/60 hover:text-paper"
+                onClick={() => void activate()}
+                disabled={!draftKey.trim() || licenseBusy}
+                className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Remove
+                {licenseBusy ? "Activating..." : "Activate"}
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </Section>
 

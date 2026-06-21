@@ -132,6 +132,15 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPa
     }
   }
 
+  for (const media of Array.from(doc.querySelectorAll("audio[src], video[src], source[src]"))) {
+    if (budget.n >= MAX_INLINE) break;
+    const src = media.getAttribute("src");
+    if (!isLocalRelative(src)) continue;
+    budget.n += 1;
+    const asset = await readRelativeAsset(docPath, joinRel("", src!), rootPath);
+    if (asset) media.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
+  }
+
   for (const link of Array.from(doc.querySelectorAll('link[rel~="stylesheet"][href]'))) {
     if (budget.n >= MAX_INLINE) break;
     const href = link.getAttribute("href")!;

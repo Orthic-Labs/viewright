@@ -20,8 +20,8 @@ if (!dryRun && !process.env.CLOUDFLARE_API_TOKEN) {
 }
 
 const files = [
-  artifact("public-mac-installer", process.env.VR_MAC_DMG || `src-tauri/target/release/bundle/dmg/ViewRight_${version}_aarch64.dmg`, PUBLIC_BUCKET, `viewright/installers/mac/${version}/ViewRight_${version}_aarch64.dmg`),
-  artifact("public-windows-installer", process.env.VR_WINDOWS_EXE || firstExisting([`ViewRight_${version}_x64-setup.exe`, `${homedir()}/Downloads/ViewRight_${version}_x64-setup.exe`]), PUBLIC_BUCKET, `viewright/installers/windows/${version}/ViewRight_${version}_x64-setup.exe`),
+  defaultArtifact("public-mac-installer", process.env.VR_MAC_DMG, `src-tauri/target/release/bundle/dmg/ViewRight_${version}_aarch64.dmg`, PUBLIC_BUCKET, `viewright/installers/mac/${version}/ViewRight_${version}_aarch64.dmg`),
+  defaultArtifact("public-windows-installer", process.env.VR_WINDOWS_EXE, firstExisting([`ViewRight_${version}_x64-setup.exe`, `${homedir()}/Downloads/ViewRight_${version}_x64-setup.exe`]), PUBLIC_BUCKET, `viewright/installers/windows/${version}/ViewRight_${version}_x64-setup.exe`),
   artifact("update-mac", process.env.VR_UPDATE_MAC, PRIVATE_BUCKET, `viewright/updates/mac/${version}/${basename(process.env.VR_UPDATE_MAC || "missing")}`, process.env.VR_UPDATE_MAC_SIG),
   artifact("update-windows", process.env.VR_UPDATE_WINDOWS, PRIVATE_BUCKET, `viewright/updates/windows/${version}/${basename(process.env.VR_UPDATE_WINDOWS || "missing")}`, process.env.VR_UPDATE_WINDOWS_SIG),
 ].filter((x) => x?.path);
@@ -52,8 +52,12 @@ function artifact(name, path, bucket, key, sigPath) {
   return path ? { name, path, bucket, key, sigPath, artifactKey: key.replaceAll("/", "__") } : null;
 }
 
+function defaultArtifact(name, explicitPath, defaultPath, bucket, key) {
+  return artifact(name, explicitPath || (defaultPath && existsSync(defaultPath) ? defaultPath : null), bucket, key);
+}
+
 function put(bucket, key, file) {
-  run("pnpm", ["exec", "wrangler", "r2", "object", "put", `${bucket}/${key}`, "--file", file, "--remote"]);
+  run("npx", ["wrangler@4", "r2", "object", "put", `${bucket}/${key}`, "--file", file, "--remote"]);
 }
 
 function registerRelease(uploaded) {
@@ -88,7 +92,7 @@ function sha256(file) {
 }
 
 function firstExisting(paths) {
-  return paths.find((path) => existsSync(path)) || paths[0];
+  return paths.find((path) => existsSync(path)) || null;
 }
 
 function run(cmd, argv) {

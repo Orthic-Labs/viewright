@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { buildPreviewHtml, isLocalRelative, dirOf, joinRel } from "./htmlInline";
+import { readRelativeAsset } from "../../state/bridge";
 
 vi.mock("../../state/bridge", () => ({
   readRelativeAsset: vi.fn(async () => null),
@@ -63,5 +64,16 @@ describe("buildPreviewHtml", () => {
     expect(html).toContain("data-vr-missing-src=\"assets/app-store.svg\"");
     expect(html).toContain("data:image/svg+xml");
     expect(html).toContain("Image%20not%20found");
+  });
+
+  it("inlines local audio for srcdoc previews", async () => {
+    vi.mocked(readRelativeAsset).mockResolvedValueOnce({
+      mime: "audio/wav",
+      base64: "UklGRg==",
+    });
+
+    const html = await buildPreviewHtml(`<html><body><audio controls src="clip.wav"></audio></body></html>`, "D:\\site\\index.html");
+
+    expect(html).toContain('src="data:audio/wav;base64,UklGRg=="');
   });
 });

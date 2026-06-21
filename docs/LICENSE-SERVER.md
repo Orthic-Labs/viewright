@@ -80,9 +80,12 @@ ViewRight uses four release artifacts per shipped version:
 | Mac updater bundle | private | `viewright/updates/mac/<version>/<bundle>` |
 | Windows updater bundle | private | `viewright/updates/windows/<version>/<bundle>` |
 
-Publish uploads with:
+Publish with this. The script uploads whichever default artifacts exist locally, so Windows-only handoff
+after `pnpm build:exe` is fine:
 
-```bash
+```powershell
+$env:CLOUDFLARE_API_TOKEN = [Environment]::GetEnvironmentVariable("CLOUDFLARE_API_TOKEN", "User")
+$env:CLOUDFLARE_ACCOUNT_ID = "03ae77ccd7a07bcbb2dcfde47fa7ba3a"
 pnpm publish:r2:dry
 pnpm publish:r2
 ```
@@ -99,7 +102,20 @@ VR_UPDATE_WINDOWS_SIG=/path/to/windows-update-bundle.sig
 RIGHTAPPS_ADMIN_TOKEN=... pnpm publish:r2 -- --register
 ```
 
-`CLOUDFLARE_API_TOKEN` is what `wrangler` uses for R2 uploads. The S3 Access Key ID + Secret belong in the RightApps box env as `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` when `/v1/apps/{appKey}/downloads/{artifactKey}` starts returning presigned URLs for private update objects.
+`CLOUDFLARE_API_TOKEN` here is the **R2 upload token**. It must be able to list/write R2 buckets in account
+`03ae77ccd7a07bcbb2dcfde47fa7ba3a`; smoke it before publishing with:
+
+```powershell
+$env:CLOUDFLARE_API_TOKEN = [Environment]::GetEnvironmentVariable("CLOUDFLARE_API_TOKEN", "User")
+$env:CLOUDFLARE_ACCOUNT_ID = "03ae77ccd7a07bcbb2dcfde47fa7ba3a"
+npx wrangler@4 r2 bucket list
+```
+
+Expected buckets: `rightapps-downloads` and `rightapps-updates`. If R2 works but `wrangler pages ...`
+returns Cloudflare auth errors, that is a different token problem: the current token is R2-only, not a
+Pages deploy token. The S3 Access Key ID + Secret belong in the RightApps box env as `R2_ACCESS_KEY_ID` /
+`R2_SECRET_ACCESS_KEY` when `/v1/apps/{appKey}/downloads/{artifactKey}` starts returning presigned URLs
+for private update objects.
 
 ## Publishing a paid release
 
@@ -122,14 +138,22 @@ URLs directly in the manifest; use RightApps-gated URLs/presigned URLs.
 The server deploys **with the site** via the config-driven command (reads `wrangler.toml`, which carries
 the KV binding):
 
-```bash
+```powershell
+$env:CLOUDFLARE_API_TOKEN = [Environment]::GetEnvironmentVariable("CLOUDFLARE_PAGES_API_TOKEN", "User")
+$env:CLOUDFLARE_ACCOUNT_ID = "03ae77ccd7a07bcbb2dcfde47fa7ba3a"
 node site/preflight.mjs
-npx wrangler@4 pages deploy --branch main
+npx wrangler@4 pages deploy --branch main --commit-dirty=true
 ```
 
-CI ([.github/workflows/site-deploy.yml](../.github/workflows/site-deploy.yml)) runs the same command on
-push to `main`. The `CLOUDFLARE_API_TOKEN` secret must have **Pages:Edit** and **Workers KV Storage:Read**
-on the account, or the KV binding will not attach.
+Use a Pages-capable token here, not the R2-only upload token. A quick smoke is:
+
+```powershell
+npx wrangler@4 pages deployment list --project-name viewright
+```
+
+If that fails with `Authentication error [code: 10000]`, the token cannot deploy/list Pages. Also verify
+`https://viewright.cc/releases/latest.json` after deploy: no auth should return `204`, and an invalid bearer
+should return `401`. A `404` means the Pages Function is not deployed on the live site yet.
 
 ## RightApps integration (the checkout / Merchant-of-Record)
 

@@ -373,6 +373,12 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Activate" }));
 
     expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buy update license" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Activate" })).not.toBeInTheDocument();
+    expect(screen.getByText("Plan")).toBeInTheDocument();
+    expect(screen.getByText("Lifetime updates — active")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove license" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Update license key")).not.toBeInTheDocument();
     const stored = JSON.parse(localStorage.getItem("vr.updateLicense.v1") ?? "{}");
     expect(stored.activationToken).toBe("act_abc");
     expect(stored.key).toBeUndefined();

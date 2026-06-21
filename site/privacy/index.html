@@ -6,13 +6,13 @@
     <title>Privacy | ViewRight</title>
     <meta
       name="description"
-      content="How ViewRight handles your data: a local-first desktop app that keeps files on your machine. The site only collects a waitlist email if you give it."
+      content="How ViewRight handles your data: a local-first desktop app that keeps files on your machine. The site only collects an update email if you give it."
     />
     <link rel="canonical" href="https://viewright.cc/privacy/" />
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://viewright.cc/privacy/">
     <meta property="og:title" content="Privacy | ViewRight">
-    <meta property="og:description" content="How ViewRight handles your data: a local-first desktop app that keeps your files on your machine, and a marketing site that only collects a waitlist email if you choose to give it.">
+    <meta property="og:description" content="How ViewRight handles your data: a local-first desktop app that keeps your files on your machine, and a marketing site that only collects an update email if you choose to give it.">
     <meta property="og:image" content="https://viewright.cc/assets/og.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="https://viewright.cc/assets/og.png">
@@ -33,7 +33,7 @@
           <a href="../local-first/">Local-first</a>
           <a href="../blog/">Blog</a>
         </nav>
-        <a class="nav-cta" href="../waitlist/">Join waitlist</a>
+        <a class="nav-cta" href="../downloads/#download">Download</a>
       </div>
     </header>
 
@@ -45,7 +45,7 @@
           <h1>What ViewRight does — and does not — do with your data.</h1>
           <p class="lede">
             ViewRight is built local-first: the app keeps your documents on your machine, and this
-            website only collects an email address if you choose to join the waitlist. This page is the
+            website only collects an email address if you choose to join the update list. This page is the
             plain-language version of that.
           </p>
           <p class="proof-meta">Last updated: 16 June 2026.</p>
@@ -84,10 +84,10 @@
               <span class="ledger-status">None</span>
             </div>
             <div class="ledger-row">
-              <span class="ledger-key">Waitlist email</span>
+              <span class="ledger-key">Update email</span>
               <div>
                 <strong>Sent to our Cloudflare Worker, stored in Cloudflare KV.</strong>
-                <p>If you submit the waitlist form, your email is sent to <code>api.viewright.cc</code> and stored in Cloudflare KV. We use it only for ViewRight early-access builds, release notes and product updates. A <code>mailto:</code> fallback is used when JavaScript is off or the endpoint is unreachable. You can ask us to delete it any time.</p>
+                <p>If you submit the update form, your email is sent to <code>api.viewright.cc</code> and stored in Cloudflare KV. We use it only for ViewRight release notes, new builds and product updates. A <code>mailto:</code> fallback is used when JavaScript is off or the endpoint is unreachable. You can ask us to delete it any time.</p>
               </div>
               <span class="ledger-status">You opt in</span>
             </div>
@@ -144,14 +144,14 @@
 
       <section class="section">
         <div class="container section-head">
-          <p class="chapter-label">The website &amp; waitlist</p>
+          <p class="chapter-label">The website &amp; updates</p>
           <h2>One email, used for ViewRight updates.</h2>
           <p>
             The only personal information this site collects is the email address you enter on the
-            waitlist forms. When JavaScript is available and the endpoint is reachable, the form sends
-            your email directly to the ViewRight waitlist endpoint — a Cloudflare Worker at
+            update forms. When JavaScript is available and the endpoint is reachable, the form sends
+            your email directly to the ViewRight update endpoint — a Cloudflare Worker at
             <code>api.viewright.cc</code> — which stores it in Cloudflare KV solely to send you
-            early-access builds, release notes and product updates. If JavaScript is off or the endpoint
+            release notes, new builds and product updates. If JavaScript is off or the endpoint
             is unreachable, the form falls back to a <code>mailto:</code> link that opens your local
             email app as a backup. We do not sell your email, rent it or share it with advertisers.
             To have your email removed from the list, email
@@ -192,7 +192,7 @@
           </article>
           <article class="plain-card">
             <h3>Data deletion</h3>
-            <p>Email <a href="mailto:hello@viewright.cc">hello@viewright.cc</a> to delete waitlist data or any future app account data, subject to legal, tax, fraud-prevention, refund and dispute records we must retain.</p>
+            <p>Email <a href="mailto:hello@viewright.cc">hello@viewright.cc</a> to delete update-list data or any future app account data, subject to legal, tax, fraud-prevention, refund and dispute records we must retain.</p>
           </article>
         </div>
       </section>
@@ -208,7 +208,7 @@
             </p>
           </div>
           <div class="link-row">
-            <a class="button-link" href="../waitlist/">Join the waitlist</a>
+            <a class="button-link" href="../downloads/#download">Download ViewRight</a>
             <a class="button-link secondary" href="../local-first/">Why local-first</a>
           </div>
         </div>
@@ -225,7 +225,7 @@
           <a href="../docx-editor/">DOCX</a>
           <a href="../local-first/">Local-first</a>
           <a href="../broker/">Access model</a>
-          <a href="../waitlist/">Waitlist</a>
+          <a href="../downloads/">Downloads</a>
           <a href="../privacy/">Privacy</a>
           <a href="../terms/">Terms</a>
           <a href="../refund/">Refunds</a>

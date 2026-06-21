@@ -15,7 +15,7 @@ ViewRight is a single native desktop app for everyday document and image work on
 - [Local PDF reader for Windows](https://viewright.cc/pdf-reader/) — fast, private PDF reading
 - [Local DOCX editor](https://viewright.cc/docx-editor/) — handle standard DOCX documents locally without installing Word
 - [Access model — the path broker](https://viewright.cc/broker/) — how ViewRight limits file access to only what you explicitly open
-- [Waitlist](https://viewright.cc/waitlist/) — join the early-access list
+- [Downloads and newsletter](https://viewright.cc/downloads/) — current installers plus release-note signup
 - [Privacy](https://viewright.cc/privacy/) — what data ViewRight collects and how it is handled
 - [Terms & License](https://viewright.cc/terms/) — private evaluation license terms
 - [Refund Policy](https://viewright.cc/refund/) — 30-day digital-license refund policy
@@ -39,4 +39,9 @@ ViewRight is a single native desktop app for everyday document and image work on
 
 ## Status
 
-Pre-launch — waitlist open at https://viewright.cc/waitlist/.
+Current installers:
+
+- Mac Apple silicon DMG: https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/mac/0.1.0/ViewRight_0.1.0_aarch64.dmg
+- Windows x64 installer: https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.0/ViewRight_0.1.0_x64-setup.exe
+
+Release notes and newsletter signup are available at https://viewright.cc/downloads/.
