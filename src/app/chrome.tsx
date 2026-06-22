@@ -1,6 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { getRecentUrls } from "../state/recentUrls";
+
+function looksLikeLocalPath(input: string) {
+  return /^file:\/\//i.test(input) || /^[a-z]:[\\/]/i.test(input) || /^\\\\/.test(input) || /^\/[^/]/.test(input);
+}
 import { ModalShell } from "./ModalShell";
 
 // Presentational shell chrome for App: confirmation dialogs, the document stats bar, and the empty
@@ -135,8 +139,8 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
   const submit = () => {
     const trimmed = value.trim();
     if (!trimmed) return;
-    if (!normalizeLivePreviewUrl(trimmed)) {
-      setError("Enter an http(s) URL, localhost preview, or bare domain.");
+    if (!normalizeLivePreviewUrl(trimmed) && !looksLikeLocalPath(trimmed)) {
+      setError("Enter a URL, localhost preview, bare domain, or local file path.");
       return;
     }
     onOpen(trimmed);
@@ -144,7 +148,7 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
   return (
     <ModalShell label="Open URL" onClose={onCancel} width={460}>
       <p className="mb-1 font-serif text-lg font-semibold text-paper">Open URL</p>
-      <p className="mb-4 text-sm text-muted">Open a localhost preview, staging site, or web URL in a ViewRight tab.</p>
+      <p className="mb-4 text-sm text-muted">Open a localhost preview, web URL, or local file in a ViewRight tab.</p>
       <input
           autoFocus
           value={value}
@@ -159,7 +163,7 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
             if (e.key === "Escape") onCancel();
           }}
           className={`vr-focus w-full rounded border bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper ${error ? "border-danger/70" : "border-line"}`}
-          placeholder="e.g. localhost:5173 or dev.example.com"
+          placeholder="e.g. localhost:5173 or D:\Docs\file.md"
         />
         {error && (
           <p id="open-url-error" className="mt-2 font-mono text-xs text-danger">

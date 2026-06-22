@@ -768,7 +768,7 @@ describe("App shell workflows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open URL…" }));
     const input = screen.getByRole("textbox");
     expect(input).toHaveValue("");
-    expect(input).toHaveAttribute("placeholder", "e.g. localhost:5173 or dev.example.com");
+    expect(input).toHaveAttribute("placeholder", "e.g. localhost:5173 or D:\\Docs\\file.md");
     fireEvent.change(input, { target: { value: "localhost:5173" } });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
@@ -776,6 +776,21 @@ describe("App shell workflows", () => {
     expect(readDocument).not.toHaveBeenCalled();
     expect(watchFile).not.toHaveBeenCalled();
     expect(recordRecent).not.toHaveBeenCalled();
+  });
+
+  it("opens a supported local path from the Open URL dialog", async () => {
+    const path = "D:/Claude/viewright/docs/readme.md";
+    h.files.set(path, "# Local");
+
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Open URL…" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: path } });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
+    expect(grantExistingFilePath).toHaveBeenCalledWith(path);
+    expect(readDocument).toHaveBeenCalledWith(path);
+    expect(screen.getByTestId("editor")).toHaveValue("# Local");
   });
 
   it("opens a supported local path pasted through open-from-clipboard", async () => {

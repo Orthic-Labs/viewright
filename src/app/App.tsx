@@ -792,6 +792,11 @@ export function App() {
         <OpenUrlDialog
           onOpen={(input) => {
             setOpenUrlDialog(false);
+            const localPath = localPathFromClipboardText(input);
+            if (localPath) {
+              void grantExistingFilePath(localPath).then((readablePath) => open(readablePath ?? localPath));
+              return;
+            }
             addRecentUrl(input);
             void openLiveUrl(input);
           }}
