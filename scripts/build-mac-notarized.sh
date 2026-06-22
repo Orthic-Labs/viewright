@@ -31,7 +31,7 @@ fi
 
 rm -rf "$APP_PATH" "$APP_ZIP" "$DMG_DIR"
 
-pnpm exec tauri build --bundles app
+pnpm exec tauri build --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
 if [[ ! -d "$APP_PATH" ]]; then
   echo "Expected app bundle was not produced: $APP_PATH" >&2

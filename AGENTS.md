@@ -58,7 +58,24 @@ $env:GH_TOKEN = [Environment]::GetEnvironmentVariable("GH_TOKEN", "User")
 $env:GITHUB_TOKEN = $env:GH_TOKEN
 ```
 
+- Cloudflare access uses `CLOUDFLARE_API_TOKEN` plus account id `03ae77ccd7a07bcbb2dcfde47fa7ba3a`. On macOS, Adrian's interactive shell loads it from `~/.zshrc`, but Codex/Claude non-interactive commands may not. For any `wrangler` or `pnpm publish:r2` command on macOS, run through zsh and source the profile inline:
+
+```bash
+source ~/.zshrc && wrangler whoami
+source ~/.zshrc && pnpm publish:r2
+```
+
+- In PowerShell, load Cloudflare env into the current process before `wrangler`:
+
+```powershell
+$env:CLOUDFLARE_ACCOUNT_ID = [Environment]::GetEnvironmentVariable("CLOUDFLARE_ACCOUNT_ID", "User")
+$env:CLOUDFLARE_API_TOKEN = [Environment]::GetEnvironmentVariable("CLOUDFLARE_API_TOKEN", "User")
+wrangler whoami
+```
+
 - Do not print, log, commit, or paste token values. It is fine to print boolean presence checks and API status codes.
 - The token is intended for `adrdsouza/viewright` automation: repository metadata, Actions workflow dispatch/status, and Actions secret rotation.
+- Hard rule: a Mac installer must be signed, notarized, and stapled before any R2 upload. `pnpm publish:r2` verifies the DMG with `xcrun stapler validate`, mounts it, and runs `spctl` on `ViewRight.app` before uploading. Never bypass this for a public Mac artifact.
+- R2 release uploads must target remote buckets (`wrangler r2 object put ... --remote`). ViewRight's helper `pnpm publish:r2` already includes `--remote`. Public installers go to `rightapps-downloads`; private updater bundles go to `rightapps-updates`. See `docs/LICENSE-SERVER.md`.
 - Cloudflare Pages deploy details live in `site/README.md`; launch/revenue context lives in `docs/GO-TO-MARKET.md`.
 - The `Deploy Site to Cloudflare Pages` workflow publishes only `site/` to the existing Cloudflare Pages project `viewright`.

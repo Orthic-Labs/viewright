@@ -56,3 +56,32 @@ See `state.md` 2026-06-04 block for detail. Highlights: HTML find highlight rewr
 - Preserve user and other-agent changes; only `git add` files you modified.
 - Thread context may be stale. Verify against code before making claims.
 - Source Serif 4 is **kept** as a user-selectable font option in `src/settings/fonts.ts`; it is not the default but is not removed.
+
+## GitHub And Cloudflare Automation
+
+- GitHub API access is available through the Windows User environment variable `GH_TOKEN`.
+- In PowerShell, load it into the current process with:
+
+```powershell
+$env:GH_TOKEN = [Environment]::GetEnvironmentVariable("GH_TOKEN", "User")
+$env:GITHUB_TOKEN = $env:GH_TOKEN
+```
+
+- Cloudflare access uses `CLOUDFLARE_API_TOKEN` plus account id `03ae77ccd7a07bcbb2dcfde47fa7ba3a`. On macOS, Adrian's interactive shell loads it from `~/.zshrc`, but Codex/Claude non-interactive commands may not. For any `wrangler` or `pnpm publish:r2` command on macOS, run through zsh and source the profile inline:
+
+```bash
+source ~/.zshrc && wrangler whoami
+source ~/.zshrc && pnpm publish:r2
+```
+
+- In PowerShell, load Cloudflare env into the current process before `wrangler`:
+
+```powershell
+$env:CLOUDFLARE_ACCOUNT_ID = [Environment]::GetEnvironmentVariable("CLOUDFLARE_ACCOUNT_ID", "User")
+$env:CLOUDFLARE_API_TOKEN = [Environment]::GetEnvironmentVariable("CLOUDFLARE_API_TOKEN", "User")
+wrangler whoami
+```
+
+- Do not print, log, commit, or paste token values. It is fine to print boolean presence checks and API status codes.
+- Hard rule: a Mac installer must be signed, notarized, and stapled before any R2 upload. `pnpm publish:r2` verifies the DMG with `xcrun stapler validate`, mounts it, and runs `spctl` on `ViewRight.app` before uploading. Never bypass this for a public Mac artifact.
+- R2 release uploads must target remote buckets (`wrangler r2 object put ... --remote`). ViewRight's helper `pnpm publish:r2` already includes `--remote`. Public installers go to `rightapps-downloads`; private updater bundles go to `rightapps-updates`. See `docs/LICENSE-SERVER.md`.

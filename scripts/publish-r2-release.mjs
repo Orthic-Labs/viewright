@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename } from "node:path";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
+import { tmpdir } from "node:os";
 
 const PUBLIC_BUCKET = "rightapps-downloads";
 const PRIVATE_BUCKET = "rightapps-updates";
@@ -35,6 +36,7 @@ for (const file of files) {
 
 const uploaded = [];
 for (const file of files) {
+  verifyArtifact(file);
   put(file.bucket, file.key, file.path);
   uploaded.push({
     ...file,
@@ -57,7 +59,22 @@ function defaultArtifact(name, explicitPath, defaultPath, bucket, key) {
 }
 
 function put(bucket, key, file) {
-  run("npx", ["wrangler@4", "r2", "object", "put", `${bucket}/${key}`, "--file", file, "--remote"]);
+  run("wrangler", ["r2", "object", "put", `${bucket}/${key}`, "--file", file, "--remote"]);
+}
+
+function verifyArtifact(file) {
+  if (file.name !== "public-mac-installer") return;
+  if (process.platform !== "darwin") fail("Mac R2 uploads must run on macOS so notarization can be verified");
+  run("xcrun", ["stapler", "validate", file.path]);
+
+  const mount = mkdtempSync(`${tmpdir()}/viewright-dmg-`);
+  try {
+    run("hdiutil", ["attach", file.path, "-readonly", "-nobrowse", "-mountpoint", mount]);
+    run("spctl", ["--assess", "--type", "execute", "--verbose", `${mount}/ViewRight.app`]);
+  } finally {
+    run("hdiutil", ["detach", mount]);
+    rmSync(mount, { force: true, recursive: true });
+  }
 }
 
 function registerRelease(uploaded) {
