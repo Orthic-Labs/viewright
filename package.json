@@ -54,7 +54,7 @@
     "@lezer/highlight": "^1.2.3",
     "@mdx-js/mdx": "^3.1.0",
     "@radix-ui/react-select": "2.2.6",
-    "@rightkit/license": "git+https://github.com/adrdsouza/rightkit.git",
+    "@rightkit/license": "git+https://github.com/adrdsouza/rightkit.git#b9ca5ff258695cb3c0e19568d505f7994c71e090",
     "@tauri-apps/api": "^2.11.0",
     "@tauri-apps/plugin-http": "^2.5.9",
     "@tauri-apps/plugin-process": "^2.3.1",
@@ -92,7 +92,6 @@
     "sonner": "2.0.7",
     "sucrase": "^3.35.0",
     "unified": "^11.0.5",
-    "unist-util-visit": "^5.1.0",
     "xml-js": "1.6.11"
   },
   "pnpm": {
@@ -104,7 +103,8 @@
       "@eigenpal/docx-editor-react": "file:./vendor/docx-editor/packages/react",
       "@eigenpal/docx-editor-core": "file:./vendor/docx-editor/packages/core",
       "@eigenpal/docx-editor-i18n": "file:./vendor/docx-editor/packages/i18n",
-      "@eigenpal/docx-editor-agents": "file:./vendor/docx-editor/packages/agents"
+      "@eigenpal/docx-editor-agents": "file:./vendor/docx-editor/packages/agents",
+      "undici": "7.28.0"
     }
   },
   "devDependencies": {
@@ -114,8 +114,6 @@
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
-    "@testing-library/user-event": "^14.6.1",
-    "@types/katex": "^0.16.8",
     "@types/mdast": "^4.0.4",
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.3",
