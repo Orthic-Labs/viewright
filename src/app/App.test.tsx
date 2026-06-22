@@ -163,6 +163,7 @@ vi.mock("../documents/DocumentRouter", async () => {
         <div>
           <div data-testid="active-format">{doc.format}</div>
           <div data-testid="active-view">{view}</div>
+          <div data-testid="live-router-text">{text}</div>
           <textarea data-testid="editor" value={text} onChange={(e) => onChange(e.target.value)} />
           <button data-testid="router-save" onClick={onSave}>
             save
@@ -282,6 +283,9 @@ describe("App shell workflows", () => {
 
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
     expect(screen.getByTestId("active-view")).toHaveTextContent("source");
+
+    fireEvent.change(screen.getByTestId("editor"), { target: { value: "# Live preview" } });
+    await waitFor(() => expect(screen.getByTestId("live-router-text")).toHaveTextContent("# Live preview"));
   });
 
   it("save-as for a new DOCX grants the saved path before reopening it", async () => {
@@ -389,10 +393,9 @@ describe("App shell workflows", () => {
     expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
   });
 
-  // Component-level isolation proof (stronger than the hook-level reducer check): a keystroke updates the
-  // bottom bar via its own subscription, but App does NOT re-render — so the active document pane (the
-  // mocked DocumentRouter) is not re-rendered. Its per-render counter must stay flat across typing.
-  it("a keystroke updates the bottom bar without re-rendering App (active pane render count stays flat)", async () => {
+  // Component-level live-edit proof: a keystroke updates the bottom bar and the active document pane via
+  // edit-slice subscriptions. App itself still doesn't need to own keystroke state.
+  it("a keystroke updates the bottom bar and active pane from the live edit store", async () => {
     h.files.set(h.openPath, "one");
     renderApp();
     press("o");
@@ -404,8 +407,9 @@ describe("App shell workflows", () => {
 
     // Bottom-bar word count updates live (its useEditText subscription)...
     await waitFor(() => expect(screen.getByText(/3 words/)).toBeInTheDocument());
-    // ...but App never re-rendered: the active pane was not re-invoked.
-    expect(h.routerRenders.get(h.openPath)).toBe(before);
+    // ...and the active pane sees the same live text before save.
+    expect(screen.getByTestId("live-router-text")).toHaveTextContent("one two three");
+    expect(h.routerRenders.get(h.openPath)).toBeGreaterThan(before);
   });
 
   // Regression (review F7): closing a dirty file without saving must purge its in-memory edits, so

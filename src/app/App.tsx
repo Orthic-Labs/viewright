@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import { Sidebar } from "./Sidebar";
@@ -35,6 +36,7 @@ import { capabilitiesFor, isTextLike } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
 import { useDocumentTabs } from "./useDocumentTabs";
+import { useEditText } from "./useEditText";
 import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
@@ -82,6 +84,21 @@ function initialSidebarCollapsed() {
   const pinned = localStorage.getItem("vr.sidebar.pinned");
   const compact = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches;
   return pinned === "0" || compact;
+}
+
+type LiveDocumentRouterProps = Omit<ComponentProps<typeof DocumentRouter>, "text"> & {
+  subscribeEdits: (path: string, cb: () => void) => () => void;
+  getEditSnapshot: (path: string) => string | undefined;
+};
+
+function LiveDocumentRouter({
+  doc,
+  subscribeEdits,
+  getEditSnapshot,
+  ...props
+}: LiveDocumentRouterProps) {
+  const liveText = useEditText(subscribeEdits, getEditSnapshot, doc.path);
+  return <DocumentRouter {...props} doc={doc} text={liveText ?? doc.content} />;
 }
 
 export function App() {
@@ -671,7 +688,6 @@ export function App() {
           {mountedDocs.map((doc) => {
             const isActive = doc.path === activePath;
             const dView = views[doc.path] ?? "preview";
-            const dText = editsRef.current[doc.path] ?? doc.content;
             const dTextLike = isTextLike(doc.format);
             // Render the viewer once the tab has been activated at least once; until then the pane is an
             // empty (hidden) keep-alive slot. Avoids parsing every restored tab on launch.
@@ -717,11 +733,12 @@ export function App() {
                     </div>
                   )
                 )}
-                <DocumentRouter
+                <LiveDocumentRouter
                   doc={doc}
                   active={isActive}
                   view={dView}
-                  text={dText}
+                  subscribeEdits={subscribeEdits}
+                  getEditSnapshot={getEditSnapshot}
                   onChange={(text) => onTxtChange(doc.path, doc.content, text)}
                   onSave={() => onSave(doc)}
                   onDocxSave={(buf) => {
