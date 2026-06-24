@@ -307,8 +307,8 @@ body {
   mask: radial-gradient(9px at 0% 100%, transparent 9px, #000 9px);
 }
 
-/* Rounded top-left corner of the content plane, drawn as a masked overlay (the same technique as the
-   sidebar tab "fuse") instead of `border-radius + overflow:hidden`.
+/* Top-left content-plane corner paint. This is a plain gradient, not `border-radius` clipping and not
+   CSS mask, because the former exposes a light anti-aliased seam and WKWebView skipped the latter here.
 
    Why not just clip: the plane's light reader-surface background AND the document container's light
    `bg-ink` both sit BEHIND the dark document toolbar. Clipping that stack to a rounded corner left a
@@ -316,12 +316,8 @@ body {
    in dark-shell + light-reader themes, where light is behind a dark toolbar. Rounding the toolbar
    itself doesn't help: the light is the layer *behind* it.
 
-   This overlay paints the corner's outside in the shell colour ON TOP of everything, so the visible
-   curve is shell-on-toolbar (dark on dark) and no light layer can reach the seam. App.tsx drops
-   `rounded-tl-[24px]` from the plane (it keeps `overflow-hidden` to clip content to the square box).
-   (The former `.vr-content-plane { --corner-bg / box-shadow }` rules here were DEAD — the element
-   carries the `data-vr-content-plane` attribute, not the class — which is why earlier edits to them
-   had no effect.) */
+   This overlay paints the corner's outside in the shell colour ON TOP, so the visible curve is
+   shell-on-toolbar (dark on dark) and no light layer can reach the seam. */
 [data-vr-content-plane]::before {
   content: "";
   position: absolute;
@@ -330,9 +326,7 @@ body {
   width: 24px;
   height: 24px;
   z-index: 5;
-  background: var(--chrome);
-  -webkit-mask: radial-gradient(24px at 100% 100%, transparent 24px, #000 24px);
-  mask: radial-gradient(24px at 100% 100%, transparent 24px, #000 24px);
+  background: radial-gradient(24px at 100% 100%, transparent 23.5px, var(--chrome) 24px);
   pointer-events: none;
 }
 

@@ -75,7 +75,7 @@ ViewRight uses four release artifacts per shipped version:
 
 | Artifact | R2 lane | Path |
 |---|---|---|
-| Mac installer | public | `viewright/installers/mac/<version>/ViewRight_<version>_aarch64.dmg` |
+| Mac installer | public | `viewright/installers/mac/<version>/ViewRight_<version>_universal.dmg` |
 | Windows installer | public | `viewright/installers/windows/<version>/ViewRight_<version>_x64-setup.exe` |
 | Mac updater bundle | private | `viewright/updates/mac/<version>/<bundle>` |
 | Windows updater bundle | private | `viewright/updates/windows/<version>/<bundle>` |
@@ -93,7 +93,7 @@ pnpm publish:r2
 Useful env overrides:
 
 ```bash
-VR_MAC_DMG=src-tauri/target/release/bundle/dmg/ViewRight_0.1.0_aarch64.dmg
+VR_MAC_DMG=src-tauri/target/release/bundle/dmg/ViewRight_0.1.3_universal.dmg
 VR_WINDOWS_EXE=ViewRight_0.1.0_x64-setup.exe
 VR_UPDATE_MAC=/path/to/mac-update-bundle
 VR_UPDATE_MAC_SIG=/path/to/mac-update-bundle.sig

@@ -21,7 +21,7 @@ if (!dryRun && !process.env.CLOUDFLARE_API_TOKEN) {
 }
 
 const files = [
-  defaultArtifact("public-mac-installer", process.env.VR_MAC_DMG, `src-tauri/target/release/bundle/dmg/ViewRight_${version}_aarch64.dmg`, PUBLIC_BUCKET, `viewright/installers/mac/${version}/ViewRight_${version}_aarch64.dmg`),
+  defaultArtifact("public-mac-installer", process.env.VR_MAC_DMG, `src-tauri/target/release/bundle/dmg/ViewRight_${version}_universal.dmg`, PUBLIC_BUCKET, `viewright/installers/mac/${version}/ViewRight_${version}_universal.dmg`),
   defaultArtifact("public-windows-installer", process.env.VR_WINDOWS_EXE, firstExisting([`ViewRight_${version}_x64-setup.exe`, `${homedir()}/Downloads/ViewRight_${version}_x64-setup.exe`]), PUBLIC_BUCKET, `viewright/installers/windows/${version}/ViewRight_${version}_x64-setup.exe`),
   artifact("update-mac", process.env.VR_UPDATE_MAC, PRIVATE_BUCKET, `viewright/updates/mac/${version}/${basename(process.env.VR_UPDATE_MAC || "missing")}`, process.env.VR_UPDATE_MAC_SIG),
   artifact("update-windows", process.env.VR_UPDATE_WINDOWS, PRIVATE_BUCKET, `viewright/updates/windows/${version}/${basename(process.env.VR_UPDATE_WINDOWS || "missing")}`, process.env.VR_UPDATE_WINDOWS_SIG),
@@ -38,6 +38,7 @@ const uploaded = [];
 for (const file of files) {
   verifyArtifact(file);
   put(file.bucket, file.key, file.path);
+  verifyUpload(file);
   uploaded.push({
     ...file,
     sha256: sha256(file.path),
@@ -71,10 +72,23 @@ function verifyArtifact(file) {
   try {
     run("hdiutil", ["attach", file.path, "-readonly", "-nobrowse", "-mountpoint", mount]);
     run("spctl", ["--assess", "--type", "execute", "--verbose", `${mount}/ViewRight.app`]);
+    run("lipo", [`${mount}/ViewRight.app/Contents/MacOS/viewright`, "-verify_arch", "x86_64", "arm64"]);
   } finally {
     run("hdiutil", ["detach", mount]);
     rmSync(mount, { force: true, recursive: true });
   }
+}
+
+function verifyUpload(file) {
+  if (dryRun || file.bucket !== PUBLIC_BUCKET) return;
+  const url = `${PUBLIC_BASE}/${file.key}`;
+  const dir = mkdtempSync(`${tmpdir()}/viewright-r2-`);
+  const downloaded = `${dir}/${basename(file.path)}`;
+  run("curl", ["--fail", "--location", "--silent", "--show-error", url, "--output", downloaded]);
+  const expected = sha256(file.path);
+  const actual = sha256(downloaded);
+  rmSync(dir, { force: true, recursive: true });
+  if (actual !== expected) fail(`uploaded ${file.name} SHA mismatch: expected ${expected}, got ${actual}`);
 }
 
 function registerRelease(uploaded) {

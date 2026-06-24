@@ -41,7 +41,7 @@ ViewRight is a single native desktop app for everyday document and image work on
 
 Current installers:
 
-- Mac Apple silicon DMG: https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/mac/0.1.0/ViewRight_0.1.0_aarch64.dmg
+- Universal Mac DMG: https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/mac/0.1.3/ViewRight_0.1.3_universal.dmg
 - Windows x64 installer: https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.0/ViewRight_0.1.0_x64-setup.exe
 
 Release notes and newsletter signup are available at https://viewright.cc/downloads/.

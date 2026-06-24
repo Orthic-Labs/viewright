@@ -178,7 +178,7 @@ pnpm build:mac
 ```bash
 codesign --verify --deep --strict --verbose=2 "ViewRight.app"
 spctl --assess --type execute --verbose "ViewRight.app"
-xcrun stapler validate "ViewRight_0.1.0_aarch64.dmg"
+xcrun stapler validate "ViewRight_0.1.3_universal.dmg"
 ```
 
 Expected public-release result: `spctl` accepts the app as Developer ID signed, and the DMG staple validates.

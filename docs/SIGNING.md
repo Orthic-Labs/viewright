@@ -115,7 +115,7 @@ bundle from a logged-in Mac, or in CI use a runner with a GUI login.
 ```bash
 codesign --verify --deep --strict --verbose=2 "ViewRight.app"
 spctl --assess --type execute --verbose "ViewRight.app"     # should say: accepted, Developer ID
-xcrun stapler validate "ViewRight_0.1.0_aarch64.dmg"
+xcrun stapler validate "ViewRight_0.1.3_universal.dmg"
 ```
 
 ### 5. CI (GitHub Actions, macos-latest)

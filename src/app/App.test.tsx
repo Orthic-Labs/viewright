@@ -244,16 +244,13 @@ beforeEach(() => {
 });
 
 describe("App shell workflows", () => {
-  it("rounds the document region corner via a masked CSS overlay, not a border-radius clip or seal element", () => {
+  it("rounds the document region corner with CSS paint, not a clipping radius or seal element", () => {
     const { container } = renderApp();
     const root = container.firstElementChild;
     const plane = container.querySelector("[data-vr-content-plane]");
 
     expect(root).toHaveClass("bg-[var(--chrome)]");
     expect(plane).toHaveClass("overflow-hidden");
-    // The top-left corner is painted by a masked ::before overlay (see index.css `[data-vr-content-plane]::before`),
-    // NOT a border-radius clip: clipping the light reader-surface/bg-ink layers behind the dark toolbar left a 1px
-    // anti-aliased seam in dark-shell + light-reader themes. The overlay is CSS-only (no DOM seal element).
     expect(plane).not.toHaveClass("rounded-tl-[24px]");
     expect(plane).toHaveClass("bg-[var(--reader-surface)]");
     expect(container.querySelector("[data-vr-content-corner-seal]")).toBeNull();
