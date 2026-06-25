@@ -2,6 +2,7 @@
   "name": "viewright-waitlist",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@10.34.1",
   "description": "Cloudflare Worker that captures waitlist email signups for viewright.cc",
   "scripts": {
     "dev": "wrangler dev",
@@ -11,8 +12,8 @@
     "kv:export": "wrangler kv key list --binding=WAITLIST > waitlist-keys.json"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20250401.0",
-    "typescript": "^5.4.5",
-    "wrangler": "^3.114.0"
+    "@cloudflare/workers-types": "^4.20260625.1",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.104.0"
   }
 }
