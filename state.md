@@ -324,6 +324,8 @@ Verification from this pass:
 - Current root installer: `D:\Claude\viewright\ViewRight_0.1.3_x64-setup.exe`, SHA-256
   `7905DD12F85BA9191C3C7521777719F05729A2163AB9F85EB30DB470237A3EE5`, size `7,948,112` bytes,
   last written `2026-06-27 02:47`, Authenticode `Valid`.
+- Public R2 installer upload verified byte-for-byte:
+  `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.3/ViewRight_0.1.3_x64-setup.exe`.
 
 ## 2026-06-13 — canonical docs cleanup
 
