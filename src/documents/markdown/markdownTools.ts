@@ -11,7 +11,7 @@ export interface MarkdownHeading {
 export function collectMarkdownHeadings(source: string): MarkdownHeading[] {
   return parseToTree(source).children
     .filter((node): node is Heading => node.type === "heading" && !!node.position?.start.line)
-    .map((node) => ({ depth: node.depth, text: nodeText(node), line: node.position!.start.line }));
+    .map((node) => ({ depth: node.depth, text: nodeText(node), line: node.position?.start.line ?? 1 }));
 }
 
 export function sourceLineForNode(node: RootContent): number | null {
@@ -30,7 +30,7 @@ export function insertTableTemplate(rows = 3, cols = 3): string {
   const headers = Array.from({ length: cols }, (_, i) => `Column ${i + 1}`);
   const divider = Array.from({ length: cols }, () => "---");
   const body = Array.from({ length: Math.max(1, rows - 1) }, () => Array.from({ length: cols }, () => "Cell"));
-  return [...[headers, divider], ...body].map((row) => `| ${row.join(" | ")} |`).join("\n") + "\n";
+  return `${[...[headers, divider], ...body].map((row) => `| ${row.join(" | ")} |`).join("\n")}\n`;
 }
 
 export function formatMarkdownTables(source: string): string {

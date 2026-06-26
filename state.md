@@ -1,6 +1,41 @@
 # ViewRight State
 
-Last updated: 2026-06-21
+Last updated: 2026-06-27
+
+## 2026-06-26 — Windows installer build guardrail + signed installer
+
+- A foreground `pnpm build:exe` retry first exposed the real blocker: Tauri wrote
+  `src-tauri/target/release/bundle/nsis/ViewRight_0.1.3_x64-setup.exe`, then waited for an updater-key
+  password prompt. The Windows package wrapper now supplies the shared Right Suite updater key with an
+  empty `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, so the build stays non-interactive.
+- Windows packaging now routes through `pnpm run package:win` (`scripts/build-windows-nsis.mjs`),
+  which loads the updater key from `%APPDATA%\ViewRight\updater.key`, clears stale current-version
+  outputs, logs Tauri output to `.cache/build-windows-nsis.log`, and kills the Tauri process tree if
+  it hangs after the installer stabilizes.
+- `pnpm build:exe` now completes the release graph: package wrapper -> Azure Artifact Signing of the
+  NSIS installer once -> signed root copy -> hardening scan. The signer is `CN=Damned Ventures LLC`;
+  Authenticode status is `Valid`.
+- Follow-up UI fix: expanded Markdown source removes the split-pane left border in fullscreen and
+  uses CodeMirror gutter handlers for Notepad-style line selection: existing line numbers for
+  Markdown/HTML source, a blank select gutter for TXT, both with the reversed cursor.
+- Verification from this guardrail pass: `pnpm build:exe -- --dry-run` clean; `pnpm exec vitest run
+  src/windowsSigning.test.ts --no-file-parallelism --maxWorkers=1` clean; `pnpm exec biome lint
+  scripts/build-windows-nsis.mjs src/windowsSigning.test.ts docs/SIGNING.md` clean; `pnpm
+  verify:guards` clean; focused source/Markdown selection tests clean; `pnpm build:exe` clean;
+  hardening scan clean.
+- Rebuilt the signed Windows installer after the Markdown hybrid parity fixes and added
+  `MARKDOWN-HYBRID-PARITY-DOGFOOD.md` as a root manual parity file.
+
+## 2026-06-24 — live commerce route ownership documented
+
+- Live `https://viewright.cc/pricing/` and `/checkout/` are Qwik RightApps store routes, not static
+  `site/` authority. The canonical commerce host is `https://store.viewright.cc/`; cart state lives inside
+  checkout, and `https://viewright.cc/cart/` has no standalone route as of this check.
+- `site/pricing/` and `site/checkout/` remain legacy/fallback copies only while the Cloudflare commerce
+  route is active. Future launch/revenue checks must not treat those files as production proof.
+- Added `pnpm verify:live-commerce` and launch wrapper `pnpm verify:launch` so live route ownership is
+  checked against production. Current checks: `pnpm verify:live-commerce` clean; `pnpm preflight:site`
+  clean with 35 self-checks.
 
 ## 2026-06-21 — Emil animation polish + signed/notarized macOS DMG
 
@@ -274,17 +309,21 @@ Verification from this pass:
   the rounded/clipped content plane; inactive collapsed-tab closes left the active document unchanged,
   hid the overhanging X after each close, and closing the active collapsed tab showed the empty state.
 - `pnpm verify:installer-evidence` clean against the current root installer: SHA-256
-  `5B59C0EE7A1964694B4BDB15778EA5DABA4FC0C14A9859E5329872682E86438C`, size `7,700,452` bytes,
+  `1FE5F536842D0819EA25D468CCC182E71762704CCA55B3F763CDAD83131599BF`, size `7,932,723` bytes,
   Authenticode `NotSigned`.
 - Focused App workflow checks clean after the image save registration fix:
   `pnpm exec vitest run src/app/App.test.tsx --no-file-parallelism --maxWorkers=1` (**28/28**) and the
   image save-as test in isolation.
-- `pnpm build:exe` rebuilt the Windows NSIS installer again after widening the collapsed-sidebar close-X
-  hover zone and lifting the collapsed rail above the reader hit plane. Local Azure Trusted Signing
-  credentials were not present in this shell, so the artifact is intentionally unsigned.
-- Current root installer: `D:\Claude\viewright\ViewRight_0.1.0_x64-setup.exe`, SHA-256
-  `577A7DFF8BCBEE8EBAFA10A4A61D19DE40D129A1336CA3E315D87C5414FF6BE6`, size `7,700,391` bytes,
-  last written `2026-06-20 21:42`, Authenticode `NotSigned`.
+- The Windows NSIS installer was rebuilt again after aligning Markdown Hybrid editable typography
+  with the old rendered Markdown view: headings, paragraphs, blockquotes, lists, inline code, and
+  link styling now share the rendered-view sizing/spacing instead of a separate ProseMirror look.
+- Rebuilt once more after fixing Markdown Hybrid left-margin line selection: clicks in the padded
+  document shell now route to the block selector instead of only focusing ProseMirror.
+  Azure Trusted Signing signed the NSIS installer as
+  `CN=Damned Ventures LLC`; hardening scan was clean.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.3_x64-setup.exe`, SHA-256
+  `7905DD12F85BA9191C3C7521777719F05729A2163AB9F85EB30DB470237A3EE5`, size `7,948,112` bytes,
+  last written `2026-06-27 02:47`, Authenticode `Valid`.
 
 ## 2026-06-13 — canonical docs cleanup
 

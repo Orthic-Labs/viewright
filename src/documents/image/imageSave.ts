@@ -65,10 +65,6 @@ export function ensureImageOutputPath(path: string, outputExt: ImageSaveExtensio
   return `${path}.${ext}`;
 }
 
-export async function dataUrlToArrayBuffer(dataUrl: string): Promise<ArrayBuffer> {
-  return fetch(dataUrl).then((response) => response.arrayBuffer());
-}
-
 export async function canvasToArrayBuffer(canvas: HTMLCanvasElement, mime: string, quality = 0.92): Promise<ArrayBuffer> {
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("could not export image canvas"))), mime, quality);

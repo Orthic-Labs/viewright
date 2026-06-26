@@ -69,15 +69,15 @@ export function LinkDialog({
       />
       <div className="flex items-center gap-2 font-mono text-xs">
         {onRemove && (
-          <button onClick={onRemove} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          <button type="button" onClick={onRemove} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
             Remove link
           </button>
         )}
         <div className="flex-1" />
-        <button onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button type="button" onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
-        <button onClick={submit} disabled={!url.trim()} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30 disabled:opacity-40">
+        <button type="button" onClick={submit} disabled={!url.trim()} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30 disabled:opacity-40">
           {onRemove ? "Update" : "Insert"}
         </button>
       </div>

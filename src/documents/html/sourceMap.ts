@@ -72,7 +72,6 @@ export function parseAndMapSource(source: string): TaggedRange[] {
   const stack: { tagName: string; id?: string; classNames: string[] }[] = [];
   const tagPattern = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<![^>]*>|<\/?[^>]+>/g;
   let last = 0;
-  let match: RegExpExecArray | null;
 
   const addText = (start: number, end: number) => {
     if (end <= start || stack.some((ctx) => SKIP_TEXT_TAGS.has(ctx.tagName))) return;
@@ -92,7 +91,9 @@ export function parseAndMapSource(source: string): TaggedRange[] {
     });
   };
 
-  while ((match = tagPattern.exec(source))) {
+  while (true) {
+    const match = tagPattern.exec(source);
+    if (!match) break;
     addText(last, match.index);
     const token = match[0];
     const tagName = tagNameOf(token);

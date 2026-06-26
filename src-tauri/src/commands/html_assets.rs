@@ -40,7 +40,10 @@ fn asset_mime(ext: &str) -> Option<&'static str> {
 }
 
 fn script_ext_allowed(ext: &str) -> bool {
-    matches!(ext.to_ascii_lowercase().as_str(), "js" | "cjs")
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "js" | "cjs" | "jsx" | "ts" | "tsx" | "md" | "mdx"
+    )
 }
 
 fn resolve_contained_asset(
@@ -229,6 +232,11 @@ mod tests {
     fn script_ext_allowlist_is_separate_from_static_assets() {
         assert!(script_ext_allowed("js"));
         assert!(script_ext_allowed("CJS"));
+        assert!(script_ext_allowed("jsx"));
+        assert!(script_ext_allowed("ts"));
+        assert!(script_ext_allowed("tsx"));
+        assert!(script_ext_allowed("md"));
+        assert!(script_ext_allowed("mdx"));
         assert!(!script_ext_allowed("mjs"));
         assert!(!script_ext_allowed("html"));
         assert!(!script_ext_allowed("env"));

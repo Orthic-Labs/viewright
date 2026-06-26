@@ -14,7 +14,7 @@ function getKatex() {
   return katexPromise;
 }
 
-export function Math({ value, display }: { value: string; display: boolean }) {
+export function MathBlock({ value, display }: { value: string; display: boolean }) {
   const [html, setHtml] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,8 +44,10 @@ export function Math({ value, display }: { value: string; display: boolean }) {
     );
   }
   return display ? (
+    // biome-ignore lint/security/noDangerouslySetInnerHtml: KaTeX output is sanitized above with DOMPurify before injection.
     <div className="my-3 overflow-auto text-center" dangerouslySetInnerHTML={{ __html: html }} />
   ) : (
+    // biome-ignore lint/security/noDangerouslySetInnerHtml: KaTeX output is sanitized above with DOMPurify before injection.
     <span dangerouslySetInnerHTML={{ __html: html }} />
   );
 }

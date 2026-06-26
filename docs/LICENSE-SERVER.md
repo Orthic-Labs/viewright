@@ -189,22 +189,27 @@ CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secr
 The `issue` endpoint refuses to clobber an existing key (409) and mints lifetime by default
 (`updatesUntil: null`). Pass an ISO `updatesUntil` to cap the window.
 
-### Checkout — Stripe via RightApps ("through RightApps" model)
+### Checkout — Qwik RightApps store
 
-The checkout PAGE is on viewright.cc (`/checkout/`, `/pricing/` → it); RightApps (the Hetzner deployment) owns the Stripe
-account and the PaymentIntent (the same shape Vendure uses for Rotten Hand). viewright.cc only proxies
-and renders the Stripe Payment Element.
+Live pricing and checkout/cart are served by the Qwik RightApps store, not the static `site/` pages:
 
 ```text
-/pricing/  →  /checkout/?plan=personal|household   (matched 2-column page, Stripe Payment Element)
-   page → POST /api/checkout/intent {plan,email,name}
-        → functions/api/checkout/intent.ts proxies to RightApps backend:
-             POST <SELLRIGHT_INTENT_URL>  Authorization: Bearer <SELLRIGHT_API_KEY>
-             { app:"viewright", plan, email, name, seats, amount, currency:"USD", founder:true }
-          ← { clientSecret, publishableKey, paymentIntentId }   (RightApps backend creates the Stripe PaymentIntent)
-   page mounts Stripe Payment Element (publishableKey + clientSecret), confirmPayment()
-   Stripe → RightApps webhook (payment success) → RightApps POSTs /api/licenses/issue (Bearer LICENSE_ISSUE_SECRET) → key minted + emailed
+viewright.cc/pricing/  -> Qwik SSR store page
+viewright.cc/checkout/ -> Qwik SSR checkout/cart page
+viewright.cc/cart/     -> no standalone route as of 2026-06-24
+canonical host         -> store.viewright.cc
+
+pricing -> checkout/cart
+  -> RightApps order/payment intent
+  -> Stripe
+  -> RightApps webhook
+  -> POST /api/licenses/issue
+  -> ViewRight key minted and emailed
 ```
+
+The static repo still contains `site/pricing/` and `site/checkout/` as legacy/fallback pages. They are not production authority while the Cloudflare commerce route is active.
+
+Guard: `pnpm verify:live-commerce`.
 
 **RightApps contract** (the two server-side pieces owned outside this repo, deployed on Hetzner):
 1. A **create-intent endpoint** matching the contract above (returns `clientSecret` + `publishableKey`; server owns the amount — do not trust a client amount).

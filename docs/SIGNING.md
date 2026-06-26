@@ -1,11 +1,15 @@
 # ViewRight — Code Signing & Notarization (Windows + macOS)
 
+> Canonical update (2026-06-25): Windows code signing now happens after
+> packaging in the shared `D:\Claude\tools\right-release` pipeline. Do not add
+> `bundle.windows.signCommand` back to Tauri config. Older
+> `trusted-signing-cli` / `signCommand` notes below are historical.
+
 *Step-by-step. Supersedes the high-level RELEASE-RUNBOOK §Phase 1/2. Vendor portal UIs and prices
 change — re-verify Azure tier terms and Apple fees at execution. Tauri config syntax below targets
 Tauri v2 (the version this app uses).*
 
-Two independent tracks. Do Windows first (you can ship an honest unsigned beta meanwhile; signing
-just removes the SmartScreen warning over time). macOS has no unsigned path — Gatekeeper hard-blocks.
+Two independent tracks. Do Windows first. macOS has no unsigned path — Gatekeeper hard-blocks.
 
 ---
 
@@ -22,34 +26,31 @@ builds from download volume on a **stable identity**, so never change the identi
 
 ### 2. Tooling
 ```powershell
-# dotnet tool or cargo install — trusted-signing-cli wraps Azure's signing dlib + signtool
-cargo install trusted-signing-cli   # or: dotnet tool install --global sign
+# right-release signs with signtool + Azure.CodeSigning.Dlib.dll.
+# Install Windows SDK Build Tools plus Microsoft Azure Artifact Signing Client Tools.
+signtool.exe
 ```
 
-### 3. Wire it into Tauri (`src-tauri/tauri.conf.json`)
-ViewRight now routes Windows signing through `scripts/sign-windows.ps1`. Tauri substitutes `%1` with
-each artifact (it signs the exe AND the NSIS installer when Azure creds are present; otherwise the
-wrapper exits successfully and leaves the build unsigned for local smoke/CI use):
-```jsonc
-"bundle": {
-  "windows": {
-    "signCommand": "powershell -ExecutionPolicy Bypass -File ../scripts/sign-windows.ps1 %1"
-  }
-}
-```
-Keep the Azure creds in environment variables (never in the repo). The wrapper requires
-`trusted-signing-cli` only when the Azure vars are present.
+### 3. Build wiring
+`pnpm build:exe` is the signed Windows installer path. It calls the shared `right-release`
+pipeline, which runs `pnpm run package:win`, signs the NSIS bundle installer with Azure Artifact
+Signing, copies that signed installer to the repo root, then runs the hardening scan. `package:win`
+wraps `tauri build --bundles nsis`, clears stale installer outputs, writes the detailed build log to
+`.cache/build-windows-nsis.log`, and kills the Tauri process tree if it hangs after the installer is
+written.
+
+Do not add `bundle.windows.signCommand` back to `src-tauri/tauri.conf.json`. Azure signing belongs
+after packaging in `D:\Claude\tools\right-release\sign-windows.mjs`.
 
 ### 4. Build (local)
 ```powershell
 $env:AZURE_TENANT_ID="…"; $env:AZURE_CLIENT_ID="…"; $env:AZURE_CLIENT_SECRET="…"
 $env:AZURE_ENDPOINT="https://eus.codesigning.azure.net/"; $env:AZURE_ACCOUNT="…"; $env:AZURE_PROFILE="…"
-$env:TAURI_SIGNING_PRIVATE_KEY_PATH="$env:APPDATA\ViewRight\updater.key"   # the UPDATER key (separate from code signing)
 pnpm build:exe
 ```
 Two different signatures are involved and must not be confused:
 - **Code signing** (Azure) → makes Windows trust the installer/exe (SmartScreen).
-- **Updater signing** (`TAURI_SIGNING_PRIVATE_KEY_PATH`, minisign) → lets the Tauri updater verify the update artifact against the `pubkey` in `tauri.conf.json`. Already in place.
+- **Updater signing** (`TAURI_SIGNING_PRIVATE_KEY` plus an empty `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, minisign) → lets the Tauri updater verify the update artifact against the `pubkey` in `tauri.conf.json`. The raw Windows package step loads this from `%APPDATA%\ViewRight\updater.key`.
 
 ### 5. Verify
 ```powershell
@@ -57,11 +58,10 @@ signtool verify /pa /v .\ViewRight_0.1.0_x64-setup.exe
 ```
 
 ### 6. CI (GitHub Actions, windows-latest)
-The desktop installer workflow is now wired to install `trusted-signing-cli` and export
+The desktop installer workflow is now wired to install Azure Artifact Signing tools and export
 `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_ENDPOINT`, `AZURE_ACCOUNT`, and
-`AZURE_PROFILE` when those secrets are present. Without them, the same workflow still produces an
-unsigned installer. Expect SmartScreen warnings for weeks even when signed — ship the GitHub beta
-first so reputation seasons.
+`AZURE_PROFILE` when those secrets are present. Windows release builds should fail rather than publish
+an unsigned installer once this path is enabled. Expect SmartScreen warnings for weeks even when signed.
 
 ---
 
@@ -127,7 +127,7 @@ path. A GUI session is needed for DMG layout.
 ---
 
 ## Order of operations for launch
-1. Ship the **unsigned Windows beta** now if Azure validation is still pending (GitHub release; honest "SmartScreen will warn" note).
-2. Finish Azure Trusted Signing validation -> re-cut the Windows release **signed** (same version or next).
+1. Ship Windows releases through `pnpm build:exe` so Azure signing, root-copy, and hardening all run.
+2. Verify Authenticode before upload.
 3. Use the existing Apple Developer ID + notarization path (`pnpm build:mac`) for **macOS** release builds; do not distribute unsigned Mac smoke artifacts.
 4. Never change either signing identity afterward — reputation/trust attaches to it.

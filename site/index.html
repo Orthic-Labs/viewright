@@ -17,7 +17,7 @@
 <meta name="theme-color" content="#F7F3EC">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ViewRight","applicationCategory":"ProductivityApplication","operatingSystem":"Windows, macOS","description":"A local-first desktop app for viewing and editing Markdown, TXT, HTML, DOCX, PDF and image files in one window.","url":"https://viewright.cc/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://viewright.cc/#website","url":"https://viewright.cc/","name":"ViewRight","description":"A local-first document and image workstation for Windows and Mac"},{"@type":"Organization","@id":"https://viewright.cc/#organization","name":"ViewRight","url":"https://viewright.cc/","description":"Local-first desktop software for viewing and editing documents on Windows and Mac"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://viewright.cc/#website","url":"https://viewright.cc/","name":"ViewRight","description":"A local-first document and image workstation for Windows and macOS"},{"@type":"Organization","@id":"https://viewright.cc/#organization","name":"ViewRight","url":"https://viewright.cc/","description":"Local-first desktop software for viewing and editing documents on Windows and macOS"}]}</script>
 <link rel="stylesheet" href="/fonts.css">
 <style>
  :root{
@@ -76,7 +76,7 @@
  @keyframes bl{50%{opacity:0}}
  .prev{background:var(--bg);padding:20px 22px;overflow:auto}
  .prev .prev-h{font-family:var(--display);font-weight:600;font-size:20px;letter-spacing:-.01em;margin-bottom:10px}
- .prev .callout{display:flex;gap:10px;background:rgba(0,102,241,.07);border:1px solid rgba(0,102,241,.22);border-left:3px solid var(--accent);border-radius:8px;padding:11px 13px;font-size:13px;color:#3a352f;margin-bottom:12px}
+ .prev .callout{display:flex;gap:10px;background:rgba(0,102,241,.07);border:1px solid rgba(0,102,241,.22);border-radius:8px;padding:11px 13px;font-size:13px;color:#3a352f;margin-bottom:12px}
  .prev .callout b{color:var(--accent)}
  .prev table{width:100%;border-collapse:collapse;font-size:12.5px}
  .prev th,.prev td{border:1px solid var(--line);padding:7px 11px;text-align:left}
@@ -100,7 +100,7 @@
  .bsrc .h{color:#6AA8FF}.bsrc .q{color:#7FB88A}
  .brend{padding:16px 18px}
  .brend .name{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:9px}
- .co{display:flex;gap:10px;background:rgba(0,102,241,.07);border:1px solid rgba(0,102,241,.2);border-left:3px solid var(--accent);border-radius:7px;padding:10px 12px;font-size:13px;color:#3a352f}.co b{color:var(--accent)}
+ .co{display:flex;gap:10px;background:rgba(0,102,241,.07);border:1px solid rgba(0,102,241,.2);border-radius:7px;padding:10px 12px;font-size:13px;color:#3a352f}.co b{color:var(--accent)}
  .faq{font-size:13px}.faq .q{font-weight:600}.faq .a{color:var(--muted);margin-top:3px}
  .step{display:flex;gap:11px;font-size:13px;margin-bottom:8px}.step .num{width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:var(--mono)}
  .ctbl{width:100%;border-collapse:collapse;font-size:12.5px}.ctbl th,.ctbl td{border:1px solid var(--line);padding:6px 10px;text-align:left}.ctbl thead th{background:var(--paper2);font-family:var(--mono);font-size:11px}.ctbl td.y{color:var(--pass);font-weight:600}
@@ -149,14 +149,14 @@
 
 <nav id="nav"><div class="wrap">
  <a class="word" href="/">View<span class="a">Right</span></a>
- <div class="navlinks"><a href="formats/">Formats</a><a href="markdown-reader/">Markdown</a><a href="pdf-reader/">PDF</a><a href="docx-editor/">DOCX</a><a href="local-first/">Local-first</a><a href="blog/">Blog</a></div>
- <a class="btn" href="#get">Download</a>
+ <div class="navlinks"><a href="formats/">Formats</a><a href="markdown-reader/">Markdown</a><a href="pdf-reader/">PDF</a><a href="docx-editor/">DOCX</a><a href="local-first/">Local-first</a><a href="pricing/">Pricing</a><a href="blog/">Blog</a></div>
+ <a class="btn" href="downloads/">Download</a>
 </div></nav>
 
 <main id="main">
 <div class="hero">
  <div class="htext">
- <div class="kicker" data-h>Local-first document app - Windows and Mac</div>
+ <div class="kicker" data-h>Local-first document app - Windows and macOS</div>
  <h1 data-h>Every document. <em>One app.</em> Your machine.</h1>
  <p class="sub" data-h>Markdown, PDF, Word, HTML, text and images - opened fast and local in one window, and edited where editing makes sense. No cloud, no account, no app zoo. And the Markdown engine doesn't just preview; it renders real callouts, tables and steppers as you type.</p>
  <div class="fmtrow" data-h>
@@ -167,7 +167,7 @@
  <span class="fchip"><span class="ext">.txt</span> Text</span>
  <span class="fchip"><span class="ext">.png</span> Images</span>
  </div>
- <div class="heroctas" data-h><a class="btn" href="#get">Download ViewRight</a><a class="ghost" href="#blocks">See it render -></a></div>
+ <div class="heroctas" data-h><a class="btn" href="downloads/">Download ViewRight</a><a class="ghost" href="formats/">See supported formats -></a></div>
  </div>
  <div class="editor" data-h>
  <div class="etop"><i></i><i></i><i></i><span class="w">View<span>Right</span></span><span class="rt"><span>Q3-Review.md</span><b>Split</b></span></div>
@@ -186,7 +186,7 @@
  <div class="stat" data-rise><div class="n a" data-count="6" data-suffix="">6</div><div class="l">file types, one window</div></div>
  <div class="stat" data-rise><div class="n">md - txt - html - docx</div><div class="l">editable formats</div></div>
  <div class="stat" data-rise><div class="n a">Local</div><div class="l">renders on your machine</div></div>
- <div class="stat" data-rise><div class="n">+ pdf - img</div><div class="l">viewed in the same app</div></div>
+ <div class="stat" data-rise><div class="n">pdf + img</div><div class="l">read PDFs; edit images</div></div>
 </div></div>
 
 <section id="blocks"><div class="wrap">
@@ -195,7 +195,7 @@
  <div class="block" data-card><div class="bsrc"><span class="q">&gt; [!note]</span>
 <span class="q">&gt;</span> Ship the refactor now.</div><div class="brend"><div class="name">Callout</div><div class="co"><span style="color:var(--accent)">&#9733;</span><div><b>Note.</b> Ship the refactor now.</div></div></div></div>
  <div class="block" data-card><div class="bsrc"><span class="h">### FAQ</span>
-**Is it offline?** Yes, always.</div><div class="brend"><div class="name">FAQ</div><div class="faq"><div class="q">Is it offline?</div><div class="a">Mail you've opened renders without a network - nothing leaves your machine.</div></div></div></div>
+**Is it offline?** Yes, always.</div><div class="brend"><div class="name">FAQ</div><div class="faq"><div class="q">Is it offline?</div><div class="a">Files you've opened render without a network - nothing leaves your machine.</div></div></div></div>
  <div class="block" data-card><div class="bsrc">1. Open the file
 2. Edit in place
 3. Save - it stays local</div><div class="brend"><div class="name">Stepper</div><div class="step"><span class="num">1</span>Open the file</div><div class="step"><span class="num">2</span>Edit in place</div><div class="step" style="margin-bottom:0"><span class="num">3</span>Save - it stays local</div></div></div>
@@ -237,7 +237,7 @@
  <p class="foot-tag">Damned Ventures LLC - 169 Madison Ave, New York, NY 10016 <a href="tel:+13376029228">337-602-9228</a><a href="mailto:hello@viewright.cc">hello@viewright.cc</a></p>
  </div>
  <nav class="footnav" aria-label="Footer">
- <a href="formats/">Formats</a><a href="markdown-reader/">Markdown</a><a href="pdf-reader/">PDF</a><a href="docx-editor/">DOCX</a><a href="local-first/">Local-first</a><a href="blog/">Blog</a><a href="broker/">Access model</a><a href="privacy/">Privacy</a><a href="terms/">Terms</a><a href="refund/">Refunds</a><a href="contact/">Contact</a>
+ <a href="formats/">Formats</a><a href="markdown-reader/">Markdown</a><a href="pdf-reader/">PDF</a><a href="docx-editor/">DOCX</a><a href="local-first/">Local-first</a><a href="pricing/">Pricing</a><a href="blog/">Blog</a><a href="broker/">Access model</a><a href="downloads/">Downloads</a><a href="privacy/">Privacy</a><a href="terms/">Terms</a><a href="refund/">Refunds</a><a href="contact/">Contact</a>
  </nav>
 </div></footer>
 

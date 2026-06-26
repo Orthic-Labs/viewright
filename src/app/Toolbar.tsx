@@ -69,17 +69,17 @@ function WindowControls() {
   if (isMac()) return null;
   return (
     <div className="flex h-full items-stretch">
-      <button className="tb-btn" aria-label="Minimize" onClick={(e) => windowAction("minimize", e.currentTarget)}>
+      <button type="button" className="tb-btn" aria-label="Minimize" onClick={(e) => windowAction("minimize", e.currentTarget)}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <rect x="1" y="4.5" width="8" height="1" fill="currentColor" />
         </svg>
       </button>
-      <button className="tb-btn" aria-label="Maximize" onClick={(e) => windowAction("toggleMaximize", e.currentTarget)}>
+      <button type="button" className="tb-btn" aria-label="Maximize" onClick={(e) => windowAction("toggleMaximize", e.currentTarget)}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" />
         </svg>
       </button>
-      <button className="tb-btn tb-close" aria-label="Close" onClick={(e) => windowAction("close", e.currentTarget)}>
+      <button type="button" className="tb-btn tb-close" aria-label="Close" onClick={(e) => windowAction("close", e.currentTarget)}>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
           <path d="M1 1 L9 9 M9 1 L1 9" stroke="currentColor" strokeWidth="1" />
         </svg>

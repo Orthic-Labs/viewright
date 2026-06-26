@@ -73,6 +73,8 @@ interface Props {
   onPdfViewState?: (m: ViewMeta) => void;
   /** Shared FindBar element, placed by the PDF viewer inside its page area (below its toolbar). */
   findBar?: ReactNode;
+  /** Shell-level preview/source toggle. */
+  onChangeView?: (view: ViewMode) => void;
   /** Open the shared find UI — used by the HTML preview to intercept Ctrl+F inside its iframe. */
   onRequestFind?: () => void;
   /** Open a brokered absolute path as a tab — used for HTML internal relative-link navigation.
@@ -113,6 +115,7 @@ function DocumentRouterImpl({
   pdfInitialView,
   onPdfViewState,
   findBar,
+  onChangeView,
   onRequestFind,
   onOpenPath,
   html,
@@ -258,6 +261,7 @@ function DocumentRouterImpl({
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
             onOpenPath={onOpenPath}
+            onChangeView={onChangeView}
           />
         </ViewerShell>
       );

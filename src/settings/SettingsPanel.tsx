@@ -124,7 +124,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             <h2 className="font-serif text-xl font-semibold text-paper">
               {SECTION_TITLES[section]}
             </h2>
-            <button
+            <button type="button"
               onClick={onClose}
               aria-label="Close settings"
               title="Close settings"
@@ -152,7 +152,7 @@ function NavItem({
   children,
 }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
+    <button type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={`vr-press vr-focus rounded-md border px-2 py-1.5 text-left font-sans text-sm transition-colors ${
@@ -210,7 +210,7 @@ function ThemeSection() {
         </div>
       </Section>
 
-      <button
+      <button type="button"
         onClick={reset}
         className="vr-press vr-focus rounded px-2 py-1.5 font-mono text-xs text-muted-2 hover:bg-panel-2 hover:text-paper"
       >
@@ -259,7 +259,7 @@ function TypographySection() {
             placeholder="Type any installed font (e.g. Cascadia Code, Georgia)…"
             className="flex-1 rounded border border-line bg-ink px-2 py-1 font-mono text-xs text-paper outline-none focus:border-copper"
           />
-          <button
+          <button type="button"
             onClick={() => systemDraft && update({ fontFamily: systemDraft })}
             className="vr-press vr-focus rounded border border-line px-2 py-1 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
           >
@@ -305,7 +305,7 @@ function TypographySection() {
         />
       </Section>
 
-      <button
+      <button type="button"
         onClick={reset}
         className="vr-press vr-focus rounded px-2 py-1.5 font-mono text-xs text-muted-2 hover:bg-panel-2 hover:text-paper"
       >
@@ -366,7 +366,7 @@ function EditorSection() {
         />
       </Section>
 
-      <button
+      <button type="button"
         onClick={reset}
         className="vr-press vr-focus rounded px-2 py-1.5 font-mono text-xs text-muted-2 hover:bg-panel-2 hover:text-paper"
       >
@@ -412,7 +412,7 @@ function PrivacySection() {
         />
       </Section>
       <Section title="Stored data">
-        <button
+        <button type="button"
           onClick={() => {
             void navigator.clipboard
               ?.writeText(diagnosticsText())
@@ -423,7 +423,7 @@ function PrivacySection() {
         >
           Copy diagnostic log
         </button>
-        <button
+        <button type="button"
           onClick={() => {
             clearDiagnostics();
             setCleared(true);
@@ -490,25 +490,25 @@ function DiagnosticsSection() {
         prefilled message you send yourself.
       </p>
       <div className="flex flex-wrap gap-2 font-mono text-xs">
-        <button
+        <button type="button"
           onClick={emailLog}
           className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
         >
           Email to support
         </button>
-        <button
+        <button type="button"
           onClick={copyLog}
           className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
         >
           {copied === "copied" ? "Copied ✓" : copied === "failed" ? "Copy failed" : "Copy log"}
         </button>
-        <button
+        <button type="button"
           onClick={refresh}
           className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
         >
           Refresh
         </button>
-        <button
+        <button type="button"
           onClick={clear}
           className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper"
         >
@@ -606,7 +606,7 @@ function UpdatesSection() {
               </p>
             </div>
             {activeLicense ? null : (
-              <button
+              <button type="button"
                 onClick={() => void openExternal(UPDATE_LICENSE_URL)}
                 className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 font-mono text-xs text-copper-hi hover:bg-copper/30"
               >
@@ -635,7 +635,7 @@ function UpdatesSection() {
               </div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs text-paper">Manage</span>
-                <button
+                <button type="button"
                   onClick={() => void clearLicense()}
                   className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-red-500/60 hover:text-paper"
                 >
@@ -653,7 +653,7 @@ function UpdatesSection() {
                 placeholder="VR-XXXX-XXXX-XXXX"
                 className="min-w-0 flex-1 rounded border border-line bg-ink px-2 py-1.5 font-mono text-xs text-paper outline-none focus:border-copper"
               />
-              <button
+              <button type="button"
                 onClick={() => void activate()}
                 disabled={!draftKey.trim() || licenseBusy}
                 className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi disabled:cursor-not-allowed disabled:opacity-50"
@@ -681,7 +681,7 @@ function UpdatesSection() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-          <button
+          <button type="button"
             onClick={() => void checkForUpdate(license, setLatestVersion, setUpdateState)}
             disabled={updateState === "checking" || updateState === "installing"}
             className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi disabled:cursor-wait disabled:opacity-60"
@@ -698,7 +698,7 @@ function UpdatesSection() {
           {updateState === "available" && (
             <>
               <span className="text-copper-hi">ViewRight {latestVersion} is ready.</span>
-              <button
+              <button type="button"
                 onClick={() => void installPendingUpdate(license, setUpdateState)}
                 className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
               >
@@ -709,7 +709,7 @@ function UpdatesSection() {
           {updateState === "available-external" && (
             <>
               <span className="text-copper-hi">ViewRight {latestVersion} is available as a manual download.</span>
-              <button
+              <button type="button"
                 onClick={() => void openPendingExternalUpdate()}
                 className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
               >
@@ -811,7 +811,7 @@ function Segmented({
   return (
     <div className="inline-flex items-center rounded-md border border-line p-0.5">
       {options.map((o) => (
-        <button
+        <button type="button"
           key={o.id}
           aria-label={o.ariaLabel}
           onClick={() => onChange(o.id)}
@@ -835,9 +835,9 @@ function ThemeSwatch({
   onClick,
 }: { themeId?: string; auto?: boolean; active: boolean; onClick: () => void }) {
   const t = themeId ? themeById(themeId).tokens : null;
-  const label = auto ? "Auto (system)" : themeById(themeId!).name;
+  const label = auto ? "Auto (system)" : themeById(themeId ?? "dark").name;
   return (
-    <button
+    <button type="button"
       onClick={onClick}
       title={label}
       aria-label={label}
@@ -845,13 +845,13 @@ function ThemeSwatch({
     >
       <div
         className="flex h-10 items-center gap-1 rounded px-2"
-        style={{ background: auto ? "linear-gradient(90deg,#121417 50%,#F7F4EE 50%)" : t!.ink }}
+        style={{ background: auto ? "linear-gradient(90deg,#121417 50%,#F7F4EE 50%)" : t?.ink }}
       >
         {!auto && (
           <>
-            <span className="h-3 w-3 rounded-full" style={{ background: t!.primary }} />
-            <span className="h-3 w-3 rounded-full" style={{ background: t!.secondary }} />
-            <span className="ml-auto h-2 w-6 rounded" style={{ background: t!.line }} />
+            <span className="h-3 w-3 rounded-full" style={{ background: t?.primary }} />
+            <span className="h-3 w-3 rounded-full" style={{ background: t?.secondary }} />
+            <span className="ml-auto h-2 w-6 rounded" style={{ background: t?.line }} />
           </>
         )}
       </div>
@@ -882,7 +882,7 @@ function ColorField({
         <span className="font-mono text-[10px] text-muted-2">
           {value}
           {onReset && (
-            <button
+            <button type="button"
               onClick={onReset}
               aria-label={`Reset ${label}`}
               className="vr-focus ml-2 rounded px-1 underline hover:text-paper"
@@ -902,7 +902,7 @@ function Chip({
   children,
 }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
+    <button type="button"
       onClick={onClick}
       title={typeof children === "string" ? children : undefined}
       className={`rounded-full border px-3 py-1 text-xs transition-colors ${active ? "border-copper text-paper" : "border-line text-muted hover:border-muted-2 hover:text-paper"}`}

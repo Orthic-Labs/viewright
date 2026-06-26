@@ -267,7 +267,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     const doc: LoadedDocument = withTabKey({ path, displayName: docTitle(path), format, content });
     setOpenDocs((prev) => [...prev, doc]);
     if (format !== "docx") writeEdits((e) => ({ ...e, [path]: "" }));
-    setViews((v) => ({ ...v, [path]: format === "md" ? "source" : "preview" }));
+    setViews((v) => ({ ...v, [path]: "preview" }));
     setActivePath(path);
   }, [writeEdits, setOpenDocs, setViews, setActivePath, withTabKey]);
 

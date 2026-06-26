@@ -70,6 +70,23 @@ Environment variables: none
 
 Do not configure this as a single-page app. This is a real multi-page static site with directory `index.html` files.
 
+## Commerce Route Ownership
+
+Pricing and checkout/cart are not owned by this static site in production.
+
+Live commerce routes:
+
+```text
+https://viewright.cc/pricing/  -> Qwik RightApps store
+https://viewright.cc/checkout/ -> Qwik RightApps checkout/cart
+https://viewright.cc/cart/     -> no standalone route as of 2026-06-24
+canonical commerce host        -> https://store.viewright.cc/
+```
+
+Files under `site/pricing/` and `site/checkout/` are legacy/fallback copies. They are not production authority while the Cloudflare commerce route is active.
+
+Run `pnpm verify:launch` or, after a local `pnpm verify`, at least `pnpm verify:live-commerce` before launch smoke claims.
+
 ## Direct Upload Fallback
 
 If GitHub Actions is unavailable, deploy from the repo root so Wrangler reads `wrangler.toml` and includes Pages Functions:
@@ -140,6 +157,7 @@ Confirm:
 - Mobile hero uses the source switcher without horizontal overflow.
 - Canonical URLs match the final domain.
 - Newsletter CTA behavior is intentional.
+- `https://viewright.cc/pricing/` and `/checkout/` resolve to the Qwik RightApps store, not the static fallback files.
 
 ## Notes For Claude
 

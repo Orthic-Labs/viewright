@@ -28,12 +28,12 @@ export type ResolveErrorCode =
 interface ResolverContext {
   /** The opened .mdx file (or the file that issued the import) — the parent path for the Rust broker. */
   documentPath: string;
-  /** The .mdx's folder. The .mdx file itself is the contained root for local imports. */
+  /** The opened root .mdx file; Rust derives its parent folder as the contained import root. */
   rootPath: string;
 }
 
 function joinRel(fromDir: string, spec: string): string {
-  const parts = (fromDir ? fromDir + "/" : "") + spec;
+  const parts = (fromDir ? `${fromDir}/` : "") + spec;
   const segments: string[] = [];
   for (const part of parts.split("/")) {
     if (part === "" || part === ".") continue;

@@ -10,8 +10,8 @@ function Trapped() {
   useFocusTrap(ref, true);
   return (
     <div ref={ref} role="dialog">
-      <button>first</button>
-      <button>second</button>
+      <button type="button">first</button>
+      <button type="button">second</button>
     </div>
   );
 }

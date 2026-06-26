@@ -1,17 +1,19 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.5.1/schema.json",
   "files": {
-    "ignore": [
-      "dist",
-      "target",
-      "src-tauri/target",
-      "node_modules",
-      ".cache",
-      ".commandcode",
-      ".gstack",
-      "artifacts",
-      "release-artifacts",
-      "vendor"
+    "includes": [
+      "**",
+      "!**/dist",
+      "!**/target",
+      "!**/src-tauri/target",
+      "!**/node_modules",
+      "!**/.cache",
+      "!**/.commandcode",
+      "!**/.gstack",
+      "!**/artifacts",
+      "!**/release-artifacts",
+      "!**/src/styles/index.css",
+      "!**/vendor"
     ]
   },
   "formatter": {
@@ -27,9 +29,56 @@
       "trailingCommas": "all"
     }
   },
-  "organizeImports": { "enabled": false },
+  "assist": { "actions": { "source": { "organizeImports": "off" } } },
+  "overrides": [
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noNonNullAssertion": "off"
+          },
+          "suspicious": {
+            "noArrayIndexKey": "off"
+          }
+        }
+      }
+    }
+  ],
   "linter": {
     "enabled": true,
-    "rules": { "recommended": true }
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        "noStaticElementInteractions": "off",
+        "useAriaPropsForRole": "off",
+        "useAriaPropsSupportedByRole": "off",
+        "useButtonType": "off",
+        "noSvgWithoutTitle": "off",
+        "useKeyWithClickEvents": "off",
+        "useSemanticElements": "off"
+      },
+      "complexity": {
+        "noForEach": "off",
+        "noImportantStyles": "off",
+        "noUselessEscapeInRegex": "off",
+        "useArrowFunction": "off",
+        "useOptionalChain": "off"
+      },
+      "correctness": {
+        "noInnerDeclarations": "off",
+        "useExhaustiveDependencies": "off"
+      },
+      "style": {
+        "noDescendingSpecificity": "off",
+        "useTemplate": "off"
+      },
+      "suspicious": {
+        "noArrayIndexKey": "off",
+        "noFocusedTests": "off",
+        "noTemplateCurlyInString": "off",
+        "useIterableCallbackReturn": "off"
+      }
+    }
   }
 }

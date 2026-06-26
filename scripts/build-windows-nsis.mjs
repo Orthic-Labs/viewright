@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawn, spawnSync } from "node:child_process";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const version = packageJson.version;
+const nsisDir = join(root, "src-tauri", "target", "release", "bundle", "nsis");
+const installerName = `ViewRight_${version}_x64-setup.exe`;
+const installerPath = join(nsisDir, installerName);
+const rootInstallerPath = join(root, installerName);
+const updaterKeyPath = join(process.env.APPDATA ?? "", "ViewRight", "updater.key");
+const timeoutMs = readDurationEnv("VIEWRIGHT_TAURI_BUILD_TIMEOUT_MS", 10 * 60 * 1000);
+const artifactStableMs = readDurationEnv("VIEWRIGHT_TAURI_ARTIFACT_STABLE_MS", 30 * 1000);
+const postArtifactTimeoutMs = readDurationEnv("VIEWRIGHT_TAURI_POST_ARTIFACT_TIMEOUT_MS", 2 * 60 * 1000);
+const cacheDir = join(root, ".cache");
+const logPath = join(cacheDir, "build-windows-nsis.log");
+
+mkdirSync(cacheDir, { recursive: true });
+mkdirSync(nsisDir, { recursive: true });
+removeStaleOutputs();
+
+if (!existsSync(updaterKeyPath)) {
+  fail(`missing updater signing key: ${updaterKeyPath}`);
+}
+
+const log = createWriteStream(logPath, { flags: "w" });
+const child = spawn("tauri", ["build", "--bundles", "nsis"], {
+  cwd: root,
+  env: {
+    ...process.env,
+    TAURI_SIGNING_PRIVATE_KEY: readFileSync(updaterKeyPath, "utf8"),
+    TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
+  },
+  shell: process.platform === "win32",
+  stdio: ["ignore", "pipe", "pipe"],
+  windowsHide: true,
+});
+
+console.error(`[build-windows-nsis] running Tauri NSIS build; log: ${logPath}`);
+
+let finished = false;
+let lastArtifactSignature = "";
+let artifactStableSince = 0;
+let postArtifactTimer = null;
+
+child.stdout.pipe(log);
+child.stderr.pipe(log);
+
+const overallTimer = setTimeout(() => {
+  killAndFail(`Tauri NSIS build timed out after ${Math.round(timeoutMs / 1000)}s`);
+}, timeoutMs);
+
+const artifactPoll = setInterval(() => {
+  if (!existsSync(installerPath)) return;
+  const stats = statSync(installerPath);
+  const signature = `${stats.size}:${stats.mtimeMs}`;
+  if (signature !== lastArtifactSignature) {
+    lastArtifactSignature = signature;
+    artifactStableSince = Date.now();
+    return;
+  }
+  if (postArtifactTimer || Date.now() - artifactStableSince < artifactStableMs) return;
+  console.error(`[build-windows-nsis] ${installerName} is stable; waiting for Tauri to exit`);
+  postArtifactTimer = setTimeout(() => {
+    killAndFail(`Tauri did not exit within ${Math.round(postArtifactTimeoutMs / 1000)}s after ${installerName} stabilized`);
+  }, postArtifactTimeoutMs);
+}, 1000);
+
+child.on("error", (error) => {
+  clearTimers();
+  fail(`failed to start Tauri build: ${error.message}`);
+});
+
+child.on("exit", (code) => {
+  finished = true;
+  clearTimers();
+  log.end();
+  if (code !== 0) {
+    printLogTail();
+    process.exit(code ?? 1);
+  }
+  if (!existsSync(installerPath)) {
+    printLogTail();
+    fail(`Tauri exited successfully but did not produce ${installerPath}`);
+  }
+  console.error(`[build-windows-nsis] built ${installerPath}`);
+});
+
+function removeStaleOutputs() {
+  for (const file of [installerPath, `${installerPath}.sig`, rootInstallerPath, `${rootInstallerPath}.sig`]) {
+    rmSync(file, { force: true });
+  }
+}
+
+function killAndFail(message) {
+  if (!finished) killProcessTree(child.pid);
+  clearTimers();
+  log.end();
+  printLogTail();
+  fail(message);
+}
+
+function clearTimers() {
+  clearTimeout(overallTimer);
+  clearInterval(artifactPoll);
+  if (postArtifactTimer) clearTimeout(postArtifactTimer);
+}
+
+function killProcessTree(pid) {
+  if (!pid) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch {
+      // already gone
+    }
+  }
+}
+
+function printLogTail() {
+  if (!existsSync(logPath)) return;
+  const lines = readFileSync(logPath, "utf8").trimEnd().split(/\r?\n/).slice(-80);
+  if (lines.length) console.error(lines.join("\n"));
+}
+
+function readDurationEnv(name, fallback) {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function fail(message) {
+  console.error(`[build-windows-nsis] ${message}`);
+  process.exit(1);
+}

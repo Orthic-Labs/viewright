@@ -20,7 +20,7 @@ function OutlineRow({ node, onSelect, depth }: { node: OutlineNode; onSelect: (d
     <li>
       <div className="flex items-center text-muted hover:text-paper" style={{ paddingLeft: depth * 12 + 4 }}>
         {hasKids ? (
-          <button
+          <button type="button"
             onClick={() => setOpen((o) => !o)}
             className="vr-press vr-focus w-4 shrink-0 rounded text-muted-2 hover:text-paper"
             title={open ? "Collapse outline section" : "Expand outline section"}
@@ -32,7 +32,7 @@ function OutlineRow({ node, onSelect, depth }: { node: OutlineNode; onSelect: (d
         ) : (
           <span className="w-4 shrink-0" />
         )}
-        <button
+        <button type="button"
           onClick={() => onSelect(node.dest)}
           disabled={!node.dest}
           className={`flex-1 truncate py-1 pr-2 text-left ${node.bold ? "font-semibold" : ""} ${node.italic ? "italic" : ""} disabled:cursor-default disabled:opacity-60`}

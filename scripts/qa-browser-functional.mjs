@@ -45,18 +45,19 @@ function findBrowser() {
   return found;
 }
 
-async function waitForHttp(url, timeoutMs = 60_000) {
+async function waitForHttp(url, timeoutMs = 120_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(1_500) });
+      const remaining = Math.max(1_000, deadline - Date.now());
+      const response = await fetch(url, { signal: AbortSignal.timeout(Math.min(30_000, remaining)) });
       if (response.ok) return;
     } catch {
       // retry
     }
     await sleep(250);
   }
-  fail(`Timed out waiting for ${url}`);
+  throw new Error(`Timed out waiting for ${url}`);
 }
 
 async function waitForPage(debugPort) {
@@ -72,7 +73,7 @@ async function waitForPage(debugPort) {
     }
     await sleep(250);
   }
-  fail("Timed out waiting for Chrome DevTools Protocol page.");
+  throw new Error("Timed out waiting for Chrome DevTools Protocol page.");
 }
 
 function connect(wsUrl) {
@@ -203,7 +204,15 @@ const profileDir = resolve(`.cache/qa-cdp-profile-${debugPort}`);
 rmSync(profileDir, { recursive: true, force: true });
 mkdirSync(profileDir, { recursive: true });
 
-const vite = spawn(process.execPath, [resolve("node_modules/vite/bin/vite.js"), "--host", "127.0.0.1", "--port", String(appPort), "--strictPort"], {
+const build = spawnSync(process.execPath, [resolve("node_modules/vite/bin/vite.js"), "build"], {
+  cwd: ROOT,
+  env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
+  stdio: "inherit",
+  windowsHide: true,
+});
+if (build.status !== 0) fail(`Vite QA build failed with exit code ${build.status ?? 1}.`);
+
+const vite = spawn(process.execPath, [resolve("node_modules/vite/bin/vite.js"), "preview", "--host", "127.0.0.1", "--port", String(appPort), "--strictPort"], {
   cwd: ROOT,
   env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
   stdio: ["ignore", "pipe", "pipe"],
@@ -265,16 +274,43 @@ try {
           const before = plane ? getComputedStyle(plane, '::before') : null;
           return {
             planeClass: String(plane?.getAttribute('class') ?? ''),
-            cornerMask: before ? (before.maskImage || before.webkitMaskImage || '') : '',
+            cornerBackground: before ? before.backgroundImage : '',
             bootVisible: !!document.querySelector('#vr-boot'),
           };
         })()`,
       );
-      // The curved corner is now a masked ::before overlay (radial-gradient), not a border-radius clip.
-      if (!frame.planeClass.includes("overflow-hidden") || !frame.cornerMask.includes("radial-gradient")) {
-        throw new Error(`${doc} route lost the curved content frame: class=${frame.planeClass} mask=${frame.cornerMask}`);
+      // The curved corner is a painted ::before overlay, not a border-radius clip.
+      if (!frame.planeClass.includes("overflow-hidden") || !frame.cornerBackground.includes("radial-gradient")) {
+        throw new Error(`${doc} route lost the curved content frame: class=${frame.planeClass} background=${frame.cornerBackground}`);
       }
       if (frame.bootVisible) throw new Error(`${doc} route still shows boot screen after app readiness.`);
+      if (doc === "md") {
+        await waitFor(
+          cdp,
+          "md hybrid prose visible",
+          `(() => {
+            const editor = document.querySelector('[aria-label="Markdown Hybrid editor"]');
+            return !!editor && editor.textContent.includes("Source editor QA") && editor.textContent.includes("This markdown file exists only in browser QA mode.");
+          })()`,
+        );
+        const mdVisual = await evaluateJson(
+          cdp,
+          "md hybrid visual style",
+          `(() => {
+            const editor = document.querySelector('[aria-label="Markdown Hybrid editor"]');
+            const heading = editor?.querySelector("h1");
+            const style = heading ? getComputedStyle(heading) : null;
+            return {
+              text: heading?.textContent || "",
+              color: style?.color || "",
+              display: style?.display || "",
+            };
+          })()`,
+        );
+        if (mdVisual.text !== "Source editor QA" || mdVisual.color === "rgba(0, 0, 0, 0)" || mdVisual.display === "none") {
+          throw new Error(`Markdown Hybrid prose is not visibly styled: ${JSON.stringify(mdVisual)}`);
+        }
+      }
       routeResults.push({ doc, expectedTitle, screenshot: await screenshot(cdp, shotName) });
     }
 

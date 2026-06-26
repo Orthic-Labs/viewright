@@ -9,10 +9,21 @@ import { collectFootnotes, FootnotesContext } from "./footnotes";
 import { buildHeadingSlugs, HeadingSlugContext } from "./headingSlugs";
 import { nodeText } from "./detectors/nodeText";
 import { Outline, type OutlineHeading } from "./Outline";
-import { findLiteralMatches, getVisibleTextNodes, mapOffsetToDOM, clearHighlights, applyHighlights } from "../searchUtils";
+import {
+  findLiteralMatches,
+  getVisibleTextNodes,
+  mapOffsetToDOM,
+  clearHighlights,
+  applyHighlights,
+} from "../searchUtils";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import type { TextMatch } from "../searchUtils";
-import { isEditableSelectionTarget, isSelectAllShortcut, selectElementContents, selectionIntersectsElement } from "../scopedSelectAll";
+import {
+  isEditableSelectionTarget,
+  isSelectAllShortcut,
+  selectElementContents,
+  selectionIntersectsElement,
+} from "../scopedSelectAll";
 import { BackToTopButton } from "../BackToTopButton";
 import { scrollBehaviorForMotion } from "../../state/motion";
 import { firstSourceLine } from "./markdownTools";
@@ -28,7 +39,15 @@ interface Props {
   onPreviewLineChange?: (line: number) => void;
 }
 
-export function MarkdownView({ source, devMode = false, registerSearchProvider, documentPath, onOpenPath, onSourceJump, onPreviewLineChange }: Props) {
+export function MarkdownView({
+  source,
+  devMode = false,
+  registerSearchProvider,
+  documentPath,
+  onOpenPath,
+  onSourceJump,
+  onPreviewLineChange,
+}: Props) {
   const debouncedSource = useDebouncedValue(source, 150);
   const { blocks, footnotes, headings, headingSlugs } = useMemo(() => {
     const tree = parseToTree(debouncedSource);
@@ -36,7 +55,12 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
     const hs: OutlineHeading[] = tree.children
       .filter((n): n is Heading => n.type === "heading" && (n as Heading).depth <= 3)
       .map((h) => ({ depth: h.depth, text: nodeText(h), id: slugs.get(h) ?? "" }));
-    return { blocks: buildBlocks(tree.children), footnotes: collectFootnotes(tree), headings: hs, headingSlugs: slugs };
+    return {
+      blocks: buildBlocks(tree.children),
+      footnotes: collectFootnotes(tree),
+      headings: hs,
+      headingSlugs: slugs,
+    };
   }, [debouncedSource]);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -46,9 +70,12 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
   const matchesRef = useRef<TextMatch[]>([]);
   const activeIndexRef = useRef(-1);
   const queryRef = useRef("");
+  const skipJumpClickRef = useRef(false);
 
   const scrollToTop = () => {
-    rootRef.current?.closest<HTMLElement>("[data-document-scroll]")?.scrollTo({ top: 0, behavior: scrollBehaviorForMotion() });
+    rootRef.current
+      ?.closest<HTMLElement>("[data-document-scroll]")
+      ?.scrollTo({ top: 0, behavior: scrollBehaviorForMotion() });
   };
 
   useEffect(() => {
@@ -58,9 +85,12 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
     let frame = 0;
     const report = () => {
       frame = 0;
-      const blocks = Array.from(rootRef.current?.querySelectorAll<HTMLElement>("[data-md-line]") ?? []);
+      const blocks = Array.from(
+        rootRef.current?.querySelectorAll<HTMLElement>("[data-md-line]") ?? [],
+      );
       const top = scroller.getBoundingClientRect().top + 24;
-      const visible = blocks.find((block) => block.getBoundingClientRect().bottom >= top) ?? blocks[0];
+      const visible =
+        blocks.find((block) => block.getBoundingClientRect().bottom >= top) ?? blocks[0];
       const line = Number(visible?.dataset.mdLine);
       if (Number.isFinite(line) && line > 0) onPreviewLineChange(line);
     };
@@ -77,12 +107,31 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
   }, [onPreviewLineChange, blocks]);
 
   const jumpFromClick = (event: ReactMouseEvent<HTMLElement>) => {
+    if (skipJumpClickRef.current) {
+      skipJumpClickRef.current = false;
+      return;
+    }
     if (!onSourceJump) return;
     const target = event.target as HTMLElement | null;
     if (!target || target.closest("a,button,input,select,textarea,[role='button']")) return;
     const block = target.closest<HTMLElement>("[data-md-line]");
     const line = Number(block?.dataset.mdLine);
     if (Number.isFinite(line) && line > 0) onSourceJump(line);
+  };
+
+  const selectLineFromLeftEdge = (event: ReactMouseEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    const target = event.target as HTMLElement | null;
+    if (!target || target.closest("a,button,input,select,textarea,[role='button']")) return;
+    const block = target.closest<HTMLElement>("[data-md-line]");
+    if (!block) return;
+    const rect = block.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.left + 28) return;
+    event.preventDefault();
+    event.stopPropagation();
+    skipJumpClickRef.current = true;
+    selectElementContents(block);
   };
 
   useEffect(() => {
@@ -97,7 +146,12 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !isSelectAllShortcut(event) || isEditableSelectionTarget(event.target)) return;
+      if (
+        event.defaultPrevented ||
+        !isSelectAllShortcut(event) ||
+        isEditableSelectionTarget(event.target)
+      )
+        return;
       const root = rootRef.current;
       if (!root) return;
 
@@ -192,60 +246,77 @@ export function MarkdownView({ source, devMode = false, registerSearchProvider, 
   return (
     <FootnotesContext.Provider value={footnotes}>
       <HeadingSlugContext.Provider value={headingSlugs}>
-      <TableOfContentsContext.Provider value={headings}>
-      <MarkdownLinkContext.Provider value={{ documentPath, onOpenPath }}>
-      <div className="min-h-full overflow-x-hidden">
-      <Outline headings={headings} />
-      <article ref={rootRef} onClick={jumpFromClick} className="reading mx-auto box-border w-full max-w-[96rem] px-6 py-10 sm:px-8 lg:px-12">
-        {blocks.map((block, i) => {
-          const sourceLine = block.kind === "plain" ? firstSourceLine(block.nodes) : null;
-          if (block.kind === "plain") {
-            return (
-              <div key={i}>
-                {block.nodes.map((node, nodeIndex) => (
-                  <div key={nodeIndex} data-md-line={node.position?.start.line ?? sourceLine ?? undefined}>
-                    {renderNodes([node])}
-                  </div>
-                ))}
-              </div>
-            );
-          }
-          return (
-            <div key={i} data-md-line={sourceLine ?? undefined} className="relative">
-              {devMode && (
-                <span className="absolute -left-2 -top-2 z-10 rounded bg-copper/20 px-1.5 py-0.5 font-mono text-[10px] text-copper-hi">
-                  {block.hit.kind} · {(block.hit.confidence * 100).toFixed(0)}%{block.hit.forced ? " · forced" : ""}
-                </span>
-              )}
-              <SemanticBlock block={block} />
-            </div>
-          );
-        })}
-        {footnotes.size > 0 && (
-          <section className="mt-10 border-t border-line pt-4 text-sm text-muted">
-            <div className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Notes</div>
-            <ol className="space-y-2">
-              {[...footnotes.entries()]
-                .sort((a, b) => a[1].num - b[1].num)
-                .map(([id, fn]) => (
-                  <li key={id} id={`fn-${id}`} className="flex gap-2.5 leading-relaxed">
-                    <span className="shrink-0 font-mono text-xs text-muted-2">{fn.num}.</span>
-                    <div className="min-w-0 flex-1 [&_p]:my-0 [&_p]:inline">
-                      {renderNodes(fn.children)}
-                      <a href={`#fnref-${id}`} className="ml-1.5 text-copper-hi no-underline" aria-label="Back to reference">
-                        ↩
-                      </a>
+        <TableOfContentsContext.Provider value={headings}>
+          <MarkdownLinkContext.Provider value={{ documentPath, onOpenPath }}>
+            <div className="min-h-full overflow-x-hidden">
+              <Outline headings={headings} />
+              <article
+                ref={rootRef}
+                onMouseDown={selectLineFromLeftEdge}
+                onClick={jumpFromClick}
+                className="reading mx-auto box-border w-full max-w-[96rem] px-6 py-10 sm:px-8 lg:px-12"
+              >
+                {blocks.map((block, i) => {
+                  const sourceLine = block.kind === "plain" ? firstSourceLine(block.nodes) : null;
+                  if (block.kind === "plain") {
+                    return (
+                      <div key={i}>
+                        {block.nodes.map((node, nodeIndex) => (
+                          <div
+                            key={nodeIndex}
+                            data-md-line={node.position?.start.line ?? sourceLine ?? undefined}
+                          >
+                            {renderNodes([node])}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={i} data-md-line={sourceLine ?? undefined} className="relative">
+                      {devMode && (
+                        <span className="absolute -left-2 -top-2 z-10 rounded bg-copper/20 px-1.5 py-0.5 font-mono text-[10px] text-copper-hi">
+                          {block.hit.kind} · {(block.hit.confidence * 100).toFixed(0)}%
+                          {block.hit.forced ? " · forced" : ""}
+                        </span>
+                      )}
+                      <SemanticBlock block={block} />
                     </div>
-                  </li>
-                ))}
-            </ol>
-          </section>
-        )}
-      </article>
-      <BackToTopButton onClick={scrollToTop} />
-      </div>
-      </MarkdownLinkContext.Provider>
-      </TableOfContentsContext.Provider>
+                  );
+                })}
+                {footnotes.size > 0 && (
+                  <section className="mt-10 border-t border-line pt-4 text-sm text-muted">
+                    <div className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">
+                      Notes
+                    </div>
+                    <ol className="space-y-2">
+                      {[...footnotes.entries()]
+                        .sort((a, b) => a[1].num - b[1].num)
+                        .map(([id, fn]) => (
+                          <li key={id} id={`fn-${id}`} className="flex gap-2.5 leading-relaxed">
+                            <span className="shrink-0 font-mono text-xs text-muted-2">
+                              {fn.num}.
+                            </span>
+                            <div className="min-w-0 flex-1 [&_p]:my-0 [&_p]:inline">
+                              {renderNodes(fn.children)}
+                              <a
+                                href={`#fnref-${id}`}
+                                className="ml-1.5 text-copper-hi no-underline"
+                                aria-label="Back to reference"
+                              >
+                                ↩
+                              </a>
+                            </div>
+                          </li>
+                        ))}
+                    </ol>
+                  </section>
+                )}
+              </article>
+              <BackToTopButton onClick={scrollToTop} />
+            </div>
+          </MarkdownLinkContext.Provider>
+        </TableOfContentsContext.Provider>
       </HeadingSlugContext.Provider>
     </FootnotesContext.Provider>
   );

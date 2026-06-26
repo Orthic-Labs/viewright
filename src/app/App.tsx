@@ -749,8 +749,8 @@ export function App() {
                     }
                   }}
                   onDocxChange={() => onDocxChange(doc.path)}
-                  registerDocxSave={isActive ? (fn) => (docxSaver.current = fn) : () => {}}
-                  registerImageSave={isActive ? (fn) => (imageSaver.current = fn) : () => {}}
+                  registerDocxSave={isActive ? (fn) => { docxSaver.current = fn; } : () => {}}
+                  registerImageSave={isActive ? (fn) => { imageSaver.current = fn; } : () => {}}
                   onDocxToolbar={isActive ? setDocxMenu : () => {}}
                   onImageChange={() => onImageChange(doc.path)}
                   onOpenImageSibling={openImageSibling}
@@ -758,6 +758,7 @@ export function App() {
                   pdfInitialView={doc.viewMeta}
                   onPdfViewState={isActive ? onPdfViewState : () => {}}
                   findBar={isActive ? findBarEl : undefined}
+                  onChangeView={onChangeView}
                   onRequestFind={() => openFind(false)}
                   onOpenPath={(p, opts) => void open(p, opts)}
                   html={htmlPropsFor(doc.path)}

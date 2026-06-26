@@ -31,7 +31,7 @@ Major layers:
 | Renderer bridge | `src/state/bridge.ts` | typed frontend boundary for Tauri commands |
 | App shell | `src/app/*` | tabs, sidebar, command palette, settings, session restore |
 | Format panes | `src/documents/*` | Markdown, TXT/source, HTML, PDF, DOCX, image, web preview |
-| Site/server | `site/`, `functions/` | marketing site, checkout proxy, license/update endpoints |
+| Site/server | `site/`, `functions/`, RightApps Qwik store | marketing pages, commerce routes, license/update endpoints |
 
 ## File Authority
 
@@ -111,6 +111,12 @@ Server components live in Cloudflare Pages Functions:
 | `POST /api/licenses/issue` | RightApps server-to-server key minting |
 | `GET /releases/latest.json` | token-gated Tauri updater manifest |
 | `POST /api/checkout/intent` | thin ViewRight proxy to the RightApps backend's Stripe PaymentIntent endpoint |
+
+Live route authority:
+
+- `site/` owns static marketing, content, downloads, and legal pages.
+- `/pricing/` and `/checkout/` are commerce routes owned by the Qwik RightApps store on `store.viewright.cc`, even when reached via `viewright.cc`; cart state lives inside checkout, and there is no standalone `viewright.cc/cart/` route as of 2026-06-24.
+- Static `site/pricing/` and `site/checkout/` are legacy/fallback copies, not production evidence while the commerce route is active.
 
 Activation tokens are stored in the OS keyring. The installed app keeps working forever without a token; the token only gates the paid updater manifest.
 

@@ -19,10 +19,10 @@ export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel
         You have file-backed or Word documents with unsaved changes that will be lost if you quit. (Untitled text drafts are kept and restored automatically.) Quit anyway?
       </p>
       <div className="flex justify-end gap-2 font-mono text-xs">
-        <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
-        <button onClick={onQuit} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
+        <button type="button" onClick={onQuit} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
           Quit anyway
         </button>
       </div>
@@ -38,13 +38,13 @@ export function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: s
         “{title}” has unsaved changes. Save before closing?
       </p>
       <div className="flex justify-end gap-2 font-mono text-xs">
-        <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
-        <button onClick={onDontSave} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
+        <button type="button" onClick={onDontSave} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
           Don't save
         </button>
-        <button onClick={onSave} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+        <button type="button" onClick={onSave} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
           Save
         </button>
       </div>
@@ -93,16 +93,16 @@ export function HtmlCloseConfirm({
         ))}
       </ul>
       <div className="flex justify-end gap-2 font-mono text-xs">
-        <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
-        <button onClick={onDiscardAll} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
+        <button type="button" onClick={onDiscardAll} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
           Discard all
         </button>
-        <button onClick={onSaveCurrent} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi" title={`Save ${activeName}`}>
+        <button type="button" onClick={onSaveCurrent} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi" title={`Save ${activeName}`}>
           Save current
         </button>
-        <button onClick={onSaveAll} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+        <button type="button" onClick={onSaveAll} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
           Save all
         </button>
       </div>
@@ -121,10 +121,10 @@ export function ConflictReload({ name, onReload, onKeep }: { name: string; onRel
         edits, or keep your version and ignore the on-disk change.
       </p>
       <div className="flex justify-end gap-2 font-mono text-xs">
-        <button onClick={onKeep} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button type="button" onClick={onKeep} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Keep my changes
         </button>
-        <button onClick={onReload} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
+        <button type="button" onClick={onReload} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
           Reload from disk
         </button>
       </div>
@@ -150,7 +150,6 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
       <p className="mb-1 font-serif text-lg font-semibold text-paper">Open URL</p>
       <p className="mb-4 text-sm text-muted">Open a localhost preview, web URL, or local file in a ViewRight tab.</p>
       <input
-          autoFocus
           value={value}
           aria-invalid={!!error}
           aria-describedby={error ? "open-url-error" : undefined}
@@ -189,10 +188,10 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
           </div>
         )}
         <div className="mt-5 flex justify-end gap-2 font-mono text-xs">
-          <button onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+          <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
             Cancel
           </button>
-          <button onClick={submit} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+          <button type="button" onClick={submit} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
             Open
           </button>
         </div>
@@ -238,7 +237,7 @@ function DocStackMark() {
 
 function EmptyTile({ icon, label, hint, onClick, primary, ariaLabel, title }: { icon: ReactNode; label: string; hint: string; onClick: () => void; primary?: boolean; ariaLabel: string; title: string }) {
   return (
-    <button
+    <button type="button"
       onClick={onClick}
       aria-label={ariaLabel}
       title={title}
@@ -338,7 +337,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
           <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</p>
           <div className="flex flex-col gap-1">
             {recents.slice(0, 5).map((r) => (
-              <button
+              <button type="button"
                 key={r.token}
                 onClick={() => onOpenRecent(r)}
                 className="vr-press vr-focus truncate rounded border border-line px-3 py-1.5 text-left font-mono text-xs text-muted hover:border-copper/50 hover:text-paper"

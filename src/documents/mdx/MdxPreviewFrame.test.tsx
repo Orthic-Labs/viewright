@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
+import { compileMdx } from "./mdxCompiler";
 import { MdxPreviewFrame } from "./MdxPreviewFrame";
 
 // The compile path is mocked so jsdom doesn't have to evaluate MDX; the contract under test is
@@ -32,9 +33,30 @@ vi.mock("./mdxCompiler", () => ({
   }),
 }));
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 describe("MdxPreviewFrame", () => {
+  it("uses the opened MDX file as the contained import root", async () => {
+    render(
+      <SettingsProvider>
+        <MdxPreviewFrame
+          source={'import Card from "./MDX-COVERAGE-IMPORT.tsx";\n\n<Card />'}
+          documentPath="/MDX-COVERAGE-DOGFOOD.mdx"
+          registerSearchProvider={vi.fn()}
+        />
+      </SettingsProvider>,
+    );
+
+    await waitFor(() => expect(compileMdx).toHaveBeenCalled());
+    expect(vi.mocked(compileMdx).mock.calls.at(-1)?.[1]).toMatchObject({
+      documentPath: "/MDX-COVERAGE-DOGFOOD.mdx",
+      rootPath: "/MDX-COVERAGE-DOGFOOD.mdx",
+    });
+  });
+
   it("renders the iframe in an opaque-origin sandbox (allow-scripts, never allow-same-origin)", async () => {
     render(
       <SettingsProvider>
@@ -56,7 +78,7 @@ describe("MdxPreviewFrame", () => {
     const iframe = (await screen.findByTitle("MDX preview")) as HTMLIFrameElement;
     const srcDoc = iframe.getAttribute("srcdoc") ?? "";
     expect(srcDoc).toContain("Content-Security-Policy");
-    expect(srcDoc).toContain("script-src 'unsafe-inline' blob:");
+    expect(srcDoc).toContain("script-src 'unsafe-inline' 'unsafe-eval' blob:");
     // MDX is local code in an opaque sandbox — no http: / https: in the CSP.
     expect(srcDoc).not.toMatch(/script-src[^;]*\bhttps?:/);
     expect(srcDoc).not.toMatch(/img-src[^;]*\bhttps?:/);

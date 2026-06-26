@@ -267,7 +267,8 @@ export function PdfViewer({
         canvas.className = "absolute left-0 top-0";
         slot.appendChild(canvas);
 
-        const ctx = canvas.getContext("2d")!;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
         renderTask = page.render({ canvas, canvasContext: ctx, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
         await renderTask.promise;
         if (disposed) return;
@@ -405,7 +406,7 @@ export function PdfViewer({
   }, [scale]);
   const commitScaleDraft = () => {
     const parsed = Number.parseInt(scaleDraft, 10);
-    if (isNaN(parsed)) { setScaleDraft(String(Math.round(scale * 100))); return; }
+    if (Number.isNaN(parsed)) { setScaleDraft(String(Math.round(scale * 100))); return; }
     const clamped = Math.max(Math.round(ZOOM_MIN * 100), Math.min(Math.round(ZOOM_MAX * 100), parsed));
     setFitMode(null);
     setScale(clamped / 100);

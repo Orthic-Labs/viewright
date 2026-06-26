@@ -670,6 +670,7 @@ export function HtmlDocument({
           <div
             onPointerDown={startResize}
             role="separator"
+            tabIndex={0}
             aria-orientation="vertical"
             aria-label="Resize source drawer"
             className="w-1.5 shrink-0 cursor-col-resize bg-line transition-colors hover:bg-copper/60"
@@ -783,7 +784,7 @@ export function HtmlDocument({
                 <button
                   type="button"
                   className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
-                  onClick={() => copyMenuValue(inspectMenu.target.href!)}
+                  onClick={() => copyMenuValue(inspectMenu.target.href ?? "")}
                 >
                   Copy link address
                 </button>
@@ -793,7 +794,7 @@ export function HtmlDocument({
               <button
                 type="button"
                 className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
-                onClick={() => copyMenuValue(inspectMenu.target.src!)}
+                onClick={() => copyMenuValue(inspectMenu.target.src ?? "")}
               >
                 Copy image address
               </button>

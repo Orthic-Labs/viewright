@@ -21,13 +21,13 @@ export function BlockedLinkPrompt({
       <p className="mt-1 text-sm text-muted">{reason} Locate it manually, copy the link, or dismiss this prompt.</p>
       <p className="mt-2 truncate font-mono text-xs text-muted-2">{href}</p>
       <div className="mt-3 flex justify-end gap-2 font-mono text-xs">
-        <button onClick={onLocate} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button type="button" onClick={onLocate} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Locate file…
         </button>
-        <button onClick={onCopy} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button type="button" onClick={onCopy} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Copy link
         </button>
-        <button onClick={onDismiss} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+        <button type="button" onClick={onDismiss} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
           Dismiss
         </button>
       </div>

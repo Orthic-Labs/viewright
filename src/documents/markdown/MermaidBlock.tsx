@@ -13,7 +13,7 @@ function getMermaid() {
         securityLevel: "strict",
         theme: "neutral",
         htmlLabels: false,
-        flowchart: { htmlLabels: false },
+        flowchart: { htmlLabels: false, padding: 18, useMaxWidth: false },
       });
       return m.default;
     });
@@ -22,6 +22,73 @@ function getMermaid() {
 }
 
 let counter = 0;
+
+type SvgBounds = { x: number; y: number; width: number; height: number };
+const MAX_MERMAID_SVG_DIMENSION = 100_000;
+
+function parseViewBoxBounds(svg: SVGSVGElement): SvgBounds | null {
+  const parts = (svg.getAttribute("viewBox") ?? "")
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  if (
+    parts.length !== 4 ||
+    parts.some((part) => !Number.isFinite(part) || Math.abs(part) > MAX_MERMAID_SVG_DIMENSION)
+  )
+    return null;
+  const [x, y, width, height] = parts;
+  return width > 0 &&
+    height > 0 &&
+    width <= MAX_MERMAID_SVG_DIMENSION &&
+    height <= MAX_MERMAID_SVG_DIMENSION
+    ? { x, y, width, height }
+    : null;
+}
+
+function applySvgBox(
+  svg: SVGSVGElement,
+  bounds: SvgBounds,
+  pad: number,
+  mode: "measured" | "fallback",
+) {
+  const x = Math.floor(bounds.x - pad);
+  const y = Math.floor(bounds.y - pad);
+  const width = Math.ceil(bounds.width + pad * 2);
+  const height = Math.ceil(bounds.height + pad * 2);
+  svg.setAttribute("viewBox", `${x} ${y} ${width} ${height}`);
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  svg.setAttribute("data-vr-mermaid-layout", mode);
+  svg.style.maxWidth = "none";
+  svg.style.overflow = "visible";
+}
+
+function fitMermaidSvg(svg: SVGSVGElement) {
+  svg.style.maxWidth = "none";
+  svg.style.overflow = "visible";
+  const fallback = parseViewBoxBounds(svg);
+  try {
+    const bb = svg.getBBox();
+    if (bb.width > 0 && bb.height > 0) {
+      applySvgBox(svg, bb, 18, "measured");
+      return;
+    }
+  } catch {
+    // Some browser/test layouts cannot synchronously measure an injected SVG.
+  }
+  if (fallback) {
+    applySvgBox(svg, fallback, 0, "fallback");
+    return;
+  }
+  svg.setAttribute("data-vr-mermaid-layout", "unmeasured");
+  if (svg.getAttribute("data-vr-mermaid-warned") !== "true") {
+    svg.setAttribute("data-vr-mermaid-warned", "true");
+    console.warn(
+      "ViewRight could not measure Mermaid SVG bounds; leaving sanitized SVG dimensions intact.",
+    );
+  }
+}
 
 /** ```mermaid fenced blocks → rendered diagram. SVG is sanitized before injection. */
 export function MermaidBlock({ code }: { code: string }) {
@@ -40,9 +107,11 @@ export function MermaidBlock({ code }: { code: string }) {
         // the SVG profile strips it and every node renders as a solid black box. Safe: the SVG is
         // our own mermaid output rendered with securityLevel:"strict" (no diagram-sourced HTML/JS).
         if (!cancelled) {
-          const clean = DOMPurify.sanitize(svg, { ADD_TAGS: ["style"], USE_PROFILES: { svg: true, svgFilters: true } });
-          // Mermaid stamps an inline pixel max-width on the <svg>; rewrite to 100% so it scales to the card.
-          setSvg(clean.replace(/max-width:\s*[\d.]+px/gi, "max-width:100%"));
+          const clean = DOMPurify.sanitize(svg, {
+            ADD_TAGS: ["style"],
+            USE_PROFILES: { svg: true, svgFilters: true },
+          });
+          setSvg(clean);
         }
       })
       .catch((e) => {
@@ -53,25 +122,17 @@ export function MermaidBlock({ code }: { code: string }) {
     };
   }, [code]);
 
-  // Mermaid can emit a viewBox that is too tight for its own content (a rightmost node whose label
-  // extends past the computed bounds), so with the SVG's overflow:hidden the diagram clips — even
-  // though the SVG box fits its card. After the SVG is in the DOM, re-measure the real content
-  // (getBBox) and rewrite the viewBox to enclose it, so nothing is cut. Verified against the live
-  // WebView2 DOM: contentMaxRight exceeded the viewBox right edge before this fix.
+  // Mermaid can emit bounds that are too tight for its own labels/markers. After the sanitized SVG
+  // is in the DOM, re-measure the rendered content and give the SVG a natural pixel box inside the
+  // scrollable wrapper. That matches Typora's figure/panel behavior for wide LR diagrams: preserve
+  // the diagram instead of squeezing it until labels or arrowheads clip.
   useEffect(() => {
     if (!svg) return;
     const el = hostRef.current?.querySelector("svg");
     if (!el) return;
-    try {
-      const bb = el.getBBox();
-      if (bb.width > 0 && bb.height > 0) {
-        const pad = 8;
-        el.setAttribute("viewBox", `${bb.x - pad} ${bb.y - pad} ${bb.width + pad * 2} ${bb.height + pad * 2}`);
-        el.setAttribute("preserveAspectRatio", "xMidYMid meet");
-      }
-    } catch {
-      /* getBBox can throw if not yet laid out; the diagram still renders, just possibly tight */
-    }
+    fitMermaidSvg(el);
+    const frame = requestAnimationFrame(() => fitMermaidSvg(el));
+    return () => cancelAnimationFrame(frame);
   }, [svg]);
 
   if (err) {
@@ -86,8 +147,13 @@ export function MermaidBlock({ code }: { code: string }) {
   if (svg == null) {
     return <div className="my-4 font-mono text-xs text-muted-2">rendering diagram…</div>;
   }
-  // `vr-mermaid` (see index.css) scales the inner <svg> to this card's width. NB: the wrapper is
-  // intentionally NOT flex — a flex item won't shrink below the SVG's intrinsic width (min-width:auto),
-  // which defeats max-width and clips wide diagrams. Block + margin-auto centering instead.
-  return <div ref={hostRef} className="vr-mermaid my-4 overflow-auto rounded-lg border border-line bg-white p-4" dangerouslySetInnerHTML={{ __html: svg }} />;
+  // The wrapper owns horizontal overflow; the inner SVG keeps its natural measured size.
+  return (
+    <div
+      ref={hostRef}
+      className="vr-mermaid my-4 overflow-auto rounded-lg border border-line bg-white p-4"
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid returns SVG markup and the app injects it only into this isolated diagram host.
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  );
 }

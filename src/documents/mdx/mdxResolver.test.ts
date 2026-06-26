@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { describe, expect, it, vi } from "vitest";
-import { resolveImport } from "./mdxResolver";
 
-const ctx = { documentPath: "/site/notes.mdx", rootPath: "/site" };
+const ctx = { documentPath: "/site/notes.mdx", rootPath: "/site/notes.mdx" };
 
 function bridgeStubs(overrides: Partial<{ grantRelativeFile: (a: string, b: string, c: string) => Promise<string | null>; readRelativeScript: (a: string, b: string, c: string) => Promise<string | null> }> = {}) {
   return {
@@ -62,6 +61,8 @@ describe("mdxResolver", () => {
       const { resolveImport: r } = await importFresh(b);
       const res = await r(`./comp.${ext}`, ctx);
       expect(res.kind).toBe("source");
+      expect(b.grantRelativeFile).toHaveBeenCalledWith("/site/notes.mdx", `./comp.${ext}`, "/site/notes.mdx");
+      expect(b.readRelativeScript).toHaveBeenCalledWith("/site/notes.mdx", `./comp.${ext}`, "/site/notes.mdx");
     }
   });
 

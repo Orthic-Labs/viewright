@@ -123,7 +123,7 @@ function FaqRow({ q, a }: { q: string; a: FaqData["items"][number]["answer"] }) 
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <button
+      <button type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         title={open ? "Collapse answer" : "Expand answer"}
@@ -171,7 +171,6 @@ function RichTable({ data }: { data: RichTableData }) {
                     setSort((s) => ({ col: c, dir: s?.col === c && s.dir === 1 ? -1 : 1 }));
                   }
                 }}
-                tabIndex={0}
                 aria-sort={sort?.col === c ? (sort.dir === 1 ? "ascending" : "descending") : "none"}
                 title={`Sort by ${h}`}
                 className="vr-focus cursor-pointer select-none px-3 py-2 text-left font-mono text-xs uppercase tracking-wide text-muted hover:text-paper"

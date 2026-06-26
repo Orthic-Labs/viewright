@@ -51,7 +51,7 @@ export function Outline({ headings }: { headings: OutlineHeading[] }) {
   // regardless of its height. Keep it on the left so it behaves like the PDF/DOCX navigation affordance.
   return (
     <div ref={shellRef} className="no-print sticky top-0 z-20 mr-auto flex w-fit flex-col items-start pl-4 pt-2">
-      <button
+      <button type="button"
         onClick={() => setOpen((o) => !o)}
         title="Outline"
         className="rounded border border-line bg-panel px-2 py-1 font-mono text-[10px] text-muted hover:border-copper hover:text-copper-hi"

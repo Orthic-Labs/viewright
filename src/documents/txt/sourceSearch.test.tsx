@@ -37,7 +37,7 @@ describe("source editor search — find must not steal focus from the FindBar", 
 
     let result: SearchResult | undefined;
     act(() => {
-      result = provider!.find("alpha", { matchCase: false, wholeWord: false }) as SearchResult;
+      result = provider?.find("alpha", { matchCase: false, wholeWord: false }) as SearchResult;
     });
 
     // Both matches found, the active one selected — but focus stayed on the find input.
@@ -47,7 +47,7 @@ describe("source editor search — find must not steal focus from the FindBar", 
 
     // next() must also not steal focus.
     act(() => {
-      result = provider!.next() as SearchResult;
+      result = provider?.next() as SearchResult;
     });
     expect(result).toEqual({ count: 2, activeIndex: 1 });
     expect(document.activeElement).toBe(findInput);
@@ -59,7 +59,7 @@ describe("source editor search — find must not steal focus from the FindBar", 
     const { getProvider } = renderEditor("alpha beta alpha gamma");
     const provider = getProvider();
     act(() => {
-      provider!.find("alpha", { matchCase: false, wholeWord: false });
+      provider?.find("alpha", { matchCase: false, wholeWord: false });
     });
 
     const marks = document.querySelectorAll(".cm-vr-searchMatch");
@@ -74,12 +74,12 @@ describe("source editor search — find must not steal focus from the FindBar", 
     const provider = getProvider();
 
     act(() => {
-      provider!.find("alpha", { matchCase: false, wholeWord: false });
+      provider?.find("alpha", { matchCase: false, wholeWord: false });
     });
     expect(document.querySelectorAll(".cm-vr-searchMatch").length).toBe(2);
 
     act(() => {
-      provider!.find("", { matchCase: false, wholeWord: false });
+      provider?.find("", { matchCase: false, wholeWord: false });
     });
     expect(document.querySelectorAll(".cm-vr-searchMatch").length).toBe(0);
   });

@@ -3,7 +3,7 @@ import { findSourceRange, parseAndMapSource } from "./sourceMap";
 
 describe("HTML source inspect map", () => {
   it("locates clicked rendered text inside the matching source tag", () => {
-    const source = `<main><h1>Driver</h1><p>Driver details</p></main>`;
+    const source = "<main><h1>Driver</h1><p>Driver details</p></main>";
     const ranges = parseAndMapSource(source);
 
     const range = findSourceRange(ranges, { text: "Driver", tagName: "h1" });
@@ -17,12 +17,12 @@ describe("HTML source inspect map", () => {
 
     const range = findSourceRange(ranges, { text: "Home", tagName: "footer", id: "bottom" });
 
-    expect(source.slice(range!.start, range!.end)).toBe("Home");
-    expect(range!.start).toBe(source.lastIndexOf("Home"));
+    expect(source.slice(range?.start, range?.end)).toBe("Home");
+    expect(range?.start).toBe(source.lastIndexOf("Home"));
   });
 
   it("ignores selected page text when mapping an inspect target", () => {
-    const source = `<main><h1>Driver</h1><p>Selected page text that should only be copied.</p></main>`;
+    const source = "<main><h1>Driver</h1><p>Selected page text that should only be copied.</p></main>";
     const ranges = parseAndMapSource(source);
 
     const range = findSourceRange(ranges, {
@@ -31,7 +31,7 @@ describe("HTML source inspect map", () => {
       tagName: "h1",
     });
 
-    expect(source.slice(range!.start, range!.end)).toBe("Driver");
+    expect(source.slice(range?.start, range?.end)).toBe("Driver");
   });
 
   it("skips text inside scripts and styles", () => {

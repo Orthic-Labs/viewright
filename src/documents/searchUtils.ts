@@ -10,6 +10,12 @@ export interface TextMatch {
 }
 
 const SEARCH_HIGHLIGHT_STYLE_ID = "viewright-search-highlight-styles";
+type HighlightValue = object;
+type HighlightCtor = new (...ranges: Range[]) => HighlightValue;
+type HighlightRegistryWindow = Window & {
+  CSS?: { highlights?: { delete: (name: string) => void; set: (name: string, highlight: HighlightValue) => void } };
+  Highlight?: HighlightCtor;
+};
 
 function ensureSearchHighlightStyles(win: Window) {
   const doc = win.document;
@@ -111,11 +117,9 @@ export function mapOffsetToDOM(mappings: TextNodeMapping[], offset: number): { n
 }
 
 export function clearHighlights(win: Window = window) {
-  const anyWin = win as any;
-  if (anyWin.CSS && anyWin.CSS.highlights) {
-    anyWin.CSS.highlights.delete("search-match");
-    anyWin.CSS.highlights.delete("search-match-active");
-  }
+  const highlights = (win as HighlightRegistryWindow).CSS?.highlights;
+  highlights?.delete("search-match");
+  highlights?.delete("search-match-active");
 }
 
 // ── Span-wrapped highlighting (for static iframe DOM: Safe HTML viewer) ───────────────────────────
@@ -174,15 +178,19 @@ export function applySpanHighlights(root: HTMLElement, matches: TextMatch[], act
   for (let i = matches.length - 1; i >= 0; i--) groups[i] = wrapMatchSpans(mappings, matches[i], win);
   groups.forEach((group, i) => {
     const cls = i === activeIndex ? `${FIND_SPAN_CLASS} ${FIND_SPAN_ACTIVE}` : FIND_SPAN_CLASS;
-    group.forEach((span) => (span.className = cls));
+    group.forEach((span) => {
+      span.className = cls;
+    });
   });
   const active = activeIndex >= 0 ? groups[activeIndex]?.[0] : undefined;
   if (active) active.scrollIntoView({ block: "center" });
 }
 
 export function applyHighlights(ranges: Range[], activeIndex: number, win: Window = window) {
-  const anyWin = win as any;
-  if (!anyWin.CSS || !anyWin.CSS.highlights) return;
+  const highlightWindow = win as HighlightRegistryWindow;
+  const highlights = highlightWindow.CSS?.highlights;
+  const Highlight = highlightWindow.Highlight;
+  if (!highlights || !Highlight) return;
 
   ensureSearchHighlightStyles(win);
   clearHighlights(win);
@@ -201,9 +209,9 @@ export function applyHighlights(ranges: Range[], activeIndex: number, win: Windo
   });
 
   if (normalRanges.length > 0) {
-    anyWin.CSS.highlights.set("search-match", new anyWin.Highlight(...normalRanges));
+    highlights.set("search-match", new Highlight(...normalRanges));
   }
   if (activeRanges.length > 0) {
-    anyWin.CSS.highlights.set("search-match-active", new anyWin.Highlight(...activeRanges));
+    highlights.set("search-match-active", new Highlight(...activeRanges));
   }
 }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 180" role="img" aria-labelledby="title desc">
+  <title id="title">ViewRight dogfood relative image</title>
+  <desc id="desc">A simple fixture image for Markdown relative image rendering.</desc>
+  <rect width="520" height="180" rx="16" fill="#f7f3ec"/>
+  <rect x="24" y="24" width="472" height="132" rx="12" fill="#211c18"/>
+  <circle cx="92" cy="90" r="42" fill="#0066f1"/>
+  <text x="160" y="78" fill="#f7f3ec" font-family="monospace" font-size="22">NO EDIT: relative image</text>
+  <text x="160" y="112" fill="#bfc9d4" font-family="monospace" font-size="16">Should render without broken icon</text>
+</svg>

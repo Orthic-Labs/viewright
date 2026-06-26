@@ -83,7 +83,6 @@ export function ImageViewerStage({
   return (
     <div
       ref={frameRef}
-      tabIndex={0}
       role="img"
       aria-label={displayName}
       className="group relative min-h-0 flex-1 overflow-hidden outline-none"

@@ -39,6 +39,28 @@ console.log(product);
 \`\`\`
 `,
   },
+  mdMermaid: {
+    path: "D:\\ViewRight QA\\wide-mermaid.md",
+    lastView: "preview",
+    content: `# Media Console Mermaid QA
+
+Visual Plan:
+
+\`\`\`mermaid
+flowchart LR
+  ui["React/Vite UI"] --> shell["Tauri shell commands"]
+  shell --> supervisor["Rust EngineSupervisor"]
+  supervisor <--> protocol["media-console-protocol frames"]
+  protocol <--> engine["media-console-engine sidecar"]
+  engine --> core["media-console-core"]
+  core --> store["manifest/job/artifact store"]
+  engine --> runners["Rust-owned runner adapters"]
+  runners --> providers["provider/runner boundaries"]
+\`\`\`
+
+The diagram above should scroll horizontally inside its card without clipping labels, nodes, or arrowheads.
+`,
+  },
   html: {
     path: "D:\\ViewRight QA\\local-preview.html",
     lastView: "interactive",
@@ -72,11 +94,9 @@ console.log(product);
   },
   image: {
     path: "D:\\ViewRight QA\\sample.svg",
-    content:
-      "data:image/svg+xml," +
-      encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#f7f3ec"/><circle cx="180" cy="180" r="96" fill="#1a6ed4"/><rect x="320" y="96" width="188" height="168" rx="18" fill="#16213f"/><text x="320" y="310" font-family="monospace" font-size="30" fill="#16213f">ViewRight image QA</text></svg>`,
-      ),
+    content: `data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#f7f3ec"/><circle cx="180" cy="180" r="96" fill="#1a6ed4"/><rect x="320" y="96" width="188" height="168" rx="18" fill="#16213f"/><text x="320" y="310" font-family="monospace" font-size="30" fill="#16213f">ViewRight image QA</text></svg>`,
+    )}`,
   },
 };
 

@@ -54,6 +54,34 @@ function pdfjsWasmAssets(): Plugin {
 }
 
 const envPort = Number(process.env.VIEWRIGHT_TAURI_DEV_PORT ?? process.env.VITE_PORT ?? 0);
+const browserQaMode = process.env.VITE_VIEWRIGHT_BROWSER_QA === "1";
+const optimizeDepsExclude = ["@eigenpal/docx-editor-vue", "@eigenpal/nuxt-docx-editor"];
+const optimizeDepsInclude = [
+  "@eigenpal/docx-editor-react",
+  "pdfjs-dist",
+  "mermaid",
+  "katex",
+  "shiki/bundle/web",
+  "dompurify",
+  "unified",
+  "remark-parse",
+  "remark-gfm",
+  "remark-frontmatter",
+  "remark-math",
+  "remark-smartypants",
+  "github-slugger",
+  "fabric",
+  "react-image-crop",
+  "@codemirror/state",
+  "@codemirror/view",
+  "@codemirror/commands",
+  "@codemirror/search",
+  "@codemirror/language",
+  "@codemirror/lang-markdown",
+  "@codemirror/lang-html",
+  "@mdx-js/mdx",
+  "sucrase",
+];
 
 function packageChunk(id: string): string | undefined {
   const normalizedId = id.replace(/\\/g, "/");
@@ -140,47 +168,35 @@ export default defineConfig({
       stream: BROWSER_STREAM_SHIM,
     },
   },
-  optimizeDeps: {
+  optimizeDeps: browserQaMode
+    ? {
+        // Browser QA asserts page behavior, so server startup must be deterministic. The full
+        // dogfood prewarm list can spend over a minute crawling format islands before the first
+        // request resolves; QA loads format modules on demand instead.
+        include: ["react", "react-dom", "react/jsx-dev-runtime", "react/jsx-runtime"],
+        exclude: optimizeDepsExclude,
+        noDiscovery: true,
+      }
+    : {
     // Pre-bundle EVERY heavy per-format dependency at startup. Otherwise Vite discovers them the
     // first time a format is opened (docx→eigenpal, pdf→pdfjs-dist, image→fabric/crop, md→mermaid/katex/shiki, txt→
     // marked/turndown), re-optimizes mid-session, and force-reloads the page — the "stuck on
     // loading then restarts" bug. Dev-only (the built app has no dev server), but fixes dogfooding.
-    include: [
-      "@eigenpal/docx-editor-react",
-      "pdfjs-dist",
-      "mermaid",
-      "katex",
-      "shiki/bundle/web",
-      "dompurify",
-      "unified",
-      "remark-parse",
-      "remark-gfm",
-      "remark-frontmatter",
-      "remark-math",
-      "remark-smartypants",
-      "unist-util-visit",
-      "github-slugger",
-      "fabric",
-      "react-image-crop",
-      "@codemirror/state",
-      "@codemirror/view",
-      "@codemirror/commands",
-      "@codemirror/search",
-      "@codemirror/language",
-      "@codemirror/lang-markdown",
-      "@codemirror/lang-html",
-      "@mdx-js/mdx",
-      "sucrase",
-    ],
+    include: optimizeDepsInclude,
     // Unused sibling packages in the vendored fork; excluding them stops Vite's dep scanner
     // from failing to resolve their entry points.
-    exclude: ["@eigenpal/docx-editor-vue", "@eigenpal/nuxt-docx-editor"],
+    exclude: optimizeDepsExclude,
   },
   test: {
     include: ["src/**/*.{test,spec}.{ts,tsx}", "functions/**/*.{test,spec}.{ts,tsx}"],
     // The vendored @eigenpal fork (vendor/) ships its own Bun-based tests (`bun:test`) — they must
     // not be collected by ViewRight's vitest run, or every one fails on the unknown import.
     exclude: [...configDefaults.exclude, "vendor/**", ".cache/**", "artifacts/**", "dist/**"],
+    environmentOptions: {
+      jsdom: {
+        url: "http://localhost/",
+      },
+    },
     setupFiles: ["src/test/setupDom.ts"],
   },
   build: {

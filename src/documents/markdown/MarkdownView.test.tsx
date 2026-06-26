@@ -14,7 +14,10 @@ describe("MarkdownView keyboard selection", () => {
     render(
       <>
         <div>File Edit View</div>
-        <MarkdownView source={"# Document title\n\nDocument body"} registerSearchProvider={vi.fn()} />
+        <MarkdownView
+          source={"# Document title\n\nDocument body"}
+          registerSearchProvider={vi.fn()}
+        />
         <div>1,201 words</div>
       </>,
     );
@@ -32,7 +35,10 @@ describe("MarkdownView keyboard selection", () => {
     render(
       <>
         <input aria-label="Find" defaultValue="needle" />
-        <MarkdownView source={"# Document title\n\nDocument body"} registerSearchProvider={vi.fn()} />
+        <MarkdownView
+          source={"# Document title\n\nDocument body"}
+          registerSearchProvider={vi.fn()}
+        />
       </>,
     );
 
@@ -44,7 +50,12 @@ describe("MarkdownView keyboard selection", () => {
   });
 
   it("uses a wider preview surface and contains horizontal overflow", () => {
-    render(<MarkdownView source={"| one | two |\n| --- | --- |\n| alpha | beta |"} registerSearchProvider={vi.fn()} />);
+    render(
+      <MarkdownView
+        source={"| one | two |\n| --- | --- |\n| alpha | beta |"}
+        registerSearchProvider={vi.fn()}
+      />,
+    );
 
     const article = screen.getByRole("article");
     expect(article.className).toContain("max-w-[96rem]");
@@ -69,7 +80,9 @@ describe("MarkdownView keyboard selection", () => {
   });
 
   it("renders [toc] from document headings", () => {
-    render(<MarkdownView source={"[toc]\n\n# Alpha\n\n## Beta"} registerSearchProvider={vi.fn()} />);
+    render(
+      <MarkdownView source={"[toc]\n\n# Alpha\n\n## Beta"} registerSearchProvider={vi.fn()} />,
+    );
 
     expect(screen.getByText("Table of contents")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Alpha" })[0]).toHaveAttribute("href", "#alpha");
@@ -78,10 +91,44 @@ describe("MarkdownView keyboard selection", () => {
 
   it("reports the clicked rendered block's source line", () => {
     const onSourceJump = vi.fn();
-    render(<MarkdownView source={"# Alpha\n\nParagraph body"} registerSearchProvider={vi.fn()} onSourceJump={onSourceJump} />);
+    render(
+      <MarkdownView
+        source={"# Alpha\n\nParagraph body"}
+        registerSearchProvider={vi.fn()}
+        onSourceJump={onSourceJump}
+      />,
+    );
 
     fireEvent.click(screen.getByText("Paragraph body"));
 
     expect(onSourceJump).toHaveBeenCalledWith(3);
+  });
+
+  it("selects a rendered markdown line from its far-left edge", () => {
+    render(
+      <MarkdownView
+        source={"# Alpha\n\nParagraph body\n\nNext line"}
+        registerSearchProvider={vi.fn()}
+      />,
+    );
+    const block = screen.getByText("Paragraph body").closest("[data-md-line]") as HTMLElement;
+    Object.defineProperty(block, "getBoundingClientRect", {
+      value: () => ({
+        left: 40,
+        right: 400,
+        top: 0,
+        bottom: 24,
+        width: 360,
+        height: 24,
+        x: 40,
+        y: 0,
+        toJSON: () => ({}),
+      }),
+    });
+
+    fireEvent.mouseDown(block, { button: 0, clientX: 45, clientY: 8 });
+
+    expect(window.getSelection()?.toString()).toContain("Paragraph body");
+    expect(window.getSelection()?.toString()).not.toContain("Next line");
   });
 });

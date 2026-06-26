@@ -12,9 +12,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FullscreenIcon } from "../FullscreenIcon";
 import { useSplitResize } from "../useSplitResize";
-import { EditorView } from "@codemirror/view";
+import type { EditorView } from "@codemirror/view";
 import type { SearchProvider } from "../types";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
+import { selectAndScrollSourceLine } from "../markdown/MarkdownSplitPane";
 import { collectMarkdownHeadings } from "../markdown/markdownTools";
 import { Dropdown, Item, Sep, TBtn } from "../toolbarPrimitives";
 import { MdxPreviewFrame } from "./MdxPreviewFrame";
@@ -38,7 +39,6 @@ export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave,
   const containerRef = useRef<HTMLDivElement>(null);
   const sourceViewStateRef = useRef<SourceEditorViewState | null>(null);
   const sourceEditorRef = useRef<EditorView | null>(null);
-  const syncOriginRef = useRef<"source" | "preview" | null>(null);
   const [sourceWidth, setSourceWidth] = useState(42);
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
   const [sourceFocusMode, setSourceFocusMode] = useState(false);
@@ -64,23 +64,13 @@ export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave,
 
   const drawer = showSource;
 
-  // MDX doesn't have a per-line scroll-spy (it lives in an iframe; we'd need postMessage ping).
-  // The source-side outline + the source jump are still wired. Ponytail: this is the named
-  // ceiling on preview→source line sync for MDX. Upgrade when the in-frame runtime reports
-  // topVisibleLine over postMessage.
   const jumpSourceToLine = useCallback((lineNumber: number) => {
     const view = sourceEditorRef.current;
     if (!view) return;
-    const line = view.state.doc.line(Math.max(1, Math.min(lineNumber, view.state.doc.lines)));
-    syncOriginRef.current = "preview";
-    view.focus();
-    view.dispatch({
-      selection: { anchor: line.from },
-      effects: EditorView.scrollIntoView(line.from, { y: "center" }),
-    });
-    window.setTimeout(() => {
-      if (syncOriginRef.current === "preview") syncOriginRef.current = null;
-    }, 180);
+    selectAndScrollSourceLine(view, lineNumber);
+    requestAnimationFrame(() => selectAndScrollSourceLine(view, lineNumber));
+    window.setTimeout(() => selectAndScrollSourceLine(view, lineNumber), 80);
+    window.setTimeout(() => selectAndScrollSourceLine(view, lineNumber), 250);
   }, []);
 
   return (
@@ -103,6 +93,7 @@ export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave,
         <div
           onPointerDown={startResize}
           role="separator"
+          tabIndex={0}
           aria-orientation="vertical"
           aria-label="Resize MDX source drawer"
           className="w-1.5 shrink-0 cursor-col-resize bg-line transition-colors hover:bg-copper/60"

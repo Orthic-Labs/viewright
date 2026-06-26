@@ -33,7 +33,7 @@ describe("Markdown Outline", () => {
             { depth: 2, text: "Details", id: "details" },
           ]}
         />
-        <button>outside</button>
+        <button type="button">outside</button>
       </>,
     );
 

@@ -46,7 +46,7 @@ const devUrl = `http://127.0.0.1:${port}`;
 const beforeDevCommand = `node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${port} --strictPort`;
 const devCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob:",
   "font-src 'self' data:",

@@ -616,7 +616,7 @@ function SidebarImpl(props: Props) {
                 onFocus={(event) => showCollapsedCloseFor(d.path, event.currentTarget, "focus")}
                 onBlur={hideCollapsedCloseOnBlur(d.path)}
               >
-                <button
+                <button type="button"
                   ref={setCollapsedTabButtonRef(d.path)}
                   data-vr-tab-path={d.path}
                   data-vr-tab-dragging={tabDragVisual?.fromPath === d.path ? "true" : undefined}
@@ -819,7 +819,7 @@ function SidebarImpl(props: Props) {
           View<span className="text-copper">Right</span>
         </span>
         <div className="flex items-center gap-1">
-        <button
+        <button type="button"
           onClick={props.onOpenSettings}
           title="Settings"
           aria-label="Settings"
@@ -832,7 +832,7 @@ function SidebarImpl(props: Props) {
             <circle cx="12" cy="12" r="3" />
           </svg>
         </button>
-        <button
+        <button type="button"
           onClick={() => setAppearanceOpen((o) => !o)}
           title="Appearance"
           aria-label="Appearance"
@@ -850,6 +850,7 @@ function SidebarImpl(props: Props) {
       </div>
       <div
         role="separator"
+        tabIndex={0}
         aria-label="Resize sidebar"
         aria-orientation="vertical"
         aria-valuemin={SIDEBAR_MIN_WIDTH}
@@ -998,7 +999,7 @@ function RowImpl({
       {dropTarget && (
         <span className={`pointer-events-none absolute left-3 right-3 h-0.5 rounded-full bg-copper ${dropPosition === "after" ? "bottom-0" : "top-0"}`} />
       )}
-      <button
+      <button type="button"
         onAuxClick={(e) => {
           if (e.button === 1) {
             e.preventDefault();
@@ -1015,7 +1016,7 @@ function RowImpl({
       </button>
       <span className="flex shrink-0 items-center gap-0.5">
         {doc.format !== "web" && (
-          <button
+          <button type="button"
             onClick={() => onTogglePin(doc.path)}
             data-vr-tab-action
             title={pinned ? "Unpin" : "Pin"}
@@ -1027,7 +1028,7 @@ function RowImpl({
             <StarIcon filled={pinned} />
           </button>
         )}
-        <button
+        <button type="button"
           onClick={() => onClose(doc.path)}
           data-vr-tab-action
           title="Close"
@@ -1173,7 +1174,7 @@ const menuItemClass =
 
 function MenuItem({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
+    <button type="button"
       role="menuitem"
       onClick={onClick}
       className={menuItemClass}
@@ -1202,7 +1203,7 @@ function Popover({ onClose, className, children }: { onClose: () => void; classN
 
 function PopItem({ onClick, title, children }: { onClick: () => void; title?: string; children: React.ReactNode }) {
   return (
-    <button
+    <button type="button"
       role="menuitem"
       onClick={onClick}
       title={title}
@@ -1225,7 +1226,7 @@ function HeaderBtn({
   children: React.ReactNode;
 }) {
   return (
-    <button
+    <button type="button"
       onClick={onClick}
       title={title}
       aria-label={title}
@@ -1256,7 +1257,7 @@ function RailBtn({
   shellControl?: string;
 }) {
   return (
-    <button
+    <button type="button"
       onClick={onClick}
       title={title}
       aria-label={title}

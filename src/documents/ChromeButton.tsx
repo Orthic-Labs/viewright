@@ -21,7 +21,7 @@ export function ChromeButton({
   children: ReactNode;
 }) {
   return (
-    <button
+    <button type="button"
       aria-label={ariaLabel}
       aria-pressed={active}
       title={title ?? ariaLabel}

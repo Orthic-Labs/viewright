@@ -23,6 +23,17 @@ describe("interactive HTML CSP", () => {
     }
   });
 
+  it("allows local MDX runtime evaluation inside sandboxed srcdoc frames", () => {
+    const configPath = resolve(process.cwd(), "src-tauri", "tauri.conf.json");
+    const config = JSON.parse(readFileSync(configPath, "utf8")) as {
+      app: { security: { csp: string; devCsp: string } };
+    };
+
+    for (const policy of [config.app.security.csp, config.app.security.devCsp]) {
+      expect(directive(policy, "script-src")).toContain("'unsafe-eval'");
+    }
+  });
+
   // INTENTIONAL RELAXATION (2026-06-06, browser-parity for the interactive preview — see
   // docs/ARCHITECTURE.md): the app CSP must allow remote http:/https: scripts AND
   // network, because a sandboxed `srcdoc` iframe INHERITS the embedder CSP and intersects it with

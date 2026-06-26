@@ -35,11 +35,11 @@ describe("safeFileStem", () => {
 
   it("strips path separators and Windows-illegal characters", () => {
     expect(safeFileStem("a/b:c")).toBe("abc");
-    expect(safeFileStem("a" + BACKSLASH + 'b*c?d"e<f>g|h')).toBe("abcdefgh");
+    expect(safeFileStem(`a${BACKSLASH}b*c?d"e<f>g|h`)).toBe("abcdefgh");
   });
 
   it("strips control characters", () => {
-    expect(safeFileStem("a" + BELL + "b")).toBe("ab");
+    expect(safeFileStem(`a${BELL}b`)).toBe("ab");
   });
 
   it("trims leading/trailing dots and spaces and collapses whitespace", () => {

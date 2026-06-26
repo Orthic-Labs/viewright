@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 const rootCtx = {
@@ -38,8 +40,7 @@ describe("compileMdx", () => {
       rootCtx,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
     expect(result.entryId).toBe("https://viewright.invalid/site/notes.mdx");
     expect(Object.keys(result.modules)).toEqual(
       expect.arrayContaining([
@@ -72,14 +73,39 @@ describe("compileMdx", () => {
       rootCtx,
     );
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
     expect(Object.keys(result.modules)).toContain(
       "https://viewright.invalid/site/setup.js",
     );
     expect(result.modules["https://viewright.invalid/site/setup.js"]).toMatchObject({
       kind: "cjs",
     });
+  });
+
+  it("compiles the root MDX dogfood fixture with same-folder imports", async () => {
+    const names = [
+      "MDX-COVERAGE-DOGFOOD.mdx",
+      "MDX-COVERAGE-CHILD.mdx",
+      "MDX-COVERAGE-IMPORT.tsx",
+    ];
+    const files = new Map<string, string>(
+      names.map((name) => [`/${name}`, readFileSync(join(process.cwd(), name), "utf8")]),
+    );
+
+    const { compileMdx } = await importFresh(files);
+    const result = await compileMdx(files.get("/MDX-COVERAGE-DOGFOOD.mdx") ?? "", {
+      documentPath: "/MDX-COVERAGE-DOGFOOD.mdx",
+      rootPath: "/MDX-COVERAGE-DOGFOOD.mdx",
+    });
+
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    expect(Object.keys(result.modules)).toEqual(
+      expect.arrayContaining([
+        "https://viewright.invalid/MDX-COVERAGE-DOGFOOD.mdx",
+        "https://viewright.invalid/MDX-COVERAGE-CHILD.mdx",
+        "https://viewright.invalid/MDX-COVERAGE-IMPORT.tsx",
+      ]),
+    );
   });
 
   it("fails closed when a contained child module uses a bare import", async () => {

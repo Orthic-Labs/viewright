@@ -28,7 +28,7 @@ export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMor
         <Label>Font</Label>
         <div className="mb-3 flex flex-wrap gap-1">
           {BUNDLED_FONTS.map((f) => (
-            <button
+            <button type="button"
               key={f.id}
               onClick={() => update({ fontFamily: f.id })}
               title={f.name}
@@ -42,7 +42,7 @@ export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMor
           ))}
         </div>
 
-        <button
+        <button type="button"
           onClick={() => {
             onMore();
             onClose();
@@ -80,7 +80,7 @@ function Dot({
   // Each theme swatch is a 3-wedge pie of its ink / primary / paper, so dark themes with
   // near-black backgrounds stay distinguishable. Auto is a clean two-tone (paper/ink) pie.
   return (
-    <button
+    <button type="button"
       onClick={onClick}
       title={title}
       aria-label={title}

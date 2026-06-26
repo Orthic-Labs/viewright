@@ -63,13 +63,14 @@ function errorTitle(kind: MdxErrorKind): string {
 }
 
 function buildIframeSrcDoc(sessionId: string): string {
-  // CSP: default-src 'none' so the iframe can ONLY run inline scripts (the bridge) + blob: URLs
-  // (the dynamic-imported compiled MDX). No network, no fetch, no forms, no base URI override.
+  // CSP: default-src 'none' so the iframe can ONLY run the inline bridge + the contained MDX module
+  // graph. The runtime evaluates compiler-produced local code with new Function, so unsafe-eval is
+  // required inside this opaque sandbox. No network, no fetch, no forms, no base URI override.
   // Image/font/style is data: only — MDX content shouldn't pull external assets. The MDX threat
   // model is "local code in an opaque sandbox" — different from the interactive HTML preview,
   // which allows http(s) for CDN libs.
   const csp =
-    "default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
+    "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
   const script = mdxBridgeScript(sessionId);
   return `<!doctype html>
 <html>
@@ -77,7 +78,23 @@ function buildIframeSrcDoc(sessionId: string): string {
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="${csp}" />
   <title>MDX preview</title>
-  <style>html,body{margin:0;padding:0;background:transparent;color:inherit;font:inherit;}#root{padding:1.5rem 2rem;min-height:100vh;box-sizing:border-box;}.vr-mdx-unknown{margin:0.5rem 0;padding:0.5rem 0.75rem;border:1px solid rgba(196,106,61,.5);border-radius:6px;background:rgba(196,106,61,.08);font-family:ui-monospace,monospace;font-size:0.85em;}.vr-mdx-runtime-error{margin:0.5rem 0;padding:0.75rem;border:1px solid #c46a3d;border-radius:6px;background:rgba(196,106,61,.08);color:inherit;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,monospace;font-size:0.85em;}</style>
+  <style>
+    html,body{margin:0;padding:0;background:transparent;color:#2d2923;font-family:Georgia,serif;font-size:16px;line-height:1.7;}
+    #root{box-sizing:border-box;width:100%;max-width:96rem;margin:0 auto;padding:2.5rem 3rem;min-height:100vh;}
+    h1,h2,h3,h4,h5,h6{margin:1.15em 0 .55em;color:#231f1a;font-weight:760;line-height:1.16;}
+    h1{margin-top:0;font-size:2.7rem;} h2{font-size:2rem;} h3{font-size:1.55rem;}
+    p{margin:0 0 1em;} strong{font-weight:760;} em{font-style:italic;} a{color:#7a3f1f;text-decoration:underline;text-underline-offset:.18em;}
+    blockquote{margin:1.1em 0;padding-left:1.1em;border-left:2px solid #d7cfbd;color:#5e5649;}
+    ul,ol{margin:0 0 1em 1.4em;padding:0;} li{margin:.12em 0;} li>p{margin:.2em 0;}
+    :not(pre)>code{border:1px solid #ddd4c1;border-radius:5px;background:#eee8da;padding:.06em .28em;font-family:ui-monospace,monospace;font-size:.82em;color:#6f3b20;}
+    pre,.vr-mdx-code{margin:1em 0;overflow:auto;border:1px solid #ddd4c1;border-radius:8px;background:#eee8da;padding:12px 14px;font-family:ui-monospace,monospace;font-size:.82em;line-height:1.55;white-space:pre-wrap;}
+    .vr-mdx-code pre{margin:0;border:0;padding:0;background:transparent;}
+    .vr-mdx-code-label{margin-bottom:.5em;font-size:.72em;letter-spacing:.14em;text-transform:uppercase;color:#7d7364;}
+    table{border-collapse:collapse;margin:1em 0;width:100%;font-size:.95em;} th,td{border-bottom:1px solid #ddd4c1;padding:.35em .55em;text-align:left;vertical-align:top;} th{font-weight:760;color:#231f1a;}
+    .vr-mdx-table-wrap{overflow-x:auto;margin:1em 0;} .vr-mdx-frontmatter{display:grid;grid-template-columns:max-content 1fr;gap:.25em 1.4em;margin:1em 0;} .vr-mdx-frontmatter dt{font-weight:760;}
+    .vr-mdx-callout{margin:1em 0;padding:.75em 1em;background:#f3eee2;border-radius:6px}.vr-mdx-label{margin-bottom:.35em;font-family:ui-monospace,monospace;font-size:.75em;text-transform:uppercase;letter-spacing:.12em}
+    .vr-mdx-unknown,.vr-mdx-runtime-error{margin:.5rem 0;padding:.75rem;border:1px solid #c46a3d;border-radius:6px;background:rgba(196,106,61,.08);font-family:ui-monospace,monospace;font-size:.85em;white-space:pre-wrap;word-break:break-word;}
+  </style>
 </head>
 <body>
   <div id="root"></div>
@@ -119,8 +136,7 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
     setCompileState({ phase: "compiling" });
     setRuntimeError(null);
     setCompiledBundle(null);
-    const rootPath = documentPath.replace(/[\\/][^\\/]*$/, "") || documentPath;
-    compileMdx(debouncedSource, { documentPath, rootPath })
+    compileMdx(debouncedSource, { documentPath, rootPath: documentPath })
       .then((res) => {
         if (cancelled) return;
         if (res.ok) {
@@ -315,8 +331,7 @@ async function handleHref(
 
   // Local relative path → grant via the broker, then open as a tab. If formatFromPath returns
   // "mdx" we navigate-in-place; for everything else we open as a new tab.
-  const rootPath = documentPath.replace(/[\\/][^\\/]*$/, "") || documentPath;
-  const granted = await grantRelativeFile(documentPath, href, rootPath);
+  const granted = await grantRelativeFile(documentPath, href, documentPath);
   if (!granted) {
     logEvent("mdx:link-blocked", href);
     return;

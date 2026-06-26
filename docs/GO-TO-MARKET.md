@@ -31,7 +31,7 @@ Every public claim needs a receipt.
 | format breadth | screenshots/video across Markdown, PDF, DOCX, HTML, image, TXT | needs launch-ready capture |
 | PDF support | real scanned/large/password/outline PDF dogfood | partial evidence exists; rerun before strong claims |
 | DOCX editing | real Word round-trip corpus | not strong enough for aggressive claims |
-| pricing | live pricing page and checkout | pricing page built; SellRight/RightApps path configured externally; run live smoke before launch |
+| pricing | live Qwik RightApps pricing page and checkout/cart flow | commerce routes configured externally; run live smoke before launch |
 | Windows install trust | signed installer | not complete |
 | macOS | signed/notarized Mac build plus native dogfood evidence | signed/notarized local build works; broad release still needs current native dogfood and release validation |
 
@@ -49,14 +49,19 @@ Paid product: lifetime update access.
 Checkout shape:
 
 ```text
-/pricing/
-  -> /checkout/?plan=personal|household
-  -> POST /api/checkout/intent
-  -> ViewRight proxy calls RightApps backend create-intent endpoint
-  -> Stripe Payment Element confirms payment
+viewright.cc/pricing/ and viewright.cc/checkout/
+  -> Cloudflare route serves the Qwik RightApps store
+  -> canonical store URL is store.viewright.cc/pricing/ or /checkout/
+  -> buyer picks Personal or Household
+  -> RightApps creates cart/order/payment intent
+  -> Stripe confirms payment
   -> RightApps Stripe webhook calls /api/licenses/issue
   -> ViewRight license key minted and emailed
 ```
+
+Route ownership: static `site/` owns marketing, content, and downloads. Pricing and checkout/cart are live-commerce routes owned by the Qwik RightApps store, even when reached on `viewright.cc`. There is no standalone `viewright.cc/cart/` route as of 2026-06-24; cart state lives inside the Qwik checkout flow. Do not treat `site/pricing/` or `site/checkout/` as production authority unless the Cloudflare commerce route is deliberately removed.
+
+Before launch claims, run `pnpm verify:launch` or, after a local `pnpm verify`, at least `pnpm verify:live-commerce`.
 
 If the SellRight/RightApps endpoint is absent, misconfigured, or returns an unusable intent, checkout fails closed to a reservation. Do not show fake payment success.
 
@@ -68,7 +73,7 @@ Do not run the broad launch until:
 2. `pnpm verify` passes from the launch commit; this includes TypeScript, Vitest, regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit.
 3. Any intentionally skipped native/runtime checks are listed with a concrete reason and owner.
 4. The installed app is smoke-tested on real files: Markdown, TXT, HTML, PDF, DOCX, image.
-5. Pricing page, checkout page, and reservation/payment path are smoke-tested.
+5. Qwik pricing, checkout/cart, and reservation/payment path are smoke-tested on the live domain.
 6. Competitor pricing used in public copy is re-verified.
 7. Windows signing status is decided and honestly messaged; Azure Trusted Signing verification is the current Windows blocker.
 8. Mac claims match artifact evidence: signed/notarized local builds are ready; broad release claims still need current native dogfood and release validation.

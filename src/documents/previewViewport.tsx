@@ -46,7 +46,7 @@ export function ViewportSwitch({ value, onChange }: { value: Viewport; onChange:
 
 function ViewportButton({ label, active, onClick, children }: { label: string; active: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button
+    <button type="button"
       aria-label={label}
       aria-pressed={active}
       title={label}

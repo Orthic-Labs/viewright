@@ -21,12 +21,13 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 
 | Format | View | Edit | Notes |
 |---|---:|---:|---|
-| Markdown / MDX | yes | yes | premium rendered preview plus source editing |
+| Markdown | yes | yes | hybrid rendered editing plus source editing |
+| MDX | yes | yes | sandboxed preview plus source editing; rendered MDX hybrid editing is deferred |
 | TXT | yes | yes | plain CodeMirror editing, Notepad-style |
 | Code-like text | yes | yes | JSON, YAML, XML, TOML, INI, logs, CSV/TSV, CSS, JS/TS, shell, SQL, Python, Rust, Go, and related text formats |
 | HTML | yes | yes | interactive preview, safe preview, source drawer |
 | DOCX | yes | yes | experimental real-world fidelity; save writes DOCX bytes |
-| Images | yes | yes | crop, rotate, text overlay, export |
+| Images | yes | yes | crop, rotate, flip, adjust, resize, text overlay, export |
 | PDF | yes | no | read-only; annotations and form editing are not built |
 | Loopback web URLs | yes | no | local dev preview for `localhost` and loopback URLs |
 
@@ -48,7 +49,7 @@ Built:
 - semantic block detectors for callouts, step lists, comparisons, FAQ sections, and rich tables
 - Markdown toolbar
 - image paste as data URI markdown
-- sandboxed MDX preview with live component rendering
+- sandboxed MDX preview with live component rendering; MDX editing remains source-owned for now
 - export commands for HTML and plain text
 
 Detector rule: high-confidence structures render as designed components; low-confidence structures fall back to ordinary Markdown.
@@ -132,6 +133,9 @@ Built:
 - same-folder symlink containment checks
 - crop
 - rotate
+- flip horizontal/vertical
+- brightness, contrast, saturation, hue, grayscale, sepia, and blur adjustments
+- resize on export
 - text overlay
 - export/save flows
 

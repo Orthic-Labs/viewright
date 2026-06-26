@@ -14,12 +14,12 @@ interface PaletteDeps {
   activeEditable: boolean;
   titleFor: (doc: LoadedDocument) => string;
   activate: (path: string) => void | Promise<void>;
-  openRecent: (entry: FileEntry) => void | Promise<unknown>;
+  openRecent: (entry: FileEntry) => undefined | Promise<unknown>;
   newDocument: () => void;
   onOpenDialog: () => void | Promise<void>;
   onOpenUrl: () => void;
-  onSave: (doc: LoadedDocument) => void | Promise<unknown>;
-  onSaveAs: (doc: LoadedDocument) => void | Promise<unknown>;
+  onSave: (doc: LoadedDocument) => undefined | Promise<unknown>;
+  onSaveAs: (doc: LoadedDocument) => undefined | Promise<unknown>;
   onPrint: (doc: LoadedDocument | null) => void;
   docxMenu: DocxMenuApi | null;
   onChangeView: (next: ViewMode) => void | Promise<void>;

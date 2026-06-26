@@ -200,7 +200,7 @@ export function untitledTitle(text: string): string {
   const t = text.trim();
   if (!t) return "Untitled";
   const words = t.split(/\s+/).slice(0, 2).join(" ");
-  return (words.length > 28 ? words.slice(0, 28) + "…" : words) || "Untitled";
+  return (words.length > 28 ? `${words.slice(0, 28)}…` : words) || "Untitled";
 }
 
 // Windows reserved device names — illegal as a base file name (with or without an extension).

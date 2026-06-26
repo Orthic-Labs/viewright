@@ -213,8 +213,8 @@ describe("HtmlDocument source drawer", () => {
     toggleSource();
     await screen.findByRole("textbox");
     await waitFor(() => expect(provider?.kind).toBe("source"));
-    provider!.find("Hi", { matchCase: false, wholeWord: false });
-    provider!.replace("Edited");
+    provider?.find("Hi", { matchCase: false, wholeWord: false });
+    provider?.replace("Edited");
     expect(onChange).toHaveBeenCalledWith("<h1>Edited</h1>");
   });
 
@@ -309,8 +309,8 @@ describe("HtmlDocument live preview (no save needed)", () => {
     toggleSource();
     await screen.findByRole("textbox");
     await waitFor(() => expect(provider?.kind).toBe("source"));
-    provider!.find("Hi", { matchCase: false, wholeWord: false });
-    provider!.replace("Edited Live");
+    provider?.find("Hi", { matchCase: false, wholeWord: false });
+    provider?.replace("Edited Live");
 
     // The live-rebuild effect snapshots the buffer ~250ms after typing → the preview rebuilds.
     await waitFor(
@@ -362,9 +362,9 @@ describe("HtmlDocument find provider routing", () => {
     // preview provider's cleanup clobbered the drawer's source provider.
     await waitFor(() => expect(calls[calls.length - 1]).toBe("source"));
     expect(current).not.toBeNull();
-    expect(current!.kind).toBe("source");
+    expect(current?.kind).toBe("source");
     // And that provider actually finds in the SOURCE text ("<h1>Hello</h1>" → "h1" appears twice).
-    expect(current!.find("h1", { matchCase: false, wholeWord: false })).toEqual({ count: 2, activeIndex: 0 });
+    expect(current?.find("h1", { matchCase: false, wholeWord: false })).toEqual({ count: 2, activeIndex: 0 });
   });
 });
 

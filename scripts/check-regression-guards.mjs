@@ -43,7 +43,7 @@ const requiredFileSnippets = [
     snippets: [
       '"test": "vitest run --no-file-parallelism --maxWorkers=1"',
       '"verify": "pnpm verify:js && pnpm verify:rust && pnpm audit --prod"',
-      '"verify:js": "pnpm exec tsc --noEmit && pnpm test && pnpm verify:guards && pnpm exec vite build && pnpm preflight:site"',
+      '"verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm exec vite build && pnpm preflight:site"',
       '"verify:guards": "node scripts/check-regression-guards.mjs"',
       '"verify:installer-evidence": "node scripts/check-installer-evidence.mjs"',
       '"verify:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && cargo check --manifest-path src-tauri/Cargo.toml && node scripts/check-rust-regression-guards.mjs && cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings"',
@@ -418,7 +418,7 @@ const requiredGuards = [
   },
   {
     file: "src/windowsSigning.test.ts",
-    text: "keeps the Windows signCommand pointed at the repo wrapper",
+    text: "keeps Azure signing out of the Tauri bundle step",
   },
   {
     file: "src/documents/html/tauriCsp.test.ts",
@@ -657,7 +657,7 @@ const packageJson = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"))
 const expectedScripts = {
   test: "vitest run --no-file-parallelism --maxWorkers=1",
   verify: "pnpm verify:js && pnpm verify:rust && pnpm audit --prod",
-  "verify:js": "pnpm exec tsc --noEmit && pnpm test && pnpm verify:guards && pnpm exec vite build && pnpm preflight:site",
+  "verify:js": "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm exec vite build && pnpm preflight:site",
   "verify:guards": "node scripts/check-regression-guards.mjs",
   "verify:rust":
     "cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && cargo check --manifest-path src-tauri/Cargo.toml && node scripts/check-rust-regression-guards.mjs && cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",

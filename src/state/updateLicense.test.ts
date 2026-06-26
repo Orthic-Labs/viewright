@@ -376,7 +376,7 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
     await checkForBackgroundUpdate(activeLicense());
 
     const headers = capturedHeaders as Record<string, string> | undefined;
-    expect(headers?.["Authorization"]).toBe("Bearer tok_abc");
+    expect(headers?.Authorization).toBe("Bearer tok_abc");
     expect(headers?.["X-ViewRight-Device"]).toBe("dev-1");
     // FIX 3: redundant header must be absent
     expect(headers?.["X-ViewRight-License"]).toBeUndefined();
@@ -397,7 +397,7 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
 
     const headers = capturedHeaders as Record<string, string> | undefined;
     // No token → no headers passed at all (opts is undefined)
-    expect(headers?.["Authorization"]).toBeUndefined();
+    expect(headers?.Authorization).toBeUndefined();
   });
 
   it("sends no Authorization when license has only a raw key (status: none)", async () => {
@@ -420,6 +420,6 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
     await checkForBackgroundUpdate(keyOnly);
 
     const headers = capturedHeaders as Record<string, string> | undefined;
-    expect(headers?.["Authorization"]).toBeUndefined();
+    expect(headers?.Authorization).toBeUndefined();
   });
 });

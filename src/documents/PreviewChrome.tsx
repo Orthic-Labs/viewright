@@ -72,6 +72,8 @@ export function PreviewChrome({
   trailing: ChromeTrailing;
 }) {
   const hasNav = !!onBack && !!onForward;
+  const navBack = onBack ?? (() => {});
+  const navForward = onForward ?? (() => {});
   // Copy feedback shows INLINE at the address bar (a bottom toast is invisible over a white preview).
   const [copied, setCopied] = useState(false);
   const copyAddress = () => {
@@ -87,10 +89,10 @@ export function PreviewChrome({
     <div className="no-print vr-chrome vr-document-toolbar flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 py-1.5 pl-5 pr-3 font-mono text-xs">
       {hasNav && (
         <>
-          <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={onBack!}>
+          <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={navBack}>
             <ChevronLeft />
           </ChromeButton>
-          <ChromeButton ariaLabel="Forward" disabled={!canGoForward} onClick={onForward!}>
+          <ChromeButton ariaLabel="Forward" disabled={!canGoForward} onClick={navForward}>
             <ChevronRight />
           </ChromeButton>
         </>

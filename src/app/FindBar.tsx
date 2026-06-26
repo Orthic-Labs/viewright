@@ -181,15 +181,15 @@ export function FindBar({ provider, onClose, initialReplaceMode = false, scope =
         {(showCaseToggle || showWordToggle) && (
           <div className="flex items-center gap-1">
             {showCaseToggle && (
-              <button onClick={() => setMatchCase((v) => !v)} aria-label="Match case" aria-pressed={matchCase} className={toggleCls(matchCase)} title="Match case">Aa</button>
+              <button type="button" onClick={() => setMatchCase((v) => !v)} aria-label="Match case" aria-pressed={matchCase} className={toggleCls(matchCase)} title="Match case">Aa</button>
             )}
             {showWordToggle && (
-              <button onClick={() => setWholeWord((v) => !v)} aria-label="Whole word" aria-pressed={wholeWord} className={toggleCls(wholeWord)} title="Whole word">W</button>
+              <button type="button" onClick={() => setWholeWord((v) => !v)} aria-label="Whole word" aria-pressed={wholeWord} className={toggleCls(wholeWord)} title="Whole word">W</button>
             )}
           </div>
         )}
         {canCrossDoc && onScopeChange && (
-          <button
+          <button type="button"
             onClick={() => onScopeChange(scope === "current" ? "all" : "current")}
             aria-label={scope === "all" ? "Searching all tabs" : "Search this tab only"}
             aria-pressed={scope === "all"}

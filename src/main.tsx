@@ -13,7 +13,10 @@ installExternalLinkGuard();
 installNativeContextMenuBlocker();
 
 // The window is shown after first paint by useReadyShow() inside App — not on a fixed timer here.
-ReactDOM.createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing #root");
+
+ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <SettingsProvider>
       <ErrorBoundary label="ViewRight">

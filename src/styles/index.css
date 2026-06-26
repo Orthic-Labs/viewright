@@ -429,6 +429,116 @@ body {
   font-family: var(--doc-font);
 }
 
+/* Markdown Hybrid editor — ProseMirror owns editable prose, raw blocks stay source-only. */
+.vr-pm-markdown-doc {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 96rem;
+  margin: 0 auto;
+  color: var(--doc-fg);
+  font-family: var(--doc-font);
+  font-size: var(--doc-size);
+  line-height: var(--doc-leading);
+  outline: none;
+  white-space: pre-wrap;
+}
+
+.vr-pm-markdown-doc h1,
+.vr-pm-markdown-doc h2,
+.vr-pm-markdown-doc h3,
+.vr-pm-markdown-doc h4,
+.vr-pm-markdown-doc h5,
+.vr-pm-markdown-doc h6 {
+  margin: 1.25rem 0 0.5rem;
+  color: var(--doc-fg);
+  font-family: var(--doc-font);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.vr-pm-markdown-doc h1 { font-size: 1.5em; line-height: 1.2; }
+.vr-pm-markdown-doc h2 { font-size: 1.25em; line-height: 1.2; }
+.vr-pm-markdown-doc h3 { font-size: 1.125em; line-height: 1.3; }
+.vr-pm-markdown-doc h4 { font-size: 1em; line-height: 1.3; }
+.vr-pm-markdown-doc h5,
+.vr-pm-markdown-doc h6 { font-size: 0.95em; line-height: 1.3; }
+
+.vr-pm-markdown-doc p {
+  margin: 0.75rem 0;
+  line-height: 1.625;
+}
+
+.vr-pm-markdown-doc strong {
+  font-weight: 760;
+}
+
+.vr-pm-markdown-doc em {
+  font-style: italic;
+}
+
+.vr-pm-markdown-doc :not(pre) > code {
+  border: 1px solid color-mix(in srgb, var(--reader-line) 82%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--reader-line) 34%, transparent);
+  padding: 0.06em 0.28em;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+
+.vr-pm-markdown-doc a {
+  color: var(--copper-hi);
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
+}
+
+.vr-pm-markdown-doc blockquote {
+  margin: 1rem 0;
+  border-left: 2px solid var(--reader-line);
+  padding-left: 1rem;
+  color: var(--muted);
+}
+
+.vr-pm-markdown-doc ul,
+.vr-pm-markdown-doc ol {
+  margin: 0.75rem 0;
+  padding-left: 1.5rem;
+}
+
+.vr-pm-markdown-doc ul {
+  list-style: disc;
+}
+
+.vr-pm-markdown-doc ol {
+  list-style: decimal;
+}
+
+.vr-pm-markdown-doc li {
+  margin: 0.25rem 0;
+}
+
+.vr-pm-markdown-doc li > p {
+  margin: 0;
+}
+
+.vr-pm-protected-block {
+  cursor: default;
+}
+
+.vr-pm-markdown-doc [data-vr-raw-block] {
+  margin: 1em 0;
+  overflow: auto;
+  border: 1px solid var(--reader-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--reader-line) 32%, transparent);
+  color: color-mix(in srgb, var(--paper) 84%, transparent);
+  padding: 12px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
 /* Shiki dual-theme: spans carry --shiki-light/--shiki-dark vars; switch on the app theme. */
 .shiki-host .shiki {
   margin: 0;
@@ -664,15 +774,13 @@ body {
   transform: scale(0.96);
 }
 
-/* Mermaid stamps an inline pixel max-width on its <svg>, so wide diagrams overflow their card and
-   clip. !important beats the inline style; the wrapper must NOT be flex (a flex item defaults to
-   min-width:auto and refuses to shrink below the SVG's intrinsic width, defeating max-width). Center
-   with margin instead and let the viewBox preserve the aspect ratio. */
+/* Mermaid diagrams keep their natural measured SVG box; the wrapper owns horizontal scrolling. */
 .vr-mermaid svg {
   display: block;
   margin-inline: auto;
-  max-width: 100% !important;
+  max-width: none !important;
   height: auto;
+  overflow: visible;
 }
 
 .vr-source-focus .cm-line:not(.cm-activeLine) {

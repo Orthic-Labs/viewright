@@ -1,18 +1,22 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { RootContent, PhrasingContent } from "mdast";
 import { nodeText } from "./detectors/nodeText";
 import { FootnotesContext, slug } from "./footnotes";
 import { HeadingSlugContext } from "./headingSlugs";
 import type { OutlineHeading } from "./Outline";
 import { CodeBlock } from "./CodeBlock";
-import { Math } from "./Math";
+import { MathBlock } from "./Math";
 import { MermaidBlock } from "./MermaidBlock";
-import { grantRelativeFile, openExternal } from "../../state/bridge";
+import { grantRelativeFile, openExternal, readRelativeAsset } from "../../state/bridge";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
 
 export const MarkdownLinkContext = createContext<{
   documentPath?: string;
   onOpenPath?: (path: string) => void;
+} | null>(null);
+type ListItemNode = Extract<RootContent, { type: "listItem" }>;
+export const MarkdownInteractionContext = createContext<{
+  onTaskToggle?: (item: ListItemNode, checked: boolean) => void;
 } | null>(null);
 export const TableOfContentsContext = createContext<OutlineHeading[]>([]);
 
@@ -33,10 +37,11 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
   const footnotes = useContext(FootnotesContext);
   const headingSlugs = useContext(HeadingSlugContext);
   const markdownLinks = useContext(MarkdownLinkContext);
+  const interactions = useContext(MarkdownInteractionContext);
   // remark-math nodes (inlineMath / math) aren't in the base mdast union — handle before the switch.
   const t = node.type as string;
   if (t === "inlineMath" || t === "math") {
-    return <Math value={(node as unknown as { value: string }).value} display={t === "math"} />;
+    return <MathBlock value={(node as unknown as { value: string }).value} display={t === "math"} />;
   }
   switch (node.type) {
     case "heading": {
@@ -124,7 +129,7 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
       );
     }
     case "image":
-      return <img src={node.url} alt={node.alt ?? ""} className="my-4 max-w-full rounded" />;
+      return <MarkdownImage node={node} />;
     case "thematicBreak":
       return <hr className="my-6 border-line" />;
     case "blockquote":
@@ -140,9 +145,17 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
       );
     case "listItem":
       if (typeof node.checked === "boolean") {
+        const canToggle = !!interactions?.onTaskToggle;
         return (
           <li className="flex items-start gap-2">
-            <input type="checkbox" checked={node.checked} disabled className="mt-1 accent-copper" aria-label={node.checked ? "Completed task" : "Incomplete task"} />
+            <input
+              type="checkbox"
+              checked={node.checked}
+              disabled={!canToggle}
+              onChange={(event) => interactions?.onTaskToggle?.(node, event.currentTarget.checked)}
+              className="mt-1 accent-copper"
+              aria-label={node.checked ? "Completed task" : "Incomplete task"}
+            />
             <div className="min-w-0 flex-1 [&_p]:my-0">{children(node)}</div>
           </li>
         );
@@ -179,6 +192,25 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
     default:
       return null;
   }
+}
+
+function MarkdownImage({ node }: { node: Extract<RootContent, { type: "image" }> }) {
+  const markdownLinks = useContext(MarkdownLinkContext);
+  const [src, setSrc] = useState(node.url);
+
+  useEffect(() => {
+    let cancelled = false;
+    setSrc(node.url);
+    if (!isMarkdownLocalRelative(node.url) || !markdownLinks?.documentPath) return;
+    void readRelativeAsset(markdownLinks.documentPath, node.url).then((asset) => {
+      if (!cancelled && asset) setSrc(`data:${asset.mime};base64,${asset.base64}`);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [node.url, markdownLinks?.documentPath]);
+
+  return <img src={src} alt={node.alt ?? ""} title={node.title ?? undefined} className="my-4 max-w-full rounded" />;
 }
 
 function TableOfContentsMarker() {

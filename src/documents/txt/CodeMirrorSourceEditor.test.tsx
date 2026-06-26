@@ -14,18 +14,34 @@ describe("CodeMirror source editor adapter", () => {
   it("backs Markdown source with a CodeMirror surface and a source gutter", () => {
     const { container } = render(
       <SettingsProvider>
-        <TextEditor text={"# Title\n\nBody"} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} markdownToolbar />
+        <TextEditor
+          text={"# Title\n\nBody"}
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+          markdownToolbar
+        />
       </SettingsProvider>,
     );
 
     expect(container.querySelector(".cm-editor")).toBeInTheDocument();
     expect(container.querySelector(".cm-gutters")).toBeInTheDocument();
+    expect(container.querySelector(".cm-lineNumbers")).toBeInTheDocument();
+    expect(container.querySelector(".cm-lineSelectGutter")).not.toBeInTheDocument();
   });
 
   it("soft-wraps Markdown source by default", () => {
     const { container } = render(
       <SettingsProvider>
-        <TextEditor text={"# Title\n\nA very long line that should wrap instead of forcing the source editor to keep a horizontal rail."} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} markdownToolbar />
+        <TextEditor
+          text={
+            "# Title\n\nA very long line that should wrap instead of forcing the source editor to keep a horizontal rail."
+          }
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+          markdownToolbar
+        />
       </SettingsProvider>,
     );
 
@@ -47,27 +63,65 @@ describe("CodeMirror source editor adapter", () => {
     localStorage.setItem("vr.settings.v1", JSON.stringify({ spellcheck: false }));
     render(
       <SettingsProvider>
-        <TextEditor text={"Plain text"} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} />
+        <TextEditor
+          text={"Plain text"}
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+        />
       </SettingsProvider>,
     );
     expect(screen.getByLabelText("Source editor")).toHaveAttribute("spellcheck", "false");
   });
 
-  it("keeps plain TXT clean without a source gutter", () => {
+  it("keeps plain TXT free of line numbers while exposing a Notepad-style select margin", () => {
     const { container } = render(
       <SettingsProvider>
-        <TextEditor text={"plain\ntext"} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} language="plain" />
+        <TextEditor
+          text={"plain\ntext"}
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+          language="plain"
+        />
       </SettingsProvider>,
     );
 
     expect(container.querySelector(".cm-editor")).toBeInTheDocument();
-    expect(container.querySelector(".cm-gutters")).not.toBeInTheDocument();
+    expect(container.querySelector(".cm-lineNumbers")).not.toBeInTheDocument();
+    expect(container.querySelector(".cm-lineSelectGutter")).toBeInTheDocument();
+  });
+
+  it("uses the reversed cursor on source line-selection gutters", () => {
+    render(
+      <SettingsProvider>
+        <TextEditor
+          text={"plain\ntext"}
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+          language="plain"
+        />
+      </SettingsProvider>,
+    );
+
+    const injectedCss = Array.from(document.querySelectorAll("style"))
+      .map((style) => style.textContent ?? "")
+      .join("\n");
+    expect(injectedCss).toContain(".cm-lineSelectGutter");
+    expect(injectedCss).toContain("data:image/svg+xml");
   });
 
   it("treats HTML source as a code surface with gutter affordances", () => {
     const { container } = render(
       <SettingsProvider>
-        <TextEditor text={"<!doctype html>\n<html>\n</html>"} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} language="html" />
+        <TextEditor
+          text={"<!doctype html>\n<html>\n</html>"}
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+          language="html"
+        />
       </SettingsProvider>,
     );
 
@@ -77,20 +131,30 @@ describe("CodeMirror source editor adapter", () => {
   });
 
   it("formats compact HTML into an indented source document", () => {
-    expect(formatHtmlSource("<main><section><h1>Hi</h1></section></main>")).toBe("<main>\n  <section>\n    <h1>Hi</h1>\n  </section>\n</main>\n");
+    expect(formatHtmlSource("<main><section><h1>Hi</h1></section></main>")).toBe(
+      "<main>\n  <section>\n    <h1>Hi</h1>\n  </section>\n</main>\n",
+    );
   });
 
   it("reports useful HTML structure diagnostics", () => {
     const diagnostics = sourceDiagnostics("html", "<main><section></main>");
 
-    expect(diagnostics.map((d) => d.message)).toContain("Closing </main> does not match <section>.");
+    expect(diagnostics.map((d) => d.message)).toContain(
+      "Closing </main> does not match <section>.",
+    );
     expect(diagnostics.some((d) => d.severity === "warning")).toBe(true);
   });
 
   it("renders source-specific controls for code documents but not plain TXT", () => {
     const { rerender } = render(
       <SettingsProvider>
-        <TextEditor text={"<!doctype html>\n<html></html>"} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} language="html" />
+        <TextEditor
+          text={"<!doctype html>\n<html></html>"}
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+          language="html"
+        />
       </SettingsProvider>,
     );
 
@@ -103,7 +167,13 @@ describe("CodeMirror source editor adapter", () => {
 
     rerender(
       <SettingsProvider>
-        <TextEditor text={"plain\ntext"} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} language="plain" />
+        <TextEditor
+          text={"plain\ntext"}
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+          language="plain"
+        />
       </SettingsProvider>,
     );
 
@@ -114,12 +184,20 @@ describe("CodeMirror source editor adapter", () => {
     const onChange = vi.fn();
     render(
       <SettingsProvider>
-        <TextEditor text={"<main><section><h1>Hi</h1></section></main>"} onChange={onChange} onSave={vi.fn()} registerSearchProvider={vi.fn()} language="html" />
+        <TextEditor
+          text={"<main><section><h1>Hi</h1></section></main>"}
+          onChange={onChange}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+          language="html"
+        />
       </SettingsProvider>,
     );
 
     fireEvent.click(screen.getByTitle("Format source"));
 
-    expect(onChange).toHaveBeenCalledWith("<main>\n  <section>\n    <h1>Hi</h1>\n  </section>\n</main>\n");
+    expect(onChange).toHaveBeenCalledWith(
+      "<main>\n  <section>\n    <h1>Hi</h1>\n  </section>\n</main>\n",
+    );
   });
 });

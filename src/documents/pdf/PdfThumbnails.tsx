@@ -44,7 +44,8 @@ export function PdfThumbnails({
         canvas.height = Math.floor(vp.height * dpr);
         canvas.style.width = `${vp.width}px`;
         canvas.style.height = `${vp.height}px`;
-        const ctx = canvas.getContext("2d")!;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
         await page.render({ canvas, canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
         if (!visibleRef.current.has(n) || slotRefs.current.get(n) !== slot) {
           renderedRef.current.delete(n);
@@ -98,7 +99,7 @@ export function PdfThumbnails({
   return (
     <div ref={rootRef} className="h-full overflow-auto py-2 font-mono text-[11px]">
       {Array.from({ length: numPages }, (_, i) => i + 1).map((n) => (
-        <button
+        <button type="button"
           key={n}
           onClick={() => onSelect(n)}
           className="flex w-full flex-col items-center gap-1 py-1.5"

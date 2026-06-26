@@ -1,0 +1,19 @@
+packages:
+  - "."
+
+allowBuilds:
+  canvas: false
+
+onlyBuiltDependencies:
+  - "@biomejs/biome"
+  - esbuild
+
+ignoredBuiltDependencies:
+  - canvas
+
+overrides:
+  "@eigenpal/docx-editor-react": "file:./vendor/docx-editor/packages/react"
+  "@eigenpal/docx-editor-core": "file:./vendor/docx-editor/packages/core"
+  "@eigenpal/docx-editor-i18n": "file:./vendor/docx-editor/packages/i18n"
+  "@eigenpal/docx-editor-agents": "file:./vendor/docx-editor/packages/agents"
+  undici: 7.28.0

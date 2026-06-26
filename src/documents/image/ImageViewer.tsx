@@ -343,7 +343,9 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
       goSibling(navAccumRef.current > 0 ? 1 : -1);
       navAccumRef.current = 0;
       navCooldownRef.current = true;
-      window.setTimeout(() => (navCooldownRef.current = false), SIBLING_WHEEL_COOLDOWN_MS);
+      window.setTimeout(() => {
+        navCooldownRef.current = false;
+      }, SIBLING_WHEEL_COOLDOWN_MS);
       return;
     }
     event.preventDefault();

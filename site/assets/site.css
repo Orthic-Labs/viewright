@@ -453,7 +453,7 @@ p {
   display: grid;
   gap: 8px;
   margin-top: 24px;
-  border-left: 4px solid var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, var(--line));
   border-radius: 10px;
   background: var(--ink-soft);
   padding: 18px 20px;
@@ -1201,7 +1201,7 @@ h1 {
 
 .rendered-callout {
   margin-top: 24px;
-  border-left: 4px solid var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, var(--line));
   background: var(--ink-soft);
   padding: 16px 18px;
 }

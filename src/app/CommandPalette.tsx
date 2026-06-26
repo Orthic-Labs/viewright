@@ -107,7 +107,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
             <div className="px-4 py-3 font-mono text-xs text-muted-2">No matches.</div>
           ) : (
             filtered.map((it, i) => (
-              <button
+              <button type="button"
                 key={it.id}
                 onClick={() => run(it)}
                 onMouseMove={() => setSel(i)}

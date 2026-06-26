@@ -25,7 +25,7 @@ function Harness({ active = null }: { active?: LoadedDocument | null }) {
     openDocs: [],
     recents: [],
     active,
-    activeEditable: active ? true : false,
+    activeEditable: !!active,
     titleFor: (doc) => doc.displayName,
     activate: vi.fn(),
     openRecent: vi.fn(),

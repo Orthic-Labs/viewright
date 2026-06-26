@@ -4,9 +4,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseToTree } from "./parseMarkdown";
 import { MarkdownLinkContext, renderNodes } from "./renderNodes";
-import { grantRelativeFile, openExternal } from "../../state/bridge";
+import { grantRelativeFile, openExternal, readRelativeAsset } from "../../state/bridge";
 
-vi.mock("../../state/bridge", () => ({ grantRelativeFile: vi.fn(), openExternal: vi.fn() }));
+vi.mock("../../state/bridge", () => ({
+  grantRelativeFile: vi.fn(),
+  openExternal: vi.fn(),
+  readRelativeAsset: vi.fn(),
+}));
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -45,6 +49,18 @@ describe("renderNodes", () => {
     expect(embedded.tagName).toBe("IMG");
     expect(embedded).toHaveAttribute("src", dataUrl); // not stripped/sanitized away
     expect(screen.getByAltText("remote")).toHaveAttribute("src", "https://x.com/i.png");
+  });
+
+  it("inlines relative markdown images through the broker", async () => {
+    vi.mocked(readRelativeAsset).mockResolvedValue({
+      mime: "image/svg+xml",
+      base64: "PHN2Zy8+",
+    });
+
+    renderMarkdown("![diagram](./image.svg)", { documentPath: "D:/notes/current.md" });
+
+    await waitFor(() => expect(readRelativeAsset).toHaveBeenCalledWith("D:/notes/current.md", "./image.svg"));
+    expect(screen.getByAltText("diagram")).toHaveAttribute("src", "data:image/svg+xml;base64,PHN2Zy8+");
   });
 
   it("resolves relative markdown links through the broker before opening a tab", async () => {

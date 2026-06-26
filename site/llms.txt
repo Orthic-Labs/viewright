@@ -1,10 +1,10 @@
 # ViewRight
 
-> A local-first document and image workstation for Windows and macOS. Open, read, and edit Markdown, TXT, HTML, and DOCX, read PDFs, and view images — in one fast native app, with your files staying on your machine. No cloud upload, no account required to read your own documents.
+> A local-first document and image workstation for Windows and macOS. Open, read, and edit Markdown, TXT, HTML, DOCX, and images, and read PDFs — in one fast native app, with your files staying on your machine. No cloud upload, no account required to read your own documents.
 
 ## Product
 
-ViewRight is a single native desktop app for everyday document and image work on Windows and macOS. Instead of opening five different programs (or uploading files to a web tool), you read and edit Markdown, plain text, HTML, and DOCX, read PDFs, and view images locally. Built for people who want a fast, private reader/editor that doesn't send their documents to a server.
+ViewRight is a single native desktop app for everyday document and image work on Windows and macOS. Instead of opening five different programs (or uploading files to a web tool), you read and edit Markdown, plain text, HTML, DOCX, and images, and read PDFs locally. Built for people who want a fast, private reader/editor that doesn't send their documents to a server.
 
 ## Pages
 
@@ -15,6 +15,7 @@ ViewRight is a single native desktop app for everyday document and image work on
 - [Local PDF reader for Windows](https://viewright.cc/pdf-reader/) — fast, private PDF reading
 - [Local DOCX editor](https://viewright.cc/docx-editor/) — handle standard DOCX documents locally without installing Word
 - [Access model — the path broker](https://viewright.cc/broker/) — how ViewRight limits file access to only what you explicitly open
+- [Pricing](https://viewright.cc/pricing/) — free app with one-time lifetime update access
 - [Downloads and newsletter](https://viewright.cc/downloads/) — current installers plus release-note signup
 - [Privacy](https://viewright.cc/privacy/) — what data ViewRight collects and how it is handled
 - [Terms & License](https://viewright.cc/terms/) — private evaluation license terms
@@ -42,6 +43,6 @@ ViewRight is a single native desktop app for everyday document and image work on
 Current installers:
 
 - Universal Mac DMG: https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/mac/0.1.3/ViewRight_0.1.3_universal.dmg
-- Windows x64 installer: https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.0/ViewRight_0.1.0_x64-setup.exe
+- Windows x64 installer: https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.3/ViewRight_0.1.3_x64-setup.exe
 
 Release notes and newsletter signup are available at https://viewright.cc/downloads/.

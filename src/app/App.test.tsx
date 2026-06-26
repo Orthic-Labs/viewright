@@ -115,11 +115,25 @@ vi.mock("@tauri-apps/plugin-updater", () => ({
   check: updater.check,
 }));
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type MockRouterProps = {
+  doc: { path: string; format: string };
+  active?: boolean;
+  text: string;
+  view: string;
+  onChange: (value: string) => void;
+  onSave: () => void;
+  onDocxSave: (buffer: ArrayBuffer) => void;
+  onPdfViewState?: (state: { page: number; scale: number; fit: string }) => void;
+  onImageChange: () => void;
+  registerImageSave: (
+    save: ((ext?: string) => Promise<{ buffer: ArrayBuffer; extension: string; mime: string }>) | null,
+  ) => void;
+  registerDocxSave: (save: (() => Promise<ArrayBuffer>) | null) => void;
+};
+
 vi.mock("../documents/DocumentRouter", async () => {
   const { useEffect, useLayoutEffect } = await import("react");
   return {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     DocumentRouter: ({
       doc,
       active,
@@ -132,7 +146,7 @@ vi.mock("../documents/DocumentRouter", async () => {
       onImageChange,
       registerImageSave,
       registerDocxSave,
-    }: any) => {
+    }: MockRouterProps) => {
       // Runs every render of this pane → render counter (distinct from the mount effect below).
       h.routerRenders.set(doc.path, (h.routerRenders.get(doc.path) ?? 0) + 1);
       // Count mounts per path (effect runs once per real mount — keep-alive keeps it at 1).
@@ -165,16 +179,16 @@ vi.mock("../documents/DocumentRouter", async () => {
           <div data-testid="active-view">{view}</div>
           <div data-testid="live-router-text">{text}</div>
           <textarea data-testid="editor" value={text} onChange={(e) => onChange(e.target.value)} />
-          <button data-testid="router-save" onClick={onSave}>
+          <button type="button" data-testid="router-save" onClick={onSave}>
             save
           </button>
           {doc.format === "image" && (
-            <button data-testid="image-edit" onClick={onImageChange}>
+            <button type="button" data-testid="image-edit" onClick={onImageChange}>
               edit image
             </button>
           )}
           {doc.format === "pdf" && (
-            <button
+            <button type="button"
               data-testid="pdf-view-state"
               onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}
             >
@@ -182,7 +196,7 @@ vi.mock("../documents/DocumentRouter", async () => {
             </button>
           )}
           {doc.format === "docx" && (
-            <button data-testid="docx-direct-save" onClick={() => onDocxSave(new Uint8Array([8, 6, 7, 5]).buffer)}>
+            <button type="button" data-testid="docx-direct-save" onClick={() => onDocxSave(new Uint8Array([8, 6, 7, 5]).buffer)}>
               docx direct save
             </button>
           )}
@@ -244,7 +258,7 @@ beforeEach(() => {
 });
 
 describe("App shell workflows", () => {
-  it("rounds the document region corner with CSS paint, not a clipping radius or seal element", () => {
+  it("rounds the document region corner via a masked CSS overlay, not a border-radius clip or seal element", () => {
     const { container } = renderApp();
     const root = container.firstElementChild;
     const plane = container.querySelector("[data-vr-content-plane]");
@@ -272,14 +286,14 @@ describe("App shell workflows", () => {
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("mdx"));
   });
 
-  it("creates new Markdown in source mode from the New menu", async () => {
+  it("creates new Markdown in the rendered editor from the New menu", async () => {
     renderApp();
 
     fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
     fireEvent.click(screen.getByText("New Markdown"));
 
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
-    expect(screen.getByTestId("active-view")).toHaveTextContent("source");
+    expect(screen.getByTestId("active-view")).toHaveTextContent("preview");
 
     fireEvent.change(screen.getByTestId("editor"), { target: { value: "# Live preview" } });
     await waitFor(() => expect(screen.getByTestId("live-router-text")).toHaveTextContent("# Live preview"));

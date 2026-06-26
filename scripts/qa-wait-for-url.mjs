@@ -17,7 +17,7 @@ while (Date.now() < deadline) {
     if (res.ok) process.exit(0);
     last = `${res.status} ${res.statusText}`;
   } catch (error) {
-    last = error && error.message ? error.message : String(error);
+    last = error?.message ? error.message : String(error);
   }
   await new Promise((resolve) => setTimeout(resolve, 250));
 }

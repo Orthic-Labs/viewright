@@ -67,7 +67,7 @@ describe("buildInteractivePreviewHtml", () => {
   // restored on a fresh mount (tab switch) even when the page's height grows asynchronously.
   it("injects a height-stabilizing scroll-restore script for a non-zero scrollY, none for zero", async () => {
     const restored = await buildInteractivePreviewHtml(
-      `<html><body><p>tall</p></body></html>`,
+      "<html><body><p>tall</p></body></html>",
       "D:\\site\\index.html",
       "session-1",
       "D:\\site\\index.html",
@@ -81,7 +81,7 @@ describe("buildInteractivePreviewHtml", () => {
     expect(restored).toContain("n++<120"); // bounded retry cap
 
     const none = await buildInteractivePreviewHtml(
-      `<html><body><p>tall</p></body></html>`,
+      "<html><body><p>tall</p></body></html>",
       "D:\\site\\index.html",
       "session-1",
       "D:\\site\\index.html",
@@ -134,7 +134,7 @@ describe("buildInteractivePreviewHtml", () => {
   });
 
   it("injects a responsive viewport meta tag so constrained device frames use mobile layout", async () => {
-    const html = await buildInteractivePreviewHtml(`<h1>Mobile</h1>`, "D:\\site\\index.html", "session-mobile", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml("<h1>Mobile</h1>", "D:\\site\\index.html", "session-mobile", "D:\\site\\index.html");
 
     expect(html).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1">/);
   });
@@ -175,7 +175,7 @@ describe("isInteractiveHtmlLinkMessage", () => {
 
 describe("interactive find bridge", () => {
   it("embeds the in-frame find engine, the Ctrl+F interceptor, and themed highlight styles", async () => {
-    const html = await buildInteractivePreviewHtml(`<p>find me</p>`, "D:\\site\\index.html", "session-f", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml("<p>find me</p>", "D:\\site\\index.html", "session-f", "D:\\site\\index.html");
     // Ctrl+F is intercepted in-frame → asks the app to open its FindBar (suppresses WebView2 native find).
     expect(html).toContain(INTERACTIVE_HTML_FIND_OPEN);
     expect(html).toContain("preventDefault");
@@ -189,21 +189,21 @@ describe("interactive find bridge", () => {
   });
 
   it("embeds select-all handling inside the sandboxed frame", async () => {
-    const html = await buildInteractivePreviewHtml(`<p>select me</p>`, "D:\\site\\index.html", "session-select", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml("<p>select me</p>", "D:\\site\\index.html", "session-select", "D:\\site\\index.html");
     expect(html).toContain(INTERACTIVE_HTML_SELECT_ALL);
     expect(html).toContain("selectWholeDocument");
     expect(html).toContain("selectNodeContents");
   });
 
   it("embeds Ctrl+wheel page zoom inside the sandboxed frame", async () => {
-    const html = await buildInteractivePreviewHtml(`<p>zoom me</p>`, "D:\\site\\index.html", "session-zoom", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml("<p>zoom me</p>", "D:\\site\\index.html", "session-zoom", "D:\\site\\index.html");
     expect(html).toContain(INTERACTIVE_HTML_ZOOM);
     expect(html).toContain("document.documentElement.style.zoom");
     expect(html).toContain("passive: false");
   });
 
   it("embeds a window.open guard in the sandboxed frame", async () => {
-    const html = await buildInteractivePreviewHtml(`<p>open</p>`, "D:\\site\\index.html", "session-open", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml("<p>open</p>", "D:\\site\\index.html", "session-open", "D:\\site\\index.html");
     expect(html).toContain("window.open");
     expect(html).toContain("open.apply");
     expect(html).toContain("parent.postMessage");
@@ -265,25 +265,25 @@ describe("extractInlineStyleCss", () => {
 
 describe("live CSS bridge", () => {
   it("embeds the session-scoped apply-css listener in the interactive document", async () => {
-    const html = await buildInteractivePreviewHtml(`<p>x</p>`, "D:\\site\\index.html", "session-3", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml("<p>x</p>", "D:\\site\\index.html", "session-3", "D:\\site\\index.html");
     expect(html).toContain(INTERACTIVE_HTML_APPLY_CSS);
     expect(html).toContain("__vr_live_css__");
     expect(html).toContain("session-3");
   });
 
   it("embeds the scroll reporter (used to preserve scroll across a live rebuild)", async () => {
-    const html = await buildInteractivePreviewHtml(`<p>x</p>`, "D:\\site\\index.html", "session-4", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml("<p>x</p>", "D:\\site\\index.html", "session-4", "D:\\site\\index.html");
     expect(html).toContain(INTERACTIVE_HTML_SCROLL);
   });
 
   it("embeds a parent command for scrolling the sandboxed frame back to top", async () => {
-    const html = await buildInteractivePreviewHtml(`<p>x</p>`, "D:\\site\\index.html", "session-top", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml("<p>x</p>", "D:\\site\\index.html", "session-top", "D:\\site\\index.html");
     expect(html).toContain(INTERACTIVE_HTML_SCROLL_TOP);
     expect(html).toContain("window.scrollTo({ top: 0");
   });
 
   it("injects a scroll-restore when given a scrollY (and not a fragment)", async () => {
-    const html = await buildInteractivePreviewHtml(`<p>x</p>`, "D:\\site\\index.html", "session-5", "D:\\site\\index.html", undefined, 320);
+    const html = await buildInteractivePreviewHtml("<p>x</p>", "D:\\site\\index.html", "session-5", "D:\\site\\index.html", undefined, 320);
     // Stabilize-then-restore (clamped `y`), not a bare literal scrollTo — the target appears as `t=320`.
     expect(html).toContain("data-vr-scroll-y");
     expect(html).toContain("t=320");

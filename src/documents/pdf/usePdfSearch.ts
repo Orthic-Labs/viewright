@@ -99,14 +99,20 @@ export function usePdfSearch({
     const n = matchesLenRef.current;
     if (!n) return NO_RESULT;
     let idx = 0;
-    setActiveIdx((i) => (idx = (i + 1) % n));
+    setActiveIdx((i) => {
+      idx = (i + 1) % n;
+      return idx;
+    });
     return { count: n, activeIndex: idx };
   }, []);
   const providerPrev = useCallback((): SearchResult => {
     const n = matchesLenRef.current;
     if (!n) return NO_RESULT;
     let idx = 0;
-    setActiveIdx((i) => (idx = (i - 1 + n) % n));
+    setActiveIdx((i) => {
+      idx = (i - 1 + n) % n;
+      return idx;
+    });
     return { count: n, activeIndex: idx };
   }, []);
   const providerClose = useCallback(() => {

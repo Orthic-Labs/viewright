@@ -349,7 +349,7 @@ function ScriptsSwitch({ format, view, onChangeView }: { format: LoadedDocument[
 
 function Action({ onClick, accent, title, children }: { onClick: () => void; accent?: boolean; title?: string; children: React.ReactNode }) {
   return (
-    <button
+    <button type="button"
       onClick={onClick}
       title={title}
       className={`vr-press vr-focus rounded px-2 py-0.5 ${accent ? "text-copper-hi" : "hover:text-paper"}`}

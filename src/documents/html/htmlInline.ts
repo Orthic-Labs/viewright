@@ -122,28 +122,29 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPa
   for (const img of Array.from(doc.querySelectorAll("img[src]"))) {
     if (budget.n >= MAX_INLINE) break;
     const src = img.getAttribute("src");
-    if (!isLocalRelative(src)) continue;
+    if (!src || !isLocalRelative(src)) continue;
     budget.n += 1;
-    const asset = await readRelativeAsset(docPath, src!, rootPath);
+    const asset = await readRelativeAsset(docPath, src, rootPath);
     if (asset) img.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
     else {
-      img.setAttribute("src", brokenImageDataUri(src!, img.getAttribute("alt")));
-      img.setAttribute("data-vr-missing-src", src!);
+      img.setAttribute("src", brokenImageDataUri(src, img.getAttribute("alt")));
+      img.setAttribute("data-vr-missing-src", src);
     }
   }
 
   for (const media of Array.from(doc.querySelectorAll("audio[src], video[src], source[src]"))) {
     if (budget.n >= MAX_INLINE) break;
     const src = media.getAttribute("src");
-    if (!isLocalRelative(src)) continue;
+    if (!src || !isLocalRelative(src)) continue;
     budget.n += 1;
-    const asset = await readRelativeAsset(docPath, joinRel("", src!), rootPath);
+    const asset = await readRelativeAsset(docPath, joinRel("", src), rootPath);
     if (asset) media.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
   }
 
   for (const link of Array.from(doc.querySelectorAll('link[rel~="stylesheet"][href]'))) {
     if (budget.n >= MAX_INLINE) break;
-    const href = link.getAttribute("href")!;
+    const href = link.getAttribute("href");
+    if (!href) continue;
     if (!isLocalRelative(href)) {
       continue;
     }
