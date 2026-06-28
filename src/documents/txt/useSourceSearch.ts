@@ -1,0 +1,121 @@
+import { useCallback, useRef, type MutableRefObject } from "react";
+import type { EditorView } from "@codemirror/view";
+import { findLiteralMatches, type TextMatch } from "../searchUtils";
+import { setSearchHighlights } from "./sourceExtensions";
+import { scrollPosIntoView } from "./cmScroll";
+
+type SearchOptions = { matchCase: boolean; wholeWord: boolean };
+
+interface SourceSearchSnapshot {
+  query: string;
+  options: SearchOptions;
+  matches: TextMatch[];
+  activeIndex: number;
+}
+
+export function useSourceSearch({
+  viewRef,
+  readOnlyRef,
+}: {
+  viewRef: MutableRefObject<EditorView | null>;
+  readOnlyRef: MutableRefObject<boolean>;
+}) {
+  const searchRef = useRef<SourceSearchSnapshot>({
+    query: "",
+    options: { matchCase: false, wholeWord: false },
+    matches: [],
+    activeIndex: -1,
+  });
+
+  const dispatchSearchHighlights = useCallback((matches: TextMatch[], activeIndex: number) => {
+    const view = viewRef.current;
+    if (!view) return;
+    const active = activeIndex >= 0 ? matches[activeIndex] : null;
+    const selection = active
+      ? { anchor: active.start, head: active.end }
+      : view.state.selection.main.empty
+        ? undefined
+        : { anchor: view.state.selection.main.head };
+    view.dispatch({
+      effects: setSearchHighlights.of({ matches, activeIndex }),
+      selection,
+    });
+    if (active) scrollPosIntoView(view, active.start);
+  }, [viewRef]);
+
+  const clearSearch = useCallback(() => {
+    searchRef.current = {
+      query: "",
+      options: searchRef.current.options,
+      matches: [],
+      activeIndex: -1,
+    };
+    dispatchSearchHighlights([], -1);
+  }, [dispatchSearchHighlights]);
+
+  const runFind = useCallback(
+    (query: string, options: SearchOptions) => {
+      const view = viewRef.current;
+      if (!view || !query) {
+        searchRef.current = { query, options, matches: [], activeIndex: -1 };
+        dispatchSearchHighlights([], -1);
+        return { count: 0, activeIndex: -1 };
+      }
+      const source = view.state.doc.toString();
+      const matches = findLiteralMatches(source, query, options);
+      const activeIndex = matches.length ? 0 : -1;
+      searchRef.current = { query, options, matches, activeIndex };
+      dispatchSearchHighlights(matches, activeIndex);
+      return { count: matches.length, activeIndex };
+    },
+    [dispatchSearchHighlights, viewRef],
+  );
+
+  const stepSearch = useCallback(
+    (delta: number) => {
+      const cur = searchRef.current;
+      const count = cur.matches.length;
+      if (!count) return { count: 0, activeIndex: -1 };
+      const activeIndex = (cur.activeIndex + delta + count) % count;
+      searchRef.current = { ...cur, activeIndex };
+      dispatchSearchHighlights(cur.matches, activeIndex);
+      return { count, activeIndex };
+    },
+    [dispatchSearchHighlights],
+  );
+
+  const replaceAndFind = useCallback(
+    (replacement: string, all: boolean) => {
+      const view = viewRef.current;
+      const cur = searchRef.current;
+      if (!view || readOnlyRef.current)
+        return { count: cur.matches.length, activeIndex: cur.activeIndex };
+      const matches = all
+        ? findLiteralMatches(view.state.doc.toString(), cur.query, cur.options)
+        : cur.matches[cur.activeIndex]
+          ? [cur.matches[cur.activeIndex]]
+          : [];
+      if (matches.length) {
+        view.dispatch({
+          changes: matches.map((match) => ({
+            from: match.start,
+            to: match.end,
+            insert: replacement,
+          })),
+          userEvent: "input.replace",
+        });
+      }
+      return runFind(cur.query, cur.options);
+    },
+    [readOnlyRef, runFind, viewRef],
+  );
+
+  return {
+    clearSearch,
+    dispatchSearchHighlights,
+    replaceAndFind,
+    runFind,
+    searchRef,
+    stepSearch,
+  };
+}

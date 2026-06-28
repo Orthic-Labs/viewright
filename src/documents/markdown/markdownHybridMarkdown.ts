@@ -1,0 +1,278 @@
+import type { Mark, Node as ProseMirrorNode } from "prosemirror-model";
+import type { Heading, ListItem, PhrasingContent, Root, RootContent } from "mdast";
+import { parseToTree } from "./parseMarkdown";
+import { sourceSliceForPosition } from "./pmMarkdownSerialize";
+import { buildHeadingSlugs } from "./headingSlugs";
+import { nodeText } from "./detectors/nodeText";
+import type { OutlineHeading } from "./Outline";
+import { markdownHybridSchema } from "./markdownHybridSchema";
+
+type Mdastish = Root | RootContent;
+
+export function markdownToPmDoc(source: string) {
+  let tree: Root;
+  try {
+    tree = parseToTree(source);
+  } catch {
+    return rawDocFromSource(source, "parse-error");
+  }
+  const blocks: ProseMirrorNode[] = [];
+  let priorEnd = 0;
+  for (const child of tree.children) {
+    const start = child.position?.start.offset;
+    const end = child.position?.end.offset;
+    if (typeof start !== "number" || typeof end !== "number" || start < priorEnd || end < start) {
+      return rawDocFromSource(source, "missing-position");
+    }
+    blocks.push(mdastBlockToPm(source, child, source.slice(priorEnd, start)));
+    priorEnd = end;
+  }
+  if (!blocks.length) {
+    blocks.push(markdownHybridSchema.nodes.paragraph.create({ rawSource: "", rawText: "" }));
+  }
+  return markdownHybridSchema.nodes.doc.create({ trailing: source.slice(priorEnd) }, blocks);
+}
+
+function rawDocFromSource(source: string, reason: string) {
+  return markdownHybridSchema.nodes.doc.create({ trailing: "" }, [
+    markdownHybridSchema.nodes.raw_block.create({
+      prefix: "",
+      rawSource: source,
+      mdastType: reason,
+      sourceLine: 1,
+    }),
+  ]);
+}
+
+function mdastBlockToPm(source: string, node: RootContent, prefix: string): ProseMirrorNode {
+  const rawSource = sourceSliceForPosition(source, node.position) ?? "";
+  if (node.type === "heading") {
+    const text = mdastText(node);
+    const inlineContent = inlineContentFromMdast(node);
+    if (!inlineContent || (!isPlainHeadingSource(rawSource, node.depth, text) && !rawSource.startsWith("#".repeat(node.depth)))) {
+      return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
+    }
+    return markdownHybridSchema.nodes.heading.create(
+      { level: Math.min(Math.max(node.depth, 1), 6), prefix, rawSource, rawText: text },
+      inlineContent.length ? inlineContent : null,
+    );
+  }
+  if (node.type === "paragraph" && !hasInlineHtml(node)) {
+    const text = mdastText(node);
+    if (text.trim().toLowerCase() === "[toc]") {
+      return rawBlock(prefix, rawSource, "toc", node.position?.start.line);
+    }
+    const inlineContent = inlineContentFromMdast(node);
+    if (!inlineContent) {
+      return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
+    }
+    return markdownHybridSchema.nodes.paragraph.create(
+      { prefix, rawSource, rawText: text },
+      inlineContent.length ? inlineContent : null,
+    );
+  }
+  if (node.type === "blockquote") {
+    const children = childBlocksToPm(source, node.children);
+    if (!children) return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
+    return markdownHybridSchema.nodes.blockquote.create(
+      { prefix, rawSource, rawText: mdastText(node) },
+      children,
+    );
+  }
+  if (node.type === "list" && !node.children.some((item) => typeof item.checked === "boolean")) {
+    const items = node.children.map((item) => listItemToPm(source, item));
+    if (items.some((item) => !item)) return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
+    const type = node.ordered ? markdownHybridSchema.nodes.ordered_list : markdownHybridSchema.nodes.bullet_list;
+    return type.create(
+      { prefix, rawSource, rawText: mdastText(node), start: node.start ?? 1 },
+      items as ProseMirrorNode[],
+    );
+  }
+  return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
+}
+
+function childBlocksToPm(source: string, children: RootContent[]): ProseMirrorNode[] | null {
+  const blocks: ProseMirrorNode[] = children.map((child) => mdastBlockToPm(source, child, ""));
+  return blocks.some((block) => block.type.name === "raw_block") ? null : blocks;
+}
+
+function listItemToPm(source: string, item: ListItem): ProseMirrorNode | null {
+  if (typeof item.checked === "boolean") return null;
+  const children = childBlocksToPm(source, item.children as RootContent[]);
+  if (!children?.length) return null;
+  return markdownHybridSchema.nodes.list_item.create({ rawText: mdastText(item as RootContent) }, children);
+}
+
+function rawBlock(prefix: string, rawSource: string, mdastType: string, sourceLine = 1) {
+  return markdownHybridSchema.nodes.raw_block.create({
+    prefix,
+    rawSource,
+    mdastType,
+    sourceLine,
+  });
+}
+
+function isPlainHeadingSource(rawSource: string, depth: number, text: string) {
+  const marker = "#".repeat(Math.min(Math.max(depth, 1), 6));
+  return rawSource === (text ? `${marker} ${text}` : marker);
+}
+
+function inlineContentFromMdast(node: Mdastish | PhrasingContent, marks: Mark[] = []): ProseMirrorNode[] | null {
+  if (node.type === "text") {
+    return node.value ? [markdownHybridSchema.text(node.value, marks)] : [];
+  }
+  if (node.type === "inlineCode") {
+    return node.value ? [markdownHybridSchema.text(node.value, [markdownHybridSchema.marks.code.create()])] : [];
+  }
+  if (node.type === "break") {
+    return [markdownHybridSchema.text("\n", marks)];
+  }
+  if (node.type === "strong") return inlineChildren(node, withMark(marks, "strong"));
+  if (node.type === "emphasis") return inlineChildren(node, withMark(marks, "em"));
+  if (node.type === "delete") return inlineChildren(node, withMark(marks, "delete"));
+  if (node.type === "link") {
+    return inlineChildren(
+      node,
+      withMark(marks, "link", {
+        href: node.url,
+        title: node.title ?? null,
+      }),
+    );
+  }
+  if (node.type === "paragraph" || node.type === "heading") return inlineChildren(node, marks);
+  return null;
+}
+
+function inlineChildren(node: Mdastish | PhrasingContent, marks: Mark[]) {
+  if (!("children" in node) || !Array.isArray(node.children)) return null;
+  const content: ProseMirrorNode[] = [];
+  for (const child of node.children) {
+    const childContent = inlineContentFromMdast(child, marks);
+    if (!childContent) return null;
+    content.push(...childContent);
+  }
+  return content;
+}
+
+function withMark(
+  marks: Mark[],
+  name: "strong" | "em" | "code" | "delete" | "link",
+  attrs?: Record<string, unknown>,
+) {
+  const type = markdownHybridSchema.marks[name];
+  return [...marks.filter((mark) => mark.type !== type), type.create(attrs)];
+}
+
+export function pmDocToMarkdown(doc: ProseMirrorNode) {
+  let markdown = "";
+  doc.forEach((node) => {
+    markdown += (node.attrs.prefix ?? "") + pmBlockToMarkdown(node);
+  });
+  return markdown + (doc.attrs.trailing ?? "");
+}
+
+function pmBlockToMarkdown(node: ProseMirrorNode) {
+  if (node.type.name === "raw_block") return node.attrs.rawSource ?? "";
+  if (node.textContent === node.attrs.rawText) {
+    return node.attrs.rawSource;
+  }
+  const inline = pmInlineToMarkdown(node);
+  if (node.type.name === "heading") return `${"#".repeat(node.attrs.level)} ${inline}`;
+  if (node.type.name === "blockquote") return pmBlockquoteToMarkdown(node);
+  if (node.type.name === "bullet_list" || node.type.name === "ordered_list") return pmListToMarkdown(node);
+  return inline;
+}
+
+function pmBlockquoteToMarkdown(node: ProseMirrorNode) {
+  const markdown = childBlocksToMarkdown(node).split("\n");
+  return markdown.map((line) => (line ? `> ${line}` : ">")).join("\n");
+}
+
+function pmListToMarkdown(node: ProseMirrorNode) {
+  const ordered = node.type.name === "ordered_list";
+  let index = Number(node.attrs.start ?? 1);
+  const lines: string[] = [];
+  node.forEach((item) => {
+    const marker = ordered ? `${index++}. ` : "- ";
+    const itemLines = childBlocksToMarkdown(item).split("\n");
+    lines.push(marker + (itemLines[0] ?? ""));
+    for (const line of itemLines.slice(1)) lines.push(`  ${line}`);
+  });
+  return lines.join("\n");
+}
+
+function childBlocksToMarkdown(node: ProseMirrorNode) {
+  const blocks: string[] = [];
+  node.forEach((child) => {
+    blocks.push(pmBlockToMarkdown(child));
+  });
+  return blocks.join("\n");
+}
+
+function pmInlineToMarkdown(node: ProseMirrorNode) {
+  let markdown = "";
+  node.forEach((child) => {
+    if (!child.isText) {
+      markdown += child.textContent;
+      return;
+    }
+    markdown += textWithMarksToMarkdown(child.text ?? "", child.marks);
+  });
+  return markdown;
+}
+
+function textWithMarksToMarkdown(text: string, marks: readonly Mark[]) {
+  const codeMark = marks.find((mark) => mark.type.name === "code");
+  if (codeMark) return inlineCodeToMarkdown(text);
+
+  let markdown = text;
+  if (marks.some((mark) => mark.type.name === "strong")) markdown = `**${markdown}**`;
+  if (marks.some((mark) => mark.type.name === "em")) markdown = `*${markdown}*`;
+  if (marks.some((mark) => mark.type.name === "delete")) markdown = `~~${markdown}~~`;
+  const linkMark = marks.find((mark) => mark.type.name === "link");
+  if (linkMark) {
+    const title = linkMark.attrs.title ? ` "${String(linkMark.attrs.title)}"` : "";
+    markdown = `[${markdown}](${String(linkMark.attrs.href)}${title})`;
+  }
+  return markdown;
+}
+
+function inlineCodeToMarkdown(text: string) {
+  const fence = text.includes("`") ? "``" : "`";
+  return `${fence}${text}${fence}`;
+}
+
+function mdastText(node: Mdastish): string {
+  if ("value" in node && typeof node.value === "string") return node.value;
+  if (node.type === "break") return "\n";
+  if (node.type === "footnoteReference") return `[^${node.identifier}]`;
+  if (node.type === "image") return node.alt ?? "";
+  if ("children" in node && Array.isArray(node.children)) return node.children.map(mdastText).join("");
+  return "";
+}
+
+export function outlineHeadingsFor(source: string): OutlineHeading[] {
+  try {
+    const tree = parseToTree(source);
+    const slugs = buildHeadingSlugs(tree);
+    return tree.children
+      .filter((node): node is Heading => node.type === "heading" && node.depth <= 3)
+      .map((node) => ({ depth: node.depth, text: nodeText(node), id: slugs.get(node) ?? "" }));
+  } catch {
+    return [];
+  }
+}
+
+function hasInlineHtml(node: Mdastish): boolean {
+  return "children" in node && Array.isArray(node.children)
+    ? node.children.some((child) => child.type === "html" || hasInlineHtml(child))
+    : false;
+}
+
+export function shouldParseMarkdownPaste(text: string) {
+  return (
+    text.includes("\n") ||
+    /(^|\n)\s{0,3}(#{1,6}\s|>\s|[-*+]\s|\d+\.\s|```|~~~)/.test(text) ||
+    /[*_`[\]]/.test(text)
+  );
+}
