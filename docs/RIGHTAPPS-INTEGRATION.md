@@ -1,7 +1,9 @@
-# RightApps backend integration (findings + decision needed)
+# RightApps Backend Integration
 
-*Investigated on the Hetzner box `~/sites/rightapps` (2026-06-19). RightApps = the deployed fork of the
-SellRight commerce product; `rightapps-api` runs under pm2 on :3301 behind nginx.*
+Updated: 2026-06-28
+
+RightApps is the production commerce, license and release authority for ViewRight. It runs on the
+Hetzner box at `~/sites/rightapps`; `rightapps-api` runs under pm2 on `:3301` behind nginx.
 
 ## What the backend already owns (multi-tenant, keyed by `appKey`, e.g. `viewright`)
 
@@ -18,29 +20,20 @@ RightApps is a full commerce + licensing + release platform. ViewRight is one te
   handles `payment_intent.succeeded`. RightApps owns the Stripe account (MoR).
 - `adminAffiliate` — affiliate program + public self-serve dashboard (so launch affiliate tracking exists).
 
-## The duplication
+## Current Decision
 
-ViewRight ships its OWN parallel implementation in `functions/` (Cloudflare Pages Functions + KV `LICENSES`):
-`api/licenses/{activate,deactivate,issue}`, `releases/latest.json`, `api/checkout/intent` (proxies to
-`SELLRIGHT_INTENT_URL`). This duplicates the RightApps authority above — two license stores, two release
-manifests, two activation paths for the same product.
+RightApps is the single source of truth. ViewRight keeps stable public URLs where the desktop app already
+expects them, but the backend authority is RightApps:
 
-This is why audit findings **ra-005** (CF error-envelope inconsistency) and **ra-006** (`plan`/`tier`) are
-on hold: if ViewRight consolidates onto RightApps, the CF license server is retired/rewritten and those
-findings are mooted; if not, they get fixed in place.
+- `viewright.cc/v1/licenses/activate` exchanges purchase keys for activation tokens.
+- `viewright.cc/releases/latest.json` serves the updater manifest contract expected by Tauri.
+- `store.viewright.cc/checkout` owns cart, payment and delivery.
+- `scripts/mint-license.mjs` uses the RightApps admin API for manual support keys.
+- `scripts/publish-r2-release.mjs` uploads artifacts directly to R2 and can register releases in
+  RightApps with `--register`.
 
-## Decision needed (affects the LIVE license + payment path — not safe to pick blind)
-
-- **A — Direct:** the ViewRight app talks to RightApps endpoints directly (`/v1/apps/viewright/...`),
-  retire the CF license server. Single source of truth; needs CORS/auth + the app's `updateLicense.ts`
-  repointed; ViewRight loses its viewright.cc-hosted license URLs.
-- **B — CF proxy (recommended):** keep ViewRight's `viewright.cc/api/*` URLs but make the CF Functions thin
-  proxies to RightApps (no KV authority). App code/URLs stay stable; RightApps becomes the single truth;
-  CF handles edge/CORS. The checkout path is the bigger lift (RightApps is cart→order→intent, not a flat
-  `{plan,email}`→intent, so the proxy must create a cart/order first).
-- **C — Keep separate, just align:** leave both, fix ra-005/006 in the CF server, accept the duplication.
-  Lowest effort, permanent drift risk (two license stores for one product).
-
-**Recommendation: B.** Once chosen, I implement on the laptop repos (ViewRight + `D:\Claude\rightapps`),
-push, `git pull` + build + `pm2 restart rightapps-api` on the box, and smoke-test activate → issue →
-update-check → deactivate end to end.
+The `functions/` directory contains remaining legacy compatibility Workers (not Pages site hosting).
+`functions/api/licenses/` (per-app license Workers) has been removed — all license authority is now on
+RightApps API. `functions/releases/latest.json.ts` and `functions/api/checkout/intent.ts` remain as
+thin-proxy legacy endpoints; decommission after old installed app versions age out. Do not add new
+product authority to `functions/`.

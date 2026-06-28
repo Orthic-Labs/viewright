@@ -1,8 +1,8 @@
 # ViewRight Architecture
 
-Updated: 2026-06-18
+Updated: 2026-06-28
 Current tip: Run `git log -1 --oneline` to verify the working tip (pinned hashes go stale).
-Stack: Tauri 2, Rust, React 19, TypeScript, Vite 8, SQLite, Cloudflare Pages Functions.
+Stack: Tauri 2, Rust, React 19, TypeScript, Vite 8, SQLite, Qwik 2 SSR, RightApps, Hetzner, R2.
 
 ViewRight is a local-first desktop document app. The product principle is simple:
 the user opens a file, the Rust backend grants exactly that file, and the React
@@ -31,7 +31,7 @@ Major layers:
 | Renderer bridge | `src/state/bridge.ts` | typed frontend boundary for Tauri commands |
 | App shell | `src/app/*` | tabs, sidebar, command palette, settings, session restore |
 | Format panes | `src/documents/*` | Markdown, TXT/source, HTML, PDF, DOCX, image, web preview |
-| Site/server | `site/`, `functions/`, RightApps Qwik store | marketing pages, commerce routes, license/update endpoints |
+| Site/server | `qwik/`, RightApps, R2, Hetzner | Qwik SSR marketing site on Hetzner (PM2, `~/sites/viewright/qwik`); checkout redirects; license/update authority via RightApps API; installer/update artifacts on R2; Cloudflare = DNS/proxy/CDN in front of Hetzner |
 
 ## File Authority
 
@@ -102,29 +102,39 @@ Cross-document search runs across mounted open tabs. Regex and filesystem-wide s
 
 The app is free with all features. A license unlocks lifetime access to the paid update stream.
 
-Server components live in Cloudflare Pages Functions:
+Production server authority lives in the Qwik SSR site and RightApps backend on Hetzner:
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/licenses/activate` | exchange a `VR-...` key for an activation token |
-| `POST /api/licenses/deactivate` | release a device activation |
-| `POST /api/licenses/issue` | RightApps server-to-server key minting |
+| `POST /v1/licenses/activate` | exchange a `VR-...` key for an activation token |
+| `POST /api/licenses/deactivate` | release a device activation through the RightApps backend |
 | `GET /releases/latest.json` | token-gated Tauri updater manifest |
-| `POST /api/checkout/intent` | thin ViewRight proxy to the RightApps backend's Stripe PaymentIntent endpoint |
+| `https://store.viewright.cc/checkout?sku=...` | RightApps checkout and Stripe payment flow |
+| RightApps admin API | license issuance and release registration |
 
 Live route authority:
 
-- `site/` owns static marketing, content, downloads, and legal pages.
-- `/pricing/` and `/checkout/` are commerce routes owned by the Qwik RightApps store on `store.viewright.cc`, even when reached via `viewright.cc`; cart state lives inside checkout, and there is no standalone `viewright.cc/cart/` route as of 2026-06-24.
-- Static `site/pricing/` and `site/checkout/` are legacy/fallback copies, not production evidence while the commerce route is active.
+- `qwik/` owns the production marketing site, content, pricing, downloads, legal pages, documentation,
+  changelog and comparison pages. It is deployed as Qwik SSR on Hetzner (`~/sites/viewright/qwik`),
+  served by PM2. Cloudflare provides DNS/proxy/CDN in front of Hetzner — not Cloudflare Pages hosting.
+- `/checkout/` on `viewright.cc` redirects to `store.viewright.cc/checkout`, preserving the selected SKU when possible.
+- `site/` is a legacy static snapshot only. Do not treat it as production evidence.
+- `functions/` — these are standalone Cloudflare Worker functions (NOT Cloudflare Pages site hosting,
+  which has been removed). The per-app license Workers (`functions/api/licenses/`) have been deleted
+  from this repo — they were superseded by the unified RightApps API on Hetzner. Remaining:
+  `functions/releases/latest.json.ts` is the Tauri updater thin-proxy still called at
+  `viewright.cc/releases/latest.json` (legacy compatibility; decommission after old installed app
+  versions age out). `functions/api/checkout/intent.ts` is the pre-RightApps checkout-intent proxy
+  (legacy; superseded). `functions/_lib/` provides shared CORS/rate-limit helpers. Do not add new
+  license or checkout authority to `functions/`.
 
 Activation tokens are stored in the OS keyring. The installed app keeps working forever without a token; the token only gates the paid updater manifest.
 
 Remaining release/revenue gates:
 
-- smoke-test the live SellRight/RightApps create-intent and webhook path in the deployed Cloudflare environment
-- publish the first signed paid-release manifest to KV
-- complete Windows Azure Trusted Signing verification for signed Windows distribution
+- smoke-test the live RightApps checkout, webhook, key email and activation path
+- publish the first signed paid-release manifest through RightApps
+- keep Windows installer signing evidence current before public release claims
 
 ## Release Architecture
 

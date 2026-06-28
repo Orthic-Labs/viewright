@@ -32,7 +32,7 @@ The result:
 
 | | Download / installer | Installed footprint | RAM — one doc open |
 |---|---|---|---|
-| **ViewRight 0.1.0** | **7.2 MB** | **~12 MB** | 538 MB (md) · 848 MB (PDF) |
+| **ViewRight 0.1.3** | **7.2 MB** | **~12 MB** | 538 MB (md) · 848 MB (PDF) |
 | Typora | ~120 MB | 326 MB | 503 MB (md) |
 | Obsidian | ~130 MB | 350 MB | 625 MB (md) |
 | Adobe Acrobat | ~900 MB online installer | 1,895 MB | ~1,100 MB (PDF) |
@@ -95,16 +95,15 @@ Opening, editing, and saving your own local files does not require a network con
 
 ## Install — Windows
 
-**Current build: 0.1.0 beta, Windows 10/11, x64**
+**Current Windows installer: signed Windows installer, Windows 10/11, x64**
 
-> **SmartScreen warning.** The installer is unsigned in this beta. Windows will show "Windows protected your PC." Click **More info → Run anyway** to proceed. This will go away when the release build is signed.
+The Windows installer is built through the local `pnpm build:exe` release path and signed after packaging. SmartScreen reputation can still warm up for a newly signed publisher, so verify the file hash from the release evidence before running a fresh installer.
 
-When a Windows beta build is published on GitHub Releases, use the SHA-256 listed in the release
-notes for the exact asset you download.
+Use the SHA-256 listed in the release evidence for the exact asset you download.
 
 Verify before running:
 ```powershell
-Get-FileHash .\ViewRight_0.1.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\ViewRight_<version>_x64-setup.exe -Algorithm SHA256
 ```
 
 WebView2 ships with Windows 10 (20H1+) and Windows 11. If it is missing for any reason, Windows will prompt you to install it.
@@ -119,7 +118,7 @@ The paid product is **lifetime update access** — pay once, receive every futur
 
 | Plan | Price | Founders | Devices |
 |---|---|---|---|
-| **Personal** | $29 one-time | $15 | 2 |
+| **Personal** | $39 one-time | $29 | 3 |
 | **Household** | $59 one-time | $39 | 5 |
 
 For comparison: Adobe Acrobat runs $156–240/yr. Typora is $15 one-time (15-day trial, then paid).
@@ -132,7 +131,7 @@ The following are under active consideration. Nothing here is a commitment.
 
 - **macOS** — signed, notarized local DMG builds are wired through `pnpm build:mac`; remaining work is release dogfood and publication hygiene, not Developer ID setup.
 - **PDF annotations** — highlights, comments. Not yet built.
-- **Signed Windows installer** — removes the SmartScreen prompt on release builds.
+- **Windows reputation warm-up** — keep release evidence current while SmartScreen reputation builds on the signed publisher identity.
 - **Regex find and filesystem-wide search** — not yet built.
 
 ---
@@ -146,6 +145,25 @@ pnpm verify
 ```
 
 That command runs the canonical gate: TypeScript, Vitest, named regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit.
+
+---
+
+## Deployment / Hosting
+
+**Marketing site:** Qwik SSR deployed to Hetzner (`~/sites/viewright/qwik`), served by PM2
+(`viewright-site` process). Cloudflare provides DNS/proxy/CDN in front of Hetzner — not Cloudflare
+Pages hosting (removed). Do not use `wrangler pages deploy` for the site.
+
+**Licensing / checkout:** unified RightApps API on Hetzner (`rightapps-api` pm2 :3301), plus the shared
+license-gate Worker in the `rightapps` repo.
+
+**Remaining standalone Cloudflare Workers (NOT site hosting):** `functions/releases/latest.json.ts`
+is a thin-proxy Worker still in the live request path forwarding the Tauri updater manifest to
+RightApps on Hetzner — legacy compatibility endpoint, decommission after old installed app versions
+age out. `functions/api/checkout/intent.ts` is the checkout-intent proxy (legacy; superseded by
+RightApps direct). `functions/_lib/` provides shared CORS/rate-limit helpers for the above.
+`workers/waitlist/` is a separate Cloudflare Worker for email waitlist signups. None of these
+constitute site hosting. The per-app license Workers (`functions/api/licenses/`) have been removed.
 
 ---
 

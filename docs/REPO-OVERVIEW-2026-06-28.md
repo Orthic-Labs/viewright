@@ -60,11 +60,11 @@
 | `src-tauri/windows/` | dir | Windows-specific resources (NSIS scripts, icon) |
 | `functions/` | dir | Cloudflare Workers: thin-proxy + license endpoints (legacy; being decommissioned) |
 | `functions/_lib/` | dir | Worker shared lib: `cors.ts`, `rateLimit.ts`, `responses.ts` |
-| `functions/api/` | dir | Worker API routes: `checkout/intent.ts`, `licenses/{activate,deactivate,issue,licenseEndpoints}.ts` |
+| `functions/api/` | dir | Worker API routes: `checkout/intent.ts` (legacy checkout-intent proxy; superseded). `licenses/` subdir removed — per-app license Workers deleted, authority moved to RightApps API on Hetzner. |
 | `functions/releases/` | dir | `latest.json.ts` — thin proxy to RightApps release API (live, legacy; still in app request path) |
 | `functions/test/` | dir | Worker integration tests |
 | `workers/` | dir | Additional Cloudflare Workers |
-| `workers/waitlist/` | dir | Waitlist worker (`wrangler.toml` deleted in git, currently orphaned shell) |
+| `workers/waitlist/` | dir | Standalone Cloudflare Worker for email waitlist signups (NOT site hosting). `wrangler.toml` is deleted in the working tree but the Worker source is kept — legacy candidate to decommission after waitlist is closed or migrated. |
 | `vendor/` | dir | Vendored packages tracked in-repo for reproducibility |
 | `vendor/docx-editor/` | dir | Vendored DOCX editor library (eigenpal-based); `node_modules/` inside is gitignored |
 | `docs/` | dir | Project documentation |
@@ -174,7 +174,7 @@ No files were edited this pass.
 | **BLOCKER — Adrian decision:** `ROADMAP.md` is untracked; `TODO.md` is deleted without replacement. Decide: commit `ROADMAP.md` as the replacement, or explicitly remove it. | ra-002 | `git status`: `D TODO.md`, `?? ROADMAP.md` | Adrian decision needed |
 | `scripts/check-release-truth.mjs` and `src/releaseTruth.test.ts` are untracked while the doc that references them (`docs/SIGNING.md`) is already staged/modified. Commit both files before docs. | ra-003 | `git status`: `?? scripts/check-release-truth.mjs`, `?? src/releaseTruth.test.ts`, `M docs/SIGNING.md` | Routine commit |
 | `docs/ARCHITECTURE.md` is modified in working tree but not committed. Sync it to reflect the active decomposition refactor. | ra-001 | `git status`: `M docs/ARCHITECTURE.md` | Routine commit |
-| `workers/waitlist/wrangler.toml` is deleted in git status. Worker shell (`workers/waitlist/`) is now orphaned. Either commit the deletion or restore the file. | ra-024 | `git status`: `D workers/waitlist/wrangler.toml` | Adrian decision — delete waitlist worker entirely? |
+| `workers/waitlist/wrangler.toml` is deleted in git status. Worker source is kept (see directory map). Commit the wrangler.toml deletion to match current state, or restore it when redeploying the waitlist Worker. | ra-024 | `git status`: `D workers/waitlist/wrangler.toml` | Routine commit |
 
 ### P1 — Structural debt (owner-led, do NOT interfere with in-flight refactor)
 

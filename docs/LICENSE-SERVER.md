@@ -1,100 +1,95 @@
-# ViewRight — License / Update-Access Server
+# ViewRight License And Update Authority
 
-Live as of 2026-06-13. The update-access server is **Cloudflare Pages Functions** co-located with the
-marketing site, so it serves the exact URLs the app already calls — no app rebuild needed.
+Updated: 2026-06-28
 
-- Activation:  `POST https://viewright.cc/api/licenses/activate`   → [functions/api/licenses/activate.ts](../functions/api/licenses/activate.ts)
-- Deactivate:  `POST https://viewright.cc/api/licenses/deactivate` → [functions/api/licenses/deactivate.ts](../functions/api/licenses/deactivate.ts)
-- Issue (RightApps→server):  `POST https://viewright.cc/api/licenses/issue` → [functions/api/licenses/issue.ts](../functions/api/licenses/issue.ts)
-- Manifest:    `GET  https://viewright.cc/releases/latest.json`    → [functions/releases/latest.json.ts](../functions/releases/latest.json.ts) (also the Tauri updater endpoint in `src-tauri/tauri.conf.json`)
+Production licensing is owned by RightApps, deployed on the Hetzner box. ViewRight keeps the desktop app
+free with all features; a paid key unlocks lifetime access to the signed update stream.
 
-Client side: [src/state/updateLicense.ts](../src/state/updateLicense.ts) + Settings ▸ Updates.
+## Production Authority
 
-## Model — online activation (not offline blobs)
-
-A license **key** (`VR-XXXX-XXXX-XXXX`) is exchanged at `/activate` for an opaque **activation token**
-(`vrt_…`). The app stores the token in the OS keyring and sends it as `Authorization: Bearer <token>` on
-update checks. The installed app keeps working forever without a token — the token only unlocks the
-**paid update stream**. Enforcement lives entirely server-side; there is no client-side feature gating.
-
-## KV schema (namespace binding `LICENSES`, id `a5e9caf0b946436e9713f4f416226f82`)
-
-| Key | Value |
+| Surface | Authority |
 |---|---|
-| `key:<LICENSE_KEY>` | `{ licenseId, tier, seats, updatesUntil, email?, createdAt, revoked, devices[] }` — `updatesUntil: null` = lifetime |
-| `token:<TOKEN>` | `{ key, licenseId, deviceId }` — reverse lookup for fast Bearer validation |
-| `release:latest` | the signed Tauri updater manifest JSON (set by the release pipeline; absent = no paid release yet → 204) |
+| Checkout | `https://store.viewright.cc/checkout?sku=...` |
+| License activation | `https://viewright.cc/v1/licenses/activate` |
+| App updater manifest | `https://viewright.cc/releases/latest.json` |
+| Commerce/admin API | `https://api.spoares.com` |
+| Public installers | R2 bucket `rightapps-downloads` |
+| Private updater artifacts | R2 bucket `rightapps-updates` |
 
-`devices[]` entries: `{ deviceId, activationToken, activatedAt, lastVersion }`. Seat limit = `seats`
-(personal 2, household 5). Re-activating the same `deviceId` is idempotent (returns the existing token).
+Marketing site hosting: Qwik SSR deployed to Hetzner (`~/sites/viewright/qwik`), served by PM2.
+Cloudflare provides DNS/proxy/CDN in front of Hetzner — NOT Cloudflare Pages site hosting (removed).
+Licensing: unified RightApps API on Hetzner, plus the shared license-gate Worker in the rightapps repo.
 
-## Endpoint behaviour
+The `functions/` directory contains standalone Cloudflare Worker functions (not Pages site hosting).
+The per-app license Workers (`functions/api/licenses/`) have been removed from this repo — licensing
+authority is now fully unified on the RightApps API on Hetzner.
 
-**`/activate`** always returns HTTP 200 unless the body is malformed (a 404 would be misread by the client
-as "server not live"). `status: "active"` is the only success; unknown key / revoked / seat-limit all
-return `status: "invalid"` with a human message.
+Remaining Workers (legacy; decommission candidates after old installs age out):
+- `functions/releases/latest.json.ts` — thin proxy called by the Tauri updater at `viewright.cc/releases/latest.json`
+- `functions/api/checkout/intent.ts` — pre-RightApps checkout-intent proxy (superseded; keep until zero traffic)
+- `functions/_lib/` — shared CORS/rate-limit helpers for the above
 
-**`/releases/latest.json`** gates the paid stream:
-- no `Authorization` → **204** (free build; client falls back to the public GitHub release check)
-- Bearer unknown / revoked → **401** (client shows "license required")
-- Bearer valid but `updatesUntil` passed → **403** (client shows "license required")
-- Bearer valid, no `release:latest` yet → **204**; once a release is published → **200** + manifest
+Do not add new license authority to `functions/`.
 
-## Minting keys (support / manual sales)
+## License Model
 
-```bash
-node scripts/mint-license.mjs --tier personal  --email buyer@x.com                    # 2 devices, lifetime
-node scripts/mint-license.mjs --tier household --email buyer@x.com                    # 5 devices, lifetime
-node scripts/mint-license.mjs --tier personal  --email buyer@x.com --updates-until 2028-06-13   # capped window
-node scripts/mint-license.mjs --tier personal  --dry-run                              # preview only
+A `VR-...` purchase key is exchanged for an activation token. The app stores that token in the OS
+keyring and sends it as `Authorization: Bearer <token>` when checking the paid update manifest.
+
+The installed app keeps working without a token. The token only gates the maintained update channel.
+
+Current locked pricing:
+
+| Tier | Standard | Founder | Devices |
+|---|---:|---:|---:|
+| Personal | $39 one-time | $29 | 3 |
+| Household | $59 one-time | $39 | 5 |
+
+## Manual License Minting
+
+Use the RightApps admin API through the local helper:
+
+```powershell
+$env:RIGHTAPPS_ADMIN_TOKEN = [Environment]::GetEnvironmentVariable("RIGHTAPPS_ADMIN_TOKEN", "User")
+node scripts/mint-license.mjs --tier personal --email buyer@example.com
+node scripts/mint-license.mjs --tier household --email buyer@example.com
+node scripts/mint-license.mjs --tier personal --key VR-ABCD-EF12-3456
+node scripts/mint-license.mjs --tier personal --dry-run
 ```
 
-Prints the key to give the buyer. They enter it in Settings ▸ Updates. This remains useful for support,
-founder backfills, and manual recovery even when RightApps is the normal purchase path.
+The helper posts to `POST /v1/admin/licenses` with `appKey: "viewright"`, the correct device count and
+optional email/custom key. Omit update duration fields for lifetime update access.
 
-## Revoke / inspect
-
-```bash
-ACC=03ae77ccd7a07bcbb2dcfde47fa7ba3a NS=a5e9caf0b946436e9713f4f416226f82
-# inspect
-CLOUDFLARE_ACCOUNT_ID=$ACC npx wrangler@4 kv key get   "key:VR-XXXX-XXXX-XXXX" --namespace-id $NS --remote
-# revoke (set revoked:true) — edit the JSON then put it back, or just delete the key:
-CLOUDFLARE_ACCOUNT_ID=$ACC npx wrangler@4 kv key delete "key:VR-XXXX-XXXX-XXXX" --namespace-id $NS --remote
-```
-
-## R2 artifact lanes
-
-Live buckets:
+## R2 Artifact Lanes
 
 | Lane | Bucket | Use | URL shape |
 |---|---|---|---|
-| Public installers | `rightapps-downloads` | Site-linked Windows/Mac installers and public assets such as the Whisper model | `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/<path>` |
-| Private updates | `rightapps-updates` | Tauri updater bundles only; never link these from the site | gated by RightApps / updater manifest |
+| Public installers | `rightapps-downloads` | Site-linked Windows/Mac installers | `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/<path>` |
+| Private updates | `rightapps-updates` | Tauri updater bundles only | RightApps-gated download URLs |
 
-ViewRight uses four release artifacts per shipped version:
+ViewRight release paths:
 
-| Artifact | R2 lane | Path |
+| Artifact | Bucket | Path |
 |---|---|---|
-| Mac installer | public | `viewright/installers/mac/<version>/ViewRight_<version>_universal.dmg` |
-| Windows installer | public | `viewright/installers/windows/<version>/ViewRight_<version>_x64-setup.exe` |
-| Mac updater bundle | private | `viewright/updates/mac/<version>/<bundle>` |
-| Windows updater bundle | private | `viewright/updates/windows/<version>/<bundle>` |
+| Mac installer | `rightapps-downloads` | `viewright/installers/mac/<version>/ViewRight_<version>_universal.dmg` |
+| Windows installer | `rightapps-downloads` | `viewright/installers/windows/<version>/ViewRight_<version>_x64-setup.exe` |
+| Mac updater bundle | `rightapps-updates` | `viewright/updates/mac/<version>/<bundle>` |
+| Windows updater bundle | `rightapps-updates` | `viewright/updates/windows/<version>/<bundle>` |
 
-Publish with this. The script uploads whichever default artifacts exist locally, so Windows-only handoff
-after `pnpm build:exe` is fine:
+Upload with direct S3-compatible R2 credentials:
 
 ```powershell
-$env:CLOUDFLARE_API_TOKEN = [Environment]::GetEnvironmentVariable("CLOUDFLARE_API_TOKEN", "User")
-$env:CLOUDFLARE_ACCOUNT_ID = "03ae77ccd7a07bcbb2dcfde47fa7ba3a"
+$env:R2_ACCESS_KEY_ID = [Environment]::GetEnvironmentVariable("R2_ACCESS_KEY_ID", "User")
+$env:R2_SECRET_ACCESS_KEY = [Environment]::GetEnvironmentVariable("R2_SECRET_ACCESS_KEY", "User")
 pnpm publish:r2:dry
 pnpm publish:r2
 ```
 
-Useful env overrides:
+Optional env overrides:
 
 ```bash
-VR_MAC_DMG=src-tauri/target/release/bundle/dmg/ViewRight_0.1.3_universal.dmg
-VR_WINDOWS_EXE=ViewRight_0.1.0_x64-setup.exe
+VR_MAC_DMG=src-tauri/target/release/bundle/dmg/ViewRight_<version>_universal.dmg
+VR_WINDOWS_EXE=ViewRight_<version>_x64-setup.exe
 VR_UPDATE_MAC=/path/to/mac-update-bundle
 VR_UPDATE_MAC_SIG=/path/to/mac-update-bundle.sig
 VR_UPDATE_WINDOWS=/path/to/windows-update-bundle
@@ -102,129 +97,31 @@ VR_UPDATE_WINDOWS_SIG=/path/to/windows-update-bundle.sig
 RIGHTAPPS_ADMIN_TOKEN=... pnpm publish:r2 -- --register
 ```
 
-`CLOUDFLARE_API_TOKEN` here is the **R2 upload token**. It must be able to list/write R2 buckets in account
-`03ae77ccd7a07bcbb2dcfde47fa7ba3a`; smoke it before publishing with:
+Mac public installer uploads must still be signed, notarized and stapled. `pnpm publish:r2` validates the
+DMG with `xcrun stapler`, mounts it, runs `spctl`, and checks the universal binary before upload.
 
-```powershell
-$env:CLOUDFLARE_API_TOKEN = [Environment]::GetEnvironmentVariable("CLOUDFLARE_API_TOKEN", "User")
-$env:CLOUDFLARE_ACCOUNT_ID = "03ae77ccd7a07bcbb2dcfde47fa7ba3a"
-npx wrangler@4 r2 bucket list
-```
+## Publishing A Paid Release
 
-Expected buckets: `rightapps-downloads` and `rightapps-updates`. If R2 works but `wrangler pages ...`
-returns Cloudflare auth errors, that is a different token problem: the current token is R2-only, not a
-Pages deploy token. The S3 Access Key ID + Secret belong in the RightApps box env as `R2_ACCESS_KEY_ID` /
-`R2_SECRET_ACCESS_KEY` when `/v1/apps/{appKey}/downloads/{artifactKey}` starts returning presigned URLs
-for private update objects.
+1. Build signed updater artifacts and `.sig` files.
+2. Upload public installers and private updater bundles with `pnpm publish:r2`.
+3. Register the release in RightApps with `pnpm publish:r2 -- --register`.
+4. Smoke `https://viewright.cc/releases/latest.json`:
+   - no auth should return `204` or the public/free behavior expected for that release
+   - an invalid bearer should return `401`
+   - a valid paid activation token should return the signed manifest when a paid release exists
 
-## Publishing a paid release
+Do not put private R2 object URLs directly in public copy. Use RightApps-gated URLs for updater delivery.
 
-When signed paid update bundles exist, register the Tauri updater manifest in RightApps:
-
-```jsonc
-{ "version": "0.2.0", "notes": "…", "pub_date": "2026-…Z",
-  "platforms": { "windows-x86_64": { "signature": "<minisign .sig contents>", "url": "<signed installer URL>" } } }
-```
-
-`tauri build` produces the `.sig` against the private key matching the `pubkey` in `tauri.conf.json`.
-The endpoint never signs — it only gates delivery on a valid token.
-
-Today, ViewRight proxies `https://viewright.cc/releases/latest.json` to RightApps. Register the release with
-`pnpm publish:r2 -- --register` after the update bundles and `.sig` files exist. Do not publish private R2 object
-URLs directly in the manifest; use RightApps-gated URLs/presigned URLs.
-
-## Deploy
-
-The server deploys **with the site** via the config-driven command (reads `wrangler.toml`, which carries
-the KV binding):
-
-```powershell
-$env:CLOUDFLARE_API_TOKEN = [Environment]::GetEnvironmentVariable("CLOUDFLARE_PAGES_API_TOKEN", "User")
-$env:CLOUDFLARE_ACCOUNT_ID = "03ae77ccd7a07bcbb2dcfde47fa7ba3a"
-node site/preflight.mjs
-npx wrangler@4 pages deploy --branch main --commit-dirty=true
-```
-
-Use a Pages-capable token here, not the R2-only upload token. A quick smoke is:
-
-```powershell
-npx wrangler@4 pages deployment list --project-name viewright
-```
-
-If that fails with `Authentication error [code: 10000]`, the token cannot deploy/list Pages. Also verify
-`https://viewright.cc/releases/latest.json` after deploy: no auth should return `204`, and an invalid bearer
-should return `401`. A `404` means the Pages Function is not deployed on the live site yet.
-
-## RightApps integration (the checkout / Merchant-of-Record)
-
-ViewRight uses **RightApps** (Adrian's own commerce backend, deployed on Hetzner, built on the SellRight product) as the checkout, not Paddle/Lemon Squeezy.
-Flow: buyer pays in RightApps → RightApps calls `POST /api/licenses/issue` (server-to-server) → a key
-is minted into KV → RightApps emails the key → buyer enters it in Settings ▸ Updates.
+## Checkout Flow
 
 ```text
-RightApps checkout (pay)
-  └─ POST https://viewright.cc/api/licenses/issue
-       Authorization: Bearer <LICENSE_ISSUE_SECRET>
-       { "tier": "personal", "email": "buyer@x.com", "orderId": "sr_123" }
-  └─ 200 { ok:true, key:"VR-XXXX-XXXX-XXXX", licenseId, tier, seats, updatesUntil }
-  └─ RightApps emails the key to the buyer
-```
-
-**Pricing (LOCKED 2026-06-13):** Personal **$29** one-time (founders **$15**) / 2 devices ·
-Household **$59** one-time (founders **$39**) / 5 devices. Free app, all features, forever; the paid
-product is lifetime update access.
-
-**Founders presale:** sell `tier=personal|household` at the founders price now; the key is valid
-immediately (activation works), and `/releases/latest.json` simply returns 204 until the first paid
-release is published — so presale buyers lose nothing.
-
-**Shared secret rotation (both sides):**
-
-```bash
-# Cloudflare Pages:
-CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secret put LICENSE_ISSUE_SECRET --project-name viewright
-# then configure the SAME value in SellRight as the ViewRight issue secret.
-```
-
-The `issue` endpoint refuses to clobber an existing key (409) and mints lifetime by default
-(`updatesUntil: null`). Pass an ISO `updatesUntil` to cap the window.
-
-### Checkout — Qwik RightApps store
-
-Live pricing and checkout/cart are served by the Qwik RightApps store, not the static `site/` pages:
-
-```text
-viewright.cc/pricing/  -> Qwik SSR store page
-viewright.cc/checkout/ -> Qwik SSR checkout/cart page
-viewright.cc/cart/     -> no standalone route as of 2026-06-24
-canonical host         -> store.viewright.cc
-
-pricing -> checkout/cart
+viewright.cc/pricing/
+  -> store.viewright.cc/checkout?sku=VR-PERSONAL or VR-HOUSEHOLD
   -> RightApps order/payment intent
-  -> Stripe
+  -> Stripe payment
   -> RightApps webhook
-  -> POST /api/licenses/issue
-  -> ViewRight key minted and emailed
+  -> license key issued and emailed
+  -> buyer enters key in ViewRight Settings > Updates
 ```
 
-The static repo still contains `site/pricing/` and `site/checkout/` as legacy/fallback pages. They are not production authority while the Cloudflare commerce route is active.
-
-Guard: `pnpm verify:live-commerce`.
-
-**RightApps contract** (the two server-side pieces owned outside this repo, deployed on Hetzner):
-1. A **create-intent endpoint** matching the contract above (returns `clientSecret` + `publishableKey`; server owns the amount — do not trust a client amount).
-2. A **Stripe webhook** (verify signature) that, on `payment_intent.succeeded`, calls `/api/licenses/issue` with `{ tier: plan, email, orderId }`.
-
-**Pages env / secret rotation** (`/api/checkout/intent` still fails CLOSED to a reservation if these are absent or unusable — no fake payment):
-```bash
-CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secret put SELLRIGHT_INTENT_URL --project-name viewright
-CLOUDFLARE_ACCOUNT_ID=03ae77ccd7a07bcbb2dcfde47fa7ba3a npx wrangler@4 pages secret put SELLRIGHT_API_KEY   --project-name viewright
-```
-The checkout page loads `js.stripe.com` (required for PCI-safe card entry) only on `/checkout/`; card
-data never touches viewright.cc or SellRight directly — Stripe handles it.
-
-## Still TODO (release path)
-
-1. Smoke-test the deployed SellRight/RightApps create-intent and webhook path end-to-end before broad launch.
-2. **Publish the first signed paid release** (sets `release:latest`) — see §"Publishing a paid release".
-3. Decide whether free users get a separate public manifest or only the GitHub fallback (today: GitHub fallback).
+The `/checkout/` route on `viewright.cc` exists only as a redirect-preserving compatibility URL.
