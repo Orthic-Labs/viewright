@@ -321,7 +321,13 @@ function arrayBufferToBase64(ab: ArrayBuffer): string {
   let bin = "";
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
-    bin += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)));
+    // Explicit byte-by-byte build instead of `apply(null, [...slice])`: avoids the 32k-element args
+    // array allocation per chunk AND call-stack pressure from apply() on large DOCX saves (>5MB).
+    // Modern engines optimize `String.fromCharCode(byte)` in a tight loop well; btoa handles the rest.
+    const slice = bytes.subarray(i, i + chunk);
+    for (let j = 0; j < slice.length; j++) {
+      bin += String.fromCharCode(slice[j]);
+    }
   }
   return btoa(bin);
 }
