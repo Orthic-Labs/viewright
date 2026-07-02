@@ -308,7 +308,7 @@ function SidebarImpl(props: Props) {
       collapsedCloseLockedPath.current = null;
       logEvent("sidebar:collapsed-close:hide", collapsedCloseDetail(current.path, "pointerleave-timeout"));
       setCollapsedCloseState(null);
-    }, 90);
+    }, 60);
   };
   const cancelCollapsedCloseHide = () => {
     if (collapsedCloseHideTimer.current != null) {
