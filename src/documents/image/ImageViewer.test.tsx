@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -14,7 +14,7 @@ const bridge = vi.hoisted(() => ({
   ]),
 }));
 
-vi.mock("../../state/bridge", () => bridge);
+vi.mock("../../state/tauriBridge", () => bridge);
 
 vi.mock("./ImageViewerToolbar", () => ({
   ImageViewerToolbar: ({ onTool }: { onTool: (tool: "text") => void }) => (
@@ -93,3 +93,4 @@ describe("ImageViewer text keyboard deletion", () => {
     expect(onOpenSibling).not.toHaveBeenCalled();
   });
 });
+

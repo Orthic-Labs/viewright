@@ -1,5 +1,5 @@
-import { baseName, formatFromPath, type DocFormat, type LoadedDocument, type ViewMode, type ViewMeta } from "../documents/types";
-import { inTauri, isBrowserQaMode } from "./bridge";
+﻿import { baseName, formatFromPath, type DocFormat, type LoadedDocument, type ViewMode, type ViewMeta } from "../documents/types";
+import { inTauri, isBrowserQaMode } from "./tauriBridge";
 
 export interface FileEntry {
   /** Opaque backend token for a known file. This is not a filesystem path. */
@@ -73,3 +73,4 @@ export async function saveViewState(path: string, lastView: ViewMode, viewMeta?:
   if (!inTauri()) return;
   await invoke("save_view_state", { path, lastView, viewMeta: viewMeta ? JSON.stringify(viewMeta) : null });
 }
+

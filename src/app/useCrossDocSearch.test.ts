@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { buildCrossDocProvider } from "./useCrossDocSearch";
-import type { LoadedDocument, SearchProvider, SearchResult } from "../documents/types";
+import type { LoadedDocument, SearchProvider } from "../documents/types";
 
 function mockProvider(kind: string, matches: number): SearchProvider {
   let activeIdx = -1;

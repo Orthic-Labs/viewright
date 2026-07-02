@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { listSystemFonts } from "../../state/bridge";
+﻿import { useEffect, useMemo, useState } from "react";
+import { listSystemFonts } from "../../state/tauriBridge";
 import { cssFontFamilyForImageText, DEFAULT_IMAGE_FONT_ID, isViewRightImageFontId, VIEWRIGHT_IMAGE_FONTS } from "./imageFonts";
 import type { ExportResize, ImageAdjustments, TextLayer } from "./nativeImageEdit";
 import { TBtn } from "../toolbarPrimitives";
@@ -231,3 +231,4 @@ function Slider({ label, value, min, max, step = 1, onChange }: { label: string;
     </label>
   );
 }
+

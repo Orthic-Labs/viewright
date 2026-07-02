@@ -1,11 +1,11 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../documents/types";
 import { Toolbar } from "./Toolbar";
 
-vi.mock("../state/bridge", () => ({
+vi.mock("../state/tauriBridge", () => ({
   inTauri: () => true,
 }));
 
@@ -99,3 +99,4 @@ describe("Toolbar", () => {
     expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Minimize", "Maximize", "Close"]);
   });
 });
+

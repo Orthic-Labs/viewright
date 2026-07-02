@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -138,7 +138,7 @@ describe("compileMdx", () => {
 
 async function importFresh(files: Map<string, string>) {
   vi.resetModules();
-  vi.doMock("../../state/bridge", () => ({
+  vi.doMock("../../state/tauriBridge", () => ({
     grantRelativeFile: vi.fn(async (docPath: string, rel: string) => {
       const base = docPath.replace(/\\/g, "/").replace(/\/[^/]*$/, "");
       const resolved = new URL(rel, `https://viewright.invalid${base}/`).pathname;
@@ -152,3 +152,4 @@ async function importFresh(files: Map<string, string>) {
   }));
   return await import("./mdxCompiler");
 }
+

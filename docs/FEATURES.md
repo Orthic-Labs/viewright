@@ -195,7 +195,7 @@ Paid product:
 
 | Plan | Standard | Founder | Devices |
 |---|---:|---:|---:|
-| Personal | $29 one-time | $15 | 2 |
+| Personal | $39 one-time | $29 | 3 |
 | Household | $59 one-time | $39 | 5 |
 
 The license unlocks lifetime access to the paid update stream. It does not unlock hidden features.

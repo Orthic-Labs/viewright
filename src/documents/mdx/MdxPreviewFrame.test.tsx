@@ -146,7 +146,7 @@ describe("MdxPreviewFrame", () => {
     await waitFor(() => expect(screen.getByTitle("MDX preview")).toBeInTheDocument());
     // Send a malformed postMessage from a different source — must not crash the parent.
     const before = document.querySelectorAll("[data-vr-mdx-error-card]").length;
-    window.postMessage({ type: "viewright:mdx-link", sessionId: "wrong", href: "./x" }, "*");
+    window.postMessage({ type: "viewright:mdx-link", sessionId: "wrong", href: "./x" }, "*"); // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration
     const after = document.querySelectorAll("[data-vr-mdx-error-card]").length;
     expect(after).toBe(before);
   });

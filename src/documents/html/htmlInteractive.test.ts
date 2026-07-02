@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildInteractivePreviewHtml,
@@ -24,7 +24,7 @@ const bridge = vi.hoisted(() => ({
   readRelativeScript: vi.fn(async (_docPath: string, rel: string) => (rel === "app.js" || rel === "../assets/app.js" ? "window.appReady = true;" : null)),
 }));
 
-vi.mock("../../state/bridge", () => bridge);
+vi.mock("../../state/tauriBridge", () => bridge);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -290,3 +290,4 @@ describe("live CSS bridge", () => {
     expect(html).toContain("window.scrollTo(0,y)");
   });
 });
+

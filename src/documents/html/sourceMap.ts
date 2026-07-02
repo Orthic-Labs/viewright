@@ -57,8 +57,14 @@ function isSelfClosing(token: string): boolean {
   return !name || /\/>\s*$/.test(token) || VOID_TAGS.has(name) || /^<!|^<\?/.test(token);
 }
 
+const ATTR_PATTERNS = {
+  class: /\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/i,
+  id: /\sid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/i,
+} as const;
+
 function attrValue(token: string, name: string): string | undefined {
-  const re = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'<>]+))`, "i");
+  const re = ATTR_PATTERNS[name as keyof typeof ATTR_PATTERNS];
+  if (!re) return undefined;
   const match = token.match(re);
   return match?.[1] ?? match?.[2] ?? match?.[3];
 }

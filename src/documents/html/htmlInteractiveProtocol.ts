@@ -7,6 +7,7 @@ import type { SearchOptions } from "../types";
 
 export const INTERACTIVE_HTML_LINK_MESSAGE = "viewright:interactive-html-link";
 export const INTERACTIVE_HTML_APPLY_CSS = "viewright:interactive-html-apply-css";
+export const INTERACTIVE_HTML_APPLY_THEME = "viewright:interactive-html-apply-theme";
 export const INTERACTIVE_HTML_SCROLL = "viewright:interactive-html-scroll";
 export const INTERACTIVE_HTML_SCROLL_TOP = "viewright:interactive-html-scroll-top";
 export const INTERACTIVE_HTML_ZOOM = "viewright:interactive-html-zoom";
@@ -34,13 +35,23 @@ export const INTERACTIVE_HTML_SCROLL_TO_INSPECT = "viewright:interactive-html-sc
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────────────────
 
 function postInteractive(iframe: HTMLIFrameElement | null, type: string, sessionId: string, payload: Record<string, unknown> = {}): void {
-  iframe?.contentWindow?.postMessage({ type, sessionId, ...payload }, "*");
+  // The sandboxed preview has an opaque origin, so parent-to-frame postMessage must use "*".
+  iframe?.contentWindow?.postMessage({ type, sessionId, ...payload }, "*"); // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration
 }
 
 /** Push edited inline CSS into the running interactive iframe; the in-frame bridge swaps a live
  *  `<style>` with no reload. No-op if the iframe isn't mounted/loaded yet. */
 export function postLiveCss(iframe: HTMLIFrameElement | null, sessionId: string, css: string): void {
   postInteractive(iframe, INTERACTIVE_HTML_APPLY_CSS, sessionId, { css });
+}
+
+/** Push app theme CSS into the sandboxed iframe without rebuilding srcDoc or rerunning page scripts. */
+export function postInteractiveThemeCss(
+  iframe: HTMLIFrameElement | null,
+  sessionId: string,
+  css: string,
+): void {
+  postInteractive(iframe, INTERACTIVE_HTML_APPLY_THEME, sessionId, { css });
 }
 
 /** Run a find in the sandboxed preview. The in-frame engine highlights matches and replies with a

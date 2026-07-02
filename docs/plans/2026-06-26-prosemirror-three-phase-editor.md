@@ -48,7 +48,7 @@ Non-goals:
 - Do not reserialize Markdown in a way that silently destroys frontmatter, raw HTML, comments, Mermaid code, or unsupported syntax.
 - Do not fork or modify vendored Eigenpal code unless a vendor hook is impossible.
 
-Deferred TODO:
+Deferred follow-up:
 - MDX rendered-surface editing stays out of Phase 1. Keep MDX as sandboxed preview plus Source editing until Markdown Hybrid is stable; revisit only if source maps can safely map iframe-rendered MDX nodes back to exact source ranges.
 
 Context / forced trade-offs:

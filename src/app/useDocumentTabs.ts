@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useRef, useState, type SetStateAction } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type SetStateAction } from "react";
 import type { LoadedDocument } from "../documents/types";
 import type { HtmlSessionPages } from "../documents/html/sessionTypes";
 
@@ -20,12 +20,40 @@ export function useDocumentTabs() {
   const editsRef = useRef<Record<string, string>>({});
   const [, bumpEdits] = useReducer((n: number) => n + 1, 0);
   const editsSubsRef = useRef<Map<string, Set<() => void>>>(new Map());
+  const liveNotifyTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const notifyEdits = useCallback((path: string) => {
     // Snapshot the Set before iterating: a subscriber that unsubscribes inside its own callback would
     // otherwise make Set.forEach skip not-yet-visited callbacks in the same pass.
     const cbs = editsSubsRef.current.get(path);
     if (cbs) for (const cb of [...cbs]) cb();
   }, []);
+  const scheduleLiveNotify = useCallback(
+    (path: string) => {
+      const existing = liveNotifyTimersRef.current.get(path);
+      if (existing) clearTimeout(existing);
+      liveNotifyTimersRef.current.set(
+        path,
+        setTimeout(() => {
+          liveNotifyTimersRef.current.delete(path);
+          notifyEdits(path);
+        }, 90),
+      );
+    },
+    [notifyEdits],
+  );
+  const clearLiveNotify = useCallback((path: string) => {
+    const existing = liveNotifyTimersRef.current.get(path);
+    if (!existing) return;
+    clearTimeout(existing);
+    liveNotifyTimersRef.current.delete(path);
+  }, []);
+  useEffect(
+    () => () => {
+      for (const timer of liveNotifyTimersRef.current.values()) clearTimeout(timer);
+      liveNotifyTimersRef.current.clear();
+    },
+    [],
+  );
   const subscribeEdits = useCallback((path: string, cb: () => void) => {
     let set = editsSubsRef.current.get(path);
     if (!set) {
@@ -39,16 +67,15 @@ export function useDocumentTabs() {
     };
   }, []);
   const getEditSnapshot = useCallback((path: string) => editsRef.current[path], []);
-  // Keystroke path: mutate the ref + notify this path's live subscribers. No App re-render. Mutate the
-  // record IN PLACE — the keystroke path never triggers an App render and no consumer depends on the
-  // record's object identity (subscribers + App both read editsRef.current[path]), so the old O(open-tabs)
-  // spread-per-keystroke was pure waste.
+  // Keystroke path: mutate the ref synchronously + debounce this path's live chrome subscribers. No App
+  // re-render. Saves/closes read editsRef immediately, while title/word-count repaint once after a burst
+  // of typing instead of making a React commit for every key.
   const writeEditsLive = useCallback(
     (path: string, text: string) => {
       editsRef.current[path] = text;
-      notifyEdits(path);
+      scheduleLiveNotify(path);
     },
-    [notifyEdits],
+    [scheduleLiveNotify],
   );
   // External path (reopen/conflict/restore/save/duplicate): mutate the ref, notify any changed path's
   // subscribers, and bump so App re-renders once and the controlled editor re-syncs from the ref.
@@ -57,11 +84,14 @@ export function useDocumentTabs() {
       const prev = editsRef.current;
       editsRef.current = updater(prev);
       for (const path of editsSubsRef.current.keys()) {
-        if (editsRef.current[path] !== prev[path]) notifyEdits(path);
+        if (editsRef.current[path] !== prev[path]) {
+          clearLiveNotify(path);
+          notifyEdits(path);
+        }
       }
       bumpEdits();
     },
-    [notifyEdits],
+    [clearLiveNotify, notifyEdits],
   );
   const [docxDirty, setDocxDirtyState] = useState<Set<string>>(new Set());
   const docxDirtyRef = useRef<Set<string>>(new Set());

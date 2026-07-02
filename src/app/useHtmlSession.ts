@@ -1,5 +1,5 @@
-import { useCallback, type Dispatch, type SetStateAction } from "react";
-import { fileFingerprint, readDocument, writeDocument } from "../state/bridge";
+﻿import { useCallback, type Dispatch, type SetStateAction } from "react";
+import { fileFingerprint, readDocument, writeDocument } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
 import { baseName, type LoadedDocument } from "../documents/types";
 import type { DocumentTabs } from "./useDocumentTabs";
@@ -335,3 +335,4 @@ export function useHtmlSession({
     reloadHtmlSubpage,
   };
 }
+

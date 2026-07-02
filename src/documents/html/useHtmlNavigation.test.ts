@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { renderHook, act } from "@testing-library/react";
 import { useRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,7 @@ const bridge = vi.hoisted(() => ({
   grantRelativeFile: vi.fn(async (): Promise<string | null> => null),
   openFileDialog: vi.fn(async () => null),
 }));
-vi.mock("../../state/bridge", () => bridge);
+vi.mock("../../state/tauriBridge", () => bridge);
 
 import { useHtmlNavigation } from "./useHtmlNavigation";
 
@@ -80,3 +80,4 @@ describe("useHtmlNavigation · handleHref link routing", () => {
     expect(opened).toEqual([]); // html in-place navigation doesn't call onOpenPath
   });
 });
+

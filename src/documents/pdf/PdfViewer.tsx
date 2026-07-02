@@ -1,23 +1,19 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 // Vite resolves the worker to a bundled URL — no CDN, fully offline.
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
 import type { SearchProvider, ViewMeta } from "../types";
-import { ZOOM_MIN, ZOOM_MAX, boundedCanvasDpr, highlightSpan, viewportRotation, type OutlineNode, type Size } from "./pdfShared";
+import { ZOOM_MIN, ZOOM_MAX, boundedCanvasDpr, highlightSpan, viewportRotation } from "./pdfShared";
 import { PdfToolbar } from "./PdfToolbar";
 import { PdfViewerBody } from "./PdfViewerBody";
 import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
+import { usePdfDocumentLoader } from "./usePdfDocumentLoader";
 import { usePdfSearch } from "./usePdfSearch";
+import { usePdfViewControls } from "./usePdfViewControls";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-
-// pdf.js fetches its image decoders (jbig2/openjpeg/qcms) by exact filename from this directory.
-// The `pdfjsWasmAssets` Vite plugin serves them verbatim at /pdfjs/ in both dev and build, so the
-// names match what pdf.js requests — content-hashed asset URLs would 404 and scanned pages would
-// paint blank. Absolute (origin-rooted) so the worker resolves it regardless of its own location.
-const pdfJsWasmUrl = "/pdfjs/";
 
 export function PdfViewer({
   url,
@@ -43,25 +39,15 @@ export function PdfViewer({
   const visibleRef = useRef<Set<number>>(new Set());
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
 
-  const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null); // reactive handle for child panels
-  const [numPages, setNumPages] = useState(0);
-  const [base, setBase] = useState<Size | null>(null); // first-page size @ scale 1 (placeholder)
-  const [pageSizes, setPageSizes] = useState<Map<number, Size>>(new Map()); // measured per-page sizes
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270, applied to every page
   const [current, setCurrent] = useState(1);
   const [pageDraft, setPageDraft] = useState<string | null>(null); // in-progress page-box edit
   const [pageShake, setPageShake] = useState(false); // brief shake on an invalid page-box entry
-  const [error, setError] = useState<string | null>(null);
-  const [renderErrors, setRenderErrors] = useState<Map<number, string>>(new Map());
   const [fitMode, setFitMode] = useState<"width" | "page" | null>("width");
   const [scaleDraft, setScaleDraft] = useState(() => String(Math.round(100 * 100)));
   const currentRaf = useRef<number | null>(null);
-  // Password prompt, lifted into React so it renders as an app-native modal (not window.prompt).
-  const [pwPrompt, setPwPrompt] = useState<{ retry: boolean; onSubmit: (pw: string) => void; onCancel: () => void } | null>(null);
 
-  // Side panel (outline / thumbnails) + the document's outline tree (null until loaded; [] = none).
-  // The panel choice persists across docs/sessions so a thumbnails/outline user keeps their layout.
   const [panel, setPanel] = useState<null | "outline" | "thumbs">(() => {
     const saved = typeof localStorage !== "undefined" ? localStorage.getItem("vr.pdf.panel") : null;
     return saved === "outline" || saved === "thumbs" ? saved : null;
@@ -74,7 +60,22 @@ export function PdfViewer({
       /* ignore */
     }
   }, [panel]);
-  const [outline, setOutline] = useState<OutlineNode[] | null>(null);
+
+  const { pdfDoc, numPages, base, pageSizes, setPageSizes, error, renderErrors, setRenderErrors, pwPrompt, outline } =
+    usePdfDocumentLoader({
+      url,
+      initialView,
+      pdfRef,
+      renderedRef,
+      slotRefs,
+      visibleRef,
+      restoredRef,
+      reportReadyRef,
+      setCurrent,
+      setScale,
+      setRotation,
+      setFitMode,
+    });
 
   const goToPage = useCallback((n: number) => {
     const p = Math.max(1, Math.min(numPages, n));
@@ -85,100 +86,6 @@ export function PdfViewer({
   // Find lives in its own hook (owns the match model + committed query). It returns the committed
   // query (highlight re-render dependency) and a ref the per-page render reads to apply <mark>s.
   const { queryRef, optionsRef } = usePdfSearch({ url, pdfRef, slotRefs, scrollRef, goToPage, registerSearchProvider });
-
-  // --- Load document (+ password) -------------------------------------------------
-  useEffect(() => {
-    if (!url) return;
-    let cancelled = false;
-    let passwordCancelled = false;
-    renderedRef.current.forEach((cleanup) => cleanup());
-    renderedRef.current.clear();
-    slotRefs.current.clear();
-    visibleRef.current.clear();
-    pdfRef.current = null;
-    restoredRef.current = false;
-    reportReadyRef.current = false;
-    setError(null);
-    setRenderErrors(new Map());
-    setNumPages(0);
-    setBase(null);
-    setPageSizes(new Map());
-    setCurrent(1);
-    setPwPrompt(null);
-    setOutline(null);
-    setPdfDoc(null);
-    // Fetch the brokered bytes once in the renderer, then hand pdf.js a Uint8Array. This avoids
-    // pdf.js worker/range fetching through the custom Tauri protocol, which was fragile for scanned
-    // image-only pages even when the document metadata and text pages loaded.
-    const controller = new AbortController();
-    let task: ReturnType<typeof pdfjs.getDocument> | null = null;
-    const load = async () => {
-      const res = await fetch(url, { signal: controller.signal });
-      if (!res.ok) throw new Error(`PDF fetch failed: ${res.status} ${res.statusText}`.trim());
-      const data = new Uint8Array(await res.arrayBuffer());
-      if (cancelled) throw new Error("PDF load cancelled");
-      task = pdfjs.getDocument({
-        data,
-        wasmUrl: pdfJsWasmUrl,
-        useWorkerFetch: false,
-        isOffscreenCanvasSupported: false,
-        isImageDecoderSupported: false,
-      });
-      task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
-        // Surface an in-app modal instead of the native window.prompt. pdf.js re-invokes this with
-        // reason===2 on a wrong password, so the modal just re-opens in retry mode.
-        setPwPrompt({
-          retry: reason === 2,
-          onSubmit: (pw: string) => {
-            setPwPrompt(null);
-            updatePassword(pw);
-          },
-          onCancel: () => {
-            passwordCancelled = true;
-            setPwPrompt(null);
-            setError("Password required to open this PDF.");
-            task?.destroy();
-          },
-        });
-      };
-      return task.promise;
-    };
-    load()
-      .then(async (doc) => {
-        if (cancelled) return;
-        setPwPrompt(null);
-        pdfRef.current = doc;
-        setPdfDoc(doc);
-        setNumPages(doc.numPages);
-        // Outline (bookmarks) — null when the PDF has none; drives the outline side panel.
-        doc.getOutline().then((o) => {
-          if (!cancelled) setOutline((o as OutlineNode[] | null) ?? []);
-        }).catch(() => { if (!cancelled) setOutline([]); });
-        const first = await doc.getPage(1);
-        const v = first.getViewport({ scale: 1 });
-        if (!cancelled) {
-          setBase({ w: v.width, h: v.height });
-          // Restore zoom/fit/rotation from saved state (page restore happens once slots mount, below).
-          setRotation(((initialView?.rotation ?? 0) % 360 + 360) % 360);
-          if (initialView?.fit) setFitMode(initialView.fit);
-          else if (initialView?.scale) {
-            setScale(initialView.scale);
-            setFitMode(null);
-          }
-        }
-      })
-      .catch((e) => {
-        if (!cancelled && !passwordCancelled && (e as { name?: string })?.name !== "AbortError") setError(String((e as { message?: unknown })?.message ?? e));
-      });
-    return () => {
-      cancelled = true;
-      controller.abort();
-      renderedRef.current.forEach((cleanup) => cleanup());
-      renderedRef.current.clear();
-      task?.destroy();
-      pdfRef.current = null;
-    };
-  }, [url]);
 
   // --- Fit-to-width: compute scale from the container width ----------------------
   const applyFit = useCallback(
@@ -367,95 +274,22 @@ export function PdfViewer({
     };
   }, [base, scale, updateCurrentPage]);
 
-  // Navigate to an outline destination. `dest` is either a named destination (string → resolve via
-  // getDestination) or an explicit array whose first element is a page ref → getPageIndex.
-  const goToDest = async (dest: string | unknown[] | null) => {
-    const pdf = pdfRef.current;
-    if (!pdf || !dest) return;
-    try {
-      const explicit = typeof dest === "string" ? await pdf.getDestination(dest) : dest;
-      const ref = Array.isArray(explicit) ? explicit[0] : null;
-      if (!ref) return;
-      const pageIndex = await pdf.getPageIndex(ref as Parameters<PDFDocumentProxy["getPageIndex"]>[0]);
-      goToPage(pageIndex + 1);
-    } catch {
-      /* malformed destination — ignore */
-    }
-  };
-
-  // Commit the page box only on Enter/blur — typing "12" shouldn't jump to page 1 then 12 mid-entry.
-  const commitPageDraft = () => {
-    if (pageDraft == null) return;
-    const n = Number(pageDraft);
-    if (Number.isFinite(n) && n >= 1 && (numPages === 0 || n <= numPages)) {
-      goToPage(n);
-    } else {
-      // Out-of-range / non-numeric: shake the box instead of silently snapping or going nowhere.
-      setPageShake(true);
-      window.setTimeout(() => setPageShake(false), 360);
-    }
-    setPageDraft(null);
-  };
-  const zoom = (delta: number) => {
-    setFitMode(null);
-    setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s + delta).toFixed(2))));
-  };
-  // Keep scaleDraft in sync with the actual scale (from zoom, fit, wheel).
-  useEffect(() => {
-    setScaleDraft(String(Math.round(scale * 100)));
-  }, [scale]);
-  const commitScaleDraft = () => {
-    const parsed = Number.parseInt(scaleDraft, 10);
-    if (Number.isNaN(parsed)) { setScaleDraft(String(Math.round(scale * 100))); return; }
-    const clamped = Math.max(Math.round(ZOOM_MIN * 100), Math.min(Math.round(ZOOM_MAX * 100), parsed));
-    setFitMode(null);
-    setScale(clamped / 100);
-    setScaleDraft(String(clamped));
-  };
-  const onWheelZoom = (e: ReactWheelEvent<HTMLDivElement>) => {
-    if (!(e.ctrlKey || e.metaKey)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    zoom(e.deltaY < 0 ? 0.1 : -0.1);
-  };
-  // Rotate all pages by ±90°, normalized to 0/90/180/270. Fit recomputes via the rotation dep.
-  const rotate = (delta: number) => setRotation((r) => (((r + delta) % 360) + 360) % 360);
-
-  // Keyboard: Home/End page nav, Ctrl/Cmd + =/+/-/0 zoom when the scroll area is focused.
-  useEffect(() => {
-    if (!active) return;
-    const el = scrollRef.current;
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isTypingTarget =
-        !!target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable ||
-          target.closest("[contenteditable='true']"));
-      if (isTypingTarget) return;
-      if (e.key === "Home" && el && document.activeElement === el) {
-        goToPage(1);
-        e.preventDefault();
-      } else if (e.key === "End" && el && document.activeElement === el) {
-        goToPage(numPages);
-        e.preventDefault();
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === "=" || e.key === "+")) {
-        setFitMode(null);
-        setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s + 0.15).toFixed(2))));
-        e.preventDefault();
-      } else if ((e.ctrlKey || e.metaKey) && e.key === "-") {
-        setFitMode(null);
-        setScale((s) => Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, +(s - 0.15).toFixed(2))));
-        e.preventDefault();
-      } else if ((e.ctrlKey || e.metaKey) && e.key === "0") {
-        setFitMode("width");
-        e.preventDefault();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [active, goToPage, numPages]);
+  const { goToDest, commitPageDraft, zoom, commitScaleDraft, onWheelZoom, rotate } = usePdfViewControls({
+    active,
+    numPages,
+    pageDraft,
+    scale,
+    scaleDraft,
+    scrollRef,
+    pdfRef,
+    goToPage,
+    setPageDraft,
+    setPageShake,
+    setScale,
+    setScaleDraft,
+    setFitMode,
+    setRotation,
+  });
 
   // Restore the saved page once the document is loaded and its slots exist (run once per doc).
   useEffect(() => {

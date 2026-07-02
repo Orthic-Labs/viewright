@@ -1,4 +1,4 @@
-// The MDX preview pane. Mounts a sandboxed iframe (`sandbox="allow-scripts"`, never
+﻿// The MDX preview pane. Mounts a sandboxed iframe (`sandbox="allow-scripts"`, never
 // `allow-same-origin`) and ships the parent's compiled MDX into it. The parent compiles via
 // mdxCompiler.ts; the iframe evaluates via the in-frame runtime in mdxBridgeScript.ts. Link
 // clicks + find + height + runtime errors are brokered through the postMessage protocol in
@@ -22,7 +22,7 @@ import {
   postMdxCompiled,
 } from "./mdxProtocol";
 import { useMdxPreviewFind } from "./useMdxPreviewFind";
-import { openExternal, grantRelativeFile } from "../../state/bridge";
+import { openExternal, grantRelativeFile } from "../../state/tauriBridge";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { formatFromPath } from "../types";
 import { logEvent } from "../../state/diagnostics";
@@ -344,3 +344,4 @@ async function handleHref(
   }
   onOpenPath?.(granted, newTab ? { background: true } : undefined);
 }
+

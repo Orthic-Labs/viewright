@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HtmlViewer } from "./HtmlViewer";
@@ -9,11 +9,25 @@ const bridge = vi.hoisted(() => ({
   readRelativeAsset: vi.fn(async () => null),
 }));
 
-vi.mock("../../state/bridge", () => bridge);
+vi.mock("../../state/tauriBridge", () => bridge);
 
 afterEach(() => cleanup());
 
 describe("HtmlViewer find bridge", () => {
+  it("updates theme styles without rebuilding safe-mode srcdoc", async () => {
+    const { rerender } = render(<HtmlViewer content="<p>Alpha</p>" themeKey="a" />);
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("Alpha"));
+    const srcDoc = iframe.getAttribute("srcdoc");
+
+    rerender(<HtmlViewer content="<p>Alpha</p>" themeKey="b" />);
+
+    await waitFor(() =>
+      expect(iframe.contentDocument?.querySelector("style[data-vr-theme-style]")).toBeTruthy(),
+    );
+    expect(iframe.getAttribute("srcdoc")).toBe(srcDoc);
+  });
+
   it("opens ViewRight find from inside the first rendered iframe document without waiting for load", async () => {
     const onRequestFind = vi.fn();
     render(<HtmlViewer content="<p>Alpha beta</p>" onRequestFind={onRequestFind} />);
@@ -192,3 +206,4 @@ describe("HtmlViewer find bridge", () => {
     );
   });
 });
+

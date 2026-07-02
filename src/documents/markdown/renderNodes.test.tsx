@@ -1,12 +1,12 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseToTree } from "./parseMarkdown";
 import { MarkdownLinkContext, renderNodes } from "./renderNodes";
-import { grantRelativeFile, openExternal, readRelativeAsset } from "../../state/bridge";
+import { grantRelativeFile, openExternal, readRelativeAsset } from "../../state/tauriBridge";
 
-vi.mock("../../state/bridge", () => ({
+vi.mock("../../state/tauriBridge", () => ({
   grantRelativeFile: vi.fn(),
   openExternal: vi.fn(),
   readRelativeAsset: vi.fn(),
@@ -88,3 +88,4 @@ describe("renderNodes", () => {
     expect(openExternal).not.toHaveBeenCalled();
   });
 });
+

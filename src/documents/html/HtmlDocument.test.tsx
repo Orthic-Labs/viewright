@@ -1,64 +1,18 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useEffect, useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { HtmlDocument } from "./HtmlDocument";
+import "./HtmlDocument.bridge-mock";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { SettingsProvider, useSettings } from "../../settings/settings";
 import { viewportForPreviewWidth } from "../previewViewport";
-import { FindBar } from "../../app/FindBar";
-import { SettingsProvider } from "../../settings/settings";
-import type { HtmlPageBuffer } from "./sessionTypes";
 import type { SearchProvider } from "../types";
-
-const bridge = vi.hoisted(() => ({
-  readDocument: vi.fn(async () => ({ content: "<p>nav</p>" })),
-  grantRelativeFile: vi.fn(async () => null),
-  openExternal: vi.fn(async () => {}),
-  openFileDialog: vi.fn(async () => null),
-  readRelativeAsset: vi.fn(async () => null),
-  readRelativeScript: vi.fn(async () => null),
-  openDevtools: vi.fn(async () => {}),
-  onContextViewSource: vi.fn(async () => () => {}),
-  onContextOpenLinkTab: vi.fn(async () => () => {}),
-  onContextOpenLinkExternal: vi.fn(async () => () => {}),
-}));
-vi.mock("../../state/bridge", () => bridge);
-
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
-});
-
-const noop = () => {};
-type Overrides = Partial<Parameters<typeof HtmlDocument>[0]>;
-
-const makeProps = (overrides: Overrides = {}) => ({
-  entryPath: "D:\\site\\index.html",
-  view: "interactive" as const,
-  text: "<h1>Hi</h1>",
-  onChange: noop,
-  registerSearchProvider: noop,
-  pageBuffers: {} as Record<string, HtmlPageBuffer>,
-  applyNonce: 0,
-  dirtyPagePaths: [] as string[],
-  onEnsurePage: noop,
-  onPageChange: noop,
-  onSetActivePage: noop,
-  onSavePage: noop,
-  onDiscardPage: noop,
-  onReloadFromDisk: noop,
-  ...overrides,
-});
+import { HtmlDocument } from "./HtmlDocument";
+import { makeProps, renderWithSettings, toggleSource } from "./HtmlDocument.test-utils";
 
 // HtmlDocument reads useSettings (for the theme key), so every render needs the provider.
-const renderHtml = (overrides: Overrides = {}) =>
-  render(
-    <SettingsProvider>
-      <HtmlDocument {...makeProps(overrides)} />
-    </SettingsProvider>,
-  );
-
-const toggleSource = () => window.dispatchEvent(new Event("viewright:html-toggle-source"));
+const renderHtml = (overrides = {}) =>
+  renderWithSettings(<HtmlDocument {...makeProps(overrides)} />);
 
 describe("HtmlDocument modes", () => {
   it("maps narrow preview widths to the visible viewport selector state", () => {
@@ -117,6 +71,35 @@ describe("HtmlDocument modes", () => {
     const sandbox = iframe.getAttribute("sandbox") ?? "";
     expect(sandbox).toBe("allow-scripts");
     expect(sandbox).not.toContain("allow-same-origin");
+  });
+
+  it("theme changes do not remount or rebuild the interactive preview", async () => {
+    function ThemeHarness() {
+      const { update } = useSettings();
+      return (
+        <>
+          <button type="button" onClick={() => update({ themeId: "obsidian-iris" })}>
+            theme
+          </button>
+          <HtmlDocument {...makeProps({ view: "interactive" })} />
+        </>
+      );
+    }
+
+    render(
+      <SettingsProvider>
+        <ThemeHarness />
+      </SettingsProvider>,
+    );
+    const before = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(before.getAttribute("srcdoc") ?? "").toContain("Hi"));
+    const srcDoc = before.getAttribute("srcdoc");
+
+    fireEvent.click(screen.getByRole("button", { name: "theme" }));
+
+    const after = await screen.findByTitle("Interactive HTML preview");
+    expect(after).toBe(before);
+    expect((after as HTMLIFrameElement).getAttribute("srcdoc")).toBe(srcDoc);
   });
 
   // Safe is the scriptless render: same-origin is fine BECAUSE scripts can't run (allow-same-origin
@@ -321,112 +304,5 @@ describe("HtmlDocument live preview (no save needed)", () => {
       { timeout: 2000 },
     );
     expect(onSavePage).not.toHaveBeenCalled();
-  });
-});
-
-describe("HtmlDocument find provider routing", () => {
-  const providersFrom = (fn: ReturnType<typeof vi.fn>): SearchProvider[] =>
-    fn.mock.calls.map((c) => c[0]).filter((p: SearchProvider | null): p is SearchProvider => !!p);
-
-  it("registers an html-preview provider in interactive mode with the drawer closed (find searches the rendered page)", async () => {
-    const registerSearchProvider = vi.fn();
-    renderHtml({ view: "interactive", registerSearchProvider });
-    await waitFor(() => {
-      expect(providersFrom(registerSearchProvider).some((p) => p.kind === "html-preview")).toBe(true);
-    });
-  });
-
-  it("hands find to the source drawer (a 'source' provider) when the drawer is open", async () => {
-    const registerSearchProvider = vi.fn();
-    renderHtml({ view: "interactive", registerSearchProvider });
-    toggleSource();
-    await screen.findByRole("textbox");
-    await waitFor(() => {
-      const provided = providersFrom(registerSearchProvider);
-      expect(provided[provided.length - 1]?.kind).toBe("source");
-    });
-  });
-
-  it("drawer-open leaves a working source provider as the CURRENT one (preview provider's cleanup doesn't clobber it)", async () => {
-    const calls: (string | null)[] = [];
-    let current: SearchProvider | null = null;
-    const registerSearchProvider = vi.fn((p: SearchProvider | null) => {
-      calls.push(p ? p.kind : null);
-      current = p;
-    });
-    renderHtml({ view: "interactive", text: "<h1>Hello</h1>", registerSearchProvider });
-    await waitFor(() => expect(calls.includes("html-preview")).toBe(true));
-    toggleSource();
-    await screen.findByRole("textbox");
-    // The RAW last call (including nulls) must be a source provider — a trailing null would mean the
-    // preview provider's cleanup clobbered the drawer's source provider.
-    await waitFor(() => expect(calls[calls.length - 1]).toBe("source"));
-    expect(current).not.toBeNull();
-    expect(current?.kind).toBe("source");
-    // And that provider actually finds in the SOURCE text ("<h1>Hello</h1>" → "h1" appears twice).
-    expect(current?.find("h1", { matchCase: false, wholeWord: false })).toEqual({ count: 2, activeIndex: 0 });
-  });
-});
-
-// Reproduces the live bug: drawer-open source find shows 0/0 even though the source has the term.
-// Wires HtmlDocument to a real FindBar exactly like App does (searchProvider state + bound FindBar).
-describe("HtmlDocument + FindBar integration — source-drawer find", () => {
-  function FindHarness() {
-    const [provider, setProvider] = useState<SearchProvider | null>(null);
-    const [text, setText] = useState("<h1>MailRight</h1>\n<p>Gmail and email accounts</p>");
-    return (
-      <SettingsProvider>
-        <HtmlDocument {...makeProps({ view: "interactive", text, onChange: setText, registerSearchProvider: setProvider })} />
-        {provider && <FindBar provider={provider} onClose={() => {}} />}
-      </SettingsProvider>
-    );
-  }
-
-  it("the bound FindBar finds matches in the source once the drawer is open", async () => {
-    render(<FindHarness />);
-    // Open the source drawer (registers the source provider; the preview provider deregisters).
-    toggleSource();
-    // Type into the FindBar's own input (placeholder "Find...") — NOT the source textarea.
-    const findInput = (await screen.findByPlaceholderText("Find...")) as HTMLInputElement;
-    fireEvent.change(findInput, { target: { value: "mail" } });
-    // "mail" appears in MailRight + Gmail + email = 3 (case-insensitive, substring). The FindBar
-    // debounces 180ms then asks the bound provider. If the bug is real, this stays "0 / 0".
-    await waitFor(() => expect(screen.getByText("1 / 3")).toBeInTheDocument(), { timeout: 2000 });
-  });
-
-  it("re-finds in the source when the drawer is opened with find already active (provider switch)", async () => {
-    render(<FindHarness />);
-    // Find active while the drawer is CLOSED — the preview (iframe) provider is bound.
-    const findInput = (await screen.findByPlaceholderText("Find...")) as HTMLInputElement;
-    fireEvent.change(findInput, { target: { value: "mail" } });
-    // Now open the drawer mid-search → provider switches to source → the FindBar must re-find.
-    toggleSource();
-    await waitFor(() => expect(screen.getByText("1 / 3")).toBeInTheDocument(), { timeout: 2500 });
-  });
-
-  // The live WebView2 bug: App passes a NEW onChange identity every render (inline arrow). If the
-  // source provider re-registers on each onChange change, searchProvider churns and find shows 0/0.
-  it("source find survives an onChange that changes identity every render (no provider churn)", async () => {
-    function ChurnHarness() {
-      const [, force] = useState(0);
-      const [provider, setProvider] = useState<SearchProvider | null>(null);
-      const text = "<h1>MailRight</h1> Gmail email";
-      useEffect(() => {
-        const id = setInterval(() => force((n) => n + 1), 25); // frequent re-renders
-        return () => clearInterval(id);
-      }, []);
-      return (
-        <SettingsProvider>
-          {/* New onChange identity each render (like App's inline `onChange={(t)=>onTxtChange(...)}`). */}
-          <HtmlDocument {...makeProps({ view: "interactive", text, onChange: () => {}, registerSearchProvider: setProvider })} />
-          {provider && <FindBar provider={provider} onClose={() => {}} />}
-        </SettingsProvider>
-      );
-    }
-    render(<ChurnHarness />);
-    toggleSource();
-    const findInput = (await screen.findByPlaceholderText("Find...")) as HTMLInputElement;
-    fireEvent.change(findInput, { target: { value: "mail" } });
-    await waitFor(() => expect(screen.getByText("1 / 3")).toBeInTheDocument(), { timeout: 3000 });
   });
 });

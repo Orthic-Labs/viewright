@@ -4,6 +4,45 @@ import { Group, Sep, TBtn } from "../toolbarPrimitives";
 
 export type ImageTool = "view" | "crop" | "adjust" | "text" | "resize";
 
+export interface ImageViewerToolbarProps {
+  tool: ImageTool;
+  zoomLabel: string;
+  fitActive: boolean;
+  actualActive: boolean;
+  disabled: boolean;
+  edited: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  flippedX: boolean;
+  flippedY: boolean;
+  adjustments: ImageAdjustments;
+  resize: ExportResize;
+  cropRatio: number | null;
+  selectedText: TextLayer | null;
+  onTool: (tool: ImageTool) => void;
+  onFit: () => void;
+  onActual: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onZoomPreset: (zoom: number) => void;
+  onRotateLeft: () => void;
+  onRotateRight: () => void;
+  onFlipX: () => void;
+  onFlipY: () => void;
+  onReset: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onCropRatio: (ratio: number | null) => void;
+  onCropApply: () => void;
+  onCropCancel: () => void;
+  onCropClear: () => void;
+  onAddText: () => void;
+  onTextPatch: (patch: Partial<TextLayer>) => void;
+  onTextDelete: () => void;
+  onAdjustment: (key: keyof ImageAdjustments, value: number) => void;
+  onResize: (resize: ExportResize) => void;
+}
+
 export function ImageViewerToolbar({
   tool,
   zoomLabel,
@@ -41,44 +80,7 @@ export function ImageViewerToolbar({
   onTextDelete,
   onAdjustment,
   onResize,
-}: {
-  tool: ImageTool;
-  zoomLabel: string;
-  fitActive: boolean;
-  actualActive: boolean;
-  disabled: boolean;
-  edited: boolean;
-  canUndo: boolean;
-  canRedo: boolean;
-  flippedX: boolean;
-  flippedY: boolean;
-  adjustments: ImageAdjustments;
-  resize: ExportResize;
-  cropRatio: number | null;
-  selectedText: TextLayer | null;
-  onTool: (tool: ImageTool) => void;
-  onFit: () => void;
-  onActual: () => void;
-  onZoomIn: () => void;
-  onZoomOut: () => void;
-  onZoomPreset: (zoom: number) => void;
-  onRotateLeft: () => void;
-  onRotateRight: () => void;
-  onFlipX: () => void;
-  onFlipY: () => void;
-  onReset: () => void;
-  onUndo: () => void;
-  onRedo: () => void;
-  onCropRatio: (ratio: number | null) => void;
-  onCropApply: () => void;
-  onCropCancel: () => void;
-  onCropClear: () => void;
-  onAddText: () => void;
-  onTextPatch: (patch: Partial<TextLayer>) => void;
-  onTextDelete: () => void;
-  onAdjustment: (key: keyof ImageAdjustments, value: number) => void;
-  onResize: (resize: ExportResize) => void;
-}) {
+}: ImageViewerToolbarProps) {
   return (
     <div className="no-print vr-chrome vr-document-toolbar flex flex-shrink-0 flex-col border-b border-line bg-panel-2 font-mono text-[11px] text-muted">
       <div className="flex min-h-11 items-center justify-center overflow-x-auto py-1 pl-5 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -124,7 +126,7 @@ export function ImageViewerToolbar({
 }
 
 function zoomPresetValue(label: string): string {
-  const numeric = Number(label.replace("%", ""));
+  const numeric = Number(label.replace(/%/g, ""));
   if (!Number.isFinite(numeric)) return "100";
   return String(Math.max(1, Math.round(numeric)));
 }

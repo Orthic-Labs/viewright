@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import type { LoadedDocument, WebDocument } from "../types";
-import { openDevtools } from "../../state/bridge";
+import { openDevtools } from "../../state/tauriBridge";
 import { isViewRightAppOrigin } from "./webUrl";
 import { PreviewMessage } from "../PreviewMessage";
 import { viewportWidthPx, type Viewport } from "../previewViewport";
@@ -79,3 +79,4 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
     </div>
   );
 }
+

@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-library/react";
@@ -33,7 +33,7 @@ const updater = vi.hoisted(() => ({
   check: vi.fn(),
 }));
 
-vi.mock("../state/bridge", () => {
+vi.mock("../state/tauriBridge", () => {
   const fmt = (p: string) => {
     const e = p.split(".").pop()?.toLowerCase();
     return e === "md"
@@ -218,7 +218,7 @@ import {
   saveFileDialog,
   watchFile,
   watchFiles,
-} from "../state/bridge";
+} from "../state/tauriBridge";
 import { recordRecent } from "../state/library";
 
 function renderApp() {
@@ -287,6 +287,7 @@ describe("App shell workflows", () => {
   });
 
   it("creates new Markdown in the rendered editor from the New menu", async () => {
+    h.savePath = "/test/live.md";
     renderApp();
 
     fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
@@ -296,7 +297,9 @@ describe("App shell workflows", () => {
     expect(screen.getByTestId("active-view")).toHaveTextContent("preview");
 
     fireEvent.change(screen.getByTestId("editor"), { target: { value: "# Live preview" } });
-    await waitFor(() => expect(screen.getByTestId("live-router-text")).toHaveTextContent("# Live preview"));
+    await waitFor(() => expect(screen.getByText(/3 words/)).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId("router-save"));
+    await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: "/test/live.md", content: "# Live preview" }));
   });
 
   it("save-as for a new DOCX grants the saved path before reopening it", async () => {
@@ -404,9 +407,9 @@ describe("App shell workflows", () => {
     expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
   });
 
-  // Component-level live-edit proof: a keystroke updates the bottom bar and the active document pane via
-  // edit-slice subscriptions. App itself still doesn't need to own keystroke state.
-  it("a keystroke updates the bottom bar and active pane from the live edit store", async () => {
+  // Component-level live-edit proof: a keystroke updates chrome through edit-slice subscriptions and
+  // saves from editsRef, but it must not repaint the active document router/editor shell.
+  it("a keystroke updates live chrome without re-rendering the active document router", async () => {
     h.files.set(h.openPath, "one");
     renderApp();
     press("o");
@@ -416,11 +419,13 @@ describe("App shell workflows", () => {
 
     fireEvent.change(editor, { target: { value: "one two three" } });
 
-    // Bottom-bar word count updates live (its useEditText subscription)...
+    // Bottom-bar word count updates live (its useEditText subscription), while the viewer tree stays put.
     await waitFor(() => expect(screen.getByText(/3 words/)).toBeInTheDocument());
-    // ...and the active pane sees the same live text before save.
-    expect(screen.getByTestId("live-router-text")).toHaveTextContent("one two three");
-    expect(h.routerRenders.get(h.openPath)).toBeGreaterThan(before);
+    expect(h.routerRenders.get(h.openPath)).toBe(before);
+
+    // Save reads editsRef directly, so avoiding the router re-render does not risk stale writes.
+    fireEvent.click(screen.getByTestId("router-save"));
+    await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.openPath, content: "one two three" }));
   });
 
   // Regression (review F7): closing a dirty file without saving must purge its in-memory edits, so
@@ -475,7 +480,7 @@ describe("App shell workflows", () => {
     expect(h.mounts.get("/test/b.md")).toBe(1);
   });
 
-  it("reorders a downward tab drag before the indicated target", async () => {
+  async function openDragFixtureTabs() {
     h.files.set("/test/a.md", "# A");
     h.files.set("/test/b.md", "# B");
     h.files.set("/test/c.md", "# C");
@@ -499,6 +504,11 @@ describe("App shell workflows", () => {
         "/test/d.md",
       ]),
     );
+    return rows;
+  }
+
+  async function dragBToD(clientY: number, pointerId: number) {
+    const rows = await openDragFixtureTabs();
     const source = rows().find((row) => row.dataset.vrTabPath === "/test/b.md")!;
     const target = rows().find((row) => row.dataset.vrTabPath === "/test/d.md")!;
     source.setPointerCapture = vi.fn();
@@ -517,11 +527,16 @@ describe("App shell workflows", () => {
     const originalElementsFromPoint = document.elementsFromPoint;
     document.elementsFromPoint = vi.fn(() => [target]);
 
-    fireEvent.pointerDown(source, { button: 0, clientX: 12, clientY: 12, pointerId: 6 });
-    fireEvent.pointerMove(window, { clientX: 12, clientY: 68, pointerId: 6 });
-    fireEvent.pointerUp(window, { clientX: 12, clientY: 68, pointerId: 6 });
+    fireEvent.pointerDown(source, { button: 0, clientX: 12, clientY: 12, pointerId });
+    fireEvent.pointerMove(window, { clientX: 12, clientY, pointerId });
+    fireEvent.pointerUp(window, { clientX: 12, clientY, pointerId });
 
     document.elementsFromPoint = originalElementsFromPoint;
+    return rows;
+  }
+
+  it("reorders a downward tab drag before the indicated target", async () => {
+    const rows = await dragBToD(68, 6);
     await waitFor(() =>
       expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
         "/test/a.md",
@@ -533,52 +548,7 @@ describe("App shell workflows", () => {
   });
 
   it("reorders a downward tab drag after the indicated target", async () => {
-    h.files.set("/test/a.md", "# A");
-    h.files.set("/test/b.md", "# B");
-    h.files.set("/test/c.md", "# C");
-    h.files.set("/test/d.md", "# D");
-    renderApp();
-
-    for (const path of ["/test/a.md", "/test/b.md", "/test/c.md", "/test/d.md"]) {
-      h.openPath = path;
-      press("o");
-      await waitFor(() =>
-        expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`),
-      );
-    }
-
-    const rows = () => [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")];
-    await waitFor(() =>
-      expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
-        "/test/a.md",
-        "/test/b.md",
-        "/test/c.md",
-        "/test/d.md",
-      ]),
-    );
-    const source = rows().find((row) => row.dataset.vrTabPath === "/test/b.md")!;
-    const target = rows().find((row) => row.dataset.vrTabPath === "/test/d.md")!;
-    source.setPointerCapture = vi.fn();
-    source.releasePointerCapture = vi.fn();
-    target.getBoundingClientRect = vi.fn(() => ({
-      left: 0,
-      right: 240,
-      top: 60,
-      bottom: 100,
-      width: 240,
-      height: 40,
-      x: 0,
-      y: 60,
-      toJSON: () => ({}),
-    }));
-    const originalElementsFromPoint = document.elementsFromPoint;
-    document.elementsFromPoint = vi.fn(() => [target]);
-
-    fireEvent.pointerDown(source, { button: 0, clientX: 12, clientY: 12, pointerId: 7 });
-    fireEvent.pointerMove(window, { clientX: 12, clientY: 92, pointerId: 7 });
-    fireEvent.pointerUp(window, { clientX: 12, clientY: 92, pointerId: 7 });
-
-    document.elementsFromPoint = originalElementsFromPoint;
+    const rows = await dragBToD(92, 7);
     await waitFor(() =>
       expect(rows().map((row) => row.dataset.vrTabPath)).toEqual([
         "/test/a.md",
@@ -895,9 +865,11 @@ describe("App shell workflows", () => {
     // Generous timeout: the print flow (press → resolve the PDF stream URL → printPdf) is async and
     // can exceed testing-library's 1000ms waitFor default under heavy parallel-suite load — this test
     // passed in isolation but intermittently timed out at ~1042ms in the full suite.
-    await waitFor(() => expect(printPdf).toHaveBeenCalledWith("viewright-stream://pdf/test"), { timeout: 5000 });
+    await waitFor(() => expect(printPdf).toHaveBeenCalledWith("viewright-stream://pdf/test"), {
+      timeout: 5000,
+    });
     expect(printCurrentWebview).not.toHaveBeenCalled();
-  });
+  }, 10_000);
 
   it("prints text-like documents through the browser print path so print CSS owns the output", async () => {
     h.files.set(h.openPath, "# printable");
@@ -924,3 +896,4 @@ describe("App shell workflows", () => {
     ).toBeInTheDocument();
   });
 });
+

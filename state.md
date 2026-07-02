@@ -1,6 +1,23 @@
 # ViewRight State
 
-Last updated: 2026-06-27
+Last updated: 2026-07-02
+
+## 2026-07-02 — dependencies to latest + encoding repair (pre-commit gate)
+
+- Updated all dependencies to their latest versions via `pnpm run deps:update:latest`. Majors landed:
+  TypeScript 6.0.3, Vite 8.1.2, Vitest 4.1.9, jsdom 29, happy-dom 20, knip 6; the `workers/waitlist`
+  sub-workspace also bumped (wrangler 4.107, `@cloudflare/workers-types`, typescript 6). This also
+  collapsed the duplicated `@codemirror/state` (6.6.0 + 6.7.0) that had been breaking `instanceof`
+  checks across every CodeMirror-backed test.
+- Repaired double-encoded UTF-8 mojibake (`—`, `…`, `"`, `'` had become `â€"`/`â€¦`/`â€œ`/`â€™`) that
+  the uncommitted decomposition work introduced into 28 source/test files — including the `Open URL…`
+  aria-label, which broke two `App.test.tsx` assertions. Fixed with `ftfy.fix_encoding` (byte-verified
+  clean; HEAD was already clean, so this was diff-introduced).
+- Forced LF endings on the two bash launchers (`scripts/qa-browser*.sh`) and added `*.sh text eol=lf`
+  to `.gitattributes` so the `releaseTruth` LF guard stays green on Windows checkouts.
+- Full local gate green after the changes: `tsc` clean, `vite build` clean, Vitest 500/500,
+  Biome lint clean, `cargo fmt --check`/`check`/`test` (57) / `clippy -D warnings` clean,
+  `pnpm audit --prod` no known vulnerabilities.
 
 ## 2026-06-26 — Windows installer build guardrail + signed installer
 
@@ -31,8 +48,8 @@ Last updated: 2026-06-27
 - Live `https://viewright.cc/pricing/` and `/checkout/` are Qwik RightApps store routes, not static
   `site/` authority. The canonical commerce host is `https://store.viewright.cc/`; cart state lives inside
   checkout, and `https://viewright.cc/cart/` has no standalone route as of this check.
-- `site/pricing/` and `site/checkout/` remain legacy/fallback copies only while the Cloudflare commerce
-  route is active. Future launch/revenue checks must not treat those files as production proof.
+- `site/pricing/` and `site/checkout/` remain legacy/fallback copies only while the Qwik/RightApps
+  production route is active. Future launch/revenue checks must not treat those files as production proof.
 - Added `pnpm verify:live-commerce` and launch wrapper `pnpm verify:launch` so live route ownership is
   checked against production. Current checks: `pnpm verify:live-commerce` clean; `pnpm preflight:site`
   clean with 35 self-checks.
@@ -1370,7 +1387,7 @@ Implemented at a high level:
     shared find/replace bridge.
   - Images: native viewer/editor shell with inline crop, Fabric text, adjustments, Save/Save As to png/jpg/webp, Paint handoff.
 - Path-security broker and revocable binary stream protocol are implemented for file access.
-- Site exists in `site/` with multi-page static pages and Cloudflare Pages handoff README.
+- Site exists in `site/` as a legacy multi-page static snapshot; production now lives in `qwik/`.
 
 ## Known Product Gaps
 

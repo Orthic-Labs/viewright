@@ -12,8 +12,8 @@
     "kv:export": "wrangler kv key list --binding=WAITLIST > waitlist-keys.json"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20260625.1",
+    "@cloudflare/workers-types": "^4.20260702.1",
     "typescript": "^6.0.3",
-    "wrangler": "^4.104.0"
+    "wrangler": "^4.107.0"
   }
 }

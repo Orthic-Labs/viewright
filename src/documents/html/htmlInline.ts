@@ -1,4 +1,4 @@
-import { readRelativeAsset } from "../../state/bridge";
+﻿import { readRelativeAsset } from "../../state/tauriBridge";
 
 // Cap how many sibling assets one preview will inline, so a pathological page can't fan out into
 // thousands of backend reads.
@@ -170,3 +170,4 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPa
 
   return `<!doctype html>${doc.documentElement.outerHTML}`;
 }
+

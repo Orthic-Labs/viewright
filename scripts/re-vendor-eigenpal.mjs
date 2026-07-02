@@ -14,7 +14,7 @@
 //
 // After --apply:  pnpm install && pnpm test, review core's CHANGELOG, eyeball a real Word doc.
 
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -39,14 +39,22 @@ if (!versionArg) {
   process.exit(2);
 }
 
-function sh(cmd, opts = {}) {
-  return execSync(cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...opts });
+function runFile(cmd, args, opts = {}) {
+  return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...opts });
+}
+
+function npm(args, opts = {}) {
+  return runFile(process.platform === "win32" ? "npm.cmd" : "npm", args, opts);
+}
+
+function tar(args, opts = {}) {
+  return runFile("tar", args, opts);
 }
 
 // Resolve `latest` to a concrete version so the whole set is pinned to the same number.
 let version = versionArg;
 if (version === "latest") {
-  version = sh("npm view @eigenpal/docx-editor-core dist-tags.latest").trim();
+  version = npm(["view", "@eigenpal/docx-editor-core", "dist-tags.latest"]).trim();
   console.log(`Resolved latest → ${version}`);
 }
 
@@ -69,13 +77,13 @@ try {
     console.log(`\n• ${spec}`);
 
     // npm pack --json prints the tarball metadata, including its filename.
-    const meta = JSON.parse(sh(`npm pack ${spec} --json --pack-destination "${work}"`));
+    const meta = JSON.parse(npm(["pack", spec, "--json", "--pack-destination", work]));
     const tarball = join(work, meta[0].filename);
 
     // Extract into work/<pkg>/ — every npm tarball roots at a "package/" dir. tar ships on
     // Windows 10+/11 and all CI runners, and handles .tgz.
     const extractDir = join(work, pkg);
-    sh(`tar -xzf "${tarball}" -C "${work}"`);
+    tar(["-xzf", tarball, "-C", work]);
     // tar extracts to work/package — move it aside per-pkg to avoid collisions across the loop.
     const extractedPkgRoot = join(work, "package");
     cpSync(extractedPkgRoot, extractDir, { recursive: true });

@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState, type MutableRefObject } from "react";
-import { grantRelativeFile, openExternal, openFileDialog } from "../../state/bridge";
+﻿import { useCallback, useRef, useState, type MutableRefObject } from "react";
+import { grantRelativeFile, openExternal, openFileDialog } from "../../state/tauriBridge";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { formatFromPath } from "../types";
 import { isLocalRelative, joinRel } from "./htmlInline";
@@ -127,3 +127,4 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
 
   return { activePath, pendingFragment, blocked, setBlocked, navigate, handleHref, goHistory, locateBlocked, copyBlocked, canGoBack, canGoForward };
 }
+

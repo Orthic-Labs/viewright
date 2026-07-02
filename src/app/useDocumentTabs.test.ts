@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import { renderHook, act } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HtmlSessionPages } from "../documents/html/sessionTypes";
 import { useDocumentTabs } from "./useDocumentTabs";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 // editsRef + the per-path pub/sub ARE the unsaved-text store. A keystroke (writeEditsLive) mutates the
 // ref and notifies ONLY that path's subscribers — no React state, so the reducer does NOT fire. An
@@ -11,7 +15,8 @@ import { useDocumentTabs } from "./useDocumentTabs";
 // App.test.tsx — the active pane's render counter staying flat.) A bug here = saving stale text, a
 // dirty check that misses edits, or a stranded editor.
 describe("useDocumentTabs", () => {
-  it("a keystroke (writeEditsLive) mutates the ref + notifies subscribers without firing the reducer", () => {
+  it("a keystroke (writeEditsLive) mutates the ref + debounces subscribers without firing the reducer", () => {
+    vi.useFakeTimers();
     let renders = 0;
     const { result } = renderHook(() => {
       renders += 1;
@@ -29,16 +34,22 @@ describe("useDocumentTabs", () => {
     });
     expect(result.current.editsRef.current.a).toBe("hello");
     expect(result.current.getEditSnapshot("a")).toBe("hello");
-    expect(calls).toEqual(["a"]); // subscriber fired
+    expect(calls).toEqual([]); // live chrome waits for the burst to settle
     expect(renders).toBe(base); // the store hook did not re-render (no setState/reducer on a keystroke)
+    act(() => {
+      vi.advanceTimersByTime(90);
+    });
+    expect(calls).toEqual(["a"]); // subscriber fired once
 
     act(() => {
       unsub();
       result.current.writeEditsLive("a", "world");
+      vi.advanceTimersByTime(90);
     });
     expect(calls).toEqual(["a"]); // unsubscribed → no further notify
     expect(result.current.editsRef.current.a).toBe("world");
     expect(renders).toBe(base); // still no reducer fire
+    vi.useRealTimers();
   });
 
   it("an external write (writeEdits) updates the ref, notifies changed paths, and re-renders App once", () => {

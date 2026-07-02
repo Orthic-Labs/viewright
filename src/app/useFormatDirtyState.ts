@@ -1,5 +1,5 @@
-import { useCallback, useReducer, useRef, type Dispatch, type SetStateAction } from "react";
-import { writeDocumentBytes } from "../state/bridge";
+﻿import { useCallback, useReducer, useRef, type Dispatch, type SetStateAction } from "react";
+import { writeDocumentBytes } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
 import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/imageSave";
 
@@ -88,3 +88,4 @@ export function useFormatDirtyState({
     writeImagePayload,
   };
 }
+

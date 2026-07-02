@@ -6,8 +6,12 @@ import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+const packageJson = JSON.parse(
+  readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
+) as { version: string };
+
 // A build stamp the user can read in Settings → About to confirm exactly which build they're running
-// (the semver 0.1.0 never changes, so it can't distinguish builds). Short git SHA + UTC build time.
+// alongside the packaged app version. Short git SHA + UTC build time.
 function buildId(): string {
   let sha = "nogit";
   try {
@@ -154,7 +158,7 @@ function packageChunk(id: string): string | undefined {
 
 export default defineConfig({
   plugins: [tailwindcss(), react(), pdfjsWasmAssets()],
-  define: { __BUILD_ID__: JSON.stringify(buildId()) },
+  define: { __APP_VERSION__: JSON.stringify(packageJson.version), __BUILD_ID__: JSON.stringify(buildId()) },
   clearScreen: false,
   server: {
     host: "127.0.0.1",
@@ -170,10 +174,10 @@ export default defineConfig({
   },
   optimizeDeps: browserQaMode
     ? {
-        // Browser QA asserts page behavior, so server startup must be deterministic. The full
-        // dogfood prewarm list can spend over a minute crawling format islands before the first
-        // request resolves; QA loads format modules on demand instead.
-        include: ["react", "react-dom", "react/jsx-dev-runtime", "react/jsx-runtime"],
+        // Browser QA asserts page behavior, so server startup must be deterministic. noDiscovery
+        // with an empty include disables dev dependency optimization; the full dogfood prewarm list
+        // can crawl format islands long enough that audit-runtime sees only the loading spinner.
+        include: [],
         exclude: optimizeDepsExclude,
         noDiscovery: true,
       }

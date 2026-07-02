@@ -1,7 +1,7 @@
-import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+﻿import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { docTitle, isUntitled, type LoadedDocument, type ViewMode } from "../documents/types";
-import { getInitialOpenPath, inTauri, onAppEvent, grantKnownFileToken } from "../state/bridge";
-import { clearSession, loadSession, saveSession } from "../state/bridge";
+import { getInitialOpenPath, inTauri, onAppEvent, grantKnownFileToken } from "../state/tauriBridge";
+import { clearSession, loadSession, saveSession } from "../state/tauriBridge";
 import { toast } from "../state/toastBus";
 import { readDraft } from "./documentDrafts";
 
@@ -176,3 +176,4 @@ export function useDocumentRuntimeEffects({
     };
   }, [openDocs, isDirty, setConfirmQuit]);
 }
+

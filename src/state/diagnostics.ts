@@ -61,7 +61,7 @@ function push(entry: Entry) {
     }
   }
   if (entry.kind === "error" || entry.kind === "rejection") {
-    console.error(`[vr] ${entry.kind}: ${entry.msg}`, entry.detail ?? "");
+    console.error("[vr]", entry.kind, entry.msg, entry.detail ?? "");
   }
 }
 

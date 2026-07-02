@@ -1,3 +1,5 @@
+mod apple_script;
+mod clipboard;
 mod common;
 mod dialogs;
 mod document_io;
@@ -6,7 +8,9 @@ mod html_assets;
 mod library;
 mod license;
 mod print;
+mod system_fonts;
 
+pub use clipboard::*;
 pub use dialogs::*;
 pub use document_io::*;
 pub use external::*;
@@ -14,3 +18,4 @@ pub use html_assets::*;
 pub use library::*;
 pub use license::*;
 pub use print::*;
+pub use system_fonts::*;

@@ -1,0 +1,156 @@
+import { useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import * as pdfjs from "pdfjs-dist";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { ViewMeta } from "../types";
+import type { OutlineNode, Size } from "./pdfShared";
+
+// pdf.js fetches its image decoders (jbig2/openjpeg/qcms) by exact filename from this directory.
+// The `pdfjsWasmAssets` Vite plugin serves them verbatim at /pdfjs/ in both dev and build.
+const pdfJsWasmUrl = "/pdfjs/";
+
+interface UsePdfDocumentLoaderArgs {
+  url?: string;
+  initialView?: ViewMeta;
+  pdfRef: MutableRefObject<PDFDocumentProxy | null>;
+  renderedRef: MutableRefObject<Map<number, () => void>>;
+  slotRefs: MutableRefObject<Map<number, HTMLDivElement>>;
+  visibleRef: MutableRefObject<Set<number>>;
+  restoredRef: MutableRefObject<boolean>;
+  reportReadyRef: MutableRefObject<boolean>;
+  setCurrent: Dispatch<SetStateAction<number>>;
+  setScale: Dispatch<SetStateAction<number>>;
+  setRotation: Dispatch<SetStateAction<number>>;
+  setFitMode: Dispatch<SetStateAction<"width" | "page" | null>>;
+}
+
+export function usePdfDocumentLoader({
+  url,
+  initialView,
+  pdfRef,
+  renderedRef,
+  slotRefs,
+  visibleRef,
+  restoredRef,
+  reportReadyRef,
+  setCurrent,
+  setScale,
+  setRotation,
+  setFitMode,
+}: UsePdfDocumentLoaderArgs) {
+  const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
+  const [numPages, setNumPages] = useState(0);
+  const [base, setBase] = useState<Size | null>(null);
+  const [pageSizes, setPageSizes] = useState<Map<number, Size>>(new Map());
+  const [error, setError] = useState<string | null>(null);
+  const [renderErrors, setRenderErrors] = useState<Map<number, string>>(new Map());
+  const [pwPrompt, setPwPrompt] = useState<{ retry: boolean; onSubmit: (pw: string) => void; onCancel: () => void } | null>(null);
+  const [outline, setOutline] = useState<OutlineNode[] | null>(null);
+
+  useEffect(() => {
+    if (!url) return;
+    let cancelled = false;
+    let passwordCancelled = false;
+    renderedRef.current.forEach((cleanup) => cleanup());
+    renderedRef.current.clear();
+    slotRefs.current.clear();
+    visibleRef.current.clear();
+    pdfRef.current = null;
+    restoredRef.current = false;
+    reportReadyRef.current = false;
+    setError(null);
+    setRenderErrors(new Map());
+    setNumPages(0);
+    setBase(null);
+    setPageSizes(new Map());
+    setCurrent(1);
+    setPwPrompt(null);
+    setOutline(null);
+    setPdfDoc(null);
+
+    const controller = new AbortController();
+    let task: ReturnType<typeof pdfjs.getDocument> | null = null;
+    const load = async () => {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) throw new Error(`PDF fetch failed: ${res.status} ${res.statusText}`.trim());
+      const data = new Uint8Array(await res.arrayBuffer());
+      if (cancelled) throw new Error("PDF load cancelled");
+      task = pdfjs.getDocument({
+        data,
+        wasmUrl: pdfJsWasmUrl,
+        useWorkerFetch: false,
+        isOffscreenCanvasSupported: false,
+        isImageDecoderSupported: false,
+      });
+      task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
+        setPwPrompt({
+          retry: reason === 2,
+          onSubmit: (pw: string) => {
+            setPwPrompt(null);
+            updatePassword(pw);
+          },
+          onCancel: () => {
+            passwordCancelled = true;
+            setPwPrompt(null);
+            setError("Password required to open this PDF.");
+            task?.destroy();
+          },
+        });
+      };
+      return task.promise;
+    };
+
+    load()
+      .then(async (doc) => {
+        if (cancelled) return;
+        setPwPrompt(null);
+        pdfRef.current = doc;
+        setPdfDoc(doc);
+        setNumPages(doc.numPages);
+        doc.getOutline()
+          .then((o) => {
+            if (!cancelled) setOutline((o as OutlineNode[] | null) ?? []);
+          })
+          .catch(() => {
+            if (!cancelled) setOutline([]);
+          });
+        const first = await doc.getPage(1);
+        const v = first.getViewport({ scale: 1 });
+        if (!cancelled) {
+          setBase({ w: v.width, h: v.height });
+          setRotation(((initialView?.rotation ?? 0) % 360 + 360) % 360);
+          if (initialView?.fit) setFitMode(initialView.fit);
+          else if (initialView?.scale) {
+            setScale(initialView.scale);
+            setFitMode(null);
+          }
+        }
+      })
+      .catch((e) => {
+        if (!cancelled && !passwordCancelled && (e as { name?: string })?.name !== "AbortError") {
+          setError(String((e as { message?: unknown })?.message ?? e));
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      renderedRef.current.forEach((cleanup) => cleanup());
+      renderedRef.current.clear();
+      task?.destroy();
+      pdfRef.current = null;
+    };
+  }, [url]);
+
+  return {
+    pdfDoc,
+    numPages,
+    base,
+    pageSizes,
+    setPageSizes,
+    error,
+    renderErrors,
+    setRenderErrors,
+    pwPrompt,
+    outline,
+  };
+}

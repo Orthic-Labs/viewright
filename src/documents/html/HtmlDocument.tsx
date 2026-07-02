@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { FullscreenIcon } from "../FullscreenIcon";
 import type { EditorView } from "@codemirror/view";
 import { formatFromPath, type SearchProvider, type ViewMode } from "../types";
@@ -16,6 +16,7 @@ import {
   isInteractiveContextTarget,
   isInteractiveZoomMessage,
   postLiveCss,
+  postInteractiveThemeCss,
   postInteractiveScrollTop,
   postInteractiveSelectAll,
   postScrollToInspect,
@@ -26,7 +27,7 @@ import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { appColorScheme, previewBootHtml } from "./htmlInline";
 import { logEvent } from "../../state/diagnostics";
-import { onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource, openDevtools, openExternal } from "../../state/bridge";
+import { onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource, openDevtools, openExternal } from "../../state/tauriBridge";
 import { errorMessage } from "../../state/errors";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
@@ -37,6 +38,7 @@ import { PreviewMessage } from "../PreviewMessage";
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
 import { findSourceRange, parseAndMapSource, type HtmlInspectTarget, type SourceRange } from "./sourceMap";
+import { htmlThemeStyleCss } from "./htmlTheme";
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -132,8 +134,7 @@ export function HtmlDocument({
   onPreviewScroll,
 }: Props) {
   const { settings } = useSettings();
-  // Changes when the palette changes; rebuilds the iframe so its baked scrollbar colors follow the
-  // active theme (a separate document can't read the app's live CSS vars).
+  // Changes when the palette changes; theme CSS is hot-applied into the iframe without rebuilding it.
   const themeKey = `${settings.themeId}:${settings.customPrimary ?? ""}`;
   const sessionId = useMemo(
     () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`),
@@ -367,7 +368,12 @@ export function HtmlDocument({
     return () => {
       cancelled = true;
     };
-  }, [mode, applied, activePath, sessionId, entryPath, nonce, themeKey, pendingFragment]);
+  }, [mode, applied, activePath, sessionId, entryPath, nonce, pendingFragment]);
+
+  useEffect(() => {
+    if (mode !== "interactive") return;
+    postInteractiveThemeCss(iframeRef.current, sessionId, htmlThemeStyleCss());
+  }, [mode, sessionId, themeKey]);
 
   // Live CSS hot-apply (Interactive only): debounce the live buffer, extract its inline <style> CSS,
   // and push it into the running iframe via postMessage — no reload, so scripts/state survive. HTML
@@ -826,3 +832,4 @@ export function HtmlDocument({
     </div>
   );
 }
+

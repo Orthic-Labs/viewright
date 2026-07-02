@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { describe, expect, it, vi } from "vitest";
 
@@ -80,14 +80,15 @@ describe("mdxResolver", () => {
 });
 
 // Re-import the resolver with a fresh bridge mock each test. We can't easily mock the static
-// `import { ... } from "../../state/bridge"` in the resolver file because it's a module-level
+// `import { ... } from "../../state/tauriBridge"` in the resolver file because it's a module-level
 // binding, so we use a tiny indirection: the resolver imports the bridge, and we monkey-patch
 // the bridge's exports by setting vi's `vi.mock` BEFORE each import. This helper isolates that.
 async function importFresh(bridgeStubs: { grantRelativeFile: ReturnType<typeof vi.fn>; readRelativeScript: ReturnType<typeof vi.fn> }) {
   vi.resetModules();
-  vi.doMock("../../state/bridge", () => ({
+  vi.doMock("../../state/tauriBridge", () => ({
     grantRelativeFile: bridgeStubs.grantRelativeFile,
     readRelativeScript: bridgeStubs.readRelativeScript,
   }));
   return await import("./mdxResolver");
 }
+

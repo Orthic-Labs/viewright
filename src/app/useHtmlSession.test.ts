@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { renderHook, act } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,7 @@ import { useHtmlSession, type HtmlConfirmState, type HtmlConflictState } from ".
 // Sub-page edit loss is a real risk (audit 5.1): the dirty model decides whether the close chooser
 // even appears. Test the PURE data-loss surfaces — dirty detection + discard — over the real
 // useDocumentTabs refs, with I/O deps stubbed (no save path here).
-vi.mock("../state/bridge", () => ({
+vi.mock("../state/tauriBridge", () => ({
   fileFingerprint: vi.fn(async () => null),
   readDocument: vi.fn(async () => ({ content: "", encoding: "UTF-8", fingerprint: null })),
   writeDocument: vi.fn(async () => "UTF-8"),
@@ -102,3 +102,4 @@ describe("useHtmlSession — sub-page dirty tracking + discard", () => {
     expect(paths).toEqual([ENTRY, SUB].sort());
   });
 });
+

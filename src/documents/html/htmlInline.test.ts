@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { buildPreviewHtml, isLocalRelative, dirOf, joinRel } from "./htmlInline";
-import { readRelativeAsset } from "../../state/bridge";
+import { readRelativeAsset } from "../../state/tauriBridge";
 
-vi.mock("../../state/bridge", () => ({
+vi.mock("../../state/tauriBridge", () => ({
   readRelativeAsset: vi.fn(async () => null),
 }));
 
@@ -77,3 +77,4 @@ describe("buildPreviewHtml", () => {
     expect(html).toContain('src="data:audio/wav;base64,UklGRg=="');
   });
 });
+

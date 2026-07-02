@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,12 +12,20 @@ const secureStore = vi.hoisted(() => ({
   set: vi.fn(async () => false),
 }));
 
-vi.mock("../state/bridge", () => ({
+vi.mock("../state/tauriBridge", () => ({
   deleteSecureValue: secureStore.delete,
   getSecureValue: secureStore.get,
   openExternal: (url: string) => openExternal(url),
   setSecureValue: secureStore.set,
 }));
+
+function renderSettingsPanel(onClose = vi.fn()) {
+  return render(
+    <SettingsProvider>
+      <SettingsPanel onClose={onClose} />
+    </SettingsProvider>,
+  );
+}
 
 afterEach(() => {
   cleanup();
@@ -33,11 +41,7 @@ describe("SettingsPanel editor settings", () => {
   it("migrates the old copper default to the ViewRight brand paper theme", () => {
     localStorage.setItem("vr.settings.v1", JSON.stringify({ themeId: "ink-copper" }));
 
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe(
       "viewright-paper",
@@ -50,11 +54,7 @@ describe("SettingsPanel editor settings", () => {
       JSON.stringify({ themeId: "ink-copper", customPrimary: "#C46A3D" }),
     );
 
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").themeId).toBe("ink-copper");
   });
@@ -111,11 +111,7 @@ describe("SettingsPanel editor settings", () => {
   });
 
   it("applies font choices to the app CSS variable without changing document fonts", () => {
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Typography" }));
     fireEvent.click(screen.getByRole("button", { name: "Geist" }));
@@ -131,11 +127,7 @@ describe("SettingsPanel editor settings", () => {
 
   it("shows theme, typography, and editor as first-level settings tabs", () => {
     const onClose = vi.fn();
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={onClose} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel(onClose);
 
     expect(screen.getByRole("dialog", { name: "Settings" })).toHaveAttribute("aria-modal", "true");
     expect(screen.getByRole("button", { name: "Theme" })).toHaveClass("bg-panel-2");
@@ -163,11 +155,7 @@ describe("SettingsPanel editor settings", () => {
   });
 
   it("keeps keyboard focus inside the settings dialog", () => {
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     const dialog = screen.getByRole("dialog", { name: "Settings" });
     const first = screen.getByRole("button", { name: "Theme" });
@@ -182,11 +170,7 @@ describe("SettingsPanel editor settings", () => {
   });
 
   it("labels accent color pickers and resets custom colors", () => {
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     const primary = screen.getByLabelText("Primary accent color");
     fireEvent.change(primary, { target: { value: "#336699" } });
@@ -223,11 +207,7 @@ describe("SettingsPanel editor settings", () => {
   });
 
   it("persists the spellcheck toggle", () => {
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Editor" }));
     expect(screen.getByText("Spell check")).toBeInTheDocument();
@@ -237,11 +217,7 @@ describe("SettingsPanel editor settings", () => {
   });
 
   it("persists the session restore toggle", () => {
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Privacy" }));
     expect(screen.getByText("Session restore")).toBeInTheDocument();
@@ -251,11 +227,7 @@ describe("SettingsPanel editor settings", () => {
   });
 
   it("uses primary text color for selected segmented settings", () => {
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Typography" }));
     expect(screen.getByRole("button", { name: "Normal reading contrast" })).toHaveClass(
@@ -267,11 +239,7 @@ describe("SettingsPanel editor settings", () => {
   });
 
   it("shows product contact and license details in About", () => {
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "About" }));
 
@@ -296,11 +264,7 @@ describe("SettingsPanel editor settings", () => {
       }),
     } as Response);
 
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
@@ -320,11 +284,7 @@ describe("SettingsPanel editor settings", () => {
       json: async () => ({}),
     } as Response);
 
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
@@ -334,11 +294,7 @@ describe("SettingsPanel editor settings", () => {
   });
 
   it("opens the update license purchase page", () => {
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Buy update license" }));
@@ -360,11 +316,7 @@ describe("SettingsPanel editor settings", () => {
       }),
     } as Response);
 
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.change(screen.getByLabelText("Update license key"), {
@@ -399,11 +351,7 @@ describe("SettingsPanel editor settings", () => {
       }),
     } as Response);
 
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.change(screen.getByLabelText("Update license key"), {
@@ -425,11 +373,7 @@ describe("SettingsPanel editor settings", () => {
   });
 
   it("persists automatic update check preference", () => {
-    render(
-      <SettingsProvider>
-        <SettingsPanel onClose={vi.fn()} />
-      </SettingsProvider>,
-    );
+    renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Automatic update checks on" }));
@@ -437,3 +381,4 @@ describe("SettingsPanel editor settings", () => {
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").autoCheckUpdates).toBe(true);
   });
 });
+

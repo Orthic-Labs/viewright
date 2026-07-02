@@ -27,14 +27,13 @@ if (!existsSync(updaterKeyPath)) {
 }
 
 const log = createWriteStream(logPath, { flags: "w" });
-const child = spawn("tauri", ["build", "--bundles", "nsis"], {
+const child = spawn(process.platform === "win32" ? "tauri.cmd" : "tauri", ["build", "--bundles", "nsis"], {
   cwd: root,
   env: {
     ...process.env,
     TAURI_SIGNING_PRIVATE_KEY: readFileSync(updaterKeyPath, "utf8"),
     TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
   },
-  shell: process.platform === "win32",
   stdio: ["ignore", "pipe", "pipe"],
   windowsHide: true,
 });

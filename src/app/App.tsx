@@ -1,4 +1,4 @@
-import {
+﻿import {
   useCallback,
   useMemo,
   useEffect,
@@ -36,7 +36,6 @@ import { capabilitiesFor, isTextLike } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
 import { useDocumentTabs } from "./useDocumentTabs";
-import { useEditText } from "./useEditText";
 import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
@@ -48,7 +47,7 @@ import {
   readClipboardContent,
   grantExistingFilePath,
   onAppEvent,
-} from "../state/bridge";
+} from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
 import { markdownToHtml, markdownToHtmlFragment, markdownToPlainText } from "../documents/markdown/exportMarkdown";
 import { checkForBackgroundUpdate, loadUpdateLicense } from "../state/updateLicense";
@@ -87,18 +86,18 @@ function initialSidebarCollapsed() {
 }
 
 type LiveDocumentRouterProps = Omit<ComponentProps<typeof DocumentRouter>, "text"> & {
-  subscribeEdits: (path: string, cb: () => void) => () => void;
   getEditSnapshot: (path: string) => string | undefined;
 };
 
 function LiveDocumentRouter({
   doc,
-  subscribeEdits,
   getEditSnapshot,
   ...props
 }: LiveDocumentRouterProps) {
-  const liveText = useEditText(subscribeEdits, getEditSnapshot, doc.path);
-  return <DocumentRouter {...props} doc={doc} text={liveText ?? doc.content} />;
+  // Keystrokes live inside CodeMirror + editsRef and should not re-render the whole viewer tree. External
+  // writes still bump App once, so this snapshot re-syncs reload/save/restore paths without subscribing
+  // the active editor shell to every keypress.
+  return <DocumentRouter {...props} doc={doc} text={getEditSnapshot(doc.path) ?? doc.content} />;
 }
 
 export function App() {
@@ -737,7 +736,6 @@ export function App() {
                   doc={doc}
                   active={isActive}
                   view={dView}
-                  subscribeEdits={subscribeEdits}
                   getEditSnapshot={getEditSnapshot}
                   onChange={(text) => onTxtChange(doc.path, doc.content, text)}
                   onSave={() => onSave(doc)}
@@ -855,3 +853,4 @@ export function App() {
     </div>
   );
 }
+

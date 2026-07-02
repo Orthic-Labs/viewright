@@ -51,10 +51,6 @@ export const IconImage = () => (
 export const IconLink = () => (
   <S><path d="M6.5 9.5 9.5 6.5" /><path d="M7 4.5 8.5 3a2.5 2.5 0 0 1 3.5 3.5L10.5 8" /><path d="M9 11.5 7.5 13A2.5 2.5 0 0 1 4 9.5L5.5 8" /></S>
 );
-export const IconTable = () => (
-  <S><rect x="2.5" y="3.5" width="11" height="9" rx="1" /><path d="M2.5 6.5h11M2.5 9.5h11M6 3.5v9M10 3.5v9" /></S>
-);
-
 // Outline / document navigation (matches the PDF "outline" toggle intent).
 export const IconOutline = () => (
   <S><path d="M3 4h2M3 8h2M3 12h2" /><path d="M7 4h6.5M7 8h6.5M7 12h6.5" /></S>

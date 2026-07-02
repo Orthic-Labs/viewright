@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+﻿import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import {
   baseName,
   displayTitle,
@@ -31,7 +31,7 @@ import {
   fileFingerprint,
   editImageExternal,
   grantExistingFilePath,
-} from "../state/bridge";
+} from "../state/tauriBridge";
 import { recordRecent, type FileEntry } from "../state/library";
 import type { DocumentTabs } from "./useDocumentTabs";
 import {
@@ -859,3 +859,4 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     ...htmlSession,
   };
 }
+

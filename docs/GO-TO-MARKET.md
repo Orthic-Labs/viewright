@@ -1,6 +1,6 @@
 # Go To Market
 
-Updated: 2026-06-18
+Updated: 2026-06-28
 
 This is the operating GTM doc. It links to the durable docs:
 
@@ -31,8 +31,8 @@ Every public claim needs a receipt.
 | format breadth | screenshots/video across Markdown, PDF, DOCX, HTML, image, TXT | needs launch-ready capture |
 | PDF support | real scanned/large/password/outline PDF dogfood | partial evidence exists; rerun before strong claims |
 | DOCX editing | real Word round-trip corpus | not strong enough for aggressive claims |
-| pricing | live Qwik RightApps pricing page and checkout/cart flow | commerce routes configured externally; run live smoke before launch |
-| Windows install trust | signed installer | not complete |
+| pricing | live Qwik pricing page and RightApps checkout flow | run live smoke before launch |
+| Windows install trust | signed installer | signed path wired; re-check evidence before publishing |
 | macOS | signed/notarized Mac build plus native dogfood evidence | signed/notarized local build works; broad release still needs current native dogfood and release validation |
 
 ## Pricing
@@ -43,27 +43,27 @@ Paid product: lifetime update access.
 
 | Tier | Standard | Founder | Devices |
 |---|---:|---:|---:|
-| Personal | $29 one-time | $15 | 2 |
+| Personal | $39 one-time | $29 | 3 |
 | Household | $59 one-time | $39 | 5 |
 
 Checkout shape:
 
 ```text
-viewright.cc/pricing/ and viewright.cc/checkout/
-  -> Cloudflare route serves the Qwik RightApps store
-  -> canonical store URL is store.viewright.cc/pricing/ or /checkout/
+viewright.cc/pricing/
+  -> Qwik SSR pricing page on Hetzner
   -> buyer picks Personal or Household
+  -> store.viewright.cc/checkout?sku=...
   -> RightApps creates cart/order/payment intent
   -> Stripe confirms payment
-  -> RightApps Stripe webhook calls /api/licenses/issue
-  -> ViewRight license key minted and emailed
+  -> RightApps Stripe webhook issues the ViewRight key
+  -> license key emailed to the buyer
 ```
 
-Route ownership: static `site/` owns marketing, content, and downloads. Pricing and checkout/cart are live-commerce routes owned by the Qwik RightApps store, even when reached on `viewright.cc`. There is no standalone `viewright.cc/cart/` route as of 2026-06-24; cart state lives inside the Qwik checkout flow. Do not treat `site/pricing/` or `site/checkout/` as production authority unless the Cloudflare commerce route is deliberately removed.
+Route ownership: `qwik/` owns the production marketing site, pricing page, content, downloads, legal pages, docs, changelog and comparison pages. Checkout is owned by RightApps on `store.viewright.cc`. `/checkout/` on `viewright.cc` exists only as a compatibility redirect. `site/` is a legacy static snapshot, not production authority.
 
 Before launch claims, run `pnpm verify:launch` or, after a local `pnpm verify`, at least `pnpm verify:live-commerce`.
 
-If the SellRight/RightApps endpoint is absent, misconfigured, or returns an unusable intent, checkout fails closed to a reservation. Do not show fake payment success.
+If the RightApps endpoint is absent, misconfigured, or returns an unusable intent, checkout must fail closed. Do not show fake payment success.
 
 ## Launch Gates
 
@@ -73,9 +73,9 @@ Do not run the broad launch until:
 2. `pnpm verify` passes from the launch commit; this includes TypeScript, Vitest, regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit.
 3. Any intentionally skipped native/runtime checks are listed with a concrete reason and owner.
 4. The installed app is smoke-tested on real files: Markdown, TXT, HTML, PDF, DOCX, image.
-5. Qwik pricing, checkout/cart, and reservation/payment path are smoke-tested on the live domain.
+5. Qwik pricing, checkout redirect, and RightApps payment path are smoke-tested on the live domain.
 6. Competitor pricing used in public copy is re-verified.
-7. Windows signing status is decided and honestly messaged; Azure Trusted Signing verification is the current Windows blocker.
+7. Windows signing evidence is current and honestly messaged; do not imply paid updater-manifest availability from a public installer upload.
 8. Mac claims match artifact evidence: signed/notarized local builds are ready; broad release claims still need current native dogfood and release validation.
 
 ## Channel Plan
@@ -106,7 +106,7 @@ Do not run the broad launch until:
 1. Freeze launch commit.
 2. Run verification and installed-app smoke.
 3. Capture screenshots/video from the verified build.
-4. Deploy site and pricing/checkout pages.
+4. Deploy the Qwik SSR site on Hetzner and smoke the RightApps checkout path.
 5. Cut GitHub release with installer, hash, and caveats.
 6. Soft launch to one small channel.
 7. Fix any first-hour breakage.

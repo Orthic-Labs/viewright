@@ -1,70 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import { applySpanHighlights, clearSpanHighlights, findLiteralMatches, getVisibleTextNodes, type TextMatch } from "../searchUtils";
 import { appColorScheme, buildPreviewHtml, isLocalRelative, previewBootHtml } from "./htmlInline";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
-import { grantRelativeFile, openExternal } from "../../state/bridge";
+import { grantRelativeFile, openExternal } from "../../state/tauriBridge";
 import { BackToTopButton } from "../BackToTopButton";
 import type { HtmlInspectTarget } from "./sourceMap";
 import { scrollBehaviorForMotion } from "../../state/motion";
-
-function cssVar(name: string, fallback: string): string {
-  if (typeof window === "undefined") return fallback;
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-}
-
-function clampPreviewZoom(value: number): number {
-  return Math.max(0.5, Math.min(3, Math.round(value * 100) / 100));
-}
-
-function normalizedInspectText(value: string | null | undefined): string {
-  return (value ?? "").replace(/\s+/g, " ").trim();
-}
-
-
-function inspectTargetFromClick(doc: Document, win: Window | null, event: MouseEvent): HtmlInspectTarget | null {
-  const selectedText = normalizedInspectText(win?.getSelection?.()?.toString()).slice(0, 180);
-  let targetElement: Element | null = null;
-  try {
-    targetElement = doc.elementFromPoint?.(event.clientX, event.clientY) ?? null;
-  } catch (_) {
-    targetElement = null;
-  }
-  targetElement = targetElement ?? (event.target instanceof Element ? event.target : null);
-  let node: Node | null = null;
-  try {
-    const range = (doc as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }).caretRangeFromPoint?.(event.clientX, event.clientY);
-    node = range?.startContainer ?? null;
-  } catch (_) {
-    node = null;
-  }
-  if (node && targetElement && !targetElement.contains(node)) node = null;
-  if (!node || node.nodeType !== Node.TEXT_NODE) {
-    const root = targetElement ?? doc.body;
-    const filter = (win as (Window & { NodeFilter?: typeof NodeFilter }) | null)?.NodeFilter ?? NodeFilter;
-    const walker = doc.createTreeWalker(root, filter.SHOW_TEXT, {
-      acceptNode(n) {
-        return normalizedInspectText(n.nodeValue) ? filter.FILTER_ACCEPT : filter.FILTER_REJECT;
-      },
-    });
-    node = walker.nextNode();
-  }
-  const text = normalizedInspectText(node?.nodeValue).slice(0, 180);
-  if (!text) return null;
-  const parent = node?.parentElement ?? targetElement?.closest("*") ?? null;
-  const anchor = parent?.closest?.("a[href]") as HTMLAnchorElement | null | undefined;
-  const image = parent?.closest?.("img[src]") as HTMLImageElement | null | undefined;
-  return {
-    text,
-    selectedText: selectedText || undefined,
-    tagName: parent?.tagName.toLowerCase(),
-    id: parent?.id || undefined,
-    classNames: parent ? Array.from(parent.classList).slice(0, 8) : [],
-    href: anchor?.getAttribute("href") || undefined,
-    src: image?.getAttribute("src") || undefined,
-  };
-}
+import { applyHtmlThemeStyle, htmlThemeStyleHtml } from "./htmlTheme";
+import { clampPreviewZoom, inspectTargetFromClick } from "./htmlViewerUtils";
 
 /**
  * Renders opened .html in a sanitized, scriptless, **no-network** iframe.
@@ -100,8 +45,7 @@ export function HtmlViewer({
   onRequestFind?: () => void;
   /** Open a brokered absolute path as a ViewRight tab (used for internal relative-link navigation). */
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
-  /** Changes when the app theme/palette changes — rebuilds the srcDoc so injected scrollbar/highlight
-   *  colors follow the active theme (the iframe is a separate document and bakes colors in). */
+  /** Changes when the app theme/palette changes — hot-applies iframe theme CSS without rebuilding. */
   themeKey?: string;
   showBackToTop?: boolean;
   inspectActive?: boolean;
@@ -186,45 +130,27 @@ export function HtmlViewer({
     void (async () => {
       const inlined = await buildPreviewHtml(content, docPath, rootPath);
       if (cancelled) return;
-      const line = cssVar("--line", "#3a372f");
-      const copper = cssVar("--copper", "#c46a3d");
-      const paper = cssVar("--paper", "#faf8f4");
-      const panel = cssVar("--panel", "#161513");
       // Strict CSP: no network of any kind, inline styles + local/data assets only. Injected at the START
       // of <head> so it governs everything that follows.
       const viewport = `<meta name="viewport" content="width=device-width, initial-scale=1">`;
       const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`;
-      // Find-highlight styling. Matches are wrapped in <span> (content-box paint, tight to the text,
-      // like Chrome) rather than the ::highlight API (full line-box, overlapped neighbouring lines).
-      const highlightCss = `<style>
-        .vr-find-span{background-color:color-mix(in srgb, ${copper} 40%, transparent);border-radius:2px}
-        .vr-find-span-active{background-color:${copper};color:${paper};border-radius:2px}
-      </style>`;
-      // Theme the iframe's own scrollbar to match the app (it's a separate document). The track is an
-      // explicit dark app color (NOT transparent) — transparent shows the page's <html> canvas, which
-      // is white on most pages even when <body> is dark. Universal selector injected first, so any
-      // page that styles its OWN scrollbar overrides this default.
-      const scrollbarCss = `<style>
-        *{scrollbar-width:thin;scrollbar-color:${line} ${panel}}
-        *::-webkit-scrollbar{width:10px;height:10px}
-        *::-webkit-scrollbar-track{background:${panel}}
-        *::-webkit-scrollbar-thumb{background:${line};border-radius:8px;border:2px solid ${panel};background-clip:content-box}
-        *::-webkit-scrollbar-thumb:hover{background:${copper};background-clip:content-box}
-        *::-webkit-scrollbar-corner{background:${panel}}
-      </style>`;
       const clean = DOMPurify.sanitize(inlined, {
         WHOLE_DOCUMENT: true,
         FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
         FORBID_ATTR: ["onerror", "onload", "onclick"],
       });
       const hasViewport = /<meta\s+[^>]*name=["']viewport["'][^>]*>/i.test(clean);
-      const inject = `${csp}${hasViewport ? "" : viewport}${highlightCss}${scrollbarCss}`;
+      const inject = `${csp}${hasViewport ? "" : viewport}${htmlThemeStyleHtml()}`;
       setSrcDoc(clean.includes("<head>") ? clean.replace("<head>", `<head>${inject}`) : inject + clean);
     })();
     return () => {
       cancelled = true;
     };
-  }, [content, docPath, rootPath, themeKey]);
+  }, [content, docPath, rootPath]);
+
+  useEffect(() => {
+    applyHtmlThemeStyle(iframeRef.current?.contentDocument);
+  }, [themeKey]);
 
   // Build Ranges for the current matches in the iframe document and paint them; scroll the active
   // match into view. Highlights live in the iframe's own CSS.highlights registry.
@@ -449,3 +375,4 @@ export function HtmlViewer({
     </div>
   );
 }
+

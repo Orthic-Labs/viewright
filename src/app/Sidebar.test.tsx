@@ -1,6 +1,7 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./Sidebar";
 import type { LoadedDocument } from "../documents/types";
@@ -9,7 +10,7 @@ const { logEventMock } = vi.hoisted(() => ({
   logEventMock: vi.fn(),
 }));
 
-vi.mock("../state/bridge", () => ({
+vi.mock("../state/tauriBridge", () => ({
   revealInFileExplorer: vi.fn(async () => {}),
   setWindowCollapsed: vi.fn(async () => {}),
 }));
@@ -36,6 +37,33 @@ function rect({ left, top, width, height }: { left: number; top: number; width: 
     bottom: top + height,
     toJSON: () => "",
   } as DOMRect;
+}
+
+type SidebarProps = ComponentProps<typeof Sidebar>;
+
+const oneDoc = { path: "/one.md", displayName: "one", format: "md", content: "" } as LoadedDocument;
+const twoDoc = { path: "/two.md", displayName: "two", format: "md", content: "" } as LoadedDocument;
+
+function renderSidebar(overrides: Partial<SidebarProps> = {}) {
+  return render(
+    <Sidebar
+      openDocs={overrides.openDocs ?? []}
+      activePath={overrides.activePath ?? null}
+      pinnedPaths={overrides.pinnedPaths ?? new Set()}
+      recents={overrides.recents ?? []}
+      onActivate={overrides.onActivate ?? vi.fn()}
+      onOpenRecent={overrides.onOpenRecent ?? vi.fn()}
+      onClose={overrides.onClose ?? vi.fn()}
+      onCloseAll={overrides.onCloseAll}
+      onTogglePin={overrides.onTogglePin ?? vi.fn()}
+      onReorderTabs={overrides.onReorderTabs}
+      onOpenDialog={overrides.onOpenDialog ?? vi.fn()}
+      onOpenUrl={overrides.onOpenUrl ?? vi.fn()}
+      onNew={overrides.onNew ?? vi.fn()}
+      onOpenSettings={overrides.onOpenSettings ?? vi.fn()}
+      titleFor={overrides.titleFor ?? ((doc) => doc.displayName)}
+    />,
+  );
 }
 
 describe("Sidebar", () => {
@@ -74,23 +102,7 @@ describe("Sidebar", () => {
   it("aligns the collapsed New/Open popover with the plus button", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
 
-    render(
-      <Sidebar
-        openDocs={[]}
-        activePath={null}
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar();
 
     fireEvent.click(screen.getByRole("button", { name: "New or open document" }));
     expect(screen.getByText("New text").parentElement).toHaveClass("top-11");
@@ -103,23 +115,7 @@ describe("Sidebar", () => {
       { path: "/notes.md", displayName: "notes", format: "md", content: "" },
       { path: "/report.pdf", displayName: "report", format: "pdf", content: "" },
     ] as LoadedDocument[];
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/report.pdf"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={onActivate}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: docs, activePath: "/report.pdf", onActivate });
 
     // Both open docs show as icon buttons in the collapsed rail, and clicking one activates it.
     expect(screen.getByRole("button", { name: "notes" })).toBeInTheDocument();
@@ -138,23 +134,7 @@ describe("Sidebar", () => {
     Object.assign(navigator, { clipboard: { writeText } });
     const docs = [{ path: "D:\\Work\\notes.md", displayName: "notes", format: "md", content: "" }] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="D:\\Work\\notes.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: docs, activePath: "D:\\Work\\notes.md" });
 
     fireEvent.contextMenu(screen.getByTitle("D:\\Work\\notes.md"));
 
@@ -167,23 +147,7 @@ describe("Sidebar", () => {
   it("keeps context menu hover text on the chrome foreground color", () => {
     const docs = [{ path: "D:\\Work\\notes.md", displayName: "notes", format: "md", content: "" }] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="D:\\Work\\notes.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: docs, activePath: "D:\\Work\\notes.md" });
 
     fireEvent.contextMenu(screen.getByTitle("D:\\Work\\notes.md"));
 
@@ -195,23 +159,7 @@ describe("Sidebar", () => {
   it("keeps collapsed rail settings hover text on the chrome foreground color", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
 
-    render(
-      <Sidebar
-        openDocs={[]}
-        activePath={null}
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar();
 
     const settings = screen.getByRole("button", { name: "Settings" });
     expect(settings).toHaveClass("hover:text-paper");
@@ -246,23 +194,7 @@ describe("Sidebar", () => {
   });
 
   it("does not draw a sidebar divider through the rounded content corner", () => {
-    const { container } = render(
-      <Sidebar
-        openDocs={[]}
-        activePath={null}
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    const { container } = renderSidebar();
 
     const sidebar = container.querySelector("aside")!;
     expect(sidebar).not.toHaveClass("border-r");
@@ -271,23 +203,7 @@ describe("Sidebar", () => {
 
   it("aligns the collapsed sidebar toggle with the titlebar menu row", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
-    render(
-      <Sidebar
-        openDocs={[]}
-        activePath={null}
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar();
 
     const toggle = screen.getByRole("button", { name: "Show sidebar" });
     expect(toggle).toHaveAttribute("data-vr-shell-control", "sidebar-toggle");
@@ -295,23 +211,7 @@ describe("Sidebar", () => {
   });
 
   it("keeps expanded document actions beside the Documents label while the collapse button stays in the titlebar row", () => {
-    const { container } = render(
-      <Sidebar
-        openDocs={[]}
-        activePath={null}
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    const { container } = renderSidebar();
 
     const titlebar = container.querySelector("[data-vr-sidebar-titlebar]")!;
     const documentsHeader = container.querySelector("[data-vr-sidebar-documents-header]")!;
@@ -356,46 +256,14 @@ describe("Sidebar", () => {
       { path: "/a-very-wide-file-name-that-should-truncate-not-scroll-horizontally.md", displayName: "a-very-wide-file-name-that-should-truncate-not-scroll-horizontally", format: "md", content: "" },
     ] as LoadedDocument[];
 
-    const { container } = render(
-      <Sidebar
-        openDocs={docs}
-        activePath={docs[0].path}
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    const { container } = renderSidebar({ openDocs: docs, activePath: docs[0].path });
 
     expect(container.querySelector("[data-vr-sidebar-documents-list]")).toHaveClass("overflow-x-hidden", "overflow-y-auto");
     expect(container.querySelector("[data-vr-sidebar-documents-list]")).not.toHaveClass("overflow-auto");
   });
 
   it("uses a default expanded width, persists resized width, and collapses when dragged to the rail", () => {
-    const { container } = render(
-      <Sidebar
-        openDocs={[]}
-        activePath={null}
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    const { container } = renderSidebar();
 
     const sidebar = container.querySelector("aside")!;
     const resizer = screen.getByRole("separator", { name: "Resize sidebar" });
@@ -469,25 +337,8 @@ describe("Sidebar", () => {
   it("logs collapsed close diagnostics with reason-tagged show, hide, and click events", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
     const onClose = vi.fn();
-    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
 
-    const { container } = render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={onClose}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc], activePath: "/one.md", onClose });
 
     const tab = screen.getByRole("button", { name: "one" });
     fireEvent.pointerEnter(tab.parentElement!);
@@ -505,25 +356,8 @@ describe("Sidebar", () => {
   it("closes the collapsed tab via keyboard Enter on the focused close button", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
     const onClose = vi.fn();
-    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={onClose}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc], activePath: "/one.md", onClose });
 
     const tab = screen.getByRole("button", { name: "one" });
     fireEvent.pointerEnter(tab.parentElement!);
@@ -536,25 +370,8 @@ describe("Sidebar", () => {
   it("does not close the collapsed tab on a non-primary pointer press", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
     const onClose = vi.fn();
-    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={onClose}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc], activePath: "/one.md", onClose });
 
     const tab = screen.getByRole("button", { name: "one" });
     fireEvent.pointerEnter(tab.parentElement!);
@@ -566,25 +383,8 @@ describe("Sidebar", () => {
 
   it("lets keyboard focus move from a collapsed tab to its overhanging close button and back", async () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
-    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc], activePath: "/one.md" });
 
     const tab = screen.getByRole("button", { name: "one" });
     tab.focus();
@@ -602,28 +402,7 @@ describe("Sidebar", () => {
 
   it("hides the collapsed close X when the cursor leaves it (no stranded overlay)", async () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
-
-    const { container } = render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md" });
 
     const one = screen.getByRole("button", { name: "one" });
     fireEvent.pointerEnter(one.parentElement!);
@@ -638,25 +417,8 @@ describe("Sidebar", () => {
 
   it("hides the collapsed close X on resize instead of keeping stale portal geometry", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
-    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc], activePath: "/one.md" });
 
     fireEvent.pointerEnter(screen.getByRole("button", { name: "one" }).parentElement!);
     expect(screen.getByRole("button", { name: "Close one from sidebar" })).toBeInTheDocument();
@@ -669,28 +431,8 @@ describe("Sidebar", () => {
     vi.useFakeTimers();
     try {
       localStorage.setItem("vr.sidebar.pinned", "0");
-      const docs = [
-        { path: "/one.md", displayName: "one", format: "md", content: "" },
-        { path: "/two.md", displayName: "two", format: "md", content: "" },
-      ] as LoadedDocument[];
 
-      const { container } = render(
-        <Sidebar
-          openDocs={docs}
-          activePath="/one.md"
-          pinnedPaths={new Set()}
-          recents={[]}
-          onActivate={vi.fn()}
-          onOpenRecent={vi.fn()}
-          onClose={vi.fn()}
-          onTogglePin={vi.fn()}
-          onOpenDialog={vi.fn()}
-          onOpenUrl={vi.fn()}
-          onNew={vi.fn()}
-          onOpenSettings={vi.fn()}
-          titleFor={(doc) => doc.displayName}
-        />,
-      );
+      const { container } = renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md" });
 
       const rail = container.querySelector("aside") as HTMLElement;
       const row = screen.getByRole("button", { name: "one" }).parentElement as HTMLElement;
@@ -825,28 +567,8 @@ describe("Sidebar", () => {
 
   it("centers inactive collapsed tabs while only the active tab bridges to the reader", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md" });
 
     const active = screen.getByRole("button", { name: "one" });
     const inactive = screen.getByRole("button", { name: "two" });
@@ -965,30 +687,8 @@ describe("Sidebar", () => {
 
   it("reorders tabs with pointer drag gestures when native HTML drag does not fire", () => {
     const onReorderTabs = vi.fn();
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onCloseAll={vi.fn()}
-        onTogglePin={vi.fn()}
-        onReorderTabs={onReorderTabs}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md", onReorderTabs });
 
     const one = screen.getByTitle("/one.md").closest("[data-vr-tab-path]")!;
     const two = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
@@ -1006,30 +706,7 @@ describe("Sidebar", () => {
   });
 
   it("shows a drag source and drop target while pointer-reordering tabs", () => {
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
-
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onCloseAll={vi.fn()}
-        onTogglePin={vi.fn()}
-        onReorderTabs={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md", onReorderTabs: vi.fn() });
 
     const one = screen.getByTitle("/one.md").closest("[data-vr-tab-path]")!;
     const two = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
@@ -1055,30 +732,8 @@ describe("Sidebar", () => {
 
   it("reorders when dragging from the child title button", () => {
     const onReorderTabs = vi.fn();
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onCloseAll={vi.fn()}
-        onTogglePin={vi.fn()}
-        onReorderTabs={onReorderTabs}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md", onReorderTabs });
 
     const oneButton = screen.getByTitle("/one.md");
     const oneRow = oneButton.closest("[data-vr-tab-path]")!;
@@ -1098,30 +753,13 @@ describe("Sidebar", () => {
 
   it("ignores pointer reorders across pinned and unpinned groups", () => {
     const onReorderTabs = vi.fn();
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set(["/two.md"])}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onCloseAll={vi.fn()}
-        onTogglePin={vi.fn()}
-        onReorderTabs={onReorderTabs}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({
+      openDocs: [oneDoc, twoDoc],
+      activePath: "/one.md",
+      pinnedPaths: new Set(["/two.md"]),
+      onReorderTabs,
+    });
 
     const one = screen.getByTitle("/one.md").closest("[data-vr-tab-path]")!;
     const two = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
@@ -1141,30 +779,8 @@ describe("Sidebar", () => {
   it("reorders collapsed rail tabs with pointer drag gestures", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
     const onReorderTabs = vi.fn();
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onCloseAll={vi.fn()}
-        onTogglePin={vi.fn()}
-        onReorderTabs={onReorderTabs}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md", onReorderTabs });
 
     const one = screen.getByTitle("one").closest("[data-vr-tab-path]")!;
     const two = screen.getByTitle("two").closest("[data-vr-tab-path]")!;
@@ -1183,30 +799,8 @@ describe("Sidebar", () => {
 
   it("does not start tab reorders from row action buttons", () => {
     const onReorderTabs = vi.fn();
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={vi.fn()}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onCloseAll={vi.fn()}
-        onTogglePin={vi.fn()}
-        onReorderTabs={onReorderTabs}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md", onReorderTabs });
 
     const pin = screen.getByLabelText("Pin one");
     const two = screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!;
@@ -1224,30 +818,8 @@ describe("Sidebar", () => {
   it("suppresses the activation click that follows a completed drag", () => {
     vi.useFakeTimers();
     const onActivate = vi.fn();
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={onActivate}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onCloseAll={vi.fn()}
-        onTogglePin={vi.fn()}
-        onReorderTabs={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md", onActivate, onCloseAll: vi.fn(), onReorderTabs: vi.fn() });
 
     const oneButton = screen.getByTitle("/one.md");
     const one = oneButton.closest("[data-vr-tab-path]")!;
@@ -1270,30 +842,8 @@ describe("Sidebar", () => {
 
   it("activates expanded tabs when the click lands on the captured row", () => {
     const onActivate = vi.fn();
-    const docs = [
-      { path: "/one.md", displayName: "one", format: "md", content: "" },
-      { path: "/two.md", displayName: "two", format: "md", content: "" },
-    ] as LoadedDocument[];
 
-    render(
-      <Sidebar
-        openDocs={docs}
-        activePath="/one.md"
-        pinnedPaths={new Set()}
-        recents={[]}
-        onActivate={onActivate}
-        onOpenRecent={vi.fn()}
-        onClose={vi.fn()}
-        onCloseAll={vi.fn()}
-        onTogglePin={vi.fn()}
-        onReorderTabs={vi.fn()}
-        onOpenDialog={vi.fn()}
-        onOpenUrl={vi.fn()}
-        onNew={vi.fn()}
-        onOpenSettings={vi.fn()}
-        titleFor={(doc) => doc.displayName}
-      />,
-    );
+    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md", onActivate, onCloseAll: vi.fn(), onReorderTabs: vi.fn() });
 
     fireEvent.click(screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!);
 
@@ -1331,3 +881,4 @@ describe("Sidebar", () => {
     expect(onActivate).not.toHaveBeenCalled();
   });
 });
+

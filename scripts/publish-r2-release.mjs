@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -10,14 +10,18 @@ const PUBLIC_BUCKET = "rightapps-downloads";
 const PRIVATE_BUCKET = "rightapps-updates";
 const PUBLIC_BASE = "https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev";
 const RIGHTAPPS_API = process.env.RIGHTAPPS_API_URL || "https://api.spoares.com";
+const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID || "03ae77ccd7a07bcbb2dcfde47fa7ba3a";
+const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID;
+const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
+const ALLOWED_COMMANDS = new Set(["curl", "hdiutil", "lipo", "node", "spctl", "xcrun"]);
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has("--dry-run");
 const register = args.has("--register");
 const version = process.env.VR_VERSION || JSON.parse(readFileSync("package.json", "utf8")).version;
 
-if (!dryRun && !process.env.CLOUDFLARE_API_TOKEN) {
-  fail("CLOUDFLARE_API_TOKEN is missing; wrangler needs it for remote R2 uploads");
+if (!dryRun && (!R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY)) {
+  fail("R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are required for direct R2 uploads");
 }
 
 const files = [
@@ -37,7 +41,7 @@ for (const file of files) {
 const uploaded = [];
 for (const file of files) {
   verifyArtifact(file);
-  put(file.bucket, file.key, file.path);
+  await put(file.bucket, file.key, file.path);
   verifyUpload(file);
   uploaded.push({
     ...file,
@@ -59,8 +63,21 @@ function defaultArtifact(name, explicitPath, defaultPath, bucket, key) {
   return artifact(name, explicitPath || (defaultPath && existsSync(defaultPath) ? defaultPath : null), bucket, key);
 }
 
-function put(bucket, key, file) {
-  run("wrangler", ["r2", "object", "put", `${bucket}/${key}`, "--file", file, "--remote"]);
+async function put(bucket, key, file) {
+  console.log(`${dryRun ? "[dry-run] " : ""}PUT r2://${bucket}/${key}`);
+  if (dryRun) return;
+
+  const body = readFileSync(file);
+  const url = r2ObjectUrl(bucket, key);
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: signR2Request("PUT", url, body),
+    body,
+  });
+
+  if (!response.ok) {
+    fail(`R2 upload failed for ${bucket}/${key}: ${response.status} ${await response.text()}`);
+  }
 }
 
 function verifyArtifact(file) {
@@ -122,14 +139,66 @@ function sha256(file) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
+function r2ObjectUrl(bucket, key) {
+  const encodedKey = key.split("/").map(encodeURIComponent).join("/");
+  return new URL(`https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${bucket}/${encodedKey}`);
+}
+
+function signR2Request(method, url, body) {
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const dateStamp = amzDate.slice(0, 8);
+  const payloadHash = createHash("sha256").update(body).digest("hex");
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+  const canonicalHeaders = [
+    `host:${url.host}`,
+    `x-amz-content-sha256:${payloadHash}`,
+    `x-amz-date:${amzDate}`,
+    "",
+  ].join("\n");
+  const canonicalRequest = [
+    method,
+    url.pathname,
+    url.search,
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join("\n");
+  const credentialScope = `${dateStamp}/auto/s3/aws4_request`;
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    createHash("sha256").update(canonicalRequest).digest("hex"),
+  ].join("\n");
+  const signingKey = hmac(
+    hmac(hmac(hmac(`AWS4${R2_SECRET_ACCESS_KEY}`, dateStamp), "auto"), "s3"),
+    "aws4_request",
+  );
+  const signature = hmac(signingKey, stringToSign, "hex");
+
+  return {
+    Authorization: `AWS4-HMAC-SHA256 Credential=${R2_ACCESS_KEY_ID}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
+    "x-amz-content-sha256": payloadHash,
+    "x-amz-date": amzDate,
+  };
+}
+
+function hmac(key, value, encoding) {
+  const digest = createHmac("sha256", key).update(value, "utf8").digest();
+  return encoding ? digest.toString(encoding) : digest;
+}
+
 function firstExisting(paths) {
   return paths.find((path) => existsSync(path)) || null;
 }
 
 function run(cmd, argv) {
+  if (!ALLOWED_COMMANDS.has(cmd)) fail(`refusing to spawn unexpected command: ${cmd}`);
   console.log(`${dryRun ? "[dry-run] " : ""}${cmd} ${argv.join(" ")}`);
   if (dryRun) return;
-  const out = spawnSync(cmd, argv, { stdio: "inherit", env: process.env });
+  // `cmd` is checked against ALLOWED_COMMANDS and arguments are passed without a shell.
+  const out = spawnSync(cmd, argv, { stdio: "inherit", env: process.env }); // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
   if (out.status !== 0) process.exit(out.status ?? 1);
 }
 

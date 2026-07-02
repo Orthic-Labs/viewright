@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+﻿import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { RootContent, PhrasingContent } from "mdast";
 import { nodeText } from "./detectors/nodeText";
 import { FootnotesContext, slug } from "./footnotes";
@@ -7,7 +7,7 @@ import type { OutlineHeading } from "./Outline";
 import { CodeBlock } from "./CodeBlock";
 import { MathBlock } from "./Math";
 import { MermaidBlock } from "./MermaidBlock";
-import { grantRelativeFile, openExternal, readRelativeAsset } from "../../state/bridge";
+import { grantRelativeFile, openExternal, readRelativeAsset } from "../../state/tauriBridge";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
 
 export const MarkdownLinkContext = createContext<{
@@ -259,3 +259,4 @@ function isMarkdownLocalRelative(url: string): boolean {
   const u = url.trim();
   return !!u && !/^[a-z][a-z0-9+.-]*:/i.test(u) && !u.startsWith("//") && !u.startsWith("/") && !u.startsWith("#") && !u.startsWith("?");
 }
+

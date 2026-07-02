@@ -1,8 +1,8 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Mock secure-storage bridge so the module loads without Tauri
-vi.mock("./bridge", () => ({
+vi.mock("./tauriBridge", () => ({
   deleteSecureValue: vi.fn(async () => false),
   getSecureValue: vi.fn(async () => null),
   openExternal: vi.fn(async () => {}),
@@ -30,8 +30,6 @@ import {
   checkForUpdate,
 } from "./updateLicense";
 
-// ─── helpers ─────────────────────────────────────────────────────────────────
-
 function activeLicense(): StoredUpdateLicense {
   return {
     activatedAt: "2026-01-01T00:00:00Z",
@@ -54,8 +52,6 @@ function inactiveLicense(status: "none" | "invalid" | "failed" = "invalid"): Sto
   };
 }
 
-// ─── deviceId ────────────────────────────────────────────────────────────────
-
 describe("deviceId", () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
@@ -72,17 +68,15 @@ describe("deviceId", () => {
   });
 });
 
-// ─── isNewerVersion — exercised via GitHub fallback in checkForUpdate ────────
-
 describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
   afterEach(async () => {
     vi.restoreAllMocks();
-    const { openExternal } = await import("./bridge");
+    const { openExternal } = await import("./tauriBridge");
     (openExternal as ReturnType<typeof vi.fn>).mockClear();
   });
 
   it("does NOT open external URL when candidate equals current version", async () => {
-    const { openExternal } = await import("./bridge");
+    const { openExternal } = await import("./tauriBridge");
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       status: 200,
@@ -98,7 +92,7 @@ describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
   });
 
   it("detects a newer semver candidate (v-prefix stripped)", async () => {
-    const { openExternal } = await import("./bridge");
+    const { openExternal } = await import("./tauriBridge");
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       status: 200,
@@ -116,7 +110,7 @@ describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
   });
 
   it("detects an older candidate as not-newer (no URL opened, state=current)", async () => {
-    const { openExternal } = await import("./bridge");
+    const { openExternal } = await import("./tauriBridge");
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       status: 200,
@@ -131,7 +125,7 @@ describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
   });
 
   it("treats pre-release 0.2.0-beta.1 as newer than 0.1.0", async () => {
-    const { openExternal } = await import("./bridge");
+    const { openExternal } = await import("./tauriBridge");
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       status: 200,
@@ -176,7 +170,7 @@ describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
   });
 
   it("opens the cached manual-download URL only after explicit user action", async () => {
-    const { openExternal } = await import("./bridge");
+    const { openExternal } = await import("./tauriBridge");
     const { openPendingExternalUpdate } = await import("./updateLicense");
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
@@ -191,8 +185,6 @@ describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
     expect(openExternal).toHaveBeenCalledWith("https://github.com/r");
   });
 });
-
-// ─── activateUpdateLicense ───────────────────────────────────────────────────
 
 describe("activateUpdateLicense", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -291,8 +283,6 @@ describe("activateUpdateLicense", () => {
   });
 });
 
-// ─── checkForUpdate — license-required state (FIX 5) ────────────────────────
-
 describe("checkForUpdate — license-required", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -336,32 +326,8 @@ describe("checkForUpdate — license-required", () => {
   });
 });
 
-// ─── licenseHeaders (FIX 3) — via checkForBackgroundUpdate ───────────────────
-
 describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
   afterEach(() => vi.restoreAllMocks());
-
-  // Mock the Tauri updater `check` to succeed with no update so we can observe headers
-  async function mockTauriCheckWithHeaders(
-    license: StoredUpdateLicense | null,
-    tauriResponse: { version: string } | null,
-  ) {
-    const { check } = await import("@tauri-apps/plugin-updater");
-    (check as ReturnType<typeof vi.fn>).mockResolvedValueOnce(tauriResponse);
-
-    const calls: Array<{ url: string; init?: RequestInit }> = [];
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-      calls.push({ url: url as string, init });
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({ tag_name: "v0.1.0", html_url: "" }),
-      } as Response;
-    });
-
-    await checkForBackgroundUpdate(license);
-    return calls;
-  }
 
   it("sends Authorization: Bearer <activationToken> for active license; no X-ViewRight-License", async () => {
     const { check } = await import("@tauri-apps/plugin-updater");
@@ -423,3 +389,4 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
     expect(headers?.Authorization).toBeUndefined();
   });
 });
+

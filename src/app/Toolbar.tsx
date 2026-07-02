@@ -1,6 +1,6 @@
-import { memo, type ReactNode } from "react";
+﻿import { memo, type ReactNode } from "react";
 import type { LoadedDocument } from "../documents/types";
-import { inTauri } from "../state/bridge";
+import { inTauri } from "../state/tauriBridge";
 import { isMac } from "../platform";
 import { LiveTitle } from "./LiveTitle";
 
@@ -87,3 +87,4 @@ function WindowControls() {
     </div>
   );
 }
+

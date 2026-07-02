@@ -1,0 +1,49 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.tsx",
+    "src/**/*.test.{ts,tsx}",
+    "functions/**/*.ts",
+    "scripts/*.mjs",
+    "site/**/*.js",
+    "public/boot.js",
+    "vite.config.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "functions/**/*.ts",
+    "scripts/*.mjs",
+    "site/**/*.js",
+    "public/boot.js",
+    "vite.config.ts"
+  ],
+  "ignore": [
+    ".agent/**",
+    ".audit/**",
+    "dist/**",
+    "node_modules/**",
+    "qwik/**",
+    "vendor/**",
+    "MDX-COVERAGE-*"
+  ],
+  "ignoreDependencies": [
+    "@eigenpal/docx-editor-i18n",
+    "@radix-ui/react-select",
+    "clsx",
+    "docxtemplater",
+    "jscpd",
+    "knip",
+    "pizzip",
+    "sonner",
+    "tailwindcss",
+    "xml-js"
+  ],
+  "ignoreBinaries": [
+    "powershell",
+    "taskkill"
+  ],
+  "ignoreIssues": {
+    "functions/**/*.ts": ["exports"]
+  },
+  "ignoreExportsUsedInFile": true
+}

@@ -9,19 +9,11 @@
 // the other. The shared code (TextEditor, MarkdownSourceToolbar, MarkdownSourceActions, etc.)
 // lives in the markdown/ folder; this file reuses them by import.
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { FullscreenIcon } from "../FullscreenIcon";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { useSplitResize } from "../useSplitResize";
-import type { EditorView } from "@codemirror/view";
 import type { SearchProvider } from "../types";
-import type { SourceEditorViewState } from "../txt/TxtEditor";
-import { selectAndScrollSourceLine } from "../markdown/MarkdownSplitPane";
-import { collectMarkdownHeadings } from "../markdown/markdownTools";
-import { Dropdown, Item, Sep, TBtn } from "../toolbarPrimitives";
+import { MarkdownSourceDrawer, useMarkdownSourceDrawer } from "../markdown/MarkdownSplitPane";
 import { MdxPreviewFrame } from "./MdxPreviewFrame";
-
-// Source editor is lazy so the FIRST md/mdx open stays light; the MDX iframe boots in parallel.
-const TextEditor = lazy(() => import("../txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
 
 interface Props {
   text: string;
@@ -37,13 +29,7 @@ interface Props {
 
 export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const sourceViewStateRef = useRef<SourceEditorViewState | null>(null);
-  const sourceEditorRef = useRef<EditorView | null>(null);
-  const [sourceWidth, setSourceWidth] = useState(42);
-  const [sourceFullscreen, setSourceFullscreen] = useState(false);
-  const [sourceFocusMode, setSourceFocusMode] = useState(false);
-  const [sourceTypewriterMode, setSourceTypewriterMode] = useState(false);
-  const headings = collectMarkdownHeadings(text);
+  const { setSourceWidth, sourceFullscreen, drawerProps } = useMarkdownSourceDrawer(text);
 
   // The active surface owns find: the source editor while the drawer is open, else the MDX
   // preview. publish() exposes whichever is active so neither child's register/unregister can
@@ -63,15 +49,6 @@ export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave,
   const startResize = useSplitResize(containerRef, setSourceWidth);
 
   const drawer = showSource;
-
-  const jumpSourceToLine = useCallback((lineNumber: number) => {
-    const view = sourceEditorRef.current;
-    if (!view) return;
-    selectAndScrollSourceLine(view, lineNumber);
-    requestAnimationFrame(() => selectAndScrollSourceLine(view, lineNumber));
-    window.setTimeout(() => selectAndScrollSourceLine(view, lineNumber), 80);
-    window.setTimeout(() => selectAndScrollSourceLine(view, lineNumber), 250);
-  }, []);
 
   return (
     <div ref={containerRef} className="flex h-full min-h-0 min-w-0 bg-ink">
@@ -101,94 +78,18 @@ export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave,
       )}
 
       {drawer && (
-        <section className={`relative flex min-h-0 min-w-0 flex-col border-l border-line bg-panel ${sourceFullscreen ? "flex-1" : "shrink-0"}`} style={sourceFullscreen ? undefined : { width: `${sourceWidth}%` }}>
-          <div className="min-h-0 flex-1">
-            <Suspense fallback={<div className="h-full w-full bg-panel" />}>
-              <TextEditor
-                mono
-                markdownToolbar
-                text={text}
-                onChange={onChange}
-                onSave={onSave}
-                registerSearchProvider={registerSourceProvider}
-                findBar={findBar}
-                sourceToolbarActions={
-                  <MdxSourceActions
-                    headings={headings}
-                    focusMode={sourceFocusMode}
-                    typewriterMode={sourceTypewriterMode}
-                    sourceFullscreen={sourceFullscreen}
-                    onJumpLine={jumpSourceToLine}
-                    onToggleFocus={() => setSourceFocusMode((value) => !value)}
-                    onToggleTypewriter={() => setSourceTypewriterMode((value) => !value)}
-                    onToggleFullscreen={() => setSourceFullscreen((value) => !value)}
-                  />
-                }
-                initialViewState={sourceViewStateRef.current}
-                onViewStateChange={(state) => {
-                  sourceViewStateRef.current = state;
-                }}
-                onEditorReady={(view) => {
-                  sourceEditorRef.current = view;
-                }}
-                autoFocus
-                sourceFocusMode={sourceFocusMode}
-                sourceTypewriterMode={sourceTypewriterMode}
-              />
-            </Suspense>
-          </div>
-        </section>
+        <MarkdownSourceDrawer
+          text={text}
+          onChange={onChange}
+          onSave={onSave}
+          registerSourceProvider={registerSourceProvider}
+          findBar={findBar}
+          {...drawerProps}
+          restoreTitle="Restore MDX split"
+          expandTitle="Expand MDX source"
+          className={`relative flex min-h-0 min-w-0 flex-col border-l border-line bg-panel ${sourceFullscreen ? "flex-1" : "shrink-0"}`}
+        />
       )}
     </div>
-  );
-}
-
-function MdxSourceActions({
-  headings,
-  focusMode,
-  typewriterMode,
-  sourceFullscreen,
-  onJumpLine,
-  onToggleFocus,
-  onToggleTypewriter,
-  onToggleFullscreen,
-}: {
-  headings: ReturnType<typeof collectMarkdownHeadings>;
-  focusMode: boolean;
-  typewriterMode: boolean;
-  sourceFullscreen: boolean;
-  onJumpLine: (line: number) => void;
-  onToggleFocus: () => void;
-  onToggleTypewriter: () => void;
-  onToggleFullscreen: () => void;
-}) {
-  return (
-    <>
-      {headings.length > 0 && (
-        <Dropdown label="outline" title="Jump to heading" minWidth={72} panelWidth={220}>
-          {(close) =>
-            headings.map((heading) => (
-              <Item
-                key={`${heading.line}-${heading.text}`}
-                onRun={() => {
-                  onJumpLine(heading.line);
-                  close();
-                }}
-              >
-                <span style={{ paddingLeft: (heading.depth - 1) * 10 }}>{heading.text || `Line ${heading.line}`}</span>
-              </Item>
-            ))
-          }
-        </Dropdown>
-      )}
-      <Sep />
-      <TBtn label="focus" title="Focus current source line" active={focusMode} onRun={onToggleFocus} width={50} />
-      <TBtn label="type" title="Typewriter source mode" active={typewriterMode} onRun={onToggleTypewriter} width={42} />
-      <TBtn
-        label={<FullscreenIcon restore={sourceFullscreen} />}
-        title={sourceFullscreen ? "Restore MDX split" : "Expand MDX source"}
-        onRun={onToggleFullscreen}
-      />
-    </>
   );
 }

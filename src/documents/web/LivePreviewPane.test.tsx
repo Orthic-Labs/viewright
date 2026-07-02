@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +12,7 @@ const bridge = vi.hoisted(() => ({
   openFileDialog: vi.fn(async () => null),
 }));
 
-vi.mock("../../state/bridge", () => bridge);
+vi.mock("../../state/tauriBridge", () => bridge);
 
 afterEach(() => {
   cleanup();
@@ -48,3 +48,4 @@ describe("LivePreviewPane URL mode", () => {
     expect(bridge.openDevtools).toHaveBeenCalled();
   });
 });
+

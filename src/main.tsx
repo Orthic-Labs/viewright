@@ -1,10 +1,10 @@
-import React from "react";
+﻿import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "./app/App";
 import { ErrorBoundary } from "./app/ErrorBoundary";
 import { SettingsProvider } from "./settings/settings";
 import { installDiagnostics } from "./state/diagnostics";
-import { installExternalLinkGuard } from "./state/bridge";
+import { installExternalLinkGuard } from "./state/tauriBridge";
 import { installNativeContextMenuBlocker } from "./state/contextMenu";
 import "./styles/index.css";
 
@@ -25,3 +25,4 @@ ReactDOM.createRoot(root).render(
     </SettingsProvider>
   </React.StrictMode>,
 );
+

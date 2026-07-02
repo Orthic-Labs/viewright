@@ -1,6 +1,7 @@
 import {
   INTERACTIVE_HTML_LINK_MESSAGE,
   INTERACTIVE_HTML_APPLY_CSS,
+  INTERACTIVE_HTML_APPLY_THEME,
   INTERACTIVE_HTML_SCROLL,
   INTERACTIVE_HTML_SCROLL_TOP,
   INTERACTIVE_HTML_ZOOM,
@@ -17,15 +18,7 @@ import {
   INTERACTIVE_HTML_SCROLL_TO_INSPECT,
 } from "./htmlInteractiveProtocol";
 
-/**
- * The script injected into the sandboxed interactive preview (opaque-origin iframe). It is the FRAME
- * side of the postMessage protocol in htmlInteractiveProtocol.ts: it intercepts local link clicks and
- * Ctrl+F, runs the in-frame find engine (CSS Custom Highlight API — no DOM mutation), hot-applies live
- * CSS, and reports scroll position so the parent can restore it across a live rebuild.
- *
- * Authored as a template string because it executes in the iframe, not in the app bundle: the per-
- * session id and the protocol message-type constants are interpolated in at build/mount time.
- */
+// Injected into the opaque-origin interactive preview iframe; protocol constants are interpolated.
 export function bridgeScript(sessionId: string): string {
   return `
 (() => {
@@ -36,6 +29,7 @@ export function bridgeScript(sessionId: string): string {
   const parentTarget = "*";
   const linkType = ${JSON.stringify(INTERACTIVE_HTML_LINK_MESSAGE)};
   const cssType = ${JSON.stringify(INTERACTIVE_HTML_APPLY_CSS)};
+  const themeType = ${JSON.stringify(INTERACTIVE_HTML_APPLY_THEME)};
   const scrollType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL)};
   const scrollTopType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL_TOP)};
   const zoomType = ${JSON.stringify(INTERACTIVE_HTML_ZOOM)};
@@ -119,9 +113,7 @@ export function bridgeScript(sessionId: string): string {
     }
   }, true);
 
-  // Browser-standard "open in new tab": Ctrl/Cmd+click or middle-click (auxclick button 1) on a link
-  // asks the parent to open it as a NEW tab — a local file as its own ViewRight document, an external
-  // URL in the system browser — instead of navigating this preview in place.
+  // Ctrl/Cmd+click or middle-click opens through the parent instead of navigating this preview.
   function anchorFrom(event) {
     return event.target && event.target.closest ? event.target.closest("a[href]") : null;
   }
@@ -178,10 +170,7 @@ export function bridgeScript(sessionId: string): string {
     parent.postMessage({ type: linkType, sessionId, href }, parentTarget);
   }, true);
 
-  // Ctrl/Cmd+F (and Ctrl+G) pressed with focus inside this sandboxed frame fire HERE, not in the
-  // parent window — so the app's window-level find shortcut can't see them and WebView2's native find
-  // would pop up. Intercept, suppress the native find, and ask the parent to open the app FindBar
-  // (which then drives this frame's find via the messages below).
+  // Find shortcuts fire inside this frame, so ask the parent to open the app FindBar.
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       const k = (e.key || "").toLowerCase();
@@ -225,11 +214,7 @@ export function bridgeScript(sessionId: string): string {
     } catch (_) {}
   }
 
-  // In-frame find: the opaque-origin parent can't read this DOM, so search + highlight run here and
-  // only {count, activeIndex} travel back. Highlights wrap each match in an inline <span> rather than
-  // using the CSS Custom Highlight API: a span background paints the text's content-box, which is tight
-  // to the glyphs and matches Chrome's find highlight — the ::highlight API painted the full line-box,
-  // so on pages with generous line-height the highlight overlapped the lines above and below.
+  // Search + highlight run in-frame because the opaque-origin parent can't read this DOM.
   var MARK_CLASS = "__vr_find";
   var ACTIVE_CLASS = "__vr_find_active";
   let matches = [];
@@ -350,6 +335,14 @@ export function bridgeScript(sessionId: string): string {
         el = document.createElement("style");
         el.id = "__vr_live_css__";
         el.setAttribute("data-vr-live-css", "");
+        (document.head || document.documentElement).appendChild(el);
+      }
+      el.textContent = data.css;
+    } else if (data.type === themeType && typeof data.css === "string") {
+      let el = document.querySelector("style[data-vr-theme-style]");
+      if (!el) {
+        el = document.createElement("style");
+        el.setAttribute("data-vr-theme-style", "");
         (document.head || document.documentElement).appendChild(el);
       }
       el.textContent = data.css;

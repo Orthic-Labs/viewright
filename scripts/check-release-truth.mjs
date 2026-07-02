@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = process.cwd();
+const VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+
+const failures = [];
+
+function read(path) {
+  return readFileSync(join(ROOT, path), "utf8");
+}
+
+function json(path) {
+  return JSON.parse(read(path));
+}
+
+function requireIncludes(path, text) {
+  const source = read(path);
+  if (!source.includes(text)) failures.push(`${path} must include: ${text}`);
+}
+
+function forbidIncludes(path, text) {
+  const source = read(path);
+  if (source.includes(text)) failures.push(`${path} must not include: ${text}`);
+}
+
+function requireLfOnly(path) {
+  const raw = readFileSync(join(ROOT, path));
+  if (raw.includes(Buffer.from("\r\n"))) failures.push(`${path} must be LF-only for bash on Windows`);
+}
+
+const packageJson = json("package.json");
+const tauriConfig = json("src-tauri/tauri.conf.json");
+const version = packageJson.version;
+
+if (!VERSION_RE.test(version)) failures.push(`package.json version is not semver-like: ${version}`);
+if (tauriConfig.version !== version) {
+  failures.push(`src-tauri/tauri.conf.json version ${tauriConfig.version} must equal package.json version ${version}`);
+}
+
+if (packageJson.pnpm !== undefined) {
+  failures.push('package.json must not contain ignored "pnpm" settings; use pnpm-workspace.yaml');
+}
+requireIncludes("pnpm-workspace.yaml", "onlyBuiltDependencies:");
+requireIncludes("pnpm-workspace.yaml", "overrides:");
+requireIncludes("pnpm-workspace.yaml", "undici: 7.28.0");
+
+requireIncludes("vite.config.ts", "__APP_VERSION__");
+requireIncludes("src/vite-env.d.ts", "declare const __APP_VERSION__: string");
+requireIncludes("src/state/updateLicense.ts", "export const APP_VERSION = resolvedAppVersion();");
+forbidIncludes("src/state/updateLicense.ts", 'APP_VERSION = "0.1.0"');
+requireIncludes("src/state/updateLicense.ts", "import.meta.env.PROD");
+requireIncludes("src/state/updateLicense.ts", "FALLBACK_APP_VERSION");
+
+const expectedWindows = `ViewRight_${version}_x64-setup.exe`;
+const expectedMac = `ViewRight_${version}_universal.dmg`;
+const releaseConfig = (await import(new URL("../right-release.config.mjs", import.meta.url))).default;
+if (!JSON.stringify(releaseConfig.targets.win.sign.files).includes(expectedWindows)) {
+  failures.push(`right-release Windows sign target must resolve to ${expectedWindows}`);
+}
+if (!JSON.stringify(releaseConfig.targets.mac.artifacts).includes(expectedMac)) {
+  failures.push(`right-release Mac artifact target must resolve to ${expectedMac}`);
+}
+forbidIncludes("right-release.config.mjs", "ViewRight_0.1.3");
+forbidIncludes("scripts/check-live-commerce-routes.mjs", "ViewRight_0.1.3");
+requireIncludes("scripts/check-live-commerce-routes.mjs", "const version = packageJson.version");
+
+for (const path of ["scripts/qa-browser.sh", "scripts/qa-browser-stop.sh"]) {
+  requireLfOnly(path);
+  requireIncludes(path, "set -euo pipefail");
+}
+
+const packageWin = packageJson.scripts?.["package:win"] ?? "";
+if (!packageWin.includes("pnpm run release:truth")) {
+  failures.push("package:win must run release:truth before packaging artifacts");
+}
+if (packageJson.scripts?.["release:truth"] !== "node scripts/check-release-truth.mjs") {
+  failures.push('package.json script "release:truth" must run scripts/check-release-truth.mjs');
+}
+
+const staleDocs = [
+  ["README.md", "0.1.0 beta"],
+  ["README.md", "unsigned in this beta"],
+  ["docs/ARCHITECTURE.md", "complete Windows Azure Trusted Signing verification"],
+  ["docs/GO-TO-MARKET.md", "Azure Trusted Signing verification is the current Windows blocker"],
+  ["docs/SIGNING.md", "GitHub Actions"],
+  ["AGENTS.md", "Remaining Windows release blocker is Azure Trusted Signing verification"],
+  ["CLAUDE.md", "Remaining Windows release blocker is Azure Trusted Signing verification"],
+];
+for (const [path, text] of staleDocs) {
+  if (existsSync(join(ROOT, path))) forbidIncludes(path, text);
+}
+
+if (failures.length > 0) {
+  console.error(`release truth check failed (${failures.length}):`);
+  for (const failure of failures) console.error(`- ${failure}`);
+  process.exit(1);
+}
+
+console.log(`release truth check passed for ViewRight ${version}`);

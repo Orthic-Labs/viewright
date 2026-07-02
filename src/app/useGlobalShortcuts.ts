@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { openDevtools } from "../state/bridge";
+﻿import { useEffect, useRef } from "react";
+import { openDevtools } from "../state/tauriBridge";
 import { capabilitiesFor } from "../documents/capabilities";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
@@ -85,17 +85,52 @@ export function useGlobalShortcuts({
   findOpen,
   toggleDistractionFree,
 }: Options) {
+  const latestRef = useRef({
+    active,
+    activeEditable,
+    searchProvider,
+    canOpenFind,
+    docxMenu,
+    onPrint,
+    onSave,
+    onSaveAs,
+    requestClose,
+    openFind,
+    onHtmlSaveShortcut,
+    reloadActiveFromDisk,
+    openFromClipboard,
+    findOpen,
+  });
+  latestRef.current = {
+    active,
+    activeEditable,
+    searchProvider,
+    canOpenFind,
+    docxMenu,
+    onPrint,
+    onSave,
+    onSaveAs,
+    requestClose,
+    openFind,
+    onHtmlSaveShortcut,
+    reloadActiveFromDisk,
+    openFromClipboard,
+    findOpen,
+  };
+
   useEffect(() => {
     // Browser-style refresh: HTML re-reads its current page + rebuilds the preview (via the window
     // event HtmlDocument listens for); other disk docs re-read from disk. Always preventDefault on the
     // caller so F5/Ctrl+R never reload the whole WebView2 app (which would blow away all open tabs).
     const reloadActiveDoc = () => {
+      const { active, reloadActiveFromDisk } = latestRef.current;
       if (!active) return;
       if (active.format === "html") window.dispatchEvent(new Event("viewright:html-reload"));
       else if (active.format === "web") window.dispatchEvent(new Event("viewright:web-reload"));
       else reloadActiveFromDisk(active);
     };
     const h = (e: KeyboardEvent) => {
+      const latest = latestRef.current;
       // F5 / Ctrl+R — browser refresh. preventDefault unconditionally so the app shell never reloads.
       if (
         (e.key === "F5" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) ||
@@ -112,7 +147,7 @@ export function useGlobalShortcuts({
       // the raw WebView2 devtools, the only inspect available there.
       if (e.key === "F12" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
-        if (active?.format === "html") window.dispatchEvent(new Event("viewright:html-toggle-source"));
+        if (latest.active?.format === "html") window.dispatchEvent(new Event("viewright:html-toggle-source"));
         else void openDevtools();
         return;
       }
@@ -122,8 +157,8 @@ export function useGlobalShortcuts({
         // If the bar is open, let it own the step; otherwise open it.
         if (e.key === "F3" && !e.altKey) {
           e.preventDefault();
-          if (findOpen) window.dispatchEvent(new CustomEvent("viewright:find-step", { detail: { dir: e.shiftKey ? -1 : 1 } }));
-          else if (canOpenFind ?? !!searchProvider) openFind(false);
+          if (latest.findOpen) window.dispatchEvent(new CustomEvent("viewright:find-step", { detail: { dir: e.shiftKey ? -1 : 1 } }));
+          else if (latest.canOpenFind ?? !!latest.searchProvider) latest.openFind(false);
           return;
         }
         if (e.altKey && e.key.toLowerCase() === "z" && !isTypingTarget(e.target)) {
@@ -148,7 +183,7 @@ export function useGlobalShortcuts({
       // so an editor's own paste keeps working there; on a viewer / the empty state, paste opens it.
       if (k === "v" && !e.altKey && !isTypingTarget(e.target)) {
         e.preventDefault();
-        openFromClipboard();
+        latest.openFromClipboard();
         return;
       }
 
@@ -195,6 +230,7 @@ export function useGlobalShortcuts({
         toggleDistractionFree();
         return;
       }
+      const active = latest.active;
       if (!active) return;
       if (k === "0") {
         e.preventDefault();
@@ -206,43 +242,43 @@ export function useGlobalShortcuts({
         // the engine's "find next" and would otherwise leak the native bar inside an iframe preview).
         // Route both to ViewRight's own find; open even if the provider is still racing into place.
         e.preventDefault();
-        if (canOpenFind ?? !!searchProvider) openFind(false);
+        if (latest.canOpenFind ?? !!latest.searchProvider) latest.openFind(false);
         return;
       }
       if (k === "h") {
         e.preventDefault();
-        if (searchProvider?.canReplace) openFind(true);
+        if (latest.searchProvider?.canReplace) latest.openFind(true);
         return;
       }
       if (k === "w") {
         // Close the active document (with unsaved-guard) — never let WebView2 close the window.
         e.preventDefault();
-        requestClose(active.path);
+        latest.requestClose(active.path);
         return;
       }
       if (k === "p") {
         // DOCX prints through the editor bridge; route it like save so Ctrl+P works everywhere.
         if (active.format === "docx") {
           e.preventDefault();
-          void docxMenu?.print();
+          void latest.docxMenu?.print();
           return;
         }
         e.preventDefault();
-        onPrint(active);
+        latest.onPrint(active);
       } else if (k === "s" && e.shiftKey) {
         e.preventDefault();
-        if (capabilitiesFor(active.format).canSaveAs) onSaveAs(active);
+        if (capabilitiesFor(active.format).canSaveAs) latest.onSaveAs(active);
       } else if (k === "s" && active.format === "docx") {
         // Route DOCX save through the editor bridge (it no longer ships its own toolbar/keymap).
         e.preventDefault();
-        void docxMenu?.save();
+        void latest.docxMenu?.save();
       } else if (k === "s" && active.format === "html") {
         // One dirty page saves directly; several open the page-aware Save current / Save all chooser.
         e.preventDefault();
-        onHtmlSaveShortcut(active.path);
+        latest.onHtmlSaveShortcut(active.path);
       } else if (k === "s") {
         e.preventDefault();
-        if (activeEditable) onSave(active);
+        if (latest.activeEditable) latest.onSave(active);
       }
     };
     window.addEventListener("keydown", h);
@@ -275,3 +311,4 @@ export function useGlobalShortcuts({
     toggleDistractionFree,
   ]);
 }
+

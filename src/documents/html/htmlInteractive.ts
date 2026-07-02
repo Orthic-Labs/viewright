@@ -1,42 +1,7 @@
-import { readRelativeScript } from "../../state/bridge";
+﻿import { readRelativeScript } from "../../state/tauriBridge";
 import { buildPreviewHtml, isLocalRelative, joinRel } from "./htmlInline";
 import { bridgeScript } from "./htmlBridgeScript";
-
-function cssVar(name: string, fallback: string): string {
-  if (typeof window === "undefined") return fallback;
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-}
-
-/** Theme the sandboxed preview's own scrollbar to match the app chrome (it's a separate document).
- *  Inline `<style>` only — allowed by the interactive CSP's `style-src 'unsafe-inline'`. Mirrors the
- *  scriptless HtmlViewer so Interactive and Safe look identical. */
-function scrollbarStyleHtml(): string {
-  const line = cssVar("--line", "#3a372f");
-  const copper = cssVar("--copper", "#c46a3d");
-  const panel = cssVar("--panel", "#161513");
-  // Explicit dark track (NOT transparent): transparent shows the page's white <html> canvas. `*` is
-  // lowest specificity and injected first, so a page that styles its own scrollbar still overrides.
-  return `<style>
-    *{scrollbar-width:thin;scrollbar-color:${line} ${panel}}
-    *::-webkit-scrollbar{width:10px;height:10px}
-    *::-webkit-scrollbar-track{background:${panel}}
-    *::-webkit-scrollbar-thumb{background:${line};border-radius:8px;border:2px solid ${panel};background-clip:content-box}
-    *::-webkit-scrollbar-thumb:hover{background:${copper};background-clip:content-box}
-    *::-webkit-scrollbar-corner{background:${panel}}
-  </style>`;
-}
-
-/** Find-match highlight colors for the in-frame find engine (CSS Custom Highlight API). Baked from the
- *  live theme vars — the iframe is a separate document the app's ::highlight rules can't reach. Mirrors
- *  HtmlViewer's Safe-mode highlight styling so Interactive and Safe find look identical. */
-function findHighlightStyleHtml(): string {
-  const copper = cssVar("--copper", "#c46a3d");
-  const paper = cssVar("--paper", "#faf8f4");
-  return `<style>
-    ::highlight(search-match){background-color:color-mix(in srgb, ${copper} 40%, transparent)}
-    ::highlight(search-match-active){background-color:${copper};color:${paper}}
-  </style>`;
-}
+import { htmlThemeStyleHtml } from "./htmlTheme";
 
 function isClassicScript(type: string | null): boolean {
   const t = (type ?? "").trim().toLowerCase();
@@ -135,14 +100,10 @@ export async function buildInteractivePreviewHtml(
   );
   head.insertBefore(csp, head.firstChild);
 
-  // App-themed scrollbar (after the CSP so the policy governs it). Parsed from an HTML string so the
-  // <style> lands as real CSS in the srcdoc.
-  const scrollbar = new DOMParser().parseFromString(scrollbarStyleHtml(), "text/html").head.firstElementChild;
-  if (scrollbar) head.insertBefore(doc.importNode(scrollbar, true), csp.nextSibling);
-
-  // Find-match highlight colors (after the CSP so the policy governs them).
-  const findStyle = new DOMParser().parseFromString(findHighlightStyleHtml(), "text/html").head.firstElementChild;
-  if (findStyle) head.insertBefore(doc.importNode(findStyle, true), csp.nextSibling);
+  // App-themed scrollbar + find colors. Theme changes hot-apply this style over postMessage, so
+  // palette switching does not rebuild srcDoc or rerun page scripts.
+  const themeStyle = new DOMParser().parseFromString(htmlThemeStyleHtml(), "text/html").head.firstElementChild;
+  if (themeStyle) head.insertBefore(doc.importNode(themeStyle, true), csp.nextSibling);
 
   const bridge = doc.createElement("script");
   bridge.setAttribute("data-vr-link-bridge", "");
@@ -181,3 +142,4 @@ export function extractInlineStyleCss(html: string): string {
     .map((s) => s.textContent ?? "")
     .join("\n");
 }
+

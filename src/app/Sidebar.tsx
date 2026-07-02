@@ -1,4 +1,4 @@
-import {
+﻿import {
   memo,
   useCallback,
   useEffect,
@@ -8,14 +8,15 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import type { LoadedDocument } from "../documents/types";
 import type { FileEntry } from "../state/library";
 import { FileTypeIcon } from "../documents/FileTypeIcon";
-import { useEditText } from "./useEditText";
+import { LiveTitle } from "./LiveTitle";
 import { AppearanceMenu } from "../settings/AppearanceMenu";
-import { revealInFileExplorer, setWindowCollapsed } from "../state/bridge";
+import { revealInFileExplorer, setWindowCollapsed } from "../state/tauriBridge";
 import { logEvent } from "../state/diagnostics";
 import { toast } from "../state/toastBus";
 import { isMac } from "../platform";
@@ -176,14 +177,6 @@ function SidebarImpl(props: Props) {
   const [open, setOpen] = useState(() => localStorage.getItem("vr.sidebar.pinned") !== "0");
   const [compact, setCompact] = useState(isCompactSidebar);
   const collapsed = !open || compact;
-  // Live tab titles via ONE sidebar-level subscription (not 14 per-row ones): an untitled doc's name is
-  // derived from its first line, and only the ACTIVE doc can be typed into, so subscribing to the active
-  // path's edit slice — only while it's an untitled buffer — re-renders the sidebar on a keystroke and
-  // re-reads titleFor(d) fresh. File-backed active docs don't subscribe (their title is path-based, so a
-  // keystroke changes nothing), keeping typing isolated. Per-row useSyncExternalStore was ~14× heavier on
-  // every tab switch (the expanded-sidebar lag); this matches the collapsed rail, which was already fast.
-  useEditText(subscribeEdits, getEditSnapshot, activePath?.startsWith("untitled:") ? activePath : "");
-
   useEffect(() => {
     localStorage.setItem("vr.sidebar.pinned", open ? "1" : "0");
   }, [open]);
@@ -636,9 +629,8 @@ function SidebarImpl(props: Props) {
                     }
                   }}
                   onContextMenu={(e) => openDocumentMenu(d, e)}
-                  // title/aria read titleFor(d); the whole sidebar re-renders when the active untitled doc
-                  // is typed (the sidebar-level subscription above), so the active tab's name stays live in
-                  // both modes without a per-item subscription.
+                  // Collapsed tabs have no visible text; the next structural sidebar render refreshes the
+                  // tooltip/label. The expanded tab title below subscribes at text-node level while typing.
                   title={titleFor(d)}
                   aria-label={titleFor(d)}
                   className={`relative flex h-8 items-center justify-center transition-[opacity,transform,box-shadow,background-color,color] ${
@@ -792,24 +784,35 @@ function SidebarImpl(props: Props) {
         ) : visibleDocs.length === 0 ? (
           <div className="px-4 py-1 font-mono text-xs text-muted-2">No matches.</div>
         ) : (
-          visibleDocs.map((d) => (
-            <Row
-              key={d.path}
-              doc={d}
-              title={titleFor(d)}
-              active={d.path === activePath}
-              pinned={pinnedPaths.has(d.path)}
-              onActivate={props.onActivate}
-              onClose={props.onClose}
-              onTogglePin={props.onTogglePin}
-              onPointerDragStart={beginPointerTabDrag}
-              onConsumeSuppressedClick={consumeSuppressedClick}
-              dragging={tabDragVisual?.fromPath === d.path}
-              dropTarget={tabDragVisual?.toPath === d.path}
-              dropPosition={tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined}
-              onContextMenu={openDocumentMenu}
-            />
-          ))
+          visibleDocs.map((d) => {
+            const active = d.path === activePath;
+            const title = titleFor(d);
+            return (
+              <Row
+                key={d.path}
+                doc={d}
+                title={title}
+                titleNode={
+                  active && d.path.startsWith("untitled:") ? (
+                    <LiveTitle doc={d} compute={titleFor} subscribeEdits={subscribeEdits} getEditSnapshot={getEditSnapshot} />
+                  ) : (
+                    title
+                  )
+                }
+                active={active}
+                pinned={pinnedPaths.has(d.path)}
+                onActivate={props.onActivate}
+                onClose={props.onClose}
+                onTogglePin={props.onTogglePin}
+                onPointerDragStart={beginPointerTabDrag}
+                onConsumeSuppressedClick={consumeSuppressedClick}
+                dragging={tabDragVisual?.fromPath === d.path}
+                dropTarget={tabDragVisual?.toPath === d.path}
+                dropPosition={tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined}
+                onContextMenu={openDocumentMenu}
+              />
+            );
+          })
         )}
       </div>
 
@@ -949,6 +952,7 @@ const Row = memo(RowImpl);
 function RowImpl({
   doc,
   title,
+  titleNode,
   active,
   pinned,
   onActivate,
@@ -963,6 +967,7 @@ function RowImpl({
 }: {
   doc: LoadedDocument;
   title: string;
+  titleNode?: ReactNode;
   active: boolean;
   pinned: boolean;
   onActivate: (p: string) => void;
@@ -1012,7 +1017,7 @@ function RowImpl({
         <span className="shrink-0">
           <FileTypeIcon format={doc.format} path={doc.path} size={18} />
         </span>
-        <span className="truncate">{title}</span>
+        <span className="truncate">{titleNode ?? title}</span>
       </button>
       <span className="flex shrink-0 items-center gap-0.5">
         {doc.format !== "web" && (
@@ -1272,3 +1277,4 @@ function RailBtn({
     </button>
   );
 }
+

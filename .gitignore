@@ -37,3 +37,6 @@ src/app/App.tsx.bak
 
 # Repository audit artifacts (/audit skill)
 /.audit/
+
+# Agent orchestration scratch (/architect, blueprint — plans land in docs/plans/)
+/.agent/

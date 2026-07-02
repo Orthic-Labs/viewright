@@ -54,14 +54,14 @@ Two different signatures are involved and must not be confused:
 
 ### 5. Verify
 ```powershell
-signtool verify /pa /v .\ViewRight_0.1.0_x64-setup.exe
+signtool verify /pa /v .\ViewRight_<version>_x64-setup.exe
 ```
 
-### 6. CI (GitHub Actions, windows-latest)
-The desktop installer workflow is now wired to install Azure Artifact Signing tools and export
-`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_ENDPOINT`, `AZURE_ACCOUNT`, and
-`AZURE_PROFILE` when those secrets are present. Windows release builds should fail rather than publish
-an unsigned installer once this path is enabled. Expect SmartScreen warnings for weeks even when signed.
+### 6. Local release path
+This repo no longer ships a desktop-installer workflow. Windows installers are built locally through
+`pnpm build:exe`, which calls the shared Right Suite release pipeline, packages the NSIS bundle,
+signs the installer, copies the signed artifact to the repo root, and runs hardening. Expect
+SmartScreen warnings while publisher reputation warms up, even for signed installers.
 
 ---
 
@@ -115,14 +115,13 @@ bundle from a logged-in Mac, or in CI use a runner with a GUI login.
 ```bash
 codesign --verify --deep --strict --verbose=2 "ViewRight.app"
 spctl --assess --type execute --verbose "ViewRight.app"     # should say: accepted, Developer ID
-xcrun stapler validate "ViewRight_0.1.3_universal.dmg"
+xcrun stapler validate "ViewRight_<version>_universal.dmg"
 ```
 
-### 5. CI (GitHub Actions, macos-latest)
-The current desktop installer workflow uses `pnpm build:mac:unsigned` for macOS smoke artifacts only.
-To publish release DMGs from CI, import the Developer ID certificate into a temporary keychain and
-create a temporary notarytool profile or pass API-key env vars, then use the guarded notarized build
-path. A GUI session is needed for DMG layout.
+### 5. Local release path
+This repo no longer ships a desktop-installer workflow. Publishable macOS DMGs come from the guarded
+local `pnpm build:mac` path so the Developer ID identity, notarization profile, stapling, and
+verification all run together. Unsigned Mac builds remain smoke-only and must not be distributed.
 
 ---
 

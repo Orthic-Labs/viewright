@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.1/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.5.2/schema.json",
   "files": {
     "includes": [
       "**",
@@ -7,10 +7,13 @@
       "!**/target",
       "!**/src-tauri/target",
       "!**/node_modules",
+      "!**/.agent",
+      "!**/.audit",
       "!**/.cache",
       "!**/.commandcode",
       "!**/.gstack",
       "!**/artifacts",
+      "!**/qwik",
       "!**/release-artifacts",
       "!**/src/styles/index.css",
       "!**/vendor"

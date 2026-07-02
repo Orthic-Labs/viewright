@@ -1,4 +1,4 @@
-import { deleteSecureValue, getSecureValue, openExternal, setSecureValue } from "./bridge";
+﻿import { deleteSecureValue, getSecureValue, openExternal, setSecureValue } from "./tauriBridge";
 import {
   createLicenseClient,
   type StoredLicense as SdkLicense,
@@ -28,7 +28,21 @@ export type StoredUpdateLicense = {
   updatesUntil?: string | null;
 };
 
-export const APP_VERSION = "0.1.0";
+const FALLBACK_APP_VERSION = "0.0.0-dev";
+
+export function resolvedAppVersion(): string {
+  const version = typeof __APP_VERSION__ === "string" ? __APP_VERSION__.trim() : "";
+  if (version) return version;
+
+  const message = "ViewRight build is missing __APP_VERSION__; release/update version truth is unavailable.";
+  if (import.meta.env.PROD) {
+    throw new Error(message);
+  }
+  console.warn(`${message} Using ${FALLBACK_APP_VERSION} for this non-production harness.`);
+  return FALLBACK_APP_VERSION;
+}
+
+export const APP_VERSION = resolvedAppVersion();
 export const LICENSE_STORE_KEY = "vr.updateLicense.v1";
 export const DEVICE_STORE_KEY = "vr.deviceId.v1";
 // Brand host forwards /v1/* to the unified RightApps backend (rightapps-api). Must
@@ -230,10 +244,6 @@ let pendingUpdate: {
 } | null = null;
 let pendingExternalUpdateUrl: string | null = null;
 
-export function hasPendingUpdate(): boolean {
-  return pendingUpdate !== null;
-}
-
 export async function openPendingExternalUpdate(): Promise<void> {
   if (!pendingExternalUpdateUrl) return;
   await openExternal(pendingExternalUpdateUrl);
@@ -322,12 +332,6 @@ export async function activateUpdateLicense(key: string): Promise<StoredUpdateLi
   return toVr(await licenseClient.activate(key)) as StoredUpdateLicense;
 }
 
-/** Re-validate with the server (revocation + fresh entitlements). Call on launch
- *  + on a cadence; offline it keeps the cached license. */
-export async function refreshUpdateLicense(): Promise<StoredUpdateLicense | null> {
-  return toVr(await licenseClient.refresh());
-}
-
 async function checkGithubReleaseFallback(
   setLatestVersion: (version: string) => void,
   setUpdateState: (state: UpdateState) => void,
@@ -373,3 +377,4 @@ function isNewerVersion(candidate: string, current: string): boolean {
   }
   return false;
 }
+

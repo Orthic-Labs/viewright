@@ -1,10 +1,10 @@
-// Contained relative-import resolver for MDX. The iframe sandbox is the FIRST wall (the script
+﻿// Contained relative-import resolver for MDX. The iframe sandbox is the FIRST wall (the script
 // can't reach the app even if the import succeeds). This resolver is the SECOND wall: it fails
 // closed on any spec that doesn't satisfy the contained + allowlisted + readable contract. Each
 // successful read is brokered by Rust (read_relative_script + grant_relative_file), so the OS-
 // level canonicalization + containment happens server-side at src-tauri/src/commands/html_assets.rs.
 
-import { grantRelativeFile, readRelativeScript } from "../../state/bridge";
+import { grantRelativeFile, readRelativeScript } from "../../state/tauriBridge";
 
 const ALLOWED_EXT = /\.(mdx|md|js|jsx|ts|tsx)$/i;
 const MAX_FILE_BYTES = 2_000_000; // 2 MB — same ceiling as read_relative_script (html_assets.rs)
@@ -38,7 +38,7 @@ function joinRel(fromDir: string, spec: string): string {
   for (const part of parts.split("/")) {
     if (part === "" || part === ".") continue;
     if (part === "..") {
-      // ponytail: do not silently strip; surface as an escape attempt so the parent gets the
+      // Do not silently strip; surface as an escape attempt so the parent gets the
       // bounded "escapes-root" error rather than the resolver rewriting paths. The Rust broker
       // is the source of truth on whether the path stays inside the contained root.
       segments.push("..");
@@ -122,3 +122,4 @@ export function resolveImportToVFileSource(spec: string, ctx: ResolverContext): 
     return { errors: [{ message: res.message, code: res.code }] };
   });
 }
+

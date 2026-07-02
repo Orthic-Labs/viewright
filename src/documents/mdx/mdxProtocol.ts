@@ -21,7 +21,8 @@ export const MDX_FIND_RESULT = "viewright:mdx-find-result"; // iframe → parent
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────
 
 function postMdx(iframe: HTMLIFrameElement | null, type: string, sessionId: string, payload: Record<string, unknown> = {}): void {
-  iframe?.contentWindow?.postMessage({ type, sessionId, ...payload }, "*");
+  // The sandboxed preview has an opaque origin, so parent-to-frame postMessage must use "*".
+  iframe?.contentWindow?.postMessage({ type, sessionId, ...payload }, "*"); // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration
 }
 
 /** Push the parent's freshly-compiled contained module graph into the iframe for evaluation. */
