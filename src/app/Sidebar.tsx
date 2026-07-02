@@ -400,11 +400,14 @@ function SidebarImpl(props: Props) {
         return;
       }
       const rowRect = rowEl.getBoundingClientRect();
+      // Keep-alive zone must hug the floating close button (rail.left+34..+58) and the row, with only a
+      // couple px of slack. A wider overhang left a dead band past the button where a resting cursor —
+      // which fires no pointermove — kept the button visible instead of dismissing it.
       const safeRect = {
         left: railRect.left + 14,
-        right: railRect.left + 72,
-        top: rowRect.top - 10,
-        bottom: rowRect.bottom + 10,
+        right: railRect.left + 60,
+        top: rowRect.top - 6,
+        bottom: rowRect.bottom + 6,
       };
       const buttonRect = {
         left: railRect.left + 30,
@@ -576,7 +579,7 @@ function SidebarImpl(props: Props) {
     // the Windows titlebar menu row without introducing a divider sliver at the rounded content corner.
     return (
       <>
-        <aside ref={collapsedRailRef} data-vr-sidebar="collapsed" className="no-print vr-chrome relative z-40 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3 transition-[width] duration-200 ease-out">
+        <aside ref={collapsedRailRef} data-vr-sidebar="collapsed" data-tauri-drag-region className="no-print vr-chrome relative z-40 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3 transition-[width] duration-200 ease-out">
         <RailBtn title={compact ? "Sidebar compact" : "Show sidebar"} onClick={() => setOpen(true)} shellControl="sidebar-toggle" className="mt-0.5">
           <PanelIcon />
         </RailBtn>
