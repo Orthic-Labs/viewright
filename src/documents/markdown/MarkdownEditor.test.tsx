@@ -4,9 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { undo } from "prosemirror-history";
 import type { EditorView } from "prosemirror-view";
-import * as parseMarkdown from "./parseMarkdown";
-import { MarkdownHybridEditor } from "./MarkdownHybridEditor";
-import type { SearchProvider } from "../types";
+import { MarkdownEditor } from "./MarkdownEditor";
 
 afterEach(() => cleanup());
 
@@ -34,12 +32,12 @@ function textNodeEnd(view: EditorView, text: string) {
   return found;
 }
 
-describe("MarkdownHybridEditor Phase 1B proof", () => {
+describe("MarkdownEditor Phase 1B proof", () => {
   it("mounts a real ProseMirror editor and emits edited Markdown text", async () => {
     const onChange = vi.fn();
     let view: EditorView | null = null;
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={"# Title\n\nHello world\n\n```text\nprotected block\n```\n"}
         onChange={onChange}
         onEditorReady={(next) => {
@@ -67,7 +65,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
     const onChange = vi.fn();
     let view: EditorView | null = null;
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={"Hello\n"}
         onChange={onChange}
         onEditorReady={(next) => {
@@ -90,7 +88,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
     const onChange = vi.fn();
     let view: EditorView | null = null;
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={"Plain paragraph\n\nThis has **bold** markup and `inline code`\n"}
         onChange={onChange}
         onEditorReady={(next) => {
@@ -115,7 +113,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
 
   it("parses Markdown pasted into the rendered editor", async () => {
     const onChange = vi.fn();
-    render(<MarkdownHybridEditor text={""} onChange={onChange} />);
+    render(<MarkdownEditor text={""} onChange={onChange} />);
 
     const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
     const pastedMarkdown = [
@@ -146,7 +144,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
 
   it("renders protected tables as preview tables instead of raw pipe text", async () => {
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={"# File Map\n\n| File | Responsibility |\n| --- | --- |\n| `src/App.tsx` | shell |\n"}
         onChange={vi.fn()}
       />,
@@ -159,7 +157,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
 
   it("renders [toc] as a protected table of contents", async () => {
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={"[toc]\n\n# Alpha\n\n## Beta\n\nPlain paragraph\n"}
         onChange={vi.fn()}
       />,
@@ -174,7 +172,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
   it("reports a protected block's source line on double-click", async () => {
     const onSourceJump = vi.fn();
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={"Intro\n\n```text\nprotected block\n```\n"}
         onChange={vi.fn()}
         onSourceJump={onSourceJump}
@@ -188,7 +186,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
 
   it("keeps raw HTML visible as source-owned text", async () => {
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={"Intro\n\n<section data-vr-dogfood=\"html\">\n  <strong>Raw HTML</strong>\n</section>\n"}
         onChange={vi.fn()}
       />,
@@ -200,7 +198,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
 
   it("renders protected lists as preview lists instead of raw numbered text", async () => {
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={
           "## Tasks\n\n1. Red: add tests\n2. Green: implement\n\n- normalize project_slug\n- write drafts\n"
         }
@@ -218,7 +216,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
     const onChange = vi.fn();
     let view: EditorView | null = null;
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={"- Bullet one\n- Bullet two\n\n1. Ordered one\n2. Ordered two\n"}
         onChange={onChange}
         onEditorReady={(next) => {
@@ -243,7 +241,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
     const onChange = vi.fn();
     let view: EditorView | null = null;
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={"> Quote body\n"}
         onChange={onChange}
         onEditorReady={(next) => {
@@ -262,7 +260,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
 
   it("toggles rendered task checkboxes into the Markdown source", async () => {
     const onChange = vi.fn();
-    render(<MarkdownHybridEditor text={"- [x] Done task\n- [ ] Open task\n"} onChange={onChange} />);
+    render(<MarkdownEditor text={"- [x] Done task\n- [ ] Open task\n"} onChange={onChange} />);
 
     const boxes = await screen.findAllByRole("checkbox");
     expect(boxes[0]).toBeChecked();
@@ -276,7 +274,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
 
   it("renders protected fenced code through the preview code block", async () => {
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={"Command:\n\n```powershell\npnpm test -- src/tests/studio-hyperframes.test.mjs\n```\n"}
         onChange={vi.fn()}
       />,
@@ -291,7 +289,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
     const onChange = vi.fn();
     let view: EditorView | null = null;
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={
           'Plain prose should be clickable and editable. Inline formatting should render normally: **bold**, *italic*, ~~deleted text~~, `inline code`, and [a link](https://example.com "Example").\n'
         }
@@ -327,7 +325,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
     const onChange = vi.fn();
     let view: EditorView | null = null;
     render(
-      <MarkdownHybridEditor
+      <MarkdownEditor
         text={""}
         onChange={onChange}
         onEditorReady={(next) => {
@@ -350,7 +348,7 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
   });
 
   it("focuses the editor when the document shell is clicked", async () => {
-    render(<MarkdownHybridEditor text={""} onChange={vi.fn()} />);
+    render(<MarkdownEditor text={""} onChange={vi.fn()} />);
 
     const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
     const shell = editor.parentElement;
@@ -361,134 +359,6 @@ describe("MarkdownHybridEditor Phase 1B proof", () => {
     expect(document.activeElement).toBe(editor);
   });
 
-  it("selects a rendered block from the space beside it, not the first letters", async () => {
-    render(<MarkdownHybridEditor text={"# Alpha\n\nParagraph body\n\nNext line"} onChange={vi.fn()} />);
-
-    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    const shell = editor.parentElement as HTMLElement;
-    Object.defineProperty(shell, "getBoundingClientRect", {
-      value: () => ({
-        left: 0,
-        right: 800,
-        top: 0,
-        bottom: 600,
-        width: 800,
-        height: 600,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
-      }),
-    });
-    const block = await screen.findByText("Paragraph body");
-    Object.defineProperty(block, "getBoundingClientRect", {
-      value: () => ({
-        left: 40,
-        right: 400,
-        top: 0,
-        bottom: 24,
-        width: 360,
-        height: 24,
-        x: 40,
-        y: 0,
-        toJSON: () => ({}),
-      }),
-    });
-    const originalElementFromPoint = document.elementFromPoint;
-    Object.defineProperty(document, "elementFromPoint", {
-      configurable: true,
-      value: () => block,
-    });
-
-    fireEvent.mouseDown(block, { button: 0, clientX: 45, clientY: 8 });
-    expect(window.getSelection()?.toString()).toBe("");
-
-    fireEvent.mouseDown(shell, { button: 0, clientX: 20, clientY: 8 });
-    expect(window.getSelection()?.toString()).toContain("Paragraph body");
-    expect(window.getSelection()?.toString()).not.toContain("Next line");
-    Object.defineProperty(document, "elementFromPoint", {
-      configurable: true,
-      value: originalElementFromPoint,
-    });
-  });
-
-  it("preserves trailing blank lines when editing plain prose", async () => {
-    const onChange = vi.fn();
-    let view: EditorView | null = null;
-    render(
-      <MarkdownHybridEditor
-        text={"Hello\n\n\n"}
-        onChange={onChange}
-        onEditorReady={(next) => {
-          view = next;
-        }}
-      />,
-    );
-
-    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    view?.dispatch(view.state.tr.insertText("!", textEnd(view, "Hello")));
-
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("Hello!\n\n\n"));
-  });
-
-  it("registers find for the rendered Hybrid surface", async () => {
-    let provider: SearchProvider | null = null;
-    render(
-      <MarkdownHybridEditor
-        text={"Alpha beta alpha\n\nAlphabet soup\n"}
-        onChange={vi.fn()}
-        registerSearchProvider={(next) => {
-          provider = next;
-        }}
-      />,
-    );
-
-    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-
-    expect(provider?.find("alpha", { matchCase: false, wholeWord: false })).toEqual({
-      count: 3,
-      activeIndex: 0,
-    });
-    expect(provider?.find("alpha", { matchCase: false, wholeWord: true })).toEqual({
-      count: 2,
-      activeIndex: 0,
-    });
-    expect(provider?.next()).toEqual({ count: 2, activeIndex: 1 });
-    provider?.close();
-  });
-
-  it("keeps the same EditorView when a parent echoes edited text back", async () => {
-    const onChange = vi.fn();
-    let view: EditorView | null = null;
-    const onEditorReady = vi.fn((next: EditorView | null) => {
-      view = next;
-    });
-    const { rerender } = render(
-      <MarkdownHybridEditor text={"Hello\n"} onChange={onChange} onEditorReady={onEditorReady} />,
-    );
-
-    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    const firstView = view;
-    view?.dispatch(view.state.tr.insertText("!", textEnd(view, "Hello")));
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("Hello!\n"));
-
-    rerender(
-      <MarkdownHybridEditor text={"Hello!\n"} onChange={onChange} onEditorReady={onEditorReady} />,
-    );
-
-    expect(view).toBe(firstView);
-    expect(onEditorReady).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps the original source visible if Markdown parsing throws", async () => {
-    vi.spyOn(parseMarkdown, "parseToTree").mockImplementation(() => {
-      throw new Error("parser unavailable");
-    });
-
-    render(<MarkdownHybridEditor text={"**raw**\n"} onChange={vi.fn()} />);
-
-    expect((await screen.findByText("**raw**")).closest("[data-vr-raw-block]")).toHaveAttribute(
-      "data-vr-raw-block",
-      "parse-error",
-    );
-  });
 });
+
+

@@ -5,7 +5,7 @@ import type { EditorView } from "@codemirror/view";
 import type { SearchProvider, ViewMode } from "../types";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
-import { MarkdownHybridEditor } from "./MarkdownHybridEditor";
+import { MarkdownEditor } from "./MarkdownEditor";
 import { collectMarkdownHeadings } from "./markdownTools";
 import { Dropdown, Item, Sep, TBtn } from "../toolbarPrimitives";
 
@@ -40,6 +40,139 @@ interface Props {
   onChangeView?: (view: ViewMode) => void;
 }
 
+export function MarkdownSourceDrawer({
+  text,
+  onChange,
+  onSave,
+  registerSourceProvider,
+  findBar,
+  headings,
+  sourceFocusMode,
+  sourceTypewriterMode,
+  sourceFullscreen,
+  sourceWidth,
+  initialViewState,
+  onJumpLine,
+  onToggleFocus,
+  onToggleTypewriter,
+  onToggleFullscreen,
+  onViewStateChange,
+  onEditorReady,
+  restoreTitle,
+  expandTitle,
+  className = `relative flex min-h-0 min-w-0 flex-col bg-panel ${sourceFullscreen ? "-ml-px flex-1" : "shrink-0 border-l border-line"}`,
+}: {
+  text: string;
+  onChange: (text: string) => void;
+  onSave: () => void;
+  registerSourceProvider: (provider: SearchProvider | null) => void;
+  findBar?: ReactNode;
+  headings: ReturnType<typeof collectMarkdownHeadings>;
+  sourceFocusMode: boolean;
+  sourceTypewriterMode: boolean;
+  sourceFullscreen: boolean;
+  sourceWidth: number;
+  initialViewState: SourceEditorViewState | null;
+  onJumpLine: (line: number) => void;
+  onToggleFocus: () => void;
+  onToggleTypewriter: () => void;
+  onToggleFullscreen: () => void;
+  onViewStateChange: (state: SourceEditorViewState) => void;
+  onEditorReady: (view: EditorView | null) => void;
+  restoreTitle?: string;
+  expandTitle?: string;
+  className?: string;
+}) {
+  return (
+    <section className={className} style={sourceFullscreen ? undefined : { width: `${sourceWidth}%` }}>
+      <div className="min-h-0 flex-1">
+        <Suspense fallback={<div className="h-full w-full bg-panel" />}>
+          <TextEditor
+            mono
+            markdownToolbar
+            text={text}
+            onChange={onChange}
+            onSave={onSave}
+            registerSearchProvider={registerSourceProvider}
+            findBar={findBar}
+            sourceToolbarActions={
+              <MarkdownSourceActions
+                headings={headings}
+                focusMode={sourceFocusMode}
+                typewriterMode={sourceTypewriterMode}
+                sourceFullscreen={sourceFullscreen}
+                onJumpLine={onJumpLine}
+                onToggleFocus={onToggleFocus}
+                onToggleTypewriter={onToggleTypewriter}
+                onToggleFullscreen={onToggleFullscreen}
+                restoreTitle={restoreTitle}
+                expandTitle={expandTitle}
+              />
+            }
+            initialViewState={initialViewState}
+            onViewStateChange={onViewStateChange}
+            onEditorReady={onEditorReady}
+            autoFocus
+            sourceFocusMode={sourceFocusMode}
+            sourceTypewriterMode={sourceTypewriterMode}
+          />
+        </Suspense>
+      </div>
+    </section>
+  );
+}
+
+export function useMarkdownSourceDrawer(
+  text: string,
+  onEditorReady?: (view: EditorView | null, jumpSourceToLine: (lineNumber: number) => void) => void,
+) {
+  const sourceViewStateRef = useRef<SourceEditorViewState | null>(null);
+  const sourceEditorRef = useRef<EditorView | null>(null);
+  const [sourceWidth, setSourceWidth] = useState(42); // % — wide enough for Markdown tools while keeping preview visible
+  const [sourceFullscreen, setSourceFullscreen] = useState(false);
+  const [sourceFocusMode, setSourceFocusMode] = useState(false);
+  const [sourceTypewriterMode, setSourceTypewriterMode] = useState(false);
+  const headings = collectMarkdownHeadings(text);
+
+  const jumpSourceToLine = useCallback((lineNumber: number) => {
+    const view = sourceEditorRef.current;
+    if (!view) return;
+    selectAndScrollSourceLine(view, lineNumber);
+    requestAnimationFrame(() => selectAndScrollSourceLine(view, lineNumber));
+    window.setTimeout(() => selectAndScrollSourceLine(view, lineNumber), 80);
+    window.setTimeout(() => selectAndScrollSourceLine(view, lineNumber), 250);
+  }, []);
+
+  const drawerProps = {
+    headings,
+    sourceFocusMode,
+    sourceTypewriterMode,
+    sourceFullscreen,
+    sourceWidth,
+    initialViewState: sourceViewStateRef.current,
+    onJumpLine: jumpSourceToLine,
+    onToggleFocus: () => setSourceFocusMode((value) => !value),
+    onToggleTypewriter: () => setSourceTypewriterMode((value) => !value),
+    onToggleFullscreen: () => setSourceFullscreen((value) => !value),
+    onViewStateChange: (state: SourceEditorViewState) => {
+      sourceViewStateRef.current = state;
+    },
+    onEditorReady: (view: EditorView | null) => {
+      sourceEditorRef.current = view;
+      onEditorReady?.(view, jumpSourceToLine);
+    },
+  };
+
+  return {
+    sourceWidth,
+    setSourceWidth,
+    sourceFullscreen,
+    sourceEditorRef,
+    jumpSourceToLine,
+    drawerProps,
+  };
+}
+
 export function MarkdownSplitPane({
   text,
   showSource,
@@ -52,14 +185,15 @@ export function MarkdownSplitPane({
   onChangeView,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const sourceViewStateRef = useRef<SourceEditorViewState | null>(null);
-  const sourceEditorRef = useRef<EditorView | null>(null);
   const pendingSourceLineRef = useRef<number | null>(null);
-  const [sourceWidth, setSourceWidth] = useState(42); // % — wide enough for Markdown tools while keeping preview visible
-  const [sourceFullscreen, setSourceFullscreen] = useState(false);
-  const [sourceFocusMode, setSourceFocusMode] = useState(false);
-  const [sourceTypewriterMode, setSourceTypewriterMode] = useState(false);
-  const headings = collectMarkdownHeadings(text);
+  const { setSourceWidth, sourceFullscreen, sourceEditorRef, jumpSourceToLine, drawerProps } =
+    useMarkdownSourceDrawer(text, (view, jumpLine) => {
+      if (view && pendingSourceLineRef.current != null) {
+        const line = pendingSourceLineRef.current;
+        pendingSourceLineRef.current = null;
+        jumpLine(line);
+      }
+    });
 
   // The active surface owns find: Hybrid when rendered, Source while the drawer is open.
   const hybridProviderRef = useRef<SearchProvider | null>(null);
@@ -92,15 +226,6 @@ export function MarkdownSplitPane({
 
   const drawer = showSource;
 
-  const jumpSourceToLine = useCallback((lineNumber: number) => {
-    const view = sourceEditorRef.current;
-    if (!view) return;
-    selectAndScrollSourceLine(view, lineNumber);
-    requestAnimationFrame(() => selectAndScrollSourceLine(view, lineNumber));
-    window.setTimeout(() => selectAndScrollSourceLine(view, lineNumber), 80);
-    window.setTimeout(() => selectAndScrollSourceLine(view, lineNumber), 250);
-  }, []);
-
   const openSourceAtLine = useCallback(
     (lineNumber: number) => {
       pendingSourceLineRef.current = lineNumber;
@@ -126,7 +251,7 @@ export function MarkdownSplitPane({
       {/* Hybrid render is ALWAYS mounted unless source is fullscreen; Source remains the full-fidelity escape hatch. */}
       {!(drawer && sourceFullscreen) && (
         <section className="relative min-h-0 min-w-0 flex-1">
-          <MarkdownHybridEditor
+          <MarkdownEditor
             text={text}
             onChange={onChange}
             onSave={onSave}
@@ -150,57 +275,20 @@ export function MarkdownSplitPane({
       )}
 
       {drawer && (
-        <section
-          className={`relative flex min-h-0 min-w-0 flex-col bg-panel ${sourceFullscreen ? "-ml-px flex-1" : "shrink-0 border-l border-line"}`}
-          style={sourceFullscreen ? undefined : { width: `${sourceWidth}%` }}
-        >
-          <div className="min-h-0 flex-1">
-            <Suspense fallback={<div className="h-full w-full bg-panel" />}>
-              <TextEditor
-                mono
-                markdownToolbar
-                text={text}
-                onChange={onChange}
-                onSave={onSave}
-                registerSearchProvider={registerSourceProvider}
-                findBar={findBar}
-                sourceToolbarActions={
-                  <MarkdownSourceActions
-                    headings={headings}
-                    focusMode={sourceFocusMode}
-                    typewriterMode={sourceTypewriterMode}
-                    sourceFullscreen={sourceFullscreen}
-                    onJumpLine={jumpSourceToLine}
-                    onToggleFocus={() => setSourceFocusMode((value) => !value)}
-                    onToggleTypewriter={() => setSourceTypewriterMode((value) => !value)}
-                    onToggleFullscreen={() => setSourceFullscreen((value) => !value)}
-                  />
-                }
-                initialViewState={sourceViewStateRef.current}
-                onViewStateChange={(state) => {
-                  sourceViewStateRef.current = state;
-                }}
-                onEditorReady={(view) => {
-                  sourceEditorRef.current = view;
-                  if (view && pendingSourceLineRef.current != null) {
-                    const line = pendingSourceLineRef.current;
-                    pendingSourceLineRef.current = null;
-                    jumpSourceToLine(line);
-                  }
-                }}
-                autoFocus
-                sourceFocusMode={sourceFocusMode}
-                sourceTypewriterMode={sourceTypewriterMode}
-              />
-            </Suspense>
-          </div>
-        </section>
+        <MarkdownSourceDrawer
+          text={text}
+          onChange={onChange}
+          onSave={onSave}
+          registerSourceProvider={registerSourceProvider}
+          findBar={findBar}
+          {...drawerProps}
+        />
       )}
     </div>
   );
 }
 
-function MarkdownSourceActions({
+export function MarkdownSourceActions({
   headings,
   focusMode,
   typewriterMode,
@@ -209,6 +297,8 @@ function MarkdownSourceActions({
   onToggleFocus,
   onToggleTypewriter,
   onToggleFullscreen,
+  restoreTitle = "Restore markdown split",
+  expandTitle = "Expand markdown source",
 }: {
   headings: ReturnType<typeof collectMarkdownHeadings>;
   focusMode: boolean;
@@ -218,6 +308,8 @@ function MarkdownSourceActions({
   onToggleFocus: () => void;
   onToggleTypewriter: () => void;
   onToggleFullscreen: () => void;
+  restoreTitle?: string;
+  expandTitle?: string;
 }) {
   return (
     <>
@@ -257,9 +349,10 @@ function MarkdownSourceActions({
       />
       <TBtn
         label={<FullscreenIcon restore={sourceFullscreen} />}
-        title={sourceFullscreen ? "Restore markdown split" : "Expand markdown source"}
+        title={sourceFullscreen ? restoreTitle : expandTitle}
         onRun={onToggleFullscreen}
       />
     </>
   );
 }
+

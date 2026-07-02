@@ -40,7 +40,7 @@ function isBlankDoc(doc: ProseMirrorNode) {
   return doc.childCount === 1 && doc.firstChild?.type.name === "paragraph" && doc.textContent === "";
 }
 
-export function MarkdownHybridEditor({
+export function MarkdownEditor({
   text,
   onChange,
   onSave,
@@ -266,3 +266,4 @@ export function MarkdownHybridEditor({
     </div>
   );
 }
+
