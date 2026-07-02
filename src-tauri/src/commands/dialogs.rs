@@ -58,7 +58,7 @@ pub async fn open_file_dialog(
     let selected = app
         .dialog()
         .file()
-        .add_filter("Documents", documents::OPENABLE_EXTENSIONS)
+        .add_filter("Documents", documents::openable_extensions())
         .blocking_pick_file();
     match selected {
         Some(path) => broker

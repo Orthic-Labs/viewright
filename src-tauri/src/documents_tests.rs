@@ -1,0 +1,113 @@
+// Tests for documents.rs (UTF-8 / legacy-encoding round-trip + format detection + atomic save).
+    use super::{decode_text, encode_text};
+    use base64::Engine;
+    use std::path::PathBuf;
+
+    fn fixture(name: &str) -> PathBuf {
+        let dir = std::env::current_dir()
+            .unwrap()
+            .join("target")
+            .join("documents-tests");
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join(name)
+    }
+
+    #[test]
+    fn utf8_is_the_fast_path() {
+        let (content, encoding, lossy) = decode_text("héllo — world".as_bytes());
+        assert_eq!(content, "héllo — world");
+        assert_eq!(encoding, "UTF-8");
+        assert!(!lossy);
+    }
+
+    #[test]
+    fn windows_1252_decodes_faithfully_not_lossily() {
+        // 0x93/0x94 = curly quotes, 0x97 = em dash in Windows-1252 — invalid as UTF-8.
+        let bytes = [b'A', 0x93, b'B', 0x94, 0x97, b'C'];
+        let (content, encoding, lossy) = decode_text(&bytes);
+        assert!(!lossy, "a correctly-detected legacy file is not lossy");
+        assert!(
+            encoding.eq_ignore_ascii_case("windows-1252"),
+            "got {encoding}"
+        );
+        assert!(content.contains('\u{201C}') && content.contains('\u{201D}')); // “ ”
+        assert!(!content.contains('\u{FFFD}'), "no replacement characters");
+    }
+
+    #[test]
+    fn round_trips_legacy_encoding_on_save() {
+        // Use the same unambiguous Windows-1252 sample the decode test detects reliably.
+        let bytes = [b'A', 0x93, b'B', 0x94, 0x97, b'C'];
+        let (content, encoding, lossy) = decode_text(&bytes);
+        assert!(!lossy);
+        // Save back using exactly the detected encoding → byte-for-byte round trip, same label.
+        let (out, written) = encode_text(&content, &encoding).unwrap();
+        assert!(
+            written.eq_ignore_ascii_case(&encoding),
+            "written {written} != detected {encoding}"
+        );
+        assert_eq!(out, bytes);
+    }
+
+    #[test]
+    fn upgrades_to_utf8_when_content_is_unmappable() {
+        // An emoji can't be represented in Windows-1252 — saving must upgrade to UTF-8, not corrupt.
+        let (out, written) = encode_text("hello 🌍", "windows-1252").unwrap();
+        assert_eq!(written, "UTF-8");
+        assert_eq!(out, "hello 🌍".as_bytes());
+    }
+
+    #[test]
+    fn utf8_label_writes_bytes_directly() {
+        let (out, written) = encode_text("plain text", "UTF-8").unwrap();
+        assert_eq!(written, "UTF-8");
+        assert_eq!(out, b"plain text");
+    }
+
+    #[test]
+    fn unknown_encoding_is_rejected() {
+        assert!(encode_text("x", "not-a-real-encoding").is_err());
+    }
+
+    #[test]
+    fn image_extensions_are_image_format() {
+        assert_eq!(super::format_of("photo.png"), "image");
+        assert_eq!(super::format_of("portrait.JPG"), "image");
+        assert_eq!(super::format_of("cover.webp"), "image");
+        assert_eq!(super::format_of("diagram.svg"), "image");
+    }
+
+    #[test]
+    fn text_extensions_are_txt_format() {
+        assert_eq!(super::format_of("notes.txt"), "txt");
+        assert_eq!(super::format_of("readme.TEXT"), "txt");
+        assert_eq!(super::format_of("LICENSE"), "txt");
+        assert_eq!(super::format_of("settings.json"), "txt");
+        assert_eq!(super::format_of("app.config.ts"), "txt");
+        assert_eq!(super::format_of("deploy.ps1"), "txt");
+        assert_eq!(super::format_of(".gitignore"), "txt");
+    }
+
+    #[test]
+    fn write_bytes_overwrites_atomically_without_persistent_backup() {
+        let path = fixture("atomic-docx-save.docx");
+        let backup = fixture("atomic-docx-save.docx.bak");
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&backup);
+        std::fs::write(&path, b"old docx bytes").unwrap();
+
+        let encoded = base64::engine::general_purpose::STANDARD.encode(b"new docx bytes");
+        super::write_bytes(path.to_str().unwrap(), &encoded).unwrap();
+
+        assert_eq!(std::fs::read(&path).unwrap(), b"new docx bytes");
+        assert!(
+            !backup.exists(),
+            "backup should not persist after a successful save"
+        );
+        let temp_prefix = format!(".{}.vr-tmp-", path.file_name().unwrap().to_string_lossy());
+        let has_temp = std::fs::read_dir(path.parent().unwrap())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .any(|e| e.file_name().to_string_lossy().starts_with(&temp_prefix));
+        assert!(!has_temp, "temp file should be cleaned up");
+    }
