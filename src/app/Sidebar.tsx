@@ -134,9 +134,6 @@ function initialSidebarWidth() {
   return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, stored));
 }
 
-function pointInRect(x: number, y: number, rect: { bottom: number; left: number; right: number; top: number }) {
-  return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
-}
 
 // Memoized: App re-renders on every keystroke (edits state), but the sidebar's inputs
 // (openDocs/activePath/pinnedPaths/recents/titleFor + stable callbacks) don't change on a keystroke,
@@ -215,7 +212,6 @@ function SidebarImpl(props: Props) {
     node instanceof HTMLElement && node.closest("[data-vr-tab-path]")?.getAttribute("data-vr-tab-path") === path;
   const isWithinCollapsedCloseTarget = (path: string, node: EventTarget | Node | null) =>
     node instanceof HTMLElement && node.closest("[data-vr-collapsed-close-path]")?.getAttribute("data-vr-collapsed-close-path") === path;
-  const collapsedPathHasFocus = (path: string) => isWithinCollapsedTabTarget(path, document.activeElement) || isWithinCollapsedCloseTarget(path, document.activeElement);
   const setCollapsedCloseState = (next: CollapsedCloseState | null) => {
     collapsedCloseRef.current = next;
     if (!next) collapsedCloseButtonRef.current = null;
@@ -395,26 +391,26 @@ function SidebarImpl(props: Props) {
         hideCollapsedClose("geometry-missing");
         return;
       }
-      if (collapsedPathHasFocus(current.path)) {
-        cancelCollapsedCloseHide();
-        return;
-      }
       const rowRect = rowEl.getBoundingClientRect();
-      // Keep-alive zone must hug the floating close button (rail.left+34..+58) and the row, with only a
-      // couple px of slack. A wider overhang left a dead band past the button where a resting cursor —
-      // which fires no pointermove — kept the button visible instead of dismissing it.
-      const safeRect = {
+      // Corridor bridges the tab row to the floating X, which overhangs the rail's right edge — so the
+      // cursor can travel from the tab onto the X without it vanishing mid-hop. Kept tight (a few px
+      // past the button at rail.left+58) so resting just outside the rail still dismisses.
+      const corridor = {
         left: railRect.left + 14,
-        right: railRect.left + 60,
+        right: railRect.left + 62,
         top: rowRect.top - 6,
         bottom: rowRect.bottom + 6,
       };
-      const buttonRect = {
-        left: railRect.left + 30,
-        right: railRect.left + 62,
-        top: rowRect.top,
-        bottom: rowRect.bottom,
-      };
+      const inCorridor =
+        (event.clientX >= rowRect.left && event.clientX <= rowRect.right && event.clientY >= rowRect.top && event.clientY <= rowRect.bottom) ||
+        (event.clientX >= corridor.left && event.clientX <= corridor.right && event.clientY >= corridor.top && event.clientY <= corridor.bottom);
+      if (inCorridor) {
+        cancelCollapsedCloseHide();
+        return;
+      }
+      // Over a different collapsed row inside the rail: move the X to it. No mouse "lock" — the lock was
+      // the regression (aaa96584); once the cursor touched the X it pinned the X to that row and refused
+      // to move or hide. Keyboard/focus still locks via collapsedCloseLockedPath elsewhere for a11y.
       const hoveredRow =
         typeof document.elementsFromPoint === "function"
           ? (document
@@ -422,31 +418,13 @@ function SidebarImpl(props: Props) {
               .find((el) => el instanceof HTMLElement && el.dataset.vrCollapsedTabRowPath) as HTMLElement | undefined)
           : undefined;
       const hoveredPath = hoveredRow?.dataset.vrCollapsedTabRowPath ?? null;
-      const withinRail = event.clientX <= railRect.right + 2;
-      const insideCurrent =
-        pointInRect(event.clientX, event.clientY, rowRect) ||
-        pointInRect(event.clientX, event.clientY, safeRect) ||
-        pointInRect(event.clientX, event.clientY, buttonRect);
-
-      if (insideCurrent) {
-        cancelCollapsedCloseHide();
-        if (event.clientX > railRect.right - 2) {
-          collapsedCloseLockedPath.current = current.path;
-        } else if (collapsedCloseLockedPath.current === current.path) {
-          collapsedCloseLockedPath.current = null;
-        }
-        return;
-      }
-
-      if (hoveredPath && withinRail && collapsedCloseLockedPath.current !== current.path) {
+      if (hoveredPath && event.clientX <= railRect.right + 2) {
         const hoveredEl = collapsedTabRows.current.get(hoveredPath);
         if (hoveredEl) {
           showCollapsedCloseFor(hoveredPath, hoveredEl, "pointerenter");
           return;
         }
       }
-
-      if (withinRail) collapsedCloseLockedPath.current = null;
       hideCollapsedCloseSoon();
     };
     const onResize = () => hideCollapsedClose("resize");
