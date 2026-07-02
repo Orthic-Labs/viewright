@@ -36,6 +36,9 @@ const child = spawn(process.platform === "win32" ? "tauri.cmd" : "tauri", ["buil
   },
   stdio: ["ignore", "pipe", "pipe"],
   windowsHide: true,
+  // Node >=20.12 / >=22 refuses to spawn .cmd/.bat shims directly (EINVAL) without a shell.
+  // The signing key stays off the command line — it is passed via env, not argv.
+  shell: process.platform === "win32",
 });
 
 console.error(`[build-windows-nsis] running Tauri NSIS build; log: ${logPath}`);
