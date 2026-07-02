@@ -18,7 +18,7 @@
 // `react` is the adapter whose public props our toolbar/find/outline architecture depends on.
 // `agents`/`i18n` move in lockstep but are noise for us, so we don't gate on them.
 
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,10 +55,8 @@ function vendoredVersion(pkg) {
 
 function latestVersion(pkg) {
   // `latest` dist-tag, not the newest of all tags — avoids chasing prereleases/betas.
-  // execSync (shell) rather than execFileSync: npm is a .cmd shim on Windows, which
-  // execFileSync refuses to spawn (EINVAL) under Node's .cmd hardening. The package name is
-  // a fixed literal ("core"/"react"), so there is no shell-injection surface here.
-  const out = execSync(`npm view @eigenpal/docx-editor-${pkg} dist-tags.latest`, {
+  const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
+  const out = execFileSync(npmBin, ["view", `@eigenpal/docx-editor-${pkg}`, "dist-tags.latest"], {
     encoding: "utf8",
     timeout: 30_000,
     stdio: ["ignore", "pipe", "ignore"],

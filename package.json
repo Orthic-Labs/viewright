@@ -48,6 +48,9 @@
     "deps:audit": "node ../tools/right-release/deps.mjs --audit",
     "deps:update": "node ../tools/right-release/deps.mjs --update",
     "deps:update:latest": "node ../tools/right-release/deps.mjs --update --latest",
+    "eigenpal:check": "node scripts/check-eigenpal-currency.mjs",
+    "eigenpal:check:json": "node scripts/check-eigenpal-currency.mjs --json",
+    "eigenpal:check:gate": "node scripts/check-eigenpal-currency.mjs --check",
     "publish:r2": "node scripts/publish-r2-release.mjs",
     "publish:r2:dry": "node scripts/publish-r2-release.mjs --dry-run"
   },
