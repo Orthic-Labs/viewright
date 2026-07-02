@@ -4,6 +4,15 @@ packages:
 allowBuilds:
   canvas: false
 
+# Supply-chain hardening (pnpm 10+ workspace-level keys; see docs/SECURITY.md).
+# - blockExoticSubdeps: refuse deps from non-registry sources (file:/git:/http: outside overrides).
+# - minimumReleaseAge: never install a package version published <7 days ago (gives the registry
+#   time to detect + yank a malicious publish).
+# - trustPolicy: no-downgrade blocks downgrades that could re-introduce a fixed vulnerability.
+blockExoticSubdeps: true
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+
 onlyBuiltDependencies:
   - "@biomejs/biome"
   - esbuild
