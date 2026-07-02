@@ -8,7 +8,7 @@ const core = vi.hoisted(() => ({
 
 vi.mock("@tauri-apps/api/core", () => core);
 
-import { listSystemFonts, printCurrentWebview, readDocument, setSecureValue } from "./bridge";
+import { listSystemFonts, printCurrentWebview, readDocument, setSecureValue } from "./tauriBridge";
 
 describe("readDocument binary stream URLs", () => {
   beforeEach(() => {
@@ -67,3 +67,5 @@ describe("readDocument binary stream URLs", () => {
     expect(core.invoke).toHaveBeenCalledWith("secure_device_id_set", { value: { id: "dev-1" } });
   });
 });
+
+
