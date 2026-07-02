@@ -39,6 +39,7 @@
     "build:mac": "bash scripts/build-mac-notarized.sh",
     "build:mac:unsigned": "bash scripts/build-mac-unsigned.sh",
     "build:linux": "tauri build --bundles appimage,deb",
+    "mac:dmg": "TAURI_SIGNING_PRIVATE_KEY=$(security find-generic-password -a $USER -s rightsuite-updater-key -w) TAURI_SIGNING_PRIVATE_KEY_PASSWORD= tauri build --bundles app,dmg && rm -rf src-tauri/target/release/bundle/macos/ViewRight.app && ../tools/right-release/lsclean.sh ViewRight.app",
     "release:mac": "node ../tools/right-release/release.mjs --platform mac",
     "release:win": "node ../tools/right-release/release.mjs --platform win",
     "publish:mac": "node ../tools/right-release/release.mjs --platform mac --upload",
