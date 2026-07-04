@@ -759,6 +759,7 @@ export function App() {
                   onChangeView={onChangeView}
                   onRequestFind={() => openFind(false)}
                   onOpenPath={(p, opts) => void open(p, opts)}
+                  onMdxImportGranted={docs.trackMdxGrant}
                   html={htmlPropsFor(doc.path)}
                 />
                 </>

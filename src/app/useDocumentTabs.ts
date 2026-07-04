@@ -122,6 +122,21 @@ export function useDocumentTabs() {
   // debounce without a bump (and CSS hot-applies with no reload) — see HtmlDocument's live-preview effect.
   const [htmlApplyNonce, setHtmlApplyNonce] = useState<Record<string, number>>({});
 
+  // MDX component-import grants. Unlike HTML sub-pages, these have no editable buffer — the sandboxed
+  // iframe only reads them at compile time — so a plain ref (entryPath -> Set<grantedSubPath>) is
+  // enough bookkeeping. Tracked so the owning tab's close can revoke them (mirrors htmlPagesRef's
+  // shape one level down: Map<entryPath, Set<subPath>> instead of Map<entryPath, Map<subPath, buffer>>).
+  const mdxGrantsRef = useRef<Record<string, Set<string>>>({});
+  const trackMdxGrant = useCallback((entryPath: string, grantedPath: string) => {
+    if (grantedPath === entryPath) return;
+    let set = mdxGrantsRef.current[entryPath];
+    if (!set) {
+      set = new Set();
+      mdxGrantsRef.current[entryPath] = set;
+    }
+    set.add(grantedPath); // Set semantics: re-resolving the same import on HMR-style re-render is a no-op.
+  }, []);
+
   return {
     openDocs,
     setOpenDocs,
@@ -142,6 +157,8 @@ export function useDocumentTabs() {
     setHtmlActivePage,
     htmlApplyNonce,
     setHtmlApplyNonce,
+    mdxGrantsRef,
+    trackMdxGrant,
   };
 }
 

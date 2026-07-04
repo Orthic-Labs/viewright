@@ -66,6 +66,27 @@ describe("mdxResolver", () => {
     }
   });
 
+  it("reports every successful grant via onGrant (so the owning tab can revoke it on close)", async () => {
+    const b = bridgeStubs({
+      grantRelativeFile: vi.fn(async () => "/site/comp.js"),
+      readRelativeScript: vi.fn(async () => "export default () => null;"),
+    });
+    const { resolveImport: r } = await importFresh(b);
+    const onGrant = vi.fn();
+    const res = await r("./comp.js", { ...ctx, onGrant });
+    expect(res.kind).toBe("source");
+    expect(onGrant).toHaveBeenCalledWith("/site/comp.js");
+  });
+
+  it("does not call onGrant when the grant is refused (escapes-root)", async () => {
+    const b = bridgeStubs({ grantRelativeFile: vi.fn(async () => null) });
+    const { resolveImport: r } = await importFresh(b);
+    const onGrant = vi.fn();
+    const res = await r("./comp.js", { ...ctx, onGrant });
+    expect(res.kind).toBe("error");
+    expect(onGrant).not.toHaveBeenCalled();
+  });
+
   it("rejects oversize imports (>2 MB)", async () => {
     const big = "x".repeat(2_000_001);
     const b = bridgeStubs({

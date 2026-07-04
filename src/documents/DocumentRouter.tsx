@@ -80,6 +80,9 @@ interface Props {
   /** Open a brokered absolute path as a tab — used for HTML internal relative-link navigation.
    *  `background` (new-tab gesture) adds the tab without switching to it. */
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
+  /** MDX branch only: reports every grant minted for the document's compile-time imports + in-preview
+   *  link clicks, so the owning tab's close can revoke them. */
+  onMdxImportGranted?: (entryPath: string, grantedPath: string) => void;
   /** HTML site-session state + handlers (consumed only by the html branch). */
   html: {
     pageBuffers: Record<string, HtmlPageBuffer>;
@@ -118,6 +121,7 @@ function DocumentRouterImpl({
   onChangeView,
   onRequestFind,
   onOpenPath,
+  onMdxImportGranted,
   html,
 }: Props) {
   useEffect(() => {
@@ -242,6 +246,7 @@ function DocumentRouterImpl({
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
             onOpenPath={onOpenPath}
+            onImportGranted={onMdxImportGranted}
           />
         </ViewerShell>
       );
