@@ -11,6 +11,11 @@
 // Request:  { plan: "personal" | "household", email, name? }
 // Response: { ok:true, clientSecret, publishableKey, paymentIntentId }  (live)
 //        |  { ok:true, mode:"reserved" }                                (not yet configured)
+//
+// SUPERSEDED: checkout now lives at store.viewright.cc (RightApps-hosted). This worker is kept
+// deployed only until legacy-client traffic to /api/checkout/intent drops to zero; every response
+// carries `X-VR-Endpoint: superseded-by-rightapps` so a future debugger isn't misled into thinking
+// this is the canonical checkout path. Decommissioning it entirely is a separate, Adrian-gated step.
 
 import { clientIp, hitRateLimit } from "../../_lib/rateLimit";
 import { jsonWithCors, noContentWithCors } from "../../_lib/responses";
@@ -21,20 +26,31 @@ interface Env {
   SELLRIGHT_API_KEY?: string; // shared secret with SellRight
 }
 
+// Locked pricing (docs/GO-TO-MARKET.md: Personal $39 one-time / founder $29 / 3 devices;
+// Household $59 one-time / founder $39 / 5 devices — verified 2026-07-04).
 const PLANS: Record<string, { seats: number; founder: number; price: number }> = {
-  personal: { seats: 2, founder: 15, price: 29 },
+  personal: { seats: 3, founder: 29, price: 39 },
   household: { seats: 5, founder: 39, price: 59 },
 };
 
 const METHODS = "POST, OPTIONS";
+const DEPRECATION_HEADERS = { "X-VR-Endpoint": "superseded-by-rightapps" };
+
+function withDeprecationHeader(response: Response): Response {
+  response.headers.set("X-VR-Endpoint", DEPRECATION_HEADERS["X-VR-Endpoint"]);
+  return response;
+}
 
 const isEmail = (s: unknown): s is string =>
   typeof s === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim()) && s.trim().length <= 254;
 
 export const onRequestOptions: PagesFunction<Env> = ({ request }) =>
-  noContentWithCors(request.headers.get("Origin"), METHODS);
+  withDeprecationHeader(noContentWithCors(request.headers.get("Origin"), METHODS));
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = async (context) =>
+  withDeprecationHeader(await handleCheckoutIntent(context));
+
+const handleCheckoutIntent: PagesFunction<Env> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
   const ip = clientIp(request);
 
