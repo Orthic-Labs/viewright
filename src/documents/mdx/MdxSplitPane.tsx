@@ -25,9 +25,12 @@ interface Props {
   registerSearchProvider: (provider: SearchProvider | null) => void;
   findBar?: ReactNode;
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
+  /** Reports every grant minted for this document's compile-time imports + in-preview link clicks,
+   *  so the owning tab can revoke them on close. */
+  onImportGranted?: (entryPath: string, grantedPath: string) => void;
 }
 
-export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath }: Props) {
+export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath, onImportGranted }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { setSourceWidth, sourceFullscreen, drawerProps } = useMarkdownSourceDrawer(text);
 
@@ -61,6 +64,7 @@ export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave,
               documentPath={documentPath ?? ""}
               onOpenPath={onOpenPath}
               registerSearchProvider={registerPreviewProvider}
+              onImportGranted={onImportGranted}
             />
           </div>
         </section>

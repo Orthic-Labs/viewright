@@ -78,7 +78,7 @@ interface LibraryDeps {
 
 export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
   const { settings } = useSettings();
-  const { openDocs, setOpenDocs, activePath, setActivePath, editsRef, writeEdits, writeEditsLive, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce } = deps.tabs;
+  const { openDocs, setOpenDocs, activePath, setActivePath, editsRef, writeEdits, writeEditsLive, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce, mdxGrantsRef, trackMdxGrant } = deps.tabs;
   const { setViews, viewsRef, viewMetaRef } = deps.viewState;
   const { refreshLibrary, syncPinned } = deps.library;
 
@@ -342,6 +342,14 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
           return n;
         });
       }
+      // Tear down any MDX component-import grants this tab minted (compile-time relative imports +
+      // in-preview link clicks) — mirrors the HTML sub-page revocation above so an MDX grant doesn't
+      // outlive its document until app exit.
+      const mdxGrants = mdxGrantsRef.current[path];
+      if (mdxGrants) {
+        for (const sub of mdxGrants) void revokePath(sub);
+        delete mdxGrantsRef.current[path];
+      }
       setHtmlActivePage((s) => {
         if (!(path in s)) return s;
         const n = { ...s };
@@ -355,7 +363,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         return n;
       });
     },
-    [writeEdits, setDocxDirty, clearImageDirty, htmlPagesRef, writeHtmlPages, setHtmlActivePage, setHtmlApplyNonce],
+    [writeEdits, setDocxDirty, clearImageDirty, htmlPagesRef, writeHtmlPages, setHtmlActivePage, setHtmlApplyNonce, mdxGrantsRef],
   );
 
   const doClose = useCallback(
@@ -857,6 +865,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     htmlConfirm,
     htmlConflict,
     ...htmlSession,
+    // MDX component-import grant tracking — reported by the resolver/preview frame, revoked in
+    // teardownDoc above.
+    trackMdxGrant,
   };
 }
 

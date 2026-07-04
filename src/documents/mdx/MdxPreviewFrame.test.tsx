@@ -57,6 +57,36 @@ describe("MdxPreviewFrame", () => {
     });
   });
 
+  it("wires onImportGranted into compileMdx's onGrant so every compile-time import grant is reported to the owning tab", async () => {
+    const onImportGranted = vi.fn();
+    render(
+      <SettingsProvider>
+        <MdxPreviewFrame
+          source={'import Card from "./Chart.jsx";\n\n<Card />'}
+          documentPath="/site/notes.mdx"
+          registerSearchProvider={vi.fn()}
+          onImportGranted={onImportGranted}
+        />
+      </SettingsProvider>,
+    );
+    await waitFor(() => expect(compileMdx).toHaveBeenCalled());
+    const passedCtx = vi.mocked(compileMdx).mock.calls.at(-1)?.[1] as { onGrant?: (p: string) => void };
+    expect(typeof passedCtx.onGrant).toBe("function");
+    passedCtx.onGrant?.("/site/Chart.jsx");
+    expect(onImportGranted).toHaveBeenCalledWith("/site/notes.mdx", "/site/Chart.jsx");
+  });
+
+  it("omits onGrant from the compile context when onImportGranted is not provided", async () => {
+    render(
+      <SettingsProvider>
+        <MdxPreviewFrame source="ok" documentPath="/site/notes.mdx" registerSearchProvider={vi.fn()} />
+      </SettingsProvider>,
+    );
+    await waitFor(() => expect(compileMdx).toHaveBeenCalled());
+    const passedCtx = vi.mocked(compileMdx).mock.calls.at(-1)?.[1] as { onGrant?: (p: string) => void };
+    expect(passedCtx.onGrant).toBeUndefined();
+  });
+
   it("renders the iframe in an opaque-origin sandbox (allow-scripts, never allow-same-origin)", async () => {
     render(
       <SettingsProvider>
