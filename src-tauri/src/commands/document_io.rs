@@ -37,7 +37,11 @@ pub fn write_document(
     broker: State<PathBroker>,
 ) -> Result<String, String> {
     let path = broker.require_write_target(&path)?;
-    documents::write(&path, &content, encoding.as_deref().unwrap_or("UTF-8"))
+    let result = documents::write(&path, &content, encoding.as_deref().unwrap_or("UTF-8"));
+    if result.is_ok() {
+        let _ = broker.record_write_target(std::path::Path::new(&path));
+    }
+    result
 }
 
 #[tauri::command]
@@ -47,7 +51,11 @@ pub fn write_document_base64(
     broker: State<PathBroker>,
 ) -> Result<(), String> {
     let path = broker.require_write_target(&path)?;
-    documents::write_bytes(&path, &content_base64)
+    let result = documents::write_bytes(&path, &content_base64);
+    if result.is_ok() {
+        let _ = broker.record_write_target(std::path::Path::new(&path));
+    }
+    result
 }
 
 #[tauri::command]

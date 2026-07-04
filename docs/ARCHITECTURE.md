@@ -46,15 +46,20 @@ Allowed entry points:
 - recents and pinned files
 - same-folder image paging after the active image is granted
 - HTML relative links/assets after folder containment checks
+- explicit user-provided local paths (Open URL dialog input, open-from-clipboard paste) via `open_linked_document`
+- re-granting a path ViewRight itself just wrote (save-as, duplicate, DOCX save-as) via `regrant_saved_target`
 
 Security invariants:
 
-- The renderer receives opaque broker grants, not arbitrary authority.
+- The renderer receives opaque broker grants, not arbitrary authority. There is no generic "grant any existing path" command; grants are minted only through purpose-scoped Rust commands (`src-tauri/src/commands/dialogs.rs`) that each state their own precondition:
+  - `open_linked_document(from, target)` — when `from` is present it must already be a granted path (anchors the new grant to an existing one, e.g. a link resolved from an open document); when `from` is absent, `target` is a path the user explicitly typed or pasted into a ViewRight-owned surface, the same trust level as a native open-dialog result.
+  - `regrant_saved_target(path)` — refuses any path outside the last few paths written by `write_document`/`write_document_base64` (tracked in a small ring on `PathBroker`), so it cannot be used to grant an arbitrary file.
 - Binary documents are served through revocable `viewright-stream` tokens.
 - Unsupported binaries are rejected cleanly.
 - Local HTML relative access is folder-confined.
 - Explicit web navigation is allowlisted to `http` and `https` and opens in ViewRight web tabs by default; `mailto` and the right-click "open in browser" escape hatch route through the OS opener.
 - Interactive HTML may run scripts, but it runs in an opaque-origin sandbox and never has same-origin access to the app.
+- The Tauri capability boundary (`src-tauri/capabilities/default.json`) enumerates core/window/updater/http plugin permissions only — Tauri 2.11.x has no mechanism to scope the app's own `#[tauri::command]`s per-capability (that boundary is entirely the `generate_handler!` registration list in `lib.rs` plus each command's own broker checks above); nothing was added there that would not actually restrict anything.
 
 ## App Shell
 

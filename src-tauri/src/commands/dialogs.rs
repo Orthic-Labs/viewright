@@ -102,17 +102,66 @@ pub fn grant_known_file_token(
     broker.grant_known_token(&token).map(Some)
 }
 
+/// Grant a path the user referenced from ViewRight itself, instead of exposing a generic
+/// "grant any existing path" command to the renderer.
+///
+/// `from`, when present, must already be a granted path (an open document) — the grant is then
+/// anchored to that existing authority, matching "open a link found in something you already
+/// opened". When `from` is absent, `target` is a path the user explicitly typed or pasted into a
+/// ViewRight-owned surface (the Open URL dialog, or an open-from-clipboard paste) — the same
+/// trust level as picking it from the native open-file dialog, since in both cases the human
+/// operating the OS chose the exact path, not renderer script. `target` still has to resolve to a
+/// real, existing file; it is never treated as pre-authorized.
+fn open_linked_document_impl(
+    broker: &PathBroker,
+    from: Option<String>,
+    target: String,
+) -> Result<Option<String>, String> {
+    if let Some(from) = from {
+        let normalized_from = crate::path_broker::normalize_existing_file(&from)?;
+        if !broker.is_granted_normalized(&normalized_from)? {
+            return Err(
+                "source document is not authorized; open it through ViewRight first".into(),
+            );
+        }
+    }
+    broker.grant_existing_file_path(target).map(Some)
+}
+
 #[tauri::command]
-pub fn grant_existing_file_path(
+pub fn open_linked_document(
+    broker: State<PathBroker>,
+    from: Option<String>,
+    target: String,
+) -> Result<Option<String>, String> {
+    open_linked_document_impl(&broker, from, target)
+}
+
+/// Re-grant a path that was just written by `write_document`/`write_document_base64` (save-as,
+/// duplicate, or DOCX save-as). Refuses any path that isn't in the recent-write ring, so this
+/// cannot be used as a general-purpose file-grant command.
+fn regrant_saved_target_impl(broker: &PathBroker, path: String) -> Result<Option<String>, String> {
+    let normalized = crate::path_broker::normalize_existing_file(&path)?;
+    if !broker.was_recently_written(&normalized)? {
+        return Err(
+            "path was not just written by ViewRight; save it through ViewRight first".into(),
+        );
+    }
+    broker.grant_normalized(normalized).map(Some)
+}
+
+#[tauri::command]
+pub fn regrant_saved_target(
     path: String,
     broker: State<PathBroker>,
 ) -> Result<Option<String>, String> {
-    broker.grant_existing_file_path(path).map(Some)
+    regrant_saved_target_impl(&broker, path)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::PendingOpenPaths;
+    use super::{open_linked_document_impl, regrant_saved_target_impl, PendingOpenPaths};
+    use crate::path_broker::PathBroker;
     use std::ffi::OsString;
     use std::path::PathBuf;
 
@@ -134,5 +183,115 @@ mod tests {
             Some(PathBuf::from("C:\\docs\\second.txt"))
         );
         assert_eq!(pending.pop_front().unwrap(), None);
+    }
+
+    fn fixture(name: &str) -> PathBuf {
+        let dir = std::env::current_dir()
+            .unwrap()
+            .join("target")
+            .join("dialogs-command-tests");
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join(name)
+    }
+
+    #[test]
+    fn open_linked_document_without_from_grants_directly() {
+        let path = fixture("pasted-path.txt");
+        std::fs::write(&path, "ok").unwrap();
+        let broker = PathBroker::default();
+
+        let granted =
+            open_linked_document_impl(&broker, None, path.to_str().unwrap().to_string()).unwrap();
+        assert!(granted.is_some());
+        assert!(broker.require_existing_file(path.to_str().unwrap()).is_ok());
+    }
+
+    #[test]
+    fn open_linked_document_with_ungranted_from_is_rejected() {
+        let source = fixture("link-source-ungranted.md");
+        let target = fixture("link-target-ungranted.md");
+        std::fs::write(&source, "# source").unwrap();
+        std::fs::write(&target, "# target").unwrap();
+        let broker = PathBroker::default();
+        // Neither is granted yet — `from` must already be authorized.
+
+        let result = open_linked_document_impl(
+            &broker,
+            Some(source.to_str().unwrap().to_string()),
+            target.to_str().unwrap().to_string(),
+        );
+        assert!(result.is_err());
+        assert!(broker
+            .require_existing_file(target.to_str().unwrap())
+            .is_err());
+    }
+
+    #[test]
+    fn open_linked_document_with_granted_from_grants_target() {
+        let source = fixture("link-source-granted.md");
+        let target = fixture("link-target-granted.md");
+        std::fs::write(&source, "# source").unwrap();
+        std::fs::write(&target, "# target").unwrap();
+        let broker = PathBroker::default();
+        broker.grant_existing_file_path(&source).unwrap();
+
+        let granted = open_linked_document_impl(
+            &broker,
+            Some(source.to_str().unwrap().to_string()),
+            target.to_str().unwrap().to_string(),
+        )
+        .unwrap();
+        assert!(granted.is_some());
+        assert!(broker
+            .require_existing_file(target.to_str().unwrap())
+            .is_ok());
+    }
+
+    #[test]
+    fn regrant_saved_target_refuses_a_path_never_written() {
+        let path = fixture("never-written.docx");
+        std::fs::write(&path, "ok").unwrap();
+        let broker = PathBroker::default();
+
+        let result = regrant_saved_target_impl(&broker, path.to_str().unwrap().to_string());
+        assert!(result.is_err());
+        assert!(broker
+            .require_existing_file(path.to_str().unwrap())
+            .is_err());
+    }
+
+    #[test]
+    fn regrant_saved_target_accepts_the_just_written_target() {
+        let path = fixture("just-written.docx");
+        std::fs::write(&path, "ok").unwrap();
+        let broker = PathBroker::default();
+        let normalized = crate::path_broker::normalize_existing_file(&path).unwrap();
+        broker.record_write_target(&normalized).unwrap();
+
+        let granted =
+            regrant_saved_target_impl(&broker, path.to_str().unwrap().to_string()).unwrap();
+        assert!(granted.is_some());
+        assert!(broker.require_existing_file(path.to_str().unwrap()).is_ok());
+    }
+
+    #[test]
+    fn regrant_saved_target_ring_evicts_past_cap() {
+        let broker = PathBroker::default();
+        let mut paths = Vec::new();
+        // Ring cap is 8 — write 9 distinct targets, the first must be evicted.
+        for i in 0..9 {
+            let path = fixture(&format!("ring-target-{i}.txt"));
+            std::fs::write(&path, "ok").unwrap();
+            let normalized = crate::path_broker::normalize_existing_file(&path).unwrap();
+            broker.record_write_target(&normalized).unwrap();
+            paths.push(path);
+        }
+
+        // Oldest (index 0) evicted past the cap.
+        assert!(
+            regrant_saved_target_impl(&broker, paths[0].to_str().unwrap().to_string()).is_err()
+        );
+        // Most recent still present.
+        assert!(regrant_saved_target_impl(&broker, paths[8].to_str().unwrap().to_string()).is_ok());
     }
 }

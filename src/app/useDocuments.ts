@@ -30,7 +30,7 @@ import {
   revokePath,
   fileFingerprint,
   editImageExternal,
-  grantExistingFilePath,
+  regrantSavedTarget,
 } from "../state/tauriBridge";
 import { recordRecent, type FileEntry } from "../state/library";
 import type { DocumentTabs } from "./useDocumentTabs";
@@ -515,7 +515,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       if (!payload) return null;
       try {
         await writeImagePayload(target, payload);
-        const readableTarget = (await grantExistingFilePath(target)) ?? target;
+        const readableTarget = (await regrantSavedTarget(target)) ?? target;
         const loaded = await readDocument(readableTarget);
         if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
         releaseReplacedBackingPath(doc.path, target);
@@ -591,7 +591,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       if (!target) return null;
       try {
         await writeDocumentBytes(target, ab);
-        const readableTarget = (await grantExistingFilePath(target)) ?? target;
+        const readableTarget = (await regrantSavedTarget(target)) ?? target;
         markSelfSaved(readableTarget);
         const loaded = await readDocument(readableTarget);
         if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
