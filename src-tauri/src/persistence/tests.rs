@@ -136,6 +136,98 @@ fn recent_files_prune_to_200() {
 }
 
 #[test]
+fn settings_kv_round_trips() {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!("viewright-settings-kv-{unique}.db"));
+    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+
+    assert_eq!(db.settings_get("vr.settings.v1").unwrap(), None);
+
+    db.settings_set("vr.settings.v1", "{\"themeId\":\"ink-copper\"}")
+        .unwrap();
+    assert_eq!(
+        db.settings_get("vr.settings.v1").unwrap().as_deref(),
+        Some("{\"themeId\":\"ink-copper\"}")
+    );
+
+    // Overwrite — upsert, not a duplicate row.
+    db.settings_set("vr.settings.v1", "{\"themeId\":\"auto\"}")
+        .unwrap();
+    assert_eq!(
+        db.settings_get("vr.settings.v1").unwrap().as_deref(),
+        Some("{\"themeId\":\"auto\"}")
+    );
+
+    drop(db);
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(path.with_extension("db-wal"));
+    let _ = std::fs::remove_file(path.with_extension("db-shm"));
+}
+
+#[test]
+fn migration_4_applies_cleanly_on_a_v3_database() {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!("viewright-migrate-v3-{unique}.db"));
+
+    // Build a DB fixture that has migrations 1-3 applied but NOT 4, mirroring an existing install
+    // upgrading into this lane.
+    {
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS _migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);",
+        )
+        .unwrap();
+        conn.execute_batch(include_str!("../../migrations/0001_init.sql"))
+            .unwrap();
+        conn.execute_batch("ALTER TABLE recent_files ADD COLUMN view_meta TEXT")
+            .unwrap();
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS session_tabs (sort_order INTEGER PRIMARY KEY, path TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0)",
+        )
+        .unwrap();
+        for v in 1..=3i64 {
+            conn.execute(
+                "INSERT OR IGNORE INTO _migrations (version, applied_at) VALUES (?1, ?2)",
+                rusqlite::params![v, 0i64],
+            )
+            .unwrap();
+        }
+    }
+
+    // Reopening through Db::init must apply migration 4 without touching 1-3, and settings_kv must
+    // be usable immediately.
+    let db = Db::init(Connection::open(&path).unwrap()).unwrap();
+    db.settings_set("vr.settings.v1", "{}").unwrap();
+    assert_eq!(
+        db.settings_get("vr.settings.v1").unwrap().as_deref(),
+        Some("{}")
+    );
+
+    let migrated_versions: Vec<i64> = {
+        let conn = db.0.lock().unwrap();
+        let mut stmt = conn
+            .prepare("SELECT version FROM _migrations ORDER BY version ASC")
+            .unwrap();
+        stmt.query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .unwrap()
+    };
+    assert_eq!(migrated_versions, vec![1, 2, 3, 4]);
+
+    drop(db);
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(path.with_extension("db-wal"));
+    let _ = std::fs::remove_file(path.with_extension("db-shm"));
+}
+
+#[test]
 fn save_view_state_upserts_for_new_paths() {
     let unique = SystemTime::now()
         .duration_since(UNIX_EPOCH)

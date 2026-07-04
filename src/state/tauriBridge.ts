@@ -330,6 +330,28 @@ export async function clearSession(): Promise<void> {
   await invoke("clear_session");
 }
 
+/** SQLite mirror read for durable settings (V-I). Returns null outside Tauri, when the key has
+ *  never been written, or on any bridge failure — callers treat null as "nothing to hydrate from". */
+export async function getSettingsMirror(key: string): Promise<string | null> {
+  if (!inTauri()) return null;
+  try {
+    return await invoke<string | null>("settings_get", { key });
+  } catch {
+    return null;
+  }
+}
+
+/** SQLite mirror write for durable settings (V-I). Fire-and-forget from the caller's perspective —
+ *  swallow failures so a mirror write never blocks or breaks the synchronous localStorage path. */
+export async function setSettingsMirror(key: string, value: string): Promise<void> {
+  if (!inTauri()) return;
+  try {
+    await invoke("settings_set", { key, value });
+  } catch {
+    /* best-effort mirror only */
+  }
+}
+
 export async function getSecureValue<T>(command: string): Promise<T | null> {
   if (!inTauri()) return null;
   try {

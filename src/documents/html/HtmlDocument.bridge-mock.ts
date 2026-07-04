@@ -11,6 +11,8 @@ const bridge = vi.hoisted(() => ({
   onContextViewSource: vi.fn(async () => () => {}),
   onContextOpenLinkTab: vi.fn(async () => () => {}),
   onContextOpenLinkExternal: vi.fn(async () => () => {}),
+  getSettingsMirror: vi.fn(async () => null),
+  setSettingsMirror: vi.fn(async () => {}),
 }));
 
 vi.mock("../../state/tauriBridge", () => bridge);

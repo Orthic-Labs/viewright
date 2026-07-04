@@ -97,6 +97,8 @@ vi.mock("../state/tauriBridge", () => {
     saveSession: vi.fn(async () => {}),
     loadSession: vi.fn(async () => []),
     clearSession: vi.fn(async () => {}),
+    getSettingsMirror: vi.fn(async () => null),
+    setSettingsMirror: vi.fn(async () => {}),
   };
 });
 

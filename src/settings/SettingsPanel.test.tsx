@@ -11,12 +11,18 @@ const secureStore = vi.hoisted(() => ({
   get: vi.fn(async () => null),
   set: vi.fn(async () => false),
 }));
+const settingsMirror = vi.hoisted(() => ({
+  get: vi.fn(async () => null as string | null),
+  set: vi.fn(async () => {}),
+}));
 
 vi.mock("../state/tauriBridge", () => ({
   deleteSecureValue: secureStore.delete,
   getSecureValue: secureStore.get,
+  getSettingsMirror: settingsMirror.get,
   openExternal: (url: string) => openExternal(url),
   setSecureValue: secureStore.set,
+  setSettingsMirror: settingsMirror.set,
 }));
 
 function renderSettingsPanel(onClose = vi.fn()) {
@@ -35,6 +41,8 @@ afterEach(() => {
   secureStore.delete.mockReset().mockResolvedValue(false);
   secureStore.get.mockReset().mockResolvedValue(null);
   secureStore.set.mockReset().mockResolvedValue(false);
+  settingsMirror.get.mockReset().mockResolvedValue(null);
+  settingsMirror.set.mockReset().mockResolvedValue(undefined);
 });
 
 describe("SettingsPanel editor settings", () => {
