@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { getSettingsMirror, setSettingsMirror } from "../state/tauriBridge";
 import { DEFAULT_DARK, DEFAULT_LIGHT, shade, themeById, type ThemePreset } from "./themes";
 import { fontStackFor } from "./fonts";
 
@@ -54,41 +55,47 @@ const DEFAULTS: Settings = {
 
 const STORE_KEY = "vr.settings.v1";
 
-function load(): Settings {
+/** Apply the same forward migrations regardless of whether `raw` came from localStorage (the sync
+ *  fast path) or the SQLite mirror (the restore-on-empty path) — both are the same JSON shape. */
+function migrate(raw: string): Settings {
+  const parsed = JSON.parse(raw) as Partial<Settings>;
+  if (
+    parsed.themeId === "ink-copper" &&
+    parsed.brandDefaultMigrated !== true &&
+    parsed.customPrimary == null &&
+    parsed.customSecondary == null
+  ) {
+    parsed.themeId = DEFAULT_LIGHT;
+    parsed.brandDefaultMigrated = true;
+  }
+  // Migrate old default font to the locked brand spec.
+  if (
+    parsed.brandDefaultMigrated !== true ||
+    !parsed.fontFamily ||
+    parsed.fontFamily === "source-serif"
+  ) {
+    parsed.fontFamily = "sentient";
+    parsed.brandDefaultMigrated = true;
+  }
+  // The website keeps the brand/display type. App chrome uses the mono UI font by default; document
+  // reading typography is still controlled separately through --doc-font below.
+  if (parsed.appFontDefaultMigrated !== true && parsed.fontFamily === "sentient") {
+    parsed.fontFamily = "spline-sans-mono";
+    parsed.appFontDefaultMigrated = true;
+  }
+  return { ...DEFAULTS, ...parsed };
+}
+
+/** Sync fast path: localStorage only. Never touches the SQLite mirror — hydration from the mirror
+ *  is a separate async step run once, in SettingsProvider, only when this returns null. */
+function load(): Settings | null {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<Settings>;
-      if (
-        parsed.themeId === "ink-copper" &&
-        parsed.brandDefaultMigrated !== true &&
-        parsed.customPrimary == null &&
-        parsed.customSecondary == null
-      ) {
-        parsed.themeId = DEFAULT_LIGHT;
-        parsed.brandDefaultMigrated = true;
-      }
-      // Migrate old default font to the locked brand spec.
-      if (
-        parsed.brandDefaultMigrated !== true ||
-        !parsed.fontFamily ||
-        parsed.fontFamily === "source-serif"
-      ) {
-        parsed.fontFamily = "sentient";
-        parsed.brandDefaultMigrated = true;
-      }
-      // The website keeps the brand/display type. App chrome uses the mono UI font by default; document
-      // reading typography is still controlled separately through --doc-font below.
-      if (parsed.appFontDefaultMigrated !== true && parsed.fontFamily === "sentient") {
-        parsed.fontFamily = "spline-sans-mono";
-        parsed.appFontDefaultMigrated = true;
-      }
-      return { ...DEFAULTS, ...parsed };
-    }
+    if (raw) return migrate(raw);
   } catch {
     /* ignore */
   }
-  return DEFAULTS;
+  return null;
 }
 
 function prefersDark(): boolean {
@@ -195,7 +202,43 @@ interface Ctx {
 const SettingsContext = createContext<Ctx | null>(null);
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<Settings>(load);
+  const localOnLoad = useMemo(load, []);
+  const [settings, setSettings] = useState<Settings>(localOnLoad ?? DEFAULTS);
+  // Only the very first save after a from-mirror hydration should skip re-writing the mirror with
+  // the value it just gave us; every subsequent save mirrors normally.
+  const hydratingRef = useRef(localOnLoad == null);
+
+  // Restore-on-empty: localStorage had nothing (fresh profile, or a WebView2 profile reset that
+  // wiped it) — try the SQLite mirror once. localStorage present always wins; this never overwrites
+  // an existing local value.
+  useEffect(() => {
+    if (localOnLoad != null) return;
+    let cancelled = false;
+    (async () => {
+      const mirrored = await getSettingsMirror(STORE_KEY);
+      if (cancelled || !mirrored) {
+        hydratingRef.current = false;
+        return;
+      }
+      try {
+        const hydrated = migrate(mirrored);
+        setSettings(hydrated);
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify(hydrated));
+        } catch {
+          /* ignore */
+        }
+      } catch {
+        /* corrupt mirror value — keep defaults, do not throw */
+      } finally {
+        hydratingRef.current = false;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     applySettings(settings);
@@ -203,6 +246,12 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(STORE_KEY, JSON.stringify(settings));
     } catch {
       /* ignore */
+    }
+    // Fire-and-forget mirror write — never blocks the sync localStorage path. Skip while the
+    // hydration effect above is still resolving so we don't echo the just-read mirror value back
+    // to itself before it's had a chance to settle.
+    if (!hydratingRef.current) {
+      void setSettingsMirror(STORE_KEY, JSON.stringify(settings));
     }
   }, [settings]);
 

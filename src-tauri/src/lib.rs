@@ -194,6 +194,8 @@ pub fn run() {
             commands::save_session,
             commands::load_session,
             commands::clear_session,
+            commands::settings_get,
+            commands::settings_set,
             commands::secure_update_license_get,
             commands::secure_update_license_set,
             commands::secure_update_license_delete,
