@@ -1,0 +1,17 @@
+{
+  "00-real-wechat-docx-copy": {
+    "scoreParsed": 0.981,
+    "scoreRoundTrip": 0.981,
+    "note": "Real dogfood file from the state.md 2026-06-12 blank-render investigation. Text does NOT go blank in this gate's parse+serialize layer (parsed text is actually longer than ground truth), so this is a smaller character-multiset drift, not the blank-render class itself -- likely run-splitting or a duplicated/substituted run somewhere in the 1.1KB of body text. Present only when dogfood-fixtures/real-wechat-docx-copy.docx or dogfood-fixtures/docx/corpus/00-real-wechat-docx-copy.docx exists locally; absent from the corpus (and this ledger becomes stale for this entry) on machines without the dogfood copy -- see the stale-entry handling in check-docx-fidelity.mjs."
+  },
+  "08-tables-nested": {
+    "scoreParsed": 0.756,
+    "scoreRoundTrip": 0.756,
+    "note": "Nested-table text loss: the vendored parser's getBodyText only walks the outer table cell (\"Outer cell text before nested table.\") and drops the inner table's cell text (\"Nested cell\") entirely. Root cause is in the parser's table-cell text-walking logic (likely a single-level w:tc traversal that does not recurse into a nested w:tbl) -- needs an EigenPal core investigation, not a ViewRight-side fix."
+  },
+  "13-tracked-changes-insert": {
+    "scoreParsed": 0.586,
+    "scoreRoundTrip": 0.586,
+    "note": "Tracked-change insertion text loss: run text inside <w:ins> (Word's tracked-changes insertion markup) is dropped by getBodyText -- \"This sentence was inserted via tracked changes.\" never survives parsing, while the surrounding untracked paragraphs do. The sibling 14-tracked-changes-delete fixture (text inside <w:del>/<w:delText>) passes at 1.000, so deletion markup is handled but insertion markup is not -- an asymmetry worth flagging to EigenPal upstream."
+  }
+}
