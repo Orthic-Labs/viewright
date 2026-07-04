@@ -171,7 +171,7 @@ No files were edited this pass.
 
 | Item | Finding | Evidence | Owner |
 |---|---|---|---|
-| **BLOCKER — Adrian decision:** `ROADMAP.md` is untracked; `TODO.md` is deleted without replacement. Decide: commit `ROADMAP.md` as the replacement, or explicitly remove it. | ra-002 | `git status`: `D TODO.md`, `?? ROADMAP.md` | Adrian decision needed |
+| **RESOLVED (verified 2026-07-04):** `ROADMAP.md` is now tracked as the replacement for the deleted `TODO.md`. | ra-002 | `git ls-files` includes `ROADMAP.md` | Closed |
 | `scripts/check-release-truth.mjs` and `src/releaseTruth.test.ts` are untracked while the doc that references them (`docs/SIGNING.md`) is already staged/modified. Commit both files before docs. | ra-003 | `git status`: `?? scripts/check-release-truth.mjs`, `?? src/releaseTruth.test.ts`, `M docs/SIGNING.md` | Routine commit |
 | `docs/ARCHITECTURE.md` is modified in working tree but not committed. Sync it to reflect the active decomposition refactor. | ra-001 | `git status`: `M docs/ARCHITECTURE.md` | Routine commit |
 | `workers/waitlist/wrangler.toml` is deleted in git status. Worker source is kept (see directory map). Commit the wrangler.toml deletion to match current state, or restore it when redeploying the waitlist Worker. | ra-024 | `git status`: `D workers/waitlist/wrangler.toml` | Routine commit |

@@ -31,7 +31,7 @@ Major layers:
 | Renderer bridge | `src/state/bridge.ts` | typed frontend boundary for Tauri commands |
 | App shell | `src/app/*` | tabs, sidebar, command palette, settings, session restore |
 | Format panes | `src/documents/*` | Markdown, TXT/source, HTML, PDF, DOCX, image, web preview |
-| Site/server | `qwik/`, RightApps, R2, Hetzner | Qwik SSR marketing site on Hetzner (PM2, `~/sites/viewright/qwik`); checkout redirects; license/update authority via RightApps API; installer/update artifacts on R2; Cloudflare = DNS/proxy/CDN in front of Hetzner |
+| Site/server | RightApps, R2, Hetzner (site source NOT in this repo) | Qwik SSR marketing site on Hetzner (PM2, `~/sites/viewright/qwik` — lives on the box, not this repo); checkout redirects; license/update authority via RightApps API; installer/update artifacts on R2; Cloudflare = DNS/proxy/CDN in front of Hetzner |
 
 ## File Authority
 
@@ -114,9 +114,10 @@ Production server authority lives in the Qwik SSR site and RightApps backend on 
 
 Live route authority:
 
-- `qwik/` owns the production marketing site, content, pricing, downloads, legal pages, documentation,
-  changelog and comparison pages. It is deployed as Qwik SSR on Hetzner (`~/sites/viewright/qwik`),
-  served by PM2. Cloudflare provides DNS/proxy/CDN in front of Hetzner — not Cloudflare Pages hosting.
+- The production marketing site (content, pricing, downloads, legal pages, documentation, changelog
+  and comparison pages) is Qwik SSR source living on Hetzner at `~/sites/viewright/qwik` — **not** in
+  this repo; there is no `qwik/` directory here. It is served by PM2. Cloudflare provides DNS/proxy/CDN
+  in front of Hetzner — not Cloudflare Pages hosting.
 - `/checkout/` on `viewright.cc` redirects to `store.viewright.cc/checkout`, preserving the selected SKU when possible.
 - `site/` is a legacy static snapshot only. Do not treat it as production evidence.
 - `functions/` — these are standalone Cloudflare Worker functions (NOT Cloudflare Pages site hosting,
