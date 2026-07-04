@@ -395,10 +395,24 @@ export async function grantKnownFileToken(token: string): Promise<string | null>
   return invoke<string | null>("grant_known_file_token", { token });
 }
 
-export async function grantExistingFilePath(path: string): Promise<string | null> {
+// Purpose-scoped replacements for the old generic grant_existing_file_path command (which let the
+// renderer mint a grant for any string path). Each caller now states its intent:
+//   - openLinkedDocument: the user explicitly referenced `target` from ViewRight itself (Open URL
+//     dialog input, open-from-clipboard paste). `from` anchors the grant to an already-open
+//     document when the reference came from one; omit it when the reference is the user's own
+//     typed/pasted text, which carries the same trust level as a native open-file dialog result.
+//   - regrantSavedTarget: re-grant a path ViewRight itself just wrote (save-as, duplicate, DOCX
+//     save-as) — refused unless the exact path was written in the last few writes.
+export async function openLinkedDocument(target: string, from?: string | null): Promise<string | null> {
+  if (isBrowserQaMode()) return target;
+  if (!inTauri()) return null;
+  return invoke<string | null>("open_linked_document", { target, from: from ?? null });
+}
+
+export async function regrantSavedTarget(path: string): Promise<string | null> {
   if (isBrowserQaMode()) return path;
   if (!inTauri()) return null;
-  return invoke<string | null>("grant_existing_file_path", { path });
+  return invoke<string | null>("regrant_saved_target", { path });
 }
 
 export { onAppEvent, onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource } from "./bridgeEvents";

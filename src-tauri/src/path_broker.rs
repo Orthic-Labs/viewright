@@ -7,6 +7,12 @@ use std::sync::Mutex;
 /// (and memory) without a timer. The renderer just re-lists to get fresh tokens.
 const KNOWN_TOKEN_CAP: usize = 256;
 
+/// Ring size for recently-written save targets (see `record_write_target` /
+/// `was_recently_written`). Bounds the re-grant window to the last N writes rather than growing
+/// unboundedly over a long session; a handful of in-flight save-as/duplicate operations is the
+/// only legitimate use, so 8 is generous headroom.
+const WRITE_TARGET_RING_CAP: usize = 8;
+
 #[derive(Default)]
 struct KnownTokens {
     map: HashMap<String, PathBuf>,
@@ -18,6 +24,10 @@ pub struct PathBroker {
     allowed: Mutex<HashSet<PathBuf>>,
     known_tokens: Mutex<KnownTokens>,
     stream_tokens: Mutex<HashMap<String, PathBuf>>,
+    /// Ring of the last `WRITE_TARGET_RING_CAP` paths written via `write_document(_base64)`. Lets
+    /// `regrant_saved_target` re-grant a save-as/duplicate target without handing the renderer a
+    /// generic "grant any existing path" command.
+    recent_write_targets: Mutex<VecDeque<PathBuf>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,6 +148,33 @@ impl PathBroker {
         } else {
             Err("path is not authorized; choose it through ViewRight first".into())
         }
+    }
+
+    /// Record a path that was just written by `write_document`/`write_document_base64`, evicting
+    /// the oldest entry past the ring cap. `regrant_saved_target` is the only reader.
+    pub fn record_write_target(&self, path: &Path) -> Result<(), String> {
+        let mut ring = self
+            .recent_write_targets
+            .lock()
+            .map_err(|_| "path broker lock poisoned".to_string())?;
+        ring.retain(|p| p != path); // idempotent: don't double-track the same target
+        ring.push_back(path.to_path_buf());
+        while ring.len() > WRITE_TARGET_RING_CAP {
+            ring.pop_front();
+        }
+        Ok(())
+    }
+
+    /// True if `path` (already normalized) was written within the last `WRITE_TARGET_RING_CAP`
+    /// writes. Does not consume the entry — a save-as flow may legitimately re-read the same
+    /// just-written target more than once (e.g. re-grant then read-back).
+    pub fn was_recently_written(&self, path: &Path) -> Result<bool, String> {
+        Ok(self
+            .recent_write_targets
+            .lock()
+            .map_err(|_| "path broker lock poisoned".to_string())?
+            .iter()
+            .any(|p| p == path))
     }
 
     #[cfg(test)]
