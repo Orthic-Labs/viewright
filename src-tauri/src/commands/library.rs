@@ -1,6 +1,7 @@
 use tauri::State;
 
 use crate::documents;
+use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::PathBroker;
 use crate::persistence::{Db, FileEntry};
 
@@ -20,10 +21,13 @@ fn tokenized_entries(entries: Vec<FileEntry>, broker: &PathBroker) -> Vec<FileEn
 }
 
 #[tauri::command]
-pub fn list_pinned(db: State<Db>, broker: State<PathBroker>) -> Result<Vec<FileEntry>, String> {
+pub fn list_pinned(
+    db: State<Db>,
+    broker: State<PathBroker>,
+) -> Result<Vec<FileEntry>, ViewRightError> {
     db.list_pinned()
         .map(|rows| tokenized_entries(rows, &broker))
-        .map_err(|e| e.to_string())
+        .map_err(ViewRightError::from)
 }
 
 #[tauri::command]
@@ -31,10 +35,10 @@ pub fn list_recent(
     limit: Option<i64>,
     db: State<Db>,
     broker: State<PathBroker>,
-) -> Result<Vec<FileEntry>, String> {
+) -> Result<Vec<FileEntry>, ViewRightError> {
     db.list_recent(clamp_recent_limit(limit))
         .map(|rows| tokenized_entries(rows, &broker))
-        .map_err(|e| e.to_string())
+        .map_err(ViewRightError::from)
 }
 
 #[tauri::command]
@@ -42,9 +46,9 @@ pub fn is_pinned_path(
     path: String,
     db: State<Db>,
     broker: State<PathBroker>,
-) -> Result<bool, String> {
-    let path = broker.require_existing_file(&path)?;
-    db.is_pinned(&path).map_err(|e| e.to_string())
+) -> Result<bool, ViewRightError> {
+    let path = broker.require_existing_file(&path).map_err(broker_error)?;
+    db.is_pinned(&path).map_err(ViewRightError::from)
 }
 
 #[tauri::command]
@@ -54,12 +58,12 @@ pub fn toggle_pin(
     format: String,
     db: State<Db>,
     broker: State<PathBroker>,
-) -> Result<bool, String> {
+) -> Result<bool, ViewRightError> {
     let _ = format;
-    let path = broker.require_existing_file(&path)?;
+    let path = broker.require_existing_file(&path).map_err(broker_error)?;
     let format = documents::format_of(&path).to_string();
     db.toggle_pin(&path, &display_name, &format)
-        .map_err(|e| e.to_string())
+        .map_err(ViewRightError::from)
 }
 
 #[tauri::command]
@@ -69,11 +73,11 @@ pub fn record_recent(
     _format: String,
     db: State<Db>,
     broker: State<PathBroker>,
-) -> Result<(), String> {
-    let path = broker.require_existing_file(&path)?;
+) -> Result<(), ViewRightError> {
+    let path = broker.require_existing_file(&path).map_err(broker_error)?;
     let format = documents::format_of(&path).to_string();
     db.record_recent(&path, &display_name, &format)
-        .map_err(|e| e.to_string())
+        .map_err(ViewRightError::from)
 }
 
 #[tauri::command]
@@ -83,8 +87,8 @@ pub fn save_view_state(
     view_meta: Option<String>,
     db: State<Db>,
     broker: State<PathBroker>,
-) -> Result<(), String> {
-    let path = broker.require_existing_file(&path)?;
+) -> Result<(), ViewRightError> {
+    let path = broker.require_existing_file(&path).map_err(broker_error)?;
     let format = documents::format_of(&path).to_string();
     let display_name = std::path::Path::new(&path)
         .file_name()
@@ -98,7 +102,7 @@ pub fn save_view_state(
         &display_name,
         &format,
     )
-    .map_err(|e| e.to_string())
+    .map_err(ViewRightError::from)
 }
 
 #[tauri::command]
@@ -106,22 +110,22 @@ pub fn save_session(
     tabs: Vec<(String, bool)>,
     db: State<Db>,
     broker: State<PathBroker>,
-) -> Result<(), String> {
+) -> Result<(), ViewRightError> {
     // Only persist paths that the broker recognizes (have a live grant). Silently skip others.
     let valid: Vec<(String, bool)> = tabs
         .into_iter()
         .filter(|(path, _)| broker.require_existing_file(path).is_ok())
         .collect();
     let refs: Vec<(&str, bool)> = valid.iter().map(|(p, a)| (p.as_str(), *a)).collect();
-    db.save_session(&refs).map_err(|e| e.to_string())
+    db.save_session(&refs).map_err(ViewRightError::from)
 }
 
 #[tauri::command]
 pub fn load_session(
     db: State<Db>,
     broker: State<PathBroker>,
-) -> Result<Vec<(String, bool)>, String> {
-    let rows = db.load_session().map_err(|e| e.to_string())?;
+) -> Result<Vec<(String, bool)>, ViewRightError> {
+    let rows = db.load_session().map_err(ViewRightError::from)?;
     // Map real paths to one-shot known tokens. Skip files that no longer exist.
     let mut result = Vec::new();
     for (path, active) in rows {
@@ -133,8 +137,8 @@ pub fn load_session(
 }
 
 #[tauri::command]
-pub fn clear_session(db: State<Db>) -> Result<(), String> {
-    db.clear_session().map_err(|e| e.to_string())
+pub fn clear_session(db: State<Db>) -> Result<(), ViewRightError> {
+    db.clear_session().map_err(ViewRightError::from)
 }
 
 #[cfg(test)]
