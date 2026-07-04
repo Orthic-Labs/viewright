@@ -36,6 +36,7 @@ describe("checkout intent endpoint", () => {
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe("https://viewright.cc");
     expect(response.headers.get("Access-Control-Allow-Methods")).toContain("POST");
     expect(response.headers.get("Access-Control-Allow-Headers")).toContain("Content-Type");
+    expect(response.headers.get("X-VR-Endpoint")).toBe("superseded-by-rightapps");
   });
 
   it("proxies live checkout to SellRight with server-owned founder pricing", async () => {
@@ -63,6 +64,7 @@ describe("checkout intent endpoint", () => {
     );
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("X-VR-Endpoint")).toBe("superseded-by-rightapps");
     await expect(response.json()).resolves.toEqual({
       clientSecret: "pi_secret_123",
       ok: true,
@@ -78,14 +80,14 @@ describe("checkout intent endpoint", () => {
     );
     const proxiedBody = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body));
     expect(proxiedBody).toMatchObject({
-      amount: 15,
+      amount: 29,
       app: "viewright",
       currency: "USD",
       email: "buyer@example.com",
       founder: true,
       name: "Buyer",
       plan: "personal",
-      seats: 2,
+      seats: 3,
     });
     expect([...kv.store.keys()].some((key) => key.startsWith("reserve:"))).toBe(false);
   });

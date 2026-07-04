@@ -34,7 +34,7 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 - PDF scanned/image pages (JBIG2/JPEG2000/color-managed) render natively — decoder WASM served at a stable `/pdfjs/` path (Vite `pdfjsWasmAssets` plugin). The old `pdfImageFallback.ts` workaround is gone.
 - Vendor DOCX editor files are intentionally tracked for reproducibility.
 - `vendor/docx-editor/` should not contain nested `.git`, `.github`, or `node_modules`.
-- Production site files live under `qwik/` and deploy as Qwik SSR on Hetzner (`~/sites/viewright/qwik`, PM2). Cloudflare = DNS/proxy/CDN in front of Hetzner, not Pages hosting. `site/` is a legacy static snapshot only.
+- Production site source lives on Hetzner at `~/sites/viewright/qwik` (Qwik SSR, PM2) — **not** in this repo; there is no `qwik/` directory here. Cloudflare = DNS/proxy/CDN in front of Hetzner, not Pages hosting. `site/` is a legacy static snapshot only.
 - Source Serif 4 is **kept** as a user-selectable font option in `src/settings/fonts.ts`; it is not the default but is not removed.
 
 ## Verification From Last Checkpoint

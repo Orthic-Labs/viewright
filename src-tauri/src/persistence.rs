@@ -41,6 +41,7 @@ impl Db {
     fn init(conn: Connection) -> rusqlite::Result<Self> {
         let _ = conn.pragma_update(None, "journal_mode", "WAL");
         let _ = conn.pragma_update(None, "synchronous", "NORMAL");
+        Self::check_integrity(&conn)?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS _migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);",
         )?;
@@ -59,7 +60,30 @@ impl Db {
             3,
             "CREATE TABLE IF NOT EXISTS session_tabs (sort_order INTEGER PRIMARY KEY, path TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0)",
         )?;
+        // 0004: generic key/value mirror for settings durability (WebView2 profile reset/corruption
+        // must not silently wipe user settings the way localStorage-only storage does).
+        Self::run_migration(
+            &conn,
+            4,
+            "CREATE TABLE IF NOT EXISTS settings_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)",
+        )?;
         Ok(Db(Mutex::new(conn)))
+    }
+
+    /// Fail fast on a corrupted on-disk database instead of silently serving broken reads. Callers
+    /// (`open()`) surface the error through the existing in-memory fallback in lib.rs — this function
+    /// only decides "is the file trustworthy", never handles the fallback itself.
+    fn check_integrity(conn: &Connection) -> rusqlite::Result<()> {
+        let result: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
+        if result.eq_ignore_ascii_case("ok") {
+            Ok(())
+        } else {
+            eprintln!("ViewRight: database integrity_check failed: {result}");
+            Err(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT),
+                Some(format!("integrity_check failed: {result}")),
+            ))
+        }
     }
 
     fn run_migration(conn: &Connection, version: i64, sql: &str) -> rusqlite::Result<()> {
@@ -266,6 +290,34 @@ impl Db {
     pub fn clear_session(&self) -> rusqlite::Result<()> {
         let conn = self.conn();
         conn.execute("DELETE FROM session_tabs", [])?;
+        Ok(())
+    }
+
+    /// Generic key/value mirror. Today's only caller is the settings durability lane (key =
+    /// "vr.settings.v1"), but the kv shape leaves room for future durable-mirror callers without
+    /// another migration.
+    pub fn settings_get(&self, key: &str) -> rusqlite::Result<Option<String>> {
+        let conn = self.conn();
+        conn.query_row("SELECT value FROM settings_kv WHERE key = ?1", [key], |r| {
+            r.get(0)
+        })
+        .map(Some)
+        .or_else(|e| {
+            if matches!(e, rusqlite::Error::QueryReturnedNoRows) {
+                Ok(None)
+            } else {
+                Err(e)
+            }
+        })
+    }
+
+    pub fn settings_set(&self, key: &str, value: &str) -> rusqlite::Result<()> {
+        let conn = self.conn();
+        conn.execute(
+            "INSERT INTO settings_kv (key, value, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            rusqlite::params![key, value, now().to_string()],
+        )?;
         Ok(())
     }
 }

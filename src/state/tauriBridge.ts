@@ -24,6 +24,41 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
   return invoke<T>(cmd, args);
 }
 
+/** Classified shape every bridge caller can rely on. `code` matches the Rust `ViewRightError`
+ *  variant in snake_case (e.g. "broker_denied", "file_not_found"), or "unknown" when the rejection
+ *  didn't carry the envelope shape at all (a raw JS Error, a plain string, or something else). */
+export interface ClassifiedError {
+  code: string;
+  message: string;
+}
+
+/** Classify an IPC rejection from `invoke()` into `{code, message}`. Tauri serializes a command's
+ *  `Err(ViewRightError)` using the envelope's own `#[serde(tag = "code", content = "message")]`
+ *  representation, so a migrated command's rejection value IS already `{code, message}` — this
+ *  just narrows/validates that shape defensively (a stale/unmigrated command, a thrown JS Error
+ *  from the bridge itself, or invoke() rejecting with a bare string, all still need a safe answer).
+ *  This does NOT change any caller's UX in this lane — callers keep showing `message`; contextual
+ *  recovery UI per `code` is a later lane. */
+export function parseViewRightError(e: unknown): ClassifiedError {
+  if (
+    e !== null &&
+    typeof e === "object" &&
+    "code" in e &&
+    "message" in e &&
+    typeof (e as { code: unknown }).code === "string" &&
+    typeof (e as { message: unknown }).message === "string"
+  ) {
+    return { code: (e as { code: string }).code, message: (e as { message: string }).message };
+  }
+  if (typeof e === "string") {
+    return { code: "unknown", message: e };
+  }
+  if (e instanceof Error) {
+    return { code: "unknown", message: e.message };
+  }
+  return { code: "unknown", message: String(e) };
+}
+
 export async function openFileDialog(): Promise<string | null> {
   if (isBrowserQaMode()) {
     return qaDialogPath();
@@ -330,6 +365,28 @@ export async function clearSession(): Promise<void> {
   await invoke("clear_session");
 }
 
+/** SQLite mirror read for durable settings (V-I). Returns null outside Tauri, when the key has
+ *  never been written, or on any bridge failure — callers treat null as "nothing to hydrate from". */
+export async function getSettingsMirror(key: string): Promise<string | null> {
+  if (!inTauri()) return null;
+  try {
+    return await invoke<string | null>("settings_get", { key });
+  } catch {
+    return null;
+  }
+}
+
+/** SQLite mirror write for durable settings (V-I). Fire-and-forget from the caller's perspective —
+ *  swallow failures so a mirror write never blocks or breaks the synchronous localStorage path. */
+export async function setSettingsMirror(key: string, value: string): Promise<void> {
+  if (!inTauri()) return;
+  try {
+    await invoke("settings_set", { key, value });
+  } catch {
+    /* best-effort mirror only */
+  }
+}
+
 export async function getSecureValue<T>(command: string): Promise<T | null> {
   if (!inTauri()) return null;
   try {
@@ -395,10 +452,24 @@ export async function grantKnownFileToken(token: string): Promise<string | null>
   return invoke<string | null>("grant_known_file_token", { token });
 }
 
-export async function grantExistingFilePath(path: string): Promise<string | null> {
+// Purpose-scoped replacements for the old generic grant_existing_file_path command (which let the
+// renderer mint a grant for any string path). Each caller now states its intent:
+//   - openLinkedDocument: the user explicitly referenced `target` from ViewRight itself (Open URL
+//     dialog input, open-from-clipboard paste). `from` anchors the grant to an already-open
+//     document when the reference came from one; omit it when the reference is the user's own
+//     typed/pasted text, which carries the same trust level as a native open-file dialog result.
+//   - regrantSavedTarget: re-grant a path ViewRight itself just wrote (save-as, duplicate, DOCX
+//     save-as) — refused unless the exact path was written in the last few writes.
+export async function openLinkedDocument(target: string, from?: string | null): Promise<string | null> {
+  if (isBrowserQaMode()) return target;
+  if (!inTauri()) return null;
+  return invoke<string | null>("open_linked_document", { target, from: from ?? null });
+}
+
+export async function regrantSavedTarget(path: string): Promise<string | null> {
   if (isBrowserQaMode()) return path;
   if (!inTauri()) return null;
-  return invoke<string | null>("grant_existing_file_path", { path });
+  return invoke<string | null>("regrant_saved_target", { path });
 }
 
 export { onAppEvent, onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource } from "./bridgeEvents";

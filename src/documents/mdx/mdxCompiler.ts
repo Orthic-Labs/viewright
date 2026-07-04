@@ -47,6 +47,9 @@ export type CompileResult =
 interface CompileContext {
   documentPath: string;
   rootPath: string;
+  /** Forwarded to the resolver so every grant minted while compiling the import graph is reported
+   *  to the owning tab for revocation on close. */
+  onGrant?: (grantedPath: string) => void;
 }
 
 interface ResolvedModule {
@@ -67,6 +70,7 @@ export async function compileMdx(source: string, ctx: CompileContext): Promise<C
       ctx.rootPath,
       modules,
       seen,
+      ctx.onGrant,
     );
     return {
       ok: true,
@@ -83,6 +87,7 @@ async function compileContainedModule(
   rootPath: string,
   modules: Record<string, CompiledMdxModule>,
   seen: Set<string>,
+  onGrant?: (grantedPath: string) => void,
 ): Promise<void> {
   const moduleId = syntheticModuleId(module.path);
   if (seen.has(moduleId)) return;
@@ -91,9 +96,10 @@ async function compileContainedModule(
   const imports = await collectResolvedImports(module.source, {
     documentPath: module.path,
     rootPath,
+    onGrant,
   });
   for (const child of imports) {
-    await compileContainedModule(child, rootPath, modules, seen);
+    await compileContainedModule(child, rootPath, modules, seen, onGrant);
   }
 
   if (isMdxLike(module.path)) {

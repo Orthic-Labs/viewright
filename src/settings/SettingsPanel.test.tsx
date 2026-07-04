@@ -11,12 +11,18 @@ const secureStore = vi.hoisted(() => ({
   get: vi.fn(async () => null),
   set: vi.fn(async () => false),
 }));
+const settingsMirror = vi.hoisted(() => ({
+  get: vi.fn(async () => null as string | null),
+  set: vi.fn(async () => {}),
+}));
 
 vi.mock("../state/tauriBridge", () => ({
   deleteSecureValue: secureStore.delete,
   getSecureValue: secureStore.get,
+  getSettingsMirror: settingsMirror.get,
   openExternal: (url: string) => openExternal(url),
   setSecureValue: secureStore.set,
+  setSettingsMirror: settingsMirror.set,
 }));
 
 function renderSettingsPanel(onClose = vi.fn()) {
@@ -35,6 +41,8 @@ afterEach(() => {
   secureStore.delete.mockReset().mockResolvedValue(false);
   secureStore.get.mockReset().mockResolvedValue(null);
   secureStore.set.mockReset().mockResolvedValue(false);
+  settingsMirror.get.mockReset().mockResolvedValue(null);
+  settingsMirror.set.mockReset().mockResolvedValue(undefined);
 });
 
 describe("SettingsPanel editor settings", () => {
@@ -289,7 +297,13 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
 
-    expect(await screen.findByText("No newer release found.")).toBeInTheDocument();
+    // V-A: the "current" state now appends a "Last checked <relative time>" fragment, so the text
+    // is split across the span's child nodes — match on a substring instead of the exact string.
+    expect(
+      await screen.findByText((_content, element) =>
+        (element?.textContent ?? "").startsWith("No newer release found."),
+      ),
+    ).toBeInTheDocument();
     expect(openExternal).not.toHaveBeenCalled();
   });
 
@@ -322,7 +336,9 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.change(screen.getByLabelText("Update license key"), {
       target: { value: "VR-TEST-KEY" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Activate" }));
+    // V-A: Activate is disabled ("Preparing...") until the keyring device-id reconcile settles —
+    // wait for the real button before clicking it.
+    fireEvent.click(await screen.findByRole("button", { name: "Activate" }));
 
     expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Buy update license" })).not.toBeInTheDocument();
@@ -357,7 +373,8 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.change(screen.getByLabelText("Update license key"), {
       target: { value: "VR-SECURE-KEY" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Activate" }));
+    // V-A: wait for the keyring device-id reconcile to settle before the button is clickable.
+    fireEvent.click(await screen.findByRole("button", { name: "Activate" }));
 
     expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
     expect(secureStore.set).toHaveBeenCalledWith(

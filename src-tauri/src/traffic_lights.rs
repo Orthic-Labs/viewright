@@ -85,7 +85,13 @@ mod macos {
         }
 
         {
-            let mut defaults = inner.defaults.lock().unwrap();
+            // `defaults`/`collapsed` are plain data (no invariant spans a lock hold beyond this
+            // block), so a poisoned lock (a prior panicked holder) is safe to recover from rather
+            // than cascade into an abort — matches the pattern in persistence.rs::Db::conn.
+            let mut defaults = inner
+                .defaults
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             if defaults.is_none() {
                 let mut origins = [NSPoint { x: 0.0, y: 0.0 }; 3];
                 for (i, button) in buttons.iter().enumerate() {
@@ -94,7 +100,16 @@ mod macos {
                 *defaults = Some(origins);
             }
         }
-        let base = (*inner.defaults.lock().unwrap()).expect("defaults captured above");
+        let base = match *inner
+            .defaults
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        {
+            Some(origins) => origins,
+            // Just captured above in this same call; only unreachable if that capture itself failed
+            // silently, which it cannot (constructs and stores unconditionally).
+            None => return,
+        };
 
         let dx = if collapsed { COLLAPSED_INSET_X } else { 0.0 };
         for (i, button) in buttons.iter().enumerate() {
@@ -106,13 +121,24 @@ mod macos {
             button.setFrameOrigin(origin);
         }
 
-        *inner.collapsed.lock().unwrap() = collapsed;
+        *inner
+            .collapsed
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = collapsed;
     }
 
     pub fn reapply(window: &WebviewWindow, inner: &Inner) {
         // Only re-assert once we've captured defaults (i.e. applied at least once).
-        if inner.defaults.lock().unwrap().is_some() {
-            let collapsed = *inner.collapsed.lock().unwrap();
+        let has_defaults = inner
+            .defaults
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .is_some();
+        if has_defaults {
+            let collapsed = *inner
+                .collapsed
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             apply(window, collapsed, inner);
         }
     }

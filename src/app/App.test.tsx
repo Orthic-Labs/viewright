@@ -81,7 +81,8 @@ vi.mock("../state/tauriBridge", () => {
     fileFingerprint: vi.fn(async () => null),
     getSecureValue: vi.fn(async () => null),
     grantKnownFileToken: vi.fn(async (t: string) => t),
-    grantExistingFilePath: vi.fn(async (p: string) => p),
+    openLinkedDocument: vi.fn(async (target: string) => target),
+    regrantSavedTarget: vi.fn(async (p: string) => p),
     readClipboardContent: vi.fn(async () => h.clipboard),
     getInitialOpenPath: vi.fn(async () => null),
     onAppEvent: vi.fn(async (name: string, cb: (arg: unknown) => void) => {
@@ -96,6 +97,8 @@ vi.mock("../state/tauriBridge", () => {
     saveSession: vi.fn(async () => {}),
     loadSession: vi.fn(async () => []),
     clearSession: vi.fn(async () => {}),
+    getSettingsMirror: vi.fn(async () => null),
+    setSettingsMirror: vi.fn(async () => {}),
   };
 });
 
@@ -210,7 +213,8 @@ import { App } from "./App";
 import { printPdf } from "./documentPrinting";
 import {
   editImageExternal,
-  grantExistingFilePath,
+  openLinkedDocument,
+  regrantSavedTarget,
   printCurrentWebview,
   readClipboardContent,
   readDocument,
@@ -313,7 +317,7 @@ describe("App shell workflows", () => {
     fireEvent.click(screen.getByTestId("router-save"));
 
     await waitFor(() => expect(h.byteWrites.at(-1)).toEqual({ path: "/test/created.docx", bytes: [5, 4, 3, 2] }));
-    expect(grantExistingFilePath).toHaveBeenCalledWith("/test/created.docx");
+    expect(regrantSavedTarget).toHaveBeenCalledWith("/test/created.docx");
     expect(readDocument).toHaveBeenCalledWith("/test/created.docx");
   });
 
@@ -329,7 +333,7 @@ describe("App shell workflows", () => {
 
     await waitFor(() => expect(h.byteWrites).toEqual([{ path: "/test/direct.docx", bytes: [8, 6, 7, 5] }]));
     expect(h.docxSaverCalls).toBe(0);
-    expect(grantExistingFilePath).toHaveBeenCalledWith("/test/direct.docx");
+    expect(regrantSavedTarget).toHaveBeenCalledWith("/test/direct.docx");
   });
 
   it("marks dirty on edit and saves to the same path", async () => {
@@ -769,7 +773,7 @@ describe("App shell workflows", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
-    expect(grantExistingFilePath).toHaveBeenCalledWith(path);
+    expect(openLinkedDocument).toHaveBeenCalledWith(path);
     expect(readDocument).toHaveBeenCalledWith(path);
     expect(screen.getByTestId("editor")).toHaveValue("# Local");
   });
@@ -784,7 +788,7 @@ describe("App shell workflows", () => {
 
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("html"));
     expect(readClipboardContent).toHaveBeenCalled();
-    expect(grantExistingFilePath).toHaveBeenCalledWith(path);
+    expect(openLinkedDocument).toHaveBeenCalledWith(path);
     expect(readDocument).toHaveBeenCalledWith(path);
     expect(screen.getByTestId("editor")).toHaveValue("<h1>Ledger</h1>");
   });
@@ -798,7 +802,7 @@ describe("App shell workflows", () => {
     press("v");
 
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("html"));
-    expect(grantExistingFilePath).toHaveBeenCalledWith(path);
+    expect(openLinkedDocument).toHaveBeenCalledWith(path);
   });
 
   // Regression: open-in-new-tab must NOT switch away from the current document (browser behavior, so

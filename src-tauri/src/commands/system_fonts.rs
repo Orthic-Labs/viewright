@@ -1,5 +1,7 @@
+use crate::error::ViewRightError;
+
 #[tauri::command]
-pub fn list_system_fonts() -> Result<Vec<String>, String> {
+pub fn list_system_fonts() -> Result<Vec<String>, ViewRightError> {
     Ok(system_font_families())
 }
 

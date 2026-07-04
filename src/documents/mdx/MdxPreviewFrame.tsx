@@ -35,6 +35,10 @@ interface Props {
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
   registerSearchProvider: (provider: import("../types").SearchProvider | null) => void;
   onError?: (error: { kind: MdxErrorKind; message: string }) => void;
+  /** Reports every path granted for this document (compile-time imports + in-preview link clicks) so
+   *  the owning tab can revoke them on close (see useDocuments.ts's teardownDoc). Optional — a caller
+   *  that doesn't track grants (e.g. a future standalone preview) simply skips revocation. */
+  onImportGranted?: (entryPath: string, grantedPath: string) => void;
 }
 
 function errorTitle(kind: MdxErrorKind): string {
@@ -103,7 +107,7 @@ function buildIframeSrcDoc(sessionId: string): string {
 </html>`;
 }
 
-export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSearchProvider, onError }: Props) {
+export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSearchProvider, onError, onImportGranted }: Props) {
   const sessionId = useMemo(() => safeRandomUUID(), []);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [compileState, setCompileState] = useState<
@@ -136,7 +140,11 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
     setCompileState({ phase: "compiling" });
     setRuntimeError(null);
     setCompiledBundle(null);
-    compileMdx(debouncedSource, { documentPath, rootPath: documentPath })
+    compileMdx(debouncedSource, {
+      documentPath,
+      rootPath: documentPath,
+      onGrant: onImportGranted ? (grantedPath) => onImportGranted(documentPath, grantedPath) : undefined,
+    })
       .then((res) => {
         if (cancelled) return;
         if (res.ok) {
@@ -158,7 +166,7 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
     return () => {
       cancelled = true;
     };
-  }, [debouncedSource, documentPath, sessionId, onError]);
+  }, [debouncedSource, documentPath, sessionId, onError, onImportGranted]);
 
   useEffect(() => {
     if (!frameLoaded || compileState.phase !== "ok" || !compiledBundle) return;
@@ -178,7 +186,7 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
       if (!iframe || event.source !== iframe.contentWindow) return;
       const data = event.data as unknown;
       if (isMdxLinkMessage(data, sessionId)) {
-        void handleHref(data.href, !!data.newTab, documentPath, onOpenPath);
+        void handleHref(data.href, !!data.newTab, documentPath, onOpenPath, onImportGranted);
         return;
       }
       if (isMdxFindResult(data, sessionId)) {
@@ -208,7 +216,7 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [sessionId, documentPath, onOpenPath, resolveFindResult]);
+  }, [sessionId, documentPath, onOpenPath, resolveFindResult, onImportGranted]);
 
   // Reload handler — bumps nonce to remount the iframe (the bridge can't be hot-reloaded safely).
   // Not wired to a UI affordance in v1; the editor's "Reload" shortcut can be added later.
@@ -310,6 +318,7 @@ async function handleHref(
   newTab: boolean,
   documentPath: string,
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void,
+  onImportGranted?: (entryPath: string, grantedPath: string) => void,
 ): Promise<void> {
   if (!href || href.startsWith("#")) return;
 
@@ -336,6 +345,7 @@ async function handleHref(
     logEvent("mdx:link-blocked", href);
     return;
   }
+  onImportGranted?.(documentPath, granted);
   if (!newTab && formatFromPath(granted) === "mdx") {
     // The MDX preview doesn't have an in-tab navigation system (the iframe is per-document). Open
     // sibling .mdx files as new tabs so the user can read them side-by-side.

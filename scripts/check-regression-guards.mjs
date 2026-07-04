@@ -12,10 +12,10 @@ import { expectedScripts, markerDetectorSelfTests, requiredGuards } from "./chec
 import { forbiddenFileSnippets, requiredFileSnippets, requiredVitestConfigSnippets } from "./check-regression-guard-snippets.mjs";
 
 const ROOT = process.cwd();
-const TEST_ROOTS = ["src", "functions"];
+const TEST_ROOTS = ["src", "functions", "scripts"];
 const TEST_EXTS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs"]);
 const TEST_FILE_RE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
-const COLLECTED_TEST_RE = /^(?:src|functions)[\\/].*\.(?:test|spec)\.(?:ts|tsx)$/;
+const COLLECTED_TEST_RE = /^(?:src|functions)[\\/].*\.(?:test|spec)\.(?:ts|tsx)$|^scripts[\\/].*\.(?:test|spec)\.mjs$/;
 const MIN_COLLECTED_TEST_FILES = 65;
 const MIN_COLLECTED_TEST_CASES = 395;
 const IGNORED_DIRS = new Set([

@@ -2,7 +2,7 @@ use tauri::{AppHandle, State};
 
 use super::common::authorize_existing_for_read;
 use crate::documents::{self, FileFingerprint, RawDocument};
-use crate::error::ViewRightError;
+use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::PathBroker;
 use crate::persistence::Db;
 use crate::watcher::{self, WatcherState};
@@ -35,9 +35,19 @@ pub fn write_document(
     content: String,
     encoding: Option<String>,
     broker: State<PathBroker>,
-) -> Result<String, String> {
-    let path = broker.require_write_target(&path)?;
-    documents::write(&path, &content, encoding.as_deref().unwrap_or("UTF-8"))
+) -> Result<String, ViewRightError> {
+    let path = broker.require_write_target(&path).map_err(broker_error)?;
+    let result = documents::write(&path, &content, encoding.as_deref().unwrap_or("UTF-8"));
+    if result.is_ok() {
+        let _ = broker.record_write_target(std::path::Path::new(&path));
+    }
+    result.map_err(|e| {
+        if e.to_ascii_lowercase().contains("encod") {
+            ViewRightError::Encoding(e)
+        } else {
+            ViewRightError::Io(e)
+        }
+    })
 }
 
 #[tauri::command]
@@ -45,14 +55,18 @@ pub fn write_document_base64(
     path: String,
     content_base64: String,
     broker: State<PathBroker>,
-) -> Result<(), String> {
-    let path = broker.require_write_target(&path)?;
-    documents::write_bytes(&path, &content_base64)
+) -> Result<(), ViewRightError> {
+    let path = broker.require_write_target(&path).map_err(broker_error)?;
+    let result = documents::write_bytes(&path, &content_base64);
+    if result.is_ok() {
+        let _ = broker.record_write_target(std::path::Path::new(&path));
+    }
+    result.map_err(ViewRightError::Io)
 }
 
 #[tauri::command]
-pub fn revoke_path(path: String, broker: State<PathBroker>) -> Result<(), String> {
-    broker.revoke_path(&path)
+pub fn revoke_path(path: String, broker: State<PathBroker>) -> Result<(), ViewRightError> {
+    broker.revoke_path(&path).map_err(broker_error)
 }
 
 /// List sibling image files in the same directory as an already-opened image, naturally sorted
@@ -63,18 +77,20 @@ pub fn revoke_path(path: String, broker: State<PathBroker>) -> Result<(), String
 /// caller finds its position by matching `doc.path` (both are `path_to_string` of the canonical
 /// path, so they compare equal).
 #[tauri::command]
-pub fn list_sibling_images(path: String, broker: State<PathBroker>) -> Result<Vec<String>, String> {
-    let current = authorize_existing_for_read(&path, &broker)?;
+pub fn list_sibling_images(
+    path: String,
+    broker: State<PathBroker>,
+) -> Result<Vec<String>, ViewRightError> {
+    let current = authorize_existing_for_read(&path, &broker).map_err(broker_error)?;
     let dir = std::path::Path::new(&current)
         .parent()
-        .ok_or_else(|| "image has no parent directory".to_string())?
+        .ok_or_else(|| ViewRightError::FileNotFound("image has no parent directory".into()))?
         .to_path_buf();
     // Canonical containment root: a sibling is only granted if its REAL path stays inside this folder.
     // read_dir + canonicalize follow symlinks, so without this a symlink in the folder pointing at an
     // image elsewhere on disk would get a broker grant — the same escape `html_assets` guards against.
-    let dir_canon = std::fs::canonicalize(&dir).map_err(|e| e.to_string())?;
-    let mut images: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)
-        .map_err(|e| e.to_string())?
+    let dir_canon = std::fs::canonicalize(&dir)?;
+    let mut images: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)?
         .filter_map(|entry| entry.ok().map(|e| e.path()))
         .filter(|p| p.is_file() && documents::format_of(&p.to_string_lossy()) == "image")
         .filter_map(|p| std::fs::canonicalize(&p).ok()) // resolve symlinks to their real target
@@ -149,9 +165,9 @@ fn take_digits(it: &mut std::iter::Peekable<std::str::Chars>) -> String {
 pub fn file_fingerprint(
     path: String,
     broker: State<PathBroker>,
-) -> Result<FileFingerprint, String> {
-    let path = broker.require_existing_file(&path)?;
-    documents::fingerprint(&path)
+) -> Result<FileFingerprint, ViewRightError> {
+    let path = broker.require_existing_file(&path).map_err(broker_error)?;
+    documents::fingerprint(&path).map_err(ViewRightError::Io)
 }
 
 #[tauri::command]
@@ -160,9 +176,9 @@ pub fn watch_file(
     path: String,
     state: State<WatcherState>,
     broker: State<PathBroker>,
-) -> Result<(), String> {
-    let path = broker.require_existing_file(&path)?;
-    watcher::watch_many(&app, &state, &[path])
+) -> Result<(), ViewRightError> {
+    let path = broker.require_existing_file(&path).map_err(broker_error)?;
+    watcher::watch_many(&app, &state, &[path], app.clone()).map_err(ViewRightError::Watch)
 }
 
 #[tauri::command]
@@ -171,7 +187,7 @@ pub fn watch_files(
     paths: Vec<String>,
     state: State<WatcherState>,
     broker: State<PathBroker>,
-) -> Result<(), String> {
+) -> Result<(), ViewRightError> {
     // Authorize each path independently; skip any no longer granted/existing rather than failing the
     // whole arm (a navigated sub-page may have been deleted or had its grant revoked).
     let authorized: Vec<String> = paths
@@ -181,13 +197,46 @@ pub fn watch_files(
     if authorized.is_empty() {
         return Ok(());
     }
-    watcher::watch_many(&app, &state, &authorized)
+    watcher::watch_many(&app, &state, &authorized, app.clone()).map_err(ViewRightError::Watch)
 }
 
 #[cfg(test)]
 mod tests {
     use super::natural_cmp;
+    use crate::error::{broker_error, ViewRightError};
+    use crate::path_broker::PathBroker;
     use std::cmp::Ordering;
+
+    // write_document's first line is `broker.require_write_target(&path).map_err(broker_error)` —
+    // exercised directly here since the #[tauri::command] itself needs a live Tauri State<> to invoke.
+    // Uses a real (existing) parent directory with a target file that was never granted — a target
+    // whose PARENT directory doesn't exist instead fails at path normalization with a "cannot find
+    // the path" OS error, which classifies as FileNotFound, not the BrokerDenied case under test.
+    #[test]
+    fn write_document_broker_denial_maps_to_broker_denied() {
+        let dir = std::env::current_dir()
+            .unwrap()
+            .join("target")
+            .join("document-io-command-tests");
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("never-granted.txt");
+        let broker = PathBroker::default();
+        let result = broker
+            .require_write_target(target.to_str().unwrap())
+            .map_err(broker_error);
+        assert!(matches!(result, Err(ViewRightError::BrokerDenied(_))));
+    }
+
+    // watch_file's first line is `broker.require_existing_file(&path).map_err(broker_error)` — a
+    // missing path fails at `normalize_existing_file` (stat fails) before the grant check even runs.
+    #[test]
+    fn watch_file_missing_path_maps_to_file_not_found() {
+        let broker = PathBroker::default();
+        let result = broker
+            .require_existing_file("C:\\does\\not\\exist\\ghost.md")
+            .map_err(broker_error);
+        assert!(matches!(result, Err(ViewRightError::FileNotFound(_))));
+    }
 
     #[test]
     fn numbers_sort_by_value_not_lexically() {

@@ -8,6 +8,7 @@ mod html_assets;
 mod library;
 mod license;
 mod print;
+mod settings;
 mod system_fonts;
 
 pub use clipboard::*;
@@ -18,4 +19,5 @@ pub use html_assets::*;
 pub use library::*;
 pub use license::*;
 pub use print::*;
+pub use settings::*;
 pub use system_fonts::*;

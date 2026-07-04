@@ -1,0 +1,29 @@
+Sentient-Variable.woff2 and Switzer-Variable.woff2 are distributed under the
+Indian Type Foundry (ITF) Free Font License, as published by Fontshare
+(https://www.fontshare.com/licenses/itf-ffl). Fontshare's public CSS
+delivery API (https://api.fontshare.com/v2/css) is the sanctioned
+distribution channel; the ITF FFL explicitly permits downloading,
+self-hosting, and bundling the font files it serves in web and app
+projects, at no cost and without attribution requirement, subject to the
+license's redistribution/resale restrictions (do not resell or
+redistribute the raw font files as a standalone font product; do not
+modify and re-release under the same name).
+
+Summary of key terms (see the canonical license text at
+https://www.fontshare.com/licenses/itf-ffl for the authoritative version):
+  - Free for personal and commercial use, including embedding in
+    applications and self-hosting on web servers.
+  - You may NOT sell, sublicense, or redistribute the font files
+    themselves as a standalone product.
+  - You may NOT rename the font or claim authorship.
+  - No warranty is provided by Indian Type Foundry / Fontshare.
+
+Files covered by this license in this directory:
+  - Sentient-Variable.woff2  (display face, brand-locked per CLAUDE.md)
+  - Switzer-Variable.woff2   (body face, brand-locked per CLAUDE.md)
+
+All other files in public/fonts/ (Inter, Newsreader, Source Serif 4,
+Spline Sans Mono, JetBrains Mono) are distributed under the SIL Open Font
+License 1.1 via Google Fonts (https://fonts.google.com). Geist-Variable.woff2
+is distributed under the SIL Open Font License 1.1 via the Vercel geist-font
+repository (https://github.com/vercel/geist-font).

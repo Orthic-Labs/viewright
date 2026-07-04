@@ -30,6 +30,10 @@ interface ResolverContext {
   documentPath: string;
   /** The opened root .mdx file; Rust derives its parent folder as the contained import root. */
   rootPath: string;
+  /** Reports a successful grant so the owning tab can revoke it on close (see useDocuments.ts's
+   *  teardownDoc — mirrors the HTML sub-page grant-revocation pattern). Optional so existing callers
+   *  and tests that don't care about revocation keep working unchanged. */
+  onGrant?: (grantedPath: string) => void;
 }
 
 function joinRel(fromDir: string, spec: string): string {
@@ -103,6 +107,7 @@ export async function resolveImport(spec: string, ctx: ResolverContext): Promise
       message: `MDX import "${spec}" is outside the opened file's folder.`,
     };
   }
+  ctx.onGrant?.(granted);
   const text = await readRelativeScript(ctx.documentPath, spec, ctx.rootPath);
   if (text == null) {
     return { kind: "error", code: "unreadable", message: `MDX could not read "${spec}".` };

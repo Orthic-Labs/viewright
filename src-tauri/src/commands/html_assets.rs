@@ -2,6 +2,7 @@ use base64::Engine as _;
 use tauri::State;
 
 use crate::documents;
+use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::{self, PathBroker};
 
 const MAX_ASSET_BYTES: u64 = 8 * 1024 * 1024;
@@ -130,20 +131,25 @@ pub fn grant_relative_file(
     rel: String,
     root_path: Option<String>,
     broker: State<PathBroker>,
-) -> Result<String, String> {
-    let html = path_broker::normalize_existing_file(&doc_path)?;
-    if !broker.is_granted_normalized(&html)? {
-        return Err("document is not authorized; open it through ViewRight first".into());
+) -> Result<String, ViewRightError> {
+    let html = path_broker::normalize_existing_file(&doc_path).map_err(broker_error)?;
+    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
+        return Err(ViewRightError::BrokerDenied(
+            "document is not authorized; open it through ViewRight first".into(),
+        ));
     }
     let base_dir = html
         .parent()
-        .ok_or_else(|| "document has no parent directory".to_string())?;
-    let root_dir = authorized_relative_root_dir(&html, root_path.as_deref(), &broker)?;
-    let target = resolve_link_file(base_dir, &rel, &root_dir)?;
+        .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?;
+    let root_dir =
+        authorized_relative_root_dir(&html, root_path.as_deref(), &broker).map_err(broker_error)?;
+    let target = resolve_link_file(base_dir, &rel, &root_dir).map_err(broker_error)?;
     if !is_safe_relative_document_link(&target) {
-        return Err("linked file type is not openable in ViewRight".into());
+        return Err(ViewRightError::UnsupportedFormat(
+            "linked file type is not openable in ViewRight".into(),
+        ));
     }
-    broker.grant_normalized(target)
+    broker.grant_normalized(target).map_err(broker_error)
 }
 
 #[tauri::command]
@@ -152,26 +158,32 @@ pub fn read_relative_asset(
     rel: String,
     root_path: Option<String>,
     broker: State<PathBroker>,
-) -> Result<AssetData, String> {
-    let html = path_broker::normalize_existing_file(&doc_path)?;
-    if !broker.is_granted_normalized(&html)? {
-        return Err("document is not authorized; open it through ViewRight first".into());
+) -> Result<AssetData, ViewRightError> {
+    let html = path_broker::normalize_existing_file(&doc_path).map_err(broker_error)?;
+    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
+        return Err(ViewRightError::BrokerDenied(
+            "document is not authorized; open it through ViewRight first".into(),
+        ));
     }
     let base_dir = html
         .parent()
-        .ok_or_else(|| "document has no parent directory".to_string())?;
-    let root_dir = authorized_relative_root_dir(&html, root_path.as_deref(), &broker)?;
-    let target = resolve_contained_asset(base_dir, &rel, &root_dir)?;
+        .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?;
+    let root_dir =
+        authorized_relative_root_dir(&html, root_path.as_deref(), &broker).map_err(broker_error)?;
+    let target = resolve_contained_asset(base_dir, &rel, &root_dir).map_err(broker_error)?;
     let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
-    let mime = asset_mime(ext).ok_or_else(|| "asset type is not allowed".to_string())?;
-    let meta = std::fs::metadata(&target).map_err(|e| e.to_string())?;
+    let mime = asset_mime(ext)
+        .ok_or_else(|| ViewRightError::UnsupportedFormat("asset type is not allowed".into()))?;
+    let meta = std::fs::metadata(&target)?;
     if !meta.is_file() {
-        return Err("asset is not a file".into());
+        return Err(ViewRightError::FileNotFound("asset is not a file".into()));
     }
     if meta.len() > MAX_ASSET_BYTES {
-        return Err("asset exceeds the inline size limit".into());
+        return Err(ViewRightError::DocumentTooLarge(
+            "asset exceeds the inline size limit".into(),
+        ));
     }
-    let bytes = std::fs::read(&target).map_err(|e| e.to_string())?;
+    let bytes = std::fs::read(&target)?;
     Ok(AssetData {
         mime: mime.to_string(),
         base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
@@ -184,28 +196,35 @@ pub fn read_relative_script(
     rel: String,
     root_path: Option<String>,
     broker: State<PathBroker>,
-) -> Result<String, String> {
-    let html = path_broker::normalize_existing_file(&doc_path)?;
-    if !broker.is_granted_normalized(&html)? {
-        return Err("document is not authorized; open it through ViewRight first".into());
+) -> Result<String, ViewRightError> {
+    let html = path_broker::normalize_existing_file(&doc_path).map_err(broker_error)?;
+    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
+        return Err(ViewRightError::BrokerDenied(
+            "document is not authorized; open it through ViewRight first".into(),
+        ));
     }
     let base_dir = html
         .parent()
-        .ok_or_else(|| "document has no parent directory".to_string())?;
-    let root_dir = authorized_relative_root_dir(&html, root_path.as_deref(), &broker)?;
-    let target = resolve_contained_asset(base_dir, &rel, &root_dir)?;
+        .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?;
+    let root_dir =
+        authorized_relative_root_dir(&html, root_path.as_deref(), &broker).map_err(broker_error)?;
+    let target = resolve_contained_asset(base_dir, &rel, &root_dir).map_err(broker_error)?;
     let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
     if !script_ext_allowed(ext) {
-        return Err("script type is not allowed".into());
+        return Err(ViewRightError::UnsupportedFormat(
+            "script type is not allowed".into(),
+        ));
     }
-    let meta = std::fs::metadata(&target).map_err(|e| e.to_string())?;
+    let meta = std::fs::metadata(&target)?;
     if !meta.is_file() {
-        return Err("script is not a file".into());
+        return Err(ViewRightError::FileNotFound("script is not a file".into()));
     }
     if meta.len() > MAX_SCRIPT_BYTES {
-        return Err("script exceeds the inline size limit".into());
+        return Err(ViewRightError::DocumentTooLarge(
+            "script exceeds the inline size limit".into(),
+        ));
     }
-    std::fs::read_to_string(&target).map_err(|e| e.to_string())
+    std::fs::read_to_string(&target).map_err(ViewRightError::from)
 }
 
 #[cfg(test)]

@@ -45,7 +45,7 @@ import {
   saveFileDialog,
   writeDocument,
   readClipboardContent,
-  grantExistingFilePath,
+  openLinkedDocument,
   onAppEvent,
 } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
@@ -386,7 +386,7 @@ export function App() {
         {
           const localPath = localPathFromClipboardText(clip.text);
           if (localPath) {
-            const granted = await grantExistingFilePath(localPath).catch((e) => {
+            const granted = await openLinkedDocument(localPath).catch((e) => {
               setError(errorMessage(e));
               return null;
             });
@@ -759,6 +759,7 @@ export function App() {
                   onChangeView={onChangeView}
                   onRequestFind={() => openFind(false)}
                   onOpenPath={(p, opts) => void open(p, opts)}
+                  onMdxImportGranted={docs.trackMdxGrant}
                   html={htmlPropsFor(doc.path)}
                 />
                 </>
@@ -793,7 +794,7 @@ export function App() {
             setOpenUrlDialog(false);
             const localPath = localPathFromClipboardText(input);
             if (localPath) {
-              void grantExistingFilePath(localPath).then((readablePath) => open(readablePath ?? localPath));
+              void openLinkedDocument(localPath).then((readablePath) => open(readablePath ?? localPath));
               return;
             }
             addRecentUrl(input);

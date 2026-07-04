@@ -3,6 +3,8 @@ use std::collections::HashMap;
 use keyring_core::{Entry, Error as KeyringError};
 use serde::{Deserialize, Serialize};
 
+use crate::error::ViewRightError;
+
 const SERVICE: &str = "cc.viewright.updates";
 const USER: &str = "activation";
 
@@ -88,39 +90,42 @@ pub fn init_secure_license_store() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn secure_update_license_get() -> Result<Option<StoredUpdateLicense>, String> {
+pub fn secure_update_license_get() -> Result<Option<StoredUpdateLicense>, ViewRightError> {
     match entry()?.get_password() {
-        Ok(raw) => serde_json::from_str(&raw)
-            .map(Some)
-            .map_err(|e| format!("stored update license is malformed: {e}")),
+        Ok(raw) => serde_json::from_str(&raw).map(Some).map_err(|e| {
+            ViewRightError::Keyring(format!("stored update license is malformed: {e}"))
+        }),
         Err(KeyringError::NoEntry) => Ok(None),
-        Err(e) => Err(format!(
+        Err(e) => Err(ViewRightError::Keyring(format!(
             "could not read update license from secure storage: {e}"
-        )),
+        ))),
     }
 }
 
 #[tauri::command]
-pub fn secure_update_license_set(value: StoredUpdateLicense) -> Result<(), String> {
+pub fn secure_update_license_set(value: StoredUpdateLicense) -> Result<(), ViewRightError> {
     let raw = serde_json::to_string(&value)
-        .map_err(|e| format!("could not serialize update license: {e}"))?;
-    entry()?
-        .set_password(&raw)
-        .map_err(|e| format!("could not save update license to secure storage: {e}"))
+        .map_err(|e| ViewRightError::Keyring(format!("could not serialize update license: {e}")))?;
+    entry()?.set_password(&raw).map_err(|e| {
+        ViewRightError::Keyring(format!(
+            "could not save update license to secure storage: {e}"
+        ))
+    })
 }
 
 #[tauri::command]
-pub fn secure_update_license_delete() -> Result<(), String> {
+pub fn secure_update_license_delete() -> Result<(), ViewRightError> {
     match entry()?.delete_credential() {
         Ok(()) | Err(KeyringError::NoEntry) => Ok(()),
-        Err(e) => Err(format!(
+        Err(e) => Err(ViewRightError::Keyring(format!(
             "could not remove update license from secure storage: {e}"
-        )),
+        ))),
     }
 }
 
-fn entry() -> Result<Entry, String> {
-    Entry::new(SERVICE, USER).map_err(|e| format!("could not open secure update license: {e}"))
+fn entry() -> Result<Entry, ViewRightError> {
+    Entry::new(SERVICE, USER)
+        .map_err(|e| ViewRightError::Keyring(format!("could not open secure update license: {e}")))
 }
 
 // ─── Durable device id ───────────────────────────────────────────────────────
@@ -135,27 +140,29 @@ pub struct StoredDeviceId {
     pub id: String,
 }
 
-fn device_entry() -> Result<Entry, String> {
+fn device_entry() -> Result<Entry, ViewRightError> {
     Entry::new(DEVICE_SERVICE, DEVICE_USER)
-        .map_err(|e| format!("could not open secure device id: {e}"))
+        .map_err(|e| ViewRightError::Keyring(format!("could not open secure device id: {e}")))
 }
 
 #[tauri::command]
-pub fn secure_device_id_get() -> Result<Option<StoredDeviceId>, String> {
+pub fn secure_device_id_get() -> Result<Option<StoredDeviceId>, ViewRightError> {
     match device_entry()?.get_password() {
         Ok(raw) => serde_json::from_str(&raw)
             .map(Some)
-            .map_err(|e| format!("stored device id is malformed: {e}")),
+            .map_err(|e| ViewRightError::Keyring(format!("stored device id is malformed: {e}"))),
         Err(KeyringError::NoEntry) => Ok(None),
-        Err(e) => Err(format!("could not read device id from secure storage: {e}")),
+        Err(e) => Err(ViewRightError::Keyring(format!(
+            "could not read device id from secure storage: {e}"
+        ))),
     }
 }
 
 #[tauri::command]
-pub fn secure_device_id_set(value: StoredDeviceId) -> Result<(), String> {
-    let raw =
-        serde_json::to_string(&value).map_err(|e| format!("could not serialize device id: {e}"))?;
-    device_entry()?
-        .set_password(&raw)
-        .map_err(|e| format!("could not save device id to secure storage: {e}"))
+pub fn secure_device_id_set(value: StoredDeviceId) -> Result<(), ViewRightError> {
+    let raw = serde_json::to_string(&value)
+        .map_err(|e| ViewRightError::Keyring(format!("could not serialize device id: {e}")))?;
+    device_entry()?.set_password(&raw).map_err(|e| {
+        ViewRightError::Keyring(format!("could not save device id to secure storage: {e}"))
+    })
 }

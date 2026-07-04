@@ -1,5 +1,6 @@
 use tauri::State;
 
+use crate::error::ViewRightError;
 use crate::path_broker::PathBroker;
 
 #[cfg(target_os = "macos")]
@@ -23,10 +24,12 @@ pub enum ClipboardContent {
 /// "Open from clipboard" / paste: inspect the platform clipboard and return the richest thing we can
 /// open - files, then a bitmap/image, then text.
 #[tauri::command]
-pub fn read_clipboard_content(broker: State<PathBroker>) -> Result<ClipboardContent, String> {
+pub fn read_clipboard_content(
+    broker: State<PathBroker>,
+) -> Result<ClipboardContent, ViewRightError> {
     #[cfg(target_os = "windows")]
     {
-        let paths = clipboard_file_paths()?;
+        let paths = clipboard_file_paths().map_err(ViewRightError::Clipboard)?;
         if !paths.is_empty() {
             let granted: Vec<String> = paths
                 .iter()
@@ -36,10 +39,12 @@ pub fn read_clipboard_content(broker: State<PathBroker>) -> Result<ClipboardCont
                 return Ok(ClipboardContent::Files { paths: granted });
             }
         }
-        if let Some(path) = clipboard_image_to_temp_bmp(&broker)? {
+        if let Some(path) =
+            clipboard_image_to_temp_bmp(&broker).map_err(ViewRightError::Clipboard)?
+        {
             return Ok(ClipboardContent::Image { path });
         }
-        if let Some(text) = clipboard_unicode_text()? {
+        if let Some(text) = clipboard_unicode_text().map_err(ViewRightError::Clipboard)? {
             if !text.is_empty() {
                 return Ok(ClipboardContent::Text { text });
             }
@@ -58,7 +63,9 @@ pub fn read_clipboard_content(broker: State<PathBroker>) -> Result<ClipboardCont
                 return Ok(ClipboardContent::Files { paths: granted });
             }
         }
-        if let Some(path) = macos_clipboard_image_to_temp_png(&broker)? {
+        if let Some(path) =
+            macos_clipboard_image_to_temp_png(&broker).map_err(ViewRightError::Clipboard)?
+        {
             return Ok(ClipboardContent::Image { path });
         }
         if let Some(text) = macos_clipboard_text() {

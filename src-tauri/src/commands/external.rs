@@ -1,6 +1,7 @@
 use tauri::State;
 
 use super::common::authorize_existing_for_read;
+use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::PathBroker;
 
 /// Open the WebView2 devtools (Chromium inspector) for this window — bound to F12 in the frontend.
@@ -20,18 +21,20 @@ fn external_scheme_allowed(url: &str) -> bool {
 }
 
 #[tauri::command]
-pub fn open_external(url: String) -> Result<(), String> {
+pub fn open_external(url: String) -> Result<(), ViewRightError> {
     let trimmed = url.trim_start();
     if external_scheme_allowed(trimmed) {
-        opener::open(trimmed).map_err(|e| e.to_string())
+        opener::open(trimmed).map_err(|e| ViewRightError::Other(e.to_string()))
     } else {
-        Err("blocked: only http(s)/mailto links open externally".into())
+        Err(ViewRightError::Other(
+            "blocked: only http(s)/mailto links open externally".into(),
+        ))
     }
 }
 
 #[tauri::command]
-pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<(), String> {
-    let path = authorize_existing_for_read(&path, &broker)?;
+pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<(), ViewRightError> {
+    let path = authorize_existing_for_read(&path, &broker).map_err(broker_error)?;
     #[cfg(target_os = "windows")]
     {
         let mspaint = std::env::var("SystemRoot")
@@ -39,25 +42,28 @@ pub fn edit_image_external(path: String, broker: State<PathBroker>) -> Result<()
             .unwrap_or_else(|_| "mspaint.exe".to_string());
         match std::process::Command::new(&mspaint).arg(&path).spawn() {
             Ok(_) => Ok(()),
-            Err(_) => opener::open(&path).map_err(|e| e.to_string()),
+            Err(_) => opener::open(&path).map_err(|e| ViewRightError::Other(e.to_string())),
         }
     }
     #[cfg(not(target_os = "windows"))]
     {
-        opener::open(&path).map_err(|e| e.to_string())
+        opener::open(&path).map_err(|e| ViewRightError::Other(e.to_string()))
     }
 }
 
 #[tauri::command]
-pub fn reveal_in_file_explorer(path: String, broker: State<PathBroker>) -> Result<(), String> {
-    let path = authorize_existing_for_read(&path, &broker)?;
+pub fn reveal_in_file_explorer(
+    path: String,
+    broker: State<PathBroker>,
+) -> Result<(), ViewRightError> {
+    let path = authorize_existing_for_read(&path, &broker).map_err(broker_error)?;
     #[cfg(target_os = "windows")]
     {
         std::process::Command::new("explorer.exe")
             .arg(format!("/select,{path}"))
             .spawn()
             .map(|_| ())
-            .map_err(|e| e.to_string())
+            .map_err(|e| ViewRightError::Other(e.to_string()))
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -75,8 +81,8 @@ pub fn reveal_in_file_explorer(path: String, broker: State<PathBroker>) -> Resul
         }
         let folder = path
             .parent()
-            .ok_or_else(|| "file has no parent folder".to_string())?;
-        opener::open(folder).map_err(|e| e.to_string())
+            .ok_or_else(|| ViewRightError::FileNotFound("file has no parent folder".into()))?;
+        opener::open(folder).map_err(|e| ViewRightError::Other(e.to_string()))
     }
 }
 
