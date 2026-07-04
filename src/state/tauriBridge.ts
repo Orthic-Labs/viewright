@@ -24,6 +24,41 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
   return invoke<T>(cmd, args);
 }
 
+/** Classified shape every bridge caller can rely on. `code` matches the Rust `ViewRightError`
+ *  variant in snake_case (e.g. "broker_denied", "file_not_found"), or "unknown" when the rejection
+ *  didn't carry the envelope shape at all (a raw JS Error, a plain string, or something else). */
+export interface ClassifiedError {
+  code: string;
+  message: string;
+}
+
+/** Classify an IPC rejection from `invoke()` into `{code, message}`. Tauri serializes a command's
+ *  `Err(ViewRightError)` using the envelope's own `#[serde(tag = "code", content = "message")]`
+ *  representation, so a migrated command's rejection value IS already `{code, message}` — this
+ *  just narrows/validates that shape defensively (a stale/unmigrated command, a thrown JS Error
+ *  from the bridge itself, or invoke() rejecting with a bare string, all still need a safe answer).
+ *  This does NOT change any caller's UX in this lane — callers keep showing `message`; contextual
+ *  recovery UI per `code` is a later lane. */
+export function parseViewRightError(e: unknown): ClassifiedError {
+  if (
+    e !== null &&
+    typeof e === "object" &&
+    "code" in e &&
+    "message" in e &&
+    typeof (e as { code: unknown }).code === "string" &&
+    typeof (e as { message: unknown }).message === "string"
+  ) {
+    return { code: (e as { code: string }).code, message: (e as { message: string }).message };
+  }
+  if (typeof e === "string") {
+    return { code: "unknown", message: e };
+  }
+  if (e instanceof Error) {
+    return { code: "unknown", message: e.message };
+  }
+  return { code: "unknown", message: String(e) };
+}
+
 export async function openFileDialog(): Promise<string | null> {
   if (isBrowserQaMode()) {
     return qaDialogPath();

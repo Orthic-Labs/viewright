@@ -8,7 +8,13 @@ const core = vi.hoisted(() => ({
 
 vi.mock("@tauri-apps/api/core", () => core);
 
-import { listSystemFonts, printCurrentWebview, readDocument, setSecureValue } from "./tauriBridge";
+import {
+  listSystemFonts,
+  parseViewRightError,
+  printCurrentWebview,
+  readDocument,
+  setSecureValue,
+} from "./tauriBridge";
 
 describe("readDocument binary stream URLs", () => {
   beforeEach(() => {
@@ -65,6 +71,45 @@ describe("readDocument binary stream URLs", () => {
     await expect(setSecureValue("secure_device_id_set", { id: "dev-1" })).resolves.toBe(true);
 
     expect(core.invoke).toHaveBeenCalledWith("secure_device_id_set", { value: { id: "dev-1" } });
+  });
+});
+
+describe("parseViewRightError", () => {
+  it("classifies a migrated command's {code, message} envelope rejection", () => {
+    expect(parseViewRightError({ code: "broker_denied", message: "access denied: nope" })).toEqual({
+      code: "broker_denied",
+      message: "access denied: nope",
+    });
+  });
+
+  it("falls back to unknown for a raw string rejection", () => {
+    expect(parseViewRightError("plain string failure")).toEqual({
+      code: "unknown",
+      message: "plain string failure",
+    });
+  });
+
+  it("falls back to unknown for a raw JS Error", () => {
+    expect(parseViewRightError(new Error("boom"))).toEqual({
+      code: "unknown",
+      message: "boom",
+    });
+  });
+
+  it("falls back to unknown for undefined/null", () => {
+    expect(parseViewRightError(undefined)).toEqual({ code: "unknown", message: "undefined" });
+    expect(parseViewRightError(null)).toEqual({ code: "unknown", message: "null" });
+  });
+
+  it("does not misclassify an object with only one of code/message", () => {
+    expect(parseViewRightError({ code: "broker_denied" })).toEqual({
+      code: "unknown",
+      message: "[object Object]",
+    });
+    expect(parseViewRightError({ message: "no code here" })).toEqual({
+      code: "unknown",
+      message: "[object Object]",
+    });
   });
 });
 

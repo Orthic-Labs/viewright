@@ -1,4 +1,8 @@
+use crate::error::ViewRightError;
+
 #[tauri::command]
-pub fn print_current_webview(window: tauri::WebviewWindow) -> Result<(), String> {
-    window.print().map_err(|e| e.to_string())
+pub fn print_current_webview(window: tauri::WebviewWindow) -> Result<(), ViewRightError> {
+    window
+        .print()
+        .map_err(|e| ViewRightError::Other(e.to_string()))
 }
