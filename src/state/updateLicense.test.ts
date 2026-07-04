@@ -23,12 +23,19 @@ vi.mock("@tauri-apps/plugin-process", () => ({
 import {
   APP_VERSION,
   LICENSE_ACTIVATE_URL,
+  UPDATE_CHECK_CACHE_KEY,
   type StoredUpdateLicense,
   activateUpdateLicense,
   checkForBackgroundUpdate,
   deviceId,
   checkForUpdate,
 } from "./updateLicense";
+
+// The update-check cache (vr.updateCheck.v1) persists across checkForUpdate() calls within the
+// 30s debounce window by design (V-A). Clear it around every test so cache writes from one test
+// never short-circuit the next.
+beforeEach(() => localStorage.removeItem(UPDATE_CHECK_CACHE_KEY));
+afterEach(() => localStorage.removeItem(UPDATE_CHECK_CACHE_KEY));
 
 function activeLicense(): StoredUpdateLicense {
   return {
@@ -387,6 +394,136 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
 
     const headers = capturedHeaders as Record<string, string> | undefined;
     expect(headers?.Authorization).toBeUndefined();
+  });
+});
+
+// V-A: activation must await the keyring reconcile so a fast paste doesn't burn a seat on a
+// throwaway sync UUID. Uses vi.resetModules() + dynamic import per test so each gets a fresh
+// module-scoped deviceIdReadyPromise with independently controlled keyring-mock timing.
+describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.resetModules();
+    localStorage.clear();
+  });
+
+  it("activates with the keyring device id, not a throwaway sync UUID, when the keyring resolves before activation fires", async () => {
+    vi.resetModules();
+    vi.doMock("./tauriBridge", () => ({
+      deleteSecureValue: vi.fn(async () => false),
+      getSecureValue: vi.fn(async () => new Promise((resolve) => {
+        setTimeout(() => resolve({ id: "keyring-device-id" }), 20);
+      })),
+      openExternal: vi.fn(async () => {}),
+      setSecureValue: vi.fn(async () => false),
+    }));
+    vi.doMock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
+    vi.doMock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn(async () => {}) }));
+
+    const mod = await import("./updateLicense");
+
+    let capturedBody: Record<string, unknown> | undefined;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+      capturedBody = JSON.parse((init?.body as string) ?? "{}");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: "active", activationToken: "tok", licenseId: "lic" }),
+      } as Response;
+    });
+
+    // Fire activation immediately — before the 20ms delayed keyring mock resolves — to prove the
+    // race is closed: the request body must carry the keyring id, not the sync fallback UUID.
+    await mod.activateUpdateLicense("VR-FAST-PASTE");
+
+    expect(capturedBody?.deviceId).toBe("keyring-device-id");
+  });
+
+  it("falls back to the local device id if the keyring reconcile does not resolve within the timeout", async () => {
+    vi.resetModules();
+    vi.doMock("./tauriBridge", () => ({
+      deleteSecureValue: vi.fn(async () => false),
+      // Never resolves within the test's timeout window — simulates an unavailable secure store.
+      getSecureValue: vi.fn(() => new Promise(() => {})),
+      openExternal: vi.fn(async () => {}),
+      setSecureValue: vi.fn(async () => false),
+    }));
+    vi.doMock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
+    vi.doMock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn(async () => {}) }));
+
+    const mod = await import("./updateLicense");
+
+    let capturedBody: Record<string, unknown> | undefined;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+      capturedBody = JSON.parse((init?.body as string) ?? "{}");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ status: "active", activationToken: "tok", licenseId: "lic" }),
+      } as Response;
+    });
+
+    await mod.activateUpdateLicense("VR-TIMEOUT-PATH");
+
+    // Falls back to the sync local id (a generated UUID) rather than hanging forever.
+    expect(typeof capturedBody?.deviceId).toBe("string");
+    expect(capturedBody?.deviceId).not.toBe("keyring-device-id");
+  }, 10_000);
+});
+
+describe("checkForUpdate — last-known-good cache (V-A)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.removeItem(UPDATE_CHECK_CACHE_KEY);
+  });
+
+  it("surfaces the cached result as current+timestamp instead of failed when the check fails and a cache exists", async () => {
+    // Seed a successful prior check well outside the debounce window.
+    localStorage.setItem(
+      UPDATE_CHECK_CACHE_KEY,
+      JSON.stringify({ checkedAt: Date.now() - 60_000, state: "current", version: APP_VERSION }),
+    );
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network down"));
+    // GitHub fallback also fails (network down) and manifest probe is inconclusive.
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network down"));
+
+    const setState = vi.fn();
+    await checkForUpdate(null, vi.fn(), setState);
+
+    // Must NOT report "failed" — a cached last-known-good result exists.
+    expect(setState).not.toHaveBeenCalledWith("failed");
+    expect(setState).toHaveBeenCalledWith("current");
+  });
+
+  it("reports failed only when there has never been a successful check", async () => {
+    localStorage.removeItem(UPDATE_CHECK_CACHE_KEY);
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network down"));
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network down"));
+
+    const setState = vi.fn();
+    await checkForUpdate(null, vi.fn(), setState);
+
+    expect(setState).toHaveBeenCalledWith("failed");
+  });
+
+  it("does not re-fetch when re-checked within the 30s debounce window", async () => {
+    localStorage.setItem(
+      UPDATE_CHECK_CACHE_KEY,
+      JSON.stringify({ checkedAt: Date.now() - 5_000, state: "current", version: APP_VERSION }),
+    );
+    const { check } = await import("@tauri-apps/plugin-updater");
+    const checkSpy = check as ReturnType<typeof vi.fn>;
+    checkSpy.mockClear();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    const setState = vi.fn();
+    await checkForUpdate(null, vi.fn(), setState);
+
+    expect(checkSpy).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(setState).toHaveBeenCalledWith("current");
   });
 });
 

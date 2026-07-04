@@ -6,9 +6,12 @@ import {
   cachedUpdateLicense,
   checkForUpdate,
   deviceId,
+  deviceIdReadyOrTimeout,
   installPendingUpdate,
+  lastUpdateCheckedAt,
   loadUpdateLicense,
   openPendingExternalUpdate,
+  relativeTimeFrom,
   saveUpdateLicense,
   type StoredUpdateLicense,
   type UpdateState,
@@ -21,6 +24,10 @@ export function UpdatesSection() {
   const [license, setLicense] = useState<StoredUpdateLicense | null>(() => cachedUpdateLicense());
   const [draftKey, setDraftKey] = useState(() => cachedUpdateLicense()?.key ?? "");
   const [licenseBusy, setLicenseBusy] = useState(false);
+  // Gates the Activate button until the OS-keyring device-id reconcile settles (or times out) —
+  // a fast paste-and-click must not activate against a throwaway sync UUID that's about to be
+  // replaced by the durable keyring value (V-A).
+  const [deviceIdSettled, setDeviceIdSettled] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState>("idle");
   const [latestVersion, setLatestVersion] = useState("");
 
@@ -30,6 +37,11 @@ export function UpdatesSection() {
       if (cancelled) return;
       setLicense(next);
       setDraftKey((current) => current || next?.key || "");
+    });
+    // 3s timeout mirrors deviceIdReadyOrTimeout()'s own bound — a keyring-unavailable browser/QA
+    // build must not brick the button forever.
+    void deviceIdReadyOrTimeout(3000).then(() => {
+      if (!cancelled) setDeviceIdSettled(true);
     });
     return () => {
       cancelled = true;
@@ -136,10 +148,10 @@ export function UpdatesSection() {
               <button
                 type="button"
                 onClick={() => void activate()}
-                disabled={!draftKey.trim() || licenseBusy}
+                disabled={!draftKey.trim() || licenseBusy || !deviceIdSettled}
                 className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {licenseBusy ? "Activating..." : "Activate"}
+                {licenseBusy ? "Activating..." : deviceIdSettled ? "Activate" : "Preparing..."}
               </button>
             </div>
           )}
@@ -175,7 +187,12 @@ export function UpdatesSection() {
                 : "Check for updates"}
           </button>
           {updateState === "current" && (
-            <span className="text-copper-hi">No newer release found.</span>
+            <span className="text-copper-hi">
+              No newer release found.
+              {lastUpdateCheckedAt() != null
+                ? ` Last checked ${relativeTimeFrom(lastUpdateCheckedAt() as number)}.`
+                : ""}
+            </span>
           )}
           {updateState === "available" && (
             <>

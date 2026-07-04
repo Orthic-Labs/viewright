@@ -106,6 +106,33 @@ export async function ensureDeviceId(): Promise<string> {
   return id;
 }
 
+// Kicked off once at module init: reconciles the keyring device id before any activation call.
+// A user who pastes a license key quickly must not activate against a throwaway localStorage
+// UUID — the keyring value (durable across app-data clears) is the one that should be sent.
+// This promise is intentionally module-scoped (not per-call) so every caller shares one
+// in-flight reconcile instead of racing multiple keyring round-trips.
+let deviceIdReadyPromise: Promise<string> | null = null;
+
+export function deviceIdReady(): Promise<string> {
+  if (!deviceIdReadyPromise) {
+    deviceIdReadyPromise = ensureDeviceId();
+  }
+  return deviceIdReadyPromise;
+}
+
+// Resolve deviceIdReady() but never hang the caller: fall back to the sync local id after
+// `timeoutMs` if the keyring round-trip hasn't finished yet (browser/QA builds, or a slow
+// secure-store backend, must not brick the Activate button). The underlying reconcile keeps
+// running in the background and deviceIdCache still updates when it completes.
+export async function deviceIdReadyOrTimeout(timeoutMs = 3000): Promise<string> {
+  return Promise.race([
+    deviceIdReady(),
+    new Promise<string>((resolve) => {
+      setTimeout(() => resolve(deviceId()), timeoutMs);
+    }),
+  ]);
+}
+
 // ── @rightkit/license — the shared Right Suite license client. Replaces the
 //    bespoke activate/deactivate/storage below; ViewRight keeps only its Tauri
 //    updater-gating. Talks to viewright.cc/v1/* -> the unified RightApps backend. ──
@@ -249,6 +276,81 @@ export async function openPendingExternalUpdate(): Promise<void> {
   await openExternal(pendingExternalUpdateUrl);
 }
 
+// ── Last-known-good update-check cache. A network hiccup shouldn't read as "failed" to a user
+//    who successfully checked five minutes ago — surface "you're on X, last checked <time>"
+//    instead, and only fall back to "failed" when there has never been a successful check. ──
+export const UPDATE_CHECK_CACHE_KEY = "vr.updateCheck.v1";
+// Re-checking within this window (e.g. clicking "Check for updates" twice) returns the cached
+// result without a network round-trip.
+const UPDATE_CHECK_DEBOUNCE_MS = 30_000;
+
+type CachedUpdateCheck = {
+  checkedAt: number;
+  state: Extract<UpdateState, "current" | "available" | "available-external">;
+  version: string;
+};
+
+function readUpdateCheckCache(): CachedUpdateCheck | null {
+  try {
+    const raw = localStorage.getItem(UPDATE_CHECK_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedUpdateCheck>;
+    if (
+      typeof parsed.checkedAt !== "number" ||
+      typeof parsed.state !== "string" ||
+      typeof parsed.version !== "string"
+    ) {
+      return null;
+    }
+    return parsed as CachedUpdateCheck;
+  } catch {
+    return null;
+  }
+}
+
+function writeUpdateCheckCache(entry: CachedUpdateCheck) {
+  lastCheckedAtMs = entry.checkedAt;
+  try {
+    localStorage.setItem(UPDATE_CHECK_CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    /* ignore — cache is best-effort */
+  }
+}
+
+// Exported so Settings UI can render "last checked <relative time>" alongside the cached
+// "current" state without re-deriving cache-read logic.
+export function relativeTimeFrom(ms: number): string {
+  const deltaSeconds = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (deltaSeconds < 60) return "just now";
+  const minutes = Math.round(deltaSeconds / 60);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+// Last-checked timestamp of the most recent successful (or cache-surfaced) update check, for the
+// Settings UI's "last checked <time>" message. Updated by checkForUpdate()'s cache reads/writes.
+let lastCheckedAtMs: number | null = null;
+
+export function lastUpdateCheckedAt(): number | null {
+  return lastCheckedAtMs;
+}
+
+// Surface a cached result as the current state — used both for the within-debounce-window
+// short-circuit and for the network-failure fallback. Restores pendingUpdate's version display
+// (not the downloadAndInstall handle itself — that only exists after a real updater `check()`).
+function applyCachedUpdateCheck(
+  cached: CachedUpdateCheck,
+  setLatestVersion: (version: string) => void,
+  setUpdateState: (state: UpdateState) => void,
+) {
+  lastCheckedAtMs = cached.checkedAt;
+  setLatestVersion(cached.version);
+  setUpdateState(cached.state);
+}
+
 // Step 1: check only. Sets "available" (signed, installable in-app) or "available-external"
 // (newer GitHub release, install manually). Never installs.
 export async function checkForUpdate(
@@ -262,6 +364,14 @@ export async function checkForUpdate(
     setUpdateState("license-required");
     return;
   }
+
+  const cached = readUpdateCheckCache();
+  if (cached && Date.now() - cached.checkedAt < UPDATE_CHECK_DEBOUNCE_MS) {
+    // Recent enough — skip the network round-trip entirely.
+    applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState);
+    return;
+  }
+
   setUpdateState("checking");
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
@@ -271,24 +381,36 @@ export async function checkForUpdate(
       pendingUpdate = update as unknown as typeof pendingUpdate;
       setLatestVersion(update.version);
       setUpdateState("available");
+      writeUpdateCheckCache({ checkedAt: Date.now(), state: "available", version: update.version });
       return;
     }
     setUpdateState("current");
+    writeUpdateCheckCache({ checkedAt: Date.now(), state: "current", version: APP_VERSION });
   } catch (err) {
     // Primary, deterministic signal: probe the manifest and read the actual HTTP status. Fall back to
     // the updater's error text only if the probe is inconclusive (e.g. it hit a network error).
+    const rejected = await manifestRejectsLicense(license);
     if (
-      (await manifestRejectsLicense(license)) ||
+      rejected ||
       (err instanceof Error &&
         (err.message.includes("401") || err.message.includes("403") || err.message.includes("Unauthorized")))
     ) {
       setUpdateState("license-required");
       return;
     }
+    // A 403 from GitHub's unauthenticated rate limit is "unknown", not "failed" — this client
+    // ships to users and never embeds a GH_TOKEN, so hitting the anonymous rate limit is expected
+    // under load. Prefer the cached last-known-good result when one exists.
     try {
       await checkGithubReleaseFallback(setLatestVersion, setUpdateState);
-    } catch {
-      setUpdateState("failed");
+    } catch (fallbackErr) {
+      if (cached) {
+        applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState);
+        return;
+      }
+      const isRateLimited =
+        fallbackErr instanceof Error && fallbackErr.message.includes("403");
+      setUpdateState(isRateLimited ? "current" : "failed");
     }
   }
 }
@@ -326,6 +448,10 @@ export async function checkForBackgroundUpdate(
 }
 
 export async function activateUpdateLicense(key: string): Promise<StoredUpdateLicense> {
+  // Await the keyring reconcile FIRST — activating against a throwaway sync UUID (before the
+  // keyring round-trip lands) burns a device seat on a value that's about to be replaced.
+  // Bounded by deviceIdReadyOrTimeout() so a slow/unavailable secure store can't hang activation.
+  await deviceIdReadyOrTimeout();
   // Exchange the key via the shared client (POSTs viewright.cc/v1/licenses/activate
   // and persists the result); map back to ViewRight's surface. Same canonical
   // semantics as before: status==="active" is the only success; 404 -> "not live".
@@ -339,14 +465,17 @@ async function checkGithubReleaseFallback(
   const latest = await latestGithubRelease();
   if (!latest) {
     setUpdateState("current");
+    writeUpdateCheckCache({ checkedAt: Date.now(), state: "current", version: APP_VERSION });
     return;
   }
   setLatestVersion(latest.tag);
   if (isNewerVersion(latest.tag, APP_VERSION)) {
     pendingExternalUpdateUrl = latest.htmlUrl || DEFAULT_EXTERNAL_RELEASE_URL;
     setUpdateState("available-external");
+    writeUpdateCheckCache({ checkedAt: Date.now(), state: "available-external", version: latest.tag });
   } else {
     setUpdateState("current");
+    writeUpdateCheckCache({ checkedAt: Date.now(), state: "current", version: latest.tag });
   }
 }
 
