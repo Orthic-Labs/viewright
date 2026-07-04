@@ -1,0 +1,65 @@
+// New/Open and Recents popovers. Render identically in the collapsed rail and the expanded header —
+// only their anchor position (className) differs. Shared here so the two render sites stay in sync.
+// Extracted verbatim from Sidebar.tsx as part of the 2026-07-02 decomposition plan (V-K) —
+// this is the "SidebarRecents" slice from the plan doc, covering the recents list + the new/open menu
+// it renders alongside.
+import type { FileEntry } from "../../state/library";
+import { FileTypeIcon } from "../../documents/FileTypeIcon";
+import { Popover, PopItem, pop } from "./SidebarPrimitives";
+
+export function NewOpenMenu({
+  className,
+  onClose,
+  onNew,
+  onOpenDialog,
+  onOpenUrl,
+  onOpenClipboard,
+}: {
+  className: string;
+  onClose: () => void;
+  onNew: (format?: "txt" | "md" | "docx") => void;
+  onOpenDialog: () => void;
+  onOpenUrl: () => void;
+  onOpenClipboard: () => void;
+}) {
+  return (
+    <Popover onClose={onClose} className={className}>
+      <PopItem onClick={pop(() => onNew("txt"), onClose)}>New text</PopItem>
+      <PopItem onClick={pop(() => onNew("md"), onClose)}>New Markdown</PopItem>
+      <PopItem onClick={pop(() => onNew("docx"), onClose)}>New DOCX</PopItem>
+      <PopItem onClick={pop(onOpenDialog, onClose)}>Open file…</PopItem>
+      <PopItem onClick={pop(onOpenUrl, onClose)}>Open URL…</PopItem>
+      <PopItem onClick={pop(onOpenClipboard, onClose)}>From clipboard</PopItem>
+    </Popover>
+  );
+}
+
+export function RecentsMenu({
+  className,
+  onClose,
+  recents,
+  onOpenRecent,
+}: {
+  className: string;
+  onClose: () => void;
+  recents: FileEntry[];
+  onOpenRecent: (entry: FileEntry) => void;
+}) {
+  return (
+    <Popover onClose={onClose} className={className}>
+      <div className="px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</div>
+      {recents.length === 0 ? (
+        <div className="px-3 py-1 font-mono text-xs text-muted-2">Nothing yet.</div>
+      ) : (
+        recents.slice(0, 12).map((r) => (
+          <PopItem key={r.token} title={r.displayName} onClick={pop(() => onOpenRecent(r), onClose)}>
+            <span className="mr-2 shrink-0">
+              <FileTypeIcon format={r.format} path={r.token} size={18} />
+            </span>
+            <span className="truncate">{r.displayName}</span>
+          </PopItem>
+        ))
+      )}
+    </Popover>
+  );
+}
