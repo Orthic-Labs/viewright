@@ -162,7 +162,7 @@ pub fn watch_file(
     broker: State<PathBroker>,
 ) -> Result<(), String> {
     let path = broker.require_existing_file(&path)?;
-    watcher::watch_many(&app, &state, &[path])
+    watcher::watch_many(&app, &state, &[path], app.clone())
 }
 
 #[tauri::command]
@@ -181,7 +181,7 @@ pub fn watch_files(
     if authorized.is_empty() {
         return Ok(());
     }
-    watcher::watch_many(&app, &state, &authorized)
+    watcher::watch_many(&app, &state, &authorized, app.clone())
 }
 
 #[cfg(test)]

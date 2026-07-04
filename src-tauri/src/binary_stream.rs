@@ -23,18 +23,36 @@ fn token_from_request(request: &Request<Vec<u8>>) -> Option<String> {
     (!token.is_empty()).then(|| token.to_string())
 }
 
+/// Last-resort fallback when a `Response::builder()...body(...)` call fails (a malformed header
+/// value — programmer error, never expected in practice, but a release build aborts on panic, so
+/// this path must not unwrap). Built directly from `Response::new`, which cannot fail.
+fn internal_error_response() -> Response<Vec<u8>> {
+    let mut response = Response::new(Vec::new());
+    *response.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
+    response
+}
+
+/// Finish a `Builder` into a `Response`, falling back to `internal_error_response()` instead of
+/// panicking if construction fails (e.g. a header value that turned out not to be valid ASCII).
+fn finish(builder: tauri::http::response::Builder, body: Vec<u8>) -> Response<Vec<u8>> {
+    builder
+        .body(body)
+        .unwrap_or_else(|_| internal_error_response())
+}
+
 fn empty_response(status: StatusCode) -> Response<Vec<u8>> {
-    Response::builder()
-        .status(status)
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-        .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS")
-        .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "Range")
-        .header(
-            header::ACCESS_CONTROL_EXPOSE_HEADERS,
-            "Accept-Ranges, Content-Length, Content-Range",
-        )
-        .body(Vec::new())
-        .unwrap()
+    finish(
+        Response::builder()
+            .status(status)
+            .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+            .header(header::ACCESS_CONTROL_ALLOW_METHODS, "GET, HEAD, OPTIONS")
+            .header(header::ACCESS_CONTROL_ALLOW_HEADERS, "Range")
+            .header(
+                header::ACCESS_CONTROL_EXPOSE_HEADERS,
+                "Accept-Ranges, Content-Length, Content-Range",
+            ),
+        Vec::new(),
+    )
 }
 
 fn base_builder(status: StatusCode, mime: &str, len: u64) -> tauri::http::response::Builder {
@@ -119,16 +137,17 @@ pub fn serve_token_request(broker: &PathBroker, request: &Request<Vec<u8>>) -> R
             return empty_response(StatusCode::RANGE_NOT_SATISFIABLE);
         };
         let Some((start, end)) = parse_range(range_text, total) else {
-            return Response::builder()
-                .status(StatusCode::RANGE_NOT_SATISFIABLE)
-                .header(header::CONTENT_RANGE, format!("bytes */{total}"))
-                .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-                .header(
-                    header::ACCESS_CONTROL_EXPOSE_HEADERS,
-                    "Accept-Ranges, Content-Length, Content-Range",
-                )
-                .body(Vec::new())
-                .unwrap();
+            return finish(
+                Response::builder()
+                    .status(StatusCode::RANGE_NOT_SATISFIABLE)
+                    .header(header::CONTENT_RANGE, format!("bytes */{total}"))
+                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                    .header(
+                        header::ACCESS_CONTROL_EXPOSE_HEADERS,
+                        "Accept-Ranges, Content-Length, Content-Range",
+                    ),
+                Vec::new(),
+            );
         };
         let body = if is_head {
             Vec::new()
@@ -138,13 +157,13 @@ pub fn serve_token_request(broker: &PathBroker, request: &Request<Vec<u8>>) -> R
                 Err(_) => return empty_response(StatusCode::NOT_FOUND),
             }
         };
-        return base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1)
-            .header(
+        return finish(
+            base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
                 header::CONTENT_RANGE,
                 format!("bytes {start}-{end}/{total}"),
-            )
-            .body(body)
-            .unwrap();
+            ),
+            body,
+        );
     }
     let body = if is_head {
         Vec::new()
@@ -154,9 +173,7 @@ pub fn serve_token_request(broker: &PathBroker, request: &Request<Vec<u8>>) -> R
             Err(_) => return empty_response(StatusCode::NOT_FOUND),
         }
     };
-    base_builder(StatusCode::OK, mime, total)
-        .body(body)
-        .unwrap()
+    finish(base_builder(StatusCode::OK, mime, total), body)
 }
 
 #[cfg(test)]
