@@ -6,11 +6,11 @@
 
 **Visual Plan:** "Document first, proof second." The app keeps its quiet local-workbench shell; the website stops sounding like a generic SaaS page and shows verified product surfaces earlier.
 
-**Tech Stack:** React 19, Tailwind CSS tokens in `src/styles/index.css`, static HTML/CSS in `site/`, existing QA screenshots, Vitest, `site/preflight.mjs`, Impeccable detector, `pnpm verify`.
+**Tech Stack:** React 19, Tailwind CSS tokens in `src/styles/index.css`, static HTML/CSS in `site/`, existing QA screenshots, Vitest, `site/preflight.mjs` (planned, not implemented — see correction below), Impeccable detector, `pnpm verify`.
 
 ## Evidence
 
-- `pnpm preflight:site` was failing on 25 claim/link issues; it is now green after adding `/waitlist/` and fixing flagged blog copy.
+- **Correction (2026-07-05):** `pnpm preflight:site` does not exist in this tree — there is no such script in `package.json` and `site/` contains only `README.md` (no `site/preflight.mjs`). The claim below that it "was failing on 25 claim/link issues" and "is now green" describes a planned gate, not a real one that ran; treat every `pnpm preflight:site` reference in this plan as an unimplemented task, not a passed check.
 - Impeccable context required root `PRODUCT.md`; it now exists and sets the default register to `product`.
 - Current visual evidence shows a real narrow-viewport app problem: the sidebar/content composition can push the empty state off-screen in a 390px capture.
 - Detector results over `src site`: 42 warnings. Useful user-facing themes: 8 side-accent callouts, 12 em-dash-heavy pages, 11 single-font blog pages, 3 aphoristic-copy pages. False positives / low-value items: test fixture `<img>`, optional bundled fonts, and intentional missing-image fallback code.
@@ -42,7 +42,7 @@ flowchart TD
 | Format chrome | `src/documents/*`, `src/documents/toolbarPrimitives.tsx` | Mixed toolbar button styles; improve through primitives, not per-format one-offs. |
 | Marketing site | `site/assets/site.css`, `site/index.html`, `site/*/index.html` | Subpages use shared CSS; homepage still carries large inline CSS. |
 | Blog | `site/blog/blog.css`, `site/blog/*/index.html` | Separate visual system, Google Fonts, copy cadence debt. |
-| Gates | `site/preflight.mjs`, `scripts/check-regression-guards.mjs`, `pnpm verify` | Add only guards that prevent proven drift. |
+| Gates | `site/preflight.mjs` (NOT IMPLEMENTED — planned only, no file exists), `scripts/check-regression-guards.mjs`, `pnpm verify` | Add only guards that prevent proven drift. |
 
 ## Options
 
@@ -247,9 +247,9 @@ For site/blog callouts, use the same full border and background tint. Keep meani
 ```powershell
 node D:\Claude\tools\skills\impeccable\scripts\detect.mjs --json src site
 pnpm exec vitest run src/documents/markdown/renderNodes.test.tsx src/documents/markdown/exportMarkdown.test.tsx --no-file-parallelism --maxWorkers=1
-pnpm preflight:site
+pnpm preflight:site  # NOT IMPLEMENTED as of 2026-07-05 — no such script exists; build it or drop this line
 ```
-Expected: `side-tab` warnings are gone or limited to intentional structural borders, and site preflight remains green.
+Expected: `side-tab` warnings are gone or limited to intentional structural borders, and site preflight remains green (once the gate is actually built).
 
 ## Task 4 — Website Proof-Led Homepage
 
@@ -283,7 +283,7 @@ Use existing download links; do not invent release claims.
 
 **Verify:**
 ```powershell
-pnpm preflight:site
+pnpm preflight:site  # NOT IMPLEMENTED as of 2026-07-05 — no such script exists; build it or drop this line
 node scripts/check-site-fonts.mjs
 ```
 Expected: no public-claim drift, all images resolve, no horizontal mobile overflow.
@@ -323,7 +323,7 @@ Then make one copy pass per blog page only where the detector flags cadence. Rep
 **Verify:**
 ```powershell
 node D:\Claude\tools\skills\impeccable\scripts\detect.mjs --json site/blog
-pnpm preflight:site
+pnpm preflight:site  # NOT IMPLEMENTED as of 2026-07-05 — no such script exists; build it or drop this line
 ```
 Expected: blog `single-font` warnings are gone; cadence warnings materially reduced.
 
@@ -334,7 +334,8 @@ Expected: blog `single-font` warnings are gone; cadence warnings materially redu
 - Add small fixture tests only if the guard logic gets non-trivial
 
 **Red:** Add a guard that fails if:
-- `site/preflight.mjs` stops scanning public claim drift
+- `site/preflight.mjs` stops scanning public claim drift (NOTE: this script does not exist yet as of
+  2026-07-05 — this guard task depends on Task 1-5's `preflight:site` gate actually being built first)
 - `site/blog/blog.css` returns to Google Fonts
 - `site/index.html` reintroduces stale app-availability CTA wording
 - app compact shell test is missing
@@ -358,7 +359,7 @@ pnpm verify:guards
 
 Run the focused checks first:
 ```powershell
-pnpm preflight:site
+pnpm preflight:site  # NOT IMPLEMENTED as of 2026-07-05 — no such script exists; build it or drop this line
 pnpm exec vitest run src/app/Sidebar.test.tsx src/app/Toolbar.test.tsx src/documents/markdown/renderNodes.test.tsx --no-file-parallelism --maxWorkers=1
 node D:\Claude\tools\skills\impeccable\scripts\detect.mjs --json src site
 ```

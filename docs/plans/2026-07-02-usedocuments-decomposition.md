@@ -90,5 +90,5 @@ After:
 - `src/app/useDocuments.ts` (the file being decomposed)
 - `src/app/useDocumentTabs.ts` (data sink — needs to keep working)
 - `src/app/useDocumentRuntimeEffects.ts` (consumer — must not break)
-- `src/state/bridge.ts` (read/write/watch primitives)
+- `src/state/tauriBridge.ts` (read/write/watch primitives)
 - `src/documents/types.ts` (LoadedDocument shape)

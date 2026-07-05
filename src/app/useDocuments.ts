@@ -758,7 +758,9 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
             return n;
           });
         })
-        .catch(() => {});
+        .catch(() => {
+          toast("Couldn't reload the changed file on disk", "info");
+        });
     },
     [writeEdits, setOpenDocs, withTabKey],
   );

@@ -113,4 +113,4 @@ After:
 - `src/app/Sidebar.test.tsx` (existing tests; the integration safety net)
 - `src/app/useDocumentTabs.ts` (data source for SidebarTabsList — verify import path)
 - `src/state/recentUrls.ts` (data source for SidebarRecents)
-- `src/state/bridge.ts` (data source for several actions)
+- `src/state/tauriBridge.ts` (data source for several actions)

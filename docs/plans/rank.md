@@ -35,7 +35,7 @@ This ranking scores what each model actually demonstrated — not reputation. Sc
 - **Two refuted claims**: "DOCX print is wired but disconnected" (Ctrl+P explicitly routes docx through the editor bridge, `useGlobalShortcuts.ts:259`) and "happy-dom unused" (three test files pin it via `@vitest-environment`). High recall, imperfect verification before asserting.
 
 ### 4. Qwen — best structural/design review, fewest wild claims
-- Confirmed real: error-envelope stall, settings localStorage-only durability gap, watcher thread-churn observation, stale `bridge.ts` doc reference, image base64-inline IPC cost, migration integrity-check gap.
+- Confirmed real: error-envelope stall, settings localStorage-only durability gap, watcher thread-churn observation, stale `bridge.ts` doc reference (since resolved — file renamed to `src/state/tauriBridge.ts` and all doc references updated), image base64-inline IPC cost, migration integrity-check gap.
 - The `DocumentAdapter` interface proposal is the best *design* recommendation in the whole file — it addresses the real six-editors-six-contracts sprawl.
 - Its HTML sub-page revocation claim had the **mechanism wrong** (sub-pages ARE revoked on tab close) but pointed at a real adjacent leak (MDX import grants never revoked) — half-credit.
 - Fewer critical catches than Kimi/Mimo; more "maintainability debt" altitude.

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useFocusTrap } from "../app/useFocusTrap";
 import { AboutSection } from "./sections/AboutSection";
 import { DiagnosticsSection } from "./sections/DiagnosticsSection";
 import { EditorSection } from "./sections/EditorSection";
@@ -30,9 +31,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>("theme");
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    dialogRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-  }, []);
+  useFocusTrap(dialogRef, true);
 
   return (
     <div
@@ -41,29 +40,6 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           onClose();
-          return;
-        }
-        if (e.key !== "Tab") return;
-
-        const focusables = dialogRef.current
-          ? Array.from(
-              dialogRef.current.querySelectorAll<HTMLElement>(
-                'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])',
-              ),
-            ).filter(
-              (el) => !el.hasAttribute("disabled") && el.getAttribute("aria-hidden") !== "true",
-            )
-          : [];
-        if (!focusables.length) return;
-
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
         }
       }}
     >

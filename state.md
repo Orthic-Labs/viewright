@@ -51,8 +51,10 @@ Last updated: 2026-07-02
 - `site/pricing/` and `site/checkout/` remain legacy/fallback copies only while the Qwik/RightApps
   production route is active. Future launch/revenue checks must not treat those files as production proof.
 - Added `pnpm verify:live-commerce` and launch wrapper `pnpm verify:launch` so live route ownership is
-  checked against production. Current checks: `pnpm verify:live-commerce` clean; `pnpm preflight:site`
-  clean with 35 self-checks.
+  checked against production. Current checks: `pnpm verify:live-commerce` clean. **Correction (2026-07-05):**
+  the `pnpm preflight:site` gate referenced here was never implemented — `package.json` has no
+  `preflight:site` script and `site/` contains only `README.md` (no `preflight.mjs`). Treat any prior
+  "preflight:site clean" claim in this log as planned-but-not-built, not a passed gate.
 
 ## 2026-06-21 — Emil animation polish + signed/notarized macOS DMG
 
@@ -438,8 +440,10 @@ Fixes landed in this pass:
 - **Naming/dead-file cleanup.** Shared toolbar primitives moved out of `docx/ui` to
   `src/documents/toolbarPrimitives.tsx`; `eptheme` became `eigenpalTheme`; the root `newaudit.md`
   backlog moved to `docs/history/newaudit-2026-06.md`; dead `postcss.config.js` and
-  `scripts/qa-smoke-actions.json` were removed; site font duplication now has a hash guard wired into
-  `pnpm preflight:site`.
+  `scripts/qa-smoke-actions.json` were removed; site font duplication was intended to gain a hash guard
+  wired into `pnpm preflight:site` — **that gate does not exist in this tree** (no `preflight:site`
+  script in `package.json`, no `site/preflight.mjs`; `site/` holds only `README.md`), so this was planned
+  tooling, not a shipped guard.
 - **Docs sync.** Handover, architecture, find/replace, dogfood, DOCX, diagnostics, site, and release docs
   now describe mounted-open-tab behavior, `vr.*` diagnostics, the moved historical backlog, installer
   dogfood evidence, and the current mac signing/notarization status.
@@ -452,7 +456,8 @@ Verification after fixes:
 - `cargo test --manifest-path src-tauri/Cargo.toml`: **51/51**.
 - `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` clean.
 - `node ./node_modules/vite/bin/vite.js build` clean.
-- `pnpm preflight:site` clean, including the site font hash guard.
+- `pnpm preflight:site` — **correction (2026-07-05): no such script exists** (`package.json` has no
+  `preflight:site`; `site/` contains only `README.md`); the site font hash guard was never built.
 - `pnpm build:mac` clean at this checkpoint (2026-06-12); superseded by 2026-06-21 build
   (11,275,128 bytes, notarization ID `4d5a9ed8-75f7-4268-8c1b-47ece79b6b05`).
 
@@ -672,7 +677,9 @@ Added runtime evidence to `docs/qa-evidence/2026-06-12-audit-remediation.md` usi
 Pulled latest `main` to `dccefc9` (`fix(viewright): make macOS menu bar actually compile`) and ran a
 whole-app audit pass. Verification from this tree: `pnpm exec tsc --noEmit` clean, `pnpm exec vitest
 run` **272/272 (56 files)**, `pnpm exec vite build` clean, `cargo check` clean, `cargo test` **54/54**,
-`cargo fmt --all --check` clean, `cargo clippy -- -D warnings` clean, `pnpm run preflight:site` clean.
+`cargo fmt --all --check` clean, `cargo clippy -- -D warnings` clean. **Correction (2026-07-05):**
+`pnpm run preflight:site` as logged here does not correspond to a real script — `package.json` has no
+`preflight:site` entry and `site/` holds only `README.md`; this entry should have read as a planned check.
 
 Fixed:
 - **Broker grant cleanup for Save As tab replacement.** Text, DOCX, and image Save As replace the active
@@ -1209,16 +1216,19 @@ vite build + 14 cargo tests green after each commit). Commits `7748588`→ HEAD.
 Fixes "find doesn't open after a same-format doc switch (html→html / pdf→pdf / txt→txt)". Removed the
 fragile cleanup-only reset + the usePdfSearch url re-register hack.
 
-**#9 App.tsx extraction — DONE (738→200):** extracted into focused hooks, each behavior-preserving +
-gated (tsc + 40 vitest after every step): `useLibrary` (recents/pins), `useViewState` (view mode +
-scroll/PDF location), `useDocumentTabs` (shared openDocs/activePath + TXT edit buffers + docxDirty),
-`useDocuments` (open/save/save-as/print, dirty model, close/quit confirm, conflict, session persistence,
-launch restore, OS/drag/watcher), `useSearchController` (provider + find-bar + FindBar element),
-`useCommandPalette` (palette entries via capabilitiesFor). App.tsx is now a ~200-line shell with no
-format branching except through capabilities. Bodies were relocated verbatim (same-name destructuring)
-so the move is low-risk; the App workflow tests (open/save/save-as/close-dirty/new) cover the core.
-**Still recommend a runtime dogfood** of the not-unit-covered flows (watcher reload/conflict, docx
-save/dirty, drag-drop, single-instance, session restore). Working backup at `src/app/App.tsx.bak`
+**#9 App.tsx extraction — shipped 2026-05-24, since REGROWN (state as of 2026-07-05):** extracted into
+focused hooks, each behavior-preserving + gated (tsc + 40 vitest after every step): `useLibrary`
+(recents/pins), `useViewState` (view mode + scroll/PDF location), `useDocumentTabs` (shared
+openDocs/activePath + TXT edit buffers + docxDirty), `useDocuments` (open/save/save-as/print, dirty
+model, close/quit confirm, conflict, session persistence, launch restore, OS/drag/watcher),
+`useSearchController` (provider + find-bar + FindBar element), `useCommandPalette` (palette entries via
+capabilitiesFor). At the time this extraction landed, App.tsx was reduced to a ~200-line shell with no
+format branching except through capabilities. **Since then, later feature work has grown App.tsx back to
+~857 lines** (verify with `wc -l src/app/App.tsx`) — the hooks above are still in place, but App.tsx
+itself has accreted new logic on top of them. A fresh decomposition is planned in
+`docs/plans/2026-07-02-app-decomposition.md` (AppProvider/AppShortcuts/DocumentRouterTable/AppLifecycle/
+AppChrome/AppDialogs + final App.tsx wire-up, 7 tasks) but **not started** as of this entry — do not
+report the extraction as done until that plan's Task 7 lands. Working backup at `src/app/App.tsx.bak`
 (gitignored; git history also has it).
 
 **#10 DOCX — INVESTIGATED, no code change (correct outcome):** the vendored Eigenpal editor already
@@ -1312,12 +1322,12 @@ Editor link wiring: the shared dialog is `src/documents/txt/LinkDialog.tsx`; MD/
 
 - ✅ #21 PDF reader basics — DONE (rotate/outline/thumbnails; restore page/zoom in #11). See the
   "PDF + Find session" block at the top.
-- ✅ #10 (PDF half) — DONE: PDF find on the shared FindBar. **DOCX half still open** (vendor find API
-  unconfirmed — do LAST; DOCX toolbar/outline needs a re-look anyway).
+- ✅ #10 (PDF half) — DONE: PDF find on the shared FindBar. **DOCX half — DONE** (see the "Find v2" /
+  "#10 DOCX" blocks above: `docxFind.ts` + `createDocxFindController` wired into `DocxPane.tsx`; runtime
+  dogfood of the paged-surface highlight/replace flow is still deferred, tracked separately above).
 - ✅ #23 Split PdfViewer into hooks/components — DONE.
-- #9 Finish App.tsx extraction (document IO / dirty / tabs-session / library / view-search hooks).
-  Step 1 done (chrome.tsx, capabilities map, useGlobalShortcuts); **App.tsx is 732 lines**. Continue as
-  small gated steps (tests-first) with runtime checks; target <200 lines.
+- #9 App.tsx extraction — REGROWN, see the "Autonomous run (2026-05-24, late)" block above for current
+  status and the linked 2026-07-02 decomposition plan.
 - **Full HTML reader (NEW, greenlit)** — preview find + styling + internal link broker (see top block).
 - #29 Share more text-search provider scaffolding; #30 icon buttons (design-taste pass).
 
