@@ -186,7 +186,6 @@ pub fn run() {
             commands::edit_image_external,
             commands::reveal_in_file_explorer,
             commands::list_system_fonts,
-            commands::list_pinned,
             commands::list_recent,
             commands::is_pinned_path,
             commands::toggle_pin,

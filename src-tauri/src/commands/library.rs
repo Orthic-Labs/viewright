@@ -21,16 +21,6 @@ fn tokenized_entries(entries: Vec<FileEntry>, broker: &PathBroker) -> Vec<FileEn
 }
 
 #[tauri::command]
-pub fn list_pinned(
-    db: State<Db>,
-    broker: State<PathBroker>,
-) -> Result<Vec<FileEntry>, ViewRightError> {
-    db.list_pinned()
-        .map(|rows| tokenized_entries(rows, &broker))
-        .map_err(ViewRightError::from)
-}
-
-#[tauri::command]
 pub fn list_recent(
     limit: Option<i64>,
     db: State<Db>,

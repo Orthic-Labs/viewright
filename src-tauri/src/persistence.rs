@@ -132,23 +132,6 @@ impl Db {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    pub fn list_pinned(&self) -> rusqlite::Result<Vec<FileEntry>> {
-        let conn = self.conn();
-        let mut stmt = conn.prepare(
-            "SELECT path, display_name, format FROM pinned_files ORDER BY sort_order ASC",
-        )?;
-        let rows = stmt
-            .query_map([], |r| {
-                Ok(FileEntry {
-                    path: r.get(0)?,
-                    display_name: r.get(1)?,
-                    format: r.get(2)?,
-                })
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(rows)
-    }
-
     pub fn list_recent(&self, limit: i64) -> rusqlite::Result<Vec<FileEntry>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(

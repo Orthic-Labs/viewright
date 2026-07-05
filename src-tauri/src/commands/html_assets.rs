@@ -86,6 +86,29 @@ fn authorized_relative_root_dir(
     Ok(root_dir)
 }
 
+/// Authorize a relative link/script/asset reference: confirm the doc is broker-granted and
+/// return the (base_dir, root_dir) pair used by the per-kind resolvers. Centralises the
+/// 6-line duplicated check that `grant_relative_file`, `read_relative_asset`, and
+/// `read_relative_script` previously inlined.
+fn authorize_relative_doc(
+    doc_path: &str,
+    root_path: Option<&str>,
+    broker: &PathBroker,
+) -> Result<(std::path::PathBuf, std::path::PathBuf), ViewRightError> {
+    let html = path_broker::normalize_existing_file(doc_path).map_err(broker_error)?;
+    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
+        return Err(ViewRightError::BrokerDenied(
+            "document is not authorized; open it through ViewRight first".into(),
+        ));
+    }
+    let base_dir = html
+        .parent()
+        .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?
+        .to_path_buf();
+    let root_dir = authorized_relative_root_dir(&html, root_path, broker).map_err(broker_error)?;
+    Ok((base_dir, root_dir))
+}
+
 fn resolve_link_file(
     base_dir: &std::path::Path,
     rel: &str,
@@ -132,18 +155,8 @@ pub fn grant_relative_file(
     root_path: Option<String>,
     broker: State<PathBroker>,
 ) -> Result<String, ViewRightError> {
-    let html = path_broker::normalize_existing_file(&doc_path).map_err(broker_error)?;
-    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
-        return Err(ViewRightError::BrokerDenied(
-            "document is not authorized; open it through ViewRight first".into(),
-        ));
-    }
-    let base_dir = html
-        .parent()
-        .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?;
-    let root_dir =
-        authorized_relative_root_dir(&html, root_path.as_deref(), &broker).map_err(broker_error)?;
-    let target = resolve_link_file(base_dir, &rel, &root_dir).map_err(broker_error)?;
+    let (base_dir, root_dir) = authorize_relative_doc(&doc_path, root_path.as_deref(), &broker)?;
+    let target = resolve_link_file(&base_dir, &rel, &root_dir).map_err(broker_error)?;
     if !is_safe_relative_document_link(&target) {
         return Err(ViewRightError::UnsupportedFormat(
             "linked file type is not openable in ViewRight".into(),
@@ -159,18 +172,8 @@ pub fn read_relative_asset(
     root_path: Option<String>,
     broker: State<PathBroker>,
 ) -> Result<AssetData, ViewRightError> {
-    let html = path_broker::normalize_existing_file(&doc_path).map_err(broker_error)?;
-    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
-        return Err(ViewRightError::BrokerDenied(
-            "document is not authorized; open it through ViewRight first".into(),
-        ));
-    }
-    let base_dir = html
-        .parent()
-        .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?;
-    let root_dir =
-        authorized_relative_root_dir(&html, root_path.as_deref(), &broker).map_err(broker_error)?;
-    let target = resolve_contained_asset(base_dir, &rel, &root_dir).map_err(broker_error)?;
+    let (base_dir, root_dir) = authorize_relative_doc(&doc_path, root_path.as_deref(), &broker)?;
+    let target = resolve_contained_asset(&base_dir, &rel, &root_dir).map_err(broker_error)?;
     let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
     let mime = asset_mime(ext)
         .ok_or_else(|| ViewRightError::UnsupportedFormat("asset type is not allowed".into()))?;
@@ -197,18 +200,8 @@ pub fn read_relative_script(
     root_path: Option<String>,
     broker: State<PathBroker>,
 ) -> Result<String, ViewRightError> {
-    let html = path_broker::normalize_existing_file(&doc_path).map_err(broker_error)?;
-    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
-        return Err(ViewRightError::BrokerDenied(
-            "document is not authorized; open it through ViewRight first".into(),
-        ));
-    }
-    let base_dir = html
-        .parent()
-        .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?;
-    let root_dir =
-        authorized_relative_root_dir(&html, root_path.as_deref(), &broker).map_err(broker_error)?;
-    let target = resolve_contained_asset(base_dir, &rel, &root_dir).map_err(broker_error)?;
+    let (base_dir, root_dir) = authorize_relative_doc(&doc_path, root_path.as_deref(), &broker)?;
+    let target = resolve_contained_asset(&base_dir, &rel, &root_dir).map_err(broker_error)?;
     let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
     if !script_ext_allowed(ext) {
         return Err(ViewRightError::UnsupportedFormat(
