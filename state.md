@@ -2,6 +2,17 @@
 
 Last updated: 2026-07-05
 
+## 2026-07-05 — 0.1.5 release (MRU tab focus, Windows installer)
+
+- Cut **0.1.5**. Closing the active tab dropped the user to the empty home state (diagnostics showed
+  `close active tab -> active=none`). `doClose` now focuses the most-recently-used still-open tab — a
+  new MRU activation stack in `useDocuments` + the pure `pickNextActive` helper (VS Code's
+  `focusRecentEditorAfterClose`), falling back to the spatial neighbour. Unit-tested; the App test that
+  asserted the old return-to-home behavior was updated.
+- 0.1.4 was already published to R2, so this new binary is a new version (keeps version→bytes→SHA
+  truthful). Installer-only, no updater bundle. Windows R2 object swapped 0.1.4 → 0.1.5; site links +
+  changelog updated to 0.1.5. Mac stays 0.1.4/0.1.3 pending a Mac build.
+
 ## 2026-07-05 — 0.1.4 release (audit reconcile + caret/find fixes, Windows installer)
 
 - Cut **0.1.4** (bumped `package.json` / `tauri.conf.json` / `Cargo.toml`; `release:truth` green). 0.1.3
@@ -359,11 +370,11 @@ Verification from this pass:
   document shell now route to the block selector instead of only focusing ProseMirror.
   Azure Trusted Signing signed the NSIS installer as
   `CN=Damned Ventures LLC`; hardening scan was clean.
-- Current root installer: `D:\Claude\viewright\ViewRight_0.1.4_x64-setup.exe`, SHA-256
-  `6AFFD0A4FD28F0F69D9718772B48F89066F2E6AB248C285D1780099D3DBC695C`, size `8,099,360` bytes,
-  last written `2026-07-05 07:26`, Authenticode `Valid`.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.5_x64-setup.exe`, SHA-256
+  `D180D910535B0A9EDF1870BDB87FD8D193291751C5370A4B83384C1C0F253716`, size `8,099,376` bytes,
+  last written `2026-07-05 10:40`, Authenticode `Valid`.
 - Public R2 installer upload verified byte-for-byte:
-  `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.4/ViewRight_0.1.4_x64-setup.exe`.
+  `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.5/ViewRight_0.1.5_x64-setup.exe`.
 
 ## 2026-06-13 — canonical docs cleanup
 
