@@ -443,6 +443,16 @@ body {
   white-space: pre-wrap;
 }
 
+/* The vendored DOCX editor ships an UNSCOPED global `[contenteditable=true]{caret-color:#000}`
+   (vendor/docx-editor/.../dist/styles.css) that leaks onto every editable surface in the app,
+   turning the Markdown ProseMirror caret black — invisible on dark themes. Restore a theme-accent
+   caret on our own editable surface; the `[contenteditable="true"]` qualifier outspecifies the
+   leaked global (0,2,0 > 0,1,0) so it wins regardless of stylesheet order. CodeMirror (txt/source)
+   draws its own `.cm-cursor`, and the DOCX page keeps its own document-paper caret. */
+.vr-pm-markdown-doc[contenteditable="true"] {
+  caret-color: var(--copper);
+}
+
 .vr-pm-markdown-doc h1,
 .vr-pm-markdown-doc h2,
 .vr-pm-markdown-doc h3,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SearchOptions, SearchProvider, SearchResult } from "../documents/types";
 
 interface FindBarProps {
@@ -54,9 +54,23 @@ export function FindBar({ provider, onClose, initialReplaceMode = false, scope =
   const showCaseToggle = !!provider?.supportsMatchCase;
   const showWordToggle = !!provider?.supportsWholeWord;
 
-  useEffect(() => {
-    queryInputRef.current?.focus();
-    queryInputRef.current?.select();
+  // Focus + select the query field the moment the bar opens, so keystrokes after Ctrl+F land in the
+  // search box, not the document body. useLayoutEffect (not useEffect) runs synchronously before
+  // paint — ahead of editors that re-grab focus via requestAnimationFrame on mount (the CodeMirror
+  // source editor's autofocus, ProseMirror). The rAF re-assert reclaims focus if such a competitor's
+  // callback still fires after us; it only acts when focus actually drifted off the input.
+  useLayoutEffect(() => {
+    const input = queryInputRef.current;
+    if (!input) return;
+    input.focus();
+    input.select();
+    const raf = requestAnimationFrame(() => {
+      if (queryInputRef.current === input && document.activeElement !== input) {
+        input.focus();
+        input.select();
+      }
+    });
+    return () => cancelAnimationFrame(raf);
   }, []);
 
   useEffect(() => {
