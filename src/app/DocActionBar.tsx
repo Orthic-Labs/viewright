@@ -5,6 +5,7 @@ import { capabilitiesFor, isTextLike } from "../documents/capabilities";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/toolbarPrimitives";
 import { useEditText } from "./useEditText";
+import { toast } from "../state/toastBus";
 
 interface Props {
   doc: LoadedDocument;
@@ -68,10 +69,23 @@ function DocumentBottomBarImpl({
   const showSave = isDocx ? !!docxMenu : isImage ? dirty : cap.canEdit;
   const save = isDocx ? docxMenu?.save : onSave;
   const stats = documentStats(doc, liveText);
+  const isMarkdown = doc.format === "md" || doc.format === "mdx";
+  const copyAll = () => {
+    void navigator.clipboard
+      ?.writeText(liveText)
+      .then(() => toast("Document contents copied", "success"))
+      .catch(() => toast("Couldn't copy to clipboard", "error"));
+  };
 
   return (
     <div className="no-print vr-chrome relative grid h-8 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-line bg-panel px-4 font-mono text-[11px] text-muted-2">
-      <div />
+      <div className="flex min-w-0 items-center gap-3 text-muted">
+        {isMarkdown && (
+          <Action onClick={copyAll} title="Copy the whole document to the clipboard">
+            copy
+          </Action>
+        )}
+      </div>
       <div className="pointer-events-none flex min-w-0 items-center justify-center gap-3 text-center tabular-nums">
         {stats.map((stat) => (
           <span key={stat}>{stat}</span>

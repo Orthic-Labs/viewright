@@ -11,6 +11,7 @@ import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocumentBottomBar, DocumentMenus, DocumentModeControls } from "./DocActionBar";
 import { CommandPalette } from "./CommandPalette";
+import { DocumentContextMenu, useDocumentContextMenu } from "./DocumentContextMenu";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { ToastViewport } from "./ToastViewport";
 import { toast } from "../state/toastBus";
@@ -159,6 +160,7 @@ export function App() {
   const dragCounter = useRef(0);
   const { settings, update } = useSettings();
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
+  const { menu: docContextMenu, close: closeDocContextMenu } = useDocumentContextMenu();
   const [zoomHud, setZoomHud] = useState<string | null>(null);
   const zoomHudTimer = useRef<number | null>(null);
   const autoUpdateCheckRan = useRef(false);
@@ -222,6 +224,16 @@ export function App() {
   const activeText = active ? (editsRef.current[active.path] ?? active.content) : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
   const activeTextLike = active ? isTextLike(active.format) : false;
+  // Whole-document copy — shared by the command palette, the bottom-bar button, and the document
+  // context menu's "Copy contents". Null for non-text formats (pdf/image/docx binary surfaces).
+  const copyContents =
+    activeTextLike && active
+      ? () =>
+          void navigator.clipboard
+            ?.writeText(activeText)
+            .then(() => toast("Document contents copied", "success"))
+            .catch(() => toast("Couldn't copy to clipboard", "error"))
+      : null;
   // Keep-alive: EVERY open tab stays MOUNTED (hidden when inactive) so switching never reloads
   // it — scroll, scroll-state, and a live HTML iframe are all preserved.
   const mountedDocs = openDocs;
@@ -422,14 +434,7 @@ export function App() {
     openSettings: () => setSettingsOpen(true),
     reopenClosed: docs.reopenLastClosed,
     showHelp: () => setHelpOpen(true),
-    copyContents:
-      activeTextLike && active
-        ? () =>
-            void navigator.clipboard
-              ?.writeText(activeText)
-              .then(() => toast("Document contents copied", "success"))
-              .catch(() => toast("Couldn't copy to clipboard", "error"))
-        : null,
+    copyContents,
     duplicate: activeTextLike && active ? () => docs.duplicateAsDraft(activeText) : null,
     exportMarkdown:
       active && (active.format === "md" || active.format === "mdx")
@@ -787,6 +792,13 @@ export function App() {
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && <CommandPalette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
+      {docContextMenu && (
+        <DocumentContextMenu
+          menu={docContextMenu}
+          onClose={closeDocContextMenu}
+          onCopyContents={copyContents}
+        />
+      )}
       <ToastViewport />
       {openUrlDialog && (
         <OpenUrlDialog

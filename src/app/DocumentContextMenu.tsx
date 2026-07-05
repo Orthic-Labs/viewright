@@ -1,0 +1,178 @@
+// Right-click menu for the document content plane. The app globally suppresses the raw WebView2
+// context menu (state/contextMenu.ts) so the chrome never shows browser junk; this restores a curated,
+// cross-platform Edit menu (Cut / Copy / Paste / Select all, plus Copy contents) on the actual document
+// surfaces — markdown preview, source/CodeMirror, DOCX, HTML, PDF text, images. Scoped by the
+// `[data-vr-content-plane]` marker so a right-click on the sidebar/toolbar still gets nothing.
+import { useCallback, useEffect, useState } from "react";
+import { MenuSeparator, menuItemClass } from "./sidebar/SidebarPrimitives";
+
+const EDITABLE_SELECTOR =
+  '.cm-content, .ProseMirror, [contenteditable="true"], textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"])';
+
+export interface DocContextMenu {
+  x: number;
+  y: number;
+  editable: boolean;
+  hasSelection: boolean;
+  editableEl: HTMLElement | null;
+  contentRoot: HTMLElement | null;
+}
+
+export type DocMenuItemId = "cut" | "copy" | "paste" | "selectAll" | "copyContents";
+
+export interface DocMenuItem {
+  id: DocMenuItemId;
+  label: string;
+  disabled: boolean;
+  separatorBefore?: boolean;
+}
+
+// Pure item composition, kept separate so the menu shape is unit-testable without a DOM or clipboard.
+// Cut/Paste appear only on editable surfaces; Copy/Cut are disabled without a selection; Copy contents
+// appears only when the caller can supply the whole-document text (text-like formats).
+export function documentMenuItems(opts: {
+  editable: boolean;
+  hasSelection: boolean;
+  canCopyContents: boolean;
+}): DocMenuItem[] {
+  const items: DocMenuItem[] = [];
+  if (opts.editable) items.push({ id: "cut", label: "Cut", disabled: !opts.hasSelection });
+  items.push({ id: "copy", label: "Copy", disabled: !opts.hasSelection });
+  if (opts.editable) items.push({ id: "paste", label: "Paste", disabled: false });
+  items.push({ id: "selectAll", label: "Select all", disabled: false, separatorBefore: true });
+  if (opts.canCopyContents) items.push({ id: "copyContents", label: "Copy contents", disabled: false });
+  return items;
+}
+
+// Listens for right-clicks on the document content plane and captures the target context (editable?
+// selection?) so the menu can offer the right actions. Right-clicks on the app chrome return nothing.
+export function useDocumentContextMenu() {
+  const [menu, setMenu] = useState<DocContextMenu | null>(null);
+  useEffect(() => {
+    const onCtx = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || typeof target.closest !== "function") return;
+      const contentRoot = target.closest<HTMLElement>("[data-vr-content-plane]");
+      if (!contentRoot) return; // chrome right-click → no document menu
+      const editableEl = target.closest<HTMLElement>(EDITABLE_SELECTOR);
+      const editable = !!editableEl && !editableEl.closest('[contenteditable="false"]');
+      const sel = typeof window.getSelection === "function" ? window.getSelection() : null;
+      const hasSelection = !!sel && !sel.isCollapsed && sel.toString().trim().length > 0;
+      setMenu({
+        x: e.clientX,
+        y: e.clientY,
+        editable,
+        hasSelection,
+        editableEl: editableEl ?? null,
+        contentRoot,
+      });
+    };
+    document.addEventListener("contextmenu", onCtx, { capture: true });
+    return () => document.removeEventListener("contextmenu", onCtx, { capture: true });
+  }, []);
+  return { menu, close: useCallback(() => setMenu(null), []) };
+}
+
+export function DocumentContextMenu({
+  menu,
+  onClose,
+  onCopyContents,
+}: {
+  menu: DocContextMenu;
+  onClose: () => void;
+  onCopyContents: (() => void) | null;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
+  }, [onClose]);
+
+  const items = documentMenuItems({
+    editable: menu.editable,
+    hasSelection: menu.hasSelection,
+    canCopyContents: !!onCopyContents,
+  });
+
+  const run = (id: DocMenuItemId) => {
+    switch (id) {
+      case "cut":
+        document.execCommand("cut");
+        break;
+      case "copy":
+        document.execCommand("copy");
+        break;
+      case "paste":
+        void (async () => {
+          try {
+            const text = await navigator.clipboard.readText();
+            menu.editableEl?.focus();
+            document.execCommand("insertText", false, text);
+          } catch {
+            /* clipboard unavailable / denied — nothing to paste */
+          }
+        })();
+        break;
+      case "selectAll":
+        if (menu.editableEl) {
+          menu.editableEl.focus();
+          document.execCommand("selectAll");
+        } else if (menu.contentRoot) {
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          const range = document.createRange();
+          range.selectNodeContents(menu.contentRoot);
+          sel?.addRange(range);
+        }
+        break;
+      case "copyContents":
+        onCopyContents?.();
+        break;
+    }
+    onClose();
+  };
+
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 768;
+  const left = Math.max(8, Math.min(menu.x, vw - 220));
+  const top = Math.max(8, Math.min(menu.y, vh - 260));
+
+  return (
+    <>
+      <div
+        className="no-print fixed inset-0 z-[60]"
+        onMouseDown={onClose}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+      />
+      {/* preventDefault on mousedown keeps the document selection alive while clicking an item —
+          otherwise the mousedown collapses it and Copy/Cut would grab nothing. onClick still fires. */}
+      <div
+        role="menu"
+        aria-label="Document actions"
+        onMouseDown={(e) => e.preventDefault()}
+        className="vr-pop no-print fixed z-[61] min-w-44 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl"
+        style={{ left, top }}
+      >
+        {items.map((item) => (
+          <div key={item.id}>
+            {item.separatorBefore && <MenuSeparator />}
+            <button
+              type="button"
+              role="menuitem"
+              disabled={item.disabled}
+              onClick={() => run(item.id)}
+              className={`${menuItemClass}${item.disabled ? " cursor-default opacity-40 hover:bg-transparent" : ""}`}
+            >
+              {item.label}
+            </button>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

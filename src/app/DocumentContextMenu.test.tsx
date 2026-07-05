@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DocumentContextMenu, useDocumentContextMenu } from "./DocumentContextMenu";
+
+afterEach(cleanup);
+
+// Minimal harness mirroring App: a content plane holding a read-only region and an editable region,
+// plus the hook + menu wired exactly as App wires them.
+function Harness({ copyContents = null }: { copyContents?: (() => void) | null }) {
+  const { menu, close } = useDocumentContextMenu();
+  return (
+    <div>
+      <div data-vr-content-plane>
+        <div data-testid="preview">rendered markdown text</div>
+        <div className="cm-content" data-testid="editor" contentEditable suppressContentEditableWarning>
+          source text
+        </div>
+      </div>
+      <div data-testid="chrome">sidebar</div>
+      {menu && <DocumentContextMenu menu={menu} onClose={close} onCopyContents={copyContents} />}
+    </div>
+  );
+}
+
+describe("document context menu wiring", () => {
+  it("opens on right-click over a read-only document region with Copy + Select all", () => {
+    render(<Harness copyContents={vi.fn()} />);
+    fireEvent.contextMenu(screen.getByTestId("preview"));
+    const menu = screen.getByRole("menu", { name: "Document actions" });
+    expect(menu).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Copy" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Select all" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Copy contents" })).toBeInTheDocument();
+    // Read-only → no Cut/Paste.
+    expect(screen.queryByRole("menuitem", { name: "Cut" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Paste" })).toBeNull();
+  });
+
+  it("offers Cut/Paste over an editable region", () => {
+    render(<Harness copyContents={vi.fn()} />);
+    fireEvent.contextMenu(screen.getByTestId("editor"));
+    expect(screen.getByRole("menuitem", { name: "Cut" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Paste" })).toBeInTheDocument();
+  });
+
+  it("does NOT open when right-clicking the app chrome (outside the content plane)", () => {
+    render(<Harness copyContents={vi.fn()} />);
+    fireEvent.contextMenu(screen.getByTestId("chrome"));
+    expect(screen.queryByRole("menu", { name: "Document actions" })).toBeNull();
+  });
+
+  it("runs Copy contents and closes", () => {
+    const copyContents = vi.fn();
+    render(<Harness copyContents={copyContents} />);
+    fireEvent.contextMenu(screen.getByTestId("preview"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy contents" }));
+    expect(copyContents).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu", { name: "Document actions" })).toBeNull();
+  });
+
+  it("omits Copy contents when the format can't supply whole-document text", () => {
+    render(<Harness copyContents={null} />);
+    fireEvent.contextMenu(screen.getByTestId("preview"));
+    expect(screen.queryByRole("menuitem", { name: "Copy contents" })).toBeNull();
+  });
+});

@@ -54,3 +54,41 @@ describe("DocumentBottomBar live edit subscription", () => {
     expect(screen.getByText("unsaved")).toBeInTheDocument();
   });
 });
+
+describe("DocumentBottomBar copy-contents button", () => {
+  const bar = (doc: LoadedDocument, text: string) => {
+    const store = makeStore({ [doc.path]: text });
+    return render(
+      <DocumentBottomBar
+        doc={doc}
+        isDirty={() => false}
+        subscribeEdits={store.subscribeEdits}
+        getEditSnapshot={store.getEditSnapshot}
+        nonTextDirty={false}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        docxMenu={null}
+      />,
+    );
+  };
+
+  it("shows a copy button on markdown that writes the live document text", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    const doc = { path: "/t/a.md", displayName: "a", format: "md", content: "# Hi\n\nbody" } as LoadedDocument;
+
+    bar(doc, "# Hi\n\nbody");
+    const btn = screen.getByTitle("Copy the whole document to the clipboard");
+    await act(async () => {
+      btn.click();
+    });
+    expect(writeText).toHaveBeenCalledWith("# Hi\n\nbody");
+    vi.unstubAllGlobals();
+  });
+
+  it("does not show the copy button on non-markdown formats", () => {
+    const doc = { path: "/t/a.txt", displayName: "a", format: "txt", content: "plain" } as LoadedDocument;
+    bar(doc, "plain");
+    expect(screen.queryByTitle("Copy the whole document to the clipboard")).toBeNull();
+  });
+});
