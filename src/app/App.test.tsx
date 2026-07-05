@@ -608,7 +608,7 @@ describe("App shell workflows", () => {
     expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
   });
 
-  it("closing the active tab returns to home instead of activating a neighbour", async () => {
+  it("closing the active tab focuses the most-recently-used tab (MRU), not home", async () => {
     h.files.set("/test/a.md", "# A");
     h.files.set("/test/b.md", "# B");
     renderApp();
@@ -621,11 +621,11 @@ describe("App shell workflows", () => {
     press("o");
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# B"));
 
-    press("w");
+    press("w"); // close active b
 
-    await waitFor(() => expect(screen.getByText("Open a document to read.")).toBeInTheDocument());
-    expect(screen.getByTitle("/test/a.md")).toBeInTheDocument();
-    expect(screen.queryByTestId("editor")).not.toBeInTheDocument();
+    // MRU: focus returns to the previously-active tab (a), not the empty home state.
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# A"));
+    expect(screen.queryByText("Open a document to read.")).not.toBeInTheDocument();
   });
 
   it("closing multiple sidebar tabs in sequence does not reuse a stale open-doc list", async () => {

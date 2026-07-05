@@ -58,6 +58,26 @@ import { toast } from "../state/toastBus";
  */
 const CLOSED_STACK_MAX = 10;
 
+// After closing the active tab, which tab gets focus. Prefer the most-recently-used still-open tab
+// (MRU — matches VS Code's `focusRecentEditorAfterClose`); if there's no usable history, fall back to
+// the spatial neighbour (the tab to the right, then to the left); return null only when nothing remains.
+export function pickNextActive(
+  closedPath: string,
+  prevDocs: LoadedDocument[],
+  remaining: LoadedDocument[],
+  activationOrder: string[],
+): string | null {
+  if (remaining.length === 0) return null;
+  const remainingSet = new Set(remaining.map((d) => d.path));
+  for (let i = activationOrder.length - 1; i >= 0; i--) {
+    const p = activationOrder[i];
+    if (p !== closedPath && remainingSet.has(p)) return p;
+  }
+  const idx = prevDocs.findIndex((d) => d.path === closedPath);
+  const neighbour = prevDocs[idx + 1] ?? prevDocs[idx - 1];
+  return neighbour ? neighbour.path : remaining[0].path;
+}
+
 // Save-As default name for an untitled buffer: seed the dialog with the same first-line title shown in
 // the tab/titlebar (filesystem-sanitized), or "untitled.<ext>" when the buffer is empty/unusable.
 function untitledSaveName(text: string, ext: string): string {
@@ -105,6 +125,19 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   useEffect(() => {
     openDocsRef.current = openDocs;
   }, [openDocs]);
+
+  // MRU activation history (most-recent LAST). Closing the active tab focuses the most-recently-used
+  // still-open tab — VS Code's `focusRecentEditorAfterClose` default — not nothing. `doClose` falls
+  // back to the spatial neighbour if there's no usable history (shouldn't happen once a tab has ever
+  // been active). Stale entries are harmless: `pickNextActive` filters against the remaining set.
+  const activationOrderRef = useRef<string[]>([]);
+  useEffect(() => {
+    if (!activePath) return;
+    const order = activationOrderRef.current;
+    const at = order.indexOf(activePath);
+    if (at !== -1) order.splice(at, 1);
+    order.push(activePath);
+  }, [activePath]);
 
   const withTabKey = useCallback(
     <T extends LoadedDocument>(doc: T, existingKey?: string): T => ({
@@ -368,11 +401,14 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const doClose = useCallback(
     (path: string) => {
-      const closingDoc = openDocsRef.current.find((d) => d.path === path);
-      setOpenDocs((prev) => {
-        return prev.filter((d) => d.path !== path);
-      });
-      setActivePath((current) => (current === path ? null : current));
+      const prevDocs = openDocsRef.current;
+      const closingDoc = prevDocs.find((d) => d.path === path);
+      const remaining = prevDocs.filter((d) => d.path !== path);
+      const nextActive = pickNextActive(path, prevDocs, remaining, activationOrderRef.current);
+      const at = activationOrderRef.current.indexOf(path);
+      if (at !== -1) activationOrderRef.current.splice(at, 1);
+      setOpenDocs((prev) => prev.filter((d) => d.path !== path));
+      setActivePath((current) => (current === path ? nextActive : current));
       teardownDoc(path, closingDoc);
     },
     [setOpenDocs, setActivePath, teardownDoc],
