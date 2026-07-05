@@ -54,6 +54,12 @@ export function useDocumentContextMenu() {
       if (!target || typeof target.closest !== "function") return;
       const contentRoot = target.closest<HTMLElement>("[data-vr-content-plane]");
       if (!contentRoot) return; // chrome right-click → no document menu
+      // Never shadow an HTML preview iframe. Right-clicks INSIDE the iframe are a separate document
+      // and never reach this listener; this only guards the edge case where the iframe element itself
+      // is the target. The HTML previews own their own menus — WebView2's native menu + the Rust-grafted
+      // "View source"/Inspect on the interactive (about:srcdoc) frame, and HtmlViewer's inspect menu on
+      // the safe (allow-same-origin) frame — and must stay authoritative there.
+      if (target.closest("iframe")) return;
       const editableEl = target.closest<HTMLElement>(EDITABLE_SELECTOR);
       const editable = !!editableEl && !editableEl.closest('[contenteditable="false"]');
       const sel = typeof window.getSelection === "function" ? window.getSelection() : null;

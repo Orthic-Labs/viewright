@@ -17,6 +17,8 @@ function Harness({ copyContents = null }: { copyContents?: (() => void) | null }
         <div className="cm-content" data-testid="editor" contentEditable suppressContentEditableWarning>
           source text
         </div>
+        {/* An HTML preview iframe — its own menu (native View source / Inspect) must stay authoritative. */}
+        <iframe data-testid="html-frame" title="HTML preview" srcDoc="<p>page</p>" />
       </div>
       <div data-testid="chrome">sidebar</div>
       {menu && <DocumentContextMenu menu={menu} onClose={close} onCopyContents={copyContents} />}
@@ -48,6 +50,12 @@ describe("document context menu wiring", () => {
   it("does NOT open when right-clicking the app chrome (outside the content plane)", () => {
     render(<Harness copyContents={vi.fn()} />);
     fireEvent.contextMenu(screen.getByTestId("chrome"));
+    expect(screen.queryByRole("menu", { name: "Document actions" })).toBeNull();
+  });
+
+  it("does NOT open over an HTML preview iframe (its native View source / Inspect menu stays authoritative)", () => {
+    render(<Harness copyContents={vi.fn()} />);
+    fireEvent.contextMenu(screen.getByTestId("html-frame"));
     expect(screen.queryByRole("menu", { name: "Document actions" })).toBeNull();
   });
 
