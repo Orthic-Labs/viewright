@@ -211,9 +211,14 @@ export function App() {
   // ACTIVATED, then stays mounted (keep-alive) so every later switch is instant. This keeps launch
   // fast — session-restore mounts placeholders for all tabs but only the active one parses up front,
   // not all N — and a never-viewed tab whose file changes on disk doesn't re-parse either.
-  const renderedRef = useRef<Set<string>>(new Set());
+  // Must be state-backed: a useRef mutation doesn't schedule a render, so the [activePath] effect
+  // that adds the path here would run AFTER the empty pane committed and never trigger the re-render
+  // that actually mounts the viewer. That race left the freshly-activated pane blank (and on dark
+  // themes, fully black) until some unrelated re-render happened to fire.
+  const [renderedPaths, setRenderedPaths] = useState<Set<string>>(() => new Set());
   useEffect(() => {
-    if (activePath) renderedRef.current.add(activePath);
+    if (!activePath) return;
+    setRenderedPaths((prev) => (prev.has(activePath) ? prev : new Set(prev).add(activePath)));
   }, [activePath]);
   const hasFileDrag = (types: DataTransfer["types"] | null | undefined) => {
     if (!types) return false;
@@ -622,7 +627,7 @@ export function App() {
           <DocumentRouterTable
             mountedDocs={mountedDocs}
             activePath={activePath}
-            renderedPaths={renderedRef.current}
+            renderedPaths={renderedPaths}
             views={views}
             contentScrollRef={contentScrollRef}
             onContentScroll={onContentScroll}
