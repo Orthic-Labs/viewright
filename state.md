@@ -386,11 +386,11 @@ Verification from this pass:
   document shell now route to the block selector instead of only focusing ProseMirror.
   Azure Trusted Signing signed the NSIS installer as
   `CN=Damned Ventures LLC`; hardening scan was clean.
-- Current root installer: `D:\Claude\viewright\ViewRight_0.1.5_x64-setup.exe`, SHA-256
-  `D180D910535B0A9EDF1870BDB87FD8D193291751C5370A4B83384C1C0F253716`, size `8,099,376` bytes,
-  last written `2026-07-05 10:40`, Authenticode `Valid`.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.6_x64-setup.exe`, SHA-256
+  `A27E81DB119FC0BA67E01C192E8FD25152769B8296DB65A2A9B5C157A3E025A9`, size `8,101,264` bytes,
+  last written `2026-07-05 13:40`, Authenticode `Valid`.
 - Public R2 installer upload verified byte-for-byte:
-  `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.5/ViewRight_0.1.5_x64-setup.exe`.
+  `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.6/ViewRight_0.1.6_x64-setup.exe`.
 
 ## 2026-06-13 — canonical docs cleanup
 
