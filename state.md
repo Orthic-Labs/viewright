@@ -2,6 +2,22 @@
 
 Last updated: 2026-07-05
 
+## 2026-07-05 — audit-fix (Rust) + god-file decomposition
+
+- **Rust audit-fix** (commit `940fd6b9`): quinn-proto 0.11.14→0.11.15 (RUSTSEC-2026-0185); removed the
+  dead `list_pinned` chain (command + `generate_handler!` registration + `Db::list_pinned`, verified
+  uncalled); extracted the duplicated broker-auth block in `html_assets.rs` into `authorize_relative_doc()`
+  (security chain preserved). cargo fmt/check/test/clippy clean.
+- **Runtime god-file decomposition** (commit `d710f6dd`, executing the 2026-07-02 plans, public interfaces
+  + perf/security invariants preserved):
+  - `App.tsx` 869→726 — extracted `AppDialogs.tsx`, `DocumentRouterTable.tsx` (LiveDocumentRouter path
+    verbatim), `AppLifecycle.ts`. Prop-preserving, no context rewrite (protects the editsRef pub/sub).
+  - `useDocuments.ts` 911→385 — split into `useDocumentLoader` / `useDocumentSaver` / `useDocumentWatcher`;
+    orchestrator keeps the same return shape.
+  - `HtmlDocument.tsx` 835→583 — extracted `HtmlDocumentBridge` / `View` / `Source` / `Edit`; iframe
+    sandbox strings byte-identical, inspect/View-source wiring intact.
+  - `pnpm verify` green (569 vitest, guards, build, Rust, dep audit).
+
 ## 2026-07-05 — 0.1.5 release (MRU tab focus, Windows installer)
 
 - Cut **0.1.5**. Closing the active tab dropped the user to the empty home state (diagnostics showed
