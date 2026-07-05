@@ -1,6 +1,25 @@
 # ViewRight State
 
-Last updated: 2026-07-02
+Last updated: 2026-07-05
+
+## 2026-07-05 — 0.1.4 release (audit reconcile + caret/find fixes, Windows installer)
+
+- Cut **0.1.4** (bumped `package.json` / `tauri.conf.json` / `Cargo.toml`; `release:truth` green). 0.1.3
+  was already published to R2, so shipping the accumulated fixes required a new version. **Installer
+  only — no updater bundle** (nothing deployed yet to auto-update; per Adrian).
+- Shipped in 0.1.4:
+  - **Audit reconciliation** (commit `66cb52cc`): verified 17 blueprint/audit findings adversarially,
+    then fixed the real ones — `useDocuments.ts` failed-reload now toasts instead of swallowing; `quick-xml`
+    0.39.4 → 0.41.0 (clears RUSTSEC-2026-0194/-0195 via `plist` 1.9→1.10); `SettingsPanel` uses the shared
+    `useFocusTrap`; plus doc-drift fixes (App.tsx extraction, `preflight:site` ghost script, `.github/`
+    claim, `bridge.ts`→`tauriBridge.ts`).
+  - **Dark-theme caret** (commit `506af359`): the vendored DOCX editor's unscoped global
+    `[contenteditable=true]{caret-color:#000}` leaked onto the Markdown ProseMirror surface; pinned the
+    caret to the theme accent via `.vr-pm-markdown-doc[contenteditable="true"]`.
+  - **Ctrl+F focus** (commit `506af359`): FindBar now focuses its input in `useLayoutEffect` + a rAF
+    re-assert, winning the race against editor rAF-autofocus so keystrokes land in the search box.
+- Windows installer: signed via Azure Trusted Signing (`CN=Damned Ventures LLC`), `signtool verify` clean,
+  hardening scan clean, `verify:installer-evidence` green.
 
 ## 2026-07-02 — dependencies to latest + encoding repair (pre-commit gate)
 
@@ -340,11 +359,11 @@ Verification from this pass:
   document shell now route to the block selector instead of only focusing ProseMirror.
   Azure Trusted Signing signed the NSIS installer as
   `CN=Damned Ventures LLC`; hardening scan was clean.
-- Current root installer: `D:\Claude\viewright\ViewRight_0.1.3_x64-setup.exe`, SHA-256
-  `7905DD12F85BA9191C3C7521777719F05729A2163AB9F85EB30DB470237A3EE5`, size `7,948,112` bytes,
-  last written `2026-06-27 02:47`, Authenticode `Valid`.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.4_x64-setup.exe`, SHA-256
+  `6AFFD0A4FD28F0F69D9718772B48F89066F2E6AB248C285D1780099D3DBC695C`, size `8,099,360` bytes,
+  last written `2026-07-05 07:26`, Authenticode `Valid`.
 - Public R2 installer upload verified byte-for-byte:
-  `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.3/ViewRight_0.1.3_x64-setup.exe`.
+  `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.4/ViewRight_0.1.4_x64-setup.exe`.
 
 ## 2026-06-13 — canonical docs cleanup
 
