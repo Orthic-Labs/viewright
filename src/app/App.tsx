@@ -4,31 +4,21 @@
   useEffect,
   useRef,
   useState,
-  type ComponentProps,
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import { Sidebar } from "./Sidebar";
 import { Toolbar } from "./Toolbar";
 import { DocumentBottomBar, DocumentMenus, DocumentModeControls } from "./DocActionBar";
-import { CommandPalette } from "./CommandPalette";
 import { DocumentContextMenu, useDocumentContextMenu } from "./DocumentContextMenu";
-import { ShortcutHelp } from "./ShortcutHelp";
 import { ToastViewport } from "./ToastViewport";
 import { toast } from "../state/toastBus";
-import {
-  QuitConfirm,
-  CloseConfirm,
-  HtmlCloseConfirm,
-  ConflictReload,
-  EmptyState,
-  OpenUrlDialog,
-  AppErrorNotice,
-} from "./chrome";
+import { EmptyState } from "./chrome";
+import { AppDialogs } from "./AppDialogs";
+import { DocumentRouterTable } from "./DocumentRouterTable";
+import { useAppLifecycle } from "./AppLifecycle";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 import { useSettings } from "../settings/settings";
-import { DocumentRouter } from "../documents/DocumentRouter";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
-import { SettingsPanel } from "../settings/SettingsPanel";
 import { baseName, formatFromPath, isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
@@ -40,18 +30,14 @@ import { useDocumentTabs } from "./useDocumentTabs";
 import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
-import { useReadyShow } from "./useReadyShow";
 import {
-  watchFiles,
   saveFileDialog,
   writeDocument,
   readClipboardContent,
   openLinkedDocument,
-  onAppEvent,
 } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
 import { markdownToHtml, markdownToHtmlFragment, markdownToPlainText } from "../documents/markdown/exportMarkdown";
-import { checkForBackgroundUpdate, loadUpdateLicense } from "../state/updateLicense";
 
 function localPathFromClipboardText(text: string): string | null {
   const trimmed = text.trim();
@@ -86,26 +72,10 @@ function initialSidebarCollapsed() {
   return pinned === "0" || compact;
 }
 
-type LiveDocumentRouterProps = Omit<ComponentProps<typeof DocumentRouter>, "text"> & {
-  getEditSnapshot: (path: string) => string | undefined;
-};
-
-function LiveDocumentRouter({
-  doc,
-  getEditSnapshot,
-  ...props
-}: LiveDocumentRouterProps) {
-  // Keystrokes live inside CodeMirror + editsRef and should not re-render the whole viewer tree. External
-  // writes still bump App once, so this snapshot re-syncs reload/save/restore paths without subscribing
-  // the active editor shell to every keypress.
-  return <DocumentRouter {...props} doc={doc} text={getEditSnapshot(doc.path) ?? doc.content} />;
-}
-
 export function App() {
   // Document state + lifecycle, composed from focused hooks. useDocumentTabs owns the shared tab /
   // edit state; useViewState + useLibrary take it; useDocuments owns open/save/dirty/close + the
   // watcher/session/launch wiring. App is just the shell: compose, derive, render.
-  useReadyShow(); // show the launch-hidden window after first paint (not a fixed timer)
   const tabs = useDocumentTabs();
   const { openDocs, activePath, editsRef, subscribeEdits, getEditSnapshot } = tabs;
   const viewState = useViewState(activePath, openDocs);
@@ -275,22 +245,6 @@ export function App() {
     [],
   );
 
-  useEffect(() => {
-    if (!settings.autoCheckUpdates || autoUpdateCheckRan.current) return;
-    autoUpdateCheckRan.current = true;
-    let cancelled = false;
-    void loadUpdateLicense()
-      .then((license) => checkForBackgroundUpdate(license))
-      .then((update) => {
-        if (!update || cancelled) return;
-        toast(`ViewRight ${update.version} is ready. Open Settings > Updates to install.`, "info");
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [settings.autoCheckUpdates]);
-
   const onDocumentWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
     if (!(e.ctrlKey || e.metaKey) || !active) return;
     const target = e.target as HTMLElement | null;
@@ -345,39 +299,15 @@ export function App() {
     const subPages = Object.values(tabs.htmlPages).flatMap((session) => Object.keys(session));
     return [...new Set([...files, ...subPages])].sort().join("|");
   }, [openDocs, tabs.htmlPages]);
-  useEffect(() => {
-    void watchFiles(watchKey ? watchKey.split("|") : []);
-  }, [watchKey]);
 
-  // Open an explicit URL preview as a VR web tab. Sources: the Open URL dialog/clipboard, a
-  // new-window link in a URL preview (Rust → "viewright:open-url" Tauri event), and web links
-  // followed from document previews (bridge → "viewright:open-url-tab").
-  useEffect(() => {
-    const openUrlInTab = (url: string, background = false) => {
-      addRecentUrl(url);
-      void openLiveUrl(url, { background });
-    };
-    const onWindowOpen = (e: Event) => {
-      const detail = (e as CustomEvent<string | { url: string; background?: boolean }>).detail;
-      // Detail is a bare url (normal click → foreground) or { url, background } (new-tab gesture).
-      if (typeof detail === "string" && detail) openUrlInTab(detail);
-      else if (detail && typeof detail === "object" && detail.url)
-        openUrlInTab(detail.url, !!detail.background);
-    };
-    window.addEventListener("viewright:open-url-tab", onWindowOpen);
-
-    let un: (() => void) | undefined;
-    let cancelled = false;
-    void onAppEvent("viewright:open-url", openUrlInTab).then((u) => {
-      if (cancelled) u();
-      else un = u;
-    });
-    return () => {
-      cancelled = true;
-      un?.();
-      window.removeEventListener("viewright:open-url-tab", onWindowOpen);
-    };
-  }, [openLiveUrl]);
+  // Ready-show, file watcher re-arm, background update check, and the "open URL as a tab" wiring —
+  // self-contained lifecycle effects extracted to their own hook (AppLifecycle.ts).
+  useAppLifecycle({
+    watchKey,
+    autoCheckUpdates: settings.autoCheckUpdates,
+    autoUpdateCheckRan,
+    openLiveUrl,
+  });
 
   // Open from clipboard: files copied in Explorer (CF_HDROP) open like a drag-drop; nothing → a toast.
   const openFromClipboard = useCallback(async () => {
@@ -689,89 +619,34 @@ export function App() {
               React keeps their state (DOM, iframe, scroll), and WebView2 doesn't discard srcdoc
               iframes the way it can on display:none transitions. Only the active pane owns the
               shared scroll ref + wheel/scroll handlers. */}
-          {mountedDocs.map((doc) => {
-            const isActive = doc.path === activePath;
-            const dView = views[doc.path] ?? "preview";
-            const dTextLike = isTextLike(doc.format);
-            // Render the viewer once the tab has been activated at least once; until then the pane is an
-            // empty (hidden) keep-alive slot. Avoids parsing every restored tab on launch.
-            const hasRendered = isActive || renderedRef.current.has(doc.path);
-            return (
-              <div
-                key={doc.tabKey ?? doc.path}
-                // Hide inactive panes with VISIBILITY, never `display:none`: WebView2/Chromium reloads a
-                // srcdoc iframe when its subtree goes display:none→visible (the React component stays
-                // mounted, but the iframe content is discarded and re-run — the "reload on switch" bug).
-                // visibility:hidden keeps the iframe alive; the active pane sits on top (z-index) and is
-                // the only one that takes pointer/scroll/focus.
-                aria-hidden={!isActive}
-                id={isActive ? "vr-main-content" : undefined}
-                tabIndex={isActive ? -1 : undefined}
-                ref={isActive ? contentScrollRef : undefined}
-                onScroll={isActive ? onContentScroll : undefined}
-                onWheelCapture={isActive ? onDocumentWheel : undefined}
-                {...(isActive ? { "data-document-scroll": "" } : {})}
-                style={
-                  isActive
-                    ? { zIndex: 1 }
-                    : { visibility: "hidden", zIndex: 0, pointerEvents: "none" }
-                }
-                className="absolute inset-0 overflow-auto outline-none"
-              >
-                {!hasRendered ? null : (
-                <>
-                {dTextLike && doc.lossy ? (
-                  <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
-                    This file couldn’t be decoded cleanly even after detecting its encoding (
-                    {doc.encoding}); some bytes were shown as replacement characters. Keep a backup
-                    if the exact bytes matter.
-                  </div>
-                ) : (
-                  dTextLike &&
-                  doc.encoding &&
-                  doc.encoding !== "UTF-8" && (
-                    <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-mono text-xs text-muted">
-                      Detected <span className="text-copper-hi">{doc.encoding}</span> encoding.
-                      ViewRight preserves it when you save (it switches to UTF-8 only if you add
-                      characters that encoding can’t represent).
-                    </div>
-                  )
-                )}
-                <LiveDocumentRouter
-                  doc={doc}
-                  active={isActive}
-                  view={dView}
-                  getEditSnapshot={getEditSnapshot}
-                  onChange={(text) => onTxtChange(doc.path, doc.content, text)}
-                  onSave={() => onSave(doc)}
-                  onDocxSave={(buf) => {
-                    if (isUntitled(doc.path)) {
-                      void onDocxSaveAs(doc, buf);
-                    } else {
-                      void onDocxSave(doc.path, buf);
-                    }
-                  }}
-                  onDocxChange={() => onDocxChange(doc.path)}
-                  registerDocxSave={isActive ? (fn) => { docxSaver.current = fn; } : () => {}}
-                  registerImageSave={isActive ? (fn) => { imageSaver.current = fn; } : () => {}}
-                  onDocxToolbar={isActive ? setDocxMenu : () => {}}
-                  onImageChange={() => onImageChange(doc.path)}
-                  onOpenImageSibling={openImageSibling}
-                  registerSearchProvider={registerSearchProviderFor(doc.path)}
-                  pdfInitialView={doc.viewMeta}
-                  onPdfViewState={isActive ? onPdfViewState : () => {}}
-                  findBar={isActive ? findBarEl : undefined}
-                  onChangeView={onChangeView}
-                  onRequestFind={() => openFind(false)}
-                  onOpenPath={(p, opts) => void open(p, opts)}
-                  onMdxImportGranted={docs.trackMdxGrant}
-                  html={htmlPropsFor(doc.path)}
-                />
-                </>
-                )}
-              </div>
-            );
-          })}
+          <DocumentRouterTable
+            mountedDocs={mountedDocs}
+            activePath={activePath}
+            renderedPaths={renderedRef.current}
+            views={views}
+            contentScrollRef={contentScrollRef}
+            onContentScroll={onContentScroll}
+            onDocumentWheel={onDocumentWheel}
+            getEditSnapshot={getEditSnapshot}
+            onTxtChange={onTxtChange}
+            onSave={onSave}
+            onDocxSaveAs={onDocxSaveAs}
+            onDocxSave={onDocxSave}
+            onDocxChange={onDocxChange}
+            docxSaver={docxSaver}
+            imageSaver={imageSaver}
+            setDocxMenu={setDocxMenu}
+            onImageChange={onImageChange}
+            openImageSibling={openImageSibling}
+            registerSearchProviderFor={registerSearchProviderFor}
+            onPdfViewState={onPdfViewState}
+            findBarEl={findBarEl}
+            onChangeView={onChangeView}
+            openFind={openFind}
+            onOpenPath={(p, opts) => void open(p, opts)}
+            trackMdxGrant={docs.trackMdxGrant}
+            htmlPropsFor={htmlPropsFor}
+          />
         </div>
         {active && !distractionFree && (
           <DocumentBottomBar
@@ -789,9 +664,6 @@ export function App() {
           />
         )}
       </main>
-      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
-      {paletteOpen && <CommandPalette items={paletteItems} onClose={() => setPaletteOpen(false)} />}
-      {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
       {docContextMenu && (
         <DocumentContextMenu
           menu={docContextMenu}
@@ -800,69 +672,54 @@ export function App() {
         />
       )}
       <ToastViewport />
-      {openUrlDialog && (
-        <OpenUrlDialog
-          onOpen={(input) => {
-            setOpenUrlDialog(false);
-            const localPath = localPathFromClipboardText(input);
-            if (localPath) {
-              void openLinkedDocument(localPath).then((readablePath) => open(readablePath ?? localPath));
-              return;
-            }
-            addRecentUrl(input);
-            void openLiveUrl(input);
-          }}
-          onCancel={() => setOpenUrlDialog(false)}
-        />
-      )}
-      {error && <AppErrorNotice message={error} onClose={() => setError(null)} />}
-      {confirmClose && (
-        <CloseConfirm
-          title={titleFor(
-            openDocs.find((d) => d.path === confirmClose) ?? {
-              path: confirmClose,
-              displayName: "",
-              format: "txt",
-              content: "",
-            },
-          )}
-          onSave={confirmSave}
-          onDontSave={confirmDontSave}
-          onCancel={() => setConfirmClose(null)}
-        />
-      )}
-      {confirmQuit && <QuitConfirm onQuit={quitNow} onCancel={() => setConfirmQuit(false)} />}
-      {conflict && (
-        <ConflictReload
-          name={baseName(conflict)}
-          onReload={() => {
-            applyReload(conflict);
-            setConflict(null);
-          }}
-          onKeep={() => setConflict(null)}
-        />
-      )}
-      {docs.htmlConfirm && (
-        <HtmlCloseConfirm
-          title={baseName(docs.htmlConfirm.entryPath)}
-          mode={docs.htmlConfirm.mode}
-          activeName={baseName(
-            tabs.htmlActivePage[docs.htmlConfirm.entryPath] ?? docs.htmlConfirm.entryPath,
-          )}
-          dirtyNames={docs.htmlDirtyPages(docs.htmlConfirm.entryPath).map((d) => d.name)}
-          onSaveCurrent={docs.htmlSaveCurrent}
-          onSaveAll={docs.htmlSaveAll}
-          onDiscardAll={docs.htmlDiscardAll}
-          onCancel={docs.htmlConfirmCancel}
-        />
-      )}
-      {docs.htmlConflict && (
-        <ConflictReload
-          name={baseName(docs.htmlConflict.pagePath)}
-          onReload={docs.htmlConflictReload}
-          onKeep={docs.htmlConflictKeep}
-        />
-      )}
+      <AppDialogs
+        settingsOpen={settingsOpen}
+        onCloseSettings={() => setSettingsOpen(false)}
+        paletteOpen={paletteOpen}
+        paletteItems={paletteItems}
+        onClosePalette={() => setPaletteOpen(false)}
+        helpOpen={helpOpen}
+        onCloseHelp={() => setHelpOpen(false)}
+        openUrlDialog={openUrlDialog}
+        onOpenUrlSubmit={(input) => {
+          setOpenUrlDialog(false);
+          const localPath = localPathFromClipboardText(input);
+          if (localPath) {
+            void openLinkedDocument(localPath).then((readablePath) => open(readablePath ?? localPath));
+            return;
+          }
+          addRecentUrl(input);
+          void openLiveUrl(input);
+        }}
+        onCloseOpenUrlDialog={() => setOpenUrlDialog(false)}
+        error={error}
+        onCloseError={() => setError(null)}
+        confirmClose={confirmClose}
+        openDocs={openDocs}
+        titleFor={titleFor}
+        confirmSave={confirmSave}
+        confirmDontSave={confirmDontSave}
+        onCancelConfirmClose={() => setConfirmClose(null)}
+        confirmQuit={confirmQuit}
+        onQuitNow={quitNow}
+        onCancelConfirmQuit={() => setConfirmQuit(false)}
+        conflict={conflict}
+        onReloadConflict={(path) => {
+          applyReload(path);
+          setConflict(null);
+        }}
+        onKeepConflict={() => setConflict(null)}
+        htmlConfirm={docs.htmlConfirm}
+        htmlActivePage={tabs.htmlActivePage}
+        htmlDirtyPages={docs.htmlDirtyPages}
+        onHtmlSaveCurrent={docs.htmlSaveCurrent}
+        onHtmlSaveAll={docs.htmlSaveAll}
+        onHtmlDiscardAll={docs.htmlDiscardAll}
+        onHtmlConfirmCancel={docs.htmlConfirmCancel}
+        htmlConflict={docs.htmlConflict}
+        onHtmlConflictReload={docs.htmlConflictReload}
+        onHtmlConflictKeep={docs.htmlConflictKeep}
+      />
     </div>
   );
 }

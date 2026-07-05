@@ -1,44 +1,26 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { FullscreenIcon } from "../FullscreenIcon";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { EditorView } from "@codemirror/view";
-import { formatFromPath, type SearchProvider, type ViewMode } from "../types";
-import {
-  buildInteractivePreviewHtml,
-  extractInlineStyleCss,
-} from "./htmlInteractive";
-import {
-  INTERACTIVE_HTML_SCROLL,
-  isInteractiveFindOpen,
-  isInteractiveFindResult,
-  isInteractiveHtmlLinkMessage,
-  isInteractiveInspectMenu,
-  isInteractiveInspectTarget,
-  isInteractiveContextTarget,
-  isInteractiveZoomMessage,
-  postLiveCss,
-  postInteractiveThemeCss,
-  postInteractiveScrollTop,
-  postInteractiveSelectAll,
-  postScrollToInspect,
-} from "./htmlInteractiveProtocol";
-import { HtmlViewer } from "./HtmlViewer";
-import { BackToTopButton } from "../BackToTopButton";
-import { TextEditor, type SourceEditorViewState } from "../txt/TxtEditor";
+import type { SearchProvider, ViewMode } from "../types";
+import { buildInteractivePreviewHtml, extractInlineStyleCss } from "./htmlInteractive";
+import { postLiveCss, postInteractiveThemeCss, postInteractiveScrollTop, postInteractiveSelectAll, postScrollToInspect } from "./htmlInteractiveProtocol";
+import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
-import { appColorScheme, previewBootHtml } from "./htmlInline";
+import { previewBootHtml } from "./htmlInline";
 import { logEvent } from "../../state/diagnostics";
-import { onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource, openDevtools, openExternal } from "../../state/tauriBridge";
 import { errorMessage } from "../../state/errors";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
 import { BlockedLinkPrompt } from "./HtmlDocumentChrome";
 import { PreviewChrome } from "../PreviewChrome";
 import { type Viewport, viewportForPreviewWidth, viewportWidthPx } from "../previewViewport";
-import { PreviewMessage } from "../PreviewMessage";
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
 import { findSourceRange, parseAndMapSource, type HtmlInspectTarget, type SourceRange } from "./sourceMap";
 import { htmlThemeStyleCss } from "./htmlTheme";
+import { useHtmlDocumentBridge } from "./HtmlDocumentBridge";
+import { HtmlDocumentView } from "./HtmlDocumentView";
+import { HtmlDocumentSource } from "./HtmlDocumentSource";
+import { HtmlDocumentEdit } from "./HtmlDocumentEdit";
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -108,8 +90,11 @@ interface Props {
  * reloads only on Save/Apply/navigation (not per keystroke), so a running scripted page keeps its
  * state. CSS edits hot-apply live via a postMessage bridge (Interactive only) — matching DevTools.
  *
- * Navigation/history lives in useHtmlNavigation; preview find lives in useHtmlPreviewFind. What stays
- * here is the preview-build lifecycle (applied snapshot → srcDoc), the source drawer, and the layout.
+ * Navigation/history lives in useHtmlNavigation; preview find lives in useHtmlPreviewFind; the
+ * postMessage/context-menu bridge lives in useHtmlDocumentBridge. This file owns the preview-build
+ * lifecycle (applied snapshot → srcDoc), the source drawer state, and layout — rendering is delegated
+ * to HtmlDocumentView (preview surface), HtmlDocumentSource (source drawer), and HtmlDocumentEdit
+ * (inspect context menu).
  */
 export function HtmlDocument({
   entryPath,
@@ -397,108 +382,22 @@ export function HtmlDocument({
     return () => window.clearTimeout(id);
   }, [activeBuffer, applied, drawerOpen, mode]);
 
-  // Bridge: trust only messages from THIS iframe (event.source) carrying THIS session id. Handles
-  // link clicks (open/navigate) and scroll reports (to restore scroll across a live rebuild).
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      const frame = iframeRef.current?.contentWindow;
-      if (!frame || event.source !== frame) return;
-      const data = event.data as { type?: unknown; sessionId?: unknown; y?: unknown };
-      if (data && data.type === INTERACTIVE_HTML_SCROLL && data.sessionId === sessionId && typeof data.y === "number") {
-        scrollYRef.current = data.y;
-        onPreviewScrollRef.current?.(data.y); // persist to App's durable per-tab store (Phase 1)
-        return;
-      }
-      if (isInteractiveZoomMessage(event.data, sessionId)) {
-        setPreviewZoomHud(`${event.data.percent}%`);
-        if (previewZoomTimer.current != null) window.clearTimeout(previewZoomTimer.current);
-        previewZoomTimer.current = window.setTimeout(() => setPreviewZoomHud(null), 900);
-        return;
-      }
-      // The sandboxed frame's Ctrl+F asks the app to open its FindBar (the frame can't reach it directly).
-      if (isInteractiveFindOpen(event.data, sessionId)) {
-        onRequestFind?.();
-        return;
-      }
-      // A find result from the frame — hand it to the preview-find hook to settle its pending promise.
-      if (isInteractiveFindResult(event.data, sessionId)) {
-        resolveFindResult(event.data.requestId, { count: event.data.count, activeIndex: event.data.activeIndex });
-        return;
-      }
-      if (isInteractiveInspectMenu(event.data, sessionId)) {
-        const rect = iframeRef.current?.getBoundingClientRect();
-        openInspectMenu(event.data, { x: (rect?.left ?? 0) + event.data.x, y: (rect?.top ?? 0) + event.data.y });
-        return;
-      }
-      if (isInteractiveInspectTarget(event.data, sessionId)) {
-        handleInspectTarget(event.data);
-        return;
-      }
-      if (isInteractiveContextTarget(event.data, sessionId)) {
-        // Native menu is open; just remember the target so "View source" (grafted) can reveal it.
-        lastContextTargetRef.current = event.data;
-        return;
-      }
-      if (!isInteractiveHtmlLinkMessage(event.data, sessionId)) return;
-      void handleHref(event.data.href, event.data.newTab);
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, [handleHref, sessionId, onRequestFind, resolveFindResult, handleInspectTarget, openInspectMenu]);
-
-  // The grafted native "View source" item (context_menu.rs) emits this Tauri event — reveal the element
-  // the bridge recorded on the right-click that opened the menu.
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    let cancelled = false;
-    void onContextViewSource(() => {
-      const target = lastContextTargetRef.current;
-      if (target) handleInspectTarget(target);
-    }).then((un) => {
-      if (cancelled) un();
-      else unlisten = un;
-    });
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, [handleInspectTarget]);
-
-  // The grafted native "Open link in new tab" item (context_menu.rs, srcdoc preview) emits this — open
-  // the link the bridge recorded on the right-click as a new tab (local doc or VR web tab).
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    let cancelled = false;
-    void onContextOpenLinkTab(() => {
-      const href = lastContextTargetRef.current?.href;
-      if (href) void handleHref(href, true);
-    }).then((un) => {
-      if (cancelled) un();
-      else unlisten = un;
-    });
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, [handleHref]);
-
-  // Explicit escape hatch: keep normal link following in ViewRight, but let right-click send a captured
-  // link to the OS browser/email handler when the user asks for it.
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    let cancelled = false;
-    void onContextOpenLinkExternal(() => {
-      const href = lastContextTargetRef.current?.href;
-      if (href) void openExternal(href);
-    }).then((un) => {
-      if (cancelled) un();
-      else unlisten = un;
-    });
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, []);
+  // Interactive-preview postMessage bridge + native context-menu Tauri event listeners (View source /
+  // Open link in new tab / Open link externally). See HtmlDocumentBridge.tsx.
+  useHtmlDocumentBridge({
+    iframeRef,
+    sessionId,
+    lastContextTargetRef,
+    handleHref,
+    onRequestFind,
+    resolveFindResult,
+    handleInspectTarget,
+    openInspectMenu,
+    onPreviewScrollRef,
+    scrollYRef,
+    setPreviewZoomHud,
+    previewZoomTimer,
+  });
 
   useEffect(() => {
     if (!inspectMenu) return;
@@ -598,51 +497,6 @@ export function HtmlDocument({
 
   const viewportWidth = viewportWidthPx(effectiveViewport);
 
-  const previewBody =
-    mode === "interactive" ? (
-      <iframe
-        // Keyed by `nonce` so Reload (which bumps it) REMOUNTS the iframe — guarantees a real re-run
-        // even when the rebuilt srcDoc bytes are identical (setting the same srcDoc wouldn't reload).
-        key={`interactive:${nonce}`}
-        ref={iframeRef}
-        title="Interactive HTML preview"
-        sandbox="allow-scripts"
-        srcDoc={srcDoc}
-        className="h-full w-full border-0"
-        // colorScheme + ink background kill the white flash when this iframe mounts on a mode switch:
-        // a fresh iframe's empty document canvas is white under the default light scheme.
-        style={{ colorScheme: appColorScheme(), background: "var(--ink)" }}
-      />
-    ) : (
-      <HtmlViewer
-        key={`${activePath}:${nonce}`}
-        content={applied}
-        docPath={activePath}
-        rootPath={entryPath}
-        themeKey={themeKey}
-        registerSearchProvider={drawerOpen ? undefined : registerSearchProvider}
-        showBackToTop={!drawerOpen}
-        onInspectTarget={handleInspectTarget}
-        onInspectMenu={openInspectMenu}
-        onRequestFind={onRequestFind}
-        onOpenPath={(p, opts) => (formatFromPath(p) === "html" && !opts?.background ? navigate(p) : onOpenPath?.(p, opts))}
-      />
-    );
-
-  const preview =
-    error ? (
-      <PreviewMessage title="Preview failed" body={error} />
-    ) : viewportWidth ? (
-      // Browser-style device frame: constrain the preview width, centered on a backdrop.
-      <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-ink/50 p-4">
-        <div className="h-full overflow-hidden rounded-md border border-line bg-ink shadow-2xl" style={{ width: viewportWidth, maxWidth: "100%" }}>
-          {previewBody}
-        </div>
-      </div>
-    ) : (
-      previewBody
-    );
-
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-ink">
       <PreviewChrome
@@ -660,170 +514,65 @@ export function HtmlDocument({
 
       <div ref={splitRef} data-html-preview-split className="flex min-h-0 flex-1">
         {!sourceFullscreen && (
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          {previewZoomHud && (
-            <div className="pointer-events-none absolute right-4 top-4 z-30 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
-              {previewZoomHud}
-            </div>
-          )}
-          {preview}
-          {swapping && <div className="pointer-events-none absolute inset-0 z-20 bg-ink" aria-hidden />}
-          {mode === "interactive" && !drawerOpen && !error && <BackToTopButton onClick={scrollInteractivePreviewToTop} />}
-        </div>
-        )}
-
-        {drawerOpen && !sourceFullscreen && (
-          <div
-            onPointerDown={startResize}
-            role="separator"
-            tabIndex={0}
-            aria-orientation="vertical"
-            aria-label="Resize source drawer"
-            className="w-1.5 shrink-0 cursor-col-resize bg-line transition-colors hover:bg-copper/60"
+          <HtmlDocumentView
+            mode={mode}
+            error={error}
+            nonce={nonce}
+            srcDoc={srcDoc}
+            iframeRef={iframeRef}
+            activePath={activePath}
+            entryPath={entryPath}
+            applied={applied}
+            themeKey={themeKey}
+            drawerOpen={drawerOpen}
+            registerSearchProvider={registerSearchProvider}
+            onInspectTarget={handleInspectTarget}
+            onInspectMenu={openInspectMenu}
+            onRequestFind={onRequestFind}
+            navigate={navigate}
+            onOpenPath={onOpenPath}
+            viewportWidth={viewportWidth}
+            previewZoomHud={previewZoomHud}
+            swapping={swapping}
+            onBackToTop={scrollInteractivePreviewToTop}
           />
         )}
+
         {drawerOpen && (
-          <div className={`flex min-w-0 flex-col bg-panel ${sourceFullscreen ? "flex-1" : "shrink-0"}`} style={sourceFullscreen ? undefined : { width: drawerWidth }}>
-            <div className="min-h-0 flex-1">
-              {subLoaded ? (
-                <TextEditor
-                  key={activePath}
-                  mono
-                  language="html"
-                  text={activeBuffer}
-                  onChange={onActiveSourceChange}
-                  onSave={onActiveSave}
-                  registerSearchProvider={registerSearchProvider}
-                  findBar={findBar}
-                  sourceToolbarActions={
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setSourceFullscreen((value) => !value)}
-                        className="vr-press vr-focus flex h-6 w-6 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper"
-                        aria-label={sourceFullscreen ? "Restore HTML split" : "Expand HTML source"}
-                        title={sourceFullscreen ? "Restore split" : "Expand source"}
-                      >
-                        <FullscreenIcon restore={sourceFullscreen} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={onActiveSave}
-                        title={`Save ${activeName}`}
-                        className={`vr-press vr-focus rounded px-2 py-1 ${activeDirty ? "text-copper-hi" : "text-muted hover:bg-panel-2 hover:text-paper"}`}
-                      >
-                        save
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDiscardPage(entryPath, activePath)}
-                        disabled={!activeDirty}
-                        title={`Discard ${activeName}`}
-                        className="vr-press vr-focus rounded px-2 py-1 text-muted hover:bg-panel-2 hover:text-paper disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        discard
-                      </button>
-                    </>
-                  }
-                  initialViewState={sourceViewStateRef.current[activePath] ?? null}
-                  onViewStateChange={(state) => {
-                    sourceViewStateRef.current[activePath] = state;
-                  }}
-                  onEditorReady={(view) => {
-                    sourceEditorRef.current = view;
-                    if (!view) return;
-                    const pending = pendingInspectRangeRef.current;
-                    if (!pending) return;
-                    // The editor restores its saved scroll in a rAF right after this fires (see
-                    // TextEditor mount). Reveal on a LATER frame so our scroll-to-match isn't undone —
-                    // otherwise inspecting from a freshly-opened drawer selects the range off-screen.
-                    window.requestAnimationFrame(() =>
-                      window.requestAnimationFrame(() => {
-                        const range = pendingInspectRangeRef.current;
-                        if (range && revealSourceRange(range)) pendingInspectRangeRef.current = null;
-                      }),
-                    );
-                  }}
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center font-mono text-xs text-muted-2">Loading source…</div>
-              )}
-            </div>
-          </div>
+          <HtmlDocumentSource
+            subLoaded={subLoaded}
+            activePath={activePath}
+            activeBuffer={activeBuffer}
+            activeName={activeName}
+            activeDirty={activeDirty}
+            drawerWidth={drawerWidth}
+            sourceFullscreen={sourceFullscreen}
+            onToggleFullscreen={() => setSourceFullscreen((value) => !value)}
+            onStartResize={startResize}
+            onActiveSourceChange={onActiveSourceChange}
+            onActiveSave={onActiveSave}
+            onDiscardPage={() => onDiscardPage(entryPath, activePath)}
+            registerSearchProvider={registerSearchProvider}
+            findBar={findBar}
+            sourceViewStateRef={sourceViewStateRef}
+            sourceEditorRef={sourceEditorRef}
+            pendingInspectRangeRef={pendingInspectRangeRef}
+            revealSourceRange={revealSourceRange}
+          />
         )}
       </div>
 
       {inspectMenu && (
-        <>
-          <button
-            type="button"
-            aria-label="Close HTML context menu"
-            className="no-print fixed inset-0 z-[79] cursor-default bg-transparent"
-            onClick={() => setInspectMenu(null)}
-          />
-          <div
-            className="no-print fixed z-[80] min-w-40 rounded-md border border-line bg-panel p-1 font-mono text-xs shadow-2xl"
-            style={{ left: inspectMenu.x, top: inspectMenu.y }}
-            onMouseDown={(event) => event.stopPropagation()}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
-              onClick={() => copyMenuValue(inspectMenu.target.selectedText || inspectMenu.target.text)}
-            >
-              Copy
-            </button>
-            {inspectMenu.target.href && (
-              <>
-                <button
-                  type="button"
-                  className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
-                  onClick={() => {
-                    const href = inspectMenu.target.href;
-                    setInspectMenu(null);
-                    if (href) void handleHref(href, true);
-                  }}
-                >
-                  Open link in new tab
-                </button>
-                <button
-                  type="button"
-                  className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
-                  onClick={() => copyMenuValue(inspectMenu.target.href ?? "")}
-                >
-                  Copy link address
-                </button>
-              </>
-            )}
-            {inspectMenu.target.src && (
-              <button
-                type="button"
-                className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
-                onClick={() => copyMenuValue(inspectMenu.target.src ?? "")}
-              >
-                Copy image address
-              </button>
-            )}
-            {/* Safe-mode menu (scriptless render). "View source" = jump to this element in ViewRight's
-                editable, save-to-file source drawer. "Open DevTools" opens the Chromium inspector.
-                (Interactive mode uses WebView2's native menu instead — native Inspect + a grafted
-                "View source" item; see context_menu.rs.) */}
-            <button type="button" className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper" onClick={inspectFromMenu}>
-              View source
-            </button>
-            <button
-              type="button"
-              className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
-              onClick={() => {
-                setInspectMenu(null);
-                void openDevtools();
-              }}
-            >
-              Open DevTools
-            </button>
-          </div>
-        </>
+        <HtmlDocumentEdit
+          inspectMenu={inspectMenu}
+          onClose={() => setInspectMenu(null)}
+          onCopyValue={copyMenuValue}
+          onOpenLinkNewTab={(href) => {
+            setInspectMenu(null);
+            void handleHref(href, true);
+          }}
+          onViewSource={inspectFromMenu}
+        />
       )}
 
       {blocked && (
@@ -832,4 +581,3 @@ export function HtmlDocument({
     </div>
   );
 }
-

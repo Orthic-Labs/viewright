@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+import { renderHook, act } from "@testing-library/react";
+import { useRef, useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import type { LoadedDocument, ViewMeta, ViewMode } from "../documents/types";
+import { useDocumentLoader } from "./useDocumentLoader";
+
+const FILE = "D:\\docs\\note.md";
+
+vi.mock("../state/tauriBridge", () => ({
+  openFileDialog: vi.fn(async () => FILE),
+  readDocument: vi.fn(async (path: string) => ({
+    path,
+    displayName: "note.md",
+    format: "md" as const,
+    content: "# hello",
+    fingerprint: { mtimeMs: 1, size: 7 },
+  })),
+  grantKnownFileToken: vi.fn(async (token: string) => `D:\\granted\\${token}`),
+}));
+
+vi.mock("../state/library", () => ({
+  recordRecent: vi.fn(async () => {}),
+}));
+
+function useHarness() {
+  const [openDocs, setOpenDocs] = useState<LoadedDocument[]>([]);
+  const [views, setViews] = useState<Record<string, ViewMode>>({});
+  const viewsRef = useRef<Record<string, ViewMode>>({});
+  const viewMetaRef = useRef<Record<string, ViewMeta>>({});
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
+  const writeEdits = vi.fn();
+  const refreshLibrary = vi.fn(async () => {});
+  const syncPinned = vi.fn(async () => {});
+  const isDirty = vi.fn(() => false);
+  const clearImageDirty = vi.fn();
+  const withTabKey = <T extends LoadedDocument>(doc: T, existingKey?: string): T => ({
+    ...doc,
+    tabKey: existingKey ?? doc.tabKey ?? "tab:1",
+  });
+
+  const loader = useDocumentLoader({
+    openDocs,
+    setOpenDocs,
+    setViews,
+    viewsRef,
+    viewMetaRef,
+    writeEdits,
+    setError,
+    setActivePath,
+    fingerprints,
+    refreshLibrary,
+    syncPinned,
+    isDirty,
+    clearImageDirty,
+    withTabKey,
+  });
+
+  return { loader, openDocs, activePath, views, error, fingerprints };
+}
+
+describe("useDocumentLoader", () => {
+  it("open() reads the document, adds a tab, activates it, and stores its fingerprint", async () => {
+    const { result } = renderHook(() => useHarness());
+    await act(async () => {
+      await result.current.loader.open(FILE);
+    });
+    expect(result.current.openDocs).toHaveLength(1);
+    expect(result.current.openDocs[0].path).toBe(FILE);
+    expect(result.current.activePath).toBe(FILE);
+    expect(result.current.views[FILE]).toBe("preview");
+    expect(result.current.fingerprints.current.get(FILE)).toEqual({ mtimeMs: 1, size: 7 });
+  });
+
+  it("open({ background: true }) adds the tab without activating it", async () => {
+    const { result } = renderHook(() => useHarness());
+    await act(async () => {
+      await result.current.loader.open(FILE, { background: true });
+    });
+    expect(result.current.openDocs).toHaveLength(1);
+    expect(result.current.activePath).toBeNull();
+  });
+
+  it("open() rejects unsupported binary formats without reading the file", async () => {
+    const { result } = renderHook(() => useHarness());
+    await act(async () => {
+      await result.current.loader.open("D:\\docs\\archive.zip");
+    });
+    expect(result.current.openDocs).toHaveLength(0);
+    expect(result.current.error).toMatch(/ZIP files yet/);
+  });
+
+  it("onOpenDialog() opens the path returned by the file dialog", async () => {
+    const { result } = renderHook(() => useHarness());
+    await act(async () => {
+      await result.current.loader.onOpenDialog();
+    });
+    expect(result.current.openDocs).toHaveLength(1);
+    expect(result.current.openDocs[0].path).toBe(FILE);
+  });
+
+  it("openRecent() grants the token then opens the resolved path", async () => {
+    const { result } = renderHook(() => useHarness());
+    await act(async () => {
+      await result.current.loader.openRecent({ token: "abc" } as never);
+    });
+    expect(result.current.openDocs).toHaveLength(1);
+    expect(result.current.openDocs[0].path).toBe("D:\\granted\\abc");
+  });
+});

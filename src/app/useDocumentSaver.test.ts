@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { renderHook, act } from "@testing-library/react";
+import { useRef, useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import type { LoadedDocument, ViewMode } from "../documents/types";
+import { useDocumentSaver } from "./useDocumentSaver";
+
+const FILE = "D:\\docs\\note.txt";
+
+vi.mock("../state/tauriBridge", () => ({
+  readDocument: vi.fn(async (path: string) => ({
+    path,
+    displayName: "note.txt",
+    format: "txt" as const,
+    content: "hello",
+    encoding: "UTF-8",
+    fingerprint: { mtimeMs: 2, size: 5 },
+  })),
+  writeDocument: vi.fn(async () => "UTF-8"),
+  writeDocumentBytes: vi.fn(async () => {}),
+  saveFileDialog: vi.fn(async () => "D:\\docs\\note-saved.txt"),
+  regrantSavedTarget: vi.fn(async (target: string) => target),
+  // refreshFingerprint() (called inside onSave/onSaveAs) invokes this; without it the mock returns
+  // undefined and the save catch-block swallows the TypeError into a null result.
+  fileFingerprint: vi.fn(async () => ({ mtimeMs: 2, size: 5 })),
+}));
+
+vi.mock("../state/library", () => ({
+  recordRecent: vi.fn(async () => {}),
+}));
+
+function useHarness() {
+  const editsRef = useRef<Record<string, string>>({ [FILE]: "hello" });
+  const writeEdits = vi.fn();
+  const [, setDocxDirtyState] = useState<Set<string>>(new Set());
+  const setDocxDirty = vi.fn((updater: unknown) => setDocxDirtyState(updater as never));
+  const [openDocs, setOpenDocs] = useState<LoadedDocument[]>([
+    { path: FILE, displayName: "note.txt", format: "txt", content: "hello", encoding: "UTF-8" },
+  ]);
+  const [activePath, setActivePath] = useState<string | null>(null);
+  const [views, setViews] = useState<Record<string, ViewMode>>({});
+  const [error, setError] = useState<string | null>(null);
+  const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
+  const refreshLibrary = vi.fn(async () => {});
+  const imageSaver = useRef<((output: never) => Promise<{ buffer: ArrayBuffer } | null>) | null>(null);
+  const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
+  const clearImageDirty = vi.fn();
+  const writeImagePayload = vi.fn(async () => {});
+  const releaseReplacedBackingPath = vi.fn();
+  const withTabKey = <T extends LoadedDocument>(doc: T, existingKey?: string): T => ({
+    ...doc,
+    tabKey: existingKey ?? doc.tabKey ?? "tab:1",
+  });
+
+  const saver = useDocumentSaver({
+    editsRef,
+    writeEdits,
+    setDocxDirty,
+    setOpenDocs,
+    setActivePath,
+    setViews,
+    setError,
+    fingerprints,
+    refreshLibrary,
+    imageSaver,
+    docxSaver,
+    clearImageDirty,
+    writeImagePayload,
+    releaseReplacedBackingPath,
+    withTabKey,
+  });
+
+  return { saver, openDocs, activePath, views, error };
+}
+
+describe("useDocumentSaver", () => {
+  it("onSave() writes the live edited text and clears the draft", async () => {
+    const { result } = renderHook(() => useHarness());
+    const doc = result.current.openDocs[0];
+    let saved: string | null = null;
+    await act(async () => {
+      saved = await result.current.saver.onSave(doc);
+    });
+    expect(saved).toBe(FILE);
+  });
+
+  it("onSaveAs() writes to the chosen target and activates it", async () => {
+    const { result } = renderHook(() => useHarness());
+    const doc = result.current.openDocs[0];
+    let saved: string | null = null;
+    await act(async () => {
+      saved = await result.current.saver.onSaveAs(doc);
+    });
+    expect(saved).toBe("D:\\docs\\note-saved.txt");
+    expect(result.current.activePath).toBe("D:\\docs\\note-saved.txt");
+  });
+
+  it("markSelfSaved() marks then auto-clears a path after the TTL", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useHarness());
+    act(() => {
+      result.current.saver.markSelfSaved(FILE);
+    });
+    expect(result.current.saver.selfSaved.current.has(FILE)).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.saver.selfSaved.current.has(FILE)).toBe(false);
+    vi.useRealTimers();
+  });
+});

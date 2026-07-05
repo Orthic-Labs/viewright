@@ -1,0 +1,166 @@
+import { useEffect, type MutableRefObject, type RefObject } from "react";
+import {
+  INTERACTIVE_HTML_SCROLL,
+  isInteractiveFindOpen,
+  isInteractiveFindResult,
+  isInteractiveHtmlLinkMessage,
+  isInteractiveInspectMenu,
+  isInteractiveInspectTarget,
+  isInteractiveContextTarget,
+  isInteractiveZoomMessage,
+} from "./htmlInteractiveProtocol";
+import { onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource, openExternal } from "../../state/tauriBridge";
+import type { HtmlInspectTarget } from "./sourceMap";
+import type { SearchResult } from "../types";
+
+/**
+ * The interactive-preview postMessage bridge + the three native-context-menu Tauri event listeners
+ * (View source / Open link in new tab / Open link externally). Extracted verbatim from HtmlDocument —
+ * no behavior change. Trust model unchanged: only messages from THIS iframe (`event.source`) carrying
+ * THIS session's id are accepted (see docs/HTML_SECURITY_INVARIANTS.md).
+ *
+ * Renders nothing; it's a hook-shaped module kept as a sibling file per the decomposition plan.
+ */
+export function useHtmlDocumentBridge({
+  iframeRef,
+  sessionId,
+  lastContextTargetRef,
+  handleHref,
+  onRequestFind,
+  resolveFindResult,
+  handleInspectTarget,
+  openInspectMenu,
+  onPreviewScrollRef,
+  scrollYRef,
+  setPreviewZoomHud,
+  previewZoomTimer,
+}: {
+  iframeRef: RefObject<HTMLIFrameElement | null>;
+  sessionId: string;
+  lastContextTargetRef: MutableRefObject<HtmlInspectTarget | null>;
+  handleHref: (href: string, newTab?: boolean) => void | Promise<void>;
+  onRequestFind?: () => void;
+  resolveFindResult: (requestId: number, result: SearchResult) => void;
+  handleInspectTarget: (target: HtmlInspectTarget) => void;
+  openInspectMenu: (target: HtmlInspectTarget, point: { x: number; y: number }) => void;
+  onPreviewScrollRef: MutableRefObject<((y: number) => void) | undefined>;
+  scrollYRef: MutableRefObject<number>;
+  setPreviewZoomHud: (value: string | null) => void;
+  previewZoomTimer: MutableRefObject<number | null>;
+}) {
+  // Bridge: trust only messages from THIS iframe (event.source) carrying THIS session id. Handles
+  // link clicks (open/navigate) and scroll reports (to restore scroll across a live rebuild).
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const frame = iframeRef.current?.contentWindow;
+      if (!frame || event.source !== frame) return;
+      const data = event.data as { type?: unknown; sessionId?: unknown; y?: unknown };
+      if (data && data.type === INTERACTIVE_HTML_SCROLL && data.sessionId === sessionId && typeof data.y === "number") {
+        scrollYRef.current = data.y;
+        onPreviewScrollRef.current?.(data.y); // persist to App's durable per-tab store (Phase 1)
+        return;
+      }
+      if (isInteractiveZoomMessage(event.data, sessionId)) {
+        setPreviewZoomHud(`${event.data.percent}%`);
+        if (previewZoomTimer.current != null) window.clearTimeout(previewZoomTimer.current);
+        previewZoomTimer.current = window.setTimeout(() => setPreviewZoomHud(null), 900);
+        return;
+      }
+      // The sandboxed frame's Ctrl+F asks the app to open its FindBar (the frame can't reach it directly).
+      if (isInteractiveFindOpen(event.data, sessionId)) {
+        onRequestFind?.();
+        return;
+      }
+      // A find result from the frame — hand it to the preview-find hook to settle its pending promise.
+      if (isInteractiveFindResult(event.data, sessionId)) {
+        resolveFindResult(event.data.requestId, { count: event.data.count, activeIndex: event.data.activeIndex });
+        return;
+      }
+      if (isInteractiveInspectMenu(event.data, sessionId)) {
+        const rect = iframeRef.current?.getBoundingClientRect();
+        openInspectMenu(event.data, { x: (rect?.left ?? 0) + event.data.x, y: (rect?.top ?? 0) + event.data.y });
+        return;
+      }
+      if (isInteractiveInspectTarget(event.data, sessionId)) {
+        handleInspectTarget(event.data);
+        return;
+      }
+      if (isInteractiveContextTarget(event.data, sessionId)) {
+        // Native menu is open; just remember the target so "View source" (grafted) can reveal it.
+        lastContextTargetRef.current = event.data;
+        return;
+      }
+      if (!isInteractiveHtmlLinkMessage(event.data, sessionId)) return;
+      void handleHref(event.data.href, event.data.newTab);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [
+    handleHref,
+    sessionId,
+    onRequestFind,
+    resolveFindResult,
+    handleInspectTarget,
+    openInspectMenu,
+    iframeRef,
+    lastContextTargetRef,
+    onPreviewScrollRef,
+    scrollYRef,
+    setPreviewZoomHud,
+    previewZoomTimer,
+  ]);
+
+  // The grafted native "View source" item (context_menu.rs) emits this Tauri event — reveal the element
+  // the bridge recorded on the right-click that opened the menu.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void onContextViewSource(() => {
+      const target = lastContextTargetRef.current;
+      if (target) handleInspectTarget(target);
+    }).then((un) => {
+      if (cancelled) un();
+      else unlisten = un;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [handleInspectTarget, lastContextTargetRef]);
+
+  // The grafted native "Open link in new tab" item (context_menu.rs, srcdoc preview) emits this — open
+  // the link the bridge recorded on the right-click as a new tab (local doc or VR web tab).
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void onContextOpenLinkTab(() => {
+      const href = lastContextTargetRef.current?.href;
+      if (href) void handleHref(href, true);
+    }).then((un) => {
+      if (cancelled) un();
+      else unlisten = un;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [handleHref, lastContextTargetRef]);
+
+  // Explicit escape hatch: keep normal link following in ViewRight, but let right-click send a captured
+  // link to the OS browser/email handler when the user asks for it.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void onContextOpenLinkExternal(() => {
+      const href = lastContextTargetRef.current?.href;
+      if (href) void openExternal(href);
+    }).then((un) => {
+      if (cancelled) un();
+      else unlisten = un;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [lastContextTargetRef]);
+}

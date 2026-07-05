@@ -1,0 +1,265 @@
+import { useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import {
+  baseName,
+  formatFromPath,
+  isUntitled,
+  safeFileStem,
+  untitledTitle,
+  type LoadedDocument,
+  type ViewMode,
+} from "../documents/types";
+import { isWebDocument } from "../documents/web/webUrl";
+import {
+  readDocument,
+  writeDocument,
+  writeDocumentBytes,
+  saveFileDialog,
+  regrantSavedTarget,
+  fileFingerprint,
+} from "../state/tauriBridge";
+import { recordRecent } from "../state/library";
+import type { DocumentTabs } from "./useDocumentTabs";
+import { defaultImageSaveName, editableImageOutputForPath } from "../documents/image/imageSave";
+import { clearDraft, clearFileDraft } from "./documentDrafts";
+import { errorMessage } from "../state/errors";
+import { logEvent, logPerf } from "../state/diagnostics";
+import { toast } from "../state/toastBus";
+import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/imageSave";
+
+// Save-As default name for an untitled buffer: seed the dialog with the same first-line title shown in
+// the tab/titlebar (filesystem-sanitized), or "untitled.<ext>" when the buffer is empty/unusable.
+function untitledSaveName(text: string, ext: string): string {
+  const stem = safeFileStem(untitledTitle(text));
+  return stem && stem !== "Untitled" ? `${stem}.${ext}` : `untitled.${ext}`;
+}
+
+interface DocumentSaverDeps {
+  editsRef: DocumentTabs["editsRef"];
+  writeEdits: DocumentTabs["writeEdits"];
+  setDocxDirty: DocumentTabs["setDocxDirty"];
+  setOpenDocs: DocumentTabs["setOpenDocs"];
+  setActivePath: DocumentTabs["setActivePath"];
+  setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
+  setError: Dispatch<SetStateAction<string | null>>;
+  fingerprints: MutableRefObject<Map<string, { mtimeMs: number; size: number }>>;
+  refreshLibrary: () => Promise<void>;
+  imageSaver: MutableRefObject<ImageSaveFunction | null>;
+  docxSaver: MutableRefObject<(() => Promise<ArrayBuffer | null>) | null>;
+  clearImageDirty: (path: string) => void;
+  writeImagePayload: (path: string, payload: ImageSavePayload) => Promise<void>;
+  releaseReplacedBackingPath: (oldPath: string, newPath: string) => void;
+  withTabKey: <T extends LoadedDocument>(doc: T, existingKey?: string) => T;
+}
+
+/**
+ * Save / Save-As across every document format: text/markdown/mdx (writeDocument), DOCX (bytes +
+ * Save-As tab replacement), and images (payload write + Save-As tab replacement). Extracted verbatim
+ * from useDocuments — bodies, error handling, toasts, and fingerprint/dirty bookkeeping are unchanged.
+ * `markSelfSaved` + `refreshFingerprint` are owned here (this hook is the only writer of self-saved
+ * echo suppression and post-write fingerprints for save operations); `refreshFingerprint` is also
+ * exposed so the orchestrator's reload/reload-adjacent code can reuse the exact same fingerprint map.
+ */
+export function useDocumentSaver({
+  editsRef,
+  writeEdits,
+  setDocxDirty,
+  setOpenDocs,
+  setActivePath,
+  setViews,
+  setError,
+  fingerprints,
+  refreshLibrary,
+  imageSaver,
+  docxSaver,
+  clearImageDirty,
+  writeImagePayload,
+  releaseReplacedBackingPath,
+  withTabKey,
+}: DocumentSaverDeps) {
+  const selfSaved = useRef<Set<string>>(new Set());
+
+  const markSelfSaved = useCallback((path: string) => {
+    selfSaved.current.add(path);
+    setTimeout(() => selfSaved.current.delete(path), 500);
+  }, []);
+
+  // Capture a file's current fingerprint after our own write so a later activation doesn't mistake
+  // our save for an external change. A miss just means the next activation reloads.
+  const refreshFingerprint = useCallback(
+    (path: string) => {
+      void fileFingerprint(path)
+        .then((fp) => {
+          if (fp) fingerprints.current.set(path, fp);
+        })
+        .catch((e) => {
+          logEvent("fingerprint:error", errorMessage(e));
+        });
+    },
+    [fingerprints],
+  );
+
+  const onImageSaveAs = useCallback(
+    async (doc: LoadedDocument): Promise<string | null> => {
+      const requested = await saveFileDialog(defaultImageSaveName(doc.path), "image");
+      if (!requested) return null;
+      const output = editableImageOutputForPath(requested);
+      if (!output) {
+        setError("Save image copies as .png, .jpg, .jpeg, or .webp.");
+        return null;
+      }
+      const target = requested;
+      const payload = await imageSaver.current?.(output);
+      if (!payload) return null;
+      try {
+        await writeImagePayload(target, payload);
+        const readableTarget = (await regrantSavedTarget(target)) ?? target;
+        const loaded = await readDocument(readableTarget);
+        if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
+        releaseReplacedBackingPath(doc.path, target);
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)));
+        setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
+        clearImageDirty(doc.path);
+        setActivePath(target);
+        await recordRecent(loaded);
+        await refreshLibrary();
+        return target;
+      } catch (e) {
+        setError(errorMessage(e));
+        return null;
+      }
+    },
+    [clearImageDirty, refreshLibrary, releaseReplacedBackingPath, setActivePath, setOpenDocs, setViews, writeImagePayload, withTabKey, imageSaver, fingerprints, setError],
+  );
+
+  const onSave = useCallback(
+    async (doc: LoadedDocument): Promise<string | null> => {
+      const startedAt = performance.now();
+      logEvent("save:start", `${doc.format}:${doc.displayName}`);
+      if (isWebDocument(doc)) return null;
+      if (doc.format === "image") {
+        const output = editableImageOutputForPath(doc.path);
+        if (!output) return onImageSaveAs(doc);
+        const payload = await imageSaver.current?.(output);
+        if (!payload) return null;
+        try {
+          await writeImagePayload(doc.path, payload);
+          logPerf("save:image", startedAt, doc.displayName);
+          toast(`Saved ${baseName(doc.path)}`, "success");
+          return doc.path;
+        } catch (e) {
+          const message = errorMessage(e);
+          setError(message);
+          logPerf("save:error", startedAt, message);
+          return null;
+        }
+      }
+      const text = editsRef.current[doc.path] ?? doc.content;
+      if (isUntitled(doc.path)) return onSaveAsRef.current?.(doc) ?? null;
+      try {
+        const written = await writeDocument(doc.path, text, doc.encoding);
+        selfSaved.current.add(doc.path);
+        setTimeout(() => selfSaved.current.delete(doc.path), 500);
+        refreshFingerprint(doc.path);
+        clearDraft(doc.path);
+        clearFileDraft(doc.path);
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? { ...d, content: text, encoding: written } : d)));
+        writeEdits((e) => ({ ...e, [doc.path]: text }));
+        logPerf("save:text", startedAt, doc.displayName);
+        toast(`Saved ${baseName(doc.path)}`, "success");
+        return doc.path;
+      } catch (e) {
+        const message = errorMessage(e);
+        setError(message);
+        logPerf("save:error", startedAt, message);
+        return null;
+      }
+    },
+    [writeEdits, editsRef, setOpenDocs, writeImagePayload, onImageSaveAs, imageSaver, refreshFingerprint, setError],
+  );
+
+  // DOCX Save As: grab the live bytes from the editor, write them to a chosen path, then REPLACE the
+  // active tab with the saved copy (mirrors text Save As — Word-style "you're now editing the new
+  // file", not two tabs). Re-reading the saved file mints a fresh revocable stream token.
+  const onDocxSaveAs = useCallback(
+    async (doc: LoadedDocument, buffer?: ArrayBuffer): Promise<string | null> => {
+      const ab = buffer ?? await docxSaver.current?.();
+      if (!ab) return null;
+      const target = await saveFileDialog(isUntitled(doc.path) ? untitledSaveName(editsRef.current[doc.path] ?? "", "docx") : baseName(doc.path), "docx");
+      if (!target) return null;
+      try {
+        await writeDocumentBytes(target, ab);
+        const readableTarget = (await regrantSavedTarget(target)) ?? target;
+        markSelfSaved(readableTarget);
+        const loaded = await readDocument(readableTarget);
+        if (loaded.fingerprint) fingerprints.current.set(target, loaded.fingerprint);
+        releaseReplacedBackingPath(doc.path, target);
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? withTabKey(loaded, d.tabKey) : d)));
+        setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
+        setDocxDirty((s) => {
+          if (!s.has(doc.path)) return s;
+          const n = new Set(s);
+          n.delete(doc.path);
+          return n;
+        });
+        setActivePath(target);
+        await recordRecent(loaded);
+        await refreshLibrary();
+        return target;
+      } catch (e) {
+        setError(errorMessage(e));
+        return null;
+      }
+    },
+    [markSelfSaved, refreshLibrary, releaseReplacedBackingPath, setOpenDocs, setViews, setDocxDirty, setActivePath, withTabKey, docxSaver, editsRef, fingerprints, setError],
+  );
+
+  const onSaveAsRef = useRef<((doc: LoadedDocument) => Promise<string | null>) | null>(null);
+
+  const onSaveAs = useCallback(
+    async (doc: LoadedDocument): Promise<string | null> => {
+      if (isWebDocument(doc)) return null;
+      if (doc.format === "docx") return onDocxSaveAs(doc);
+      if (doc.format === "image") return onImageSaveAs(doc);
+      const text = editsRef.current[doc.path] ?? doc.content;
+      const target = await saveFileDialog(isUntitled(doc.path) ? untitledSaveName(editsRef.current[doc.path] ?? "", doc.format === "mdx" ? "mdx" : doc.format) : baseName(doc.path), doc.format);
+      if (!target) return null;
+      try {
+        const written = await writeDocument(target, text, doc.encoding);
+        markSelfSaved(target); // suppress the watcher echo from our own write on the newly-watched target
+        refreshFingerprint(target);
+        releaseReplacedBackingPath(doc.path, target);
+        const newDoc: LoadedDocument = { path: target, displayName: baseName(target), format: formatFromPath(target), content: text, encoding: written };
+        setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? withTabKey(newDoc, d.tabKey) : d)));
+        setViews((v) => ({ ...v, [target]: v[doc.path] ?? "preview" }));
+        writeEdits((e) => {
+          const n = { ...e };
+          delete n[doc.path];
+          n[target] = text;
+          return n;
+        });
+        clearDraft(doc.path);
+        clearFileDraft(doc.path);
+        setActivePath(target);
+        await recordRecent(newDoc);
+        await refreshLibrary();
+        toast(`Saved ${baseName(target)}`, "success");
+        return target;
+      } catch (e) {
+        setError(errorMessage(e));
+        return null;
+      }
+    },
+    [refreshLibrary, markSelfSaved, releaseReplacedBackingPath, writeEdits, onDocxSaveAs, onImageSaveAs, editsRef, setOpenDocs, setViews, setActivePath, refreshFingerprint, withTabKey, setError],
+  );
+  onSaveAsRef.current = onSaveAs;
+
+  return {
+    onSave,
+    onSaveAs,
+    onDocxSaveAs,
+    onImageSaveAs,
+    markSelfSaved,
+    refreshFingerprint,
+    selfSaved,
+  };
+}

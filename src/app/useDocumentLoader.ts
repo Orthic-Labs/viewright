@@ -1,0 +1,215 @@
+import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { isUnsupportedBinary, type LoadedDocument, type ViewMeta, type ViewMode } from "../documents/types";
+import {
+  isViewRightAppOrigin,
+  normalizeLivePreviewUrl,
+  webDisplayTitle,
+  webTabPath,
+} from "../documents/web/webUrl";
+import { openFileDialog, readDocument, grantKnownFileToken } from "../state/tauriBridge";
+import { recordRecent, type FileEntry } from "../state/library";
+import type { DocumentTabs } from "./useDocumentTabs";
+import { readFileDraft, clearFileDraft } from "./documentDrafts";
+import { errorMessage } from "../state/errors";
+import { logEvent, logPerf } from "../state/diagnostics";
+
+interface DocumentLoaderDeps {
+  openDocs: LoadedDocument[];
+  setOpenDocs: DocumentTabs["setOpenDocs"];
+  setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
+  viewsRef: MutableRefObject<Record<string, ViewMode>>;
+  viewMetaRef: MutableRefObject<Record<string, ViewMeta>>;
+  writeEdits: DocumentTabs["writeEdits"];
+  setError: Dispatch<SetStateAction<string | null>>;
+  setActivePath: DocumentTabs["setActivePath"];
+  fingerprints: MutableRefObject<Map<string, { mtimeMs: number; size: number }>>;
+  refreshLibrary: () => Promise<void>;
+  syncPinned: (path: string) => Promise<void>;
+  isDirty: (doc: LoadedDocument) => boolean;
+  clearImageDirty: (path: string) => void;
+  withTabKey: <T extends LoadedDocument>(doc: T, existingKey?: string) => T;
+}
+
+/**
+ * Open/read paths into tabs: file-picker open, live-URL "tabs", reopening a known-recent entry, the
+ * open-file dialog, and paging to a sibling image in place. Extracted verbatim from useDocuments —
+ * bodies, error handling, restore-draft logic, and view-default selection are unchanged. `activate`
+ * stays with the orchestrator (it's just an activePath setter, and requestClose/doClose/reload all
+ * need it too), so loader functions take it as a dependency instead of owning it.
+ */
+export function useDocumentLoader({
+  openDocs,
+  setOpenDocs,
+  setViews,
+  viewsRef,
+  viewMetaRef,
+  writeEdits,
+  setError,
+  setActivePath,
+  fingerprints,
+  refreshLibrary,
+  syncPinned,
+  isDirty,
+  clearImageDirty,
+  withTabKey,
+}: DocumentLoaderDeps) {
+  const activate = useCallback(
+    async (path: string) => {
+      // Pure state change. Every open file is watched (App's watch effect re-arms on the open set), so an
+      // external change to ANY tab — active or background — arrives via the `file-changed` event and
+      // reloads that tab when it happens. So activation does NOT re-stat or reload-on-switch; switching
+      // tabs is instant, and a background tab is already fresh by the time you click it.
+      setActivePath(path);
+    },
+    [setActivePath],
+  );
+
+  const open = useCallback(
+    async (path: string, opts: { background?: boolean } = {}) => {
+      const startedAt = performance.now();
+      setError(null);
+      logEvent("open:start", path);
+      if (isUnsupportedBinary(path)) {
+        setError(
+          `ViewRight can't open ${path.split(".").pop()?.toUpperCase()} files yet. Supported: Markdown, TXT, HTML, DOCX, PDF, and images (PNG, JPG, WEBP, GIF, BMP, SVG, ICO, AVIF).`,
+        );
+        logEvent("open:unsupported", path);
+        return;
+      }
+      try {
+        const loaded = await readDocument(path);
+        logPerf("open:read", startedAt, `${loaded.format}:${loaded.displayName}`);
+        if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
+        setOpenDocs((prev) => {
+          const existing = prev.find((d) => d.path === path);
+          const next = withTabKey(loaded, existing?.tabKey);
+          return existing ? prev.map((d) => (d.path === path ? next : d)) : [...prev, next];
+        });
+        // Notepad-style restore for file-backed txt: if the user left unsaved edits last session and
+        // the file hasn't changed on disk since, silently restore the in-progress text. If the file
+        // changed on disk (base mismatch), the draft is stale — discard it so the user sees fresh disk.
+        if (loaded.format === "txt") {
+          const draft = readFileDraft(path);
+          if (draft) {
+            if (draft.base === loaded.content && draft.text !== loaded.content) {
+              writeEdits((e) => ({ ...e, [path]: draft.text }));
+            } else {
+              clearFileDraft(path); // stale — file changed on disk; discard silently
+            }
+          }
+        }
+        // HTML always opens in Interactive; Markdown always opens in Preview. Source is a within-session
+        // drawer toggle, NOT a sticky per-file default — so neither format restores a persisted source/
+        // split view (you always land on the rendered view; hit the switch for source).
+        const defaultView = loaded.format === "html" ? "interactive" : "preview";
+        const restoredView =
+          loaded.format === "html" ? "interactive" : loaded.format === "md" || loaded.format === "mdx" ? "preview" : loaded.lastView;
+        setViews((v) => ({ ...v, [path]: v[path] ?? restoredView ?? defaultView }));
+        viewsRef.current[path] = viewsRef.current[path] ?? restoredView ?? defaultView;
+        viewMetaRef.current[path] = loaded.viewMeta ?? {};
+        // Background open (Ctrl/middle-click "open in new tab"): add the tab but DON'T switch to it —
+        // the current document stays mounted and keeps its scroll position, like a browser. Skipping
+        // activate() also skips the active-file watcher swap; clicking the tab later activates normally.
+        if (!opts.background) await activate(path);
+        await recordRecent(loaded);
+        await syncPinned(loaded.path);
+        await refreshLibrary();
+        logPerf("open:ready", startedAt, `${loaded.format}:${loaded.displayName}`);
+      } catch (e) {
+        const message = errorMessage(e);
+        setError(message);
+        logPerf("open:error", startedAt, message);
+      }
+    },
+    [activate, refreshLibrary, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef, withTabKey, fingerprints, writeEdits, setError],
+  );
+
+  const openLiveUrl = useCallback(
+    async (input: string, opts: { background?: boolean } = {}) => {
+      setError(null);
+      const url = normalizeLivePreviewUrl(input);
+      if (!url) {
+        setError("Open URL accepts http(s) URLs, localhost previews, and bare domains.");
+        return;
+      }
+      if (isViewRightAppOrigin(url)) {
+        setError("ViewRight cannot frame its own app origin. Use the localhost port for the app you want to preview.");
+        return;
+      }
+      const path = webTabPath(url);
+      if (openDocs.some((d) => d.path === path)) {
+        if (!opts.background) await activate(path);
+        return;
+      }
+      const web = { kind: "url" as const, url };
+      const doc: LoadedDocument = withTabKey({ path, displayName: webDisplayTitle(web), format: "web", content: "", web });
+      setOpenDocs((prev) => [...prev, doc]);
+      setViews((v) => ({ ...v, [path]: "preview" }));
+      viewsRef.current[path] = "preview";
+      viewMetaRef.current[path] = {};
+      // Background (new-tab gesture): add it without stealing focus from the current document.
+      if (!opts.background) await activate(path);
+    },
+    [activate, openDocs, setOpenDocs, setViews, viewsRef, viewMetaRef, withTabKey, setError],
+  );
+
+  const openRecent = useCallback(
+    async (entry: FileEntry) => {
+      const path = await grantKnownFileToken(entry.token);
+      if (!path) return;
+      if (openDocs.some((d) => d.path === path)) return activate(path);
+      return open(path);
+    },
+    [openDocs, activate, open],
+  );
+
+  const onOpenDialog = useCallback(async () => {
+    const path = await openFileDialog();
+    if (path) await open(path);
+  }, [open]);
+
+  // Page to a neighbouring image in the same folder (Windows-Photos style): REPLACE the current
+  // image tab's document in place — same tab slot, no pile-up — so scrolling a 200-image folder
+  // never spawns 200 tabs. Guards: a current image with unsaved edits opens the neighbour as its own
+  // tab instead (never silently discards edits); a neighbour already open elsewhere just activates.
+  // The target path was pre-granted by `list_sibling_images`, so readDocument is authorized.
+  const openImageSibling = useCallback(
+    async (currentPath: string, targetPath: string) => {
+      if (targetPath === currentPath) return;
+      const cur = openDocs.find((d) => d.path === currentPath);
+      if (cur && isDirty(cur)) {
+        await open(targetPath);
+        return;
+      }
+      if (openDocs.some((d) => d.path === targetPath)) {
+        await activate(targetPath);
+        return;
+      }
+      try {
+        const loaded = await readDocument(targetPath);
+        if (loaded.fingerprint) fingerprints.current.set(targetPath, loaded.fingerprint);
+        setOpenDocs((prev) => prev.map((d) => (d.path === currentPath ? withTabKey(loaded, d.tabKey) : d)));
+        setViews((v) => ({ ...v, [targetPath]: "preview" }));
+        viewsRef.current[targetPath] = "preview";
+        viewMetaRef.current[targetPath] = {};
+        clearImageDirty(currentPath);
+        await activate(targetPath);
+        // Deliberately NOT recordRecent here: paging through a folder shouldn't flood the recent
+        // list with every image scrolled past (only the file you explicitly opened is "recent").
+        await syncPinned(loaded.path);
+      } catch (e) {
+        setError(errorMessage(e));
+      }
+    },
+    [openDocs, isDirty, open, activate, clearImageDirty, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef, withTabKey, fingerprints, setError],
+  );
+
+  return {
+    activate,
+    open,
+    openLiveUrl,
+    openRecent,
+    onOpenDialog,
+    openImageSibling,
+  };
+}
