@@ -1,4 +1,4 @@
-import { type ComponentProps, type RefObject } from "react";
+import type { ComponentProps, RefObject } from "react";
 import { DocumentRouter } from "../documents/DocumentRouter";
 import { isTextLike } from "../documents/capabilities";
 import { isUntitled } from "../documents/types";
@@ -96,7 +96,9 @@ export function DocumentRouterTable({
             onScroll={isActive ? onContentScroll : undefined}
             onWheelCapture={isActive ? onDocumentWheel : undefined}
             {...(isActive ? { "data-document-scroll": "" } : {})}
-            style={isActive ? { zIndex: 1 } : { visibility: "hidden", zIndex: 0, pointerEvents: "none" }}
+            style={
+              isActive ? { zIndex: 1 } : { visibility: "hidden", zIndex: 0, pointerEvents: "none" }
+            }
             className="absolute inset-0 overflow-auto outline-none"
           >
             {!hasRendered ? null : (
