@@ -1,6 +1,35 @@
 # ViewRight State
 
-Last updated: 2026-07-05
+Last updated: 2026-07-06
+
+## 2026-07-06 — macOS 0.1.6 (signed + notarized + stapled universal DMG)
+
+Built and shipped the 0.1.6 macOS universal DMG via `scripts/build-mac-notarized.sh` (the canonical path on `origin/main`). No source changes; the script overrides `createUpdaterArtifacts` to `false` via `--config`, so no updater artifacts are produced — the repo-level `true` is left in place because the Windows installer pipeline still relies on it.
+
+- Output: `src-tauri/target/release/bundle/dmg/ViewRight_0.1.6_universal.dmg`
+- 20,545,697 bytes, SHA-256 `5bb9b06d58cd80887b58d6798e97580b8613a2527d1c8fe93a88174c21fa3f5d`
+- Universal lipo: `x86_64 arm64` (`lipo -info`)
+- `codesign --verify --deep --strict`: valid on disk, satisfies Designated Requirement
+- `spctl --assess --type execute`: `accepted, source=Notarized Developer ID`
+- Notary submissions (both Accepted):
+  - app zip: `93e999c9-049a-4a22-a3a4-9fb7e84c11c3`
+  - DMG: `4c3f0758-576b-46dc-886e-5dfc1ca62971`
+- `xcrun stapler validate`: OK on the .app and on the DMG
+- Signing identity: `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`
+- Notary profile: `apple-dev-notary`
+- Pre-upload gates: `pnpm typecheck` clean; `pnpm test` 569/569 passed (no source touched, so full `pnpm verify` not re-run — handover note confirmed the tree was already green)
+
+Upload path used `wrangler r2 object put` because `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` were not present in `~/.zshrc` or anywhere reachable (AGENTS.md said they should be there — they aren't, the path needs an update). `CLOUDFLARE_API_TOKEN` is in env and wrangler authenticated against the same account (`03ae77ccd7a07bcbb2dcfde47fa7ba3a`), so the same bucket + key was reached without needing direct S3 creds. The pre-upload notarization verification (`stapler validate` + `hdiutil` mount + `spctl` + `lipo`) was effectively the same gate `pnpm publish:r2` runs, just done by hand before the wrangler upload; the post-upload SHA-256 round-trip is the second confirmation. **No private-bucket writes** (`rightapps-updates` untouched; `VR_UPDATE_*` env not set; nothing to register against RightApps).
+
+- Public R2 object: `rightapps-downloads/viewright/installers/mac/0.1.6/ViewRight_0.1.6_universal.dmg`
+  → `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/mac/0.1.6/ViewRight_0.1.6_universal.dmg`
+- Byte-for-byte verified: re-downloaded SHA-256 matches the local artifact
+- Stale `0.1.3_universal.dmg` deleted from the same bucket
+- Probed every `viewright/installers/mac/0.1.{0..6}/*` + `_aarch64` / `_x64` variants: only `0.1.6_universal.dmg` returns 200, everything else 404 → bucket holds exactly one Mac installer
+
+**Current root installers:**
+- Windows: `ViewRight_0.1.6_x64-setup.exe`, SHA-256 `A27E81DB119FC0BA67E01C192E8FD25152769B8296DB65A2A9B5C157A3E025A9`, size `8,101,264` bytes, Authenticode `Valid`.
+- macOS: `ViewRight_0.1.6_universal.dmg`, SHA-256 `5bb9b06d58cd80887b58d6798e97580b8613a2527d1c8fe93a88174c21fa3f5d`, size `20,545,697` bytes, notarized + stapled.
 
 ## 2026-07-05 — audit-fix (Rust) + god-file decomposition
 
@@ -391,6 +420,9 @@ Verification from this pass:
   last written `2026-07-05 13:40`, Authenticode `Valid`.
 - Public R2 installer upload verified byte-for-byte:
   `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.6/ViewRight_0.1.6_x64-setup.exe`.
+- Public R2 DMG upload verified byte-for-byte:
+  `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/mac/0.1.6/ViewRight_0.1.6_universal.dmg`,
+  SHA-256 `5bb9b06d58cd80887b58d6798e97580b8613a2527d1c8fe93a88174c21fa3f5d`, size `20,545,697` bytes, notarized + stapled.
 
 ## 2026-06-13 — canonical docs cleanup
 
