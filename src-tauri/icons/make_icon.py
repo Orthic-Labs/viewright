@@ -1,6 +1,6 @@
-"""Generate ViewRight platform icons from the approved glass-book raster.
+"""Generate ViewRight platform icons from the approved dark V mark.
 
-The source art is ``_source.png``: a transparent, no-tile open book/check icon.
+The source art is ``_source.png``: the production dark tile with the blue V mark.
 Do not redraw it here; this script only creates the platform-required sizes.
 """
 
