@@ -2,6 +2,7 @@
 import { openExternal } from "../../state/tauriBridge";
 import {
   UPDATE_LICENSE_URL,
+  type UpdateTier,
   activateUpdateLicense,
   cachedUpdateLicense,
   checkForUpdate,
@@ -30,6 +31,7 @@ export function UpdatesSection() {
   const [deviceIdSettled, setDeviceIdSettled] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState>("idle");
   const [latestVersion, setLatestVersion] = useState("");
+  const [latestTier, setLatestTier] = useState<UpdateTier | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,7 +178,7 @@ export function UpdatesSection() {
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
           <button
             type="button"
-            onClick={() => void checkForUpdate(license, setLatestVersion, setUpdateState)}
+            onClick={() => void checkForUpdate(license, setLatestVersion, setUpdateState, setLatestTier)}
             disabled={updateState === "checking" || updateState === "installing"}
             className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi disabled:cursor-wait disabled:opacity-60"
           >
@@ -196,7 +198,9 @@ export function UpdatesSection() {
           )}
           {updateState === "available" && (
             <>
-              <span className="text-copper-hi">ViewRight {latestVersion} is ready.</span>
+              <span className="text-copper-hi">
+                ViewRight {latestTier === "patch" ? "patch" : "update"} {latestVersion} is ready.
+              </span>
               <button
                 type="button"
                 onClick={() => void installPendingUpdate(license, setUpdateState)}

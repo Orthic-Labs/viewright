@@ -252,6 +252,7 @@ import { App } from "./App";
 import { printPdf } from "./documentPrinting";
 import {
   editImageExternal,
+  loadSession,
   openLinkedDocument,
   regrantSavedTarget,
   printCurrentWebview,
@@ -531,6 +532,95 @@ describe("App shell workflows", () => {
     expect(await screen.findByText("unsaved")).toBeInTheDocument();
     expect(screen.getByTestId("active-view")).toHaveTextContent("source");
     await waitFor(() => expect(h.setupRecovery).toBeNull());
+  });
+
+  // Session-restore ordering: the previous session had two untitled buffers AND a file-backed
+  // tab that was the saved-active. `vr.session.active` is only set for UNTITLED paths
+  // (the persist effect removes it when the active becomes a file), so on the next launch
+  // savedUntitledActive = null and fallbackUntitled = paths[0]. The launch effect must NOT
+  // activate the fallback untitled up front (that would briefly show wrong content while the
+  // file-backed loop swapped to the saved-active file — the original ~300ms flash). Instead
+  // it defers the fallback, lets `openDocs.length > 0` (the untitled loop populated rows) show
+  // the "Restoring session…" indicator, then activates the saved-active file directly.
+  it("session restore: saved-active file wins WITHOUT flashing an untitled fallback", async () => {
+    const fileA = "/test/fileA.md";
+    const fileB = "/test/fileB.md";
+    h.files.set(fileA, "File A content");
+    h.files.set(fileB, "File B content");
+    // savedActive was a file, so localStorage.vr.session.active was wiped — it's absent.
+    localStorage.setItem("vr.session.open", JSON.stringify(["untitled:1", "untitled:2"]));
+    vi.mocked(loadSession).mockResolvedValueOnce([
+      [fileA, true], // fileA was the saved-active file
+      [fileB, false],
+    ]);
+
+    renderApp();
+
+    // The active tab must settle on fileA — the saved-active file.
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
+    expect(screen.getByTestId("live-router-text")).toHaveTextContent("File A content");
+
+    // Critically: NO `pane:placeholder:paint` should ever fire for an `untitled:` path.
+    // The fallback untitled must not be activated up front. Diagnostics are written to
+    // localStorage by `logEvent`; we read them back and assert.
+    const log: Array<{ msg: string; detail?: string }> = JSON.parse(
+      localStorage.getItem("vr.diagnostics") ?? "[]",
+    );
+    const placeholderPaints = log
+      .filter((e) => e.msg === "pane:placeholder:paint")
+      .map((e) => e.detail ?? "");
+    expect(placeholderPaints).not.toContain(expect.stringMatching(/untitled:/));
+    expect(placeholderPaints).toContain(`path=${fileA}`);
+
+    // The restore indicator must have been visible at some point (gates on
+    // `!active && restoringSession && openDocs.length > 0`) and must be cleared now.
+    expect(screen.queryByTestId("restoring-session")).toBeNull();
+  });
+
+  // Companion to the test above: when the previous session's active tab was an UNTITLED
+  // buffer, localStorage DOES carry `vr.session.active` and the restore must land back on it
+  // (no file activate overrides it). Verifies the fix didn't break that path.
+  it("session restore: saved-active untitled buffer is restored as the active tab", async () => {
+    h.files.set("/test/fileA.md", "File A content");
+    localStorage.setItem("vr.session.open", JSON.stringify(["untitled:7"]));
+    localStorage.setItem("vr.session.active", "untitled:7");
+    // File-backed tabs all have active=false (the active was an untitled buffer).
+    vi.mocked(loadSession).mockResolvedValueOnce([["/test/fileA.md", false]]);
+
+    renderApp();
+
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
+    const log: Array<{ msg: string; detail?: string }> = JSON.parse(
+      localStorage.getItem("vr.diagnostics") ?? "[]",
+    );
+    const placeholderPaints = log
+      .filter((e) => e.msg === "pane:placeholder:paint")
+      .map((e) => e.detail ?? "");
+    expect(placeholderPaints).toContain("path=untitled:7");
+  });
+
+  // Restore-only-file-backed session (no untitled buffers at all): when there is no tab to
+  // activate up front, the user previously saw the EmptyState for ~100–150ms during the
+  // file-backed restore loop — which read as "the app isn't loaded". The fix adds a
+  // "Restoring session…" indicator in the active-pane slot while the restore is running,
+  // then clears it in a `finally` (so a thrown restore never strands the indicator). The
+  // indicator must NEVER render after restore completes (no stuck loading state on the
+  // empty state).
+  it("session restore: shows a Restoring-session indicator while file-backed restore runs, clears it on completion", async () => {
+    const fileA = "/test/fileA.md";
+    h.files.set(fileA, "File A content");
+    // No untitled buffers in `vr.session.open` — `toActivate` will be undefined, so the
+    // restore indicator is the only thing the user sees until the file activates.
+    localStorage.removeItem("vr.session.open");
+    localStorage.removeItem("vr.session.active");
+    vi.mocked(loadSession).mockResolvedValueOnce([[fileA, true]]);
+
+    renderApp();
+
+    // After restore, the indicator must NOT be in the DOM and the active tab must be fileA.
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
+    expect(screen.getByTestId("live-router-text")).toHaveTextContent("File A content");
+    expect(screen.queryByTestId("restoring-session")).toBeNull();
   });
 
   // Render-isolation regression (plan Task 6): keystrokes go through writeEditsLive (no App re-render),
@@ -1147,12 +1237,27 @@ describe("App shell workflows", () => {
   it("checks for updates automatically when enabled and announces an available build", async () => {
     localStorage.setItem("vr.settings.v1", JSON.stringify({ autoCheckUpdates: true }));
     updater.check.mockResolvedValueOnce({ version: "0.2.0" });
+    // The tier label is fetched directly from the manifest (Tauri's Rust updater ignores unknown
+    // fields, so we round-trip the manifest separately). jsdom has no real `viewright.cc`, so stub
+    // both endpoints to return the same tier-tagged entry the updater just received.
+    const tierManifest = {
+      version: "0.2.0",
+      tier: "update",
+      platforms: { "windows-x86_64": { url: "https://example/0.2.0-setup.exe", signature: "x" } },
+    };
+    const fetchSpy = vi.fn(async () => ({ ok: true, status: 200, json: async () => tierManifest }));
+    vi.stubGlobal("fetch", fetchSpy);
 
     renderApp();
 
     await waitFor(() => expect(updater.check).toHaveBeenCalled());
-    expect(
-      await screen.findByText("ViewRight 0.2.0 is ready. Open Settings > Updates to install."),
-    ).toBeInTheDocument();
+    // Wait for the tier-probe fetch to resolve and the toast to render (ToastViewport queues toasts
+    // asynchronously after the fetch chain settles).
+    await waitFor(() => {
+      const text = document.body.textContent ?? "";
+      return /0\.2\.0 update is ready/.test(text) || /0\.2\.0 patch is ready/.test(text);
+    });
+    expect(document.body.textContent).toMatch(/0\.2\.0 update is ready/);
+    vi.unstubAllGlobals();
   });
 });

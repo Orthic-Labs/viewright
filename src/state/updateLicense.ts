@@ -51,9 +51,16 @@ export const LICENSE_ACTIVATE_URL = "https://viewright.cc/v1/licenses/activate";
 // Purchase CTA. /pricing is the real route (→ /checkout); /updates does not exist (was a 404).
 export const UPDATE_LICENSE_URL = "https://viewright.cc/pricing/";
 const DEFAULT_EXTERNAL_RELEASE_URL = "https://github.com/adrdsouza/viewright/releases/latest";
-// Mirrors the Tauri updater endpoint in src-tauri/tauri.conf.json. Probed directly (HTTP status) to
-// detect a license-rejected paid stream, instead of string-sniffing the updater's opaque error text.
+// Mirrors the Tauri updater endpoints in src-tauri/tauri.conf.json. Order matters: Tauri's updater
+// iterates them in declared order, so the open (patches) endpoint comes first to avoid free users
+// paying a 4xx round-trip wait. The webview's tier-label fetch (`fetchTierForVersion`) probes both
+// directly to read the manifest's `tier` field — Tauri's updater ignores unknown fields, so the
+// tier label has to be surfaced by hand.
 const RELEASES_MANIFEST_URL = "https://viewright.cc/releases/latest.json";
+const PATCHES_MANIFEST_URL = "https://viewright.cc/releases/patches.json";
+
+/** A per-version label picked up from the manifest's `tier` field. "patch" = open/free; "update" = gated/Pro. */
+export type UpdateTier = "patch" | "update";
 
 // Durable device id. Source of truth is the OS keyring (it survives an app-data / browser-storage
 // clear, so re-activation on the same machine stays idempotent and does not burn a seat).
@@ -238,7 +245,7 @@ function removeLocalUpdateLicense() {
   }
 }
 
-function licenseHeaders(license: StoredUpdateLicense | null): HeadersInit | undefined {
+function licenseHeaders(license: StoredUpdateLicense | null): Record<string, string> | undefined {
   // Only attach auth when license is confirmed active and we have an activation token.
   // The raw purchase key (license.key) NEVER flows on update checks — it only goes out
   // during the activation POST. If only a key exists (no token) we send no auth header.
@@ -256,7 +263,7 @@ function licenseHeaders(license: StoredUpdateLicense | null): HeadersInit | unde
 async function manifestRejectsLicense(license: StoredUpdateLicense | null): Promise<boolean> {
   try {
     const headers = licenseHeaders(license);
-    const res = await fetch(RELEASES_MANIFEST_URL, { headers: headers ?? undefined, cache: "no-store" });
+    const res = await fetch(RELEASES_MANIFEST_URL, { headers: headers as HeadersInit | undefined, cache: "no-store" });
     return res.status === 401 || res.status === 403;
   } catch {
     return false;
@@ -352,11 +359,13 @@ function applyCachedUpdateCheck(
 }
 
 // Step 1: check only. Sets "available" (signed, installable in-app) or "available-external"
-// (newer GitHub release, install manually). Never installs.
+// (newer GitHub release, install manually). Never installs. `setLatestTier` is optional — when
+// provided, the manifest's `tier` field is surfaced so the UI can label "Patch X" vs "Update X".
 export async function checkForUpdate(
   license: StoredUpdateLicense | null,
   setLatestVersion: (version: string) => void,
   setUpdateState: (state: UpdateState) => void,
+  setLatestTier?: (tier: UpdateTier | null) => void,
 ) {
   pendingUpdate = null;
   pendingExternalUpdateUrl = null;
@@ -380,11 +389,14 @@ export async function checkForUpdate(
     if (update) {
       pendingUpdate = update as unknown as typeof pendingUpdate;
       setLatestVersion(update.version);
+      const tier = await fetchTierForVersion(update.version, license);
+      setLatestTier?.(tier);
       setUpdateState("available");
       writeUpdateCheckCache({ checkedAt: Date.now(), state: "available", version: update.version });
       return;
     }
     setUpdateState("current");
+    setLatestTier?.(null);
     writeUpdateCheckCache({ checkedAt: Date.now(), state: "current", version: APP_VERSION });
   } catch (err) {
     // Primary, deterministic signal: probe the manifest and read the actual HTTP status. Fall back to
@@ -434,17 +446,68 @@ export async function installPendingUpdate(
 
 export async function checkForBackgroundUpdate(
   license: StoredUpdateLicense | null,
-): Promise<{ version: string } | null> {
+): Promise<{ version: string; tier: UpdateTier | null } | null> {
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
     const headers = licenseHeaders(license);
     const update = await check(headers ? { headers } : undefined);
-    return update ? { version: update.version } : null;
+    if (!update) return null;
+    // Tauri's Rust updater ignores unknown manifest fields, so it can't surface `tier`. The webview
+    // fetches whichever manifest served this version and reads the `tier` label directly. Free
+    // users see only "patch" (the gated manifest returns 401); Pro users see either.
+    const tier = await fetchTierForVersion(update.version, license);
+    return { version: update.version, tier };
   } catch {
     const latest = await latestGithubRelease();
     if (!latest || !isNewerVersion(latest.tag, APP_VERSION)) return null;
-    return { version: latest.tag };
+    const tier = await fetchTierForVersion(latest.tag, license);
+    return { version: latest.tag, tier };
   }
+}
+
+/**
+ * Probe both update manifests and return the `tier` field for the given version, or null.
+ * The patches manifest is open (free for all). The gated manifest requires a Pro license; a free
+ * caller gets 401 and we fall through. If the same version appears in both, we honor the open one
+ * first because it implies "this is a patch release even if a paid stream also ships it".
+ */
+async function fetchTierForVersion(
+  version: string,
+  license: StoredUpdateLicense | null,
+): Promise<UpdateTier | null> {
+  const patches = await fetchManifestTier(PATCHES_MANIFEST_URL, version);
+  if (patches) return patches;
+  return fetchManifestTier(RELEASES_MANIFEST_URL, version, licenseHeaders(license));
+}
+
+async function fetchManifestTier(
+  url: string,
+  version: string,
+  headers?: Record<string, string>,
+): Promise<UpdateTier | null> {
+  try {
+    const res = await fetch(url, { headers, cache: "no-store" });
+    if (!res.ok) return null;
+    const manifest = (await res.json()) as { version?: string; tier?: string; platforms?: Record<string, { version?: string }> };
+    if (manifest.version === version || matchesPlatformVersion(manifest.platforms, version)) {
+      const tier = manifest.tier;
+      return tier === "patch" || tier === "update" ? tier : null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function matchesPlatformVersion(
+  platforms: Record<string, { version?: string }> | undefined,
+  version: string,
+): boolean {
+  if (!platforms) return false;
+  for (const key of Object.keys(platforms)) {
+    if (platforms[key]?.version === version) return true;
+  }
+  return false;
 }
 
 export async function activateUpdateLicense(key: string): Promise<StoredUpdateLicense> {

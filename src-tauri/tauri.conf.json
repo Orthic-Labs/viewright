@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ViewRight",
-  "version": "0.1.7",
+  "version": "0.1.10",
   "identifier": "app.viewright",
   "build": {
     "frontendDist": "../dist",
@@ -11,7 +11,10 @@
   },
   "app": {
     "security": {
-      "dangerousDisableAssetCspModification": ["style-src", "script-src"],
+      "dangerousDisableAssetCspModification": [
+        "style-src",
+        "script-src"
+      ],
       "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' http: https:; style-src 'self' 'unsafe-inline' http: https:; img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob: http: https:; font-src 'self' data: http: https:; media-src 'self' data: blob: http: https:; connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost http: https: ws: wss:; worker-src 'self' blob:; frame-src 'self' viewright-stream: http://viewright-stream.localhost blob: http: https:",
       "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' http: https:; style-src 'self' 'unsafe-inline' http: https:; img-src 'self' viewright-stream: http://viewright-stream.localhost data: blob: http: https:; font-src 'self' data: http: https:; media-src 'self' data: blob: http: https:; connect-src 'self' ipc: http://ipc.localhost viewright-stream: http://viewright-stream.localhost http://localhost:1422 ws://localhost:1422 http: https: ws: wss:; worker-src 'self' blob:; frame-src 'self' viewright-stream: http://viewright-stream.localhost blob: http: https:"
     },
@@ -35,7 +38,10 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5Mzk1RjlGRjQ2NjI2MUQKUldRZEptYjBuMTg1S1VSUXlBdFM4WmtzaHArYko0U2hRMDVlSDJmSExVZG82Q0hoQ2srUlhqanAK",
-      "endpoints": ["https://viewright.cc/releases/latest.json"]
+      "endpoints": [
+        "https://viewright.cc/releases/patches.json",
+        "https://viewright.cc/releases/latest.json"
+      ]
     }
   },
   "bundle": {
@@ -49,25 +55,129 @@
     "category": "Productivity",
     "shortDescription": "A local-first document and image workstation.",
     "longDescription": "ViewRight is a local-first desktop workspace for viewing and editing Markdown, TXT, HTML, DOCX, PDF and image files.",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "fileAssociations": [
-      { "ext": ["md", "mdx", "markdown"], "name": "ViewRight Markdown Document", "role": "Editor" },
       {
         "ext": [
-          "txt", "text", "log", "csv", "tsv", "json", "jsonc", "xml", "yml", "yaml", "toml",
-          "ini", "cfg", "conf", "config", "env", "gitignore", "gitattributes", "editorconfig",
-          "npmrc", "css", "scss", "sass", "less", "js", "jsx", "ts", "tsx", "mjs", "cjs",
-          "vue", "svelte", "astro", "py", "rb", "php", "java", "kt", "kts", "cs", "c", "h",
-          "cpp", "cc", "cxx", "hpp", "rs", "go", "swift", "sh", "bash", "zsh", "fish",
-          "ps1", "psm1", "bat", "cmd", "sql", "lua", "pl", "r", "dockerfile", "makefile"
+          "md",
+          "mdx",
+          "markdown"
+        ],
+        "name": "ViewRight Markdown Document",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "txt",
+          "text",
+          "log",
+          "csv",
+          "tsv",
+          "json",
+          "jsonc",
+          "xml",
+          "yml",
+          "yaml",
+          "toml",
+          "ini",
+          "cfg",
+          "conf",
+          "config",
+          "env",
+          "gitignore",
+          "gitattributes",
+          "editorconfig",
+          "npmrc",
+          "css",
+          "scss",
+          "sass",
+          "less",
+          "js",
+          "jsx",
+          "ts",
+          "tsx",
+          "mjs",
+          "cjs",
+          "vue",
+          "svelte",
+          "astro",
+          "py",
+          "rb",
+          "php",
+          "java",
+          "kt",
+          "kts",
+          "cs",
+          "c",
+          "h",
+          "cpp",
+          "cc",
+          "cxx",
+          "hpp",
+          "rs",
+          "go",
+          "swift",
+          "sh",
+          "bash",
+          "zsh",
+          "fish",
+          "ps1",
+          "psm1",
+          "bat",
+          "cmd",
+          "sql",
+          "lua",
+          "pl",
+          "r",
+          "dockerfile",
+          "makefile"
         ],
         "name": "ViewRight Text and Code Document",
         "role": "Editor"
       },
-      { "ext": ["pdf"], "name": "ViewRight PDF Document", "role": "Viewer" },
-      { "ext": ["html", "htm"], "name": "ViewRight HTML Document", "role": "Editor" },
-      { "ext": ["docx"], "name": "ViewRight Word Document", "role": "Editor" },
-      { "ext": ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ico", "avif"], "name": "ViewRight Image Document", "role": "Editor" }
+      {
+        "ext": [
+          "pdf"
+        ],
+        "name": "ViewRight PDF Document",
+        "role": "Viewer"
+      },
+      {
+        "ext": [
+          "html",
+          "htm"
+        ],
+        "name": "ViewRight HTML Document",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "docx"
+        ],
+        "name": "ViewRight Word Document",
+        "role": "Editor"
+      },
+      {
+        "ext": [
+          "png",
+          "jpg",
+          "jpeg",
+          "webp",
+          "gif",
+          "bmp",
+          "svg",
+          "ico",
+          "avif"
+        ],
+        "name": "ViewRight Image Document",
+        "role": "Editor"
+      }
     ],
     "windows": {
       "nsis": {

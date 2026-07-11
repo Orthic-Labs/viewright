@@ -18,6 +18,18 @@ const ALLOWED_COMMANDS = new Set(["curl", "hdiutil", "lipo", "node", "spctl", "x
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has("--dry-run");
 const register = args.has("--register");
+// Tier routing: `patch` releases use an open (license-free) manifest so free users get
+// in-app updates; `update` releases use the gated manifest reserved for paid subscribers.
+// Tauri's updater polls both endpoints — see `endpoints` in `tauri.conf.json` — and the
+// `tier` field on each manifest entry is forwarded to the toast via `updateLicense.ts`.
+let tier = process.env.VR_RELEASE_TIER || "";
+for (const a of args) {
+  if (a.startsWith("--tier=")) tier = a.slice("--tier=".length);
+}
+if (tier && tier !== "patch" && tier !== "update") {
+  fail(`invalid --tier value: ${tier} (expected 'patch' or 'update')`);
+}
+if (!tier) tier = "update";
 const version = process.env.VR_VERSION || JSON.parse(readFileSync("package.json", "utf8")).version;
 
 if (!dryRun && (!R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY)) {
@@ -117,14 +129,25 @@ function registerRelease(uploaded) {
       { signature: readFileSync(x.sigPath, "utf8").trim(), url: x.url },
     ]),
   );
+  // The `tier` field rides along on the manifest entry. Tauri's Rust updater ignores unknown
+  // manifest fields, so it doesn't break the signature/validation pipeline — only `updateLicense.ts`
+  // in the webview reads `tier` to label the toast. The two manifests share the schema; the only
+  // difference is which RightApps endpoint mints them (`latest.json` is gated, `patches.json` is open).
   const body = {
     appKey: "viewright",
     version,
     channel: process.env.VR_RELEASE_CHANNEL || "stable",
     platform: null,
-    manifest: { version, notes: process.env.VR_RELEASE_NOTES || `ViewRight ${version}`, pub_date: new Date().toISOString(), platforms },
+    manifest: { version, tier, notes: process.env.VR_RELEASE_NOTES || `ViewRight ${version}`, pub_date: new Date().toISOString(), platforms },
     artifacts: updates.map((x) => ({ artifactKey: x.artifactKey, path: x.key, sha256: x.sha256, sizeBytes: x.sizeBytes })),
   };
+  // Patch releases land on a separate (open) manifest endpoint — `patches.json` — that
+  // RightApps mints from a separate admin route. Until that's wired, --tier=patch runs upload +
+  // skip registration so the artifacts are in place for that endpoint to reference later.
+  if (tier === "patch") {
+    console.warn(`[publish-r2] tier=patch: artifacts uploaded to ${PRIVATE_BUCKET}; manifest registration deferred to the RightApps patches endpoint (--tier=patch registration is not yet wired in this script).`);
+    return;
+  }
   const token = process.env.RIGHTAPPS_ADMIN_TOKEN;
   if (!token) fail("--register requires RIGHTAPPS_ADMIN_TOKEN");
   run("node", [

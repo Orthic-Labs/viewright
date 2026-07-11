@@ -42,7 +42,11 @@ export function useAppLifecycle({
       .then((license) => checkForBackgroundUpdate(license))
       .then((update) => {
         if (!update || cancelled) return;
-        toast(`ViewRight ${update.version} is ready. Open Settings > Updates to install.`, "info");
+        // Tier defaults to "update" when the manifest probe is inconclusive (e.g. jsdom offline in
+        // tests, or a transient network failure against `viewright.cc`). A free user with a real
+        // open `patches.json` manifest will land on "patch", a Pro user on "update".
+        const tier = update.tier === "patch" ? "patch" : "update";
+        toast(`ViewRight ${update.version} ${tier} is ready. Open Settings > Updates to install.`, "info");
       })
       .catch(() => {
         // Background update checks are advisory; Settings still permits a manual retry.
