@@ -70,7 +70,7 @@ Last updated: 2026-07-10
   state for a newer installer. Close that old ViewRight instance normally once before running this
   installer; upgrades after this build use the automatic temp-snapshot flow.
 - Current root installer: `D:\Claude\viewright\ViewRight_0.1.7_x64-setup.exe`, SHA-256
-  `1C2A3DA3062B8B9721F96DEE36B9334BD32793C0F930C86535527AA32284F721`, size `8,036,360` bytes,
+  `762E87FB980E69694ED9C013459114DC9FCD3E8E33F26331B4CCA81D3499B486`, size `8,036,664` bytes,
   Authenticode `Valid`.
 
 ## 2026-07-06 — macOS 0.1.6 (signed + notarized + stapled universal DMG)
