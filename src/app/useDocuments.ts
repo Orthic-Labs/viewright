@@ -64,6 +64,12 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
 
   const [error, setError] = useState<string | null>(null);
   const [openingPath, setOpeningPath] = useState<string | null>(null);
+  // True while the launch effect's session restore is in flight (file-backed tabs loading,
+  // active tab being chosen). App.tsx renders a small "Restoring session…" indicator in the
+  // active-pane slot while true so the user sees feedback instead of a blank pane that reads
+  // as "the app isn't loaded". Starts false so the first render shows the EmptyState (or the
+  // active doc) — the launch effect flips it true on entry, false in `finally` on exit.
+  const [restoringSession, setRestoringSession] = useState(false);
   const untitledSeq = useRef(1);
   const hydrated = useRef(false); // becomes true once the launch restore has read the saved session
   const [confirmClose, setConfirmClose] = useState<string | null>(null);
@@ -500,6 +506,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     prepareSetupRecovery,
     restoreSetupRecovery,
     restoreSession: settings.restoreSession,
+    setRestoringSession,
   });
 
   const quitNow = useCallback(async () => {
@@ -544,6 +551,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     titleFor,
     error,
     openingPath,
+    restoringSession,
     setError,
     confirmClose,
     setConfirmClose,

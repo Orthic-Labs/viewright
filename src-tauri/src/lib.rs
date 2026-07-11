@@ -7,12 +7,14 @@ mod error;
 mod path_broker;
 mod persistence;
 mod setup_recovery;
+mod setup_restore_flag;
 mod traffic_lights;
 mod watcher;
 mod webview_idle;
 
 use path_broker::PathBroker;
 use persistence::Db;
+use setup_restore_flag::SetupRestoreActive;
 use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, WebviewEvent, WindowEvent};
 use watcher::WatcherState;
@@ -80,6 +82,13 @@ pub fn run() {
         .manage(WatcherState::default())
         .manage(traffic_lights::TrafficLightState::default())
         .manage(webview_idle::WebviewIdleState::default())
+        // Capture the installer's recovery-launch flag ONCE at process start. The webview polls
+        // `is_setup_restore_active` (Tauri command) to decide whether to auto-show its window — it
+        // must STAY hidden during the installer's Finish page; the second-instance launch from
+        // `MUI_FINISHPAGE_RUN` brings the existing window up via app_lifecycle::on_second_instance.
+        .manage(SetupRestoreActive(
+            std::env::args().any(|arg| arg == "--restore-setup"),
+        ))
         .setup(|app| {
             // macOS: build a standard menu bar so Cmd+H (Hide), Cmd+Q (Quit), Cmd+M (Minimize),
             // and the Edit menu shortcuts (Cmd+Z undo, Cmd+C copy, etc.) work natively.
@@ -212,6 +221,7 @@ pub fn run() {
             commands::file_fingerprint,
             commands::print_current_webview,
             traffic_lights::set_window_collapsed,
+            setup_restore_flag::is_setup_restore_active,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ViewRight");

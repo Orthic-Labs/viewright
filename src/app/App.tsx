@@ -114,6 +114,7 @@ export function App() {
     titleFor,
     error,
     openingPath,
+    restoringSession,
     setError,
     confirmClose,
     setConfirmClose,
@@ -674,7 +675,26 @@ export function App() {
               Opening {openingPath.split(/[\\/]/).pop() || "document"}…
             </div>
           )}
-          {!active && (
+          {/* Restore indicator: only show once the launch effect has populated tabs (openDocs
+              non-empty) but no tab is active yet. Before that (initial mount, no saved session)
+              the EmptyState is the right thing — the launch effect flips restoringSession true
+              on entry and false in `finally`. Gating on openDocs.length > 0 keeps the existing
+              "fresh launch with nothing to restore" path showing EmptyState immediately, so
+              empty-state interactions (New text, Open URL, From clipboard) keep working. */}
+          {!active && restoringSession && openDocs.length > 0 && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="restoring-session"
+              className="absolute inset-0 flex items-center justify-center bg-[var(--reader-surface)] outline-none"
+            >
+              <div className="flex items-center gap-3 font-mono text-sm text-muted">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-copper" aria-hidden />
+                Restoring session…
+              </div>
+            </div>
+          )}
+          {!active && (!restoringSession || openDocs.length === 0) && (
             <div className="absolute inset-0 overflow-auto bg-[var(--reader-surface)] outline-none">
               <EmptyState
                 onNew={newDocument}

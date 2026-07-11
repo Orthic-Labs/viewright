@@ -110,6 +110,46 @@ export function useDocumentLoader({
         setViews((v) => ({ ...v, [path]: v[path] ?? restoredView ?? defaultView }));
         viewsRef.current[path] = viewsRef.current[path] ?? restoredView ?? defaultView;
         viewMetaRef.current[path] = loaded.viewMeta ?? {};
+        // Prefetch the renderer's lazy chunk so the FIRST tab activation (after this background
+        // open) doesn't pay a 200–1000ms Suspense fallback. Each chunk is small (HTML pulls in
+        // CodeMirror via TxtEditor for its source drawer; MD pulls in remark/unified), so warming
+        // them in parallel with the open's other awaits costs nothing extra. The DocumentRouter
+        // useEffect at lines 131–145 still re-prefetches as a safety net on tab activation.
+        // Errors here are non-fatal — a chunk that can't load in the current environment (e.g.
+        // jsdom missing DOMMatrix for PDF.js) just makes the first activation pay its lazy cost;
+        // production code is unaffected because every browser/embedded WebView has DOMMatrix.
+        switch (loaded.format) {
+          case "html":
+            void import("../documents/html/HtmlDocument").catch(() => {});
+            void import("../documents/txt/TxtEditor").catch(() => {}); // HTML source drawer uses CodeMirror
+            break;
+          case "md":
+            void import("../documents/markdown/MarkdownSplitPane").catch(() => {});
+            void import("../documents/txt/TxtEditor").catch(() => {});
+            break;
+          case "mdx":
+            void import("../documents/mdx/MdxSplitPane").catch(() => {});
+            void import("../documents/mdx/mdxCompiler").catch(() => {});
+            void import("../documents/markdown/MarkdownSplitPane").catch(() => {}); // shared TxtEditor + outline code
+            void import("../documents/txt/TxtEditor").catch(() => {});
+            break;
+          case "docx":
+            void import("../documents/docx/DocxPane").catch(() => {});
+            break;
+          case "pdf":
+            void import("../documents/pdf/PdfViewer").catch(() => {});
+            break;
+          case "image":
+            void import("../documents/image/ImageViewer").catch(() => {});
+            break;
+          // "txt" reuses TxtEditor's chunk too; the prefetch is idempotent.
+          case "txt":
+          case "web":
+            void import("../documents/txt/TxtEditor").catch(() => {});
+            break;
+          default:
+            break;
+        }
         // Background open (Ctrl/middle-click "open in new tab"): add the tab but DON'T switch to it —
         // the current document stays mounted and keeps its scroll position, like a browser. Skipping
         // activate() also skips the active-file watcher swap; clicking the tab later activates normally.

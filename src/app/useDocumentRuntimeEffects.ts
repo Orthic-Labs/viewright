@@ -22,6 +22,9 @@ interface RuntimeEffectsDeps {
   prepareSetupRecovery: () => Promise<void>;
   restoreSetupRecovery: () => Promise<string | null>;
   restoreSession: boolean;
+  // Drives the launch-time "Restoring session…" indicator in the active-pane slot. The launch
+  // effect sets it false in a `finally` so a thrown restore error still clears the indicator.
+  setRestoringSession: Dispatch<SetStateAction<boolean>>;
 }
 
 export function useDocumentRuntimeEffects({
@@ -41,6 +44,7 @@ export function useDocumentRuntimeEffects({
   prepareSetupRecovery,
   restoreSetupRecovery,
   restoreSession,
+  setRestoringSession,
 }: RuntimeEffectsDeps) {
   // Persist the open-tab session (all tabs incl. untitled, + active) so it restores on next launch.
   // Guarded until after restore — otherwise the empty initial state would wipe the saved session.
@@ -67,77 +71,114 @@ export function useDocumentRuntimeEffects({
   // Launch: restore only never-saved buffers. Real files must re-enter through an OS-level
   // grant (dialog, drag/drop, file association, or confirmed recent).
   useEffect(() => {
+    setRestoringSession(true);
     (async () => {
-      const initialOpenPath = await getInitialOpenPath();
-      await refreshLibrary();
-
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const key = localStorage.key(i);
-        if (key?.startsWith("vr.draft.") && !key.startsWith("vr.draft.untitled:")) {
-          localStorage.removeItem(key);
-        }
-      }
-
-      let sessionPaths: string[] = [];
       try {
-        const parsed = JSON.parse(localStorage.getItem("vr.session.open") ?? "[]");
-        sessionPaths = Array.isArray(parsed) ? parsed.filter(isUntitled) : [];
-      } catch {
-        /* ignore */
-      }
-      const savedActive = localStorage.getItem("vr.session.active");
-      const paths = [...new Set(sessionPaths)];
+        const initialOpenPath = await getInitialOpenPath();
+        await refreshLibrary();
 
-      for (const path of paths) {
-        const draft = readDraft(path) ?? "";
-        setOpenDocs((prev) => (prev.some((x) => x.path === path) ? prev : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }]));
-        writeEdits((e) => ({ ...e, [path]: draft }));
-        setViews((v) => ({ ...v, [path]: "preview" }));
-        const n = Number.parseInt(path.split(":")[1] ?? "0", 10);
-        if (Number.isFinite(n) && n >= untitledSeq.current) untitledSeq.current = n + 1;
-      }
-      const toActivate = savedActive && isUntitled(savedActive) && paths.includes(savedActive) ? savedActive : paths[0];
-      if (toActivate) await activate(toActivate);
-
-      if (restoreSession) {
-        // Restore file-backed tabs from the SQLite session. Open them in the BACKGROUND (no activation)
-        // so each tab is a lazy placeholder, then activate exactly ONE at the end — otherwise every tab
-        // would flash active as it opens and render up front, defeating the lazy first-render.
-        let fileMissing = 0;
-        let sessionActivePath: string | null = null;
-        let firstRestored: string | null = null;
-        try {
-          const session = await loadSession();
-          for (const [token, active] of session) {
-            try {
-              const restored = await grantKnownFileToken(token);
-              if (!restored) { fileMissing++; continue; }
-              await open(restored, { background: true });
-              firstRestored ??= restored;
-              if (active) sessionActivePath = restored;
-            } catch {
-              fileMissing++;
-            }
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i);
+          if (key?.startsWith("vr.draft.") && !key.startsWith("vr.draft.untitled:")) {
+            localStorage.removeItem(key);
           }
-        } catch {
-          /* session load failed — non-fatal */
         }
-        // Activate one tab so only it renders now. Prefer the saved-active file; else, if no untitled
-        // buffer was already activated above, fall back to the first restored file (never land on the
-        // empty state while file tabs are open).
-        if (sessionActivePath) await activate(sessionActivePath);
-        else if (!toActivate && firstRestored) await activate(firstRestored);
-        if (fileMissing > 0) toast(`${fileMissing} session file(s) not found`, "info");
+
+        let sessionPaths: string[] = [];
+        try {
+          const parsed = JSON.parse(localStorage.getItem("vr.session.open") ?? "[]");
+          sessionPaths = Array.isArray(parsed) ? parsed.filter(isUntitled) : [];
+        } catch {
+          /* ignore */
+        }
+        const savedActive = localStorage.getItem("vr.session.active");
+        const paths = [...new Set(sessionPaths)];
+
+        for (const path of paths) {
+          const draft = readDraft(path) ?? "";
+          setOpenDocs((prev) => (prev.some((x) => x.path === path) ? prev : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }]));
+          writeEdits((e) => ({ ...e, [path]: draft }));
+          setViews((v) => ({ ...v, [path]: "preview" }));
+          const n = Number.parseInt(path.split(":")[1] ?? "0", 10);
+          if (Number.isFinite(n) && n >= untitledSeq.current) untitledSeq.current = n + 1;
+        }
+        // Activate the saved-active untitled buffer up front (vs a random fallback untitled)
+        // so the user always sees content — never the empty state — while the file-backed
+        // restore loop runs. Activating savedUntitledActive is safe: localStorage's
+        // `vr.session.active` is set ONLY for untitled paths (the persist effect removes it
+        // when the active becomes a file), so when savedUntitledActive is truthy, the file-
+        // backed loop's `sessionActivePath` is guaranteed null and no swap can happen.
+        //
+        // A `fallbackUntitled` (paths[0] when the previous active was a file — so savedActive
+        // is empty) is NOT activated up front: doing so would briefly show a wrong tab before
+        // the file-backed loop swapped to the real saved-active file (~300ms flash). Instead,
+        // the launch effect defers it; the "Restoring session…" indicator covers the wait
+        // because `openDocs.length > 0` (the untitled loop above populated at least one row).
+        const savedUntitledActive =
+          savedActive && isUntitled(savedActive) && paths.includes(savedActive) ? savedActive : null;
+        const fallbackUntitled = savedUntitledActive ? null : paths[0];
+        if (savedUntitledActive) await activate(savedUntitledActive);
+
+        if (restoreSession) {
+          // Restore file-backed tabs from the SQLite session. Open them in the BACKGROUND (no activation)
+          // so each tab is a lazy placeholder, then activate exactly ONE at the end — otherwise every tab
+          // would flash active as it opens and render up front, defeating the lazy first-render.
+          let fileMissing = 0;
+          let sessionActivePath: string | null = null;
+          let firstRestored: string | null = null;
+          try {
+            const session = await loadSession();
+            for (const [token, active] of session) {
+              try {
+                const restored = await grantKnownFileToken(token);
+                if (!restored) { fileMissing++; continue; }
+                await open(restored, { background: true });
+                firstRestored ??= restored;
+                if (active) sessionActivePath = restored;
+              } catch {
+                fileMissing++;
+              }
+            }
+          } catch {
+            /* session load failed — non-fatal */
+          }
+          // Activate one tab so only it renders now. Prefer the saved-active file (covers the
+          // case where savedUntitledActive was null and we deferred), then the deferred
+          // fallbackUntitled (covers the case where the file-backed loop found no active file
+          // either), then the first restored file (never land on the empty state while tabs
+          // are open). The `!savedUntitledActive` guard prevents the post-loop fallback chain
+          // from overriding a saved-active untitled that we already activated up front —
+          // `firstRestored` is just a "first file we happened to open in the loop", not the
+          // user's actual previous active. activate() calls are idempotent (React skips the
+          // re-render if the path didn't change).
+          if (sessionActivePath) await activate(sessionActivePath);
+          else if (!savedUntitledActive && fallbackUntitled) await activate(fallbackUntitled);
+          else if (!savedUntitledActive && firstRestored) await activate(firstRestored);
+          if (fileMissing > 0) toast(`${fileMissing} session file(s) not found`, "info");
+        } else if (fallbackUntitled) {
+          // restoreSession off: no file-backed tabs to load, so activate the fallback now
+          // (savedUntitledActive was already activated above when applicable). The user always
+          // lands on a real tab — never the empty state.
+          await activate(fallbackUntitled);
+        }
+        // restoreSession off AND savedUntitledActive set: savedUntitledActive was already
+        // activated above (the up-front `await activate(savedUntitledActive)` branch). No
+        // further activate is needed — `firstRestored` doesn't apply because no file-backed
+        // tabs were restored.
+
+        const recoveredActive = await restoreSetupRecovery();
+        if (recoveredActive) await activate(recoveredActive);
+
+        hydrated.current = true;
+        if (initialOpenPath) await open(initialOpenPath);
+      } finally {
+        // Always clear the restore indicator — even if restore throws, so the user never sees
+        // a stuck "Restoring session…" pane. The state setter is safe to call repeatedly.
+        setRestoringSession(false);
       }
-
-      const recoveredActive = await restoreSetupRecovery();
-      if (recoveredActive) await activate(recoveredActive);
-
-      hydrated.current = true;
-      if (initialOpenPath) await open(initialOpenPath);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activate, open, restoreSession, restoreSetupRecovery, writeEdits, untitledSeq, setViews, setOpenDocs, refreshLibrary, hydrated]);
+  }, [activate, open, restoreSession, restoreSetupRecovery, writeEdits, untitledSeq, setViews, setOpenDocs, refreshLibrary, hydrated, setRestoringSession]);
 
   // OS / drag-drop / watcher events.
   useEffect(() => {
