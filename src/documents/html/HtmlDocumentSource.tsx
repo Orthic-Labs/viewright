@@ -58,6 +58,8 @@ export function HtmlDocumentSource({
           tabIndex={0}
           aria-orientation="vertical"
           aria-label="Resize source drawer"
+          aria-valuemin={280}
+          aria-valuenow={Math.round(drawerWidth)}
           className="w-1.5 shrink-0 cursor-col-resize bg-line transition-colors hover:bg-copper/60"
         />
       )}

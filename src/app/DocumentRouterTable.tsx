@@ -1,10 +1,15 @@
 import type { ComponentProps, RefObject } from "react";
 import { DocumentRouter } from "../documents/DocumentRouter";
-import { isTextLike } from "../documents/capabilities";
+import { canReplace } from "../documents/capabilities";
 import { isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider, ViewMeta, ViewMode } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import type { ImageSaveFunction } from "../documents/image/imageSave";
+
+// Inactive DOCX/PDF panes must not publish toolbar or view-state updates, but their callbacks also
+// must not change identity on every App render (their effects depend on these props).
+const inactiveDocxToolbar = (_api: DocxMenuApi | null) => {};
+const inactivePdfViewState = (_view: ViewMeta) => {};
 
 type LiveDocumentRouterProps = Omit<ComponentProps<typeof DocumentRouter>, "text"> & {
   getEditSnapshot: (path: string) => string | undefined;
@@ -33,6 +38,8 @@ export function DocumentRouterTable({
   onDocxChange,
   docxSaver,
   imageSaver,
+  docxSaversRef,
+  imageSaversRef,
   setDocxMenu,
   onImageChange,
   openImageSibling,
@@ -60,6 +67,8 @@ export function DocumentRouterTable({
   onDocxChange: (path: string) => void;
   docxSaver: RefObject<(() => Promise<ArrayBuffer | null>) | null>;
   imageSaver: RefObject<ImageSaveFunction | null>;
+  docxSaversRef: RefObject<Map<string, () => Promise<ArrayBuffer | null>>>;
+  imageSaversRef: RefObject<Map<string, ImageSaveFunction>>;
   setDocxMenu: (api: DocxMenuApi | null) => void;
   onImageChange: (path: string) => void;
   openImageSibling: (currentPath: string, targetPath: string) => void;
@@ -70,17 +79,20 @@ export function DocumentRouterTable({
   openFind: (fromShortcut: boolean) => void;
   onOpenPath: (path: string, opts?: { background?: boolean }) => void;
   trackMdxGrant: (entryPath: string, grantedPath: string) => void;
-  htmlPropsFor: (entryPath: string) => ComponentProps<typeof DocumentRouter>["html"];
+  htmlPropsFor: (entryPath: string) => ComponentProps<typeof DocumentRouter>["html"] | undefined;
 }) {
   return (
     <>
       {mountedDocs.map((doc) => {
         const isActive = doc.path === activePath;
         const dView = views[doc.path] ?? "preview";
-        const dTextLike = isTextLike(doc.format);
+        const dTextLike = canReplace(doc.format);
         // Render the viewer once the tab has been activated at least once; until then the pane is an
         // empty (hidden) keep-alive slot. Avoids parsing every restored tab on launch.
-        const hasRendered = isActive || renderedPaths.has(doc.path);
+        // `isActive` is intentionally NOT in this gate: a cold activation paints the pane
+        // placeholder first (App.tsx's deferred-mount rAF×2 effect), then the viewer mounts on the
+        // following frame. Keeps the tab-selection render from blocking on EditorView construction.
+        const hasRendered = renderedPaths.has(doc.path);
         return (
           <div
             key={doc.tabKey ?? doc.path}
@@ -135,32 +147,30 @@ export function DocumentRouterTable({
                     }
                   }}
                   onDocxChange={() => onDocxChange(doc.path)}
-                  registerDocxSave={
-                    isActive
-                      ? (fn) => {
-                          docxSaver.current = fn;
-                        }
-                      : () => {}
-                  }
-                  registerImageSave={
-                    isActive
-                      ? (fn) => {
-                          imageSaver.current = fn;
-                        }
-                      : () => {}
-                  }
-                  onDocxToolbar={isActive ? setDocxMenu : () => {}}
+                  registerDocxSave={(fn) => {
+                    if (fn) docxSaversRef.current?.set(doc.path, fn);
+                    else docxSaversRef.current?.delete(doc.path);
+                    // Compare by path instead of closure-captured isActive so the active-pointer
+                    // update works regardless of when the viewer mounts (deferred by App.tsx).
+                    if (doc.path === activePath) docxSaver.current = fn;
+                  }}
+                  registerImageSave={(fn) => {
+                    if (fn) imageSaversRef.current?.set(doc.path, fn);
+                    else imageSaversRef.current?.delete(doc.path);
+                    if (doc.path === activePath) imageSaver.current = fn;
+                  }}
+                  onDocxToolbar={isActive ? setDocxMenu : inactiveDocxToolbar}
                   onImageChange={() => onImageChange(doc.path)}
                   onOpenImageSibling={openImageSibling}
                   registerSearchProvider={registerSearchProviderFor(doc.path)}
                   pdfInitialView={doc.viewMeta}
-                  onPdfViewState={isActive ? onPdfViewState : () => {}}
+                  onPdfViewState={isActive ? onPdfViewState : inactivePdfViewState}
                   findBar={isActive ? findBarEl : undefined}
                   onChangeView={onChangeView}
                   onRequestFind={() => openFind(false)}
                   onOpenPath={(p, opts) => void onOpenPath(p, opts)}
                   onMdxImportGranted={trackMdxGrant}
-                  html={htmlPropsFor(doc.path)}
+                  html={doc.format === "html" ? htmlPropsFor(doc.path) : undefined}
                 />
               </>
             )}

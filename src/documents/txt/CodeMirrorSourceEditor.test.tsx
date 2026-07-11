@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
+import { EditorSelection } from "@codemirror/state";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
 import { formatHtmlSource, sourceDiagnostics, TextEditor } from "./TxtEditor";
+import { visualSourceLineSelection } from "./sourceExtensions";
 
 afterEach(() => {
   cleanup();
@@ -74,7 +76,7 @@ describe("CodeMirror source editor adapter", () => {
     expect(screen.getByLabelText("Source editor")).toHaveAttribute("spellcheck", "false");
   });
 
-  it("keeps plain TXT free of line numbers while exposing a Notepad-style select margin", () => {
+  it("keeps a transparent TXT line-selection margin without drawing a gutter strip", () => {
     const { container } = render(
       <SettingsProvider>
         <TextEditor
@@ -90,9 +92,28 @@ describe("CodeMirror source editor adapter", () => {
     expect(container.querySelector(".cm-editor")).toBeInTheDocument();
     expect(container.querySelector(".cm-lineNumbers")).not.toBeInTheDocument();
     expect(container.querySelector(".cm-lineSelectGutter")).toBeInTheDocument();
+    expect(document.head.textContent).toMatch(
+      /\.cm-gutters\s*\{[^}]*background-color: transparent;[^}]*border-right: 0px;/,
+    );
   });
 
-  it("uses the reversed cursor on source line-selection gutters", () => {
+  it("selects the clicked wrapped visual line instead of its whole logical line", () => {
+    const moveToLineBoundary = vi.fn(
+      (_range: ReturnType<typeof EditorSelection.cursor>, forward: boolean) =>
+        EditorSelection.cursor(forward ? 17 : 4),
+    );
+
+    expect(
+      visualSourceLineSelection(
+        { moveToLineBoundary } as unknown as Parameters<typeof visualSourceLineSelection>[0],
+        10,
+      ),
+    ).toEqual({ anchor: 4, head: 17 });
+    expect(moveToLineBoundary).toHaveBeenNthCalledWith(1, EditorSelection.cursor(10), false, true);
+    expect(moveToLineBoundary).toHaveBeenNthCalledWith(2, EditorSelection.cursor(10), true, true);
+  });
+
+  it("uses the reversed cursor on numbered source gutters", () => {
     render(
       <SettingsProvider>
         <TextEditor
@@ -100,7 +121,7 @@ describe("CodeMirror source editor adapter", () => {
           onChange={vi.fn()}
           onSave={vi.fn()}
           registerSearchProvider={vi.fn()}
-          language="plain"
+          language="markdown"
         />
       </SettingsProvider>,
     );
@@ -108,7 +129,7 @@ describe("CodeMirror source editor adapter", () => {
     const injectedCss = Array.from(document.querySelectorAll("style"))
       .map((style) => style.textContent ?? "")
       .join("\n");
-    expect(injectedCss).toContain(".cm-lineSelectGutter");
+    expect(injectedCss).toContain(".cm-lineNumbers");
     expect(injectedCss).toContain("data:image/svg+xml");
   });
 

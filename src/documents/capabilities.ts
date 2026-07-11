@@ -21,18 +21,17 @@ const EDITABLE = new Set<DocFormat>(["txt", "md", "mdx", "html", "docx", "image"
 const VIEW_SWITCH = new Set<DocFormat>(["md", "mdx", "html"]);
 const TEXT_REPLACE = new Set<DocFormat>(["txt", "md", "mdx", "html"]);
 
+/** True when a format has a source-text surface that supports Find/Replace. */
+export function canReplace(format: DocFormat): boolean {
+  return TEXT_REPLACE.has(format);
+}
+
 export function capabilitiesFor(format: DocFormat): DocumentCapabilities {
   return {
     canEdit: EDITABLE.has(format),
     canSaveAs: EDITABLE.has(format),
     canPrintInApp: format !== "docx" && format !== "web" && format !== "unknown",
     canSwitchView: VIEW_SWITCH.has(format),
-    canReplace: TEXT_REPLACE.has(format),
+    canReplace: canReplace(format),
   };
-}
-
-/** The txt/md/mdx/html "source-editable text" set, exposed as a predicate so the shell, action bar,
- *  and search controller stop re-hand-rolling the same `format === "txt" || …` chain. */
-export function isTextLike(format: DocFormat): boolean {
-  return TEXT_REPLACE.has(format);
 }

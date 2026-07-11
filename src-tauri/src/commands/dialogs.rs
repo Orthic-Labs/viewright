@@ -86,7 +86,7 @@ pub async fn save_file_dialog(
         Some("html") => dialog.add_filter("HTML", &["html", "htm"]),
         Some("docx") => dialog.add_filter("Word", &["docx"]),
         Some("image") => dialog.add_filter("Image", &["png", "jpg", "jpeg", "webp"]),
-        _ => dialog.add_filter("Text and code", documents::TEXT_EXTENSIONS),
+        _ => dialog.add_filter("Text and code", documents::text_extensions()),
     };
     if let Some(name) = default_name {
         dialog = dialog.set_file_name(name);

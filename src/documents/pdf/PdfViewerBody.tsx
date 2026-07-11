@@ -53,7 +53,7 @@ export function PdfViewerBody({
         </aside>
       )}
 
-      <div ref={scrollRef} aria-label="PDF pages" onWheel={onWheel} className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none">
+      <div ref={scrollRef} role="region" aria-label="PDF pages" onWheel={onWheel} className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none">
         <div className="flex flex-col items-center gap-4 py-6">
           {base &&
             Array.from({ length: numPages }, (_, i) => i + 1).map((n) => {

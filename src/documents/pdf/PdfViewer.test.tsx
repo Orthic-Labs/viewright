@@ -2,7 +2,7 @@
 
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PdfViewer } from "./PdfViewer";
+import { nearestVisiblePdfPage, PdfViewer } from "./PdfViewer";
 
 const { getDocument } = vi.hoisted(() => ({ getDocument: vi.fn() }));
 
@@ -66,6 +66,25 @@ describe("PdfViewer", () => {
         isImageDecoderSupported: false,
       }),
     );
+  });
+
+  it("measures only observer-visible page slots when choosing the current page", () => {
+    const root = {
+      getBoundingClientRect: () => ({ top: 0, bottom: 100, height: 100 }),
+    } as HTMLElement;
+    const slots = new Map<number, HTMLElement>();
+    const reads = new Map<number, ReturnType<typeof vi.fn>>();
+    for (let page = 1; page <= 50; page += 1) {
+      const getBoundingClientRect = vi.fn(() => ({ top: page * 100, bottom: page * 100 + 90, height: 90 }));
+      reads.set(page, getBoundingClientRect);
+      slots.set(page, { getBoundingClientRect } as unknown as HTMLElement);
+    }
+
+    expect(nearestVisiblePdfPage(root, slots, new Set([1, 2]), 1)).toBe(1);
+    expect(reads.get(1)).toHaveBeenCalledOnce();
+    expect(reads.get(2)).toHaveBeenCalledOnce();
+    expect(reads.get(3)).not.toHaveBeenCalled();
+    expect(reads.get(50)).not.toHaveBeenCalled();
   });
 
   it("adds the PDF page's intrinsic rotation to ViewRight's user rotation", async () => {

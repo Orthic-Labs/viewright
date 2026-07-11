@@ -10,11 +10,27 @@ import type { SearchProvider } from "../types";
 import { HtmlDocument } from "./HtmlDocument";
 import { makeProps, renderWithSettings, toggleSource } from "./HtmlDocument.test-utils";
 
+const { parseAndMapSourceSpy } = vi.hoisted(() => ({ parseAndMapSourceSpy: vi.fn() }));
+
+vi.mock("./sourceMap", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./sourceMap")>();
+  parseAndMapSourceSpy.mockImplementation(actual.parseAndMapSource);
+  return { ...actual, parseAndMapSource: parseAndMapSourceSpy };
+});
+
 // HtmlDocument reads useSettings (for the theme key), so every render needs the provider.
 const renderHtml = (overrides = {}) =>
   renderWithSettings(<HtmlDocument {...makeProps(overrides)} />);
 
 describe("HtmlDocument modes", () => {
+  it("defers source-map parsing until an inspect action needs it", async () => {
+    renderHtml({ view: "interactive" });
+
+    await screen.findByTitle("Interactive HTML preview");
+
+    expect(parseAndMapSourceSpy).not.toHaveBeenCalled();
+  });
+
   it("maps narrow preview widths to the visible viewport selector state", () => {
     expect(viewportForPreviewWidth(390)).toBe("mobile");
     expect(viewportForPreviewWidth(700)).toBe("tablet");
@@ -255,6 +271,16 @@ describe("HtmlDocument source drawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close HTML context menu" }));
 
     expect(screen.queryByText("Open DevTools")).not.toBeInTheDocument();
+  });
+
+  it("keeps the Safe HTML context menu within a short viewport", async () => {
+    Object.defineProperty(window, "innerWidth", { value: 180, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 96, configurable: true });
+    await openSafeContextMenu();
+
+    const menu = screen.getByRole("menu", { name: "HTML actions" });
+    expect(menu).toHaveStyle({ maxWidth: "164px", maxHeight: "80px" });
+    expect(menu).toHaveClass("overflow-y-auto");
   });
 });
 

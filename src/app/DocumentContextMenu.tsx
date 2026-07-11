@@ -4,7 +4,8 @@
 // surfaces — markdown preview, source/CodeMirror, DOCX, HTML, PDF text, images. Scoped by the
 // `[data-vr-content-plane]` marker so a right-click on the sidebar/toolbar still gets nothing.
 import { useCallback, useEffect, useState } from "react";
-import { MenuSeparator, menuItemClass } from "./sidebar/SidebarPrimitives";
+import { MenuSeparator, compactMenuItemClass } from "./sidebar/SidebarPrimitives";
+import { floatingPanelStyle } from "./floatingViewport";
 
 const EDITABLE_SELECTOR =
   '.cm-content, .ProseMirror, [contenteditable="true"], textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"])';
@@ -142,8 +143,14 @@ export function DocumentContextMenu({
 
   const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
   const vh = typeof window !== "undefined" ? window.innerHeight : 768;
-  const left = Math.max(8, Math.min(menu.x, vw - 220));
-  const top = Math.max(8, Math.min(menu.y, vh - 260));
+  const position = floatingPanelStyle({
+    x: menu.x,
+    y: menu.y,
+    width: 176,
+    estimatedHeight: 260,
+    viewportWidth: vw,
+    viewportHeight: vh,
+  });
 
   return (
     <>
@@ -161,8 +168,8 @@ export function DocumentContextMenu({
         role="menu"
         aria-label="Document actions"
         onMouseDown={(e) => e.preventDefault()}
-        className="vr-pop no-print fixed z-[61] min-w-44 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl"
-        style={{ left, top }}
+        className="vr-pop no-print fixed z-[61] overflow-x-hidden overflow-y-auto rounded-lg border border-line bg-panel-2 py-0.5 shadow-2xl"
+        style={position}
       >
         {items.map((item) => (
           <div key={item.id}>
@@ -172,7 +179,7 @@ export function DocumentContextMenu({
               role="menuitem"
               disabled={item.disabled}
               onClick={() => run(item.id)}
-              className={`${menuItemClass}${item.disabled ? " cursor-default opacity-40 hover:bg-transparent" : ""}`}
+              className={`${compactMenuItemClass}${item.disabled ? " cursor-default opacity-40 hover:bg-transparent" : ""}`}
             >
               {item.label}
             </button>

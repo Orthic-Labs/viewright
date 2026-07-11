@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { capabilitiesFor } from "./capabilities";
+import { canReplace, capabilitiesFor } from "./capabilities";
 
 describe("document capabilities", () => {
+  it("shares the shell replace predicate with the capability map", () => {
+    expect(canReplace("md")).toBe(capabilitiesFor("md").canReplace);
+    expect(canReplace("image")).toBe(capabilitiesFor("image").canReplace);
+  });
+
   it("treats images as editable but not text-replaceable, without a shell view switch", () => {
     const caps = capabilitiesFor("image");
     expect(caps.canEdit).toBe(true);

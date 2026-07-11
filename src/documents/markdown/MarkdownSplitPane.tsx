@@ -1,4 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { FullscreenIcon } from "../FullscreenIcon";
 import { useSplitResize } from "../useSplitResize";
 import type { EditorView } from "@codemirror/view";
@@ -132,7 +141,7 @@ export function useMarkdownSourceDrawer(
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
   const [sourceFocusMode, setSourceFocusMode] = useState(false);
   const [sourceTypewriterMode, setSourceTypewriterMode] = useState(false);
-  const headings = collectMarkdownHeadings(text);
+  const headings = useMemo(() => collectMarkdownHeadings(text), [text]);
 
   const jumpSourceToLine = useCallback((lineNumber: number) => {
     const view = sourceEditorRef.current;
@@ -186,7 +195,7 @@ export function MarkdownSplitPane({
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pendingSourceLineRef = useRef<number | null>(null);
-  const { setSourceWidth, sourceFullscreen, sourceEditorRef, jumpSourceToLine, drawerProps } =
+  const { sourceWidth, setSourceWidth, sourceFullscreen, sourceEditorRef, jumpSourceToLine, drawerProps } =
     useMarkdownSourceDrawer(text, (view, jumpLine) => {
       if (view && pendingSourceLineRef.current != null) {
         const line = pendingSourceLineRef.current;
@@ -219,7 +228,7 @@ export function MarkdownSplitPane({
   );
   useEffect(() => {
     publish();
-  }, [showSource, publish]); // re-expose the active surface when the drawer toggles
+  }, [publish]); // re-expose the active surface when the drawer toggles
   useEffect(() => () => registerSearchProvider(null), [registerSearchProvider]);
 
   const startResize = useSplitResize(containerRef, setSourceWidth);
@@ -244,7 +253,7 @@ export function MarkdownSplitPane({
     const line = pendingSourceLineRef.current;
     pendingSourceLineRef.current = null;
     jumpSourceToLine(line);
-  }, [drawer, jumpSourceToLine]);
+  }, [drawer, jumpSourceToLine, sourceEditorRef.current]);
 
   return (
     <div ref={containerRef} className="flex h-full min-h-0 min-w-0 bg-ink">
@@ -269,6 +278,8 @@ export function MarkdownSplitPane({
           role="separator"
           tabIndex={0}
           aria-orientation="vertical"
+          aria-valuemin={30}
+          aria-valuenow={sourceWidth}
           aria-label="Resize markdown source drawer"
           className="w-1.5 shrink-0 cursor-col-resize bg-line transition-colors hover:bg-copper/60"
         />
@@ -355,4 +366,3 @@ export function MarkdownSourceActions({
     </>
   );
 }
-

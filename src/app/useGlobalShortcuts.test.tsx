@@ -55,6 +55,20 @@ const press = (init: KeyboardEventInit) =>
 afterEach(() => cleanup());
 
 describe("useGlobalShortcuts", () => {
+  it("keeps one keydown listener while routing shortcuts to updated handlers", () => {
+    const addEventListener = vi.spyOn(window, "addEventListener");
+    const first = makeHandlers();
+    const { rerender } = render(<Harness handlers={first} />);
+    const second = makeHandlers();
+
+    rerender(<Harness handlers={second} />);
+    press({ key: "n", ctrlKey: true });
+
+    expect(second.newDocument).toHaveBeenCalledOnce();
+    expect(first.newDocument).not.toHaveBeenCalled();
+    expect(addEventListener.mock.calls.filter(([type]) => type === "keydown")).toHaveLength(1);
+  });
+
   it("opens find for a searchable viewer even while its provider is still registering", () => {
     const handlers = makeHandlers();
     render(<Harness handlers={handlers} />);

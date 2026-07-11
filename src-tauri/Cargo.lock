@@ -3474,7 +3474,7 @@ dependencies = [
 [[package]]
 name = "rightkit-license"
 version = "0.1.0"
-source = "git+https://github.com/adrdsouza/rightkit#5578bfffcf1f8f4366c3c96079b241bcd28152d4"
+source = "git+https://github.com/adrdsouza/rightkit?rev=5578bfffcf1f8f4366c3c96079b241bcd28152d4#5578bfffcf1f8f4366c3c96079b241bcd28152d4"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -5201,7 +5201,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "viewright"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "apple-native-keyring-store",
  "base64 0.22.1",

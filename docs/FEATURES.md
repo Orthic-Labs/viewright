@@ -1,6 +1,6 @@
 # ViewRight Features
 
-Updated: 2026-06-19
+Updated: 2026-07-10
 
 ViewRight is a local-first cross-platform (Windows, macOS, and Linux) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps.
 
@@ -51,6 +51,7 @@ Built:
 - image paste as data URI markdown
 - sandboxed MDX preview with live component rendering; MDX editing remains source-owned for now
 - export commands for HTML and plain text
+- rendered-editor Enter/paste round-trips preserve Markdown paragraph breaks
 
 Detector rule: high-confidence structures render as designed components; low-confidence structures fall back to ordinary Markdown.
 
@@ -66,7 +67,8 @@ Built:
 - word wrap and spellcheck controls
 - source font-size controls
 - unsaved draft persistence
-- close-tab dirty prompts
+- close-tab dirty prompts, including TXT tabs
+- opt-in 1-second idle autosave for file-backed editable formats; untitled drafts wait for first Save
 
 ## HTML
 
@@ -151,11 +153,16 @@ Built:
 - unsaved draft restore
 - close-tab confirmation
 - quit guard for dirty work
+- automatic Windows installer handoff: dirty text/HTML buffers and serialized DOCX/image edits are
+  held in a temporary recovery snapshot; ViewRight closes, setup installs, then relaunches with the
+  same work restored as dirty. Failed/interrupted upgrades restore the last installed executable and
+  relaunch against the same recovery snapshot; setup never force-terminates the app
 - drag/drop open
 - command palette
 - keyboard shortcut help
-- toast and aria-live feedback
+- compact viewport-safe context menus plus toast and aria-live feedback
 - eight themes plus Auto
+- Mermaid diagrams re-render from the active light/dark theme tokens
 - bundled and system fonts
 
 ## Find
@@ -167,6 +174,8 @@ Built:
 - F3 and Shift+F3 navigation
 - replace in editable source and DOCX surfaces
 - cross-document search across open mounted tabs
+- expanded-sidebar content-search action opens Find directly in all-tabs scope; the sidebar filter
+  remains a filename/path filter
 
 Not built:
 

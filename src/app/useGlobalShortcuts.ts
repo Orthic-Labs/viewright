@@ -91,6 +91,8 @@ export function useGlobalShortcuts({
     searchProvider,
     canOpenFind,
     docxMenu,
+    newDocument,
+    onOpenDialog,
     onPrint,
     onSave,
     onSaveAs,
@@ -99,7 +101,16 @@ export function useGlobalShortcuts({
     onHtmlSaveShortcut,
     reloadActiveFromDisk,
     openFromClipboard,
+    cycleTab,
+    jumpToTab,
+    reopenClosed,
+    resetZoom,
+    toggleWordWrap,
+    toggleSidebar,
+    showHelp,
     findOpen,
+    togglePalette,
+    toggleDistractionFree,
   });
   latestRef.current = {
     active,
@@ -107,6 +118,8 @@ export function useGlobalShortcuts({
     searchProvider,
     canOpenFind,
     docxMenu,
+    newDocument,
+    onOpenDialog,
     onPrint,
     onSave,
     onSaveAs,
@@ -115,7 +128,16 @@ export function useGlobalShortcuts({
     onHtmlSaveShortcut,
     reloadActiveFromDisk,
     openFromClipboard,
+    cycleTab,
+    jumpToTab,
+    reopenClosed,
+    resetZoom,
+    toggleWordWrap,
+    toggleSidebar,
+    showHelp,
     findOpen,
+    togglePalette,
+    toggleDistractionFree,
   };
 
   useEffect(() => {
@@ -163,12 +185,12 @@ export function useGlobalShortcuts({
         }
         if (e.altKey && e.key.toLowerCase() === "z" && !isTypingTarget(e.target)) {
           e.preventDefault();
-          toggleWordWrap();
+          latest.toggleWordWrap();
           return;
         }
         if (e.key === "?" && !e.altKey && !isTypingTarget(e.target)) {
           e.preventDefault();
-          showHelp();
+          latest.showHelp();
           return;
         }
         return;
@@ -190,51 +212,51 @@ export function useGlobalShortcuts({
       // ── Tab navigation (independent of the active doc) ──
       if (e.key === "Tab") {
         e.preventDefault();
-        cycleTab(e.shiftKey ? -1 : 1);
+        latest.cycleTab(e.shiftKey ? -1 : 1);
         return;
       }
       if (k === "t" && e.shiftKey) {
         e.preventDefault();
-        reopenClosed();
+        latest.reopenClosed();
         return;
       }
       if (!e.shiftKey && !e.altKey && /^[1-9]$/.test(e.key)) {
         e.preventDefault();
-        jumpToTab(Number(e.key) - 1); // 9 is mapped to "last tab" by the handler
+        latest.jumpToTab(Number(e.key) - 1); // 9 is mapped to "last tab" by the handler
         return;
       }
       if (k === "e" && !e.shiftKey && !e.altKey) {
         e.preventDefault();
-        toggleSidebar();
+        latest.toggleSidebar();
         return;
       }
 
       if (k === "n") {
         e.preventDefault();
-        newDocument();
+        latest.newDocument();
         return;
       }
       if (k === "o") {
         e.preventDefault();
-        void onOpenDialog();
+        void latest.onOpenDialog();
         return;
       }
       if (k === "p" && e.shiftKey) {
         e.preventDefault();
-        togglePalette();
+        latest.togglePalette();
         return;
       }
       if (k === "f" && e.shiftKey) {
         // Distraction-free reading — checked before the find handler so Shift+F doesn't open find.
         e.preventDefault();
-        toggleDistractionFree();
+        latest.toggleDistractionFree();
         return;
       }
       const active = latest.active;
       if (!active) return;
       if (k === "0") {
         e.preventDefault();
-        resetZoom();
+        latest.resetZoom();
         return;
       }
       if (k === "f" || k === "g") {
@@ -283,32 +305,5 @@ export function useGlobalShortcuts({
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [
-    active,
-    activeEditable,
-    canOpenFind,
-    docxMenu,
-    newDocument,
-    onOpenDialog,
-    onPrint,
-    onSave,
-    onSaveAs,
-    requestClose,
-    searchProvider,
-    togglePalette,
-    openFind,
-    onHtmlSaveShortcut,
-    reloadActiveFromDisk,
-    openFromClipboard,
-    cycleTab,
-    jumpToTab,
-    reopenClosed,
-    resetZoom,
-    toggleWordWrap,
-    toggleSidebar,
-    showHelp,
-    findOpen,
-    toggleDistractionFree,
-  ]);
+  }, []);
 }
-

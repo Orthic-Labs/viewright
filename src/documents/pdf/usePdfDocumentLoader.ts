@@ -139,7 +139,7 @@ export function usePdfDocumentLoader({
       task?.destroy();
       pdfRef.current = null;
     };
-  }, [url]);
+  }, [url, slotRefs.current.clear, setScale, visibleRef.current.clear, setRotation, setFitMode, setCurrent, restoredRef, reportReadyRef, pdfRef, renderedRef.current.forEach, initialView?.scale, renderedRef.current.clear, initialView?.rotation, initialView?.fit]);
 
   return {
     pdfDoc,

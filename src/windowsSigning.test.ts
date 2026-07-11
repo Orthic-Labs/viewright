@@ -10,10 +10,11 @@ describe("Windows signing wiring", () => {
     };
     const releaseConfig = readFileSync(resolve(process.cwd(), "right-release.config.mjs"), "utf8");
     const config = JSON.parse(readFileSync(resolve(process.cwd(), "src-tauri", "tauri.conf.json"), "utf8")) as {
-      bundle: { windows: { signCommand?: string } };
+      bundle: { windows: { signCommand?: string; nsis?: { installerIcon?: string } } };
     };
 
     expect(config.bundle.windows.signCommand).toBeUndefined();
+    expect(config.bundle.windows.nsis?.installerIcon).toBe("icons/icon.ico");
     expect(packageJson.scripts["build:exe"]).toContain("right-release/release.mjs --platform win");
     expect(packageJson.scripts["build:exe"]).not.toContain("--skip-hardening");
     expect(packageJson.scripts["release:truth"]).toBe("node scripts/check-release-truth.mjs");
@@ -33,5 +34,39 @@ describe("Windows signing wiring", () => {
     expect(wrapper).toContain("TAURI_SIGNING_PRIVATE_KEY");
     expect(wrapper).toContain("TAURI_SIGNING_PRIVATE_KEY_PASSWORD");
     expect(wrapper).toContain("taskkill");
+  });
+
+  it("replaces Tauri's force-kill running-app gate with automatic recovery and relaunch", () => {
+    const hooks = readFileSync(resolve(process.cwd(), "src-tauri", "windows", "hooks.nsi"), "utf8");
+
+    expect(hooks).toContain("!macroundef CheckIfAppIsRunning");
+    expect(hooks).toContain("--prepare-setup");
+    expect(hooks).toContain("--restore-setup");
+    expect(hooks).toContain("nsis_tauri_utils::FindProcessCurrentUser");
+    expect(hooks).toContain("CreateFileW");
+    expect(hooks).toContain("Sleep");
+    expect(hooks).not.toContain("Save the documents listed there");
+    expect(hooks).not.toContain("SendMessage $R1 0x0010");
+    expect(hooks).not.toContain("KillProcess");
+    expect(hooks).not.toContain("taskkill");
+  });
+
+  it("keeps a recoverable copy of the installed executable until setup succeeds", () => {
+    const hooks = readFileSync(resolve(process.cwd(), "src-tauri", "windows", "hooks.nsi"), "utf8");
+
+    expect(hooks).toContain("viewright.exe.install-backup");
+    expect(hooks).toContain("Function ViewRightRestoreInstallerBackup");
+    expect(hooks).toContain("Function .onInstFailed");
+    expect(hooks).toContain("!define MUI_CUSTOMFUNCTION_ABORT ViewRightOnUserAbort");
+    expect(hooks).toContain("Function ViewRightOnUserAbort");
+    expect(hooks).not.toContain("Function .onUserAbort");
+    const processGate = hooks.slice(
+      hooks.indexOf("!macro CheckIfAppIsRunning"),
+      hooks.indexOf("!macroend", hooks.indexOf("!macro CheckIfAppIsRunning")),
+    );
+    expect(processGate).not.toContain("Call ViewRightRestoreInstallerBackup");
+    expect(hooks).toContain("!macro NSIS_HOOK_POSTINSTALL");
+    expect(hooks).toMatch(/Rename[^\n]+install-backup/);
+    expect(hooks).toMatch(/Delete[^\n]+install-backup/);
   });
 });

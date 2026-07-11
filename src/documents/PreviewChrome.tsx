@@ -83,7 +83,9 @@ export function PreviewChrome({
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1200);
       })
-      .catch(() => {});
+      .catch(() => {
+        // Clipboard permission is optional; the inline confirmation simply stays hidden.
+      });
   };
   return (
     <div className="no-print vr-chrome vr-document-toolbar flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 py-1.5 pl-5 pr-3 font-mono text-xs">

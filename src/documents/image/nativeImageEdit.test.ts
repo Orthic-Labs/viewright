@@ -4,12 +4,19 @@ import {
   exportDimensionsFor,
   hasNativeImageEdits,
   initialNativeImageEdit,
+  sameNativeImageEdit,
   outputScaleForResize,
   validateExportCanvasSize,
 } from "./nativeImageEdit";
 import { cssFontFamilyForImageText, fontCssForImageText } from "./imageFonts";
 
 describe("native image edit helpers", () => {
+  it("compares edit states without serializing them", () => {
+    const original = initialNativeImageEdit();
+    expect(sameNativeImageEdit(original, { ...original, adjustments: { ...original.adjustments } })).toBe(true);
+    expect(sameNativeImageEdit(original, { ...original, text: [{ id: "t", text: "x", x: 0, y: 0, width: 1, size: 12, color: "#fff", bold: false, angle: 0 }] })).toBe(false);
+  });
+
   it("detects no-op edits separately from real edits", () => {
     expect(hasNativeImageEdits(initialNativeImageEdit())).toBe(false);
     expect(hasNativeImageEdits({ ...initialNativeImageEdit(), adjustments: { ...initialNativeImageEdit().adjustments, brightness: 112 } })).toBe(true);

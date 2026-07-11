@@ -75,7 +75,7 @@ export function usePreviewFind({ iframeRef, sessionId, enabled, kind, protocol, 
     };
     // protocol + iframeRef are stable (module-level senders / a ref); re-arm only on the activation inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, sessionId, kind, registerSearchProvider]);
+  }, [enabled, sessionId, kind, registerSearchProvider, protocol.step, protocol.query, protocol.clear, iframeRef.current]);
 
   return { resolveFindResult };
 }

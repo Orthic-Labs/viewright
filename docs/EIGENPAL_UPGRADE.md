@@ -30,8 +30,7 @@ override masks the registry). So detection is custom:
 
 | Where | What runs | Effect |
 |---|---|---|
-| **Every PR / push** | `node scripts/check-eigenpal-currency.mjs` in [CI](../.github/workflows/ci.yml) | Prints `vendored vs latest` for `core` + `react`. Informational — never fails the build. |
-| **Weekly (Mon 09:00 UTC) + on-demand** | [`eigenpal-currency.yml`](../.github/workflows/eigenpal-currency.yml) | If behind, opens (or comments on) a tracking issue. Catches it even when the repo is quiet. |
+| **Weekly (Mon 09:00 UTC) + on-demand** | [`eigenpal-currency.yml`](../.github/workflows/eigenpal-currency.yml) | Compares vendored `core` + `react` against npm `latest` and fails the scheduled job when behind. It does not open issues or change the vendor. |
 
 Detection is automated; **adoption is a deliberate human action.** We never auto-bump the OOXML
 engine the app ships.

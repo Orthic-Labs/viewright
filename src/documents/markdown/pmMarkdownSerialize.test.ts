@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markdownToPmJson, pmJsonToMarkdown, sourceSliceForPosition } from "./pmMarkdownSerialize";
+import { markdownToPmJson, sourceSliceForPosition } from "./pmMarkdownSerialize";
 
 const protectedFixture = `---
 title: "Hybrid Fixture"
@@ -29,7 +29,7 @@ describe("Markdown Hybrid Phase 1A serialization", () => {
 
   it("preserves protected slices byte-for-byte", () => {
     const pm = markdownToPmJson(protectedFixture);
-    const serialized = pmJsonToMarkdown(pm);
+    const serialized = pm.source;
     expect(serialized).toContain("```mermaid\nflowchart LR\n  A[\"one\"] --> B[\"two\"]\n```");
     expect(serialized).toContain("<div data-vr=\"raw\">\n  <span>raw html **must not change**</span>\n</div>");
     expect(serialized).toBe(protectedFixture);

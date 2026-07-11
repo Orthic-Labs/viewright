@@ -8,6 +8,7 @@ import {
   exportNativeImageEdit,
   hasNativeImageEdits,
   initialNativeImageEdit,
+  sameNativeImageEdit,
   cropSourceSize,
   type ImageAdjustments,
   type CropRect,
@@ -118,7 +119,7 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     (fn: (current: NativeImageEdit) => NativeImageEdit) => {
       setEdit((current) => {
         const next = fn(current);
-        if (JSON.stringify(next) !== JSON.stringify(current)) {
+        if (!sameNativeImageEdit(next, current)) {
           undoStackRef.current.push(current);
           redoStackRef.current = []; // a fresh edit forks history — drop the redo branch
           setCanRedoEdit(false);

@@ -37,6 +37,7 @@ export function AppDialogs({
   confirmDontSave,
   onCancelConfirmClose,
   confirmQuit,
+  quitDirtyNames,
   onQuitNow,
   onCancelConfirmQuit,
   conflict,
@@ -72,6 +73,7 @@ export function AppDialogs({
   confirmDontSave: () => void;
   onCancelConfirmClose: () => void;
   confirmQuit: boolean;
+  quitDirtyNames: string[];
   onQuitNow: () => void;
   onCancelConfirmQuit: () => void;
   conflict: string | null;
@@ -110,7 +112,13 @@ export function AppDialogs({
           onCancel={onCancelConfirmClose}
         />
       )}
-      {confirmQuit && <QuitConfirm onQuit={onQuitNow} onCancel={onCancelConfirmQuit} />}
+      {confirmQuit && (
+        <QuitConfirm
+          dirtyNames={quitDirtyNames}
+          onQuit={onQuitNow}
+          onCancel={onCancelConfirmQuit}
+        />
+      )}
       {conflict && (
         <ConflictReload
           name={baseName(conflict)}

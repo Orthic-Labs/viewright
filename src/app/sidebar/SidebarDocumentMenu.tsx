@@ -7,6 +7,7 @@ import type { LoadedDocument } from "../../documents/types";
 import { revealInFileExplorer } from "../../state/tauriBridge";
 import { MenuItem, MenuSeparator } from "./SidebarPrimitives";
 import { breadcrumbPath, copyText, isLocalFileDoc, pathBase, pathFolder, relativePath } from "./SidebarPathUtils";
+import { floatingPanelStyle } from "../floatingViewport";
 
 export function DocumentMenu({
   menu,
@@ -43,6 +44,14 @@ export function DocumentMenu({
   const run = (fn: () => void | Promise<void>) => () => {
     void Promise.resolve(fn()).finally(close);
   };
+  const position = floatingPanelStyle({
+    x,
+    y,
+    width: 224,
+    estimatedHeight: 320,
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+  });
 
   return (
     <>
@@ -50,23 +59,23 @@ export function DocumentMenu({
       <div
         role="menu"
         aria-label={`${titleFor(doc)} tab options`}
-        className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print fixed z-[55] min-w-56 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl`}
-        style={{ left: Math.max(8, Math.min(x, window.innerWidth - 244)), top: Math.max(8, Math.min(y, window.innerHeight - 320)) }}
+        className={`vr-pop vr-pop-menu-tl${closing ? " vr-pop-exit" : ""} no-print fixed z-[55] overflow-x-hidden overflow-y-auto rounded-lg border border-line bg-panel-2 py-0.5 shadow-2xl`}
+        style={position}
       >
-        <MenuItem onClick={run(() => onActivate(doc.path))}>Open</MenuItem>
-        <MenuItem onClick={run(() => onCloseDoc(doc.path))}>Close</MenuItem>
-        <MenuItem onClick={run(onCloseAll)}>Close all</MenuItem>
-        {local && <MenuItem onClick={run(() => onTogglePin(doc.path))}>{pinned ? "Unpin" : "Pin"}</MenuItem>}
+        <MenuItem compact onClick={run(() => onActivate(doc.path))}>Open</MenuItem>
+        <MenuItem compact onClick={run(() => onCloseDoc(doc.path))}>Close</MenuItem>
+        <MenuItem compact onClick={run(onCloseAll)}>Close all</MenuItem>
+        {local && <MenuItem compact onClick={run(() => onTogglePin(doc.path))}>{pinned ? "Unpin" : "Pin"}</MenuItem>}
         <MenuSeparator />
-        <MenuItem onClick={run(() => copyText(pathText))}>{doc.format === "web" ? "Copy URL" : "Copy Path"}</MenuItem>
-        {local && <MenuItem onClick={run(() => copyText(relativePath(doc.path, openLocalPaths)))}>Copy Relative Path</MenuItem>}
-        {local && <MenuItem onClick={run(() => copyText(pathBase(doc.path)))}>Copy File Name</MenuItem>}
-        {local && <MenuItem onClick={run(() => copyText(pathFolder(doc.path)))}>Copy Folder Path</MenuItem>}
-        {local && <MenuItem onClick={run(() => copyText(breadcrumbPath(doc.path)))}>Copy Breadcrumbs Path</MenuItem>}
+        <MenuItem compact onClick={run(() => copyText(pathText))}>{doc.format === "web" ? "Copy URL" : "Copy Path"}</MenuItem>
+        {local && <MenuItem compact onClick={run(() => copyText(relativePath(doc.path, openLocalPaths)))}>Copy Relative Path</MenuItem>}
+        {local && <MenuItem compact onClick={run(() => copyText(pathBase(doc.path)))}>Copy File Name</MenuItem>}
+        {local && <MenuItem compact onClick={run(() => copyText(pathFolder(doc.path)))}>Copy Folder Path</MenuItem>}
+        {local && <MenuItem compact onClick={run(() => copyText(breadcrumbPath(doc.path)))}>Copy Breadcrumbs Path</MenuItem>}
         {local && (
           <>
             <MenuSeparator />
-            <MenuItem onClick={run(() => revealInFileExplorer(doc.path))}>Reveal in File Explorer</MenuItem>
+            <MenuItem compact onClick={run(() => revealInFileExplorer(doc.path))}>Reveal in File Explorer</MenuItem>
           </>
         )}
       </div>

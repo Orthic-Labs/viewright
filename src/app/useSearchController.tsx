@@ -56,6 +56,11 @@ export function useSearchController(
     setReplaceMode(replace);
     setFindBarOpen(true);
   };
+  const openFindAll = () => {
+    setScope("all");
+    setReplaceMode(false);
+    setFindBarOpen(true);
+  };
 
   const viewerPlacesFind =
     !!active &&
@@ -87,5 +92,5 @@ export function useSearchController(
       />
     ) : null;
 
-  return { searchProvider, registerSearchProvider, openFind, findBarEl, viewerPlacesFind, canOpenFind, findOpen: findBarOpen, scope, setScope };
+  return { searchProvider, registerSearchProvider, openFind, openFindAll, findBarEl, viewerPlacesFind, canOpenFind, findOpen: findBarOpen, scope, setScope };
 }

@@ -1,4 +1,5 @@
 import { useCallback, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { sourceWidthPercent } from "./splitResizeMath";
 
 /**
  * Pointer-drag handler for the source/preview split divider: clamps the source pane between
@@ -14,20 +15,26 @@ export function useSplitResize(
       event.preventDefault();
       const container = containerRef.current;
       if (!container) return;
+      const bounds = container.getBoundingClientRect();
+      let frame = 0;
+      let pointerX = event.clientX;
       const onMove = (ev: PointerEvent) => {
-        const rect = container.getBoundingClientRect();
-        const minLeft = 320;
-        const minRight = 300;
-        const raw = rect.right - ev.clientX;
-        const clamped = Math.max(minRight, Math.min(rect.width - minLeft, raw));
-        setSourceWidth(Math.round((clamped / rect.width) * 100));
+        pointerX = ev.clientX;
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          setSourceWidth(sourceWidthPercent(bounds, pointerX));
+        });
       };
       const onUp = () => {
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        if (frame) cancelAnimationFrame(frame);
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
     },
     [containerRef, setSourceWidth],
   );

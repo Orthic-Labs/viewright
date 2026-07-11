@@ -10,88 +10,62 @@ const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
 const MAX_BINARY_BASE64_CHARS: usize = (MAX_BINARY_BYTES as usize).div_ceil(3) * 4;
 
-pub const TEXT_EXTENSIONS: &[&str] = &[
-    "txt",
-    "text",
-    "log",
-    "csv",
-    "tsv",
-    "json",
-    "jsonc",
-    "xml",
-    "yml",
-    "yaml",
-    "toml",
-    "ini",
-    "cfg",
-    "conf",
-    "config",
-    "env",
-    "gitignore",
-    "gitattributes",
-    "editorconfig",
-    "npmrc",
-    "css",
-    "scss",
-    "sass",
-    "less",
-    "js",
-    "jsx",
-    "ts",
-    "tsx",
-    "mjs",
-    "cjs",
-    "vue",
-    "svelte",
-    "astro",
-    "py",
-    "rb",
-    "php",
-    "java",
-    "kt",
-    "kts",
-    "cs",
-    "c",
-    "h",
-    "cpp",
-    "cc",
-    "cxx",
-    "hpp",
-    "rs",
-    "go",
-    "swift",
-    "sh",
-    "bash",
-    "zsh",
-    "fish",
-    "ps1",
-    "psm1",
-    "bat",
-    "cmd",
-    "sql",
-    "lua",
-    "pl",
-    "r",
-    "dockerfile",
-    "makefile",
-];
+#[derive(Clone, Copy)]
+struct DocumentFormatEntry {
+    extension: &'static str,
+    format: &'static str,
+    mime: Option<&'static str>,
+}
 
-const EXTRA_OPENABLE_EXTENSIONS: &[&str] = &[
-    "md", "mdx", "markdown", "pdf", "html", "htm", "docx", "png", "jpg", "jpeg", "webp", "gif",
-    "bmp", "svg", "ico", "avif",
-];
+fn document_formats() -> &'static [DocumentFormatEntry] {
+    static FORMATS: OnceLock<Vec<DocumentFormatEntry>> = OnceLock::new();
+    FORMATS
+        .get_or_init(|| {
+            include_str!("../../shared/document_formats.tsv")
+                .lines()
+                .filter(|line| !line.is_empty() && !line.starts_with('#'))
+                .map(|line| {
+                    let mut fields = line.split('\t');
+                    DocumentFormatEntry {
+                        extension: fields.next().expect("format entry extension"),
+                        format: fields.next().expect("format entry format"),
+                        mime: fields.next(),
+                    }
+                })
+                .collect()
+        })
+        .as_slice()
+}
+
+fn format_entry(extension: &str) -> Option<DocumentFormatEntry> {
+    document_formats()
+        .iter()
+        .copied()
+        .find(|entry| entry.extension == extension)
+}
 
 pub fn openable_extensions() -> &'static [&'static str] {
     static OPENABLE: OnceLock<Vec<&'static str>> = OnceLock::new();
     OPENABLE
         .get_or_init(|| {
-            let mut extensions =
-                Vec::with_capacity(EXTRA_OPENABLE_EXTENSIONS.len() + TEXT_EXTENSIONS.len());
-            extensions.extend_from_slice(EXTRA_OPENABLE_EXTENSIONS);
-            extensions.extend_from_slice(TEXT_EXTENSIONS);
-            extensions
+            document_formats()
+                .iter()
+                .map(|entry| entry.extension)
+                .collect()
         })
         .as_slice()
+}
+
+pub fn text_extensions() -> &'static [&'static str] {
+    static TEXT: OnceLock<Vec<&'static str>> = OnceLock::new();
+    TEXT.get_or_init(|| {
+        document_formats()
+            .iter()
+            .filter(|entry| entry.format == "txt")
+            .map(|entry| entry.extension)
+            .collect()
+    })
+    .as_slice()
 }
 
 #[derive(Debug, Serialize)]
@@ -147,42 +121,31 @@ pub fn fingerprint(path: &str) -> Result<FileFingerprint, String> {
 }
 
 pub fn format_of(path: &str) -> &'static str {
-    match Path::new(path)
+    let extension = Path::new(path)
         .extension()
         .and_then(|e| e.to_str())
-        .map(|s| s.to_ascii_lowercase())
+        .map(|s| s.to_ascii_lowercase());
+    extension
         .as_deref()
-    {
-        Some("md") | Some("markdown") => "md",
-        Some("mdx") => "mdx",
-        Some(ext) if TEXT_EXTENSIONS.contains(&ext) => "txt",
-        Some("pdf") => "pdf",
-        Some("html") | Some("htm") => "html",
-        Some("docx") => "docx",
-        Some("png") | Some("jpg") | Some("jpeg") | Some("webp") | Some("gif") | Some("bmp")
-        | Some("svg") | Some("ico") | Some("avif") => "image",
-        None => "txt",
-        _ => "unknown",
-    }
+        .and_then(format_entry)
+        .map(|entry| entry.format)
+        .unwrap_or_else(|| {
+            if extension.is_none() {
+                "txt"
+            } else {
+                "unknown"
+            }
+        })
 }
 
 fn image_mime(path: &str) -> Option<&'static str> {
-    match Path::new(path)
+    Path::new(path)
         .extension()
         .and_then(|e| e.to_str())
         .map(|s| s.to_ascii_lowercase())
         .as_deref()
-    {
-        Some("png") => Some("image/png"),
-        Some("jpg") | Some("jpeg") => Some("image/jpeg"),
-        Some("webp") => Some("image/webp"),
-        Some("gif") => Some("image/gif"),
-        Some("bmp") => Some("image/bmp"),
-        Some("svg") => Some("image/svg+xml"),
-        Some("ico") => Some("image/x-icon"),
-        Some("avif") => Some("image/avif"),
-        _ => None,
-    }
+        .and_then(format_entry)
+        .and_then(|entry| (entry.format == "image").then_some(entry.mime).flatten())
 }
 
 pub fn document_mime(path: &str) -> Option<&'static str> {
@@ -352,16 +315,13 @@ pub fn read(path: &str) -> Result<RawDocument, String> {
         if meta.len() > MAX_IMAGE_BYTES {
             return Err("image is too large to open through this build".into());
         }
-        let mime = image_mime(path).ok_or_else(|| "unsupported image format".to_string())?;
-        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-        let content = format!(
-            "data:{};base64,{}",
-            mime,
-            base64::engine::general_purpose::STANDARD.encode(bytes)
-        );
+        image_mime(path).ok_or_else(|| "unsupported image format".to_string())?;
         Ok(RawDocument {
             path: path.to_string(),
-            content,
+            // The command layer mints a revocable viewright-stream token for every image.
+            // Do not duplicate up to 50 MB as base64 over IPC on a normal open; the viewer
+            // fetches bytes from that stream only when it needs to display or export them.
+            content: String::new(),
             last_view: None,
             view_meta: None,
             lossy: false,

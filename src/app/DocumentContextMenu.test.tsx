@@ -73,4 +73,17 @@ describe("document context menu wiring", () => {
     fireEvent.contextMenu(screen.getByTestId("preview"));
     expect(screen.queryByRole("menuitem", { name: "Copy contents" })).toBeNull();
   });
+
+  it("stays compact and scrollable inside a small viewport", () => {
+    Object.defineProperty(window, "innerWidth", { value: 180, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 140, configurable: true });
+    render(<Harness copyContents={vi.fn()} />);
+
+    fireEvent.contextMenu(screen.getByTestId("editor"), { clientX: 176, clientY: 136 });
+
+    const menu = screen.getByRole("menu", { name: "Document actions" });
+    expect(menu).toHaveStyle({ left: "8px", top: "8px", maxWidth: "164px", maxHeight: "124px" });
+    expect(menu).toHaveClass("overflow-y-auto");
+    expect(screen.getByRole("menuitem", { name: "Paste" })).toHaveClass("text-xs");
+  });
 });

@@ -100,6 +100,14 @@ export function useDocumentTabs() {
     docxDirtyRef.current = value;
     setDocxDirtyState(value);
   }, []);
+  // Text/HTML keep their buffers here; binary editors contribute path markers to the same tab store.
+  const [imageDirty, setImageDirtyState] = useState<Set<string>>(new Set());
+  const imageDirtyRef = useRef<Set<string>>(new Set());
+  const setImageDirty = useCallback((next: SetStateAction<Set<string>>) => {
+    const value = typeof next === "function" ? (next as (prev: Set<string>) => Set<string>)(imageDirtyRef.current) : next;
+    imageDirtyRef.current = value;
+    setImageDirtyState(value);
+  }, []);
 
   // HTML site sessions. Sub-page buffers live here (App level), not inside HtmlDocument, because only
   // the active document is mounted — component state would be lost on a tab switch and invisible to
@@ -150,6 +158,9 @@ export function useDocumentTabs() {
     docxDirty,
     docxDirtyRef,
     setDocxDirty,
+    imageDirty,
+    imageDirtyRef,
+    setImageDirty,
     htmlPages,
     htmlPagesRef,
     writeHtmlPages,

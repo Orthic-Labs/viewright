@@ -16,10 +16,9 @@ const processor = unified()
   .use(remarkMath)
   .use(remarkSmartypants);
 
-// Small LRU cache of parsed trees keyed by source. Switching Preview <-> Source remounts the
-// markdown preview, which would otherwise re-parse the whole doc (visible delay on a large file);
-// the cache lets the remount reuse the prior parse. Consumers (buildBlocks/renderNodes/heading
-// slugs) only READ the tree, so sharing one instance across views is safe.
+// Small LRU cache of parsed trees keyed by source. A document's mounted consumers can request the
+// same tree for rendering and derived metadata; the cache lets them share that work. Consumers
+// (buildBlocks/renderNodes/heading slugs) only READ the tree, so sharing one instance is safe.
 const treeCache = new Map<string, Root>();
 const TREE_CACHE_MAX = 8;
 

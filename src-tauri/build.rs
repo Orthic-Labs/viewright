@@ -6,5 +6,6 @@ fn main() {
     println!("cargo:rerun-if-changed=icons/icon.ico");
     println!("cargo:rerun-if-changed=icons/icon.icns");
     println!("cargo:rerun-if-changed=icons/icon.png");
+    println!("cargo:rerun-if-changed=../shared/document_formats.tsv");
     tauri_build::build()
 }

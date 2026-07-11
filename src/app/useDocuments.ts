@@ -23,6 +23,15 @@ import { useDocumentSaver } from "./useDocumentSaver";
 import { useDocumentWatcher, pickNextActive } from "./useDocumentWatcher";
 import { useSettings } from "../settings/settings";
 import { toast } from "../state/toastBus";
+import { editableImageOutputForPath } from "../documents/image/imageSave";
+import {
+  captureSetupRecovery,
+  clearSetupRecoverySnapshot,
+  loadSetupRecoverySnapshot,
+  saveSetupRecoverySnapshot,
+} from "./setupRecovery";
+
+const AUTO_SAVE_DELAY_MS = 1000;
 
 // Re-exported so the existing unit test (useDocuments.pickNextActive.test.ts) keeps importing this
 // module without a signature change; the implementation now lives in useDocumentWatcher.ts.
@@ -49,11 +58,12 @@ interface LibraryDeps {
  */
 export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
   const { settings } = useSettings();
-  const { openDocs, setOpenDocs, activePath, setActivePath, editsRef, writeEdits, writeEditsLive, docxDirtyRef, setDocxDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce, mdxGrantsRef, trackMdxGrant } = deps.tabs;
+  const { openDocs, setOpenDocs, activePath, setActivePath, editsRef, writeEdits, writeEditsLive, docxDirtyRef, setDocxDirty, imageDirtyRef, setImageDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce, mdxGrantsRef, trackMdxGrant } = deps.tabs;
   const { setViews, viewsRef, viewMetaRef } = deps.viewState;
   const { refreshLibrary, syncPinned } = deps.library;
 
   const [error, setError] = useState<string | null>(null);
+  const [openingPath, setOpeningPath] = useState<string | null>(null);
   const untitledSeq = useRef(1);
   const hydrated = useRef(false); // becomes true once the launch restore has read the saved session
   const [confirmClose, setConfirmClose] = useState<string | null>(null);
@@ -68,10 +78,15 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
   const tabSeq = useRef(1);
   const openDocsRef = useRef(openDocs);
+  const activePathRef = useRef(activePath);
+  const autoSaveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const autoSaveSchedulerRef = useRef<(path: string) => void>(() => {});
+  const queueAutoSave = useCallback((path: string) => autoSaveSchedulerRef.current(path), []);
 
   useEffect(() => {
     openDocsRef.current = openDocs;
   }, [openDocs]);
+  activePathRef.current = activePath;
 
   // MRU activation history (most-recent LAST). Closing the active tab focuses the most-recently-used
   // still-open tab — VS Code's `focusRecentEditorAfterClose` default — not nothing. `doClose` falls
@@ -113,11 +128,13 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   const markSelfSavedForward = useCallback((path: string) => saverHandlesRef.current.markSelfSaved(path), []);
   const refreshFingerprintForward = useCallback((path: string) => saverHandlesRef.current.refreshFingerprint(path), []);
 
-  const { docxSaver, imageSaver, imageDirtyRef, onDocxSave, onDocxChange, onImageChange, clearImageDirty, writeImagePayload } = useFormatDirtyState({
+  const { docxSaver, imageSaver, docxSaversRef, imageSaversRef, onDocxSave, onDocxChange, onImageChange, clearImageDirty, restoreImageDirty, writeImagePayload } = useFormatDirtyState({
     setError,
     setDocxDirty,
+    setImageDirty,
     markSelfSaved: markSelfSavedForward,
     refreshFingerprint: refreshFingerprintForward,
+    onDirty: queueAutoSave,
   });
 
   const isDirty = useCallback(
@@ -141,6 +158,100 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     [docxDirtyRef, editsRef, imageDirtyRef, htmlPagesRef],
   );
 
+  const setupPreparingRef = useRef(false);
+  const prepareSetupRecovery = useCallback(async () => {
+    if (setupPreparingRef.current) return;
+    setupPreparingRef.current = true;
+    try {
+      const snapshot = await captureSetupRecovery({
+        openDocs: openDocsRef.current,
+        activePath: activePathRef.current,
+        views: viewsRef.current,
+        isDirty,
+        editsRef,
+        htmlPagesRef,
+        docxSaversRef,
+        imageSaversRef,
+      });
+      await saveSetupRecoverySnapshot(snapshot);
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      await getCurrentWindow().destroy();
+    } catch (e) {
+      setupPreparingRef.current = false;
+      setError(`Setup could not preserve unsaved changes: ${errorMessage(e)}`);
+    }
+  }, [docxSaversRef, editsRef, htmlPagesRef, imageSaversRef, isDirty, viewsRef]);
+
+  const restoreSetupRecovery = useCallback(async (): Promise<string | null> => {
+    const snapshot = await loadSetupRecoverySnapshot();
+    if (!snapshot) return null;
+    try {
+      const restored = snapshot.documents.map((entry) => {
+        const document = { ...entry.document } as LoadedDocument;
+        if (entry.document.format === "docx") {
+          if (!entry.binary?.base64) throw new Error(`Recovery data is missing for ${entry.document.displayName}.`);
+          document.content = entry.binary.base64;
+        } else if (entry.document.format === "image") {
+          if (!entry.binary?.base64 || !entry.binary.mime) throw new Error(`Recovery data is missing for ${entry.document.displayName}.`);
+          document.content = `data:${entry.binary.mime};base64,${entry.binary.base64}`;
+        }
+        return { entry, document };
+      });
+
+      setOpenDocs((prev) => {
+        let next = prev;
+        for (const { document } of restored) {
+          const existing = next.find((candidate) => candidate.path === document.path);
+          const recovered = withTabKey(document, existing?.tabKey);
+          next = existing
+            ? next.map((candidate) => candidate.path === document.path ? recovered : candidate)
+            : [...next, recovered];
+        }
+        return next;
+      });
+      writeEdits((prev) => {
+        const next = { ...prev };
+        for (const { entry, document } of restored) {
+          if (entry.editedText !== undefined) next[document.path] = entry.editedText;
+        }
+        return next;
+      });
+      writeHtmlPages((prev) => {
+        const next = { ...prev };
+        for (const { entry, document } of restored) {
+          if (entry.htmlPages) next[document.path] = entry.htmlPages;
+        }
+        return next;
+      });
+      setViews((prev) => {
+        const next = { ...prev };
+        for (const { entry, document } of restored) {
+          if (entry.view) next[document.path] = entry.view;
+        }
+        viewsRef.current = next;
+        return next;
+      });
+      setDocxDirty((prev) => {
+        const next = new Set(prev);
+        for (const { document } of restored) if (document.format === "docx") next.add(document.path);
+        return next;
+      });
+      for (const { document } of restored) {
+        if (document.format === "image") restoreImageDirty(document.path);
+        if (document.fingerprint) fingerprints.current.set(document.path, document.fingerprint);
+      }
+      const restoredPaths = new Set(restored.map(({ document }) => document.path));
+      const active = snapshot.activePath && restoredPaths.has(snapshot.activePath)
+        ? snapshot.activePath
+        : activePathRef.current ? null : restored[0]?.document.path ?? null;
+      await clearSetupRecoverySnapshot();
+      return active;
+    } catch (e) {
+      setError(`Setup recovery could not be restored: ${errorMessage(e)}`);
+      return null;
+    }
+  }, [restoreImageDirty, setDocxDirty, setOpenDocs, setViews, viewsRef, withTabKey, writeEdits, writeHtmlPages]);
+
   const loader = useDocumentLoader({
     openDocs,
     setOpenDocs,
@@ -149,6 +260,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     viewMetaRef,
     writeEdits,
     setError,
+    setOpeningPath,
     setActivePath,
     fingerprints,
     refreshLibrary,
@@ -211,6 +323,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       // (the bottom-bar word-count/dirty and this tab's title) — App does NOT re-render. The save/dirty
       // path reads editsRef, so it always sees the latest text.
       writeEditsLive(path, text);
+      queueAutoSave(path);
       // Untitled buffers: persist to draftKey so they restore on next launch.
       if (isUntitled(path)) {
         if (text === content) clearDraft(path);
@@ -221,7 +334,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       if (text === content) clearFileDraft(path);
       else writeFileDraft(path, { base: content, text });
     },
-    [writeEditsLive],
+    [queueAutoSave, writeEditsLive],
   );
 
   // doClose (from useDocumentWatcher, constructed below) and reloadHtmlSubpage (from useHtmlSession,
@@ -235,7 +348,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   // sub-page conflict flow, and sub-page reload reconciliation all live in useHtmlSession. The ENTRY
   // page still uses the shared text path above (edits + onSave). Dialog state stays here (above) so
   // requestClose can open the chooser before this hook is constructed.
-  const { reloadHtmlSubpage, ...htmlSession } = useHtmlSession({
+  const htmlSession = useHtmlSession({
     openDocs,
     editsRef,
     writeEdits,
@@ -252,7 +365,71 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     doClose: doCloseForward,
     markSelfSaved,
     setError,
+    onDirty: queueAutoSave,
   });
+  const { reloadHtmlSubpage } = htmlSession;
+
+  const scheduleAutoSave = useCallback(
+    (path: string) => {
+      const prior = autoSaveTimers.current.get(path);
+      if (prior) clearTimeout(prior);
+      autoSaveTimers.current.delete(path);
+      if (!settings.autoSave || isUntitled(path)) return;
+      const timer = setTimeout(() => {
+        autoSaveTimers.current.delete(path);
+        const doc = openDocsRef.current.find((candidate) => candidate.path === path);
+        if (!doc || !isDirty(doc)) return;
+        if (doc.format === "docx") {
+          // The imperative DOCX saver belongs to the active mounted bridge. Never risk using another
+          // tab's bridge if the user switched tabs during the idle delay.
+          if (activePathRef.current !== path) return;
+          void docxSaver.current?.().then((buffer) => {
+            if (buffer) void onDocxSave(path, buffer);
+          });
+          return;
+        }
+        if (doc.format === "image") {
+          if (activePathRef.current !== path || !editableImageOutputForPath(path)) return;
+          void onSave(doc, { silent: true });
+          return;
+        }
+        if (doc.format === "html") {
+          void htmlSession.saveAllHtmlPages(path, { silent: true });
+          return;
+        }
+        void onSave(doc, { silent: true });
+      }, AUTO_SAVE_DELAY_MS);
+      autoSaveTimers.current.set(path, timer);
+    },
+    [docxSaver, htmlSession.saveAllHtmlPages, isDirty, onDocxSave, onSave, settings.autoSave],
+  );
+  autoSaveSchedulerRef.current = scheduleAutoSave;
+
+  useEffect(() => {
+    if (settings.autoSave) {
+      for (const doc of openDocs) if (isDirty(doc)) scheduleAutoSave(doc.path);
+      return;
+    }
+    for (const timer of autoSaveTimers.current.values()) clearTimeout(timer);
+    autoSaveTimers.current.clear();
+  }, [isDirty, openDocs, scheduleAutoSave, settings.autoSave]);
+
+  // DOCX and image exporters are registered by their active viewer. If a user switches tabs during
+  // the idle delay, their timer intentionally skips that unsafe save; retry when the tab becomes
+  // active again so autosave does not remain stranded behind the active-viewer guard.
+  useEffect(() => {
+    if (!settings.autoSave || !activePath) return;
+    const active = openDocs.find((doc) => doc.path === activePath);
+    if (active && isDirty(active)) scheduleAutoSave(active.path);
+  }, [activePath, isDirty, openDocs, scheduleAutoSave, settings.autoSave]);
+
+  useEffect(
+    () => () => {
+      for (const timer of autoSaveTimers.current.values()) clearTimeout(timer);
+      autoSaveTimers.current.clear();
+    },
+    [],
+  );
 
   const watcher = useDocumentWatcher({
     openDocs,
@@ -320,6 +497,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     reload,
     isDirty,
     setConfirmQuit,
+    prepareSetupRecovery,
+    restoreSetupRecovery,
     restoreSession: settings.restoreSession,
   });
 
@@ -356,12 +535,15 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     onDocxSave,
     onDocxChange,
     docxSaver,
+    docxSaversRef,
     onImageChange,
     imageSaver,
+    imageSaversRef,
     onEditImageExternal,
     isDirty,
     titleFor,
     error,
+    openingPath,
     setError,
     confirmClose,
     setConfirmClose,

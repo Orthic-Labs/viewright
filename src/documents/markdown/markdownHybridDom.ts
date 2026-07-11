@@ -1,6 +1,6 @@
 import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { selectElementContents } from "../scopedSelectAll";
+import { selectElementContents, selectVisualLineAtPoint } from "../scopedSelectAll";
 import type { TextNodeMapping } from "../searchUtils";
 import { getVisibleTextNodes } from "../searchUtils";
 import { markdownToPmDoc } from "./markdownHybridMarkdown";
@@ -22,7 +22,7 @@ export function selectBlockFromLeftEdge(root: HTMLElement, event: MouseEvent, gu
   if (event.clientX < rootRect.left || event.clientX >= rect.left) return false;
   event.preventDefault();
   event.stopPropagation();
-  selectElementContents(block);
+  if (!selectVisualLineAtPoint(block, event.clientY)) selectElementContents(block);
   return true;
 }
 

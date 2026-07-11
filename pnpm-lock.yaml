@@ -67,7 +67,7 @@ importers:
         specifier: 2.3.2
         version: 2.3.2(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@rightkit/license':
-        specifier: git+https://github.com/adrdsouza/rightkit.git
+        specifier: git+https://github.com/adrdsouza/rightkit.git#b9ca5ff258695cb3c0e19568d505f7994c71e090
         version: git+https://github.com/adrdsouza/rightkit.git#b9ca5ff258695cb3c0e19568d505f7994c71e090(@tauri-apps/plugin-http@2.5.9)
       '@tauri-apps/api':
         specifier: ^2.11.1

@@ -24,10 +24,11 @@ interface HtmlSessionDeps extends TabsForHtml {
   setHtmlConflict: Dispatch<SetStateAction<HtmlConflictState>>;
   // Core document callbacks the session leans on: the entry page saves through the shared text path,
   // a successful close routes through doClose, and our own writes are suppressed from the watcher echo.
-  onSave: (doc: LoadedDocument) => Promise<string | null>;
+  onSave: (doc: LoadedDocument, options?: { silent?: boolean }) => Promise<string | null>;
   doClose: (path: string) => void;
   markSelfSaved: (path: string) => void;
   setError: Dispatch<SetStateAction<string | null>>;
+  onDirty?: (entryPath: string) => void;
 }
 
 /**
@@ -56,6 +57,7 @@ export function useHtmlSession({
   doClose,
   markSelfSaved,
   setError,
+  onDirty,
 }: HtmlSessionDeps) {
   // The entry page reuses the shared text path (edits + onSave); these handle the navigated SUB-pages,
   // whose editable buffers live in htmlPages (App level — only the active doc is mounted).
@@ -116,8 +118,9 @@ export function useHtmlSession({
         if (!buf || buf.edited === edited) return p;
         return { ...p, [entryPath]: { ...p[entryPath], [pagePath]: { ...buf, edited } } };
       });
+      onDirty?.(entryPath);
     },
-    [writeHtmlPages],
+    [onDirty, writeHtmlPages],
   );
 
   // Record which in-site page a tab is currently showing (drives Ctrl+S targeting + dirty marker).
@@ -155,11 +158,11 @@ export function useHtmlSession({
   // edit (defense-in-depth alongside the background watcher) — on a mismatch it raises the conflict
   // dialog instead of writing. Returns true only when the page was actually written.
   const saveHtmlPage = useCallback(
-    async (entryPath: string, pagePath: string): Promise<boolean> => {
+    async (entryPath: string, pagePath: string, options: { silent?: boolean } = {}): Promise<boolean> => {
       if (pagePath === entryPath) {
         const doc = openDocs.find((d) => d.path === entryPath);
         if (!doc) return false;
-        const saved = await onSave(doc);
+        const saved = await onSave(doc, options);
         bumpHtmlApply(entryPath);
         return saved !== null;
       }
@@ -193,9 +196,9 @@ export function useHtmlSession({
   // Save every dirty page in the session, stopping (returning false) on the first that can't write
   // (e.g. a conflict) so the caller doesn't then close the tab over unsaved work.
   const saveAllHtmlPages = useCallback(
-    async (entryPath: string): Promise<boolean> => {
+    async (entryPath: string, options: { silent?: boolean } = {}): Promise<boolean> => {
       for (const p of htmlDirtyPages(entryPath)) {
-        if (!(await saveHtmlPage(entryPath, p.path))) return false;
+        if (!(await saveHtmlPage(entryPath, p.path, options))) return false;
       }
       return true;
     },
@@ -308,7 +311,9 @@ export function useHtmlSession({
               });
               bumpHtmlApply(entryPath);
             })
-            .catch(() => {});
+            .catch(() => {
+              // A transient external reload failure is retried by the existing file watcher.
+            });
         }
         return;
       }
@@ -335,4 +340,3 @@ export function useHtmlSession({
     reloadHtmlSubpage,
   };
 }
-

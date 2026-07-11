@@ -32,3 +32,52 @@ export function selectElementContents(element: Element, win: Window = window) {
   selection?.removeAllRanges();
   selection?.addRange(range);
 }
+
+type CaretDocument = Document & {
+  caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+  caretRangeFromPoint?: (x: number, y: number) => Range | null;
+};
+
+function caretRangeAtPoint(doc: CaretDocument, x: number, y: number): Range | null {
+  const position = doc.caretPositionFromPoint?.(x, y);
+  if (position) {
+    const range = doc.createRange();
+    range.setStart(position.offsetNode, position.offset);
+    range.collapse(true);
+    return range;
+  }
+  return doc.caretRangeFromPoint?.(x, y) ?? null;
+}
+
+export function selectVisualLineAtPoint(element: HTMLElement, clientY: number): boolean {
+  const doc = element.ownerDocument as CaretDocument;
+  const rect = element.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return false;
+  const xStart = Math.min(rect.right - 1, rect.left + 1);
+  const xEnd = Math.max(xStart, rect.right - 1);
+  const y = Math.max(rect.top + 1, Math.min(rect.bottom - 1, clientY));
+  const start = caretRangeAtPoint(doc, xStart, y);
+  const end = caretRangeAtPoint(doc, xEnd, y);
+  if (
+    !start ||
+    !end ||
+    !element.contains(start.startContainer) ||
+    !element.contains(end.startContainer)
+  ) {
+    return false;
+  }
+
+  const range = doc.createRange();
+  if (start.compareBoundaryPoints(Range.START_TO_START, end) <= 0) {
+    range.setStart(start.startContainer, start.startOffset);
+    range.setEnd(end.startContainer, end.startOffset);
+  } else {
+    range.setStart(end.startContainer, end.startOffset);
+    range.setEnd(start.startContainer, start.startOffset);
+  }
+  const selection = doc.defaultView?.getSelection();
+  if (!selection) return false;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  return true;
+}

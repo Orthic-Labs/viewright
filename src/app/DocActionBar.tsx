@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { useSettings } from "../settings/settings";
 import type { LoadedDocument, ViewMode } from "../documents/types";
-import { capabilitiesFor, isTextLike } from "../documents/capabilities";
+import { canReplace, capabilitiesFor } from "../documents/capabilities";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/toolbarPrimitives";
 import { useEditText } from "./useEditText";
@@ -45,6 +45,8 @@ function DocumentBottomBarImpl({
   getEditSnapshot,
   nonTextDirty,
   onSave,
+  autoSave = false,
+  onToggleAutoSave = () => {},
   onClose,
   onEditImageExternal,
   docxMenu,
@@ -55,6 +57,8 @@ function DocumentBottomBarImpl({
   getEditSnapshot: (path: string) => string | undefined;
   nonTextDirty: boolean;
   onSave: () => void;
+  autoSave?: boolean;
+  onToggleAutoSave?: () => void;
   onClose: () => void;
   onEditImageExternal?: () => void;
   docxMenu: DocxMenuApi | null;
@@ -93,6 +97,7 @@ function DocumentBottomBarImpl({
       </div>
       <div className="flex min-w-0 items-center justify-end gap-3 text-muted">
         {dirty && <span className="text-copper-hi">unsaved</span>}
+        {showSave && <AutoSaveSwitch enabled={autoSave} onToggle={onToggleAutoSave} />}
         {showSave && (
           <Action onClick={() => save?.()} accent={dirty}>
             save
@@ -194,9 +199,9 @@ function TextMenus({
 }) {
   const { settings, update } = useSettings();
   const cap = capabilitiesFor(doc.format);
-  // Text-only Edit menu: image is saveable but edits in its own viewer shell, so isTextLike
+  // Text-only Edit menu: image is saveable but edits in its own viewer shell, so canReplace
   // (txt/md/mdx/html) is the right gate here, not canEdit.
-  const editable = isTextLike(doc.format);
+  const editable = canReplace(doc.format);
   const saveable = cap.canEdit;
   const saveAs = cap.canSaveAs;
   const viewSwitch = cap.canSwitchView;
@@ -357,6 +362,33 @@ function ScriptsSwitch({ format, view, onChangeView }: { format: LoadedDocument[
       >
         <span className={`h-2.5 w-2.5 rounded-full transition-all duration-150 ${interactive ? "bg-danger-hi" : "bg-accent2"}`} />
       </button>
+    </div>
+  );
+}
+
+/** Autosave uses the same label / toggle / label language as Preview / Source, keeping its state
+ *  actionable rather than looking like passive status text. */
+function AutoSaveSwitch({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) {
+  return (
+    <div className="flex select-none items-center gap-2" title={enabled ? "Autosave is on" : "Autosave is off"}>
+      <span className="text-muted-2">autosave</span>
+      <span className={enabled ? "text-copper-hi" : "text-muted-2"}>
+        on
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={enabled}
+        aria-label={enabled ? "Autosave is on. Turn off." : "Autosave is off. Turn on."}
+        title={enabled ? "Turn autosave off" : "Turn autosave on"}
+        onClick={onToggle}
+        className={`vr-focus flex h-4 w-8 shrink-0 items-center rounded-full border border-line bg-panel-2 px-0.5 ${enabled ? "justify-end" : "justify-start"}`}
+      >
+        <span className="h-2.5 w-2.5 rounded-full bg-copper transition-all duration-150" />
+      </button>
+      <span className={!enabled ? "text-copper-hi" : "text-muted-2"}>
+        off
+      </span>
     </div>
   );
 }

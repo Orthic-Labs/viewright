@@ -62,7 +62,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
 
   useEffect(() => {
     setSel(0);
-  }, [q]);
+  }, []);
 
   const run = (it?: PaletteItem) => {
     if (!it) return;

@@ -41,6 +41,21 @@ describe("readDocument binary stream URLs", () => {
     expect(doc.assetUrl).toMatch(/^viewright-stream:\/\/stream-1\?t=/);
   });
 
+  it("does not retain an image data URI after the brokered stream URL is available", async () => {
+    core.invoke.mockResolvedValueOnce({
+      path: "D:\\images\\sample.png",
+      content: "data:image/png;base64,stale-open-payload",
+      stream_token: "image-stream-1",
+      mtime_ms: 1,
+      size: 10,
+    });
+
+    const doc = await readDocument("D:\\images\\sample.png");
+
+    expect(doc.assetUrl).toMatch(/^viewright-stream:\/\/image-stream-1\?t=/);
+    expect(doc.content).toBe("");
+  });
+
   it("loads system fonts through the desktop bridge", async () => {
     core.invoke.mockResolvedValueOnce(["Arial", "Cooper Black"]);
 
@@ -112,5 +127,4 @@ describe("parseViewRightError", () => {
     });
   });
 });
-
 

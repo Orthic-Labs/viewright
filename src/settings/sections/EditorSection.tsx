@@ -52,6 +52,17 @@ export function EditorSection() {
         />
       </Section>
 
+      <Section title="Auto save" hint="Save file-backed edits after you pause. Untitled drafts wait for their first Save.">
+        <Segmented
+          options={[
+            { id: "on", label: "on", ariaLabel: "Auto save on" },
+            { id: "off", label: "off", ariaLabel: "Auto save off" },
+          ]}
+          value={settings.autoSave ? "on" : "off"}
+          onChange={(v) => update({ autoSave: v === "on" })}
+        />
+      </Section>
+
       <button
         type="button"
         onClick={reset}

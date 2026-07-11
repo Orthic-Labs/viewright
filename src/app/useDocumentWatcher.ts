@@ -222,8 +222,6 @@ export function useDocumentWatcher({
     (path: string) => {
       const doc = openDocs.find((d) => d.path === path);
       if (doc && isDirty(doc)) {
-        // txt (untitled + file-backed) persists edits to localStorage — close without prompting.
-        if (doc.format === "txt") { doClose(path); return; }
         // A DOCX's live bytes exist only in its mounted editor — activate it so the dialog's Save works.
         if (doc.format === "docx" && path !== activePath) setActivePath(path);
         // HTML sessions can have several dirty pages — use the page-aware Save Current / Save All /
@@ -236,14 +234,13 @@ export function useDocumentWatcher({
   );
 
   // Close every open tab in one shot. A tab "needs prompting" only if it has unsaved edits AND its
-  // format actually shows a save dialog (docx/html/image — txt persists to localStorage and closes
-  // silently, like single-close; web/pdf are never dirty). Everything else is torn down and removed in
+  // format can be saved. Everything else is torn down and removed in
   // a single functional setOpenDocs (a doClose loop would stale-close only one tab — the very bug this
   // fixes). Any prompting tabs stay open and the first one raises its unsaved-changes dialog; resolve
   // it and Close all again clears the next. No silent data loss, no stacked dialogs.
   const closeAll = useCallback(() => {
     const docs = [...openDocs];
-    const needsPrompt = docs.filter((d) => isDirty(d) && d.format !== "txt");
+    const needsPrompt = docs.filter((d) => isDirty(d));
     const closeNow = docs.filter((d) => !needsPrompt.includes(d));
     const closeNowPaths = new Set(closeNow.map((d) => d.path));
     for (const d of closeNow) teardownDoc(d.path, d);

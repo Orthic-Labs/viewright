@@ -11,19 +11,24 @@ import { ModalShell } from "./ModalShell";
 // state. Pure leaf components — no app state, no file semantics. Extracted from App.tsx so the
 // shell composition stays readable.
 
-export function QuitConfirm({ onQuit, onCancel }: { onQuit: () => void; onCancel: () => void }) {
+export function QuitConfirm({ dirtyNames, onQuit, onCancel }: { dirtyNames: string[]; onQuit: () => void; onCancel: () => void }) {
   return (
     <ModalShell label="Unsaved changes" onClose={onCancel} width={440} role="alertdialog">
       <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
       <p className="mb-5 text-sm text-muted">
         You have file-backed or Word documents with unsaved changes that will be lost if you quit. (Untitled text drafts are kept and restored automatically.) Quit anyway?
       </p>
+      {dirtyNames.length > 0 && (
+        <ul className="mb-5 max-h-40 overflow-y-auto rounded border border-line bg-ink/20 px-3 py-2 font-mono text-xs text-paper">
+          {dirtyNames.map((name) => <li key={name} className="truncate py-0.5">{name}</li>)}
+        </ul>
+      )}
       <div className="flex justify-end gap-2 font-mono text-xs">
         <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
         <button type="button" onClick={onQuit} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
-          Quit anyway
+          Quit without saving
         </button>
       </div>
     </ModalShell>

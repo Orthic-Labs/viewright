@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedDocument, ViewMeta, ViewMode } from "../documents/types";
 import { useDocumentLoader } from "./useDocumentLoader";
+import { readDocument } from "../state/tauriBridge";
 
 const FILE = "D:\\docs\\note.md";
 
@@ -30,6 +31,7 @@ function useHarness() {
   const viewMetaRef = useRef<Record<string, ViewMeta>>({});
   const [activePath, setActivePath] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [openingPath, setOpeningPath] = useState<string | null>(null);
   const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
   const writeEdits = vi.fn();
   const refreshLibrary = vi.fn(async () => {});
@@ -49,6 +51,7 @@ function useHarness() {
     viewMetaRef,
     writeEdits,
     setError,
+    setOpeningPath,
     setActivePath,
     fingerprints,
     refreshLibrary,
@@ -58,7 +61,7 @@ function useHarness() {
     withTabKey,
   });
 
-  return { loader, openDocs, activePath, views, error, fingerprints };
+  return { loader, openDocs, activePath, views, error, openingPath, fingerprints };
 }
 
 describe("useDocumentLoader", () => {
@@ -81,6 +84,27 @@ describe("useDocumentLoader", () => {
     });
     expect(result.current.openDocs).toHaveLength(1);
     expect(result.current.activePath).toBeNull();
+  });
+
+  it("reports an indeterminate opening state until the bridge read settles", async () => {
+    let resolveRead!: (value: Awaited<ReturnType<typeof readDocument>>) => void;
+    vi.mocked(readDocument).mockImplementationOnce(
+      () => new Promise((resolve) => {
+        resolveRead = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useHarness());
+    let opening!: Promise<void>;
+    act(() => {
+      opening = result.current.loader.open(FILE);
+    });
+    expect(result.current.openingPath).toBe(FILE);
+
+    await act(async () => {
+      resolveRead({ path: FILE, displayName: "note.md", format: "md", content: "# hello" });
+      await opening;
+    });
+    expect(result.current.openingPath).toBeNull();
   });
 
   it("open() rejects unsupported binary formats without reading the file", async () => {

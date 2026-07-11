@@ -55,6 +55,7 @@ export function ModalShell({
       className={`fixed inset-0 z-[60] flex justify-center p-4 transition-opacity duration-[80ms] ease-out ${closing ? "opacity-0" : "opacity-100"} bg-black/50 ${align === "top" ? "items-start pt-24" : "items-center"}`}
       onClick={close}
     >
+      {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is constrained to dialog/alertdialog, both of which support aria-modal. */}
       <div
         ref={ref}
         role={role}

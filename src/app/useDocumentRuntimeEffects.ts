@@ -19,6 +19,8 @@ interface RuntimeEffectsDeps {
   reload: (path: string) => void;
   isDirty: (doc: LoadedDocument) => boolean;
   setConfirmQuit: Dispatch<SetStateAction<boolean>>;
+  prepareSetupRecovery: () => Promise<void>;
+  restoreSetupRecovery: () => Promise<string | null>;
   restoreSession: boolean;
 }
 
@@ -36,6 +38,8 @@ export function useDocumentRuntimeEffects({
   reload,
   isDirty,
   setConfirmQuit,
+  prepareSetupRecovery,
+  restoreSetupRecovery,
   restoreSession,
 }: RuntimeEffectsDeps) {
   // Persist the open-tab session (all tabs incl. untitled, + active) so it restores on next launch.
@@ -126,11 +130,14 @@ export function useDocumentRuntimeEffects({
         if (fileMissing > 0) toast(`${fileMissing} session file(s) not found`, "info");
       }
 
+      const recoveredActive = await restoreSetupRecovery();
+      if (recoveredActive) await activate(recoveredActive);
+
       hydrated.current = true;
       if (initialOpenPath) await open(initialOpenPath);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activate, open, restoreSession]);
+  }, [activate, open, restoreSession, restoreSetupRecovery, writeEdits, untitledSeq, setViews, setOpenDocs, refreshLibrary, hydrated]);
 
   // OS / drag-drop / watcher events.
   useEffect(() => {
@@ -139,6 +146,12 @@ export function useDocumentRuntimeEffects({
     const track = (p: Promise<() => void>) => void p.then((u) => (disposed ? u() : uns.push(u)));
     track(onAppEvent("open-file", (path) => void open(path)));
     track(onAppEvent("file-changed", (path) => reload(path)));
+    track(onAppEvent("prepare-setup", () => void prepareSetupRecovery()));
+    track(onAppEvent("restore-setup", () => {
+      void restoreSetupRecovery().then((path) => {
+        if (path) void activate(path);
+      });
+    }));
     // Diagnostic: surface the Rust drag-drop event stream in the devtools console so we can see
     // whether drops over the sidebar reach the webview at all.
     track(onAppEvent("drop-debug", (msg) => console.info("[viewright][dragdrop]", msg)));
@@ -146,7 +159,7 @@ export function useDocumentRuntimeEffects({
       disposed = true;
       uns.forEach((u) => u());
     };
-  }, [open, reload]);
+  }, [activate, open, prepareSetupRecovery, reload, restoreSetupRecovery]);
 
   // Guard the window close: if any doc has unsaved changes, prompt instead of quitting — EXCEPT
   // untitled txt scratch buffers, which are auto-persisted to localStorage and restored on next
@@ -176,4 +189,3 @@ export function useDocumentRuntimeEffects({
     };
   }, [openDocs, isDirty, setConfirmQuit]);
 }
-

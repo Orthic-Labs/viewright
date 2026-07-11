@@ -45,7 +45,9 @@ export function PrivacySection() {
             void navigator.clipboard
               ?.writeText(diagnosticsText())
               .then(() => setCopied(true))
-              .catch(() => {});
+              .catch(() => {
+                // Clipboard access is permission-gated; leaving the log on screen is sufficient.
+              });
           }}
           className="vr-press vr-focus mr-2 rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
         >

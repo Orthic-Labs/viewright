@@ -7,13 +7,11 @@ allowBuilds:
 # Supply-chain hardening (pnpm 10+ workspace-level keys; see docs/SECURITY.md).
 # - blockExoticSubdeps: refuse deps from non-registry sources (file:/git:/http: outside overrides).
 # - minimumReleaseAge: never install a package version published <N minutes ago (gives the
-#   registry time to detect + yank a malicious publish). 1440 = 24 hours - catches same-day
-#   attacks while allowing normal weekly updates to flow. The semgrep rule suggested 10080
-#   (7 days) but that's too aggressive for a real-world dev workflow - the lockfile had 5
-#   packages published within 5 days of audit, all legitimate.
+#   registry time to detect + yank a malicious publish). 10080 = 7 days, which is the
+#   standard quarantine window used by the release audit.
 # - trustPolicy: no-downgrade blocks downgrades that could re-introduce a fixed vulnerability.
 blockExoticSubdeps: true
-minimumReleaseAge: 1440
+minimumReleaseAge: 10080
 trustPolicy: no-downgrade
 
 onlyBuiltDependencies:

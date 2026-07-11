@@ -86,6 +86,33 @@ export function hasNativeImageEdits(edit: NativeImageEdit): boolean {
   return !!edit.crop || normalizeEditRotation(edit.rotation) !== 0 || edit.flipX || edit.flipY || hasAdjustmentEdits(edit.adjustments) || edit.text.some((t) => t.text.trim());
 }
 
+/** Structural equality for edit history; avoids serializing every text layer on each pointer move. */
+export function sameNativeImageEdit(a: NativeImageEdit, b: NativeImageEdit): boolean {
+  return (
+    sameCrop(a.crop, b.crop) &&
+    a.rotation === b.rotation &&
+    a.flipX === b.flipX &&
+    a.flipY === b.flipY &&
+    sameAdjustments(a.adjustments, b.adjustments) &&
+    a.resize.mode === b.resize.mode &&
+    a.resize.value === b.resize.value &&
+    a.text.length === b.text.length &&
+    a.text.every((layer, index) => sameTextLayer(layer, b.text[index]))
+  );
+}
+
+function sameCrop(a: CropRect | null, b: CropRect | null): boolean {
+  return a === b || (!!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
+}
+
+function sameAdjustments(a: ImageAdjustments, b: ImageAdjustments): boolean {
+  return a.brightness === b.brightness && a.contrast === b.contrast && a.saturation === b.saturation && a.hue === b.hue && a.grayscale === b.grayscale && a.sepia === b.sepia && a.blur === b.blur;
+}
+
+function sameTextLayer(a: TextLayer, b: TextLayer | undefined): boolean {
+  return !!b && a.id === b.id && a.text === b.text && a.fontFamily === b.fontFamily && a.x === b.x && a.y === b.y && a.width === b.width && a.size === b.size && a.color === b.color && a.bold === b.bold && a.angle === b.angle;
+}
+
 export function cssFilterForAdjustments(adjustments: ImageAdjustments): string {
   const parts = [
     `brightness(${adjustments.brightness}%)`,

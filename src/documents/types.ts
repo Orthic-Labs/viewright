@@ -1,72 +1,6 @@
+import { formatEntryForExtension } from "./documentFormats";
+
 export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image" | "web" | "unknown";
-
-const TEXT_EXTENSIONS = [
-  "txt",
-  "text",
-  "log",
-  "csv",
-  "tsv",
-  "json",
-  "jsonc",
-  "xml",
-  "yml",
-  "yaml",
-  "toml",
-  "ini",
-  "cfg",
-  "conf",
-  "config",
-  "env",
-  "gitignore",
-  "gitattributes",
-  "editorconfig",
-  "npmrc",
-  "css",
-  "scss",
-  "sass",
-  "less",
-  "js",
-  "jsx",
-  "ts",
-  "tsx",
-  "mjs",
-  "cjs",
-  "vue",
-  "svelte",
-  "astro",
-  "py",
-  "rb",
-  "php",
-  "java",
-  "kt",
-  "kts",
-  "cs",
-  "c",
-  "h",
-  "cpp",
-  "cc",
-  "cxx",
-  "hpp",
-  "rs",
-  "go",
-  "swift",
-  "sh",
-  "bash",
-  "zsh",
-  "fish",
-  "ps1",
-  "psm1",
-  "bat",
-  "cmd",
-  "sql",
-  "lua",
-  "pl",
-  "r",
-  "dockerfile",
-  "makefile",
-] as const;
-
-const TEXT_EXTENSION_SET = new Set<string>(TEXT_EXTENSIONS);
 
 // Shared across formats. md/mdx use preview+source; html uses `interactive` (scripts + in-page nav,
 // default) + `preview` (Safe) — its source is an in-place drawer, not a mode. Legacy persisted values
@@ -113,7 +47,7 @@ export interface LoadedDocument {
   path: string;
   displayName: string;
   format: DocFormat;
-  /** UTF-8 text for md/mdx/txt. Images may keep a data URL fallback for canvas export. Empty for pdf/docx. */
+  /** UTF-8 text for md/mdx/txt. Empty for brokered PDF/DOCX/image documents. */
   content: string;
   /** Revocable custom-protocol URL for binary viewers. PDF uses range requests instead of
    *  receiving base64 over IPC; DOCX fetches the buffer from the same tokenized URL. */
@@ -141,37 +75,15 @@ export interface FileFingerprint {
 }
 
 export function formatFromPath(path: string): DocFormat {
-  const ext = path.split(".").pop()?.toLowerCase() ?? "";
-  switch (ext) {
-    case "md":
-    case "markdown":
-      return "md";
-    case "mdx":
-      return "mdx";
-    case "txt":
-    case "text":
-      return "txt";
-    case "pdf":
-      return "pdf";
-    case "html":
-    case "htm":
-      return "html";
-    case "docx":
-      return "docx";
-    case "png":
-    case "jpg":
-    case "jpeg":
-    case "webp":
-    case "gif":
-    case "bmp":
-    case "svg":
-    case "ico":
-    case "avif":
-      return "image";
-    default:
-      if (TEXT_EXTENSION_SET.has(ext)) return "txt";
-      return "unknown";
-  }
+  // Match Rust's Path::extension semantics: a leading dot is part of a dotfile name,
+  // not an extension, and dots in parent directories are irrelevant. Extensionless
+  // files are text documents on the native read path, so keep the UI classifier aligned.
+  const name = baseName(path);
+  const dot = name.lastIndexOf(".");
+  const hasNoExtension = dot === -1 || dot === 0;
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  if (hasNoExtension) return "txt";
+  return formatEntryForExtension(ext)?.format ?? "unknown";
 }
 
 export function baseName(path: string): string {
@@ -189,10 +101,10 @@ export function docTitle(path: string): string {
 
 /** Display name with the recognized document extension stripped (the icon shows the type). */
 export function displayTitle(path: string): string {
-  return baseName(path).replace(
-    /\.(md|mdx|markdown|txt|text|log|csv|tsv|jsonc?|xml|ya?ml|toml|ini|cfg|conf|config|env|gitignore|gitattributes|editorconfig|npmrc|css|scss|sass|less|jsx?|tsx?|mjs|cjs|vue|svelte|astro|py|rb|php|java|kts?|cs|c|h|cpp|cc|cxx|hpp|rs|go|swift|sh|bash|zsh|fish|ps1|psm1|bat|cmd|sql|lua|pl|r|dockerfile|makefile|pdf|html?|docx|png|jpe?g|webp|gif|bmp|svg|ico|avif)$/i,
-    "",
-  );
+  const name = baseName(path);
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0) return name;
+  return formatEntryForExtension(name.slice(dot + 1)) ? name.slice(0, dot) : name;
 }
 
 /** Notepad-style: name an unsaved doc by its first 1-2 words. */

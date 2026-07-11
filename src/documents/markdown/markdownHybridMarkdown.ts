@@ -165,8 +165,15 @@ function withMark(
 
 export function pmDocToMarkdown(doc: ProseMirrorNode) {
   let markdown = "";
+  let blockIndex = 0;
   doc.forEach((node) => {
-    markdown += (node.attrs.prefix ?? "") + pmBlockToMarkdown(node);
+    const storedPrefix = node.attrs.prefix ?? "";
+    // Parsed blocks retain their exact source prefix. Blocks created inside ProseMirror (Enter,
+    // splitBlock, pasted slices) have no source prefix, so synthesize Markdown's paragraph separator
+    // instead of concatenating them and erasing the user's rendered-editor line breaks on save.
+    const prefix = blockIndex > 0 && storedPrefix === "" ? "\n\n" : storedPrefix;
+    markdown += prefix + pmBlockToMarkdown(node);
+    blockIndex++;
   });
   return markdown + (doc.attrs.trailing ?? "");
 }

@@ -16,11 +16,13 @@ import { type Viewport, viewportForPreviewWidth, viewportWidthPx } from "../prev
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
 import { findSourceRange, parseAndMapSource, type HtmlInspectTarget, type SourceRange } from "./sourceMap";
+import { rightDrawerWidth } from "../splitResizeMath";
 import { htmlThemeStyleCss } from "./htmlTheme";
 import { useHtmlDocumentBridge } from "./HtmlDocumentBridge";
 import { HtmlDocumentView } from "./HtmlDocumentView";
 import { HtmlDocumentSource } from "./HtmlDocumentSource";
 import { HtmlDocumentEdit } from "./HtmlDocumentEdit";
+import { scheduleAfterPaint } from "../../app/deferredMount";
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -140,6 +142,9 @@ export function HtmlDocument({
   // a sub-page's disk load completing, and Reload — NOT on every keystroke, so the running page keeps
   // its state while you edit. Live CSS still hot-applies between these via the bridge (Interactive).
   const [applied, setApplied] = useState("");
+  // The first snapshot is committed in an effect. Keep the builder dormant until that effect has run:
+  // otherwise React runs the builder once with the empty boot value and again with the real document.
+  const [initialAppliedReady, setInitialAppliedReady] = useState(false);
   const [drawerWidth, setDrawerWidth] = useState(460); // px; user-draggable via the splitter
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
   const [viewportMode, setViewportMode] = useState<ViewportMode>("auto");
@@ -150,6 +155,7 @@ export function HtmlDocument({
   const [previewZoomHud, setPreviewZoomHud] = useState<string | null>(null);
   const splitRef = useRef<HTMLDivElement>(null);
   const previewZoomTimer = useRef<number | null>(null);
+  const inspectScrollCancelRef = useRef<(() => void) | null>(null);
   // Seed from App's durable store so the scroll survives a tab-switch unmount (Phase 1); also restored
   // across live rebuilds within a session.
   const scrollYRef = useRef(initialPreviewScrollY ?? 0);
@@ -210,16 +216,26 @@ export function HtmlDocument({
     e.preventDefault();
     const container = splitRef.current;
     if (!container) return;
+    const bounds = container.getBoundingClientRect();
+    let frame = 0;
+    let pointerX = e.clientX;
     const onMove = (ev: PointerEvent) => {
-      const rect = container.getBoundingClientRect();
-      setDrawerWidth(Math.max(280, Math.min(rect.width - 360, rect.right - ev.clientX)));
+      pointerX = ev.clientX;
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setDrawerWidth(rightDrawerWidth(bounds, pointerX));
+      });
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      if (frame) cancelAnimationFrame(frame);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   }, []);
 
   const mode: "interactive" | "preview" = view === "preview" ? "preview" : "interactive";
@@ -236,7 +252,7 @@ export function HtmlDocument({
     setSwapping(true);
     const t = window.setTimeout(() => setSwapping(false), 220);
     return () => window.clearTimeout(t);
-  }, [mode]);
+  }, []);
 
   // Find in the rendered interactive preview (drawer closed): registers an html-preview provider that
   // drives the in-frame find engine; resolveFindResult settles each async postMessage round-trip.
@@ -245,6 +261,7 @@ export function HtmlDocument({
   useEffect(
     () => () => {
       if (previewZoomTimer.current != null) window.clearTimeout(previewZoomTimer.current);
+      inspectScrollCancelRef.current?.();
     },
     [],
   );
@@ -264,16 +281,17 @@ export function HtmlDocument({
   const onEntry = activePath === entryPath;
   // Live, editable source for the active page: the entry's shared text, else its sub-page buffer.
   const activeBuffer = onEntry ? text : pageBuffers[activePath]?.edited ?? "";
+  const activeBufferRef = useRef(activeBuffer);
+  activeBufferRef.current = activeBuffer;
+  const pageBuffersRef = useRef(pageBuffers);
+  pageBuffersRef.current = pageBuffers;
   const activeDirty = dirtyPagePaths.includes(activePath);
   const subLoaded = onEntry || !!pageBuffers[activePath];
   // Key that flips when the preview SHOULD reload: navigation, a sub-page finishing its disk load,
   // and any save/apply/discard (applyNonce). Edits to the buffer do not change it.
-  const appliedKey = `${activePath}|${onEntry ? "entry" : subLoaded ? "loaded" : "loading"}|${applyNonce}`;
-  const inspectSourceRanges = useMemo(() => parseAndMapSource(activeBuffer), [activeBuffer]);
-
   const handleInspectTarget = useCallback(
     (target: HtmlInspectTarget) => {
-      const range = findSourceRange(inspectSourceRanges, target);
+      const range = findSourceRange(parseAndMapSource(activeBuffer), target);
       // Editor already mounted (drawer open) → reveal now. Drawer CLOSED → the editor is (re)mounting,
       // so we ONLY stash the range and let onEditorReady reveal it AFTER the editor measures. Firing our
       // own reveal here would race the mount: it can run on a not-yet-measured editor (scroll no-ops)
@@ -286,8 +304,16 @@ export function HtmlDocument({
       // layout AFTER the iframe has finished resizing/reflowing (timing varies). Interactive only (the
       // bridge lives in that iframe; iframeRef is null in Safe mode so this is a harmless no-op there).
       if (mode === "interactive") {
-        window.setTimeout(() => postScrollToInspect(iframeRef.current, sessionId), 80);
-        window.setTimeout(() => postScrollToInspect(iframeRef.current, sessionId), 260);
+        inspectScrollCancelRef.current?.();
+        let cancelSecond: (() => void) | null = null;
+        const cancelFirst = scheduleAfterPaint(() => {
+          postScrollToInspect(iframeRef.current, sessionId);
+          cancelSecond = scheduleAfterPaint(() => postScrollToInspect(iframeRef.current, sessionId));
+        });
+        inspectScrollCancelRef.current = () => {
+          cancelFirst();
+          cancelSecond?.();
+        };
       }
       if (!range) return;
       pendingInspectRangeRef.current = range;
@@ -298,7 +324,7 @@ export function HtmlDocument({
         });
       }
     },
-    [inspectSourceRanges, revealSourceRange, mode, sessionId],
+    [activeBuffer, revealSourceRange, mode, sessionId],
   );
 
   const openInspectMenu = useCallback((target: HtmlInspectTarget, point: { x: number; y: number }) => {
@@ -316,7 +342,9 @@ export function HtmlDocument({
   }, [handleInspectTarget, inspectMenu]);
 
   const copyMenuValue = useCallback((value: string) => {
-    void navigator.clipboard?.writeText(value).catch(() => {});
+    void navigator.clipboard?.writeText(value).catch(() => {
+      // Context-menu copying is best-effort; do not dismiss a useful menu on permission failure.
+    });
     setInspectMenu(null);
   }, []);
 
@@ -330,13 +358,30 @@ export function HtmlDocument({
   // reload. Reading the latest buffer here is intentional — between key changes the buffer can move
   // freely without disturbing the rendered preview.
   useEffect(() => {
-    setApplied(onEntry ? text : pageBuffers[activePath]?.edited ?? "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appliedKey]);
+    // Keep the preview snapshot coupled to navigation/load/apply state, never live editor changes.
+    const reloadKey = `${activePath}|${onEntry ? "entry" : subLoaded ? "loaded" : "loading"}|${applyNonce}`;
+    if (!reloadKey) return;
+    setApplied(activeBufferRef.current);
+    setInitialAppliedReady(true);
+  }, [activePath, onEntry, subLoaded, applyNonce]);
 
   // Build the sandboxed interactive srcDoc from the APPLIED snapshot (not the live buffer).
+  const prevActivePathRef = useRef<string | null>(null);
   useEffect(() => {
-    if (mode !== "interactive") return;
+    if (mode !== "interactive" || !initialAppliedReady) return;
+    const prevActivePath = prevActivePathRef.current;
+    prevActivePathRef.current = activePath;
+    // Tab switches change activePath without changing what the iframe should display. Skip those
+    // so the iframe's keep-alive visibility:hidden actually keeps the iframe alive. Without this
+    // guard, every click on a different tab fires buildInteractivePreviewHtml (DOMParser, script
+    // inlining with per-script Rust IPC, DOM construction) and then setSrcDoc — reloading scripts
+    // and resetting scroll on every switch. Within-doc navigation (prev and new both in this
+    // entry or its sub-pages) is a real rebuild and still fires.
+    // "In this doc" = activePath is the entry, OR a known sub-page (in pageBuffers).
+    const inThisDoc = (p: string | null) => p !== null && (p === entryPath || p in pageBuffersRef.current);
+    const wasInThisDoc = inThisDoc(prevActivePath);
+    const isNowInThisDoc = inThisDoc(activePath);
+    if (prevActivePath !== null && wasInThisDoc !== isNowInThisDoc) return;
     let cancelled = false;
     // Diagnostic: an iframe (re)build = scripts re-run + scroll reset (the "reload"). Logged so a tab
     // switch that triggers one is visible in Settings → Diagnostics (it should NOT fire on switch).
@@ -353,12 +398,12 @@ export function HtmlDocument({
     return () => {
       cancelled = true;
     };
-  }, [mode, applied, activePath, sessionId, entryPath, nonce, pendingFragment]);
+  }, [mode, initialAppliedReady, applied, activePath, sessionId, entryPath, nonce, pendingFragment]);
 
   useEffect(() => {
     if (mode !== "interactive") return;
     postInteractiveThemeCss(iframeRef.current, sessionId, htmlThemeStyleCss());
-  }, [mode, sessionId, themeKey]);
+  }, [mode, sessionId]);
 
   // Live CSS hot-apply (Interactive only): debounce the live buffer, extract its inline <style> CSS,
   // and push it into the running iframe via postMessage — no reload, so scripts/state survive. HTML

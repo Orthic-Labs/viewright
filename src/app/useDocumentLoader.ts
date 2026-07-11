@@ -21,6 +21,7 @@ interface DocumentLoaderDeps {
   viewMetaRef: MutableRefObject<Record<string, ViewMeta>>;
   writeEdits: DocumentTabs["writeEdits"];
   setError: Dispatch<SetStateAction<string | null>>;
+  setOpeningPath: Dispatch<SetStateAction<string | null>>;
   setActivePath: DocumentTabs["setActivePath"];
   fingerprints: MutableRefObject<Map<string, { mtimeMs: number; size: number }>>;
   refreshLibrary: () => Promise<void>;
@@ -45,6 +46,7 @@ export function useDocumentLoader({
   viewMetaRef,
   writeEdits,
   setError,
+  setOpeningPath,
   setActivePath,
   fingerprints,
   refreshLibrary,
@@ -76,6 +78,7 @@ export function useDocumentLoader({
         logEvent("open:unsupported", path);
         return;
       }
+      setOpeningPath(path);
       try {
         const loaded = await readDocument(path);
         logPerf("open:read", startedAt, `${loaded.format}:${loaded.displayName}`);
@@ -119,9 +122,13 @@ export function useDocumentLoader({
         const message = errorMessage(e);
         setError(message);
         logPerf("open:error", startedAt, message);
+      } finally {
+        // Several paths may be opened concurrently (for example Ctrl+click). Only the request
+        // that still owns the indicator may clear it.
+        setOpeningPath((current) => (current === path ? null : current));
       }
     },
-    [activate, refreshLibrary, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef, withTabKey, fingerprints, writeEdits, setError],
+    [activate, refreshLibrary, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef, withTabKey, fingerprints, writeEdits, setError, setOpeningPath],
   );
 
   const openLiveUrl = useCallback(

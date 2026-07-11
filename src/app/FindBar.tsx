@@ -207,10 +207,10 @@ export function FindBar({ provider, onClose, initialReplaceMode = false, scope =
             onClick={() => onScopeChange(scope === "current" ? "all" : "current")}
             aria-label={scope === "all" ? "Searching all tabs" : "Search this tab only"}
             aria-pressed={scope === "all"}
-            className={toggleCls(scope === "all")}
+            className={`${toggleCls(scope === "all")} w-auto px-1.5`}
             title={scope === "all" ? "Searching all tabs — click to limit to this tab" : "Search this tab only — click to search all tabs"}
           >
-            {scope === "all" ? "∀" : "1"}
+            {scope === "all" ? "all" : "1"}
           </button>
         )}
         <span className="shrink-0 whitespace-nowrap px-1.5 text-center text-muted tabular-nums">

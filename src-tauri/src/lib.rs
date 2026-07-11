@@ -6,6 +6,7 @@ mod documents;
 mod error;
 mod path_broker;
 mod persistence;
+mod setup_recovery;
 mod traffic_lights;
 mod watcher;
 mod webview_idle;
@@ -194,6 +195,9 @@ pub fn run() {
             commands::save_session,
             commands::load_session,
             commands::clear_session,
+            setup_recovery::save_setup_recovery,
+            setup_recovery::load_setup_recovery,
+            setup_recovery::clear_setup_recovery,
             commands::settings_get,
             commands::settings_set,
             commands::secure_update_license_get,

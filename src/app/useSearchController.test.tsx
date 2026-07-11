@@ -53,4 +53,23 @@ describe("useSearchController placement", () => {
     rerender({ p: "A" });
     expect(result.current.viewerPlacesFind).toBe(true); // back to A's provider WITHOUT re-registering
   });
+
+  it("opens content search in all-tabs scope from the sidebar action", () => {
+    const docs = [
+      { ...htmlDoc, path: "A", displayName: "A" },
+      { ...htmlDoc, path: "B", displayName: "B" },
+    ];
+    const activate = async () => {};
+    const { result } = renderHook(() =>
+      useSearchController("A", docs[0], "interactive", docs, activate),
+    );
+    act(() => {
+      result.current.registerSearchProvider("A", sourceProvider);
+      result.current.registerSearchProvider("B", sourceProvider);
+      result.current.openFindAll();
+    });
+
+    expect(result.current.scope).toBe("all");
+    expect(result.current.findOpen).toBe(true);
+  });
 });

@@ -32,6 +32,7 @@ import {
   type DecorationSet,
 } from "@codemirror/view";
 import {
+  EditorSelection,
   EditorState,
   RangeSetBuilder,
   StateEffect,
@@ -142,22 +143,41 @@ export function languageExtension(language: SourceLanguage): Extension[] {
   return [];
 }
 
+export function visualSourceLineSelection(view: EditorView, pos: number) {
+  const cursor = EditorSelection.cursor(pos);
+  return {
+    anchor: view.moveToLineBoundary(cursor, false, true).head,
+    head: view.moveToLineBoundary(cursor, true, true).head,
+  };
+}
+
+function selectSourceLine(view: EditorView, line: BlockInfo, event: MouseEvent) {
+  const contentRect = view.contentDOM.getBoundingClientRect();
+  const hit = view.posAtCoords({ x: contentRect.left + 1, y: event.clientY }, false);
+  const pos = Math.max(line.from, Math.min(line.to, hit ?? line.from));
+  view.dispatch({
+    selection: visualSourceLineSelection(view, pos),
+    scrollIntoView: true,
+    userEvent: "select.pointer",
+  });
+  view.focus();
+}
+
+function selectLineFromGutter(view: EditorView, line: BlockInfo, event: Event): boolean {
+  if (!(event instanceof MouseEvent) || event.button !== 0) return false;
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest(".cm-foldGutter")) return false;
+  selectSourceLine(view, line, event);
+  event.preventDefault();
+  return true;
+}
+
 class LineSelectMarker extends GutterMarker {
   toDOM(): Node {
     const span = document.createElement("span");
     span.setAttribute("aria-hidden", "true");
     return span;
   }
-}
-
-function selectSourceLine(view: EditorView, pos: number) {
-  const line = view.state.doc.lineAt(pos);
-  view.dispatch({
-    selection: { anchor: line.from, head: line.to },
-    scrollIntoView: true,
-    userEvent: "select.pointer",
-  });
-  view.focus();
 }
 
 const lineSelectMarker = new LineSelectMarker();
@@ -168,15 +188,6 @@ const plainLineSelectGutter = gutter({
     mousedown: selectLineFromGutter,
   },
 });
-
-function selectLineFromGutter(view: EditorView, line: BlockInfo, event: Event): boolean {
-  if (!(event instanceof MouseEvent) || event.button !== 0) return false;
-  const target = event.target instanceof Element ? event.target : null;
-  if (target?.closest(".cm-foldGutter")) return false;
-  selectSourceLine(view, line.from);
-  event.preventDefault();
-  return true;
-}
 
 export function gutterExtension(language: SourceLanguage): Extension[] {
   if (language === "plain") return [plainLineSelectGutter];

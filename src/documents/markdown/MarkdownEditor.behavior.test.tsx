@@ -2,12 +2,17 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { EditorView } from "prosemirror-view";
+import { TextSelection } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchProvider } from "../types";
 import { MarkdownEditor } from "./MarkdownEditor";
 import * as parseMarkdown from "./parseMarkdown";
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  window.getSelection()?.removeAllRanges();
+  delete (document as Document & { caretRangeFromPoint?: unknown }).caretRangeFromPoint;
+});
 
 function textEnd(view: EditorView, text: string) {
   let found = 1;
@@ -22,8 +27,13 @@ function textEnd(view: EditorView, text: string) {
 }
 
 describe("MarkdownEditor behavior", () => {
-  it("selects a rendered block from the space beside it, not the first letters", async () => {
-    render(<MarkdownEditor text={"# Alpha\n\nParagraph body\n\nNext line"} onChange={vi.fn()} />);
+  it("selects only the clicked rendered visual line from the space beside it", async () => {
+    render(
+      <MarkdownEditor
+        text={"# Alpha\n\nFirst visual line second visual line\n\nNext paragraph"}
+        onChange={vi.fn()}
+      />,
+    );
 
     const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
     const shell = editor.parentElement as HTMLElement;
@@ -40,36 +50,32 @@ describe("MarkdownEditor behavior", () => {
         toJSON: () => ({}),
       }),
     });
-    const block = await screen.findByText("Paragraph body");
+    const block = await screen.findByText("First visual line second visual line");
     Object.defineProperty(block, "getBoundingClientRect", {
       value: () => ({
         left: 40,
         right: 400,
         top: 0,
-        bottom: 24,
+        bottom: 48,
         width: 360,
-        height: 24,
+        height: 48,
         x: 40,
         y: 0,
         toJSON: () => ({}),
       }),
     });
-    const originalElementFromPoint = document.elementFromPoint;
-    Object.defineProperty(document, "elementFromPoint", {
+    const text = block.firstChild as Text;
+    Object.defineProperty(document, "caretRangeFromPoint", {
       configurable: true,
-      value: () => block,
+      value: (x: number) => {
+        const range = document.createRange();
+        range.setStart(text, x < 220 ? 0 : 17);
+        return range;
+      },
     });
-
-    fireEvent.mouseDown(block, { button: 0, clientX: 45, clientY: 8 });
-    expect(window.getSelection()?.toString()).toBe("");
 
     fireEvent.mouseDown(shell, { button: 0, clientX: 20, clientY: 8 });
-    expect(window.getSelection()?.toString()).toContain("Paragraph body");
-    expect(window.getSelection()?.toString()).not.toContain("Next line");
-    Object.defineProperty(document, "elementFromPoint", {
-      configurable: true,
-      value: originalElementFromPoint,
-    });
+    expect(window.getSelection()?.toString()).toBe("First visual line");
   });
 
   it("preserves trailing blank lines when editing plain prose", async () => {
@@ -89,6 +95,50 @@ describe("MarkdownEditor behavior", () => {
     view?.dispatch(view.state.tr.insertText("!", textEnd(view, "Hello")));
 
     await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("Hello!\n\n\n"));
+  });
+
+  it("preserves rendered-editor paragraph breaks when Markdown is pasted after Enter", async () => {
+    const onChange = vi.fn();
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={"Before"}
+        onChange={onChange}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    if (view) {
+      view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+      view.focus();
+    }
+    fireEvent.keyDown(editor, { key: "Enter" });
+    fireEvent.paste(editor, {
+      clipboardData: {
+        getData: (type: string) => (type === "text/plain" ? "Pasted paragraph" : ""),
+      },
+    });
+
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith("Before\n\nPasted paragraph"),
+    );
+  });
+
+  it("leaves Ctrl/Cmd+S to the shell instead of issuing a second editor save", async () => {
+    const onSave = vi.fn();
+    const shellSave = vi.fn();
+    window.addEventListener("keydown", shellSave);
+    render(<MarkdownEditor text={"Body"} onChange={vi.fn()} onSave={onSave} />);
+
+    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    fireEvent.keyDown(editor, { key: "s", ctrlKey: true });
+
+    expect(shellSave).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+    window.removeEventListener("keydown", shellSave);
   });
 
   it("registers find for the rendered Hybrid surface", async () => {
@@ -153,4 +203,3 @@ describe("MarkdownEditor behavior", () => {
     );
   });
 });
-

@@ -13,7 +13,7 @@ function ToastRow({ toast, dismissing, onDismiss }: { toast: Toast; dismissing: 
   return (
     <div
       role={toast.kind === "error" ? "alert" : undefined}
-      className={`vr-toast-row${dismissing ? " vr-toast-exit" : ""} pointer-events-auto flex items-start gap-2 rounded-lg border ${tone} bg-panel px-3 py-2 font-mono text-xs shadow-2xl`}
+      className={`vr-toast-row${dismissing ? " vr-toast-exit" : ""} pointer-events-auto flex items-start gap-2 rounded-lg border ${tone} bg-panel px-2.5 py-1.5 font-mono text-xs shadow-2xl`}
     >
       <span
         aria-hidden="true"
@@ -70,7 +70,7 @@ export function ToastViewport() {
   }, [dismiss]);
 
   return (
-    <div className="no-print pointer-events-none fixed bottom-4 right-4 z-[95] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite" aria-atomic="false">
+    <div className="no-print pointer-events-none fixed bottom-2 right-2 z-[95] flex max-h-[calc(100vh-1rem)] w-[min(20rem,calc(100vw-1rem))] flex-col gap-1.5 overflow-y-auto" aria-live="polite" aria-atomic="false">
       {toasts.map((toast) => (
         <ToastRow key={toast.id} toast={toast} dismissing={dismissing.has(toast.id)} onDismiss={() => dismiss(toast.id)} />
       ))}

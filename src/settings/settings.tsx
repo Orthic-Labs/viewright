@@ -20,6 +20,8 @@ export interface Settings {
   spellcheck: boolean;
   /** Reformat md/mdx/html source on save (opt-in — off by default to avoid surprise diffs). */
   formatOnSave: boolean;
+  /** Save file-backed edits after a short idle delay. Untitled drafts stay local until first Save. */
+  autoSave: boolean;
   /** Restore file-backed tabs from the last desktop session. Untitled scratch buffers are always
    *  locally draft-backed so Notepad-style notes survive relaunch. */
   restoreSession: boolean;
@@ -46,6 +48,7 @@ const DEFAULTS: Settings = {
   wordWrap: true,
   spellcheck: true,
   formatOnSave: false,
+  autoSave: false,
   restoreSession: true,
   diagnostics: true,
   autoCheckUpdates: false,
@@ -238,7 +241,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [localOnLoad]);
 
   useEffect(() => {
     applySettings(settings);

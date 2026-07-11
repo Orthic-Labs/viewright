@@ -16,6 +16,14 @@ describe("document type detection", () => {
 
   it("does not silently classify unknown extensions as text", () => {
     expect(formatFromPath("notes.customext")).toBe("unknown");
+    expect(formatFromPath("README.")).toBe("unknown");
+    expect(formatFromPath("README..")).toBe("unknown");
+  });
+
+  it("treats extensionless files as text like the native document reader", () => {
+    for (const path of ["LICENSE", "README", "/tmp/LICENSE", "/tmp.dir/LICENSE", ".profile"]) {
+      expect(formatFromPath(path)).toBe("txt");
+    }
   });
 
   it("strips image extensions from display titles", () => {

@@ -11,13 +11,16 @@ export const pop = (fn: () => void, close: () => void) => () => {
 export const menuItemClass =
   "vr-press vr-focus flex w-full items-center px-3 py-1.5 text-left font-sans text-sm text-paper/85 hover:bg-ink/50 hover:text-paper focus-visible:bg-ink/50 focus-visible:text-paper";
 
+export const compactMenuItemClass =
+  "vr-press vr-focus flex w-full items-center px-2.5 py-1 text-left font-sans text-xs text-paper/85 hover:bg-ink/50 hover:text-paper focus-visible:bg-ink/50 focus-visible:text-paper";
+
 export function MenuSeparator() {
   return <div className="my-1 h-px bg-line" />;
 }
 
-export function MenuItem({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+export function MenuItem({ onClick, children, compact = false }: { onClick: () => void; children: React.ReactNode; compact?: boolean }) {
   return (
-    <button type="button" role="menuitem" onClick={onClick} className={menuItemClass}>
+    <button type="button" role="menuitem" onClick={onClick} className={compact ? compactMenuItemClass : menuItemClass}>
       {children}
     </button>
   );

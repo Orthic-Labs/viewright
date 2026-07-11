@@ -15,6 +15,32 @@ import { usePdfViewControls } from "./usePdfViewControls";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
+export function nearestVisiblePdfPage(
+  root: HTMLElement,
+  slots: ReadonlyMap<number, HTMLElement>,
+  visiblePages: ReadonlySet<number>,
+  fallbackPage: number,
+): number {
+  const rootRect = root.getBoundingClientRect();
+  const centerY = rootRect.top + rootRect.height / 2;
+  let bestPage = fallbackPage;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  const pages = visiblePages.size > 0 ? visiblePages : slots.keys();
+
+  for (const page of pages) {
+    const slot = slots.get(page);
+    if (!slot) continue;
+    const rect = slot.getBoundingClientRect();
+    if (rect.bottom < rootRect.top || rect.top > rootRect.bottom) continue;
+    const distance = Math.abs(rect.top + rect.height / 2 - centerY);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestPage = page;
+    }
+  }
+  return bestPage;
+}
+
 export function PdfViewer({
   url,
   active = true,
@@ -106,7 +132,7 @@ export function PdfViewer({
 
   useEffect(() => {
     if (base && fitMode) applyFit(fitMode);
-  }, [base, fitMode, rotation, applyFit]);
+  }, [base, fitMode, applyFit]);
 
   // Recompute fit on container resize.
   useEffect(() => {
@@ -123,7 +149,7 @@ export function PdfViewer({
   // until its page re-renders. (Safe on initial load too: pages aren't rendered yet.)
   useEffect(() => {
     setPageSizes(new Map());
-  }, [rotation]);
+  }, [setPageSizes]);
 
   // --- Render a single page (canvas @ DPR + positioned text layer) ----------------
   const renderPage = useCallback(
@@ -201,7 +227,7 @@ export function PdfViewer({
         }
       }
     },
-    [scale, rotation],
+    [scale, rotation, setPageSizes, setRenderErrors, queryRef.current, optionsRef.current],
   );
 
   // --- Virtualization: render pages near the viewport, drop the rest --------------
@@ -230,26 +256,12 @@ export function PdfViewer({
     );
     slotRefs.current.forEach((el) => obs.observe(el));
     return () => obs.disconnect();
-  }, [base, scale, numPages, renderPage]);
+  }, [base, renderPage]);
 
   const updateCurrentPage = useCallback(() => {
     const root = scrollRef.current;
     if (!root || slotRefs.current.size === 0) return;
-    const rootRect = root.getBoundingClientRect();
-    const centerY = rootRect.top + rootRect.height / 2;
-    let bestPage = current;
-    let bestDistance = Number.POSITIVE_INFINITY;
-
-    slotRefs.current.forEach((slot, page) => {
-      const rect = slot.getBoundingClientRect();
-      if (rect.bottom < rootRect.top || rect.top > rootRect.bottom) return;
-      const distance = Math.abs(rect.top + rect.height / 2 - centerY);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestPage = page;
-      }
-    });
-
+    const bestPage = nearestVisiblePdfPage(root, slotRefs.current, visibleRef.current, current);
     setCurrent((prev) => (prev === bestPage ? prev : bestPage));
   }, [current]);
 
@@ -272,7 +284,7 @@ export function PdfViewer({
         currentRaf.current = null;
       }
     };
-  }, [base, scale, updateCurrentPage]);
+  }, [base, updateCurrentPage]);
 
   const { goToDest, commitPageDraft, zoom, commitScaleDraft, onWheelZoom, rotate } = usePdfViewControls({
     active,

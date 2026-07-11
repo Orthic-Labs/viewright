@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { markdownToPmJson, pmJsonToMarkdown, type PmMarkdownNode } from "./pmMarkdownSerialize";
+import { markdownToPmJson, type PmMarkdownNode } from "./pmMarkdownSerialize";
 
 const corpus = [
   ["protected fixture", new URL("./fixtures/hybrid-roundtrip/protected-syntax.md", import.meta.url)],
@@ -22,7 +22,7 @@ describe("Markdown Hybrid Phase 1A corpus", () => {
     const pm = markdownToPmJson(source);
     expect(pm.fallbackReason).toBeUndefined();
     expect(pm.opaqueBlocks).toBeUndefined();
-    expect(pmJsonToMarkdown(pm)).toBe(source);
+    expect(pm.source).toBe(source);
   });
 
   it("marks unsupported inline html with an explicit fallback reason", () => {
@@ -34,7 +34,7 @@ describe("Markdown Hybrid Phase 1A corpus", () => {
     const source = readFileSync(url, "utf8");
     const pm = markdownToPmJson(source);
     expect(pm.fallbackReason).toBeUndefined();
-    expect(pmJsonToMarkdown(pm)).toBe(source);
+    expect(pm.source).toBe(source);
   });
 
   it.each(corpus)("keeps protected source slices for %s inside the original source", (_name, url) => {

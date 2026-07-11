@@ -172,17 +172,12 @@ export default defineConfig({
       stream: BROWSER_STREAM_SHIM,
     },
   },
-  optimizeDeps: browserQaMode
-    ? {
-        // Browser QA asserts page behavior, so server startup must be deterministic. noDiscovery
-        // with an empty include disables dev dependency optimization; the full dogfood prewarm list
-        // can crawl format islands long enough that audit-runtime sees only the loading spinner.
-        include: [],
-        exclude: optimizeDepsExclude,
-        noDiscovery: true,
-      }
-    : {
-    // Pre-bundle EVERY heavy per-format dependency at startup. Otherwise Vite discovers them the
+  optimizeDeps: browserQaMode ? {
+    include: ["unified > extend", "remark-parse", "remark-gfm", "remark-frontmatter", "remark-math", "remark-smartypants", "github-slugger", "micromark > debug"],
+    exclude: optimizeDepsExclude,
+    noDiscovery: true,
+  } : {
+    // Pre-bundle every per-format dependency at startup. Otherwise Vite discovers them the
     // first time a format is opened (docx→eigenpal, pdf→pdfjs-dist, image→fabric/crop, md→mermaid/katex/shiki, txt→
     // marked/turndown), re-optimizes mid-session, and force-reloads the page — the "stuck on
     // loading then restarts" bug. Dev-only (the built app has no dev server), but fixes dogfooding.

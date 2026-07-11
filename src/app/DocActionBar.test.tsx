@@ -92,3 +92,36 @@ describe("DocumentBottomBar copy-contents button", () => {
     expect(screen.queryByTitle("Copy the whole document to the clipboard")).toBeNull();
   });
 });
+
+describe("DocumentBottomBar autosave control", () => {
+  it("places an on/off autosave switch immediately before save", () => {
+    const doc = { path: "/t/a.txt", displayName: "a", format: "txt", content: "plain" } as LoadedDocument;
+    const store = makeStore({ [doc.path]: doc.content });
+    const onToggleAutoSave = vi.fn();
+    render(
+      <DocumentBottomBar
+        doc={doc}
+        isDirty={() => false}
+        subscribeEdits={store.subscribeEdits}
+        getEditSnapshot={store.getEditSnapshot}
+        nonTextDirty={false}
+        onSave={vi.fn()}
+        autoSave
+        onToggleAutoSave={onToggleAutoSave}
+        onClose={vi.fn()}
+        docxMenu={null}
+      />,
+    );
+
+    expect(screen.getByText("autosave", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("on", { exact: true })).toBeInTheDocument();
+    const autoSave = screen.getByRole("switch", { name: "Autosave is on. Turn off." });
+    const save = screen.getByRole("button", { name: "save" });
+    expect(autoSave).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("button", { name: "on" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "off" })).toBeNull();
+    expect(autoSave.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    autoSave.click();
+    expect(onToggleAutoSave).toHaveBeenCalledOnce();
+  });
+});

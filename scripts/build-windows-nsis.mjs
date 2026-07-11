@@ -27,6 +27,7 @@ if (!existsSync(updaterKeyPath)) {
 }
 
 const log = createWriteStream(logPath, { flags: "w" });
+// nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true -- Windows requires cmd.exe to launch the fixed tauri.cmd shim; neither executable nor argv accept user input.
 const child = spawn(process.platform === "win32" ? "tauri.cmd" : "tauri", ["build", "--bundles", "nsis"], {
   cwd: root,
   env: {

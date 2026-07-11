@@ -113,7 +113,9 @@ export async function readDocument(path: string): Promise<LoadedDocument> {
     path: raw.path,
     displayName: baseName(raw.path),
     format,
-    content: raw.content,
+    // Images are opened through assetUrl only. Ignore a stale pre-stream backend payload so an
+    // upgraded shell never retains a second base64 copy in the React document state.
+    content: format === "image" ? "" : raw.content,
     assetUrl,
     lastView: normalizeViewMode(raw.last_view),
     viewMeta,
@@ -365,6 +367,21 @@ export async function clearSession(): Promise<void> {
   await invoke("clear_session");
 }
 
+export async function saveSetupRecovery(snapshot: string): Promise<void> {
+  if (!inTauri() && !isBrowserQaMode()) return;
+  await invoke("save_setup_recovery", { snapshot });
+}
+
+export async function loadSetupRecovery(): Promise<string | null> {
+  if (!inTauri() && !isBrowserQaMode()) return null;
+  return invoke<string | null>("load_setup_recovery");
+}
+
+export async function clearSetupRecovery(): Promise<void> {
+  if (!inTauri() && !isBrowserQaMode()) return;
+  await invoke("clear_setup_recovery");
+}
+
 /** SQLite mirror read for durable settings (V-I). Returns null outside Tauri, when the key has
  *  never been written, or on any bridge failure — callers treat null as "nothing to hydrate from". */
 export async function getSettingsMirror(key: string): Promise<string | null> {
@@ -432,7 +449,9 @@ export function installExternalLinkGuard(): void {
     const href = url == null ? "" : String(url);
     if (href === "" || href === "about:blank") return native(url as string, target, features);
     if (!inTauri()) return native(url as string, target, features);
-    void invoke("open_external", { url: toOpenableUrl(href) }).catch(() => {});
+    void invoke("open_external", { url: toOpenableUrl(href) }).catch(() => {
+      // Best-effort guard interception; never make a blocked popup crash the caller.
+    });
     return null;
   }) as typeof window.open;
 }

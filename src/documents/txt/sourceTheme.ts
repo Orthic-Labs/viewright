@@ -103,9 +103,15 @@ export function viewRightTheme(language: SourceLanguage, useReadingFont: boolean
       color: textColor,
     },
     ".cm-gutters": {
-      backgroundColor: "color-mix(in srgb, var(--panel) 72%, var(--ink) 28%)",
+      backgroundColor:
+        language === "plain"
+          ? "transparent"
+          : "color-mix(in srgb, var(--panel) 72%, var(--ink) 28%)",
       color: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
-      borderRight: "1px solid color-mix(in srgb, var(--line) 78%, transparent)",
+      borderRight:
+        language === "plain"
+          ? "0px"
+          : "1px solid color-mix(in srgb, var(--line) 78%, transparent)",
       flexShrink: "0",
       fontSize: "11px",
     },

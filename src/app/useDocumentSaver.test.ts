@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedDocument, ViewMode } from "../documents/types";
 import { useDocumentSaver } from "./useDocumentSaver";
+import { saveFileDialog, writeDocument } from "../state/tauriBridge";
 
 const FILE = "D:\\docs\\note.txt";
 
@@ -93,6 +94,21 @@ describe("useDocumentSaver", () => {
     });
     expect(saved).toBe("D:\\docs\\note-saved.txt");
     expect(result.current.activePath).toBe("D:\\docs\\note-saved.txt");
+  });
+
+  it("coalesces concurrent Save As requests for the same document", async () => {
+    vi.mocked(saveFileDialog).mockClear();
+    vi.mocked(writeDocument).mockClear();
+    const { result } = renderHook(() => useHarness());
+    const doc = result.current.openDocs[0];
+    await act(async () => {
+      await Promise.all([
+        result.current.saver.onSaveAs(doc),
+        result.current.saver.onSaveAs(doc),
+      ]);
+    });
+    expect(saveFileDialog).toHaveBeenCalledTimes(1);
+    expect(writeDocument).toHaveBeenCalledTimes(1);
   });
 
   it("markSelfSaved() marks then auto-clears a path after the TTL", () => {

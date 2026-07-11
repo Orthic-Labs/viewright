@@ -32,7 +32,7 @@ interface Props {
 
 export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath, onImportGranted }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { setSourceWidth, sourceFullscreen, drawerProps } = useMarkdownSourceDrawer(text);
+  const { sourceWidth, setSourceWidth, sourceFullscreen, drawerProps } = useMarkdownSourceDrawer(text);
 
   // The active surface owns find: the source editor while the drawer is open, else the MDX
   // preview. publish() exposes whichever is active so neither child's register/unregister can
@@ -46,7 +46,7 @@ export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave,
   }, [registerSearchProvider]);
   const registerPreviewProvider = useCallback((p: SearchProvider | null) => { previewProviderRef.current = p; publish(); }, [publish]);
   const registerSourceProvider = useCallback((p: SearchProvider | null) => { sourceProviderRef.current = p; publish(); }, [publish]);
-  useEffect(() => { publish(); }, [showSource, publish]);
+  useEffect(() => { publish(); }, [publish]);
   useEffect(() => () => registerSearchProvider(null), [registerSearchProvider]);
 
   const startResize = useSplitResize(containerRef, setSourceWidth);
@@ -76,6 +76,8 @@ export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave,
           role="separator"
           tabIndex={0}
           aria-orientation="vertical"
+          aria-valuemin={30}
+          aria-valuenow={sourceWidth}
           aria-label="Resize MDX source drawer"
           className="w-1.5 shrink-0 cursor-col-resize bg-line transition-colors hover:bg-copper/60"
         />

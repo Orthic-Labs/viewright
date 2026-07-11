@@ -77,6 +77,17 @@ export function useDocumentSaver({
   withTabKey,
 }: DocumentSaverDeps) {
   const selfSaved = useRef<Set<string>>(new Set());
+  const inFlightSaves = useRef<Map<string, Promise<string | null>>>(new Map());
+
+  const runSaveOnce = useCallback((key: string, operation: () => Promise<string | null>) => {
+    const existing = inFlightSaves.current.get(key);
+    if (existing) return existing;
+    const pending = operation().finally(() => {
+      if (inFlightSaves.current.get(key) === pending) inFlightSaves.current.delete(key);
+    });
+    inFlightSaves.current.set(key, pending);
+    return pending;
+  }, []);
 
   const markSelfSaved = useCallback((path: string) => {
     selfSaved.current.add(path);
@@ -131,8 +142,10 @@ export function useDocumentSaver({
     [clearImageDirty, refreshLibrary, releaseReplacedBackingPath, setActivePath, setOpenDocs, setViews, writeImagePayload, withTabKey, imageSaver, fingerprints, setError],
   );
 
-  const onSave = useCallback(
-    async (doc: LoadedDocument): Promise<string | null> => {
+  const onSaveAsRef = useRef<((doc: LoadedDocument) => Promise<string | null>) | null>(null);
+
+  const performSave = useCallback(
+    async (doc: LoadedDocument, options: { silent?: boolean } = {}): Promise<string | null> => {
       const startedAt = performance.now();
       logEvent("save:start", `${doc.format}:${doc.displayName}`);
       if (isWebDocument(doc)) return null;
@@ -144,7 +157,7 @@ export function useDocumentSaver({
         try {
           await writeImagePayload(doc.path, payload);
           logPerf("save:image", startedAt, doc.displayName);
-          toast(`Saved ${baseName(doc.path)}`, "success");
+          if (!options.silent) toast(`Saved ${baseName(doc.path)}`, "success");
           return doc.path;
         } catch (e) {
           const message = errorMessage(e);
@@ -165,7 +178,7 @@ export function useDocumentSaver({
         setOpenDocs((prev) => prev.map((d) => (d.path === doc.path ? { ...d, content: text, encoding: written } : d)));
         writeEdits((e) => ({ ...e, [doc.path]: text }));
         logPerf("save:text", startedAt, doc.displayName);
-        toast(`Saved ${baseName(doc.path)}`, "success");
+        if (!options.silent) toast(`Saved ${baseName(doc.path)}`, "success");
         return doc.path;
       } catch (e) {
         const message = errorMessage(e);
@@ -175,6 +188,12 @@ export function useDocumentSaver({
       }
     },
     [writeEdits, editsRef, setOpenDocs, writeImagePayload, onImageSaveAs, imageSaver, refreshFingerprint, setError],
+  );
+
+  const onSave = useCallback(
+    (doc: LoadedDocument, options: { silent?: boolean } = {}) =>
+      runSaveOnce(`save:${doc.path}`, () => performSave(doc, options)),
+    [performSave, runSaveOnce],
   );
 
   // DOCX Save As: grab the live bytes from the editor, write them to a chosen path, then REPLACE the
@@ -213,9 +232,7 @@ export function useDocumentSaver({
     [markSelfSaved, refreshLibrary, releaseReplacedBackingPath, setOpenDocs, setViews, setDocxDirty, setActivePath, withTabKey, docxSaver, editsRef, fingerprints, setError],
   );
 
-  const onSaveAsRef = useRef<((doc: LoadedDocument) => Promise<string | null>) | null>(null);
-
-  const onSaveAs = useCallback(
+  const performSaveAs = useCallback(
     async (doc: LoadedDocument): Promise<string | null> => {
       if (isWebDocument(doc)) return null;
       if (doc.format === "docx") return onDocxSaveAs(doc);
@@ -250,6 +267,11 @@ export function useDocumentSaver({
       }
     },
     [refreshLibrary, markSelfSaved, releaseReplacedBackingPath, writeEdits, onDocxSaveAs, onImageSaveAs, editsRef, setOpenDocs, setViews, setActivePath, refreshFingerprint, withTabKey, setError],
+  );
+  const onSaveAs = useCallback(
+    (doc: LoadedDocument) =>
+      runSaveOnce(`save-as:${doc.path}`, () => performSaveAs(doc)),
+    [performSaveAs, runSaveOnce],
   );
   onSaveAsRef.current = onSaveAs;
 

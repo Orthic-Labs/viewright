@@ -84,7 +84,7 @@ interface Props {
    *  link clicks, so the owning tab's close can revoke them. */
   onMdxImportGranted?: (entryPath: string, grantedPath: string) => void;
   /** HTML site-session state + handlers (consumed only by the html branch). */
-  html: {
+  html?: {
     pageBuffers: Record<string, HtmlPageBuffer>;
     applyNonce: number;
     dirtyPagePaths: string[];
@@ -201,6 +201,7 @@ function DocumentRouterImpl({
         </ViewerShell>
       );
     case "html":
+      if (!html) throw new Error("HTML router props are missing");
       return (
         <ViewerShell doc={doc}>
           <HtmlDocument
@@ -276,9 +277,33 @@ function DocumentRouterImpl({
 // Every open tab stays MOUNTED for keep-alive (see App.tsx), and a keystroke in the ACTIVE doc bumps
 // app-level `edits` state, re-rendering App. Without this memo that re-render cascades into EVERY
 // mounted pane on every key — with many tabs open the main thread can't keep up and drops keystrokes.
-// Skip re-rendering an INACTIVE pane unless its own doc/view/text changed; the active pane always
-// re-renders so its editor, find bar, and live HTML stay current.
-export const DocumentRouter = memo(DocumentRouterImpl, (prev, next) => {
-  if (prev.active || next.active) return false;
-  return prev.doc === next.doc && prev.view === next.view && prev.text === next.text;
-});
+// Format-aware: PDF, Image, HTML, and DOCX viewers consume active ownership for side effects
+// (shortcut/scroll state, save state, or the global DOCX toolbar). The remaining viewers can stay
+// isolated from an active-only wrapper change. Find placement is viewer-owned, so it is compared too.
+const formatUsesActive = (doc: LoadedDocument | undefined) =>
+  doc?.format === "pdf" ||
+  doc?.format === "image" ||
+  doc?.format === "html" ||
+  doc?.format === "docx";
+
+const formatUsesFindBar = (doc: LoadedDocument | undefined) =>
+  doc?.format !== "image" && doc?.format !== "web";
+
+type MemoProps = Pick<Props, "doc" | "active" | "view" | "text" | "findBar">;
+
+export function documentRouterPropsEqual(prev: MemoProps, next: MemoProps) {
+  if (
+    (formatUsesActive(prev.doc) || formatUsesActive(next.doc)) &&
+    prev.active !== next.active
+  ) {
+    return false;
+  }
+  return (
+    prev.doc === next.doc &&
+    prev.view === next.view &&
+    prev.text === next.text &&
+    (!(formatUsesFindBar(prev.doc) || formatUsesFindBar(next.doc)) || prev.findBar === next.findBar)
+  );
+}
+
+export const DocumentRouter = memo(DocumentRouterImpl, documentRouterPropsEqual);

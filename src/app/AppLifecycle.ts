@@ -44,7 +44,9 @@ export function useAppLifecycle({
         if (!update || cancelled) return;
         toast(`ViewRight ${update.version} is ready. Open Settings > Updates to install.`, "info");
       })
-      .catch(() => {});
+      .catch(() => {
+        // Background update checks are advisory; Settings still permits a manual retry.
+      });
     return () => {
       cancelled = true;
     };

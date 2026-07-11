@@ -2,6 +2,7 @@
   useCallback,
   useMemo,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type WheelEvent as ReactWheelEvent,
@@ -23,13 +24,16 @@ import { baseName, formatFromPath, isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
-import { capabilitiesFor, isTextLike } from "../documents/capabilities";
+import { logEvent } from "../state/diagnostics";
+import { canReplace, capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
 import { useDocumentTabs } from "./useDocumentTabs";
 import { useDocuments } from "./useDocuments";
 import { useSearchController } from "./useSearchController";
 import { useCommandPalette } from "./useCommandPalette";
+import { scheduleAfterPaint } from "./deferredMount";
+import { syncActiveFormatSavers } from "./activeFormatSavers";
 import {
   saveFileDialog,
   writeDocument,
@@ -101,12 +105,15 @@ export function App() {
     onDocxSave,
     onDocxChange,
     docxSaver,
+    docxSaversRef,
     onImageChange,
     imageSaver,
+    imageSaversRef,
     onEditImageExternal,
     isDirty,
     titleFor,
     error,
+    openingPath,
     setError,
     confirmClose,
     setConfirmClose,
@@ -139,11 +146,13 @@ export function App() {
   const previewScrollStore = useRef<Map<string, number>>(new Map());
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
+  const quitDirtyDocs = openDocs.filter((doc) => isDirty(doc));
   const view = active ? (views[active.path] ?? "preview") : "preview";
   const {
     searchProvider,
     registerSearchProvider,
     openFind,
+    openFindAll,
     findBarEl,
     viewerPlacesFind,
     canOpenFind,
@@ -193,7 +202,7 @@ export function App() {
   // text actions see the latest keystroke without App re-rendering on every keystroke.
   const activeText = active ? (editsRef.current[active.path] ?? active.content) : "";
   const activeEditable = active ? capabilitiesFor(active.format).canEdit : false;
-  const activeTextLike = active ? isTextLike(active.format) : false;
+  const activeTextLike = active ? canReplace(active.format) : false;
   // Whole-document copy — shared by the command palette, the bottom-bar button, and the document
   // context menu's "Copy contents". Null for non-text formats (pdf/image/docx binary surfaces).
   const copyContents =
@@ -216,10 +225,34 @@ export function App() {
   // that actually mounts the viewer. That race left the freshly-activated pane blank (and on dark
   // themes, fully black) until some unrelated re-render happened to fire.
   const [renderedPaths, setRenderedPaths] = useState<Set<string>>(() => new Set());
+  // Post-paint marker — independent of the deferred-mount effect below. The marker effect's
+  // deps are [activePath] only so the cleanup-then-rerun pattern in the deferred-mount effect
+  // (which cancels its own rAFs when renderedPaths updates) does not also cancel this log.
+  // Fires for both cold (placeholder visible) and warm (already-mounted) clicks as a
+  // "pane became active" marker — useful for measuring click→pane paint in either case.
   useEffect(() => {
     if (!activePath) return;
-    setRenderedPaths((prev) => (prev.has(activePath) ? prev : new Set(prev).add(activePath)));
+    return scheduleAfterPaint(() => {
+      logEvent("pane:placeholder:paint", `path=${activePath}`);
+    });
   }, [activePath]);
+  useEffect(() => {
+    if (!activePath || renderedPaths.has(activePath)) return;
+    return scheduleAfterPaint(() => {
+      setRenderedPaths((prev) => (prev.has(activePath) ? prev : new Set(prev).add(activePath)));
+    });
+  }, [activePath, renderedPaths]);
+  // Restore an already-mounted DOCX/image tab's registered saver before paint. Clearing both
+  // refs loses warm viewers because their registration effect correctly does not remount.
+  useLayoutEffect(() => {
+    syncActiveFormatSavers(
+      activePath,
+      docxSaver,
+      imageSaver,
+      docxSaversRef.current,
+      imageSaversRef.current,
+    );
+  }, [activePath, docxSaver, docxSaversRef, imageSaver, imageSaversRef]);
   const hasFileDrag = (types: DataTransfer["types"] | null | undefined) => {
     if (!types) return false;
     if (typeof types.includes === "function") return types.includes("Files");
@@ -280,20 +313,42 @@ export function App() {
   // dirty-page list is derived (reads the synchronous mirror); the handlers are stable from useDocuments.
   // Per-html-tab session props (keyed by the tab's entry path), so each warm html pane is wired to its
   // OWN session — not the active one. (Was a single active-only object before keep-alive.)
-  const htmlPropsFor = (entryPath: string) => ({
-    pageBuffers: tabs.htmlPages[entryPath] ?? {},
-    applyNonce: tabs.htmlApplyNonce[entryPath] ?? 0,
-    dirtyPagePaths: docs.htmlDirtyPages(entryPath).map((d) => d.path),
-    onEnsurePage: docs.ensureHtmlPage,
-    onPageChange: docs.setHtmlPageEdited,
-    onSetActivePage: docs.setHtmlActive,
-    onSavePage: docs.saveHtmlPage,
-    onDiscardPage: docs.discardHtmlPage,
-    onReloadFromDisk: docs.reload,
-    // Durable preview scroll, per tab (still useful for the rare offload / app restart).
-    initialPreviewScrollY: previewScrollStore.current.get(entryPath) ?? 0,
-    onPreviewScroll: (y: number) => previewScrollStore.current.set(entryPath, y),
-  });
+  const htmlPropsByPath = useMemo(
+    () =>
+      Object.fromEntries(
+        openDocs
+          .filter((doc) => doc.format === "html")
+          .map((doc) => [
+            doc.path,
+            {
+              pageBuffers: tabs.htmlPages[doc.path] ?? {},
+              applyNonce: tabs.htmlApplyNonce[doc.path] ?? 0,
+              dirtyPagePaths: docs.htmlDirtyPages(doc.path).map((d) => d.path),
+              onEnsurePage: docs.ensureHtmlPage,
+              onPageChange: docs.setHtmlPageEdited,
+              onSetActivePage: docs.setHtmlActive,
+              onSavePage: docs.saveHtmlPage,
+              onDiscardPage: docs.discardHtmlPage,
+              onReloadFromDisk: docs.reload,
+              initialPreviewScrollY: previewScrollStore.current.get(doc.path) ?? 0,
+              onPreviewScroll: (y: number) => previewScrollStore.current.set(doc.path, y),
+            },
+          ]),
+      ),
+    [
+      docs.discardHtmlPage,
+      docs.ensureHtmlPage,
+      docs.htmlDirtyPages,
+      docs.reload,
+      docs.saveHtmlPage,
+      docs.setHtmlActive,
+      docs.setHtmlPageEdited,
+      openDocs,
+      tabs.htmlApplyNonce,
+      tabs.htmlPages,
+    ],
+  );
+  const htmlPropsFor = useCallback((entryPath: string) => htmlPropsByPath[entryPath], [htmlPropsByPath]);
   // Watch EVERY open file-backed tab plus each HTML session's visited sub-pages, in the one watcher.
   // An external edit to ANY of them (active or background) arrives via the `file-changed` event and
   // reloads that tab when it happens — so tab activation is a pure state change (no re-stat /
@@ -346,7 +401,7 @@ export function App() {
       default:
         toast("Nothing on the clipboard to open", "info");
     }
-  }, [open, openLiveUrl, docs]);
+  }, [open, openLiveUrl, docs, setError]);
 
   const paletteItems = useCommandPalette({
     openDocs,
@@ -568,6 +623,7 @@ export function App() {
           onOpenClipboard={openFromClipboard}
           onNew={newDocument}
           onOpenSettings={handleOpenSettings}
+          onSearchAll={openFindAll}
           onCollapsedChange={setSidebarCollapsed}
           titleFor={titleFor}
           subscribeEdits={subscribeEdits}
@@ -608,6 +664,16 @@ export function App() {
               {zoomHud}
             </div>
           )}
+          {openingPath && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-center gap-2 border-b border-line bg-panel/95 px-4 py-2 font-mono text-xs text-muted shadow-sm"
+            >
+              <span className="h-2 w-2 animate-pulse rounded-full bg-copper" aria-hidden />
+              Opening {openingPath.split(/[\\/]/).pop() || "document"}…
+            </div>
+          )}
           {!active && (
             <div className="absolute inset-0 overflow-auto bg-[var(--reader-surface)] outline-none">
               <EmptyState
@@ -640,6 +706,8 @@ export function App() {
             onDocxChange={onDocxChange}
             docxSaver={docxSaver}
             imageSaver={imageSaver}
+            docxSaversRef={docxSaversRef}
+            imageSaversRef={imageSaversRef}
             setDocxMenu={setDocxMenu}
             onImageChange={onImageChange}
             openImageSibling={openImageSibling}
@@ -663,6 +731,8 @@ export function App() {
             // changes). Text dirty is derived live inside the bar from its subscription.
             nonTextDirty={active.format === "docx" || active.format === "image" ? isDirty(active) : false}
             onSave={bottomBarSave}
+            autoSave={settings.autoSave}
+            onToggleAutoSave={() => update({ autoSave: !settings.autoSave })}
             onClose={bottomBarClose}
             onEditImageExternal={bottomBarEditExternal}
             docxMenu={active.format === "docx" ? docxMenu : null}
@@ -706,8 +776,11 @@ export function App() {
         confirmDontSave={confirmDontSave}
         onCancelConfirmClose={() => setConfirmClose(null)}
         confirmQuit={confirmQuit}
+        quitDirtyNames={quitDirtyDocs.map((doc) => isUntitled(doc.path) ? titleFor(doc) : baseName(doc.path))}
         onQuitNow={quitNow}
-        onCancelConfirmQuit={() => setConfirmQuit(false)}
+        onCancelConfirmQuit={() => {
+          setConfirmQuit(false);
+        }}
         conflict={conflict}
         onReloadConflict={(path) => {
           applyReload(path);
@@ -728,4 +801,3 @@ export function App() {
     </div>
   );
 }
-

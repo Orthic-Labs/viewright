@@ -122,4 +122,53 @@ describe("MermaidBlock", () => {
     expect(warnSpy).toHaveBeenCalledOnce();
     warnSpy.mockRestore();
   });
+
+  it("re-renders with the active ViewRight theme tokens when the theme changes", async () => {
+    vi.mocked(mermaid.initialize).mockClear();
+    vi.mocked(mermaid.render).mockClear();
+    const root = document.documentElement;
+    root.setAttribute("data-theme", "light");
+    root.style.setProperty("--reader-surface", "#f7f3ec");
+    root.style.setProperty("--panel", "#fffdf8");
+    root.style.setProperty("--paper", "#211c18");
+    root.style.setProperty("--line", "#e2dad1");
+    root.style.setProperty("--copper", "#0066f1");
+
+    render(<MermaidBlock code={'flowchart LR\n  A["theme"] --> B["aware"]'} />);
+    await waitFor(() => expect(mermaid.render).toHaveBeenCalledTimes(1));
+    expect(mermaid.initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        theme: "base",
+        darkMode: false,
+        themeVariables: expect.objectContaining({
+          background: "#f7f3ec",
+          primaryColor: "#fffdf8",
+          primaryTextColor: "#211c18",
+          primaryBorderColor: "#e2dad1",
+          lineColor: "#0066f1",
+        }),
+      }),
+    );
+
+    root.setAttribute("data-theme", "dark");
+    root.style.setProperty("--reader-surface", "#10131a");
+    root.style.setProperty("--panel", "#1a1f2b");
+    root.style.setProperty("--paper", "#f4f0e8");
+    root.style.setProperty("--line", "#3c4658");
+    root.style.setProperty("--copper", "#3b82f6");
+
+    await waitFor(() => expect(mermaid.render).toHaveBeenCalledTimes(2));
+    expect(mermaid.initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        darkMode: true,
+        themeVariables: expect.objectContaining({
+          background: "#10131a",
+          primaryColor: "#1a1f2b",
+          primaryTextColor: "#f4f0e8",
+          primaryBorderColor: "#3c4658",
+          lineColor: "#3b82f6",
+        }),
+      }),
+    );
+  });
 });

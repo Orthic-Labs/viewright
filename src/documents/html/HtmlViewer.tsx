@@ -149,7 +149,9 @@ export function HtmlViewer({
   }, [content, docPath, rootPath]);
 
   useEffect(() => {
-    applyHtmlThemeStyle(iframeRef.current?.contentDocument);
+    const iframe = iframeRef.current;
+    if (iframe) iframe.dataset.viewrightTheme = themeKey ?? "";
+    applyHtmlThemeStyle(iframe?.contentDocument);
   }, [themeKey]);
 
   // Build Ranges for the current matches in the iframe document and paint them; scroll the active
@@ -263,7 +265,9 @@ export function HtmlViewer({
               if (newTab) onOpenPathRef.current?.(p, { background: true });
               else onOpenPathRef.current?.(p);
             })
-            .catch(() => {});
+            .catch(() => {
+              // A denied relative-file grant leaves the current preview unchanged.
+            });
         }
       } else {
         const normalized = normalizeLivePreviewUrl(href);
@@ -349,7 +353,7 @@ export function HtmlViewer({
       iframe.removeEventListener("load", setup);
       detach();
     };
-  }, [srcDoc, runFind, applySafeZoom, adjustSafeZoom]);
+  }, [runFind, applySafeZoom, adjustSafeZoom]);
 
   useEffect(() => {
     if (docRef.current?.documentElement) docRef.current.documentElement.style.cursor = inspectActive ? "crosshair" : "";
@@ -375,4 +379,3 @@ export function HtmlViewer({
     </div>
   );
 }
-

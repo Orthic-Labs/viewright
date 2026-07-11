@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type MouseEventHandler } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type MouseEventHandler } from "react";
 import { createPortal } from "react-dom";
 
 // Native ViewRight toolbar/menu primitives — square, copper-on-theme, compact app UI.
@@ -99,12 +99,12 @@ export function Dropdown({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const openMenu = () => {
+  const openMenu = useCallback(() => {
     const r = triggerRef.current?.getBoundingClientRect();
     if (r) setPos({ left: r.left, top: r.bottom + 2, minW: r.width });
     setOpen(true);
-  };
-  const toggle = () => (open ? setOpen(false) : openMenu());
+  }, []);
+  const toggle = useCallback(() => (open ? setOpen(false) : openMenu()), [open, openMenu]);
 
   // Word-style menu accelerator: Alt+<letter> opens this menu (no Ctrl/Meta).
   useEffect(() => {
@@ -117,7 +117,7 @@ export function Dropdown({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [accelerator, disabled]);
+  }, [accelerator, disabled, openMenu]);
 
   useEffect(() => {
     if (!open) return;

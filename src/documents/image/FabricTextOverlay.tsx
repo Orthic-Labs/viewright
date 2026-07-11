@@ -67,7 +67,7 @@ export function FabricTextOverlay({ text, selectedId, imageSize, interactive, on
       fabricCanvas.current = null;
       void canvas.dispose();
     };
-  }, [imageSize.height, imageSize.width, interactive]);
+  }, [imageSize.height, imageSize.width, interactive, imageSize]);
 
   useEffect(() => {
     const canvas = fabricCanvas.current;
@@ -121,7 +121,7 @@ export function FabricTextOverlay({ text, selectedId, imageSize, interactive, on
       canvas.setActiveObject(object);
       canvas.requestRenderAll();
     }
-  }, [interactive, selectedId, text]);
+  }, [interactive, selectedId]);
 
   return (
     <div

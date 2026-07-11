@@ -11,7 +11,9 @@ function showWindow() {
   void import("@tauri-apps/api/window")
     .then(({ getCurrentWindow }) => getCurrentWindow().show())
     .then(() => logPerf("app:shown", bootStartedAt))
-    .catch(() => {});
+    .catch(() => {
+      // Browser QA has no Tauri window; the app remains visible in that environment.
+    });
 }
 
 /**

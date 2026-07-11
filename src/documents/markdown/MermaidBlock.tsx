@@ -5,23 +5,103 @@ import DOMPurify from "dompurify";
 let mermaidPromise: Promise<typeof import("mermaid").default> | null = null;
 function getMermaid() {
   if (!mermaidPromise) {
-    mermaidPromise = import("mermaid").then((m) => {
-      // htmlLabels:false → labels render as SVG <text>, not <foreignObject> HTML. The SVG sanitizer
-      // profile strips foreignObject, which left every node an empty box. SVG text survives it.
-      m.default.initialize({
-        startOnLoad: false,
-        securityLevel: "strict",
-        theme: "neutral",
-        htmlLabels: false,
-        flowchart: { htmlLabels: false, padding: 18, useMaxWidth: false },
-      });
-      return m.default;
-    });
+    mermaidPromise = import("mermaid").then((m) => m.default);
   }
   return mermaidPromise;
 }
 
 let counter = 0;
+let mermaidRenderQueue: Promise<void> = Promise.resolve();
+
+interface MermaidTheme {
+  key: string;
+  dark: boolean;
+  background: string;
+  panel: string;
+  text: string;
+  border: string;
+  accent: string;
+  fontFamily: string;
+}
+
+function cssToken(styles: CSSStyleDeclaration, name: string, fallback: string): string {
+  return styles.getPropertyValue(name).trim() || fallback;
+}
+
+function readMermaidTheme(): MermaidTheme {
+  const root = document.documentElement;
+  const styles = getComputedStyle(root);
+  const theme = {
+    dark: root.getAttribute("data-theme") === "dark",
+    background: cssToken(styles, "--reader-surface", "#f7f3ec"),
+    panel: cssToken(styles, "--panel", "#fffdf8"),
+    text: cssToken(styles, "--paper", "#211c18"),
+    border: cssToken(styles, "--line", "#e2dad1"),
+    accent: cssToken(styles, "--copper", "#0066f1"),
+    fontFamily: cssToken(styles, "--doc-font", "Sentient, Georgia, serif"),
+  };
+  return { ...theme, key: JSON.stringify(theme) };
+}
+
+function useMermaidTheme(): MermaidTheme {
+  const [theme, setTheme] = useState(readMermaidTheme);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const refresh = () => {
+      const next = readMermaidTheme();
+      setTheme((current) => (current.key === next.key ? current : next));
+    };
+    const observer = new MutationObserver(refresh);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme", "style"] });
+    refresh();
+    return () => observer.disconnect();
+  }, []);
+
+  return theme;
+}
+
+function renderMermaid(code: string, theme: MermaidTheme) {
+  const task = mermaidRenderQueue.then(async () => {
+    const mermaid = await getMermaid();
+    // Mermaid configuration is global. Keep initialize + render in one queue so concurrently mounted
+    // diagrams cannot borrow another tab's theme between those two calls.
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      theme: "base",
+      darkMode: theme.dark,
+      htmlLabels: false,
+      flowchart: { htmlLabels: false, padding: 18, useMaxWidth: false },
+      themeVariables: {
+        darkMode: theme.dark,
+        background: theme.background,
+        primaryColor: theme.panel,
+        primaryTextColor: theme.text,
+        primaryBorderColor: theme.border,
+        lineColor: theme.accent,
+        secondaryColor: theme.background,
+        tertiaryColor: theme.panel,
+        textColor: theme.text,
+        titleColor: theme.text,
+        edgeLabelBackground: theme.background,
+        noteBkgColor: theme.panel,
+        noteTextColor: theme.text,
+        noteBorderColor: theme.border,
+        clusterBkg: theme.panel,
+        clusterBorder: theme.border,
+        fontFamily: theme.fontFamily,
+      },
+      themeCSS: `.label text, .nodeLabel, .edgeLabel { color: ${theme.text}; fill: ${theme.text}; } .edgePath .path { stroke: ${theme.accent}; }`,
+    });
+    return mermaid.render(`mmd-${counter++}`, code);
+  });
+  mermaidRenderQueue = task.then(
+    () => undefined,
+    () => undefined,
+  );
+  return task;
+}
 
 type SvgBounds = { x: number; y: number; width: number; height: number };
 const MAX_MERMAID_SVG_DIMENSION = 100_000;
@@ -95,13 +175,13 @@ export function MermaidBlock({ code }: { code: string }) {
   const [svg, setSvg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const theme = useMermaidTheme();
 
   useEffect(() => {
     let cancelled = false;
     setSvg(null);
     setErr(null);
-    getMermaid()
-      .then((mermaid) => mermaid.render(`mmd-${counter++}`, code))
+    renderMermaid(code, theme)
       .then(({ svg }) => {
         // Keep the <style> block Mermaid injects (node fills, stroke, label colors) — without it
         // the SVG profile strips it and every node renders as a solid black box. Safe: the SVG is
@@ -120,7 +200,7 @@ export function MermaidBlock({ code }: { code: string }) {
     return () => {
       cancelled = true;
     };
-  }, [code]);
+  }, [code, theme]);
 
   // Mermaid can emit bounds that are too tight for its own labels/markers. After the sanitized SVG
   // is in the DOM, re-measure the rendered content and give the SVG a natural pixel box inside the
@@ -151,7 +231,7 @@ export function MermaidBlock({ code }: { code: string }) {
   return (
     <div
       ref={hostRef}
-      className="vr-mermaid my-4 overflow-auto rounded-lg border border-line bg-white p-4"
+      className="vr-mermaid my-4 overflow-auto rounded-lg border border-line bg-[var(--reader-surface)] p-4"
       // biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid returns SVG markup and the app injects it only into this isolated diagram host.
       dangerouslySetInnerHTML={{ __html: svg }}
     />

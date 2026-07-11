@@ -44,4 +44,16 @@ describe("ToastViewport", () => {
       vi.useRealTimers();
     }
   });
+
+  it("keeps a compact scrollable stack inside short and narrow viewports", () => {
+    const { container } = render(<ToastViewport />);
+    const viewport = container.querySelector('[aria-live="polite"]');
+
+    expect(viewport).toHaveClass("max-h-[calc(100vh-1rem)]");
+    expect(viewport).toHaveClass("w-[min(20rem,calc(100vw-1rem))]");
+    expect(viewport).toHaveClass("overflow-y-auto");
+
+    act(() => void toast("Compact", "info"));
+    expect(screen.getByText("Compact").parentElement).toHaveClass("px-2.5", "py-1.5");
+  });
 });

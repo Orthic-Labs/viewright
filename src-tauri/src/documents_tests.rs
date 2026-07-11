@@ -78,6 +78,17 @@ fn image_extensions_are_image_format() {
 }
 
 #[test]
+fn image_open_returns_metadata_without_a_base64_payload() {
+    let path = fixture("stream-only-open.png");
+    std::fs::write(&path, b"not-decoded-by-read").unwrap();
+
+    let doc = super::read(path.to_str().unwrap()).unwrap();
+
+    assert_eq!(doc.content, "");
+    assert_eq!(doc.encoding, "binary");
+}
+
+#[test]
 fn text_extensions_are_txt_format() {
     assert_eq!(super::format_of("notes.txt"), "txt");
     assert_eq!(super::format_of("readme.TEXT"), "txt");

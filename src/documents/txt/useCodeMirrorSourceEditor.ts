@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type MutableRefObject } from "react";
+import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { closeBrackets } from "@codemirror/autocomplete";
 import { history, redo, undo } from "@codemirror/commands";
 import {
@@ -76,6 +76,11 @@ interface UseCodeMirrorSourceEditorArgs {
 }
 
 export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
+  // The EditorView construction effect is mount-only. Runtime settings live in compartments below;
+  // putting every changing argument in its dependency list destroys/recreates the view on a simple
+  // read-only or spellcheck update. Keep the initial construction snapshot separate from live refs.
+  const constructionArgsRef = useRef(args);
+  constructionArgsRef.current = args;
   const languageCompartment = useMemo(() => new Compartment(), []);
   const readOnlyCompartment = useMemo(() => new Compartment(), []);
   const contentAttributesCompartment = useMemo(() => new Compartment(), []);
@@ -98,6 +103,7 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
   }, [args.registerSearchProvider, args.registerSearchProviderRef, args.registeredProviderRef]);
 
   useEffect(() => {
+    const args = constructionArgsRef.current;
     const host = args.hostRef.current;
     if (!host) return;
     const extensions: Extension[] = [
@@ -234,31 +240,6 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       if (args.viewRef.current === view) args.viewRef.current = null;
     };
   }, [
-    args.allowNextTabFocusRef,
-    args.autoFocus,
-    args.dispatchSearchHighlights,
-    args.formatFromEditor,
-    args.hostRef,
-    args.initialViewState,
-    args.markdownToolbar,
-    args.onChangeRef,
-    args.onEditorReadyRef,
-    args.onSourceScrollLineRef,
-    args.onViewStateChangeRef,
-    args.openLink,
-    args.readOnlyRef,
-    args.registerSearchProviderRef,
-    args.registeredProviderRef,
-    args.replaceAndFind,
-    args.runFind,
-    args.saveFromEditor,
-    args.searchRef,
-    args.sourceTypewriterMode,
-    args.stepSearch,
-    args.suppressChangeRef,
-    args.textRef,
-    args.viewRef,
-    args.wrapInline,
     completionCompartment,
     contentAttributesCompartment,
     diagnosticsCompartment,

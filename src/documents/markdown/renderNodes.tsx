@@ -20,17 +20,25 @@ export const MarkdownInteractionContext = createContext<{
 } | null>(null);
 export const TableOfContentsContext = createContext<OutlineHeading[]>([]);
 
+/** Source offsets survive insertions before a node, unlike array indices. Synthetic nodes fall back
+ * to their local slot because they have no durable source identity. */
+export function markdownNodeKey(node: { type: string; position?: { start?: { offset?: number }; end?: { offset?: number } } }, index: number): string {
+  const start = node.position?.start?.offset;
+  const end = node.position?.end?.offset;
+  return typeof start === "number" && typeof end === "number" ? `${node.type}:${start}:${end}` : `${node.type}:synthetic:${index}`;
+}
+
 /** Minimal, dependency-free mdast → React renderer for plain (non-semantic) blocks. */
 export function renderNodes(nodes: RootContent[]): ReactNode {
-  return nodes.map((n, i) => <RenderNode key={i} node={n} />);
+  return nodes.map((n, i) => <RenderNode key={markdownNodeKey(n, i)} node={n} />);
 }
 
 function children(node: { children?: RootContent[] }): ReactNode {
-  return (node.children ?? []).map((c, i) => <RenderNode key={i} node={c} />);
+  return (node.children ?? []).map((c, i) => <RenderNode key={markdownNodeKey(c, i)} node={c} />);
 }
 
 function inline(nodes: PhrasingContent[]): ReactNode {
-  return nodes.map((c, i) => <RenderNode key={i} node={c as RootContent} />);
+  return nodes.map((c, i) => <RenderNode key={markdownNodeKey(c, i)} node={c as RootContent} />);
 }
 
 function RenderNode({ node }: { node: RootContent }): ReactNode {
@@ -111,7 +119,9 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
                       .then((path) => {
                         if (path) markdownLinks.onOpenPath?.(path);
                       })
-                      .catch(() => {});
+                      .catch(() => {
+                        // A denied relative-file grant leaves the rendered Markdown in place.
+                      });
                   } else {
                     const normalized = normalizeLivePreviewUrl(url);
                     if (normalized) {
@@ -259,4 +269,3 @@ function isMarkdownLocalRelative(url: string): boolean {
   const u = url.trim();
   return !!u && !/^[a-z][a-z0-9+.-]*:/i.test(u) && !u.startsWith("//") && !u.startsWith("/") && !u.startsWith("#") && !u.startsWith("?");
 }
-

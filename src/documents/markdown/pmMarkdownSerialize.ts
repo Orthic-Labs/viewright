@@ -40,10 +40,6 @@ export function markdownToPmJson(source: string): PmMarkdownJson {
   return { type: "doc", source, children, opaqueBlocks: opaqueBlocks.length ? opaqueBlocks : undefined };
 }
 
-export function pmJsonToMarkdown(pm: PmMarkdownJson): string {
-  return pm.source;
-}
-
 function mdastNodeToPm(source: string, node: RootContent): PmMarkdownNode {
   const type = node.type as string;
   const rawSource = sourceSliceForPosition(source, node.position);

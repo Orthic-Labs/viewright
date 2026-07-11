@@ -34,6 +34,7 @@ export function SidebarExpandedPanel({
   onOpenDialog,
   onOpenRecent,
   onOpenSettings,
+  onSearchAll,
   onOpenUrl,
   onReorderTabsBeginDrag,
   onTogglePin,
@@ -73,6 +74,7 @@ export function SidebarExpandedPanel({
   onOpenDialog: () => void;
   onOpenRecent: (entry: FileEntry) => void;
   onOpenSettings: () => void;
+  onSearchAll?: () => void;
   onOpenUrl: () => void;
   onReorderTabsBeginDrag: (path: string, event: ReactPointerEvent) => void;
   onTogglePin: (path: string) => void;
@@ -121,6 +123,14 @@ export function SidebarExpandedPanel({
         <div data-vr-sidebar-documents-header className="flex items-center justify-between px-4 py-1">
           <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Documents</div>
           <div className="-mr-1 flex items-center gap-1">
+            {sorted.length >= 2 && onSearchAll && (
+              <HeaderBtn title="Search contents of open documents" onClick={onSearchAll}>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="11" cy="11" r="6" />
+                  <path d="m16 16 4 4" />
+                </svg>
+              </HeaderBtn>
+            )}
             <HeaderBtn title="New or open document" onClick={() => setPlusOpen((o) => !o)}>
               <PlusIcon />
             </HeaderBtn>
@@ -139,7 +149,7 @@ export function SidebarExpandedPanel({
               onChange={(e) => setFilter(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setFilter("")}
               aria-label="Filter open documents"
-              placeholder="Filter…"
+              placeholder="Filter names…"
               className="vr-focus w-full rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-paper placeholder:text-muted-2 focus:border-copper/60"
             />
           </div>

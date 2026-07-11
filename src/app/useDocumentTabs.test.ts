@@ -93,6 +93,13 @@ describe("useDocumentTabs", () => {
     expect(result.current.docxDirty.has("y")).toBe(true);
   });
 
+  it("keeps image dirty paths in the tab-owned dirty store", () => {
+    const { result } = renderHook(() => useDocumentTabs());
+    act(() => result.current.setImageDirty((paths) => new Set(paths).add("photo.png")));
+    expect(result.current.imageDirtyRef.current.has("photo.png")).toBe(true);
+    expect(result.current.imageDirty.has("photo.png")).toBe(true);
+  });
+
   it("writeHtmlPages updates ref + state immediately (no debounce — sub-page edits must be instantly visible to the quit guard)", () => {
     const { result } = renderHook(() => useDocumentTabs());
     const pages = { "D:\\site\\index.html": { "D:\\site\\index.html": { original: "a", edited: "b" } } } as unknown as HtmlSessionPages;

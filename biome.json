@@ -54,9 +54,9 @@
       "preset": "recommended",
       "a11y": {
         "noStaticElementInteractions": "off",
-        "useAriaPropsForRole": "off",
-        "useAriaPropsSupportedByRole": "off",
-        "useButtonType": "off",
+        "useAriaPropsForRole": "error",
+        "useAriaPropsSupportedByRole": "error",
+        "useButtonType": "error",
         "noSvgWithoutTitle": "off",
         "useKeyWithClickEvents": "off",
         "useSemanticElements": "off"
@@ -70,7 +70,7 @@
       },
       "correctness": {
         "noInnerDeclarations": "off",
-        "useExhaustiveDependencies": "off"
+        "useExhaustiveDependencies": "error"
       },
       "style": {
         "noDescendingSpecificity": "off",

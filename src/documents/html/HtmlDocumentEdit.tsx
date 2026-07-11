@@ -1,5 +1,6 @@
 import { openDevtools } from "../../state/tauriBridge";
 import type { HtmlInspectTarget } from "./sourceMap";
+import { floatingPanelStyle } from "../../app/floatingViewport";
 
 /**
  * The Safe-mode context menu overlay: Copy / Open link in new tab / Copy link / Copy image address /
@@ -22,18 +23,28 @@ export function HtmlDocumentEdit({
   onOpenLinkNewTab: (href: string) => void;
   onViewSource: () => void;
 }) {
+  const position = floatingPanelStyle({
+    x: inspectMenu.x,
+    y: inspectMenu.y,
+    width: 176,
+    estimatedHeight: 260,
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+  });
   return (
     <>
       <button type="button" aria-label="Close HTML context menu" className="no-print fixed inset-0 z-[79] cursor-default bg-transparent" onClick={onClose} />
       <div
-        className="no-print fixed z-[80] min-w-40 rounded-md border border-line bg-panel p-1 font-mono text-xs shadow-2xl"
-        style={{ left: inspectMenu.x, top: inspectMenu.y }}
+        role="menu"
+        aria-label="HTML actions"
+        className="no-print fixed z-[80] overflow-x-hidden overflow-y-auto rounded-md border border-line bg-panel p-0.5 font-mono text-xs shadow-2xl"
+        style={position}
         onMouseDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
       >
         <button
           type="button"
-          className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+          className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper"
           onClick={() => onCopyValue(inspectMenu.target.selectedText || inspectMenu.target.text)}
         >
           Copy
@@ -42,7 +53,7 @@ export function HtmlDocumentEdit({
           <>
             <button
               type="button"
-              className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+              className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper"
               onClick={() => {
                 const href = inspectMenu.target.href;
                 if (href) onOpenLinkNewTab(href);
@@ -52,7 +63,7 @@ export function HtmlDocumentEdit({
             </button>
             <button
               type="button"
-              className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+              className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper"
               onClick={() => onCopyValue(inspectMenu.target.href ?? "")}
             >
               Copy link address
@@ -62,7 +73,7 @@ export function HtmlDocumentEdit({
         {inspectMenu.target.src && (
           <button
             type="button"
-            className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+            className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper"
             onClick={() => onCopyValue(inspectMenu.target.src ?? "")}
           >
             Copy image address
@@ -72,12 +83,12 @@ export function HtmlDocumentEdit({
             editable, save-to-file source drawer. "Open DevTools" opens the Chromium inspector.
             (Interactive mode uses WebView2's native menu instead — native Inspect + a grafted
             "View source" item; see context_menu.rs.) */}
-        <button type="button" className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper" onClick={onViewSource}>
+        <button type="button" className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper" onClick={onViewSource}>
           View source
         </button>
         <button
           type="button"
-          className="vr-press vr-focus block w-full rounded px-3 py-1.5 text-left text-muted hover:bg-panel-2 hover:text-paper"
+          className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper"
           onClick={() => {
             onClose();
             void openDevtools();

@@ -7,6 +7,7 @@ import { MarkdownView } from "./MarkdownView";
 afterEach(() => {
   cleanup();
   window.getSelection()?.removeAllRanges();
+  delete (document as Document & { caretRangeFromPoint?: unknown }).caretRangeFromPoint;
 });
 
 describe("MarkdownView keyboard selection", () => {
@@ -104,31 +105,40 @@ describe("MarkdownView keyboard selection", () => {
     expect(onSourceJump).toHaveBeenCalledWith(3);
   });
 
-  it("selects a rendered markdown line from its far-left edge", () => {
+  it("selects only the clicked rendered visual line from its far-left edge", () => {
     render(
       <MarkdownView
-        source={"# Alpha\n\nParagraph body\n\nNext line"}
+        source={"# Alpha\n\nFirst visual line second visual line\n\nNext paragraph"}
         registerSearchProvider={vi.fn()}
       />,
     );
-    const block = screen.getByText("Paragraph body").closest("[data-md-line]") as HTMLElement;
+    const renderedLine = screen.getByText("First visual line second visual line");
+    const block = renderedLine.closest("[data-md-line]") as HTMLElement;
     Object.defineProperty(block, "getBoundingClientRect", {
       value: () => ({
         left: 40,
         right: 400,
         top: 0,
-        bottom: 24,
+        bottom: 48,
         width: 360,
-        height: 24,
+        height: 48,
         x: 40,
         y: 0,
         toJSON: () => ({}),
       }),
     });
+    const text = renderedLine.firstChild as Text;
+    Object.defineProperty(document, "caretRangeFromPoint", {
+      configurable: true,
+      value: (x: number) => {
+        const range = document.createRange();
+        range.setStart(text, x < 220 ? 0 : 17);
+        return range;
+      },
+    });
 
     fireEvent.mouseDown(block, { button: 0, clientX: 45, clientY: 8 });
 
-    expect(window.getSelection()?.toString()).toContain("Paragraph body");
-    expect(window.getSelection()?.toString()).not.toContain("Next line");
+    expect(window.getSelection()?.toString()).toBe("First visual line");
   });
 });

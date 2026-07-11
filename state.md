@@ -1,6 +1,77 @@
 # ViewRight State
 
-Last updated: 2026-07-06
+Last updated: 2026-07-10
+
+## 2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search
+
+- Hardened Windows setup recovery: the NSIS upgrade path keeps the last installed executable as an
+  atomic rollback copy until post-install succeeds, restores it after installer failure/user abort,
+  and recovers a stale backup on the next setup run after a hard interruption.
+- Setup now captures every dirty text/HTML buffer plus serialized DOCX/image edits in a versioned
+  temporary recovery snapshot, closes ViewRight automatically, installs, relaunches, and restores
+  the same buffers as dirty. There is no setup save/review modal or manual Retry step while the app
+  is open; the originals on disk are untouched until the user saves normally after relaunch.
+- Custom document/sidebar/HTML context menus now shrink, clamp, and scroll within small viewports;
+  menu rows and the toast stack use a denser layout without losing focus/ARIA semantics.
+- Plain TXT keeps a transparent, borderless CodeMirror hit margin for Notepad-style line selection,
+  without the differently colored full-height strip or divider beside the text canvas. Wrapped TXT
+  and Markdown now select the clicked visual line rather than the whole logical paragraph. Markdown/
+  HTML source line-number and fold gutters are unchanged. Mounted Markdown tabs memoize heading
+  derivation by document text, so tab activation no longer repeats synchronous Markdown parsing.
+  Focused selection/keep-alive coverage passed **90/90**; canonical `pnpm verify` passed **605/605**.
+  Hidden browser QA was attempted on isolated ports: the dev route hung, while the built preview hit
+  the existing browser-only Tauri invoke rejection before the fixture mounted, so no screenshot claim
+  is recorded for this fix.
+- Mermaid diagrams now render from the active ViewRight theme tokens and re-render when theme colors
+  change. Initialize/render work is serialized so concurrently mounted diagrams cannot borrow a
+  different tab's global Mermaid configuration.
+- Cold tab activation now paints the selected pane before mounting a never-opened heavy viewer;
+  already-rendered Markdown/MDX/TXT/web viewers stay isolated from active-only wrapper changes.
+  Viewer-owned active state remains live for PDF/image/HTML/DOCX, Find stays in each format's
+  established surface, and per-path DOCX/image saver registrations are restored before paint on warm
+  activation. Ordered placeholder/content paint markers separate perceived selection latency from
+  viewer initialization cost. New scheduling, cancellation, saver-restoration, and memo-ownership
+  coverage passed **12/12**; focused app/viewer coverage passed **72/72**.
+- Verification for these additions: focused RED/GREEN recovery coverage plus canonical `pnpm verify`
+  are green (**91 files / 605 Vitest tests**, **76 Rust tests**, TypeScript, lint, guards, fonts, DOCX
+  fidelity, production build, fmt/check/clippy, and production dependency audit). Release dry-run,
+  Azure Authenticode verification, and the Windows hardening scan are also green.
+- Fixed rendered Markdown paragraph breaks disappearing after Enter + paste: ProseMirror-created
+  blocks now synthesize a Markdown paragraph separator when they have no source prefix. Removed the
+  rendered editor's duplicate `Mod+S` handler so the shell is the sole shortcut owner; save operations
+  also coalesce in flight, preventing duplicate Save As dialogs, writes, and success toasts.
+- Added opt-in **Auto save** (off by default) beside Save in the bottom bar and under Settings > Editor.
+  File-backed text/Markdown/MDX/HTML, DOCX, and output-safe images save after a 1s idle delay through
+  their existing authoritative writers; autosaves are quiet. Untitled drafts remain locally persisted
+  without opening Save As automatically.
+- Dirty TXT tabs now show Save / Don't save / Cancel on tab close, matching other editable formats;
+  choosing Don't save still purges the draft so reopen reads disk content.
+- The expanded sidebar filename/path filter is now labelled `Filter names…`. With two or more open
+  documents, a separate search button opens the existing content Find bar directly in all-tabs scope;
+  the scope control now says `all` instead of using the ambiguous `∀` glyph. Search remains open-tab
+  only; filesystem-wide search and regex are still not built.
+- Verification: focused affected suite **93/93**; hidden browser QA opened two fixture documents,
+  asserted autosave + all-document search controls, captured
+  `.cache/qa-shots/save-search-autosave-open.png`, and reported no console warnings/errors. Canonical
+  `pnpm verify` green: **88 files / 581 Vitest tests**, 27 named guards, production build, DOCX corpus,
+  Rust fmt/check/test/clippy, and production dependency audit.
+- Pulled `origin/main` through `88c262b0`, preserving the Mac-agent icon source and generated bundle
+  icons byte-for-byte. Added an explicit NSIS `installerIcon` guard because Tauri's app icon list did
+  not populate the setup executable icon; the rebuilt setup's extracted associated icon now shows the
+  same blue ViewRight mark. Azure Authenticode verification reported zero warnings/errors and the
+  hardening scan was clean.
+- Replaced Tauri NSIS's running-app force-kill path with automatic recovery. Setup sends
+  `--prepare-setup`; ViewRight writes the dirty snapshot atomically under the user's temp directory
+  and destroys its window only after the snapshot is durable. NSIS waits for exit, keeps the old
+  executable as a rollback copy, then relaunches with `--restore-setup` on success, abort, or install
+  failure. File-lock Retry remains only for a closed executable transiently held by Windows; setup
+  never sends `WM_CLOSE`, force-kills ViewRight, or asks the user to save dirty documents first.
+- One-time bootstrap: builds installed before this recovery protocol cannot serialize their live
+  state for a newer installer. Close that old ViewRight instance normally once before running this
+  installer; upgrades after this build use the automatic temp-snapshot flow.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.7_x64-setup.exe`, SHA-256
+  `1C2A3DA3062B8B9721F96DEE36B9334BD32793C0F930C86535527AA32284F721`, size `8,036,360` bytes,
+  Authenticode `Valid`.
 
 ## 2026-07-06 — macOS 0.1.6 (signed + notarized + stapled universal DMG)
 
@@ -28,7 +99,7 @@ Upload path used `wrangler r2 object put` because `R2_ACCESS_KEY_ID` / `R2_SECRE
 - Probed every `viewright/installers/mac/0.1.{0..6}/*` + `_aarch64` / `_x64` variants: only `0.1.6_universal.dmg` returns 200, everything else 404 → bucket holds exactly one Mac installer
 
 **Current root installers:**
-- Windows: `ViewRight_0.1.6_x64-setup.exe`, SHA-256 `A27E81DB119FC0BA67E01C192E8FD25152769B8296DB65A2A9B5C157A3E025A9`, size `8,101,264` bytes, Authenticode `Valid`.
+- Windows: `ViewRight_0.1.6_x64-setup.exe`, SHA-256 `8C3B8BDD97243E73B56BE63F516F17F720944E648E599FEB72A832CB461E11D7`, size `8,029,320` bytes, Authenticode `Valid`.
 - macOS: `ViewRight_0.1.6_universal.dmg`, SHA-256 `5bb9b06d58cd80887b58d6798e97580b8613a2527d1c8fe93a88174c21fa3f5d`, size `20,545,697` bytes, notarized + stapled.
 
 ## 2026-07-05 — audit-fix (Rust) + god-file decomposition
@@ -1423,8 +1494,8 @@ URL/path references, not embeds); Alt+F,A letter mnemonics for menu items.
 - Website files live under `site/`.
 - **EigenPal vendor strategy decided + mechanized (2026-05-24).** Keep vendoring (offline/reproducible
   dev builds); the `file:` override blinds Dependabot/Renovate, so currency is tracked by
-  `scripts/check-eigenpal-currency.mjs` (informational step in CI on every PR) + a weekly
-  `.github/workflows/eigenpal-currency.yml` that opens an issue when behind. Adoption is human-gated
+  `scripts/check-eigenpal-currency.mjs` + a weekly `.github/workflows/eigenpal-currency.yml` that
+  fails when the vendor falls behind npm `latest`. Adoption is human-gated
   via `scripts/re-vendor-eigenpal.mjs <version> --apply` (matched set, prebuilt tarballs — no rebuild).
   Guard tests in `src/documents/docx/vendor-upgrade-guard.test.ts` fail loud if a bump drops our
   public props or un-dedupes ProseMirror. Full procedure + rationale: `docs/EIGENPAL_UPGRADE.md`.

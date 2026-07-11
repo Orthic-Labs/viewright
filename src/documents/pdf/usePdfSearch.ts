@@ -144,7 +144,9 @@ export function usePdfSearch({
     return () => registerSearchProvider(null);
   }, [registerSearchProvider, searchProvider]);
 
-  // Reset all search state when the document changes.
+  // Reset all search state when the document changes. `url` is deliberately a lifecycle trigger:
+  // the state belongs to the mounted PDF, rather than a value read by the reset body.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset state when the document URL changes.
   useEffect(() => {
     pageTextRef.current.clear();
     searchSeqRef.current++;

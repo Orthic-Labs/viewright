@@ -7,6 +7,8 @@ import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import { applyHighlights, clearHighlights, findLiteralMatches, mapOffsetToDOM } from "../searchUtils";
+import { logEvent, logPerf } from "../../state/diagnostics";
+import { scheduleAfterPaint } from "../../app/deferredMount";
 import {
   markdownToPmDoc,
   outlineHeadingsFor,
@@ -43,7 +45,6 @@ function isBlankDoc(doc: ProseMirrorNode) {
 export function MarkdownEditor({
   text,
   onChange,
-  onSave,
   onEditorReady,
   registerSearchProvider,
   documentPath,
@@ -57,7 +58,6 @@ export function MarkdownEditor({
   latestTextRef.current = text;
   const composingRef = useRef(false);
   const onChangeRef = useRef(onChange);
-  const onSaveRef = useRef(onSave);
   const onEditorReadyRef = useRef(onEditorReady);
   const renderContextRef = useRef<ProtectedRenderContext>({
     documentPath,
@@ -73,10 +73,9 @@ export function MarkdownEditor({
 
   useEffect(() => {
     onChangeRef.current = onChange;
-    onSaveRef.current = onSave;
     onEditorReadyRef.current = onEditorReady;
     renderContextRef.current = { documentPath, onOpenPath, onSourceJump, sourceHeadings };
-  }, [onChange, onSave, onEditorReady, documentPath, onOpenPath, onSourceJump, sourceHeadings]);
+  }, [onChange, onEditorReady, documentPath, onOpenPath, onSourceJump, sourceHeadings]);
 
   const emitChange = useCallback((doc: ProseMirrorNode) => {
     onChangeRef.current(pmDocToMarkdown(doc));
@@ -143,11 +142,6 @@ export function MarkdownEditor({
         plugins: [
           history(),
           keymap({
-            "Mod-s": () => {
-              if (!onSaveRef.current) return false;
-              onSaveRef.current();
-              return true;
-            },
             "Mod-z": undo,
             "Mod-y": redo,
             "Mod-Shift-z": redo,
@@ -161,8 +155,14 @@ export function MarkdownEditor({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    // Cold-mount instrumentation. Naming follows the cold-mount-cost plan
+    // (docs/plans/2026-07-10-viewright-cold-mount-architecture.md): parse vs EditorView split.
+    const mountStart = performance.now();
+    performance.mark("md:parse:start");
+    const viewState = createState(latestTextRef.current);
+    performance.mark("md:editorView:start");
     const view = new EditorView(host, {
-      state: createState(latestTextRef.current),
+      state: viewState,
       nodeViews: {
         raw_block: (node, view, getPos) =>
           new RenderedRawBlockView(node, view, getPos as () => number | undefined, renderContextRef),
@@ -215,13 +215,23 @@ export function MarkdownEditor({
     });
     viewRef.current = view;
     onEditorReadyRef.current?.(view);
+    performance.mark("md:editorView:end");
+    performance.measure("md:parse", "md:parse:start", "md:editorView:start");
+    performance.measure("md:editorView", "md:editorView:start", "md:editorView:end");
+    logPerf("md:cold-mount", mountStart, `path=${documentPath ?? "<anon>"}; text=${latestTextRef.current.length}`);
+    // viewer:content:paint — true post-paint marker. rAF×2 ensures the browser has actually
+    // committed the EditorView's first DOM to the screen, not just the React tree.
+    const cancelContentPaint = scheduleAfterPaint(() => {
+      logEvent("viewer:content:paint", `format=md; path=${documentPath ?? "<anon>"}`);
+    });
     return () => {
+      cancelContentPaint();
       if (viewRef.current === view) viewRef.current = null;
       onEditorReadyRef.current?.(null);
       clearHighlights();
       view.destroy();
     };
-  }, [createState, emitChange, refreshFind]);
+  }, [createState, emitChange, refreshFind, documentPath]);
 
   useEffect(() => {
     if (!registerSearchProvider) return;
@@ -266,4 +276,3 @@ export function MarkdownEditor({
     </div>
   );
 }
-

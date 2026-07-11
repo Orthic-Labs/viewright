@@ -25,7 +25,17 @@ beforeEach(() => {
   logEventMock.mockReset();
 });
 
-function rect({ left, top, width, height }: { left: number; top: number; width: number; height: number }): DOMRect {
+function rect({
+  left,
+  top,
+  width,
+  height,
+}: {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}): DOMRect {
   return {
     x: left,
     y: top,
@@ -61,6 +71,7 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
       onOpenUrl={overrides.onOpenUrl ?? vi.fn()}
       onNew={overrides.onNew ?? vi.fn()}
       onOpenSettings={overrides.onOpenSettings ?? vi.fn()}
+      onSearchAll={overrides.onSearchAll}
       titleFor={overrides.titleFor ?? ((doc) => doc.displayName)}
     />,
   );
@@ -132,7 +143,9 @@ describe("Sidebar", () => {
   it("opens a document context menu with copy path actions", async () => {
     const writeText = vi.fn(async () => {});
     Object.assign(navigator, { clipboard: { writeText } });
-    const docs = [{ path: "D:\\Work\\notes.md", displayName: "notes", format: "md", content: "" }] as LoadedDocument[];
+    const docs = [
+      { path: "D:\\Work\\notes.md", displayName: "notes", format: "md", content: "" },
+    ] as LoadedDocument[];
 
     renderSidebar({ openDocs: docs, activePath: "D:\\Work\\notes.md" });
 
@@ -145,7 +158,9 @@ describe("Sidebar", () => {
   });
 
   it("keeps context menu hover text on the chrome foreground color", () => {
-    const docs = [{ path: "D:\\Work\\notes.md", displayName: "notes", format: "md", content: "" }] as LoadedDocument[];
+    const docs = [
+      { path: "D:\\Work\\notes.md", displayName: "notes", format: "md", content: "" },
+    ] as LoadedDocument[];
 
     renderSidebar({ openDocs: docs, activePath: "D:\\Work\\notes.md" });
 
@@ -154,6 +169,25 @@ describe("Sidebar", () => {
     const copyPath = screen.getByRole("menuitem", { name: "Copy Path" });
     expect(copyPath).toHaveClass("hover:text-paper");
     expect(copyPath).not.toHaveClass("hover:text-copper-hi");
+  });
+
+  it("bounds the document context menu to a compact small viewport", () => {
+    Object.defineProperty(window, "innerWidth", { value: 200, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 160, configurable: true });
+    const docs = [
+      { path: "D:\\Work\\notes.md", displayName: "notes", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    renderSidebar({ openDocs: docs, activePath: "D:\\Work\\notes.md" });
+    fireEvent.contextMenu(screen.getByTitle("D:\\Work\\notes.md"), {
+      clientX: 196,
+      clientY: 156,
+    });
+
+    const menu = screen.getByRole("menu");
+    expect(menu).toHaveStyle({ left: "8px", top: "8px", maxWidth: "184px", maxHeight: "144px" });
+    expect(menu).toHaveClass("overflow-y-auto");
+    expect(screen.getByRole("menuitem", { name: "Copy Path" })).toHaveClass("text-xs");
   });
 
   it("keeps collapsed rail settings hover text on the chrome foreground color", () => {
@@ -217,11 +251,30 @@ describe("Sidebar", () => {
     const documentsHeader = container.querySelector("[data-vr-sidebar-documents-header]")!;
     expect(titlebar).toHaveClass("h-9");
     expect(titlebar).toContainElement(screen.getByRole("button", { name: "Collapse sidebar" }));
-    expect(titlebar).not.toContainElement(screen.getByRole("button", { name: "New or open document" }));
+    expect(titlebar).not.toContainElement(
+      screen.getByRole("button", { name: "New or open document" }),
+    );
     expect(titlebar).not.toContainElement(screen.getByRole("button", { name: "Recent documents" }));
     expect(documentsHeader).toHaveTextContent("Documents");
-    expect(documentsHeader).toContainElement(screen.getByRole("button", { name: "New or open document" }));
-    expect(documentsHeader).toContainElement(screen.getByRole("button", { name: "Recent documents" }));
+    expect(documentsHeader).toContainElement(
+      screen.getByRole("button", { name: "New or open document" }),
+    );
+    expect(documentsHeader).toContainElement(
+      screen.getByRole("button", { name: "Recent documents" }),
+    );
+  });
+
+  it("offers content search across open documents separately from the filename filter", () => {
+    const onSearchAll = vi.fn();
+    renderSidebar({
+      openDocs: [oneDoc, twoDoc],
+      activePath: oneDoc.path,
+      onSearchAll,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Search contents of open documents" }));
+
+    expect(onSearchAll).toHaveBeenCalledTimes(1);
   });
 
   it("adds accessible names and visible tooltip hooks to shell icon buttons", () => {
@@ -243,7 +296,13 @@ describe("Sidebar", () => {
       />,
     );
 
-    for (const name of ["Collapse sidebar", "New or open document", "Recent documents", "Settings", "Appearance"]) {
+    for (const name of [
+      "Collapse sidebar",
+      "New or open document",
+      "Recent documents",
+      "Settings",
+      "Appearance",
+    ]) {
       const button = screen.getByRole("button", { name });
       expect(button).toHaveAttribute("aria-label", name);
       expect(button).toHaveAttribute("title", name);
@@ -253,17 +312,28 @@ describe("Sidebar", () => {
 
   it("clips horizontal overflow in the expanded document list", () => {
     const docs = [
-      { path: "/a-very-wide-file-name-that-should-truncate-not-scroll-horizontally.md", displayName: "a-very-wide-file-name-that-should-truncate-not-scroll-horizontally", format: "md", content: "" },
+      {
+        path: "/a-very-wide-file-name-that-should-truncate-not-scroll-horizontally.md",
+        displayName: "a-very-wide-file-name-that-should-truncate-not-scroll-horizontally",
+        format: "md",
+        content: "",
+      },
     ] as LoadedDocument[];
 
     const { container } = renderSidebar({ openDocs: docs, activePath: docs[0].path });
 
-    expect(container.querySelector("[data-vr-sidebar-documents-list]")).toHaveClass("overflow-x-hidden", "overflow-y-auto");
-    expect(container.querySelector("[data-vr-sidebar-documents-list]")).not.toHaveClass("overflow-auto");
+    expect(container.querySelector("[data-vr-sidebar-documents-list]")).toHaveClass(
+      "overflow-x-hidden",
+      "overflow-y-auto",
+    );
+    expect(container.querySelector("[data-vr-sidebar-documents-list]")).not.toHaveClass(
+      "overflow-auto",
+    );
   });
 
   it("uses a default expanded width, persists resized width, and collapses when dragged to the rail", () => {
     const { container } = renderSidebar();
+    const setItem = vi.spyOn(window.localStorage, "setItem");
 
     const sidebar = container.querySelector("aside")!;
     const resizer = screen.getByRole("separator", { name: "Resize sidebar" });
@@ -273,10 +343,15 @@ describe("Sidebar", () => {
 
     fireEvent.pointerDown(resizer, { pointerId: 4, clientX: 256 });
     fireEvent.pointerMove(window, { pointerId: 4, clientX: 320 });
-    fireEvent.pointerUp(window, { pointerId: 4, clientX: 320 });
+    fireEvent.pointerMove(window, { pointerId: 4, clientX: 340 });
 
-    expect(sidebar).toHaveStyle({ width: "320px" });
-    expect(localStorage.getItem("vr.sidebar.width")).toBe("320");
+    expect(setItem).not.toHaveBeenCalledWith("vr.sidebar.width", expect.any(String));
+
+    fireEvent.pointerUp(window, { pointerId: 4, clientX: 340 });
+
+    expect(sidebar).toHaveStyle({ width: "340px" });
+    expect(localStorage.getItem("vr.sidebar.width")).toBe("340");
+    expect(setItem).toHaveBeenCalledTimes(1);
 
     fireEvent.pointerDown(resizer, { pointerId: 5, clientX: 320 });
     fireEvent.pointerMove(window, { pointerId: 5, clientX: 24 });
@@ -289,7 +364,9 @@ describe("Sidebar", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
     const onActivate = vi.fn();
     const onClose = vi.fn();
-    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+    ] as LoadedDocument[];
 
     const { container } = render(
       <Sidebar
@@ -316,7 +393,9 @@ describe("Sidebar", () => {
 
     const close = screen.getByRole("button", { name: "Close one from sidebar" });
     const closeZone = document.querySelector("[data-vr-collapsed-close-zone]") as HTMLElement;
-    const collapsedList = container.querySelector("[data-vr-collapsed-sidebar-documents-list]") as HTMLElement;
+    const collapsedList = container.querySelector(
+      "[data-vr-collapsed-sidebar-documents-list]",
+    ) as HTMLElement;
     expect(close).toHaveClass("vr-collapsed-tab-close");
     expect(close).toHaveClass("w-6");
     expect(close).toHaveClass("h-6");
@@ -348,9 +427,18 @@ describe("Sidebar", () => {
     fireEvent.pointerDown(close);
 
     expect(onClose).toHaveBeenCalledWith("/one.md");
-    expect(logEventMock).toHaveBeenCalledWith("sidebar:collapsed-close:show", expect.stringContaining("reason=pointerenter"));
-    expect(logEventMock).toHaveBeenCalledWith("sidebar:collapsed-close:click", expect.stringContaining("reason=pointerdown"));
-    expect(logEventMock).toHaveBeenCalledWith("sidebar:collapsed-close:hide", expect.stringContaining("reason=pointerdown"));
+    expect(logEventMock).toHaveBeenCalledWith(
+      "sidebar:collapsed-close:show",
+      expect.stringContaining("reason=pointerenter"),
+    );
+    expect(logEventMock).toHaveBeenCalledWith(
+      "sidebar:collapsed-close:click",
+      expect.stringContaining("reason=pointerdown"),
+    );
+    expect(logEventMock).toHaveBeenCalledWith(
+      "sidebar:collapsed-close:hide",
+      expect.stringContaining("reason=pointerdown"),
+    );
   });
 
   it("closes the collapsed tab via keyboard Enter on the focused close button", () => {
@@ -389,8 +477,13 @@ describe("Sidebar", () => {
     const tab = screen.getByRole("button", { name: "one" });
     tab.focus();
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Close one from sidebar" })).toBeInTheDocument());
-    expect(logEventMock).toHaveBeenCalledWith("sidebar:collapsed-close:show", expect.stringContaining("reason=focus"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Close one from sidebar" })).toBeInTheDocument(),
+    );
+    expect(logEventMock).toHaveBeenCalledWith(
+      "sidebar:collapsed-close:show",
+      expect.stringContaining("reason=focus"),
+    );
 
     fireEvent.keyDown(tab, { key: "Tab" });
     const close = screen.getByRole("button", { name: "Close one from sidebar" });
@@ -398,6 +491,35 @@ describe("Sidebar", () => {
 
     fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
     expect(tab).toHaveFocus();
+  });
+
+  it("does not log a hide/show flicker when focus moves inside the tab + close X target", async () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+
+    renderSidebar({ openDocs: [oneDoc], activePath: "/one.md" });
+
+    const tab = screen.getByRole("button", { name: "one" });
+    tab.focus();
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Close one from sidebar" })).toBeInTheDocument(),
+    );
+    logEventMock.mockClear();
+
+    // Simulate the browser blur event with a relatedTarget that does not look like the close X
+    // (e.g. a null or body target) followed by focus landing on the close X. The old synchronous
+    // hide used to log a hide before the focus event could rescue it; the deferred focus-within
+    // check keeps the X open and emits no hide event.
+    fireEvent.blur(tab, { relatedTarget: document.body });
+    const close = screen.getByRole("button", { name: "Close one from sidebar" });
+    close.focus();
+
+    await waitFor(() => expect(close).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Close one from sidebar" })).toBeInTheDocument();
+    expect(logEventMock).not.toHaveBeenCalledWith(
+      "sidebar:collapsed-close:hide",
+      expect.anything(),
+    );
   });
 
   it("hides the collapsed close X when the cursor leaves it (no stranded overlay)", async () => {
@@ -412,7 +534,9 @@ describe("Sidebar", () => {
 
     // The overhanging X should disappear when the cursor leaves it, without lingering over the reader.
     fireEvent.pointerLeave(closeZone);
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Close one from sidebar" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Close one from sidebar" })).toBeNull(),
+    );
   });
 
   it("hides the collapsed close X on resize instead of keeping stale portal geometry", () => {
@@ -582,7 +706,9 @@ describe("Sidebar", () => {
   });
 
   it("gives the active expanded row a surface bridge toward the reader body", () => {
-    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+    ] as LoadedDocument[];
 
     render(
       <Sidebar
@@ -819,7 +945,13 @@ describe("Sidebar", () => {
     vi.useFakeTimers();
     const onActivate = vi.fn();
 
-    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md", onActivate, onCloseAll: vi.fn(), onReorderTabs: vi.fn() });
+    renderSidebar({
+      openDocs: [oneDoc, twoDoc],
+      activePath: "/one.md",
+      onActivate,
+      onCloseAll: vi.fn(),
+      onReorderTabs: vi.fn(),
+    });
 
     const oneButton = screen.getByTitle("/one.md");
     const one = oneButton.closest("[data-vr-tab-path]")!;
@@ -843,7 +975,13 @@ describe("Sidebar", () => {
   it("activates expanded tabs when the click lands on the captured row", () => {
     const onActivate = vi.fn();
 
-    renderSidebar({ openDocs: [oneDoc, twoDoc], activePath: "/one.md", onActivate, onCloseAll: vi.fn(), onReorderTabs: vi.fn() });
+    renderSidebar({
+      openDocs: [oneDoc, twoDoc],
+      activePath: "/one.md",
+      onActivate,
+      onCloseAll: vi.fn(),
+      onReorderTabs: vi.fn(),
+    });
 
     fireEvent.click(screen.getByTitle("/two.md").closest("[data-vr-tab-path]")!);
 
@@ -853,7 +991,9 @@ describe("Sidebar", () => {
   it("does not activate the row when clicking expanded tab action buttons", () => {
     const onActivate = vi.fn();
     const onTogglePin = vi.fn();
-    const docs = [{ path: "/one.md", displayName: "one", format: "md", content: "" }] as LoadedDocument[];
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+    ] as LoadedDocument[];
 
     render(
       <Sidebar
@@ -881,4 +1021,3 @@ describe("Sidebar", () => {
     expect(onActivate).not.toHaveBeenCalled();
   });
 });
-

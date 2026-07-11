@@ -42,12 +42,15 @@ describe("TextEditor spellcheck", () => {
 });
 
 describe("TextEditor CodeMirror source surface", () => {
-  it("renders a document-style CodeMirror source layer with a select gutter for plain TXT", () => {
+  it("renders a clickable TXT margin without a visible full-height gutter strip", () => {
     const { container } = renderTextEditor({ language: "plain" });
 
     expect(container.querySelector(".cm-editor")).toBeInTheDocument();
     expect(container.querySelector(".cm-lineNumbers")).not.toBeInTheDocument();
     expect(container.querySelector(".cm-lineSelectGutter")).toBeInTheDocument();
+    expect(document.head.textContent).toMatch(
+      /\.cm-gutters\s*\{[^}]*background-color: transparent;[^}]*border-right: 0px;/,
+    );
     expect(screen.getByLabelText("Source editor")).toHaveAttribute("contenteditable", "true");
   });
 

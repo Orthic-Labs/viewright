@@ -32,6 +32,7 @@ interface Props {
   onOpenClipboard: () => void;
   onNew: (format?: "txt" | "md" | "docx") => void;
   onOpenSettings: () => void;
+  onSearchAll?: () => void;
   onCollapsedChange?: (collapsed: boolean) => void;
   titleFor: (doc: LoadedDocument) => string;
   // Edits-store subscription so an untitled tab's first-line title stays live while typing without
@@ -92,7 +93,7 @@ function SidebarImpl(props: Props) {
     getEditSnapshot = () => undefined,
   } = props;
   const pointerDrag = useRef<PointerTabDrag | null>(null);
-  const widthDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
+  const widthDrag = useRef<{ pointerId: number; startX: number; startWidth: number; lastWidth?: number } | null>(null);
   const suppressClickPath = useRef<string | null>(null);
   const [tabDragVisual, setTabDragVisual] = useState<TabDragVisual>(null);
   const [recentsOpen, setRecentsOpen] = useState(false);
@@ -163,14 +164,14 @@ function SidebarImpl(props: Props) {
     element.setPointerCapture?.(event.pointerId);
     pointerDrag.current = { element, path, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
   }, []);
-  const pointerTabTarget = (event: PointerEvent, fromPath: string) => {
+  const pointerTabTarget = useCallback((event: PointerEvent, fromPath: string) => {
     const target = document.elementsFromPoint(event.clientX, event.clientY).find((el) => el instanceof HTMLElement && el.dataset.vrTabPath) as HTMLElement | undefined;
     const to = target?.dataset.vrTabPath ?? null;
     if (!target || !to || to === fromPath || pinnedPaths.has(to) !== pinnedPaths.has(fromPath)) return null;
     const rect = target.getBoundingClientRect();
     const position: "before" | "after" = event.clientY > rect.top + rect.height / 2 ? "after" : "before";
     return { path: to, position };
-  };
+  }, [pinnedPaths]);
   const consumeSuppressedClick = useCallback((path: string, event: MouseEvent) => {
     if (suppressClickPath.current !== path) return false;
     event.preventDefault();
@@ -234,7 +235,7 @@ function SidebarImpl(props: Props) {
       document.body.style.userSelect = "";
       setTabDragVisual(null);
     };
-  }, [pinnedPaths, onReorderTabs]);
+  }, [onReorderTabs, pointerTabTarget]);
 
   const openDocumentMenu = useCallback((doc: LoadedDocument, event: MouseEvent) => {
     event.preventDefault();
@@ -263,12 +264,13 @@ function SidebarImpl(props: Props) {
       }
       const next = Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, raw));
       setSidebarWidth(next);
-      localStorage.setItem("vr.sidebar.width", String(Math.round(next)));
+      drag.lastWidth = next;
     };
     const finish = (event: PointerEvent) => {
       const drag = widthDrag.current;
       if (!drag || event.pointerId !== drag.pointerId) return;
       widthDrag.current = null;
+      if (drag.lastWidth !== undefined) localStorage.setItem("vr.sidebar.width", String(Math.round(drag.lastWidth)));
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
     };
@@ -354,6 +356,7 @@ function SidebarImpl(props: Props) {
       onOpenDialog={props.onOpenDialog}
       onOpenRecent={props.onOpenRecent}
       onOpenSettings={props.onOpenSettings}
+      onSearchAll={props.onSearchAll}
       onOpenUrl={props.onOpenUrl}
       onReorderTabsBeginDrag={beginPointerTabDrag}
       onTogglePin={props.onTogglePin}

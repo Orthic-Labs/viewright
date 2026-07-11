@@ -1,19 +1,40 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchProvider } from "../types";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { SettingsProvider } from "../../settings/settings";
-import { MarkdownSplitPane, selectAndScrollSourceLine } from "./MarkdownSplitPane";
+import {
+  MarkdownSplitPane,
+  selectAndScrollSourceLine,
+  useMarkdownSourceDrawer,
+} from "./MarkdownSplitPane";
+import * as parseMarkdown from "./parseMarkdown";
 
 vi.mock("../txt/cmScroll", () => ({
   scrollPosIntoView: vi.fn(),
 }));
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("MarkdownSplitPane", () => {
+  it("does not parse headings again when a mounted tab rerenders with unchanged text", () => {
+    const parse = vi.spyOn(parseMarkdown, "parseToTree");
+    const { rerender } = renderHook(({ text }) => useMarkdownSourceDrawer(text), {
+      initialProps: { text: "# Stable heading\n\nBody unique to memo test" },
+    });
+
+    expect(parse).toHaveBeenCalledTimes(1);
+    rerender({ text: "# Stable heading\n\nBody unique to memo test" });
+    expect(parse).toHaveBeenCalledTimes(1);
+    rerender({ text: "# Changed heading\n\nBody unique to memo test" });
+    expect(parse).toHaveBeenCalledTimes(2);
+  });
+
   it("selects the whole target source line when jumping from preview", () => {
     const dispatch = vi.fn();
     const focus = vi.fn();

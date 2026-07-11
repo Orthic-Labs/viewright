@@ -166,7 +166,7 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
     return () => {
       cancelled = true;
     };
-  }, [debouncedSource, documentPath, sessionId, onError, onImportGranted]);
+  }, [debouncedSource, documentPath, onError, onImportGranted]);
 
   useEffect(() => {
     if (!frameLoaded || compileState.phase !== "ok" || !compiledBundle) return;

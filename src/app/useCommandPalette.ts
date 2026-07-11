@@ -87,5 +87,5 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
       }
     }
     return [...tabItems, ...recentItems, ...cmds];
-  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents, exportMarkdown, duplicate]);
+  }, [openDocs, recents, active, activeEditable, titleFor, activate, openRecent, newDocument, onOpenDialog, onOpenUrl, onSave, onSaveAs, onPrint, docxMenu, onChangeView, settings, update, openSettings, reopenClosed, showHelp, copyContents, exportMarkdown, duplicate, copyRendered]);
 }

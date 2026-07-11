@@ -119,7 +119,9 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
 
   const copyBlocked = useCallback(async () => {
     if (!blocked) return;
-    await navigator.clipboard?.writeText(blocked.href).catch(() => {});
+    await navigator.clipboard?.writeText(blocked.href).catch(() => {
+      // Copy is optional for a blocked navigation; keep the dialog open on permission failure.
+    });
   }, [blocked]);
 
   const canGoBack = historyIndex > 0;
@@ -127,4 +129,3 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
 
   return { activePath, pendingFragment, blocked, setBlocked, navigate, handleHref, goHistory, locateBlocked, copyBlocked, canGoBack, canGoForward };
 }
-

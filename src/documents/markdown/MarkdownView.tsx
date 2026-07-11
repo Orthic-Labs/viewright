@@ -22,11 +22,13 @@ import {
   isEditableSelectionTarget,
   isSelectAllShortcut,
   selectElementContents,
+  selectVisualLineAtPoint,
   selectionIntersectsElement,
 } from "../scopedSelectAll";
 import { BackToTopButton } from "../BackToTopButton";
 import { scrollBehaviorForMotion } from "../../state/motion";
 import { firstSourceLine } from "./markdownTools";
+import { firstVisibleMarkdownBlock } from "./markdownLineTracking";
 
 interface Props {
   source: string;
@@ -64,6 +66,7 @@ export function MarkdownView({
   }, [debouncedSource]);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const lineBlocksRef = useRef<HTMLElement[]>([]);
   const [matches, setMatches] = useState<TextMatch[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [query, setQuery] = useState("");
@@ -71,6 +74,14 @@ export function MarkdownView({
   const activeIndexRef = useRef(-1);
   const queryRef = useRef("");
   const skipJumpClickRef = useRef(false);
+
+  // The rendered blocks only change with the debounced Markdown tree. Cache them then, instead of
+  // asking the DOM to enumerate every `[data-md-line]` node on each scroll frame in a long document.
+  useEffect(() => {
+    lineBlocksRef.current = blocks.length
+      ? Array.from(rootRef.current?.querySelectorAll<HTMLElement>("[data-md-line]") ?? [])
+      : [];
+  }, [blocks]);
 
   const scrollToTop = () => {
     rootRef.current
@@ -85,12 +96,8 @@ export function MarkdownView({
     let frame = 0;
     const report = () => {
       frame = 0;
-      const blocks = Array.from(
-        rootRef.current?.querySelectorAll<HTMLElement>("[data-md-line]") ?? [],
-      );
       const top = scroller.getBoundingClientRect().top + 24;
-      const visible =
-        blocks.find((block) => block.getBoundingClientRect().bottom >= top) ?? blocks[0];
+      const visible = firstVisibleMarkdownBlock(lineBlocksRef.current, top);
       const line = Number(visible?.dataset.mdLine);
       if (Number.isFinite(line) && line > 0) onPreviewLineChange(line);
     };
@@ -104,7 +111,7 @@ export function MarkdownView({
       if (frame) cancelAnimationFrame(frame);
       scroller.removeEventListener("scroll", onScroll);
     };
-  }, [onPreviewLineChange, blocks]);
+  }, [onPreviewLineChange]);
 
   const jumpFromClick = (event: ReactMouseEvent<HTMLElement>) => {
     if (skipJumpClickRef.current) {
@@ -131,7 +138,7 @@ export function MarkdownView({
     event.preventDefault();
     event.stopPropagation();
     skipJumpClickRef.current = true;
-    selectElementContents(block);
+    if (!selectVisualLineAtPoint(block, event.clientY)) selectElementContents(block);
   };
 
   useEffect(() => {

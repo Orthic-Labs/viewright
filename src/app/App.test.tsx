@@ -26,6 +26,22 @@ const h = vi.hoisted(() => ({
   // keystroke must not re-render the active document pane (which only happens if App re-renders).
   routerRenders: new Map<string, number>(),
   docxSaverCalls: 0,
+  setupRecovery: null as null | {
+    version: 1;
+    activePath: string | null;
+    documents: Array<{
+      document: {
+        path: string;
+        displayName: string;
+        format: string;
+        content: string;
+      };
+      view?: string;
+      editedText?: string;
+    }>;
+  },
+  savedSetupRecoveries: [] as unknown[],
+  destroyedWindows: 0,
   // Captured app-event handlers (e.g. "file-changed") so a test can drive the watcher deterministically.
   appEvents: new Map<string, (arg: unknown) => void>(),
 }));
@@ -97,6 +113,13 @@ vi.mock("../state/tauriBridge", () => {
     saveSession: vi.fn(async () => {}),
     loadSession: vi.fn(async () => []),
     clearSession: vi.fn(async () => {}),
+    saveSetupRecovery: vi.fn(async (snapshot: unknown) => {
+      h.savedSetupRecoveries.push(snapshot);
+    }),
+    loadSetupRecovery: vi.fn(async () => h.setupRecovery ? JSON.stringify(h.setupRecovery) : null),
+    clearSetupRecovery: vi.fn(async () => {
+      h.setupRecovery = null;
+    }),
     getSettingsMirror: vi.fn(async () => null),
     setSettingsMirror: vi.fn(async () => {}),
   };
@@ -118,6 +141,15 @@ vi.mock("@tauri-apps/plugin-updater", () => ({
   check: updater.check,
 }));
 
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({
+    destroy: vi.fn(async () => {
+      h.destroyedWindows += 1;
+    }),
+    onCloseRequested: vi.fn(async () => () => {}),
+  }),
+}));
+
 type MockRouterProps = {
   doc: { path: string; format: string };
   active?: boolean;
@@ -126,6 +158,7 @@ type MockRouterProps = {
   onChange: (value: string) => void;
   onSave: () => void;
   onDocxSave: (buffer: ArrayBuffer) => void;
+  onDocxChange: () => void;
   onPdfViewState?: (state: { page: number; scale: number; fit: string }) => void;
   onImageChange: () => void;
   registerImageSave: (
@@ -145,6 +178,7 @@ vi.mock("../documents/DocumentRouter", async () => {
       onChange,
       onSave,
       onDocxSave,
+      onDocxChange,
       onPdfViewState,
       onImageChange,
       registerImageSave,
@@ -199,9 +233,14 @@ vi.mock("../documents/DocumentRouter", async () => {
             </button>
           )}
           {doc.format === "docx" && (
-            <button type="button" data-testid="docx-direct-save" onClick={() => onDocxSave(new Uint8Array([8, 6, 7, 5]).buffer)}>
-              docx direct save
-            </button>
+            <>
+              <button type="button" data-testid="docx-direct-save" onClick={() => onDocxSave(new Uint8Array([8, 6, 7, 5]).buffer)}>
+                docx direct save
+              </button>
+              <button type="button" data-testid="docx-edit" onClick={onDocxChange}>
+                edit docx
+              </button>
+            </>
           )}
         </div>
       );
@@ -253,10 +292,14 @@ beforeEach(() => {
   h.mounts.clear();
   h.routerRenders.clear();
   h.docxSaverCalls = 0;
+  h.setupRecovery = null;
+  h.savedSetupRecoveries.length = 0;
+  h.destroyedWindows = 0;
   h.appEvents.clear();
   h.clipboard = { kind: "empty" };
   updater.check.mockResolvedValue(null);
   localStorage.clear();
+  sessionStorage.clear();
   vi.clearAllMocks();
   Object.defineProperty(window, "print", { value: vi.fn(), configurable: true });
 });
@@ -349,6 +392,26 @@ describe("App shell workflows", () => {
     await waitFor(() => expect(screen.queryByText("unsaved")).not.toBeInTheDocument());
   });
 
+  it("keeps saved content through the full open, edit, save, close, and reopen lifecycle", async () => {
+    h.openPath = "/test/lifecycle.txt";
+    h.files.set(h.openPath, "disk");
+    renderApp();
+
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    fireEvent.change(editor, { target: { value: "saved edit" } });
+    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId("router-save"));
+    await waitFor(() => expect(h.files.get(h.openPath)).toBe("saved edit"));
+    press("w");
+    await waitFor(() => expect(screen.queryByTestId("editor")).not.toBeInTheDocument());
+
+    press("t", { shiftKey: true });
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("saved edit"));
+    expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
+  });
+
   it("prompts before closing a dirty document and saves on confirm", async () => {
     h.files.set(h.openPath, "x");
     renderApp();
@@ -360,6 +423,114 @@ describe("App shell workflows", () => {
     await waitFor(() => expect(screen.getByText("Save changes?")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.openPath, content: "dirty" }));
+  });
+
+  it("prompts before closing a dirty TXT tab", async () => {
+    h.openPath = "/test/note.txt";
+    h.files.set(h.openPath, "original");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    fireEvent.change(editor, { target: { value: "unsaved txt" } });
+
+    press("w");
+
+    expect(await screen.findByText("Save changes?")).toBeInTheDocument();
+    expect(screen.getByTestId("editor")).toBeInTheDocument();
+  });
+
+  it("snapshots dirty documents and closes automatically for setup", async () => {
+    h.files.set(h.openPath, "original");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    fireEvent.change(editor, { target: { value: "unsaved setup edit" } });
+    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+    await waitFor(() => expect(h.appEvents.has("prepare-setup")).toBe(true));
+
+    act(() => h.appEvents.get("prepare-setup")?.(null));
+
+    await waitFor(() => expect(h.savedSetupRecoveries).toHaveLength(1));
+    expect(JSON.parse(h.savedSetupRecoveries[0] as string)).toMatchObject({
+      version: 1,
+      activePath: h.openPath,
+      documents: [
+        {
+          document: { path: h.openPath, format: "md", content: "original" },
+          editedText: "unsaved setup edit",
+        },
+      ],
+    });
+    await waitFor(() => expect(h.destroyedWindows).toBe(1));
+    expect(screen.queryByText("Installation paused")).not.toBeInTheDocument();
+  });
+
+  it("serializes dirty DOCX bytes before setup closes the app", async () => {
+    h.openPath = "/test/draft.docx";
+    renderApp();
+    press("o");
+    fireEvent.click(await screen.findByTestId("docx-edit"));
+    await waitFor(() => expect(h.appEvents.has("prepare-setup")).toBe(true));
+
+    act(() => h.appEvents.get("prepare-setup")?.(null));
+
+    await waitFor(() => expect(h.savedSetupRecoveries).toHaveLength(1));
+    expect(JSON.parse(h.savedSetupRecoveries[0] as string)).toMatchObject({
+      documents: [{
+        document: { path: h.openPath, format: "docx" },
+        binary: {
+          base64: "BQQDAg==",
+          mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        },
+      }],
+    });
+    expect(h.docxSaverCalls).toBe(1);
+    await waitFor(() => expect(h.destroyedWindows).toBe(1));
+  });
+
+  it("serializes dirty image bytes before setup closes the app", async () => {
+    h.openPath = "/test/marked.png";
+    renderApp();
+    press("o");
+    fireEvent.click(await screen.findByTestId("image-edit"));
+    await waitFor(() => expect(h.appEvents.has("prepare-setup")).toBe(true));
+
+    act(() => h.appEvents.get("prepare-setup")?.(null));
+
+    await waitFor(() => expect(h.savedSetupRecoveries).toHaveLength(1));
+    expect(JSON.parse(h.savedSetupRecoveries[0] as string)).toMatchObject({
+      documents: [{
+        document: { path: h.openPath, format: "image" },
+        binary: { base64: "AQID", mime: "image/png" },
+      }],
+    });
+    await waitFor(() => expect(h.destroyedWindows).toBe(1));
+  });
+
+  it("restores a setup snapshot as dirty on the next launch", async () => {
+    h.files.set(h.openPath, "original");
+    h.setupRecovery = {
+      version: 1,
+      activePath: h.openPath,
+      documents: [
+        {
+          document: {
+            path: h.openPath,
+            displayName: "note.md",
+            format: "md",
+            content: "original",
+          },
+          view: "source",
+          editedText: "unsaved setup edit",
+        },
+      ],
+    };
+    renderApp();
+
+    expect(await screen.findByTestId("editor")).toHaveValue("unsaved setup edit");
+    expect(await screen.findByText("unsaved")).toBeInTheDocument();
+    expect(screen.getByTestId("active-view")).toHaveTextContent("source");
+    await waitFor(() => expect(h.setupRecovery).toBeNull());
   });
 
   // Render-isolation regression (plan Task 6): keystrokes go through writeEditsLive (no App re-render),
@@ -445,12 +616,97 @@ describe("App shell workflows", () => {
     fireEvent.change(editor, { target: { value: "discarded edit" } });
     await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
 
-    press("w"); // txt closes without a prompt (discards), back to empty state
+    press("w");
+    fireEvent.click(await screen.findByRole("button", { name: /don't save/i }));
     await waitFor(() => expect(screen.queryByTestId("editor")).not.toBeInTheDocument());
 
     press("t", { shiftKey: true }); // Ctrl+Shift+T reopen
     await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("disk"));
     expect(screen.queryByText("unsaved")).not.toBeInTheDocument();
+  });
+
+  it("debounces autosave for file-backed text without showing a Save As dialog", async () => {
+    localStorage.setItem("vr.settings.v1", JSON.stringify({ autoSave: true }));
+    h.openPath = "/test/auto.md";
+    h.files.set(h.openPath, "original");
+    renderApp();
+    press("o");
+    const editor = await screen.findByTestId("editor");
+
+    fireEvent.change(editor, { target: { value: "first" } });
+    fireEvent.change(editor, { target: { value: "second" } });
+
+    await waitFor(
+      () => expect(h.writes).toEqual([{ path: "/test/auto.md", content: "second" }]),
+      { timeout: 3000 },
+    );
+    expect(saveFileDialog).not.toHaveBeenCalled();
+  });
+
+  it("keeps untitled autosave as a local draft until the user chooses Save", async () => {
+    localStorage.setItem("vr.settings.v1", JSON.stringify({ autoSave: true }));
+    renderApp();
+    press("n");
+    fireEvent.change(await screen.findByTestId("editor"), { target: { value: "draft" } });
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1300));
+    });
+
+    expect(saveFileDialog).not.toHaveBeenCalled();
+    expect(h.writes).toEqual([]);
+  });
+
+  it("autosaves file-backed DOCX edits through the live editor buffer", async () => {
+    localStorage.setItem("vr.settings.v1", JSON.stringify({ autoSave: true }));
+    h.openPath = "/test/auto.docx";
+    renderApp();
+    press("o");
+    fireEvent.click(await screen.findByTestId("docx-edit"));
+
+    await waitFor(
+      () => expect(h.byteWrites).toEqual([{ path: "/test/auto.docx", bytes: [5, 4, 3, 2] }]),
+      { timeout: 3000 },
+    );
+  });
+
+  it("retries a dirty DOCX autosave after returning to its tab", async () => {
+    localStorage.setItem("vr.settings.v1", JSON.stringify({ autoSave: true }));
+    h.files.set("/test/background.md", "# Background");
+    h.openPath = "/test/retry.docx";
+    renderApp();
+    press("o");
+    await screen.findByTestId("docx-edit");
+    h.openPath = "/test/background.md";
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue("# Background"));
+
+    fireEvent.click(screen.getByTitle("/test/retry.docx"));
+    fireEvent.click(await screen.findByTestId("docx-edit"));
+    fireEvent.click(screen.getByTitle("/test/background.md"));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    });
+    expect(h.byteWrites).toEqual([]);
+
+    fireEvent.click(screen.getByTitle("/test/retry.docx"));
+    await waitFor(
+      () => expect(h.byteWrites).toEqual([{ path: "/test/retry.docx", bytes: [5, 4, 3, 2] }]),
+      { timeout: 3000 },
+    );
+  });
+
+  it("autosaves file-backed image edits through the binary exporter", async () => {
+    localStorage.setItem("vr.settings.v1", JSON.stringify({ autoSave: true }));
+    h.openPath = "/test/auto.png";
+    renderApp();
+    press("o");
+    fireEvent.click(await screen.findByTestId("image-edit"));
+
+    await waitFor(
+      () => expect(h.byteWrites).toEqual([{ path: "/test/auto.png", bytes: [1, 2, 3] }]),
+      { timeout: 3000 },
+    );
   });
 
   it("creates empty-state New text as a txt draft instead of passing the click event as the format", async () => {
@@ -900,4 +1156,3 @@ describe("App shell workflows", () => {
     ).toBeInTheDocument();
   });
 });
-
