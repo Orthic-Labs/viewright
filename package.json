@@ -120,7 +120,7 @@
     "xml-js": "1.6.11"
   },
   "devDependencies": {
-    "@rightkit/release": "^0.2.10",
+    "@rightkit/release": "^0.2.11",
     "@biomejs/biome": "^2.5.2",
     "@tailwindcss/vite": "^4.3.2",
     "@tauri-apps/cli": "^2.11.4",

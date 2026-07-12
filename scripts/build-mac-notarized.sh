@@ -107,6 +107,9 @@ if [[ "$NOTARIZE" -eq 1 ]]; then
   xcrun stapler validate "$DMG_PATH"
 fi
 
+pnpm exec right-release mirror-root-artifact \
+  --file "$DMG_PATH" --package-root "$ROOT"
+
 rm -rf "$APP_PATH" \
   "src-tauri/target/aarch64-apple-darwin/release/bundle/macos/${APP_NAME}.app" \
   "src-tauri/target/x86_64-apple-darwin/release/bundle/macos/${APP_NAME}.app" \
