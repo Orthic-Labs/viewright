@@ -5,9 +5,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 APP_NAME="ViewRight"
+NOTARIZE=0
+if [[ "${1:-}" == "--notarize" ]]; then NOTARIZE=1; elif [[ -n "${1:-}" ]]; then echo "Unknown argument: $1" >&2; exit 2; fi
 DEFAULT_SIGNING_IDENTITY="Developer ID Application: Adrian D'souza (6KLGD3LLKF)"
 SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:-$DEFAULT_SIGNING_IDENTITY}"
 NOTARY_PROFILE="${NOTARY_KEYCHAIN_PROFILE:-apple-dev-notary}"
+NOTARY_AUTH=()
 APP_BUNDLE_DIR="src-tauri/target/universal-apple-darwin/release/bundle/macos"
 APP_PATH="$APP_BUNDLE_DIR/${APP_NAME}.app"
 DMG_DIR="src-tauri/target/release/bundle/dmg"
@@ -25,15 +28,29 @@ if ! security find-identity -v -p codesigning | grep -Fq "$SIGNING_IDENTITY"; th
   exit 1
 fi
 
-if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null; then
-  echo "Missing or invalid notarytool keychain profile: $NOTARY_PROFILE" >&2
-  echo "Create it with: xcrun notarytool store-credentials \"$NOTARY_PROFILE\" ..." >&2
-  exit 1
+if [[ "$NOTARIZE" -eq 1 ]]; then
+  if [[ -n "${APPLE_API_KEY_PATH:-}" && -n "${APPLE_API_KEY:-}" && -n "${APPLE_API_ISSUER:-}" ]]; then
+    NOTARY_AUTH=(--key "${APPLE_API_KEY_PATH/#\~/$HOME}" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER")
+  elif [[ -n "${APPLE_API_KEY_PATH:-}${APPLE_API_KEY:-}${APPLE_API_ISSUER:-}" ]]; then
+    echo "APPLE_API_KEY_PATH, APPLE_API_KEY, and APPLE_API_ISSUER must be set together." >&2
+    exit 1
+  elif xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
+    NOTARY_AUTH=(--keychain-profile "$NOTARY_PROFILE")
+  else
+    echo "Missing App Store Connect API credentials and invalid notarytool profile: $NOTARY_PROFILE" >&2
+    exit 1
+  fi
 fi
 
 rm -rf "$APP_PATH" "$APP_ZIP" "$DMG_DIR"
 
-pnpm exec tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
+pnpm exec right-release generate-dmg-background \
+  --output-dir src-tauri/dmg --icon src-tauri/icons/icon.png \
+  --background '#F7F3EC' --header '#111722' --accent '#0066F1'
+
+env -u APPLE_API_KEY -u APPLE_API_ISSUER -u APPLE_API_KEY_PATH \
+  APPLE_SIGNING_IDENTITY="-" \
+  pnpm exec tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
 if [[ ! -d "$APP_PATH" ]]; then
   echo "Expected app bundle was not produced: $APP_PATH" >&2
@@ -56,14 +73,16 @@ codesign --force --sign "$SIGNING_IDENTITY" --options runtime --timestamp "$APP_
 
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 
-ditto -c -k --keepParent "$APP_PATH" "$APP_ZIP"
-
-echo "Submitting app for notarization: $APP_ZIP"
-xcrun notarytool submit "$APP_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
-
-xcrun stapler staple "$APP_PATH"
-xcrun stapler validate "$APP_PATH"
-spctl --assess --type execute --verbose "$APP_PATH"
+if [[ "$NOTARIZE" -eq 1 ]]; then
+  ditto -c -k --keepParent "$APP_PATH" "$APP_ZIP"
+  echo "Submitting app for notarization: $APP_ZIP"
+  xcrun notarytool submit "$APP_ZIP" "${NOTARY_AUTH[@]}" --wait
+  xcrun stapler staple "$APP_PATH"
+  xcrun stapler validate "$APP_PATH"
+  spctl --assess --type execute --verbose "$APP_PATH"
+  pnpm exec right-release create-mac-updater \
+    --app "$APP_PATH" --output "$APP_BUNDLE_DIR/${APP_NAME}.app.tar.gz" --cwd "$ROOT"
+fi
 
 VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist")"
 DMG_PATH="$DMG_DIR/${APP_NAME}_${VERSION}_universal.dmg"
@@ -72,13 +91,26 @@ trap 'rm -rf "$STAGE"' EXIT
 
 mkdir -p "$DMG_DIR"
 ditto "$APP_PATH" "$STAGE/${APP_NAME}.app"
-ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG_PATH"
+rm -f "$DMG_PATH"
+BUNDLE_DMG="src-tauri/target/universal-apple-darwin/release/bundle/dmg/bundle_dmg.sh"
+bash "$BUNDLE_DMG" \
+  --volname "$APP_NAME" --background "$ROOT/src-tauri/dmg/background.tiff" \
+  --window-size 660 400 --icon-size 128 \
+  --icon "${APP_NAME}.app" 158 231 --app-drop-link 492 231 \
+  --hdiutil-quiet "$DMG_PATH" "$STAGE"
+codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$DMG_PATH"
 
-echo "Submitting DMG for notarization: $DMG_PATH"
-xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
+if [[ "$NOTARIZE" -eq 1 ]]; then
+  echo "Submitting DMG for notarization: $DMG_PATH"
+  xcrun notarytool submit "$DMG_PATH" "${NOTARY_AUTH[@]}" --wait
+  xcrun stapler staple "$DMG_PATH"
+  xcrun stapler validate "$DMG_PATH"
+fi
 
-xcrun stapler staple "$DMG_PATH"
-xcrun stapler validate "$DMG_PATH"
+rm -rf "$APP_PATH" \
+  "src-tauri/target/aarch64-apple-darwin/release/bundle/macos/${APP_NAME}.app" \
+  "src-tauri/target/x86_64-apple-darwin/release/bundle/macos/${APP_NAME}.app" \
+  "src-tauri/target/release/bundle/macos/${APP_NAME}.app"
+pnpm exec right-release lsclean "${APP_NAME}.app"
 
-echo "Signed and notarized DMG ready: $DMG_PATH"
+echo "Signed$([[ "$NOTARIZE" -eq 1 ]] && printf ' and notarized') branded DMG ready: $DMG_PATH"

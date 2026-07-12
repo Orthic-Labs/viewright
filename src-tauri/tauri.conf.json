@@ -39,8 +39,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI5Mzk1RjlGRjQ2NjI2MUQKUldRZEptYjBuMTg1S1VSUXlBdFM4WmtzaHArYko0U2hRMDVlSDJmSExVZG82Q0hoQ2srUlhqanAK",
       "endpoints": [
-        "https://viewright.cc/releases/patches.json",
-        "https://viewright.cc/releases/latest.json"
+        "https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target}}"
       ]
     }
   },
@@ -179,6 +178,14 @@
         "role": "Editor"
       }
     ],
+    "macOS": {
+      "dmg": {
+        "background": "dmg/background.tiff",
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 158, "y": 231 },
+        "applicationFolderPosition": { "x": 492, "y": 231 }
+      }
+    },
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",

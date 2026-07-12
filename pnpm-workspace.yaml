@@ -12,6 +12,9 @@ allowBuilds:
 # - trustPolicy: no-downgrade blocks downgrades that could re-introduce a fixed vulnerability.
 blockExoticSubdeps: true
 minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  - "@rightkit/license@0.1.5"
+  - "@rightkit/release@0.2.10"
 trustPolicy: no-downgrade
 
 onlyBuiltDependencies:

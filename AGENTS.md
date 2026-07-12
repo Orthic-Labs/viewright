@@ -40,7 +40,7 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 ## Verification From Last Checkpoint
 
 - Run `pnpm verify` before broad audit closeout, release handoff, or installer-build claims. `state.md` is the live source for the latest counts and release evidence.
-- Standard Right Suite checks: `pnpm run deps:audit`, `pnpm run deps:check`, and `pnpm run release:win -- --dry-run`. These use shared tooling at `../tools/right-release/` plus `right-release.config.mjs`; do not remove `packageManager`, `deps:*`, `release:*`, or pnpm lockfile changes.
+- Standard Right Suite checks: `pnpm run deps:audit`, `pnpm run deps:check`, and `pnpm run release:patch:win -- --dry-run`. These use the published `@rightkit/release` CLI plus `right-release.config.mjs`; do not remove `packageManager`, `deps:*`, `release:*`, or pnpm lockfile changes.
 - Do **not** rebuild a desktop installer for routine bugfix passes by default. Use `pnpm verify`, focused QA, browser QA, or `pnpm dev:tauri` for ordinary validation. Rebuild an installer only when Adrian explicitly asks for one, when doing release handoff/distribution work, or when the bug specifically requires installed-artifact verification.
 - Windows installer build succeeds with `pnpm build:exe`; package-time artifact names are derived from `package.json` and guarded by `pnpm run release:truth`. After the build and `state.md` evidence update, run `pnpm verify:installer-evidence` so the recorded hash/size/signature matches the artifact. Dev via `pnpm dev:tauri` (hot-reload, no installer)
 - For Windows release builds with updater artifacts, load the shared updater private key first: `$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw "$env:APPDATA\ViewRight\updater.key"`. The canonical key file is `C:\Users\adrds\AppData\Roaming\ViewRight\updater.key`; it matches updater public key `29395F9FF466261D`. Do not print the key.
@@ -66,11 +66,7 @@ $env:GH_TOKEN = [Environment]::GetEnvironmentVariable("GH_TOKEN", "User")
 $env:GITHUB_TOKEN = $env:GH_TOKEN
 ```
 
-- R2 uploads use direct S3-compatible credentials. On macOS, Adrian's interactive shell loads them from `~/.zshrc`, but Codex/Claude non-interactive commands may not. For `pnpm publish:r2` on macOS, run through zsh and source the profile inline:
-
-```bash
-source ~/.zshrc && pnpm publish:r2
-```
+- R2 releases run only through the tier-named `pnpm publish:patch:<os>` / `pnpm publish:update:<os>` scripts backed by `@rightkit/release`; never call a source file or app-local publisher directly.
 
 - In PowerShell, load R2 and RightApps env into the current process before release upload/registration:
 
@@ -82,6 +78,14 @@ $env:RIGHTAPPS_ADMIN_TOKEN = [Environment]::GetEnvironmentVariable("RIGHTAPPS_AD
 
 - Do not print, log, commit, or paste token values. It is fine to print boolean presence checks and API status codes.
 - The token is intended for `adrdsouza/viewright` automation: repository metadata, Actions workflow dispatch/status, and Actions secret rotation.
-- Hard rule: a Mac installer must be signed, notarized, and stapled before any R2 upload. `pnpm publish:r2` verifies the DMG with `xcrun stapler validate`, mounts it, and runs `spctl` on `ViewRight.app` before uploading. Never bypass this for a public Mac artifact.
-- R2 release uploads must target production buckets through `pnpm publish:r2`. Public installers go to `rightapps-downloads`; private updater bundles go to `rightapps-updates`. See `docs/LICENSE-SERVER.md`.
+- Hard rule: R2 publishing invokes `mac:dmg:notarized`. Stable installer/updater/manifest keys are overwritten and superseded release objects pruned; never retain versioned R2 release paths.
 - Qwik SSR site/revenue context lives in `docs/GO-TO-MARKET.md`; `site/README.md` documents only the legacy static snapshot.
+
+## Right Suite release contract
+
+- Pull the workspace and this repo from `origin/main` before building.
+- Use pinned `pnpm@11.12.0` and the published `@rightkit/release` CLI; never depend on a sibling/parent workspace path.
+- Publishing requires an explicit `--tier patch|update`: patches are public to Free + Pro; feature updates are Pro-gated by the RightApps manifest. Packaging/signing never varies by tier.
+- R2 is replace-only: one stable installer and one stable updater payload plus signature per OS. Never create versioned release keys or duplicate private updater copies; prune after publishing.
+- macOS has `mac:dmg:signed` (branded, Developer ID signed, not notarized) and `mac:dmg:notarized` (also notarized and stapled); `mac:dmg` aliases signed. Every DMG mode deletes all intermediate `.app` bundles after the final DMG and runs LaunchServices cleanup. R2 publish always uses notarized.
+- Canonical contract: `../docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md` (resolve from the studio workspace root).
