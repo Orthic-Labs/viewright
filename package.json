@@ -79,7 +79,7 @@
     "@lezer/highlight": "^1.2.3",
     "@mdx-js/mdx": "^3.1.1",
     "@radix-ui/react-select": "2.3.2",
-    "@rightkit/license": "^0.1.5",
+    "@rightkit/license": "0.1.5",
     "@tauri-apps/api": "^2.11.1",
     "@tauri-apps/plugin-http": "^2.5.9",
     "@tauri-apps/plugin-process": "^2.3.1",
@@ -120,7 +120,7 @@
     "xml-js": "1.6.11"
   },
   "devDependencies": {
-    "@rightkit/release": "^0.2.11",
+    "@rightkit/release": "0.2.14",
     "@biomejs/biome": "^2.5.2",
     "@tailwindcss/vite": "^4.3.2",
     "@tauri-apps/cli": "^2.11.4",

@@ -67,7 +67,7 @@ importers:
         specifier: 2.3.2
         version: 2.3.2(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@rightkit/license':
-        specifier: ^0.1.5
+        specifier: 0.1.5
         version: 0.1.5(@tauri-apps/plugin-http@2.5.9)
       '@tauri-apps/api':
         specifier: ^2.11.1
@@ -188,8 +188,8 @@ importers:
         specifier: ^2.5.2
         version: 2.5.2
       '@rightkit/release':
-        specifier: ^0.2.11
-        version: 0.2.11
+        specifier: 0.2.14
+        version: 0.2.14
       '@tailwindcss/vite':
         specifier: ^4.3.2
         version: 4.3.2(vite@8.1.2(@types/node@26.1.0)(jiti@2.7.0)(yaml@2.9.0))
@@ -1176,8 +1176,8 @@ packages:
       '@tauri-apps/plugin-http':
         optional: true
 
-  '@rightkit/release@0.2.11':
-    resolution: {integrity: sha512-aFmvAj5wuiA2KyeQy3Vk6C1PDZ03N4po5mM5lIDDk81MeWmVhx84QJCsjiXQiHVlK6iGVgGurKV3KPPI3hR3Rg==}
+  '@rightkit/release@0.2.14':
+    resolution: {integrity: sha512-O4ZVcXZwl82VsfYWQZgTV+8GxHefvgwrrmzY6iwCHZkdfheZdF5v7gylIBimIQF5Ly5oikITUF5riJpggtu8dg==}
     hasBin: true
 
   '@rolldown/binding-android-arm64@1.1.4':
@@ -4285,7 +4285,7 @@ snapshots:
     optionalDependencies:
       '@tauri-apps/plugin-http': 2.5.9
 
-  '@rightkit/release@0.2.11': {}
+  '@rightkit/release@0.2.14': {}
 
   '@rolldown/binding-android-arm64@1.1.4':
     optional: true
