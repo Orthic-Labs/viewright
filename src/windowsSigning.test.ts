@@ -15,7 +15,8 @@ describe("Windows signing wiring", () => {
 
     expect(config.bundle.windows.signCommand).toBeUndefined();
     expect(config.bundle.windows.nsis?.installerIcon).toBe("icons/icon.ico");
-    expect(packageJson.scripts["build:exe"]).toContain("right-release/release.mjs --platform win");
+    expect(packageJson.scripts["build:exe"]).toBe("right-release --platform win --tier patch");
+    expect(packageJson.scripts["build:exe"]).not.toMatch(/(?:\.\.\/|file:|link:|workspace:)/);
     expect(packageJson.scripts["build:exe"]).not.toContain("--skip-hardening");
     expect(packageJson.scripts["release:truth"]).toBe("node scripts/check-release-truth.mjs");
     expect(packageJson.scripts["package:win"]).toBe(

@@ -12,7 +12,10 @@ export const documentFormatEntries: readonly DocumentFormatEntry[] = documentFor
   .split("\n")
   .filter((line) => !line.startsWith("#"))
   .map((line) => {
-    const [extension, format, mime] = line.split("\t");
+    // TSV imports preserve CRLF line endings. Trim every field so rows without
+    // a MIME column (including html/htm) do not become an invalid `"html\r"`
+    // format and get routed as a separate document tab.
+    const [extension, format, mime] = line.split("\t").map((field) => field.trim());
     return { extension, format: format as DocumentFormatEntry["format"], mime };
   });
 
