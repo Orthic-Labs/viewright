@@ -336,6 +336,18 @@ describe("checkForUpdate — license-required", () => {
 describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it("uses the exact updater manifest tier without a second network probe", async () => {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      version: "2.0.0",
+      rawJson: { tier: "patch" },
+    });
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    await expect(checkForBackgroundUpdate(null)).resolves.toEqual({ version: "2.0.0", tier: "patch" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it("sends Authorization: Bearer <activationToken> for active license; no X-ViewRight-License", async () => {
     const { check } = await import("@tauri-apps/plugin-updater");
     let capturedHeaders: HeadersInit | undefined;
@@ -396,7 +408,6 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
     expect(headers?.Authorization).toBeUndefined();
   });
 });
-
 // V-A: activation must await the keyring reconcile so a fast paste doesn't burn a seat on a
 // throwaway sync UUID. Uses vi.resetModules() + dynamic import per test so each gets a fresh
 // module-scoped deviceIdReadyPromise with independently controlled keyring-mock timing.
@@ -526,4 +537,3 @@ describe("checkForUpdate — last-known-good cache (V-A)", () => {
     expect(setState).toHaveBeenCalledWith("current");
   });
 });
-

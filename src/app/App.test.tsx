@@ -1236,28 +1236,16 @@ describe("App shell workflows", () => {
 
   it("checks for updates automatically when enabled and announces an available build", async () => {
     localStorage.setItem("vr.settings.v1", JSON.stringify({ autoCheckUpdates: true }));
-    updater.check.mockResolvedValueOnce({ version: "0.2.0" });
-    // The tier label is fetched directly from the manifest (Tauri's Rust updater ignores unknown
-    // fields, so we round-trip the manifest separately). jsdom has no real `viewright.cc`, so stub
-    // both endpoints to return the same tier-tagged entry the updater just received.
-    const tierManifest = {
-      version: "0.2.0",
-      tier: "update",
-      platforms: { "windows-x86_64": { url: "https://example/0.2.0-setup.exe", signature: "x" } },
-    };
-    const fetchSpy = vi.fn(async () => ({ ok: true, status: 200, json: async () => tierManifest }));
-    vi.stubGlobal("fetch", fetchSpy);
+    updater.check.mockResolvedValueOnce({ version: "0.2.0", rawJson: { tier: "update" } });
 
     renderApp();
 
     await waitFor(() => expect(updater.check).toHaveBeenCalled());
-    // Wait for the tier-probe fetch to resolve and the toast to render (ToastViewport queues toasts
-    // asynchronously after the fetch chain settles).
+    // ToastViewport queues asynchronously after the updater check settles.
     await waitFor(() => {
       const text = document.body.textContent ?? "";
       return /0\.2\.0 update is ready/.test(text) || /0\.2\.0 patch is ready/.test(text);
     });
     expect(document.body.textContent).toMatch(/0\.2\.0 update is ready/);
-    vi.unstubAllGlobals();
   });
 });

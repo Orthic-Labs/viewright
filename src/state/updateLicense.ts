@@ -4,6 +4,7 @@ import {
   type StoredLicense as SdkLicense,
   type LicenseStorage,
 } from "@rightkit/license";
+import { updateTierFromManifest, type UpdateTier } from "@rightkit/updates";
 
 export type UpdateState =
   | "idle"
@@ -53,14 +54,13 @@ export const UPDATE_LICENSE_URL = "https://viewright.cc/pricing/";
 const DEFAULT_EXTERNAL_RELEASE_URL = "https://github.com/adrdsouza/viewright/releases/latest";
 // Mirrors the Tauri updater endpoints in src-tauri/tauri.conf.json. Order matters: Tauri's updater
 // iterates them in declared order, so the open (patches) endpoint comes first to avoid free users
-// paying a 4xx round-trip wait. The webview's tier-label fetch (`fetchTierForVersion`) probes both
-// directly to read the manifest's `tier` field — Tauri's updater ignores unknown fields, so the
-// tier label has to be surfaced by hand.
+// paying a 4xx round-trip wait. Tier is read from the exact manifest returned by Tauri (`rawJson`),
+// never reconstructed with a second network probe.
 const RELEASES_MANIFEST_URL = "https://viewright.cc/releases/latest.json";
 const PATCHES_MANIFEST_URL = "https://viewright.cc/releases/patches.json";
 
 /** A per-version label picked up from the manifest's `tier` field. "patch" = open/free; "update" = gated/Pro. */
-export type UpdateTier = "patch" | "update";
+export type { UpdateTier };
 
 // Durable device id. Source of truth is the OS keyring (it survives an app-data / browser-storage
 // clear, so re-activation on the same machine stays idempotent and does not burn a seat).
@@ -389,7 +389,7 @@ export async function checkForUpdate(
     if (update) {
       pendingUpdate = update as unknown as typeof pendingUpdate;
       setLatestVersion(update.version);
-      const tier = await fetchTierForVersion(update.version, license);
+      const tier = updateTierFromManifest(update.rawJson);
       setLatestTier?.(tier);
       setUpdateState("available");
       writeUpdateCheckCache({ checkedAt: Date.now(), state: "available", version: update.version });
@@ -452,10 +452,9 @@ export async function checkForBackgroundUpdate(
     const headers = licenseHeaders(license);
     const update = await check(headers ? { headers } : undefined);
     if (!update) return null;
-    // Tauri's Rust updater ignores unknown manifest fields, so it can't surface `tier`. The webview
-    // fetches whichever manifest served this version and reads the `tier` label directly. Free
-    // users see only "patch" (the gated manifest returns 401); Pro users see either.
-    const tier = await fetchTierForVersion(update.version, license);
+    // Classify the exact signed manifest Tauri returned. Do not issue a second tier probe that
+    // could disagree with the artifact selected by the updater.
+    const tier = updateTierFromManifest(update.rawJson);
     return { version: update.version, tier };
   } catch {
     const latest = await latestGithubRelease();
@@ -569,4 +568,3 @@ function isNewerVersion(candidate: string, current: string): boolean {
   }
   return false;
 }
-
