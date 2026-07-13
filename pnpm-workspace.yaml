@@ -19,7 +19,9 @@ minimumReleaseAgeExclude:
   - "@rightkit/release@0.2.11"
   - "@rightkit/release@0.2.14"
   - "@rightkit/release@0.2.16"
+  - "@rightkit/release@0.2.17"
   - "@rightkit/updates@0.2.1"
+  - "@rightkit/updates@0.2.2"
 trustPolicy: no-downgrade
 
 onlyBuiltDependencies:

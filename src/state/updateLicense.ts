@@ -5,6 +5,7 @@ import {
   type LicenseStorage,
 } from "@rightkit/license";
 import { updateTierFromManifest, type UpdateTier } from "@rightkit/updates";
+import type { Update as TauriUpdate } from "@tauri-apps/plugin-updater";
 
 export type UpdateState =
   | "idle"
@@ -25,6 +26,7 @@ export type StoredUpdateLicense = {
   key?: string;
   licenseId?: string;
   message?: string;
+  signedToken?: string;
   status: LicenseStatus;
   updatesUntil?: string | null;
 };
@@ -200,6 +202,7 @@ function toVr(lic: SdkLicense | null): StoredUpdateLicense | null {
     licenseId: lic.licenseId,
     key: lic.key,
     message: lic.message,
+    signedToken: lic.signedToken,
     activatedAt: lic.activatedAt,
     updatesUntil: lic.validUntil ?? null,
   };
@@ -213,6 +216,7 @@ function fromVr(lic: StoredUpdateLicense): SdkLicense {
     licenseId: lic.licenseId,
     key: lic.key,
     message: lic.message,
+    signedToken: lic.signedToken,
     activatedAt: lic.activatedAt,
     validUntil: lic.updatesUntil ?? null,
   } satisfies SdkLicense;
@@ -257,6 +261,26 @@ function licenseHeaders(license: StoredUpdateLicense | null): Record<string, str
   };
 }
 
+/** Artifact authorization is deliberately separate from manifest authorization.
+ * Public patches carry no credential; paid updates carry only the signed Pro
+ * entitlement accepted by the private R2 Worker. */
+export function updateArtifactHeaders(
+  tier: UpdateTier,
+  license: StoredUpdateLicense | null,
+): Record<string, string> | undefined {
+  if (tier === "patch") return undefined;
+  if (license?.status !== "active" || !license.signedToken) {
+    throw new Error("A current signed Pro entitlement is required to install this update.");
+  }
+  return { Authorization: `Bearer ${license.signedToken}` };
+}
+
+async function freshUpdateArtifactHeaders(tier: UpdateTier) {
+  if (tier === "patch") return undefined;
+  await deviceIdReadyOrTimeout();
+  return updateArtifactHeaders(tier, toVr(await licenseClient.refresh()));
+}
+
 // Deterministic license-state probe: read the manifest endpoint's HTTP status directly. 401/403 means
 // the paid update stream rejected this license. A network error returns false so the caller falls back
 // rather than falsely claiming "license-required".
@@ -274,7 +298,8 @@ async function manifestRejectsLicense(license: StoredUpdateLicense | null): Prom
 // "install" are deliberately two steps — we never auto-install/relaunch on a check.
 let pendingUpdate: {
   version: string;
-  downloadAndInstall: (onEvent?: unknown, options?: unknown) => Promise<void>;
+  tier: UpdateTier;
+  downloadAndInstall: TauriUpdate["downloadAndInstall"];
 } | null = null;
 let pendingExternalUpdateUrl: string | null = null;
 
@@ -387,9 +412,16 @@ export async function checkForUpdate(
     const headers = licenseHeaders(license);
     const update = await check(headers ? { headers } : undefined);
     if (update) {
-      pendingUpdate = update as unknown as typeof pendingUpdate;
-      setLatestVersion(update.version);
       const tier = updateTierFromManifest(update.rawJson);
+      if (tier !== "patch" && tier !== "update") {
+        throw new Error('Update manifest tier must be exactly "patch" or "update".');
+      }
+      pendingUpdate = {
+        version: update.version,
+        tier,
+        downloadAndInstall: update.downloadAndInstall.bind(update),
+      };
+      setLatestVersion(update.version);
       setLatestTier?.(tier);
       setUpdateState("available");
       writeUpdateCheckCache({ checkedAt: Date.now(), state: "available", version: update.version });
@@ -429,14 +461,14 @@ export async function checkForUpdate(
 
 // Step 2: explicit install of the update found by checkForUpdate(), then relaunch.
 export async function installPendingUpdate(
-  license: StoredUpdateLicense | null,
+  _license: StoredUpdateLicense | null,
   setUpdateState: (state: UpdateState) => void,
 ) {
   if (!pendingUpdate) return;
   setUpdateState("installing");
   try {
     const { relaunch } = await import("@tauri-apps/plugin-process");
-    const headers = licenseHeaders(license);
+    const headers = await freshUpdateArtifactHeaders(pendingUpdate.tier);
     await pendingUpdate.downloadAndInstall(undefined, headers ? { headers } : undefined);
     await relaunch();
   } catch {

@@ -29,6 +29,8 @@ import {
   checkForBackgroundUpdate,
   deviceId,
   checkForUpdate,
+  installPendingUpdate,
+  updateArtifactHeaders,
 } from "./updateLicense";
 
 // The update-check cache (vr.updateCheck.v1) persists across checkForUpdate() calls within the
@@ -45,6 +47,7 @@ function activeLicense(): StoredUpdateLicense {
     key: undefined,
     licenseId: "lic_1",
     message: "OK",
+    signedToken: "signed_pro_abc",
     status: "active",
     updatesUntil: null,
   };
@@ -408,6 +411,44 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
     expect(headers?.Authorization).toBeUndefined();
   });
 });
+
+describe("artifact authorization", () => {
+  it("installs public patches without forwarding manifest credentials", () => {
+    expect(updateArtifactHeaders("patch", activeLicense())).toBeUndefined();
+  });
+
+  it("uses the signed entitlement, never the activation token, for paid artifacts", () => {
+    expect(updateArtifactHeaders("update", activeLicense())).toEqual({
+      Authorization: "Bearer signed_pro_abc",
+    });
+  });
+
+  it("fails closed when a paid update has no signed entitlement", () => {
+    expect(() => updateArtifactHeaders("update", { ...activeLicense(), signedToken: undefined })).toThrow(
+      "signed Pro entitlement",
+    );
+  });
+
+  it("keeps the native updater receiver and sends no headers for a public patch", async () => {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    const receiver = { marker: "native-update" };
+    let receivedOptions: unknown = "not-called";
+    (check as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ...receiver,
+      version: "2.0.0",
+      rawJson: { tier: "patch" },
+      async downloadAndInstall(this: typeof receiver, _onEvent?: unknown, options?: unknown) {
+        expect(this.marker).toBe("native-update");
+        receivedOptions = options;
+      },
+    });
+
+    await checkForUpdate(null, vi.fn(), vi.fn());
+    await installPendingUpdate(null, vi.fn());
+    expect(receivedOptions).toBeUndefined();
+  });
+});
+
 // V-A: activation must await the keyring reconcile so a fast paste doesn't burn a seat on a
 // throwaway sync UUID. Uses vi.resetModules() + dynamic import per test so each gets a fresh
 // module-scoped deviceIdReadyPromise with independently controlled keyring-mock timing.

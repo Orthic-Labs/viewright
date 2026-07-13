@@ -73,8 +73,8 @@ importers:
         specifier: 0.1.3
         version: 0.1.3
       '@rightkit/updates':
-        specifier: 0.2.1
-        version: 0.2.1
+        specifier: 0.2.2
+        version: 0.2.2
       '@tauri-apps/api':
         specifier: ^2.11.1
         version: 2.11.1
@@ -194,8 +194,8 @@ importers:
         specifier: ^2.5.2
         version: 2.5.2
       '@rightkit/release':
-        specifier: 0.2.16
-        version: 0.2.16
+        specifier: 0.2.17
+        version: 0.2.17
       '@tailwindcss/vite':
         specifier: ^4.3.2
         version: 4.3.2(vite@8.1.2(@types/node@26.1.0)(jiti@2.7.0)(yaml@2.9.0))
@@ -1185,12 +1185,12 @@ packages:
   '@rightkit/logs@0.1.3':
     resolution: {integrity: sha512-fZuOOSxFDVa0kkJwfvBY39q85UltoUMP/KPkGvTtCSmIjhFzk8EGH+iGQqD9x8XLminu1y5Z0V8Rjxxtszaxuw==}
 
-  '@rightkit/release@0.2.16':
-    resolution: {integrity: sha512-7jq83iPq4scUHNg/b4DjVfqAOXOH4WWQnFr3aSLYAkjNqEyV5ZUHcOJ77yM6OuqUpT3nMRpR2xgEfMNEx2Iq+w==}
+  '@rightkit/release@0.2.17':
+    resolution: {integrity: sha512-ptLKCp1ROz2buXXJ5YbR+xDX+O2nxvbKE+rrftIdTS1Wa4qqa232Jew8JcU9POrBgnOcBagfmicenWgXgwPd4Q==}
     hasBin: true
 
-  '@rightkit/updates@0.2.1':
-    resolution: {integrity: sha512-lycJX6G/1/maIbtO8hPYE+Av6rgXpUa1yVacYiCQFzK8xKoTHwv94LN7P4TdQ7Eu8aaufEnIdw+tvSHhARoiLw==}
+  '@rightkit/updates@0.2.2':
+    resolution: {integrity: sha512-R7dKcHRNl7xSaHnjOaa+y7hyQIR2qyAEb0YPjKB/IRVwJKGCOHxR6abFF1+4cRUn2jGrgg6t/NsQVqyKFR2p2w==}
 
   '@rolldown/binding-android-arm64@1.1.4':
     resolution: {integrity: sha512-EZLpf/8y7GXkkra90ML47kzik/GMP3EMcE9bPyHmRfxLC6z9+aW5A8poCsoxjrT5GfEcNAAvWwUHjvP1pUQkfw==}
@@ -4299,9 +4299,9 @@ snapshots:
 
   '@rightkit/logs@0.1.3': {}
 
-  '@rightkit/release@0.2.16': {}
+  '@rightkit/release@0.2.17': {}
 
-  '@rightkit/updates@0.2.1': {}
+  '@rightkit/updates@0.2.2': {}
 
   '@rolldown/binding-android-arm64@1.1.4':
     optional: true
