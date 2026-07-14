@@ -39,17 +39,54 @@ const LICENSE_PUBKEY: [u8; 32] = [
 /// updates) is enforced server-side by the update endpoint. When a *local* Pro
 /// feature is added, gate it at the Rust command boundary, e.g.
 /// `if !license::pro_entitlement().map_or(false, |e| e.has_feature("x")) { return Err(..) }`.
-/// Verifies signature + app + exp; device-binding is a follow-up (deviceId still lives
-/// in the webview).
+/// Verifies signature + app + expiry and binds the token to the native credential-store
+/// device identity. Renderer-controlled license metadata is never an authorization input.
 #[allow(dead_code)]
 pub fn pro_entitlement() -> Option<rightkit_license::Entitlement> {
-    let lic = secure_update_license_get().ok().flatten()?;
-    let token = lic.signed_token.as_deref()?;
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
-    rightkit_license::verify_token(token, &LICENSE_PUBKEY, "viewright", &lic.device_id, now).ok()
+    pro_entitlement_with(
+        secure_update_license_get,
+        read_device_id,
+        now,
+        |token, native_device_id, now| {
+            rightkit_license::verify_token(
+                token,
+                &LICENSE_PUBKEY,
+                "viewright",
+                native_device_id,
+                now,
+            )
+        },
+    )
+}
+
+fn pro_entitlement_with<L, D, V, LicenseError, DeviceError, VerifyError>(
+    read_license: L,
+    read_native_device_id: D,
+    now: i64,
+    verify: V,
+) -> Option<rightkit_license::Entitlement>
+where
+    L: FnOnce() -> Result<Option<StoredUpdateLicense>, LicenseError>,
+    D: FnOnce() -> Result<Option<StoredDeviceId>, DeviceError>,
+    V: FnOnce(&str, &str, i64) -> Result<rightkit_license::Entitlement, VerifyError>,
+{
+    let license = read_license().ok().flatten()?;
+    let token = license.signed_token.as_deref()?.trim();
+    if token.is_empty() {
+        return None;
+    }
+
+    let native_device = read_native_device_id().ok().flatten()?;
+    let native_device_id = native_device.id.trim();
+    if native_device_id.is_empty() {
+        return None;
+    }
+
+    verify(token, native_device_id, now).ok()
 }
 
 pub fn init_secure_license_store() -> Result<(), String> {
@@ -216,10 +253,145 @@ pub fn secure_device_id_get_or_create() -> Result<StoredDeviceId, ViewRightError
 #[cfg(test)]
 mod tests {
     use super::{
-        generate_native_device_id, secure_device_id_get_or_create,
-        secure_device_id_get_or_create_with, StoredDeviceId,
+        generate_native_device_id, pro_entitlement_with, secure_device_id_get_or_create,
+        secure_device_id_get_or_create_with, StoredDeviceId, StoredUpdateLicense,
     };
     use std::sync::{Arc, Mutex};
+
+    // Public cross-language RightKit vector: a real Ed25519-signed entitlement for
+    // `heardright` / `dev-1`. These tests exercise which device identity ViewRight
+    // supplies to the shared verifier; RightKit separately owns app-specific signing.
+    const SIGNED_TOKEN_PUBKEY: [u8; 32] = [
+        108, 142, 220, 5, 154, 87, 124, 180, 244, 31, 25, 204, 0, 155, 84, 165, 16, 227, 134, 87,
+        61, 66, 199, 238, 168, 219, 128, 145, 39, 235, 80, 211,
+    ];
+    const SIGNED_TOKEN: &str = "eyJ2IjoyLCJpZCI6ImxpY18xIiwiYXBwIjoiaGVhcmRyaWdodCIsInRpZXIiOiJwcm8iLCJmZWF0dXJlcyI6WyJ3YWtlX3dvcmQiLCJ2b2ljZV9jb21tYW5kcyJdLCJkZXZpY2VfaWQiOiJkZXYtMSIsImlhdCI6MTAwMCwiZXhwIjo5OTk5OTk5OTk5fQ.JNmWEwG16VehpwJz9SooQIia0k1Ht0c150jca86h7sAnFj9tKuPO8yZhfyR48vx3Yd_03RQyYYtbKm08TCgsBg";
+
+    fn stored_license(device_id: &str, signed_token: Option<&str>) -> StoredUpdateLicense {
+        StoredUpdateLicense {
+            activated_at: None,
+            activation_token: None,
+            device_id: device_id.to_string(),
+            key: None,
+            license_id: None,
+            message: None,
+            status: "active".to_string(),
+            updates_until: None,
+            signed_token: signed_token.map(str::to_string),
+        }
+    }
+
+    fn entitlement(device_id: &str) -> rightkit_license::Entitlement {
+        rightkit_license::Entitlement {
+            v: 2,
+            id: "license-1".to_string(),
+            app: "viewright".to_string(),
+            tier: "pro".to_string(),
+            features: vec!["paid_updates".to_string()],
+            device_id: device_id.to_string(),
+            iat: 1,
+            exp: i64::MAX,
+        }
+    }
+
+    #[test]
+    fn copied_valid_token_denies_when_stored_metadata_is_spoofed_on_another_native_device() {
+        let result = pro_entitlement_with(
+            || Ok::<_, ()>(Some(stored_license("dev-1", Some(SIGNED_TOKEN)))),
+            || {
+                Ok::<_, ()>(Some(StoredDeviceId {
+                    id: "different-native-device".to_string(),
+                }))
+            },
+            2_000,
+            |token, native_device_id, now| {
+                rightkit_license::verify_token(
+                    token,
+                    &SIGNED_TOKEN_PUBKEY,
+                    "heardright",
+                    native_device_id,
+                    now,
+                )
+            },
+        );
+
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn correct_native_device_grants_even_when_stored_metadata_is_spoofed() {
+        let result = pro_entitlement_with(
+            || {
+                Ok::<_, ()>(Some(stored_license(
+                    "spoofed-renderer-id",
+                    Some(SIGNED_TOKEN),
+                )))
+            },
+            || {
+                Ok::<_, ()>(Some(StoredDeviceId {
+                    id: "dev-1".to_string(),
+                }))
+            },
+            2_000,
+            |token, native_device_id, now| {
+                rightkit_license::verify_token(
+                    token,
+                    &SIGNED_TOKEN_PUBKEY,
+                    "heardright",
+                    native_device_id,
+                    now,
+                )
+            },
+        );
+
+        assert_eq!(
+            result.map(|value| value.device_id),
+            Some("dev-1".to_string())
+        );
+    }
+
+    #[test]
+    fn missing_empty_or_unreadable_native_identity_fails_closed() {
+        let license = || Ok::<_, ()>(Some(stored_license("spoofed", Some("valid-token"))));
+        let verify = |_token: &str, _device_id: &str, _now: i64| {
+            Ok::<_, ()>(entitlement("should-not-verify"))
+        };
+
+        assert!(pro_entitlement_with(license, || Ok::<_, ()>(None), 10, verify).is_none());
+        assert!(pro_entitlement_with(
+            license,
+            || Ok::<_, ()>(Some(StoredDeviceId {
+                id: "   ".to_string()
+            })),
+            10,
+            verify,
+        )
+        .is_none());
+        assert!(pro_entitlement_with(
+            license,
+            || Err::<Option<StoredDeviceId>, _>("native read failed"),
+            10,
+            verify,
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn missing_or_empty_signed_token_fails_closed() {
+        for signed_token in [None, Some(""), Some("   ")] {
+            let result = pro_entitlement_with(
+                || Ok::<_, ()>(Some(stored_license("spoofed", signed_token))),
+                || {
+                    Ok::<_, ()>(Some(StoredDeviceId {
+                        id: "licensed-device".to_string(),
+                    }))
+                },
+                10,
+                |_token, _device_id, _now| Ok::<_, ()>(entitlement("licensed-device")),
+            );
+            assert!(result.is_none());
+        }
+    }
 
     #[test]
     fn atomic_device_id_returns_one_value_across_concurrent_first_run_calls() {

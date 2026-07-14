@@ -280,6 +280,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn production_invoke_handler_exposes_only_native_device_identity_command() {
+        let source = include_str!("lib.rs");
+        let handler = source
+            .split_once(".invoke_handler(tauri::generate_handler![")
+            .and_then(|(_, rest)| rest.split_once("])"))
+            .map(|(handler, _)| handler)
+            .expect("production invoke handler should remain source-auditable");
+        let device_commands: Vec<_> = handler
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("commands::secure_device_id_"))
+            .collect();
+
+        assert_eq!(
+            device_commands,
+            ["commands::secure_device_id_get_or_create,"]
+        );
+    }
+
+    #[test]
     fn grants_every_file_in_a_multi_file_drop() {
         let dir = std::env::temp_dir().join(format!("viewright-drop-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
