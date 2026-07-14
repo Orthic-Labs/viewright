@@ -123,7 +123,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
-    "@rightkit/release": "0.2.20",
+    "@rightkit/release": "0.2.21",
     "@tailwindcss/vite": "^4.3.2",
     "@tauri-apps/cli": "^2.11.4",
     "@testing-library/dom": "^10.4.1",
