@@ -6,6 +6,7 @@ import { UPDATE_HOST_CONTRACT_VECTORS } from "@rightkit/updates";
 vi.mock("./tauriBridge", () => ({
   deleteSecureValue: vi.fn(async () => false),
   getSecureValue: vi.fn(async () => null),
+  getOrCreateSecureDeviceId: vi.fn(async () => ({ id: "native-device" })),
   openExternal: vi.fn(async () => {}),
   setSecureValue: vi.fn(async () => false),
 }));
@@ -28,6 +29,7 @@ import {
   activateUpdateLicense,
   checkForBackgroundUpdate,
   deviceId,
+  ensureDeviceId,
   checkForUpdate,
   installPendingUpdate,
   updateArtifactHeaders,
@@ -69,6 +71,17 @@ describe("deviceId", () => {
   it("generates and persists a UUID", () => {
     const id = deviceId();
     expect(id).toBeTruthy();
+  });
+
+  it("uses the native atomic identity command as the authoritative source", async () => {
+    const bridge = await import("./tauriBridge");
+
+    await expect(ensureDeviceId()).resolves.toBe("native-device");
+    expect(bridge.getOrCreateSecureDeviceId).toHaveBeenCalledWith();
+    expect(bridge.setSecureValue).not.toHaveBeenCalledWith(
+      "secure_device_id_set",
+      expect.anything(),
+    );
   });
 
   it("returns the same value on subsequent calls (cached in localStorage)", () => {
@@ -386,12 +399,13 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
     vi.resetModules();
     vi.doMock("./tauriBridge", () => ({
       deleteSecureValue: vi.fn(async () => false),
-      getSecureValue: vi.fn(
+      getOrCreateSecureDeviceId: vi.fn(
         async () =>
           new Promise((resolve) => {
             setTimeout(() => resolve({ id: "keyring-device-id" }), 20);
           }),
       ),
+      getSecureValue: vi.fn(async () => null),
       openExternal: vi.fn(async () => {}),
       setSecureValue: vi.fn(async () => false),
     }));
@@ -417,12 +431,12 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
     expect(capturedBody?.deviceId).toBe("keyring-device-id");
   });
 
-  it("falls back to the local device id if the keyring reconcile does not resolve within the timeout", async () => {
+  it("fails closed if native identity creation does not resolve within the timeout", async () => {
     vi.resetModules();
     vi.doMock("./tauriBridge", () => ({
       deleteSecureValue: vi.fn(async () => false),
-      // Never resolves within the test's timeout window — simulates an unavailable secure store.
-      getSecureValue: vi.fn(() => new Promise(() => {})),
+      getOrCreateSecureDeviceId: vi.fn(() => new Promise(() => {})),
+      getSecureValue: vi.fn(async () => null),
       openExternal: vi.fn(async () => {}),
       setSecureValue: vi.fn(async () => false),
     }));
@@ -441,11 +455,10 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
       } as Response;
     });
 
-    await mod.activateUpdateLicense("VR-TIMEOUT-PATH");
-
-    // Falls back to the sync local id (a generated UUID) rather than hanging forever.
-    expect(typeof capturedBody?.deviceId).toBe("string");
-    expect(capturedBody?.deviceId).not.toBe("keyring-device-id");
+    await expect(mod.activateUpdateLicense("VR-TIMEOUT-PATH")).rejects.toThrow(
+      /native device identity timed out/i,
+    );
+    expect(capturedBody).toBeUndefined();
   }, 10_000);
 });
 

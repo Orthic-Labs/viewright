@@ -9,6 +9,7 @@ const core = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => core);
 
 import {
+  getOrCreateSecureDeviceId,
   listSystemFonts,
   parseViewRightError,
   printCurrentWebview,
@@ -78,14 +79,21 @@ describe("readDocument binary stream URLs", () => {
     await expect(printCurrentWebview()).resolves.toBe(false);
   });
 
-  it("passes secure values under the generic `value` arg key (not a hardcoded `license`)", async () => {
-    // Regression: secure_device_id_set takes `value`; a hardcoded `license` key silently dropped
-    // the device id so it never reached the keyring. Both secure_*_set commands name their param `value`.
+  it("passes secure values under the generic `value` arg key", async () => {
     core.invoke.mockResolvedValueOnce(undefined);
 
-    await expect(setSecureValue("secure_device_id_set", { id: "dev-1" })).resolves.toBe(true);
+    const license = { status: "active", deviceId: "dev-1" };
+    await expect(setSecureValue("secure_update_license_set", license)).resolves.toBe(true);
 
-    expect(core.invoke).toHaveBeenCalledWith("secure_device_id_set", { value: { id: "dev-1" } });
+    expect(core.invoke).toHaveBeenCalledWith("secure_update_license_set", { value: license });
+  });
+
+  it("gets or creates the device identity natively without renderer arguments", async () => {
+    core.invoke.mockResolvedValueOnce({ id: "native-device" });
+
+    await expect(getOrCreateSecureDeviceId()).resolves.toEqual({ id: "native-device" });
+
+    expect(core.invoke).toHaveBeenCalledWith("secure_device_id_get_or_create", undefined);
   });
 });
 
@@ -127,4 +135,3 @@ describe("parseViewRightError", () => {
     });
   });
 });
-

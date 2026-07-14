@@ -413,6 +413,12 @@ export async function getSecureValue<T>(command: string): Promise<T | null> {
   }
 }
 
+/** Native-authoritative device identity. No renderer value crosses this IPC boundary. */
+export async function getOrCreateSecureDeviceId(): Promise<{ id: string } | null> {
+  if (!inTauri()) return null;
+  return invoke<{ id: string }>("secure_device_id_get_or_create");
+}
+
 export async function setSecureValue(command: string, value: unknown): Promise<boolean> {
   if (!inTauri()) return false;
   try {

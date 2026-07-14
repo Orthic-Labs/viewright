@@ -4,6 +4,7 @@ import {
   type StoredLicense as SdkLicense,
   type LicenseStorage,
 } from "@rightkit/license";
+import { getOrCreateSecureDeviceId } from "./tauriBridge";
 import {
   createAutoUpdateClient,
   fetchReleaseStatus,
@@ -88,31 +89,20 @@ export function deviceId(): string {
   }
 }
 
-// Reconcile the device id with the OS keyring. Prefer the keyring value (durable); if absent,
-// seed it from the local value. Safe to call repeatedly; falls back to local-only when the
-// secure store is unavailable (browser/QA builds).
+// Native code owns first-run identity creation and serializes credential-store writes. Browser
+// builds retain a local-only identity for QA, but a Tauri credential-store error fails closed.
 export async function ensureDeviceId(): Promise<string> {
-  try {
-    const secure = await getSecureValue<{ id: string }>("secure_device_id_get");
-    if (secure?.id) {
-      deviceIdCache = secure.id;
-      try {
-        localStorage.setItem(DEVICE_STORE_KEY, secure.id);
-      } catch {
-        /* ignore */
-      }
-      return secure.id;
+  const secure = await getOrCreateSecureDeviceId();
+  if (secure?.id) {
+    deviceIdCache = secure.id;
+    try {
+      localStorage.setItem(DEVICE_STORE_KEY, secure.id);
+    } catch {
+      /* cache only */
     }
-  } catch {
-    /* keyring unavailable — fall back to the local value below */
+    return secure.id;
   }
-  const id = deviceId();
-  try {
-    await setSecureValue("secure_device_id_set", { id });
-  } catch {
-    /* ignore — local value still works */
-  }
-  return id;
+  return deviceId();
 }
 
 // Kicked off once at module init: reconciles the keyring device id before any activation call.
@@ -129,15 +119,13 @@ export function deviceIdReady(): Promise<string> {
   return deviceIdReadyPromise;
 }
 
-// Resolve deviceIdReady() but never hang the caller: fall back to the sync local id after
-// `timeoutMs` if the keyring round-trip hasn't finished yet (browser/QA builds, or a slow
-// secure-store backend, must not brick the Activate button). The underlying reconcile keeps
-// running in the background and deviceIdCache still updates when it completes.
+// Bound the native credential-store call without accepting a renderer-created fallback. A timeout
+// fails closed so activation cannot bind a seat to an identity the native store did not establish.
 export async function deviceIdReadyOrTimeout(timeoutMs = 3000): Promise<string> {
   return Promise.race([
     deviceIdReady(),
-    new Promise<string>((resolve) => {
-      setTimeout(() => resolve(deviceId()), timeoutMs);
+    new Promise<string>((_resolve, reject) => {
+      setTimeout(() => reject(new Error("Native device identity timed out.")), timeoutMs);
     }),
   ]);
 }
@@ -501,7 +489,7 @@ export async function checkForBackgroundUpdate(
 export async function activateUpdateLicense(key: string): Promise<StoredUpdateLicense> {
   // Await the keyring reconcile FIRST — activating against a throwaway sync UUID (before the
   // keyring round-trip lands) burns a device seat on a value that's about to be replaced.
-  // Bounded by deviceIdReadyOrTimeout() so a slow/unavailable secure store can't hang activation.
+  // Bounded by deviceIdReadyOrTimeout(); a slow/unavailable secure store fails closed.
   await deviceIdReadyOrTimeout();
   // Exchange the key via the shared client (POSTs viewright.cc/v1/licenses/activate
   // and persists the result); map back to ViewRight's surface. Same canonical

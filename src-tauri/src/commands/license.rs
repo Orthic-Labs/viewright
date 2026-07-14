@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Mutex};
 
 use keyring_core::{Entry, Error as KeyringError};
 use serde::{Deserialize, Serialize};
@@ -133,6 +133,7 @@ fn entry() -> Result<Entry, ViewRightError> {
 // caches it in localStorage for synchronous access and reconciles via ensureDeviceId().
 const DEVICE_SERVICE: &str = "cc.viewright.device";
 const DEVICE_USER: &str = "device-id";
+static DEVICE_ID_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -145,8 +146,7 @@ fn device_entry() -> Result<Entry, ViewRightError> {
         .map_err(|e| ViewRightError::Keyring(format!("could not open secure device id: {e}")))
 }
 
-#[tauri::command]
-pub fn secure_device_id_get() -> Result<Option<StoredDeviceId>, ViewRightError> {
+fn read_device_id() -> Result<Option<StoredDeviceId>, ViewRightError> {
     match device_entry()?.get_password() {
         Ok(raw) => serde_json::from_str(&raw)
             .map(Some)
@@ -158,11 +158,117 @@ pub fn secure_device_id_get() -> Result<Option<StoredDeviceId>, ViewRightError> 
     }
 }
 
-#[tauri::command]
-pub fn secure_device_id_set(value: StoredDeviceId) -> Result<(), ViewRightError> {
+fn write_device_id(value: StoredDeviceId) -> Result<(), ViewRightError> {
     let raw = serde_json::to_string(&value)
         .map_err(|e| ViewRightError::Keyring(format!("could not serialize device id: {e}")))?;
     device_entry()?.set_password(&raw).map_err(|e| {
         ViewRightError::Keyring(format!("could not save device id to secure storage: {e}"))
     })
+}
+
+fn secure_device_id_get_or_create_with<E, R, W, G>(
+    read: R,
+    write: W,
+    generate: G,
+) -> Result<StoredDeviceId, E>
+where
+    R: FnOnce() -> Result<Option<StoredDeviceId>, E>,
+    W: FnOnce(&StoredDeviceId) -> Result<(), E>,
+    G: FnOnce() -> Result<StoredDeviceId, E>,
+{
+    let _guard = DEVICE_ID_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(stored) = read()? {
+        return Ok(stored);
+    }
+    let created = generate()?;
+    write(&created)?;
+    Ok(created)
+}
+
+fn generate_native_device_id() -> Result<StoredDeviceId, ViewRightError> {
+    let mut bytes = [0_u8; 16];
+    getrandom::fill(&mut bytes)
+        .map_err(|e| ViewRightError::Keyring(format!("could not generate device id: {e}")))?;
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    Ok(StoredDeviceId {
+        id: format!(
+            "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
+        ),
+    })
+}
+
+/// Return the credential-store device identity, creating it natively exactly once.
+/// The command accepts no renderer-supplied identity.
+#[tauri::command]
+pub fn secure_device_id_get_or_create() -> Result<StoredDeviceId, ViewRightError> {
+    secure_device_id_get_or_create_with(
+        read_device_id,
+        |value| write_device_id(value.clone()),
+        generate_native_device_id,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        generate_native_device_id, secure_device_id_get_or_create,
+        secure_device_id_get_or_create_with, StoredDeviceId,
+    };
+    use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn atomic_device_id_returns_one_value_across_concurrent_first_run_calls() {
+        let stored = Arc::new(Mutex::new(None::<StoredDeviceId>));
+        let generated = Arc::new(Mutex::new(0_u32));
+        let mut workers = Vec::new();
+
+        for _ in 0..12 {
+            let stored = Arc::clone(&stored);
+            let generated = Arc::clone(&generated);
+            workers.push(std::thread::spawn(move || {
+                secure_device_id_get_or_create_with(
+                    || Ok::<_, String>(stored.lock().unwrap().clone()),
+                    |value| {
+                        *stored.lock().unwrap() = Some(value.clone());
+                        Ok::<_, String>(())
+                    },
+                    || {
+                        let mut count = generated.lock().unwrap();
+                        *count += 1;
+                        Ok::<_, String>(StoredDeviceId {
+                            id: format!("native-{count}"),
+                        })
+                    },
+                )
+                .unwrap()
+            }));
+        }
+
+        let ids: Vec<_> = workers
+            .into_iter()
+            .map(|worker| worker.join().unwrap().id)
+            .collect();
+        assert!(ids.iter().all(|id| id == &ids[0]));
+        assert_eq!(*generated.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn atomic_device_id_command_accepts_no_renderer_identity_argument() {
+        let command: fn() -> Result<StoredDeviceId, crate::error::ViewRightError> =
+            secure_device_id_get_or_create;
+        let _ = command;
+    }
+
+    #[test]
+    fn native_device_id_is_uuid_v4() {
+        let id = generate_native_device_id().unwrap().id;
+        assert_eq!(id.len(), 36);
+        assert_eq!(&id[14..15], "4");
+        assert!(matches!(&id[19..20], "8" | "9" | "a" | "b"));
+    }
 }
