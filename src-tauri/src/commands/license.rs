@@ -1,13 +1,11 @@
 use std::{collections::HashMap, sync::LazyLock};
 
 use keyring_core::{Entry, Error as KeyringError};
-use rightkit_tauri::{
-    DeviceService, LicenseRecord, NoopHook, SecureService, SecureStore, StorageError,
-};
+use rightkit_tauri::{DeviceService, NoopHook, SecureService, SecureStore, StorageError};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ViewRightError;
-use crate::native_license_adapter::{authorize_pro, get_or_create_device};
+use crate::native_license_adapter::get_or_create_device;
 
 const SERVICE: &str = "cc.viewright.updates";
 const USER: &str = "activation";
@@ -23,15 +21,9 @@ pub struct StoredUpdateLicense {
     pub message: Option<String>,
     pub status: String,
     pub updates_until: Option<String>,
-    /// v2 signed entitlement token (carried by @rightkit/license v0.1.3+). Persisted
-    /// here so the Rust enforcement layer can verify it offline; see `pro_entitlement()`.
+    /// v2 signed entitlement token retained in the existing credential schema for
+    /// the Pro update lane, which is authorized by the server-side update endpoint.
     pub signed_token: Option<String>,
-}
-
-impl LicenseRecord for StoredUpdateLicense {
-    fn signed_token(&self) -> Option<&str> {
-        self.signed_token.as_deref()
-    }
 }
 
 struct LicenseKeyringStore;
@@ -50,33 +42,6 @@ fn keyring_message(error: ViewRightError) -> String {
 
 fn storage_error(error: StorageError) -> ViewRightError {
     ViewRightError::Keyring(error.message)
-}
-
-// Suite license-signing PUBLIC key (Ed25519) — the ONE production key shared by every
-// Right Suite app. Verifies server-signed entitlement tokens offline. Private half
-// lives only on the box (~/.rightapps-license-signing-key.pem); never rotate casually
-// (a rotation means re-releasing every app with the new key).
-#[allow(dead_code)]
-const LICENSE_PUBKEY: [u8; 32] = [
-    115, 7, 50, 136, 83, 85, 196, 64, 12, 17, 85, 146, 164, 44, 145, 184, 176, 39, 125, 70, 12,
-    178, 181, 213, 156, 30, 40, 21, 167, 77, 93, 34,
-];
-
-/// The verified Pro entitlement for this device, or `None`. **Pre-wired, not yet
-/// used:** ViewRight gates nothing on the license today — its only Pro benefit (paid
-/// updates) is enforced server-side by the update endpoint. When a *local* Pro
-/// feature is added, gate it at the Rust command boundary, e.g.
-/// `if !license::pro_entitlement().map_or(false, |e| e.has_feature("x")) { return Err(..) }`.
-/// Verifies signature + app + expiry and binds the token to the native credential-store
-/// device identity. Renderer-controlled license metadata is never an authorization input.
-#[allow(dead_code)]
-pub fn pro_entitlement() -> Option<rightkit_license::Entitlement> {
-    authorize_pro::<StoredUpdateLicense, _, _>(
-        &LICENSE_STORE,
-        &DEVICE_STORE,
-        &LICENSE_PUBKEY,
-        "viewright",
-    )
 }
 
 pub fn init_secure_license_store() -> Result<(), String> {
@@ -236,10 +201,23 @@ pub fn secure_device_id_get_or_create() -> Result<StoredDeviceId, ViewRightError
 mod tests {
     use super::{secure_device_id_get_or_create, StoredDeviceId};
 
+    const PAID_NATIVE_COMMANDS: &[&str] = &[];
+
     #[test]
     fn atomic_device_id_command_accepts_no_renderer_identity_argument() {
         let command: fn() -> Result<StoredDeviceId, crate::error::ViewRightError> =
             secure_device_id_get_or_create;
         let _ = command;
+    }
+
+    #[test]
+    fn paid_native_command_inventory_is_explicitly_empty() {
+        let source = include_str!("license.rs");
+        let authorization_service = ["Authorization", "Service"].concat();
+        let dead_gate = ["pro_", "entitlement"].concat();
+
+        assert_eq!(PAID_NATIVE_COMMANDS, &[] as &[&str]);
+        assert!(!source.contains(&authorization_service));
+        assert!(!source.contains(&dead_gate));
     }
 }

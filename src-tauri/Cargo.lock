@@ -5237,7 +5237,6 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "opener",
- "rightkit-license",
  "rightkit-logs",
  "rightkit-tauri",
  "rusqlite",
