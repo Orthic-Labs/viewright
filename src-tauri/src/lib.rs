@@ -4,6 +4,7 @@ mod commands;
 mod context_menu;
 mod documents;
 mod error;
+pub mod logs;
 mod path_broker;
 mod persistence;
 mod setup_recovery;
@@ -58,6 +59,7 @@ pub fn run() {
     if let Err(e) = commands::init_secure_license_store() {
         eprintln!("ViewRight: secure update license storage unavailable ({e})");
     }
+    logs::record("app_started", rightkit_logs::Level::Info);
 
     tauri::Builder::default()
         .register_uri_scheme_protocol("viewright-stream", |ctx, request| {
@@ -222,6 +224,11 @@ pub fn run() {
             commands::print_current_webview,
             traffic_lights::set_window_collapsed,
             setup_restore_flag::is_setup_restore_active,
+            logs::rightkit_logs_write,
+            logs::rightkit_logs_collect,
+            logs::rightkit_logs_clear,
+            logs::collect_diagnostics,
+            logs::clear_diagnostic_logs,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ViewRight");

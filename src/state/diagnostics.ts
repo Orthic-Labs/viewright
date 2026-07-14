@@ -2,6 +2,9 @@
 // load into a localStorage ring buffer that SURVIVES reloads — so a "stuck on load → unexpected
 // restart" leaves a readable trail. Read via `window.vrDiagnostics()` in console.
 
+import { createLogsClient } from "@rightkit/logs";
+import { invoke } from "@tauri-apps/api/core";
+
 const KEY = "vr.diagnostics";
 const LEGACY_KEYS = ["vr.telemetry", "rr.telemetry"];
 const MAX = 80;
@@ -9,6 +12,15 @@ const MAX = 80;
 // the persisted settings directly to honor the diagnostics toggle. Default ON (absent settings = on).
 const SETTINGS_KEY = "vr.settings.v1";
 let installed = false;
+
+function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+const sharedLogs = createLogsClient({
+  invoke,
+  allowedFields: ["kind", "surface", "duration_ms"],
+});
 
 interface Entry {
   t: string;
@@ -50,6 +62,20 @@ export function clearDiagnostics() {
 
 function push(entry: Entry) {
   if (diagnosticsEnabled()) {
+    if (isTauri()) {
+      const fields = { kind: entry.kind, surface: "renderer" };
+      if (entry.kind === "error" || entry.kind === "rejection") {
+        sharedLogs.error("renderer_error", fields);
+      } else if (entry.kind === "perf") {
+        const match = entry.detail?.match(/(\d+)ms$/);
+        sharedLogs.info("renderer_perf", {
+          ...fields,
+          duration_ms: match ? Number(match[1]) : 0,
+        });
+      } else {
+        sharedLogs.info(`renderer_${entry.kind}`, fields);
+      }
+    }
     try {
       const log = loadStoredEntries();
       log.push(entry);
@@ -85,6 +111,19 @@ export function getDiagnostics(): Entry[] {
 
 export function diagnosticsText(): string {
   return JSON.stringify(getDiagnostics(), null, 2);
+}
+
+/** Collect the durable Rust bundle in Tauri; retain the browser log for QA/dev fallback. */
+export async function collectDiagnosticsText(): Promise<string> {
+  if (!isTauri()) return diagnosticsText();
+  const bundle = await sharedLogs.collectDiagnostics<unknown>();
+  return JSON.stringify(bundle, null, 2);
+}
+
+/** Clear both the compatibility browser trail and the durable shared log. */
+export async function clearAllDiagnostics(): Promise<void> {
+  clearDiagnostics();
+  if (isTauri()) await sharedLogs.clear();
 }
 
 export function installDiagnostics() {

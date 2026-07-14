@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { clearDiagnostics, diagnosticsText } from "../../state/diagnostics";
+import { clearAllDiagnostics, collectDiagnosticsText } from "../../state/diagnostics";
 import { useSettings } from "../settings";
 import { Section, Segmented } from "../SettingsPanelControls";
 
@@ -42,8 +42,8 @@ export function PrivacySection() {
         <button
           type="button"
           onClick={() => {
-            void navigator.clipboard
-              ?.writeText(diagnosticsText())
+            void collectDiagnosticsText()
+              .then((text) => navigator.clipboard?.writeText(text))
               .then(() => setCopied(true))
               .catch(() => {
                 // Clipboard access is permission-gated; leaving the log on screen is sufficient.
@@ -56,8 +56,7 @@ export function PrivacySection() {
         <button
           type="button"
           onClick={() => {
-            clearDiagnostics();
-            setCleared(true);
+            void clearAllDiagnostics().then(() => setCleared(true));
           }}
           className="vr-press vr-focus rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi"
         >

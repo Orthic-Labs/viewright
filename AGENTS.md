@@ -40,12 +40,12 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 ## Verification From Last Checkpoint
 
 - Run `pnpm verify` before broad audit closeout, release handoff, or installer-build claims. `state.md` is the live source for the latest counts and release evidence.
-- Standard Right Suite checks: `pnpm run deps:audit`, `pnpm run deps:check`, and `pnpm run release:patch:win -- --dry-run`. These use the published `@rightkit/release` CLI plus `right-release.config.mjs`; do not remove `packageManager`, `deps:*`, `release:*`, or pnpm lockfile changes.
+- Standard Right Suite checks: `pnpm run deps:audit`, `pnpm run deps:check`, and `pnpm run release:patch:win -- --dry-run`. These use the exact published `@rightkit/release` package plus `right-release.config.mjs`; sibling/path tooling and tierless release commands are forbidden.
 - Do **not** rebuild a desktop installer for routine bugfix passes by default. Use `pnpm verify`, focused QA, browser QA, or `pnpm dev:tauri` for ordinary validation. Rebuild an installer only when Adrian explicitly asks for one, when doing release handoff/distribution work, or when the bug specifically requires installed-artifact verification.
 - Windows installer build succeeds with `pnpm build:exe`; package-time artifact names are derived from `package.json` and guarded by `pnpm run release:truth`. After the build and `state.md` evidence update, run `pnpm verify:installer-evidence` so the recorded hash/size/signature matches the artifact. Dev via `pnpm dev:tauri` (hot-reload, no installer)
 - For Windows release builds with updater artifacts, load the shared updater private key first: `$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw "$env:APPDATA\ViewRight\updater.key"`. The canonical key file is `C:\Users\adrds\AppData\Roaming\ViewRight\updater.key`; it matches updater public key `29395F9FF466261D`. Do not print the key.
 - If Adrian asks for a "DMG" without saying signed/notarized or unsigned, ask which one before building. Local signed/notarized release build is `pnpm build:mac`: it signs with `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`, submits the DMG with notarytool keychain profile `apple-dev-notary`, staples, and verifies. Unsigned local/CI smoke build is `pnpm build:mac:unsigned`; do **not** distribute it or call it a Mac release.
-- The original GitHub Actions CI + desktop-installer workflows were removed (commit `8a5213e`, "not used"); a minimal CI verify gate has since been restored — `.github/workflows/ci.yml` (PR verify) and `.github/workflows/eigenpal-currency.yml` — and both run now. Installer builds themselves still happen locally: `pnpm build:exe` (Windows NSIS), `pnpm build:mac` / `build:mac:unsigned` (macOS), `pnpm build:linux`.
+- Hosted CI and installer workflows are forbidden. Verification, signing, and publishing run locally through the shared RightKit pipeline.
 
 ## Important Cautions
 
@@ -66,26 +66,12 @@ $env:GH_TOKEN = [Environment]::GetEnvironmentVariable("GH_TOKEN", "User")
 $env:GITHUB_TOKEN = $env:GH_TOKEN
 ```
 
-- R2 releases run only through the tier-named `pnpm publish:patch:<os>` / `pnpm publish:update:<os>` scripts backed by `@rightkit/release`; never call a source file or app-local publisher directly.
-
-- In PowerShell, load R2 and RightApps env into the current process before release upload/registration:
-
-```powershell
-$env:R2_ACCESS_KEY_ID = [Environment]::GetEnvironmentVariable("R2_ACCESS_KEY_ID", "User")
-$env:R2_SECRET_ACCESS_KEY = [Environment]::GetEnvironmentVariable("R2_SECRET_ACCESS_KEY", "User")
-$env:RIGHTAPPS_ADMIN_TOKEN = [Environment]::GetEnvironmentVariable("RIGHTAPPS_ADMIN_TOKEN", "User")
-```
-
-- Do not print, log, commit, or paste token values. It is fine to print boolean presence checks and API status codes.
-- The token is intended for `adrdsouza/viewright` automation: repository metadata, Actions workflow dispatch/status, and Actions secret rotation.
-- Hard rule: R2 publishing invokes `mac:dmg:notarized`. Stable installer/updater/manifest keys are overwritten and superseded release objects pruned; never retain versioned R2 release paths.
+- R2 release publication runs only through `pnpm publish:patch:<os>` or `pnpm publish:update:<os>`. Wrangler uses `CLOUDFLARE_API_TOKEN`; RightApps registration uses the durable `RIGHTAPPS_RELEASE_TOKEN` resolved by RightKit from secure machine storage. Never use direct S3 credentials, `RIGHTAPPS_ADMIN_TOKEN`, `publish:r2`, or an app-local publisher.
+- Patch is public/free and may update existing installs; update alone is Pro-gated. macOS R2 artifacts are signed, notarized, and stapled; Windows R2 artifacts are signed. Current keys replace in place, signatures stay in manifests, and versioned R2 accumulation is forbidden.
 - Qwik SSR site/revenue context lives in `docs/GO-TO-MARKET.md`; `site/README.md` documents only the legacy static snapshot.
 
 ## Right Suite release contract
 
-- Pull the workspace and this repo from `origin/main` before building.
-- Use pinned `pnpm@11.12.0` and the published `@rightkit/release` CLI; never depend on a sibling/parent workspace path.
-- Publishing requires an explicit `--tier patch|update`: patches are public to Free + Pro; feature updates are Pro-gated by the RightApps manifest. Packaging/signing never varies by tier.
-- R2 is replace-only: one stable installer and one stable updater payload plus signature per OS. Never create versioned release keys or duplicate private updater copies; prune after publishing.
-- macOS has `mac:dmg:signed` (branded, Developer ID signed, not notarized) and `mac:dmg:notarized` (also notarized and stapled); `mac:dmg` aliases signed. Every DMG mode deletes all intermediate `.app` bundles after the final DMG and runs LaunchServices cleanup. R2 publish always uses notarized.
-- Canonical contract: `../docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md` (resolve from the studio workspace root).
+- Pull this repo and the studio workspace before building; use pinned `pnpm@11.12.0` and exact published RightKit versions.
+- Every build/publish command requires explicit `patch` or `update`; there is no tierless release fallback.
+- Canonical contract: `../docs/RIGHT-SUITE-RELEASE-PIPELINE.md` and `../docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md`.

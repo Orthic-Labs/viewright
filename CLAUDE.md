@@ -39,9 +39,9 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 ## Verification (re-run before release claims — tree moves fast)
 
 - Run `pnpm verify` before broad audit closeout, release handoff, or installer-build claims. `state.md` is the live source for the latest counts and release evidence.
-- Standard Right Suite checks: `pnpm run deps:audit`, `pnpm run deps:check`, and `pnpm run release:patch:win -- --dry-run`. These use the published `@rightkit/release` CLI plus `right-release.config.mjs`; do not remove `packageManager`, `deps:*`, `release:*`, or pnpm lockfile changes.
+- Standard Right Suite checks: `pnpm run deps:audit`, `pnpm run deps:check`, and `pnpm run release:patch:win -- --dry-run`. These use the exact published `@rightkit/release` package plus `right-release.config.mjs`; sibling/path tooling and tierless release commands are forbidden.
 - `pnpm lint` / `pnpm format` (Biome) available; formatting is opt-in (no repo-wide reformat committed).
-- Windows installer: `pnpm build:exe` runs the full Right Suite release pipeline — `pnpm typecheck` → `pnpm package:win` (Tauri NSIS build with the shared updater key) → Azure Artifact Signing of the NSIS installer via `tools/right-release/sign-windows.mjs` (signtool + dlib, SHA256 + `http://timestamp.acs.microsoft.com`) → `scripts/copy-installer.mjs` (copies `ViewRight_<ver>_x64-setup.exe` to repo root, clearing any stale root copy first) → `tools/right-release/hardeningscan.mjs` on the NSIS bundle. The company name on the signed installer comes from the Azure signing profile (configured in `tools/right-release/sign-windows.mjs` via `AZURE_ARTIFACT_SIGNING_*` env, NOT in this repo). Package-time artifact names are derived from `package.json` and guarded by `pnpm run release:truth`. After the build and `state.md` evidence update, run `pnpm verify:installer-evidence` so the recorded hash/size/signature matches the artifact. Add `-- --upload` (`pnpm publish:win`) to also push to R2. Dev: `pnpm dev:tauri` (hot-reload, no installer); raw Tauri build: `pnpm tauri build --bundles nsis` (no signing, no copy, no hardening scan — smoke only).
+- Windows release: use `pnpm release:patch:win` or `pnpm release:update:win`; publish only with the corresponding `pnpm publish:patch:win` / `pnpm publish:update:win`. The installed `right-release` package owns signing, hardening, updater signing, R2 routing, pruning, and RightApps registration. `pnpm package:win` is packaging-only validation and never a release/publish substitute.
 - macOS DMG rule: if Adrian asks for a "DMG" without saying signed/notarized or unsigned, ask which one before building. `pnpm build:mac` runs `scripts/build-mac-notarized.sh`, signs with `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`, notarizes through notarytool Keychain profile `apple-dev-notary`, staples, and verifies. `pnpm build:mac:unsigned` runs `scripts/build-mac-unsigned.sh` for local/CI smoke only; never label it a release.
 
 ## 2026-06-04 session (find/UX polish + cheap-wins backlog + dev baseline — committed)
@@ -75,24 +75,12 @@ $env:GH_TOKEN = [Environment]::GetEnvironmentVariable("GH_TOKEN", "User")
 $env:GITHUB_TOKEN = $env:GH_TOKEN
 ```
 
-- R2 releases run only through the tier-named `pnpm publish:patch:<os>` / `pnpm publish:update:<os>` scripts backed by `@rightkit/release`; never call a source file or app-local publisher directly.
-
-- In PowerShell, load R2 and RightApps env into the current process before release upload/registration:
-
-```powershell
-$env:R2_ACCESS_KEY_ID = [Environment]::GetEnvironmentVariable("R2_ACCESS_KEY_ID", "User")
-$env:R2_SECRET_ACCESS_KEY = [Environment]::GetEnvironmentVariable("R2_SECRET_ACCESS_KEY", "User")
-$env:RIGHTAPPS_ADMIN_TOKEN = [Environment]::GetEnvironmentVariable("RIGHTAPPS_ADMIN_TOKEN", "User")
-```
-
-- Do not print, log, commit, or paste token values. It is fine to print boolean presence checks and API status codes.
-- Hard rule: R2 publishing invokes `mac:dmg:notarized`. Stable installer/updater/manifest keys are overwritten and superseded release objects pruned; never retain versioned R2 release paths.
+- R2 release publication runs only through `pnpm publish:patch:<os>` or `pnpm publish:update:<os>`. Wrangler uses `CLOUDFLARE_API_TOKEN`; RightApps registration uses the durable `RIGHTAPPS_RELEASE_TOKEN` resolved by RightKit from secure machine storage. Never use direct S3 credentials, `RIGHTAPPS_ADMIN_TOKEN`, `publish:r2`, or an app-local publisher.
+- Patch is public/free and may update existing installs; update alone is Pro-gated. macOS R2 artifacts are signed, notarized, and stapled; Windows R2 artifacts are signed. Current keys replace in place, signatures stay in manifests, and versioned R2 accumulation is forbidden.
 
 ## Right Suite release contract
 
-- Pull the workspace and this repo from `origin/main` before building.
-- Use pinned `pnpm@11.12.0` and the published `@rightkit/release` CLI; never depend on a sibling/parent workspace path.
-- Publishing requires an explicit `--tier patch|update`: patches are public to Free + Pro; feature updates are Pro-gated by the RightApps manifest. Packaging/signing never varies by tier.
-- R2 is replace-only: one stable installer and one stable updater payload plus signature per OS. Never create versioned release keys or duplicate private updater copies; prune after publishing.
-- macOS has `mac:dmg:signed` (branded, Developer ID signed, not notarized) and `mac:dmg:notarized` (also notarized and stapled); `mac:dmg` aliases signed. Every DMG mode deletes all intermediate `.app` bundles after the final DMG and runs LaunchServices cleanup. R2 publish always uses notarized.
-- Canonical contract: `../docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md` (resolve from the studio workspace root).
+- Pull this repo and the studio workspace before building; use pinned `pnpm@11.12.0` and exact published RightKit versions.
+- Every build/publish command requires explicit `patch` or `update`; there is no tierless release fallback.
+- Hosted CI/build workflows are forbidden; local RightKit gates are authoritative.
+- Canonical contract: `../docs/RIGHT-SUITE-RELEASE-PIPELINE.md` and `../docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md`.

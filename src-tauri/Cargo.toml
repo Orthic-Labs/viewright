@@ -42,7 +42,8 @@ tauri-plugin-http = "2"
 keyring-core = "1.0.0"
 # Shared license enforcement (verify server-signed entitlement tokens). Pre-wired;
 # VR gates nothing locally yet (see commands/license.rs::pro_entitlement).
-rightkit-license = { git = "https://github.com/adrdsouza/rightkit", rev = "5578bfffcf1f8f4366c3c96079b241bcd28152d4" }
+rightkit-license = "=0.1.1"
+rightkit-logs = "=0.1.0"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"

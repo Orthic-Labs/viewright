@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { clearDiagnostics, diagnosticsText, getDiagnostics } from "../../state/diagnostics";
+import {
+  clearAllDiagnostics,
+  collectDiagnosticsText,
+  getDiagnostics,
+} from "../../state/diagnostics";
 import { useSettings } from "../settings";
 
 export function DiagnosticsSection() {
@@ -10,7 +14,7 @@ export function DiagnosticsSection() {
   const refresh = () => setLog(getDiagnostics());
   const copyLog = async () => {
     try {
-      await navigator.clipboard.writeText(diagnosticsText());
+      await navigator.clipboard.writeText(await collectDiagnosticsText());
       setCopied("copied");
     } catch {
       setCopied("failed");
@@ -27,8 +31,8 @@ export function DiagnosticsSection() {
     );
     window.location.href = `mailto:hello@viewright.cc?subject=${subject}&body=${body}`;
   };
-  const clear = () => {
-    clearDiagnostics();
+  const clear = async () => {
+    await clearAllDiagnostics();
     refresh();
   };
 

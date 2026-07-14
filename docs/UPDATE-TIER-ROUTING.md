@@ -1,18 +1,18 @@
-# Right Suite update-tier routing
+# ViewRight update routing
 
-The studio-level source of truth is `../docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md` from the `claude` workspace root. Do not fork the contract in this repo.
+ViewRight follows the locked Right Suite contract in `docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md` and the studio runbook at `D:/Claude/docs/RIGHT-SUITE-RELEASE-PIPELINE.md`.
 
-ViewRight uses the shared updater key and these canonical endpoints:
+The Tauri updater reads the unified RightApps manifest endpoint configured in `src-tauri/tauri.conf.json`:
 
-```json
-"endpoints": [
-  "https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target}}"
-]
+```text
+https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target}}
 ```
 
-- Without eligible Pro authorization the endpoint returns the newest `patch` manifest.
-- With eligible Pro authorization it returns the newest `patch` or `update` manifest.
-- Do not split these into two Tauri endpoints: a `204` from the first endpoint stops lookup.
-- Both tiers reference the same cumulative updater payload at the stable public R2 key.
-- Publish only through `pnpm publish:<os> -- --tier patch|update` and the shared `tools/right-release` pipeline.
-- Existing builds that still call `viewright.cc/releases/latest.json` remain supported by the legacy proxy until they age out.
+`@rightkit/updates` classifies the exact signed manifest returned by Tauri:
+
+- `patch`: public/free repair; artifact download needs no license credential.
+- `update`: Pro-gated feature release; artifact installation requires a current signed Pro entitlement.
+
+Publication is owned only by the exact installed `@rightkit/release` package. Use the explicit `release:*` and `publish:*` scripts in `package.json`; never call Wrangler, RightApps registration, a legacy `publish-r2` script, or a sibling source file directly.
+
+The R2 current-object limit is maximum-one, not mandatory-one. Installer-only is valid. A patch updater payload is optional; when present it remains public and free. A paid update does not move the public installer.

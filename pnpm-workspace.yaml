@@ -13,15 +13,24 @@ allowBuilds:
 blockExoticSubdeps: true
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - "@rightkit/license@0.1.5"
-  - "@rightkit/logs@0.1.3"
-  - "@rightkit/release@0.2.10"
-  - "@rightkit/release@0.2.11"
-  - "@rightkit/release@0.2.14"
-  - "@rightkit/release@0.2.16"
-  - "@rightkit/release@0.2.17"
-  - "@rightkit/updates@0.2.1"
-  - "@rightkit/updates@0.2.2"
+  - '@rightkit/license@0.1.3'
+  - '@rightkit/license@0.1.4'
+  - '@rightkit/license@0.1.5'
+  - '@rightkit/logs@0.1.2'
+  - '@rightkit/logs@0.1.3'
+  - '@rightkit/release@0.2.4'
+  - '@rightkit/release@0.2.7'
+  - '@rightkit/release@0.2.9'
+  - '@rightkit/release@0.2.12'
+  - '@rightkit/release@0.2.13'
+  - '@rightkit/release@0.2.14'
+  - '@rightkit/release@0.2.15'
+  - '@rightkit/release@0.2.16'
+  - '@rightkit/release@0.2.17'
+  - '@rightkit/release@0.2.18'
+  - '@rightkit/updates@0.2.0'
+  - '@rightkit/updates@0.2.1'
+  - '@rightkit/updates@0.2.2'
 trustPolicy: no-downgrade
 
 onlyBuiltDependencies:

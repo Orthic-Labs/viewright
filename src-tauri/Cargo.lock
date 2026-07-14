@@ -3473,11 +3473,23 @@ dependencies = [
 
 [[package]]
 name = "rightkit-license"
-version = "0.1.0"
-source = "git+https://github.com/adrdsouza/rightkit?rev=5578bfffcf1f8f4366c3c96079b241bcd28152d4#5578bfffcf1f8f4366c3c96079b241bcd28152d4"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "abe9ca69cd60d5fdd4ade8ced1e2af056ff19fce850d0a9d9d6dc5214e982813"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rightkit-logs"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "04e7423a879db7711f9eb2fe3a481e34b5cb2636a90ecb63b27ea8848053c66c"
+dependencies = [
+ "chrono",
  "serde",
  "serde_json",
 ]
@@ -5216,6 +5228,7 @@ dependencies = [
  "objc2-foundation",
  "opener",
  "rightkit-license",
+ "rightkit-logs",
  "rusqlite",
  "serde",
  "serde_json",
