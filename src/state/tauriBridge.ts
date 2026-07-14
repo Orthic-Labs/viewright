@@ -422,9 +422,7 @@ export async function getOrCreateSecureDeviceId(): Promise<{ id: string } | null
 export async function setSecureValue(command: string, value: unknown): Promise<boolean> {
   if (!inTauri()) return false;
   try {
-    // Generic secure-storage setter: pass the payload under the generic arg key `value`. Every
-    // secure_*_set command must name its param `value` to match (a hardcoded `license` key here
-    // silently broke secure_device_id_set, which expects `value`).
+    // ViewRight secure-storage setters use the generic `value` payload key.
     await invoke(command, { value });
     return true;
   } catch {
