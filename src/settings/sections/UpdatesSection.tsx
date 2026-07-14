@@ -11,6 +11,7 @@ import {
   installPendingUpdate,
   lastUpdateCheckedAt,
   loadUpdateLicense,
+  openPendingExternalUpdate,
   relativeTimeFrom,
   saveUpdateLicense,
   type StoredUpdateLicense,
@@ -208,6 +209,20 @@ export function UpdatesSection() {
                 className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
               >
                 Install &amp; relaunch
+              </button>
+            </>
+          )}
+          {updateState === "available-external" && (
+            <>
+              <span className="text-copper-hi">
+                ViewRight {latestVersion} is available as a manual download.
+              </span>
+              <button
+                type="button"
+                onClick={() => void openPendingExternalUpdate()}
+                className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
+              >
+                Download public installer
               </button>
             </>
           )}

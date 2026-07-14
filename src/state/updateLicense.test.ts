@@ -88,6 +88,36 @@ describe("deviceId", () => {
   });
 });
 
+describe("public release fallback", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("opens the cached manual-download URL only after explicit user action", async () => {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("updater unavailable"));
+    const { openExternal } = await import("./tauriBridge");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        schema: 1,
+        appKey: "viewright",
+        platform: "windows",
+        patchVersion: "0.2.0",
+        updateVersion: null,
+      }),
+    } as Response);
+
+    await checkForUpdate(null, vi.fn(), vi.fn());
+    expect(openExternal).not.toHaveBeenCalled();
+
+    const { openPendingExternalUpdate } = await import("./updateLicense");
+    await openPendingExternalUpdate();
+    expect(openExternal).toHaveBeenCalledWith(
+      "https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/current/ViewRight_x64-setup.exe",
+    );
+  });
+});
+
 describe("activateUpdateLicense", () => {
   afterEach(() => vi.restoreAllMocks());
 

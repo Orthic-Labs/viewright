@@ -289,7 +289,39 @@ describe("SettingsPanel editor settings", () => {
       await screen.findByText("An update license is required for this channel."),
     ).toBeInTheDocument();
     expect(openExternal).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Open release page" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Download public installer" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("checks for updates from Updates and opens a newer public release fallback", async () => {
+    updaterCheck.mockRejectedValueOnce(new Error("updater unavailable"));
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        schema: 1,
+        appKey: "viewright",
+        platform: "windows",
+        patchVersion: "0.2.0",
+        updateVersion: null,
+      }),
+    } as Response);
+
+    renderSettingsPanel();
+
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+
+    expect(
+      await screen.findByText("ViewRight 0.2.0 is available as a manual download."),
+    ).toBeInTheDocument();
+    expect(openExternal).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Download public installer" }));
+    expect(openExternal).toHaveBeenCalledWith(
+      "https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/current/ViewRight_x64-setup.exe",
+    );
   });
 
   it("reports current when RightApps has no release for this platform", async () => {

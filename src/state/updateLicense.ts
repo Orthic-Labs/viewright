@@ -1,6 +1,7 @@
 ﻿import {
   deleteSecureUpdateLicense,
   getSecureUpdateLicense,
+  openExternal,
   setSecureUpdateLicense,
 } from "./tauriBridge";
 import {
@@ -24,6 +25,7 @@ export type UpdateState =
   | "checking"
   | "current"
   | "available" // a signed update is downloaded-ready; install is a separate, explicit step
+  | "available-external" // a newer public release must be downloaded manually
   | "installing"
   | "failed"
   | "license-required";
@@ -66,6 +68,7 @@ export const LICENSE_ACTIVATE_URL = "https://viewright.cc/v1/licenses/activate";
 // Purchase CTA. /pricing is the real route (→ /checkout); /updates does not exist (was a 404).
 export const UPDATE_LICENSE_URL = "https://viewright.cc/pricing/";
 const RELEASE_STATUS_URL = "https://api.spoares.com/v1/apps/viewright/releases/status.json";
+const PUBLIC_INSTALLER_BASE = "https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev";
 
 export type { UpdateTier };
 
@@ -280,6 +283,11 @@ async function freshUpdateArtifactHeaders(tier: UpdateTier) {
 // Handle to the shared orchestration client from the last foreground check. Check and install
 // remain separate explicit user actions; ViewRight owns only the UI/cache adapter around it.
 let pendingUpdateClient: AutoUpdateClient | null = null;
+let pendingExternalUpdateUrl: string | null = null;
+
+export async function openPendingExternalUpdate(): Promise<void> {
+  if (pendingExternalUpdateUrl) await openExternal(pendingExternalUpdateUrl);
+}
 
 // ── Last-known-good update-check cache. A network hiccup shouldn't read as "failed" to a user
 //    who successfully checked five minutes ago — surface "you're on X, last checked <time>"
@@ -291,7 +299,7 @@ const UPDATE_CHECK_DEBOUNCE_MS = 30_000;
 
 type CachedUpdateCheck = {
   checkedAt: number;
-  state: Extract<UpdateState, "current" | "available">;
+  state: Extract<UpdateState, "current" | "available" | "available-external">;
   tier?: UpdateTier | null;
   version: string;
 };
@@ -405,6 +413,7 @@ export async function checkForUpdate(
   setLatestTier?: (tier: UpdateTier | null) => void,
 ) {
   pendingUpdateClient = null;
+  pendingExternalUpdateUrl = null;
 
   const cached = readUpdateCheckCache();
   // Only an up-to-date result is safe to replay. An available result also needs the native
@@ -459,7 +468,51 @@ export async function checkForUpdate(
     applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState, setLatestTier);
     return;
   }
+  if (status.kind === "error" && cached?.state === "available") {
+    setUpdateState("failed");
+    return;
+  }
+  if (status.kind === "error") {
+    await checkPublicReleaseFallback(setLatestVersion, setUpdateState, setLatestTier);
+    return;
+  }
   setUpdateState("failed");
+}
+
+async function checkPublicReleaseFallback(
+  setLatestVersion: (version: string) => void,
+  setUpdateState: (state: UpdateState) => void,
+  setLatestTier?: (tier: UpdateTier | null) => void,
+) {
+  try {
+    const status = await fetchReleaseStatus(releaseStatusUrl());
+    const version = status.patchVersion?.trim() ?? "";
+    if (!version || !isNewerVersion(version, APP_VERSION)) {
+      if (status.updateVersion && isNewerVersion(status.updateVersion, APP_VERSION)) {
+        setLatestVersion(status.updateVersion);
+        setLatestTier?.("update");
+        setUpdateState("license-required");
+      } else {
+        setUpdateState("current");
+      }
+      return;
+    }
+
+    pendingExternalUpdateUrl = isMac()
+      ? `${PUBLIC_INSTALLER_BASE}/viewright/installers/mac/current/ViewRight_universal.dmg`
+      : `${PUBLIC_INSTALLER_BASE}/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
+    setLatestVersion(version);
+    setLatestTier?.(null);
+    setUpdateState("available-external");
+    writeUpdateCheckCache({
+      checkedAt: Date.now(),
+      state: "available-external",
+      tier: null,
+      version,
+    });
+  } catch {
+    setUpdateState("failed");
+  }
 }
 
 // Step 2: explicit install of the update found by checkForUpdate(), then relaunch.
