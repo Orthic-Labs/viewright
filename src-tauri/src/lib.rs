@@ -1,3 +1,5 @@
+// Only the single-instance plugin calls into this, and a native-QA build runs without it.
+#[cfg(not(feature = "qa-native"))]
 mod app_lifecycle;
 mod binary_stream;
 mod commands;
@@ -77,14 +79,19 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     }
 
+    let builder = builder.register_uri_scheme_protocol("viewright-stream", |ctx, request| {
+        let broker = ctx.app_handle().state::<PathBroker>();
+        binary_stream::serve_token_request(broker.inner(), &request)
+    });
+
+    // A native-QA build has to own its process. With single-instance active it hands the launch to
+    // an already-installed ViewRight and exits 0, so the embedded WebDriver never comes up.
+    #[cfg(not(feature = "qa-native"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+        app_lifecycle::on_second_instance(app, argv, cwd);
+    }));
+
     builder
-        .register_uri_scheme_protocol("viewright-stream", |ctx, request| {
-            let broker = ctx.app_handle().state::<PathBroker>();
-            binary_stream::serve_token_request(broker.inner(), &request)
-        })
-        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            app_lifecycle::on_second_instance(app, argv, cwd);
-        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

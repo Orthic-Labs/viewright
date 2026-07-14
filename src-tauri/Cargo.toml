@@ -15,7 +15,9 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [features]
-qa-native = ["dep:tauri-plugin-wdio-webdriver"]
+# `tauri/custom-protocol` serves the built frontend from `../dist` instead of the vite dev URL, so a
+# native QA run drives the real bundle and never depends on someone having a dev server up.
+qa-native = ["dep:tauri-plugin-wdio-webdriver", "tauri/custom-protocol"]
 
 [dependencies]
 # `devtools` enables the WebView2/Chromium inspector (F12) in RELEASE builds, not just debug — gives
