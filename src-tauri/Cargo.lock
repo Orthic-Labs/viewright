@@ -3473,9 +3473,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-license"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "abe9ca69cd60d5fdd4ade8ced1e2af056ff19fce850d0a9d9d6dc5214e982813"
+checksum = "1b98a24bcbac1fcf0ed27633062c2ecea275ac733a6124876cc071244a90cd6b"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -3492,6 +3492,16 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "rightkit-tauri"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "46b80b4a37075e49b7e57fff6fb8b666b4985f2d70eb4d85dc88c6874d424aaa"
+dependencies = [
+ "getrandom 0.2.17",
+ "rightkit-license",
 ]
 
 [[package]]
@@ -5229,6 +5239,7 @@ dependencies = [
  "opener",
  "rightkit-license",
  "rightkit-logs",
+ "rightkit-tauri",
  "rusqlite",
  "serde",
  "serde_json",

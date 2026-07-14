@@ -5,6 +5,7 @@ mod context_menu;
 mod documents;
 mod error;
 pub mod logs;
+mod native_license_adapter;
 mod path_broker;
 mod persistence;
 mod setup_recovery;
