@@ -71,40 +71,34 @@ ViewRight release paths:
 
 | Artifact | Bucket | Path |
 |---|---|---|
-| Mac installer | `rightapps-downloads` | `viewright/installers/mac/<version>/ViewRight_<version>_universal.dmg` |
-| Windows installer | `rightapps-downloads` | `viewright/installers/windows/<version>/ViewRight_<version>_x64-setup.exe` |
-| Mac updater bundle | `rightapps-updates` | `viewright/updates/mac/<version>/<bundle>` |
-| Windows updater bundle | `rightapps-updates` | `viewright/updates/windows/<version>/<bundle>` |
+| Mac installer | `rightapps-downloads` | `viewright/installers/mac/current/<installer>` |
+| Windows installer | `rightapps-downloads` | `viewright/installers/windows/current/<installer>` |
+| Mac Pro updater bundle | `rightapps-updates` | `viewright/updates/mac/current/<bundle>` |
+| Windows Pro updater bundle | `rightapps-updates` | `viewright/updates/windows/current/<bundle>` |
 
-Upload with direct S3-compatible R2 credentials:
+Build and publish only through the exact pinned `@rightkit/release` package:
 
 ```powershell
-$env:R2_ACCESS_KEY_ID = [Environment]::GetEnvironmentVariable("R2_ACCESS_KEY_ID", "User")
-$env:R2_SECRET_ACCESS_KEY = [Environment]::GetEnvironmentVariable("R2_SECRET_ACCESS_KEY", "User")
-pnpm publish:r2:dry
-pnpm publish:r2
+pnpm release:doctor
+pnpm publish:patch:win
+pnpm publish:update:win
 ```
 
-Optional env overrides:
+Use the matching `:mac` command on macOS. `patch` is the public/free repair lane: it replaces the
+current public installer and may register one free public in-app patch payload. `update` is the
+Pro feature lane: it replaces only the private current updater payload and never moves the public
+installer. Each app/OS has at most one installer object and one updater payload; replace only.
 
-```bash
-VR_MAC_DMG=src-tauri/target/release/bundle/dmg/ViewRight_<version>_universal.dmg
-VR_WINDOWS_EXE=ViewRight_<version>_x64-setup.exe
-VR_UPDATE_MAC=/path/to/mac-update-bundle
-VR_UPDATE_MAC_SIG=/path/to/mac-update-bundle.sig
-VR_UPDATE_WINDOWS=/path/to/windows-update-bundle
-VR_UPDATE_WINDOWS_SIG=/path/to/windows-update-bundle.sig
-RIGHTAPPS_ADMIN_TOKEN=... pnpm publish:r2 -- --register
-```
-
-Mac public installer uploads must still be signed, notarized and stapled. `pnpm publish:r2` validates the
-DMG with `xcrun stapler`, mounts it, runs `spctl`, and checks the universal binary before upload.
+Wrangler uses `CLOUDFLARE_API_TOKEN`; manifest registration uses the durable
+`RIGHTAPPS_RELEASE_TOKEN` resolved by Right Release. Never use direct S3 credentials,
+`RIGHTAPPS_ADMIN_TOKEN`, direct Wrangler calls, versioned R2 folders, or standalone `.sig` uploads
+for release publication. Mac R2 artifacts must be Developer-ID signed, notarized, and stapled.
 
 ## Publishing A Paid Release
 
-1. Build signed updater artifacts and `.sig` files.
-2. Upload public installers and private updater bundles with `pnpm publish:r2`.
-3. Register the release in RightApps with `pnpm publish:r2 -- --register`.
+1. Run `pnpm release:doctor`.
+2. Optionally build/sign/package without upload through `pnpm release:update:<os>`.
+3. Run `pnpm publish:update:<os>` for the complete signed build, R2 replacement, and registration.
 4. Smoke `https://viewright.cc/releases/latest.json`:
    - no auth should return `204` or the public/free behavior expected for that release
    - an invalid bearer should return `401`
