@@ -14,11 +14,15 @@ path = "src/main.rs"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+qa-native = ["dep:tauri-plugin-wdio-webdriver"]
+
 [dependencies]
 # `devtools` enables the WebView2/Chromium inspector (F12) in RELEASE builds, not just debug — gives
 # real CDP-backed inspect/live-edit on both the disk-HTML and localhost previews. Note: on macOS this
 # uses a private API, so a macOS App Store build must drop it (ViewRight ships direct-download, so OK).
 tauri = { version = "2", features = ["devtools"] }
+tauri-plugin-wdio-webdriver = { version = "1.2.0", optional = true }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 # Bundled SQLite (no SQLCipher → no Strawberry Perl needed). Synchronous, fits command handlers.

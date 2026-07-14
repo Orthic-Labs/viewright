@@ -21,6 +21,14 @@ use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, WebviewEvent, WindowEvent};
 use watcher::WatcherState;
 
+#[cfg(all(not(debug_assertions), feature = "qa-native"))]
+compile_error!("qa-native must never be enabled in release builds");
+
+#[cfg(all(debug_assertions, feature = "qa-native"))]
+fn rightkit_native_qa_enabled() -> bool {
+    std::env::var("RIGHTKIT_QA_NATIVE").as_deref() == Ok("1")
+}
+
 #[cfg(target_os = "windows")]
 fn configure_webview2_profile(app_name: &str) {
     if std::env::var("WEBVIEW2_USER_DATA_FOLDER")
@@ -62,7 +70,14 @@ pub fn run() {
     }
     logs::record("app_started", rightkit_logs::Level::Info);
 
-    tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut builder = tauri::Builder::default();
+    #[cfg(all(debug_assertions, feature = "qa-native"))]
+    if rightkit_native_qa_enabled() {
+        builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    }
+
+    builder
         .register_uri_scheme_protocol("viewright-stream", |ctx, request| {
             let broker = ctx.app_handle().state::<PathBroker>();
             binary_stream::serve_token_request(broker.inner(), &request)
@@ -93,6 +108,12 @@ pub fn run() {
             std::env::args().any(|arg| arg == "--restore-setup"),
         ))
         .setup(|app| {
+            #[cfg(all(debug_assertions, feature = "qa-native"))]
+            if rightkit_native_qa_enabled() {
+                app.add_capability(
+                    r#"{"identifier":"qa-native","windows":["main"],"permissions":["wdio-webdriver:default"]}"#,
+                )?;
+            }
             // macOS: build a standard menu bar so Cmd+H (Hide), Cmd+Q (Quit), Cmd+M (Minimize),
             // and the Edit menu shortcuts (Cmd+Z undo, Cmd+C copy, etc.) work natively.
             #[cfg(target_os = "macos")]
