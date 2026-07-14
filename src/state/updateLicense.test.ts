@@ -1,5 +1,6 @@
 ﻿// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { UPDATE_HOST_CONTRACT_VECTORS } from "@rightkit/updates";
 
 // Mock secure-storage bridge so the module loads without Tauri
 vi.mock("./tauriBridge", () => ({
@@ -9,8 +10,7 @@ vi.mock("./tauriBridge", () => ({
   setSecureValue: vi.fn(async () => false),
 }));
 
-// Mock Tauri plugins (not available in jsdom) — make check() throw so checkForUpdate
-// falls through to the GitHub fallback, and import resolves cleanly.
+// Mock Tauri plugins (not available in jsdom); individual updater tests replace check().
 vi.mock("@tauri-apps/plugin-updater", () => ({
   check: vi.fn(async () => {
     throw new Error("not in tauri");
@@ -75,124 +75,6 @@ describe("deviceId", () => {
     const first = deviceId();
     const second = deviceId();
     expect(first).toBe(second);
-  });
-});
-
-describe("isNewerVersion (via checkForUpdate GitHub fallback)", () => {
-  afterEach(async () => {
-    vi.restoreAllMocks();
-    const { openExternal } = await import("./tauriBridge");
-    (openExternal as ReturnType<typeof vi.fn>).mockClear();
-  });
-
-  it("does NOT open external URL when candidate equals current version", async () => {
-    const { openExternal } = await import("./tauriBridge");
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ tag_name: APP_VERSION, html_url: "https://github.com/r" }),
-    } as Response);
-
-    const setState = vi.fn();
-    await checkForUpdate(null, vi.fn(), setState);
-
-    // Same version → not newer → state "current", no external open
-    expect(setState).toHaveBeenCalledWith("current");
-    expect(openExternal).not.toHaveBeenCalled();
-  });
-
-  it("detects a newer semver candidate (v-prefix stripped)", async () => {
-    const { openExternal } = await import("./tauriBridge");
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ tag_name: "v0.2.0", html_url: "https://github.com/r" }),
-    } as Response);
-
-    const setLatest = vi.fn();
-    const setState = vi.fn();
-    await checkForUpdate(null, setLatest, setState);
-
-    // 0.2.0 > 0.1.0 → available + setLatestVersion called, but the browser waits for explicit user action
-    expect(setLatest).toHaveBeenCalledWith("v0.2.0");
-    expect(setState).toHaveBeenCalledWith("available-external");
-    expect(openExternal).not.toHaveBeenCalled();
-  });
-
-  it("detects an older candidate as not-newer (no URL opened, state=current)", async () => {
-    const { openExternal } = await import("./tauriBridge");
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ tag_name: "v0.0.9", html_url: "https://github.com/r" }),
-    } as Response);
-
-    const setState = vi.fn();
-    await checkForUpdate(null, vi.fn(), setState);
-
-    expect(setState).toHaveBeenCalledWith("current");
-    expect(openExternal).not.toHaveBeenCalled();
-  });
-
-  it("treats pre-release 0.2.0-beta.1 as newer than 0.1.0", async () => {
-    const { openExternal } = await import("./tauriBridge");
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ tag_name: "v0.2.0-beta.1", html_url: "https://github.com/r" }),
-    } as Response);
-
-    const setState = vi.fn();
-    await checkForUpdate(null, vi.fn(), setState);
-
-    // 0.2 > 0.1 → newer regardless of pre-release suffix, but still no auto-open
-    expect(setState).toHaveBeenCalledWith("available-external");
-    expect(openExternal).not.toHaveBeenCalled();
-  });
-
-  it("treats updater 429 errors as transient and falls back to the public release check", async () => {
-    const { check } = await import("@tauri-apps/plugin-updater");
-    (check as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("429 too many update checks"));
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ tag_name: APP_VERSION, html_url: "https://github.com/r" }),
-    } as Response);
-
-    const setState = vi.fn();
-    await checkForUpdate(activeLicense(), vi.fn(), setState);
-
-    expect(setState).toHaveBeenCalledWith("current");
-    expect(setState).not.toHaveBeenCalledWith("license-required");
-  });
-
-  it("flags license-required from a 403 manifest probe, not just from error-text matching", async () => {
-    const { check } = await import("@tauri-apps/plugin-updater");
-    // Updater rejects with an opaque message containing NO status code — the old error-text sniff would
-    // miss it and fall through to the public-release fallback. The direct manifest probe (403) catches it.
-    (check as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("update check failed"));
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: false, status: 403 } as Response);
-
-    const setState = vi.fn();
-    await checkForUpdate(activeLicense(), vi.fn(), setState);
-
-    expect(setState).toHaveBeenCalledWith("license-required");
-  });
-
-  it("opens the cached manual-download URL only after explicit user action", async () => {
-    const { openExternal } = await import("./tauriBridge");
-    const { openPendingExternalUpdate } = await import("./updateLicense");
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ tag_name: "v0.2.0", html_url: "https://github.com/r" }),
-    } as Response);
-
-    await checkForUpdate(null, vi.fn(), vi.fn());
-    expect(openExternal).not.toHaveBeenCalled();
-
-    await openPendingExternalUpdate();
-    expect(openExternal).toHaveBeenCalledWith("https://github.com/r");
   });
 });
 
@@ -296,43 +178,28 @@ describe("activateUpdateLicense", () => {
 describe("checkForUpdate — license-required", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("sets license-required immediately when license is present but status: invalid", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("still offers a public patch when an inactive license record exists", async () => {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      version: "2.0.0",
+      rawJson: { tier: "patch" },
+      downloadAndInstall: vi.fn(async () => {}),
+    });
     const setState = vi.fn();
     await checkForUpdate(inactiveLicense("invalid"), vi.fn(), setState);
-    expect(setState).toHaveBeenCalledWith("license-required");
-    expect(setState).not.toHaveBeenCalledWith("checking");
-    // Network must NOT be hit for the updater check path
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(setState).toHaveBeenCalledWith("available");
   });
 
-  it("sets license-required for status: failed without hitting the network", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("requires Pro when an inactive license record receives a feature update", async () => {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      version: "2.0.0",
+      rawJson: { tier: "update" },
+      downloadAndInstall: vi.fn(async () => {}),
+    });
     const setState = vi.fn();
     await checkForUpdate(inactiveLicense("failed"), vi.fn(), setState);
     expect(setState).toHaveBeenCalledWith("license-required");
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("sets license-required for status: none without hitting the network", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    const setState = vi.fn();
-    await checkForUpdate(inactiveLicense("none"), vi.fn(), setState);
-    expect(setState).toHaveBeenCalledWith("license-required");
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("proceeds past license-required when license is null (no license at all)", async () => {
-    // null license → no license record → normal check flow (will fall to GitHub fallback)
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: false,
-      status: 404,
-      json: async () => ({}),
-    } as Response);
-    const setState = vi.fn();
-    await checkForUpdate(null, vi.fn(), setState);
-    expect(setState).toHaveBeenCalledWith("checking");
-    expect(setState).not.toHaveBeenCalledWith("license-required");
   });
 });
 
@@ -347,7 +214,10 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
     });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-    await expect(checkForBackgroundUpdate(null)).resolves.toEqual({ version: "2.0.0", tier: "patch" });
+    await expect(checkForBackgroundUpdate(null)).resolves.toEqual({
+      version: "2.0.0",
+      tier: "patch",
+    });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -424,9 +294,9 @@ describe("artifact authorization", () => {
   });
 
   it("fails closed when a paid update has no signed entitlement", () => {
-    expect(() => updateArtifactHeaders("update", { ...activeLicense(), signedToken: undefined })).toThrow(
-      "signed Pro entitlement",
-    );
+    expect(() =>
+      updateArtifactHeaders("update", { ...activeLicense(), signedToken: undefined }),
+    ).toThrow("signed Pro entitlement");
   });
 
   it("keeps the native updater receiver and sends no headers for a public patch", async () => {
@@ -449,6 +319,59 @@ describe("artifact authorization", () => {
   });
 });
 
+describe("shared update host contract", () => {
+  it.each(UPDATE_HOST_CONTRACT_VECTORS)("honors $name eligibility", async (vector) => {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    const downloadAndInstall = vi.fn(async () => {});
+    (check as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      version: "2.0.0",
+      rawJson: { tier: vector.tier },
+      downloadAndInstall,
+    });
+    const setLatestTier = vi.fn();
+    const setState = vi.fn();
+
+    await checkForUpdate(vector.pro ? activeLicense() : null, vi.fn(), setState, setLatestTier);
+
+    expect(setLatestTier).toHaveBeenCalledWith(vector.tier);
+    expect(setState).toHaveBeenCalledWith(vector.eligible ? "available" : "license-required");
+
+    if (vector.tier === "patch") {
+      await installPendingUpdate(vector.pro ? activeLicense() : null, setState);
+      expect(downloadAndInstall).toHaveBeenCalledOnce();
+    } else if (!vector.eligible) {
+      await installPendingUpdate(null, setState);
+      expect(downloadAndInstall).not.toHaveBeenCalled();
+    }
+  });
+
+  it("uses the public RightApps release status to nudge Free users about a Pro update", async () => {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        schema: 1,
+        appKey: "viewright",
+        platform: "windows",
+        patchVersion: null,
+        updateVersion: "2.0.0",
+      }),
+    } as Response);
+    const setLatestVersion = vi.fn();
+    const setState = vi.fn();
+
+    await checkForUpdate(null, setLatestVersion, setState);
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "https://api.spoares.com/v1/apps/viewright/releases/status.json?platform=windows",
+      expect.anything(),
+    );
+    expect(setLatestVersion).toHaveBeenCalledWith("2.0.0");
+    expect(setState).toHaveBeenCalledWith("license-required");
+  });
+});
+
 // V-A: activation must await the keyring reconcile so a fast paste doesn't burn a seat on a
 // throwaway sync UUID. Uses vi.resetModules() + dynamic import per test so each gets a fresh
 // module-scoped deviceIdReadyPromise with independently controlled keyring-mock timing.
@@ -463,9 +386,12 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
     vi.resetModules();
     vi.doMock("./tauriBridge", () => ({
       deleteSecureValue: vi.fn(async () => false),
-      getSecureValue: vi.fn(async () => new Promise((resolve) => {
-        setTimeout(() => resolve({ id: "keyring-device-id" }), 20);
-      })),
+      getSecureValue: vi.fn(
+        async () =>
+          new Promise((resolve) => {
+            setTimeout(() => resolve({ id: "keyring-device-id" }), 20);
+          }),
+      ),
       openExternal: vi.fn(async () => {}),
       setSecureValue: vi.fn(async () => false),
     }));
@@ -537,7 +463,7 @@ describe("checkForUpdate — last-known-good cache (V-A)", () => {
     );
     const { check } = await import("@tauri-apps/plugin-updater");
     (check as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network down"));
-    // GitHub fallback also fails (network down) and manifest probe is inconclusive.
+    // The shared updater check fails and the last-known-good result is retained.
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("network down"));
 
     const setState = vi.fn();
@@ -576,5 +502,51 @@ describe("checkForUpdate — last-known-good cache (V-A)", () => {
     expect(checkSpy).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(setState).toHaveBeenCalledWith("current");
+  });
+
+  it("re-checks a cached available update so Install retains the native update handle", async () => {
+    localStorage.setItem(
+      UPDATE_CHECK_CACHE_KEY,
+      JSON.stringify({
+        checkedAt: Date.now() - 5_000,
+        state: "available",
+        tier: "patch",
+        version: "2.0.0",
+      }),
+    );
+    const { check } = await import("@tauri-apps/plugin-updater");
+    const downloadAndInstall = vi.fn(async () => {});
+    const checkSpy = check as ReturnType<typeof vi.fn>;
+    checkSpy.mockResolvedValueOnce({
+      version: "2.0.0",
+      rawJson: { tier: "patch" },
+      downloadAndInstall,
+    });
+
+    await checkForUpdate(null, vi.fn(), vi.fn());
+    await installPendingUpdate(null, vi.fn());
+
+    expect(checkSpy).toHaveBeenCalledOnce();
+    expect(downloadAndInstall).toHaveBeenCalledOnce();
+  });
+
+  it("does not surface a cached available state when re-checking cannot restore its native handle", async () => {
+    localStorage.setItem(
+      UPDATE_CHECK_CACHE_KEY,
+      JSON.stringify({
+        checkedAt: Date.now() - 60_000,
+        state: "available",
+        tier: "patch",
+        version: "2.0.0",
+      }),
+    );
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network down"));
+    const setState = vi.fn();
+
+    await checkForUpdate(null, vi.fn(), setState);
+
+    expect(setState).not.toHaveBeenCalledWith("available");
+    expect(setState).toHaveBeenCalledWith("failed");
   });
 });

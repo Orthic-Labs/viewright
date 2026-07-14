@@ -11,7 +11,6 @@ import {
   installPendingUpdate,
   lastUpdateCheckedAt,
   loadUpdateLicense,
-  openPendingExternalUpdate,
   relativeTimeFrom,
   saveUpdateLicense,
   type StoredUpdateLicense,
@@ -178,7 +177,9 @@ export function UpdatesSection() {
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
           <button
             type="button"
-            onClick={() => void checkForUpdate(license, setLatestVersion, setUpdateState, setLatestTier)}
+            onClick={() =>
+              void checkForUpdate(license, setLatestVersion, setUpdateState, setLatestTier)
+            }
             disabled={updateState === "checking" || updateState === "installing"}
             className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi disabled:cursor-wait disabled:opacity-60"
           >
@@ -210,18 +211,6 @@ export function UpdatesSection() {
               </button>
             </>
           )}
-          {updateState === "available-external" && (
-            <>
-              <span className="text-copper-hi">ViewRight {latestVersion} is available as a manual download.</span>
-              <button
-                type="button"
-                onClick={() => void openPendingExternalUpdate()}
-                className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
-              >
-                Open release page
-              </button>
-            </>
-          )}
           {updateState === "installing" && (
             <span className="text-copper-hi">Installing {latestVersion}...</span>
           )}
@@ -236,4 +225,3 @@ export function UpdatesSection() {
     </div>
   );
 }
-

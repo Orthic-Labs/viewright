@@ -15,6 +15,9 @@ const settingsMirror = vi.hoisted(() => ({
   get: vi.fn(async () => null as string | null),
   set: vi.fn(async () => {}),
 }));
+const updaterCheck = vi.hoisted(() => vi.fn(async () => null));
+
+vi.mock("@tauri-apps/plugin-updater", () => ({ check: updaterCheck }));
 
 vi.mock("../state/tauriBridge", () => ({
   deleteSecureValue: secureStore.delete,
@@ -43,6 +46,7 @@ afterEach(() => {
   secureStore.set.mockReset().mockResolvedValue(false);
   settingsMirror.get.mockReset().mockResolvedValue(null);
   settingsMirror.set.mockReset().mockResolvedValue(undefined);
+  updaterCheck.mockReset().mockResolvedValue(null);
 });
 
 describe("SettingsPanel editor settings", () => {
@@ -262,13 +266,16 @@ describe("SettingsPanel editor settings", () => {
     );
   });
 
-  it("checks for updates from Updates and opens a newer public release fallback", async () => {
+  it("shows the Pro nudge from public RightApps metadata without a GitHub fallback", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({
-        tag_name: "v0.2.0",
-        html_url: "https://github.com/adrdsouza/viewright/releases/tag/v0.2.0",
+        schema: 1,
+        appKey: "viewright",
+        platform: "windows",
+        patchVersion: null,
+        updateVersion: "0.2.0",
       }),
     } as Response);
 
@@ -277,19 +284,24 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
 
-    expect(await screen.findByText("ViewRight v0.2.0 is available as a manual download.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("An update license is required for this channel."),
+    ).toBeInTheDocument();
     expect(openExternal).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Open release page" }));
-    expect(openExternal).toHaveBeenCalledWith(
-      "https://github.com/adrdsouza/viewright/releases/tag/v0.2.0",
-    );
+    expect(screen.queryByRole("button", { name: "Open release page" })).not.toBeInTheDocument();
   });
 
-  it("reports current from Updates when GitHub has no latest release yet", async () => {
+  it("reports current when RightApps has no release for this platform", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
-      ok: false,
-      status: 404,
-      json: async () => ({}),
+      ok: true,
+      status: 200,
+      json: async () => ({
+        schema: 1,
+        appKey: "viewright",
+        platform: "windows",
+        patchVersion: null,
+        updateVersion: null,
+      }),
     } as Response);
 
     renderSettingsPanel();
@@ -398,4 +410,3 @@ describe("SettingsPanel editor settings", () => {
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").autoCheckUpdates).toBe(true);
   });
 });
-

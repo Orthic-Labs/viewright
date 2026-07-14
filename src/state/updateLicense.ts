@@ -1,18 +1,24 @@
-﻿import { deleteSecureValue, getSecureValue, openExternal, setSecureValue } from "./tauriBridge";
+﻿import { deleteSecureValue, getSecureValue, setSecureValue } from "./tauriBridge";
 import {
   createLicenseClient,
   type StoredLicense as SdkLicense,
   type LicenseStorage,
 } from "@rightkit/license";
-import { updateTierFromManifest, type UpdateTier } from "@rightkit/updates";
-import type { Update as TauriUpdate } from "@tauri-apps/plugin-updater";
+import {
+  createAutoUpdateClient,
+  fetchReleaseStatus,
+  type AutoUpdateClient,
+  type AutoUpdateStatus,
+  type CheckForUpdate,
+  type UpdateTier,
+} from "@rightkit/updates";
+import { isMac } from "../platform";
 
 export type UpdateState =
   | "idle"
   | "checking"
   | "current"
   | "available" // a signed update is downloaded-ready; install is a separate, explicit step
-  | "available-external" // a newer GitHub release exists but must be installed manually (browser)
   | "installing"
   | "failed"
   | "license-required";
@@ -37,7 +43,8 @@ export function resolvedAppVersion(): string {
   const version = typeof __APP_VERSION__ === "string" ? __APP_VERSION__.trim() : "";
   if (version) return version;
 
-  const message = "ViewRight build is missing __APP_VERSION__; release/update version truth is unavailable.";
+  const message =
+    "ViewRight build is missing __APP_VERSION__; release/update version truth is unavailable.";
   if (import.meta.env.PROD) {
     throw new Error(message);
   }
@@ -53,15 +60,8 @@ export const DEVICE_STORE_KEY = "vr.deviceId.v1";
 export const LICENSE_ACTIVATE_URL = "https://viewright.cc/v1/licenses/activate";
 // Purchase CTA. /pricing is the real route (→ /checkout); /updates does not exist (was a 404).
 export const UPDATE_LICENSE_URL = "https://viewright.cc/pricing/";
-const DEFAULT_EXTERNAL_RELEASE_URL = "https://github.com/adrdsouza/viewright/releases/latest";
-// Mirrors the Tauri updater endpoints in src-tauri/tauri.conf.json. Order matters: Tauri's updater
-// iterates them in declared order, so the open (patches) endpoint comes first to avoid free users
-// paying a 4xx round-trip wait. Tier is read from the exact manifest returned by Tauri (`rawJson`),
-// never reconstructed with a second network probe.
-const RELEASES_MANIFEST_URL = "https://viewright.cc/releases/latest.json";
-const PATCHES_MANIFEST_URL = "https://viewright.cc/releases/patches.json";
+const RELEASE_STATUS_URL = "https://api.spoares.com/v1/apps/viewright/releases/status.json";
 
-/** A per-version label picked up from the manifest's `tier` field. "patch" = open/free; "update" = gated/Pro. */
 export type { UpdateTier };
 
 // Durable device id. Source of truth is the OS keyring (it survives an app-data / browser-storage
@@ -185,7 +185,11 @@ function localSdkLicense(): SdkLicense | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SdkLicense>;
     if (!parsed.key && !parsed.activationToken) return null;
-    return { ...parsed, status: parsed.status ?? "none", deviceId: parsed.deviceId || deviceId() } as SdkLicense;
+    return {
+      ...parsed,
+      status: parsed.status ?? "none",
+      deviceId: parsed.deviceId || deviceId(),
+    } as SdkLicense;
   } catch {
     return null;
   }
@@ -281,32 +285,9 @@ async function freshUpdateArtifactHeaders(tier: UpdateTier) {
   return updateArtifactHeaders(tier, toVr(await licenseClient.refresh()));
 }
 
-// Deterministic license-state probe: read the manifest endpoint's HTTP status directly. 401/403 means
-// the paid update stream rejected this license. A network error returns false so the caller falls back
-// rather than falsely claiming "license-required".
-async function manifestRejectsLicense(license: StoredUpdateLicense | null): Promise<boolean> {
-  try {
-    const headers = licenseHeaders(license);
-    const res = await fetch(RELEASES_MANIFEST_URL, { headers: headers as HeadersInit | undefined, cache: "no-store" });
-    return res.status === 401 || res.status === 403;
-  } catch {
-    return false;
-  }
-}
-
-// Handle to a downloaded-ready signed update from the last checkForUpdate() call. "Check" and
-// "install" are deliberately two steps — we never auto-install/relaunch on a check.
-let pendingUpdate: {
-  version: string;
-  tier: UpdateTier;
-  downloadAndInstall: TauriUpdate["downloadAndInstall"];
-} | null = null;
-let pendingExternalUpdateUrl: string | null = null;
-
-export async function openPendingExternalUpdate(): Promise<void> {
-  if (!pendingExternalUpdateUrl) return;
-  await openExternal(pendingExternalUpdateUrl);
-}
+// Handle to the shared orchestration client from the last foreground check. Check and install
+// remain separate explicit user actions; ViewRight owns only the UI/cache adapter around it.
+let pendingUpdateClient: AutoUpdateClient | null = null;
 
 // ── Last-known-good update-check cache. A network hiccup shouldn't read as "failed" to a user
 //    who successfully checked five minutes ago — surface "you're on X, last checked <time>"
@@ -318,7 +299,8 @@ const UPDATE_CHECK_DEBOUNCE_MS = 30_000;
 
 type CachedUpdateCheck = {
   checkedAt: number;
-  state: Extract<UpdateState, "current" | "available" | "available-external">;
+  state: Extract<UpdateState, "current" | "available">;
+  tier?: UpdateTier | null;
   version: string;
 };
 
@@ -377,86 +359,115 @@ function applyCachedUpdateCheck(
   cached: CachedUpdateCheck,
   setLatestVersion: (version: string) => void,
   setUpdateState: (state: UpdateState) => void,
+  setLatestTier?: (tier: UpdateTier | null) => void,
 ) {
   lastCheckedAtMs = cached.checkedAt;
   setLatestVersion(cached.version);
+  setLatestTier?.(cached.tier ?? null);
   setUpdateState(cached.state);
 }
 
-// Step 1: check only. Sets "available" (signed, installable in-app) or "available-external"
-// (newer GitHub release, install manually). Never installs. `setLatestTier` is optional — when
-// provided, the manifest's `tier` field is surfaced so the UI can label "Patch X" vs "Update X".
+function hasProUpdateEntitlement(license: StoredUpdateLicense | null): boolean {
+  return license?.status === "active" && Boolean(license.signedToken);
+}
+
+function releaseStatusUrl(): string {
+  const platform = isMac() ? "darwin" : "windows";
+  return `${RELEASE_STATUS_URL}?platform=${platform}`;
+}
+
+async function latestProUpdateVersion(): Promise<string | null> {
+  try {
+    const status = await fetchReleaseStatus(releaseStatusUrl());
+    return status.updateVersion && isNewerVersion(status.updateVersion, APP_VERSION)
+      ? status.updateVersion
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createViewRightUpdateClient(
+  license: StoredUpdateLicense | null,
+  check: CheckForUpdate,
+  onStatus?: (status: AutoUpdateStatus) => void,
+): AutoUpdateClient {
+  return createAutoUpdateClient({
+    check,
+    getHeaders: () => licenseHeaders(license),
+    getInstallHeaders: (tier) => freshUpdateArtifactHeaders(tier),
+    getProUpdateVersion: latestProUpdateVersion,
+    isEligible: (tier) =>
+      tier === "patch" || (tier === "update" && hasProUpdateEntitlement(license)),
+    shouldAutoInstall: () => false,
+    onStatus,
+  });
+}
+
+// Step 1: check only. The shared SDK owns tier parsing, eligibility and pending-update state;
+// ViewRight maps its statuses into the existing explicit-install UI and last-known-good cache.
 export async function checkForUpdate(
   license: StoredUpdateLicense | null,
   setLatestVersion: (version: string) => void,
   setUpdateState: (state: UpdateState) => void,
   setLatestTier?: (tier: UpdateTier | null) => void,
 ) {
-  pendingUpdate = null;
-  pendingExternalUpdateUrl = null;
-  if (license && license.status !== "active") {
-    setUpdateState("license-required");
-    return;
-  }
+  pendingUpdateClient = null;
 
   const cached = readUpdateCheckCache();
-  if (cached && Date.now() - cached.checkedAt < UPDATE_CHECK_DEBOUNCE_MS) {
-    // Recent enough — skip the network round-trip entirely.
-    applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState);
+  // Only an up-to-date result is safe to replay. An available result also needs the native
+  // updater handle, which is process-local and cannot be reconstructed from localStorage.
+  if (
+    cached?.state === "current" &&
+    Date.now() - cached.checkedAt < UPDATE_CHECK_DEBOUNCE_MS
+  ) {
+    applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState, setLatestTier);
     return;
   }
 
   setUpdateState("checking");
-  try {
-    const { check } = await import("@tauri-apps/plugin-updater");
-    const headers = licenseHeaders(license);
-    const update = await check(headers ? { headers } : undefined);
-    if (update) {
-      const tier = updateTierFromManifest(update.rawJson);
-      if (tier !== "patch" && tier !== "update") {
-        throw new Error('Update manifest tier must be exactly "patch" or "update".');
-      }
-      pendingUpdate = {
-        version: update.version,
-        tier,
-        downloadAndInstall: update.downloadAndInstall.bind(update),
-      };
-      setLatestVersion(update.version);
-      setLatestTier?.(tier);
+  const { check } = await import("@tauri-apps/plugin-updater");
+  const client = createViewRightUpdateClient(license, check, (status) => {
+    if (status.kind === "downloading") setUpdateState("installing");
+  });
+  pendingUpdateClient = client;
+  const status = await client.checkOnce();
+
+  if (status.kind === "available") {
+    setLatestVersion(status.version);
+    setLatestTier?.(status.tier);
+    if (status.eligible) {
       setUpdateState("available");
-      writeUpdateCheckCache({ checkedAt: Date.now(), state: "available", version: update.version });
-      return;
-    }
-    setUpdateState("current");
-    setLatestTier?.(null);
-    writeUpdateCheckCache({ checkedAt: Date.now(), state: "current", version: APP_VERSION });
-  } catch (err) {
-    // Primary, deterministic signal: probe the manifest and read the actual HTTP status. Fall back to
-    // the updater's error text only if the probe is inconclusive (e.g. it hit a network error).
-    const rejected = await manifestRejectsLicense(license);
-    if (
-      rejected ||
-      (err instanceof Error &&
-        (err.message.includes("401") || err.message.includes("403") || err.message.includes("Unauthorized")))
-    ) {
+      writeUpdateCheckCache({
+        checkedAt: Date.now(),
+        state: "available",
+        tier: status.tier,
+        version: status.version,
+      });
+    } else {
+      pendingUpdateClient = null;
       setUpdateState("license-required");
-      return;
     }
-    // A 403 from GitHub's unauthenticated rate limit is "unknown", not "failed" — this client
-    // ships to users and never embeds a GH_TOKEN, so hitting the anonymous rate limit is expected
-    // under load. Prefer the cached last-known-good result when one exists.
-    try {
-      await checkGithubReleaseFallback(setLatestVersion, setUpdateState);
-    } catch (fallbackErr) {
-      if (cached) {
-        applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState);
-        return;
-      }
-      const isRateLimited =
-        fallbackErr instanceof Error && fallbackErr.message.includes("403");
-      setUpdateState(isRateLimited ? "current" : "failed");
-    }
+    return;
   }
+
+  pendingUpdateClient = null;
+  if (status.kind === "up_to_date") {
+    setLatestTier?.(null);
+    setUpdateState("current");
+    writeUpdateCheckCache({
+      checkedAt: Date.now(),
+      state: "current",
+      tier: null,
+      version: APP_VERSION,
+    });
+    return;
+  }
+  if (status.kind === "error" && cached?.state === "current") {
+    applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState, setLatestTier);
+    return;
+  }
+  setUpdateState("failed");
 }
 
 // Step 2: explicit install of the update found by checkForUpdate(), then relaunch.
@@ -464,81 +475,27 @@ export async function installPendingUpdate(
   _license: StoredUpdateLicense | null,
   setUpdateState: (state: UpdateState) => void,
 ) {
-  if (!pendingUpdate) return;
+  if (!pendingUpdateClient) return;
+  const client = pendingUpdateClient;
+  pendingUpdateClient = null;
   setUpdateState("installing");
-  try {
+  const status = await client.installAvailable();
+  if (status.kind === "ready") {
     const { relaunch } = await import("@tauri-apps/plugin-process");
-    const headers = await freshUpdateArtifactHeaders(pendingUpdate.tier);
-    await pendingUpdate.downloadAndInstall(undefined, headers ? { headers } : undefined);
     await relaunch();
-  } catch {
-    setUpdateState("failed");
+    return;
   }
+  setUpdateState(status.kind === "available" && !status.eligible ? "license-required" : "failed");
 }
 
 export async function checkForBackgroundUpdate(
   license: StoredUpdateLicense | null,
 ): Promise<{ version: string; tier: UpdateTier | null } | null> {
-  try {
-    const { check } = await import("@tauri-apps/plugin-updater");
-    const headers = licenseHeaders(license);
-    const update = await check(headers ? { headers } : undefined);
-    if (!update) return null;
-    // Classify the exact signed manifest Tauri returned. Do not issue a second tier probe that
-    // could disagree with the artifact selected by the updater.
-    const tier = updateTierFromManifest(update.rawJson);
-    return { version: update.version, tier };
-  } catch {
-    const latest = await latestGithubRelease();
-    if (!latest || !isNewerVersion(latest.tag, APP_VERSION)) return null;
-    const tier = await fetchTierForVersion(latest.tag, license);
-    return { version: latest.tag, tier };
-  }
-}
-
-/**
- * Probe both update manifests and return the `tier` field for the given version, or null.
- * The patches manifest is open (free for all). The gated manifest requires a Pro license; a free
- * caller gets 401 and we fall through. If the same version appears in both, we honor the open one
- * first because it implies "this is a patch release even if a paid stream also ships it".
- */
-async function fetchTierForVersion(
-  version: string,
-  license: StoredUpdateLicense | null,
-): Promise<UpdateTier | null> {
-  const patches = await fetchManifestTier(PATCHES_MANIFEST_URL, version);
-  if (patches) return patches;
-  return fetchManifestTier(RELEASES_MANIFEST_URL, version, licenseHeaders(license));
-}
-
-async function fetchManifestTier(
-  url: string,
-  version: string,
-  headers?: Record<string, string>,
-): Promise<UpdateTier | null> {
-  try {
-    const res = await fetch(url, { headers, cache: "no-store" });
-    if (!res.ok) return null;
-    const manifest = (await res.json()) as { version?: string; tier?: string; platforms?: Record<string, { version?: string }> };
-    if (manifest.version === version || matchesPlatformVersion(manifest.platforms, version)) {
-      const tier = manifest.tier;
-      return tier === "patch" || tier === "update" ? tier : null;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function matchesPlatformVersion(
-  platforms: Record<string, { version?: string }> | undefined,
-  version: string,
-): boolean {
-  if (!platforms) return false;
-  for (const key of Object.keys(platforms)) {
-    if (platforms[key]?.version === version) return true;
-  }
-  return false;
+  const { check } = await import("@tauri-apps/plugin-updater");
+  const status = await createViewRightUpdateClient(license, check).checkOnce();
+  return status.kind === "available" && status.eligible
+    ? { version: status.version, tier: status.tier }
+    : null;
 }
 
 export async function activateUpdateLicense(key: string): Promise<StoredUpdateLicense> {
@@ -550,37 +507,6 @@ export async function activateUpdateLicense(key: string): Promise<StoredUpdateLi
   // and persists the result); map back to ViewRight's surface. Same canonical
   // semantics as before: status==="active" is the only success; 404 -> "not live".
   return toVr(await licenseClient.activate(key)) as StoredUpdateLicense;
-}
-
-async function checkGithubReleaseFallback(
-  setLatestVersion: (version: string) => void,
-  setUpdateState: (state: UpdateState) => void,
-) {
-  const latest = await latestGithubRelease();
-  if (!latest) {
-    setUpdateState("current");
-    writeUpdateCheckCache({ checkedAt: Date.now(), state: "current", version: APP_VERSION });
-    return;
-  }
-  setLatestVersion(latest.tag);
-  if (isNewerVersion(latest.tag, APP_VERSION)) {
-    pendingExternalUpdateUrl = latest.htmlUrl || DEFAULT_EXTERNAL_RELEASE_URL;
-    setUpdateState("available-external");
-    writeUpdateCheckCache({ checkedAt: Date.now(), state: "available-external", version: latest.tag });
-  } else {
-    setUpdateState("current");
-    writeUpdateCheckCache({ checkedAt: Date.now(), state: "current", version: latest.tag });
-  }
-}
-
-async function latestGithubRelease(): Promise<{ htmlUrl?: string; tag: string } | null> {
-  const response = await fetch("https://api.github.com/repos/adrdsouza/viewright/releases/latest", {
-    headers: { Accept: "application/vnd.github+json" },
-  });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`release check failed: ${response.status}`);
-  const latest = (await response.json()) as { tag_name?: string; html_url?: string };
-  return { htmlUrl: latest.html_url, tag: latest.tag_name ?? "" };
 }
 
 function isNewerVersion(candidate: string, current: string): boolean {

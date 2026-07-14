@@ -42,9 +42,8 @@ export function useAppLifecycle({
       .then((license) => checkForBackgroundUpdate(license))
       .then((update) => {
         if (!update || cancelled) return;
-        // Tier defaults to "update" when the manifest probe is inconclusive (e.g. jsdom offline in
-        // tests, or a transient network failure against `viewright.cc`). A free user with a real
-        // open `patches.json` manifest will land on "patch", a Pro user on "update".
+        // The shared updater adapter returns only eligible signed manifests here: public patches
+        // for everyone and feature updates for Pro. Ineligible Pro nudges stay in Settings.
         const tier = update.tier === "patch" ? "patch" : "update";
         toast(`ViewRight ${update.version} ${tier} is ready. Open Settings > Updates to install.`, "info");
       })
