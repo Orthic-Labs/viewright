@@ -90,12 +90,13 @@ vi.mock("../state/tauriBridge", () => {
     writeDocumentBytes: vi.fn(async (path: string, data: ArrayBuffer) => {
       h.byteWrites.push({ path, bytes: Array.from(new Uint8Array(data)) });
     }),
-    deleteSecureValue: vi.fn(async () => false),
+    deleteSecureUpdateLicense: vi.fn(async () => false),
     watchFile: vi.fn(async () => {}),
     watchFiles: vi.fn(async () => {}),
     revokePath: vi.fn(async () => {}),
     fileFingerprint: vi.fn(async () => null),
-    getSecureValue: vi.fn(async () => null),
+    getOrCreateSecureDeviceId: vi.fn(async () => null),
+    getSecureUpdateLicense: vi.fn(async () => null),
     grantKnownFileToken: vi.fn(async (t: string) => t),
     openLinkedDocument: vi.fn(async (target: string) => target),
     regrantSavedTarget: vi.fn(async (p: string) => p),
@@ -108,7 +109,7 @@ vi.mock("../state/tauriBridge", () => {
     openExternal: vi.fn(),
     editImageExternal: vi.fn(async () => {}),
     printCurrentWebview: vi.fn(async () => true),
-    setSecureValue: vi.fn(async () => false),
+    setSecureUpdateLicense: vi.fn(async () => false),
     setWindowCollapsed: vi.fn(async () => {}),
     saveSession: vi.fn(async () => {}),
     loadSession: vi.fn(async () => []),
@@ -1236,16 +1237,13 @@ describe("App shell workflows", () => {
 
   it("checks for updates automatically when enabled and announces an available build", async () => {
     localStorage.setItem("vr.settings.v1", JSON.stringify({ autoCheckUpdates: true }));
-    updater.check.mockResolvedValueOnce({ version: "0.2.0", rawJson: { tier: "update" } });
+    updater.check.mockResolvedValueOnce({ version: "0.2.0", rawJson: { tier: "patch" } });
 
     renderApp();
 
     await waitFor(() => expect(updater.check).toHaveBeenCalled());
     // ToastViewport queues asynchronously after the updater check settles.
-    await waitFor(() => {
-      const text = document.body.textContent ?? "";
-      return /0\.2\.0 update is ready/.test(text) || /0\.2\.0 patch is ready/.test(text);
-    });
-    expect(document.body.textContent).toMatch(/0\.2\.0 update is ready/);
+    await waitFor(() => expect(document.body.textContent).toMatch(/0\.2\.0 patch is ready/));
+    expect(document.body.textContent).toMatch(/0\.2\.0 patch is ready/);
   });
 });

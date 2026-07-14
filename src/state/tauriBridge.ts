@@ -6,6 +6,7 @@ import {
   type LoadedDocument,
   type ViewMeta,
 } from "../documents/types";
+import { createViewRightTauriClient } from "@rightkit/tauri";
 import { qaDialogPath, qaDocumentForPath, qaInitialOpenPath } from "./browserQa";
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
@@ -23,6 +24,8 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(cmd, args);
 }
+
+const rightKitTauri = createViewRightTauriClient<unknown, { id: string }>({ invoke });
 
 /** Classified shape every bridge caller can rely on. `code` matches the Rust `ViewRightError`
  *  variant in snake_case (e.g. "broker_denied", "file_not_found"), or "unknown" when the rejection
@@ -404,10 +407,10 @@ export async function setSettingsMirror(key: string, value: string): Promise<voi
   }
 }
 
-export async function getSecureValue<T>(command: string): Promise<T | null> {
+export async function getSecureUpdateLicense<T>(): Promise<T | null> {
   if (!inTauri()) return null;
   try {
-    return await invoke<T | null>(command);
+    return (await rightKitTauri.license.get()) as T | null;
   } catch {
     return null;
   }
@@ -416,24 +419,23 @@ export async function getSecureValue<T>(command: string): Promise<T | null> {
 /** Native-authoritative device identity. No renderer value crosses this IPC boundary. */
 export async function getOrCreateSecureDeviceId(): Promise<{ id: string } | null> {
   if (!inTauri()) return null;
-  return invoke<{ id: string }>("secure_device_id_get_or_create");
+  return rightKitTauri.device.getOrCreate();
 }
 
-export async function setSecureValue(command: string, value: unknown): Promise<boolean> {
+export async function setSecureUpdateLicense(value: unknown): Promise<boolean> {
   if (!inTauri()) return false;
   try {
-    // ViewRight secure-storage setters use the generic `value` payload key.
-    await invoke(command, { value });
+    await rightKitTauri.license.set(value);
     return true;
   } catch {
     return false;
   }
 }
 
-export async function deleteSecureValue(command: string): Promise<boolean> {
+export async function deleteSecureUpdateLicense(): Promise<boolean> {
   if (!inTauri()) return false;
   try {
-    await invoke(command);
+    await rightKitTauri.license.delete();
     return true;
   } catch {
     return false;

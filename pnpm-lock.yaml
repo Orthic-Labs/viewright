@@ -72,6 +72,9 @@ importers:
       '@rightkit/logs':
         specifier: 0.1.3
         version: 0.1.3
+      '@rightkit/tauri':
+        specifier: 0.1.0
+        version: 0.1.0
       '@rightkit/updates':
         specifier: 0.2.3
         version: 0.2.3
@@ -1188,6 +1191,9 @@ packages:
   '@rightkit/release@0.2.19':
     resolution: {integrity: sha512-Fk8WpsaGJGTVDNXSxNg2ybZFyrfVfz65zGAeA/0MxyayE2M34FRHitrLZ0jkHWulVr1uQDSLxp/JNaQlbtnqXg==}
     hasBin: true
+
+  '@rightkit/tauri@0.1.0':
+    resolution: {integrity: sha512-0JINPuBK8P9dSMGdgBphy1InPpjprFpn3sv/yZ3tGn8o1f7e5zeEFIm6diHAc8NpDnBGpxxcJxg3KmTYQkS9Hg==}
 
   '@rightkit/updates@0.2.3':
     resolution: {integrity: sha512-F5JIhKDBTQOvvVOYfpcHDXKFGdhkFwc5bTalMGnWrW7owCM/QmI2hSDL3unT2LTG6Ei0s9v8HeisJB3/eZ8Q+w==}
@@ -4300,6 +4306,10 @@ snapshots:
   '@rightkit/logs@0.1.3': {}
 
   '@rightkit/release@0.2.19': {}
+
+  '@rightkit/tauri@0.1.0':
+    dependencies:
+      '@rightkit/updates': 0.2.3
 
   '@rightkit/updates@0.2.3': {}
 

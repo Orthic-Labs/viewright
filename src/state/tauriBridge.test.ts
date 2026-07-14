@@ -9,12 +9,14 @@ const core = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => core);
 
 import {
+  deleteSecureUpdateLicense,
+  getSecureUpdateLicense,
   getOrCreateSecureDeviceId,
   listSystemFonts,
   parseViewRightError,
   printCurrentWebview,
   readDocument,
-  setSecureValue,
+  setSecureUpdateLicense,
 } from "./tauriBridge";
 
 describe("readDocument binary stream URLs", () => {
@@ -79,11 +81,37 @@ describe("readDocument binary stream URLs", () => {
     await expect(printCurrentWebview()).resolves.toBe(false);
   });
 
-  it("passes secure values under the generic `value` arg key", async () => {
+  it("routes the ViewRight license contract through the shared Tauri adapter", async () => {
+    const license = { status: "active", deviceId: "dev-1" };
+    core.invoke
+      .mockResolvedValueOnce(license)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined);
+
+    await expect(getSecureUpdateLicense<typeof license>()).resolves.toEqual(license);
+    await expect(setSecureUpdateLicense(license)).resolves.toBe(true);
+    await expect(deleteSecureUpdateLicense()).resolves.toBe(true);
+
+    expect(core.invoke.mock.calls).toEqual([
+      ["secure_update_license_get", undefined],
+      ["secure_update_license_set", { value: license }],
+      ["secure_update_license_delete", undefined],
+    ]);
+  });
+
+  it("preserves the app's non-fatal license storage errors", async () => {
+    core.invoke.mockRejectedValue(new Error("keyring unavailable"));
+
+    await expect(getSecureUpdateLicense()).resolves.toBeNull();
+    await expect(setSecureUpdateLicense({ status: "active" })).resolves.toBe(false);
+    await expect(deleteSecureUpdateLicense()).resolves.toBe(false);
+  });
+
+  it("passes secure values under the ViewRight `value` arg key", async () => {
     core.invoke.mockResolvedValueOnce(undefined);
 
     const license = { status: "active", deviceId: "dev-1" };
-    await expect(setSecureValue("secure_update_license_set", license)).resolves.toBe(true);
+    await expect(setSecureUpdateLicense(license)).resolves.toBe(true);
 
     expect(core.invoke).toHaveBeenCalledWith("secure_update_license_set", { value: license });
   });

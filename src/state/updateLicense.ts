@@ -1,4 +1,8 @@
-﻿import { deleteSecureValue, getSecureValue, setSecureValue } from "./tauriBridge";
+﻿import {
+  deleteSecureUpdateLicense,
+  getSecureUpdateLicense,
+  setSecureUpdateLicense,
+} from "./tauriBridge";
 import {
   createLicenseClient,
   type StoredLicense as SdkLicense,
@@ -135,7 +139,7 @@ export async function deviceIdReadyOrTimeout(timeoutMs = 3000): Promise<string> 
 //    updater-gating. Talks to viewright.cc/v1/* -> the unified RightApps backend. ──
 const sdkStorage: LicenseStorage = {
   async get() {
-    const secure = await getSecureValue<SdkLicense>("secure_update_license_get");
+    const secure = await getSecureUpdateLicense<SdkLicense>();
     if (secure) {
       removeLocalUpdateLicense();
       return secure;
@@ -144,8 +148,8 @@ const sdkStorage: LicenseStorage = {
   },
   async set(lic) {
     const saved = lic
-      ? await setSecureValue("secure_update_license_set", lic)
-      : await deleteSecureValue("secure_update_license_delete");
+      ? await setSecureUpdateLicense(lic)
+      : await deleteSecureUpdateLicense();
     if (saved) {
       removeLocalUpdateLicense();
       return;

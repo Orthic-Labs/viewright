@@ -4,11 +4,11 @@ import { UPDATE_HOST_CONTRACT_VECTORS } from "@rightkit/updates";
 
 // Mock secure-storage bridge so the module loads without Tauri
 vi.mock("./tauriBridge", () => ({
-  deleteSecureValue: vi.fn(async () => false),
-  getSecureValue: vi.fn(async () => null),
+  deleteSecureUpdateLicense: vi.fn(async () => false),
+  getSecureUpdateLicense: vi.fn(async () => null),
   getOrCreateSecureDeviceId: vi.fn(async () => ({ id: "native-device" })),
   openExternal: vi.fn(async () => {}),
-  setSecureValue: vi.fn(async () => false),
+  setSecureUpdateLicense: vi.fn(async () => false),
 }));
 
 // Mock Tauri plugins (not available in jsdom); individual updater tests replace check().
@@ -78,10 +78,7 @@ describe("deviceId", () => {
 
     await expect(ensureDeviceId()).resolves.toBe("native-device");
     expect(bridge.getOrCreateSecureDeviceId).toHaveBeenCalledWith();
-    expect(bridge.setSecureValue).not.toHaveBeenCalledWith(
-      "secure_device_id_set",
-      expect.anything(),
-    );
+    expect(bridge.setSecureUpdateLicense).not.toHaveBeenCalled();
   });
 
   it("returns the same value on subsequent calls (cached in localStorage)", () => {
@@ -398,16 +395,16 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
   it("activates with the keyring device id, not a throwaway sync UUID, when the keyring resolves before activation fires", async () => {
     vi.resetModules();
     vi.doMock("./tauriBridge", () => ({
-      deleteSecureValue: vi.fn(async () => false),
+      deleteSecureUpdateLicense: vi.fn(async () => false),
       getOrCreateSecureDeviceId: vi.fn(
         async () =>
           new Promise((resolve) => {
             setTimeout(() => resolve({ id: "keyring-device-id" }), 20);
           }),
       ),
-      getSecureValue: vi.fn(async () => null),
+      getSecureUpdateLicense: vi.fn(async () => null),
       openExternal: vi.fn(async () => {}),
-      setSecureValue: vi.fn(async () => false),
+      setSecureUpdateLicense: vi.fn(async () => false),
     }));
     vi.doMock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
     vi.doMock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn(async () => {}) }));
@@ -434,11 +431,11 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
   it("fails closed if native identity creation does not resolve within the timeout", async () => {
     vi.resetModules();
     vi.doMock("./tauriBridge", () => ({
-      deleteSecureValue: vi.fn(async () => false),
+      deleteSecureUpdateLicense: vi.fn(async () => false),
       getOrCreateSecureDeviceId: vi.fn(() => new Promise(() => {})),
-      getSecureValue: vi.fn(async () => null),
+      getSecureUpdateLicense: vi.fn(async () => null),
       openExternal: vi.fn(async () => {}),
-      setSecureValue: vi.fn(async () => false),
+      setSecureUpdateLicense: vi.fn(async () => false),
     }));
     vi.doMock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
     vi.doMock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn(async () => {}) }));

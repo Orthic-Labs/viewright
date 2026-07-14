@@ -20,11 +20,12 @@ const updaterCheck = vi.hoisted(() => vi.fn(async () => null));
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: updaterCheck }));
 
 vi.mock("../state/tauriBridge", () => ({
-  deleteSecureValue: secureStore.delete,
-  getSecureValue: secureStore.get,
+  deleteSecureUpdateLicense: secureStore.delete,
+  getOrCreateSecureDeviceId: vi.fn(async () => null),
+  getSecureUpdateLicense: secureStore.get,
   getSettingsMirror: settingsMirror.get,
   openExternal: (url: string) => openExternal(url),
-  setSecureValue: secureStore.set,
+  setSecureUpdateLicense: secureStore.set,
   setSettingsMirror: settingsMirror.set,
 }));
 
@@ -390,7 +391,6 @@ describe("SettingsPanel editor settings", () => {
 
     expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
     expect(secureStore.set).toHaveBeenCalledWith(
-      "secure_update_license_set",
       expect.objectContaining({
         activationToken: "act_secure",
         key: undefined,
