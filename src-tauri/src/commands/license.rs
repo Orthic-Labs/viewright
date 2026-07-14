@@ -86,7 +86,9 @@ where
         return None;
     }
 
-    verify(token, native_device_id, now).ok()
+    verify(token, native_device_id, now)
+        .ok()
+        .filter(rightkit_license::Entitlement::is_pro)
 }
 
 pub fn init_secure_license_store() -> Result<(), String> {
@@ -266,6 +268,11 @@ mod tests {
         61, 66, 199, 238, 168, 219, 128, 145, 39, 235, 80, 211,
     ];
     const SIGNED_TOKEN: &str = "eyJ2IjoyLCJpZCI6ImxpY18xIiwiYXBwIjoiaGVhcmRyaWdodCIsInRpZXIiOiJwcm8iLCJmZWF0dXJlcyI6WyJ3YWtlX3dvcmQiLCJ2b2ljZV9jb21tYW5kcyJdLCJkZXZpY2VfaWQiOiJkZXYtMSIsImlhdCI6MTAwMCwiZXhwIjo5OTk5OTk5OTk5fQ.JNmWEwG16VehpwJz9SooQIia0k1Ht0c150jca86h7sAnFj9tKuPO8yZhfyR48vx3Yd_03RQyYYtbKm08TCgsBg";
+    const SIGNED_PLUS_TOKEN_PUBKEY: [u8; 32] = [
+        215, 90, 152, 1, 130, 177, 10, 183, 213, 75, 254, 211, 201, 100, 7, 58, 14, 225, 114, 243,
+        218, 166, 35, 37, 175, 2, 26, 104, 247, 7, 81, 26,
+    ];
+    const SIGNED_PLUS_TOKEN: &str = "eyJ2IjoyLCJpZCI6ImxpY19wbHVzXzEiLCJhcHAiOiJoZWFyZHJpZ2h0IiwidGllciI6InBsdXMiLCJmZWF0dXJlcyI6W10sImRldmljZV9pZCI6ImRldi0xIiwiaWF0IjoxMDAwLCJleHAiOjk5OTk5OTk5OTl9.WqUTmimRBqof30lsBcFqyiaLicd74NOFiSsYQaeDUPKA7wcyYjwG4RZVki4f_ULeIE92Auh3dVBYG2pDYUEKDw";
 
     fn stored_license(device_id: &str, signed_token: Option<&str>) -> StoredUpdateLicense {
         StoredUpdateLicense {
@@ -348,6 +355,30 @@ mod tests {
             result.map(|value| value.device_id),
             Some("dev-1".to_string())
         );
+    }
+
+    #[test]
+    fn valid_signed_non_pro_entitlement_is_rejected() {
+        let result = pro_entitlement_with(
+            || Ok::<_, ()>(Some(stored_license("dev-1", Some(SIGNED_PLUS_TOKEN)))),
+            || {
+                Ok::<_, ()>(Some(StoredDeviceId {
+                    id: "dev-1".to_string(),
+                }))
+            },
+            2_000,
+            |token, native_device_id, now| {
+                rightkit_license::verify_token(
+                    token,
+                    &SIGNED_PLUS_TOKEN_PUBKEY,
+                    "heardright",
+                    native_device_id,
+                    now,
+                )
+            },
+        );
+
+        assert!(result.is_none());
     }
 
     #[test]
