@@ -17,8 +17,14 @@ Last updated: 2026-07-16
   virtually never fires. Cross-OS identical, deterministic.
 - **Verified on a built host-arch app:** launched, read `events.jsonl` — no perf event ≥3000ms;
   largest `renderer_perf` now 91ms (was 4183ms). tsc clean.
-- Ships in main; the live mac 0.1.11 DMG predates it (re-publish pending), and Windows picks it up on
-  its next build.
+- **Shipped in 0.1.12** (2026-07-16). Branded signed+notarized universal DMG published via
+  `pnpm publish:patch:mac`: R2 `installers/mac/current/ViewRight_universal.dmg` SHA-256
+  `be090a805d8352db56957e6a3a43dc73e203ff2c076ee0a4ada9b1b7fc105be0` (19,508,511 bytes, HTTP 200,
+  re-download verified); updater tarball `5dfa3d3d…` (18,763,839 bytes). Registered
+  `POST /v1/admin/apps/patches` (viewright 0.1.12 darwin) — **succeeded cleanly** (the upsert handler
+  fix is deployed; no 500). Served `patches.json?platform=darwin` includes 0.1.12. Adrian to test;
+  if not good we revisit, and R2 stays (replace-only, existing installs keep working). Windows 0.1.12
+  builds from `main` (has the reveal fix + Tanker footer).
 
 ## 2026-07-16 — 0.1.11 performance release (Windows + Mac patch, published)
 
