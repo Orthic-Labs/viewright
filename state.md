@@ -2,6 +2,24 @@
 
 Last updated: 2026-07-16
 
+## 2026-07-16 — macOS startup reveal fix (app:shown 4183ms → 91ms)
+
+- **macOS launched ~4s slower than Windows** because `useReadyShow.ts` gated the window reveal on a
+  double `requestAnimationFrame` (fires ~after first paint) with a 4000ms fallback. A hidden macOS
+  WKWebView never schedules rAF (no compositing off-screen), so every macOS launch fell through to the
+  4s safety timer; Windows' WebView2 runs rAF while hidden, so it opened instantly. Diagnostics showed
+  a consistent ~4150ms `app:shown` per launch on the branded 0.1.11 mac build.
+- **Fix (`useReadyShow.ts`):** reveal on the first React commit via `useLayoutEffect` (runs
+  synchronously post-commit and fires even while hidden) — no rAF. Right before `show()`, paint the
+  native surface to the live theme `--ink` via `setBackgroundColor` so the reveal is never a white
+  flash (theme-accurate dark/light + first-launch default). Kept the 30s installer `--restore-setup`
+  deferral (Rust `on_second_instance` still owns that reveal) and a 3s stalled-boot net that now
+  virtually never fires. Cross-OS identical, deterministic.
+- **Verified on a built host-arch app:** launched, read `events.jsonl` — no perf event ≥3000ms;
+  largest `renderer_perf` now 91ms (was 4183ms). tsc clean.
+- Ships in main; the live mac 0.1.11 DMG predates it (re-publish pending), and Windows picks it up on
+  its next build.
+
 ## 2026-07-16 — 0.1.11 performance release (Windows + Mac patch, published)
 
 - Three-audit performance pass (Claude 5-agent parallel fix + MiniMax triage + SOL second opinion)

@@ -1,15 +1,39 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { logEvent, logPerf } from "../state/diagnostics";
 
 // Captured at module load (early in the import graph) so app:shown measures from near-boot.
 const bootStartedAt = performance.now();
 let shown = false;
 
+// The live theme background (canvas `--ink`). By the time we reveal (a layout effect, after the
+// first commit) the theme is already applied to <html>, so this is exactly the color the window
+// should be — including the first-launch default. Used to pre-paint the native surface so the
+// reveal is never a white flash.
+function currentInk(): string {
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+    return v || "#F7F3EC";
+  } catch {
+    return "#F7F3EC";
+  }
+}
+
 function showWindow() {
   if (shown) return;
   shown = true;
   void import("@tauri-apps/api/window")
-    .then(({ getCurrentWindow }) => getCurrentWindow().show())
+    .then(async ({ getCurrentWindow }) => {
+      const win = getCurrentWindow();
+      // Set the native surface to the theme color FIRST, then reveal — so even the single composite
+      // between show() and the webview's first paint is themed, never white.
+      try {
+        await win.setBackgroundColor(currentInk());
+      } catch {
+        // Older webview without setBackgroundColor — the committed DOM is already themed, so the
+        // reveal still paints theme-colored; carry on.
+      }
+      await win.show();
+    })
     .then(() => logPerf("app:shown", bootStartedAt))
     .catch(() => {
       // Browser QA has no Tauri window; the app remains visible in that environment.
@@ -17,23 +41,29 @@ function showWindow() {
 }
 
 /**
- * The window launches hidden (tauri.conf.json `"visible": false`). Show it once the first frame has
- * actually painted — a double requestAnimationFrame after mount lands just after React commits and
- * the browser paints — so a fast boot doesn't wait on a fixed timer and a slow cold WebView2 never
- * flashes a blank / half-painted window. The 4s timeout is only a safety net if something stalls the
- * paint path. Idempotent (shows once) so StrictMode's double-invoke in dev is harmless.
+ * The window launches hidden (tauri.conf.json `"visible": false`) and is revealed the instant React
+ * commits its first frame. We use useLayoutEffect: it runs synchronously right after the DOM is
+ * committed and — unlike requestAnimationFrame — fires even while the window is hidden. A hidden
+ * macOS WKWebView never schedules rAF (no compositing off-screen), so the old rAF-gated reveal always
+ * fell through to the safety timeout and cost ~4s on every macOS launch. Committing-then-showing is
+ * deterministic and instant on both macOS and Windows; the native surface is pre-painted to the theme
+ * color in showWindow() so the reveal never flashes white. Idempotent (shows once) so StrictMode's
+ * double-invoke in dev is harmless.
  *
  * Installer-launched path: when the binary is started by the NSIS installer with `--restore-setup`,
- * the webview must STAY hidden. The installer still has the InstallDetails pane + Finish page open
- * — showing the window now would land focus inside ViewRight while the wizard is still on screen,
- * which is bad UX. The installer launches a SECOND `viewright.exe` (no flag) from `MUI_FINISHPAGE_RUN`
- * once the user dismisses Finish; Tauri's single-instance plugin routes that second launch through
- * `app_lifecycle::on_second_instance`, which calls `win.show()` directly. That's the single source
- * of truth for "installer is done, show the window" — no double-show race with the webview. The
- * fallback timeout below is the only safety net in case the installer's second launch never arrives
- * (mid-install crash, user cancels) — 30s is generous enough that a normal install never trips it.
+ * the webview must STAY hidden. The installer still has the InstallDetails pane + Finish page open —
+ * showing the window now would land focus inside ViewRight while the wizard is still on screen, which
+ * is bad UX. The installer launches a SECOND `viewright.exe` (no flag) from `MUI_FINISHPAGE_RUN` once
+ * the user dismisses Finish; Tauri's single-instance plugin routes that second launch through
+ * `app_lifecycle::on_second_instance`, which calls `win.show()` directly. That's the single source of
+ * truth for "installer is done, show the window". The 30s fallback below is the only safety net in
+ * case the installer's second launch never arrives (mid-install crash, user cancels).
  */
 const SETUP_RESTORE_DEFERRED_TIMEOUT_MS = 30_000;
+// Stalled-boot safety net only: if the frontend somehow never reaches its first commit path, reveal
+// anyway so the app can never get stuck invisible. The normal path shows in the layout effect below,
+// long before this fires.
+const READY_FALLBACK_TIMEOUT_MS = 3_000;
 
 async function checkIsSetupRestore(): Promise<boolean> {
   // Outside Tauri (vite dev, browser QA) the command doesn't exist — treat as not-setup and fall
@@ -48,9 +78,8 @@ async function checkIsSetupRestore(): Promise<boolean> {
 }
 
 export function useReadyShow() {
-  useEffect(() => {
+  useLayoutEffect(() => {
     let cancelled = false;
-    let showRaf = 0;
     let showTimeout = 0;
     let deferralFallback = 0;
 
@@ -73,13 +102,14 @@ export function useReadyShow() {
         }, SETUP_RESTORE_DEFERRED_TIMEOUT_MS);
         return;
       }
-      showRaf = requestAnimationFrame(() => requestAnimationFrame(maybeShow));
-      showTimeout = window.setTimeout(maybeShow, 4000);
+      // First commit has happened (we're inside a layout effect) — reveal now. The timeout is only a
+      // stalled-JS safety net and is virtually never the path that fires.
+      maybeShow();
+      showTimeout = window.setTimeout(maybeShow, READY_FALLBACK_TIMEOUT_MS);
     });
 
     return () => {
       cancelled = true;
-      cancelAnimationFrame(showRaf);
       window.clearTimeout(showTimeout);
       window.clearTimeout(deferralFallback);
     };
