@@ -126,14 +126,17 @@
           "bash",
           "zsh",
           "fish",
-          "ps1",
-          "psm1",
-          "bat",
-          "cmd",
           "sql",
           "lua",
           "pl",
           "r",
+          "jsonl",
+          "ndjson",
+          "json5",
+          "properties",
+          "srt",
+          "vtt",
+          "dockerignore",
           "dockerfile",
           "makefile"
         ],
@@ -178,14 +181,6 @@
         "role": "Editor"
       }
     ],
-    "macOS": {
-      "dmg": {
-        "background": "dmg/background.tiff",
-        "windowSize": { "width": 660, "height": 400 },
-        "appPosition": { "x": 158, "y": 231 },
-        "applicationFolderPosition": { "x": 492, "y": 231 }
-      }
-    },
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",

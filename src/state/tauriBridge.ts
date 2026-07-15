@@ -15,6 +15,7 @@ function inTauri(): boolean {
 }
 
 export function isBrowserQaMode(): boolean {
+  if (!import.meta.env.DEV) return false;
   if (typeof window === "undefined" || inTauri()) return false;
   const params = new URLSearchParams(window.location.search);
   return params.has("qa") || import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1";

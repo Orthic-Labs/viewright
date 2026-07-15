@@ -20,6 +20,20 @@ describe("document type detection", () => {
     expect(formatFromPath("README..")).toBe("unknown");
   });
 
+  it("opens JSON Lines and friends as plain text instead of rejecting them", () => {
+    for (const name of [
+      "events.jsonl",
+      "events.NDJSON",
+      "with-comments.json5",
+      "app.properties",
+      "captions.srt",
+      "captions.vtt",
+      ".dockerignore",
+    ]) {
+      expect(formatFromPath(name)).toBe("txt");
+    }
+  });
+
   it("treats extensionless files as text like the native document reader", () => {
     for (const path of ["LICENSE", "README", "/tmp/LICENSE", "/tmp.dir/LICENSE", ".profile"]) {
       expect(formatFromPath(path)).toBe("txt");

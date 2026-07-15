@@ -100,6 +100,19 @@ fn text_extensions_are_txt_format() {
 }
 
 #[test]
+fn jsonl_and_friends_classify_as_txt_not_unknown() {
+    // JSON Lines and friends used to fall through to "unknown" and trip the
+    // "unsupported file type" rejection in `read`. They open as plain text now.
+    assert_eq!(super::format_of("events.jsonl"), "txt");
+    assert_eq!(super::format_of("events.NDJSON"), "txt");
+    assert_eq!(super::format_of("with-comments.json5"), "txt");
+    assert_eq!(super::format_of("app.properties"), "txt");
+    assert_eq!(super::format_of("captions.srt"), "txt");
+    assert_eq!(super::format_of("captions.vtt"), "txt");
+    assert_eq!(super::format_of(".dockerignore"), "txt");
+}
+
+#[test]
 fn write_bytes_overwrites_atomically_without_persistent_backup() {
     let path = fixture("atomic-docx-save.docx");
     let backup = fixture("atomic-docx-save.docx.bak");

@@ -35,6 +35,9 @@ src/app/App.tsx.bak
 /.commandcode/
 /.gstack/
 
+# RightKit FastEmbed model cache (re-downloaded on first activation)
+/.fastembed_cache/
+
 # Repository audit artifacts (/audit skill)
 /.audit/
 

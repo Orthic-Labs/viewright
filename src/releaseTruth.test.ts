@@ -59,6 +59,11 @@ describe("release/update truth guard", () => {
     expect(read("scripts/qa-browser.sh")).toContain("NODE_BIN=\"$(resolve_node)\"");
   });
 
+  it("compiles browser QA mocks out of production builds", () => {
+    const bridge = read("src/state/tauriBridge.ts");
+    expect(bridge).toContain("if (!import.meta.env.DEV) return false");
+  });
+
   it("keeps public docs from conflating signed installers with updater availability", () => {
     const readme = read("README.md");
     const architecture = read("docs/ARCHITECTURE.md");
