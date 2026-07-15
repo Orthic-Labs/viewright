@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
 import type { LoadedDocument } from "../types";
 import type { ImageSaveFunction } from "./imageSave";
-import { defaultCrop } from "./ImageCropTool";
+import { defaultCrop } from "./cropMath";
 import { ImageViewerShell } from "./ImageViewerShell";
 import type { ImageTool } from "./ImageViewerToolbar";
 import {

@@ -59,23 +59,53 @@ export function usePdfSearch({
         setActiveIdx(0);
         return [];
       }
+      // Extract uncached pages in parallel chunks instead of one page at a time — a first search on
+      // a big PDF used to freeze with zero feedback until every page had round-tripped through
+      // getTextContent(). Chunking keeps memory/IPC fan-out bounded while still overlapping the work.
+      const CHUNK = 8;
+      const pending: number[] = [];
       for (let n = 1; n <= pdf.numPages; n++) {
-        if (searchSeqRef.current !== seq) return []; // a newer query started — abandon this one
-        if (pageTextRef.current.has(n)) continue;
-        try {
-          const page = await pdf.getPage(n);
-          const tc = await page.getTextContent();
-          pageTextRef.current.set(n, tc.items.map((it) => ("str" in it ? it.str : "")).join(" "));
-        } catch {
-          pageTextRef.current.set(n, "");
+        if (!pageTextRef.current.has(n)) pending.push(n);
+      }
+      // Each page's text is scanned for matches exactly ONCE per search (counts keyed by page), and
+      // publishes just flatten the counts in page order. Rescanning every page's text on every
+      // chunk publish was quadratic on big PDFs (125 chunks × 1000 pages of regex work).
+      const counts = new Map<number, number>();
+      const scanPage = (n: number) => {
+        counts.set(n, findLiteralMatches(pageTextRef.current.get(n) ?? "", q, options).length);
+      };
+      for (let n = 1; n <= pdf.numPages; n++) {
+        if (pageTextRef.current.has(n)) scanPage(n);
+      }
+      const flatten = (): Match[] => {
+        const found: Match[] = [];
+        for (let n = 1; n <= pdf.numPages; n++) {
+          const c = counts.get(n) ?? 0;
+          for (let occ = 0; occ < c; occ++) found.push({ page: n, occ });
         }
+        return found;
+      };
+      for (let i = 0; i < pending.length; i += CHUNK) {
+        if (searchSeqRef.current !== seq) return []; // a newer query started — abandon this one
+        const chunk = pending.slice(i, i + CHUNK);
+        await Promise.all(
+          chunk.map(async (n) => {
+            try {
+              const page = await pdf.getPage(n);
+              const tc = await page.getTextContent();
+              pageTextRef.current.set(n, tc.items.map((it) => ("str" in it ? it.str : "")).join(" "));
+            } catch {
+              pageTextRef.current.set(n, "");
+            }
+          }),
+        );
+        if (searchSeqRef.current !== seq) return []; // superseded during extraction — don't clobber newer matches
+        for (const n of chunk) scanPage(n);
+        // Publish a growing count as each chunk lands instead of staying blank until the whole
+        // document is scanned; the active index is only committed once, after the final chunk.
+        if (i + CHUNK < pending.length) setMatches(flatten());
       }
-      if (searchSeqRef.current !== seq) return []; // superseded during extraction — don't clobber newer matches
-      const found: Match[] = [];
-      for (let n = 1; n <= pdf.numPages; n++) {
-        const text = pageTextRef.current.get(n) ?? "";
-        findLiteralMatches(text, q, options).forEach((_m, occ) => found.push({ page: n, occ }));
-      }
+      const found = flatten();
       setMatches(found);
       setActiveIdx(0);
       return found;

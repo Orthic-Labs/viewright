@@ -474,20 +474,25 @@
     true,
   );
 
+  let lastReportedHeight = -1;
   function reportHeight() {
     const h = Math.max(
       document.documentElement.scrollHeight,
       document.body ? document.body.scrollHeight : 0,
     );
+    if (h === lastReportedHeight) return; // unchanged — don't wake the parent for nothing
+    lastReportedHeight = h;
     parent.postMessage({type: heightType, sessionId, height: h}, parentTarget);
   }
 
   if (typeof ResizeObserver !== "undefined" && document.documentElement) {
     new ResizeObserver(reportHeight).observe(document.documentElement);
   } else {
+    // No ResizeObserver: poll as a fallback. With it, the observer covers layout changes and the
+    // dedupe above makes a poll redundant — a forever-interval per iframe was pure churn.
     window.addEventListener("load", reportHeight);
+    setInterval(reportHeight, 1000);
   }
-  setInterval(reportHeight, 1000);
 
   window.addEventListener("message", (event) => {
     if (event.source !== parent) return;

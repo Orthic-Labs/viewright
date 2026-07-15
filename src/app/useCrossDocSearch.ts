@@ -32,21 +32,31 @@ export function buildCrossDocProvider(
 
     if (!query) return { count: 0, activeIndex: -1 };
 
-    for (const doc of orderedDocs) {
-      const provider = providers.get(doc.path);
-      if (!provider) continue;
-      try {
-        const res = await provider.find(query, options);
-        for (let i = 0; i < res.count; i++) {
-          matches.push({
-            path: doc.path,
-            displayName: doc.displayName,
-            matchIndexWithinDoc: i,
-            globalIndex: matches.length,
-          });
+    // Each provider.find() is an independent per-doc search (some cross a render/IPC boundary,
+    // e.g. docx) — fan them out concurrently, then stitch the results back together in the
+    // existing orderedDocs order so matches/globalIndex stay deterministic regardless of which
+    // provider actually finishes first.
+    const perDocResults = await Promise.all(
+      orderedDocs.map(async (doc) => {
+        const provider = providers.get(doc.path);
+        if (!provider) return null;
+        try {
+          return { doc, res: await provider.find(query, options) };
+        } catch {
+          // Skip providers that fail (e.g. cold docx tabs).
+          return null;
         }
-      } catch {
-        // Skip providers that fail (e.g. cold docx tabs).
+      }),
+    );
+    for (const entry of perDocResults) {
+      if (!entry) continue;
+      for (let i = 0; i < entry.res.count; i++) {
+        matches.push({
+          path: entry.doc.path,
+          displayName: entry.doc.displayName,
+          matchIndexWithinDoc: i,
+          globalIndex: matches.length,
+        });
       }
     }
 

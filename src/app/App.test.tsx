@@ -1188,7 +1188,9 @@ describe("App shell workflows", () => {
 
     fireEvent.wheel(editor, { ctrlKey: true, deltaY: -100 });
 
-    expect(screen.getByText("106%")).toBeInTheDocument();
+    // Ctrl+wheel zoom is coalesced to one settings update per animation frame, so the percentage
+    // lands on the next frame rather than synchronously with the wheel event.
+    await waitFor(() => expect(screen.getByText("106%")).toBeInTheDocument());
   });
 
   it("does not mark read-only PDFs dirty when their view state changes", async () => {

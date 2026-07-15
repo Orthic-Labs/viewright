@@ -5,6 +5,7 @@
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import { Sidebar } from "./Sidebar";
@@ -41,7 +42,12 @@ import {
   openLinkedDocument,
 } from "../state/tauriBridge";
 import { errorMessage } from "../state/errors";
-import { markdownToHtml, markdownToHtmlFragment, markdownToPlainText } from "../documents/markdown/exportMarkdown";
+import type { DocumentRouter } from "../documents/DocumentRouter";
+import type { HtmlSessionPages } from "../documents/html/sessionTypes";
+
+// Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
+// literal on every miss would defeat the cache's identity check for a session with no sub-pages.
+const EMPTY_HTML_SESSION_PAGE: HtmlSessionPages[string] = {};
 
 function localPathFromClipboardText(text: string): string | null {
   const trimmed = text.trim();
@@ -186,8 +192,23 @@ export function App() {
     const prev = prevOpenDocsRef.current;
     if (prev !== openDocs) {
       const current = new Set(openDocs.map((d) => d.path));
+      const closedPaths: string[] = [];
       for (const doc of prev) {
-        if (!current.has(doc.path)) boundRegisterRef.current.delete(doc.path);
+        if (!current.has(doc.path)) {
+          boundRegisterRef.current.delete(doc.path);
+          htmlPropsCacheRef.current.delete(doc.path);
+          closedPaths.push(doc.path);
+        }
+      }
+      // T5-2: drop closed tabs' keep-alive "has rendered once" marker too — otherwise renderedPaths
+      // grows for the life of the app instead of tracking only the currently-open tabs.
+      if (closedPaths.length) {
+        setRenderedPaths((prevRendered) => {
+          if (!closedPaths.some((p) => prevRendered.has(p))) return prevRendered;
+          const next = new Set(prevRendered);
+          for (const p of closedPaths) next.delete(p);
+          return next;
+        });
       }
       prevOpenDocsRef.current = openDocs;
     }
@@ -277,65 +298,131 @@ export function App() {
     [tabs],
   );
 
+  // T2-2: Ctrl+wheel zoom used to call settings' update() on every wheel tick — a fast trackpad/mouse
+  // burst fires many ticks per animation frame, each one a full settings-context re-render. Refs mirror
+  // the latest active/view/settings so this handler can stay IDENTITY-STABLE (useCallback with no
+  // per-render deps besides `update`/`flushZoom`) — needed so DocumentRouterTable's memo (T2-3) isn't
+  // defeated by a fresh onDocumentWheel every render. Wheel events accumulate a step count; a single
+  // rAF flush applies at most one settings update per frame. Zoom math/keys/HUD behavior unchanged.
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const zoomStepsRef = useRef(0);
+  const zoomCtxRef = useRef<{ key: "fontSizePx" | "sourceFontSizePx"; base: number; min: number; max: number } | null>(null);
+  const zoomRafRef = useRef<number | null>(null);
+
   useEffect(
     () => () => {
       if (zoomHudTimer.current != null) window.clearTimeout(zoomHudTimer.current);
+      if (zoomRafRef.current != null) window.cancelAnimationFrame(zoomRafRef.current);
     },
     [],
   );
 
-  const onDocumentWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
-    if (!(e.ctrlKey || e.metaKey) || !active) return;
-    const target = e.target as HTMLElement | null;
-    const sourceZoomable =
-      (active.format === "md" || active.format === "mdx") && view === "source"
-        ? true
-        : active.format === "html" && !!target?.closest?.(".cm-editor");
-    const readingZoomable =
-      active.format === "txt" ||
-      ((active.format === "md" || active.format === "mdx") && view !== "source");
-    if (!sourceZoomable && !readingZoomable) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const key = sourceZoomable ? "sourceFontSizePx" : "fontSizePx";
-    const base = sourceZoomable ? 12 : 16;
-    const current = sourceZoomable ? settings.sourceFontSizePx : settings.fontSizePx;
-    const min = sourceZoomable ? 10 : 12;
-    const max = sourceZoomable ? 24 : 28;
-    const next = Math.max(min, Math.min(max, current + (e.deltaY < 0 ? 1 : -1)));
+  const flushZoom = useCallback(() => {
+    zoomRafRef.current = null;
+    const ctx = zoomCtxRef.current;
+    const steps = zoomStepsRef.current;
+    zoomStepsRef.current = 0;
+    zoomCtxRef.current = null;
+    if (!ctx || steps === 0) return;
+    const { key, base, min, max } = ctx;
+    const current = settingsRef.current[key];
+    const next = Math.max(min, Math.min(max, current + steps));
     if (next === current) return;
     update({ [key]: next });
     setZoomHud(`${Math.round((next / base) * 100)}%`);
     if (zoomHudTimer.current != null) window.clearTimeout(zoomHudTimer.current);
     zoomHudTimer.current = window.setTimeout(() => setZoomHud(null), 900);
-  };
+  }, [update]);
+
+  const onDocumentWheel = useCallback(
+    (e: ReactWheelEvent<HTMLDivElement>) => {
+      const activeDoc = activeRef.current;
+      if (!(e.ctrlKey || e.metaKey) || !activeDoc) return;
+      const currentView = viewRef.current;
+      const target = e.target as HTMLElement | null;
+      const sourceZoomable =
+        (activeDoc.format === "md" || activeDoc.format === "mdx") && currentView === "source"
+          ? true
+          : activeDoc.format === "html" && !!target?.closest?.(".cm-editor");
+      const readingZoomable =
+        activeDoc.format === "txt" ||
+        ((activeDoc.format === "md" || activeDoc.format === "mdx") && currentView !== "source");
+      if (!sourceZoomable && !readingZoomable) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const key: "fontSizePx" | "sourceFontSizePx" = sourceZoomable ? "sourceFontSizePx" : "fontSizePx";
+      const base = sourceZoomable ? 12 : 16;
+      const min = sourceZoomable ? 10 : 12;
+      const max = sourceZoomable ? 24 : 28;
+      zoomCtxRef.current = { key, base, min, max };
+      zoomStepsRef.current += e.deltaY < 0 ? 1 : -1;
+      if (zoomRafRef.current == null) {
+        zoomRafRef.current = window.requestAnimationFrame(flushZoom);
+      }
+    },
+    [flushZoom],
+  );
 
   // HTML site-session props for the router. Sub-page buffers + apply counter come from tabs; the
   // dirty-page list is derived (reads the synchronous mirror); the handlers are stable from useDocuments.
   // Per-html-tab session props (keyed by the tab's entry path), so each warm html pane is wired to its
   // OWN session — not the active one. (Was a single active-only object before keep-alive.)
-  const htmlPropsByPath = useMemo(
-    () =>
-      Object.fromEntries(
-        openDocs
-          .filter((doc) => doc.format === "html")
-          .map((doc) => [
-            doc.path,
-            {
-              pageBuffers: tabs.htmlPages[doc.path] ?? {},
-              applyNonce: tabs.htmlApplyNonce[doc.path] ?? 0,
-              dirtyPagePaths: docs.htmlDirtyPages(doc.path).map((d) => d.path),
-              onEnsurePage: docs.ensureHtmlPage,
-              onPageChange: docs.setHtmlPageEdited,
-              onSetActivePage: docs.setHtmlActive,
-              onSavePage: docs.saveHtmlPage,
-              onDiscardPage: docs.discardHtmlPage,
-              onReloadFromDisk: docs.reload,
-              initialPreviewScrollY: previewScrollStore.current.get(doc.path) ?? 0,
-              onPreviewScroll: (y: number) => previewScrollStore.current.set(doc.path, y),
-            },
-          ]),
-      ),
+  // T2-3/T5-1: PER-PATH cache, not a single `useMemo` over every open html doc. tabs.htmlPages changes
+  // identity on every write (even a debounced one, see useDocumentTabs' writeHtmlPages), which used to
+  // rebuild EVERY open html tab's props object and — once DocumentRouter's memo (T5-1) compares the
+  // `html` prop — force every mounted html pane to re-render for an edit in just ONE of them. Cache a
+  // props object per entryPath and only replace it when THAT path's own pageBuffers/applyNonce/dirty
+  // slice actually changed (writeHtmlPages only replaces the touched entryPath's sub-object, so an
+  // unrelated tab's `tabs.htmlPages[path]` keeps its old reference — the cache hits and returns the
+  // same object). Evicted on tab close in the auto-evict effect above.
+  const htmlPropsCacheRef = useRef<
+    Map<
+      string,
+      {
+        pageBuffers: HtmlSessionPages[string];
+        applyNonce: number;
+        dirtyKey: string;
+        props: NonNullable<ComponentProps<typeof DocumentRouter>["html"]>;
+      }
+    >
+  >(new Map());
+  const htmlPropsFor = useCallback(
+    (entryPath: string): NonNullable<ComponentProps<typeof DocumentRouter>["html"]> => {
+      const pageBuffers: HtmlSessionPages[string] = tabs.htmlPages[entryPath] ?? EMPTY_HTML_SESSION_PAGE;
+      const applyNonce = tabs.htmlApplyNonce[entryPath] ?? 0;
+      const dirty = docs.htmlDirtyPages(entryPath).map((d) => d.path);
+      const dirtyKey = dirty.join(" ");
+      const cache = htmlPropsCacheRef.current;
+      const cached = cache.get(entryPath);
+      if (
+        cached &&
+        cached.pageBuffers === pageBuffers &&
+        cached.applyNonce === applyNonce &&
+        cached.dirtyKey === dirtyKey
+      ) {
+        return cached.props;
+      }
+      const props = {
+        pageBuffers,
+        applyNonce,
+        dirtyPagePaths: dirty,
+        onEnsurePage: docs.ensureHtmlPage,
+        onPageChange: docs.setHtmlPageEdited,
+        onSetActivePage: docs.setHtmlActive,
+        onSavePage: docs.saveHtmlPage,
+        onDiscardPage: docs.discardHtmlPage,
+        onReloadFromDisk: docs.reload,
+        initialPreviewScrollY: previewScrollStore.current.get(entryPath) ?? 0,
+        onPreviewScroll: (y: number) => previewScrollStore.current.set(entryPath, y),
+      };
+      cache.set(entryPath, { pageBuffers, applyNonce, dirtyKey, props });
+      return props;
+    },
     [
       docs.discardHtmlPage,
       docs.ensureHtmlPage,
@@ -344,12 +431,10 @@ export function App() {
       docs.saveHtmlPage,
       docs.setHtmlActive,
       docs.setHtmlPageEdited,
-      openDocs,
       tabs.htmlApplyNonce,
       tabs.htmlPages,
     ],
   );
-  const htmlPropsFor = useCallback((entryPath: string) => htmlPropsByPath[entryPath], [htmlPropsByPath]);
   // Watch EVERY open file-backed tab plus each HTML session's visited sub-pages, in the one watcher.
   // An external edit to ANY of them (active or background) arrives via the `file-changed` event and
   // reloads that tab when it happens — so tab activation is a pure state change (no re-stat /
@@ -431,18 +516,22 @@ export function App() {
       active && (active.format === "md" || active.format === "mdx")
         ? (target: "html" | "txt") => {
             const stem = baseName(active.path).replace(/\.(md|mdx|markdown)$/i, "");
-            const output =
-              target === "html"
-                ? markdownToHtml(activeText, stem)
-                : markdownToPlainText(activeText);
-            void saveFileDialog(
-              `${stem}.${target === "html" ? "html" : "txt"}`,
-              target === "html" ? "html" : "txt",
-            ).then((path) => {
-              if (!path) return;
-              writeDocument(path, output)
-                .then(() => toast(`Exported ${baseName(path)}`, "success"))
-                .catch((e) => toast(`Export failed: ${errorMessage(e)}`, "error"));
+            // Lazy: exportMarkdown pulls the whole unified/remark toolchain. Only pay for it once the
+            // user actually asks to export, not on every app launch (was a static import — T3-1).
+            void import("../documents/markdown/exportMarkdown").then(({ markdownToHtml, markdownToPlainText }) => {
+              const output =
+                target === "html"
+                  ? markdownToHtml(activeText, stem)
+                  : markdownToPlainText(activeText);
+              void saveFileDialog(
+                `${stem}.${target === "html" ? "html" : "txt"}`,
+                target === "html" ? "html" : "txt",
+              ).then((path) => {
+                if (!path) return;
+                writeDocument(path, output)
+                  .then(() => toast(`Exported ${baseName(path)}`, "success"))
+                  .catch((e) => toast(`Export failed: ${errorMessage(e)}`, "error"));
+              });
             });
           }
         : null,
@@ -451,20 +540,23 @@ export function App() {
         ? () => {
             // Copy the RENDERED markdown for pasting elsewhere: rich HTML (same remark pipeline as the
             // preview) so formatting survives in email/docs/chat, plus a plain-text fallback. Degrade to
-            // text-only if the clipboard can't take an HTML item.
-            const html = markdownToHtmlFragment(activeText);
-            const text = markdownToPlainText(activeText);
-            const clip = navigator.clipboard;
-            const ok = () => toast("Rendered Markdown copied", "success");
-            const fail = () => toast("Couldn't copy to clipboard", "error");
-            if (clip?.write && typeof ClipboardItem !== "undefined") {
-              void clip
-                .write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })])
-                .then(ok)
-                .catch(() => void clip.writeText(text).then(ok).catch(fail));
-            } else {
-              void clip?.writeText(text).then(ok).catch(fail);
-            }
+            // text-only if the clipboard can't take an HTML item. Lazy-loaded (T3-1) — same toolchain as
+            // exportMarkdown above.
+            void import("../documents/markdown/exportMarkdown").then(({ markdownToHtmlFragment, markdownToPlainText }) => {
+              const html = markdownToHtmlFragment(activeText);
+              const text = markdownToPlainText(activeText);
+              const clip = navigator.clipboard;
+              const ok = () => toast("Rendered Markdown copied", "success");
+              const fail = () => toast("Couldn't copy to clipboard", "error");
+              if (clip?.write && typeof ClipboardItem !== "undefined") {
+                void clip
+                  .write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })])
+                  .then(ok)
+                  .catch(() => void clip.writeText(text).then(ok).catch(fail));
+              } else {
+                void clip?.writeText(text).then(ok).catch(fail);
+              }
+            });
           }
         : null,
   });
@@ -545,6 +637,14 @@ export function App() {
   const bottomBarEditExternal = useCallback(() => {
     if (active) onEditImageExternal(active);
   }, [active, onEditImageExternal]);
+  // T2-3: stable identity (was an inline arrow at the DocumentRouterTable call site) so the now-memoized
+  // DocumentRouterTable doesn't see a fresh function every render. `open` is already useCallback-stable.
+  const onOpenPathForRouter = useCallback(
+    (p: string, opts?: { background?: boolean }) => {
+      void open(p, opts);
+    },
+    [open],
+  );
   const menuSlot = useMemo(
     () =>
       active ? (
@@ -736,7 +836,7 @@ export function App() {
             findBarEl={findBarEl}
             onChangeView={onChangeView}
             openFind={openFind}
-            onOpenPath={(p, opts) => void open(p, opts)}
+            onOpenPath={onOpenPathForRouter}
             trackMdxGrant={docs.trackMdxGrant}
             htmlPropsFor={htmlPropsFor}
           />

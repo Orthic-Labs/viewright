@@ -125,6 +125,12 @@ function rgbChannels(color: string): string {
   return "0 0 0";
 }
 
+// T2-2: module-level cache of the last-applied CSS custom props. applySettings runs on every settings
+// change (theme flip, zoom tick, slider drag) and used to unconditionally rewrite ~50 root.style
+// properties even when most of them were unchanged (e.g. a font-size-only zoom tick still rewrote every
+// theme color var). Diffing against the last-applied value skips the no-op writes.
+let lastAppliedVars: Record<string, string> | null = null;
+
 function applySettings(settings: Settings) {
   const theme = resolveTheme(settings);
   const t = theme.tokens;
@@ -186,7 +192,11 @@ function applySettings(settings: Settings) {
     "--doc-fg":
       settings.contrast === "high" ? t.paper : `color-mix(in srgb, ${t.paper} 90%, transparent)`,
   };
-  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+  for (const [k, v] of Object.entries(vars)) {
+    if (lastAppliedVars?.[k] === v) continue;
+    root.style.setProperty(k, v);
+  }
+  lastAppliedVars = vars;
   root.setAttribute("data-theme", theme.mode);
   // Remember the ink color so index.html can paint it before the bundle loads (no white flash).
   try {
@@ -210,6 +220,10 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   // Only the very first save after a from-mirror hydration should skip re-writing the mirror with
   // the value it just gave us; every subsequent save mirrors normally.
   const hydratingRef = useRef(localOnLoad == null);
+  // T2-2: debounce ONLY the SQLite mirror IPC write below — a burst of settings changes (zoom ticks,
+  // a slider drag) can fire this effect many times a second; localStorage stays synchronous (cheap,
+  // local) while the cross-process mirror write is coalesced to the trailing value.
+  const mirrorWriteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Restore-on-empty: localStorage had nothing (fresh profile, or a WebView2 profile reset that
   // wiped it) — try the SQLite mirror once. localStorage present always wins; this never overwrites
@@ -250,13 +264,27 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* ignore */
     }
-    // Fire-and-forget mirror write — never blocks the sync localStorage path. Skip while the
+    // Fire-and-forget mirror write — never blocks the sync localStorage path above. Skip while the
     // hydration effect above is still resolving so we don't echo the just-read mirror value back
-    // to itself before it's had a chance to settle.
+    // to itself before it's had a chance to settle. Debounced (~400ms): only the cross-process IPC
+    // write is coalesced — localStorage (the fast path other code reads on next launch) already
+    // happened synchronously above.
+    if (mirrorWriteTimerRef.current != null) clearTimeout(mirrorWriteTimerRef.current);
     if (!hydratingRef.current) {
-      void setSettingsMirror(STORE_KEY, JSON.stringify(settings));
+      const payload = JSON.stringify(settings);
+      mirrorWriteTimerRef.current = setTimeout(() => {
+        mirrorWriteTimerRef.current = null;
+        void setSettingsMirror(STORE_KEY, payload);
+      }, 400);
     }
   }, [settings]);
+
+  useEffect(
+    () => () => {
+      if (mirrorWriteTimerRef.current != null) clearTimeout(mirrorWriteTimerRef.current);
+    },
+    [],
+  );
 
   // Re-apply when the OS theme flips and we're on "auto".
   useEffect(() => {

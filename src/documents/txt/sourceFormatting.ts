@@ -129,22 +129,23 @@ export function formatSource(language: SourceLanguage, source: string): string {
 export function sourceDiagnostics(language: SourceLanguage, source: string): Diagnostic[] {
   if (language === "plain") return [];
   const diagnostics: Diagnostic[] = [];
-  source
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .forEach((line, index, lines) => {
-      if (/[ \t]+$/.test(line)) {
-        const prior = lines.slice(0, index).join("\n");
-        const lineStart = prior.length + (index === 0 ? 0 : 1);
-        diagnostics.push({
-          from: lineStart + line.search(/[ \t]+$/),
-          to: lineStart + line.length,
-          severity: "info",
-          source: "ViewRight",
-          message: "Trailing whitespace.",
-        });
-      }
-    });
+  // T4-10: track each line's start as a running offset instead of re-joining `lines.slice(0, index)`
+  // per flagged line (was O(n^2) on whitespace-heavy files). `offset` after processing a line equals
+  // exactly what the old `prior.length + (index === 0 ? 0 : 1)` computed for the next line — each line
+  // contributes its own length plus one for the "\n" that joined it to the next.
+  let offset = 0;
+  for (const line of source.replace(/\r\n?/g, "\n").split("\n")) {
+    if (/[ \t]+$/.test(line)) {
+      diagnostics.push({
+        from: offset + line.search(/[ \t]+$/),
+        to: offset + line.length,
+        severity: "info",
+        source: "ViewRight",
+        message: "Trailing whitespace.",
+      });
+    }
+    offset += line.length + 1;
+  }
 
   if (language !== "html") return diagnostics.sort((a, b) => a.from - b.from || a.to - b.to);
   const stack: { name: string; from: number; to: number }[] = [];

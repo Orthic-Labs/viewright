@@ -68,7 +68,31 @@ export function PdfViewerBody({
                     else slotRefs.current.delete(n);
                   }}
                   className="relative bg-white shadow"
-                  style={{ width: sz.w * scale, height: sz.h * scale }}
+                  // T4-5 (conservative fix — see docs/PERF-AUDIT-2026-07-15.md): rather than
+                  // mounting/unmounting slot DOM nodes as the user scrolls (true windowing), keep
+                  // every slot mounted but tell the engine off-screen ones don't need layout/paint
+                  // work. `content-visibility: auto` skips style/layout/paint for subtrees the
+                  // browser judges "not relevant to the user" while still keeping the element (and
+                  // its box, since we already set an explicit width/height) in normal flow — so
+                  // `slotRefs`, `goToPage`'s `scrollIntoView`, the initial-view restore effect, and
+                  // the canvas IntersectionObserver in PdfViewer.tsx all keep working unchanged, with
+                  // zero risk to scroll-to-page/current-page tracking. True remove-from-DOM
+                  // windowing was not implemented: page heights are per-page-measured (mixed
+                  // orientation docs — see the "D1" comment in PdfViewer.tsx's renderPage) rather
+                  // than uniform, so an accurate windowed slot list needs an offset-aware version of
+                  // `thumbnailWindow()` (see pdfThumbnailWindow.ts) PLUS teaching
+                  // `goToPage`/the restore effect/the IntersectionObserver's `observe()` calls to
+                  // handle a target page whose slot isn't currently mounted — doable, but risky to
+                  // ship unverified (no way to interactively confirm scroll-to-page/search-jump/
+                  // outline-nav still land correctly in this pass). `content-visibility` is a no-op
+                  // in engines that don't support it (graceful degradation), so this is safe on both
+                  // WebView2 and WKWebView regardless of version.
+                  style={{
+                    width: sz.w * scale,
+                    height: sz.h * scale,
+                    contentVisibility: "auto",
+                    containIntrinsicSize: `${sz.w * scale}px ${sz.h * scale}px`,
+                  }}
                 >
                   {renderErrors.has(n) && (
                     <div className="absolute inset-0 flex items-center justify-center bg-white p-4 text-center font-mono text-xs text-red-700">

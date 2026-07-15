@@ -1,11 +1,14 @@
-import type { RefObject, SyntheticEvent, PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from "react";
-import { FabricTextOverlay } from "./FabricTextOverlay";
-import { ImageCropTool } from "./ImageCropTool";
+import { lazy, Suspense, type RefObject, type SyntheticEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 import type { CropRect, NativeImageEdit, TextLayer } from "./nativeImageEdit";
 import type { ImageSize, ImageTransform } from "./imageViewerState";
 import type { ImageTool } from "./ImageViewerToolbar";
 
 const PAN_KEY_STEP = 44;
+
+// Both tools are only ever mounted once the user picks that tool, so load their (heavy) modules
+// on demand: fabric (~300KB) for the text overlay, react-image-crop + its CSS for the crop tool.
+const FabricTextOverlay = lazy(() => import("./FabricTextOverlay").then((m) => ({ default: m.FabricTextOverlay })));
+const ImageCropTool = lazy(() => import("./ImageCropTool").then((m) => ({ default: m.ImageCropTool })));
 
 export function ImageViewerStage({
   displayName,
@@ -126,7 +129,9 @@ export function ImageViewerStage({
             }}
           >
             {tool === "crop" && imageSize && cropDraft ? (
-              <ImageCropTool src={displaySrc} imageSize={imageSize} crop={cropDraft} aspect={cropRatio} filter={filter} onImageLoad={onImageLoad} onChange={onCropChange} />
+              <Suspense fallback={null}>
+                <ImageCropTool src={displaySrc} imageSize={imageSize} crop={cropDraft} aspect={cropRatio} filter={filter} onImageLoad={onImageLoad} onChange={onCropChange} />
+              </Suspense>
             ) : (
               <img
                 src={displaySrc}
@@ -144,7 +149,9 @@ export function ImageViewerStage({
               />
             )}
             {tool !== "crop" && imageSize && edit.text.length > 0 && (
-              <FabricTextOverlay text={edit.text} selectedId={selectedText} imageSize={imageSize} interactive={tool === "text"} onSelect={onTextSelect} onChange={onTextChange} />
+              <Suspense fallback={null}>
+                <FabricTextOverlay text={edit.text} selectedId={selectedText} imageSize={imageSize} interactive={tool === "text"} onSelect={onTextSelect} onChange={onTextChange} />
+              </Suspense>
             )}
           </div>
         </div>

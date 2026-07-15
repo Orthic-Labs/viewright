@@ -1,4 +1,4 @@
-import type { ComponentProps, RefObject } from "react";
+import { memo, type ComponentProps, type RefObject } from "react";
 import { DocumentRouter } from "../documents/DocumentRouter";
 import { canReplace } from "../documents/capabilities";
 import { isUntitled } from "../documents/types";
@@ -22,7 +22,14 @@ function LiveDocumentRouter({ doc, getEditSnapshot, ...props }: LiveDocumentRout
   return <DocumentRouter {...props} doc={doc} text={getEditSnapshot(doc.path) ?? doc.content} />;
 }
 
-export function DocumentRouterTable({
+// T2-3: memoized so an App re-render unrelated to the open-tab set (zoomHud toggle, sidebar collapse,
+// settings dialog, etc.) doesn't re-run this component's `.map()` over every mounted doc. The bigger win
+// is downstream — each DocumentRouter instance below already bails via its own memo comparator
+// (documentRouterPropsEqual) — but that only helps if THIS component doesn't rebuild every child element
+// from scratch first. Most handler props here are already useCallback-stable from their owning hooks
+// (useDocuments/useDocumentTabs/useViewState); App.tsx now also stabilizes onDocumentWheel and
+// onOpenPath, which used to be rebuilt (or an inline arrow) on every render.
+function DocumentRouterTableImpl({
   mountedDocs,
   activePath,
   renderedPaths,
@@ -180,3 +187,5 @@ export function DocumentRouterTable({
     </>
   );
 }
+
+export const DocumentRouterTable = memo(DocumentRouterTableImpl);

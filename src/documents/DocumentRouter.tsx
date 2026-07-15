@@ -289,12 +289,39 @@ const formatUsesActive = (doc: LoadedDocument | undefined) =>
 const formatUsesFindBar = (doc: LoadedDocument | undefined) =>
   doc?.format !== "image" && doc?.format !== "web";
 
-type MemoProps = Pick<Props, "doc" | "active" | "view" | "text" | "findBar">;
+// T5-1: `html` used to be entirely omitted from the memo comparison, so an HTML tab's session props
+// (pageBuffers/applyNonce/dirtyPagePaths) could change underneath the memo without ever re-rendering
+// the pane — e.g. a save's applyNonce bump not reaching the mounted HtmlDocument. Compare the fields
+// that actually drive its rendering. App.tsx's htmlPropsFor (T2-3) keeps this prop referentially
+// STABLE per entryPath unless that path's own slice changed, so the `prev === next` fast path is the
+// common case for every OTHER open html tab — this only forces a render when html truly changed for
+// THIS doc, it never widens re-renders beyond that.
+function htmlPropsEqual(prev: Props["html"], next: Props["html"]): boolean {
+  if (prev === next) return true;
+  if (!prev || !next) return false;
+  if (prev.pageBuffers !== next.pageBuffers) return false;
+  if (prev.applyNonce !== next.applyNonce) return false;
+  if (prev.dirtyPagePaths !== next.dirtyPagePaths) {
+    if (prev.dirtyPagePaths.length !== next.dirtyPagePaths.length) return false;
+    for (let i = 0; i < prev.dirtyPagePaths.length; i++) {
+      if (prev.dirtyPagePaths[i] !== next.dirtyPagePaths[i]) return false;
+    }
+  }
+  return true;
+}
+
+type MemoProps = Pick<Props, "doc" | "active" | "view" | "text" | "findBar" | "html">;
 
 export function documentRouterPropsEqual(prev: MemoProps, next: MemoProps) {
   if (
     (formatUsesActive(prev.doc) || formatUsesActive(next.doc)) &&
     prev.active !== next.active
+  ) {
+    return false;
+  }
+  if (
+    (prev.doc.format === "html" || next.doc.format === "html") &&
+    !htmlPropsEqual(prev.html, next.html)
   ) {
     return false;
   }

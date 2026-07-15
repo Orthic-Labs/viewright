@@ -59,6 +59,11 @@ interface DocumentWatcherDeps {
   docxSaver: MutableRefObject<(() => Promise<ArrayBuffer | null>) | null>;
   onDocxSaveAs: (doc: LoadedDocument, buffer?: ArrayBuffer) => Promise<string | null>;
   withTabKey: <T extends LoadedDocument>(doc: T, existingKey?: string) => T;
+  /** useViewState's teardown (see useViewState.ts) — deletes a closed path's views/viewsRef/
+   *  viewMetaRef entries. Optional so this hook's signature stays backward-compatible with callers
+   *  that haven't threaded it through yet; when absent, view-state pruning on close is simply
+   *  skipped (same as before this dep existed). */
+  dropViewState?: (path: string) => void;
 }
 
 /**
@@ -101,6 +106,7 @@ export function useDocumentWatcher({
   docxSaver,
   onDocxSaveAs,
   withTabKey,
+  dropViewState,
 }: DocumentWatcherDeps) {
   // Recently-closed file/web tabs for Ctrl+Shift+T reopen (most-recent last). Bounded; evicting an
   // entry revokes its retained broker grant (see doClose).
@@ -135,6 +141,10 @@ export function useDocumentWatcher({
         }
       }
       fingerprints.current.delete(path);
+      // Prune this path's view state (mode + scroll/page/zoom meta) alongside the rest of the
+      // per-close teardown — otherwise views/viewsRef/viewMetaRef only ever grow for the app's
+      // lifetime as tabs are opened and closed.
+      dropViewState?.(path);
       // Drop the in-memory unsaved text so reopening a closed-without-saving file shows disk content
       // (not the discarded edits), and closed tabs don't accumulate in editsRef across the session.
       writeEdits((e) => {
@@ -183,7 +193,7 @@ export function useDocumentWatcher({
         return n;
       });
     },
-    [writeEdits, setDocxDirty, clearImageDirty, htmlPagesRef, writeHtmlPages, setHtmlActivePage, setHtmlApplyNonce, mdxGrantsRef, fingerprints],
+    [writeEdits, setDocxDirty, clearImageDirty, htmlPagesRef, writeHtmlPages, setHtmlActivePage, setHtmlApplyNonce, mdxGrantsRef, fingerprints, dropViewState],
   );
 
   const doClose = useCallback(

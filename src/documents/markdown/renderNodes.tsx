@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+﻿import { createContext, memo, useContext, useEffect, useState, type ReactNode } from "react";
 import type { RootContent, PhrasingContent } from "mdast";
 import { nodeText } from "./detectors/nodeText";
 import { FootnotesContext, slug } from "./footnotes";
@@ -41,7 +41,13 @@ function inline(nodes: PhrasingContent[]): ReactNode {
   return nodes.map((c, i) => <RenderNode key={markdownNodeKey(c, i)} node={c as RootContent} />);
 }
 
-function RenderNode({ node }: { node: RootContent }): ReactNode {
+// Memoized: large documents otherwise re-run createElement for every node on every MarkdownView
+// render. React.memo does a shallow compare of the single `node` prop (reference equality) — since
+// mdast nodes are stable object identities across renders of unchanged content (and markdownNodeKey
+// keys reconciliation the same way), this is a correct skip. Context updates (footnotes/heading
+// slugs/link/interaction/TOC) still propagate through memoized children — memo only blocks re-render
+// from an unchanged-props parent pass, not from context.
+const RenderNode = memo(function RenderNode({ node }: { node: RootContent }): ReactNode {
   const footnotes = useContext(FootnotesContext);
   const headingSlugs = useContext(HeadingSlugContext);
   const markdownLinks = useContext(MarkdownLinkContext);
@@ -202,7 +208,7 @@ function RenderNode({ node }: { node: RootContent }): ReactNode {
     default:
       return null;
   }
-}
+});
 
 function MarkdownImage({ node }: { node: Extract<RootContent, { type: "image" }> }) {
   const markdownLinks = useContext(MarkdownLinkContext);

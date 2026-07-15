@@ -8,18 +8,26 @@ use crate::persistence::Db;
 use crate::watcher::{self, WatcherState};
 
 #[tauri::command]
-pub fn read_document(
+pub async fn read_document(
     path: String,
-    db: State<Db>,
-    broker: State<PathBroker>,
+    db: State<'_, Db>,
+    broker: State<'_, PathBroker>,
 ) -> Result<RawDocument, ViewRightError> {
     let path = authorize_existing_for_read(&path, &broker)?;
     let format = documents::format_of(&path);
-    let mut doc = documents::read(&path).map_err(|e| match format {
-        "unknown" => ViewRightError::UnsupportedFormat(e),
-        _ if e.contains("too large") => ViewRightError::DocumentTooLarge(e),
-        _ => ViewRightError::Io(e),
-    })?;
+    // The broker/db lookups above and below are cheap (Mutex + HashMap / a single SQLite row) and
+    // resolved on the calling thread; only the fs::read + text-decode in `documents::read` (up to
+    // MAX_TEXT_BYTES / MAX_IMAGE_BYTES) moves to a blocking-pool thread so a large document can't
+    // stall the IPC thread.
+    let read_path = path.clone();
+    let mut doc = tauri::async_runtime::spawn_blocking(move || documents::read(&read_path))
+        .await
+        .map_err(|e| ViewRightError::Other(e.to_string()))?
+        .map_err(|e| match format {
+            "unknown" => ViewRightError::UnsupportedFormat(e),
+            _ if e.contains("too large") => ViewRightError::DocumentTooLarge(e),
+            _ => ViewRightError::Io(e),
+        })?;
     if matches!(format, "pdf" | "docx" | "image") {
         doc.stream_token = Some(broker.grant_stream_token(&path)?);
     }
@@ -30,14 +38,22 @@ pub fn read_document(
 }
 
 #[tauri::command]
-pub fn write_document(
+pub async fn write_document(
     path: String,
     content: String,
     encoding: Option<String>,
-    broker: State<PathBroker>,
+    broker: State<'_, PathBroker>,
 ) -> Result<String, ViewRightError> {
     let path = broker.require_write_target(&path).map_err(broker_error)?;
-    let result = documents::write(&path, &content, encoding.as_deref().unwrap_or("UTF-8"));
+    let encoding = encoding.unwrap_or_else(|| "UTF-8".to_string());
+    // Heavy body (encode + atomic copy-backup/write/fsync/rename in write_binary_with_backup) runs
+    // off the IPC thread; the broker write-target record only needs the path, resolved afterward.
+    let write_path = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        documents::write(&write_path, &content, &encoding)
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?;
     if result.is_ok() {
         let _ = broker.record_write_target(std::path::Path::new(&path));
     }
@@ -51,13 +67,19 @@ pub fn write_document(
 }
 
 #[tauri::command]
-pub fn write_document_base64(
+pub async fn write_document_base64(
     path: String,
     content_base64: String,
-    broker: State<PathBroker>,
+    broker: State<'_, PathBroker>,
 ) -> Result<(), ViewRightError> {
     let path = broker.require_write_target(&path).map_err(broker_error)?;
-    let result = documents::write_bytes(&path, &content_base64);
+    // Heavy body (base64 decode + atomic copy-backup/write/fsync/rename) runs off the IPC thread.
+    let write_path = path.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        documents::write_bytes(&write_path, &content_base64)
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?;
     if result.is_ok() {
         let _ = broker.record_write_target(std::path::Path::new(&path));
     }
@@ -77,27 +99,37 @@ pub fn revoke_path(path: String, broker: State<PathBroker>) -> Result<(), ViewRi
 /// caller finds its position by matching `doc.path` (both are `path_to_string` of the canonical
 /// path, so they compare equal).
 #[tauri::command]
-pub fn list_sibling_images(
+pub async fn list_sibling_images(
     path: String,
-    broker: State<PathBroker>,
+    broker: State<'_, PathBroker>,
 ) -> Result<Vec<String>, ViewRightError> {
     let current = authorize_existing_for_read(&path, &broker).map_err(broker_error)?;
     let dir = std::path::Path::new(&current)
         .parent()
         .ok_or_else(|| ViewRightError::FileNotFound("image has no parent directory".into()))?
         .to_path_buf();
-    // Canonical containment root: a sibling is only granted if its REAL path stays inside this folder.
-    // read_dir + canonicalize follow symlinks, so without this a symlink in the folder pointing at an
-    // image elsewhere on disk would get a broker grant — the same escape `html_assets` guards against.
-    let dir_canon = std::fs::canonicalize(&dir)?;
-    let mut images: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)?
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|p| p.is_file() && documents::format_of(&p.to_string_lossy()) == "image")
-        .filter_map(|p| std::fs::canonicalize(&p).ok()) // resolve symlinks to their real target
-        .filter(|c| c.starts_with(&dir_canon)) // drop anything whose real path escapes the folder
-        .collect();
-    images.sort_by(|a, b| natural_cmp(&file_name_lossy(a), &file_name_lossy(b)));
-    images.dedup(); // a symlink + its target both resolve here — grant the file once
+    // The directory walk + per-entry canonicalize (heavy for large folders) runs off the IPC thread;
+    // granting each resolved path back through the broker is cheap and happens after, on the caller.
+    let images: Vec<std::path::PathBuf> = tauri::async_runtime::spawn_blocking(
+        move || -> Result<Vec<std::path::PathBuf>, ViewRightError> {
+            // Canonical containment root: a sibling is only granted if its REAL path stays inside this
+            // folder. read_dir + canonicalize follow symlinks, so without this a symlink in the folder
+            // pointing at an image elsewhere on disk would get a broker grant — the same escape
+            // `html_assets` guards against.
+            let dir_canon = std::fs::canonicalize(&dir)?;
+            let mut images: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)?
+                .filter_map(|entry| entry.ok().map(|e| e.path()))
+                .filter(|p| p.is_file() && documents::format_of(&p.to_string_lossy()) == "image")
+                .filter_map(|p| std::fs::canonicalize(&p).ok()) // resolve symlinks to their real target
+                .filter(|c| c.starts_with(&dir_canon)) // drop anything whose real path escapes the folder
+                .collect();
+            images.sort_by(|a, b| natural_cmp(&file_name_lossy(a), &file_name_lossy(b)));
+            images.dedup(); // a symlink + its target both resolve here — grant the file once
+            Ok(images)
+        },
+    )
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))??;
     Ok(images
         .iter()
         .filter_map(|p| broker.grant_existing_file_path(p).ok())
@@ -195,6 +227,11 @@ pub fn watch_files(
         .filter_map(|p| broker.require_existing_file(p).ok())
         .collect();
     if authorized.is_empty() {
+        // Nothing left to watch (last tab closed, or every grant revoked): drop the previous
+        // watcher instead of leaving it armed on files no open tab owns anymore.
+        if let Ok(mut guard) = state.0.lock() {
+            *guard = None;
+        }
         return Ok(());
     }
     watcher::watch_many(&app, &state, &authorized, app.clone()).map_err(ViewRightError::Watch)

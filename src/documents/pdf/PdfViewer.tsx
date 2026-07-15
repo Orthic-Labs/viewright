@@ -134,14 +134,26 @@ export function PdfViewer({
     if (base && fitMode) applyFit(fitMode);
   }, [base, fitMode, applyFit]);
 
-  // Recompute fit on container resize.
+  // Recompute fit on container resize. rAF-coalesced: ResizeObserver can fire many times per frame
+  // during an interactive window drag, and each call previously re-rasterized every visible page —
+  // collapse to at most one applyFit per animation frame.
   useEffect(() => {
     if (!fitMode) return;
     const el = scrollRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => applyFit(fitMode));
+    let raf: number | null = null;
+    const ro = new ResizeObserver(() => {
+      if (raf != null) return;
+      raf = requestAnimationFrame(() => {
+        raf = null;
+        applyFit(fitMode);
+      });
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      if (raf != null) cancelAnimationFrame(raf);
+    };
   }, [fitMode, applyFit]);
 
   // Measured page sizes are recorded at render time for the *current* rotation. When rotation

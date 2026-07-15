@@ -72,6 +72,11 @@ export function TypographySection() {
           max={2.1}
           step={0.05}
           value={settings.lineHeight}
+          // T2-2: a drag fires onChange on every pixel of movement, straight into settings' update() —
+          // no local throttle needed here. applySettings now diffs unchanged CSS vars before writing
+          // them, and the settings-persist effect debounces only the cross-process SQLite mirror write
+          // (~400ms) while localStorage stays synchronous, so a fast drag doesn't thrash IPC or style
+          // writes. Verified: this input has no other write path that could bypass that debounce.
           onChange={(e) => update({ lineHeight: Number(e.target.value) })}
           className="w-full accent-[var(--copper)]"
         />

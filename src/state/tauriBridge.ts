@@ -248,6 +248,13 @@ export async function writeDocument(
   return invoke<string>("write_document", { path, content, encoding });
 }
 
+// PERF-AUDIT T1-3 (2026-07-15): re-checked whether `String.fromCharCode(...slice)` (spread, batched
+// per 0x8000-byte chunk) could replace the byte-by-byte loop below to cut call overhead on large
+// DOCX saves. Left AS-IS: this function is synchronous with no await point before it returns to
+// writeDocumentBytes's invoke() call, so there's no way to yield the UI thread mid-encode without
+// changing writeDocumentBytes's contract (out of scope here) — and a 32k-arg spread/apply call is
+// exactly the call-stack-pressure risk the loop below was already written to avoid. Not a clear
+// improvement, so kept unchanged per the audit's own guidance.
 function arrayBufferToBase64(ab: ArrayBuffer): string {
   const bytes = new Uint8Array(ab);
   let bin = "";

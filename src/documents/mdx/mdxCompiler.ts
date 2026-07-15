@@ -127,15 +127,28 @@ async function collectResolvedImports(
   source: string,
   ctx: CompileContext,
 ): Promise<ResolvedModule[]> {
-  const out: ResolvedModule[] = [];
-  const seen = new Set<string>();
+  const specs: string[] = [];
   for (const match of source.matchAll(IMPORT_LIKE)) {
     const spec = match[2];
-    if (!spec) continue;
-    const res = await resolveImport(spec, ctx);
-    if (res.kind === "error") {
-      throw typedError(res.code, res.message);
-    }
+    if (spec) specs.push(spec);
+  }
+  // Each spec's resolution is an independent broker round-trip (grant_relative_file /
+  // read_relative_script) — resolve them concurrently instead of one at a time. Promise.all
+  // rejects with the first spec whose resolution errors, preserving the original throw-on-error
+  // semantics (under concurrency "first" means first to actually reject, not necessarily first
+  // in source order — acceptable, since any error still aborts the whole compile).
+  const resolved = await Promise.all(
+    specs.map(async (spec) => {
+      const res = await resolveImport(spec, ctx);
+      if (res.kind === "error") {
+        throw typedError(res.code, res.message);
+      }
+      return res;
+    }),
+  );
+  const out: ResolvedModule[] = [];
+  const seen = new Set<string>();
+  for (const res of resolved) {
     if (seen.has(res.path)) continue;
     seen.add(res.path);
     out.push({ path: res.path, source: res.content });

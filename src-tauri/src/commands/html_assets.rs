@@ -166,58 +166,70 @@ pub fn grant_relative_file(
 }
 
 #[tauri::command]
-pub fn read_relative_asset(
+pub async fn read_relative_asset(
     doc_path: String,
     rel: String,
     root_path: Option<String>,
-    broker: State<PathBroker>,
+    broker: State<'_, PathBroker>,
 ) -> Result<AssetData, ViewRightError> {
     let (base_dir, root_dir) = authorize_relative_doc(&doc_path, root_path.as_deref(), &broker)?;
-    let target = resolve_contained_asset(&base_dir, &rel, &root_dir).map_err(broker_error)?;
-    let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
-    let mime = asset_mime(ext)
-        .ok_or_else(|| ViewRightError::UnsupportedFormat("asset type is not allowed".into()))?;
-    let meta = std::fs::metadata(&target)?;
-    if !meta.is_file() {
-        return Err(ViewRightError::FileNotFound("asset is not a file".into()));
-    }
-    if meta.len() > MAX_ASSET_BYTES {
-        return Err(ViewRightError::DocumentTooLarge(
-            "asset exceeds the inline size limit".into(),
-        ));
-    }
-    let bytes = std::fs::read(&target)?;
-    Ok(AssetData {
-        mime: mime.to_string(),
-        base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
+    // Authorization above is a cheap broker/path check; the resolve (canonicalize) + stat + fs::read
+    // + base64 encode (up to MAX_ASSET_BYTES) is the heavy part and runs off the IPC thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = resolve_contained_asset(&base_dir, &rel, &root_dir).map_err(broker_error)?;
+        let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
+        let mime = asset_mime(ext)
+            .ok_or_else(|| ViewRightError::UnsupportedFormat("asset type is not allowed".into()))?;
+        let meta = std::fs::metadata(&target)?;
+        if !meta.is_file() {
+            return Err(ViewRightError::FileNotFound("asset is not a file".into()));
+        }
+        if meta.len() > MAX_ASSET_BYTES {
+            return Err(ViewRightError::DocumentTooLarge(
+                "asset exceeds the inline size limit".into(),
+            ));
+        }
+        let bytes = std::fs::read(&target)?;
+        Ok(AssetData {
+            mime: mime.to_string(),
+            base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
+        })
     })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
 #[tauri::command]
-pub fn read_relative_script(
+pub async fn read_relative_script(
     doc_path: String,
     rel: String,
     root_path: Option<String>,
-    broker: State<PathBroker>,
+    broker: State<'_, PathBroker>,
 ) -> Result<String, ViewRightError> {
     let (base_dir, root_dir) = authorize_relative_doc(&doc_path, root_path.as_deref(), &broker)?;
-    let target = resolve_contained_asset(&base_dir, &rel, &root_dir).map_err(broker_error)?;
-    let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
-    if !script_ext_allowed(ext) {
-        return Err(ViewRightError::UnsupportedFormat(
-            "script type is not allowed".into(),
-        ));
-    }
-    let meta = std::fs::metadata(&target)?;
-    if !meta.is_file() {
-        return Err(ViewRightError::FileNotFound("script is not a file".into()));
-    }
-    if meta.len() > MAX_SCRIPT_BYTES {
-        return Err(ViewRightError::DocumentTooLarge(
-            "script exceeds the inline size limit".into(),
-        ));
-    }
-    std::fs::read_to_string(&target).map_err(ViewRightError::from)
+    // Same split as read_relative_asset: authorization stays on the caller, resolve + stat + read
+    // moves off the IPC thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = resolve_contained_asset(&base_dir, &rel, &root_dir).map_err(broker_error)?;
+        let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("");
+        if !script_ext_allowed(ext) {
+            return Err(ViewRightError::UnsupportedFormat(
+                "script type is not allowed".into(),
+            ));
+        }
+        let meta = std::fs::metadata(&target)?;
+        if !meta.is_file() {
+            return Err(ViewRightError::FileNotFound("script is not a file".into()));
+        }
+        if meta.len() > MAX_SCRIPT_BYTES {
+            return Err(ViewRightError::DocumentTooLarge(
+                "script exceeds the inline size limit".into(),
+            ));
+        }
+        std::fs::read_to_string(&target).map_err(ViewRightError::from)
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
 #[cfg(test)]

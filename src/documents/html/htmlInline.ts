@@ -90,14 +90,25 @@ function brokenImageDataUri(src: string, alt: string | null): string {
 async function inlineCssUrls(css: string, baseDir: string, docPath: string, budget: Budget, rootPath?: string): Promise<string> {
   const urlRe = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
   const seen = new Map<string, string>(); // raw ref → data URI (dedupe repeated refs)
+  // Phase 1 (sync): decide, in document order, which unique refs are within the remaining shared
+  // budget — identical decision to the old sequential loop. Phase 2 fetches them concurrently; only
+  // the IPC round-trips are parallelized, not the budget/dedupe bookkeeping.
+  const toFetch: string[] = [];
+  const queued = new Set<string>();
   for (const m of [...css.matchAll(urlRe)]) {
-    if (budget.n >= MAX_INLINE) break;
+    if (budget.n + toFetch.length >= MAX_INLINE) break;
     const raw = m[2].trim();
-    if (seen.has(raw) || !isLocalRelative(raw)) continue;
-    budget.n += 1;
-    const asset = await readRelativeAsset(docPath, joinRel(baseDir, raw), rootPath);
-    if (asset) seen.set(raw, `data:${asset.mime};base64,${asset.base64}`);
+    if (queued.has(raw) || !isLocalRelative(raw)) continue;
+    queued.add(raw);
+    toFetch.push(raw);
   }
+  budget.n += toFetch.length;
+  await Promise.all(
+    toFetch.map(async (raw) => {
+      const asset = await readRelativeAsset(docPath, joinRel(baseDir, raw), rootPath);
+      if (asset) seen.set(raw, `data:${asset.mime};base64,${asset.base64}`);
+    }),
+  );
   if (seen.size === 0) return css;
   return css.replace(urlRe, (whole, _q, ref) => {
     const data = seen.get(String(ref).trim());
@@ -119,47 +130,77 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPa
   const budget: Budget = { n: 0 };
   const doc = new DOMParser().parseFromString(rawHtml, "text/html");
 
-  for (const img of Array.from(doc.querySelectorAll("img[src]"))) {
-    if (budget.n >= MAX_INLINE) break;
-    const src = img.getAttribute("src");
-    if (!src || !isLocalRelative(src)) continue;
-    budget.n += 1;
-    const asset = await readRelativeAsset(docPath, src, rootPath);
-    if (asset) img.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
-    else {
-      img.setAttribute("src", brokenImageDataUri(src, img.getAttribute("alt")));
-      img.setAttribute("data-vr-missing-src", src);
+  // Each eligible <img> consumes its own budget unit (no dedupe — matches the original loop, which
+  // never deduped by src). Phase 1 decides which elements are in-budget synchronously (document
+  // order, identical to the sequential version); phase 2 fetches them concurrently and mutates each
+  // element independently, so execution order can't change the result.
+  {
+    const jobs: { el: Element; src: string }[] = [];
+    for (const img of Array.from(doc.querySelectorAll("img[src]"))) {
+      if (budget.n + jobs.length >= MAX_INLINE) break;
+      const src = img.getAttribute("src");
+      if (!src || !isLocalRelative(src)) continue;
+      jobs.push({ el: img, src });
     }
+    budget.n += jobs.length;
+    await Promise.all(
+      jobs.map(async ({ el, src }) => {
+        const asset = await readRelativeAsset(docPath, src, rootPath);
+        if (asset) el.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
+        else {
+          el.setAttribute("src", brokenImageDataUri(src, el.getAttribute("alt")));
+          el.setAttribute("data-vr-missing-src", src);
+        }
+      }),
+    );
   }
 
-  for (const media of Array.from(doc.querySelectorAll("audio[src], video[src], source[src]"))) {
-    if (budget.n >= MAX_INLINE) break;
-    const src = media.getAttribute("src");
-    if (!src || !isLocalRelative(src)) continue;
-    budget.n += 1;
-    const asset = await readRelativeAsset(docPath, joinRel("", src), rootPath);
-    if (asset) media.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
+  {
+    const jobs: { el: Element; src: string }[] = [];
+    for (const media of Array.from(doc.querySelectorAll("audio[src], video[src], source[src]"))) {
+      if (budget.n + jobs.length >= MAX_INLINE) break;
+      const src = media.getAttribute("src");
+      if (!src || !isLocalRelative(src)) continue;
+      jobs.push({ el: media, src });
+    }
+    budget.n += jobs.length;
+    await Promise.all(
+      jobs.map(async ({ el, src }) => {
+        const asset = await readRelativeAsset(docPath, joinRel("", src), rootPath);
+        if (asset) el.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
+      }),
+    );
   }
 
-  for (const link of Array.from(doc.querySelectorAll('link[rel~="stylesheet"][href]'))) {
-    if (budget.n >= MAX_INLINE) break;
-    const href = link.getAttribute("href");
-    if (!href) continue;
-    if (!isLocalRelative(href)) {
-      continue;
+  // Stylesheets: phase 1 decides (sync, document order) which <link>s are in-budget for their OWN
+  // fetch; phase 2 fetches every stylesheet's raw bytes concurrently (the dominant IPC cost this fix
+  // targets); phase 3 resolves each stylesheet's nested url()s IN DOCUMENT ORDER so the shared budget
+  // is consumed identically to the fully-sequential version (nested fetches within one stylesheet
+  // still run concurrently, via the now-parallel inlineCssUrls).
+  {
+    const jobs: { el: Element; href: string }[] = [];
+    for (const link of Array.from(doc.querySelectorAll('link[rel~="stylesheet"][href]'))) {
+      if (budget.n + jobs.length >= MAX_INLINE) break;
+      const href = link.getAttribute("href");
+      if (!href || !isLocalRelative(href)) continue;
+      jobs.push({ el: link, href });
     }
-    budget.n += 1;
-    const asset = await readRelativeAsset(docPath, href, rootPath);
-    if (!asset) {
-      link.remove();
-      continue;
+    budget.n += jobs.length;
+    const fetched = await Promise.all(
+      jobs.map(async (job) => ({ ...job, asset: await readRelativeAsset(docPath, job.href, rootPath) })),
+    );
+    for (const { el, href, asset } of fetched) {
+      if (!asset) {
+        el.remove();
+        continue;
+      }
+      let css = decodeBase64Utf8(asset.base64);
+      css = await inlineCssUrls(css, dirOf(href), docPath, budget, rootPath);
+      const style = doc.createElement("style");
+      style.setAttribute("data-vr-inlined", "");
+      style.textContent = css;
+      el.replaceWith(style);
     }
-    let css = decodeBase64Utf8(asset.base64);
-    css = await inlineCssUrls(css, dirOf(href), docPath, budget, rootPath);
-    const style = doc.createElement("style");
-    style.setAttribute("data-vr-inlined", "");
-    style.textContent = css;
-    link.replaceWith(style);
   }
 
   // Resolve url()s inside the page's own inline <style> blocks too (skip the ones we just created).

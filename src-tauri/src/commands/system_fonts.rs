@@ -8,25 +8,33 @@ pub fn list_system_fonts() -> Result<Vec<String>, ViewRightError> {
 #[cfg(windows)]
 fn system_font_families() -> Vec<String> {
     use std::collections::BTreeMap;
+    use std::sync::OnceLock;
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
     use winreg::RegKey;
 
-    let mut fonts = BTreeMap::<String, String>::new();
-    for hive in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
-        let root = RegKey::predef(hive);
-        let Ok(key) = root.open_subkey_with_flags(
-            r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts",
-            KEY_READ,
-        ) else {
-            continue;
-        };
-        for item in key.enum_values().filter_map(Result::ok) {
-            if let Some(family) = font_family_from_registry_name(&item.0) {
-                fonts.entry(family.to_lowercase()).or_insert(family);
+    // Mirrors the macOS warm-cache pattern below: the registry walk only ever runs once per process,
+    // not on every `list_system_fonts` call (Settings could otherwise re-walk both hives each time).
+    static CACHE: OnceLock<Vec<String>> = OnceLock::new();
+    CACHE
+        .get_or_init(|| {
+            let mut fonts = BTreeMap::<String, String>::new();
+            for hive in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
+                let root = RegKey::predef(hive);
+                let Ok(key) = root.open_subkey_with_flags(
+                    r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts",
+                    KEY_READ,
+                ) else {
+                    continue;
+                };
+                for item in key.enum_values().filter_map(Result::ok) {
+                    if let Some(family) = font_family_from_registry_name(&item.0) {
+                        fonts.entry(family.to_lowercase()).or_insert(family);
+                    }
+                }
             }
-        }
-    }
-    fonts.into_values().collect()
+            fonts.into_values().collect()
+        })
+        .clone()
 }
 
 #[cfg(not(windows))]
@@ -48,7 +56,16 @@ pub fn warm_font_cache() {
     });
 }
 
-#[cfg(not(target_os = "macos"))]
+// Same warm-on-startup shape as macOS: populate the OnceLock cache on a background thread so the
+// first real `list_system_fonts` call (from Settings) doesn't pay for the registry walk.
+#[cfg(windows)]
+pub fn warm_font_cache() {
+    std::thread::spawn(|| {
+        let _ = system_font_families();
+    });
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn warm_font_cache() {}
 
 #[cfg(target_os = "macos")]

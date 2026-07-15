@@ -67,7 +67,7 @@ export function useDocumentLoader({
   );
 
   const open = useCallback(
-    async (path: string, opts: { background?: boolean } = {}) => {
+    async (path: string, opts: { background?: boolean; deferLibraryRefresh?: boolean } = {}) => {
       const startedAt = performance.now();
       setError(null);
       logEvent("open:start", path);
@@ -154,9 +154,13 @@ export function useDocumentLoader({
         // the current document stays mounted and keeps its scroll position, like a browser. Skipping
         // activate() also skips the active-file watcher swap; clicking the tab later activates normally.
         if (!opts.background) await activate(path);
-        await recordRecent(loaded);
-        await syncPinned(loaded.path);
-        await refreshLibrary();
+        // recordRecent and syncPinned touch independent DB tables (record_recent vs. is_pinned_path)
+        // and neither depends on the other's result — run them concurrently.
+        await Promise.all([recordRecent(loaded), syncPinned(loaded.path)]);
+        // Callers doing a batch of background opens (session restore) skip the per-open library
+        // refresh and refresh once after the whole batch instead — refreshLibrary re-queries the
+        // entire recents list, so doing it per-tab is redundant work during a multi-tab restore.
+        if (!opts.deferLibraryRefresh) await refreshLibrary();
         logPerf("open:ready", startedAt, `${loaded.format}:${loaded.displayName}`);
       } catch (e) {
         const message = errorMessage(e);

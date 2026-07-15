@@ -105,39 +105,51 @@ fn read_range(path: &Path, start: u64, end: u64) -> Result<Vec<u8>, String> {
     Ok(buf)
 }
 
-pub fn serve_token_request(broker: &PathBroker, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+/// Serve a `viewright-stream://` request. All of the validation up front (token resolution, mime,
+/// stat, range parsing) is cheap and stays synchronous on the calling thread. Only the actual file
+/// body — a range slice or, for non-range GETs, the whole file (up to 150 MB) — is heavy, so those
+/// two branches hand off to a dedicated OS thread and call `respond` from there instead of blocking
+/// the caller. `respond` is generic (not the concrete `tauri::UriSchemeResponder`, which callers
+/// can't construct) so this stays unit-testable without a live Tauri app; `lib.rs` wires the real
+/// responder in with `register_asynchronous_uri_scheme_protocol`.
+pub fn serve_token_request<F>(broker: &PathBroker, request: &Request<Vec<u8>>, respond: F)
+where
+    F: FnOnce(Response<Vec<u8>>) + Send + 'static,
+{
     if request.method() == Method::OPTIONS {
-        return empty_response(StatusCode::NO_CONTENT);
+        return respond(empty_response(StatusCode::NO_CONTENT));
     }
     if request.method() != Method::GET && request.method() != Method::HEAD {
-        return empty_response(StatusCode::METHOD_NOT_ALLOWED);
+        return respond(empty_response(StatusCode::METHOD_NOT_ALLOWED));
     }
     let Some(token) = token_from_request(request) else {
-        return empty_response(StatusCode::BAD_REQUEST);
+        return respond(empty_response(StatusCode::BAD_REQUEST));
     };
     let Ok(target) = broker.resolve_stream_token(&token) else {
-        return empty_response(StatusCode::FORBIDDEN);
+        return respond(empty_response(StatusCode::FORBIDDEN));
     };
     let Some(mime) = document_mime(&target.path.to_string_lossy()) else {
-        return empty_response(StatusCode::UNSUPPORTED_MEDIA_TYPE);
+        return respond(empty_response(StatusCode::UNSUPPORTED_MEDIA_TYPE));
     };
     let Ok(meta) = std::fs::metadata(&target.path) else {
-        return empty_response(StatusCode::NOT_FOUND);
+        return respond(empty_response(StatusCode::NOT_FOUND));
     };
     let Some(max_bytes) = max_stream_bytes(&target.path) else {
-        return empty_response(StatusCode::UNSUPPORTED_MEDIA_TYPE);
+        return respond(empty_response(StatusCode::UNSUPPORTED_MEDIA_TYPE));
     };
     if !meta.is_file() || meta.len() > max_bytes {
-        return empty_response(StatusCode::PAYLOAD_TOO_LARGE);
+        return respond(empty_response(StatusCode::PAYLOAD_TOO_LARGE));
     }
     let total = meta.len();
     let is_head = request.method() == Method::HEAD;
+    let path = target.path;
+
     if let Some(range_header) = request.headers().get(header::RANGE) {
         let Ok(range_text) = range_header.to_str() else {
-            return empty_response(StatusCode::RANGE_NOT_SATISFIABLE);
+            return respond(empty_response(StatusCode::RANGE_NOT_SATISFIABLE));
         };
         let Some((start, end)) = parse_range(range_text, total) else {
-            return finish(
+            return respond(finish(
                 Response::builder()
                     .status(StatusCode::RANGE_NOT_SATISFIABLE)
                     .header(header::CONTENT_RANGE, format!("bytes */{total}"))
@@ -147,33 +159,46 @@ pub fn serve_token_request(broker: &PathBroker, request: &Request<Vec<u8>>) -> R
                         "Accept-Ranges, Content-Length, Content-Range",
                     ),
                 Vec::new(),
-            );
+            ));
         };
-        let body = if is_head {
-            Vec::new()
-        } else {
-            match read_range(&target.path, start, end) {
-                Ok(bytes) => bytes,
-                Err(_) => return empty_response(StatusCode::NOT_FOUND),
-            }
-        };
-        return finish(
-            base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
-                header::CONTENT_RANGE,
-                format!("bytes {start}-{end}/{total}"),
-            ),
-            body,
-        );
-    }
-    let body = if is_head {
-        Vec::new()
-    } else {
-        match std::fs::read(&target.path) {
-            Ok(bytes) => bytes,
-            Err(_) => return empty_response(StatusCode::NOT_FOUND),
+        if is_head {
+            return respond(finish(
+                base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
+                    header::CONTENT_RANGE,
+                    format!("bytes {start}-{end}/{total}"),
+                ),
+                Vec::new(),
+            ));
         }
-    };
-    finish(base_builder(StatusCode::OK, mime, total), body)
+        std::thread::spawn(move || {
+            let response = match read_range(&path, start, end) {
+                Ok(bytes) => finish(
+                    base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
+                        header::CONTENT_RANGE,
+                        format!("bytes {start}-{end}/{total}"),
+                    ),
+                    bytes,
+                ),
+                Err(_) => empty_response(StatusCode::NOT_FOUND),
+            };
+            respond(response);
+        });
+        return;
+    }
+
+    if is_head {
+        return respond(finish(
+            base_builder(StatusCode::OK, mime, total),
+            Vec::new(),
+        ));
+    }
+    std::thread::spawn(move || {
+        let response = match std::fs::read(&path) {
+            Ok(bytes) => finish(base_builder(StatusCode::OK, mime, total), bytes),
+            Err(_) => empty_response(StatusCode::NOT_FOUND),
+        };
+        respond(response);
+    });
 }
 
 #[cfg(test)]
@@ -202,6 +227,21 @@ mod tests {
         (broker, granted, token)
     }
 
+    /// `serve_token_request` is callback-based now (the real caller is an async uri-scheme responder
+    /// that can fire from a background thread). Tests don't care which thread `respond` runs on, only
+    /// that it eventually runs exactly once — a channel captures that synchronously either way.
+    fn serve_sync(
+        broker: &PathBroker,
+        req: &tauri::http::Request<Vec<u8>>,
+    ) -> tauri::http::Response<Vec<u8>> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        super::serve_token_request(broker, req, move |response| {
+            let _ = tx.send(response);
+        });
+        rx.recv()
+            .expect("serve_token_request should always respond exactly once")
+    }
+
     #[test]
     fn full_request_serves_token_target_with_binary_headers() {
         let path = fixture("full.pdf", b"0123456789");
@@ -211,7 +251,7 @@ mod tests {
             .body(Vec::new())
             .unwrap();
 
-        let res = super::serve_token_request(&broker, &req);
+        let res = serve_sync(&broker, &req);
 
         assert_eq!(res.status(), StatusCode::OK);
         assert_eq!(
@@ -233,7 +273,7 @@ mod tests {
             .body(Vec::new())
             .unwrap();
 
-        let res = super::serve_token_request(&broker, &req);
+        let res = serve_sync(&broker, &req);
 
         assert_eq!(res.status(), StatusCode::PARTIAL_CONTENT);
         assert_eq!(
@@ -255,7 +295,7 @@ mod tests {
             .body(Vec::new())
             .unwrap();
 
-        let res = super::serve_token_request(&broker, &req);
+        let res = serve_sync(&broker, &req);
 
         assert_eq!(res.status(), StatusCode::FORBIDDEN);
         assert!(res.body().is_empty());

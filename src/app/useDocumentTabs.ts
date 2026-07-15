@@ -115,13 +115,43 @@ export function useDocumentTabs() {
   // edits in the same tick as a keystroke (same pattern as editsRef).
   const [htmlPages, setHtmlPages] = useState<HtmlSessionPages>({});
   const htmlPagesRef = useRef<HtmlSessionPages>({});
-  const writeHtmlPages = useCallback((updater: (prev: HtmlSessionPages) => HtmlSessionPages) => {
-    htmlPagesRef.current = updater(htmlPagesRef.current);
-    // Notify entry-path subscribers so the bottom bar's isDirty(htmlDoc) — which folds in sub-page
-    // dirtiness — re-evaluates live while editing a navigated sub-page (no tab switch needed).
-    for (const entryPath of Object.keys(htmlPagesRef.current)) notifyEdits(entryPath);
-    setHtmlPages(htmlPagesRef.current);
-  }, [notifyEdits]);
+  // T2-3: the React-state publish below feeds App's per-path html props (htmlPropsFor), which cascade
+  // into a DocumentRouter re-render — debounce it for the per-keystroke edit path (typing in an HTML
+  // sub-page) so that doesn't storm the whole app. `htmlPagesRef` is updated SYNCHRONOUSLY on every
+  // call regardless of debounce, so save/dirty logic (which reads the ref, not this state) is never
+  // stale; `notifyEdits` also stays synchronous so the bottom-bar/tab dirty marker stays live. Every
+  // caller EXCEPT the live-typing path (useHtmlSession's setHtmlPageEdited) passes immediate=true
+  // (the default), which also FLUSHES any pending debounced publish — save/discard/reload always see
+  // the latest buffer, so the state is never stale when it actually matters.
+  const htmlPagesPublishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const writeHtmlPages = useCallback(
+    (updater: (prev: HtmlSessionPages) => HtmlSessionPages, options: { immediate?: boolean } = {}) => {
+      htmlPagesRef.current = updater(htmlPagesRef.current);
+      // Notify entry-path subscribers so the bottom bar's isDirty(htmlDoc) — which folds in sub-page
+      // dirtiness — re-evaluates live while editing a navigated sub-page (no tab switch needed).
+      for (const entryPath of Object.keys(htmlPagesRef.current)) notifyEdits(entryPath);
+      if (options.immediate === false) {
+        if (htmlPagesPublishTimerRef.current != null) clearTimeout(htmlPagesPublishTimerRef.current);
+        htmlPagesPublishTimerRef.current = setTimeout(() => {
+          htmlPagesPublishTimerRef.current = null;
+          setHtmlPages(htmlPagesRef.current);
+        }, 300);
+        return;
+      }
+      if (htmlPagesPublishTimerRef.current != null) {
+        clearTimeout(htmlPagesPublishTimerRef.current);
+        htmlPagesPublishTimerRef.current = null;
+      }
+      setHtmlPages(htmlPagesRef.current);
+    },
+    [notifyEdits],
+  );
+  useEffect(
+    () => () => {
+      if (htmlPagesPublishTimerRef.current != null) clearTimeout(htmlPagesPublishTimerRef.current);
+    },
+    [],
+  );
   // entryPath → the in-site page currently shown in that HTML tab (roams as the user navigates).
   // App needs it for Ctrl+S / Save targeting and the per-page dirty indicator.
   const [htmlActivePage, setHtmlActivePage] = useState<Record<string, string>>({});

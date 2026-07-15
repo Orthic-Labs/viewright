@@ -12,7 +12,7 @@ import { isWebDocument, isWebTabKey } from "../documents/web/webUrl";
 import { editImageExternal, revokePath } from "../state/tauriBridge";
 import type { DocumentTabs } from "./useDocumentTabs";
 import { bufferToBase64, createBlankDocxBuffer } from "../documents/docx/blankDocx";
-import { clearDraft, clearFileDraft, writeDraft, writeFileDraft } from "./documentDrafts";
+import { clearDraft, clearFileDraft, flushDraft, flushDrafts, writeDraftDebounced, writeFileDraftDebounced } from "./documentDrafts";
 import { printPdf } from "./documentPrinting";
 import { errorMessage } from "../state/errors";
 import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
@@ -41,6 +41,7 @@ interface ViewStateDeps {
   setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
   viewsRef: MutableRefObject<Record<string, ViewMode>>;
   viewMetaRef: MutableRefObject<Record<string, ViewMeta>>;
+  dropViewState: (path: string) => void;
 }
 
 interface LibraryDeps {
@@ -298,6 +299,27 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   saverHandlesRef.current.markSelfSaved = markSelfSaved;
   saverHandlesRef.current.refreshFingerprint = refreshFingerprint;
 
+  // T2-1 data-loss guard, explicit save path: flush any pending debounced draft write for this doc
+  // before saving. Save itself reads the live editsRef (always current, unaffected by the draft
+  // debounce), so this isn't required for save correctness — it just guarantees the recovery draft
+  // in localStorage can't hold text older than what's about to hit disk if something inspects it
+  // mid-save. clearDraft/clearFileDraft (called after a successful save) already cancel the pending
+  // write outright, so this and that together fully close the window.
+  const onSaveFlushed = useCallback(
+    (doc: LoadedDocument, options?: { silent?: boolean }) => {
+      flushDraft(doc.path);
+      return onSave(doc, options);
+    },
+    [onSave],
+  );
+  const onSaveAsFlushed = useCallback(
+    (doc: LoadedDocument) => {
+      flushDraft(doc.path);
+      return onSaveAs(doc);
+    },
+    [onSaveAs],
+  );
+
   const newDocument = useCallback((format: "txt" | "md" | "docx" = "txt") => {
     const path = `untitled:${untitledSeq.current++}`;
     const content = format === "docx" ? bufferToBase64(createBlankDocxBuffer()) : "";
@@ -330,15 +352,17 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       // path reads editsRef, so it always sees the latest text.
       writeEditsLive(path, text);
       queueAutoSave(path);
-      // Untitled buffers: persist to draftKey so they restore on next launch.
+      // Untitled buffers: persist to draftKey so they restore on next launch. The write is debounced
+      // (T2-1) — clearDraft cancels any pending debounced write so an equal-to-saved edit can't be
+      // resurrected by a stale write landing after the clear.
       if (isUntitled(path)) {
         if (text === content) clearDraft(path);
-        else writeDraft(path, text);
+        else writeDraftDebounced(path, text);
         return;
       }
       // File-backed txt (Notepad-style): persist edit + the disk base so we can detect stale drafts.
       if (text === content) clearFileDraft(path);
-      else writeFileDraft(path, { base: content, text });
+      else writeFileDraftDebounced(path, { base: content, text });
     },
     [queueAutoSave, writeEditsLive],
   );
@@ -437,6 +461,25 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     [],
   );
 
+  // T2-1 data-loss guard: onTxtChange's draft writes are debounced (~400ms). If the window/process goes
+  // away before a pending write's timer fires, that in-flight edit would be lost from the recovery
+  // draft (the live in-memory editsRef is what save/close actually use, so this only protects the
+  // startup-restore draft, not save correctness). Flush synchronously on both signals — beforeunload
+  // covers window close/reload, visibilitychange-hidden also covers OS-level app switch/minimize/quit
+  // paths that don't reliably fire beforeunload in a Tauri webview.
+  useEffect(() => {
+    const onBeforeUnload = () => flushDrafts();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushDrafts();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
+
   const watcher = useDocumentWatcher({
     openDocs,
     openDocsRef,
@@ -468,6 +511,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     docxSaver,
     onDocxSaveAs,
     withTabKey,
+    dropViewState: deps.viewState.dropViewState,
   });
   const { doClose, reopenLastClosed, requestClose, closeAll, confirmSave, confirmDontSave, applyReload, reload } = watcher;
   doCloseRef.current = doClose;
@@ -535,8 +579,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     reopenLastClosed,
     openImageSibling,
     onTxtChange,
-    onSave,
-    onSaveAs,
+    onSave: onSaveFlushed,
+    onSaveAs: onSaveAsFlushed,
     onDocxSaveAs,
     onPrint,
     onDocxSave,

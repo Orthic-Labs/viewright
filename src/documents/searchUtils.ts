@@ -83,6 +83,12 @@ export function getVisibleTextNodes(root: Node, win: Window = window): TextNodeM
       }
     } else if (node.nodeType === Node.ELEMENT_NODE) {
       const el = node as Element;
+      // A childless element (void tags like <img>/<br>, or an empty container) can't contribute a
+      // text node either way — the recursion below would be a zero-iteration no-op regardless of its
+      // own visibility. Skip the getComputedStyle() call entirely for these: it's a real cost (style
+      // recalc) called once per element on every find pass, and this is a correctness-neutral
+      // short-circuit, not a heuristic — nothing downstream can be affected by it.
+      if (node.childNodes.length === 0) return;
       // Skip hidden nodes and stylesheet/script nodes. Use the element's own view (`win`) so this
       // works for nodes inside a (same-origin) iframe document, not just the top window.
       const style = win.getComputedStyle(el);
@@ -170,10 +176,21 @@ function wrapMatchSpans(mappings: TextNodeMapping[], match: TextMatch, win: Wind
   return spans;
 }
 
-export function applySpanHighlights(root: HTMLElement, matches: TextMatch[], activeIndex: number, win: Window = window) {
+export function applySpanHighlights(
+  root: HTMLElement,
+  matches: TextMatch[],
+  activeIndex: number,
+  win: Window = window,
+  // Callers that just walked the DOM to compute `matches` (e.g. a fresh find pass) can pass that
+  // same mapping through to skip a second, redundant getVisibleTextNodes() walk over an unchanged
+  // DOM (nothing mutates between the two calls — clearSpanHighlights already ran before either).
+  // Callers with no fresh mapping (e.g. next/prev re-highlighting the same match set) omit it and
+  // this recomputes, exactly as before.
+  precomputedMappings?: TextNodeMapping[],
+) {
   clearSpanHighlights(root);
   if (!matches.length) return;
-  const mappings = getVisibleTextNodes(root, win);
+  const mappings = precomputedMappings ?? getVisibleTextNodes(root, win);
   const groups = matches.map(() => [] as HTMLElement[]);
   for (let i = matches.length - 1; i >= 0; i--) groups[i] = wrapMatchSpans(mappings, matches[i], win);
   groups.forEach((group, i) => {

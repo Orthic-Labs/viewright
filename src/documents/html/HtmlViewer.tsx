@@ -1,7 +1,7 @@
 ﻿import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
-import { applySpanHighlights, clearSpanHighlights, findLiteralMatches, getVisibleTextNodes, type TextMatch } from "../searchUtils";
+import { applySpanHighlights, clearSpanHighlights, findLiteralMatches, getVisibleTextNodes, type TextMatch, type TextNodeMapping } from "../searchUtils";
 import { appColorScheme, buildPreviewHtml, isLocalRelative, previewBootHtml } from "./htmlInline";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { grantRelativeFile, openExternal } from "../../state/tauriBridge";
@@ -156,11 +156,11 @@ export function HtmlViewer({
 
   // Build Ranges for the current matches in the iframe document and paint them; scroll the active
   // match into view. Highlights live in the iframe's own CSS.highlights registry.
-  const applyMatches = useCallback(() => {
+  const applyMatches = useCallback((precomputedMappings?: TextNodeMapping[]) => {
     const doc = docRef.current;
     const win = winRef.current;
     if (!doc || !win || !doc.body) return;
-    applySpanHighlights(doc.body, matchesRef.current, activeRef.current, win);
+    applySpanHighlights(doc.body, matchesRef.current, activeRef.current, win, precomputedMappings);
   }, []);
 
   const runFind = useCallback(
@@ -180,7 +180,9 @@ export function HtmlViewer({
       const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
       matchesRef.current = findLiteralMatches(fullText, q, options);
       activeRef.current = matchesRef.current.length > 0 ? 0 : -1;
-      applyMatches();
+      // Reuse the mapping just walked above instead of making applySpanHighlights re-walk the DOM a
+      // second time per keystroke — nothing mutates between here and there.
+      applyMatches(nodes);
       return { count: matchesRef.current.length, activeIndex: activeRef.current };
     },
     [applyMatches],

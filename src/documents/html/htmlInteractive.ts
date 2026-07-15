@@ -64,31 +64,36 @@ export async function buildInteractivePreviewHtml(
     if ((meta.getAttribute("http-equiv") || "").trim().toLowerCase() === "refresh") meta.remove();
   }
 
-  for (const script of Array.from(doc.querySelectorAll("script[src]"))) {
-    const src = script.getAttribute("src") || "";
-    // Same-folder classic scripts are INLINED (about:srcdoc has no base URL, so a relative src can't
-    // resolve — we read it off disk via Rust and inline it; works with no network).
-    if (isLocalRelative(src) && isClassicScript(script.getAttribute("type"))) {
-      const text = await readRelativeScript(docPath, joinRel("", src), rootPath);
-      if (text == null) {
-        script.replaceWith(blockedScriptPlaceholder(doc, "unreadable source"));
-        continue;
+  // Each <script src> is decided/mutated independently (no shared budget, no cross-script ordering
+  // dependency — `replaceWith` swaps each node in place, so parallel completion order can't change
+  // the resulting tree). Promise.all replaces the old one-at-a-time IPC round-trips per T1-2.
+  await Promise.all(
+    Array.from(doc.querySelectorAll("script[src]")).map(async (script) => {
+      const src = script.getAttribute("src") || "";
+      // Same-folder classic scripts are INLINED (about:srcdoc has no base URL, so a relative src can't
+      // resolve — we read it off disk via Rust and inline it; works with no network).
+      if (isLocalRelative(src) && isClassicScript(script.getAttribute("type"))) {
+        const text = await readRelativeScript(docPath, joinRel("", src), rootPath);
+        if (text == null) {
+          script.replaceWith(blockedScriptPlaceholder(doc, "unreadable source"));
+          return;
+        }
+        const inline = doc.createElement("script");
+        inline.textContent = text;
+        for (const attr of Array.from(script.attributes)) {
+          if (attr.name.toLowerCase() !== "src") inline.setAttribute(attr.name, attr.value);
+        }
+        inline.setAttribute("data-vr-inlined-script", src);
+        script.replaceWith(inline);
+        return;
       }
-      const inline = doc.createElement("script");
-      inline.textContent = text;
-      for (const attr of Array.from(script.attributes)) {
-        if (attr.name.toLowerCase() !== "src") inline.setAttribute(attr.name, attr.value);
-      }
-      inline.setAttribute("data-vr-inlined-script", src);
-      script.replaceWith(inline);
-      continue;
-    }
-    // Remote http(s) scripts (CDN libraries like GSAP/three.js) are LEFT IN PLACE — the relaxed CSP
-    // lets the browser load them, and the opaque-origin sandbox still blocks any reach into the app.
-    if (isExternalHttp(src)) continue;
-    // Anything else (file:, exotic schemes, local non-classic/module we can't safely inline) → blocked.
-    script.replaceWith(blockedScriptPlaceholder(doc, "blocked source"));
-  }
+      // Remote http(s) scripts (CDN libraries like GSAP/three.js) are LEFT IN PLACE — the relaxed CSP
+      // lets the browser load them, and the opaque-origin sandbox still blocks any reach into the app.
+      if (isExternalHttp(src)) return;
+      // Anything else (file:, exotic schemes, local non-classic/module we can't safely inline) → blocked.
+      script.replaceWith(blockedScriptPlaceholder(doc, "blocked source"));
+    }),
+  );
 
   const head = ensureHead(doc);
   ensureResponsiveViewport(doc);

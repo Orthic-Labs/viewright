@@ -110,14 +110,17 @@ export function useHtmlSession({
     [htmlPagesRef, writeHtmlPages, setError],
   );
 
-  // Live edit of a sub-page buffer (the drawer editor's onChange for a non-entry page).
+  // Live edit of a sub-page buffer (the drawer editor's onChange for a non-entry page). The keystroke
+  // path: `immediate: false` debounces the React-state publish (App's htmlPropsFor re-render cascade)
+  // — see useDocumentTabs' writeHtmlPages. htmlPagesRef is still updated synchronously above, so every
+  // save/close/discard path (which reads the ref, not this state) is never stale.
   const setHtmlPageEdited = useCallback(
     (entryPath: string, pagePath: string, edited: string) => {
       writeHtmlPages((p) => {
         const buf = p[entryPath]?.[pagePath];
         if (!buf || buf.edited === edited) return p;
         return { ...p, [entryPath]: { ...p[entryPath], [pagePath]: { ...buf, edited } } };
-      });
+      }, { immediate: false });
       onDirty?.(entryPath);
     },
     [onDirty, writeHtmlPages],

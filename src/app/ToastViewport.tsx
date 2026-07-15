@@ -49,6 +49,7 @@ export function ToastViewport() {
       const exit = window.setTimeout(() => {
         setToasts((t) => t.filter((x) => x.id !== id));
         setDismissing((d) => { const n = new Set(d); n.delete(id); return n; });
+        timers.current.delete(id); // this timer fired — stop tracking it (fixes a Map leak)
       }, 150);
       timers.current.set(id, exit);
       return new Set([...prev, id]);

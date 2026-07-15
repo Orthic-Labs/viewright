@@ -15,7 +15,7 @@ interface RuntimeEffectsDeps {
   writeEdits: (updater: (prev: Record<string, string>) => Record<string, string>) => void;
   setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
   activate: (path: string) => Promise<void>;
-  open: (path: string, opts?: { background?: boolean }) => Promise<void>;
+  open: (path: string, opts?: { background?: boolean; deferLibraryRefresh?: boolean }) => Promise<void>;
   reload: (path: string) => void;
   isDirty: (doc: LoadedDocument) => boolean;
   setConfirmQuit: Dispatch<SetStateAction<boolean>>;
@@ -74,8 +74,8 @@ export function useDocumentRuntimeEffects({
     setRestoringSession(true);
     (async () => {
       try {
-        const initialOpenPath = await getInitialOpenPath();
-        await refreshLibrary();
+        // Independent IPC round-trips — fan them out instead of paying two sequential awaits.
+        const [initialOpenPath] = await Promise.all([getInitialOpenPath(), refreshLibrary()]);
 
         for (let i = localStorage.length - 1; i >= 0; i--) {
           const key = localStorage.key(i);
@@ -128,17 +128,41 @@ export function useDocumentRuntimeEffects({
           let firstRestored: string | null = null;
           try {
             const session = await loadSession();
-            for (const [token, active] of session) {
-              try {
-                const restored = await grantKnownFileToken(token);
-                if (!restored) { fileMissing++; continue; }
-                await open(restored, { background: true });
-                firstRestored ??= restored;
-                if (active) sessionActivePath = restored;
-              } catch {
-                fileMissing++;
-              }
+            // Fan out the per-tab grant + background open — each is an independent IPC round-trip
+            // (token grant, then read_document), so serializing them was the dominant cost of a
+            // multi-tab restore. Promise.allSettled keeps one bad token/file from aborting the rest
+            // (matches the original per-token try/catch), and it preserves the INPUT order in its
+            // results array regardless of completion order, so which tab ends up "first restored" /
+            // "active" below is still decided by session order, not by which IPC call wins the race.
+            // Each open() defers its own refreshLibrary — it runs ONCE after the loop instead of once
+            // per tab.
+            // Bounded fan-out: each open() also prefetches its format island (CodeMirror, PDF.js,
+            // remark…), so restoring a big mixed session fully concurrently turns cold start into an
+            // I/O + chunk-download burst. Four at a time keeps the pipeline busy without the stampede.
+            const RESTORE_CONCURRENCY = 4;
+            const results: PromiseSettledResult<{ active: boolean; restored: string | null }>[] = [];
+            for (let i = 0; i < session.length; i += RESTORE_CONCURRENCY) {
+              results.push(
+                ...(await Promise.allSettled(
+                  session.slice(i, i + RESTORE_CONCURRENCY).map(async ([token, active]): Promise<{ active: boolean; restored: string | null }> => {
+                    const restored = await grantKnownFileToken(token);
+                    if (!restored) return { active, restored: null };
+                    await open(restored, { background: true, deferLibraryRefresh: true });
+                    return { active, restored };
+                  }),
+                )),
+              );
             }
+            for (const result of results) {
+              if (result.status !== "fulfilled" || !result.value.restored) {
+                fileMissing++;
+                continue;
+              }
+              const { active, restored } = result.value;
+              firstRestored ??= restored;
+              if (active) sessionActivePath = restored;
+            }
+            if (firstRestored) await refreshLibrary();
           } catch {
             /* session load failed — non-fatal */
           }

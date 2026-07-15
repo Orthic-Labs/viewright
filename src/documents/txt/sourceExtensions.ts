@@ -27,9 +27,11 @@ import {
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
+  ViewPlugin,
   WidgetType,
   type BlockInfo,
   type DecorationSet,
+  type ViewUpdate,
 } from "@codemirror/view";
 import {
   EditorSelection,
@@ -75,31 +77,43 @@ class InvisibleCharWidget extends WidgetType {
   }
 }
 
+// T2-4: decorate only the visible ranges (view.visibleRanges), not the whole document. The prior
+// StateField called doc.toString() + looped every character on every docChanged with no windowing \u2014
+// O(document) per keystroke regardless of file size. A ViewPlugin recomputes only on doc/viewport
+// change and only walks what's actually on screen (plus CodeMirror's small overdraw margin).
+class InvisibleCharsPlugin {
+  decorations: DecorationSet;
+  constructor(view: EditorView) {
+    this.decorations = buildInvisibleDecorations(view);
+  }
+  update(update: ViewUpdate) {
+    if (update.docChanged || update.viewportChanged) {
+      this.decorations = buildInvisibleDecorations(update.view);
+    }
+  }
+}
+
 export function invisibleCharactersExtension(enabled: boolean): Extension[] {
   if (!enabled) return [];
   return [
-    StateField.define<DecorationSet>({
-      create(state) {
-        return buildInvisibleDecorations(state.doc.toString());
-      },
-      update(value, tr) {
-        return tr.docChanged
-          ? buildInvisibleDecorations(tr.state.doc.toString())
-          : value.map(tr.changes);
-      },
-      provide: (field) => EditorView.decorations.from(field),
+    ViewPlugin.fromClass(InvisibleCharsPlugin, {
+      decorations: (plugin) => plugin.decorations,
     }),
   ];
 }
 
-function buildInvisibleDecorations(source: string): DecorationSet {
+function buildInvisibleDecorations(view: EditorView): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
-  for (let i = 0; i < source.length; i++) {
-    const char = source[i];
-    if (char === " ")
-      builder.add(i, i + 1, Decoration.replace({ widget: new InvisibleCharWidget("\u00b7") }));
-    else if (char === "\t")
-      builder.add(i, i + 1, Decoration.replace({ widget: new InvisibleCharWidget("\u2192") }));
+  for (const { from, to } of view.visibleRanges) {
+    const text = view.state.sliceDoc(from, to);
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i];
+      const pos = from + i;
+      if (char === " ")
+        builder.add(pos, pos + 1, Decoration.replace({ widget: new InvisibleCharWidget("\u00b7") }));
+      else if (char === "\t")
+        builder.add(pos, pos + 1, Decoration.replace({ widget: new InvisibleCharWidget("\u2192") }));
+    }
   }
   return builder.finish();
 }

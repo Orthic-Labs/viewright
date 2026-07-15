@@ -1,4 +1,4 @@
-use tauri::State;
+use tauri::{AppHandle, Manager};
 
 use crate::error::ViewRightError;
 use crate::path_broker::PathBroker;
@@ -23,63 +23,74 @@ pub enum ClipboardContent {
 
 /// "Open from clipboard" / paste: inspect the platform clipboard and return the richest thing we can
 /// open - files, then a bitmap/image, then text.
+///
+/// The whole native-clipboard round trip (macOS: `osascript` subprocess spawns; Windows: OpenClipboard
+/// + GlobalLock + copying the DIB blob) runs inside one `spawn_blocking` closure, off the IPC thread.
+/// `PathBroker` state can't be moved into a `'static` blocking closure, so the closure re-resolves it
+/// from the cloned `AppHandle` instead of capturing the `State<'_, PathBroker>` extractor. Each
+/// platform's Open/Close (or process-spawn) sequence still runs start-to-finish on the single
+/// blocking-pool thread the closure is scheduled on, so no OS resource crosses threads mid-sequence.
 #[tauri::command]
-pub fn read_clipboard_content(
-    broker: State<PathBroker>,
-) -> Result<ClipboardContent, ViewRightError> {
-    #[cfg(target_os = "windows")]
-    {
-        let paths = clipboard_file_paths().map_err(ViewRightError::Clipboard)?;
-        if !paths.is_empty() {
-            let granted: Vec<String> = paths
-                .iter()
-                .filter_map(|p| broker.grant_existing_file_path(p).ok())
-                .collect();
-            if !granted.is_empty() {
-                return Ok(ClipboardContent::Files { paths: granted });
-            }
-        }
-        if let Some(path) =
-            clipboard_image_to_temp_bmp(&broker).map_err(ViewRightError::Clipboard)?
+pub async fn read_clipboard_content(app: AppHandle) -> Result<ClipboardContent, ViewRightError> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<ClipboardContent, ViewRightError> {
+        let broker = app.state::<PathBroker>();
+        let broker = broker.inner();
+        #[cfg(target_os = "windows")]
         {
-            return Ok(ClipboardContent::Image { path });
-        }
-        if let Some(text) = clipboard_unicode_text().map_err(ViewRightError::Clipboard)? {
-            if !text.is_empty() {
-                return Ok(ClipboardContent::Text { text });
+            let paths = clipboard_file_paths().map_err(ViewRightError::Clipboard)?;
+            if !paths.is_empty() {
+                let granted: Vec<String> = paths
+                    .iter()
+                    .filter_map(|p| broker.grant_existing_file_path(p).ok())
+                    .collect();
+                if !granted.is_empty() {
+                    return Ok(ClipboardContent::Files { paths: granted });
+                }
             }
-        }
-        Ok(ClipboardContent::Empty)
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let paths = macos_clipboard_file_paths();
-        if !paths.is_empty() {
-            let granted: Vec<String> = paths
-                .iter()
-                .filter_map(|p| broker.grant_existing_file_path(p).ok())
-                .collect();
-            if !granted.is_empty() {
-                return Ok(ClipboardContent::Files { paths: granted });
+            if let Some(path) =
+                clipboard_image_to_temp_bmp(broker).map_err(ViewRightError::Clipboard)?
+            {
+                return Ok(ClipboardContent::Image { path });
             }
+            if let Some(text) = clipboard_unicode_text().map_err(ViewRightError::Clipboard)? {
+                if !text.is_empty() {
+                    return Ok(ClipboardContent::Text { text });
+                }
+            }
+            Ok(ClipboardContent::Empty)
         }
-        if let Some(path) =
-            macos_clipboard_image_to_temp_png(&broker).map_err(ViewRightError::Clipboard)?
+        #[cfg(target_os = "macos")]
         {
-            return Ok(ClipboardContent::Image { path });
-        }
-        if let Some(text) = macos_clipboard_text() {
-            if !text.is_empty() {
-                return Ok(ClipboardContent::Text { text });
+            let paths = macos_clipboard_file_paths();
+            if !paths.is_empty() {
+                let granted: Vec<String> = paths
+                    .iter()
+                    .filter_map(|p| broker.grant_existing_file_path(p).ok())
+                    .collect();
+                if !granted.is_empty() {
+                    return Ok(ClipboardContent::Files { paths: granted });
+                }
             }
+            if let Some(path) =
+                macos_clipboard_image_to_temp_png(broker).map_err(ViewRightError::Clipboard)?
+            {
+                return Ok(ClipboardContent::Image { path });
+            }
+            if let Some(text) = macos_clipboard_text() {
+                if !text.is_empty() {
+                    return Ok(ClipboardContent::Text { text });
+                }
+            }
+            Ok(ClipboardContent::Empty)
         }
-        Ok(ClipboardContent::Empty)
-    }
-    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
-    {
-        let _ = broker;
-        Ok(ClipboardContent::Empty)
-    }
+        #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+        {
+            let _ = broker;
+            Ok(ClipboardContent::Empty)
+        }
+    })
+    .await
+    .map_err(|e| ViewRightError::Other(e.to_string()))?
 }
 
 #[cfg(target_os = "windows")]

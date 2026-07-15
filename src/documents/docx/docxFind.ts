@@ -14,14 +14,23 @@ interface Range {
   to: number;
 }
 
-/**
- * Scan the document for `query` honoring match-case / whole-word, returning absolute ProseMirror
- * {from,to} ranges. Matching is per-TEXTBLOCK (so it never spans paragraph boundaries) but DOES span
- * split inline text nodes / marked runs within a block, and includes table-cell paragraphs.
- */
-export function scanDocxMatches(doc: PMNode, query: string, options: SearchOptions): Range[] {
-  if (!query) return [];
-  const ranges: Range[] = [];
+interface FlattenedBlock {
+  /** The block's inline text flattened into one string. */
+  str: string;
+  /** map[i] = absolute ProseMirror position of str[i]. */
+  map: number[];
+}
+
+// Flattening a doc into per-textblock strings + position maps is the expensive part of a scan (a
+// full tree walk). The result only depends on the doc's *content*, and ProseMirror always produces a
+// brand-new doc node object on every transaction that changes content — so keying a WeakMap on the
+// doc node reference gives us free, correct-by-construction invalidation: unchanged doc → cache hit,
+// edited doc → new object → cache miss → rebuilt once. WeakMap also means stale entries for
+// discarded doc revisions are simply garbage-collected, no manual eviction needed.
+const flattenCache = new WeakMap<PMNode, FlattenedBlock[]>();
+
+function flattenTextBlocks(doc: PMNode): FlattenedBlock[] {
+  const blocks: FlattenedBlock[] = [];
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return true; // descend into containers (doc, tables, cells…)
     // Flatten the block's inline text into one string + a per-char absolute-position map.
@@ -36,13 +45,36 @@ export function scanDocxMatches(doc: PMNode, query: string, options: SearchOptio
         }
       }
     });
+    blocks.push({ str, map });
+    return false; // a textblock's children are inline — already handled above
+  });
+  return blocks;
+}
+
+function getFlattenedBlocks(doc: PMNode): FlattenedBlock[] {
+  let blocks = flattenCache.get(doc);
+  if (!blocks) {
+    blocks = flattenTextBlocks(doc);
+    flattenCache.set(doc, blocks);
+  }
+  return blocks;
+}
+
+/**
+ * Scan the document for `query` honoring match-case / whole-word, returning absolute ProseMirror
+ * {from,to} ranges. Matching is per-TEXTBLOCK (so it never spans paragraph boundaries) but DOES span
+ * split inline text nodes / marked runs within a block, and includes table-cell paragraphs.
+ */
+export function scanDocxMatches(doc: PMNode, query: string, options: SearchOptions): Range[] {
+  if (!query) return [];
+  const ranges: Range[] = [];
+  for (const { str, map } of getFlattenedBlocks(doc)) {
     for (const m of findLiteralMatches(str, query, options)) {
       const from = map[m.start];
       const to = map[m.end - 1];
       if (from != null && to != null) ranges.push({ from, to: to + 1 });
     }
-    return false; // a textblock's children are inline — already handled above
-  });
+  }
   return ranges;
 }
 

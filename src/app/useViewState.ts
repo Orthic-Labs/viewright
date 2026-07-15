@@ -69,5 +69,21 @@ export function useViewState(activePath: string | null, openDocs: LoadedDocument
     [activePath, persistViewMeta],
   );
 
-  return { views, setViews, viewsRef, viewMetaRef, persistViewMeta, contentScrollRef, onChangeView, onContentScroll, onPdfViewState };
+  // Drop a closed tab's view state (mode + scroll/page/zoom meta) from all three stores. Without
+  // this, `views`/`viewsRef`/`viewMetaRef` only ever grow — every path that was ever opened stays
+  // keyed in these Records for the life of the app. Exposed for useDocumentWatcher's teardownDoc to
+  // call alongside its other per-close pruning (fingerprints, editsRef, etc.); this hook doesn't call
+  // it itself since it has no visibility into tab close.
+  const dropViewState = useCallback((path: string) => {
+    setViews((v) => {
+      if (!(path in v)) return v;
+      const n = { ...v };
+      delete n[path];
+      return n;
+    });
+    delete viewsRef.current[path];
+    delete viewMetaRef.current[path];
+  }, []);
+
+  return { views, setViews, viewsRef, viewMetaRef, persistViewMeta, contentScrollRef, onChangeView, onContentScroll, onPdfViewState, dropViewState };
 }

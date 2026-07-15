@@ -79,10 +79,19 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     }
 
-    let builder = builder.register_uri_scheme_protocol("viewright-stream", |ctx, request| {
-        let broker = ctx.app_handle().state::<PathBroker>();
-        binary_stream::serve_token_request(broker.inner(), &request)
-    });
+    // Async registration: `binary_stream::serve_token_request` only blocks the calling thread for the
+    // cheap validation (token resolve, mime, stat, range parse); the actual file read runs on a
+    // dedicated thread and calls `responder.respond(...)` when it's done, so a large PDF/DOCX/image
+    // read never holds this callback's thread (see docs/PERF-AUDIT-2026-07-15.md T1-4).
+    let builder = builder.register_asynchronous_uri_scheme_protocol(
+        "viewright-stream",
+        |ctx, request, responder| {
+            let broker = ctx.app_handle().state::<PathBroker>();
+            binary_stream::serve_token_request(broker.inner(), &request, move |response| {
+                responder.respond(response);
+            });
+        },
+    );
 
     // A native-QA build has to own its process. With single-instance active it hands the launch to
     // an already-installed ViewRight and exits 0, so the embedded WebDriver never comes up.
