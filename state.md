@@ -1,6 +1,27 @@
 # ViewRight State
 
-Last updated: 2026-07-10
+Last updated: 2026-07-16
+
+## 2026-07-16 — 0.1.11 performance release (Windows patch, published)
+
+- Three-audit performance pass (Claude 5-agent parallel fix + MiniMax triage + SOL second opinion)
+  landed as `40cde11e`: Rust commands moved to async + `spawn_blocking`, async URI-scheme streaming,
+  per-keystroke draft/settings/HTML-publish debouncing, parallel session restore (bounded 4),
+  parallel HTML asset inlining, PDF search chunked + scan-once, DOCX find caching, lazy
+  fabric/react-image-crop, memo/lifecycle fixes. Findings + resolution status:
+  `docs/PERF-AUDIT-2026-07-15.md`. Deferred items + BYOK AI feature track parked in
+  `docs/ROADMAP.md`.
+- Verified pre-release: tsc, 641 vitest, vite build, cargo check/clippy/fmt/test (83), NSIS smoke,
+  installed-build diagnostics log clean (87 events, no errors, startup long-tasks ≤185ms).
+- **Windows 0.1.11 published via the signed patch lane** (`pnpm release:patch:win` +
+  `pnpm publish:patch:win`, right-release 0.2.21): Authenticode via Azure Trusted Signing
+  (account `rightapps`), updater-signed, hardening scan clean. Replaced
+  `rightapps-downloads/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
+  registered `POST /v1/admin/apps/patches` (appKey viewright, 0.1.11, stable/windows).
+  SHA-256 round-trip verified local == manifest == live:
+  `70d499d70edacd4733cbeace5ea2e476175f21e07ea8138ef04d5b7d83a49adf` (8,074,808 bytes).
+- Mac remains at its previously published version; 0.1.11 Mac build pending a Mac-side
+  `pnpm release:patch:mac` run.
 
 ## 2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search
 
