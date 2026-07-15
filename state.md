@@ -53,8 +53,23 @@ Last updated: 2026-07-16
   Tanker at `text-xl`, single contrasting color (accent-on-chrome was rejected as not theme-safe —
   the `.vr-chrome` rule keeps it `--paper`). ScrapeRight/MailRight/CodeRight/VoiceRight pending.
   Windows 0.1.11 predates the footer change; a Windows rebuild is needed to match.
-- Mac DMG re-published branded (replace-only, same 0.1.11); DMG bytes/SHA changed from the
-  unbranded build above — re-verify from the current R2 object before quoting.
+- **Branded Mac DMG live on R2 (replace-only, 0.1.11), SHA-verified 2026-07-16.** The public
+  installer `rightapps-downloads/viewright/installers/mac/current/ViewRight_universal.dmg` was
+  replaced with the branded build and re-downloaded: live SHA-256
+  `ca126549ffb99e791c86334f078ef8c519d94f599e6ee79e49ad0ede278f230c` == local (19,507,537 bytes).
+  Updater tarball `ViewRight.app.tar.gz` SHA-256
+  `af2e5c02846adf8aaf91207640206d611fcf1e71cd09b608c0643570bdf77a29` (18,762,870 bytes), HTTP 200.
+  These supersede the unbranded SHAs above (that first publish is history).
+- **⚠ RightApps patch registration NOT reconciled — server bug.** The branded re-publish uploaded to
+  R2 fine but `POST /v1/admin/apps/patches` 500'd: `duplicate key value violates unique constraint
+  "app_release_unique"` (`app_release` insert on `(store, viewright, 0.1.11, patch:stable, darwin)`
+  already exists from the first publish). The handler (`rightsites/packages/api/dist/routes/apps.js:507`)
+  is INSERT-only — re-publishing an existing version can't update the manifest. So the served updater
+  manifest still holds the **first (unbranded) publish's signature**, which no longer matches the
+  branded tarball on R2. Public DMG download is correct/branded; only the in-app updater manifest is
+  stale. Fix options (both mutate the rightapps prod backend, pending Adrian): (a) make the handler
+  `ON CONFLICT (store,app_key,version,channel,platform) DO UPDATE` + redeploy + re-register; or
+  (b) one-row `app_release.manifest` UPDATE (dry-run-first) to the branded manifest.
 
 ## 2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search
 
