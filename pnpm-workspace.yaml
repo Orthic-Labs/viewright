@@ -31,6 +31,7 @@ minimumReleaseAgeExclude:
   - '@rightkit/release@0.2.19'
   - '@rightkit/release@0.2.20'
   - '@rightkit/release@0.2.21'
+  - '@rightkit/release@0.2.22'
   - '@rightkit/tauri@0.1.0'
   - '@rightkit/updates@0.2.0'
   - '@rightkit/updates@0.2.1'
