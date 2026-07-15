@@ -2,6 +2,21 @@
 
 Last updated: 2026-07-16
 
+## 2026-07-16 — 0.1.12 Windows patch published (Tanker wordmark + commit-gated reveal)
+
+- Windows rebuilt at 0.1.12 from `b583171d` to pick up the Mac-session changes: Tanker wordmark
+  (`--font-wordmark`, sidebar + DMG branding) and the cross-OS first-paint fix (`6d505a3b` —
+  reveal on first React commit via useLayoutEffect + `setBackgroundColor(--ink)` pre-paint; the
+  rAF path is fully removed, one code path for both OSes; NSIS `--restore-setup` deferral intact).
+- Pre-build validation on Windows: `pnpm install --frozen-lockfile` (rightkit release 0.2.22 pin),
+  tsc clean, 641/641 vitest (one flaky license-header timeout passed in isolation and on full
+  re-run). Signed lane: Authenticode (Azure Trusted Signing) succeeded, hardening scan clean.
+- Published via `publish:patch:win`: replaced
+  `rightapps-downloads/viewright/installers/windows/current/ViewRight_x64-setup.exe`, patch
+  registered. SHA-256 round-trip verified local == manifest == live:
+  `49219c2bb765c5931ea7ad853178cef237e7c5d4969997b254b48b3764d0866c`.
+- Both platforms now ship 0.1.12 (Mac branded DMG published earlier the same day).
+
 ## 2026-07-16 — macOS startup reveal fix (app:shown 4183ms → 91ms)
 
 - **macOS launched ~4s slower than Windows** because `useReadyShow.ts` gated the window reveal on a
