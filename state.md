@@ -2,7 +2,7 @@
 
 Last updated: 2026-07-16
 
-## 2026-07-16 — 0.1.11 performance release (Windows patch, published)
+## 2026-07-16 — 0.1.11 performance release (Windows + Mac patch, published)
 
 - Three-audit performance pass (Claude 5-agent parallel fix + MiniMax triage + SOL second opinion)
   landed as `40cde11e`: Rust commands moved to async + `spawn_blocking`, async URI-scheme streaming,
@@ -20,8 +20,41 @@ Last updated: 2026-07-16
   registered `POST /v1/admin/apps/patches` (appKey viewright, 0.1.11, stable/windows).
   SHA-256 round-trip verified local == manifest == live:
   `70d499d70edacd4733cbeace5ea2e476175f21e07ea8138ef04d5b7d83a49adf` (8,074,808 bytes).
-- Mac remains at its previously published version; 0.1.11 Mac build pending a Mac-side
-  `pnpm release:patch:mac` run.
+- **Mac 0.1.11 published via the signed patch lane** (`pnpm release:patch:mac` +
+  `pnpm publish:patch:mac`, right-release 0.2.21): universal DMG signed
+  `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`, notarized (notarytool profile
+  `apple-dev-notary`, Accepted), stapled + validated, updater tarball signed with the shared
+  `rightsuite-updater-key`, hardening scan clean. Replaced R2
+  `rightapps-downloads/viewright/installers/mac/current/{ViewRight_universal.dmg,ViewRight.app.tar.gz}`
+  (both HTTP 200 live); registered `POST /v1/admin/apps/patches` (appKey viewright, 0.1.11,
+  stable/darwin, darwin-aarch64 + darwin-x86_64). DMG SHA-256
+  `044368ab1cd4a26e2f22741c81e335ba80a42b059fa61ec8450cdadf81d19352` (19,665,295 bytes);
+  updater tarball SHA-256 `161a6bcc2ad0a62fa53a9b836ab2fbc6639c883f336e84c00ca85b49cf9717c5`
+  (18,724,349 bytes).
+- **Mac provisioning notes (this session):** `@rightkit/release` validates Cargo.toml via Python
+  `tomllib`; this Mac only had system Python 3.9.6, so a uv-managed 3.12 was shimmed as `python3`
+  at `.cache/pybin/python3` and prepended to PATH for release/publish. The RightApps registration
+  credential (`RIGHTAPPS_RELEASE_TOKEN`) was missing from macOS Keychain and was provisioned into
+  service `rightkit-rightapps-release-token` (SHA-256 verified == server
+  `RIGHTAPPS_RELEASE_TOKEN_SHA256`). `CLOUDFLARE_API_TOKEN` lives in `~/.zshrc` (login shell only).
+  The updater signing key (`rightsuite-updater-key`) was already present.
+- **Branded DMG + Tanker wordmark (2026-07-16).** The Mac DMG was previously a bare `hdiutil`
+  window (`scripts/build-mac-notarized.sh` hand-rolled it, never referenced the branded assets, so
+  commit `2169175` dropped them as unused). Fixed to the canonical branded path per
+  `docs/BRANDED-SIGNED-DMG.md`: `tauri build --bundles app,dmg` now extracts `bundle_dmg.sh`, and the
+  script rebuilds the branded DMG from the deep-signed app via it. Added `bundle.macOS.dmg`
+  (background + 660×400 window + icon layout `158,231`/`492,231`) to `tauri.macos.conf.json` and
+  restored `src-tauri/dmg/background.{tiff,png,@2x.png}` — regenerated as the ViewRight equivalent of
+  HeardRight's DMG (same arrow/arcs/subtitle, recolored to VR blue, wordmark "ViewRight" in **Tanker**,
+  "Right" in accent `#0066F1` on the cream DMG background).
+- **Suite wordmark → Tanker (Adrian's decision 2026-07-16, in `brands.md`).** Every Right Suite app
+  wordmark is set in Tanker. ViewRight done here: added `public/fonts/Tanker-400.woff2` + `@font-face`
+  + `--font-wordmark` var; the in-app sidebar footer wordmark (`SidebarExpandedPanel.tsx`) is now
+  Tanker at `text-xl`, single contrasting color (accent-on-chrome was rejected as not theme-safe —
+  the `.vr-chrome` rule keeps it `--paper`). ScrapeRight/MailRight/CodeRight/VoiceRight pending.
+  Windows 0.1.11 predates the footer change; a Windows rebuild is needed to match.
+- Mac DMG re-published branded (replace-only, same 0.1.11); DMG bytes/SHA changed from the
+  unbranded build above — re-verify from the current R2 object before quoting.
 
 ## 2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search
 

@@ -19,6 +19,7 @@
   --font-sans: "Switzer", system-ui, sans-serif;
   --font-serif: "Sentient", Georgia, serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
+  --font-wordmark: "Tanker", "Switzer", system-ui, sans-serif;
   --app-font: "Switzer", system-ui, sans-serif;
 }
 
@@ -72,6 +73,12 @@
   font-family: "Spline Sans Mono";
   src: url("/fonts/SplineSansMono-Variable.woff2") format("woff2");
   font-weight: 200 800; font-style: normal; font-display: block;
+}
+/* Suite-wide wordmark face (Adrian's decision 2026-07-16): the "ViewRight" wordmark is set in Tanker. */
+@font-face {
+  font-family: "Tanker";
+  src: url("/fonts/Tanker-400.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
 }
 
 /* Fallback tokens (ViewRight Paper — locked spec). The theme engine overrides these on <html> at runtime. */

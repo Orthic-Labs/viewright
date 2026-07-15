@@ -193,7 +193,7 @@ export function SidebarExpandedPanel({
 
       {/* Footer — wordmark on the left, settings + appearance as icon buttons on the right. */}
       <div className="relative flex items-center justify-between border-t border-line px-3 py-2">
-        <span data-vr-sidebar-footer-brand className="min-w-0 truncate px-1 font-sans text-sm font-semibold text-paper">
+        <span data-vr-sidebar-footer-brand className="min-w-0 truncate px-1 [font-family:var(--font-wordmark)] text-xl leading-none tracking-[0.01em] text-paper">
           View<span className="text-copper">Right</span>
         </span>
         <div className="flex items-center gap-1">

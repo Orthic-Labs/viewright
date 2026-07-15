@@ -12,7 +12,7 @@ SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:-$DEFAULT_SIGNING_IDENTITY}"
 NOTARY_PROFILE="${NOTARY_KEYCHAIN_PROFILE:-apple-dev-notary}"
 APP_BUNDLE_DIR="src-tauri/target/universal-apple-darwin/release/bundle/macos"
 APP_PATH="$APP_BUNDLE_DIR/${APP_NAME}.app"
-DMG_DIR="src-tauri/target/release/bundle/dmg"
+DMG_DIR="src-tauri/target/universal-apple-darwin/release/bundle/dmg"
 APP_ZIP="$APP_BUNDLE_DIR/${APP_NAME}.zip"
 BINARY_PATH="$APP_PATH/Contents/MacOS/viewright"
 
@@ -35,7 +35,10 @@ fi
 
 rm -rf "$APP_PATH" "$APP_ZIP" "$DMG_DIR"
 
-pnpm exec tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"createUpdaterArtifacts":false}}'
+# Build the .app AND Tauri's branded DMG. The dmg bundle is what extracts
+# bundle_dmg.sh into $DMG_DIR, which we re-run below against the deep-signed app
+# so the branded background/layout survives re-signing.
+pnpm exec tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
 if [[ ! -d "$APP_PATH" ]]; then
   echo "Expected app bundle was not produced: $APP_PATH" >&2
@@ -72,13 +75,40 @@ fi
 
 VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist")"
 DMG_PATH="$DMG_DIR/${APP_NAME}_${VERSION}_universal.dmg"
+BUNDLE_DMG="$DMG_DIR/bundle_dmg.sh"
+
+if [[ ! -f "$BUNDLE_DMG" ]]; then
+  echo "Tauri did not extract bundle_dmg.sh at $BUNDLE_DMG (was --bundles app,dmg run?)" >&2
+  exit 1
+fi
+
+# Branded DMG params — single source of truth is tauri.macos.conf.json bundle.macOS.dmg.
+DMG_CFG="src-tauri/tauri.macos.conf.json"
+read_dmg() { node -pe "JSON.parse(require('fs').readFileSync('$DMG_CFG','utf8')).bundle.macOS.dmg.$1"; }
+BG_PATH="src-tauri/$(read_dmg background)"
+WIN_W="$(read_dmg windowSize.width)"
+WIN_H="$(read_dmg windowSize.height)"
+APP_X="$(read_dmg appPosition.x)"
+APP_Y="$(read_dmg appPosition.y)"
+AF_X="$(read_dmg applicationFolderPosition.x)"
+AF_Y="$(read_dmg applicationFolderPosition.y)"
+
+# Rebuild the BRANDED DMG from the deep-signed app via Tauri's own bundle_dmg.sh
+# (create-dmg derived) so the background + icon layout match every other Right Suite app.
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-
-mkdir -p "$DMG_DIR"
 ditto "$APP_PATH" "$STAGE/${APP_NAME}.app"
-ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG_PATH"
+rm -f "$DMG_PATH"
+bash "$BUNDLE_DMG" \
+  --volname "$APP_NAME" \
+  --background "$BG_PATH" \
+  --window-size "$WIN_W" "$WIN_H" \
+  --icon-size 128 \
+  --icon "${APP_NAME}.app" "$APP_X" "$APP_Y" \
+  --app-drop-link "$AF_X" "$AF_Y" \
+  --hdiutil-quiet \
+  "$DMG_PATH" \
+  "$STAGE"
 codesign --force --timestamp --sign "$SIGNING_IDENTITY" "$DMG_PATH"
 
 if [[ "$NOTARIZE" -eq 1 ]]; then

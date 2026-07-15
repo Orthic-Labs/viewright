@@ -24,7 +24,13 @@
     "targets": ["dmg"],
     "macOS": {
       "signingIdentity": "Developer ID Application: Adrian D'souza (6KLGD3LLKF)",
-      "hardenedRuntime": true
+      "hardenedRuntime": true,
+      "dmg": {
+        "background": "dmg/background.tiff",
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 158, "y": 231 },
+        "applicationFolderPosition": { "x": 492, "y": 231 }
+      }
     }
   }
 }
