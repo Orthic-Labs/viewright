@@ -1,0 +1,2852 @@
+[
+  {
+    "id": "claim.coderight-understanding-repo-map-md.b88e.15",
+    "kind": "claim",
+    "source": ".coderight/understanding/repo-map.md",
+    "line": 15,
+    "heading": "Repository Map",
+    "text": "drift: none",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.agents-md.37dd.12",
+    "kind": "claim",
+    "source": "AGENTS.md",
+    "line": 12,
+    "heading": "Workspace Rules",
+    "text": "Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone, not the tip). The canonical local release/audit gate is `pnpm verify`; it runs TypeScript, Vitest, regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency...",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.agents-md.37dd.18",
+    "kind": "claim",
+    "source": "AGENTS.md",
+    "line": 18,
+    "heading": "Ground Truth",
+    "text": "Check `state.md` first for current app state and pending work.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.agents-md.37dd.19",
+    "kind": "claim",
+    "source": "AGENTS.md",
+    "line": 19,
+    "heading": "Ground Truth",
+    "text": "Check `docs/README.md` for the canonical documentation index.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.agents-md.37dd.46",
+    "kind": "claim",
+    "source": "AGENTS.md",
+    "line": 46,
+    "heading": "Verification From Last Checkpoint",
+    "text": "For Windows release builds with updater artifacts, load the shared updater private key first: `$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw \"$env:APPDATA\\ViewRight\\updater.key\"`. The canonical key file is `C:\\Users\\adrds\\AppData\\Roaming\\ViewRight\\updater.key`; it matches updater public key `29395F9FF466261D`. Do not print the key.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.agents-md.37dd.57",
+    "kind": "claim",
+    "source": "AGENTS.md",
+    "line": 57,
+    "heading": "Important Cautions",
+    "text": "Thread context may be stale. Verify against code before making claims.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.agents-md.37dd.77",
+    "kind": "claim",
+    "source": "AGENTS.md",
+    "line": 77,
+    "heading": "Right Suite release contract",
+    "text": "Canonical contract: `../docs/RIGHT-SUITE-RELEASE-PIPELINE.md` and `../docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md`.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.claude-md.2d5d.12",
+    "kind": "claim",
+    "source": "CLAUDE.md",
+    "line": 12,
+    "heading": "Workspace Rules",
+    "text": "Current checkpoint: latest `main` — **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so any hash written here is a milestone, not the tip). The canonical local release/audit gate is `pnpm verify`; it runs TypeScript, Vitest, regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and...",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.claude-md.2d5d.18",
+    "kind": "claim",
+    "source": "CLAUDE.md",
+    "line": 18,
+    "heading": "Ground Truth",
+    "text": "Check `state.md` first for current app state and pending work.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.claude-md.2d5d.19",
+    "kind": "claim",
+    "source": "CLAUDE.md",
+    "line": 19,
+    "heading": "Ground Truth",
+    "text": "Check `docs/README.md` for the canonical documentation index.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.claude-md.2d5d.31",
+    "kind": "claim",
+    "source": "CLAUDE.md",
+    "line": 31,
+    "heading": "Current Status",
+    "text": "**License/updater (app-side + server LIVE):** app — `src-tauri/src/commands/license.rs` keyring storage (license + durable device id); `src/state/updateLicense.ts` (activation; two-step `checkForUpdate`→`installPendingUpdate` — never auto-installs on check; GitHub fallback); `SettingsPanel.tsx` license UI. **Server LIVE** — RightApps on Hetzner owns...",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.claude-md.2d5d.57",
+    "kind": "claim",
+    "source": "CLAUDE.md",
+    "line": 57,
+    "heading": "2026-06-02/03 session (audit + PDF fix + UI polish — committed)",
+    "text": "Full audit findings (doc drift, dead code, naming, architecture, security) were triaged; applied changes are committed through `bfe516c`.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.claude-md.2d5d.65",
+    "kind": "claim",
+    "source": "CLAUDE.md",
+    "line": 65,
+    "heading": "Important Cautions",
+    "text": "Thread context may be stale. Verify against code before making claims.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.claude-md.2d5d.86",
+    "kind": "claim",
+    "source": "CLAUDE.md",
+    "line": 86,
+    "heading": "Right Suite release contract",
+    "text": "Canonical contract: `../docs/RIGHT-SUITE-RELEASE-PIPELINE.md` and `../docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md`.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.markdown-hybrid-coverage-dogfood-md.7c1b.92",
+    "kind": "claim",
+    "source": "MARKDOWN-HYBRID-COVERAGE-DOGFOOD.md",
+    "line": 92,
+    "heading": "EDIT: Heading 2 is editable",
+    "text": "PARITY GAP: Footnote reference currently appears too raw in Hybrid; old read view should render a numbered reference.[^dogfood]",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.8",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 8,
+    "heading": "ViewRight — Product, Moat & Marketing",
+    "text": "**[doc]** — taken from a canonical product doc (`ARCHITECTURE.md`, `FEATURES.md`, `MOAT-AND-DISRUPTION.md`, `MARKET-PLACEMENT.md`, `COMPETITORS.md`, `GO-TO-MARKET.md`) without re-reading the implementation. Treat as second-tier; verify before publishing.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.9",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 9,
+    "heading": "ViewRight — Product, Moat & Marketing",
+    "text": "**[policy]** — a positioning decision, not an implementation fact (e.g. \"DOCX is experimental\" is policy + code-supported).",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.267",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 267,
+    "heading": "Search [code]",
+    "text": "Not built: regex find, filesystem-wide search, live cross-origin DOM search. [doc]",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.307",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 307,
+    "heading": "Trust model — verified by reading `src-tauri/src/path_broker.rs`",
+    "text": "product-canonical in `docs/HTML_SECURITY_INVARIANTS.md`; matching CSP written into",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.322",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 322,
+    "heading": "Honest boundaries (claim guardrails)",
+    "text": "Not allowed today [doc + code-verified gap]:",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.325",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 325,
+    "heading": "Honest boundaries (claim guardrails)",
+    "text": "\"Mac runtime fully dogfooded\" (signed/notarized local builds work; broad native release validation still pending — `docs/ARCHITECTURE.md:170-172`)",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.326",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 326,
+    "heading": "Honest boundaries (claim guardrails)",
+    "text": "\"PDF annotations\" / \"form filling\" (not built)",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.327",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 327,
+    "heading": "Honest boundaries (claim guardrails)",
+    "text": "\"Regex / filesystem-wide search\" (not built)",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.329",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 329,
+    "heading": "Honest boundaries (claim guardrails)",
+    "text": "\"AI document assistant\" (not built; not positioning)",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.388",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 388,
+    "heading": "9. Honest constraints summary",
+    "text": "Not Word. DOCX is experimental; a real-Word round-trip corpus is not built.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.product-md.e16e.503",
+    "kind": "claim",
+    "source": "PRODUCT.md",
+    "line": 503,
+    "heading": "Tweets / X posts (one claim per post)",
+    "text": "10. \"What's not built yet (so you know before you install): PDF annotations, regex find, filesystem-wide search. Listed in the app and the docs.\"",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.readme-md.8ec9.109",
+    "kind": "claim",
+    "source": "README.md",
+    "line": 109,
+    "heading": "Install — Windows",
+    "text": "WebView2 ships with Windows 10 (20H1+) and Windows 11. If it is missing for any reason, Windows will prompt you to install it.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.readme-md.8ec9.147",
+    "kind": "claim",
+    "source": "README.md",
+    "line": 147,
+    "heading": "Verification",
+    "text": "That command runs the canonical gate: TypeScript, Vitest, named regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.28",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 28,
+    "heading": "Executive Summary",
+    "text": "The stale version of this audit claimed the sitemap was empty and that `/docs/`, `/changelog/`, and",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.29",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 29,
+    "heading": "Executive Summary",
+    "text": "comparison pages were missing. Current Qwik SSR source and live checks show those claims are obsolete:",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.32",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 32,
+    "heading": "Executive Summary",
+    "text": "The real launch risks were drift and thinness: old deployment docs still referenced the retired Pages",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.36",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 36,
+    "heading": "Executive Summary",
+    "text": "All audit changes listed below were implemented in this pass and deployed where they affect the live",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.48",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 48,
+    "heading": "Evidence Snapshot",
+    "text": "`/pricing/?utm=test` canonical: `https://viewright.cc/pricing/`",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.72",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 72,
+    "heading": "Priority Findings And Fixes",
+    "text": "| P1 | Comparison pages were too thin for competitor/search intent. | Live pre-fix probes showed ~219-231 words per comparison page. | Expanded compare hub and Typora/Acrobat/Obsidian pages with methodology, last-reviewed dates, decision guides, honest boundaries, and pricing/model context. |",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.74",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 74,
+    "heading": "Priority Findings And Fixes",
+    "text": "| P1 | Canonical URLs could include tracking/query parameters. | `RouterHead` used `loc.url.href`. | Canonical now uses origin + pathname only. |",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.76",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 76,
+    "heading": "Priority Findings And Fixes",
+    "text": "| P1 | Public content still had stale product claims. | One blog said image editing was not supported; another FAQ avoided locked pricing. | Updated article body and FAQ schema to match current image editing and pricing model. |",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.144",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 144,
+    "heading": "Files Changed For Audit Fixes",
+    "text": "deleted stale `workers/waitlist/pnpm-lock.yaml`",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.151",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 151,
+    "heading": "Verification",
+    "text": "stale pricing/routing sweep for old founder price, old device-count, old store-pricing URL, and old cart wording -> no matches",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.site-audit-2026-06-28-md.6ea4.161",
+    "kind": "claim",
+    "source": "SITE_AUDIT_2026-06-28.md",
+    "line": 161,
+    "heading": "Verification",
+    "text": "`/pricing/?utm=test` canonical -> `https://viewright.cc/pricing/`",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.99",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 99,
+    "heading": "",
+    "text": "The codebase is well-engineered with strong architectural discipline, passing all TypeScript, linting, and dependency checks. The main concerns are architecture maintainability, security hardening gaps, and missing automation rather than bugs or slop.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.110",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 110,
+    "heading": "",
+    "text": "3. Missing Font Kit ⚠️ HIGH",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.144",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 144,
+    "heading": "",
+    "text": "No missing dependency arrays: All hooks have proper deps (the vendor eslint-disable is legitimate)",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.169",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 169,
+    "heading": "",
+    "text": "Missing: No integration test for full document lifecycle (open→edit→save→close→reopen).",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.195",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 195,
+    "heading": "",
+    "text": "No missing React hook dependencies causing stale closures",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.200",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 200,
+    "heading": "",
+    "text": "The codebase shows strong engineering discipline. The main issues are architectural (large components needing refactoring), security hardening gaps that need runtime validation, and missing automation (CI) rather than bugs or poor code quality. The project is ready for local dogfooding but needs the pre-launch items addressed before broad releas",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.312",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 312,
+    "heading": "",
+    "text": "What's done well",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.366",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 366,
+    "heading": "",
+    "text": "Exploit On a case-insensitive macOS volume, revoke_path might fail to revoke a grant if the display string case differs from the stored canonical path. This would leave a stale grant in the allowed set after the tab closes. The impact is minor — the grant is in-memory only, and the file must already have been opened by the user. No path traversal or...",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.503",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 503,
+    "heading": "✅ V1. pmMarkdownSerialize.ts ships dead Phase 1A code",
+    "text": "🆕 N3. biome.json disables useExhaustiveDependencies — stale-closure risk",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.508",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 508,
+    "heading": "✅ V1. pmMarkdownSerialize.ts ships dead Phase 1A code",
+    "text": "This is the React hooks dependency-array checker. Disabling it means stale-closure bugs in useEffect/useCallback/useMemo are invisible. This is the single most dangerous lint suppression in the file — a missing dep in a useCallback array causes silent bugs that are extremely hard to trace.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.510",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 510,
+    "heading": "✅ V1. pmMarkdownSerialize.ts ships dead Phase 1A code",
+    "text": "Fix: Re-enable useExhaustiveDependencies, run pnpm lint, and fix the resulting warnings (add missing deps or add // biome-ignore with a justified reason on each suppression). For a11y, evaluate each rule individually — useButtonType should be safe to enable.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.538",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 538,
+    "heading": "✅ V1. pmMarkdownSerialize.ts ships dead Phase 1A code",
+    "text": "App.tsx:144: // ... (Phase 1.) — labels the preview scroll store as Phase 1 of a planned multi-phase feature",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.541",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 541,
+    "heading": "✅ V1. pmMarkdownSerialize.ts ships dead Phase 1A code",
+    "text": "These are project-management labels embedded in code. If \"Phase 2\" was never built, the label is misleading. If it was, the label is stale.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.567",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 567,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "1. N3 (HIGH): Re-enable useExhaustiveDependencies in biome.json — stale-closure bugs are the highest-risk category",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.612",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 612,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "Errors are a typed envelope: Rust ViewRightError serializes via #[serde(tag=\"code\", content=\"message\")]; tauriBridge.ts parseViewRightError defensively narrows it (handles stale commands, bare strings, JS Errors). Good defensive coding.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.617",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 617,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "Pro: Reproducible builds, no registry drift, can audit the exact DOCX code shipping to users. docs/EIGENPAL_UPGRADE.md documents the currency/upgrade procedure; eigenpal-currency.yml CI checks it.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.645",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 645,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "The license is proprietary \"evaluation\" (LICENSE.md): no redistribution, modification, or derivative works. So \"developer adoptability\" here is not OSS contribution or plugin authorship (both prohibited) — it's: (a) maintainer/contractor clarity, (b) dogfood-reporter friction, (c) future-self onboarding. By that definition the gaps are §2.1 (no...",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.660",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 660,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "correctness/useExhaustiveDependencies OFF — this is the useEffect/useCallback dep-array rule. In a hooks-heavy codebase (15 custom hooks, manual ref-subscriptions), stale-closure bugs are exactly the failure mode this catches. This is the highest-impact lint gap.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.663",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 663,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "Recommendation (HIGH): Re-enable useExhaustiveDependencies (even as warn) and triage the resulting findings; the hooks code is precisely where stale deps bite. Restore useButtonType and noSvgWithoutTitle (cheap, high-value).",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.664",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 664,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "3.3 Custom hooks vs store — see §1.2 (HIGH). The stack enables a store (React 19) but the code chose not to use one, then re-implemented granular updates by hand.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.676",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 676,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "E2E (Playwright/Cypress) None — confirmed (no config; node_modules/.bin/playwright absent) Gap",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.678",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 678,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "Coverage threshold None Gap",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.679",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 679,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "CI platform matrix Ubuntu only (ci.yml) High gap — see below",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.684",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 684,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "There is no Playwright/Cypress. The \"browser QA\" scripts are functional but: not a maintained framework, no recorded baseline, not run in CI, and they hit a \"browser-only Tauri invoke rejection\" (state.md line 22) that sometimes prevents fixtures from mounting. For an app whose core value is PDF/DOCX/image fidelity, the absence of a visual/E2E regression...",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.695",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 695,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "No Dependabot/Renovate config. deps:check/deps:audit/deps:update scripts exist (via ../tools/right-release/deps.mjs) but are manual. With bleeding-edge majors (§3.1), manual drift detection is fragile. pnpm audit --prod runs in verify, but security advisories for dev deps and update currency aren't surfaced automatically.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.701",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 701,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "Gap Severity Who does it ViewRight status",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.720",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 720,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "Recommendation (HIGH): i18n is the cheapest high-impact gap — the UI strings are bounded and a basic react-intl/i18next extraction + 1–2 locale files would close a gap every named competitor already covers. Pair it with the plugin-API question as a strategic decision (a sandboxed extension host would unlock community adoptability the license otherwise...",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.725",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 725,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "SECURITY.md / vuln-reporting policy ❌ HIGH gap — see below",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.733",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 733,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "Accessibility (a11y) ⚠️ PARTIAL MEDIUM — see below",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.735",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 735,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "Keyboard nav ⚠️ PARTIAL Command palette, ShortcutHelp.tsx, useFocusTrap.ts, F3 find — decent, but no a11y audit evidence",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.737",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 737,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "6.1 SECURITY.md — the most important missing basic (HIGH)",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.738",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 738,
+    "heading": "Finding\tSeverity\tStatus\tFile:Line",
+    "text": "The app opens arbitrary untrusted DOCX/HTML/PDF — three of the most-exploited file formats in existence. The security design is unusually thoughtful (PathBroker, opaque-origin sandbox, keyring license storage, DOMPurify). Yet there is no SECURITY.md telling a reporter how to disclose a vuln, and no SECURITY policy on the GitHub repo. For a commercial...",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.755",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 755,
+    "heading": "Improvement\tSeverity\tArea\tConcrete action",
+    "text": "4 Re-enable useExhaustiveDependencies in Biome (warn), triage findings HIGH Stack The hooks-heavy codebase is the exact place stale-dep bugs bite; the rule is off.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.756",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 756,
+    "heading": "Improvement\tSeverity\tArea\tConcrete action",
+    "text": "5 Add a Playwright E2E smoke suite (open/save/find/tab/restore across md/pdf/docx/image) + axe-core a11y pass HIGH Testing Closes the biggest gap: no E2E for a fidelity-critical app; gives CI eyes on a11y.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.762",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 762,
+    "heading": "Improvement\tSeverity\tArea\tConcrete action",
+    "text": "Honorable mentions (not in top 10 because they're roadmap/product calls, not adoptability fixes): i18n (English-only vs. all peers multilingual), PDF annotations (roadmapped), regex/filesystem search (roadmapped), plugin/extension API (structurally blocked by license — a strategic decision, not a fix), isolate-jsdom-to-restore-test-parallelism (MEDIUM...",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.792",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 792,
+    "heading": "Finding",
+    "text": "Done well: all timers/observers/listeners are properly torn down; DocumentRouter memo correctly skips re-rendering warm panes; lazy manualChunks keep cold start ~100 kB while vendored DOCX/Mermaid/Shiki/pdf.js load only when their format opens.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.798",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 798,
+    "heading": "Finding",
+    "text": "Q2 useExhaustiveDependencies is OFF in Biome — in a hooks-heavy codebase this is the highest-risk quality gap; stale-closure bugs get no safety net. (A11y rules useButtonType, noSvgWithoutTitle, useAriaPropsForRole also off.)",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.815",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 815,
+    "heading": "🏗 Architecture & State Management",
+    "text": "Area Status Gap",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.817",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 817,
+    "heading": "🏗 Architecture & State Management",
+    "text": "CONTRIBUTING.md ❌ Missing AGENTS.md/CLAUDE.md are agent docs; humans have no onboarding (toolchain, ?qa=1 mode, PathBroker/sandbox invariants not to break)",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.818",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 818,
+    "heading": "🏗 Architecture & State Management",
+    "text": "SECURITY.md (private disclosure) ❌ Missing App processes untrusted DOCX/HTML/PDF + is a paid product — highest trust-per-effort win",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.819",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 819,
+    "heading": "🏗 Architecture & State Management",
+    "text": "CHANGELOG.md ❌ Missing A \"lifetime updates\" paid product needs a public per-release changelog; state.md isn't public-facing",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.822",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 822,
+    "heading": "🏗 Architecture & State Management",
+    "text": "Dependabot ❌ Missing Free; unblocks manual currency checks given bleeding-edge majors",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.823",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 823,
+    "heading": "🏗 Architecture & State Management",
+    "text": "Accessibility ⚠️ Hand-applied but unenforced A11y lint rules disabled; context menus/ARIA are done deliberately but no gate",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.827",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 827,
+    "heading": "🏗 Architecture & State Management",
+    "text": "Clarification on \"developer adoptability\": since ViewRight is proprietary, not open source (per LICENSE.md), adoptability here means maintainer handoff-ability and second-contributor safety, not a plugin/extension ecosystem. A plugin API is structurally blocked by the license model — a strategic decision, not a fix. If you ever want true third-party...",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.831",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 831,
+    "heading": "🏗 Architecture & State Management",
+    "text": "PDF annotations (highlights/comments) — roadmapped, not built; Acrobat/Foxit/Preview all have it",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.834",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 834,
+    "heading": "🏗 Architecture & State Management",
+    "text": "Sync / mobile / collaboration — by design local-first (a strength, not a gap, vs. cloud-locked peers)",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vr-audit-md.5052.865",
+    "kind": "claim",
+    "source": "VR audit.md",
+    "line": 865,
+    "heading": "🏗 Architecture & State Management",
+    "text": "No eval() on unsanitized user data; no path-traversal/shell-injection; no missing hook-deps causing stale closures in the audited paths (though the disabled rule means none are caught automatically); no memory leaks (listeners/observers properly cleaned up); jscpd duplication is low (2.19%); vendored DOCX editor has no nested .git/node_modules; the...",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.74",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 74,
+    "heading": "Verified Facts (Phase-2 evidence, summary)",
+    "text": "DOCX (vendored) + Image (Fabric.js) + PDF (pdfjs with WASM jbig2/openjpeg/qcms at vite.config.ts:6) all register SearchProviders; match-case + whole-word only (regex/fs-wide not built).",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.102",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 102,
+    "heading": "Coverage Gaps (flows named by docs/CLAUDE.md/state.md but not implemented)",
+    "text": "| PDF annotations + form filling | missing | docs/ARCHITECTURE.md:544, PRODUCT.md:326 | high | src/documents/pdf/PdfViewer.tsx (read-only), ViewMeta rot... |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.103",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 103,
+    "heading": "Coverage Gaps (flows named by docs/CLAUDE.md/state.md but not implemented)",
+    "text": "| Regex search + filesystem-wide Find | missing | docs/ARCHITECTURE.md:544, PRODUCT.md:267 | med | src/app/FindBar.tsx (open-tab), src/state/searchUtils.ts ... |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.104",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 104,
+    "heading": "Coverage Gaps (flows named by docs/CLAUDE.md/state.md but not implemented)",
+    "text": "| Markdown hybrid (ProseMirror) editor UI + default flip | missing | docs/plans/2026-06-26-prosemirror-three-phase-editor.md:59 | med | src/documents/markdown/pmMarkdownSerialize.ts (Phase 1A0) |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.105",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 105,
+    "heading": "Coverage Gaps (flows named by docs/CLAUDE.md/state.md but not implemented)",
+    "text": "| First-run wizard / sample docs | missing | src/app/App.tsx:699 | low | EmptyState text + useGlobalShortcuts ? help |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.106",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 106,
+    "heading": "Coverage Gaps (flows named by docs/CLAUDE.md/state.md but not implemented)",
+    "text": "| Hosted CI build/test/scan gates | missing | CLAUDE.md:84 | med | pnpm verify local gate, scripts/check-regression-guards.m... |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.107",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 107,
+    "heading": "Coverage Gaps (flows named by docs/CLAUDE.md/state.md but not implemented)",
+    "text": "| DOCX fidelity corpus coverage (advanced formatting) | missing | PRODUCT.md:388 (DOCX experimental) | med | vendor/docx-editor/, scripts/check-docx-fidelity.mjs |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.108",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 108,
+    "heading": "Coverage Gaps (flows named by docs/CLAUDE.md/state.md but not implemented)",
+    "text": "| Schema migrations / PII purge for session_tabs + recent_files + diagnostics | missing | src/state/diagnostics.ts:1-4 (80-cap no prune); lib.rs:6 (persistence::Db) | high | Sqlite via rusqlite, vrClearDiagnostics manual path |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.109",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 109,
+    "heading": "Coverage Gaps (flows named by docs/CLAUDE.md/state.md but not implemented)",
+    "text": "| Config / .env.example + schema validator | missing | vite.config.ts:7-8 (VIEWRIGHT_TAURI_DEV_PORT, VITE_PORT, VITE_VIEWRIGHT_BROWSER_QA); state.md 2026-06-24 (preflight:site ghost) | med | tauri.conf.json sole env surface |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.110",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 110,
+    "heading": "Coverage Gaps (flows named by docs/CLAUDE.md/state.md but not implemented)",
+    "text": "| Large-file streaming / worker offload for DOCX + PDF + text | missing | App.tsx:219 (mountedDocs keeps every tab in DOM) | med | App-level keep-alive + rAF×2 deferred mount |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.111",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 111,
+    "heading": "Coverage Gaps (flows named by docs/CLAUDE.md/state.md but not implemented)",
+    "text": "| Updater endpoint divergence (api.spoares.com active vs viewright.cc legacy thin proxy) | missing | tauri.conf.json:42 vs functions/releases/latest.json.ts:1 vs updateLicense.ts:53 | med | two manifest URLs both wired; legacy marked for decommission |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.137",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 137,
+    "heading": "Maturity scorecard (Solid 11-dimension)",
+    "text": "| config/env | Partial | 2/5 |",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.139",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 139,
+    "heading": "Maturity scorecard (Solid 11-dimension)",
+    "text": "| ci-cd | Partial | 2/5 |",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.141",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 141,
+    "heading": "Maturity scorecard (Solid 11-dimension)",
+    "text": "| scalability | Partial | 2/5 |",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.142",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 142,
+    "heading": "Maturity scorecard (Solid 11-dimension)",
+    "text": "| data-lifecycle | Partial | 2/5 |",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.143",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 143,
+    "heading": "Maturity scorecard (Solid 11-dimension)",
+    "text": "| onboarding | Partial | 3/5 |",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.151",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 151,
+    "heading": "Maturity scorecard (Solid 11-dimension)",
+    "text": "3. **Config / .env story is just tauri.conf.json; no example template or schema validator** — `vite.config.ts:7-8; state.md 2026-06-24 (preflight:site never implemented)` (New operators can't tell which env vars matter; preflight:site ghost-script incident shows drift lands silently.)",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-architecture-md.fd45.159",
+    "kind": "claim",
+    "source": "docs/ARCHITECTURE.md",
+    "line": 159,
+    "heading": "Blueprint machine artifacts",
+    "text": "`.agent/verdicts.json` — 291 claim verdicts (169 verified / 40 stale / 22 contradicted / 60 unverifiable)",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-features-md.fb05.31",
+    "kind": "claim",
+    "source": "docs/FEATURES.md",
+    "line": 31,
+    "heading": "Format Matrix",
+    "text": "| PDF | yes | no | read-only; annotations and form editing are not built |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-go-to-market-md.851c.32",
+    "kind": "claim",
+    "source": "docs/GO-TO-MARKET.md",
+    "line": 32,
+    "heading": "Proof Assets",
+    "text": "| PDF support | real scanned/large/password/outline PDF dogfood | partial evidence exists; rerun before strong claims |",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-go-to-market-md.851c.131",
+    "kind": "claim",
+    "source": "docs/GO-TO-MARKET.md",
+    "line": 131,
+    "heading": "Metrics",
+    "text": "Decision rules:",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-handover-mac-0-1-6-md.755d.27",
+    "kind": "claim",
+    "source": "docs/HANDOVER-MAC-0.1.6.md",
+    "line": 27,
+    "heading": "1. Build the signed + notarized + stapled DMG",
+    "text": "Canonical recipe: `docs/MAC_DEVELOPER_ID_SIGNING.md` + `~/claude/docs/BRANDED-SIGNED-DMG.md`.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-handover-mac-0-1-6-md.755d.72",
+    "kind": "claim",
+    "source": "docs/HANDOVER-MAC-0.1.6.md",
+    "line": 72,
+    "heading": "3. Publish to R2 + swap out 0.1.3",
+    "text": "Then delete the stale 0.1.3 Mac object (bucket should hold exactly one Mac + one Windows installer):",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-handover-mac-0-1-6-md.755d.83",
+    "kind": "claim",
+    "source": "docs/HANDOVER-MAC-0.1.6.md",
+    "line": 83,
+    "heading": "4. Repoint the Mac site links (rightapps repo)",
+    "text": "The Windows links are already 0.1.6; only the **Mac** references are stale at 0.1.3. Edit in",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-handover-mac-0-1-6-md.755d.130",
+    "kind": "claim",
+    "source": "docs/HANDOVER-MAC-0.1.6.md",
+    "line": 130,
+    "heading": "6. Dogfood on macOS — the reason a Mac build matters (verify by hand)",
+    "text": "cross-platform. If interactive-preview inspect/view-source is missing or wrong on Mac, flag it — Adrian",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-handover-mac-0-1-6-md.755d.146",
+    "kind": "claim",
+    "source": "docs/HANDOVER-MAC-0.1.6.md",
+    "line": 146,
+    "heading": "7. Notes / gotchas",
+    "text": "the Cloudflare edge purge. Live checks have been passing regardless; if a stale page shows, purge",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-license-server-md.f4e2.101",
+    "kind": "claim",
+    "source": "docs/LICENSE-SERVER.md",
+    "line": 101,
+    "heading": "Publishing A Paid Release",
+    "text": "3. Run `pnpm publish:update:<os>` for the complete signed build, R2 replacement, and registration.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-mac-release-handoff-md.24d9.5",
+    "kind": "claim",
+    "source": "docs/MAC-RELEASE-HANDOFF.md",
+    "line": 5,
+    "heading": "Mac Release Handoff",
+    "text": "Purpose: give a Mac-specific agent the smallest complete packet for validating and maintaining the signed, notarized, user-testable macOS release path.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-mac-release-handoff-md.24d9.108",
+    "kind": "claim",
+    "source": "docs/MAC-RELEASE-HANDOFF.md",
+    "line": 108,
+    "heading": "WebView And HTML Preview",
+    "text": "Minimized-window idle behavior is Mac-specific: Windows uses WebView2 `TrySuspend()` after a minimized/hidden idle delay, but WKWebView does not expose a direct equivalent through ViewRight's current Tauri/Wry surface. Verify macOS's native hidden-window throttling and do not claim the Windows suspend path exists on Mac unless a separate WKWebView...",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-market-placement-md.5630.87",
+    "kind": "claim",
+    "source": "docs/MARKET-PLACEMENT.md",
+    "line": 87,
+    "heading": "Honest Boundaries",
+    "text": "broad macOS release claims before current signed/notarized native dogfood is complete",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-readme-md.9f7c.3",
+    "kind": "claim",
+    "source": "docs/README.md",
+    "line": 3,
+    "heading": "ViewRight Docs",
+    "text": "This folder is the canonical product and business documentation for ViewRight.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-readme-md.9f7c.30",
+    "kind": "claim",
+    "source": "docs/README.md",
+    "line": 30,
+    "heading": "ViewRight Docs",
+    "text": "Keep historical scratch, audits, and launch drafts out of this folder unless they become canonical.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-repo-overview-2026-06-28-md.ecdc.71",
+    "kind": "claim",
+    "source": "docs/REPO-OVERVIEW-2026-06-28.md",
+    "line": 71,
+    "heading": "1. Directory map",
+    "text": "| `docs/ARCHITECTURE.md` | file | Canonical architecture, file authority, release surfaces (modified in working tree) |",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-repo-overview-2026-06-28-md.ecdc.138",
+    "kind": "claim",
+    "source": "docs/REPO-OVERVIEW-2026-06-28.md",
+    "line": 138,
+    "heading": "2. Stack & build",
+    "text": "| Updater endpoint | `https://viewright.cc/releases/latest.json` (CF Worker thin-proxy) | direct `rightapps-updates` R2 bucket URL | **partial** — intentional legacy proxy (see P2 below) |",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-repo-overview-2026-06-28-md.ecdc.141",
+    "kind": "claim",
+    "source": "docs/REPO-OVERVIEW-2026-06-28.md",
+    "line": 141,
+    "heading": "2. Stack & build",
+    "text": "| OS detection hook | `src/platform.ts` exports `isMac(): boolean` (function) | `usePlatform()` React hook | **partial** — functional equivalent, non-hook shape |",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-repo-overview-2026-06-28-md.ecdc.158",
+    "kind": "claim",
+    "source": "docs/REPO-OVERVIEW-2026-06-28.md",
+    "line": 158,
+    "heading": "3. Changes applied this pass",
+    "text": "**Verdict: STALE — no edit required, no file to fix.**",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-repo-overview-2026-06-28-md.ecdc.195",
+    "kind": "claim",
+    "source": "docs/REPO-OVERVIEW-2026-06-28.md",
+    "line": 195,
+    "heading": "P2 — Design and naming debt",
+    "text": "| **`platform.ts` is a function, not a React hook.** Suite canonical pattern is `usePlatform()` returning `{ isMac, isWindows }`. Current `isMac(): boolean` is functionally equivalent but diverges in shape. | Stray flag | `src/platform.ts` | P2 |",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-repo-overview-2026-06-28-md.ecdc.211",
+    "kind": "claim",
+    "source": "docs/REPO-OVERVIEW-2026-06-28.md",
+    "line": 211,
+    "heading": "5. Audit status",
+    "text": "The latest audit report (`D:/Claude/viewright/.audit/2026-06-28T07-12-31-852Z/audit-report.md`) was run against commit `33d3bf5070`. HEAD is now `a1cd2e2e` (one commit ahead: \"chore: remove marketing site from repo\"). The audit findings validated in `AUDIT-VALIDATION-2026-06-28.md` remain accurate for structural and code findings; ra-022/ra-023 (site/...",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-signing-md.d6a3.8",
+    "kind": "claim",
+    "source": "docs/SIGNING.md",
+    "line": 8,
+    "heading": "ViewRight — Code Signing & Notarization (Windows + macOS)",
+    "text": "*Step-by-step. Supersedes the high-level RELEASE-RUNBOOK §Phase 1/2. Vendor portal UIs and prices",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-signing-md.d6a3.23",
+    "kind": "claim",
+    "source": "docs/SIGNING.md",
+    "line": 23,
+    "heading": "1. One-time Azure setup",
+    "text": "2. Complete **identity validation** (individual or organization). Individual is allowed; allow a few business days.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-signing-md.d6a3.38",
+    "kind": "claim",
+    "source": "docs/SIGNING.md",
+    "line": 38,
+    "heading": "3. Build wiring",
+    "text": "wraps `tauri build --bundles nsis`, clears stale installer outputs, writes the detailed build log to",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-signing-md.d6a3.109",
+    "kind": "claim",
+    "source": "docs/SIGNING.md",
+    "line": 109,
+    "heading": "3. Build + notarize (local, logged-in desktop session)",
+    "text": "**GUI gotcha (verified 2026-06-12):** `tauri build` signs the `.app` headless, but the DMG step",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-launch-launch-day-2026-07-14-md.4de8.140",
+    "kind": "claim",
+    "source": "docs/launch/LAUNCH-DAY-2026-07-14.md",
+    "line": 140,
+    "heading": "6. Monitor (first 48h)",
+    "text": "Decision rules (from GO-TO-MARKET §Metrics): high downloads/low purchases → pricing-page copy;",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-19-edits-render-isolation-md.9af3.27",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-19-edits-render-isolation.md",
+    "line": 27,
+    "heading": "Riskiest assumption (validate first)",
+    "text": "Every *external* text change either happens at editor **mount** (draft restore, reopen-closed) or **dispatches into the editor directly** (format-on-save) or **goes through `writeEdits` + `setEdits`** (conflict-reload, save) — so removing `setEdits` from the *keystroke* path never strands the editor with stale text. If false, the editor would silently...",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.5",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 5,
+    "heading": "Plan — App and Website Design Polish Layer",
+    "text": "**Architecture:** Keep the existing Tauri/React app shell and static `site/` architecture. Add a thin polish layer: one canonical design context file, focused app shell refinements, shared public-site styling, product-proof screenshots, and small guard tests so the same problems do not drift back.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.9",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 9,
+    "heading": "Plan — App and Website Design Polish Layer",
+    "text": "**Tech Stack:** React 19, Tailwind CSS tokens in `src/styles/index.css`, static HTML/CSS in `site/`, existing QA screenshots, Vitest, `site/preflight.mjs` (planned, not implemented — see correction below), Impeccable detector, `pnpm verify`.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.13",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 13,
+    "heading": "Evidence",
+    "text": "**Correction (2026-07-05):** `pnpm preflight:site` does not exist in this tree — there is no such script in `package.json` and `site/` contains only `README.md` (no `site/preflight.mjs`). The claim below that it \"was failing on 25 claim/link issues\" and \"is now green\" describes a planned gate, not a real one that ran; treat every `pnpm preflight:site`...",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.16",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 16,
+    "heading": "Evidence",
+    "text": "Detector results over `src site`: 42 warnings. Useful user-facing themes: 8 side-accent callouts, 12 em-dash-heavy pages, 11 single-font blog pages, 3 aphoristic-copy pages. False positives / low-value items: test fixture `<img>`, optional bundled fonts, and intentional missing-image fallback code.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.45",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 45,
+    "heading": "Existing Surface Map",
+    "text": "| Gates | `site/preflight.mjs` (NOT IMPLEMENTED — planned only, no file exists), `scripts/check-regression-guards.mjs`, `pnpm verify` | Add only guards that prevent proven drift. |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.73",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 73,
+    "heading": "ADR Decision",
+    "text": "**Decision:** Build a thin design polish layer on top of the existing app and static site, starting with responsive shell and public-proof surfaces.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.169",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 169,
+    "heading": "Task 1 — App Responsive Shell Proof and Fix",
+    "text": "If the current implementation already does this and the screenshot was stale, do not change production code. Keep only the regression test and screenshot evidence.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.337",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 337,
+    "heading": "Task 6 — Site/App Design Guards",
+    "text": "`site/preflight.mjs` stops scanning public claim drift (NOTE: this script does not exist yet as of",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.340",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 340,
+    "heading": "Task 6 — Site/App Design Guards",
+    "text": "`site/index.html` reintroduces stale app-availability CTA wording",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.341",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 341,
+    "heading": "Task 6 — Site/App Design Guards",
+    "text": "app compact shell test is missing",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-24-app-website-design-polish-layer-md.063f.367",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-24-app-website-design-polish-layer.md",
+    "line": 367,
+    "heading": "Task 7 — Final Verification",
+    "text": "Then run the canonical gate:",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-26-prosemirror-three-phase-editor-md.d3aa.59",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-26-prosemirror-three-phase-editor.md",
+    "line": 59,
+    "heading": "ADR Decision",
+    "text": "Decision: Build a shared ViewRight ProseMirror layer and adopt it in three phases: Markdown Hybrid first, DOCX bridge hardening second, HTML visual editing third.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-26-prosemirror-three-phase-editor-md.d3aa.201",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-26-prosemirror-three-phase-editor.md",
+    "line": 201,
+    "heading": "Heading *With Emphasis*",
+    "text": "`sourceSliceForPosition` passes LF, CRLF, multibyte Unicode, first/last line, zero-length, invalid-position, missing-offset, and overlapping-range tests.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-26-prosemirror-three-phase-editor-md.d3aa.212",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-26-prosemirror-three-phase-editor.md",
+    "line": 212,
+    "heading": "Heading *With Emphasis*",
+    "text": "If `rawSource` is missing or invalid, the whole document returns `{ fallbackReason }` and must not be edited in Hybrid.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-26-prosemirror-three-phase-editor-md.d3aa.295",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-26-prosemirror-three-phase-editor.md",
+    "line": 295,
+    "heading": "Heading *With Emphasis*",
+    "text": "Library decision:",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-26-prosemirror-three-phase-editor-md.d3aa.334",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-26-prosemirror-three-phase-editor.md",
+    "line": 334,
+    "heading": "Heading *With Emphasis*",
+    "text": "Decision owner: Adrian approves the default flip after local dogfood evidence is attached to `state.md`.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-26-prosemirror-three-phase-editor-md.d3aa.410",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-26-prosemirror-three-phase-editor.md",
+    "line": 410,
+    "heading": "Phase 1 - Markdown Hybrid Editor",
+    "text": "3. Run Phase 1A0 red; expected failure is missing `pmMarkdownSerialize.ts` exports.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-28-audit-decomposition-refactor-md.b169.36",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-28-audit-decomposition-refactor.md",
+    "line": 36,
+    "heading": "ADR Decision",
+    "text": "Decision statement: extract private SettingsPanel section/control components into sibling modules, leaving the public `SettingsPanel` export and all behavior unchanged.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-28-audit-decomposition-refactor-md.b169.47",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-28-audit-decomposition-refactor.md",
+    "line": 47,
+    "heading": "Context / Forced Trade-Offs",
+    "text": "The repo intentionally has no GitHub Actions; this slice does not address the missing-CI audit finding.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-28-audit-decomposition-refactor-md.b169.180",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-28-audit-decomposition-refactor.md",
+    "line": 180,
+    "heading": "Continuation ADR — Remaining Audit Decomposition",
+    "text": "Decision statement: continue the audit cleanup with narrow, ownership-preserving extractions that keep state and behavior in the current owning module, verified after each slice.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-28-audit-decomposition-refactor-md.b169.217",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-28-audit-decomposition-refactor.md",
+    "line": 217,
+    "heading": "Continuation ADR — TXT And Markdown Editor Decomposition",
+    "text": "Decision statement: split the two largest editor files by real ownership seams while preserving their public imports and behavior.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-28-html-theme-change-performance-md.3131.29",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-28-html-theme-change-performance.md",
+    "line": 29,
+    "heading": "ADR",
+    "text": "Decision: introduce a small HTML theme-style helper and update that style in-place for both Safe and Interactive previews, removing `themeKey` from iframe rebuild dependencies.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-06-28-html-theme-change-performance-md.3131.33",
+    "kind": "claim",
+    "source": "docs/plans/2026-06-28-html-theme-change-performance.md",
+    "line": 33,
+    "heading": "ADR",
+    "text": "Remove `themeKey` from rebuild dependencies only. Rejected because Safe/Interactive scrollbar and find-highlight colors would stay stale until reload.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-07-02-sidebar-decomposition-md.0353.107",
+    "kind": "claim",
+    "source": "docs/plans/2026-07-02-sidebar-decomposition.md",
+    "line": 107,
+    "heading": "Task 6: Extract Sidebar.hooks.ts (only if needed)",
+    "text": "1. **Decision:** if shared hooks (e.g., `useSidebarSelection`, `useSidebarKeyboardNav`) emerge across sub-components, extract to `Sidebar.hooks.ts`. If not, skip — don't speculate.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-07-10-viewright-cold-mount-architecture-md.e4e2.56",
+    "kind": "claim",
+    "source": "docs/plans/2026-07-10-viewright-cold-mount-architecture.md",
+    "line": 56,
+    "heading": "ADR",
+    "text": "**Decision** — Adopt **shared schema + worker-based parse + rAF×2 deferred mount**, in that order. Keep per-file EditorState/EditorView and `history()`. Do NOT add a parse cache or LRU keep-alive in this pass — defer until measured.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-07-10-viewright-cold-mount-architecture-md.e4e2.62",
+    "kind": "claim",
+    "source": "docs/plans/2026-07-10-viewright-cold-mount-architecture.md",
+    "line": 62,
+    "heading": "ADR",
+    "text": "**Hidden coupling** — the worker must share the same markdown schema definition (markdown-it/prosemirror-markdown config) as the main thread. Drift between the two produces parse mismatch on round-trip. Mitigation: import the parser config from the same module the main thread uses; the worker is a thin wrapper.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-2026-07-10-viewright-cold-mount-architecture-md.e4e2.247",
+    "kind": "claim",
+    "source": "docs/plans/2026-07-10-viewright-cold-mount-architecture.md",
+    "line": 247,
+    "heading": "Self-review",
+    "text": "Placeholder scan: no TBDs; all code blocks complete; expected outputs documented.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-dispatch-md.eece.5",
+    "kind": "claim",
+    "source": "docs/plans/DISPATCH.md",
+    "line": 5,
+    "heading": "DISPATCH — the ONE live work order (2026-07-04)",
+    "text": "**This is the only document to dispatch agents from.** It was distilled from a six-model external review (GLM, DeepSeek, MiniMax, Mimo, Kimi, Qwen — `D:\\Downloads\\view.md`) whose claims were **independently verified against the code on 2026-07-04**; refuted claims (GLM's \"no image undo\", Mimo's \"DOCX print disconnected\", Mimo's \"happy-dom unused\", Qwen's...",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-dispatch-md.eece.51",
+    "kind": "claim",
+    "source": "docs/plans/DISPATCH.md",
+    "line": 51,
+    "heading": "Dispatch table — what runs when",
+    "text": "**Legacy `functions/` decommission decision** (V-H fixes the wrong VALUES now; removing the worker entirely is a product/traffic decision).",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-dispatch-md.eece.423",
+    "kind": "claim",
+    "source": "docs/plans/DISPATCH.md",
+    "line": 423,
+    "heading": "Validator contract (main session, every returned branch)",
+    "text": "3. Merge `--no-ff`, push, delete branch + worktree, mark the lane DONE in THIS doc, and sync state.md / docs rows the same turn (V-B additionally requires the build-warning absence proof re-run; V-H additionally reminds Adrian the worker deploy is a separate gated step).",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-dispatch-md.eece.424",
+    "kind": "claim",
+    "source": "docs/plans/DISPATCH.md",
+    "line": 424,
+    "heading": "Validator contract (main session, every returned branch)",
+    "text": "4. Never dispatch V-D or V-E before V-C is ON MAIN. Never re-dispatch a DONE lane.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-rank-md.c71d.23",
+    "kind": "claim",
+    "source": "docs/plans/rank.md",
+    "line": 23,
+    "heading": "1. MiniMax — the only one that ran the real audit process",
+    "text": "Subtle true findings nobody else got: watcher code-vs-doc-comment mismatch (**confirmed** — code watches files, comment claims parent dirs), macOS case-insensitive `revoke_path` gap, sessionId `U+2028`/`</script>` escaping gap (**confirmed as latent, correctly rated LOW**), Tauri capability strict-mode question raised as *verify-this*, not asserted as a bug.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-rank-md.c71d.38",
+    "kind": "claim",
+    "source": "docs/plans/rank.md",
+    "line": 38,
+    "heading": "4. Qwen — best structural/design review, fewest wild claims",
+    "text": "Confirmed real: error-envelope stall, settings localStorage-only durability gap, watcher thread-churn observation, stale `bridge.ts` doc reference (since resolved — file renamed to `src/state/tauriBridge.ts` and all doc references updated), image base64-inline IPC cost, migration integrity-check gap.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-rank-md.c71d.44",
+    "kind": "claim",
+    "source": "docs/plans/rank.md",
+    "line": 44,
+    "heading": "5. DeepSeek — product strategist, thin code evidence",
+    "text": "Useful at the product layer: PDF annotation/form-fill as the paid wedge, DOCX fidelity corpus recommendation (adopted into the dispatch as V-J), per-subsystem test-coverage skew table, auto-save as the top UX gap.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-rank-md.c71d.45",
+    "kind": "claim",
+    "source": "docs/plans/rank.md",
+    "line": 45,
+    "heading": "5. DeepSeek — product strategist, thin code evidence",
+    "text": "`document.location` sandbox navigation: real code gap (no guard exists) but the stated impact (\"redirect to file://\") is not reachable from an opaque-origin sandboxed frame — overstated severity.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-rank-md.c71d.49",
+    "kind": "claim",
+    "source": "docs/plans/rank.md",
+    "line": 49,
+    "heading": "6. GLM — breadth with the worst error rate",
+    "text": "**Refuted**: \"image editing has no undo/redo\" (undo stack exists, `ImageViewer.tsx:62`). **Inflated**: `pro_entitlement()` dead code rated 🔴 Critical/Security (it is documented, intentional scaffolding); \"qwik/ missing\" framed as a critical infra failure when the docs (stale, but readable) say the site lives on Hetzner.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-rank-md.c71d.50",
+    "kind": "claim",
+    "source": "docs/plans/rank.md",
+    "line": 50,
+    "heading": "6. GLM — breadth with the worst error rate",
+    "text": "Real contributions: `public/` missing (led to the confirmed fonts-completely-absent finding), no-CI, EIGENPAL doc referencing deleted workflows, migration-backup and diagnostics-export suggestions, GitHub API rate-limit note.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-rank-md.c71d.59",
+    "kind": "claim",
+    "source": "docs/plans/rank.md",
+    "line": 59,
+    "heading": "Routing implications (what to use each model for)",
+    "text": "| Mimo | High-recall bug sweep (business-constant drift, races, config truth) — verify before asserting |",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.docs-plans-rank-md.c71d.61",
+    "kind": "claim",
+    "source": "docs/plans/rank.md",
+    "line": 61,
+    "heading": "Routing implications (what to use each model for)",
+    "text": "| DeepSeek | Product/roadmap gap analysis, test-strategy shape — not file-level claims |",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.src-documents-markdown-fixtures-hybrid-roundtrip-protected-syntax-md.79f7.14",
+    "kind": "claim",
+    "source": "src/documents/markdown/fixtures/hybrid-roundtrip/protected-syntax.md",
+    "line": 14,
+    "heading": "Heading *With Emphasis*",
+    "text": "[x] Done task",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.9",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 9,
+    "heading": "2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search",
+    "text": "and recovers a stale backup on the next setup run after a hard interruption.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.21",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 21,
+    "heading": "2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search",
+    "text": "Focused selection/keep-alive coverage passed **90/90**; canonical `pnpm verify` passed **605/605**.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.35",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 35,
+    "heading": "2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search",
+    "text": "Verification for these additions: focused RED/GREEN recovery coverage plus canonical `pnpm verify`",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.52",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 52,
+    "heading": "2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search",
+    "text": "only; filesystem-wide search and regex are still not built.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.55",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 55,
+    "heading": "2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search",
+    "text": "`.cache/qa-shots/save-search-autosave-open.png`, and reported no console warnings/errors. Canonical",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.78",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 78,
+    "heading": "2026-07-06 — macOS 0.1.6 (signed + notarized + stapled universal DMG)",
+    "text": "Built and shipped the 0.1.6 macOS universal DMG via `scripts/build-mac-notarized.sh` (the canonical path on `origin/main`). No source changes; the script overrides `createUpdaterArtifacts` to `false` via `--config`, so no updater artifacts are produced — the repo-level `true` is left in place because the Windows installer pipeline still relies on it.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.93",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 93,
+    "heading": "2026-07-06 — macOS 0.1.6 (signed + notarized + stapled universal DMG)",
+    "text": "Upload path used `wrangler r2 object put` because `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` were not present in `~/.zshrc` or anywhere reachable (AGENTS.md said they should be there — they aren't, the path needs an update). `CLOUDFLARE_API_TOKEN` is in env and wrangler authenticated against the same account (`03ae77ccd7a07bcbb2dcfde47fa7ba3a`), so the...",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.98",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 98,
+    "heading": "2026-07-06 — macOS 0.1.6 (signed + notarized + stapled universal DMG)",
+    "text": "Stale `0.1.3_universal.dmg` deleted from the same bucket",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.130",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 130,
+    "heading": "2026-07-05 — 0.1.5 release (MRU tab focus, Windows installer)",
+    "text": "changelog updated to 0.1.5. Mac stays 0.1.4/0.1.3 pending a Mac build.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.141",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 141,
+    "heading": "2026-07-05 — 0.1.4 release (audit reconcile + caret/find fixes, Windows installer)",
+    "text": "`useFocusTrap`; plus doc-drift fixes (App.tsx extraction, `preflight:site` ghost script, `.github/`",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.175",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 175,
+    "heading": "2026-06-26 — Windows installer build guardrail + signed installer",
+    "text": "which loads the updater key from `%APPDATA%\\ViewRight\\updater.key`, clears stale current-version",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.195",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 195,
+    "heading": "2026-06-24 — live commerce route ownership documented",
+    "text": "`site/` authority. The canonical commerce host is `https://store.viewright.cc/`; cart state lives inside",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.201",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 201,
+    "heading": "2026-06-24 — live commerce route ownership documented",
+    "text": "the `pnpm preflight:site` gate referenced here was never implemented — `package.json` has no",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.203",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 203,
+    "heading": "2026-06-24 — live commerce route ownership documented",
+    "text": "\"preflight:site clean\" claim in this log as planned-but-not-built, not a passed gate.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.225",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 225,
+    "heading": "2026-06-20 — external edits store: typing only re-renders what changed",
+    "text": "Implemented `docs/plans/2026-06-19-edits-render-isolation.md`, then took it to the best architecture: the",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.261",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 261,
+    "heading": "2026-06-20 — external edits store: typing only re-renders what changed",
+    "text": "(the rail subscribes to the active path's edit slice while collapsed). This supersedes the earlier",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.262",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 262,
+    "heading": "2026-06-20 — external edits store: typing only re-renders what changed",
+    "text": "\"collapsed tooltip intentionally not live\" note — it's the last stale-chrome surface, now gone.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.266",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 266,
+    "heading": "2026-06-20 — external edits store: typing only re-renders what changed",
+    "text": "Two review findings were dismissed as false alarms with reasons: the command palette is never stale",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.271",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 271,
+    "heading": "2026-06-20 — external edits store: typing only re-renders what changed",
+    "text": "**Follow-up — Save-As live filename (review F11, done same day):** Save-As for an untitled doc now seeds",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.292",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 292,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "tab-to-X hover crossing, and still closes the exact hovered tab without stale-ref re-anchoring.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.311",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 311,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Added `pnpm verify` as the canonical local release/audit gate, wired PR CI through `verify:js` plus the",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.327",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 327,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "environment overrides, the Windows tools root, or the current user's home directory instead of a stale",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.339",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 339,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Hardened `pnpm qa:shot` evidence freshness: the Windows screenshot path now removes stale output before",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.348",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 348,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "prove helper success, missing-screenshot, bad-PNG, timeout, and non-zero-browser-exit behavior without",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.359",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 359,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "regression guard so the hardened wrappers cannot be bypassed by package-script drift.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.360",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 360,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Added site preflight self-checks for forbidden local paths, mojibake, stale public release claims,",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.369",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 369,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Vitest files, so future config drift cannot silently drop whole test files while the suite stays green.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.383",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 383,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Added that empty-state New text regression to the named guard list, so the canonical guard fails if the",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.390",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 390,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Updated canonical docs and AGENTS memory so Mac release status is not treated as blocked by Windows/Azure",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.392",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 392,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Removed stale README installer download/hash claims after verifying GitHub has no latest release asset yet;",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.394",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 394,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "hashes so local handoff evidence cannot drift from public release copy again.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.395",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 395,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Removed stale public download-availability copy from site checkout/blog pages; the site preflight now",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.404",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 404,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "stale Windows-only waitlist-success copy.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.410",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 410,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Aligned stale public/memory claims after the diagnostics rename and SellRight/RightApps clarification:",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.416",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 416,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "content resources are documented as user-driven network paths; the site preflight now rejects drift back",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.418",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 418,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Fixed CodeRabbit follow-ups from the whole-repo audit: PNG test fixtures now emit complete PNGs with",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.424",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 424,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "Removed stale public Markdown copy that implied ViewRight has WYSIWYG Markdown editing. The Markdown",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.426",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 426,
+    "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
+    "text": "rejects the stale WYSIWYG claim shapes in page body or JSON-LD.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.500",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 500,
+    "heading": "2026-06-13 — canonical docs cleanup",
+    "text": "The `docs/` folder was consolidated into a small canonical set:",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.513",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 513,
+    "heading": "2026-06-13 — canonical docs cleanup",
+    "text": "Historical references below may mention deleted docs; treat the canonical index above as the current source.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.573",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 573,
+    "heading": "2026-06-12 — full audit-remediation and mac DMG",
+    "text": "status is superseded by the 2026-06-18 notes above and the canonical signing docs.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.594",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 594,
+    "heading": "2026-06-12 — full audit-remediation and mac DMG",
+    "text": "script in `package.json`, no `site/preflight.mjs`; `site/` holds only `README.md`), so this was planned",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.645",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 645,
+    "heading": "2026-06-12 — native release-exe six-format dogfood",
+    "text": "Native release-exe dogfood found and fixed a real cold-open gap: `.txt` files launched from the native",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.647",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 647,
+    "heading": "2026-06-12 — native release-exe six-format dogfood",
+    "text": "The backend now recognizes `.txt`/`.text`, captures pending cold-start file args before plugin setup, and",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.731",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 731,
+    "heading": "2026-06-12 — DOCX blank-render fallback mitigation",
+    "text": "Implemented a guarded read-only fallback in `src/documents/docx/DocxPane.tsx`: when ViewRight has parsed",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.831",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 831,
+    "heading": "2026-06-12 — audit P0/P1/P2 remediation pass",
+    "text": "`preflight:site` entry and `site/` holds only `README.md`; this entry should have read as a planned check.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.843",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 843,
+    "heading": "2026-06-12 — audit P0/P1/P2 remediation pass",
+    "text": "longer list the old PDF `window.prompt` password gap.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.865",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 865,
+    "heading": "2026-06-08 — comprehensive-audit remediation (committed AND pushed per fix)",
+    "text": "Triaged a 5-lens audit; fixed the real issues, **rejected the findings that contradict intentional",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.875",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 875,
+    "heading": "2026-06-08 — comprehensive-audit remediation (committed AND pushed per fix)",
+    "text": "**No App-root error boundary** (4.5): stale — `main.tsx` already wraps `<App/>` in `<ErrorBoundary>`.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.881",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 881,
+    "heading": "2026-06-08 — comprehensive-audit remediation (committed AND pushed per fix)",
+    "text": "\"intentional decision\" category as the CSP. (`cargo audit`/`pnpm audit` already run informational —",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.912",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 912,
+    "heading": "Follow-ups (same day, after dogfood feedback)",
+    "text": "**\"Close all\" only closed one tab — fixed (stale-closure bug).** `doClose` did `setOpenDocs(remaining)` from a captured `openDocs` snapshot; called in a loop, every iteration computed \"all-except-this\" from the *same* snapshot and the last `setState` won → one tab closed. Extracted a shared `teardownDoc(path, doc)` (drafts/grants/docx-image-html session...",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.915",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 915,
+    "heading": "Follow-ups (same day, after dogfood feedback)",
+    "text": "**Image-into-md — paste-to-embed shipped (self-contained, Adrian's pick).** Pasting an image into the md/html **source editor** now embeds it as a base64 **data URI** — `![](data:image/…;base64,…)` for Markdown, `<img src=\"data:…\">` for HTML — so the document carries its own pixels (no external file, no broken links). Implemented as a CodeMirror...",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.924",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 924,
+    "heading": "Second dogfood round (same day — now committing AND pushing per fix for an audit trail)",
+    "text": "**Gated (this round):** `tsc` clean · `cargo check` clean · `vitest` txt editor 16/16, useHtmlNavigation 4/4, html 66/66. Installer rebuild pending at end of round.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.926",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 926,
+    "heading": "Second dogfood round (same day — now committing AND pushing per fix for an audit trail)",
+    "text": "Current checkpoint: latest `main`; **always verify the working tip with `git log -1 --oneline`** (doc-sync commits land after code, so a hash here is a milestone not the tip). Last *code* checkpoint = `bb96ec4` (image folder paging + HTML scripts toggle in the action bar + /audit fixes), with a follow-up dead-code/doc-drift cleanup committed on top....",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.956",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 956,
+    "heading": "`/audit` remediation (same day)",
+    "text": "**Security (the one real code gap):** `list_sibling_images` now post-canonicalizes each sibling and drops any whose real path escapes the folder (symlink containment), mirroring `html_assets::resolve_contained_asset`; also switched to the shared `authorize_existing_for_read` and dedups symlink↔target collisions.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.957",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 957,
+    "heading": "`/audit` remediation (same day)",
+    "text": "**Stale comments** my changes invalidated: `DocActionBar` ViewSwitch (\"lives in the nav chrome\" → now ScriptsSwitch here) and `DocumentRouter` keying block (now documents the image folder-key exception + a \"don't revert to doc.path\" warning).",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.961",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 961,
+    "heading": "`/audit` remediation (same day)",
+    "text": "**Deleted (stale external-tool cruft):** `.commandcode/` (7 CommandCode review docs referencing removed code, no live refs) + the two `COMMANDCODE_FEATURE_GAP_PLAN.md.{input.md,verdict.json}` review sidecars. Kept the substantive `COMMANDCODE_FEATURE_GAP_PLAN.md` plan and `newaudit.md` (completed backlog, still referenced by HANDOVER).",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.968",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 968,
+    "heading": "Full-repo `/audit` + cleanup (same day)",
+    "text": "`nodeStream.ts` \"dead\" — **false**: it's a Vite alias shim. `dialog` capability \"missing\" — **false**: dialogs are custom Rust commands, not the JS plugin.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.972",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 972,
+    "heading": "Full-repo `/audit` + cleanup (same day)",
+    "text": "**Doc drift:** checkpoint hash `59240b5`→`bb96ec4` + test count 222→**223** across CLAUDE.md/AGENTS.md/state.md/HANDOVER.md; Known Product Gaps PDF items marked built; `docs/DOCX_UI_REBUILD_PLAN.md` + `docs/viewright-v1-finished.md` got SUPERSEDED/staleness banners.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.976",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 976,
+    "heading": "DevTools / F12 — browser-parity inspect (phase 1)",
+    "text": "Decision: bring HTML/localhost preview inspection to **browser parity** by unifying on the engine's",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1005",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1005,
+    "heading": "DevTools / F12 — browser-parity inspect (phase 1)",
+    "text": "**Phase 2 (future, not done):** custom integrated overlay inspector — element-pick from the preview,",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1010",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1010,
+    "heading": "Live-Preview device viewports + shared ViewportSwitch",
+    "text": "Closed the gap Adrian flagged: the localhost **Live-Preview pane now has pc/tablet/phone viewports**, same",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1028",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1028,
+    "heading": "2026-06-04 — find/UX polish + cheap-wins audit backlog + dev baseline (committed + pushed)",
+    "text": "**Source find visibility + scroll.** Source-editor search highlights bumped from copper 30/46% to 42/78% + outlines (a lone far-down match read as \"not highlighted\"); active-match scroll moved to the canonical `scrollIntoView` flag.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1033",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1033,
+    "heading": "2026-06-04 — find/UX polish + cheap-wins audit backlog + dev baseline (committed + pushed)",
+    "text": "**Cheap-wins audit backlog (`newaudit.md`).** Implemented the clearly-correct items: keyboard — Ctrl+Tab/Shift+Tab, Ctrl+1–9, Ctrl+Shift+T (reopen closed, bounded grant-retaining stack), Ctrl+E (sidebar), Ctrl+0 (reset font), Alt+Z (wrap), `?` (help overlay), F3/Shift+F3 (find next/prev); middle-click close tab; copy document contents; sidebar tab...",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1044",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1044,
+    "heading": "2026-06-02/03 — PDF scanned-page fix + audit cleanup + UI polish (committed)",
+    "text": "**Audit run + remediation (2026-06-03).** Whole-codebase audit (doc-drift/architecture/ai-slop/naming/dead-file/schema/security) completed; all findings resolved. Docs fixed: FIND_REPLACE_PLAN rewritten, viewright-v1-finished HTML mode/sidebar/deferred-list corrected, state.md postMessage + interactive-find notes clarified, TxtEditor.tsx readOnly JSDoc...",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1096",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1096,
+    "heading": "Maintainability refactor + warning cleanup + `pnpm build:exe` (2026-05-29, committed + pushed)",
+    "text": "copies the NSIS installer to the repo root (`ViewRight_<ver>_x64-setup.exe`), clearing any stale root",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1103",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1103,
+    "heading": "Maintainability refactor + warning cleanup + `pnpm build:exe` (2026-05-29, committed + pushed)",
+    "text": "Review follow-ups NOT done (deliberate): `PdfViewer.tsx` (448 lines — Med-High risk, tuned",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1105",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1105,
+    "heading": "Maintainability refactor + warning cleanup + `pnpm build:exe` (2026-05-29, committed + pushed)",
+    "text": "`htmlBridgeScript` `?raw`-typed-module upgrade (needs a `?raw`-in-vitest decision for modest payoff).",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1109",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1109,
+    "heading": "Find in Interactive HTML preview (2026-05-29) — SUPERSEDES the \"interactive find is deferred\" notes below",
+    "text": "Interactive-mode find now works, closing the long-documented gap. Two parts:",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1137",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1137,
+    "heading": "HTML live editing redesign + startup show-gate (2026-05-29) — SUPERSEDES the \"Code mode\" notes below",
+    "text": "chrome) layered over either preview. This supersedes the older \"Interactive/Code/Safe\" +",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1138",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1138,
+    "heading": "HTML live editing redesign + startup show-gate (2026-05-29) — SUPERSEDES the \"Code mode\" notes below",
+    "text": "\"navigated pages read-only\" + \"Find inside Interactive NOT implemented\" notes further down — find now",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1164",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1164,
+    "heading": "HTML live editing redesign + startup show-gate (2026-05-29) — SUPERSEDES the \"Code mode\" notes below",
+    "text": "(mobile 390 / tablet 768, centered device frame; desktop full). Stale persisted `lastView:\"source\"`",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1234",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1234,
+    "heading": "Audit Remediation 2 — `full_audit_report.md` (2026-05-24, self-verified; runtime dogfood deferred)",
+    "text": "vite build clean · cargo 27/27 incl. new tests). **Done (code):**",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1251",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1251,
+    "heading": "Audit Remediation 2 — `full_audit_report.md` (2026-05-24, self-verified; runtime dogfood deferred)",
+    "text": "reload/conflict flow (dirty → conflict dialog, clean → reload). `0`/missing fp = \"can't tell\", never",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1256",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1256,
+    "heading": "Audit Remediation 2 — `full_audit_report.md` (2026-05-24, self-verified; runtime dogfood deferred)",
+    "text": "stays Interactive (deliberate product decision) — the explicit label is the trust hint the audit asked",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1316",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1316,
+    "heading": "Shared Find v2 + DOCX toolbar/outline/find (2026-05-24, late) — self-verified, dogfood deferred",
+    "text": "PROVIDER owns the active index; the FindBar reads it (no local drift). `searchUtils.findLiteralMatches`",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1377",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1377,
+    "heading": "Autonomous run (2026-05-24, late) — HTML reader + App.tsx extraction + DOCX finding",
+    "text": "itself has accreted new logic on top of them. A fresh decomposition is planned in",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1380",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1380,
+    "heading": "Autonomous run (2026-05-24, late) — HTML reader + App.tsx extraction + DOCX finding",
+    "text": "report the extraction as done until that plan's Task 7 lands. Working backup at `src/app/App.tsx.bak`",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1387",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1387,
+    "heading": "Autonomous run (2026-05-24, late) — HTML reader + App.tsx extraction + DOCX finding",
+    "text": "keymap. So DOCX find isn't missing; the audit's #10 was a unification-onto-shared-FindBar nicety, and",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1400",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1400,
+    "heading": "PDF + Find session (2026-05-24) — shipped, dogfooded live",
+    "text": "done and verified in the running app:",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1423",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1423,
+    "heading": "PDF + Find session (2026-05-24) — shipped, dogfooded live",
+    "text": "Restore page/zoom already shipped earlier (#11); rotation now persists too. PDF annotations still not done.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1439",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1439,
+    "heading": "Audit Remediation (deep-dive audit, see `audit.md`)",
+    "text": "Worked through the validated audit findings as a phased tasklist. **28 of 35 tasks done**",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1457",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1457,
+    "heading": "Audit Remediation (deep-dive audit, see `audit.md`)",
+    "text": "**Live dogfood polish (done after the audit commits, in the running app):** old WYSIWYG TXT caret",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1470",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1470,
+    "heading": "Audit Remediation (deep-dive audit, see `audit.md`)",
+    "text": "**Remaining (the heavy features — best done in a focused chat with the app running):**",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1472",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1472,
+    "heading": "Audit Remediation (deep-dive audit, see `audit.md`)",
+    "text": "✅ #21 PDF reader basics — DONE (rotate/outline/thumbnails; restore page/zoom in #11). See the",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1474",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1474,
+    "heading": "Audit Remediation (deep-dive audit, see `audit.md`)",
+    "text": "✅ #10 (PDF half) — DONE: PDF find on the shared FindBar. **DOCX half — DONE** (see the \"Find v2\" /",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1477",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1477,
+    "heading": "Audit Remediation (deep-dive audit, see `audit.md`)",
+    "text": "✅ #23 Split PdfViewer into hooks/components — DONE.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1506",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1506,
+    "heading": "Find / Replace Task State",
+    "text": "Status: **Shared Find v2 done; runtime dogfood still owed**.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1508",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1508,
+    "heading": "Find / Replace Task State",
+    "text": "Implemented:",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1536",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1536,
+    "heading": "App State",
+    "text": "Implemented at a high level:",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1548",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1548,
+    "heading": "App State",
+    "text": "Path-security broker and revocable binary stream protocol are implemented for file access.",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1565",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1565,
+    "heading": "Known Product Gaps",
+    "text": "annotations are NOT implemented (still a real gap).",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.state-md.4820.1569",
+    "kind": "claim",
+    "source": "state.md",
+    "line": 1569,
+    "heading": "Known Product Gaps",
+    "text": "~~decide long-term vendor strategy~~ DONE (2026-05-24): vendored + currency mechanism, see `docs/EIGENPAL_UPGRADE.md`",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-agents-changelog-md.7563.101",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/agents/CHANGELOG.md",
+    "line": 101,
+    "heading": "Patch Changes",
+    "text": "c5125ff: Wire API Extractor on `@eigenpal/docx-editor-agents/server`. Tag the 11 public exports with `@public`. Commits the first `etc/agents-server.api.md` snapshot; CI now fails on undocumented public-surface drift via `bun run api:check`. No runtime change.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-agents-changelog-md.7563.206",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/agents/CHANGELOG.md",
+    "line": 206,
+    "heading": "Minor Changes",
+    "text": "**`examples/agent-use-demo` (roast-my-doc)** — server-side demo of the canonical \"build your own MCP-shaped agent server\" pattern: parse → `createReviewerBridge` → `agentTools` → tool-call loop with `executeToolCall` → `toBuffer()`. The route's preamble shows the one-line diff to convert it to a real MCP server.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-core-changelog-md.6405.17",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/core/CHANGELOG.md",
+    "line": 17,
+    "heading": "Patch Changes",
+    "text": "a193caa: Render TOC entries with Word fidelity: preserve tabs inside `<w:hyperlink>` (dot leaders no longer collapse) and inherit the TOCx paragraph color instead of the Hyperlink character style's blue + underline. Right-aligned tabs at line edges promote the line to flex layout so trailing page numbers land flush against the right margin without...",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-core-changelog-md.6405.143",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/core/CHANGELOG.md",
+    "line": 143,
+    "heading": "Minor Changes",
+    "text": "76093f9: `@eigenpal/docx-editor-core` now ships an API Extractor snapshot for every published subpath (61 entries) under `packages/core/etc/`. CI fails on any undocumented drift to the public surface via `bun run api:check`. Adds rich TSDoc on the 21 most-imported types — `Document`, `DocumentBody`, `Paragraph`, `Run`, `Table`, `TableRow`, `TableCell`,...",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-core-changelog-md.6405.154",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/core/CHANGELOG.md",
+    "line": 154,
+    "heading": "Patch Changes",
+    "text": "0187af2: Emit consumer-friendly JSON docs at `docs/json/<pkg-slug>/<subpath>.json` for every `@public` export across the published packages. Companion to the existing `etc/<slug>.api.md` snapshots — same source of truth (API Extractor), different output shape: instead of human-readable Markdown, the JSON is structured for a docs site to render any layout...",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-core-changelog-md.6405.156",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/core/CHANGELOG.md",
+    "line": 156,
+    "heading": "Patch Changes",
+    "text": "New tooling: `bun run docs:json` regenerates, `bun run docs:check` (in CI) fails on drift. Contract documented in `CLAUDE.md` under `### Docs JSON`. No runtime change to any published package.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-core-changelog-md.6405.165",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/core/CHANGELOG.md",
+    "line": 165,
+    "heading": "Patch Changes",
+    "text": "`@eigenpal/docx-editor-agents`: same `declarationMap: false` for the Vue sub-build; also add the missing `sideEffects: [\"*.css\"]` so bundlers can tree-shake.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.182",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 182,
+    "heading": "Patch Changes",
+    "text": "0187af2: Emit consumer-friendly JSON docs at `docs/json/<pkg-slug>/<subpath>.json` for every `@public` export across the published packages. Companion to the existing `etc/<slug>.api.md` snapshots — same source of truth (API Extractor), different output shape: instead of human-readable Markdown, the JSON is structured for a docs site to render any layout...",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.184",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 184,
+    "heading": "Patch Changes",
+    "text": "New tooling: `bun run docs:json` regenerates, `bun run docs:check` (in CI) fails on drift. Contract documented in `CLAUDE.md` under `### Docs JSON`. No runtime change to any published package.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.193",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 193,
+    "heading": "Patch Changes",
+    "text": "348fa6b: API Extractor snapshots for the 6 published subpaths of `@eigenpal/docx-editor-react` (root, `/ui`, `/hooks`, `/dialogs`, `/plugin-api`, `/styles`) and `@eigenpal/docx-editor-vue` (root, `/ui`, `/composables`, `/dialogs`, `/plugin-api`, `/styles`). CI now fails on undocumented public-surface drift via `bun run api:check`.",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.195",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 195,
+    "heading": "Patch Changes",
+    "text": "Adds `etc/parity.contract.json` — the cross-adapter parity contract listing which `DocxEditorProps` fields and `DocxEditorRef` members are paired between React and Vue, which are deliberately deferred in Vue, and which are Vue-exclusive. `bun run check:parity-contract` (also gated in CI) parses both snapshots and fails on any drift the contract doesn't...",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.243",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 243,
+    "heading": "Patch Changes",
+    "text": "aefb8c6: Serialize all integer-typed OOXML attributes (EMU and twips) as integers. Floating-point drift from arithmetic like `inches * 1440` (e.g. `0.7 * 1440 === 1008.0000000000001`) or `(px / 96) * 914400` (e.g. `cy=\"495299.99999999994\"`) caused saved files to fail to open in Microsoft Word, even though tolerant readers accepted them. (fixes #417)",
+    "status": "partial",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.262",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 262,
+    "heading": "Patch Changes",
+    "text": "**#381** — Trailing empty paragraph after a table renders at zero height. OOXML requires a trailing block-level element after the last `<w:tbl>` (the canonical convention is an empty `<w:p/>`). Word renders that paragraph as a zero-height anchor; we previously added `~14pt` of phantom space. The new `suppressEmptyParagraphHeight` flag on `ParagraphAttrs`...",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.295",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 295,
+    "heading": "Patch Changes",
+    "text": "Adjacent fix for #392: paragraph runs without an explicit `fontFamily` mark now inherit the paragraph's resolved style font (from the basedOn → docDefaults cascade) instead of falling back to the painter's hardcoded Calibri stack. Same mechanism applies to `fontSize` — runs that don't override fall through to the paragraph's resolved default. Closes the...",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.333",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 333,
+    "heading": "Patch Changes",
+    "text": "7a2665c: Fix font reset on save when a paragraph style explicitly sets `<w:rFonts ascii=\"Arial\">` while document defaults supply a paired `asciiTheme=\"minorHAnsi\"`. The OOXML render layer treats the theme attribute as overriding the explicit name, so a stale `asciiTheme` from `docDefaults` was silently turning Arial headings into Calibri. The font merge...",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.336",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 336,
+    "heading": "Patch Changes",
+    "text": "5454bb2: Fix paragraph wrappers double-counting `spaceBefore`/`spaceAfter` in the renderer. The paginator already positions `fragment.y` with the gap baked in, but the renderer was also applying it as wrapper padding. Wrapper height is set to line-height only, so the padding pushed text below the wrapper bottom and the next paragraph's background covered...",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.402",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 402,
+    "heading": "Minor Changes",
+    "text": "`<AgentChatLog>`, `<AgentComposer>`, `<AgentSuggestionChip>`, `<AgentTimeline>` — Google-Docs-style UI for message list, composer, starter chips, and a collapsible tool-call timeline (per-row spinner while streaming, auto-collapses to \"N steps\" on done).",
+    "status": "implemented",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.417",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 417,
+    "heading": "Minor Changes",
+    "text": "**Rapid sequential `addComment` calls now all persist.** The unified `setComments` setter read a stale `commentsRef.current` for every call; a 30-comment burst kept only the last. Now assigns `commentsRef.current` synchronously in uncontrolled mode.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.431",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 431,
+    "heading": "Minor Changes",
+    "text": "Missing Word `Range.font.*` properties: `superscript`, `subscript`, `allCaps`, `smallCaps`, `doubleStrikeThrough`, `colorTheme` tint/shade.",
+    "status": "planned",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.517",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 517,
+    "heading": "Minor Changes",
+    "text": "**`examples/agent-use-demo` (roast-my-doc)** — server-side demo of the canonical \"build your own MCP-shaped agent server\" pattern: parse → `createReviewerBridge` → `agentTools` → tool-call loop with `executeToolCall` → `toBuffer()`. The route's preamble shows the one-line diff to convert it to a real MCP server.",
+    "status": "claim",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-changelog-md.cb80.630",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/CHANGELOG.md",
+    "line": 630,
+    "heading": "Patch Changes",
+    "text": "1a9d8eb: Fix caret rendering at the wrong height after changing font size/family in an empty paragraph. The paragraph measurement cache key didn't include `defaultFontSize`/`defaultFontFamily`, so empty paragraphs with different default fonts collided on the same key and the cache returned a stale measurement until the user typed a character.",
+    "status": "stale",
+    "missingRefs": []
+  },
+  {
+    "id": "claim.vendor-docx-editor-packages-react-readme-md.370e.17",
+    "kind": "claim",
+    "source": "vendor/docx-editor/packages/react/README.md",
+    "line": 17,
+    "heading": "@eigenpal/docx-editor-react",
+    "text": "React adapter for the [docx-editor](https://docx-editor.dev). WYSIWYG `.docx` editing with canonical OOXML, tracked changes, comments, real-time collaboration, and an AI agent bridge.",
+    "status": "claim",
+    "missingRefs": []
+  }
+]

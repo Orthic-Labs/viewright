@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "provider": {
+    "id": "blueprint-static",
+    "version": "repo-local-deterministic-v3",
+    "license": "workspace-owned"
+  },
+  "generatedAt": "gen:7c2efa211ebad275",
+  "generationId": "sha256:7c2efa211ebad2751732becc542db96599958bb7607d585fc6de8d450ae216ba",
+  "complete": true,
+  "fileLimit": 0,
+  "truncated": false,
+  "truncationReasons": [],
+  "repo": {
+    "rootName": "viewright",
+    "sourceHash": "sha256:d033270898c4046c079fb5e15d2b0c254f0359bc52c3e0ab405f220d462419b4",
+    "fileCount": 521
+  },
+  "counts": {
+    "nodes": 5180,
+    "edges": 2326,
+    "joins": 5311,
+    "supersedes": 3
+  }
+}
