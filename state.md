@@ -60,16 +60,19 @@ Last updated: 2026-07-16
   Updater tarball `ViewRight.app.tar.gz` SHA-256
   `af2e5c02846adf8aaf91207640206d611fcf1e71cd09b608c0643570bdf77a29` (18,762,870 bytes), HTTP 200.
   These supersede the unbranded SHAs above (that first publish is history).
-- **⚠ RightApps patch registration NOT reconciled — server bug.** The branded re-publish uploaded to
-  R2 fine but `POST /v1/admin/apps/patches` 500'd: `duplicate key value violates unique constraint
-  "app_release_unique"` (`app_release` insert on `(store, viewright, 0.1.11, patch:stable, darwin)`
-  already exists from the first publish). The handler (`rightsites/packages/api/dist/routes/apps.js:507`)
-  is INSERT-only — re-publishing an existing version can't update the manifest. So the served updater
-  manifest still holds the **first (unbranded) publish's signature**, which no longer matches the
-  branded tarball on R2. Public DMG download is correct/branded; only the in-app updater manifest is
-  stale. Fix options (both mutate the rightapps prod backend, pending Adrian): (a) make the handler
-  `ON CONFLICT (store,app_key,version,channel,platform) DO UPDATE` + redeploy + re-register; or
-  (b) one-row `app_release.manifest` UPDATE (dry-run-first) to the branded manifest.
+- **RightApps patch registration — root-caused, fixed at the source, redeployed, reconciled.** The
+  branded re-publish uploaded to R2 fine but `POST /v1/admin/apps/patches` 500'd: `duplicate key …
+  "app_release_unique"` — the fork handler (`rightsites` `packages/api/src/routes/apps.ts`, both the
+  `/patches` and update `/releases` inserts) was INSERT-only, so re-publishing an existing version
+  couldn't update the manifest. Proper fix (not a DB patch): both handlers now
+  `onConflictDoUpdate` on `(store,app_key,channel,platform,version)` (manifest + publishedAt), and the
+  `download_artifact` insert upserts on `(store,artifact_key)` (sha256/size/path) instead of
+  `onConflictDoNothing` keeping a stale SHA. Committed `rightsites@a1faf90` (fork; fork-specific
+  release-token handlers, not SellRight), deployed on the box (`pnpm -C packages/api build` +
+  `pm2 restart rightapps-api`), then re-POSTed the branded manifest → **HTTP 200** (upsert). Served
+  `/v1/apps/viewright/releases/patches.json?platform=darwin` now returns the branded build
+  (pub_date `2026-07-15T21:01:57Z`, branded signature, branded tarball URL) — matches the live R2
+  objects. Reconciled; no rebuild needed.
 
 ## 2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search
 
