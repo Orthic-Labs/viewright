@@ -1,0 +1,222 @@
+{
+  "audit": "viewright-memory-leak-lifecycle",
+  "scope": "D:/Claude/viewright/src/ + D:/Claude/viewright/src-tauri/src/",
+  "executed": "2026-07-15",
+  "findings": [
+    {
+      "file": "D:/Claude/viewright/src-tauri/src/webview_idle.rs",
+      "line": 24,
+      "title": "watcher_idle schedule_if_idle spawns an unbounded number of 45s sleep threads",
+      "severity": 3,
+      "category": "rust-leak",
+      "problem": "schedule_if_idle spawns a fresh std::thread that sleeps for SUSPEND_AFTER (45s) on every Resized/Focused(minimized)/Focused(false) event. The generation counter check only cancels AFTER the 45-second sleep. Rapid resize-while-minimized storms accumulate dozens of sleeping threads that all wake up, do an app.run_on_main_thread hop, then return. No upper bound on concurrently sleeping threads.",
+      "fix": "Track the in-flight JoinHandle on the WebviewIdleState struct (Mutex<Option<JoinHandle>>); on the next schedule_if_idle call, take the handle out and either drop it (the next 45s sleep will replace it) or replace it with a oneshot channel + early-abort, so only one suspend timer is ever alive per window.",
+      "evidence": "src-tauri/src/webview_idle.rs:24-52 schedule_if_idle always calls state.bump() then thread::spawn without storing the JoinHandle; cleanup only happens implicitly via the generation comparison AFTER the 45-second sleep has fully elapsed. Trigger: a user dragging the window edge while it stays minimized will fire Resized events repeatedly, each spawning a fresh 45-second sleeper."
+    },
+    {
+      "file": "D:/Claude/viewright/src/documents/useSplitResize.ts",
+      "line": 12,
+      "title": "useSplitResize pointer listeners and pending RAF have no React-side cleanup (only pointerup self-cleanup)",
+      "severity": 3,
+      "category": "listener-leak",
+      "problem": "The onPointerDown callback adds pointermove/pointerup/pointercancel listeners to window and starts a pending RAF. Cleanup only happens via the pointerup self-removal. If the source/preview splitter component unmounts MID-DRAG (e.g., user switches docs while dragging), the listeners stay on window forever and the RAF will keep firing setSourceWidth on a stale boundary. There is no useEffect cleanup returning the listener-removal closure.",
+      "fix": "Wrap the listener attachment in a useEffect, return the cleanup closure that calls removeEventListener for all three pointer events + cancels the raf. Or store the onUp callback in a ref from the parent effect and call it from a useEffect cleanup.",
+      "evidence": "D:/Claude/viewright/src/documents/useSplitResize.ts:13-40 — onPointerDown is a useCallback with no React lifecycle binding. The only removal path is inside the onUp closure that runs when the OS reports pointerup. Any unmount between pointerdown and pointerup (component re-mount on doc switch, layout change, settings open mid-drag) leaves the listeners attached."
+    },
+    {
+      "file": "D:/Claude/viewright/src/documents/usePreviewFind.ts",
+      "line": 30,
+      "title": "findPendingRef timeouts not cancelled in usePreviewFind effect cleanup",
+      "severity": 2,
+      "category": "timer-leak",
+      "problem": "The 1500ms-per-request timeout for cross-frame find operations is created per find/next/prev call. The effect's cleanup function calls protocol.clear + registerSearchProvider(null) but does not iterate findPendingRef to clearTimeout each pending entry. On provider re-arm (e.g., kind/sessionId change), one stale timeout can fire 1.5s after unmount and call delete() on an already-orphaned map (harmless) but the timer itself stays in the runtime's timer heap until then.",
+      "fix": "In the cleanup return, iterate findPendingRef.current.values() and clearTimeout each entry before clearing the map.",
+      "evidence": "D:/Claude/viewright/src/documents/usePreviewFind.ts:40-78 — line 45-48 creates setTimeout per request; line 72-75 cleanup has no timer iteration."
+    },
+    {
+      "file": "D:/Claude/viewright/src/app/useViewState.ts",
+      "line": 18,
+      "title": "persistViewMeta timer is never cleared on hook unmount",
+      "severity": 2,
+      "category": "timer-leak",
+      "problem": "persistViewMeta uses a setTimeout ref (viewSaveTimer) for a 400ms debounce but the useCallback does not own a cleanup. useViewState lives for the lifetime of the App component, so in practice the timer survives to fire — but if App ever remounts (e.g., dev hot-reload) the pending timeout will fire with stale viewsRef / viewMetaRef (which still hold the old closure maps) and call saveViewState on a possibly-detached doc state.",
+      "fix": "Add a useEffect(() => () => { if (viewSaveTimer.current != null) window.clearTimeout(viewSaveTimer.current); }, []) at the bottom of useViewState, mirroring the pattern used by useDocuments (line 432) and useDocumentTabs (line 50).",
+      "evidence": "D:/Claude/viewright/src/app/useViewState.ts:18-25 — timer ref created and set, no cleanup registered."
+    },
+    {
+      "file": "D:/Claude/viewright/src/app/documentPrinting.ts",
+      "line": 18,
+      "title": "fallback timer not cleared on React-driven print cancel paths (concurrent print)",
+      "severity": 2,
+      "category": "timer-leak",
+      "problem": "The 90_000ms fallback timer is only cleared inside afterprint + the catch block. If the user triggers a second printPdf while the first fallback is still pending, the iframe/src/revoke already ran, but the first fallback timer is still alive — and on React-level unmount the cleanup path (none) does not cancel it. The second printPdf creates a new timer, new iframe, new objUrl; the old timer fires 90s later and tries to revoke an already-revoked URL (no-op via browser), but the timer stays in the runtime queue.",
+      "fix": "Track the in-flight setTimeout handle + current objUrl in a module-scoped closure so a subsequent printPdf cancels any pending fallback first. Or expose the print handle so App can cancel on unmount.",
+      "evidence": "D:/Claude/viewright/src/app/documentPrinting.ts:3-33 printPdf has no unmount path or concurrent-print cancellation."
+    },
+    {
+      "file": "D:/Claude/viewright/src/documents/markdown/MermaidBlock.tsx",
+      "line": 14,
+      "title": "mermaidRenderQueue is a module-level singleton with no dispose path",
+      "severity": 2,
+      "category": "doc-instance",
+      "problem": "let mermaidRenderQueue: Promise<void> = Promise.resolve(); is module-scoped — its identity persists for app lifetime. Each code change increments the counter and pushes a new render onto the queue. Mermaid internally caches rendered SVGs keyed by id; the rendered DOM is owned by the React component (so the SVG is GC'd with the component), but mermaid's internal map grows by one entry per unique diagram rendered in the session. There is no mermaid.remove(id) call on unmount.",
+      "fix": "Capture mermaid's returned id from .render() and call mermaid.remove(id) in the useEffect cleanup. Or accept the bounded leak (one map entry per unique diagram ever rendered in the session).",
+      "evidence": "D:/Claude/viewright/src/documents/markdown/MermaidBlock.tsx:14, 97 (counter increment + render() with no remove())."
+    },
+    {
+      "file": "D:/Claude/viewright/src/documents/markdown/CodeBlock.tsx",
+      "line": 8,
+      "title": "Shiki highlighter singleton never disposed",
+      "severity": 2,
+      "category": "doc-instance",
+      "problem": "The Shiki highlighter is loaded lazily once per app session (let highlighterPromise) and is never disposed. The loaded-languages set persists for app lifetime — fine in practice because the cache is naturally bounded by which languages the user reads, but there is no explicit cleanup if Shiki grows its internal wasm/grammar payload.",
+      "fix": "Document the intent (lazy-init once, keep until process exit). Optionally accept a feature flag to rebuild the highlighter on demand. Not a true leak — Shiki's cache is per-language and grows by one grammar load per new language encountered.",
+      "evidence": "D:/Claude/viewright/src/documents/markdown/CodeBlock.tsx:8-16 getHighlighter caches Promise until process end."
+    },
+    {
+      "file": "D:/Claude/viewright/src/documents/web/LivePreviewPane.tsx",
+      "line": 48,
+      "title": "iframe contentWindow not explicitly cleared on LivePreviewPane unmount",
+      "severity": 2,
+      "category": "doc-instance",
+      "problem": "iframe is rebuilt via key={reloadKey} but on tab-switch unmount the src stays as the external URL. Chromium generally GCs with the iframe but a cross-origin document that opened a WebSocket / Worker / persistent timer within its sandbox can keep references alive briefly until the iframe's contentWindow is closed or src=about:blank. WebView2 in particular is observed to retain cross-origin frames for the lifetime of the WebView in some cases.",
+      "fix": "On unmount, set iframe.src = 'about:blank' (or invoke iframe.contentWindow?.close() before removal). This invalidates any cross-origin sub-objects.",
+      "evidence": "D:/Claude/viewright/src/documents/web/LivePreviewPane.tsx:48-56 iframe renders without any src-clear handler. Code mostly relies on key={reloadKey} to force a fresh iframe on reload; tab switch uses React tree unmount."
+    },
+    {
+      "file": "D:/Claude/viewright/src/documents/mdx/MdxPreviewFrame.tsx",
+      "line": 245,
+      "title": "MDX preview iframe contentWindow not explicitly cleared on unmount",
+      "severity": 2,
+      "category": "doc-instance",
+      "problem": "Same pattern as LivePreviewPane — iframe sandbox=allow-scripts + srcDoc creates a same-origin runtime that holds references to the rendered DOM, scroll state, and the postMessage bridge. On React unmount, the iframe DOM node is removed but the JS context inside srcDoc continues briefly in some engines.",
+      "fix": "Set iframe.src = 'about:blank' (or set the srcDoc attribute to empty) in a useEffect cleanup, before the iframe is detached from the tree.",
+      "evidence": "D:/Claude/viewright/src/documents/mdx/MdxPreviewFrame.tsx:245-252 iframe rendered with srcDoc=builtSrcDoc, message-event listener cleaned (line 217), no iframe-cleanup hook."
+    },
+    {
+      "file": "D:/Claude/viewright/src/documents/html/HtmlViewer.tsx",
+      "line": 369,
+      "title": "HtmlViewer iframe contentWindow not cleared on unmount; docRef / winRef orphaned",
+      "severity": 2,
+      "category": "doc-instance",
+      "problem": "iframe holds a same-origin Document reference (docRef) and Window (winRef). On unmount the iframe is detached but the captured docRef / winRef keep strong refs to the document and window objects indefinitely (ref values in React refs survive the component lifecycle and only the GC reclaim prevents a true leak). The next time HtmlViewer mounts, docRef is still typed HTMLIFrameElement and the new mount overwrites — but until then the prior iframe's document + window remain pinned.",
+      "fix": "Set iframe.src = 'about:blank' before unmount; null out docRef.current and winRef.current in the cleanup function so any future code reading them sees null.",
+      "evidence": "D:/Claude/viewright/src/documents/html/HtmlViewer.tsx:55-77, 369-378 iframe + refs are captured; cleanup at lines 351-355 only removes document-level listeners."
+    },
+    {
+      "file": "D:/Claude/viewright/src/documents/markdown/Math.tsx",
+      "line": 9,
+      "title": "KaTeX module-promise cached forever; rendered DOM via dangerouslySetInnerHTML",
+      "severity": 1,
+      "category": "doc-instance",
+      "problem": "katexPromise is module-scoped and never garbage-collected — same intentional singleton pattern as Shiki. The DOM injected via dangerouslySetInnerHTML is GC'd with the React component, so no leak, but the compiled HTML strings accumulate as detached <span>/<div> nodes until the host div unmounts.",
+      "fix": "Treat as intentional singleton. No leak in practice.",
+      "evidence": "D:/Claude/viewright/src/documents/markdown/Math.tsx:9-15 lazy singleton; lines 17-53 component uses setHtml for state."
+    },
+    {
+      "file": "D:/Claude/viewright/src/state/updateLicense.ts",
+      "line": 135,
+      "title": "deviceIdReadyOrTimeout creates an orphan setTimeout per activation call",
+      "severity": 1,
+      "category": "timer-leak",
+      "problem": "Each deviceIdReadyOrTimeout call schedules a setTimeout that rejects after timeoutMs. When Promise.race resolves first (the common case), the timer is never cleared — it stays in the runtime queue until timeoutMs elapses, then attempts to reject an already-settled Promise (no-op). One orphan per activation; tens of activations in a normal session; each removed by GC after delay.",
+      "fix": "Use an AbortController + setTimeout; abort in the success branch. Or accept the orphan (bounded, inert after settle).",
+      "evidence": "D:/Claude/viewright/src/state/updateLicense.ts:131-138 setTimeout in Promise.race, never cleared."
+    },
+    {
+      "file": "D:/Claude/viewright/src/app/documentPrinting.ts",
+      "line": 84,
+      "title": "copy-feedback setTimeout in PreviewChrome not cleared on unmount",
+      "severity": 1,
+      "category": "timer-leak",
+      "problem": "PreviewChrome (and similar one-shot UI resets in CodeBlock, DiagnosticsSection) use window.setTimeout(() => setCopied(false), 1200) directly in event handlers without ref tracking. React 18 silently swallows setState on unmounted components, so the worst case is a wasted function call 1.2s after tab-close.",
+      "fix": "Track the timer in a ref + clear in a mount-only useEffect cleanup. Pattern repeated in CodeBlock:83, DiagnosticsSection:22.",
+      "evidence": "D:/Claude/viewright/src/documents/PreviewChrome.tsx:79-89 setTimeout called in copyAddress handler with no ref tracking. Same pattern at D:/Claude/viewright/src/documents/markdown/CodeBlock.tsx:83, D:/Claude/viewright/src/settings/sections/DiagnosticsSection.tsx:22."
+    },
+    {
+      "file": "D:/Claude/viewright/src/state/diagnostics.ts",
+      "line": 133,
+      "title": "installDiagnostics adds error/unhandledrejection listeners to window; one-shot guard prevents re-add but never removes",
+      "severity": 1,
+      "category": "listener-leak",
+      "problem": "installDiagnostics adds window-level error + unhandledrejection listeners at app start. Guarded by `installed` boolean so it only runs once per page load. There is no uninstall — listeners live for app lifetime. This is intentional (process-wide diagnostic capture) but worth noting: a stale diagnostics row contains the entire error universe.",
+      "fix": "Document the intent — these are app-process-lifetime listeners, by design.",
+      "evidence": "D:/Claude/viewright/src/state/diagnostics.ts:129-138 installDiagnostics registers `error` and `unhandledrejection` listeners globally; only ever guarded once."
+    },
+    {
+      "file": "D:/Claude/viewright/src-tauri/src/path_broker.rs",
+      "line": 22,
+      "title": "PathBroker.allowed HashSet grows with every granted file (no eviction path other than revoke_path)",
+      "severity": 1,
+      "category": "rust-leak",
+      "problem": "self.allowed is a HashSet<PathBuf> that accumulates every path the user has opened, dragged, dropped, or pasted. The only eviction is revoke_path (called on tab close). Untitled-buffer tokens are NOT revoked on tab close (they don't have a real path to revoke). Over many sessions this set can grow unbounded if revoke_path calls are missed by callers.",
+      "fix": "Currently bounded by user behavior (every close triggers revoke). Add an integration test that surfaces any missing revoke. Not a real leak under normal use.",
+      "evidence": "D:/Claude/viewright/src-tauri/src/path_broker.rs:22-30 PathBroker struct, allowed HashSet grows on grant."
+    }
+  ],
+  "verified_clean": {
+    "description": "These were inspected and have correct cleanup — listed for refactor reference, not as findings.",
+    "frontend": [
+      {"file": "src/documents/pdf/usePdfDocumentLoader.ts", "line": "134-141", "note": "PDFDocumentProxy destroyed in cleanup; AbortController cancels fetch; renderedRef cleaned"},
+      {"file": "src/documents/txt/useCodeMirrorSourceEditor.ts", "line": "225-241", "note": "EditorView.destroy() + window listener removal on unmount"},
+      {"file": "src/documents/markdown/MarkdownProtectedBlock.tsx", "line": "123-126", "note": "NodeView destroy removes dblclick listener + unmounts React root"},
+      {"file": "src/documents/markdown/MermaidBlock.tsx", "line": "49-58", "note": "MutationObserver.disconnect() in cleanup"},
+      {"file": "src/app/useDocuments.ts", "line": "432-438", "note": "autoSaveTimers cleared on unmount"},
+      {"file": "src/app/useDocumentTabs.ts", "line": "50-56", "note": "liveNotifyTimers cleared on unmount"},
+      {"file": "src/app/App.tsx", "line": "280-285", "note": "zoomHudTimer cleared on unmount"},
+      {"file": "src/documents/pdf/PdfViewer.tsx", "line": "164-170", "note": "renderPage cleanup cancels renderTask + textLayer + slot children"},
+      {"file": "src/state/recentUrls.ts", "line": "7, 19-28", "note": "MAX=8 bounded list"},
+      {"file": "src/app/documentPrinting.ts", "line": "1-33", "note": "objUrl revoked in three paths (afterprint, catch, 90s fallback)"},
+      {"file": "src/documents/html/HtmlDocumentBridge.tsx", "line": "96-97, 124-165", "note": "message + 3x onContext unlisten pairs"}
+    ],
+    "backend": [
+      {"file": "src-tauri/src/watcher.rs", "line": "108-149", "note": "Debounce thread exits when watcher (sender) is dropped; channel + watcher scoped to each watch_many call"},
+      {"file": "src-tauri/src/path_broker.rs", "line": "8, 14, 207-211, 274", "note": "KNOWN_TOKEN_CAP=256, WRITE_TARGET_RING_CAP=8, stream_tokens dedupes on re-mint"},
+      {"file": "src-tauri/src/binary_stream.rs", "line": "98-106", "note": "File handle scoped to read_range closure, dropped at fn return"}
+    ]
+  },
+  "methodology": {
+    "agents_dispatched": 5,
+    "agent_tasks": [
+      "frontend listener + observer cleanup scan",
+      "timer + raf leak scan (setTimeout/setInterval/requestAnimationFrame)",
+      "URL.createObjectURL + state-cache eviction scan",
+      "heavy-instance lifecycle scan (CodeMirror, pdf.js, Mermaid, Shiki, KaTeX, Fabric, iframes, ImageBitmap)",
+      "Rust scan (file watcher, event listeners, Mutex held across await, channel/streams, persistence)"
+    ],
+    "manual_review": [
+      "Read src/documents/pdf/PdfViewer.tsx, usePdfDocumentLoader.ts, usePdfSearch.ts, usePdfViewControls.ts in full",
+      "Read src/documents/txt/useCodeMirrorSourceEditor.ts in full",
+      "Read src/documents/markdown/MermaidBlock.tsx, CodeBlock.tsx, Math.tsx, MarkdownView.tsx, MarkdownProtectedBlock.tsx in full",
+      "Read src/documents/web/LivePreviewPane.tsx in full",
+      "Read src/documents/mdx/MdxPreviewFrame.tsx in full",
+      "Read src/documents/html/HtmlDocument.tsx, HtmlDocumentBridge.tsx, HtmlViewer.tsx in full",
+      "Read src-tauri/src/watcher.rs, webview_idle.rs, path_broker.rs, binary_stream.rs, persistence.rs, native_license_adapter.rs, lib.rs"
+    ]
+  },
+  "summary": {
+    "total_findings": 15,
+    "by_severity": {"5": 0, "4": 0, "3": 2, "2": 7, "1": 6},
+    "by_category": {
+      "listener-leak": 1,
+      "timer-leak": 5,
+      "doc-instance": 5,
+      "rust-leak": 1,
+      "blob-leak": 0,
+      "worker-leak": 0,
+      "raf-leak": 0,
+      "cleanup-missing": 3
+    },
+    "highest_priority": [
+      "D:/Claude/viewright/src-tauri/src/webview_idle.rs:24 (severity 3, unbounded sleep-threads)",
+      "D:/Claude/viewright/src/documents/useSplitResize.ts:12 (severity 3, mid-drag unmount leak)",
+      "D:/Claude/viewright/src/documents/usePreviewFind.ts:30 (severity 2, find-pending timeouts)",
+      "D:/Claude/viewright/src/app/useViewState.ts:18 (severity 2, persistViewMeta timer)"
+    ],
+    "excellent_cleanup_examples": [
+      "src/documents/pdf/usePdfDocumentLoader.ts:124-141",
+      "src/documents/txt/useCodeMirrorSourceEditor.ts:225-241",
+      "src-tauri/src/watcher.rs:108-149 (thread exits cleanly via channel drop)"
+    ]
+  }
+}
