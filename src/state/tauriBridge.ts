@@ -140,12 +140,13 @@ export async function fileFingerprint(path: string): Promise<FileFingerprint | n
   }
 }
 
-export async function getInitialOpenPath(): Promise<string | null> {
+export async function getInitialOpenPaths(): Promise<string[]> {
   if (isBrowserQaMode()) {
-    return qaInitialOpenPath();
+    const path = qaInitialOpenPath();
+    return path ? [path] : [];
   }
-  if (!inTauri()) return null;
-  return invoke<string | null>("initial_open_path");
+  if (!inTauri()) return [];
+  return invoke<string[]>("initial_open_paths");
 }
 
 /** Read a stylesheet/image/font beside an opened HTML doc for inlining into the preview. */
@@ -417,11 +418,7 @@ export async function setSettingsMirror(key: string, value: string): Promise<voi
 
 export async function getSecureUpdateLicense<T>(): Promise<T | null> {
   if (!inTauri()) return null;
-  try {
-    return (await rightKitTauri.license.get()) as T | null;
-  } catch {
-    return null;
-  }
+  return (await rightKitTauri.license.get()) as T | null;
 }
 
 /** Native-authoritative device identity. No renderer value crosses this IPC boundary. */
@@ -432,22 +429,24 @@ export async function getOrCreateSecureDeviceId(): Promise<{ id: string } | null
 
 export async function setSecureUpdateLicense(value: unknown): Promise<boolean> {
   if (!inTauri()) return false;
-  try {
-    await rightKitTauri.license.set(value);
-    return true;
-  } catch {
-    return false;
-  }
+  await rightKitTauri.license.set(value);
+  return true;
 }
 
 export async function deleteSecureUpdateLicense(): Promise<boolean> {
   if (!inTauri()) return false;
-  try {
-    await rightKitTauri.license.delete();
-    return true;
-  } catch {
-    return false;
-  }
+  await rightKitTauri.license.delete();
+  return true;
+}
+
+export async function getLicenseLifecycleSnapshot<T>(): Promise<T> {
+  if (!inTauri()) return { kind: "free", isPro: false } as T;
+  return invoke<T>("license_lifecycle_snapshot");
+}
+
+export async function refreshAndReanchorLicense(): Promise<void> {
+  if (!inTauri()) return;
+  await invoke("license_refresh_and_reanchor");
 }
 
 /** Route every window.open(url) through the brokered external-link allowlist. The vendored DOCX

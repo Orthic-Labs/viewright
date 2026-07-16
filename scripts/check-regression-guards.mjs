@@ -248,6 +248,16 @@ try {
   failures.push("ViewRight brand contract guard failed");
 }
 
+try {
+  execFileSync(
+    process.execPath,
+    ["--test", join(ROOT, "scripts/test-license-lifecycle-contract.mjs")],
+    { cwd: ROOT, stdio: "inherit" },
+  );
+} catch {
+  failures.push("native license lifecycle contract guard failed");
+}
+
 // R5 — lock the sole-funnel invariant: writeEditsLive (the keystroke path that deliberately does NOT
 // re-render App) may be CALLED only from onTxtChange in useDocuments.ts. A second high-frequency caller
 // would silently re-couple App to typing — the exact regression this refactor removed.

@@ -43,12 +43,15 @@ FunctionEnd
 
   viewright_process_running_${ViewRightSetupGateId}:
     ; Uninstall is deliberately not an update: never snapshot-and-relaunch an app being removed.
-    StrCmp "$EXEPATH" "$INSTDIR\uninstall.exe" viewright_uninstall_wait_${ViewRightSetupGateId}
-    IfSilent viewright_setup_cancel_${ViewRightSetupGateId} 0
-    StrCpy $ViewRightSetupResume "1"
-    DetailPrint "Preserving open ViewRight documents..."
-    Exec '"$INSTDIR\${executableName}" --prepare-setup'
-    StrCpy $R2 0
+    !ifdef __UNINSTALL__
+      Goto viewright_uninstall_wait_${ViewRightSetupGateId}
+    !else
+      IfSilent viewright_setup_cancel_${ViewRightSetupGateId} 0
+      StrCpy $ViewRightSetupResume "1"
+      DetailPrint "Preserving open ViewRight documents..."
+      Exec '"$INSTDIR\${executableName}" --prepare-setup'
+      StrCpy $R2 0
+    !endif
 
   viewright_process_wait_${ViewRightSetupGateId}:
     Sleep 250
@@ -103,15 +106,18 @@ FunctionEnd
   viewright_setup_done_${ViewRightSetupGateId}:
     ; Recover a stale backup from a prior hard interruption, then move the current executable aside.
     ; On abort/failure it is restored; POSTINSTALL deletes it only after the new copy succeeds.
-    StrCmp "$EXEPATH" "$INSTDIR\uninstall.exe" viewright_setup_ready_${ViewRightSetupGateId}
-    IfFileExists "$INSTDIR\viewright.exe.install-backup" 0 viewright_backup_current_${ViewRightSetupGateId}
-    Delete "$INSTDIR\viewright.exe"
-    Rename "$INSTDIR\viewright.exe.install-backup" "$INSTDIR\viewright.exe"
-  viewright_backup_current_${ViewRightSetupGateId}:
-    IfFileExists "$INSTDIR\${executableName}" 0 viewright_setup_ready_${ViewRightSetupGateId}
-    ClearErrors
-    Rename "$INSTDIR\${executableName}" "$INSTDIR\viewright.exe.install-backup"
-    IfErrors viewright_file_locked_${ViewRightSetupGateId} viewright_setup_ready_${ViewRightSetupGateId}
+    !ifdef __UNINSTALL__
+      Goto viewright_setup_ready_${ViewRightSetupGateId}
+    !else
+      IfFileExists "$INSTDIR\viewright.exe.install-backup" 0 viewright_backup_current_${ViewRightSetupGateId}
+      Delete "$INSTDIR\viewright.exe"
+      Rename "$INSTDIR\viewright.exe.install-backup" "$INSTDIR\viewright.exe"
+    viewright_backup_current_${ViewRightSetupGateId}:
+      IfFileExists "$INSTDIR\${executableName}" 0 viewright_setup_ready_${ViewRightSetupGateId}
+      ClearErrors
+      Rename "$INSTDIR\${executableName}" "$INSTDIR\viewright.exe.install-backup"
+      IfErrors viewright_file_locked_${ViewRightSetupGateId} viewright_setup_ready_${ViewRightSetupGateId}
+    !endif
   viewright_setup_ready_${ViewRightSetupGateId}:
   !undef ViewRightSetupGateId
 !macroend

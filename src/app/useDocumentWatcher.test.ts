@@ -84,7 +84,7 @@ function useHarness() {
     withTabKey,
   });
 
-  return { watcher, openDocs, activePath, isDirty };
+  return { watcher, openDocs, activePath, isDirty, fingerprints, selfSaved, reloadHtmlSubpage };
 }
 
 describe("pickNextActive (re-exported unchanged from useDocuments)", () => {
@@ -132,8 +132,19 @@ describe("useDocumentWatcher", () => {
   it("reload() ignores a path marked as self-saved", () => {
     const { result } = renderHook(() => useHarness());
     act(() => {
-      // Simulate a self-saved write by reaching into the ref the saver would normally own.
+      result.current.selfSaved.current.add(FILE_A);
+      result.current.watcher.reload(FILE_A);
     });
-    expect(() => result.current.watcher.reload(FILE_A)).not.toThrow();
+    expect(result.current.reloadHtmlSubpage).not.toHaveBeenCalled();
+  });
+
+  it("forced reload bypasses watcher suppression for a manual refresh", () => {
+    const { result } = renderHook(() => useHarness());
+    act(() => {
+      result.current.selfSaved.current.add(FILE_A);
+      result.current.fingerprints.current.set(FILE_A, { mtimeMs: 9, size: 12 });
+      result.current.watcher.reload(FILE_A, { force: true });
+    });
+    expect(result.current.reloadHtmlSubpage).toHaveBeenCalledWith(FILE_A);
   });
 });

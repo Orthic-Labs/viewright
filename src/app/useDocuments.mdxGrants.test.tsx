@@ -43,7 +43,7 @@ vi.mock("../state/tauriBridge", () => ({
   openLinkedDocument: vi.fn(async (target: string) => target),
   regrantSavedTarget: vi.fn(async (p: string) => p),
   readClipboardContent: vi.fn(async () => ({ kind: "empty" })),
-  getInitialOpenPath: vi.fn(async () => null),
+  getInitialOpenPaths: vi.fn(async () => []),
   onAppEvent: vi.fn(async () => () => {}),
   openExternal: vi.fn(),
   editImageExternal: vi.fn(async () => {}),
@@ -57,6 +57,7 @@ vi.mock("../state/tauriBridge", () => ({
   loadSetupRecovery: vi.fn(async () => null),
   clearSetupRecovery: vi.fn(async () => {}),
   getSettingsMirror: vi.fn(async () => null),
+  isBrowserQaMode: vi.fn(() => false),
   setSettingsMirror: vi.fn(async () => {}),
 }));
 

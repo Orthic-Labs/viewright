@@ -67,8 +67,8 @@ importers:
         specifier: 2.3.2
         version: 2.3.2(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@rightkit/license':
-        specifier: 0.1.5
-        version: 0.1.5(@tauri-apps/plugin-http@2.5.9)
+        specifier: 0.1.6
+        version: 0.1.6(@tauri-apps/plugin-http@2.5.9)
       '@rightkit/logs':
         specifier: 0.1.3
         version: 0.1.3
@@ -196,9 +196,12 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
+      '@rightkit/legal':
+        specifier: 0.2.0
+        version: 0.2.0
       '@rightkit/release':
-        specifier: 0.2.22
-        version: 0.2.22
+        specifier: 0.2.27
+        version: 0.2.27
       '@tailwindcss/vite':
         specifier: ^4.3.2
         version: 4.3.2(vite@8.1.2(@types/node@26.1.0)(jiti@2.7.0)(yaml@2.9.0))
@@ -1177,8 +1180,11 @@ packages:
   '@radix-ui/rect@1.1.2':
     resolution: {integrity: sha512-xnXE7wG13PI+cxieVssYXlQJuYVRhH9NBoxt3KNwzghDIA69GMm7d4wXRouHIYjE+KvS6U/MsMO73NdS2MH9ZA==}
 
-  '@rightkit/license@0.1.5':
-    resolution: {integrity: sha512-GnrRCotIrEVBoL6cS5yRmGmw7ZLKWOw4e07Rjq+N40//ud1GnCug1SXiv1QUL4ykdW0h244//u/h0z7wONSHbQ==}
+  '@rightkit/legal@0.2.0':
+    resolution: {integrity: sha512-A+OsxQCx1U+4BrQpnWholrbxe4IytkK2+nFReS+hBTRbR1wFwobjm6Es7LwiSz4GY8WV4aaKwAVpii2H0ydPZA==}
+
+  '@rightkit/license@0.1.6':
+    resolution: {integrity: sha512-BYUZRPRsbWpvddEVBL39UnPC7b56QeMw5fxQ80qRGrUYKqFSGjKb2OW2mcFacPaePuHBY/7uDWJlE6AH33+REA==}
     peerDependencies:
       '@tauri-apps/plugin-http': ^2
     peerDependenciesMeta:
@@ -1188,8 +1194,8 @@ packages:
   '@rightkit/logs@0.1.3':
     resolution: {integrity: sha512-fZuOOSxFDVa0kkJwfvBY39q85UltoUMP/KPkGvTtCSmIjhFzk8EGH+iGQqD9x8XLminu1y5Z0V8Rjxxtszaxuw==}
 
-  '@rightkit/release@0.2.22':
-    resolution: {integrity: sha512-pI3nLYqOD0NRFw4vrMu8yqXvkT9paGlZCcBtjTya83RoOWe4T9j1iWd5qrUyJ7Q3HZCxSqPozjbgRkZHiF9Osw==}
+  '@rightkit/release@0.2.27':
+    resolution: {integrity: sha512-JF8OwHLi8gjsaRVU2ce0ES9zhzMCWeCshG4ixro7uBeLshepDe9usOWAMRNtTykz0QzNzeLesurQyjYYg8Qibg==}
     hasBin: true
 
   '@rightkit/tauri@0.1.0':
@@ -4299,13 +4305,15 @@ snapshots:
 
   '@radix-ui/rect@1.1.2': {}
 
-  '@rightkit/license@0.1.5(@tauri-apps/plugin-http@2.5.9)':
+  '@rightkit/legal@0.2.0': {}
+
+  '@rightkit/license@0.1.6(@tauri-apps/plugin-http@2.5.9)':
     optionalDependencies:
       '@tauri-apps/plugin-http': 2.5.9
 
   '@rightkit/logs@0.1.3': {}
 
-  '@rightkit/release@0.2.22': {}
+  '@rightkit/release@0.2.27': {}
 
   '@rightkit/tauri@0.1.0':
     dependencies:

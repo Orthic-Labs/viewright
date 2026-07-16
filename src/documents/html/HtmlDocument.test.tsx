@@ -252,9 +252,30 @@ describe("HtmlDocument source drawer", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: "Reload preview" })[0]);
 
-    expect(onReloadFromDisk).toHaveBeenCalledWith("D:\\site\\index.html");
+    expect(onReloadFromDisk).toHaveBeenCalledWith("D:\\site\\index.html", { force: true });
     const after = await screen.findByTitle("Interactive HTML preview");
     expect(after).not.toBe(before); // keyed by nonce → remounted → real re-run
+  });
+
+  it("Reload applies source bytes that changed while the preview stayed mounted", async () => {
+    const initial = "<main>before-refresh</main>";
+    const refreshed = "<main>after-hard-refresh</main>";
+    const onReloadFromDisk = vi.fn();
+    const view = renderHtml({ view: "interactive", text: initial, onReloadFromDisk });
+    await waitFor(() =>
+      expect((screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement).getAttribute("srcdoc") ?? "").toContain("before-refresh"),
+    );
+
+    view.rerender(
+      <SettingsProvider>
+        <HtmlDocument {...makeProps({ view: "interactive", text: refreshed, onReloadFromDisk })} />
+      </SettingsProvider>,
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: "Reload preview" })[0]);
+
+    await waitFor(() =>
+      expect((screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement).getAttribute("srcdoc") ?? "").toContain("after-hard-refresh"),
+    );
   });
 
   it("opens source from the HTML context menu View source action", async () => {

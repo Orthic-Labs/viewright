@@ -39,16 +39,24 @@ impl PendingOpenPaths {
 }
 
 #[tauri::command]
-pub fn initial_open_path(
+pub fn initial_open_paths(
     pending: State<PendingOpenPaths>,
     broker: State<PathBroker>,
-) -> Result<Option<String>, ViewRightError> {
+) -> Result<Vec<String>, ViewRightError> {
+    grant_pending_open_paths(&pending, &broker)
+}
+
+fn grant_pending_open_paths(
+    pending: &PendingOpenPaths,
+    broker: &PathBroker,
+) -> Result<Vec<String>, ViewRightError> {
+    let mut granted = Vec::new();
     while let Some(path) = pending.pop_front().map_err(ViewRightError::Other)? {
-        if let Ok(granted) = broker.grant_existing_file_path(path) {
-            return Ok(Some(granted));
+        if let Ok(path) = broker.grant_existing_file_path(path) {
+            granted.push(path);
         }
     }
-    Ok(None)
+    Ok(granted)
 }
 
 #[tauri::command]
@@ -188,7 +196,10 @@ pub fn regrant_saved_target(
 
 #[cfg(test)]
 mod tests {
-    use super::{open_linked_document_impl, regrant_saved_target_impl, PendingOpenPaths};
+    use super::{
+        grant_pending_open_paths, open_linked_document_impl, regrant_saved_target_impl,
+        PendingOpenPaths,
+    };
     use crate::path_broker::PathBroker;
     use std::ffi::OsString;
     use std::path::PathBuf;
@@ -220,6 +231,22 @@ mod tests {
             .join("dialogs-command-tests");
         std::fs::create_dir_all(&dir).unwrap();
         dir.join(name)
+    }
+
+    #[test]
+    fn grants_every_valid_pending_path_from_cold_open_with() {
+        let first = fixture("cold-open-first.md");
+        let second = fixture("cold-open-second.txt");
+        std::fs::write(&first, "first").unwrap();
+        std::fs::write(&second, "second").unwrap();
+        let pending = PendingOpenPaths::from_args([first.clone(), second.clone()]);
+        let broker = PathBroker::default();
+
+        let granted = grant_pending_open_paths(&pending, &broker).unwrap();
+
+        assert_eq!(granted.len(), 2);
+        assert!(granted[0].ends_with("cold-open-first.md"));
+        assert!(granted[1].ends_with("cold-open-second.txt"));
     }
 
     #[test]

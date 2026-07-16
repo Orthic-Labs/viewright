@@ -12,6 +12,10 @@ export default {
   packageManager: "pnpm",
   deps: { workdirs: [".", "workers/waitlist"] },
   checks: ["typecheck"],
+  legal: {
+    manifest: "legal/legal-manifest.json",
+    tauriConfig: "src-tauri/tauri.conf.json",
+  },
   targets: {
     mac: {
       signed: true,

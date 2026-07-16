@@ -52,6 +52,19 @@ describe("Windows signing wiring", () => {
     expect(hooks).not.toContain("taskkill");
   });
 
+  it("distinguishes uninstall from setup without relying on the uninstaller executable path", () => {
+    const hooks = readFileSync(resolve(process.cwd(), "src-tauri", "windows", "hooks.nsi"), "utf8");
+    const processGate = hooks.slice(
+      hooks.indexOf("!macro CheckIfAppIsRunning"),
+      hooks.indexOf("!macroend", hooks.indexOf("!macro CheckIfAppIsRunning")),
+    );
+
+    expect(processGate.match(/!ifdef __UNINSTALL__/g)).toHaveLength(2);
+    expect(processGate).toContain("Goto viewright_uninstall_wait_${ViewRightSetupGateId}");
+    expect(processGate).toContain("Goto viewright_setup_ready_${ViewRightSetupGateId}");
+    expect(processGate).not.toContain('$EXEPATH" "$INSTDIR\\uninstall.exe');
+  });
+
   it("keeps a recoverable copy of the installed executable until setup succeeds", () => {
     const hooks = readFileSync(resolve(process.cwd(), "src-tauri", "windows", "hooks.nsi"), "utf8");
 

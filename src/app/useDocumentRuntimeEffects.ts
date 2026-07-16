@@ -1,6 +1,6 @@
 ﻿import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { docTitle, isUntitled, type LoadedDocument, type ViewMode } from "../documents/types";
-import { getInitialOpenPath, inTauri, onAppEvent, grantKnownFileToken } from "../state/tauriBridge";
+import { getInitialOpenPaths, inTauri, onAppEvent, grantKnownFileToken } from "../state/tauriBridge";
 import { clearSession, loadSession, saveSession } from "../state/tauriBridge";
 import { toast } from "../state/toastBus";
 import { readDraft } from "./documentDrafts";
@@ -75,7 +75,7 @@ export function useDocumentRuntimeEffects({
     (async () => {
       try {
         // Independent IPC round-trips — fan them out instead of paying two sequential awaits.
-        const [initialOpenPath] = await Promise.all([getInitialOpenPath(), refreshLibrary()]);
+        const [initialOpenPaths] = await Promise.all([getInitialOpenPaths(), refreshLibrary()]);
 
         for (let i = localStorage.length - 1; i >= 0; i--) {
           const key = localStorage.key(i);
@@ -194,7 +194,7 @@ export function useDocumentRuntimeEffects({
         if (recoveredActive) await activate(recoveredActive);
 
         hydrated.current = true;
-        if (initialOpenPath) await open(initialOpenPath);
+        for (const path of initialOpenPaths) await open(path);
       } finally {
         // Always clear the restore indicator — even if restore throws, so the user never sees
         // a stuck "Restoring session…" pane. The state setter is safe to call repeatedly.

@@ -1,6 +1,6 @@
 [package]
 name = "viewright"
-version = "0.1.12"
+version = "0.1.13"
 edition = "2021"
 
 [lib]
@@ -47,7 +47,9 @@ tauri-plugin-process = "2"
 tauri-plugin-http = "2"
 keyring-core = "1.0.0"
 rightkit-logs = "=0.1.0"
-rightkit-tauri = "=0.1.0"
+rightkit-license = "=0.1.3"
+rightkit-tauri = "=0.1.1"
+ureq = "3"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"

@@ -9,6 +9,12 @@
 *.sh text eol=lf
 *.ps1 text eol=crlf
 
+# Hash-bound legal snapshot: every byte is verified by SHA-256 against
+# legal/legal-manifest.json by the @rightkit/release installer/legal gate. The
+# .html/.txt/.hbs appendices would otherwise fall through to
+# `text=auto` and be checked out CRLF on Windows, which changes their hashes.
+legal/** -text whitespace=-trailing-space
+
 *.png binary
 *.jpg binary
 *.jpeg binary

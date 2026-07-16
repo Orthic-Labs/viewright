@@ -75,7 +75,7 @@ interface Props {
   /** Revert one page's buffer to its on-disk content. */
   onDiscardPage: (entryPath: string, pagePath: string) => void;
   /** Re-read a page from disk (refresh, browser-style). Prompts if the page has unsaved edits. */
-  onReloadFromDisk: (path: string) => void;
+  onReloadFromDisk: (path: string, options?: { force?: boolean }) => void;
   /** Durable preview scroll (Phase 1): seeded on mount so scroll survives a tab-switch unmount. */
   initialPreviewScrollY?: number;
   /** Report the live preview scroll up to App's per-tab store (so it's restored on return). */
@@ -486,7 +486,10 @@ export function HtmlDocument({
   // button and by Ctrl+R / F5 (dispatched from the global shortcut handler as "viewright:html-reload").
   const doReload = useCallback(() => {
     reloadPendingRef.current = true;
-    onReloadFromDisk(activePath); // re-read disk (async; prompts if the page has unsaved edits)
+    // The watcher may already have loaded newer disk bytes into the active buffer without rebuilding
+    // this long-lived preview. Snapshot those bytes now, then force a fresh disk read as the authority.
+    setApplied(activeBufferRef.current);
+    onReloadFromDisk(activePath, { force: true }); // re-read disk (async; prompts if the page has unsaved edits)
     setNonce((n) => n + 1); // immediate re-run of the CURRENT content (covers the unchanged-bytes case)
     // Clear the flag if the disk read didn't change anything, so a later edit isn't treated as a reload.
     window.setTimeout(() => {

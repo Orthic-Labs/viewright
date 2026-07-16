@@ -1,0 +1,46 @@
+# ViewRight Third-Party Notices
+
+**Notice version 1.0 · Effective July 16, 2026**
+**Product:** ViewRight 0.1.13 for Windows and macOS
+**Publisher:** Damned Ventures LLC
+
+Build provenance: ViewRight 0.1.13; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
+inputs: `pnpm-lock.yaml` sha256=`0ab24fdafcb88acb1bde660f582feb24846167b7cabe8a8347f2348c2b8b87ad`; `src-tauri/Cargo.lock` sha256=`99dc27a99de2c4a705033c341094f592c7a4ee0c2af2d725e7dcc5e0e723ccba`.
+generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
+
+ViewRight includes or vendors third-party software, fonts, and packages. Those components are licensed under their own terms, not the Right Suite Desktop License. Nothing in the ViewRight EULA restricts rights granted by an applicable third-party license.
+
+## Machine-generated dependency appendices
+
+- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`12c0e13bbdb6905964d1ed0c09170eff15a82d438e811c10203ed88bd379a716`.
+- `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`35f5351fb3b8f46bab7f0e3f559457c8109a53ce4c1699e79b1fbe2b087b0795`.
+
+Internal `@rightkit/*` packages are Damned Ventures LLC / RightKit proprietary and open-tooling components tracked separately and are intentionally excluded from the third-party appendices.
+
+## Vendored document editor (Eigenpal)
+
+ViewRight's DOCX editing surface (`src/documents/docx/`) is built on a vendored fork of the Eigenpal document-editor packages, tracked in this repository at `vendor/docx-editor/` for reproducibility (`@eigenpal/docx-editor-core`, `@eigenpal/docx-editor-react`, `@eigenpal/docx-editor-i18n`, `@eigenpal/docx-editor-agents`). These packages are licensed under the **Apache License 2.0**. The full license text is bundled at `third-party/EIGENPAL_APACHE_2.0.txt`, sha256=`4d6b9894fdbf8d8e99b185db108c42e1929961d265a0384e9bcaba9d6a75e88c`.
+
+## PDF and document rendering
+
+- **pdf.js** (`pdfjs-dist`) — Apache License 2.0, © Mozilla Foundation. Runs fully offline; the worker and WASM decoders (JBIG2, OpenJPEG, qcms) ship with the app and are served from a bundled path, never a CDN. Covered by the npm appendix above.
+- **Shiki**, **KaTeX**, **Mermaid**, **docxtemplater**, **PizZip**, **ProseMirror**, **Fabric.js**, and the remark/rehype/unified Markdown/MDX toolchain — each MIT or a compatible OSI license, covered by the npm appendix above.
+
+## Native runtimes and storage
+
+- **rusqlite** / **SQLite** — SQLite itself is public domain; the `rusqlite` Rust binding is MIT-licensed. Covered by the Rust appendix.
+- **Tauri**, **wry**, **tao**, and the Windows/macOS platform crates (`windows`, `webview2-com`, `objc2`, `objc2-app-kit`, `objc2-foundation`) — MIT/Apache-2.0. Covered by the Rust appendix.
+- **keyring-core** and the platform keyring-store crates (`windows-native-keyring-store`, `apple-native-keyring-store`, `zbus-secret-service-keyring-store`) — MIT/Apache-2.0. Covered by the Rust appendix.
+- Every other Rust and npm package in the built dependency closure — the exact target/production appendices above are authoritative.
+
+## Fonts
+
+ViewRight ships eight self-hosted, offline font families under `public/fonts/`:
+
+- **Sentient**, **Switzer**, and **Tanker** — Indian Type Foundry (ITF) Free Font License, distributed via Fontshare. Free for personal and commercial use, including embedding and self-hosting; may not be resold or redistributed as a standalone font product, and may not be renamed. The retrieved license page is bundled at `third-party/FONTSHARE_ITF_FFL.html` (sha256=`39fa3060200bbc04cf7164227f61b1d6d02c5fa4ae51a641bd7a0bf69fe48ea9`) and remains available at <https://www.fontshare.com/licenses/itf-ffl>. Each font is used unmodified and is not separately offered for download. Tanker is the wordmark-only face (locked 2026-07-16); Sentient and Switzer are selectable in-app reading/body fonts.
+- **Inter**, **Newsreader**, **Source Serif 4**, **Spline Sans Mono**, and **JetBrains Mono** — SIL Open Font License 1.1, distributed via Google Fonts (<https://fonts.google.com>).
+- **Geist** — SIL Open Font License 1.1, distributed via the Vercel `geist-font` repository (<https://github.com/vercel/geist-font>).
+
+The generic SIL OFL 1.1 license text covering the six families above is bundled at `third-party/SIL_OFL_1.1.txt`, sha256=`ebc109078c06f79af74cf2b27454c262830d12a65749f0e2bf25d1ac1db7a02a`. Each font remains governed by its own copyright, held by its respective project authors; this notice does not restate every family's individual copyright line.
+
+Third-party names and marks identify their respective components and do not imply endorsement. If an accompanying file conflicts with this summary, the accompanying third-party license controls.

@@ -25,4 +25,3 @@ ReactDOM.createRoot(root).render(
     </SettingsProvider>
   </React.StrictMode>,
 );
-

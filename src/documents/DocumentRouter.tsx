@@ -93,7 +93,7 @@ interface Props {
     onSetActivePage: (entryPath: string, pagePath: string) => void;
     onSavePage: (entryPath: string, pagePath: string) => void;
     onDiscardPage: (entryPath: string, pagePath: string) => void;
-    onReloadFromDisk: (path: string) => void;
+    onReloadFromDisk: (path: string, options?: { force?: boolean }) => void;
     initialPreviewScrollY: number;
     onPreviewScroll: (y: number) => void;
   };

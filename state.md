@@ -1,6 +1,121 @@
 # ViewRight State
 
-Last updated: 2026-07-16
+Last updated: 2026-07-17
+
+## 2026-07-17 — native license lifecycle + launch-critical file fixes
+
+- ViewRight now mirrors HeardRight's native paid-update lifecycle: signed trial/term expiry works
+  offline at the exact token boundary; provisional lifetime access works offline until its signed
+  confirmation date; a final lifetime token remains active offline without recurring license
+  checks. A keyring-backed high-water clock plus process monotonic anchor fails closed on clock
+  rollback, and the explicit verification action refreshes/re-anchors through
+  `https://viewright.cc/v1/licenses/refresh` with replay protection.
+- Windows Credential Manager/macOS Keychain are authoritative for the license record, device ID,
+  and license clock. Desktop storage errors no longer spill license or bearer material into
+  WebView localStorage; they leave paid updates locked while all ViewRight document features stay
+  Free. Browser QA keeps local-only test storage.
+- Multi-file OS Open With now queues and opens every selected path on both cold and running-app
+  launches. HTML Refresh, F5, and Ctrl/Cmd+R now force a disk/source reload, matching a browser hard
+  refresh for changed local HTML.
+- Windows uninstall now uses NSIS's compile-time uninstaller context instead of comparing `$EXEPATH`
+  with the installed `uninstall.exe`. NSIS runs uninstallers from a temporary copy, so the old path
+  check could misclassify removal as setup and enter ViewRight's snapshot/relaunch path.
+- Final shared pins are installed: `@rightkit/license@0.1.6`, `rightkit-license@0.1.3`,
+  `rightkit-tauri@0.1.1`, and `@rightkit/release@0.2.27`. The matching RightApps API is deployed with
+  signing configured; ViewRight Personal (3 seats) and Household (5 seats) preserve their plan names
+  while both normalize to the signed `pro` authorization tier.
+- Canonical `pnpm verify` passed on the final pins and installer-only legal flow: 96/96 test files and 649/649 tests, lifecycle/
+  regression guards, DOCX fidelity, Vite production build, Rust fmt/check/test/clippy, and production
+  dependency audit. Focused installer/legal contracts passed 11/11 and affected settings tests
+  passed 26/26.
+- EULA acceptance now occurs only in the signed Windows installer and macOS DMG. The duplicate
+  full-screen app gate, individual/enterprise selector, persisted receipt, and QA bypass were removed;
+  signed license data remains the sole authority for paid plan/tier/device entitlement. About keeps
+  permanent legal links. The synchronized legal snapshot is schema 2,
+  `acceptanceVersion: viewright-2026-07-17-v3`.
+- **Signed Windows 0.1.13 activation/uninstall-test installer rebuilt locally (not published).**
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.13_x64-setup.exe`, SHA-256
+  `D71F25DDE36C30C246A1BFFB09A666E6AC45C69C9F6C9F033E38AB3AA1C05CEB`, size `8,907,032` bytes,
+  Authenticode `Valid`; updater minisign and RightKit hardening both passed. Remaining live check is
+  Adrian's real-key activation followed by an offline restart; checkout-to-license stays a separate
+  later commerce test.
+
+## 2026-07-16 — locked blue propagated through app, storefront, and release sources
+
+- Active ViewRight application tokens now use the surface-specific brand pair: `#3FA3DE` on dark
+  surfaces and `#0C6AA5` on light surfaces. Search/MDX/interactive-HTML/Mermaid fallbacks were
+  aligned, and `scripts/check-brand-contract.mjs` now rejects the retired `#3B82F6`, `#0066F1`,
+  `#2C84BE`, and `#2880B8` values in active UI sources while pixel-checking the app ICO/ICNS,
+  all six file-type ICO/ICNS families, the source mark, and DMG artwork.
+- The shared RightSites ViewRight checkout theme now uses `#0C6AA5` on its cream flow and
+  `#3FA3DE` on dark summary surfaces, with Tanker display/wordmark and Geist body typography. Its
+  Tailwind/OG source templates are aligned and covered by
+  `packages/storefront-apps/scripts/test-brand-contract.mjs`. The main marketing site and favicon
+  chain were already on the locked pair.
+- Recolored all three branded DMG background sources (`background.png`, `background@2x.png`,
+  `background.tiff`) from the retired light blue to `#0C6AA5` without changing the Tanker lockup,
+  copy, layout, or cream surface. The source app icon and Windows/macOS file-type assets already
+  carried the correct `#3FA3DE` V and were preserved.
+- **Windows 0.1.13 installer rebuilt and inspected locally (not published):** `pnpm build:exe`
+  completed through Azure Authenticode signing, updater signing, copy-out, and a clean RightKit
+  hardening scan. Both the installer and packaged `viewright.exe` embedded 32px icon frames contain
+  exact `#3FA3DE` pixels and zero retired-blue pixels. The release staging directory contains all
+  six ICO + ICNS file-type families, matching the guarded NSIS and `Info.plist` registrations.
+- That 2026-07-16 root build is superseded by the 2026-07-17 activation-test installer recorded
+  above.
+- **Mac remains source-ready, not rebuilt:** app `icon.icns`, six document ICNS resources,
+  `Info.plist`, and corrected DMG backgrounds are aligned. A new signed/notarized DMG must still be
+  built on the Mac release lane. The currently published Windows/macOS 0.1.12 artifacts remain the
+  older release until an explicit publish operation.
+
+## 2026-07-16 — Per-file-type Explorer/Finder icons implemented
+
+- Added six adaptive document-icon families while preserving the main ViewRight app icon:
+  Markdown (`MD`), text/code (`TXT`), PDF (`PDF`), Word (`DOCX`), HTML (`HTML`), and images
+  (`IMG`). Compact, borderless badges reuse the sidebar palette (green, gray, red, blue, orange,
+  purple) and sit across the raised upper-center so the ViewRight V tip stays visible. Each ICO uses
+  simplified markers at 16-24 px and fuller labels at larger sizes; matching ICNS assets carry the
+  same system on macOS. Source generator:
+  `src-tauri/icons/make_filetype_icons.py`; review sheet: `src-tauri/icons/filetypes/preview.png`.
+- Windows NSIS now overrides the six Tauri-generated association classes' `DefaultIcon` values
+  after registration and refreshes the shell. macOS merges `src-tauri/Info.plist` with matching
+  `CFBundleTypeIconFile` entries. `scripts/check-filetype-icons.mjs`, called by the existing
+  regression gate, locks extension groups, roles, resource mappings, registry class names, and
+  multi-resolution asset integrity together.
+- Verification: visual detector returned no findings; `pnpm verify` passed (97 files, 646 tests,
+  TypeScript/lint/build, Rust fmt/check/test/clippy, production dependency audit). No installer or
+  DMG was rebuilt in this implementation pass. Native proof remains the next signed installer/DMG:
+  reinstall/re-register ViewRight, then confirm Explorer/Finder after its icon cache refresh.
+
+## 2026-07-16 — Right Suite desktop legal layer finalized
+
+- Full Right Suite Desktop License v1.0 legal layer implemented, mirroring HeardRight's completed
+  version: `legal/` snapshot (`LICENSE.md`/`EULA.md`/`ACCEPTABLE_USE.md` byte-identical from
+  `tools/rightkit/legal/` masters; `PRODUCT_SCHEDULE.md`/`PRIVACY_NOTICE.md` authored for VR's real
+  facts — no microphone/ASR/AI, free-forever-all-features + paid lifetime-update-access model, not
+  HR's feature-gated Pro tier), generated `THIRD_PARTY_RUST_LICENSES.html`/`THIRD_PARTY_NPM_LICENSES.html`
+  (`about.toml` + `scripts/generate-npm-license-appendix.mjs`), and schema-2
+  `legal-manifest.json` (`acceptanceVersion: viewright-2026-07-17-v3`).
+- The initially implemented first-run app gate was removed before publication. Windows NSIS and the
+  macOS DMG are the sole affirmative EULA surfaces; ViewRight launches directly afterward. The app
+  no longer asks users to classify themselves as individual/enterprise or stores an app-level legal
+  receipt. About retains permanent links to every operative document.
+- `src-tauri/tauri.conf.json` `bundle.licenseFile` now points at the snapshot EULA
+  (`../legal/EULA.md`, was the old root `LICENSE.md`); added `bundle.resources` to ship the legal
+  snapshot inside the installed app. `right-release.config.mjs` gained a `legal` block.
+  `@rightkit/release` pinned to `0.2.27` exact (0.2.23 was deprecated on npm — stale embedded
+  `rightkit-versions.json`); `pnpm-workspace.yaml` `minimumReleaseAgeExclude` updated. App version
+  bumped `0.1.12` -> `0.1.13` (package.json + tauri.conf.json + Cargo.toml, kept in sync per
+  `releaseTruth.test.ts`).
+- Tests: `scripts/test-legal-acceptance-contract.mjs` locks direct app launch, absence of app-gate
+  modules/settings, and permanent About links; `scripts/test-legal-release-gate.mjs` imports
+  `assertLegalReleaseContract` from the installed `@rightkit/release/legal-contract.mjs` and locks the
+  exact installer EULA plus hash-bound legal snapshot.
+- Known follow-up (not done here, out of scope for this pass): the snapshot's licensor is
+  "Damned Ventures LLC" per the shared masters, which may differ from the entity on the current
+  live viewright.cc Terms/Privacy pages (RightSites is a separate repo/deploy) — reconcile before
+  the next site content pass. `public/fonts/LICENSE-fontshare.txt` also updated to list Tanker
+  (was missing since the 2026-07-16 wordmark lock).
 
 ## 2026-07-16 — Tanker + Geist LIVE sitewide (Adrian's font lock executed)
 
@@ -154,7 +269,7 @@ Last updated: 2026-07-16
   (background + 660×400 window + icon layout `158,231`/`492,231`) to `tauri.macos.conf.json` and
   restored `src-tauri/dmg/background.{tiff,png,@2x.png}` — regenerated as the ViewRight equivalent of
   HeardRight's DMG (same arrow/arcs/subtitle, recolored to VR blue, wordmark "ViewRight" in **Tanker**,
-  "Right" in accent `#0066F1` on the cream DMG background).
+  "Right" in light-surface accent `#0C6AA5` on the cream DMG background).
 - **Suite wordmark → Tanker (Adrian's decision 2026-07-16, in `brands.md`).** Every Right Suite app
   wordmark is set in Tanker. ViewRight done here: added `public/fonts/Tanker-400.woff2` + `@font-face`
   + `--font-wordmark` var; the in-app sidebar footer wordmark (`SidebarExpandedPanel.tsx`) is now

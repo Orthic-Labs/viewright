@@ -2,12 +2,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UPDATE_HOST_CONTRACT_VECTORS } from "@rightkit/updates";
 
+const nativeBridge = vi.hoisted(() => ({
+  inTauri: vi.fn(() => true),
+  lifecycle: vi.fn(async () => ({ kind: "active_lifetime", isPro: true })),
+  refresh: vi.fn(async () => {}),
+}));
+
 // Mock secure-storage bridge so the module loads without Tauri
 vi.mock("./tauriBridge", () => ({
   deleteSecureUpdateLicense: vi.fn(async () => false),
+  getLicenseLifecycleSnapshot: nativeBridge.lifecycle,
   getSecureUpdateLicense: vi.fn(async () => null),
   getOrCreateSecureDeviceId: vi.fn(async () => ({ id: "native-device" })),
+  inTauri: nativeBridge.inTauri,
   openExternal: vi.fn(async () => {}),
+  refreshAndReanchorLicense: nativeBridge.refresh,
   setSecureUpdateLicense: vi.fn(async () => false),
 }));
 
@@ -38,7 +47,14 @@ import {
 // The update-check cache (vr.updateCheck.v1) persists across checkForUpdate() calls within the
 // 30s debounce window by design (V-A). Clear it around every test so cache writes from one test
 // never short-circuit the next.
-beforeEach(() => localStorage.removeItem(UPDATE_CHECK_CACHE_KEY));
+beforeEach(() => {
+  localStorage.removeItem(UPDATE_CHECK_CACHE_KEY);
+  nativeBridge.inTauri.mockReset().mockReturnValue(true);
+  nativeBridge.lifecycle
+    .mockReset()
+    .mockResolvedValue({ kind: "active_lifetime", isPro: true });
+  nativeBridge.refresh.mockReset().mockResolvedValue(undefined);
+});
 afterEach(() => localStorage.removeItem(UPDATE_CHECK_CACHE_KEY));
 
 function activeLicense(): StoredUpdateLicense {
@@ -241,6 +257,21 @@ describe("checkForUpdate — license-required", () => {
     await checkForUpdate(inactiveLicense("failed"), vi.fn(), setState);
     expect(setState).toHaveBeenCalledWith("license-required");
   });
+
+  it("rejects an active-looking renderer record when the native lifecycle is Free", async () => {
+    nativeBridge.lifecycle.mockResolvedValueOnce({ kind: "free", isPro: false });
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      version: "2.0.0",
+      rawJson: { tier: "update" },
+      downloadAndInstall: vi.fn(async () => {}),
+    });
+    const setState = vi.fn();
+
+    await checkForUpdate(activeLicense(), vi.fn(), setState);
+
+    expect(setState).toHaveBeenCalledWith("license-required");
+  });
 });
 
 describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
@@ -278,6 +309,7 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
     expect(headers?.["X-ViewRight-Device"]).toBe("dev-1");
     // FIX 3: redundant header must be absent
     expect(headers?.["X-ViewRight-License"]).toBeUndefined();
+    expect(nativeBridge.refresh).not.toHaveBeenCalled();
   });
 
   it("sends no Authorization when license is active but activationToken is absent", async () => {
@@ -324,18 +356,36 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
 
 describe("artifact authorization", () => {
   it("installs public patches without forwarding manifest credentials", () => {
-    expect(updateArtifactHeaders("patch", activeLicense())).toBeUndefined();
+    expect(
+      updateArtifactHeaders("patch", activeLicense(), {
+        kind: "active_lifetime",
+        isPro: true,
+      }),
+    ).toBeUndefined();
   });
 
   it("uses the signed entitlement, never the activation token, for paid artifacts", () => {
-    expect(updateArtifactHeaders("update", activeLicense())).toEqual({
-      Authorization: "Bearer signed_pro_abc",
-    });
+    expect(
+      updateArtifactHeaders("update", activeLicense(), {
+        kind: "active_lifetime",
+        isPro: true,
+      }),
+    ).toEqual({ Authorization: "Bearer signed_pro_abc" });
   });
 
   it("fails closed when a paid update has no signed entitlement", () => {
     expect(() =>
-      updateArtifactHeaders("update", { ...activeLicense(), signedToken: undefined }),
+      updateArtifactHeaders(
+        "update",
+        { ...activeLicense(), signedToken: undefined },
+        { kind: "active_lifetime", isPro: true },
+      ),
+    ).toThrow("signed Pro entitlement");
+  });
+
+  it("fails closed when renderer fields look active but native lifecycle is Free", () => {
+    expect(() =>
+      updateArtifactHeaders("update", activeLicense(), { kind: "free", isPro: false }),
     ).toThrow("signed Pro entitlement");
   });
 
@@ -426,6 +476,10 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
     vi.resetModules();
     vi.doMock("./tauriBridge", () => ({
       deleteSecureUpdateLicense: vi.fn(async () => false),
+      getLicenseLifecycleSnapshot: vi.fn(async () => ({
+        kind: "active_lifetime",
+        isPro: true,
+      })),
       getOrCreateSecureDeviceId: vi.fn(
         async () =>
           new Promise((resolve) => {
@@ -433,7 +487,9 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
           }),
       ),
       getSecureUpdateLicense: vi.fn(async () => null),
+      inTauri: () => true,
       openExternal: vi.fn(async () => {}),
+      refreshAndReanchorLicense: vi.fn(async () => {}),
       setSecureUpdateLicense: vi.fn(async () => false),
     }));
     vi.doMock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));
@@ -462,9 +518,15 @@ describe("activateUpdateLicense — awaits keyring device-id reconcile (V-A)", (
     vi.resetModules();
     vi.doMock("./tauriBridge", () => ({
       deleteSecureUpdateLicense: vi.fn(async () => false),
+      getLicenseLifecycleSnapshot: vi.fn(async () => ({
+        kind: "active_lifetime",
+        isPro: true,
+      })),
       getOrCreateSecureDeviceId: vi.fn(() => new Promise(() => {})),
       getSecureUpdateLicense: vi.fn(async () => null),
+      inTauri: () => true,
       openExternal: vi.fn(async () => {}),
+      refreshAndReanchorLicense: vi.fn(async () => {}),
       setSecureUpdateLicense: vi.fn(async () => false),
     }));
     vi.doMock("@tauri-apps/plugin-updater", () => ({ check: vi.fn(async () => null) }));

@@ -1,7 +1,11 @@
 ﻿import {
   deleteSecureUpdateLicense,
+  getLicenseLifecycleSnapshot,
+  getOrCreateSecureDeviceId,
   getSecureUpdateLicense,
+  inTauri,
   openExternal,
+  refreshAndReanchorLicense,
   setSecureUpdateLicense,
 } from "./tauriBridge";
 import {
@@ -9,7 +13,6 @@ import {
   type StoredLicense as SdkLicense,
   type LicenseStorage,
 } from "@rightkit/license";
-import { getOrCreateSecureDeviceId } from "./tauriBridge";
 import {
   createAutoUpdateClient,
   fetchReleaseStatus,
@@ -35,13 +38,49 @@ export type LicenseStatus = "none" | "active" | "invalid" | "failed";
 export type StoredUpdateLicense = {
   activatedAt?: string;
   activationToken?: string;
+  confirmationDueAt?: string | null;
   deviceId: string;
+  entitlements?: { v: number; tier: string | null; features: string[] };
+  entitlementStage?: "time_bound" | "provisional" | "final";
   key?: string;
+  lastRefreshedAt?: string;
   licenseId?: string;
+  licenseIssuedAt?: string | null;
+  licenseKind?: "trial" | "lifetime" | "term";
   message?: string;
   signedToken?: string;
   status: LicenseStatus;
   updatesUntil?: string | null;
+};
+
+export type LicenseLifecycleKind =
+  | "free"
+  | "active_trial"
+  | "expired_trial"
+  | "active_lifetime_provisional"
+  | "verification_required"
+  | "active_lifetime"
+  | "active_legacy"
+  | "clock_repair_required"
+  | "invalid"
+  | "storage_error";
+
+export type LicenseLifecycleSnapshot = {
+  confirmationDueAtUnix?: number;
+  entitlementId?: string;
+  expiresAtUnix?: number;
+  isPro: boolean;
+  kind: LicenseLifecycleKind;
+  message?: string;
+};
+
+type LifecycleSdkLicense = SdkLicense & {
+  confirmationDueAt?: string | null;
+  entitlements?: { v: number; tier: string | null; features: string[] };
+  entitlementStage?: "time_bound" | "provisional" | "final";
+  lastRefreshedAt?: string;
+  licenseIssuedAt?: string | null;
+  licenseKind?: "trial" | "lifetime" | "term";
 };
 
 const FALLBACK_APP_VERSION = "0.0.0-dev";
@@ -99,6 +138,7 @@ export function deviceId(): string {
 // Native code owns first-run identity creation and serializes credential-store writes. Browser
 // builds retain a local-only identity for QA, but a Tauri credential-store error fails closed.
 export async function ensureDeviceId(): Promise<string> {
+  if (!inTauri()) return deviceId();
   const secure = await getOrCreateSecureDeviceId();
   if (secure?.id) {
     deviceIdCache = secure.id;
@@ -109,7 +149,7 @@ export async function ensureDeviceId(): Promise<string> {
     }
     return secure.id;
   }
-  return deviceId();
+  throw new Error("Native device identity is unavailable.");
 }
 
 // Kicked off once at module init: reconciles the keyring device id before any activation call.
@@ -121,7 +161,11 @@ let deviceIdReadyPromise: Promise<string> | null = null;
 
 export function deviceIdReady(): Promise<string> {
   if (!deviceIdReadyPromise) {
-    deviceIdReadyPromise = ensureDeviceId();
+    const pending = ensureDeviceId();
+    deviceIdReadyPromise = pending.catch((error) => {
+      deviceIdReadyPromise = null;
+      throw error;
+    });
   }
   return deviceIdReadyPromise;
 }
@@ -142,18 +186,15 @@ export async function deviceIdReadyOrTimeout(timeoutMs = 3000): Promise<string> 
 //    updater-gating. Talks to viewright.cc/v1/* -> the unified RightApps backend. ──
 const sdkStorage: LicenseStorage = {
   async get() {
-    const secure = await getSecureUpdateLicense<SdkLicense>();
-    if (secure) {
-      removeLocalUpdateLicense();
-      return secure;
-    }
-    return localSdkLicense();
+    if (!inTauri()) return localSdkLicense();
+    const secure = await getSecureUpdateLicense<LifecycleSdkLicense>();
+    removeLocalUpdateLicense();
+    return secure;
   },
   async set(lic) {
-    const saved = lic
-      ? await setSecureUpdateLicense(lic)
-      : await deleteSecureUpdateLicense();
-    if (saved) {
+    if (inTauri()) {
+      if (lic) await setSecureUpdateLicense(lic);
+      else await deleteSecureUpdateLicense();
       removeLocalUpdateLicense();
       return;
     }
@@ -174,17 +215,17 @@ const licenseClient = createLicenseClient({
   deviceId,
 });
 
-function localSdkLicense(): SdkLicense | null {
+function localSdkLicense(): LifecycleSdkLicense | null {
   try {
     const raw = localStorage.getItem(LICENSE_STORE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SdkLicense>;
+    const parsed = JSON.parse(raw) as Partial<LifecycleSdkLicense>;
     if (!parsed.key && !parsed.activationToken) return null;
     return {
       ...parsed,
       status: parsed.status ?? "none",
       deviceId: parsed.deviceId || deviceId(),
-    } as SdkLicense;
+    } as LifecycleSdkLicense;
   } catch {
     return null;
   }
@@ -192,7 +233,7 @@ function localSdkLicense(): SdkLicense | null {
 
 // Map the shared StoredLicense <-> ViewRight's surface (updatesUntil; ViewRight's
 // gate is updates-only, so tier/features are not stored).
-function toVr(lic: SdkLicense | null): StoredUpdateLicense | null {
+function toVr(lic: LifecycleSdkLicense | null): StoredUpdateLicense | null {
   if (!lic) return null;
   return {
     status: lic.status,
@@ -203,11 +244,17 @@ function toVr(lic: SdkLicense | null): StoredUpdateLicense | null {
     message: lic.message,
     signedToken: lic.signedToken,
     activatedAt: lic.activatedAt,
+    confirmationDueAt: lic.confirmationDueAt,
+    entitlements: lic.entitlements,
+    entitlementStage: lic.entitlementStage,
+    lastRefreshedAt: lic.lastRefreshedAt,
+    licenseIssuedAt: lic.licenseIssuedAt,
+    licenseKind: lic.licenseKind,
     updatesUntil: lic.validUntil ?? null,
   };
 }
 
-function fromVr(lic: StoredUpdateLicense): SdkLicense {
+function fromVr(lic: StoredUpdateLicense): LifecycleSdkLicense {
   return {
     status: lic.status,
     deviceId: lic.deviceId,
@@ -217,17 +264,53 @@ function fromVr(lic: StoredUpdateLicense): SdkLicense {
     message: lic.message,
     signedToken: lic.signedToken,
     activatedAt: lic.activatedAt,
+    confirmationDueAt: lic.confirmationDueAt,
+    entitlements: lic.entitlements,
+    entitlementStage: lic.entitlementStage,
+    lastRefreshedAt: lic.lastRefreshedAt,
+    licenseIssuedAt: lic.licenseIssuedAt,
+    licenseKind: lic.licenseKind,
     validUntil: lic.updatesUntil ?? null,
-  } satisfies SdkLicense;
+  } as LifecycleSdkLicense;
 }
 
 export function cachedUpdateLicense(): StoredUpdateLicense | null {
-  return toVr(localSdkLicense());
+  return inTauri() ? null : toVr(localSdkLicense());
 }
 
 export async function loadUpdateLicense(): Promise<StoredUpdateLicense | null> {
   await ensureDeviceId(); // reconcile durable device id before any activation/check uses it
   return toVr(await licenseClient.load());
+}
+
+function lifecycleStorageError(error: unknown): LicenseLifecycleSnapshot {
+  return {
+    kind: "storage_error",
+    isPro: false,
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
+
+/** Native signature, expiry and anti-rollback verdict. Renderer fields never grant Pro access. */
+export async function loadUpdateLicenseLifecycle(): Promise<LicenseLifecycleSnapshot> {
+  if (!inTauri()) {
+    const local = localSdkLicense();
+    return local?.status === "active"
+      ? { kind: "active_legacy", isPro: true }
+      : { kind: "free", isPro: false };
+  }
+  try {
+    return await getLicenseLifecycleSnapshot<LicenseLifecycleSnapshot>();
+  } catch (error) {
+    return lifecycleStorageError(error);
+  }
+}
+
+/** Explicit one-time online confirmation for a provisional lifetime purchase or clock repair. */
+export async function verifyUpdateLicensePurchase(): Promise<LicenseLifecycleSnapshot> {
+  await deviceIdReadyOrTimeout();
+  await refreshAndReanchorLicense();
+  return getLicenseLifecycleSnapshot<LicenseLifecycleSnapshot>();
 }
 
 export async function saveUpdateLicense(license: StoredUpdateLicense | null) {
@@ -266,9 +349,10 @@ function licenseHeaders(license: StoredUpdateLicense | null): Record<string, str
 export function updateArtifactHeaders(
   tier: UpdateTier,
   license: StoredUpdateLicense | null,
+  lifecycle: LicenseLifecycleSnapshot,
 ): Record<string, string> | undefined {
   if (tier === "patch") return undefined;
-  if (license?.status !== "active" || !license.signedToken) {
+  if (!lifecycle.isPro || license?.status !== "active" || !license.signedToken) {
     throw new Error("A current signed Pro entitlement is required to install this update.");
   }
   return { Authorization: `Bearer ${license.signedToken}` };
@@ -277,7 +361,15 @@ export function updateArtifactHeaders(
 async function freshUpdateArtifactHeaders(tier: UpdateTier) {
   if (tier === "patch") return undefined;
   await deviceIdReadyOrTimeout();
-  return updateArtifactHeaders(tier, toVr(await licenseClient.refresh()));
+  let lifecycle = await getLicenseLifecycleSnapshot<LicenseLifecycleSnapshot>();
+  if (
+    lifecycle.kind === "verification_required" ||
+    lifecycle.kind === "clock_repair_required"
+  ) {
+    await refreshAndReanchorLicense();
+    lifecycle = await getLicenseLifecycleSnapshot<LicenseLifecycleSnapshot>();
+  }
+  return updateArtifactHeaders(tier, toVr(await licenseClient.load()), lifecycle);
 }
 
 // Handle to the shared orchestration client from the last foreground check. Check and install
@@ -367,10 +459,6 @@ function applyCachedUpdateCheck(
   setUpdateState(cached.state);
 }
 
-function hasProUpdateEntitlement(license: StoredUpdateLicense | null): boolean {
-  return license?.status === "active" && Boolean(license.signedToken);
-}
-
 function releaseStatusUrl(): string {
   const platform = isMac() ? "darwin" : "windows";
   return `${RELEASE_STATUS_URL}?platform=${platform}`;
@@ -389,6 +477,7 @@ async function latestProUpdateVersion(): Promise<string | null> {
 
 export function createViewRightUpdateClient(
   license: StoredUpdateLicense | null,
+  paidUpdateEligible: boolean,
   check: CheckForUpdate,
   onStatus?: (status: AutoUpdateStatus) => void,
 ): AutoUpdateClient {
@@ -398,7 +487,8 @@ export function createViewRightUpdateClient(
     getInstallHeaders: (tier) => freshUpdateArtifactHeaders(tier),
     getProUpdateVersion: latestProUpdateVersion,
     isEligible: (tier) =>
-      tier === "patch" || (tier === "update" && hasProUpdateEntitlement(license)),
+      tier === "patch" ||
+      (tier === "update" && paidUpdateEligible && Boolean(license?.signedToken)),
     shouldAutoInstall: () => false,
     onStatus,
   });
@@ -428,7 +518,8 @@ export async function checkForUpdate(
 
   setUpdateState("checking");
   const { check } = await import("@tauri-apps/plugin-updater");
-  const client = createViewRightUpdateClient(license, check, (status) => {
+  const lifecycle = await loadUpdateLicenseLifecycle();
+  const client = createViewRightUpdateClient(license, lifecycle.isPro, check, (status) => {
     if (status.kind === "downloading") setUpdateState("installing");
   });
   pendingUpdateClient = client;
@@ -537,7 +628,8 @@ export async function checkForBackgroundUpdate(
   license: StoredUpdateLicense | null,
 ): Promise<{ version: string; tier: UpdateTier | null } | null> {
   const { check } = await import("@tauri-apps/plugin-updater");
-  const status = await createViewRightUpdateClient(license, check).checkOnce();
+  const lifecycle = await loadUpdateLicenseLifecycle();
+  const status = await createViewRightUpdateClient(license, lifecycle.isPro, check).checkOnce();
   return status.kind === "available" && status.eligible
     ? { version: status.version, tier: status.tier }
     : null;
@@ -551,7 +643,22 @@ export async function activateUpdateLicense(key: string): Promise<StoredUpdateLi
   // Exchange the key via the shared client (POSTs viewright.cc/v1/licenses/activate
   // and persists the result); map back to ViewRight's surface. Same canonical
   // semantics as before: status==="active" is the only success; 404 -> "not live".
-  return toVr(await licenseClient.activate(key)) as StoredUpdateLicense;
+  const activated = toVr(await licenseClient.activate(key)) as StoredUpdateLicense;
+  if (inTauri() && activated.status === "active") {
+    const lifecycle = await getLicenseLifecycleSnapshot<LicenseLifecycleSnapshot>();
+    if (!lifecycle.isPro) {
+      const failed: StoredUpdateLicense = {
+        ...activated,
+        status: "invalid",
+        message:
+          lifecycle.message ??
+          "Activation did not include a valid signed paid-update entitlement.",
+      };
+      await sdkStorage.set(fromVr(failed));
+      return failed;
+    }
+  }
+  return activated;
 }
 
 function isNewerVersion(candidate: string, current: string): boolean {

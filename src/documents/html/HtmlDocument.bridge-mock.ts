@@ -12,6 +12,7 @@ const bridge = vi.hoisted(() => ({
   onContextOpenLinkTab: vi.fn(async () => () => {}),
   onContextOpenLinkExternal: vi.fn(async () => () => {}),
   getSettingsMirror: vi.fn(async () => null),
+  isBrowserQaMode: vi.fn(() => false),
   setSettingsMirror: vi.fn(async () => {}),
 }));
 

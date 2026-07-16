@@ -1,6 +1,6 @@
 ﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsPanel } from "./SettingsPanel";
 import { SettingsProvider } from "./settings";
@@ -16,15 +16,24 @@ const settingsMirror = vi.hoisted(() => ({
   set: vi.fn(async () => {}),
 }));
 const updaterCheck = vi.hoisted(() => vi.fn(async () => null));
+const nativeLicense = vi.hoisted(() => ({
+  inTauri: vi.fn(() => false),
+  lifecycle: vi.fn(async () => ({ kind: "active_lifetime", isPro: true })),
+  refresh: vi.fn(async () => {}),
+}));
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: updaterCheck }));
 
 vi.mock("../state/tauriBridge", () => ({
   deleteSecureUpdateLicense: secureStore.delete,
-  getOrCreateSecureDeviceId: vi.fn(async () => null),
+  getLicenseLifecycleSnapshot: nativeLicense.lifecycle,
+  getOrCreateSecureDeviceId: vi.fn(async () => ({ id: "native-device" })),
   getSecureUpdateLicense: secureStore.get,
   getSettingsMirror: settingsMirror.get,
+  inTauri: nativeLicense.inTauri,
+  isBrowserQaMode: () => false,
   openExternal: (url: string) => openExternal(url),
+  refreshAndReanchorLicense: nativeLicense.refresh,
   setSecureUpdateLicense: secureStore.set,
   setSettingsMirror: settingsMirror.set,
 }));
@@ -48,6 +57,11 @@ afterEach(() => {
   settingsMirror.get.mockReset().mockResolvedValue(null);
   settingsMirror.set.mockReset().mockResolvedValue(undefined);
   updaterCheck.mockReset().mockResolvedValue(null);
+  nativeLicense.inTauri.mockReset().mockReturnValue(false);
+  nativeLicense.lifecycle
+    .mockReset()
+    .mockResolvedValue({ kind: "active_lifetime", isPro: true });
+  nativeLicense.refresh.mockReset().mockResolvedValue(undefined);
 });
 
 describe("SettingsPanel editor settings", () => {
@@ -256,7 +270,7 @@ describe("SettingsPanel editor settings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "About" }));
 
-    expect(screen.getByText("License: Proprietary Evaluation License")).toBeInTheDocument();
+    expect(screen.getByText("License: Right Suite Desktop License v1.0")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "hello@viewright.cc" })).toHaveAttribute(
       "href",
       "mailto:hello@viewright.cc",
@@ -400,6 +414,7 @@ describe("SettingsPanel editor settings", () => {
   });
 
   it("stores activation in secure storage when the desktop backend is available", async () => {
+    nativeLicense.inTauri.mockReturnValue(true);
     secureStore.set.mockResolvedValue(true);
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
@@ -431,6 +446,31 @@ describe("SettingsPanel editor settings", () => {
       }),
     );
     expect(localStorage.getItem("vr.updateLicense.v1")).toBeNull();
+  });
+
+  it("offers the one-time online confirmation when a lifetime token reaches its signed boundary", async () => {
+    nativeLicense.inTauri.mockReturnValue(true);
+    nativeLicense.lifecycle
+      .mockResolvedValueOnce({
+        kind: "verification_required",
+        isPro: false,
+        confirmationDueAtUnix: 1_800_000_000,
+      })
+      .mockResolvedValueOnce({ kind: "active_lifetime", isPro: true });
+    secureStore.get.mockResolvedValue({
+      activationToken: "act_confirm",
+      deviceId: "native-device",
+      signedToken: "signed_confirm",
+      status: "active",
+      validUntil: null,
+    });
+
+    renderSettingsPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Verify purchase" }));
+
+    await waitFor(() => expect(nativeLicense.refresh).toHaveBeenCalledOnce());
+    expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
   });
 
   it("persists automatic update check preference", () => {

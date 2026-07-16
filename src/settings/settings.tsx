@@ -216,7 +216,7 @@ const SettingsContext = createContext<Ctx | null>(null);
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const localOnLoad = useMemo(load, []);
-  const [settings, setSettings] = useState<Settings>(localOnLoad ?? DEFAULTS);
+  const [settings, setSettings] = useState<Settings>(() => localOnLoad ?? DEFAULTS);
   // Only the very first save after a from-mirror hydration should skip re-writing the mirror with
   // the value it just gave us; every subsequent save mirrors normally.
   const hydratingRef = useRef(localOnLoad == null);

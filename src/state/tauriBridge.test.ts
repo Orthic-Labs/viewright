@@ -10,12 +10,14 @@ vi.mock("@tauri-apps/api/core", () => core);
 
 import {
   deleteSecureUpdateLicense,
+  getLicenseLifecycleSnapshot,
   getSecureUpdateLicense,
   getOrCreateSecureDeviceId,
   listSystemFonts,
   parseViewRightError,
   printCurrentWebview,
   readDocument,
+  refreshAndReanchorLicense,
   setSecureUpdateLicense,
 } from "./tauriBridge";
 
@@ -99,12 +101,14 @@ describe("readDocument binary stream URLs", () => {
     ]);
   });
 
-  it("preserves the app's non-fatal license storage errors", async () => {
+  it("propagates desktop license-storage errors so callers fail closed", async () => {
     core.invoke.mockRejectedValue(new Error("keyring unavailable"));
 
-    await expect(getSecureUpdateLicense()).resolves.toBeNull();
-    await expect(setSecureUpdateLicense({ status: "active" })).resolves.toBe(false);
-    await expect(deleteSecureUpdateLicense()).resolves.toBe(false);
+    await expect(getSecureUpdateLicense()).rejects.toThrow("keyring unavailable");
+    await expect(setSecureUpdateLicense({ status: "active" })).rejects.toThrow(
+      "keyring unavailable",
+    );
+    await expect(deleteSecureUpdateLicense()).rejects.toThrow("keyring unavailable");
   });
 
   it("passes secure values under the ViewRight `value` arg key", async () => {
@@ -122,6 +126,19 @@ describe("readDocument binary stream URLs", () => {
     await expect(getOrCreateSecureDeviceId()).resolves.toEqual({ id: "native-device" });
 
     expect(core.invoke).toHaveBeenCalledWith("secure_device_id_get_or_create", undefined);
+  });
+
+  it("routes lifecycle reads and explicit re-anchors to native commands", async () => {
+    const snapshot = { kind: "active_lifetime", isPro: true };
+    core.invoke.mockResolvedValueOnce(snapshot).mockResolvedValueOnce(undefined);
+
+    await expect(getLicenseLifecycleSnapshot()).resolves.toEqual(snapshot);
+    await expect(refreshAndReanchorLicense()).resolves.toBeUndefined();
+
+    expect(core.invoke.mock.calls).toEqual([
+      ["license_lifecycle_snapshot", undefined],
+      ["license_refresh_and_reanchor", undefined],
+    ]);
   });
 });
 

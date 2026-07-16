@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ViewRight",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "identifier": "app.viewright",
   "build": {
     "frontendDist": "../dist",
@@ -46,11 +46,11 @@
   "bundle": {
     "active": true,
     "createUpdaterArtifacts": true,
-    "publisher": "Adrian D'Souza",
+    "publisher": "Damned Ventures LLC",
     "homepage": "https://viewright.cc/",
     "copyright": "Copyright (c) 2026 Adrian D'Souza. All rights reserved.",
     "license": "Proprietary",
-    "licenseFile": "../LICENSE.md",
+    "licenseFile": "../legal/EULA.md",
     "category": "Productivity",
     "shortDescription": "A local-first document and image workstation.",
     "longDescription": "ViewRight is a local-first desktop workspace for viewing and editing Markdown, TXT, HTML, DOCX, PDF and image files.",
@@ -188,6 +188,7 @@
       }
     },
     "resources": {
+      "../legal/": "legal/",
       "icons/filetypes/viewright-markdown.ico": "viewright-markdown.ico",
       "icons/filetypes/viewright-markdown.icns": "viewright-markdown.icns",
       "icons/filetypes/viewright-text.ico": "viewright-text.ico",

@@ -326,9 +326,9 @@ export function useDocumentWatcher({
   );
 
   const reload = useCallback(
-    (path: string) => {
+    (path: string, options: { force?: boolean } = {}) => {
       if (isWebTabKey(path)) return;
-      if (selfSaved.current.has(path)) return; // fast path: ignore our own write
+      if (!options.force && selfSaved.current.has(path)) return; // watcher fast path: ignore our own write
 
       const applyReloadForPath = (p: string) => {
         const doc = openDocs.find((d) => d.path === p);
@@ -343,7 +343,7 @@ export function useDocumentWatcher({
       // Fingerprint check: if the stored post-save/post-read fingerprint matches the live one,
       // the change was ours — suppress even if the watcher echo arrived after the selfSaved TTL.
       const prev = fingerprints.current.get(path);
-      if (prev) {
+      if (!options.force && prev) {
         void fileFingerprint(path).then((cur) => {
           if (cur && cur.mtimeMs === prev.mtimeMs && cur.size === prev.size) return;
           applyReloadForPath(path);

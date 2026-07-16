@@ -11,11 +11,14 @@ import {
   installPendingUpdate,
   lastUpdateCheckedAt,
   loadUpdateLicense,
+  loadUpdateLicenseLifecycle,
   openPendingExternalUpdate,
   relativeTimeFrom,
   saveUpdateLicense,
+  type LicenseLifecycleSnapshot,
   type StoredUpdateLicense,
   type UpdateState,
+  verifyUpdateLicensePurchase,
 } from "../../state/updateLicense";
 import { useSettings } from "../settings";
 import { Section, Segmented } from "../SettingsPanelControls";
@@ -23,6 +26,10 @@ import { Section, Segmented } from "../SettingsPanelControls";
 export function UpdatesSection() {
   const { settings, update } = useSettings();
   const [license, setLicense] = useState<StoredUpdateLicense | null>(() => cachedUpdateLicense());
+  const [lifecycle, setLifecycle] = useState<LicenseLifecycleSnapshot>({
+    kind: "free",
+    isPro: false,
+  });
   const [draftKey, setDraftKey] = useState(() => cachedUpdateLicense()?.key ?? "");
   const [licenseBusy, setLicenseBusy] = useState(false);
   // Gates the Activate button until the OS-keyring device-id reconcile settles (or times out) —
@@ -35,16 +42,31 @@ export function UpdatesSection() {
 
   useEffect(() => {
     let cancelled = false;
-    void loadUpdateLicense().then((next) => {
-      if (cancelled) return;
-      setLicense(next);
-      setDraftKey((current) => current || next?.key || "");
-    });
+    void Promise.all([loadUpdateLicense(), loadUpdateLicenseLifecycle()])
+      .then(([next, nextLifecycle]) => {
+        if (cancelled) return;
+        setLicense(next);
+        setLifecycle(nextLifecycle);
+        setDraftKey((current) => current || next?.key || "");
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setLicense(null);
+        setLifecycle({
+          kind: "storage_error",
+          isPro: false,
+          message: error instanceof Error ? error.message : String(error),
+        });
+      });
     // 3s timeout mirrors deviceIdReadyOrTimeout()'s own bound — a keyring-unavailable browser/QA
     // build must not brick the button forever.
-    void deviceIdReadyOrTimeout(3000).then(() => {
-      if (!cancelled) setDeviceIdSettled(true);
-    });
+    void deviceIdReadyOrTimeout(3000)
+      .then(() => {
+        if (!cancelled) setDeviceIdSettled(true);
+      })
+      .catch(() => {
+        if (!cancelled) setDeviceIdSettled(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -59,14 +81,16 @@ export function UpdatesSection() {
         await saveUpdateLicense(next);
       }
       setLicense(next);
-    } catch {
+      setLifecycle(await loadUpdateLicenseLifecycle());
+    } catch (error) {
       const failed = {
         deviceId: deviceId(),
         key: draftKey.trim(),
-        message: "Could not reach the activation server.",
+        message: error instanceof Error ? error.message : "Could not activate this license.",
         status: "failed" as const,
       };
       setLicense(failed);
+      setLifecycle({ kind: "storage_error", isPro: false, message: failed.message });
     } finally {
       setLicenseBusy(false);
     }
@@ -75,10 +99,34 @@ export function UpdatesSection() {
   const clearLicense = async () => {
     await saveUpdateLicense(null);
     setLicense(null);
+    setLifecycle({ kind: "free", isPro: false });
     setDraftKey("");
   };
 
-  const activeLicense = license?.status === "active";
+  const verifyPurchase = async () => {
+    setLicenseBusy(true);
+    try {
+      setLifecycle(await verifyUpdateLicensePurchase());
+      setLicense(await loadUpdateLicense());
+    } catch (error) {
+      setLifecycle({
+        kind: "storage_error",
+        isPro: false,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      setLicenseBusy(false);
+    }
+  };
+
+  const hasLicenseRecord = license?.status === "active";
+  const activeLicense = hasLicenseRecord && lifecycle.isPro;
+  const isTrial = lifecycle.kind === "active_trial";
+  const needsVerification =
+    lifecycle.kind === "verification_required" || lifecycle.kind === "clock_repair_required";
+  const confirmationDate = lifecycle.confirmationDueAtUnix
+    ? new Date(lifecycle.confirmationDueAtUnix * 1000).toLocaleDateString()
+    : null;
 
   return (
     <div className="space-y-5 text-sm text-muted">
@@ -87,17 +135,25 @@ export function UpdatesSection() {
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="font-sans text-sm font-semibold text-paper">
-                {license?.status === "active"
-                  ? "Lifetime updates active on this device"
+                {activeLicense
+                  ? isTrial
+                    ? "Trial updates active on this device"
+                    : "Lifetime updates active on this device"
                   : "Free public build"}
               </p>
               <p className="mt-1 text-xs text-muted">
-                {license?.status === "active"
-                  ? `License is bound to this device${license.updatesUntil ? ` through ${license.updatesUntil}` : " for lifetime updates"}.`
-                  : "An update license unlocks signed in-app updates (your plan's device limit applies). The app itself keeps working without one."}
+                {lifecycle.kind === "active_lifetime_provisional"
+                  ? `Lifetime updates are active offline. Connect once${confirmationDate ? ` after ${confirmationDate}` : " when prompted"} to finalize the purchase.`
+                  : needsVerification
+                    ? "Connect once to verify this purchase. ViewRight itself remains fully usable."
+                    : activeLicense
+                      ? `License is bound to this device${license.updatesUntil ? ` through ${license.updatesUntil}` : " for lifetime updates"}.`
+                      : lifecycle.kind === "expired_trial"
+                        ? "The update trial has expired. ViewRight itself remains fully usable."
+                        : "An update license unlocks signed in-app updates (your plan's device limit applies). The app itself keeps working without one."}
               </p>
             </div>
-            {activeLicense ? null : (
+            {hasLicenseRecord ? null : (
               <button
                 type="button"
                 onClick={() => void openExternal(UPDATE_LICENSE_URL)}
@@ -107,23 +163,37 @@ export function UpdatesSection() {
               </button>
             )}
           </div>
-          {license?.message && (
+          {(lifecycle.message || license?.message) && (
             <p
               className={
-                license.status === "active"
+                activeLicense
                   ? "mb-2 font-mono text-xs text-copper-hi"
                   : "mb-2 font-mono text-xs text-red-300"
               }
             >
-              {license.message}
+              {lifecycle.message || license?.message}
             </p>
           )}
-          {activeLicense ? (
+          {needsVerification && (
+            <button
+              type="button"
+              onClick={() => void verifyPurchase()}
+              disabled={licenseBusy}
+              className="vr-press vr-focus mb-3 rounded border border-line px-3 py-1.5 font-mono text-xs text-muted hover:border-copper hover:text-copper-hi disabled:opacity-50"
+            >
+              {licenseBusy ? "Verifying..." : "Verify purchase"}
+            </button>
+          )}
+          {hasLicenseRecord ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs text-paper">Plan</span>
                 <span className="rounded bg-ink px-2 py-1 font-mono text-xs text-paper">
-                  Lifetime updates — active
+                  {needsVerification
+                    ? "Lifetime updates — verification required"
+                    : isTrial
+                      ? "Trial updates — active"
+                      : "Lifetime updates — active"}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">

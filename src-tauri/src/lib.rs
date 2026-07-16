@@ -6,6 +6,7 @@ mod commands;
 mod context_menu;
 mod documents;
 mod error;
+mod license_clock;
 pub mod logs;
 mod native_license_adapter;
 mod path_broker;
@@ -218,7 +219,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::initial_open_path,
+            commands::initial_open_paths,
             commands::open_file_dialog,
             commands::save_file_dialog,
             commands::grant_known_file_token,
@@ -253,6 +254,8 @@ pub fn run() {
             commands::secure_update_license_set,
             commands::secure_update_license_delete,
             commands::secure_device_id_get_or_create,
+            commands::license_lifecycle_snapshot,
+            commands::license_refresh_and_reanchor,
             commands::watch_file,
             commands::watch_files,
             commands::revoke_path,
