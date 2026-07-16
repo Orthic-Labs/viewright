@@ -2,6 +2,19 @@
 
 Last updated: 2026-07-16
 
+## 2026-07-16 — Tanker + Geist LIVE sitewide (Adrian's font lock executed)
+
+- Adrian locked Tanker (display + wordmark) and Geist (body) on the mockup board; rightsites
+  `e7a1bf4` swaps `--vr-display`/`--display` -> Tanker (uppercase poster treatment, HR-calibrated
+  tracking) and `--vr-body`/`--body` -> Geist across the redesign shell AND the legacy skin
+  (blog/legal). Jury findings folded in: hero primary CTA scaled past the nav Download block, hero
+  grid stroke softened. Verified locally (home/pricing/blog/mobile) then deployed + live-verified.
+- Both A/B mock renders carry full 3-juror design verdicts (evidence dir); REVISE top-concerns were
+  the deliberate demo placeholder + tall-capture artifact, plus the two real findings fixed above.
+- Still Adrian's: workspace scheme pick (A slate canvas/graphite paper · B inverse · C flat slate)
+  on `rightsites/viewright/artifacts/mockups/font-bg-mockup.html`; scheme rollout + the deferred
+  /audit-visual run after the pick. brands.md is current (Sentient/Switzer retired from brand).
+
 ## 2026-07-16 — launch copy pass LIVE on inner pages + launch EULA swap
 
 - Adrian's go-live directive: homepage design frozen until he finalizes display font + background
