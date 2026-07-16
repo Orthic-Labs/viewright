@@ -15,6 +15,26 @@ Last updated: 2026-07-16
   on `rightsites/viewright/artifacts/mockups/font-bg-mockup.html`; scheme rollout + the deferred
   /audit-visual run after the pick. brands.md is current (Sentient/Switzer retired from brand).
 
+## 2026-07-16 (evening) — scheme A live + hero truth fix + brighter mark + audit-visual SHIP
+
+- **Scheme A applied sitewide** (rightsites `50ab59c`): slate canvas, graphite paper surfaces
+  (manifesto, demo timeline/tabs, command band+console+triggers, code surface, wake note, file
+  demo, org price) via new `--graphite*` tokens; chrome (ticker, appwin foot, footer, page CTA,
+  nav) stays slate. Tanker + Geist locked by Adrian; brands.md current.
+- **Hero overclaim fixed** (rightsites `ec40034`): "Doesn't just view. It edits." replaced with
+  "One window. Every document." (h1 + regenerated OG card in Tanker) — PDF is read-only, the old
+  line overpromised (Adrian). Six file-type badge chips (MD/TXT/PDF/HTML/DOCX/IMG, AA fills)
+  centered under the CTA/bench. Scroll story: one wheel notch per scene (150px drive), sticky
+  offset clears the 88px nav. Fonts preloaded (mobile FOUT frame killed). "$39$59" plan span
+  un-glued.
+- **Mark recolored to the locked accent** `#2C84BE` → `#3FA3DE`: app `src-tauri/icons/_source.png`
+  + all platform sizes (viewright `61b3a869`, ships next build); site favicon.svg/app-icon.svg
+  (the stale book+check SVGs browsers preferred — the actual "old favicon" cause), all PNG/ICO,
+  OG card.
+- **audit-visual: SHIP** — detector 3-viewport + site sweep (0 structure blockers, false-positive
+  contrast pairs disproven by probe), 12 regions swept, mobile menu functional, vision jury 3/3
+  SHIP avg 8.3. Report: `rightsites/viewright/evidence/refresh-2026-07-16/av/report.md`.
+
 ## 2026-07-16 — launch copy pass LIVE on inner pages + launch EULA swap
 
 - Adrian's go-live directive: homepage design frozen until he finalizes display font + background
