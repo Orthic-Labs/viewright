@@ -2,6 +2,24 @@
 
 Last updated: 2026-07-16
 
+## 2026-07-16 — launch copy pass LIVE on inner pages + launch EULA swap
+
+- Adrian's go-live directive: homepage design frozen until he finalizes display font + background
+  via the mockup board (`rightsites/viewright/artifacts/mockups/font-bg-mockup.html`, Sentient/
+  Tanker/Switzer x slate/harbor/ink/graphite, opened on his screen); audit-visual deferred until
+  that pick. Every other page got the /writing copywriting audit pass (rightsites `69c09f6`,
+  deployed + live-verified): /terms/ rewritten from "Private evaluation" to launch terms (free
+  app, paid lifetime updates; installer-license drift disclosed on the page), compare hub h1
+  aligned with its honest body, contact cleaned (app-store phrase + stale stamp), docx-editor
+  internal-strategy bullet replaced, footer Newsletter now targets /downloads/.
+- Verified this pass: both R2 installers HTTP 200 at published sizes, store checkout 200,
+  api.viewright.cc/waitlist live (204/405), Acrobat $155.88/yr re-checked (homepage "$156 a year"
+  stands), zero em dashes sitewide, prices match docs/GO-TO-MARKET.md. Gate table:
+  `rightsites/viewright/evidence/refresh-2026-07-16/copy-pass-2026-07-16.md` (dir is gitignored).
+- **App repo `LICENSE.md` replaced with the launch license** (`7e31b78f`): free personal/internal
+  business use of the full app; paid keys grant the update stream per plan. The shipped 0.1.12
+  installers still display the old evaluation text until the next patch release picks this up.
+
 ## 2026-07-16 — viewright.cc full site refresh LIVE (HR poster system)
 
 - The marketing site (rightsites/viewright, deployed `67e8a0c`) was rebuilt on the Adrian-approved
@@ -16,8 +34,9 @@ Last updated: 2026-07-16
   sizes matched to live R2 HEAD). Gates run: designer artifacts + detector 3-viewport/site sweep
   (no structure blockers) + functional QA + vision jury 2/3 SHIP; evidence in
   `rightsites/viewright/evidence/refresh-2026-07-16/`, reports in `rightsites/viewright/artifacts/`.
-- Pending Adrian: morning taste pass; replace the hero bench with the real screen-recording demo;
-  /terms/ still says "Private evaluation terms" (launch-copy decision reserved).
+- Pending Adrian: morning taste pass; finalize display font + background on the mockup board;
+  replace the hero bench with the real screen-recording demo. (/terms/ launch rewrite shipped
+  2026-07-16, see block above.)
 
 ## 2026-07-16 — 0.1.12 Windows patch published (Tanker wordmark + commit-gated reveal)
 
