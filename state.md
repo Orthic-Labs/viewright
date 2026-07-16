@@ -2,6 +2,23 @@
 
 Last updated: 2026-07-16
 
+## 2026-07-16 — viewright.cc full site refresh LIVE (HR poster system)
+
+- The marketing site (rightsites/viewright, deployed `67e8a0c`) was rebuilt on the Adrian-approved
+  heardright.app system: slate poster hero + vertical rail + live doc-bench window + mono ticker at
+  the fold, ownable-software manifesto, scroll story, six-surface capability list, keyboard
+  workbench, local-path/network-boundary section, versus, plans, closing. All 37 URLs carried onto
+  the new shell (new nav/footer + compatibility skin); pm2 `viewright-site` restarted; live verified.
+- **Accent re-locked (brands.md updated):** logo blue `#3FA3DE` dark / `#0C6AA5` light, derived from
+  the restored V-mark blue `#2880B8`; supersedes `#3B82F6`/`#0066F1` on VR surfaces. Wordmark Tanker
+  suite-wide. Site favicons/og regenerated from `src-tauri/icons/_source.png`.
+- Downloads/changelog pages now carry verified 0.1.12 facts (SHAs from this file's publish records,
+  sizes matched to live R2 HEAD). Gates run: designer artifacts + detector 3-viewport/site sweep
+  (no structure blockers) + functional QA + vision jury 2/3 SHIP; evidence in
+  `rightsites/viewright/evidence/refresh-2026-07-16/`, reports in `rightsites/viewright/artifacts/`.
+- Pending Adrian: morning taste pass; replace the hero bench with the real screen-recording demo;
+  /terms/ still says "Private evaluation terms" (launch-copy decision reserved).
+
 ## 2026-07-16 — 0.1.12 Windows patch published (Tanker wordmark + commit-gated reveal)
 
 - Windows rebuilt at 0.1.12 from `b583171d` to pick up the Mac-session changes: Tanker wordmark
