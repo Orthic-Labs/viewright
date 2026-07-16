@@ -186,6 +186,20 @@
         "installerIcon": "icons/icon.ico",
         "installerHooks": "./windows/hooks.nsi"
       }
+    },
+    "resources": {
+      "icons/filetypes/viewright-markdown.ico": "viewright-markdown.ico",
+      "icons/filetypes/viewright-markdown.icns": "viewright-markdown.icns",
+      "icons/filetypes/viewright-text.ico": "viewright-text.ico",
+      "icons/filetypes/viewright-text.icns": "viewright-text.icns",
+      "icons/filetypes/viewright-pdf.ico": "viewright-pdf.ico",
+      "icons/filetypes/viewright-pdf.icns": "viewright-pdf.icns",
+      "icons/filetypes/viewright-docx.ico": "viewright-docx.ico",
+      "icons/filetypes/viewright-docx.icns": "viewright-docx.icns",
+      "icons/filetypes/viewright-html.ico": "viewright-html.ico",
+      "icons/filetypes/viewright-html.icns": "viewright-html.icns",
+      "icons/filetypes/viewright-image.ico": "viewright-image.ico",
+      "icons/filetypes/viewright-image.icns": "viewright-image.icns"
     }
   }
 }

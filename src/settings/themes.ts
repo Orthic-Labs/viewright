@@ -37,7 +37,7 @@ export const THEMES: ThemePreset[] = [
     tokens: {
       ink: "#111722", panel: "#1A2030", panel2: "#2D3037", paper: "#F4EFE7",
       muted: "#A39A91", muted2: "#9E9790", line: "#2D3037",
-      primary: "#3B82F6", primaryHi: "#60A5FA", secondary: "#64B5F6",
+      primary: "#3FA3DE", primaryHi: "#67B6E5", secondary: "#3FA3DE",
       chrome: "#0B0F18", chrome2: "#111722", chromePaper: "#F4EFE7",
       chromeMuted: "#A39A91", chromeMuted2: "#9E9790", chromeLine: "#1E2535", chromeHover: "#1A2030",
       danger: "#E05050", dangerHi: "#F06060",
@@ -89,7 +89,7 @@ export const THEMES: ThemePreset[] = [
     tokens: {
       ink: "#F7F3EC", panel: "#FFFDF8", panel2: "#EDE8DF", paper: "#211C18",
       muted: "#6E665F", muted2: "#5A544D", line: "#E2DAD1",
-      primary: "#0066F1", primaryHi: "#0052C2", secondary: "#1A6ED4",
+      primary: "#0C6AA5", primaryHi: "#095785", secondary: "#0C6AA5",
       chrome: "#1B2540", chrome2: "#243050", chromePaper: "#F7F3EC",
       chromeMuted: "#BFC9D4", chromeMuted2: "#A0ABB8", chromeLine: "rgba(247, 243, 236, 0.16)", chromeHover: "#253558",
       danger: "#B3402A", dangerHi: "#D4503A",

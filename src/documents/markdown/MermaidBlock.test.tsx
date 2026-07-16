@@ -132,7 +132,7 @@ describe("MermaidBlock", () => {
     root.style.setProperty("--panel", "#fffdf8");
     root.style.setProperty("--paper", "#211c18");
     root.style.setProperty("--line", "#e2dad1");
-    root.style.setProperty("--copper", "#0066f1");
+    root.style.setProperty("--copper", "#0c6aa5");
 
     render(<MermaidBlock code={'flowchart LR\n  A["theme"] --> B["aware"]'} />);
     await waitFor(() => expect(mermaid.render).toHaveBeenCalledTimes(1));
@@ -145,7 +145,7 @@ describe("MermaidBlock", () => {
           primaryColor: "#fffdf8",
           primaryTextColor: "#211c18",
           primaryBorderColor: "#e2dad1",
-          lineColor: "#0066f1",
+          lineColor: "#0c6aa5",
         }),
       }),
     );
@@ -155,7 +155,7 @@ describe("MermaidBlock", () => {
     root.style.setProperty("--panel", "#1a1f2b");
     root.style.setProperty("--paper", "#f4f0e8");
     root.style.setProperty("--line", "#3c4658");
-    root.style.setProperty("--copper", "#3b82f6");
+    root.style.setProperty("--copper", "#3fa3de");
 
     await waitFor(() => expect(mermaid.render).toHaveBeenCalledTimes(2));
     expect(mermaid.initialize).toHaveBeenLastCalledWith(
@@ -166,7 +166,7 @@ describe("MermaidBlock", () => {
           primaryColor: "#1a1f2b",
           primaryTextColor: "#f4f0e8",
           primaryBorderColor: "#3c4658",
-          lineColor: "#3b82f6",
+          lineColor: "#3fa3de",
         }),
       }),
     );

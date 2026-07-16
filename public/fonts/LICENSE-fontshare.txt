@@ -21,6 +21,7 @@ https://www.fontshare.com/licenses/itf-ffl for the authoritative version):
 Files covered by this license in this directory:
   - Sentient-Variable.woff2  (display face, brand-locked per CLAUDE.md)
   - Switzer-Variable.woff2   (body face, brand-locked per CLAUDE.md)
+  - Tanker-400.woff2         (wordmark face, brand-locked 2026-07-16 per CLAUDE.md)
 
 All other files in public/fonts/ (Inter, Newsreader, Source Serif 4,
 Spline Sans Mono, JetBrains Mono) are distributed under the SIL Open Font

@@ -230,6 +230,24 @@ if (
   );
 }
 
+try {
+  execFileSync(process.execPath, [join(ROOT, "scripts/check-filetype-icons.mjs")], {
+    cwd: ROOT,
+    stdio: "inherit",
+  });
+} catch {
+  failures.push("file-type icon packaging guard failed");
+}
+
+try {
+  execFileSync(process.execPath, [join(ROOT, "scripts/check-brand-contract.mjs")], {
+    cwd: ROOT,
+    stdio: "inherit",
+  });
+} catch {
+  failures.push("ViewRight brand contract guard failed");
+}
+
 // R5 — lock the sole-funnel invariant: writeEditsLive (the keystroke path that deliberately does NOT
 // re-render App) may be CALLED only from onTxtChange in useDocuments.ts. A second high-frequency caller
 // would silently re-couple App to typing — the exact regression this refactor removed.

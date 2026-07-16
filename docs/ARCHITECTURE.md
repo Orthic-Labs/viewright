@@ -146,8 +146,8 @@ Remaining release/revenue gates:
 
 Packaging targets:
 
-- Windows: NSIS installer, Start menu shortcut, file associations
-- macOS: `.app` and `.dmg`; signed/notarized local builds work, but broader native release dogfood is still required before broad public rollout
+- Windows: NSIS installer, Start menu shortcut, file associations, and per-association document icons registered through the post-install hook
+- macOS: `.app` and `.dmg` with matching document icons declared through merged `CFBundleDocumentTypes`; signed/notarized local builds work, but broader native release dogfood is still required before broad public rollout
 - Linux: AppImage and deb builds
 
 The canonical local release/audit gate is `pnpm verify`: TypeScript, Vitest, named regression guards, Vite build, site preflight, Rust fmt/check/test/clippy, and production dependency audit. Counts move; re-run it before release claims.

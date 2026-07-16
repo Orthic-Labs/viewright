@@ -227,8 +227,8 @@ export function bridgeScript(sessionId: string): string {
       const s = document.createElement("style");
       s.id = "__vr_find_style__";
       s.textContent =
-        "." + MARK_CLASS + "{background-color:rgba(59,130,246,.40);border-radius:2px}" +
-        "." + ACTIVE_CLASS + "{background-color:#0066f1;color:#fff;border-radius:2px}";
+        "." + MARK_CLASS + "{background-color:rgba(12,106,165,.40);border-radius:2px}" +
+        "." + ACTIVE_CLASS + "{background-color:#0c6aa5;color:#fff;border-radius:2px}";
       (document.head || document.documentElement).appendChild(s);
     } catch (_) {}
   })();
