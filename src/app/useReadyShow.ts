@@ -18,7 +18,7 @@ function currentInk(): string {
   }
 }
 
-function showWindow() {
+function showWindow(beforeShow?: () => void | Promise<void>) {
   if (shown) return;
   shown = true;
   void import("@tauri-apps/api/window")
@@ -31,6 +31,16 @@ function showWindow() {
       } catch {
         // Older webview without setBackgroundColor — the committed DOM is already themed, so the
         // reveal still paints theme-colored; carry on.
+      }
+      // Caller-supplied pre-reveal step (e.g. the legal gate resizing/centering the window to its
+      // own 960x560 before it becomes visible) so the FIRST thing the user ever sees is already the
+      // right size — never a flash of the full app window followed by a shrink.
+      if (beforeShow) {
+        try {
+          await beforeShow();
+        } catch {
+          // Best-effort — a failed resize must never block the reveal itself.
+        }
       }
       await win.show();
     })
@@ -77,7 +87,7 @@ async function checkIsSetupRestore(): Promise<boolean> {
   }
 }
 
-export function useReadyShow() {
+export function useReadyShow(beforeShow?: () => void | Promise<void>) {
   useLayoutEffect(() => {
     let cancelled = false;
     let showTimeout = 0;
@@ -85,7 +95,7 @@ export function useReadyShow() {
 
     const maybeShow = () => {
       if (cancelled || shown) return;
-      showWindow();
+      showWindow(beforeShow);
     };
 
     void checkIsSetupRestore().then((isSetupRestore) => {
@@ -113,5 +123,9 @@ export function useReadyShow() {
       window.clearTimeout(showTimeout);
       window.clearTimeout(deferralFallback);
     };
-  }, []);
+    // beforeShow is intentionally a dependency: re-running this effect after the window has already
+    // shown is a harmless no-op (maybeShow's module-level `shown` guard short-circuits it), so callers
+    // that pass a beforeShow whose identity changes (e.g. AppRoot's resize callback, stable via
+    // useCallback but re-created when the legal-gate/app decision flips) never risk a stale closure.
+  }, [beforeShow]);
 }

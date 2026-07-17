@@ -34,6 +34,14 @@ export interface Settings {
   brandDefaultMigrated: boolean;
   /** Hidden migration marker: app chrome moved from brand/display typography to mono UI. */
   appFontDefaultMigrated: boolean;
+  /** Right Suite desktop legal-gate acceptance receipt (src/app/AppRoot.tsx + src/state/legal.ts).
+   *  Empty string = never accepted. All four fields are set together by the gate's onAgree handler
+   *  and read together by legalAcceptanceCurrent() — never partially. */
+  legalAcceptanceVersion: string;
+  /** Canonical UTC instant (`new Date().toISOString()`), e.g. "2026-07-17T09:41:12.345Z". */
+  legalAcceptedAt: string;
+  legalEligibilityBasis: "individual" | "enterprise" | null;
+  legalMaterialSha256: string;
 }
 
 const DEFAULTS: Settings = {
@@ -54,6 +62,10 @@ const DEFAULTS: Settings = {
   autoCheckUpdates: false,
   brandDefaultMigrated: true,
   appFontDefaultMigrated: true,
+  legalAcceptanceVersion: "",
+  legalAcceptedAt: "",
+  legalEligibilityBasis: null,
+  legalMaterialSha256: "",
 };
 
 const STORE_KEY = "vr.settings.v1";

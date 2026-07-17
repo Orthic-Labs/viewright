@@ -155,7 +155,8 @@ describe("activateUpdateLicense", () => {
 
     expect(capturedUrl).toBe(LICENSE_ACTIVATE_URL);
     expect((capturedInit?.method ?? "").toUpperCase()).toBe("POST");
-    const ct = (capturedInit?.headers as Record<string, string>)["Content-Type"];
+    const headers = capturedInit?.headers as Record<string, string> | undefined;
+    const ct = headers?.["Content-Type"];
     expect(ct).toMatch(/application\/json/);
 
     const body = JSON.parse(capturedInit?.body as string) as Record<string, unknown>;

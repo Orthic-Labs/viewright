@@ -1,0 +1,124 @@
+import { useCallback } from "react";
+import { LegalGate, type LegalGateEligibilityBasis, type LegalGateTheme } from "@rightkit/legal-ui";
+import tauriConf from "../../src-tauri/tauri.conf.json";
+import { useSettings } from "../settings/settings";
+import {
+  LEGAL_GATE_DOCUMENTS,
+  LEGAL_MATERIAL_SHA256,
+  REQUIRED_LEGAL_ACCEPTANCE_VERSION,
+  legalAcceptanceCurrent,
+} from "../state/legal";
+import { App } from "./App";
+import { useReadyShow } from "./useReadyShow";
+
+// Locked (Adrian, 2026-07-17): the gate is its own fixed 960x560 window, independent of whatever
+// size the user last left the main 1100x750 workspace at. See memory
+// "legal-gate-fixed-960x560-own-window".
+const GATE_WIDTH = 960;
+const GATE_HEIGHT = 560;
+const DEFAULT_WINDOW_WIDTH = tauriConf.app.windows[0].width;
+const DEFAULT_WINDOW_HEIGHT = tauriConf.app.windows[0].height;
+
+const TRUST_LINE =
+  "ViewRight works on the documents already on your disk. Nothing is uploaded to open or edit them.";
+const AGREEMENT_STATEMENT =
+  "I have read and agree to the ViewRight License, End User License Agreement, Acceptable Use Policy, and Product Schedule.";
+
+// Transcribed from .claude/rules/brands.md (Right Suite — App Identities — ViewRight) LIGHT tokens.
+// The legal gate is locked to light mode for every app regardless of the app's own theme setting.
+const VIEWRIGHT_LEGAL_GATE_THEME: LegalGateTheme = {
+  bg: "#F7F3EC",
+  surface: "#FFFDF8",
+  border: "#E2DAD1",
+  text: "#211C18",
+  muted: "#6E665F",
+  accent: "#0C6AA5",
+  accentContrast: "#FFFFFF",
+  fontDisplay: "Tanker, 'Arial Narrow', sans-serif",
+  fontBody: "Geist, 'Hanken Grotesk', sans-serif",
+};
+
+/** True inside the Tauri webview; false in vite dev / browser QA where there is no native window. */
+function inTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+async function resizeWindow(width: number, height: number): Promise<void> {
+  if (!inTauri()) return;
+  try {
+    const { getCurrentWindow, LogicalSize } = await import("@tauri-apps/api/window");
+    const win = getCurrentWindow();
+    await win.setSize(new LogicalSize(width, height));
+    await win.center();
+  } catch {
+    // Best-effort — an older webview without setSize/center still shows the window at whatever
+    // size it already has; the gate content itself is unaffected (it fills 100vh/100%).
+  }
+}
+
+async function destroyWindow(): Promise<void> {
+  if (!inTauri()) return;
+  try {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().destroy();
+  } catch {
+    // Outside Tauri there is no window to destroy.
+  }
+}
+
+/**
+ * Top-level shell: renders the shared Right Suite legal gate in place of the document workspace
+ * until the acceptance receipt in settings is current, then swaps to <App/>. Owns the one call to
+ * useReadyShow() for BOTH paths — the gate's own window (960x560, fixed) must reveal itself just
+ * like the main app window does, or a real first-run user launching the installer-hidden window
+ * sees nothing at all.
+ */
+export function AppRoot() {
+  const { settings, update } = useSettings();
+  const needsGate = !legalAcceptanceCurrent(settings);
+
+  // Resize-then-reveal for the gate path, so the very first frame the user ever sees is already
+  // 960x560 — never a flash of the full 1100x750 workspace shrinking down. For the app path this is
+  // `undefined`, and useReadyShow reveals at whatever size the window already has (unchanged
+  // behavior). Stable per gate/app decision — see useReadyShow's own note on why a changing
+  // `beforeShow` identity is safe.
+  const beforeShow = useCallback(
+    () => (needsGate ? resizeWindow(GATE_WIDTH, GATE_HEIGHT) : undefined),
+    [needsGate],
+  );
+  useReadyShow(beforeShow);
+
+  if (!needsGate) return <App />;
+
+  const variant = settings.legalAcceptanceVersion ? "re-acceptance" : "first-run";
+
+  const handleAgree = async ({
+    eligibilityBasis,
+  }: {
+    eligibilityBasis: LegalGateEligibilityBasis;
+  }): Promise<void> => {
+    // Grow the window back to the workspace default BEFORE the settings update swaps in <App/>, so
+    // the app never mounts inside the small gate window even for a single frame.
+    await resizeWindow(DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT);
+    update({
+      legalAcceptanceVersion: REQUIRED_LEGAL_ACCEPTANCE_VERSION,
+      legalAcceptedAt: new Date().toISOString(),
+      legalEligibilityBasis: eligibilityBasis,
+      legalMaterialSha256: LEGAL_MATERIAL_SHA256,
+    });
+  };
+
+  return (
+    <LegalGate
+      theme={VIEWRIGHT_LEGAL_GATE_THEME}
+      appName="ViewRight"
+      trustLine={TRUST_LINE}
+      documents={LEGAL_GATE_DOCUMENTS}
+      agreementStatement={AGREEMENT_STATEMENT}
+      variant={variant}
+      onAgree={handleAgree}
+      onQuit={() => void destroyWindow()}
+      wordmarkFontUrl="/fonts/Tanker-400.woff2"
+    />
+  );
+}

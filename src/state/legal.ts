@@ -1,0 +1,62 @@
+import legalContract from "../generated/legal-contract.json";
+import legalManifest from "../../legal/legal-manifest.json";
+import type { Settings } from "../settings/settings";
+
+export const REQUIRED_LEGAL_ACCEPTANCE_VERSION = legalContract.acceptanceVersion;
+export const LEGAL_MATERIAL_SHA256 = legalContract.materialSha256;
+
+export type LegalEligibilityBasis = NonNullable<Settings["legalEligibilityBasis"]>;
+
+export interface LegalGateDocumentLink {
+  title: string;
+  url: string;
+}
+
+// The manifest's suite-wide document titles ("Right Suite Desktop License v1.0
+// Ownership Notice") are too long for the gate's compact document list — these
+// three roles get a short display title instead. product_schedule and
+// privacy_notice already carry ViewRight-specific titles in the manifest
+// ("ViewRight Product Schedule" / "ViewRight Privacy Notice"), so those pass
+// through unchanged.
+const GATE_DOCUMENT_SHORT_TITLES: Partial<Record<string, string>> = {
+  license: "License",
+  eula: "End User License Agreement",
+  acceptable_use: "Acceptable Use Policy",
+};
+
+/**
+ * The checkout-role documents shown on the first-run/re-acceptance gate: every
+ * manifest document EXCEPT third_party_notices (a build-provenance appendix —
+ * not something a user agrees to at first run). Titles/URLs are sourced from
+ * legal-manifest.json, never hardcoded, so a publicUrl change (e.g. VR's
+ * privacy_notice lives at /privacy/, not /legal/privacy/) or a title change
+ * propagates automatically instead of drifting out of sync with the gate.
+ */
+export const LEGAL_GATE_DOCUMENTS: LegalGateDocumentLink[] = legalManifest.documents
+  .filter((document) => document.role !== "third_party_notices")
+  .map((document) => ({
+    title: GATE_DOCUMENT_SHORT_TITLES[document.role] ?? document.title,
+    url: document.publicUrl,
+  }));
+
+function acceptedAtIsCanonicalUtc(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
+    return false;
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) && new Date(parsed).toISOString() === value;
+}
+
+/** True only when every field of the acceptance receipt is current: the
+ *  acceptance version and material-document hash match the generated
+ *  contract (src/generated/legal-contract.json, synced from legal-manifest.json
+ *  by scripts/sync-legal-acceptance-contract.mjs), the timestamp is a
+ *  canonical UTC instant, and an eligibility basis was recorded. */
+export function legalAcceptanceCurrent(settings: Settings): boolean {
+  return (
+    settings.legalAcceptanceVersion === REQUIRED_LEGAL_ACCEPTANCE_VERSION &&
+    acceptedAtIsCanonicalUtc(settings.legalAcceptedAt) &&
+    (settings.legalEligibilityBasis === "individual" || settings.legalEligibilityBasis === "enterprise") &&
+    settings.legalMaterialSha256 === LEGAL_MATERIAL_SHA256
+  );
+}

@@ -1,6 +1,6 @@
 {
   "name": "viewright",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
   "engines": {
@@ -48,7 +48,8 @@
     "mac:dmg:notarized": "bash scripts/build-mac-notarized.sh --notarize",
     "legal:notices:rust": "cargo about generate --manifest-path src-tauri/Cargo.toml --config about.toml -o legal/THIRD_PARTY_RUST_LICENSES.html legal/rust-licenses.hbs",
     "legal:notices:npm": "node ./scripts/generate-npm-license-appendix.mjs",
-    "legal:notices": "pnpm run legal:notices:rust && pnpm run legal:notices:npm",
+    "legal:acceptance:sync": "node ./scripts/sync-legal-acceptance-contract.mjs",
+    "legal:notices": "pnpm run legal:notices:rust && pnpm run legal:notices:npm && pnpm run legal:acceptance:sync",
     "release:doctor": "right-release doctor",
     "release:patch:mac": "right-release --platform mac --tier patch",
     "release:patch:win": "right-release --platform win --tier patch",
@@ -84,6 +85,7 @@
     "@lezer/highlight": "^1.2.3",
     "@mdx-js/mdx": "^3.1.1",
     "@radix-ui/react-select": "2.3.2",
+    "@rightkit/legal-ui": "0.1.0",
     "@rightkit/license": "0.1.6",
     "@rightkit/logs": "0.1.3",
     "@rightkit/tauri": "0.1.0",
@@ -129,8 +131,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
-    "@rightkit/legal": "0.2.0",
-    "@rightkit/release": "0.2.27",
+    "@rightkit/legal": "0.3.0",
+    "@rightkit/release": "0.2.29",
     "@tailwindcss/vite": "^4.3.2",
     "@tauri-apps/cli": "^2.11.4",
     "@testing-library/dom": "^10.4.1",

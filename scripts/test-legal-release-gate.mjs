@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -13,7 +14,13 @@ function digest(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function fixture() {
+// Adrian's decision (2026-07-17): the in-app legal gate (src/app/AppRoot.tsx, wired via the shared
+// @rightkit/legal-ui LegalGate) is the ONLY EULA acceptance surface for every Right Suite desktop
+// app — no duplicate installer clickthrough. The published @rightkit/release legal-contract.mjs was
+// updated (0.2.28) to match: it now REJECTS a Windows installer bundle.licenseFile outright ("must
+// be absent: the in-app legal gate is the only assent surface, and an installer license page
+// duplicates it without recording acceptance") instead of requiring one. This fixture mirrors that.
+function fixture({ licenseFile } = {}) {
   const root = mkdtempSync(path.join(os.tmpdir(), "viewright-legal-"));
   const legalDir = path.join(root, "legal");
   const tauriDir = path.join(root, "src-tauri");
@@ -57,7 +64,7 @@ function fixture() {
   writeFileSync(path.join(legalDir, "legal-manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   writeFileSync(
     path.join(tauriDir, "tauri.conf.json"),
-    JSON.stringify({ bundle: { licenseFile: "../legal/EULA.md" } }),
+    JSON.stringify({ bundle: licenseFile ? { licenseFile } : {} }),
   );
   return {
     root,
@@ -66,7 +73,7 @@ function fixture() {
   };
 }
 
-test("accepts a complete hash-bound ViewRight fixture snapshot and exact installer EULA", () => {
+test("accepts a complete hash-bound ViewRight fixture snapshot with no installer licenseFile", () => {
   const { root, legal } = fixture();
   const result = assertLegalReleaseContract(root, legal, "viewright", "win");
   assert.equal(result.appKey, "viewright");
@@ -79,13 +86,12 @@ test("rejects changed legal bytes", () => {
   assert.throws(() => assertLegalReleaseContract(root, legal, "viewright", "win"), /EULA\.md.*sha-?256/i);
 });
 
-test("rejects a non-EULA installer clickthrough", () => {
-  const { root, legal } = fixture();
-  writeFileSync(
-    path.join(root, "src-tauri", "tauri.conf.json"),
-    JSON.stringify({ bundle: { licenseFile: "../legal/LICENSE.md" } }),
+test("rejects ANY installer license clickthrough — even one pointing at the exact snapshot EULA — because the in-app gate is the sole assent surface", () => {
+  const { root, legal } = fixture({ licenseFile: "../legal/EULA.md" });
+  assert.throws(
+    () => assertLegalReleaseContract(root, legal, "viewright", "win"),
+    /licenseFile must be absent/i,
   );
-  assert.throws(() => assertLegalReleaseContract(root, legal, "viewright", "win"), /licenseFile.*EULA/i);
 });
 
 test("rejects unresolved release placeholders", () => {
@@ -97,7 +103,14 @@ test("rejects unresolved release placeholders", () => {
   assert.throws(() => assertLegalReleaseContract(root, legal, "viewright", "win"), /placeholder|release blocker/i);
 });
 
-test("the real ViewRight legal snapshot passes the installed release-gate contract", async () => {
+test("ViewRight's own release config carries no installer EULA clickthrough on either platform", async () => {
+  const tauriConf = JSON.parse(await readFile(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
+  assert.equal("licenseFile" in tauriConf.bundle, false, "Windows NSIS must not show a license page");
+  const macBuildScript = await readFile(new URL("../scripts/build-mac-notarized.sh", import.meta.url), "utf8");
+  assert.doesNotMatch(macBuildScript, /--eula/i, "the macOS DMG must not carry an SLA resource");
+});
+
+test("the real ViewRight legal snapshot passes the installed release-gate contract (in-app-gate-only architecture)", async () => {
   const configModule = await import(pathToFileURL(path.join(APP_ROOT, "right-release.config.mjs")).href);
   const config = configModule.default;
   assert.ok(config.legal, "right-release.config.mjs must declare a legal block");

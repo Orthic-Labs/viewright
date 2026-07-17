@@ -1,39 +1,55 @@
 import assert from "node:assert/strict";
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { assertLegalManifest } from "@rightkit/legal";
 
 const main = await readFile(new URL("../src/main.tsx", import.meta.url), "utf8");
+const appRoot = await readFile(new URL("../src/app/AppRoot.tsx", import.meta.url), "utf8");
 const settings = await readFile(new URL("../src/settings/settings.tsx", import.meta.url), "utf8");
+const legalState = await readFile(new URL("../src/state/legal.ts", import.meta.url), "utf8");
 const about = await readFile(new URL("../src/settings/sections/AboutSection.tsx", import.meta.url), "utf8");
+const tauriConf = JSON.parse(
+  await readFile(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"),
+);
 const manifest = JSON.parse(await readFile(new URL("../legal/legal-manifest.json", import.meta.url), "utf8"));
 
-test("the document workspace launches directly after installer EULA acceptance", () => {
-  assert.doesNotMatch(main, /LegalGate|LegalAcceptance/);
-  assert.match(main, /<App\s*\/>/);
+// Adrian's decision (2026-07-17): the in-app legal gate is the ONLY EULA acceptance surface — it
+// supersedes the earlier "installer EULA is the sole surface, no in-app gate" architecture these
+// tests used to lock. See scripts/test-legal-release-gate.mjs for the installer-side half of this
+// (no Windows licenseFile, no macOS DMG SLA).
+
+test("main.tsx renders AppRoot, which owns the gate/app decision — not a bare App shell", () => {
+  assert.match(main, /<AppRoot\s*\/>/);
+  assert.doesNotMatch(main, /from ["']\.\/app\/App["']/, "main.tsx must not import the App shell directly");
 });
 
-test("no in-app legal-acceptance gate remains", async () => {
-  for (const path of [
-    "../src/app/LegalGate.tsx",
-    "../src/app/LegalGate.test.tsx",
-    "../src/app/LegalAcceptance.tsx",
-    "../src/state/legal.ts",
-  ]) {
-    await assert.rejects(access(new URL(path, import.meta.url)), { code: "ENOENT" });
-  }
+test("AppRoot renders the shared Right Suite legal gate and gates it on settings", () => {
+  assert.match(appRoot, /from ["']@rightkit\/legal-ui["']/);
+  assert.match(appRoot, /<LegalGate\b/);
+  assert.match(appRoot, /legalAcceptanceCurrent/);
 });
 
-test("settings contain no app-level legal acceptance receipt or QA bypass", () => {
-  assert.doesNotMatch(settings, /legalAcceptance|legalAcceptedAt|legalEligibilityBasis|legalManifestSha256/);
+test("settings carry the app-level legal acceptance receipt (no QA bypass)", () => {
+  assert.match(settings, /legalAcceptanceVersion/);
+  assert.match(settings, /legalAcceptedAt/);
+  assert.match(settings, /legalEligibilityBasis/);
+  assert.match(settings, /legalMaterialSha256/);
   assert.doesNotMatch(settings, /qaLegalOverride|qa-legal/);
 });
 
-test("About exposes every operative legal document", () => {
+test("src/state/legal.ts gates on the material-document digest, not the whole manifest hash", () => {
+  assert.match(legalState, /materialSha256/i);
+  assert.match(legalState, /REQUIRED_LEGAL_ACCEPTANCE_VERSION/);
+});
+
+test("About still exposes every operative legal document as a permanent link", () => {
   for (const route of ["license", "eula", "acceptable-use", "product-schedule", "privacy", "third-party"]) {
     assert.match(about, new RegExp(`viewright\\.cc/(?:legal/)?${route}`));
   }
-  assert.doesNotMatch(about, /legalAcceptanceVersion|Accepted:/);
+});
+
+test("Windows NSIS carries no installer license clickthrough (gate-only EULA surface)", () => {
+  assert.equal("licenseFile" in tauriConf.bundle, false);
 });
 
 test("the legal manifest is internally consistent with the acceptance contract", () => {

@@ -78,7 +78,8 @@ describe("checkout intent endpoint", () => {
         method: "POST",
       }),
     );
-    const proxiedBody = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body));
+    const proxiedInit = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+    const proxiedBody = JSON.parse(String(proxiedInit?.body));
     expect(proxiedBody).toMatchObject({
       amount: 29,
       app: "viewright",

@@ -13,7 +13,8 @@ allowBuilds:
 blockExoticSubdeps: true
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - '@rightkit/legal@0.2.0'
+  - '@rightkit/legal-ui@0.1.0'
+  - '@rightkit/legal@0.3.0'
   - '@rightkit/license@0.1.3'
   - '@rightkit/license@0.1.4'
   - '@rightkit/license@0.1.5'
@@ -37,7 +38,7 @@ minimumReleaseAgeExclude:
   - '@rightkit/release@0.2.24'
   - '@rightkit/release@0.2.25'
   - '@rightkit/release@0.2.26'
-  - '@rightkit/release@0.2.27'
+  - '@rightkit/release@0.2.27 || 0.2.28 || 0.2.29'
   - '@rightkit/tauri@0.1.0'
   - '@rightkit/updates@0.2.0'
   - '@rightkit/updates@0.2.1'

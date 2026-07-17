@@ -47,7 +47,8 @@ describe("comparison", () => {
   it("detects a pros/cons pair", () => {
     const b = parseMarkdown("### Pros\n- fast\n- cheap\n\n### Cons\n- risky\n- loud");
     const hit = semantic(b, "comparison");
-    expect((hit?.hit.data as { tone: string }).tone).toBe("pro-con");
+    const data = hit?.hit.data as { tone: string } | undefined;
+    expect(data?.tone).toBe("pro-con");
   });
 });
 
@@ -55,7 +56,8 @@ describe("faq", () => {
   it("groups Q headings into an accordion", () => {
     const b = parseMarkdown("### Q: First?\nyes\n\n### Q: Second?\nno");
     const hit = semantic(b, "faq");
-    expect((hit?.hit.data as { items: unknown[] }).items.length).toBe(2);
+    const data = hit?.hit.data as { items: unknown[] } | undefined;
+    expect(data?.items.length).toBe(2);
   });
 });
 
@@ -63,6 +65,7 @@ describe("richTable", () => {
   it("flags numeric columns", () => {
     const b = parseMarkdown("| name | qty |\n|---|---|\n| a | 10 |\n| b | 20 |");
     const hit = semantic(b, "richTable");
-    expect((hit?.hit.data as { numericColumns: boolean[] }).numericColumns).toEqual([false, true]);
+    const data = hit?.hit.data as { numericColumns: boolean[] } | undefined;
+    expect(data?.numericColumns).toEqual([false, true]);
   });
 });
