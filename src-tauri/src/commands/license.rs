@@ -638,18 +638,14 @@ fn refresh_license_and_reanchor_inner() -> Result<(), ViewRightError> {
         .ok_or_else(|| {
             ViewRightError::Other("The activated license has no refresh credential.".to_string())
         })?;
-    let old_signed_token = license.signed_token.clone().ok_or_else(|| {
-        ViewRightError::Other("The activated license has no signed entitlement.".to_string())
-    })?;
-    let prior_clock = read_license_clock()?.ok_or_else(|| {
-        ViewRightError::Keyring(
-            "secure license clock is missing; reactivate before online repair".to_string(),
-        )
-    })?;
-    if !license.license_clock_initialized {
+    // Legacy paid records predate signed lifecycle tokens and the secure clock. Their
+    // activation token is still a server-issued refresh credential, so allow one online
+    // bootstrap and establish both pieces only after the returned token verifies locally.
+    let old_signed_token = license.signed_token.clone();
+    let prior_clock = read_license_clock()?;
+    if license.license_clock_initialized && prior_clock.is_none() {
         return Err(ViewRightError::Keyring(
-            "secure license clock is not initialized; retry the local license check first"
-                .to_string(),
+            "secure license clock is missing; reactivate before online repair".to_string(),
         ));
     }
 
@@ -692,7 +688,7 @@ fn refresh_license_and_reanchor_inner() -> Result<(), ViewRightError> {
                 "The active refresh response did not include a signed token.".to_string(),
             )
         })?;
-    if signed_token == old_signed_token {
+    if old_signed_token.as_deref() == Some(signed_token.as_str()) {
         return Err(ViewRightError::Other(
             "The server returned a replayed signed update-license token.".to_string(),
         ));
@@ -713,7 +709,7 @@ fn refresh_license_and_reanchor_inner() -> Result<(), ViewRightError> {
             "The fresh signed token does not grant active paid updates.".to_string(),
         ));
     }
-    let next_clock = reanchor_license_clock(claims.iat, &PROCESS_CLOCK.id, &prior_clock)
+    let next_clock = refresh_clock_from_server(claims.iat, &PROCESS_CLOCK.id, prior_clock.as_ref())
         .ok_or_else(|| {
             ViewRightError::Other(
                 "The server returned an old or replayed license timestamp.".to_string(),
@@ -732,8 +728,23 @@ fn refresh_license_and_reanchor_inner() -> Result<(), ViewRightError> {
     license.license_clock_initialized = true;
 
     // Clock first: interruption between writes can only fail closed.
-    persist_license_clock(&next_clock, Some(&prior_clock), true)?;
+    persist_license_clock(&next_clock, prior_clock.as_ref(), true)?;
     LICENSE_STORE.set(&license).map_err(ViewRightError::Keyring)
+}
+
+fn refresh_clock_from_server(
+    server_iat: i64,
+    process_id: &str,
+    prior: Option<&LicenseClockState>,
+) -> Option<LicenseClockState> {
+    match prior {
+        Some(prior) => reanchor_license_clock(server_iat, process_id, prior),
+        None => Some(LicenseClockState {
+            highest_seen: server_iat,
+            trusted_process: process_id.to_string(),
+            last_server_iat: server_iat,
+        }),
+    }
 }
 
 #[tauri::command]
@@ -798,9 +809,10 @@ const LICENSE_PUBKEY: [u8; 32] = [
 #[cfg(test)]
 mod tests {
     use super::{
-        classify_signed_lifecycle, secure_device_id_get_or_create, SignedLifecycleClaims,
-        StoredDeviceId, StoredUpdateLicense,
+        classify_signed_lifecycle, refresh_clock_from_server, secure_device_id_get_or_create,
+        SignedLifecycleClaims, StoredDeviceId, StoredUpdateLicense,
     };
+    use crate::license_clock::LicenseClockState;
 
     const PAID_NATIVE_COMMANDS: &[&str] =
         &["license_lifecycle_snapshot", "license_refresh_and_reanchor"];
@@ -873,6 +885,31 @@ mod tests {
         );
         assert_eq!(state.kind, "active_lifetime");
         assert!(state.is_pro);
+    }
+
+    #[test]
+    fn legacy_paid_refresh_bootstraps_the_secure_clock() {
+        assert_eq!(
+            refresh_clock_from_server(12_345, "process-new", None),
+            Some(LicenseClockState {
+                highest_seen: 12_345,
+                trusted_process: "process-new".to_string(),
+                last_server_iat: 12_345,
+            })
+        );
+    }
+
+    #[test]
+    fn existing_secure_clock_still_rejects_replayed_server_time() {
+        let prior = LicenseClockState {
+            highest_seen: 13_000,
+            trusted_process: "process-old".to_string(),
+            last_server_iat: 12_345,
+        };
+        assert_eq!(
+            refresh_clock_from_server(12_345, "process-new", Some(&prior)),
+            None
+        );
     }
 
     #[test]

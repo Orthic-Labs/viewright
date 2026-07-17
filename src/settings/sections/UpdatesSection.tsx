@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState } from "react";
-import { openExternal } from "../../state/tauriBridge";
+import { openExternal, parseViewRightError } from "../../state/tauriBridge";
 import {
   UPDATE_LICENSE_URL,
   type UpdateTier,
@@ -72,7 +72,7 @@ export function UpdatesSection() {
         setLifecycle({
           kind: "storage_error",
           isPro: false,
-          message: error instanceof Error ? error.message : String(error),
+          message: parseViewRightError(error).message,
         });
       });
     // 3s timeout mirrors deviceIdReadyOrTimeout()'s own bound — a keyring-unavailable browser/QA
@@ -129,7 +129,7 @@ export function UpdatesSection() {
       setLifecycle({
         kind: "storage_error",
         isPro: false,
-        message: error instanceof Error ? error.message : String(error),
+        message: parseViewRightError(error).message,
       });
     } finally {
       setLicenseBusy(false);
