@@ -22,17 +22,23 @@ Last updated: 2026-07-17
 - **PUBLISHED to R2** via `pnpm publish:patch:win`. Signed (Azure Artifact Signing, RFC3161
   timestamped), `hardeningscan: clean`, RightApps registration accepted, updater endpoint
   `latest.json?platform=windows-x86_64` now returns `version: 0.1.15` with a signature.
+- **REPUBLISHED after merge.** The first 0.1.15 R2 upload (`5EF4743A…`) was built from my pre-rebase
+  tree — it had my diagnostics `logError` but NOT the Mac agent's install-failure recovery
+  (`setInstallError` UI, `install-failed` state, public-installer fallback) that merged into main as
+  `58d193da`. A live 0.1.15 that doesn't match the 0.1.15 source is an integrity gap, so I merged (the
+  two `installPendingUpdate` changes are complementary — their UI surfacing + my durable diagnostics
+  capture), pushed, then rebuilt and republished from merged main. R2 now matches `HEAD`.
 - Current root installer: `D:\Claude\viewright\ViewRight_0.1.15_x64-setup.exe`, SHA-256
-  `5EF4743AC1DF656C77D09770B164558A3E857FEB0CD978A687CBD6030290D86D`, size `8,907,656` bytes,
+  `62B1FC2ED503E042A8E891928A016919F7171A2682B904F07F3E77EF66B64EE0`, size `8,909,040` bytes,
   Authenticode `Valid`. Signer `CN=Damned Ventures LLC`, `FileVersion 0.1.15`. R2 object
   `viewright/installers/windows/current/ViewRight_x64-setup.exe` verified by download: fetched bytes
   hash-match the local build and the registered manifest, and independently verify Authenticode
   `Valid`. Patch tier wrote ONLY to `installers/`, nothing under `updates/`.
 - **Local 0.1.14 test fixture (NOT published, NOT committed):**
   `<scratchpad>/ViewRight_0.1.14_telemetry-fixture.exe`, SHA-256
-  `67237D6CF699D17B61B6E3C1A606551D0862F7EE575EA0CAD8C2BDB4A9119514`, version 0.1.14, **unsigned**
-  (built via `pnpm package:win` off the 0.1.15 tree stamped 0.1.14 — carries the install-failure
-  telemetry). Purpose: install it, trigger in-app update → it sees 0.1.15 on R2 → exercises the
+  `81A220C77B140F1A3C2CC5DBF5A1741E729D0D55265CCBBF5410198DE5636D3E`, version 0.1.14, **unsigned**
+  (built via `pnpm package:win` off the MERGED 0.1.15 tree stamped 0.1.14 — carries both the
+  install-failure telemetry and the Mac recovery handling, so the from-version matches the target). Purpose: install it, trigger in-app update → it sees 0.1.15 on R2 → exercises the
   update-install path, and a failure is now captured in the diagnostics export. Unsigned = one
   SmartScreen "Run anyway" on manual install; irrelevant to the updater, which verifies the
   DOWNLOADED 0.1.15's minisign, not the running app's Authenticode. **Windows caveat: the macOS
