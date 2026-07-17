@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::documents;
@@ -9,7 +9,13 @@ use crate::error::{broker_error, ViewRightError};
 use crate::path_broker::PathBroker;
 
 #[derive(Default)]
-pub struct PendingOpenPaths(Mutex<VecDeque<PathBuf>>);
+struct PendingOpenState {
+    paths: VecDeque<PathBuf>,
+    renderer_ready: bool,
+}
+
+#[derive(Default)]
+pub struct PendingOpenPaths(Mutex<PendingOpenState>);
 
 impl PendingOpenPaths {
     pub fn from_env() -> Self {
@@ -27,14 +33,32 @@ impl PendingOpenPaths {
             .filter(|arg| !arg.to_string_lossy().starts_with('-'))
             .map(PathBuf::from)
             .collect();
-        Self(Mutex::new(paths))
+        Self(Mutex::new(PendingOpenState {
+            paths,
+            renderer_ready: false,
+        }))
     }
 
-    fn pop_front(&self) -> Result<Option<PathBuf>, String> {
-        self.0
+    fn mark_renderer_ready_and_drain(&self) -> Result<Vec<PathBuf>, String> {
+        let mut state = self
+            .0
             .lock()
-            .map_err(|_| "pending open path lock poisoned".to_string())
-            .map(|mut paths| paths.pop_front())
+            .map_err(|_| "pending open path lock poisoned".to_string())?;
+        state.renderer_ready = true;
+        Ok(state.paths.drain(..).collect())
+    }
+
+    fn queue_or_take(&self, paths: Vec<PathBuf>) -> Result<Vec<PathBuf>, String> {
+        let mut state = self
+            .0
+            .lock()
+            .map_err(|_| "pending open path lock poisoned".to_string())?;
+        if state.renderer_ready {
+            Ok(paths)
+        } else {
+            state.paths.extend(paths);
+            Ok(Vec::new())
+        }
     }
 }
 
@@ -50,13 +74,39 @@ fn grant_pending_open_paths(
     pending: &PendingOpenPaths,
     broker: &PathBroker,
 ) -> Result<Vec<String>, ViewRightError> {
-    let mut granted = Vec::new();
-    while let Some(path) = pending.pop_front().map_err(ViewRightError::Other)? {
-        if let Ok(path) = broker.grant_existing_file_path(path) {
-            granted.push(path);
-        }
+    let paths = pending
+        .mark_renderer_ready_and_drain()
+        .map_err(ViewRightError::Other)?;
+    Ok(grant_existing_paths(broker, paths))
+}
+
+fn grant_existing_paths(broker: &PathBroker, paths: Vec<PathBuf>) -> Vec<String> {
+    paths
+        .into_iter()
+        .filter_map(|path| broker.grant_existing_file_path(path).ok())
+        .collect()
+}
+
+/// Queue OS-opened files until the renderer's initial handoff command runs. After that command
+/// atomically marks the renderer ready, future files are brokered and emitted immediately. This
+/// prevents both macOS `RunEvent::Opened` and rapid second-instance launches from racing the
+/// renderer's asynchronous `open-file` listener registration.
+pub fn route_open_paths(app: &AppHandle, paths: Vec<PathBuf>) {
+    if paths.is_empty() {
+        return;
     }
-    Ok(granted)
+    let (Some(pending), Some(broker)) = (
+        app.try_state::<PendingOpenPaths>(),
+        app.try_state::<PathBroker>(),
+    ) else {
+        return;
+    };
+    let Ok(paths) = pending.queue_or_take(paths) else {
+        return;
+    };
+    for path in grant_existing_paths(&broker, paths) {
+        let _ = app.emit("open-file", path);
+    }
 }
 
 #[tauri::command]
@@ -214,14 +264,23 @@ mod tests {
         ]);
 
         assert_eq!(
-            pending.pop_front().unwrap(),
-            Some(PathBuf::from("C:\\docs\\first.md"))
+            pending.mark_renderer_ready_and_drain().unwrap(),
+            vec![
+                PathBuf::from("C:\\docs\\first.md"),
+                PathBuf::from("C:\\docs\\second.txt")
+            ]
         );
-        assert_eq!(
-            pending.pop_front().unwrap(),
-            Some(PathBuf::from("C:\\docs\\second.txt"))
-        );
-        assert_eq!(pending.pop_front().unwrap(), None);
+    }
+
+    #[test]
+    fn queues_before_renderer_ready_and_routes_immediately_afterward() {
+        let pending = PendingOpenPaths::default();
+        let early = vec![PathBuf::from("/tmp/early.md")];
+        let late = vec![PathBuf::from("/tmp/late.pdf")];
+
+        assert!(pending.queue_or_take(early.clone()).unwrap().is_empty());
+        assert_eq!(pending.mark_renderer_ready_and_drain().unwrap(), early);
+        assert_eq!(pending.queue_or_take(late.clone()).unwrap(), late);
     }
 
     fn fixture(name: &str) -> PathBuf {

@@ -71,9 +71,21 @@ export function useDocumentRuntimeEffects({
   // Launch: restore only never-saved buffers. Real files must re-enter through an OS-level
   // grant (dialog, drag/drop, file association, or confirmed recent).
   useEffect(() => {
+    let disposed = false;
+    let unOpenFile: (() => void) | undefined;
     setRestoringSession(true);
     (async () => {
       try {
+        // Register BEFORE `initial_open_paths`: that native command atomically marks the renderer
+        // ready and drains paths queued by argv/macOS RunEvent::Opened. Once it returns, Rust may
+        // emit future paths immediately, so installing this listener afterward would leave a small
+        // but real startup window where Finder/second-instance opens disappear.
+        const un = await onAppEvent("open-file", (path) => void open(path));
+        if (disposed) {
+          un();
+          return;
+        }
+        unOpenFile = un;
         // Independent IPC round-trips — fan them out instead of paying two sequential awaits.
         const [initialOpenPaths] = await Promise.all([getInitialOpenPaths(), refreshLibrary()]);
 
@@ -198,9 +210,13 @@ export function useDocumentRuntimeEffects({
       } finally {
         // Always clear the restore indicator — even if restore throws, so the user never sees
         // a stuck "Restoring session…" pane. The state setter is safe to call repeatedly.
-        setRestoringSession(false);
+        if (!disposed) setRestoringSession(false);
       }
     })();
+    return () => {
+      disposed = true;
+      unOpenFile?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activate, open, restoreSession, restoreSetupRecovery, writeEdits, untitledSeq, setViews, setOpenDocs, refreshLibrary, hydrated, setRestoringSession]);
 
@@ -209,7 +225,6 @@ export function useDocumentRuntimeEffects({
     let disposed = false;
     const uns: Array<() => void> = [];
     const track = (p: Promise<() => void>) => void p.then((u) => (disposed ? u() : uns.push(u)));
-    track(onAppEvent("open-file", (path) => void open(path)));
     track(onAppEvent("file-changed", (path) => reload(path)));
     track(onAppEvent("prepare-setup", () => void prepareSetupRecovery()));
     track(onAppEvent("restore-setup", () => {
@@ -224,7 +239,7 @@ export function useDocumentRuntimeEffects({
       disposed = true;
       uns.forEach((u) => u());
     };
-  }, [activate, open, prepareSetupRecovery, reload, restoreSetupRecovery]);
+  }, [activate, prepareSetupRecovery, reload, restoreSetupRecovery]);
 
   // Guard the window close: if any doc has unsaved changes, prompt instead of quitting — EXCEPT
   // untitled txt scratch buffers, which are auto-persisted to localStorage and restored on next

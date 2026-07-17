@@ -1,6 +1,8 @@
+use std::path::PathBuf;
+
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::path_broker::PathBroker;
+use crate::commands;
 
 fn requested_file_paths(argv: &[String]) -> Vec<&str> {
     argv.iter()
@@ -32,20 +34,30 @@ pub fn on_second_instance(app: &AppHandle, argv: Vec<String>, _cwd: String) {
     if paths.is_empty() {
         return;
     }
-    let Some(broker) = app.try_state::<PathBroker>() else {
-        return;
-    };
-    for path in paths {
-        let Ok(path) = broker.grant_existing_file_path(path) else {
-            continue;
-        };
-        let _ = app.emit("open-file", path);
-    }
+    commands::route_open_paths(app, paths.into_iter().map(PathBuf::from).collect());
+}
+
+#[cfg(target_os = "macos")]
+fn requested_file_paths_from_urls(urls: Vec<tauri::Url>) -> Vec<PathBuf> {
+    urls.into_iter()
+        .filter_map(|url| url.to_file_path().ok())
+        .collect()
+}
+
+/// Finder, `open -a`, and macOS document handoff use an Apple open-document event, not argv.
+#[cfg(target_os = "macos")]
+pub fn on_opened_urls(app: &AppHandle, urls: Vec<tauri::Url>) {
+    commands::route_open_paths(app, requested_file_paths_from_urls(urls));
 }
 
 #[cfg(test)]
 mod tests {
     use super::requested_file_paths;
+
+    #[cfg(target_os = "macos")]
+    use super::requested_file_paths_from_urls;
+    #[cfg(target_os = "macos")]
+    use std::path::PathBuf;
 
     #[test]
     fn keeps_every_file_argument_from_multi_file_open_with() {
@@ -60,6 +72,21 @@ mod tests {
         assert_eq!(
             requested_file_paths(&argv),
             vec![r"D:\docs\one.md", r"D:\docs\two.pdf", r"D:\docs\three.docx"]
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn keeps_file_urls_and_ignores_non_file_urls_from_macos_opened_event() {
+        let urls = vec![
+            tauri::Url::from_file_path("/tmp/one.md").unwrap(),
+            tauri::Url::parse("https://example.com/not-a-file").unwrap(),
+            tauri::Url::from_file_path("/tmp/two.pdf").unwrap(),
+        ];
+
+        assert_eq!(
+            requested_file_paths_from_urls(urls),
+            vec![PathBuf::from("/tmp/one.md"), PathBuf::from("/tmp/two.pdf")]
         );
     }
 }

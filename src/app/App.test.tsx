@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   byteWrites: [] as Array<{ path: string; bytes: number[] }>,
   openPath: "/test/note.md",
   initialOpenPaths: [] as string[],
+  openLifecycleOrder: [] as string[],
   savePath: "/test/saved.txt",
   clipboard: { kind: "empty" } as
     | { kind: "empty" }
@@ -102,8 +103,12 @@ vi.mock("../state/tauriBridge", () => {
     openLinkedDocument: vi.fn(async (target: string) => target),
     regrantSavedTarget: vi.fn(async (p: string) => p),
     readClipboardContent: vi.fn(async () => h.clipboard),
-    getInitialOpenPaths: vi.fn(async () => [...h.initialOpenPaths]),
+    getInitialOpenPaths: vi.fn(async () => {
+      h.openLifecycleOrder.push("initial-path-drain");
+      return [...h.initialOpenPaths];
+    }),
     onAppEvent: vi.fn(async (name: string, cb: (arg: unknown) => void) => {
+      if (name === "open-file") h.openLifecycleOrder.push("open-file-listener");
       h.appEvents.set(name, cb);
       return () => h.appEvents.delete(name);
     }),
@@ -290,6 +295,7 @@ afterEach(() => {
 beforeEach(() => {
   h.openPath = "/test/note.md";
   h.initialOpenPaths.length = 0;
+  h.openLifecycleOrder.length = 0;
   h.savePath = "/test/saved.txt";
   h.files.clear();
   h.writes.length = 0;
@@ -341,6 +347,16 @@ describe("App shell workflows", () => {
       const opened = vi.mocked(readDocument).mock.calls.map(([path]) => path);
       expect(opened).toEqual(expect.arrayContaining(paths));
     });
+  });
+
+  it("registers the live OS-open listener before draining queued startup paths", async () => {
+    renderApp();
+
+    await waitFor(() => expect(h.openLifecycleOrder).toContain("initial-path-drain"));
+    expect(h.openLifecycleOrder.slice(0, 2)).toEqual([
+      "open-file-listener",
+      "initial-path-drain",
+    ]);
   });
 
   it("opens a .mdx file via the brokered dialog and routes it as mdx", async () => {

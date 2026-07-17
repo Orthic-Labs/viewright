@@ -1,5 +1,4 @@
-// Only the single-instance plugin calls into this, and a native-QA build runs without it.
-#[cfg(not(feature = "qa-native"))]
+// Single-instance launches and macOS native open-document events share this lifecycle router.
 mod app_lifecycle;
 mod binary_stream;
 mod commands;
@@ -270,8 +269,14 @@ pub fn run() {
             logs::collect_diagnostics,
             logs::clear_diagnostic_logs,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running ViewRight");
+        .build(tauri::generate_context!())
+        .expect("error while building ViewRight")
+        .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = event {
+                app_lifecycle::on_opened_urls(app, urls);
+            }
+        });
 }
 
 fn grant_dropped_file_paths(broker: &PathBroker, paths: &[PathBuf]) -> Vec<String> {
