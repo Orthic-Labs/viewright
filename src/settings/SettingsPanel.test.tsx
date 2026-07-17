@@ -512,6 +512,35 @@ describe("SettingsPanel editor settings", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("automatically refreshes a saved paid license with an invalid native snapshot", async () => {
+    nativeLicense.inTauri.mockReturnValue(true);
+    nativeLicense.lifecycle
+      .mockResolvedValueOnce({
+        kind: "invalid",
+        isPro: false,
+        message: "A current signed update license is required.",
+      })
+      .mockResolvedValueOnce({ kind: "active_lifetime", isPro: true });
+    secureStore.get.mockResolvedValue({
+      activationToken: "act_saved",
+      deviceId: "native-device",
+      licenseId: "lic_saved",
+      licenseKind: "lifetime",
+      signedToken: "signed_saved",
+      status: "active",
+    });
+
+    renderSettingsPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+
+    expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
+    expect(nativeLicense.refresh).toHaveBeenCalledOnce();
+    expect(
+      screen.queryByText("A current signed update license is required."),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Free public build")).not.toBeInTheDocument();
+  });
+
   it("does not mislabel an expired trial as a lifetime purchase needing verification", async () => {
     nativeLicense.inTauri.mockReturnValue(true);
     nativeLicense.lifecycle.mockResolvedValue({ kind: "expired_trial", isPro: false });

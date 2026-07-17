@@ -44,11 +44,27 @@ export function UpdatesSection() {
   useEffect(() => {
     let cancelled = false;
     void Promise.all([loadUpdateLicense(), loadUpdateLicenseLifecycle()])
-      .then(([next, nextLifecycle]) => {
+      .then(async ([next, nextLifecycle]) => {
         if (cancelled) return;
-        setLicense(next);
-        setLifecycle(nextLifecycle);
-        setDraftKey((current) => current || next?.key || "");
+        let resolvedLicense = next;
+        let resolvedLifecycle = nextLifecycle;
+        const shouldRefreshSavedPurchase =
+          next?.status === "active" &&
+          next.licenseKind !== "trial" &&
+          !nextLifecycle.isPro &&
+          (nextLifecycle.kind === "free" || nextLifecycle.kind === "invalid");
+        if (shouldRefreshSavedPurchase) {
+          try {
+            resolvedLifecycle = await verifyUpdateLicensePurchase();
+            resolvedLicense = await loadUpdateLicense();
+          } catch {
+            // Keep the signed native verdict. The UI below offers an explicit retry.
+          }
+        }
+        if (cancelled) return;
+        setLicense(resolvedLicense);
+        setLifecycle(resolvedLifecycle);
+        setDraftKey((current) => current || resolvedLicense?.key || "");
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -125,7 +141,7 @@ export function UpdatesSection() {
   const isTrial = lifecycle.kind === "active_trial";
   const isExpiredTrial = lifecycle.kind === "expired_trial";
   const savedPurchaseNeedsVerification =
-    hasLicenseRecord && lifecycle.kind === "free" && license?.licenseKind !== "trial";
+    hasLicenseRecord && !lifecycle.isPro && !isExpiredTrial && license?.licenseKind !== "trial";
   const needsVerification =
     savedPurchaseNeedsVerification ||
     lifecycle.kind === "verification_required" ||
