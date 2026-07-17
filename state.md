@@ -2,7 +2,25 @@
 
 Last updated: 2026-07-17
 
-## 2026-07-17 (latest) — macOS 0.1.15 patch published; paid-license migration and in-app replacement proven
+## 2026-07-17 (latest) — Windows relaunch fix; 0.1.15 republished (still 0.1.15, aligned with Mac)
+
+- Symptom: after an in-app update the app installed but did not reopen. Root cause: on Windows the
+  post-update relaunch is tauri's `.onInstSuccess` `nsis_tauri_utils::RunAsUser` (the app is already
+  dead when the installer runs, so the JS `relaunch()` never executes) — intermittently unreliable
+  with no fallback. Could not reproduce with direct installer runs (4 relaunched cleanly); fix is a
+  belt-and-suspenders.
+- Fix (`d960ae74`, `src-tauri/windows/hooks.nsi`): `NSIS_HOOK_POSTINSTALL` now does a VR-owned visible
+  relaunch gated on `$UpdateMode` (the `/UPDATE` flag). single-instance dedups any overlap with
+  RunAsUser or the `--restore-setup` resume path via `on_second_instance`. Manual installs (no
+  `/UPDATE`) unaffected. Windows-only NSIS change; Mac relaunch is a different mechanism.
+- **Kept at 0.1.15, NOT bumped** (aligned with Mac's 0.1.15). Republished the Windows R2 object with
+  the fix; new root installer SHA-256 `FF71E042…` recorded below. Tradeoff: an already-installed real
+  0.1.15 will not see this as an update (same version); the 0.1.14 fixture will. Real delivery to
+  existing 0.1.15 installs needs a later 0.1.16 bump once the fix is confirmed.
+- Verification is Adrian's real in-app 0.1.14 -> 0.1.15 update test (the failure never reproduced from
+  direct installer runs, so the live path is the only meaningful check).
+
+## 2026-07-17 — macOS 0.1.15 patch published; paid-license migration and in-app replacement proven
 
 - Published from `main` at `ec69507` through `pnpm publish:patch:mac`. The universal app and DMG
   are Developer ID signed, Apple-notarized, stapled, and RightKit hardening-clean. Apple submission
@@ -58,7 +76,7 @@ Last updated: 2026-07-17
   two `installPendingUpdate` changes are complementary — their UI surfacing + my durable diagnostics
   capture), pushed, then rebuilt and republished from merged main. R2 now matches `HEAD`.
 - Current root installer: `D:\Claude\viewright\ViewRight_0.1.15_x64-setup.exe`, SHA-256
-  `62B1FC2ED503E042A8E891928A016919F7171A2682B904F07F3E77EF66B64EE0`, size `8,909,040` bytes,
+  `FF71E04213866600080DF89322CE5C95B8E6066CD7F1B1AC8A25B411414DE228`, size `8,907,256` bytes,
   Authenticode `Valid`. Signer `CN=Damned Ventures LLC`, `FileVersion 0.1.15`. R2 object
   `viewright/installers/windows/current/ViewRight_x64-setup.exe` verified by download: fetched bytes
   hash-match the local build and the registered manifest, and independently verify Authenticode
