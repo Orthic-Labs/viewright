@@ -33,9 +33,15 @@ Last updated: 2026-07-17
   signed license data remains the sole authority for paid plan/tier/device entitlement. About keeps
   permanent legal links. The synchronized legal snapshot is schema 2,
   `acceptanceVersion: viewright-2026-07-17-v3`.
-- **Signed Windows 0.1.13 activation/uninstall-test installer rebuilt locally (not published).**
+- **Signed Windows 0.1.13 patch published to R2 and registered with RightApps.** The stable live
+  object is
+  `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
+  an independent public download matched the local release byte-for-byte. The live
+  `https://viewright.cc/downloads/` Windows CTA resolves directly to that object, and the RightApps
+  Windows patch manifest reports version `0.1.13` with registration ID
+  `bfb02128-2a4d-4862-9eab-77516846f107`.
 - Current root installer: `D:\Claude\viewright\ViewRight_0.1.13_x64-setup.exe`, SHA-256
-  `D71F25DDE36C30C246A1BFFB09A666E6AC45C69C9F6C9F033E38AB3AA1C05CEB`, size `8,907,032` bytes,
+  `C2B9CE6E6F8F3814BCCED14DCE06FF0471F1DC492CECA1E6B9159BED8EF1B3C2`, size `8,901,432` bytes,
   Authenticode `Valid`; updater minisign and RightKit hardening both passed. Remaining live check is
   Adrian's real-key activation followed by an offline restart; checkout-to-license stays a separate
   later commerce test.
@@ -65,8 +71,8 @@ Last updated: 2026-07-17
   above.
 - **Mac remains source-ready, not rebuilt:** app `icon.icns`, six document ICNS resources,
   `Info.plist`, and corrected DMG backgrounds are aligned. A new signed/notarized DMG must still be
-  built on the Mac release lane. The currently published Windows/macOS 0.1.12 artifacts remain the
-  older release until an explicit publish operation.
+  built on the Mac release lane. Windows 0.1.13 is now published; the current macOS R2 artifact
+  remains 0.1.12 until the Mac release lane is run.
 
 ## 2026-07-16 — Per-file-type Explorer/Finder icons implemented
 
