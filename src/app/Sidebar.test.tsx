@@ -333,7 +333,7 @@ describe("Sidebar", () => {
 
   it("uses a default expanded width, persists resized width, and collapses when dragged to the rail", () => {
     const { container } = renderSidebar();
-    const setItem = vi.spyOn(window.localStorage, "setItem");
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
 
     const sidebar = container.querySelector("aside")!;
     const resizer = screen.getByRole("separator", { name: "Resize sidebar" });
