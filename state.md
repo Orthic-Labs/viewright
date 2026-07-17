@@ -21,6 +21,17 @@ Last updated: 2026-07-17
   `logError` is regressed to `kind: "event"` (the exact bug), rather than trusting a green pass.
 - Full gate green at 671 tests (was 670 — the other session's macOS pass reports 670 because it
   predates this test).
+- **Also fixed: `main` was RED on Windows.** `ed19caee` (macOS session) moved the Sidebar storage spy
+  from `window.localStorage` to `Storage.prototype` to fix macOS, which red-builds Windows —
+  `Sidebar.test.tsx` "persists resized width" asserted 0 setItem calls while the write plainly
+  succeeded. Confirmed it fails at `dfc56c93` WITHOUT the diagnostics commit, so it was not this
+  session's regression. Root cause probed, not guessed: under jsdom here `window.localStorage`
+  carries its OWN setItem AND does not inherit from `Storage.prototype`
+  (`getPrototypeOf(localStorage) !== Storage.prototype`, and the two setItem functions are different
+  objects) — so a prototype spy can never observe the call. On macOS, Vitest's wrapper puts setItem
+  only on the prototype. Either hardcoded target breaks the other platform; the spy now selects
+  whichever object OWNS setItem. Windows verified green (39/39); the macOS branch is the same target
+  `ed19caee` already proved works there, but was not executed on macOS from this machine.
 
 ## 2026-07-17 — macOS 0.1.14 patch published after DMG presentation repair
 

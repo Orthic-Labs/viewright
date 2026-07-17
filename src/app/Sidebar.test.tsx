@@ -333,7 +333,19 @@ describe("Sidebar", () => {
 
   it("uses a default expanded width, persists resized width, and collapses when dragged to the rail", () => {
     const { container } = renderSidebar();
-    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    // Spy on whichever object actually OWNS setItem. Hardcoding either target red-builds the other
+    // platform, and the failure is confusing: the spy reports 0 calls while the write plainly
+    // succeeded, because the spy is simply on a different object than the one the code called.
+    // On macOS, Vitest exposes localStorage through a wrapper whose setItem lives on
+    // Storage.prototype. Under jsdom here, the instance carries its OWN setItem and does not even
+    // inherit from Storage.prototype (getPrototypeOf(localStorage) !== Storage.prototype), so a
+    // prototype spy can never observe the call. Pick the owner instead of guessing the platform.
+    const setItem = vi.spyOn(
+      Object.prototype.hasOwnProperty.call(window.localStorage, "setItem")
+        ? window.localStorage
+        : Storage.prototype,
+      "setItem",
+    );
 
     const sidebar = container.querySelector("aside")!;
     const resizer = screen.getByRole("separator", { name: "Resize sidebar" });
