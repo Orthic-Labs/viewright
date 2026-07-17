@@ -28,6 +28,23 @@ Last updated: 2026-07-17
   `workspace:`/`link:`/`git+`/`github:` protocols. `minimumReleaseAgeExclude`'s
   `'@rightkit/release@0.2.27 || 0.2.28 || 0.2.29'` range syntax verified working by negative control
   (removing the exclude correctly fails with `ERR_PNPM_NO_MATURE_MATCHING_VERSION`).
+- **Built (NOT published):** `pnpm release:patch:win` off a clean tree at commit `bec9a136`, with the
+  stale 0.1.10-0.1.13 NSIS artifacts and `dist/` cleared first so the output is unambiguously fresh.
+  Authenticode signed via Azure Artifact Signing (Microsoft Trusted Signing) and RFC3161 timestamped;
+  updater minisign signature emitted; RightKit `hardeningscan: clean`.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.14_x64-setup.exe`, SHA-256
+  `643C68D0C868C980E0F82444FD944E6601EFCAA9EB5BEAB3E655D04E57F3A84D`, size `8,907,936` bytes,
+  Authenticode `Valid`. Signer `CN=Damned Ventures LLC`, issuer `Microsoft ID Verified CS EOC CA 03`,
+  `FileVersion 0.1.14`. Bundle-identical copy at
+  `src-tauri/target/release/bundle/nsis/ViewRight_0.1.14_x64-setup.exe` (same SHA-256).
+- Trusted Signing issues deliberately short-lived certs (this one's `NotAfter` is 2026-07-18, ~1 day
+  out). That is by design, not a problem: the RFC3161 countersignature keeps the signature valid
+  after the cert expires. Do not "fix" it.
+- Installer contents verified by extraction (7-Zip): ships `viewright.exe`, the file-association
+  icons, and `legal/` (EULA.md, LICENSE.md, THIRD_PARTY_*). `legal/` is `bundle.resources` — files
+  the app reads — NOT an NSIS license page, and it shipped identically in 0.1.13. The license *page*
+  is gone: `bundle.licenseFile` is the only thing that makes Tauri emit `MUI_PAGE_LICENSE`, it is
+  absent, and `@rightkit/release@0.2.29` + both legal script suites now fail the build if it returns.
 - Known flakiness (pre-existing, NOT caused by this pass): `SettingsPanel.test.tsx`
   ("applies font choices..."), `AppRoot.test.tsx` ("persists the acceptance receipt..."), and
   `HtmlViewer.test.tsx` ("updates theme styles...") intermittently time out under full-suite parallel
