@@ -2,7 +2,36 @@
 
 Last updated: 2026-07-17
 
-## 2026-07-17 (latest) — 0.1.14 patch: legal-gate work committed, clean signed installer built
+## 2026-07-17 (latest) — 0.1.14 patch PUBLISHED (legal gate + the capability bug that nearly shipped)
+
+- **The gate shipped rendering at the full 1100x750 workspace instead of its own 960x560 window.**
+  Tauri REJECTS `setSize`/`center` unless the capability grants `core:window:allow-set-size` and
+  `core:window:allow-center`; `capabilities/default.json` never granted them. AppRoot's resize is
+  best-effort by necessity (a failed resize must not block the reveal), so the rejection was
+  swallowed by a bare `catch {}`. That combination is invisible: every unit test passed, and the
+  browser QA screenshot was taken in a 960x560 viewport so it looked perfect — while the real app
+  ignored the resize entirely. Adrian caught it by looking at the actual window. Fixed at `343ffd1f`:
+  grant the two permissions, LOG the rejection instead of swallowing it, and assert the capability
+  itself (no DOM test can observe a runtime capability rejection — the permission is the only thing
+  that can catch this; verified the guard fails with the permission removed). Only `set-size` and
+  `center` are granted — `innerSize` is never called, so it is not granted.
+- **Verified in the REAL app, not a browser** (the whole point — green tests are what let this ship
+  wrong): profile backed up, acceptance cleared, relaunched. Gate window CLIENT rect measured via
+  Win32 `GetClientRect` = **960x560**; after restoring the acceptance receipt the app opens straight
+  to the shell at **1100x750**. Both paths correct. Profile restored byte-for-byte (9 db files,
+  135,977 bytes localStorage).
+- **Gotcha for re-verification:** gating is material-digest-only, so a machine that already accepted
+  `viewright-2026-07-17-v3` will NOT see the gate again on install. Testing the gate requires clearing
+  the acceptance (localStorage at `AppData\Local\ViewRight\webview2\EBWebView\Default\Local Storage`
+  AND the SQLite mirror at `AppData\Roaming\ViewRight\viewright.db`) — clearing only one lets the
+  other restore it behind the gate.
+- Known cosmetic warning: Vite reports `INEFFECTIVE_DYNAMIC_IMPORT` for AppRoot's lazy
+  `state/diagnostics` import, because App.tsx and others import it statically so it can't move to its
+  own chunk. The lazy import is still correct — it keeps diagnostics' module-load localStorage ring
+  buffer out of `AppRoot.test.tsx`'s graph — but it buys no bundle split. Do not "fix" it by making
+  the import eager; that breaks the acceptance-persistence test.
+
+## 2026-07-17 — 0.1.14 patch: legal-gate work committed, clean signed installer built
 
 - Version bumped `0.1.13` -> `0.1.14` across all four sync'd files (`package.json`,
   `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`). 0.1.13 was already
@@ -28,15 +57,20 @@ Last updated: 2026-07-17
   `workspace:`/`link:`/`git+`/`github:` protocols. `minimumReleaseAgeExclude`'s
   `'@rightkit/release@0.2.27 || 0.2.28 || 0.2.29'` range syntax verified working by negative control
   (removing the exclude correctly fails with `ERR_PNPM_NO_MATURE_MATCHING_VERSION`).
-- **Built (NOT published):** `pnpm release:patch:win` off a clean tree at commit `bec9a136`, with the
-  stale 0.1.10-0.1.13 NSIS artifacts and `dist/` cleared first so the output is unambiguously fresh.
-  Authenticode signed via Azure Artifact Signing (Microsoft Trusted Signing) and RFC3161 timestamped;
-  updater minisign signature emitted; RightKit `hardeningscan: clean`.
+- **PUBLISHED to R2** via `pnpm publish:patch:win` at commit `343ffd1f`. Authenticode signed via Azure
+  Artifact Signing (Microsoft Trusted Signing) and RFC3161 timestamped; updater minisign signature
+  emitted; RightKit `hardeningscan: clean`; RightApps registration accepted.
 - Current root installer: `D:\Claude\viewright\ViewRight_0.1.14_x64-setup.exe`, SHA-256
-  `643C68D0C868C980E0F82444FD944E6601EFCAA9EB5BEAB3E655D04E57F3A84D`, size `8,907,936` bytes,
+  `0276B60761015EB1B84410D90E7B88ED1CA3D2ACE078196EB074155A2D768798`, size `8,908,424` bytes,
   Authenticode `Valid`. Signer `CN=Damned Ventures LLC`, issuer `Microsoft ID Verified CS EOC CA 03`,
-  `FileVersion 0.1.14`. Bundle-identical copy at
-  `src-tauri/target/release/bundle/nsis/ViewRight_0.1.14_x64-setup.exe` (same SHA-256).
+  `FileVersion 0.1.14`.
+- R2 object `viewright/installers/windows/current/ViewRight_x64-setup.exe` in `rightapps-downloads`,
+  live at `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/current/ViewRight_x64-setup.exe`
+  (HTTP 200, 8,908,424 bytes). **Verified by download, not by trusting the uploader:** the fetched
+  bytes hash to the same SHA-256 as the local signed build and independently verify Authenticode
+  `Valid`. Patch tier wrote ONLY to `installers/` — nothing under `updates/`, per the tier contract.
+  Note the hash differs from the pre-publish local build (`643C68D0...`): `publish:patch:win` re-runs
+  `package:win`, and Rust builds are not bit-reproducible. Always take the hash from the publish run.
 - Trusted Signing issues deliberately short-lived certs (this one's `NotAfter` is 2026-07-18, ~1 day
   out). That is by design, not a problem: the RFC3161 countersignature keeps the signature valid
   after the cert expires. Do not "fix" it.
