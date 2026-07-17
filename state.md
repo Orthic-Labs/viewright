@@ -2,23 +2,26 @@
 
 Last updated: 2026-07-17
 
-## 2026-07-17 (latest) — Windows relaunch fix; 0.1.15 republished (still 0.1.15, aligned with Mac)
+## 2026-07-17 — Windows relaunch fix; 0.1.15 republished (CONFIRMED via diagnostics log)
 
-- Symptom: after an in-app update the app installed but did not reopen. Root cause: on Windows the
-  post-update relaunch is tauri's `.onInstSuccess` `nsis_tauri_utils::RunAsUser` (the app is already
-  dead when the installer runs, so the JS `relaunch()` never executes) — intermittently unreliable
-  with no fallback. Could not reproduce with direct installer runs (4 relaunched cleanly); fix is a
-  belt-and-suspenders.
-- Fix (`d960ae74`, `src-tauri/windows/hooks.nsi`): `NSIS_HOOK_POSTINSTALL` now does a VR-owned visible
-  relaunch gated on `$UpdateMode` (the `/UPDATE` flag). single-instance dedups any overlap with
-  RunAsUser or the `--restore-setup` resume path via `on_second_instance`. Manual installs (no
-  `/UPDATE`) unaffected. Windows-only NSIS change; Mac relaunch is a different mechanism.
+- Symptom: after an in-app update the app "did not reopen." **Actual root cause (corrected by the
+  diagnostics export, NOT the RunAsUser-flakiness theory I first wrote):** the app DID relaunch, but
+  through the `--restore-setup` deferred-show path, which stays HIDDEN waiting for a second launch
+  from the installer's Finish page to reveal it. The passive updater SKIPS the Finish page, so that
+  reveal never comes and the window sits hidden for the full `SETUP_RESTORE_DEFERRED_TIMEOUT_MS`
+  (30 s) fallback. That is why my four direct-installer tests "passed": I waited 30–35 s and caught
+  the window after the fallback fired; Adrian didn't wait, so he saw "didn't reopen." Proven in the
+  export: four `app:shown` perf events of ~30 000 ms, all PRE-fix (16:59–17:20); zero after the fix
+  (post-fix launches at 18:30 show in <250 ms).
+- Fix (`d960ae74`, `src-tauri/windows/hooks.nsi`): `NSIS_HOOK_POSTINSTALL` does a VR-owned plain
+  relaunch (no `--restore-setup`) gated on `$UpdateMode` (the `/UPDATE` flag). single-instance routes
+  it through `on_second_instance`, which REVEALS the deferred window immediately instead of waiting
+  the 30 s fallback. Manual installs (no `/UPDATE`) unaffected. Windows-only NSIS change.
 - **Kept at 0.1.15, NOT bumped** (aligned with Mac's 0.1.15). Republished the Windows R2 object with
-  the fix; new root installer SHA-256 `FF71E042…` recorded below. Tradeoff: an already-installed real
-  0.1.15 will not see this as an update (same version); the 0.1.14 fixture will. Real delivery to
-  existing 0.1.15 installs needs a later 0.1.16 bump once the fix is confirmed.
-- Verification is Adrian's real in-app 0.1.14 -> 0.1.15 update test (the failure never reproduced from
-  direct installer runs, so the live path is the only meaningful check).
+  the fix; root installer SHA-256 `FF71E042…` below. Tradeoff: an already-installed real 0.1.15 won't
+  see this as an update (same version); the 0.1.14 fixture did. Real delivery to existing 0.1.15
+  installs needs a later 0.1.16 bump.
+- **CONFIRMED** by Adrian's real in-app 0.1.14 -> 0.1.15 update test + the diagnostics export above.
 
 ## 2026-07-17 — macOS 0.1.15 patch published; paid-license migration and in-app replacement proven
 
