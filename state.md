@@ -2,6 +2,35 @@
 
 Last updated: 2026-07-17
 
+## 2026-07-17 (latest) — macOS 0.1.15 patch published; paid-license migration and in-app replacement proven
+
+- Published from `main` at `ec69507` through `pnpm publish:patch:mac`. The universal app and DMG
+  are Developer ID signed, Apple-notarized, stapled, and RightKit hardening-clean. Apple submission
+  IDs: Tauri app `f28c5251-4f6a-49c3-bedc-ef6ff87c82f2`, final app
+  `9710b41c-311b-4dad-800e-556d5f4f1ea8`, DMG `1e96fe1b-4c24-41b4-a6db-3d2b3e527c88`.
+  RightApps patch registration: `307e3716-7890-420a-a1e2-fe659954c048`.
+- Live R2 DMG `viewright/installers/mac/current/ViewRight_universal.dmg`: SHA-256
+  `cb4fc0d63da74642e0c2c06b5fb7170776831a192a7035757745771a648bedcf`, 21,116,400 bytes.
+  Live updater `viewright/installers/mac/current/ViewRight.app.tar.gz`: SHA-256
+  `c98bf43dee68c6a8f2185deeda32a80f25e0d36950f7fb1dd7565b580ff5cda2`, 20,380,482 bytes.
+  Both were independently downloaded and matched the local production artifacts byte-for-byte;
+  the downloaded DMG passes `stapler validate` and Gatekeeper. The public RightApps manifest returns
+  version `0.1.15`, tier `patch`, and a signature for both `darwin-aarch64` and `darwin-x86_64`.
+- Root cause of the macOS replacement failure was AppleDouble metadata serialized by bsdtar. Tauri's
+  updater extracted those `._*` records into the app bundle, breaking the code seal (`-67014`,
+  unsealed bundle-root contents), after which macOS moved the replacement to Trash. Shared
+  `@rightkit/release@0.2.31` now creates updater archives with `COPYFILE_DISABLE=1`; the published
+  archive has 36 members and zero AppleDouble members. Shared pipeline fix: `15c78573`.
+- Proved the real customer path with an installed 0.1.14 fixture: Check for Updates found the patch,
+  Install & Relaunch replaced `/Applications/ViewRight.app` with 0.1.15, relaunched it, and left it
+  present and running. The resulting app passes strict deep codesign verification, Gatekeeper
+  (`Notarized Developer ID`), and staple validation.
+- Fixed paid legacy-license migration: a stored paid activation can now bootstrap its first signed
+  lifecycle token and secure clock online, while same-token replay and clock rollback remain rejected.
+  The installed-upgrade UI now shows **Lifetime updates active on this device** instead of the false
+  **A current signed update license is required** warning. Structured native errors are also rendered
+  as readable messages rather than `[object Object]`.
+
 ## 2026-07-17 (latest) — Windows 0.1.15 PUBLISHED; update-install failures now diagnosable
 
 - **Why 0.1.15 exists:** the published 0.1.14 (both platforms) has none of the post-publish fixes.
