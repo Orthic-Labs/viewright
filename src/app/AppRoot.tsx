@@ -50,9 +50,19 @@ async function resizeWindow(width: number, height: number): Promise<void> {
     const win = getCurrentWindow();
     await win.setSize(new LogicalSize(width, height));
     await win.center();
-  } catch {
-    // Best-effort — an older webview without setSize/center still shows the window at whatever
-    // size it already has; the gate content itself is unaffected (it fills 100vh/100%).
+  } catch (error) {
+    // Never swallow this silently. Tauri rejects setSize/center unless the capability grants
+    // core:window:allow-set-size and allow-center — and a swallowed rejection is invisible: every
+    // test passes while the real app ignores the resize and renders the gate at the full workspace
+    // size. That is exactly how this shipped wrong once (2026-07-17). The reveal must still proceed,
+    // so log rather than throw. Imported lazily and only on this path: diagnostics owns its own
+    // localStorage ring buffer at module load, which must not join AppRoot's import graph.
+    try {
+      const { logEvent } = await import("../state/diagnostics");
+      logEvent("legal-gate:resize-failed", String(error));
+    } catch {
+      console.error("legal-gate: window resize failed", error);
+    }
   }
 }
 

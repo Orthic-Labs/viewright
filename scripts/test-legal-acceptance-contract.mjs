@@ -72,3 +72,20 @@ test("the legal manifest is internally consistent with the acceptance contract",
 test("the legal manifest validates against the published @rightkit/legal schema-2 contract", () => {
   assert.deepEqual(assertLegalManifest(manifest), manifest);
 });
+
+test("the capability grants the window permissions the 960x560 gate resize needs", async () => {
+  // Tauri REJECTS setSize/center unless the capability grants them, and AppRoot's resize is
+  // best-effort by necessity (a failed resize must not block the reveal). That combination is
+  // silent: on 2026-07-17 the gate shipped rendering at the full 1100x750 workspace because these
+  // permissions were absent, while every unit test passed. No DOM test can catch a runtime
+  // capability rejection — so the permission itself is the thing to assert.
+  const capability = JSON.parse(
+    await readFile(new URL("../src-tauri/capabilities/default.json", import.meta.url), "utf8"),
+  );
+  for (const permission of ["core:window:allow-set-size", "core:window:allow-center"]) {
+    assert.ok(
+      capability.permissions.includes(permission),
+      `capabilities/default.json must grant ${permission}, or the legal gate silently renders at the wrong size`,
+    );
+  }
+});
