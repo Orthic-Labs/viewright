@@ -42,9 +42,10 @@ Last updated: 2026-07-17
   `bfb02128-2a4d-4862-9eab-77516846f107`.
 - Current root installer: `D:\Claude\viewright\ViewRight_0.1.13_x64-setup.exe`, SHA-256
   `C2B9CE6E6F8F3814BCCED14DCE06FF0471F1DC492CECA1E6B9159BED8EF1B3C2`, size `8,901,432` bytes,
-  Authenticode `Valid`; updater minisign and RightKit hardening both passed. Remaining live check is
-  Adrian's real-key activation followed by an offline restart; checkout-to-license stays a separate
-  later commerce test.
+  Authenticode `Valid`; updater minisign and RightKit hardening both passed. Adrian activated a real
+  Pro key, disconnected Wi-Fi, restarted ViewRight, and confirmed Updates still reported Pro. This
+  proves native secure-storage persistence plus offline signed-entitlement validation on Windows;
+  checkout-to-license stays a separate later commerce test.
 
 ## 2026-07-16 — locked blue propagated through app, storefront, and release sources
 
