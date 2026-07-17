@@ -139,6 +139,20 @@ FunctionEnd
   WriteRegStr SHELL_CONTEXT "Software\Classes\ViewRight Image Document\DefaultIcon" "" "$INSTDIR\viewright-image.ico,0"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   Call ViewRightResumeAfterSetup
+
+  ; Reliable auto-relaunch after an in-app update. In the updater flow ($UpdateMode = 1, set by the
+  ; template from the /UPDATE flag) Tauri kills the running app via std::process::exit(0) before this
+  ; installer runs, so the app's own JS relaunch() never executes — the ONLY relaunch is the
+  ; template's .onInstSuccess `nsis_tauri_utils::RunAsUser`, which is intermittently unreliable and has
+  ; no fallback (hence "update installed but the app didn't reopen"). Launch it ourselves here too.
+  ; Guarded to the update path so a manual install is unaffected. The single-instance plugin dedups:
+  ; if the app is already coming up (RunAsUser won the race, or ViewRightResumeAfterSetup launched a
+  ; deferred --restore-setup window), this second launch routes through on_second_instance and simply
+  ; reveals/focuses the existing window instead of opening a second one.
+  ${If} $UpdateMode = 1
+    IfFileExists "$INSTDIR\viewright.exe" 0 +2
+      Exec '"$INSTDIR\viewright.exe"'
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
