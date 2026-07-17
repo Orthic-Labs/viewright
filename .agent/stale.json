@@ -126,15 +126,15 @@
     },
     {
       "source": "docs/ARCHITECTURE.md",
+      "path": ".github/workflows/eigenpal-currency.yml"
+    },
+    {
+      "source": "docs/ARCHITECTURE.md",
       "path": "viewright.cc/releases/latest.json"
     },
     {
       "source": "docs/ARCHITECTURE.md",
-      "path": "docs/SITE_AUDIT_2026-06-28.md"
-    },
-    {
-      "source": "docs/ARCHITECTURE.md",
-      "path": "src/state/searchUtils.ts"
+      "path": "src-tauri/commands/external.rs"
     },
     {
       "source": "docs/EIGENPAL_UPGRADE.md",
@@ -469,12 +469,48 @@
       "path": "capabilities/default.json"
     },
     {
+      "source": "legal/THIRD_PARTY_NOTICES.md",
+      "path": "third-party/FONTSHARE_ITF_FFL.html"
+    },
+    {
       "source": "site/README.md",
       "path": "../SITE_AUDIT_2026-06-28.md"
     },
     {
       "source": "src/documents/markdown/fixtures/hybrid-roundtrip/protected-syntax.md",
       "path": "other.md"
+    },
+    {
+      "source": "state.md",
+      "path": "packages/storefront-apps/scripts/test-brand-contract.mjs"
+    },
+    {
+      "source": "state.md",
+      "path": "../legal/EULA.md"
+    },
+    {
+      "source": "state.md",
+      "path": "@rightkit/release/legal-contract.mjs"
+    },
+    {
+      "source": "state.md",
+      "path": "rightsites/viewright/artifacts/mockups/font-bg-mockup.html"
+    },
+    {
+      "source": "state.md",
+      "path": "rightsites/viewright/evidence/refresh-2026-07-16/av/report.md"
+    },
+    {
+      "source": "state.md",
+      "path": "rightsites/viewright/evidence/refresh-2026-07-16/copy-pass-2026-07-16.md"
+    },
+    {
+      "source": "state.md",
+      "path": "docs/BRANDED-SIGNED-DMG.md"
+    },
+    {
+      "source": "state.md",
+      "path": "packages/api/src/routes/apps.ts"
     },
     {
       "source": "state.md",
@@ -673,10 +709,50 @@
       "missingRefs": []
     },
     {
-      "id": "claim.claude-md.2d5d.65",
+      "id": "claim.audit-findings-disposition-2026-07-16-md.2122.21",
+      "kind": "claim",
+      "source": "AUDIT-FINDINGS-DISPOSITION-2026-07-16.md",
+      "line": 21,
+      "heading": "Sources reviewed",
+      "text": "| `docs/ARCHITECTURE.md` | Modified today | New Phase 2 claims checked; several are stale or unsupported. |",
+      "status": "stale",
+      "missingRefs": []
+    },
+    {
+      "id": "claim.audit-findings-disposition-2026-07-16-md.2122.45",
+      "kind": "claim",
+      "source": "AUDIT-FINDINGS-DISPOSITION-2026-07-16.md",
+      "line": 45,
+      "heading": "C-02 — The installed app still labels itself “Proprietary Evaluation License”",
+      "text": "**Evidence:** `src/settings/sections/AboutSection.tsx:18`; the stale wording is also locked by `src/settings/SettingsPanel.test.tsx:259`. This contradicts `LICENSE.md` and the current commercial model.",
+      "status": "stale",
+      "missingRefs": []
+    },
+    {
+      "id": "claim.audit-findings-disposition-2026-07-16-md.2122.66",
+      "kind": "claim",
+      "source": "AUDIT-FINDINGS-DISPOSITION-2026-07-16.md",
+      "line": 66,
+      "heading": "PENDING — medium",
+      "text": "| M-06 | `verify:launch` checks a stale installer filename. | `scripts/check-live-commerce-routes.mjs:6` expects `ViewRight_0.1.12_x64-setup.exe`, while the live downloads page correctly uses the stable `current/ViewRight_x64-setup.exe` route. The official launch command therefore fails on stale test data rather than product behavior. |",
+      "status": "stale",
+      "missingRefs": []
+    },
+    {
+      "id": "claim.audit-findings-disposition-2026-07-16-md.2122.99",
+      "kind": "claim",
+      "source": "AUDIT-FINDINGS-DISPOSITION-2026-07-16.md",
+      "line": 99,
+      "heading": "PENDING — low",
+      "text": "| L-13 | A legacy direct R2/RightApps publisher and stale references remain in the tree. | The canonical path is the published RightKit pipeline; the old script is non-canonical and conflicts with current release rules. Remove or clearly quarantine it and update references so operators cannot select the wrong publisher. |",
+      "status": "stale",
+      "missingRefs": []
+    },
+    {
+      "id": "claim.claude-md.2d5d.66",
       "kind": "claim",
       "source": "CLAUDE.md",
-      "line": 65,
+      "line": 66,
       "heading": "Important Cautions",
       "text": "Thread context may be stale. Verify against code before making claims.",
       "status": "stale",
@@ -793,12 +869,12 @@
       "missingRefs": []
     },
     {
-      "id": "claim.docs-architecture-md.fd45.159",
+      "id": "claim.docs-architecture-md.fd45.4",
       "kind": "claim",
       "source": "docs/ARCHITECTURE.md",
-      "line": 159,
-      "heading": "Blueprint machine artifacts",
-      "text": "`.agent/verdicts.json` — 291 claim verdicts (169 verified / 40 stale / 22 contradicted / 60 unverifiable)",
+      "line": 4,
+      "heading": "ViewRight Architecture",
+      "text": "Current tip: Run `git log -1 --oneline` to verify the working tip (pinned hashes go stale).",
       "status": "stale",
       "missingRefs": []
     },
@@ -829,6 +905,26 @@
       "line": 146,
       "heading": "7. Notes / gotchas",
       "text": "the Cloudflare edge purge. Live checks have been passing regardless; if a stale page shows, purge",
+      "status": "stale",
+      "missingRefs": []
+    },
+    {
+      "id": "claim.docs-perf-audit-2026-07-15-md.7f98.135",
+      "kind": "claim",
+      "source": "docs/PERF-AUDIT-2026-07-15.md",
+      "line": 135,
+      "heading": "Tier 5 — low: polish and long-session hygiene",
+      "text": "**T5-11. Splitter drag listeners self-clean only on pointerup** (`src/documents/useSplitResize.ts`) — unmount mid-drag leaves them until the next pointerup (which does fire and clean); worst case one stale state-setter call. **M** (edge).",
+      "status": "stale",
+      "missingRefs": []
+    },
+    {
+      "id": "claim.docs-pressure-test-2026-07-16-md.96d4.139",
+      "kind": "claim",
+      "source": "docs/PRESSURE-TEST-2026-07-16.md",
+      "line": 139,
+      "heading": "4. Performance — MEDIUM / LOW",
+      "text": "image export has a 50MP hard cap; suspend generation-guard prevents stale suspends; Fabric canvas",
       "status": "stale",
       "missingRefs": []
     },
@@ -893,220 +989,260 @@
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.9",
+      "id": "claim.state-md.4820.112",
       "kind": "claim",
       "source": "state.md",
-      "line": 9,
+      "line": 112,
+      "heading": "2026-07-16 — Right Suite desktop legal layer finalized",
+      "text": "`@rightkit/release` pinned to `0.2.27` exact (0.2.23 was deprecated on npm — stale embedded",
+      "status": "stale",
+      "missingRefs": []
+    },
+    {
+      "id": "claim.state-md.4820.153",
+      "kind": "claim",
+      "source": "state.md",
+      "line": 153,
+      "heading": "2026-07-16 (evening) — scheme A live + hero truth fix + brighter mark + audit-visual SHIP",
+      "text": "(the stale book+check SVGs browsers preferred — the actual \"old favicon\" cause), all PNG/ICO,",
+      "status": "stale",
+      "missingRefs": []
+    },
+    {
+      "id": "claim.state-md.4820.167",
+      "kind": "claim",
+      "source": "state.md",
+      "line": 167,
+      "heading": "2026-07-16 — launch copy pass LIVE on inner pages + launch EULA swap",
+      "text": "aligned with its honest body, contact cleaned (app-store phrase + stale stamp), docx-editor",
+      "status": "stale",
+      "missingRefs": []
+    },
+    {
+      "id": "claim.state-md.4820.299",
+      "kind": "claim",
+      "source": "state.md",
+      "line": 299,
+      "heading": "2026-07-16 — 0.1.11 performance release (Windows + Mac patch, published)",
+      "text": "`onConflictDoNothing` keeping a stale SHA. Committed `rightsites@a1faf90` (fork; fork-specific",
+      "status": "stale",
+      "missingRefs": []
+    },
+    {
+      "id": "claim.state-md.4820.310",
+      "kind": "claim",
+      "source": "state.md",
+      "line": 310,
       "heading": "2026-07-10 — save reliability, autosave, TXT close guard, and discoverable all-tab search",
       "text": "and recovers a stale backup on the next setup run after a hard interruption.",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.98",
+      "id": "claim.state-md.4820.399",
       "kind": "claim",
       "source": "state.md",
-      "line": 98,
+      "line": 399,
       "heading": "2026-07-06 — macOS 0.1.6 (signed + notarized + stapled universal DMG)",
       "text": "Stale `0.1.3_universal.dmg` deleted from the same bucket",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.175",
+      "id": "claim.state-md.4820.476",
       "kind": "claim",
       "source": "state.md",
-      "line": 175,
+      "line": 476,
       "heading": "2026-06-26 — Windows installer build guardrail + signed installer",
       "text": "which loads the updater key from `%APPDATA%\\ViewRight\\updater.key`, clears stale current-version",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.262",
+      "id": "claim.state-md.4820.563",
       "kind": "claim",
       "source": "state.md",
-      "line": 262,
+      "line": 563,
       "heading": "2026-06-20 — external edits store: typing only re-renders what changed",
       "text": "\"collapsed tooltip intentionally not live\" note — it's the last stale-chrome surface, now gone.",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.266",
+      "id": "claim.state-md.4820.567",
       "kind": "claim",
       "source": "state.md",
-      "line": 266,
+      "line": 567,
       "heading": "2026-06-20 — external edits store: typing only re-renders what changed",
       "text": "Two review findings were dismissed as false alarms with reasons: the command palette is never stale",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.292",
+      "id": "claim.state-md.4820.593",
       "kind": "claim",
       "source": "state.md",
-      "line": 292,
+      "line": 593,
       "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
       "text": "tab-to-X hover crossing, and still closes the exact hovered tab without stale-ref re-anchoring.",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.327",
+      "id": "claim.state-md.4820.628",
       "kind": "claim",
       "source": "state.md",
-      "line": 327,
+      "line": 628,
       "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
       "text": "environment overrides, the Windows tools root, or the current user's home directory instead of a stale",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.339",
+      "id": "claim.state-md.4820.640",
       "kind": "claim",
       "source": "state.md",
-      "line": 339,
+      "line": 640,
       "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
       "text": "Hardened `pnpm qa:shot` evidence freshness: the Windows screenshot path now removes stale output before",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.360",
+      "id": "claim.state-md.4820.661",
       "kind": "claim",
       "source": "state.md",
-      "line": 360,
+      "line": 661,
       "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
       "text": "Added site preflight self-checks for forbidden local paths, mojibake, stale public release claims,",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.392",
+      "id": "claim.state-md.4820.693",
       "kind": "claim",
       "source": "state.md",
-      "line": 392,
+      "line": 693,
       "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
       "text": "Removed stale README installer download/hash claims after verifying GitHub has no latest release asset yet;",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.395",
+      "id": "claim.state-md.4820.696",
       "kind": "claim",
       "source": "state.md",
-      "line": 395,
+      "line": 696,
       "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
       "text": "Removed stale public download-availability copy from site checkout/blog pages; the site preflight now",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.404",
+      "id": "claim.state-md.4820.705",
       "kind": "claim",
       "source": "state.md",
-      "line": 404,
+      "line": 705,
       "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
       "text": "stale Windows-only waitlist-success copy.",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.410",
+      "id": "claim.state-md.4820.711",
       "kind": "claim",
       "source": "state.md",
-      "line": 410,
+      "line": 711,
       "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
       "text": "Aligned stale public/memory claims after the diagnostics rename and SellRight/RightApps clarification:",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.424",
+      "id": "claim.state-md.4820.725",
       "kind": "claim",
       "source": "state.md",
-      "line": 424,
+      "line": 725,
       "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
       "text": "Removed stale public Markdown copy that implied ViewRight has WYSIWYG Markdown editing. The Markdown",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.426",
+      "id": "claim.state-md.4820.727",
       "kind": "claim",
       "source": "state.md",
-      "line": 426,
+      "line": 727,
       "heading": "2026-06-18 — audit hardening, border regression fix, and installer rebuild",
       "text": "rejects the stale WYSIWYG claim shapes in page body or JSON-LD.",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.865",
+      "id": "claim.state-md.4820.1166",
       "kind": "claim",
       "source": "state.md",
-      "line": 865,
+      "line": 1166,
       "heading": "2026-06-08 — comprehensive-audit remediation (committed AND pushed per fix)",
       "text": "Triaged a 5-lens audit; fixed the real issues, **rejected the findings that contradict intentional",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.875",
+      "id": "claim.state-md.4820.1176",
       "kind": "claim",
       "source": "state.md",
-      "line": 875,
+      "line": 1176,
       "heading": "2026-06-08 — comprehensive-audit remediation (committed AND pushed per fix)",
       "text": "**No App-root error boundary** (4.5): stale — `main.tsx` already wraps `<App/>` in `<ErrorBoundary>`.",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.912",
+      "id": "claim.state-md.4820.1213",
       "kind": "claim",
       "source": "state.md",
-      "line": 912,
+      "line": 1213,
       "heading": "Follow-ups (same day, after dogfood feedback)",
       "text": "**\"Close all\" only closed one tab — fixed (stale-closure bug).** `doClose` did `setOpenDocs(remaining)` from a captured `openDocs` snapshot; called in a loop, every iteration computed \"all-except-this\" from the *same* snapshot and the last `setState` won → one tab closed. Extracted a shared `teardownDoc(path, doc)` (drafts/grants/docx-image-html session...",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.957",
+      "id": "claim.state-md.4820.1258",
       "kind": "claim",
       "source": "state.md",
-      "line": 957,
+      "line": 1258,
       "heading": "`/audit` remediation (same day)",
       "text": "**Stale comments** my changes invalidated: `DocActionBar` ViewSwitch (\"lives in the nav chrome\" → now ScriptsSwitch here) and `DocumentRouter` keying block (now documents the image folder-key exception + a \"don't revert to doc.path\" warning).",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.961",
+      "id": "claim.state-md.4820.1262",
       "kind": "claim",
       "source": "state.md",
-      "line": 961,
+      "line": 1262,
       "heading": "`/audit` remediation (same day)",
       "text": "**Deleted (stale external-tool cruft):** `.commandcode/` (7 CommandCode review docs referencing removed code, no live refs) + the two `COMMANDCODE_FEATURE_GAP_PLAN.md.{input.md,verdict.json}` review sidecars. Kept the substantive `COMMANDCODE_FEATURE_GAP_PLAN.md` plan and `newaudit.md` (completed backlog, still referenced by HANDOVER).",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.1096",
+      "id": "claim.state-md.4820.1397",
       "kind": "claim",
       "source": "state.md",
-      "line": 1096,
+      "line": 1397,
       "heading": "Maintainability refactor + warning cleanup + `pnpm build:exe` (2026-05-29, committed + pushed)",
       "text": "copies the NSIS installer to the repo root (`ViewRight_<ver>_x64-setup.exe`), clearing any stale root",
       "status": "stale",
       "missingRefs": []
     },
     {
-      "id": "claim.state-md.4820.1164",
+      "id": "claim.state-md.4820.1465",
       "kind": "claim",
       "source": "state.md",
-      "line": 1164,
+      "line": 1465,
       "heading": "HTML live editing redesign + startup show-gate (2026-05-29) — SUPERSEDES the \"Code mode\" notes below",
       "text": "(mobile 390 / tablet 768, centered device frame; desktop full). Stale persisted `lastView:\"source\"`",
       "status": "stale",

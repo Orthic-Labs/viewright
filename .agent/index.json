@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "gen:42161942df6fe7c3",
-  "sourceSignature": "42161942df6fe7c30ab7dede6f5bd92a22aadb7d",
+  "generatedAt": "gen:5449f6630704ccc7",
+  "sourceSignature": "5449f6630704ccc74e1e87ec0cb4717b6139d09d",
   "configHash": "79783666ada5d91cdff2c6e39a76bab6f00836c9",
   "files": [
     {
@@ -46,6 +46,10 @@
     },
     {
       "path": "AGENTS.md",
+      "isDoc": true
+    },
+    {
+      "path": "AUDIT-FINDINGS-DISPOSITION-2026-07-16.md",
       "isDoc": true
     },
     {
@@ -113,12 +117,20 @@
       "isDoc": true
     },
     {
+      "path": "about.toml",
+      "isDoc": false
+    },
+    {
       "path": "biome.json",
       "isDoc": false
     },
     {
       "path": "docs/ARCHITECTURE.md",
       "isDoc": true
+    },
+    {
+      "path": "docs/AUDIT-MEMORY-LEAKS.json",
+      "isDoc": false
     },
     {
       "path": "docs/COMPETITORS.md",
@@ -161,6 +173,14 @@
       "isDoc": true
     },
     {
+      "path": "docs/PERF-AUDIT-2026-07-15.md",
+      "isDoc": true
+    },
+    {
+      "path": "docs/PRESSURE-TEST-2026-07-16.md",
+      "isDoc": true
+    },
+    {
       "path": "docs/README.md",
       "isDoc": true
     },
@@ -174,6 +194,10 @@
     },
     {
       "path": "docs/RIGHTAPPS-INTEGRATION.md",
+      "isDoc": true
+    },
+    {
+      "path": "docs/ROADMAP.md",
       "isDoc": true
     },
     {
@@ -289,6 +313,58 @@
       "isDoc": false
     },
     {
+      "path": "legal/ACCEPTABLE_USE.md",
+      "isDoc": true
+    },
+    {
+      "path": "legal/EULA.md",
+      "isDoc": true
+    },
+    {
+      "path": "legal/LICENSE.md",
+      "isDoc": true
+    },
+    {
+      "path": "legal/PRIVACY_NOTICE.md",
+      "isDoc": true
+    },
+    {
+      "path": "legal/PRODUCT_SCHEDULE.md",
+      "isDoc": true
+    },
+    {
+      "path": "legal/THIRD_PARTY_NOTICES.md",
+      "isDoc": true
+    },
+    {
+      "path": "legal/THIRD_PARTY_NPM_LICENSES.html",
+      "isDoc": false
+    },
+    {
+      "path": "legal/THIRD_PARTY_RUST_LICENSES.html",
+      "isDoc": false
+    },
+    {
+      "path": "legal/legal-manifest.json",
+      "isDoc": false
+    },
+    {
+      "path": "legal/rust-licenses.hbs",
+      "isDoc": false
+    },
+    {
+      "path": "legal/third-party/EIGENPAL_APACHE_2.0.txt",
+      "isDoc": false
+    },
+    {
+      "path": "legal/third-party/FONTSHARE_ITF_FFL.html",
+      "isDoc": false
+    },
+    {
+      "path": "legal/third-party/SIL_OFL_1.1.txt",
+      "isDoc": false
+    },
+    {
       "path": "package.json",
       "isDoc": false
     },
@@ -345,6 +421,10 @@
       "isDoc": false
     },
     {
+      "path": "public/fonts/Tanker-400.woff2",
+      "isDoc": false
+    },
+    {
       "path": "qa/native/smoke.e2e.mjs",
       "isDoc": false
     },
@@ -373,11 +453,19 @@
       "isDoc": false
     },
     {
+      "path": "scripts/check-brand-contract.mjs",
+      "isDoc": false
+    },
+    {
       "path": "scripts/check-docx-fidelity.mjs",
       "isDoc": false
     },
     {
       "path": "scripts/check-eigenpal-currency.mjs",
+      "isDoc": false
+    },
+    {
+      "path": "scripts/check-filetype-icons.mjs",
       "isDoc": false
     },
     {
@@ -434,6 +522,10 @@
     },
     {
       "path": "scripts/gen-docx-corpus.mjs",
+      "isDoc": false
+    },
+    {
+      "path": "scripts/generate-npm-license-appendix.mjs",
       "isDoc": false
     },
     {
@@ -509,6 +601,18 @@
       "isDoc": false
     },
     {
+      "path": "scripts/test-legal-acceptance-contract.mjs",
+      "isDoc": false
+    },
+    {
+      "path": "scripts/test-legal-release-gate.mjs",
+      "isDoc": false
+    },
+    {
+      "path": "scripts/test-license-lifecycle-contract.mjs",
+      "isDoc": false
+    },
+    {
       "path": "shared/document_formats.tsv",
       "isDoc": false
     },
@@ -525,11 +629,27 @@
       "isDoc": false
     },
     {
+      "path": "src-tauri/Info.plist",
+      "isDoc": false
+    },
+    {
       "path": "src-tauri/build.rs",
       "isDoc": false
     },
     {
       "path": "src-tauri/capabilities/default.json",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/dmg/background.png",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/dmg/background.tiff",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/dmg/background@2x.png",
       "isDoc": false
     },
     {
@@ -661,6 +781,58 @@
       "isDoc": false
     },
     {
+      "path": "src-tauri/icons/filetypes/preview.png",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-docx.icns",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-docx.ico",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-html.icns",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-html.ico",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-image.icns",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-image.ico",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-markdown.icns",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-markdown.ico",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-pdf.icns",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-pdf.ico",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-text.icns",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/filetypes/viewright-text.ico",
+      "isDoc": false
+    },
+    {
       "path": "src-tauri/icons/icon.icns",
       "isDoc": false
     },
@@ -742,6 +914,10 @@
     },
     {
       "path": "src-tauri/icons/ios/AppIcon-83.5x83.5@2x.png",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/icons/make_filetype_icons.py",
       "isDoc": false
     },
     {
@@ -830,6 +1006,10 @@
     },
     {
       "path": "src-tauri/src/lib.rs",
+      "isDoc": false
+    },
+    {
+      "path": "src-tauri/src/license_clock.rs",
       "isDoc": false
     },
     {
@@ -1442,6 +1622,10 @@
     },
     {
       "path": "src/documents/image/ImageViewerToolbarPanels.tsx",
+      "isDoc": false
+    },
+    {
+      "path": "src/documents/image/cropMath.ts",
       "isDoc": false
     },
     {
