@@ -55,11 +55,13 @@ async function resizeWindow(width: number, height: number): Promise<void> {
     // core:window:allow-set-size and allow-center — and a swallowed rejection is invisible: every
     // test passes while the real app ignores the resize and renders the gate at the full workspace
     // size. That is exactly how this shipped wrong once (2026-07-17). The reveal must still proceed,
-    // so log rather than throw. Imported lazily and only on this path: diagnostics owns its own
-    // localStorage ring buffer at module load, which must not join AppRoot's import graph.
+    // so log rather than throw. logError, NOT logEvent: an event reaches the exported diagnostics
+    // bundle as an anonymous info-level `renderer_event`, which is its own kind of silence.
+    // Imported lazily and only on this path: diagnostics owns its own localStorage ring buffer at
+    // module load, which must not join AppRoot's import graph.
     try {
-      const { logEvent } = await import("../state/diagnostics");
-      logEvent("legal-gate:resize-failed", String(error));
+      const { logError } = await import("../state/diagnostics");
+      logError("legal-gate:resize-failed", String(error));
     } catch {
       console.error("legal-gate: window resize failed", error);
     }

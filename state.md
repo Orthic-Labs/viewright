@@ -2,7 +2,27 @@
 
 Last updated: 2026-07-17
 
-## 2026-07-17 (latest) — macOS 0.1.14 patch published after DMG presentation repair
+## 2026-07-17 (latest) — UNRELEASED on main: handled failures now reach the diagnostics export
+
+- **Not published, no version bump. `main` is ahead of BOTH live 0.1.14 builds (Windows and macOS)
+  by this one commit.** The next release of either platform bumps to 0.1.15 and carries it. Do NOT
+  republish 0.1.14 with this in it — 0.1.14 is live on R2 for both platforms, and two different
+  binaries sharing one version is the problem, not the fix.
+- New `logError()` in `src/state/diagnostics.ts`; AppRoot's resize-failure path uses it instead of
+  `logEvent`. **Why it mattered:** the shared logs client is created with
+  `allowedFields: ["kind","surface","duration_ms"]`, so `msg` is STRIPPED before telemetry. Only the
+  level and the event NAME survive. A failure logged via `logEvent` therefore lands in an exported
+  bundle as an anonymous info-level `renderer_event`, indistinguishable from hundreds of routine
+  ones — its own kind of silence. The 2026-07-17 capability fix claimed to make the rejected resize
+  "loud" but used `logEvent`, so it would have stayed invisible in exactly the export someone would
+  check. `logError` lands as `renderer_error` at error level, which is what a reader scans for.
+- Guarded by a routing test in `diagnostics.test.ts` that mocks `@rightkit/logs` and asserts
+  `logEvent -> info/renderer_event` vs `logError -> error/renderer_error`. Verified it fails when
+  `logError` is regressed to `kind: "event"` (the exact bug), rather than trusting a green pass.
+- Full gate green at 671 tests (was 670 — the other session's macOS pass reports 670 because it
+  predates this test).
+
+## 2026-07-17 — macOS 0.1.14 patch published after DMG presentation repair
 
 - Pulled and released from `origin/main` at `ae98b5a` after reviewing the in-app-only EULA gate,
   synchronized schema-2 legal snapshot, product schedule, privacy notice, pricing/device terms, and
@@ -27,7 +47,7 @@ Last updated: 2026-07-17
   `c8614b0d-4245-47f1-82eb-72c9bf356d6f`; the public manifest returns 0.1.14 with tier `patch` for
   both `darwin-aarch64` and `darwin-x86_64`.
 
-## 2026-07-17 — 0.1.14 patch PUBLISHED (legal gate + the capability bug that nearly shipped)
+## 2026-07-17 — Windows 0.1.14 patch PUBLISHED (legal gate + the capability bug that nearly shipped)
 
 - **The gate shipped rendering at the full 1100x750 workspace instead of its own 960x560 window.**
   Tauri REJECTS `setSize`/`center` unless the capability grants `core:window:allow-set-size` and

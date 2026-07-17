@@ -97,6 +97,20 @@ export function logEvent(msg: string, detail?: string) {
 }
 
 /**
+ * Record a HANDLED failure — one the app recovered from, but that must stay visible.
+ *
+ * Use this, not logEvent, whenever a catch block swallows something a user would call a bug.
+ * push() strips `msg` before it reaches the shared telemetry: an "event" arrives as an anonymous
+ * `renderer_event` at info level, indistinguishable from hundreds of routine ones, so a failure
+ * logged that way is invisible in an exported bundle. "error" arrives as `renderer_error` at error
+ * level, which is what someone reading the export actually scans for. (2026-07-17: the legal gate's
+ * rejected window resize was logged as an event and stayed invisible in exactly that way.)
+ */
+export function logError(msg: string, detail?: string) {
+  push({ t: new Date().toISOString(), kind: "error", msg, detail });
+}
+
+/**
  * Record elapsed time for local pressure-test breadcrumbs.
  * @param startedAt Timestamp from performance.now(), not Date.now().
  */
