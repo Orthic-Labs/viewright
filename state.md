@@ -1,6 +1,40 @@
 # ViewRight State
 
-Last updated: 2026-07-17
+Last updated: 2026-07-18
+
+## 2026-07-18 — macOS Finder/Open With fixed; 0.1.16 patch published and dogfooded
+
+- Root cause: Finder, `open -a`, and agent file handoffs arrive through Tauri's macOS
+  `RunEvent::Opened`, not process argv. ViewRight discarded all run events, so the app could launch
+  or focus without receiving the selected document. A second startup race also allowed an emitted
+  path to beat the renderer's asynchronous `open-file` listener.
+- Fix (`4ffca6f`): macOS file URLs now route through the shared path broker; native open requests
+  queue until the renderer registers its listener and atomically drains `initial_open_paths`.
+  Second-instance argv opens use the same routing path. Non-file URLs are ignored.
+- Verification on the exact pushed `main`: `pnpm verify` passed (98 frontend files / 678 tests;
+  94 Rust unit + 2 integration tests; TypeScript, regression guards, Vite production build, Rust
+  fmt/check/test/clippy, and production dependency audit all green). Focused lifecycle tests cover
+  listener-before-drain ordering, queued cold-start paths, immediate warm paths, and macOS URL
+  filtering.
+- Published `0.1.16` via `pnpm publish:patch:mac`. The universal app and DMG are Developer ID
+  signed, Apple-notarized, stapled, and RightKit hardening-clean. Publisher Apple submission IDs:
+  Tauri app `d3fe0524-af50-400d-9a39-e6f7f056add2`, final app
+  `a5ddc58d-67ec-4203-8143-cf9fd71d137f`, DMG
+  `b8715f0c-f7a0-4df1-8532-0475c7e7f489`. RightApps patch registration:
+  `0fa95693-31ba-459b-a2d1-26e7ee49e1fb`.
+- Live R2 DMG `viewright/installers/mac/current/ViewRight_universal.dmg`: SHA-256
+  `956879b06e494186edcecc912ea0c04c7461929c0236c583efecb4e854434328`, 21,118,421 bytes.
+  Live updater `viewright/installers/mac/current/ViewRight.app.tar.gz`: SHA-256
+  `18897dbba7318f08b0055dda6188013b0a35027b924b7d3b81f5c839451324a0`, 20,383,964 bytes.
+  Independent downloads matched the local publisher artifacts byte-for-byte; the downloaded DMG
+  passes Gatekeeper and staple validation, and the updater archive contains zero AppleDouble
+  members. The public manifest returns version `0.1.16`, tier `patch`, with signatures for both Mac
+  architectures.
+- Customer-path proof on the regular `/Applications/ViewRight.app`: it updated from 0.1.15 to
+  0.1.16 and is running as `app.viewright`, Team ID `6KLGD3LLKF`. LaunchServices opened the test PDF
+  while ViewRight was already running, and a separate cold launch opened
+  `viewright-cold-launch-proof-2.pdf` directly with its rendered PDF page visible. This exercises the
+  same native document-open event Finder's **Open With > ViewRight** uses.
 
 ## 2026-07-17 — Windows relaunch fix; 0.1.15 republished (CONFIRMED via diagnostics log)
 
