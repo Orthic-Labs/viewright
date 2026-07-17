@@ -127,6 +127,20 @@ if (plistBlocks.length !== associations.length) {
   failures.push(`expected ${associations.length} Info.plist document types, found ${plistBlocks.length}`);
 }
 
+if (
+  !/<key>NSUpdateSecurityPolicy<\/key>\s*<dict>[\s\S]*?<key>AllowProcesses<\/key>\s*<dict>[\s\S]*?<key>6KLGD3LLKF<\/key>\s*<array>\s*<string>app\.viewright<\/string>\s*<\/array>/.test(
+    plist,
+  )
+) {
+  failures.push(
+    "Info.plist must authorize only ViewRight's signed process to replace its app bundle",
+  );
+}
+
+if (!stringValue(plist, "NSSystemAdministrationUsageDescription")) {
+  failures.push("Info.plist is missing the customer-facing updater administration purpose string");
+}
+
 if (!existsSync(join(ROOT, "src-tauri/icons/filetypes/preview.png"))) {
   failures.push("missing document icon preview.png");
 }

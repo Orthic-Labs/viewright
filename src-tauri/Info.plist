@@ -2,6 +2,23 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <!-- macOS allows same-Team-ID processes to update a signed app by default. Make that
+       least-privilege policy explicit: only ViewRight itself, signed by our Developer ID
+       team, may replace this bundle during an update the customer starts. -->
+  <key>NSUpdateSecurityPolicy</key>
+  <dict>
+    <key>AllowProcesses</key>
+    <dict>
+      <key>6KLGD3LLKF</key>
+      <array>
+        <string>app.viewright</string>
+      </array>
+    </dict>
+  </dict>
+  <!-- Tauri falls back to the native administrator authorization dialog when the app's
+       filesystem ownership requires elevation. This is the purpose string for that path. -->
+  <key>NSSystemAdministrationUsageDescription</key>
+  <string>ViewRight requests administrator approval only when required to replace its installed app during an update you start.</string>
   <!-- Tauri merges this list into the generated bundle metadata. Keep these
        groups aligned with bundle.fileAssociations in tauri.conf.json. -->
   <key>CFBundleDocumentTypes</key>

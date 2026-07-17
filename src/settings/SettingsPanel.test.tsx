@@ -16,6 +16,7 @@ const settingsMirror = vi.hoisted(() => ({
   set: vi.fn(async () => {}),
 }));
 const updaterCheck = vi.hoisted(() => vi.fn(async () => null));
+const updaterRelaunch = vi.hoisted(() => vi.fn(async () => {}));
 const nativeLicense = vi.hoisted(() => ({
   inTauri: vi.fn(() => false),
   lifecycle: vi.fn(async () => ({ kind: "active_lifetime", isPro: true })),
@@ -23,6 +24,7 @@ const nativeLicense = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: updaterCheck }));
+vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: updaterRelaunch }));
 
 vi.mock("../state/tauriBridge", () => ({
   deleteSecureUpdateLicense: secureStore.delete,
@@ -57,10 +59,9 @@ afterEach(() => {
   settingsMirror.get.mockReset().mockResolvedValue(null);
   settingsMirror.set.mockReset().mockResolvedValue(undefined);
   updaterCheck.mockReset().mockResolvedValue(null);
+  updaterRelaunch.mockReset().mockResolvedValue(undefined);
   nativeLicense.inTauri.mockReset().mockReturnValue(false);
-  nativeLicense.lifecycle
-    .mockReset()
-    .mockResolvedValue({ kind: "active_lifetime", isPro: true });
+  nativeLicense.lifecycle.mockReset().mockResolvedValue({ kind: "active_lifetime", isPro: true });
   nativeLicense.refresh.mockReset().mockResolvedValue(undefined);
 });
 
@@ -338,6 +339,44 @@ describe("SettingsPanel editor settings", () => {
     );
   });
 
+  it("distinguishes a downloaded update installation failure and offers recovery", async () => {
+    updaterCheck.mockResolvedValueOnce({
+      version: "0.2.0",
+      rawJson: { tier: "patch" },
+      downloadAndInstall: vi.fn(async () => {
+        throw new Error("Failed to move the new app into place");
+      }),
+    });
+    updaterCheck.mockResolvedValueOnce({
+      version: "0.2.0",
+      rawJson: { tier: "patch" },
+      downloadAndInstall: vi.fn(async () => {}),
+    });
+
+    renderSettingsPanel();
+
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Install & relaunch" }));
+
+    expect(
+      await screen.findByText(
+        "The update downloaded, but ViewRight couldn't replace the installed app.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't check releases.")).not.toBeInTheDocument();
+    expect(screen.getByText(/Failed to move the new app into place/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try install again" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Download signed installer" }));
+    expect(openExternal).toHaveBeenCalledWith(
+      "https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/current/ViewRight_x64-setup.exe",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Try install again" }));
+    await waitFor(() => expect(updaterRelaunch).toHaveBeenCalledOnce());
+  });
+
   it("reports current when RightApps has no release for this platform", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
@@ -446,6 +485,49 @@ describe("SettingsPanel editor settings", () => {
       }),
     );
     expect(localStorage.getItem("vr.updateLicense.v1")).toBeNull();
+  });
+
+  it("does not label an unverified saved lifetime license as both Free and active", async () => {
+    nativeLicense.inTauri.mockReturnValue(true);
+    nativeLicense.lifecycle.mockResolvedValue({ kind: "free", isPro: false });
+    secureStore.get.mockResolvedValue({
+      activationToken: "act_saved",
+      deviceId: "native-device",
+      licenseId: "lic_saved",
+      licenseKind: "lifetime",
+      message: "A current signed update license is required.",
+      signedToken: "signed_saved",
+      status: "active",
+    });
+
+    renderSettingsPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+
+    expect(await screen.findByText("Update license needs verification")).toBeInTheDocument();
+    expect(screen.getByText("Lifetime updates — verification required")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Verify purchase" })).toBeInTheDocument();
+    expect(screen.queryByText("Free public build")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("A current signed update license is required."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("does not mislabel an expired trial as a lifetime purchase needing verification", async () => {
+    nativeLicense.inTauri.mockReturnValue(true);
+    nativeLicense.lifecycle.mockResolvedValue({ kind: "expired_trial", isPro: false });
+    secureStore.get.mockResolvedValue({
+      deviceId: "native-device",
+      licenseKind: "trial",
+      status: "active",
+    });
+
+    renderSettingsPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+
+    expect(await screen.findByText("Update trial expired")).toBeInTheDocument();
+    expect(screen.getByText("Trial updates — expired")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Verify purchase" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lifetime updates/)).not.toBeInTheDocument();
   });
 
   it("offers the one-time online confirmation when a lifetime token reaches its signed boundary", async () => {

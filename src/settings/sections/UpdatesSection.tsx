@@ -39,6 +39,7 @@ export function UpdatesSection() {
   const [updateState, setUpdateState] = useState<UpdateState>("idle");
   const [latestVersion, setLatestVersion] = useState("");
   const [latestTier, setLatestTier] = useState<UpdateTier | null>(null);
+  const [updateError, setUpdateError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -122,8 +123,14 @@ export function UpdatesSection() {
   const hasLicenseRecord = license?.status === "active";
   const activeLicense = hasLicenseRecord && lifecycle.isPro;
   const isTrial = lifecycle.kind === "active_trial";
+  const isExpiredTrial = lifecycle.kind === "expired_trial";
+  const savedPurchaseNeedsVerification =
+    hasLicenseRecord && lifecycle.kind === "free" && license?.licenseKind !== "trial";
   const needsVerification =
-    lifecycle.kind === "verification_required" || lifecycle.kind === "clock_repair_required";
+    savedPurchaseNeedsVerification ||
+    lifecycle.kind === "verification_required" ||
+    lifecycle.kind === "clock_repair_required";
+  const licenseMessage = lifecycle.message || (!hasLicenseRecord ? license?.message : undefined);
   const confirmationDate = lifecycle.confirmationDueAtUnix
     ? new Date(lifecycle.confirmationDueAtUnix * 1000).toLocaleDateString()
     : null;
@@ -139,7 +146,11 @@ export function UpdatesSection() {
                   ? isTrial
                     ? "Trial updates active on this device"
                     : "Lifetime updates active on this device"
-                  : "Free public build"}
+                  : needsVerification
+                    ? "Update license needs verification"
+                    : isExpiredTrial
+                      ? "Update trial expired"
+                      : "Free public build"}
               </p>
               <p className="mt-1 text-xs text-muted">
                 {lifecycle.kind === "active_lifetime_provisional"
@@ -148,7 +159,7 @@ export function UpdatesSection() {
                     ? "Connect once to verify this purchase. ViewRight itself remains fully usable."
                     : activeLicense
                       ? `License is bound to this device${license.updatesUntil ? ` through ${license.updatesUntil}` : " for lifetime updates"}.`
-                      : lifecycle.kind === "expired_trial"
+                      : isExpiredTrial
                         ? "The update trial has expired. ViewRight itself remains fully usable."
                         : "An update license unlocks signed in-app updates (your plan's device limit applies). The app itself keeps working without one."}
               </p>
@@ -163,7 +174,7 @@ export function UpdatesSection() {
               </button>
             )}
           </div>
-          {(lifecycle.message || license?.message) && (
+          {licenseMessage && (
             <p
               className={
                 activeLicense
@@ -171,7 +182,7 @@ export function UpdatesSection() {
                   : "mb-2 font-mono text-xs text-red-300"
               }
             >
-              {lifecycle.message || license?.message}
+              {licenseMessage}
             </p>
           )}
           {needsVerification && (
@@ -193,7 +204,9 @@ export function UpdatesSection() {
                     ? "Lifetime updates — verification required"
                     : isTrial
                       ? "Trial updates — active"
-                      : "Lifetime updates — active"}
+                      : isExpiredTrial
+                        ? "Trial updates — expired"
+                        : "Lifetime updates — active"}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -248,9 +261,10 @@ export function UpdatesSection() {
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
           <button
             type="button"
-            onClick={() =>
-              void checkForUpdate(license, setLatestVersion, setUpdateState, setLatestTier)
-            }
+            onClick={() => {
+              setUpdateError("");
+              void checkForUpdate(license, setLatestVersion, setUpdateState, setLatestTier);
+            }}
             disabled={updateState === "checking" || updateState === "installing"}
             className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi disabled:cursor-wait disabled:opacity-60"
           >
@@ -275,7 +289,10 @@ export function UpdatesSection() {
               </span>
               <button
                 type="button"
-                onClick={() => void installPendingUpdate(license, setUpdateState)}
+                onClick={() => {
+                  setUpdateError("");
+                  void installPendingUpdate(license, setUpdateState, setUpdateError);
+                }}
                 className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
               >
                 Install &amp; relaunch
@@ -298,6 +315,40 @@ export function UpdatesSection() {
           )}
           {updateState === "installing" && (
             <span className="text-copper-hi">Installing {latestVersion}...</span>
+          )}
+          {updateState === "install-failed" && (
+            <div className="flex max-w-prose flex-wrap items-center gap-2 text-red-300">
+              <span>The update downloaded, but ViewRight couldn't replace the installed app.</span>
+              {updateError && <span className="basis-full text-muted-2">{updateError}</span>}
+              <button
+                type="button"
+                onClick={() => {
+                  setUpdateError("");
+                  void checkForUpdate(
+                    license,
+                    setLatestVersion,
+                    setUpdateState,
+                    setLatestTier,
+                  ).then((state) => {
+                    if (state === "available") {
+                      return installPendingUpdate(license, setUpdateState, setUpdateError);
+                    }
+                  });
+                }}
+                className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
+              >
+                Try install again
+              </button>
+              {latestTier === "patch" && (
+                <button
+                  type="button"
+                  onClick={() => void openPendingExternalUpdate()}
+                  className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
+                >
+                  Download signed installer
+                </button>
+              )}
+            </div>
           )}
           {updateState === "license-required" && (
             <span className="text-red-300">An update license is required for this channel.</span>

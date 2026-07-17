@@ -41,6 +41,7 @@ import {
   ensureDeviceId,
   checkForUpdate,
   installPendingUpdate,
+  openPendingExternalUpdate,
   updateArtifactHeaders,
 } from "./updateLicense";
 
@@ -50,9 +51,7 @@ import {
 beforeEach(() => {
   localStorage.removeItem(UPDATE_CHECK_CACHE_KEY);
   nativeBridge.inTauri.mockReset().mockReturnValue(true);
-  nativeBridge.lifecycle
-    .mockReset()
-    .mockResolvedValue({ kind: "active_lifetime", isPro: true });
+  nativeBridge.lifecycle.mockReset().mockResolvedValue({ kind: "active_lifetime", isPro: true });
   nativeBridge.refresh.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => localStorage.removeItem(UPDATE_CHECK_CACHE_KEY));
@@ -407,6 +406,34 @@ describe("artifact authorization", () => {
     await checkForUpdate(null, vi.fn(), vi.fn());
     await installPendingUpdate(null, vi.fn());
     expect(receivedOptions).toBeUndefined();
+  });
+
+  it("reports an installation failure without relabeling it as a release-check failure", async () => {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      version: "2.0.0",
+      rawJson: { tier: "patch" },
+      downloadAndInstall: vi.fn(async () => {
+        throw new Error("Failed to move the new app into place");
+      }),
+    });
+    const setState = vi.fn();
+    const setInstallError = vi.fn();
+
+    await checkForUpdate(null, vi.fn(), setState);
+    const result = await installPendingUpdate(null, setState, setInstallError);
+
+    expect(result).toBe("install-failed");
+    expect(setState).toHaveBeenLastCalledWith("install-failed");
+    expect(setInstallError).toHaveBeenCalledWith(
+      expect.stringContaining("Failed to move the new app into place"),
+    );
+
+    const bridge = await import("./tauriBridge");
+    await openPendingExternalUpdate();
+    expect(bridge.openExternal).toHaveBeenCalledWith(
+      expect.stringContaining("/viewright/installers/"),
+    );
   });
 });
 

@@ -30,6 +30,7 @@ export type UpdateState =
   | "available" // a signed update is downloaded-ready; install is a separate, explicit step
   | "available-external" // a newer public release must be downloaded manually
   | "installing"
+  | "install-failed"
   | "failed"
   | "license-required";
 
@@ -362,10 +363,7 @@ async function freshUpdateArtifactHeaders(tier: UpdateTier) {
   if (tier === "patch") return undefined;
   await deviceIdReadyOrTimeout();
   let lifecycle = await getLicenseLifecycleSnapshot<LicenseLifecycleSnapshot>();
-  if (
-    lifecycle.kind === "verification_required" ||
-    lifecycle.kind === "clock_repair_required"
-  ) {
+  if (lifecycle.kind === "verification_required" || lifecycle.kind === "clock_repair_required") {
     await refreshAndReanchorLicense();
     lifecycle = await getLicenseLifecycleSnapshot<LicenseLifecycleSnapshot>();
   }
@@ -375,7 +373,14 @@ async function freshUpdateArtifactHeaders(tier: UpdateTier) {
 // Handle to the shared orchestration client from the last foreground check. Check and install
 // remain separate explicit user actions; ViewRight owns only the UI/cache adapter around it.
 let pendingUpdateClient: AutoUpdateClient | null = null;
+let pendingUpdateTier: UpdateTier | null = null;
 let pendingExternalUpdateUrl: string | null = null;
+
+function publicInstallerUrl(): string {
+  return isMac()
+    ? `${PUBLIC_INSTALLER_BASE}/viewright/installers/mac/current/ViewRight_universal.dmg`
+    : `${PUBLIC_INSTALLER_BASE}/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
+}
 
 export async function openPendingExternalUpdate(): Promise<void> {
   if (pendingExternalUpdateUrl) await openExternal(pendingExternalUpdateUrl);
@@ -501,19 +506,17 @@ export async function checkForUpdate(
   setLatestVersion: (version: string) => void,
   setUpdateState: (state: UpdateState) => void,
   setLatestTier?: (tier: UpdateTier | null) => void,
-) {
+): Promise<UpdateState> {
   pendingUpdateClient = null;
+  pendingUpdateTier = null;
   pendingExternalUpdateUrl = null;
 
   const cached = readUpdateCheckCache();
   // Only an up-to-date result is safe to replay. An available result also needs the native
   // updater handle, which is process-local and cannot be reconstructed from localStorage.
-  if (
-    cached?.state === "current" &&
-    Date.now() - cached.checkedAt < UPDATE_CHECK_DEBOUNCE_MS
-  ) {
+  if (cached?.state === "current" && Date.now() - cached.checkedAt < UPDATE_CHECK_DEBOUNCE_MS) {
     applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState, setLatestTier);
-    return;
+    return cached.state;
   }
 
   setUpdateState("checking");
@@ -529,6 +532,7 @@ export async function checkForUpdate(
     setLatestVersion(status.version);
     setLatestTier?.(status.tier);
     if (status.eligible) {
+      pendingUpdateTier = status.tier;
       setUpdateState("available");
       writeUpdateCheckCache({
         checkedAt: Date.now(),
@@ -536,14 +540,16 @@ export async function checkForUpdate(
         tier: status.tier,
         version: status.version,
       });
+      return "available";
     } else {
       pendingUpdateClient = null;
       setUpdateState("license-required");
+      return "license-required";
     }
-    return;
   }
 
   pendingUpdateClient = null;
+  pendingUpdateTier = null;
   if (status.kind === "up_to_date") {
     setLatestTier?.(null);
     setUpdateState("current");
@@ -553,28 +559,28 @@ export async function checkForUpdate(
       tier: null,
       version: APP_VERSION,
     });
-    return;
+    return "current";
   }
   if (status.kind === "error" && cached?.state === "current") {
     applyCachedUpdateCheck(cached, setLatestVersion, setUpdateState, setLatestTier);
-    return;
+    return "current";
   }
   if (status.kind === "error" && cached?.state === "available") {
     setUpdateState("failed");
-    return;
+    return "failed";
   }
   if (status.kind === "error") {
-    await checkPublicReleaseFallback(setLatestVersion, setUpdateState, setLatestTier);
-    return;
+    return checkPublicReleaseFallback(setLatestVersion, setUpdateState, setLatestTier);
   }
   setUpdateState("failed");
+  return "failed";
 }
 
 async function checkPublicReleaseFallback(
   setLatestVersion: (version: string) => void,
   setUpdateState: (state: UpdateState) => void,
   setLatestTier?: (tier: UpdateTier | null) => void,
-) {
+): Promise<UpdateState> {
   try {
     const status = await fetchReleaseStatus(releaseStatusUrl());
     const version = status.patchVersion?.trim() ?? "";
@@ -583,15 +589,14 @@ async function checkPublicReleaseFallback(
         setLatestVersion(status.updateVersion);
         setLatestTier?.("update");
         setUpdateState("license-required");
+        return "license-required";
       } else {
         setUpdateState("current");
+        return "current";
       }
-      return;
     }
 
-    pendingExternalUpdateUrl = isMac()
-      ? `${PUBLIC_INSTALLER_BASE}/viewright/installers/mac/current/ViewRight_universal.dmg`
-      : `${PUBLIC_INSTALLER_BASE}/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
+    pendingExternalUpdateUrl = publicInstallerUrl();
     setLatestVersion(version);
     setLatestTier?.(null);
     setUpdateState("available-external");
@@ -601,8 +606,10 @@ async function checkPublicReleaseFallback(
       tier: null,
       version,
     });
+    return "available-external";
   } catch {
     setUpdateState("failed");
+    return "failed";
   }
 }
 
@@ -610,18 +617,33 @@ async function checkPublicReleaseFallback(
 export async function installPendingUpdate(
   _license: StoredUpdateLicense | null,
   setUpdateState: (state: UpdateState) => void,
-) {
-  if (!pendingUpdateClient) return;
+  setInstallError?: (message: string) => void,
+): Promise<UpdateState> {
+  if (!pendingUpdateClient) return "idle";
   const client = pendingUpdateClient;
+  const tier = pendingUpdateTier;
   pendingUpdateClient = null;
+  pendingUpdateTier = null;
   setUpdateState("installing");
   const status = await client.installAvailable();
   if (status.kind === "ready") {
     const { relaunch } = await import("@tauri-apps/plugin-process");
     await relaunch();
-    return;
+    return "installing";
   }
-  setUpdateState(status.kind === "available" && !status.eligible ? "license-required" : "failed");
+  if (status.kind === "available" && !status.eligible) {
+    setUpdateState("license-required");
+    return "license-required";
+  }
+  if (status.kind === "error") {
+    if (tier === "patch") pendingExternalUpdateUrl = publicInstallerUrl();
+    setInstallError?.(status.message);
+    setUpdateState("install-failed");
+    return "install-failed";
+  }
+  setInstallError?.("The updater could not finish installing this release.");
+  setUpdateState("install-failed");
+  return "install-failed";
 }
 
 export async function checkForBackgroundUpdate(
@@ -651,8 +673,7 @@ export async function activateUpdateLicense(key: string): Promise<StoredUpdateLi
         ...activated,
         status: "invalid",
         message:
-          lifecycle.message ??
-          "Activation did not include a valid signed paid-update entitlement.",
+          lifecycle.message ?? "Activation did not include a valid signed paid-update entitlement.",
       };
       await sdkStorage.set(fromVr(failed));
       return failed;
