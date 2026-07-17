@@ -2,7 +2,32 @@
 
 Last updated: 2026-07-17
 
-## 2026-07-17 (latest) — 0.1.14 patch PUBLISHED (legal gate + the capability bug that nearly shipped)
+## 2026-07-17 (latest) — macOS 0.1.14 patch published after DMG presentation repair
+
+- Pulled and released from `origin/main` at `ae98b5a` after reviewing the in-app-only EULA gate,
+  synchronized schema-2 legal snapshot, product schedule, privacy notice, pricing/device terms, and
+  the shared RightKit legal contract. `pnpm verify` passed on the final source: 98/98 frontend test
+  files and 670/670 tests, Vite production build, legal/brand/regression/DOCX guards, 92 Rust tests,
+  fmt/check/clippy, and a clean production dependency audit.
+- The first local 0.1.14 DMG was rejected before upload when Finder exposed white strips at its right
+  and bottom edges. Commit `6bd8265` had accidentally replaced the Retina two-frame 72-DPI TIFF with
+  a single 660x400 96-DPI frame; Finder therefore rendered the artwork at 75% of the intended point
+  size. Rebuilt `background.tiff` as guarded 660x400 + 1320x800 72-DPI frames and added a deterministic
+  brand-contract check that fails the broken asset. Fix committed as `ae98b5a`.
+- Published through the canonical `pnpm publish:patch:mac` lane. Universal app and DMG are Developer
+  ID signed, Apple-notarized, stapled, and RightKit hardening-clean. The corrected installed Finder
+  presentation was pixel-inspected at native 1320x800 Retina resolution before allowing upload; the
+  artwork fills the complete 660x400-point window with correctly positioned app/Applications targets.
+- Current public DMG: `viewright/installers/mac/current/ViewRight_universal.dmg`, SHA-256
+  `9b5e68be6eb8eec9d74792086470a18a2f1aa00fb0ed15e982bbe6696c098d43`, size `21,117,405` bytes.
+  Updater payload: `viewright/installers/mac/current/ViewRight.app.tar.gz`, SHA-256
+  `833640bfc92d76d0d1729857239ce9e743ca69fb022cd8907a57fd55ddf8d52b`, size `20,383,906` bytes.
+  Independent downloads matched both local hashes; the downloaded DMG passed `stapler validate` and
+  Gatekeeper (`accepted`, `source=Notarized Developer ID`). RightApps patch registration ID:
+  `c8614b0d-4245-47f1-82eb-72c9bf356d6f`; the public manifest returns 0.1.14 with tier `patch` for
+  both `darwin-aarch64` and `darwin-x86_64`.
+
+## 2026-07-17 — 0.1.14 patch PUBLISHED (legal gate + the capability bug that nearly shipped)
 
 - **The gate shipped rendering at the full 1100x750 workspace instead of its own 960x560 window.**
   Tauri REJECTS `setSize`/`center` unless the capability grants `core:window:allow-set-size` and
