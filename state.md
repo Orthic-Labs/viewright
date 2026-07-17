@@ -2,7 +2,44 @@
 
 Last updated: 2026-07-17
 
-## 2026-07-17 (latest) — UNRELEASED on main: handled failures now reach the diagnostics export
+## 2026-07-17 (latest) — Windows 0.1.15 PUBLISHED; update-install failures now diagnosable
+
+- **Why 0.1.15 exists:** the published 0.1.14 (both platforms) has none of the post-publish fixes.
+  0.1.15 carries them into a real version and supersedes 0.1.14 as the Windows patch. Bumped all
+  four version files (`chore(release): bump to 0.1.15`, `cbc278c1`).
+- **The substantive fix — capture WHY an update install fails.** `installPendingUpdate`
+  (`src/state/updateLicense.ts`) collapsed every non-ready outcome to a bare `"failed"` UI state and
+  DISCARDED the reason. `installAvailable()` returns `{ kind:"error", message }` on failure (verified
+  in `@rightkit/updates` source: it catches `downloadAndInstall` and returns, does not rethrow), so
+  the detail existed and was dropped. That is exactly what makes the macOS "update detected but
+  install fails" case undiagnosable after the fact. Now `logError("update:install-failed", <reason>)`
+  on the failure branch → lands as `renderer_error` in the diagnostics export. Purely additive on the
+  failure path; does not change how the install runs, so it cannot mask the bug under test. Guarded
+  by a test that drives a real failure (`downloadAndInstall` throws) and asserts both the `"failed"`
+  state and the captured reason; verified it fails when the `logError` is removed.
+- Also in 0.1.15: diagnostics `renderer_error` routing (`d5f41572`), legal-gate capability fix
+  (`343ffd1f`), cross-platform storage-spy fix (`4017bf80`).
+- **PUBLISHED to R2** via `pnpm publish:patch:win`. Signed (Azure Artifact Signing, RFC3161
+  timestamped), `hardeningscan: clean`, RightApps registration accepted, updater endpoint
+  `latest.json?platform=windows-x86_64` now returns `version: 0.1.15` with a signature.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.15_x64-setup.exe`, SHA-256
+  `5EF4743AC1DF656C77D09770B164558A3E857FEB0CD978A687CBD6030290D86D`, size `8,907,656` bytes,
+  Authenticode `Valid`. Signer `CN=Damned Ventures LLC`, `FileVersion 0.1.15`. R2 object
+  `viewright/installers/windows/current/ViewRight_x64-setup.exe` verified by download: fetched bytes
+  hash-match the local build and the registered manifest, and independently verify Authenticode
+  `Valid`. Patch tier wrote ONLY to `installers/`, nothing under `updates/`.
+- **Local 0.1.14 test fixture (NOT published, NOT committed):**
+  `<scratchpad>/ViewRight_0.1.14_telemetry-fixture.exe`, SHA-256
+  `67237D6CF699D17B61B6E3C1A606551D0862F7EE575EA0CAD8C2BDB4A9119514`, version 0.1.14, **unsigned**
+  (built via `pnpm package:win` off the 0.1.15 tree stamped 0.1.14 — carries the install-failure
+  telemetry). Purpose: install it, trigger in-app update → it sees 0.1.15 on R2 → exercises the
+  update-install path, and a failure is now captured in the diagnostics export. Unsigned = one
+  SmartScreen "Run anyway" on manual install; irrelevant to the updater, which verifies the
+  DOWNLOADED 0.1.15's minisign, not the running app's Authenticode. **Windows caveat: the macOS
+  install-failure bug may not reproduce here at all** — Windows swaps via the NSIS installer, macOS
+  via a `.app` bundle; different mechanisms.
+
+## 2026-07-17 — handled failures now reach the diagnostics export (shipped in 0.1.15)
 
 - **Not published, no version bump. `main` is ahead of BOTH live 0.1.14 builds (Windows and macOS)
   by this one commit.** The next release of either platform bumps to 0.1.15 and carries it. Do NOT
