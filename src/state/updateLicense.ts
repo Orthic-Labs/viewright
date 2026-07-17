@@ -635,13 +635,19 @@ export async function installPendingUpdate(
     setUpdateState("license-required");
     return "license-required";
   }
-  if (status.kind === "error") {
-    if (tier === "patch") pendingExternalUpdateUrl = publicInstallerUrl();
-    setInstallError?.(status.message);
-    setUpdateState("install-failed");
-    return "install-failed";
-  }
-  setInstallError?.("The updater could not finish installing this release.");
+  // Any other non-ready outcome is an install failure. Surface it two ways: setInstallError feeds the
+  // UI (ephemeral), and logError lands it as renderer_error in the diagnostics export (durable,
+  // survives restart) — the latter is what makes a failure diagnosable after the fact, e.g. the macOS
+  // "update detected but install fails" case. On a patch, also stage the public installer URL so the
+  // user can recover via a manual download.
+  const message =
+    status.kind === "error"
+      ? status.message
+      : "The updater could not finish installing this release.";
+  if (status.kind === "error" && tier === "patch") pendingExternalUpdateUrl = publicInstallerUrl();
+  setInstallError?.(message);
+  const { logError } = await import("./diagnostics");
+  logError("update:install-failed", message);
   setUpdateState("install-failed");
   return "install-failed";
 }

@@ -274,6 +274,48 @@ describe("checkForUpdate — license-required", () => {
   });
 });
 
+describe("installPendingUpdate — failure telemetry", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // This test seeds vr.settings.v1 and writes a diagnostics entry; the file's top-level
+    // beforeEach only clears the update-check cache, so leave no residue for sibling tests.
+    localStorage.removeItem("vr.settings.v1");
+    localStorage.removeItem("vr.diagnostics");
+  });
+
+  it("persists the install-failure reason to the diagnostics export, not just the UI", async () => {
+    // Complements "reports an installation failure ..." (which asserts the state + the ephemeral
+    // setInstallError UI surface). This asserts the DURABLE half: the reason must also land in the
+    // diagnostics ring buffer as an error entry, which is what survives a restart and shows up in an
+    // exported bundle — the only thing that makes the macOS "detected but install fails" case
+    // diagnosable after the fact.
+    localStorage.setItem("vr.settings.v1", JSON.stringify({ diagnostics: true }));
+    const { check } = await import("@tauri-apps/plugin-updater");
+    (check as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      version: "2.0.0",
+      rawJson: { tier: "patch" },
+      downloadAndInstall: vi.fn(async () => {
+        throw new Error("NSIS installer exited non-zero");
+      }),
+    });
+    const { clearDiagnostics, getDiagnostics } = await import("./diagnostics");
+    clearDiagnostics();
+
+    const setState = vi.fn();
+    await checkForUpdate(activeLicense(), vi.fn(), setState);
+    expect(setState).toHaveBeenCalledWith("available");
+
+    setState.mockClear();
+    const result = await installPendingUpdate(activeLicense(), setState);
+
+    expect(result).toBe("install-failed");
+    expect(setState).toHaveBeenLastCalledWith("install-failed");
+    const failure = getDiagnostics().find((entry) => entry.msg === "update:install-failed");
+    expect(failure?.kind).toBe("error");
+    expect(failure?.detail).toContain("NSIS installer exited non-zero");
+  });
+});
+
 describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
   afterEach(() => vi.restoreAllMocks());
 

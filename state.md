@@ -2,7 +2,50 @@
 
 Last updated: 2026-07-17
 
-## 2026-07-17 (latest) — UNRELEASED on main: handled failures now reach the diagnostics export
+## 2026-07-17 (latest) — Windows 0.1.15 PUBLISHED; update-install failures now diagnosable
+
+- **Why 0.1.15 exists:** the published 0.1.14 (both platforms) has none of the post-publish fixes.
+  0.1.15 carries them into a real version and supersedes 0.1.14 as the Windows patch. Bumped all
+  four version files (`chore(release): bump to 0.1.15`, `cbc278c1`).
+- **The substantive fix — capture WHY an update install fails.** `installPendingUpdate`
+  (`src/state/updateLicense.ts`) collapsed every non-ready outcome to a bare `"failed"` UI state and
+  DISCARDED the reason. `installAvailable()` returns `{ kind:"error", message }` on failure (verified
+  in `@rightkit/updates` source: it catches `downloadAndInstall` and returns, does not rethrow), so
+  the detail existed and was dropped. That is exactly what makes the macOS "update detected but
+  install fails" case undiagnosable after the fact. Now `logError("update:install-failed", <reason>)`
+  on the failure branch → lands as `renderer_error` in the diagnostics export. Purely additive on the
+  failure path; does not change how the install runs, so it cannot mask the bug under test. Guarded
+  by a test that drives a real failure (`downloadAndInstall` throws) and asserts both the `"failed"`
+  state and the captured reason; verified it fails when the `logError` is removed.
+- Also in 0.1.15: diagnostics `renderer_error` routing (`d5f41572`), legal-gate capability fix
+  (`343ffd1f`), cross-platform storage-spy fix (`4017bf80`).
+- **PUBLISHED to R2** via `pnpm publish:patch:win`. Signed (Azure Artifact Signing, RFC3161
+  timestamped), `hardeningscan: clean`, RightApps registration accepted, updater endpoint
+  `latest.json?platform=windows-x86_64` now returns `version: 0.1.15` with a signature.
+- **REPUBLISHED after merge.** The first 0.1.15 R2 upload (`5EF4743A…`) was built from my pre-rebase
+  tree — it had my diagnostics `logError` but NOT the Mac agent's install-failure recovery
+  (`setInstallError` UI, `install-failed` state, public-installer fallback) that merged into main as
+  `58d193da`. A live 0.1.15 that doesn't match the 0.1.15 source is an integrity gap, so I merged (the
+  two `installPendingUpdate` changes are complementary — their UI surfacing + my durable diagnostics
+  capture), pushed, then rebuilt and republished from merged main. R2 now matches `HEAD`.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.15_x64-setup.exe`, SHA-256
+  `62B1FC2ED503E042A8E891928A016919F7171A2682B904F07F3E77EF66B64EE0`, size `8,909,040` bytes,
+  Authenticode `Valid`. Signer `CN=Damned Ventures LLC`, `FileVersion 0.1.15`. R2 object
+  `viewright/installers/windows/current/ViewRight_x64-setup.exe` verified by download: fetched bytes
+  hash-match the local build and the registered manifest, and independently verify Authenticode
+  `Valid`. Patch tier wrote ONLY to `installers/`, nothing under `updates/`.
+- **Local 0.1.14 test fixture (NOT published, NOT committed):**
+  `<scratchpad>/ViewRight_0.1.14_telemetry-fixture.exe`, SHA-256
+  `81A220C77B140F1A3C2CC5DBF5A1741E729D0D55265CCBBF5410198DE5636D3E`, version 0.1.14, **unsigned**
+  (built via `pnpm package:win` off the MERGED 0.1.15 tree stamped 0.1.14 — carries both the
+  install-failure telemetry and the Mac recovery handling, so the from-version matches the target). Purpose: install it, trigger in-app update → it sees 0.1.15 on R2 → exercises the
+  update-install path, and a failure is now captured in the diagnostics export. Unsigned = one
+  SmartScreen "Run anyway" on manual install; irrelevant to the updater, which verifies the
+  DOWNLOADED 0.1.15's minisign, not the running app's Authenticode. **Windows caveat: the macOS
+  install-failure bug may not reproduce here at all** — Windows swaps via the NSIS installer, macOS
+  via a `.app` bundle; different mechanisms.
+
+## 2026-07-17 — handled failures now reach the diagnostics export (shipped in 0.1.15)
 
 - **Not published, no version bump. `main` is ahead of BOTH live 0.1.14 builds (Windows and macOS)
   by this one commit.** The next release of either platform bumps to 0.1.15 and carries it. Do NOT
