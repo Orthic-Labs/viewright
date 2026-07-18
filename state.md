@@ -2,6 +2,19 @@
 
 Last updated: 2026-07-18
 
+## 2026-07-18 — Windows 0.1.16 published (carries the relaunch fix as a real version)
+
+- main was already at 0.1.16 (Mac bumped it); no re-bump. Built + published Windows 0.1.16 so the
+  relaunch fix ships as a proper version (supersedes the republished-0.1.15) — existing 0.1.15
+  installs now get it via the updater. Same verified code as the fixed 0.1.15 plus Mac's merged
+  changes.
+- Verify note: `pnpm verify` first run showed 4 test failures, all the known parallel-load timeout
+  flakiness (SettingsPanel/AppRoot/HtmlViewer) — full rerun 678/678 green, and the trio + App tests
+  pass 99/99 in isolation. Not a Windows regression from Mac's `useDocumentRuntimeEffects.ts` change.
+- **PUBLISHED to R2** via `pnpm publish:patch:win`. Signed (Authenticode Valid), `hardeningscan:
+  clean`, RightApps registration accepted, endpoint `latest.json?platform=windows-x86_64` returns
+  `0.1.16`. Root installer SHA-256 `B75F1A53…` (updated below), verified by download vs the manifest.
+
 ## 2026-07-18 — macOS Finder/Open With fixed; 0.1.16 patch published and dogfooded
 
 - Root cause: Finder, `open -a`, and agent file handoffs arrive through Tauri's macOS
@@ -112,9 +125,9 @@ Last updated: 2026-07-18
   `58d193da`. A live 0.1.15 that doesn't match the 0.1.15 source is an integrity gap, so I merged (the
   two `installPendingUpdate` changes are complementary — their UI surfacing + my durable diagnostics
   capture), pushed, then rebuilt and republished from merged main. R2 now matches `HEAD`.
-- Current root installer: `D:\Claude\viewright\ViewRight_0.1.15_x64-setup.exe`, SHA-256
-  `FF71E04213866600080DF89322CE5C95B8E6066CD7F1B1AC8A25B411414DE228`, size `8,907,256` bytes,
-  Authenticode `Valid`. Signer `CN=Damned Ventures LLC`, `FileVersion 0.1.15`. R2 object
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.16_x64-setup.exe`, SHA-256
+  `B75F1A530EA58E362F9BEB5CF51F31352D444523CC02D259470AEBB33C5CC2AA`, size `8,909,520` bytes,
+  Authenticode `Valid`. Signer `CN=Damned Ventures LLC`, `FileVersion 0.1.16`. R2 object
   `viewright/installers/windows/current/ViewRight_x64-setup.exe` verified by download: fetched bytes
   hash-match the local build and the registered manifest, and independently verify Authenticode
   `Valid`. Patch tier wrote ONLY to `installers/`, nothing under `updates/`.
