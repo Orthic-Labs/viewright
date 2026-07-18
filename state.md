@@ -2,6 +2,26 @@
 
 Last updated: 2026-07-19
 
+## 2026-07-19 — Windows 0.1.17 patch published (PDF link layer)
+
+- Pulled and released from `main`; the release candidate includes the clickable PDF annotation/link
+  layer and version bump at `7e3833db`, plus `c4f5ff4b`, which keeps the macOS-only Tauri open-event
+  callback warning-free on Windows. That callback warning was the only real pre-publish blocker found.
+- Canonical `pnpm verify` passed on the release source: 99 frontend files / 684 tests, TypeScript,
+  Biome, regression guards, font and DOCX fidelity gates, Vite production build, Rust
+  fmt/check/test/clippy `-D warnings`, and production dependency audit all green. The first frontend
+  run hit three transient App-suite load timeouts; the exact three tests, the complete 53-test App
+  file, the 684-test suite, and the final canonical gate all passed without a source workaround.
+- Published through `pnpm publish:patch:win`: Azure Artifact Signing + RFC3161 timestamp verified,
+  updater minisign emitted after Authenticode, `hardeningscan: clean`, public R2 replacement complete,
+  and RightApps patch registration accepted as `4b6b73b9-ec25-43b4-93f7-b48d7fee8166`.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.17_x64-setup.exe`, SHA-256
+  `7F77902AF2F216BC4F2D278F4A83A46AAB0F146BCB7F6F1BBB6ACB9CBA847166`, size `8,911,240` bytes,
+  Authenticode `Valid`. Signer `CN=Damned Ventures LLC`, `FileVersion 0.1.17`. The live R2 object
+  `viewright/installers/windows/current/ViewRight_x64-setup.exe` was independently downloaded and
+  matched the local/registered SHA-256 and size; its Authenticode status is independently `Valid`.
+  The public updater manifest reports version `0.1.17`, tier `patch`, and the same public object URL.
+
 ## 2026-07-19 — PDF links are now clickable (annotation layer wired)
 
 - Gap: the PDF viewer rendered only canvas + text layer, so every link inside a PDF (external
@@ -25,8 +45,8 @@ Last updated: 2026-07-19
   `pdfLinkService.test.ts` scheme-gate coverage), regression guards, Vite build, Rust
   fmt/check/test/clippy `-D warnings`, `pnpm audit --prod` clean. The Tauri leg
   (`invoke("open_external")`) is the same production-proven command shipped HTML/markdown links
-  already use, so no new native surface was added. Release-ready; publishing awaits Adrian's
-  explicit patch command. Annotation *editing* remains scoped but unbuilt (UIManager wiring is a
+  already use, so no new native surface was added. Shipped in the Windows 0.1.17 patch above.
+  Annotation *editing* remains scoped but unbuilt (UIManager wiring is a
   medium feature, not a flag).
 
 ## 2026-07-18 — Windows 0.1.16 published (carries the relaunch fix as a real version)
