@@ -21,6 +21,28 @@ Last updated: 2026-07-19
   `viewright/installers/windows/current/ViewRight_x64-setup.exe` was independently downloaded and
   matched the local/registered SHA-256 and size; its Authenticode status is independently `Valid`.
   The public updater manifest reports version `0.1.17`, tier `patch`, and the same public object URL.
+## 2026-07-19 — 0.1.17 macOS patch published (PDF clickable links)
+
+- Bumped `0.1.16` → `0.1.17` (package.json, tauri.conf.json, Cargo.toml, Cargo.lock) and pushed
+  BEFORE building, so the Windows build produces the same version. 0.1.16 was already published on
+  both platforms; R2 is replace-only and RightApps registers per version, so republishing 0.1.16
+  would have shipped nothing to existing installs.
+- macOS: `pnpm release:patch:mac` → Developer ID signed, Apple-notarized (submission
+  `e64ff029-a6b5-4acb-99d2-1d2998ae360f`, status Accepted), stapled, validated, hardening-clean.
+  `pnpm publish:patch:mac` → R2 upload + RightApps patch registration `ebdac405-b968-49da-863a-fe680b50a1bc`.
+- Live artifacts (patch tier → `installers/` only, never `updates/`):
+  `viewright/installers/mac/current/ViewRight_universal.dmg` SHA-256
+  `ae40283ec9ffb8ef0190291b8386cf958fceec5064ceea0dee13b4de3b4182f5`, 21,121,550 bytes (matches the
+  local DMG byte-for-byte); `viewright/installers/mac/current/ViewRight.app.tar.gz` SHA-256
+  `1adf8bec2360e59c8e2d3d88881cc61e5f6406ec6dfbc9ffc4755fc433dca0c9`, 20,388,524 bytes.
+  `https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform=darwin-aarch64` returns
+  version `0.1.17`, tier `patch`, with signatures for both Mac architectures.
+- Windows leg published separately by Adrian at the same version — see the Windows block above.
+- **Gotcha (cost one failed publish):** `CLOUDFLARE_API_TOKEN` is exported from `~/.zshrc`, which
+  zsh sources for INTERACTIVE shells only. Agent/CI shells are non-interactive, so wrangler fails
+  with "necessary to set a CLOUDFLARE_API_TOKEN" even though the token exists. Run publish through
+  `zsh -ic '<cmd>'`, or move the export to `~/.zshenv`. Nothing partial was uploaded by the failed
+  run — it died on the first object.
 
 ## 2026-07-19 — PDF links are now clickable (annotation layer wired)
 
