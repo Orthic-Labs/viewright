@@ -10,6 +10,7 @@ import { PdfToolbar } from "./PdfToolbar";
 import { PdfViewerBody } from "./PdfViewerBody";
 import { PdfPasswordPrompt } from "./PdfPasswordPrompt";
 import { usePdfDocumentLoader } from "./usePdfDocumentLoader";
+import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "./pdfLinkService";
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfViewControls } from "./usePdfViewControls";
 
@@ -123,6 +124,25 @@ export function PdfViewer({
     setCurrent(p);
   }, [numPages]);
 
+  // Link service for the per-page annotation layer. The service object must stay stable (it is
+  // captured by renderPage, whose dependency list must not grow), so it delegates through a ref
+  // that an effect below keeps pointed at the live navigation callbacks.
+  const linkActionsRef = useRef<PdfLinkActions>({
+    goToDest: () => {},
+    goToPage: () => {},
+    currentPage: () => 1,
+    pagesCount: () => 1,
+  });
+  const linkServiceRef = useRef<PdfLinkService | null>(null);
+  if (!linkServiceRef.current) {
+    linkServiceRef.current = createPdfLinkService({
+      goToDest: (dest) => linkActionsRef.current.goToDest(dest),
+      goToPage: (n) => linkActionsRef.current.goToPage(n),
+      currentPage: () => linkActionsRef.current.currentPage(),
+      pagesCount: () => linkActionsRef.current.pagesCount(),
+    });
+  }
+
   // Find lives in its own hook (owns the match model + committed query). It returns the committed
   // query (highlight re-render dependency) and a ref the per-page render reads to apply <mark>s.
   const { queryRef, optionsRef } = usePdfSearch({ url, pdfRef, slotRefs, scrollRef, goToPage, registerSearchProvider });
@@ -204,6 +224,12 @@ export function PdfViewer({
         slot.style.width = `${viewport.width}px`;
         slot.style.height = `${viewport.height}px`;
         slot.style.setProperty("--scale-factor", String(scale));
+        // pdf.js 6.x sizes the annotation layer with these three vars, normally defined on the
+        // library's own `.pdfViewer .page` selector — our slots aren't inside one, so set them
+        // here or the layer computes 0x0 and every link collapses to an unclickable point.
+        slot.style.setProperty("--total-scale-factor", String(scale * (page.userUnit ?? 1)));
+        slot.style.setProperty("--scale-round-x", "1px");
+        slot.style.setProperty("--scale-round-y", "1px");
 
         // Record the page's intrinsic size so its slot reserves correct space even before render —
         // this is what stops mixed-orientation PDFs from jumping as you scroll (D1).
@@ -251,6 +277,39 @@ export function PdfViewer({
         // Apply find highlights to this freshly-rendered text layer.
         const q = queryRef.current;
         if (q) textDiv.querySelectorAll<HTMLElement>("span").forEach((s) => highlightSpan(s, q, optionsRef.current));
+
+        // Annotation layer: interactive DOM (clickable links, note popups) on top of the canvas.
+        // Visual appearances are already painted into the canvas by page.render; this layer only
+        // adds the hit targets, so renderForms stays off and editing managers stay null.
+        const annotations = await page.getAnnotations({ intent: "display" });
+        if (disposed || annotations.length === 0) return;
+        const annotationDiv = document.createElement("div");
+        annotationDiv.className = "annotationLayer";
+        slot.appendChild(annotationDiv);
+        const layerViewport = viewport.clone({ dontFlip: true });
+        const annotationLayer = new pdfjs.AnnotationLayer({
+          div: annotationDiv,
+          accessibilityManager: null,
+          annotationCanvasMap: null,
+          annotationEditorUIManager: null,
+          page,
+          viewport: layerViewport,
+          structTreeLayer: null,
+          commentManager: null,
+          linkService: linkServiceRef.current,
+          annotationStorage: null,
+        });
+        await annotationLayer.render({
+          annotations,
+          div: annotationDiv,
+          page,
+          viewport: layerViewport,
+          // The declared param type is pdf.js's own web-viewer class; the layer only calls the
+          // IPDFLinkService surface our structural service implements (see pdfLinkService.ts).
+          linkService: linkServiceRef.current as unknown as Parameters<pdfjs.AnnotationLayer["render"]>[0]["linkService"],
+          renderForms: false,
+          imageResourcesPath: "",
+        });
       } catch (e) {
         if (!disposed) {
           const message = String((e as { message?: unknown })?.message ?? e);
@@ -351,6 +410,16 @@ export function PdfViewer({
     setFitMode,
     setRotation,
   });
+
+  // Keep the link service's delegate pointed at the live navigation callbacks and page state.
+  useEffect(() => {
+    linkActionsRef.current = {
+      goToDest,
+      goToPage,
+      currentPage: () => current,
+      pagesCount: () => numPages,
+    };
+  }, [goToDest, goToPage, current, numPages]);
 
   // Restore the saved page once the document is loaded and its slots exist (run once per doc).
   useEffect(() => {

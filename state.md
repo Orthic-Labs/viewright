@@ -1,6 +1,29 @@
 # ViewRight State
 
-Last updated: 2026-07-18
+Last updated: 2026-07-19
+
+## 2026-07-19 — PDF links are now clickable (annotation layer wired)
+
+- Gap: the PDF viewer rendered only canvas + text layer, so every link inside a PDF (external
+  URLs, internal jump/TOC links) was dead. Found while scoping pdf.js annotation *editing*, which
+  stays deferred — this is the view-only slice that belongs in a viewer.
+- Fix: per-page pdf.js `AnnotationLayer` (DOM hit targets only; appearances still paint into the
+  canvas) plus a minimal structural link service (`src/documents/pdf/pdfLinkService.ts`) covering
+  external URI links, internal destinations (reuses the outline's `goToDest`), and page-navigation
+  named actions. Gotcha fixed along the way: pdf.js 6.x sizes the layer with
+  `--total-scale-factor`/`--scale-round-*`, which its own `.pdfViewer .page` CSS defines — our
+  slots aren't one, so `renderPage` sets them or the layer computes 0x0.
+- Security: document URLs never enter `href` (ctrl/middle-click in a webview would navigate the
+  app shell); clicks route through `openExternal` with an http(s)/mailto allowlist on BOTH sides —
+  the frontend gate matters because browser-QA mode falls back to `window.open`. Rust
+  `open_external` remains the second gate in Tauri.
+- Browser QA gained a `doc=pdf` fixture (`linked.pdf`, hand-built 2-page data-URI PDF with one
+  external + one internal link) and `qaDocumentForPath` now passes `assetUrl` through.
+- Verified live in browser QA: external link click → `openExternal("https://example.com/from-pdf")`,
+  no app navigation; internal link click → viewer jumped to page 2. `pnpm typecheck`, `pnpm lint`,
+  and the full vitest suite (684 tests, incl. new `pdfLinkService.test.ts` scheme-gate coverage)
+  green. Not yet exercised in the installed desktop app; annotation *editing* remains scoped but
+  unbuilt (see 2026-07-18 conversation scope: UIManager wiring is a medium feature, not a flag).
 
 ## 2026-07-18 — Windows 0.1.16 published (carries the relaunch fix as a real version)
 
