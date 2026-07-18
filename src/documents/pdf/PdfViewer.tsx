@@ -15,6 +15,17 @@ import { usePdfViewControls } from "./usePdfViewControls";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
+// Pages whose canvas render exceeds this are exempt from scroll-out unload. The
+// unload-on-scroll-out strategy assumes re-rendering is ~20 ms; a page with a
+// huge embedded image (measured: one 6352×3068 image = ~4.7 s per render,
+// re-paid on EVERY re-entry because it exceeds pdf.js's decoded-image cache cap)
+// breaks that assumption, so those keep their canvas alive across scroll-out.
+const COSTLY_RENDER_MS = 250;
+// At most this many costly pages stay rendered while off-screen (stalest evicted
+// first). A kept page holds one display-resolution canvas (~15 MB at 150 dpi),
+// so the worst-case extra memory is bounded at ~4 canvases.
+const MAX_KEPT_COSTLY = 4;
+
 export function nearestVisiblePdfPage(
   root: HTMLElement,
   slots: ReadonlyMap<number, HTMLElement>,
@@ -63,6 +74,9 @@ export function PdfViewer({
   const slotRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const renderedRef = useRef<Map<number, () => void>>(new Map()); // page → cleanup
   const visibleRef = useRef<Set<number>>(new Set());
+  // Pages whose last canvas render exceeded COSTLY_RENDER_MS, → last-touched
+  // timestamp. Used to exempt them from scroll-out unload (see the observer).
+  const costlyRef = useRef<Map<number, number>>(new Map());
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
 
   const [scale, setScale] = useState(1);
@@ -214,9 +228,18 @@ export function PdfViewer({
 
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
+        const renderStart = performance.now();
         renderTask = page.render({ canvas, canvasContext: ctx, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
         await renderTask.promise;
         if (disposed) return;
+        // An expensive render marks the page for scroll-out keep-alive; a page
+        // that later renders fast again (e.g. after a zoom-out shrank the raster
+        // work) demotes itself so the slot goes back to normal unloading.
+        if (performance.now() - renderStart > COSTLY_RENDER_MS) {
+          costlyRef.current.set(n, performance.now());
+        } else {
+          costlyRef.current.delete(n);
+        }
 
         const textDiv = document.createElement("div");
         textDiv.className = "textLayer";
@@ -260,7 +283,21 @@ export function PdfViewer({
             void renderPage(n);
           } else {
             visibleRef.current.delete(n);
-            renderedRef.current.get(n)?.(); // unload off-screen page
+            if (costlyRef.current.has(n)) {
+              // Keep expensive pages rendered across scroll-out — re-rendering
+              // one costs seconds, not the ~20 ms the unload strategy assumes.
+              // Bound memory by evicting the stalest kept page beyond the cap.
+              costlyRef.current.set(n, performance.now());
+              const kept = [...costlyRef.current.keys()].filter(
+                (p) => p !== n && renderedRef.current.has(p) && !visibleRef.current.has(p),
+              );
+              if (kept.length >= MAX_KEPT_COSTLY) {
+                kept.sort((a, b) => (costlyRef.current.get(a) ?? 0) - (costlyRef.current.get(b) ?? 0));
+                renderedRef.current.get(kept[0])?.();
+              }
+            } else {
+              renderedRef.current.get(n)?.(); // unload off-screen page
+            }
           }
         }
       },
