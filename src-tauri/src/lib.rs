@@ -271,10 +271,10 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building ViewRight")
-        .run(|app, event| {
+        .run(|_app, _event| {
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Opened { urls } = event {
-                app_lifecycle::on_opened_urls(app, urls);
+            if let tauri::RunEvent::Opened { urls } = _event {
+                app_lifecycle::on_opened_urls(_app, urls);
             }
         });
 }
