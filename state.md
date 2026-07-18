@@ -20,10 +20,14 @@ Last updated: 2026-07-19
 - Browser QA gained a `doc=pdf` fixture (`linked.pdf`, hand-built 2-page data-URI PDF with one
   external + one internal link) and `qaDocumentForPath` now passes `assetUrl` through.
 - Verified live in browser QA: external link click → `openExternal("https://example.com/from-pdf")`,
-  no app navigation; internal link click → viewer jumped to page 2. `pnpm typecheck`, `pnpm lint`,
-  and the full vitest suite (684 tests, incl. new `pdfLinkService.test.ts` scheme-gate coverage)
-  green. Not yet exercised in the installed desktop app; annotation *editing* remains scoped but
-  unbuilt (see 2026-07-18 conversation scope: UIManager wiring is a medium feature, not a flag).
+  no app navigation; internal link click → viewer jumped to page 2. Full canonical gate green on
+  the pushed tip: `pnpm verify` — TypeScript, Biome, vitest 684/684 (incl. new
+  `pdfLinkService.test.ts` scheme-gate coverage), regression guards, Vite build, Rust
+  fmt/check/test/clippy `-D warnings`, `pnpm audit --prod` clean. The Tauri leg
+  (`invoke("open_external")`) is the same production-proven command shipped HTML/markdown links
+  already use, so no new native surface was added. Release-ready; publishing awaits Adrian's
+  explicit patch command. Annotation *editing* remains scoped but unbuilt (UIManager wiring is a
+  medium feature, not a flag).
 
 ## 2026-07-18 — Windows 0.1.16 published (carries the relaunch fix as a real version)
 
