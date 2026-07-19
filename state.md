@@ -2,6 +2,28 @@
 
 Last updated: 2026-07-19
 
+## 2026-07-19 — Windows 0.1.19 patch published (named diagnostic events)
+
+- Telemetry forwarded only `kind`/`surface`, so an exported bundle showed how
+  often something happened but never what: every lifecycle event arrived as an
+  anonymous `renderer_event`, every timing as a bare `duration_ms`. Confirmed
+  against a real 0.1.18 export (85 events, all info, none identifiable). The
+  static call-site label now rides along as `name`.
+- `detail` stays stripped — it carries file paths, document names, and hrefs.
+  Locked with a test that fails if it ever reaches telemetry; mutation-checked
+  by forwarding it deliberately, which the test caught.
+- Frontend suite **685 passed / 99 files**, typecheck clean.
+- Published to
+  `rightapps-downloads/viewright/installers/windows/current/ViewRight_x64-setup.exe`,
+  registered at `/v1/admin/apps/patches` (id
+  `f41ec8fe-1f61-406f-87a5-36f59c7f6038`). Verified by download: 8,913,008 bytes,
+  sha256 `18393214297758f0fd2e78794cef22cb1cef4db03956c0d45f33b46707fe5ae4`,
+  matching the local build and the registered manifest.
+- Open: the 0.1.18 export showed repeated perf samples 1–3 ms apart with
+  matching durations. They are distinct call sites, not re-sends, but were not
+  diagnosable while events were anonymous. Re-check on the next 0.1.19 export.
+- macOS 0.1.19 is **not** built or published — Windows only.
+
 ## 2026-07-19 — Windows 0.1.18 patch published (SQLite durability fixes)
 
 - Shipped `313f2a0a` (database corruption recovery + atomic multi-statement

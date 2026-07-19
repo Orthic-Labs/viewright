@@ -17,9 +17,12 @@ function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+// `name` carries the call site's static label ("open:start", "mdx:compile-error") so an exported
+// bundle says WHAT happened rather than just how often. `detail` is deliberately absent and must stay
+// that way: it holds file paths, document names, and hrefs, none of which belong in telemetry.
 const sharedLogs = createLogsClient({
   invoke,
-  allowedFields: ["kind", "surface", "duration_ms"],
+  allowedFields: ["kind", "surface", "duration_ms", "name"],
 });
 
 interface Entry {
@@ -63,7 +66,7 @@ export function clearDiagnostics() {
 function push(entry: Entry) {
   if (diagnosticsEnabled()) {
     if (isTauri()) {
-      const fields = { kind: entry.kind, surface: "renderer" };
+      const fields = { kind: entry.kind, surface: "renderer", name: entry.msg };
       if (entry.kind === "error" || entry.kind === "rejection") {
         sharedLogs.error("renderer_error", fields);
       } else if (entry.kind === "perf") {
@@ -100,11 +103,11 @@ export function logEvent(msg: string, detail?: string) {
  * Record a HANDLED failure — one the app recovered from, but that must stay visible.
  *
  * Use this, not logEvent, whenever a catch block swallows something a user would call a bug.
- * push() strips `msg` before it reaches the shared telemetry: an "event" arrives as an anonymous
- * `renderer_event` at info level, indistinguishable from hundreds of routine ones, so a failure
- * logged that way is invisible in an exported bundle. "error" arrives as `renderer_error` at error
- * level, which is what someone reading the export actually scans for. (2026-07-17: the legal gate's
- * rejected window resize was logged as an event and stayed invisible in exactly that way.)
+ * `msg` now reaches telemetry as the `name` field, so an event is no longer anonymous — but it still
+ * arrives as `renderer_event` at INFO level, among hundreds of routine ones. "error" arrives as
+ * `renderer_error` at error level, which is what someone reading an export actually filters on.
+ * (2026-07-17: the legal gate's rejected window resize was logged as an event and stayed invisible
+ * because nothing distinguished it; naming helps, but level is still what makes it findable.)
  */
 export function logError(msg: string, detail?: string) {
   push({ t: new Date().toISOString(), kind: "error", msg, detail });

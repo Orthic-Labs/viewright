@@ -4,6 +4,18 @@ All notable ViewRight release changes are recorded here. The project follows the
 
 ## Unreleased
 
+## 0.1.19
+
+### Changed
+
+- Exported diagnostics now name each event. Telemetry previously carried only
+  `kind` and `surface`, so every lifecycle event arrived as an anonymous
+  `renderer_event` and every timing as a bare duration — an export could show
+  how often something happened but never what. The call-site label now rides
+  along as `name`.
+- `detail` remains stripped from telemetry and is now covered by a test. It
+  holds file paths, document names, and hrefs, none of which belong there.
+
 ## 0.1.18
 
 ### Fixed

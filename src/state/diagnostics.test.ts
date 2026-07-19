@@ -63,16 +63,17 @@ describe("local diagnostics", () => {
   });
 
   it("sends a handled failure to shared telemetry as renderer_error, not an anonymous event", async () => {
-    // The exported diagnostics bundle strips `msg` (the client's allowedFields are kind/surface/
-    // duration_ms), so a failure logged via logEvent arrives as an anonymous info-level
-    // `renderer_event` — indistinguishable from hundreds of routine ones, i.e. invisible to anyone
-    // reading the export. That is what hid the legal gate's rejected resize on 2026-07-17. Only the
-    // level and event NAME survive the strip, so the routing is the thing worth asserting.
-    const calls: Array<{ level: string; event: string }> = [];
+    // The bundle now carries `name` (the static call-site label), so events are no longer anonymous.
+    // Level still matters: an error routed as an info-level `renderer_event` is buried among hundreds
+    // of routine ones, which is what hid the legal gate's rejected resize on 2026-07-17. Assert both
+    // the routing and that `name` survives.
+    const calls: Array<{ level: string; event: string; name?: unknown }> = [];
     vi.doMock("@rightkit/logs", () => ({
       createLogsClient: () => ({
-        info: (event: string) => calls.push({ level: "info", event }),
-        error: (event: string) => calls.push({ level: "error", event }),
+        info: (event: string, fields?: Record<string, unknown>) =>
+          calls.push({ level: "info", event, name: fields?.name }),
+        error: (event: string, fields?: Record<string, unknown>) =>
+          calls.push({ level: "error", event, name: fields?.name }),
       }),
     }));
     const w = window as unknown as Record<string, unknown>;
@@ -84,9 +85,39 @@ describe("local diagnostics", () => {
       logError("legal-gate:resize-failed", "window.setSize rejected");
 
       expect(calls).toEqual([
-        { level: "info", event: "renderer_event" },
-        { level: "error", event: "renderer_error" },
+        { level: "info", event: "renderer_event", name: "a routine lifecycle event" },
+        { level: "error", event: "renderer_error", name: "legal-gate:resize-failed" },
       ]);
+    } finally {
+      delete w.__TAURI_INTERNALS__;
+      vi.doUnmock("@rightkit/logs");
+    }
+  });
+
+  it("never forwards detail to shared telemetry", async () => {
+    // `detail` carries file paths, document names, and hrefs. `name` is a static call-site label and
+    // is safe; detail is not, and must not ride along just because the allowlist grew.
+    const fieldSets: Array<Record<string, unknown>> = [];
+    vi.doMock("@rightkit/logs", () => ({
+      createLogsClient: () => ({
+        info: (_event: string, fields?: Record<string, unknown>) => fieldSets.push(fields ?? {}),
+        error: (_event: string, fields?: Record<string, unknown>) => fieldSets.push(fields ?? {}),
+      }),
+    }));
+    const w = window as unknown as Record<string, unknown>;
+    w.__TAURI_INTERNALS__ = {};
+
+    try {
+      const { logEvent, logError } = await loadDiagnostics();
+      logEvent("open:start", "D:/private/tax-return-2025.pdf");
+      logError("save:failed", "C:/Users/someone/Documents/secret.docx");
+
+      expect(fieldSets.length).toBe(2);
+      for (const fields of fieldSets) {
+        expect(fields).not.toHaveProperty("detail");
+        expect(JSON.stringify(fields)).not.toMatch(/tax-return|secret\.docx|Users/);
+      }
+      expect(fieldSets.map((f) => f.name)).toEqual(["open:start", "save:failed"]);
     } finally {
       delete w.__TAURI_INTERNALS__;
       vi.doUnmock("@rightkit/logs");
