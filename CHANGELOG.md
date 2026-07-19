@@ -7,8 +7,9 @@ All notable ViewRight release changes are recorded here. The project follows the
 ### Changed
 
 - SQLite persistence now applies WAL, NORMAL durability, a five-second busy
-  timeout, and a 64 MB journal backstop as one checked contract. Pragma failures
-  are logged and returned instead of being silently discarded.
+  timeout, a 64 MB journal backstop, and memory-backed temporary work as one
+  checked contract. Pragma failures are logged and returned instead of being
+  silently discarded.
 
 ### Operations
 

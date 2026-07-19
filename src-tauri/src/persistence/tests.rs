@@ -28,9 +28,13 @@ fn file_database_uses_wal_journal_mode() {
     let journal_limit: i64 = conn
         .query_row("PRAGMA journal_size_limit", [], |r| r.get(0))
         .unwrap();
+    let temp_store: i64 = conn
+        .query_row("PRAGMA temp_store", [], |r| r.get(0))
+        .unwrap();
     assert_eq!(synchronous, 1);
     assert_eq!(busy_timeout, 5_000);
     assert_eq!(journal_limit, 67_108_864);
+    assert_eq!(temp_store, 2);
     drop(conn);
 
     drop(db);
