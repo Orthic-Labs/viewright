@@ -39,8 +39,15 @@ pub fn db_path() -> PathBuf {
 
 impl Db {
     fn init(conn: Connection) -> rusqlite::Result<Self> {
-        let _ = conn.pragma_update(None, "journal_mode", "WAL");
-        let _ = conn.pragma_update(None, "synchronous", "NORMAL");
+        if let Err(err) = conn.execute_batch(
+            "PRAGMA journal_mode=WAL;
+             PRAGMA synchronous=NORMAL;
+             PRAGMA busy_timeout=5000;
+             PRAGMA journal_size_limit=67108864;",
+        ) {
+            eprintln!("ViewRight: database pragma configuration failed: {err}");
+            return Err(err);
+        }
         Self::check_integrity(&conn)?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS _migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);",

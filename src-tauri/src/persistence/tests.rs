@@ -18,6 +18,21 @@ fn file_database_uses_wal_journal_mode() {
             .unwrap();
     assert_eq!(mode.to_lowercase(), "wal");
 
+    let conn = db.0.lock().unwrap();
+    let synchronous: i64 = conn
+        .query_row("PRAGMA synchronous", [], |r| r.get(0))
+        .unwrap();
+    let busy_timeout: i64 = conn
+        .query_row("PRAGMA busy_timeout", [], |r| r.get(0))
+        .unwrap();
+    let journal_limit: i64 = conn
+        .query_row("PRAGMA journal_size_limit", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(synchronous, 1);
+    assert_eq!(busy_timeout, 5_000);
+    assert_eq!(journal_limit, 67_108_864);
+    drop(conn);
+
     drop(db);
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_file(path.with_extension("db-wal"));

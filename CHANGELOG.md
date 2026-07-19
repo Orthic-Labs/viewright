@@ -6,7 +6,24 @@ All notable ViewRight release changes are recorded here. The project follows the
 
 ### Changed
 
-- No released changes recorded yet.
+- SQLite persistence now applies WAL, NORMAL durability, a five-second busy
+  timeout, and a 64 MB journal backstop as one checked contract. Pragma failures
+  are logged and returned instead of being silently discarded.
+
+## 0.1.17
+
+### Added
+
+- PDF links are clickable through the annotation layer (`f725f63`).
+
+### Fixed
+
+- Windows updater relaunch reliability, macOS Finder open-event routing, and
+  paid-entitlement migration across updates.
+
+### Performance
+
+- Expensive PDF pages stay rendered across scroll-out (`8111b38`).
 
 ## 0.1.6
 
