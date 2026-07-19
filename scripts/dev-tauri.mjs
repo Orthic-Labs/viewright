@@ -17,6 +17,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
+// Failsafe: reap orphaned builds, yield to a live foreign build, prune build cache.
+import "./build-guard.mjs";
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const cacheDir = join(repoRoot, ".cache", "tauri-dev");
 const startPort = 1422;

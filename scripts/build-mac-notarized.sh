@@ -4,6 +4,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# Failsafe: reap orphaned builds, yield to a live foreign build, prune build cache.
+node "$(dirname "${BASH_SOURCE[0]}")/build-guard.mjs"
+
 APP_NAME="ViewRight"
 NOTARIZE=0
 if [[ "${1:-}" == "--notarize" ]]; then NOTARIZE=1; elif [[ -n "${1:-}" ]]; then echo "Unknown argument: $1" >&2; exit 2; fi
