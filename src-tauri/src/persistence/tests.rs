@@ -2,6 +2,15 @@ use super::*;
 use rusqlite::Connection;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// A unique temp path per test so concurrently-running tests never share a database file.
+fn temp_db_path(prefix: &str) -> std::path::PathBuf {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    std::env::temp_dir().join(format!("{prefix}-{unique}.db"))
+}
+
 #[test]
 fn file_database_uses_wal_journal_mode() {
     let unique = SystemTime::now()
@@ -279,4 +288,210 @@ fn save_view_state_upserts_for_new_paths() {
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_file(path.with_extension("db-wal"));
     let _ = std::fs::remove_file(path.with_extension("db-shm"));
+}
+
+/// A file whose bytes are not a database must be detected by `quick_check`/open rather than served.
+#[test]
+fn corrupt_database_file_is_rejected_by_init() {
+    let path = temp_db_path("viewright-corrupt-init");
+    std::fs::write(&path, b"this is definitely not a sqlite database").unwrap();
+
+    let err = Connection::open(&path)
+        .map_err(|e| e.to_string())
+        .and_then(|conn| Db::init(conn).map_err(|e| e.to_string()))
+        .err()
+        .expect("a non-database file must not open as a usable Db");
+    assert!(
+        err.to_lowercase().contains("not a database")
+            || err.to_lowercase().contains("quick_check")
+            || err.to_lowercase().contains("malformed"),
+        "unexpected error for a corrupt file: {err}"
+    );
+
+    let _ = std::fs::remove_file(&path);
+}
+
+/// The classifier must distinguish "this file is garbage" from transient locking, so that recovery
+/// never throws away a database that was merely busy.
+#[test]
+fn only_corruption_errors_are_treated_as_unrecoverable() {
+    let corrupt = rusqlite::Error::SqliteFailure(
+        rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT),
+        Some("quick_check failed".into()),
+    );
+    let not_a_db = rusqlite::Error::SqliteFailure(
+        rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_NOTADB),
+        None,
+    );
+    let busy =
+        rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY), None);
+    let readonly = rusqlite::Error::SqliteFailure(
+        rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_READONLY),
+        None,
+    );
+
+    assert!(Db::is_unrecoverable(&corrupt));
+    assert!(Db::is_unrecoverable(&not_a_db));
+    assert!(
+        !Db::is_unrecoverable(&busy),
+        "a busy database must never be quarantined"
+    );
+    assert!(
+        !Db::is_unrecoverable(&readonly),
+        "a read-only database must never be quarantined"
+    );
+}
+
+/// Quarantine renames the bad file aside and clears the WAL/SHM sidecars, so the replacement database
+/// cannot inherit a corrupt write-ahead log.
+#[test]
+fn quarantine_moves_the_file_aside_and_clears_sidecars() {
+    let path = temp_db_path("viewright-quarantine");
+    std::fs::write(&path, b"garbage").unwrap();
+    let mut wal = path.as_os_str().to_owned();
+    wal.push("-wal");
+    let wal = std::path::PathBuf::from(wal);
+    std::fs::write(&wal, b"stale wal").unwrap();
+
+    let aside = Db::quarantine(&path).expect("quarantine should succeed");
+
+    assert!(
+        !path.exists(),
+        "the corrupt file must be moved off the path"
+    );
+    assert!(
+        aside.exists(),
+        "the corrupt file must be kept for diagnosis"
+    );
+    assert!(!wal.exists(), "the stale WAL sidecar must be removed");
+
+    // The replacement opens cleanly on the now-free path.
+    let db = Db::init(Connection::open(&path).unwrap()).expect("a fresh database should open");
+    assert_eq!(db.load_session().unwrap().len(), 0);
+
+    drop(db);
+    let _ = std::fs::remove_file(&aside);
+    let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(&wal);
+}
+
+/// A failing insert must roll the whole replacement back, leaving the previously saved session
+/// intact rather than deleted-and-half-rewritten.
+#[test]
+fn failed_save_session_leaves_the_previous_session_intact() {
+    let db = Db::open_in_memory().unwrap();
+    db.save_session(&[("/keep-a.txt", false), ("/keep-b.txt", true)])
+        .unwrap();
+
+    // Force a mid-transaction failure: a CHECK constraint rejects the second row, after the DELETE
+    // and the first INSERT have already run inside the transaction.
+    db.conn().execute("DROP TABLE session_tabs", []).unwrap();
+    db.conn()
+        .execute(
+            "CREATE TABLE session_tabs (sort_order INTEGER PRIMARY KEY, path TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0, CHECK (path <> '/boom.txt'))",
+            [],
+        )
+        .unwrap();
+    db.save_session(&[("/keep-a.txt", false), ("/keep-b.txt", true)])
+        .unwrap();
+
+    let err = db.save_session(&[("/fresh.txt", false), ("/boom.txt", true)]);
+    assert!(err.is_err(), "the CHECK constraint should reject the batch");
+
+    let survived = db.load_session().unwrap();
+    assert_eq!(
+        survived,
+        vec![
+            ("/keep-a.txt".to_string(), false),
+            ("/keep-b.txt".to_string(), true)
+        ],
+        "a failed save must not clear the previous session"
+    );
+}
+
+/// A migration that fails partway must leave neither partial schema nor a version row claiming it
+/// succeeded, so the next launch retries it from a clean state.
+#[test]
+fn failed_migration_rolls_back_and_is_not_recorded() {
+    let db = Db::open_in_memory().unwrap();
+    let conn = db.conn();
+
+    // Statement one succeeds, statement two is invalid: without a transaction the first would persist
+    // and the migration would be retried forever against a half-built schema.
+    let err = Db::run_migration(
+        &conn,
+        99,
+        "CREATE TABLE half_applied (id INTEGER PRIMARY KEY); CREATE TABLE bad (",
+    );
+    assert!(err.is_err(), "an invalid migration must return an error");
+
+    let table_exists: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='half_applied'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(table_exists, 0, "partial schema must be rolled back");
+
+    let recorded: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM _migrations WHERE version = 99",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(recorded, 0, "a failed migration must not be recorded");
+}
+
+/// The insert and the 200-row prune are one unit; a failing prune must not leave the new row behind
+/// on its own.
+#[test]
+fn failed_recent_prune_rolls_back_the_insert() {
+    let db = Db::open_in_memory().unwrap();
+    db.record_recent("/before.txt", "before.txt", "txt")
+        .unwrap();
+
+    // Break the prune specifically: a trigger that rejects deletes leaves the INSERT valid and the
+    // DELETE failing, which is exactly the split the transaction has to cover.
+    db.conn()
+        .execute(
+            "CREATE TRIGGER block_prune BEFORE DELETE ON recent_files
+             BEGIN SELECT RAISE(ABORT, 'prune blocked'); END",
+            [],
+        )
+        .unwrap();
+
+    // Fill past the cap so the prune actually fires.
+    let mut failed = false;
+    for i in 0..205 {
+        if db
+            .record_recent(&format!("/f{i}.txt"), &format!("f{i}.txt"), "txt")
+            .is_err()
+        {
+            failed = true;
+            break;
+        }
+    }
+    assert!(failed, "the blocked prune should surface as an error");
+
+    // The row from the failed call must not have survived on its own.
+    let paths: Vec<String> = db
+        .list_recent(500)
+        .unwrap()
+        .into_iter()
+        .map(|e| e.path)
+        .collect();
+    assert!(
+        paths.contains(&"/before.txt".to_string()),
+        "rows written before the failure stay"
+    );
+    // The failing call is the one that pushes the table to 201 rows and so makes the prune match a
+    // row. Rolled back, the table sits at the 200 committed by earlier calls; left uncommitted, the
+    // orphaned insert would make it 201. The exact bound is what distinguishes the two.
+    assert_eq!(
+        paths.len(),
+        200,
+        "the insert from the failed call must be rolled back, not left behind"
+    );
 }

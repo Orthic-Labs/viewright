@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -32,7 +32,15 @@ fn now() -> i64 {
 pub fn db_path() -> PathBuf {
     let mut dir = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
     dir.push("ViewRight");
-    let _ = std::fs::create_dir_all(&dir);
+    // Non-fatal by design: `Connection::open` reports the resulting failure and `Db::open`'s caller
+    // falls back to an in-memory database. Logged so that a permissions problem on the data directory
+    // is diagnosable from the "unable to open database file" that follows it.
+    if let Err(err) = std::fs::create_dir_all(&dir) {
+        eprintln!(
+            "ViewRight: could not create the data directory {}: {err}",
+            dir.display()
+        );
+    }
     dir.push("viewright.db");
     dir
 }
@@ -49,6 +57,7 @@ impl Db {
             eprintln!("ViewRight: database pragma configuration failed: {err}");
             return Err(err);
         }
+        Self::verify_wal(&conn);
         Self::check_integrity(&conn)?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS _migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);",
@@ -78,18 +87,43 @@ impl Db {
         Ok(Db(Mutex::new(conn)))
     }
 
+    /// `PRAGMA journal_mode=WAL` reports the mode it actually adopted as a result row rather than
+    /// failing, so a filesystem that can't do WAL (network shares, some FUSE mounts) leaves the batch
+    /// above returning `Ok` while the database silently runs in rollback-journal mode. Read the value
+    /// back so that degradation is visible in logs. Deliberately non-fatal: the database is still
+    /// correct without WAL, just less concurrent, and refusing to open would push the app onto the
+    /// in-memory fallback and lose persistence entirely — a worse outcome than reduced concurrency.
+    fn verify_wal(conn: &Connection) {
+        // In-memory databases legitimately report "memory"; only file-backed ones should be WAL.
+        if conn.path().is_none_or(str::is_empty) {
+            return;
+        }
+        match conn.query_row("PRAGMA journal_mode", [], |r| r.get::<_, String>(0)) {
+            Ok(mode) if mode.eq_ignore_ascii_case("wal") => {}
+            Ok(mode) => eprintln!(
+                "ViewRight: database is running in {mode} journal mode, not WAL; concurrent reads during writes may block"
+            ),
+            Err(err) => eprintln!("ViewRight: could not read back journal_mode: {err}"),
+        }
+    }
+
     /// Fail fast on a corrupted on-disk database instead of silently serving broken reads. Callers
-    /// (`open()`) surface the error through the existing in-memory fallback in lib.rs — this function
-    /// only decides "is the file trustworthy", never handles the fallback itself.
+    /// (`open()`) quarantine the file and rebuild from scratch — this function only decides "is the
+    /// file trustworthy", never handles the recovery itself.
+    ///
+    /// Uses `quick_check` rather than `integrity_check`: this runs on the startup path before the
+    /// window is shown, and `integrity_check` additionally cross-references every index against its
+    /// table, which is O(database size) and grows with the user's recents history. `quick_check` still
+    /// detects the structural page corruption that makes a database unsafe to serve.
     fn check_integrity(conn: &Connection) -> rusqlite::Result<()> {
-        let result: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
+        let result: String = conn.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
         if result.eq_ignore_ascii_case("ok") {
             Ok(())
         } else {
-            eprintln!("ViewRight: database integrity_check failed: {result}");
+            eprintln!("ViewRight: database quick_check failed: {result}");
             Err(rusqlite::Error::SqliteFailure(
                 rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT),
-                Some(format!("integrity_check failed: {result}")),
+                Some(format!("quick_check failed: {result}")),
             ))
         }
     }
@@ -105,7 +139,13 @@ impl Db {
         if already {
             return Ok(());
         }
-        if let Err(err) = conn.execute_batch(sql) {
+        // The schema change and its version row are one unit. SQLite makes DDL transactional, so a
+        // crash between the two can no longer leave a migration applied but unrecorded (it would be
+        // replayed on the next launch) or recorded but unapplied (it would never be retried). An
+        // early return drops `tx`, which rolls back — so a multi-statement migration that fails
+        // halfway leaves no partial schema behind either.
+        let tx = conn.unchecked_transaction()?;
+        if let Err(err) = tx.execute_batch(sql) {
             // Existing installs may already have 0002's `view_meta` column from the pre-version-table
             // era. Treat only that duplicate-column replay as already-applied; unexpected migration
             // failures must not be recorded as successful.
@@ -114,15 +154,65 @@ impl Db {
                 return Err(err);
             }
         }
-        conn.execute(
+        tx.execute(
             "INSERT OR IGNORE INTO _migrations (version, applied_at) VALUES (?1, ?2)",
             rusqlite::params![version, now()],
         )?;
-        Ok(())
+        tx.commit()
     }
 
+    /// True for the error classes that mean "this file is not a usable SQLite database" — as opposed
+    /// to transient conditions (busy, locked, permission) where the right answer is to back off, not
+    /// to throw the file away.
+    fn is_unrecoverable(err: &rusqlite::Error) -> bool {
+        matches!(
+            err.sqlite_error_code(),
+            Some(rusqlite::ErrorCode::DatabaseCorrupt) | Some(rusqlite::ErrorCode::NotADatabase)
+        )
+    }
+
+    /// Move a corrupt database (and its WAL/SHM sidecars, which would otherwise be replayed into the
+    /// replacement) aside so the next `init` can build a clean one. Best-effort: if the rename fails
+    /// we simply report it and let the caller fall through to its in-memory fallback.
+    fn quarantine(path: &Path) -> std::io::Result<PathBuf> {
+        let mut aside = path.as_os_str().to_owned();
+        aside.push(format!(".corrupt-{}", now()));
+        let aside = PathBuf::from(aside);
+        std::fs::rename(path, &aside)?;
+        for suffix in ["-wal", "-shm"] {
+            let mut sidecar = path.as_os_str().to_owned();
+            sidecar.push(suffix);
+            let _ = std::fs::remove_file(PathBuf::from(sidecar));
+        }
+        Ok(aside)
+    }
+
+    /// Open the on-disk database, recovering from corruption rather than degrading permanently.
+    ///
+    /// Without the recovery step a single corrupt file is terminal: `init` fails, `lib.rs` falls back
+    /// to an in-memory database, and because the bad file is still on disk that happens again on every
+    /// subsequent launch — the user silently loses recents, pins, session restore, and the settings
+    /// mirror forever, with only a stderr line no GUI user will ever see. Quarantining the file costs
+    /// the same history (it is unreadable either way) but restores a working *persistent* database
+    /// from the next launch onward, and leaves the bad copy on disk for diagnosis.
     pub fn open() -> rusqlite::Result<Self> {
-        Self::init(Connection::open(db_path())?)
+        let path = db_path();
+        let err = match Self::init(Connection::open(&path)?) {
+            Ok(db) => return Ok(db),
+            Err(err) if Self::is_unrecoverable(&err) => err,
+            Err(err) => return Err(err),
+        };
+        match Self::quarantine(&path) {
+            Ok(aside) => eprintln!(
+                "ViewRight: database was unreadable ({err}); moved it to {} and started a fresh one",
+                aside.display()
+            ),
+            Err(move_err) => {
+                eprintln!("ViewRight: database was unreadable ({err}) and could not be moved aside ({move_err})");
+                return Err(err);
+            }
+        }
+        Self::init(Connection::open(&path)?)
     }
 
     /// In-memory fallback used when the on-disk DB can't be opened (e.g. a locked or unwritable
@@ -206,18 +296,21 @@ impl Db {
         format: &str,
     ) -> rusqlite::Result<()> {
         let conn = self.conn();
-        conn.execute(
+        // Record-then-prune is one unit: a reader must never observe the table above its cap, and a
+        // failed prune must not leave the new row committed on its own.
+        let tx = conn.unchecked_transaction()?;
+        tx.execute(
             "INSERT INTO recent_files (path, display_name, format, opened_at) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(path) DO UPDATE SET opened_at = excluded.opened_at, display_name = excluded.display_name",
             rusqlite::params![path, display_name, format, now()],
         )?;
         // Prune to the 200 most-recent rows so the table never grows without bound.
-        conn.execute(
+        tx.execute(
             "DELETE FROM recent_files WHERE path NOT IN (
                 SELECT path FROM recent_files ORDER BY opened_at DESC LIMIT 200)",
             [],
         )?;
-        Ok(())
+        tx.commit()
     }
 
     pub fn save_view_state(
@@ -238,6 +331,11 @@ impl Db {
         Ok(())
     }
 
+    /// Restored view state is advisory: a document must still open when it can't be read, so this
+    /// falls back to the default rather than propagating. The caller (`read_document`) uses `?`, so
+    /// returning an error here would turn a transient database lock into a failure to open a file the
+    /// database has no say over. A missing row is the ordinary case for a first-time open and stays
+    /// silent; anything else is a real fault and is logged instead of vanishing.
     pub fn view_state(&self, path: &str) -> rusqlite::Result<ViewState> {
         let conn = self.conn();
         let st = conn
@@ -251,19 +349,32 @@ impl Db {
                     })
                 },
             )
-            .unwrap_or_default();
+            .unwrap_or_else(|err| {
+                if !matches!(err, rusqlite::Error::QueryReturnedNoRows) {
+                    eprintln!("ViewRight: could not read view state for {path}: {err}");
+                }
+                ViewState::default()
+            });
         Ok(st)
     }
 
+    /// Replace the saved session atomically. The clear-then-insert pair must not run in autocommit:
+    /// a failure partway through the loop would otherwise leave the previous session already deleted
+    /// and the new one half-written, so the next launch would restore a truncated set of tabs (or
+    /// none) with nothing reporting that anything was lost.
     pub fn save_session(&self, tabs: &[(&str, bool)]) -> rusqlite::Result<()> {
         let conn = self.conn();
-        conn.execute("DELETE FROM session_tabs", [])?;
-        let mut stmt = conn
-            .prepare("INSERT INTO session_tabs (sort_order, path, active) VALUES (?1, ?2, ?3)")?;
-        for (i, (path, active)) in tabs.iter().enumerate() {
-            stmt.execute(rusqlite::params![i as i64, path, *active as i64])?;
+        let tx = conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM session_tabs", [])?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT INTO session_tabs (sort_order, path, active) VALUES (?1, ?2, ?3)",
+            )?;
+            for (i, (path, active)) in tabs.iter().enumerate() {
+                stmt.execute(rusqlite::params![i as i64, path, *active as i64])?;
+            }
         }
-        Ok(())
+        tx.commit()
     }
 
     pub fn load_session(&self) -> rusqlite::Result<Vec<(String, bool)>> {
@@ -302,6 +413,11 @@ impl Db {
         })
     }
 
+    /// `updated_at` is declared TEXT and holds a Unix epoch. That looks inconsistent with
+    /// `_migrations.applied_at INTEGER`, but SQLite's TEXT affinity would store an integer bound here
+    /// as text regardless, so the column type is the only thing that could change — and no code reads
+    /// this value. Rewriting it would mean a schema migration on every existing install to alter a
+    /// field nothing consumes, which is upgrade risk bought for nothing. Left deliberately.
     pub fn settings_set(&self, key: &str, value: &str) -> rusqlite::Result<()> {
         let conn = self.conn();
         conn.execute(

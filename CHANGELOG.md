@@ -4,12 +4,39 @@ All notable ViewRight release changes are recorded here. The project follows the
 
 ## Unreleased
 
+### Fixed
+
+- A corrupt database is no longer terminal. Previously the app fell back to an
+  in-memory database and, because the unreadable file stayed on disk, did so on
+  every later launch — silently dropping recents, pins, session restore, and the
+  settings mirror for good. The bad file is now moved aside (kept for diagnosis)
+  and a working persistent database is rebuilt in its place.
+- Saving the session is atomic. The clear-then-reinsert pair ran outside a
+  transaction, so a failure partway through left the previous session already
+  deleted and the replacement half-written, and the next launch restored a
+  truncated set of tabs or none at all.
+- Recording a recent file is atomic. The insert and the 200-row prune ran as two
+  independent statements, so a failed prune left the new row committed alone.
+- Schema migrations are atomic. The migration and the row recording it were
+  applied separately, so an interruption between them could leave a migration
+  applied but unrecorded, or recorded but never applied. A migration that fails
+  partway now leaves no partial schema behind.
+- Unreadable view state no longer disappears silently. A missing row is still the
+  ordinary first-open case, but a genuine read failure is now logged instead of
+  being flattened into the default alongside it.
+
 ### Changed
 
 - SQLite persistence now applies WAL, NORMAL durability, a five-second busy
   timeout, a 64 MB journal backstop, and memory-backed temporary work as one
   checked contract. Pragma failures are logged and returned instead of being
   silently discarded.
+- Startup integrity checking uses `quick_check` instead of `integrity_check`.
+  The old check cross-referenced every index against its table on the
+  window-blocking startup path, so its cost grew with the user's history.
+- The journal mode actually adopted is read back after configuration. SQLite
+  reports a refused `journal_mode=WAL` as a result row rather than an error, so
+  a filesystem that cannot do WAL previously downgraded the database silently.
 
 ### Operations
 
