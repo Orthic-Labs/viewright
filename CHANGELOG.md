@@ -4,6 +4,8 @@ All notable ViewRight release changes are recorded here. The project follows the
 
 ## Unreleased
 
+## 0.1.18
+
 ### Fixed
 
 - A corrupt database is no longer terminal. Previously the app fell back to an

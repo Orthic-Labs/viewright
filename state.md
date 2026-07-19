@@ -2,6 +2,24 @@
 
 Last updated: 2026-07-19
 
+## 2026-07-19 — Windows 0.1.18 patch published (SQLite durability fixes)
+
+- Shipped `313f2a0a` (database corruption recovery + atomic multi-statement
+  writes) as the Windows 0.1.18 patch. Version bumped across `package.json`,
+  `tauri.conf.json`, `Cargo.toml`, and `Cargo.lock`.
+- Built with `pnpm release:patch:win`: Authenticode signed and verified,
+  updater-signed, `hardeningscan: clean`, exit 0.
+- Published with `pnpm publish:patch:win` to
+  `rightapps-downloads/viewright/installers/windows/current/ViewRight_x64-setup.exe`
+  and registered at `/v1/admin/apps/patches` (id
+  `ff59f070-cd85-4b06-9ce2-5aec72039fb0`).
+- Verified by download, not by exit code: the object fetched from the public
+  r2.dev URL is 8,912,064 bytes with sha256
+  `faa1f1ec57651564012da9d6747f1631d2a9c7434800e24416ea4e0653cf362b`, matching
+  the locally built installer byte for byte.
+- Rust suite at the released commit: **105 passed, 0 failed**. macOS 0.1.18 is
+  **not** built or published — Windows only.
+
 ## 2026-07-19 — Windows 0.1.17 patch published (PDF link layer)
 
 - Pulled and released from `main`; the release candidate includes the clickable PDF annotation/link
