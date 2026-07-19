@@ -10,6 +10,12 @@ All notable ViewRight release changes are recorded here. The project follows the
   timeout, and a 64 MB journal backstop as one checked contract. Pragma failures
   are logged and returned instead of being silently discarded.
 
+### Operations
+
+- Development and macOS/Windows packaging entry points now use the shared build
+  guard to reap orphaned processes, avoid competing Rust builds, and reclaim
+  stale Cargo cache.
+
 ## 0.1.17
 
 ### Added
