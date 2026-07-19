@@ -75,3 +75,7 @@ $env:GITHUB_TOKEN = $env:GH_TOKEN
 - Pull this repo and the studio workspace before building; use pinned `pnpm@11.12.0` and exact published RightKit versions.
 - Every build/publish command requires explicit `patch` or `update`; there is no tierless release fallback.
 - Canonical contract: `../docs/RIGHT-SUITE-RELEASE-PIPELINE.md` and `../docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md`.
+
+## User intent is final (workspace rule, locked 2026-07-19)
+
+An explicit user request is the approval for every step of it. This repo's gates (bakeoff, release, QA, review) govern only unrequested spend, destructive/production steps, or specifics the user must see (e.g. a run packet) — and then only that single step; all other requested work is completed first, never left undone pending approval. Supersedes any stricter reading of this repo's gates. Canonical: workspace `CLAUDE.md` §1C / `AGENTS.md` "User Intent Is Final".
