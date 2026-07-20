@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "viewright",
-  "generatedAt": "gen:5449f6630704ccc7",
+  "generatedAt": "gen:eeecae2d6bb83190",
   "entrypoint": ".agent/",
   "humanDocs": [
     "docs/product.md",
@@ -18,11 +18,11 @@
   },
   "generation": {
     "schemaVersion": 1,
-    "id": "sha256:afcfd7b8095f8e9a498524717ab5c0cba388e8702b2b333b0a0bf721677c18ea",
-    "revision": "sha256:afcfd7b8095f8e9a498524717ab5c0cba388e8702b2b333b0a0bf721677c18ea",
-    "baseCommit": "8661b19262854984a052e834165bb7d66e9212dd",
+    "id": "sha256:4b0bb1813fd225da86f8302ffbc5d478309a07bf71503d2b82ff8add6363b59c",
+    "revision": "sha256:4b0bb1813fd225da86f8302ffbc5d478309a07bf71503d2b82ff8add6363b59c",
+    "baseCommit": "cff7181326f54a1de11ea390d82890a828b33a29",
     "sourceState": "clean",
-    "indexedAt": "gen:afcfd7b8095f8e9a",
+    "indexedAt": "gen:4b0bb1813fd225da",
     "stale": false,
     "sourceKind": "blueprint",
     "toolVersions": {
@@ -37,8 +37,8 @@
     ],
     "supportedEdgeTypes": [],
     "supportedLanguages": [],
-    "fileCount": 1840,
-    "contentHash": "sha256:f1eb42636e08d25596a711dcbcfb939fa2d0376033ff24b69a1c0307eb270b43",
+    "fileCount": 1851,
+    "contentHash": "sha256:ba6360c049260b69da0024939609ed77be2d4af042ee8e31baff897f4048b6f8",
     "frozen": true
   },
   "capabilities": {
@@ -174,17 +174,17 @@
     ]
   },
   "stats": {
-    "files": 1840,
-    "docs": 71,
-    "claims": 349,
-    "codeRefs": 384,
+    "files": 1851,
+    "docs": 72,
+    "claims": 386,
+    "codeRefs": 392,
     "flows": 200,
-    "graphNodes": 5513,
-    "graphEdges": 2498
+    "graphNodes": 5718,
+    "graphEdges": 2596
   },
   "docs": "docs_conflict",
   "docsConflict": [
     "docs/architecture.md"
   ],
-  "sourceSignature": "5449f6630704ccc74e1e87ec0cb4717b6139d09d"
+  "sourceSignature": "eeecae2d6bb831903e1ac20284171fc43064e671"
 }
