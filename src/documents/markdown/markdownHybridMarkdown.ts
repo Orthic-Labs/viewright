@@ -4,6 +4,7 @@ import { parseToTree } from "./parseMarkdown";
 import { sourceSliceForPosition } from "./pmMarkdownSerialize";
 import { buildHeadingSlugs } from "./headingSlugs";
 import { nodeText } from "./detectors/nodeText";
+import { calloutDetector } from "./detectors/callout";
 import type { OutlineHeading } from "./Outline";
 import { markdownHybridSchema } from "./markdownHybridSchema";
 
@@ -72,6 +73,15 @@ function mdastBlockToPm(source: string, node: RootContent, prefix: string): Pros
     );
   }
   if (node.type === "blockquote") {
+    // A GFM callout (`> [!NOTE] …`) has to take the raw_block path. raw_block is what
+    // MarkdownProtectedBlock re-parses through the detectors and renders with SemanticBlock, so
+    // it is the ONLY route to the Callout component. Converting it to an editable blockquote
+    // instead — which is what every blockquote used to do — left the literal "[!NOTE]" marker
+    // sitting in the rendered text, because nothing downstream ever strips it. This matches how
+    // rich tables and steppers already reach their components: fall through to raw_block.
+    if (calloutDetector([node], 0, null)) {
+      return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
+    }
     const children = childBlocksToPm(source, node.children);
     if (!children) return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
     return markdownHybridSchema.nodes.blockquote.create(

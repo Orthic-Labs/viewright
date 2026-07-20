@@ -173,6 +173,19 @@ export function useGlobalShortcuts({
         else void openDevtools();
         return;
       }
+      // Devtools chord — the ONLY inspect path that works on macOS. Bare F12 is unreachable there
+      // unless the user has flipped "Use F1, F2 as standard function keys" (macOS keeps F12 as
+      // volume-up by default), and even when it does arrive an HTML doc spends it on the source
+      // drawer above. WebView2 supplies its own F12/Ctrl+Shift+I on Windows; WKWebView supplies
+      // nothing, so without this chord the Mac build has no keyboard route to the inspector at all.
+      // Accepts Cmd+Opt+I (mac convention) and Ctrl+Shift+I (Windows/Linux convention).
+      // Matches e.code, NOT e.key: Option+I on a US layout emits a dead-key circumflex, so a
+      // key-based comparison silently never fires.
+      if ((e.metaKey || e.ctrlKey) && (e.altKey || e.shiftKey) && e.code === "KeyI") {
+        e.preventDefault();
+        void openDevtools();
+        return;
+      }
       // ── Bare-key shortcuts (no Ctrl/Cmd), suppressed while typing in an editor/input ──
       if (!e.ctrlKey && !e.metaKey) {
         // F3 / Shift+F3 step find next/previous (works even inside an editor — it's not a character).

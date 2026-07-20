@@ -1,8 +1,28 @@
 import { useEffect, useRef } from "react";
+import { isMac } from "../platform";
 import { useFocusTrap } from "./useFocusTrap";
 
 // Single source of truth for the discoverable shortcuts. Mirrors useGlobalShortcuts + the source
 // editor keymap so the overlay can't silently drift from the real bindings.
+//
+// Combos are authored in Windows vocabulary and rendered per-OS (workspace rule: one chord, per-OS
+// presentation). The handler itself accepts Ctrl OR Cmd everywhere, so this is purely what we SHOW
+// — but showing "Ctrl" to a Mac user is still wrong, because nobody reaches for it there.
+const MAC_KEYS: Record<string, string> = {
+  Ctrl: "⌘",
+  Alt: "⌥",
+  Shift: "⇧",
+  Esc: "esc",
+};
+
+function renderCombo(combo: string, mac: boolean): string {
+  if (!mac) return combo;
+  return combo
+    .split(" ")
+    .map((key) => MAC_KEYS[key] ?? key)
+    .join(" ");
+}
+
 const GROUPS: { title: string; items: [string, string][] }[] = [
   {
     title: "Files & tabs",
@@ -41,12 +61,27 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
       ["Esc", "Close find / dialog / help"],
     ],
   },
+  {
+    title: "Inspect",
+    items: [
+      // Authored as Ctrl+Alt+I so it renders as ⌘ ⌥ I on macOS — the chord every Mac browser uses.
+      // The handler also accepts Ctrl+Shift+I (the Windows/Linux convention), so one documented
+      // chord covers both platforms rather than teaching two.
+      //
+      // F12 is listed second because it is the weaker binding: macOS keeps F12 as volume-up unless
+      // "Use F1, F2 as standard function keys" is on, and for an HTML doc F12 is spent on the
+      // source drawer instead.
+      ["Ctrl Alt I", "Open devtools"],
+      ["F12", "Devtools, or source drawer on HTML"],
+    ],
+  },
 ];
 
-function Keys({ combo }: { combo: string }) {
+function Keys({ combo, mac }: { combo: string; mac: boolean }) {
+  const keys = renderCombo(combo, mac).split(" ");
   return (
     <span className="flex shrink-0 items-center gap-1">
-      {combo.split(" ").map((key, i) => (
+      {keys.map((key, i) => (
         <kbd key={i} className="rounded border border-line bg-ink/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-paper">
           {key}
         </kbd>
@@ -57,6 +92,7 @@ function Keys({ combo }: { combo: string }) {
 
 export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const mac = isMac();
   useFocusTrap(dialogRef, true);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -93,7 +129,7 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
                 {group.items.map(([combo, label]) => (
                   <li key={combo} className="flex items-center justify-between gap-3 text-sm text-paper/85">
                     <span className="min-w-0 truncate">{label}</span>
-                    <Keys combo={combo} />
+                    <Keys combo={combo} mac={mac} />
                   </li>
                 ))}
               </ul>

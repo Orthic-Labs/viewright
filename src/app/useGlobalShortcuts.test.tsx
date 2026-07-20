@@ -4,6 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../documents/types";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
 
+const { openDevtoolsMock } = vi.hoisted(() => ({ openDevtoolsMock: vi.fn() }));
+vi.mock("../state/tauriBridge", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../state/tauriBridge")>()),
+  openDevtools: openDevtoolsMock,
+}));
+
 const activeHtml: LoadedDocument = {
   path: "/test/page.html",
   displayName: "page.html",
@@ -116,6 +122,24 @@ describe("useGlobalShortcuts", () => {
     render(<Harness handlers={handlers} />);
     press({ key: "t", ctrlKey: true, shiftKey: true });
     expect(handlers.reopenClosed).toHaveBeenCalled();
+  });
+
+  it("opens devtools on Cmd+Opt+I / Ctrl+Shift+I, including for HTML where F12 is the source drawer", () => {
+    const handlers = makeHandlers();
+    render(<Harness handlers={handlers} />);
+    openDevtoolsMock.mockClear();
+
+    // Option+I emits a dead-key circumflex on a US layout, so the handler has to match e.code.
+    // Passing the real key value here is what makes this test meaningful.
+    press({ key: "^", code: "KeyI", metaKey: true, altKey: true });
+    expect(openDevtoolsMock).toHaveBeenCalledTimes(1);
+
+    press({ key: "I", code: "KeyI", ctrlKey: true, shiftKey: true });
+    expect(openDevtoolsMock).toHaveBeenCalledTimes(2);
+
+    // The active doc is HTML, so bare F12 must still go to the source drawer, not devtools.
+    press({ key: "F12" });
+    expect(openDevtoolsMock).toHaveBeenCalledTimes(2);
   });
 
   it("toggles the sidebar (Ctrl+E) and resets zoom (Ctrl+0)", () => {

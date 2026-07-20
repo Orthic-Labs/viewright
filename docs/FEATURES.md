@@ -47,6 +47,8 @@ Built:
 - KaTeX math
 - Mermaid diagrams
 - semantic block detectors for callouts, step lists, comparisons, FAQ sections, and rich tables
+  (rendered in the hybrid editor as protected blocks, so a GFM callout shows as an admonition
+  rather than a blockquote containing a literal `[!NOTE]` marker)
 - Markdown toolbar
 - image paste as data URI markdown
 - sandboxed MDX preview with live component rendering; MDX editing remains source-owned for now
@@ -83,7 +85,9 @@ Built:
 - linked local sub-page navigation under the entry folder
 - loopback links open as ViewRight web preview tabs
 - external links open in the system browser
-- F12 DevTools on Windows/WebView2
+- DevTools via Cmd+Opt+I (macOS) or Ctrl+Shift+I / F12 (Windows). Bare F12 is a Windows-only
+  path: macOS holds F12 as volume-up unless the user enables standard function keys, and for an
+  HTML document F12 is bound to the source drawer instead.
 
 Security boundary: interactive HTML runs in an opaque-origin sandbox. The sandbox is the wall; the renderer does not get filesystem or IPC access from the page.
 

@@ -1,6 +1,33 @@
 # ViewRight State
 
-Last updated: 2026-07-19
+Last updated: 2026-07-20
+
+## 2026-07-20 — 0.1.20: macOS DevTools chord + GFM callouts in the hybrid editor
+
+- **macOS had no working DevTools shortcut.** The only binding was bare `F12`
+  (`useGlobalShortcuts.ts`), which macOS consumes as volume-up unless the user
+  enables standard function keys — and for an HTML document `F12` is bound to the
+  source drawer instead, so it never reached the inspector there either. Windows
+  never showed this because WebView2 supplies its own F12/Ctrl+Shift+I; WKWebView
+  supplies nothing. Added a chord accepting `Cmd+Opt+I` (macOS convention) and
+  `Ctrl+Shift+I` (Windows/Linux), firing for every format. It matches `e.code`,
+  not `e.key`: Option+I emits a dead-key circumflex on a US layout, so a key-based
+  comparison compiles fine and never fires. Test pins that exact case.
+- **GFM callouts rendered as literal `[!NOTE]` text in the editor.** The callout
+  detector and `Callout` component both existed and were correct — but
+  `markdownHybridMarkdown.ts` converted every blockquote into an editable
+  `blockquote` node, bypassing `raw_block`, which is the only path that reaches
+  `SemanticBlock`. Callouts rendered in `MarkdownView` and never in the hybrid
+  editor users actually see. Callout blockquotes now take the raw_block path, the
+  same route rich tables and steppers already use. Round-trip verified: markdown →
+  ProseMirror → markdown is byte-identical, so nothing is lost on save.
+- `ShortcutHelp.tsx` claimed to be the single source of truth for bindings and had
+  drifted — `F12` was absent entirely and every combo rendered "Ctrl" even on macOS.
+  It now renders ⌘/⌥/⇧ per-OS via the existing `isMac()` helper, plus an Inspect group.
+- Typecheck clean. New tests: 6 callout regression cases, 1 devtools chord case.
+  Two failures predate this work and reproduce on clean `main` — an `AppRoot`
+  legal-gate test that only fails under cross-file pollution, and 3 Biome format
+  complaints (this repo is deliberately unformatted).
 
 ## 2026-07-19 — Windows 0.1.19 patch published (named diagnostic events)
 
