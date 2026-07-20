@@ -2,6 +2,37 @@
 
 Last updated: 2026-07-21
 
+## 2026-07-21 — macOS 0.1.23 patch published (configurable themes + compact About)
+
+- Replaced the fixed theme chooser with a finite, independently configurable appearance system.
+  Users can start from Dark or Light, select a curated preset, then choose Shell, Body, Interface
+  accent, and Code accent separately. Surface choices are Black, Night, Ink, lifted Obsidian,
+  Paper, and Parchment; accents remain limited to the app palette and automatically use their
+  contrast-safe dark/light variant. Added Black & Grey, preserved ViewRight Night, Ink & Copper,
+  Obsidian & Iris, and Parchment & Sienna, and kept existing stored theme selections compatible.
+- Folded update controls and lifetime-update licensing into the compact About page, removed the
+  redundant Updates navigation/page title, and corrected the auto-update switch and check-button
+  layout. Theme tokens now propagate through the app shell, document body, HTML, DOCX, appearance
+  popover, and command palette.
+- Hidden-browser QA passed for the normal and throttled app, including the Settings configurator,
+  custom Black shell + Paper body + Iris/Teal combination, and compact About page, with no console
+  errors or warnings. `designer-detect` returned no findings. Canonical `pnpm verify` passed on the
+  released 0.1.23 source: **100 frontend files / 693 tests**, **103 Rust tests**, TypeScript, lint,
+  regression/icon/font/DOCX/legal gates, production build, fmt/check/clippy, and production audit.
+- Published from pushed commit `994b551` with `pnpm publish:patch:mac`. Apple accepted Tauri app
+  submission `6a30fb64-dd07-4efa-84dd-68ef238a371d`, final app submission
+  `8e6b6010-2013-4ce3-bba7-68482ba14166`, and DMG submission
+  `57df7431-708a-4ffa-b7d6-236f5b5eaf11`; app and DMG staple validation passed and the RightKit
+  hardening scan was clean. RightApps patch registration:
+  `2f877c76-684f-40ad-982d-b7a3037c8711`.
+- Independent live verification matched every registered artifact byte-for-byte:
+  `viewright/installers/mac/current/ViewRight_universal.dmg` — **21,120,214 bytes**, SHA-256
+  `9eead003c8b1ea22d8d0458345fec3287dae8d1bae460630501396436f26ee93`; updater
+  `viewright/installers/mac/current/ViewRight.app.tar.gz` — **20,395,104 bytes**, SHA-256
+  `ba59c0c69a40ea5057185f2d8304b000be338524cb7e2d22d0018646b78ca696`. Both live objects return
+  HTTP 200 at those sizes; the live manifest reports version `0.1.23`, tier `patch`, and signed
+  arm64/x86_64 entries. The published DMG is Developer ID accepted, notarized, and stapled.
+
 ## 2026-07-21 — macOS 0.1.22 patch published (Settings, clear recents, Open With diagnosis)
 
 - Settings now opens on a redesigned, customer-facing **About** page. **About**, **Updates**, and
