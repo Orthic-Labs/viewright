@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { resolveAccentColors, resolveShellTheme, resolveTheme, useSettings } from "../settings";
 import {
   ACCENT_PRESETS,
@@ -7,7 +8,7 @@ import {
   themeById,
   type AccentPreset,
 } from "../themes";
-import { Section, Segmented } from "../SettingsPanelControls";
+import { Segmented } from "../SettingsPanelControls";
 
 const MIXED_PRESET = "black-parchment";
 
@@ -40,46 +41,46 @@ export function ThemeSection() {
   };
 
   return (
-    <>
-      <Section title="Starting point">
-        <Segmented
-          options={[
-            { id: "dark", label: "Dark", ariaLabel: "Dark starting point" },
-            { id: "light", label: "Light", ariaLabel: "Light starting point" },
-          ]}
-          value={settings.themeId === "auto" ? bodyTheme.mode : themeById(settings.themeId).mode}
-          onChange={selectStartingPoint}
-        />
-        <p className="mt-2 text-xs text-muted-2">
-          Sets a coordinated default. The four choices below remain independent.
-        </p>
-      </Section>
-
-      <Section title="Preset">
-        <div className="flex items-center gap-2">
-          <select
-            aria-label="Theme preset"
-            value={presetValue}
-            onChange={(event) => selectPreset(event.target.value)}
-            className="vr-focus min-w-0 flex-1 rounded-md border border-line bg-panel px-3 py-2 font-mono text-xs text-paper"
-          >
-            <option value="custom">Custom combination</option>
-            {BASE_THEME_IDS.map((id) => (
-              <option key={id} value={id}>
-                {themeById(id).name}
-              </option>
-            ))}
-            <option value={MIXED_PRESET}>Black shell + Parchment body</option>
-          </select>
-          <button
-            type="button"
-            onClick={reset}
-            className="vr-press vr-focus rounded-md border border-line px-3 py-2 font-mono text-xs text-muted hover:bg-panel hover:text-paper"
-          >
-            Reset
-          </button>
+    <div className="space-y-3">
+      <div className="grid gap-3 rounded-lg border border-line bg-panel/45 p-3 sm:grid-cols-[auto_1fr]">
+        <div>
+          <ThemeLabel>Starting point</ThemeLabel>
+          <Segmented
+            options={[
+              { id: "dark", label: "Dark", ariaLabel: "Dark starting point" },
+              { id: "light", label: "Light", ariaLabel: "Light starting point" },
+            ]}
+            value={settings.themeId === "auto" ? bodyTheme.mode : themeById(settings.themeId).mode}
+            onChange={selectStartingPoint}
+          />
         </div>
-      </Section>
+        <div className="min-w-0">
+          <ThemeLabel>Preset</ThemeLabel>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Theme preset"
+              value={presetValue}
+              onChange={(event) => selectPreset(event.target.value)}
+              className="vr-focus min-w-0 flex-1 rounded-md border border-line bg-ink px-2.5 py-1.5 font-mono text-xs text-paper"
+            >
+              <option value="custom">Custom combination</option>
+              {BASE_THEME_IDS.map((id) => (
+                <option key={id} value={id}>
+                  {themeById(id).name}
+                </option>
+              ))}
+              <option value={MIXED_PRESET}>Black shell + Parchment body</option>
+            </select>
+            <button
+              type="button"
+              onClick={reset}
+              className="vr-press vr-focus rounded-md border border-line px-2.5 py-1.5 font-mono text-xs text-muted hover:bg-panel hover:text-paper"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
 
       <SurfaceChoices
         title="Shell"
@@ -95,27 +96,21 @@ export function ThemeSection() {
         surface="body"
         onSelect={(bodyThemeId) => update({ bodyThemeId })}
       />
-
       <AccentChoices
         title="Interface accent"
-        hint="Active tools, links, focus rings, and selection markers"
+        hint="Tools, links, focus, and selection"
         selectedId={primaryId}
         mode={bodyTheme.mode}
         onSelect={(primaryAccentId) => update({ primaryAccentId, customPrimary: null })}
       />
       <AccentChoices
         title="Code accent"
-        hint="Syntax highlighting and secondary status markers"
+        hint="Syntax and secondary status"
         selectedId={secondaryId}
         mode={bodyTheme.mode}
         onSelect={(secondaryAccentId) => update({ secondaryAccentId, customSecondary: null })}
       />
-
-      <div className="rounded-lg border border-copper/30 bg-copper/5 px-3 py-2 text-xs leading-relaxed text-muted">
-        <span className="font-medium text-copper-hi">Contrast stays coordinated.</span> Every Shell
-        and Body choice includes matching text, borders, hover states, and elevated surfaces.
-      </div>
-    </>
+    </div>
   );
 }
 
@@ -133,8 +128,8 @@ function SurfaceChoices({
   onSelect: (id: string) => void;
 }) {
   return (
-    <Section title={title} hint={hint}>
-      <div className="grid grid-cols-3 gap-2">
+    <ThemeGroup title={title} hint={hint}>
+      <div className="grid grid-cols-6 gap-1.5">
         {SURFACE_THEME_IDS.map((id) => {
           const theme = themeById(id);
           const t = theme.tokens;
@@ -148,13 +143,13 @@ function SurfaceChoices({
               aria-label={`${title}: ${theme.name}`}
               aria-pressed={selected}
               onClick={() => onSelect(id)}
-              className={`vr-press vr-focus min-w-0 rounded-lg border p-2 text-left transition-colors ${
+              className={`vr-press vr-focus min-w-0 rounded-md border p-1.5 text-left transition-colors ${
                 selected
                   ? "border-copper ring-1 ring-copper/35"
                   : "border-line hover:border-muted-2"
               }`}
             >
-              <span className="mb-1.5 flex h-5 overflow-hidden rounded border border-white/10">
+              <span className="mb-1 flex h-4 overflow-hidden rounded-sm border border-white/10">
                 {colors.map((color) => (
                   <span key={color} className="flex-1" style={{ background: color }} />
                 ))}
@@ -164,12 +159,11 @@ function SurfaceChoices({
               >
                 {surfaceName(id)}
               </span>
-              <span className="block font-mono text-[9px] text-muted-2">{theme.mode}</span>
             </button>
           );
         })}
       </div>
-    </Section>
+    </ThemeGroup>
   );
 }
 
@@ -187,7 +181,7 @@ function AccentChoices({
   onSelect: (id: string) => void;
 }) {
   return (
-    <Section title={title} hint={hint}>
+    <ThemeGroup title={title} hint={hint}>
       <div className="flex flex-wrap gap-2">
         {ACCENT_PRESETS.map((accent) => {
           const selected = selectedId === accent.id;
@@ -199,7 +193,7 @@ function AccentChoices({
               aria-label={`${title}: ${accent.name}`}
               aria-pressed={selected}
               onClick={() => onSelect(accent.id)}
-              className={`vr-press vr-focus h-9 w-10 rounded-lg border p-1.5 ${
+              className={`vr-press vr-focus h-8 w-8 rounded-md border p-1 ${
                 selected ? "border-paper ring-2 ring-paper/20" : "border-line hover:border-muted-2"
               }`}
             >
@@ -208,7 +202,38 @@ function AccentChoices({
           );
         })}
       </div>
-    </Section>
+    </ThemeGroup>
+  );
+}
+
+function ThemeLabel({ children }: { children: string }) {
+  return (
+    <div className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-muted-2">
+      {children}
+    </div>
+  );
+}
+
+function ThemeGroup({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      data-theme-row={title}
+      className="grid grid-cols-[8.75rem_minmax(0,1fr)] items-center gap-3 rounded-lg border border-line bg-panel/35 p-2.5"
+    >
+      <div className="min-w-0">
+        <ThemeLabel>{title}</ThemeLabel>
+        <span className="block text-[10px] leading-tight text-muted-2">{hint}</span>
+      </div>
+      {children}
+    </section>
   );
 }
 

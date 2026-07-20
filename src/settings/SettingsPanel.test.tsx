@@ -228,6 +228,8 @@ describe("SettingsPanel editor settings", () => {
     expect(root.style.getPropertyValue("--ink")).toBe("#F7F3EC");
     expect(root.style.getPropertyValue("--copper")).toBe("#6D4BC3");
     expect(root.style.getPropertyValue("--accent-2")).toBe("#217A7A");
+    expect(document.querySelector("[data-settings-shell]")).toHaveClass("vr-chrome", "bg-panel");
+    expect(document.querySelector("[data-settings-body]")).toHaveClass("bg-ink");
   });
 
   it("accepts rgb and rgba custom colors when publishing opacity channels", () => {
@@ -287,7 +289,19 @@ describe("SettingsPanel editor settings", () => {
   it("shows product contact and license details in About", () => {
     renderSettingsPanel();
 
-    expect(screen.getByText("Right Suite Desktop License v1.0")).toBeInTheDocument();
+    const desktopLicense = screen.getByText("Right Suite Desktop License v1.0");
+    const appUpdates = screen.getByText("App updates");
+    const updateLicense = screen.getByText("Update license");
+
+    expect(desktopLicense).toBeInTheDocument();
+    expect(appUpdates.compareDocumentPosition(updateLicense)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(updateLicense.compareDocumentPosition(desktopLicense)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.getAllByText(/^ViewRight 0\.1\.24$/)).toHaveLength(1);
+    expect(document.querySelector("[data-update-license]")).toHaveClass("mt-auto");
     expect(screen.getByRole("link", { name: "hello@viewright.cc" })).toHaveAttribute(
       "href",
       "mailto:hello@viewright.cc",
@@ -296,6 +310,16 @@ describe("SettingsPanel editor settings", () => {
       "href",
       "https://viewright.cc",
     );
+  });
+
+  it("lays theme controls out as four full-width rows", () => {
+    renderSettingsPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+
+    const rows = Array.from(document.querySelectorAll("[data-theme-row]")).map((row) =>
+      row.getAttribute("data-theme-row"),
+    );
+    expect(rows).toEqual(["Shell", "Body", "Interface accent", "Code accent"]);
   });
 
   it("shows the Pro nudge from public RightApps metadata without a GitHub fallback", async () => {

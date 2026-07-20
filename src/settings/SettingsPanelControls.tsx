@@ -10,7 +10,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <div className="mb-5">
+    <div className="mb-4">
       <div className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">
         {title}
       </div>

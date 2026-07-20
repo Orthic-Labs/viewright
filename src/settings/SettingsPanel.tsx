@@ -52,7 +52,11 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left nav */}
-        <nav className="flex w-52 shrink-0 flex-col border-r border-line bg-panel p-3">
+        <nav
+          data-settings-shell
+          aria-label="Settings sections"
+          className="vr-chrome flex w-52 shrink-0 flex-col border-r border-line bg-panel p-3"
+        >
           <div
             id="settings-title"
             className="mb-4 px-2 font-serif text-lg font-semibold text-paper"
@@ -96,7 +100,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </nav>
 
         {/* Section body */}
-        <div className="relative min-w-0 flex-1 overflow-auto p-5">
+        <div data-settings-body className="relative min-w-0 flex-1 overflow-auto bg-ink p-5">
           <button
             type="button"
             onClick={onClose}
