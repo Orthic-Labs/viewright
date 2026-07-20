@@ -2,12 +2,50 @@
 
 Last updated: 2026-07-21
 
+## 2026-07-21 — macOS 0.1.22 patch published (Settings, clear recents, Open With diagnosis)
+
+- Settings now opens on a redesigned, customer-facing **About** page. **About**, **Updates**, and
+  **Diagnostics** are the first App items; Updates owns the explicit check action, auto-update
+  switch, update status, and licensing. The internal git/build stamp was removed from the product
+  entirely. The former `+dirty` suffix only meant the binary was built while its source checkout
+  had uncommitted changes; it was developer provenance and never belonged in customer UI.
+- The Recents popover now offers **Clear recent files**. The native command deletes the recent-file
+  rows (including their view-position metadata) while preserving pinned files, open documents, and
+  the restored session. A SQLite regression test pins that boundary.
+- Corrected the reported macOS **Open With** diagnosis. The 0.1.21 app bundle's 12 document records,
+  UTI claims, 82 extensions, and labeled icons were valid. The failing PDF itself also carried a
+  stale `com.apple.LaunchServices.OpenWith` extended attribute pointing at `app.viewright`; macOS
+  classified that as a redirected binding and rejected the document before ViewRight received an
+  open event. Removing only that per-file override fixed `open -a ViewRight` while retaining the
+  file's quarantine, provenance, and download metadata. This can affect **any supported format**
+  whose individual file has the stale override; it is not a PDF decoder or six-format limitation,
+  and an app update cannot rewrite arbitrary customer file attributes.
+- Canonical `pnpm verify` passed on released source: **100 frontend files / 693 tests**, **103 Rust
+  tests**, TypeScript, lint, regression/icon/font/DOCX gates, production build, fmt/check/clippy,
+  and production dependency audit. Hidden-browser Settings QA passed in light and dark themes,
+  including About/Updates/Diagnostics navigation, auto-update toggle state, and absence of the
+  customer-facing build stamp. Native and component tests cover clear-recents behavior.
+- Published from pushed commit `b788875` with `pnpm publish:patch:mac`. Apple accepted Tauri app
+  submission `41d35c67-f32b-4c74-a130-01f481a5d332`, final app submission
+  `fdc26451-ec1f-4c4c-83f4-3a481e84ee41`, and DMG submission
+  `11ab6be9-fe58-470a-82a1-2d101a7a5944`; app and DMG staple validation passed and the RightKit
+  hardening scan was clean. RightApps patch registration:
+  `a690288d-2a36-473a-8fb4-e8405ccfe114`.
+- Independent live verification matched every registered artifact byte-for-byte:
+  `viewright/installers/mac/current/ViewRight_universal.dmg` — **21,120,087 bytes**, SHA-256
+  `b343dd4a468cfae56ef6df2243da5701fa30e00ed774961f78741da46d559143`; updater
+  `viewright/installers/mac/current/ViewRight.app.tar.gz` — **20,394,244 bytes**, SHA-256
+  `3ceaf8354054a0a1df270111e941016a964935caa25b1bbac7ab62cbb6733fb6`. The live manifest reports
+  version `0.1.22`, tier `patch`, and signed arm64/x86_64 entries. The mounted R2-identical DMG is
+  Developer ID accepted, notarized, stapled, universal (`x86_64 arm64`), and contains version
+  `0.1.22`, 12 Finder document records, 82 extensions, seven UTIs across six labeled icon groups,
+  and all six packaged `.icns` resources.
+
 ## 2026-07-21 — macOS 0.1.21 patch published (Open With + Finder document icons)
 
-- Finder `Open With` failed only for quarantined downloads because the macOS bundle declared file
-  extensions but not the corresponding Uniform Type Identifiers (UTIs). LaunchServices therefore
-  handed Gatekeeper the document itself for assessment, producing the misleading “could not verify
-  this PDF is free of malware” dialog even though drag/drop and ViewRight's File menu worked.
+- This release added the missing UTI registration records and labeled Finder document icons. Those
+  bundle changes were correct, but they did **not** account for the warning on the reported PDF;
+  the later file-level diagnosis and repair are recorded in the 0.1.22 section above.
 - Added explicit UTI claims and kept them in separate `CFBundleDocumentTypes` records from the
   extension claims. macOS ignores `CFBundleTypeExtensions` when `LSItemContentTypes` is present in
   the same record, so the split is required to retain all **82 supported extensions**. “Six” means
