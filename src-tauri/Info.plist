@@ -23,12 +23,31 @@
        groups aligned with bundle.fileAssociations in tauri.conf.json. -->
   <key>CFBundleDocumentTypes</key>
   <array>
+    <!-- Keep extension and UTI claims in separate records: macOS ignores
+         CFBundleTypeExtensions when LSItemContentTypes is present in the same
+         record. This preserves every extension binding while explicit UTIs
+         stop Gatekeeper from assessing quarantined documents as software. -->
     <dict>
       <key>CFBundleTypeExtensions</key>
       <array>
         <string>md</string>
         <string>mdx</string>
         <string>markdown</string>
+      </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>viewright-markdown.icns</string>
+      <key>CFBundleTypeName</key>
+      <string>ViewRight Markdown Document</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Default</string>
+    </dict>
+    <dict>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>net.daringfireball.markdown</string>
+        <string>io.typora.markdown</string>
       </array>
       <key>CFBundleTypeIconFile</key>
       <string>viewright-markdown.icns</string>
@@ -119,9 +138,37 @@
       <string>Default</string>
     </dict>
     <dict>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.text</string>
+      </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>viewright-text.icns</string>
+      <key>CFBundleTypeName</key>
+      <string>ViewRight Text and Code Document</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Default</string>
+    </dict>
+    <dict>
       <key>CFBundleTypeExtensions</key>
       <array>
         <string>pdf</string>
+      </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>viewright-pdf.icns</string>
+      <key>CFBundleTypeName</key>
+      <string>ViewRight PDF Document</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Default</string>
+    </dict>
+    <dict>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>com.adobe.pdf</string>
       </array>
       <key>CFBundleTypeIconFile</key>
       <string>viewright-pdf.icns</string>
@@ -148,9 +195,37 @@
       <string>Default</string>
     </dict>
     <dict>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.html</string>
+      </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>viewright-html.icns</string>
+      <key>CFBundleTypeName</key>
+      <string>ViewRight HTML Document</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Default</string>
+    </dict>
+    <dict>
       <key>CFBundleTypeExtensions</key>
       <array>
         <string>docx</string>
+      </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>viewright-docx.icns</string>
+      <key>CFBundleTypeName</key>
+      <string>ViewRight Word Document</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Default</string>
+    </dict>
+    <dict>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>org.openxmlformats.wordprocessingml.document</string>
       </array>
       <key>CFBundleTypeIconFile</key>
       <string>viewright-docx.icns</string>
@@ -173,6 +248,20 @@
         <string>svg</string>
         <string>ico</string>
         <string>avif</string>
+      </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>viewright-image.icns</string>
+      <key>CFBundleTypeName</key>
+      <string>ViewRight Image Document</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Default</string>
+    </dict>
+    <dict>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.image</string>
       </array>
       <key>CFBundleTypeIconFile</key>
       <string>viewright-image.icns</string>

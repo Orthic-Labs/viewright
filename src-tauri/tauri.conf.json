@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ViewRight",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "identifier": "app.viewright",
   "build": {
     "frontendDist": "../dist",
@@ -66,6 +66,10 @@
           "md",
           "mdx",
           "markdown"
+        ],
+        "contentTypes": [
+          "net.daringfireball.markdown",
+          "io.typora.markdown"
         ],
         "name": "ViewRight Markdown Document",
         "role": "Editor"
@@ -139,12 +143,18 @@
           "dockerfile",
           "makefile"
         ],
+        "contentTypes": [
+          "public.text"
+        ],
         "name": "ViewRight Text and Code Document",
         "role": "Editor"
       },
       {
         "ext": [
           "pdf"
+        ],
+        "contentTypes": [
+          "com.adobe.pdf"
         ],
         "name": "ViewRight PDF Document",
         "role": "Viewer"
@@ -154,12 +164,18 @@
           "html",
           "htm"
         ],
+        "contentTypes": [
+          "public.html"
+        ],
         "name": "ViewRight HTML Document",
         "role": "Editor"
       },
       {
         "ext": [
           "docx"
+        ],
+        "contentTypes": [
+          "org.openxmlformats.wordprocessingml.document"
         ],
         "name": "ViewRight Word Document",
         "role": "Editor"
@@ -175,6 +191,9 @@
           "svg",
           "ico",
           "avif"
+        ],
+        "contentTypes": [
+          "public.image"
         ],
         "name": "ViewRight Image Document",
         "role": "Editor"

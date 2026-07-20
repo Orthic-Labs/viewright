@@ -65,6 +65,9 @@ function verifyIcns(path) {
 const plistBlocks = [...plist.matchAll(/<dict>\s*<key>CFBundleTypeExtensions<\/key>[\s\S]*?<\/dict>/g)].map(
   (match) => match[0],
 );
+const plistUtiBlocks = [...plist.matchAll(/<dict>\s*<key>LSItemContentTypes<\/key>[\s\S]*?<\/dict>/g)].map(
+  (match) => match[0],
+);
 
 if (associations.length !== iconByAssociation.size) {
   failures.push(`expected ${iconByAssociation.size} file-association groups, found ${associations.length}`);
@@ -86,6 +89,7 @@ for (const association of associations) {
   }
 
   const plistBlock = plistBlocks.find((block) => stringValue(block, "CFBundleTypeName") === association.name);
+  const plistUtiBlock = plistUtiBlocks.find((block) => stringValue(block, "CFBundleTypeName") === association.name);
   if (!plistBlock) {
     failures.push(`Info.plist is missing document type: ${association.name}`);
   } else {
@@ -98,6 +102,21 @@ for (const association of associations) {
     }
     if (stringValue(plistBlock, "CFBundleTypeIconFile") !== `viewright-${stem}.icns`) {
       failures.push(`Info.plist icon drifted for ${association.name}`);
+    }
+  }
+  if (!Array.isArray(association.contentTypes) || association.contentTypes.length === 0) {
+    failures.push(`Tauri config is missing macOS content types for ${association.name}`);
+  } else if (!plistUtiBlock) {
+    failures.push(`Info.plist is missing UTI document type: ${association.name}`);
+  } else {
+    if (!sameValues(valuesFromArray(plistUtiBlock, "LSItemContentTypes"), association.contentTypes)) {
+      failures.push(`Info.plist content types drifted for ${association.name}`);
+    }
+    if (stringValue(plistUtiBlock, "CFBundleTypeRole") !== association.role) {
+      failures.push(`Info.plist UTI role drifted for ${association.name}`);
+    }
+    if (stringValue(plistUtiBlock, "CFBundleTypeIconFile") !== `viewright-${stem}.icns`) {
+      failures.push(`Info.plist UTI icon drifted for ${association.name}`);
     }
   }
 
@@ -126,6 +145,9 @@ for (const association of associations) {
 if (plistBlocks.length !== associations.length) {
   failures.push(`expected ${associations.length} Info.plist document types, found ${plistBlocks.length}`);
 }
+if (plistUtiBlocks.length !== associations.length) {
+  failures.push(`expected ${associations.length} Info.plist UTI document types, found ${plistUtiBlocks.length}`);
+}
 
 if (
   !/<key>NSUpdateSecurityPolicy<\/key>\s*<dict>[\s\S]*?<key>AllowProcesses<\/key>\s*<dict>[\s\S]*?<key>6KLGD3LLKF<\/key>\s*<array>\s*<string>app\.viewright<\/string>\s*<\/array>/.test(
@@ -152,5 +174,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `file-type icon check passed (${associations.length} association groups, adaptive ICO + ICNS assets, Windows and macOS registration aligned).`,
+  `file-type icon check passed (${associations.length} association groups, macOS UTIs, adaptive ICO + ICNS assets, and Windows/macOS registration aligned).`,
 );

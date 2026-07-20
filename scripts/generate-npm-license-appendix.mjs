@@ -20,6 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH RE
 };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const appVersion = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
 const result = spawnSync("pnpm", ["licenses", "list", "--prod", "--json"], {
   cwd: root,
   encoding: "utf8",
@@ -68,7 +69,7 @@ const sections = packages.map((entry) => {
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>ViewRight npm third-party licenses</title></head><body>
 <h1>ViewRight npm third-party licenses</h1>
-<p>Build provenance: ViewRight 0.1.13; inputs: pnpm-lock.yaml sha256=${lockHash}; generated-by=generate-npm-license-appendix.mjs</p>
+<p>Build provenance: ViewRight ${escapeHtml(appVersion)}; inputs: pnpm-lock.yaml sha256=${lockHash}; generated-by=generate-npm-license-appendix.mjs</p>
 ${sections.join("\n")}
 </body></html>\n`;
 writeFileSync(path.join(root, "legal", "THIRD_PARTY_NPM_LICENSES.html"), html);

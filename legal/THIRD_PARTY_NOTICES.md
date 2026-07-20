@@ -5,15 +5,15 @@
 **Publisher:** Damned Ventures LLC
 
 Build provenance: ViewRight 0.1.13; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
-inputs: `pnpm-lock.yaml` sha256=`0ab24fdafcb88acb1bde660f582feb24846167b7cabe8a8347f2348c2b8b87ad`; `src-tauri/Cargo.lock` sha256=`99dc27a99de2c4a705033c341094f592c7a4ee0c2af2d725e7dcc5e0e723ccba`.
+inputs: `pnpm-lock.yaml` sha256=`f5d76652c65389a3890c1f3778e2bb76bdde9069469145f200129fdb9ad16876`; `src-tauri/Cargo.lock` sha256=`653d51d03050b5fc6af89fa54121171e9d8f69246fa67e35d5ba285c121f1ae3`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
 ViewRight includes or vendors third-party software, fonts, and packages. Those components are licensed under their own terms, not the Right Suite Desktop License. Nothing in the ViewRight EULA restricts rights granted by an applicable third-party license.
 
 ## Machine-generated dependency appendices
 
-- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`12c0e13bbdb6905964d1ed0c09170eff15a82d438e811c10203ed88bd379a716`.
-- `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`35f5351fb3b8f46bab7f0e3f559457c8109a53ce4c1699e79b1fbe2b087b0795`.
+- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`36be012c4ef9eea6f68929efecfcfd219ad4ec421ea8ad9eec19648cf66a9e2e`.
+- `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`6c49641e58f062cedbf1ffe8ac2b6fc9235cbcb52de792209507621b34a61944`.
 
 Internal `@rightkit/*` packages are Damned Ventures LLC / RightKit proprietary and open-tooling components tracked separately and are intentionally excluded from the third-party appendices.
 
