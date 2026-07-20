@@ -1,11 +1,32 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { getSettingsMirror, setSettingsMirror } from "../state/tauriBridge";
-import { DEFAULT_DARK, DEFAULT_LIGHT, shade, themeById, type ThemePreset } from "./themes";
+import {
+  ACCENT_PRESETS,
+  DEFAULT_DARK,
+  DEFAULT_LIGHT,
+  shade,
+  themeById,
+  type ThemePreset,
+} from "./themes";
 import { fontStackFor } from "./fonts";
 
 export interface Settings {
   /** A preset id, or "auto" to follow the system. */
   themeId: string;
+  /** Optional independent surface choices. Null follows the selected base preset. */
+  shellThemeId: string | null;
+  bodyThemeId: string | null;
+  /** Finite palette choices. Null follows a legacy custom color or the selected body preset. */
+  primaryAccentId: string | null;
+  secondaryAccentId: string | null;
   customPrimary: string | null;
   customSecondary: string | null;
   /** Bundled font id or a raw system family name. */
@@ -46,6 +67,10 @@ export interface Settings {
 
 const DEFAULTS: Settings = {
   themeId: DEFAULT_LIGHT,
+  shellThemeId: null,
+  bodyThemeId: null,
+  primaryAccentId: null,
+  secondaryAccentId: null,
   customPrimary: null,
   customSecondary: null,
   fontFamily: "spline-sans-mono",
@@ -120,8 +145,28 @@ function prefersDark(): boolean {
 }
 
 export function resolveTheme(settings: Settings): ThemePreset {
+  if (settings.bodyThemeId) return themeById(settings.bodyThemeId);
   if (settings.themeId === "auto") return themeById(prefersDark() ? DEFAULT_DARK : DEFAULT_LIGHT);
   return themeById(settings.themeId);
+}
+
+export function resolveShellTheme(settings: Settings): ThemePreset {
+  if (settings.shellThemeId) return themeById(settings.shellThemeId);
+  if (settings.themeId === "auto") return themeById(prefersDark() ? DEFAULT_DARK : DEFAULT_LIGHT);
+  return themeById(settings.themeId);
+}
+
+export function resolveAccentColors(settings: Settings): { primary: string; secondary: string } {
+  const theme = resolveTheme(settings);
+  const forMode = (id: string | null) => {
+    const preset = ACCENT_PRESETS.find((item) => item.id === id);
+    return preset ? preset[theme.mode] : null;
+  };
+  return {
+    primary: forMode(settings.primaryAccentId) ?? settings.customPrimary ?? theme.tokens.primary,
+    secondary:
+      forMode(settings.secondaryAccentId) ?? settings.customSecondary ?? theme.tokens.secondary,
+  };
 }
 
 function rgbChannels(color: string): string {
@@ -145,14 +190,16 @@ let lastAppliedVars: Record<string, string> | null = null;
 
 function applySettings(settings: Settings) {
   const theme = resolveTheme(settings);
+  const shellTheme = resolveShellTheme(settings);
   const t = theme.tokens;
+  const shell = shellTheme.tokens;
   const root = document.documentElement;
 
-  const primary = settings.customPrimary ?? t.primary;
-  const primaryHi = settings.customPrimary
-    ? shade(settings.customPrimary, theme.mode === "dark" ? 0.1 : -0.1)
+  const { primary, secondary } = resolveAccentColors(settings);
+  const hasPrimaryOverride = settings.primaryAccentId != null || settings.customPrimary != null;
+  const primaryHi = hasPrimaryOverride
+    ? shade(primary, theme.mode === "dark" ? 0.1 : -0.1)
     : t.primaryHi;
-  const secondary = settings.customSecondary ?? t.secondary;
 
   const vars: Record<string, string> = {
     "--ink": t.ink,
@@ -183,19 +230,19 @@ function applySettings(settings: Settings) {
     "--danger-rgb": rgbChannels(t.danger),
     "--danger-hi": t.dangerHi,
     "--danger-hi-rgb": rgbChannels(t.dangerHi),
-    "--chrome": t.chrome,
-    "--chrome-rgb": rgbChannels(t.chrome),
-    "--chrome-2": t.chrome2,
-    "--chrome-2-rgb": rgbChannels(t.chrome2),
-    "--chrome-paper": t.chromePaper,
-    "--chrome-paper-rgb": rgbChannels(t.chromePaper),
-    "--chrome-muted": t.chromeMuted,
-    "--chrome-muted-rgb": rgbChannels(t.chromeMuted),
-    "--chrome-muted-2": t.chromeMuted2,
-    "--chrome-muted-2-rgb": rgbChannels(t.chromeMuted2),
-    "--chrome-line": t.chromeLine,
-    "--chrome-hover": t.chromeHover,
-    "--chrome-hover-rgb": rgbChannels(t.chromeHover),
+    "--chrome": shell.chrome,
+    "--chrome-rgb": rgbChannels(shell.chrome),
+    "--chrome-2": shell.chrome2,
+    "--chrome-2-rgb": rgbChannels(shell.chrome2),
+    "--chrome-paper": shell.chromePaper,
+    "--chrome-paper-rgb": rgbChannels(shell.chromePaper),
+    "--chrome-muted": shell.chromeMuted,
+    "--chrome-muted-rgb": rgbChannels(shell.chromeMuted),
+    "--chrome-muted-2": shell.chromeMuted2,
+    "--chrome-muted-2-rgb": rgbChannels(shell.chromeMuted2),
+    "--chrome-line": shell.chromeLine,
+    "--chrome-hover": shell.chromeHover,
+    "--chrome-hover-rgb": rgbChannels(shell.chromeHover),
     "--app-font": fontStackFor(settings.fontFamily),
     "--doc-font": `"Sentient", Georgia, serif`,
     "--doc-size": `${settings.fontSizePx}px`,
@@ -307,10 +354,23 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     return () => mq.removeEventListener("change", onChange);
   }, [settings]);
 
-  const update = useCallback(
-    (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch })),
-    [],
-  );
+  const update = useCallback((patch: Partial<Settings>) => {
+    setSettings((current) => {
+      if (!("themeId" in patch)) {
+        return { ...current, ...patch };
+      }
+      return {
+        ...current,
+        shellThemeId: null,
+        bodyThemeId: null,
+        primaryAccentId: null,
+        secondaryAccentId: null,
+        customPrimary: null,
+        customSecondary: null,
+        ...patch,
+      };
+    });
+  }, []);
   const reset = useCallback(() => setSettings(DEFAULTS), []);
 
   const value = useMemo<Ctx>(() => ({ settings, update, reset }), [settings, update, reset]);

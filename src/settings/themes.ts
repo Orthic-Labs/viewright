@@ -29,6 +29,13 @@ export interface ThemePreset {
   tokens: ThemeTokens;
 }
 
+export interface AccentPreset {
+  id: string;
+  name: string;
+  dark: string;
+  light: string;
+}
+
 export const THEMES: ThemePreset[] = [
   {
     id: "viewright-night",
@@ -74,11 +81,24 @@ export const THEMES: ThemePreset[] = [
     name: "Obsidian & Iris",
     mode: "dark",
     tokens: {
-      ink: "#1D1924", panel: "#28222F", panel2: "#312A3A", paper: "#ECE8F0",
-      muted: "#9F97AD", muted2: "#97929F", line: "#3B3447",
-      primary: "#A78BFA", primaryHi: "#BBA4FB", secondary: "#5EC8C8",
-      chrome: "#111016", chrome2: "#1A1720", chromePaper: "#F3EFF7",
-      chromeMuted: "#B3ABBF", chromeMuted2: "#857E91", chromeLine: "#2D2736", chromeHover: "#241F2D",
+      ink: "#211C29", panel: "#30283A", panel2: "#3B3246", paper: "#F1EDF4",
+      muted: "#B0A7BC", muted2: "#AAA3B2", line: "#4B4158",
+      primary: "#A78BFA", primaryHi: "#C0ACFC", secondary: "#67D0D0",
+      chrome: "#131118", chrome2: "#211C29", chromePaper: "#F5F1F8",
+      chromeMuted: "#BBB2C6", chromeMuted2: "#91899B", chromeLine: "#352E3E", chromeHover: "#2A2433",
+      danger: "#E05050", dangerHi: "#F06060",
+    },
+  },
+  {
+    id: "black-grey",
+    name: "Black & Grey",
+    mode: "dark",
+    tokens: {
+      ink: "#08090B", panel: "#111318", panel2: "#1A1D23", paper: "#F2F3F5",
+      muted: "#A3A7AF", muted2: "#858B95", line: "#292D35",
+      primary: "#C7CBD2", primaryHi: "#E4E6EA", secondary: "#8A9099",
+      chrome: "#030405", chrome2: "#08090B", chromePaper: "#F5F6F7",
+      chromeMuted: "#A1A6AF", chromeMuted2: "#858B95", chromeLine: "#1B1E24", chromeHover: "#181B21",
       danger: "#E05050", dangerHi: "#F06060",
     },
   },
@@ -134,6 +154,27 @@ export const THEMES: ThemePreset[] = [
       danger: "#B3402A", dangerHi: "#D4503A",
     },
   },
+];
+
+/** Curated surface choices. Legacy presets remain resolvable for existing saved settings. */
+export const SURFACE_THEME_IDS = [
+  "black-grey", "viewright-night", "ink-copper", "obsidian-iris", "viewright-paper", "parchment-sienna",
+] as const;
+
+export const BASE_THEME_IDS = [
+  "viewright-night", "ink-copper", "obsidian-iris", "parchment-sienna",
+] as const;
+
+/** Each choice owns a dark- and light-body value so the same intent remains readable. */
+export const ACCENT_PRESETS: AccentPreset[] = [
+  { id: "blue", name: "ViewRight blue", dark: "#3FA3DE", light: "#0C6AA5" },
+  { id: "copper", name: "Copper", dark: "#C46A3D", light: "#9D5530" },
+  { id: "iris", name: "Iris", dark: "#A78BFA", light: "#6D4BC3" },
+  { id: "amber", name: "Amber", dark: "#E0A458", light: "#87570E" },
+  { id: "sienna", name: "Sienna", dark: "#D47A4A", light: "#A5552B" },
+  { id: "grey", name: "Grey", dark: "#C7CBD2", light: "#535A65" },
+  { id: "teal", name: "Teal", dark: "#5EC8C8", light: "#217A7A" },
+  { id: "sage", name: "Sage", dark: "#9DB4A0", light: "#4F6B5B" },
 ];
 
 export const DEFAULT_DARK = "viewright-night";

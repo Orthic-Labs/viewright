@@ -380,17 +380,17 @@ export async function clearSession(): Promise<void> {
 }
 
 export async function saveSetupRecovery(snapshot: string): Promise<void> {
-  if (!inTauri() && !isBrowserQaMode()) return;
+  if (!inTauri()) return;
   await invoke("save_setup_recovery", { snapshot });
 }
 
 export async function loadSetupRecovery(): Promise<string | null> {
-  if (!inTauri() && !isBrowserQaMode()) return null;
+  if (!inTauri()) return null;
   return invoke<string | null>("load_setup_recovery");
 }
 
 export async function clearSetupRecovery(): Promise<void> {
-  if (!inTauri() && !isBrowserQaMode()) return;
+  if (!inTauri()) return;
   await invoke("clear_setup_recovery");
 }
 

@@ -1,5 +1,5 @@
 ﻿import React from "react";
-import ReactDOM from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { AppRoot } from "./app/AppRoot";
 import { ErrorBoundary } from "./app/ErrorBoundary";
 import { SettingsProvider } from "./settings/settings";
@@ -18,7 +18,7 @@ installNativeContextMenuBlocker();
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
 
-ReactDOM.createRoot(root).render(
+createRoot(root).render(
   <React.StrictMode>
     <SettingsProvider>
       <ErrorBoundary label="ViewRight">

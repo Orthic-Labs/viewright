@@ -1,5 +1,5 @@
 import { useSettings } from "./settings";
-import { THEMES } from "./themes";
+import { BASE_THEME_IDS, themeById } from "./themes";
 import { BUNDLED_FONTS } from "./fonts";
 
 /** Compact appearance popover (theme + font), Claude/VS-Code style. "More…" opens the full panel. */
@@ -12,7 +12,9 @@ export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMor
       <div className="absolute bottom-12 left-2 z-40 w-60 rounded-lg border border-line bg-panel-2 p-3 shadow-2xl">
         <Label>Theme</Label>
         <div className="mb-3 flex flex-wrap gap-1.5">
-          {THEMES.map((t) => (
+          {BASE_THEME_IDS.map((id) => {
+            const t = themeById(id);
+            return (
             <Dot
               key={t.id}
               active={settings.themeId === t.id}
@@ -22,7 +24,8 @@ export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMor
               paper={t.tokens.paper}
               title={t.name}
             />
-          ))}
+            );
+          })}
         </div>
 
         <Label>Font</Label>

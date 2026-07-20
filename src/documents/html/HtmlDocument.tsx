@@ -122,7 +122,7 @@ export function HtmlDocument({
 }: Props) {
   const { settings } = useSettings();
   // Changes when the palette changes; theme CSS is hot-applied into the iframe without rebuilding it.
-  const themeKey = `${settings.themeId}:${settings.customPrimary ?? ""}`;
+  const themeKey = `${settings.themeId}:${settings.bodyThemeId ?? ""}:${settings.primaryAccentId ?? ""}:${settings.customPrimary ?? ""}`;
   const sessionId = useMemo(
     () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`),
     [],

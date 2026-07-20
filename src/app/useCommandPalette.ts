@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { PaletteItem } from "./CommandPalette";
 import { capabilitiesFor } from "../documents/capabilities";
 import { displayTitle, type LoadedDocument, type ViewMode } from "../documents/types";
-import { THEMES } from "../settings/themes";
+import { BASE_THEME_IDS, themeById } from "../settings/themes";
 import type { FileEntry } from "../state/library";
 import type { Settings } from "../settings/settings";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
@@ -57,7 +57,10 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
       { id: "cmd:shortcuts", label: "Keyboard shortcuts", hint: "?", run: showHelp },
       { id: "cmd:contrast", label: `Contrast: ${settings.contrast === "high" ? "Normal" : "High"}`, hint: "typography", run: () => update({ contrast: settings.contrast === "high" ? "normal" : "high" }) },
       { id: "cmd:wrap", label: `Word wrap: ${settings.wordWrap ? "Off" : "On"}`, hint: "editor", run: () => update({ wordWrap: !settings.wordWrap }) },
-      ...THEMES.map((t) => ({ id: `cmd:theme-${t.id}`, label: `Theme: ${t.name}`, hint: "theme", run: () => update({ themeId: t.id }) })),
+      ...BASE_THEME_IDS.map((id) => {
+        const theme = themeById(id);
+        return { id: `cmd:theme-${id}`, label: `Theme: ${theme.name}`, hint: "theme", run: () => update({ themeId: id }) };
+      }),
     ];
     if (active) {
       const c = capabilitiesFor(active.format);

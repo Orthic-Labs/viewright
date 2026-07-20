@@ -1,70 +1,256 @@
-import { useSettings } from "../settings";
-import { THEMES, themeById } from "../themes";
-import { ColorField, Section, ThemeSwatch } from "../SettingsPanelControls";
+import { resolveAccentColors, resolveShellTheme, resolveTheme, useSettings } from "../settings";
+import {
+  ACCENT_PRESETS,
+  BASE_THEME_IDS,
+  DEFAULT_DARK,
+  SURFACE_THEME_IDS,
+  themeById,
+  type AccentPreset,
+} from "../themes";
+import { Section, Segmented } from "../SettingsPanelControls";
+
+const MIXED_PRESET = "black-parchment";
 
 export function ThemeSection() {
   const { settings, update, reset } = useSettings();
+  const bodyTheme = resolveTheme(settings);
+  const shellTheme = resolveShellTheme(settings);
+  const accents = resolveAccentColors(settings);
+  const presetValue = activePreset(settings);
+  const primaryId = activeAccentId(settings.primaryAccentId, accents.primary, bodyTheme.mode);
+  const secondaryId = activeAccentId(settings.secondaryAccentId, accents.secondary, bodyTheme.mode);
+
+  const selectStartingPoint = (mode: string) => {
+    update({ themeId: mode === "dark" ? DEFAULT_DARK : "parchment-sienna" });
+  };
+
+  const selectPreset = (value: string) => {
+    if (value === "custom") return;
+    if (value === MIXED_PRESET) {
+      update({
+        themeId: "parchment-sienna",
+        shellThemeId: "black-grey",
+        bodyThemeId: "parchment-sienna",
+        primaryAccentId: "blue",
+        secondaryAccentId: "sage",
+      });
+      return;
+    }
+    update({ themeId: value });
+  };
 
   return (
     <>
-      <Section title="Theme presets">
-        <div className="grid grid-cols-3 gap-2">
-          <ThemeSwatch
-            active={settings.themeId === "auto"}
-            onClick={() => update({ themeId: "auto" })}
-            auto
-          />
-          {THEMES.map((t) => (
-            <ThemeSwatch
-              key={t.id}
-              active={settings.themeId === t.id}
-              onClick={() => update({ themeId: t.id })}
-              themeId={t.id}
-            />
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Accent colors">
-        <p className="mb-3 max-w-prose text-sm text-muted">
-          Accent colors tune active states, highlights, and links while the theme keeps the app
-          surfaces readable.
+      <Section title="Starting point">
+        <Segmented
+          options={[
+            { id: "dark", label: "Dark", ariaLabel: "Dark starting point" },
+            { id: "light", label: "Light", ariaLabel: "Light starting point" },
+          ]}
+          value={settings.themeId === "auto" ? bodyTheme.mode : themeById(settings.themeId).mode}
+          onChange={selectStartingPoint}
+        />
+        <p className="mt-2 text-xs text-muted-2">
+          Sets a coordinated default. The four choices below remain independent.
         </p>
-        <div className="flex gap-6">
-          <ColorField
-            label="Primary accent"
-            value={settings.customPrimary ?? activePrimary(settings.themeId)}
-            onChange={(v) => update({ customPrimary: v })}
-            onReset={settings.customPrimary ? () => update({ customPrimary: null }) : undefined}
-          />
-          <ColorField
-            label="Secondary accent"
-            value={settings.customSecondary ?? activeSecondary(settings.themeId)}
-            onChange={(v) => update({ customSecondary: v })}
-            onReset={settings.customSecondary ? () => update({ customSecondary: null }) : undefined}
-          />
+      </Section>
+
+      <Section title="Preset">
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Theme preset"
+            value={presetValue}
+            onChange={(event) => selectPreset(event.target.value)}
+            className="vr-focus min-w-0 flex-1 rounded-md border border-line bg-panel px-3 py-2 font-mono text-xs text-paper"
+          >
+            <option value="custom">Custom combination</option>
+            {BASE_THEME_IDS.map((id) => (
+              <option key={id} value={id}>
+                {themeById(id).name}
+              </option>
+            ))}
+            <option value={MIXED_PRESET}>Black shell + Parchment body</option>
+          </select>
+          <button
+            type="button"
+            onClick={reset}
+            className="vr-press vr-focus rounded-md border border-line px-3 py-2 font-mono text-xs text-muted hover:bg-panel hover:text-paper"
+          >
+            Reset
+          </button>
         </div>
       </Section>
 
-      <button
-        type="button"
-        onClick={reset}
-        className="vr-press vr-focus rounded px-2 py-1.5 font-mono text-xs text-muted-2 hover:bg-panel-2 hover:text-paper"
-      >
-        Reset to defaults
-      </button>
+      <SurfaceChoices
+        title="Shell"
+        hint="Sidebar and app chrome"
+        selectedId={shellTheme.id}
+        surface="shell"
+        onSelect={(shellThemeId) => update({ shellThemeId })}
+      />
+      <SurfaceChoices
+        title="Body"
+        hint="Workspace and documents"
+        selectedId={bodyTheme.id}
+        surface="body"
+        onSelect={(bodyThemeId) => update({ bodyThemeId })}
+      />
+
+      <AccentChoices
+        title="Interface accent"
+        hint="Active tools, links, focus rings, and selection markers"
+        selectedId={primaryId}
+        mode={bodyTheme.mode}
+        onSelect={(primaryAccentId) => update({ primaryAccentId, customPrimary: null })}
+      />
+      <AccentChoices
+        title="Code accent"
+        hint="Syntax highlighting and secondary status markers"
+        selectedId={secondaryId}
+        mode={bodyTheme.mode}
+        onSelect={(secondaryAccentId) => update({ secondaryAccentId, customSecondary: null })}
+      />
+
+      <div className="rounded-lg border border-copper/30 bg-copper/5 px-3 py-2 text-xs leading-relaxed text-muted">
+        <span className="font-medium text-copper-hi">Contrast stays coordinated.</span> Every Shell
+        and Body choice includes matching text, borders, hover states, and elevated surfaces.
+      </div>
     </>
   );
 }
 
-function activePrimary(themeId: string): string {
-  return themeId === "auto"
-    ? themeById("viewright-paper").tokens.primary
-    : themeById(themeId).tokens.primary;
+function SurfaceChoices({
+  title,
+  hint,
+  selectedId,
+  surface,
+  onSelect,
+}: {
+  title: string;
+  hint: string;
+  selectedId: string;
+  surface: "shell" | "body";
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <Section title={title} hint={hint}>
+      <div className="grid grid-cols-3 gap-2">
+        {SURFACE_THEME_IDS.map((id) => {
+          const theme = themeById(id);
+          const t = theme.tokens;
+          const colors =
+            surface === "shell" ? [t.chrome, t.chrome2, t.chromePaper] : [t.ink, t.panel2, t.paper];
+          const selected = selectedId === id;
+          return (
+            <button
+              type="button"
+              key={id}
+              aria-label={`${title}: ${theme.name}`}
+              aria-pressed={selected}
+              onClick={() => onSelect(id)}
+              className={`vr-press vr-focus min-w-0 rounded-lg border p-2 text-left transition-colors ${
+                selected
+                  ? "border-copper ring-1 ring-copper/35"
+                  : "border-line hover:border-muted-2"
+              }`}
+            >
+              <span className="mb-1.5 flex h-5 overflow-hidden rounded border border-white/10">
+                {colors.map((color) => (
+                  <span key={color} className="flex-1" style={{ background: color }} />
+                ))}
+              </span>
+              <span
+                className={`block truncate font-mono text-[10px] ${selected ? "text-paper" : "text-muted"}`}
+              >
+                {surfaceName(id)}
+              </span>
+              <span className="block font-mono text-[9px] text-muted-2">{theme.mode}</span>
+            </button>
+          );
+        })}
+      </div>
+    </Section>
+  );
 }
 
-function activeSecondary(themeId: string): string {
-  return themeId === "auto"
-    ? themeById("viewright-paper").tokens.secondary
-    : themeById(themeId).tokens.secondary;
+function AccentChoices({
+  title,
+  hint,
+  selectedId,
+  mode,
+  onSelect,
+}: {
+  title: string;
+  hint: string;
+  selectedId: string | null;
+  mode: "dark" | "light";
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <Section title={title} hint={hint}>
+      <div className="flex flex-wrap gap-2">
+        {ACCENT_PRESETS.map((accent) => {
+          const selected = selectedId === accent.id;
+          return (
+            <button
+              type="button"
+              key={accent.id}
+              title={accent.name}
+              aria-label={`${title}: ${accent.name}`}
+              aria-pressed={selected}
+              onClick={() => onSelect(accent.id)}
+              className={`vr-press vr-focus h-9 w-10 rounded-lg border p-1.5 ${
+                selected ? "border-paper ring-2 ring-paper/20" : "border-line hover:border-muted-2"
+              }`}
+            >
+              <span className="block h-full w-full rounded" style={{ background: accent[mode] }} />
+            </button>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
+function activePreset(settings: ReturnType<typeof useSettings>["settings"]): string {
+  if (
+    settings.themeId === "parchment-sienna" &&
+    settings.shellThemeId === "black-grey" &&
+    settings.bodyThemeId === "parchment-sienna" &&
+    settings.primaryAccentId === "blue" &&
+    settings.secondaryAccentId === "sage"
+  ) {
+    return MIXED_PRESET;
+  }
+  const customized =
+    settings.shellThemeId != null ||
+    settings.bodyThemeId != null ||
+    settings.primaryAccentId != null ||
+    settings.secondaryAccentId != null ||
+    settings.customPrimary != null ||
+    settings.customSecondary != null;
+  return !customized && BASE_THEME_IDS.some((id) => id === settings.themeId)
+    ? settings.themeId
+    : "custom";
+}
+
+function activeAccentId(
+  selectedId: string | null,
+  color: string,
+  mode: "dark" | "light",
+): string | null {
+  if (selectedId) return selectedId;
+  return ACCENT_PRESETS.find((accent: AccentPreset) => accent[mode] === color)?.id ?? null;
+}
+
+function surfaceName(id: string): string {
+  const names: Record<string, string> = {
+    "black-grey": "Black",
+    "viewright-night": "Night",
+    "ink-copper": "Ink",
+    "obsidian-iris": "Obsidian",
+    "viewright-paper": "Paper",
+    "parchment-sienna": "Parchment",
+  };
+  return names[id] ?? themeById(id).name;
 }

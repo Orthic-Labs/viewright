@@ -165,7 +165,8 @@ Built:
 - command palette
 - keyboard shortcut help
 - compact viewport-safe context menus plus toast and aria-live feedback
-- eight themes plus Auto
+- coordinated Dark/Light starting points plus independently configurable Shell, Body, Interface
+  accent, and Code accent palettes; legacy theme selections remain compatible
 - Mermaid diagrams re-render from the active light/dark theme tokens
 - bundled and system fonts
 

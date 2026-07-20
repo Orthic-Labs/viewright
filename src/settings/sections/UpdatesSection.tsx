@@ -151,16 +151,16 @@ export function UpdatesSection() {
     : null;
 
   return (
-    <div className="space-y-5 text-sm text-muted">
+    <div className="space-y-4 text-sm text-muted">
       <Section title="App updates">
         <div className="rounded-lg border border-line bg-panel/50">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div>
+          <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+            <div className="min-w-0 flex-1">
               <p className="font-sans text-sm font-semibold text-paper">ViewRight {APP_VERSION}</p>
               <p className="mt-0.5 text-xs text-muted-2">
                 {updateState === "current"
                   ? "You’re up to date."
-                  : "Check when you want to look for a newer release."}
+                  : "Look for a newer release."}
               </p>
             </div>
             <button
@@ -170,7 +170,7 @@ export function UpdatesSection() {
                 void checkForUpdate(license, setLatestVersion, setUpdateState, setLatestTier);
               }}
               disabled={updateState === "checking" || updateState === "installing"}
-              className="vr-press vr-focus rounded bg-copper/20 px-3 py-2 font-mono text-xs text-copper-hi hover:bg-copper/30 disabled:cursor-wait disabled:opacity-60"
+              className="vr-press vr-focus shrink-0 rounded bg-copper/20 px-2.5 py-1.5 font-mono text-xs text-copper-hi hover:bg-copper/30 disabled:cursor-wait disabled:opacity-60"
             >
               {updateState === "checking"
                 ? "Checking..."
@@ -180,12 +180,11 @@ export function UpdatesSection() {
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3">
+          <div className="flex items-center justify-between gap-4 border-t border-line px-3 py-2.5">
             <div>
               <p className="text-xs font-medium text-paper">Automatic update checks</p>
               <p className="mt-0.5 max-w-md text-xs text-muted-2">
-                Look for updates while ViewRight is running. Installing and relaunching remain your
-                choice.
+                Check quietly while ViewRight is running. You still choose when to install.
               </p>
             </div>
             <ToggleSwitch
@@ -196,7 +195,7 @@ export function UpdatesSection() {
           </div>
 
           {updateState !== "idle" && updateState !== "checking" && updateState !== "current" && (
-            <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 font-mono text-xs">
+            <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2.5 font-mono text-xs">
               {updateState === "available" && (
                 <>
                   <span className="text-copper-hi">
@@ -281,9 +280,9 @@ export function UpdatesSection() {
       </Section>
 
       <Section title="Update license">
-        <div className="rounded border border-line bg-panel/50 p-3">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div>
+        <div className="rounded-lg border border-line bg-panel/50 p-3">
+          <div className="mb-2 flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <p className="font-sans text-sm font-semibold text-paper">
                 {activeLicense
                   ? isTrial
@@ -311,7 +310,7 @@ export function UpdatesSection() {
               <button
                 type="button"
                 onClick={() => void openExternal(UPDATE_LICENSE_URL)}
-                className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 font-mono text-xs text-copper-hi hover:bg-copper/30"
+                className="vr-press vr-focus shrink-0 rounded bg-copper/20 px-3 py-1.5 font-mono text-xs text-copper-hi hover:bg-copper/30"
               >
                 Buy update license
               </button>

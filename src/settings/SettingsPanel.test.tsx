@@ -161,6 +161,10 @@ describe("SettingsPanel editor settings", () => {
     expect(screen.getByRole("button", { name: "About" })).toHaveClass("bg-panel-2");
     expect(screen.getByRole("button", { name: "About" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText(/Your documents, opened locally/)).toBeInTheDocument();
+    expect(screen.getByText("App updates")).toBeInTheDocument();
+    expect(screen.getByText("Update license")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Updates" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "About" })).not.toBeInTheDocument();
     expect(screen.getByText("App")).toBeInTheDocument();
     expect(screen.getByText("Preferences")).toBeInTheDocument();
     expect(screen.queryByText(/Build /)).not.toBeInTheDocument();
@@ -169,7 +173,8 @@ describe("SettingsPanel editor settings", () => {
     expect(screen.queryByText("Spell check")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Theme" }));
-    expect(screen.getByText("Theme presets")).toBeInTheDocument();
+    expect(screen.getByText("Starting point")).toBeInTheDocument();
+    expect(screen.getByText("Shell")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Typography" }));
     expect(screen.getByText("App font")).toBeInTheDocument();
@@ -180,7 +185,7 @@ describe("SettingsPanel editor settings", () => {
     expect(screen.getByText("Word wrap")).toBeInTheDocument();
     expect(screen.queryByText("App font")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
+    fireEvent.click(screen.getByRole("button", { name: "About" }));
     expect(screen.getByText("Update license")).toBeInTheDocument();
     expect(screen.queryByText("Spell check")).not.toBeInTheDocument();
 
@@ -203,20 +208,26 @@ describe("SettingsPanel editor settings", () => {
     expect(last).toHaveFocus();
   });
 
-  it("labels accent color pickers and resets custom colors", () => {
+  it("configures shell, body, and finite accent colors independently", () => {
     renderSettingsPanel();
     fireEvent.click(screen.getByRole("button", { name: "Theme" }));
 
-    const primary = screen.getByLabelText("Primary accent color");
-    fireEvent.change(primary, { target: { value: "#336699" } });
+    fireEvent.click(screen.getByRole("button", { name: "Shell: Black & Grey" }));
+    fireEvent.click(screen.getByRole("button", { name: "Body: ViewRight Paper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Interface accent: Iris" }));
+    fireEvent.click(screen.getByRole("button", { name: "Code accent: Teal" }));
 
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").customPrimary).toBe(
-      "#336699",
-    );
+    const saved = JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}");
+    expect(saved.shellThemeId).toBe("black-grey");
+    expect(saved.bodyThemeId).toBe("viewright-paper");
+    expect(saved.primaryAccentId).toBe("iris");
+    expect(saved.secondaryAccentId).toBe("teal");
 
-    fireEvent.click(screen.getByRole("button", { name: "Reset Primary accent" }));
-
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").customPrimary).toBeNull();
+    const root = document.documentElement;
+    expect(root.style.getPropertyValue("--chrome")).toBe("#030405");
+    expect(root.style.getPropertyValue("--ink")).toBe("#F7F3EC");
+    expect(root.style.getPropertyValue("--copper")).toBe("#6D4BC3");
+    expect(root.style.getPropertyValue("--accent-2")).toBe("#217A7A");
   });
 
   it("accepts rgb and rgba custom colors when publishing opacity channels", () => {
@@ -302,7 +313,6 @@ describe("SettingsPanel editor settings", () => {
 
     renderSettingsPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
 
     expect(
@@ -330,7 +340,6 @@ describe("SettingsPanel editor settings", () => {
 
     renderSettingsPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
 
     expect(
@@ -360,7 +369,6 @@ describe("SettingsPanel editor settings", () => {
 
     renderSettingsPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
     fireEvent.click(await screen.findByRole("button", { name: "Install & relaunch" }));
 
@@ -397,7 +405,6 @@ describe("SettingsPanel editor settings", () => {
 
     renderSettingsPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
 
     expect(await screen.findByText("You’re up to date.")).toBeInTheDocument();
@@ -407,7 +414,6 @@ describe("SettingsPanel editor settings", () => {
   it("opens the update license purchase page", () => {
     renderSettingsPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Buy update license" }));
 
     expect(openExternal).toHaveBeenCalledWith("https://viewright.cc/pricing/");
@@ -429,7 +435,6 @@ describe("SettingsPanel editor settings", () => {
 
     renderSettingsPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.change(screen.getByLabelText("Update license key"), {
       target: { value: "VR-TEST-KEY" },
     });
@@ -467,7 +472,6 @@ describe("SettingsPanel editor settings", () => {
 
     renderSettingsPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.change(screen.getByLabelText("Update license key"), {
       target: { value: "VR-SECURE-KEY" },
     });
@@ -500,7 +504,6 @@ describe("SettingsPanel editor settings", () => {
     });
 
     renderSettingsPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
 
     expect(await screen.findByText("Update license needs verification")).toBeInTheDocument();
     expect(screen.getByText("Lifetime updates — verification required")).toBeInTheDocument();
@@ -530,7 +533,6 @@ describe("SettingsPanel editor settings", () => {
     });
 
     renderSettingsPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
 
     expect(await screen.findByText("Lifetime updates active on this device")).toBeInTheDocument();
     expect(nativeLicense.refresh).toHaveBeenCalledOnce();
@@ -550,7 +552,6 @@ describe("SettingsPanel editor settings", () => {
     });
 
     renderSettingsPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
 
     expect(await screen.findByText("Update trial expired")).toBeInTheDocument();
     expect(screen.getByText("Trial updates — expired")).toBeInTheDocument();
@@ -576,7 +577,6 @@ describe("SettingsPanel editor settings", () => {
     });
 
     renderSettingsPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(await screen.findByRole("button", { name: "Verify purchase" }));
 
     await waitFor(() => expect(nativeLicense.refresh).toHaveBeenCalledOnce());
@@ -586,7 +586,6 @@ describe("SettingsPanel editor settings", () => {
   it("persists automatic update check preference", () => {
     renderSettingsPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("switch", { name: "Automatic update checks" }));
 
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").autoCheckUpdates).toBe(true);

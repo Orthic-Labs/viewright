@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type WheelEvent as ReactWheelEvent } from "react";
 import { DocxEditor, type DocxEditorRef, type DocxHostToolbarContext } from "./eigenpalReact";
 import "@eigenpal/docx-editor-react/styles.css";
-import { resolveTheme, useSettings } from "../../settings/settings";
+import { resolveAccentColors, resolveTheme, useSettings } from "../../settings/settings";
 import { buildEigenpalThemeCss } from "./eigenpalTheme";
 import { ViewRightDocxToolbar } from "./ViewRightDocxToolbar";
 import type { DocxMenuApi } from "./menuApi";
@@ -123,7 +123,7 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
 
   const epThemeCss = useMemo(() => {
     const theme = resolveTheme(settings);
-    return buildEigenpalThemeCss(theme.tokens, settings.customPrimary ?? theme.tokens.primary, theme.mode);
+    return buildEigenpalThemeCss(theme.tokens, resolveAccentColors(settings).primary, theme.mode);
   }, [settings]);
 
   // Stream the .docx bytes from the asset URL (broker-scoped) instead of decoding base64 IPC.

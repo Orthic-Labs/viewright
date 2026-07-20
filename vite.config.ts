@@ -152,7 +152,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: browserQaMode ? {
-    include: ["unified > extend", "remark-parse", "remark-gfm", "remark-frontmatter", "remark-math", "remark-smartypants", "github-slugger", "micromark > debug"],
+    include: ["react", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime", "unified > extend", "remark-parse", "remark-gfm", "remark-frontmatter", "remark-math", "remark-smartypants", "github-slugger"],
     exclude: optimizeDepsExclude,
     noDiscovery: true,
   } : {

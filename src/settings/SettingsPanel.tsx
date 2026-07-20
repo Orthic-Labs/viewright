@@ -6,30 +6,20 @@ import { EditorSection } from "./sections/EditorSection";
 import { PrivacySection } from "./sections/PrivacySection";
 import { ThemeSection } from "./sections/ThemeSection";
 import { TypographySection } from "./sections/TypographySection";
-import { UpdatesSection } from "./sections/UpdatesSection";
 
-type SectionId =
-  | "theme"
-  | "typography"
-  | "editor"
-  | "privacy"
-  | "updates"
-  | "diagnostics"
-  | "about";
+type SectionId = "theme" | "typography" | "editor" | "privacy" | "diagnostics" | "about";
 
 const SECTION_TITLES: Record<SectionId, string> = {
   theme: "Theme",
   typography: "Typography",
   editor: "Editor",
   privacy: "Privacy",
-  updates: "Updates",
   diagnostics: "Diagnostics",
   about: "About",
 };
 
 const SECTION_SUBTITLES: Record<SectionId, string> = {
   about: "Version, product information, and legal links.",
-  updates: "App updates, automatic checks, and your update license.",
   diagnostics: "Local troubleshooting information and support tools.",
   theme: "Choose the surfaces and accents used across ViewRight.",
   typography: "Set interface and document reading type.",
@@ -58,7 +48,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
-        className="flex h-[82vh] max-h-[680px] w-[860px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl"
+        className="flex h-[76vh] max-h-[620px] w-[800px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left nav */}
@@ -72,13 +62,6 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <NavGroup label="App">
             <NavItem id="about" active={section === "about"} onClick={() => setSection("about")}>
               About
-            </NavItem>
-            <NavItem
-              id="updates"
-              active={section === "updates"}
-              onClick={() => setSection("updates")}
-            >
-              Updates
             </NavItem>
             <NavItem
               id="diagnostics"
@@ -113,29 +96,28 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </nav>
 
         {/* Section body */}
-        <div className="min-w-0 flex-1 overflow-auto p-6">
-          <div className="mb-5 flex items-start justify-between gap-4 border-b border-line pb-4">
-            <div>
+        <div className="relative min-w-0 flex-1 overflow-auto p-5">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close settings"
+            title="Close settings"
+            className="vr-press vr-focus absolute right-3 top-3 z-10 inline-flex h-8 w-8 items-center justify-center rounded font-mono text-sm text-muted hover:bg-panel hover:text-paper"
+          >
+            &#x2715;
+          </button>
+          {section !== "about" && (
+            <div className="mb-5 border-b border-line pb-4 pr-10">
               <h2 className="font-serif text-xl font-semibold text-paper">
                 {SECTION_TITLES[section]}
               </h2>
               <p className="mt-1 text-xs text-muted-2">{SECTION_SUBTITLES[section]}</p>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close settings"
-              title="Close settings"
-              className="vr-press vr-focus inline-flex h-8 w-8 items-center justify-center rounded font-mono text-sm text-muted hover:bg-panel-2 hover:text-paper"
-            >
-              &#x2715;
-            </button>
-          </div>
+          )}
           {section === "theme" && <ThemeSection />}
           {section === "typography" && <TypographySection />}
           {section === "editor" && <EditorSection />}
           {section === "privacy" && <PrivacySection />}
-          {section === "updates" && <UpdatesSection />}
           {section === "diagnostics" && <DiagnosticsSection />}
           {section === "about" && <AboutSection />}
         </div>
@@ -190,12 +172,6 @@ function NavIcon({ id }: { id: SectionId }) {
       <>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 11v5M12 8h.01" />
-      </>
-    ),
-    updates: (
-      <>
-        <path d="M12 3v12M7 10l5 5 5-5" />
-        <path d="M5 20h14" />
       </>
     ),
     diagnostics: (
