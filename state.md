@@ -1,6 +1,33 @@
 # ViewRight State
 
-Last updated: 2026-07-20
+Last updated: 2026-07-21
+
+## 2026-07-21 — macOS 0.1.21 patch published (Open With + Finder document icons)
+
+- Finder `Open With` failed only for quarantined downloads because the macOS bundle declared file
+  extensions but not the corresponding Uniform Type Identifiers (UTIs). LaunchServices therefore
+  handed Gatekeeper the document itself for assessment, producing the misleading “could not verify
+  this PDF is free of malware” dialog even though drag/drop and ViewRight's File menu worked.
+- Added explicit UTI claims and kept them in separate `CFBundleDocumentTypes` records from the
+  extension claims. macOS ignores `CFBundleTypeExtensions` when `LSItemContentTypes` is present in
+  the same record, so the split is required to retain all **82 supported extensions**. “Six” means
+  the six labeled Finder icon families — Markdown, text/code, PDF, HTML, DOCX, and images — not six
+  supported formats. Each family points to its packaged ViewRight `.icns` resource.
+- The release bundle was inspected after packaging and again after downloading from R2: version
+  `0.1.21`, 12 document records (6 extension + 6 UTI), 82 unique extensions, and all 6 `.icns`
+  resources. The canonical `pnpm verify` gate passed: **100 frontend files / 692 tests**, **102 Rust
+  tests**, TypeScript, regression/icon/font/DOCX gates, production build, fmt/check/clippy, and the
+  production dependency audit.
+- Built and published from pushed commit `dda98e8` using `pnpm publish:patch:mac`. Apple accepted the
+  final app submission `2d216003-fdb7-4a73-9309-d3ee2260dd73` and DMG submission
+  `f7484869-788b-4660-aa1a-48038e5e5004`; both staple validations passed and the hardening scan was
+  clean. RightApps patch registration: `e406a160-31fa-4698-830c-c6f8b1713b5d`.
+- Live public artifacts were downloaded and matched the local release byte-for-byte:
+  `viewright/installers/mac/current/ViewRight_universal.dmg` — 21,123,203 bytes, SHA-256
+  `efb5d024ee54ae335805040a8ba3df18ab98dca0a07430fcf3fccb35daa2144b`; updater
+  `viewright/installers/mac/current/ViewRight.app.tar.gz` — 20,391,827 bytes, SHA-256
+  `854e5436992ed22a91a4af7597c6b4a77646361d955f4f7fc4e5e53d30aa7e8d`. The live arm64 and x86_64
+  manifests both report version `0.1.21`, tier `patch`, the public updater URL, and its signature.
 
 ## 2026-07-20 — 0.1.20: macOS DevTools chord + GFM callouts in the hybrid editor
 
