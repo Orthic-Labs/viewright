@@ -247,6 +247,11 @@ impl Db {
         Ok(rows)
     }
 
+    pub fn clear_recent(&self) -> rusqlite::Result<()> {
+        self.conn().execute("DELETE FROM recent_files", [])?;
+        Ok(())
+    }
+
     pub fn is_pinned(&self, path: &str) -> rusqlite::Result<bool> {
         let conn = self.conn();
         let count: i64 = conn.query_row(

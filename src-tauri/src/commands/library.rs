@@ -32,6 +32,11 @@ pub fn list_recent(
 }
 
 #[tauri::command]
+pub fn clear_recent(db: State<Db>) -> Result<(), ViewRightError> {
+    db.clear_recent().map_err(ViewRightError::from)
+}
+
+#[tauri::command]
 pub fn is_pinned_path(
     path: String,
     db: State<Db>,

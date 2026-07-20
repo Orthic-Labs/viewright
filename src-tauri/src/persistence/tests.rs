@@ -164,6 +164,21 @@ fn recent_files_prune_to_200() {
 }
 
 #[test]
+fn clear_recent_preserves_pins_and_session() {
+    let db = Db::init(Connection::open_in_memory().unwrap()).unwrap();
+    db.record_recent("/one.txt", "one.txt", "txt").unwrap();
+    db.record_recent("/two.pdf", "two.pdf", "pdf").unwrap();
+    db.toggle_pin("/one.txt", "one.txt", "txt").unwrap();
+    db.save_session(&[("/two.pdf", true)]).unwrap();
+
+    db.clear_recent().unwrap();
+
+    assert!(db.list_recent(20).unwrap().is_empty());
+    assert!(db.is_pinned("/one.txt").unwrap());
+    assert_eq!(db.load_session().unwrap(), vec![("/two.pdf".into(), true)]);
+}
+
+#[test]
 fn settings_kv_round_trips() {
     let unique = SystemTime::now()
         .duration_since(UNIX_EPOCH)

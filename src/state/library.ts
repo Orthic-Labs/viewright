@@ -42,6 +42,11 @@ export async function listRecent(): Promise<FileEntry[]> {
   return map(await invoke<RawEntry[]>("list_recent", { limit: 20 }));
 }
 
+export async function clearRecent(): Promise<void> {
+  if (isBrowserQaMode() || !inTauri()) return;
+  await invoke("clear_recent");
+}
+
 export async function togglePin(entry: OpenFileEntry): Promise<boolean> {
   if (isBrowserQaMode()) return true;
   if (!inTauri()) return false;

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { listRecent, togglePin as dbTogglePin, isPinnedPath, type FileEntry, type OpenFileEntry } from "../state/library";
+import { clearRecent, listRecent, togglePin as dbTogglePin, isPinnedPath, type FileEntry, type OpenFileEntry } from "../state/library";
 import { baseName, formatFromPath, isUntitled, type LoadedDocument } from "../documents/types";
 import { isWebTabKey } from "../documents/web/webUrl";
 
@@ -46,5 +46,10 @@ export function useLibrary(openDocs: LoadedDocument[]) {
     [openDocs, refreshLibrary, setPinned],
   );
 
-  return { recents, pinnedPaths, refreshLibrary, syncPinned, onTogglePin };
+  const onClearRecents = useCallback(async () => {
+    await clearRecent();
+    setRecents([]);
+  }, []);
+
+  return { recents, pinnedPaths, refreshLibrary, syncPinned, onTogglePin, onClearRecents };
 }

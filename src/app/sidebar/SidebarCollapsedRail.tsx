@@ -47,6 +47,7 @@ export function SidebarCollapsedRail({
   onOpenClipboard,
   onOpenDialog,
   onOpenRecent,
+  onClearRecents,
   onOpenSettings,
   onOpenUrl,
   onTogglePin,
@@ -93,6 +94,7 @@ export function SidebarCollapsedRail({
   onOpenClipboard: () => void;
   onOpenDialog: () => void;
   onOpenRecent: (entry: FileEntry) => void;
+  onClearRecents: () => void;
   onOpenSettings: () => void;
   onOpenUrl: () => void;
   onTogglePin: (path: string) => void;
@@ -129,7 +131,7 @@ export function SidebarCollapsedRail({
       </RailBtn>
 
       {plusOpen && <NewOpenMenu className="left-10 top-11 w-44" onClose={() => setPlusOpen(() => false)} onNew={onNew} onOpenDialog={onOpenDialog} onOpenUrl={onOpenUrl} onOpenClipboard={onOpenClipboard} />}
-      {recentsOpen && <RecentsMenu className="left-10 top-20 w-56" onClose={() => setRecentsOpen(() => false)} recents={recents} onOpenRecent={onOpenRecent} />}
+      {recentsOpen && <RecentsMenu className="left-10 top-20 w-56" onClose={() => setRecentsOpen(() => false)} recents={recents} onOpenRecent={onOpenRecent} onClearRecents={onClearRecents} />}
 
       {/* Open documents (tabs) BELOW the action group. Active tabs fuse into the reader surface. */}
       <div

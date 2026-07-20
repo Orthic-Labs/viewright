@@ -63,6 +63,7 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
       recents={overrides.recents ?? []}
       onActivate={overrides.onActivate ?? vi.fn()}
       onOpenRecent={overrides.onOpenRecent ?? vi.fn()}
+      onClearRecents={overrides.onClearRecents ?? vi.fn()}
       onClose={overrides.onClose ?? vi.fn()}
       onCloseAll={overrides.onCloseAll}
       onTogglePin={overrides.onTogglePin ?? vi.fn()}
@@ -78,6 +79,23 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
 }
 
 describe("Sidebar", () => {
+  it("offers to clear recent files and closes the menu after clearing", async () => {
+    const onClearRecents = vi.fn();
+    renderSidebar({
+      recents: [{ token: "recent-token", displayName: "notes.md", format: "md" }],
+      onClearRecents,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Recent documents" }));
+    expect(screen.getByTitle("notes.md")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Clear recent files" }));
+
+    expect(onClearRecents).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.queryByRole("menuitem", { name: "Clear recent files" })).toBeNull(),
+    );
+  });
+
   it("exposes Open URL from the plus menu", () => {
     const onNew = vi.fn();
     render(
@@ -341,7 +359,7 @@ describe("Sidebar", () => {
     // inherit from Storage.prototype (getPrototypeOf(localStorage) !== Storage.prototype), so a
     // prototype spy can never observe the call. Pick the owner instead of guessing the platform.
     const setItem = vi.spyOn(
-      Object.prototype.hasOwnProperty.call(window.localStorage, "setItem")
+      Object.hasOwn(window.localStorage, "setItem")
         ? window.localStorage
         : Storage.prototype,
       "setItem",

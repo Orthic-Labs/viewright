@@ -4,6 +4,7 @@ import {
   collectDiagnosticsText,
   getDiagnostics,
 } from "../../state/diagnostics";
+import { APP_VERSION } from "../../state/updateLicense";
 import { useSettings } from "../settings";
 
 export function DiagnosticsSection() {
@@ -23,9 +24,7 @@ export function DiagnosticsSection() {
   };
   const emailLog = async () => {
     await copyLog();
-    const subject = encodeURIComponent(
-      `ViewRight diagnostics — ${typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev"}`,
-    );
+    const subject = encodeURIComponent(`ViewRight ${APP_VERSION} diagnostics`);
     const body = encodeURIComponent(
       "The diagnostics log has been copied to your clipboard — please paste it below this line, then send.\n\n----\n",
     );

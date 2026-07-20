@@ -23,6 +23,7 @@ interface Props {
   recents: FileEntry[];
   onActivate: (path: string) => void;
   onOpenRecent: (entry: FileEntry) => void;
+  onClearRecents?: () => void;
   onClose: (path: string) => void;
   onCloseAll: () => void;
   onTogglePin: (path: string) => void;
@@ -86,6 +87,7 @@ function SidebarImpl(props: Props) {
     activePath,
     pinnedPaths,
     recents,
+    onClearRecents = () => {},
     titleFor,
     onReorderTabs,
     onCollapsedChange,
@@ -318,6 +320,7 @@ function SidebarImpl(props: Props) {
         onOpenClipboard={props.onOpenClipboard}
         onOpenDialog={props.onOpenDialog}
         onOpenRecent={props.onOpenRecent}
+        onClearRecents={onClearRecents}
         onOpenSettings={props.onOpenSettings}
         onOpenUrl={props.onOpenUrl}
         onTogglePin={props.onTogglePin}
@@ -355,6 +358,7 @@ function SidebarImpl(props: Props) {
       onOpenClipboard={props.onOpenClipboard}
       onOpenDialog={props.onOpenDialog}
       onOpenRecent={props.onOpenRecent}
+      onClearRecents={onClearRecents}
       onOpenSettings={props.onOpenSettings}
       onSearchAll={props.onSearchAll}
       onOpenUrl={props.onOpenUrl}

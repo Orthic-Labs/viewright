@@ -237,6 +237,7 @@ pub fn run() {
             commands::reveal_in_file_explorer,
             commands::list_system_fonts,
             commands::list_recent,
+            commands::clear_recent,
             commands::is_pinned_path,
             commands::toggle_pin,
             commands::record_recent,

@@ -3,17 +3,16 @@ import { openExternal, parseViewRightError } from "../../state/tauriBridge";
 import {
   UPDATE_LICENSE_URL,
   type UpdateTier,
+  APP_VERSION,
   activateUpdateLicense,
   cachedUpdateLicense,
   checkForUpdate,
   deviceId,
   deviceIdReadyOrTimeout,
   installPendingUpdate,
-  lastUpdateCheckedAt,
   loadUpdateLicense,
   loadUpdateLicenseLifecycle,
   openPendingExternalUpdate,
-  relativeTimeFrom,
   saveUpdateLicense,
   type LicenseLifecycleSnapshot,
   type StoredUpdateLicense,
@@ -21,7 +20,7 @@ import {
   verifyUpdateLicensePurchase,
 } from "../../state/updateLicense";
 import { useSettings } from "../settings";
-import { Section, Segmented } from "../SettingsPanelControls";
+import { Section, ToggleSwitch } from "../SettingsPanelControls";
 
 export function UpdatesSection() {
   const { settings, update } = useSettings();
@@ -153,6 +152,134 @@ export function UpdatesSection() {
 
   return (
     <div className="space-y-5 text-sm text-muted">
+      <Section title="App updates">
+        <div className="rounded-lg border border-line bg-panel/50">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <div>
+              <p className="font-sans text-sm font-semibold text-paper">ViewRight {APP_VERSION}</p>
+              <p className="mt-0.5 text-xs text-muted-2">
+                {updateState === "current"
+                  ? "You’re up to date."
+                  : "Check when you want to look for a newer release."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setUpdateError("");
+                void checkForUpdate(license, setLatestVersion, setUpdateState, setLatestTier);
+              }}
+              disabled={updateState === "checking" || updateState === "installing"}
+              className="vr-press vr-focus rounded bg-copper/20 px-3 py-2 font-mono text-xs text-copper-hi hover:bg-copper/30 disabled:cursor-wait disabled:opacity-60"
+            >
+              {updateState === "checking"
+                ? "Checking..."
+                : updateState === "installing"
+                  ? "Installing..."
+                  : "Check for updates"}
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3">
+            <div>
+              <p className="text-xs font-medium text-paper">Automatic update checks</p>
+              <p className="mt-0.5 max-w-md text-xs text-muted-2">
+                Look for updates while ViewRight is running. Installing and relaunching remain your
+                choice.
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={settings.autoCheckUpdates}
+              onChange={(checked) => update({ autoCheckUpdates: checked })}
+              label="Automatic update checks"
+            />
+          </div>
+
+          {updateState !== "idle" && updateState !== "checking" && updateState !== "current" && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 font-mono text-xs">
+              {updateState === "available" && (
+                <>
+                  <span className="text-copper-hi">
+                    ViewRight {latestTier === "patch" ? "patch" : "update"} {latestVersion} is
+                    ready.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUpdateError("");
+                      void installPendingUpdate(license, setUpdateState, setUpdateError);
+                    }}
+                    className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
+                  >
+                    Install &amp; relaunch
+                  </button>
+                </>
+              )}
+              {updateState === "available-external" && (
+                <>
+                  <span className="text-copper-hi">
+                    ViewRight {latestVersion} is available as a manual download.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void openPendingExternalUpdate()}
+                    className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
+                  >
+                    Download public installer
+                  </button>
+                </>
+              )}
+              {updateState === "installing" && (
+                <span className="text-copper-hi">Installing {latestVersion}...</span>
+              )}
+              {updateState === "install-failed" && (
+                <div className="flex max-w-prose flex-wrap items-center gap-2 text-red-300">
+                  <span>
+                    The update downloaded, but ViewRight couldn't replace the installed app.
+                  </span>
+                  {updateError && <span className="basis-full text-muted-2">{updateError}</span>}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUpdateError("");
+                      void checkForUpdate(
+                        license,
+                        setLatestVersion,
+                        setUpdateState,
+                        setLatestTier,
+                      ).then((state) => {
+                        if (state === "available")
+                          return installPendingUpdate(license, setUpdateState, setUpdateError);
+                      });
+                    }}
+                    className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
+                  >
+                    Try install again
+                  </button>
+                  {latestTier === "patch" && (
+                    <button
+                      type="button"
+                      onClick={() => void openPendingExternalUpdate()}
+                      className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
+                    >
+                      Download signed installer
+                    </button>
+                  )}
+                </div>
+              )}
+              {updateState === "license-required" && (
+                <span className="text-red-300">
+                  An update license is required for this channel.
+                </span>
+              )}
+              {updateState === "failed" && (
+                <span className="text-red-300">Couldn't check releases.</span>
+              )}
+            </div>
+          )}
+        </div>
+      </Section>
+
       <Section title="Update license">
         <div className="rounded border border-line bg-panel/50 p-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -255,122 +382,6 @@ export function UpdatesSection() {
                 {licenseBusy ? "Activating..." : deviceIdSettled ? "Activate" : "Preparing..."}
               </button>
             </div>
-          )}
-        </div>
-      </Section>
-
-      <Section title="Update checks">
-        <div className="mb-3">
-          <Segmented
-            options={[
-              { id: "on", label: "on", ariaLabel: "Automatic update checks on" },
-              { id: "off", label: "off", ariaLabel: "Automatic update checks off" },
-            ]}
-            value={settings.autoCheckUpdates ? "on" : "off"}
-            onChange={(v) => update({ autoCheckUpdates: v === "on" })}
-          />
-          <p className="mt-2 max-w-prose text-xs text-muted-2">
-            Automatic checks look for updates while ViewRight is running. Install/relaunch remains
-            your choice.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setUpdateError("");
-              void checkForUpdate(license, setLatestVersion, setUpdateState, setLatestTier);
-            }}
-            disabled={updateState === "checking" || updateState === "installing"}
-            className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi disabled:cursor-wait disabled:opacity-60"
-          >
-            {updateState === "checking"
-              ? "Checking..."
-              : updateState === "installing"
-                ? "Installing..."
-                : "Check for updates"}
-          </button>
-          {updateState === "current" && (
-            <span className="text-copper-hi">
-              No newer release found.
-              {lastUpdateCheckedAt() != null
-                ? ` Last checked ${relativeTimeFrom(lastUpdateCheckedAt() as number)}.`
-                : ""}
-            </span>
-          )}
-          {updateState === "available" && (
-            <>
-              <span className="text-copper-hi">
-                ViewRight {latestTier === "patch" ? "patch" : "update"} {latestVersion} is ready.
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setUpdateError("");
-                  void installPendingUpdate(license, setUpdateState, setUpdateError);
-                }}
-                className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
-              >
-                Install &amp; relaunch
-              </button>
-            </>
-          )}
-          {updateState === "available-external" && (
-            <>
-              <span className="text-copper-hi">
-                ViewRight {latestVersion} is available as a manual download.
-              </span>
-              <button
-                type="button"
-                onClick={() => void openPendingExternalUpdate()}
-                className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
-              >
-                Download public installer
-              </button>
-            </>
-          )}
-          {updateState === "installing" && (
-            <span className="text-copper-hi">Installing {latestVersion}...</span>
-          )}
-          {updateState === "install-failed" && (
-            <div className="flex max-w-prose flex-wrap items-center gap-2 text-red-300">
-              <span>The update downloaded, but ViewRight couldn't replace the installed app.</span>
-              {updateError && <span className="basis-full text-muted-2">{updateError}</span>}
-              <button
-                type="button"
-                onClick={() => {
-                  setUpdateError("");
-                  void checkForUpdate(
-                    license,
-                    setLatestVersion,
-                    setUpdateState,
-                    setLatestTier,
-                  ).then((state) => {
-                    if (state === "available") {
-                      return installPendingUpdate(license, setUpdateState, setUpdateError);
-                    }
-                  });
-                }}
-                className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
-              >
-                Try install again
-              </button>
-              {latestTier === "patch" && (
-                <button
-                  type="button"
-                  onClick={() => void openPendingExternalUpdate()}
-                  className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
-                >
-                  Download signed installer
-                </button>
-              )}
-            </div>
-          )}
-          {updateState === "license-required" && (
-            <span className="text-red-300">An update license is required for this channel.</span>
-          )}
-          {updateState === "failed" && (
-            <span className="text-red-300">Couldn't check releases.</span>
           )}
         </div>
       </Section>

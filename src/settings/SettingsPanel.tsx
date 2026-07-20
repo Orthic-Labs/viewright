@@ -27,8 +27,18 @@ const SECTION_TITLES: Record<SectionId, string> = {
   about: "About",
 };
 
+const SECTION_SUBTITLES: Record<SectionId, string> = {
+  about: "Version, product information, and legal links.",
+  updates: "App updates, automatic checks, and your update license.",
+  diagnostics: "Local troubleshooting information and support tools.",
+  theme: "Choose the surfaces and accents used across ViewRight.",
+  typography: "Set interface and document reading type.",
+  editor: "Control writing and source-editing behavior.",
+  privacy: "Choose what ViewRight remembers on this device.",
+};
+
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
-  const [section, setSection] = useState<SectionId>("theme");
+  const [section, setSection] = useState<SectionId>("about");
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useFocusTrap(dialogRef, true);
@@ -48,47 +58,71 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
-        className="flex h-[80vh] max-h-[640px] w-[760px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl"
+        className="flex h-[82vh] max-h-[680px] w-[860px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-panel-2 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left nav */}
-        <nav className="flex w-48 shrink-0 flex-col gap-1 border-r border-line bg-panel p-3">
+        <nav className="flex w-52 shrink-0 flex-col border-r border-line bg-panel p-3">
           <div
             id="settings-title"
-            className="mb-2 px-2 font-serif text-lg font-semibold text-paper"
+            className="mb-4 px-2 font-serif text-lg font-semibold text-paper"
           >
             Settings
           </div>
-          <NavItem active={section === "theme"} onClick={() => setSection("theme")}>
-            Theme
-          </NavItem>
-          <NavItem active={section === "typography"} onClick={() => setSection("typography")}>
-            Typography
-          </NavItem>
-          <NavItem active={section === "editor"} onClick={() => setSection("editor")}>
-            Editor
-          </NavItem>
-          <NavItem active={section === "privacy"} onClick={() => setSection("privacy")}>
-            Privacy
-          </NavItem>
-          <NavItem active={section === "updates"} onClick={() => setSection("updates")}>
-            Updates
-          </NavItem>
-          <NavItem active={section === "diagnostics"} onClick={() => setSection("diagnostics")}>
-            Diagnostics
-          </NavItem>
-          <NavItem active={section === "about"} onClick={() => setSection("about")}>
-            About
-          </NavItem>
+          <NavGroup label="App">
+            <NavItem id="about" active={section === "about"} onClick={() => setSection("about")}>
+              About
+            </NavItem>
+            <NavItem
+              id="updates"
+              active={section === "updates"}
+              onClick={() => setSection("updates")}
+            >
+              Updates
+            </NavItem>
+            <NavItem
+              id="diagnostics"
+              active={section === "diagnostics"}
+              onClick={() => setSection("diagnostics")}
+            >
+              Diagnostics
+            </NavItem>
+          </NavGroup>
+          <NavGroup label="Preferences">
+            <NavItem id="theme" active={section === "theme"} onClick={() => setSection("theme")}>
+              Theme
+            </NavItem>
+            <NavItem
+              id="typography"
+              active={section === "typography"}
+              onClick={() => setSection("typography")}
+            >
+              Typography
+            </NavItem>
+            <NavItem id="editor" active={section === "editor"} onClick={() => setSection("editor")}>
+              Editor
+            </NavItem>
+            <NavItem
+              id="privacy"
+              active={section === "privacy"}
+              onClick={() => setSection("privacy")}
+            >
+              Privacy
+            </NavItem>
+          </NavGroup>
         </nav>
 
         {/* Section body */}
         <div className="min-w-0 flex-1 overflow-auto p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-serif text-xl font-semibold text-paper">
-              {SECTION_TITLES[section]}
-            </h2>
-            <button type="button"
+          <div className="mb-5 flex items-start justify-between gap-4 border-b border-line pb-4">
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-paper">
+                {SECTION_TITLES[section]}
+              </h2>
+              <p className="mt-1 text-xs text-muted-2">{SECTION_SUBTITLES[section]}</p>
+            </div>
+            <button
+              type="button"
               onClick={onClose}
               aria-label="Close settings"
               title="Close settings"
@@ -110,22 +144,103 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
+function NavGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="mb-4 space-y-1">
+      <div className="px-2 pb-1 font-mono text-[9px] uppercase tracking-[0.2em] text-muted-2">
+        {label}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function NavItem({
+  id,
   active,
   onClick,
   children,
-}: { active: boolean; onClick: () => void; children: ReactNode }) {
+}: {
+  id: SectionId;
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
-    <button type="button"
+    <button
+      type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`vr-press vr-focus rounded-md border px-2 py-1.5 text-left font-sans text-sm transition-colors ${
+      data-settings-section={id}
+      className={`vr-press vr-focus flex w-full items-center gap-2 rounded-md border px-2 py-2 text-left font-sans text-sm transition-colors ${
         active
           ? "border-line bg-panel-2 text-copper-hi"
           : "border-transparent text-paper/80 hover:border-line hover:bg-panel-2 hover:text-paper"
       }`}
     >
+      <NavIcon id={id} />
       {children}
     </button>
+  );
+}
+
+function NavIcon({ id }: { id: SectionId }) {
+  const paths: Record<SectionId, ReactNode> = {
+    about: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5M12 8h.01" />
+      </>
+    ),
+    updates: (
+      <>
+        <path d="M12 3v12M7 10l5 5 5-5" />
+        <path d="M5 20h14" />
+      </>
+    ),
+    diagnostics: (
+      <>
+        <path d="M4 18V6M8 18v-5M12 18V9M16 18v-8M20 18V4" />
+      </>
+    ),
+    theme: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 3a9 9 0 0 1 0 18" />
+      </>
+    ),
+    typography: (
+      <>
+        <path d="M5 5h14M12 5v14M8 19h8" />
+      </>
+    ),
+    editor: (
+      <>
+        <path d="M4 20h4l11-11-4-4L4 16v4Z" />
+        <path d="m13.5 6.5 4 4" />
+      </>
+    ),
+    privacy: (
+      <>
+        <rect x="5" y="10" width="14" height="10" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      </>
+    ),
+  };
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {paths[id]}
+    </svg>
   );
 }

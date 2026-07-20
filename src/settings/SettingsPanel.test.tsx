@@ -153,17 +153,23 @@ describe("SettingsPanel editor settings", () => {
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("geist");
   });
 
-  it("shows theme, typography, and editor as first-level settings tabs", () => {
+  it("opens on About and groups app tools before preferences", () => {
     const onClose = vi.fn();
     renderSettingsPanel(onClose);
 
     expect(screen.getByRole("dialog", { name: "Settings" })).toHaveAttribute("aria-modal", "true");
-    expect(screen.getByRole("button", { name: "Theme" })).toHaveClass("bg-panel-2");
-    expect(screen.getByRole("button", { name: "Theme" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("Theme presets")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "About" })).toHaveClass("bg-panel-2");
+    expect(screen.getByRole("button", { name: "About" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText(/Your documents, opened locally/)).toBeInTheDocument();
+    expect(screen.getByText("App")).toBeInTheDocument();
+    expect(screen.getByText("Preferences")).toBeInTheDocument();
+    expect(screen.queryByText(/Build /)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Appearance" })).not.toBeInTheDocument();
     expect(screen.queryByText("App font")).not.toBeInTheDocument();
     expect(screen.queryByText("Spell check")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    expect(screen.getByText("Theme presets")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Typography" }));
     expect(screen.getByText("App font")).toBeInTheDocument();
@@ -186,8 +192,8 @@ describe("SettingsPanel editor settings", () => {
     renderSettingsPanel();
 
     const dialog = screen.getByRole("dialog", { name: "Settings" });
-    const first = screen.getByRole("button", { name: "Theme" });
-    const last = screen.getByRole("button", { name: "Reset to defaults" });
+    const first = screen.getByRole("button", { name: "About" });
+    const last = screen.getByRole("link", { name: "Third-party Notices" });
 
     last.focus();
     fireEvent.keyDown(dialog, { key: "Tab" });
@@ -199,6 +205,7 @@ describe("SettingsPanel editor settings", () => {
 
   it("labels accent color pickers and resets custom colors", () => {
     renderSettingsPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Theme" }));
 
     const primary = screen.getByLabelText("Primary accent color");
     fireEvent.change(primary, { target: { value: "#336699" } });
@@ -269,9 +276,7 @@ describe("SettingsPanel editor settings", () => {
   it("shows product contact and license details in About", () => {
     renderSettingsPanel();
 
-    fireEvent.click(screen.getByRole("button", { name: "About" }));
-
-    expect(screen.getByText("License: Right Suite Desktop License v1.0")).toBeInTheDocument();
+    expect(screen.getByText("Right Suite Desktop License v1.0")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "hello@viewright.cc" })).toHaveAttribute(
       "href",
       "mailto:hello@viewright.cc",
@@ -395,13 +400,7 @@ describe("SettingsPanel editor settings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
     fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
 
-    // V-A: the "current" state now appends a "Last checked <relative time>" fragment, so the text
-    // is split across the span's child nodes — match on a substring instead of the exact string.
-    expect(
-      await screen.findByText((_content, element) =>
-        (element?.textContent ?? "").startsWith("No newer release found."),
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("You’re up to date.")).toBeInTheDocument();
     expect(openExternal).not.toHaveBeenCalled();
   });
 
@@ -588,8 +587,12 @@ describe("SettingsPanel editor settings", () => {
     renderSettingsPanel();
 
     fireEvent.click(screen.getByRole("button", { name: "Updates" }));
-    fireEvent.click(screen.getByRole("button", { name: "Automatic update checks on" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Automatic update checks" }));
 
     expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").autoCheckUpdates).toBe(true);
+    expect(screen.getByRole("switch", { name: "Automatic update checks" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
   });
 });

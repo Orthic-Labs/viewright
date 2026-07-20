@@ -33,6 +33,7 @@ export function SidebarExpandedPanel({
   onOpenClipboard,
   onOpenDialog,
   onOpenRecent,
+  onClearRecents,
   onOpenSettings,
   onSearchAll,
   onOpenUrl,
@@ -73,6 +74,7 @@ export function SidebarExpandedPanel({
   onOpenClipboard: () => void;
   onOpenDialog: () => void;
   onOpenRecent: (entry: FileEntry) => void;
+  onClearRecents: () => void;
   onOpenSettings: () => void;
   onSearchAll?: () => void;
   onOpenUrl: () => void;
@@ -139,7 +141,7 @@ export function SidebarExpandedPanel({
             </HeaderBtn>
           </div>
           {plusOpen && <NewOpenMenu className="right-3 top-[4.25rem] w-44" onClose={() => setPlusOpen(() => false)} onNew={onNew} onOpenDialog={onOpenDialog} onOpenUrl={onOpenUrl} onOpenClipboard={onOpenClipboard} />}
-          {recentsOpen && <RecentsMenu className="right-3 top-[4.25rem] w-56" onClose={() => setRecentsOpen(() => false)} recents={recents} onOpenRecent={onOpenRecent} />}
+          {recentsOpen && <RecentsMenu className="right-3 top-[4.25rem] w-56" onClose={() => setRecentsOpen(() => false)} recents={recents} onOpenRecent={onOpenRecent} onClearRecents={onClearRecents} />}
         </div>
         {sorted.length > 4 && (
           <div className="px-3 pb-1.5">

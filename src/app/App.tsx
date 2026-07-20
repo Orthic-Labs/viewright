@@ -91,7 +91,7 @@ export function App() {
   const viewState = useViewState(activePath, openDocs);
   const { views, contentScrollRef, onChangeView, onContentScroll, onPdfViewState } = viewState;
   const library = useLibrary(openDocs);
-  const { recents, pinnedPaths, onTogglePin } = library;
+  const { recents, pinnedPaths, onTogglePin, onClearRecents } = library;
   const docs = useDocuments({ tabs, viewState, library });
   const {
     activate,
@@ -715,6 +715,7 @@ export function App() {
           recents={recents}
           onActivate={activate}
           onOpenRecent={openRecent}
+          onClearRecents={onClearRecents}
           onClose={requestClose}
           onCloseAll={closeAll}
           onTogglePin={onTogglePin}

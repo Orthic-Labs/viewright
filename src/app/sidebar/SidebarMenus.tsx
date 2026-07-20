@@ -5,7 +5,7 @@
 // it renders alongside.
 import type { FileEntry } from "../../state/library";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
-import { Popover, PopItem, pop } from "./SidebarPrimitives";
+import { MenuSeparator, Popover, PopItem, pop } from "./SidebarPrimitives";
 
 export function NewOpenMenu({
   className,
@@ -39,11 +39,13 @@ export function RecentsMenu({
   onClose,
   recents,
   onOpenRecent,
+  onClearRecents,
 }: {
   className: string;
   onClose: () => void;
   recents: FileEntry[];
   onOpenRecent: (entry: FileEntry) => void;
+  onClearRecents: () => void;
 }) {
   return (
     <Popover onClose={onClose} className={className}>
@@ -51,14 +53,20 @@ export function RecentsMenu({
       {recents.length === 0 ? (
         <div className="px-3 py-1 font-mono text-xs text-muted-2">Nothing yet.</div>
       ) : (
-        recents.slice(0, 12).map((r) => (
-          <PopItem key={r.token} title={r.displayName} onClick={pop(() => onOpenRecent(r), onClose)}>
-            <span className="mr-2 shrink-0">
-              <FileTypeIcon format={r.format} path={r.token} size={18} />
-            </span>
-            <span className="truncate">{r.displayName}</span>
+        <>
+          {recents.slice(0, 12).map((r) => (
+            <PopItem key={r.token} title={r.displayName} onClick={pop(() => onOpenRecent(r), onClose)}>
+              <span className="mr-2 shrink-0">
+                <FileTypeIcon format={r.format} path={r.token} size={18} />
+              </span>
+              <span className="truncate">{r.displayName}</span>
+            </PopItem>
+          ))}
+          <MenuSeparator />
+          <PopItem onClick={pop(onClearRecents, onClose)}>
+            <span className="text-muted">Clear recent files</span>
           </PopItem>
-        ))
+        </>
       )}
     </Popover>
   );

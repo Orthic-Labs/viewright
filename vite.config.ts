@@ -1,5 +1,4 @@
 import { defineConfig, configDefaults } from "vitest/config";
-import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
@@ -9,26 +8,6 @@ import tailwindcss from "@tailwindcss/vite";
 const packageJson = JSON.parse(
   readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
 ) as { version: string };
-
-// A build stamp the user can read in Settings → About to confirm exactly which build they're running
-// alongside the packaged app version. Short git SHA + UTC build time.
-function buildId(): string {
-  let sha = "nogit";
-  try {
-    sha = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
-  } catch {
-    /* not a git checkout — fine */
-  }
-  const dirty = (() => {
-    try {
-      return execSync("git status --porcelain", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim() ? "+dirty" : "";
-    } catch {
-      return "";
-    }
-  })();
-  const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
-  return `${sha}${dirty} · ${stamp}Z`;
-}
 
 // pdf.js loads its image decoders (JBIG2 for B&W scans, OpenJPEG for JPEG2000, QCMS for color
 // management) by fetching EXACT filenames from a `wasmUrl` directory. Vite content-hashes any asset
@@ -158,7 +137,7 @@ function packageChunk(id: string): string | undefined {
 
 export default defineConfig({
   plugins: [tailwindcss(), react(), pdfjsWasmAssets()],
-  define: { __APP_VERSION__: JSON.stringify(packageJson.version), __BUILD_ID__: JSON.stringify(buildId()) },
+  define: { __APP_VERSION__: JSON.stringify(packageJson.version) },
   clearScreen: false,
   server: {
     host: "127.0.0.1",
