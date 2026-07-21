@@ -2,6 +2,37 @@
 
 Last updated: 2026-07-21
 
+## 2026-07-21 — macOS 0.1.24 patch published (final compact Settings + sealed pipeline)
+
+- Finished the compact Settings redesign. About now shows the version once, keeps identity and
+  contact details at the top, and anchors the license and legal information along the bottom.
+  Theme controls are four full-width stacked rows — Shell, Body, Interface accent, and Code accent
+  — and the Settings shell/body now recolor live with the selected appearance.
+- Hidden-browser QA covered all six Settings pages at the target viewport: every page fit its
+  616-pixel content area without scrolling, About contained one version label, the license stayed
+  bottom-aligned, and selected shell/body colors matched their computed styles. `designer-detect`
+  returned no findings. Canonical `pnpm verify` passed on the released 0.1.24 source: **100 frontend
+  files / 694 tests**, **103 Rust tests**, TypeScript, lint, regression/icon/brand/font/DOCX/legal
+  gates, production build, fmt/check/clippy, and production dependency audit.
+- Adopted the sealed RightKit release contract at `@rightkit/release@0.2.35` with
+  `pnpm@11.12.0`: tier-neutral build, explicit patch/update upload commands, detached clean-source
+  worktree, immutable sealed artifacts, and named-seal publication. The release source is
+  `ddfbca80d295e176c502b2f1aad7d45122fd9670`; release ID
+  `viewright-0.1.24-ddfbca80`; RightApps registration
+  `7516134d-03d0-4ee3-98c2-77a09bbe13b3`.
+- Apple accepted Tauri app submission `b388bf84-8e4a-410a-8eb5-bc1695c4e2c6`, final app
+  submission `f973ffe2-bcb7-43c6-b340-5e1d9ce452c4`, and DMG submission
+  `729ded45-c3ac-4c1e-b5c0-edd323789580`. Independent verification passed Minisign, Developer ID,
+  Gatekeeper, app and DMG stapling, DMG checksum, mounted-app version, universal `arm64 + x86_64`
+  architecture, and the standalone hardening scan.
+- The live public artifacts match the seal byte-for-byte: DMG **21,121,549 bytes**, SHA-256
+  `e2e8bdda7aa51c7f625770651c5fde96f993900e0c59daa75e98821d0baf1d4d`; updater
+  **20,395,223 bytes**, SHA-256
+  `b2e3fb8d02b35dbb6b5fb0e694bc25bc931756d0eb905b63bbd12d1c5ba056b5`; signature **408 bytes**,
+  SHA-256 `f2b15df7c89ed9b3df42f8d93ff4a3526d9375673a3bdce4fd4a1f6560ceb04c`. The downloaded DMG
+  remains Gatekeeper-accepted and stapled. The live updater API reports version `0.1.24`, tier
+  `patch`, and the 408-character signature for both Mac architectures.
+
 ## 2026-07-21 — macOS 0.1.23 patch published (configurable themes + compact About)
 
 - Replaced the fixed theme chooser with a finite, independently configurable appearance system.
