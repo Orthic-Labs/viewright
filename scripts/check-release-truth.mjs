@@ -56,6 +56,45 @@ requireIncludes("src/state/updateLicense.ts", "FALLBACK_APP_VERSION");
 const expectedWindows = `ViewRight_${version}_x64-setup.exe`;
 const expectedMac = `ViewRight_${version}_universal.dmg`;
 const releaseConfig = (await import(new URL("../right-release.config.mjs", import.meta.url))).default;
+const buildInputIncludes = new Set(releaseConfig.buildInputs?.include ?? []);
+const buildInputExcludes = new Set(releaseConfig.buildInputs?.exclude ?? []);
+for (const input of [
+  "right-release.config.mjs",
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "src/**",
+  "public/**",
+  "shared/document_formats.tsv",
+  "vendor/docx-editor/**",
+  "src-tauri/src/**",
+  "src-tauri/icons/filetypes/**",
+  "src-tauri/dmg/**",
+  "src-tauri/windows/hooks.nsi",
+  "legal/**",
+  "scripts/build-guard.mjs",
+  "scripts/build-windows-nsis.mjs",
+  "scripts/build-mac-notarized.sh",
+  "scripts/check-release-truth.mjs",
+  "scripts/copy-installer.mjs",
+]) {
+  if (!buildInputIncludes.has(input)) failures.push(`buildInputs.include must contain ${input}`);
+}
+for (const excluded of [
+  "**/*.test.*",
+  "**/__tests__/**",
+  "src-tauri/tests/**",
+  "qa/**",
+  "node_modules/**",
+  ".right-release/**",
+  "dist/**",
+  "src-tauri/target/**",
+  "*.dmg",
+  "*.exe",
+]) {
+  if (!buildInputExcludes.has(excluded)) failures.push(`buildInputs.exclude must contain ${excluded}`);
+}
+if (buildInputIncludes.has("scripts/**")) failures.push("buildInputs must name production scripts instead of including test and QA scripts wholesale");
 if (!JSON.stringify(releaseConfig.targets.win.sign.files).includes(expectedWindows)) {
   failures.push(`right-release Windows sign target must resolve to ${expectedWindows}`);
 }
