@@ -98,8 +98,8 @@ if (packageJson.scripts?.["build:linux:local:unsigned"] !== "tauri build --bundl
 if (packageJson.scripts?.["release:truth"] !== "node scripts/check-release-truth.mjs") {
   failures.push('package.json script "release:truth" must run scripts/check-release-truth.mjs');
 }
-if (packageJson.devDependencies?.["@rightkit/release"] !== "0.2.40") {
-  failures.push("package.json must pin @rightkit/release 0.2.40");
+if (packageJson.devDependencies?.["@rightkit/release"] !== "0.2.41") {
+  failures.push("package.json must pin @rightkit/release 0.2.41");
 }
 if (releaseConfig.targets.mac.package?.args?.[1] !== "rightkit:package:mac") {
   failures.push("RightKit macOS target must use the internal macOS package hook");
