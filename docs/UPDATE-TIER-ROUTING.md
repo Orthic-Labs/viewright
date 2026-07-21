@@ -13,6 +13,6 @@ https://api.spoares.com/v1/apps/viewright/releases/latest.json?platform={{target
 - `patch`: public/free repair; artifact download needs no license credential.
 - `update`: Pro-gated feature release; artifact installation requires a current signed Pro entitlement.
 
-Publication is owned only by the exact installed `@rightkit/release` package. Use the explicit `release:*` and `publish:*` scripts in `package.json`; never call Wrangler, RightApps registration, a legacy `publish-r2` script, or a sibling source file directly.
+Publication is owned only by the exact installed `@rightkit/release` package. Build with `release:build:<os>` and upload the sealed result with `release:upload:patch|update:<os>`; never call Wrangler, RightApps registration, a legacy `publish-r2` script, or a sibling source file directly.
 
 The R2 current-object limit is maximum-one, not mandatory-one. Installer-only is valid. A patch updater payload is optional; when present it remains public and free. A paid update does not move the public installer.

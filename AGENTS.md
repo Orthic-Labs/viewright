@@ -40,7 +40,7 @@ Current checkpoint: latest `main`. **Verify the working tip with `git log -1 --o
 ## Verification From Last Checkpoint
 
 - Run `pnpm verify` before broad audit closeout, release handoff, or installer-build claims. `state.md` is the live source for the latest counts and release evidence.
-- Standard Right Suite checks: `pnpm run deps:audit`, `pnpm run deps:check`, and `pnpm run release:patch:win -- --dry-run`. These use the exact published `@rightkit/release` package plus `right-release.config.mjs`; sibling/path tooling and tierless release commands are forbidden.
+- Standard Right Suite checks: `pnpm run deps:audit`, `pnpm run deps:check`, and `pnpm run release:doctor -- --platform win`. Builds are tier-neutral through `pnpm run release:build:win`; uploads require `patch|update` through `release:upload:*`. These use the exact published `@rightkit/release` package plus `right-release.config.mjs`; sibling/path tooling and tierless release commands are forbidden.
 - Do **not** rebuild a desktop installer for routine bugfix passes by default. Use `pnpm verify`, focused QA, browser QA, or `pnpm dev:tauri` for ordinary validation. Rebuild an installer only when Adrian explicitly asks for one, when doing release handoff/distribution work, or when the bug specifically requires installed-artifact verification.
 - Windows installer build succeeds with `pnpm build:exe`; package-time artifact names are derived from `package.json` and guarded by `pnpm run release:truth`. After the build and `state.md` evidence update, run `pnpm verify:installer-evidence` so the recorded hash/size/signature matches the artifact. Dev via `pnpm dev:tauri` (hot-reload, no installer)
 - For Windows release builds with updater artifacts, load the shared updater private key first: `$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw "$env:APPDATA\ViewRight\updater.key"`. The canonical key file is `C:\Users\adrds\AppData\Roaming\ViewRight\updater.key`; it matches updater public key `29395F9FF466261D`. Do not print the key.
@@ -66,7 +66,7 @@ $env:GH_TOKEN = [Environment]::GetEnvironmentVariable("GH_TOKEN", "User")
 $env:GITHUB_TOKEN = $env:GH_TOKEN
 ```
 
-- R2 release publication runs only through `pnpm publish:patch:<os>` or `pnpm publish:update:<os>`. Wrangler uses `CLOUDFLARE_API_TOKEN`; RightApps registration uses the durable `RIGHTAPPS_RELEASE_TOKEN` resolved by RightKit from secure machine storage. Never use direct S3 credentials, `RIGHTAPPS_ADMIN_TOKEN`, `publish:r2`, or an app-local publisher.
+- R2 release publication runs only through `pnpm release:upload:patch:<os>` or `pnpm release:upload:update:<os>` after `pnpm release:build:<os>` seals the artifacts. Wrangler uses `CLOUDFLARE_API_TOKEN`; RightApps registration uses the durable `RIGHTAPPS_RELEASE_TOKEN` resolved by RightKit from secure machine storage. Never use direct S3 credentials, `RIGHTAPPS_ADMIN_TOKEN`, `publish:r2`, or an app-local publisher.
 - Patch is public/free and may update existing installs; update alone is Pro-gated. macOS R2 artifacts are signed, notarized, and stapled; Windows R2 artifacts are signed. Current keys replace in place, signatures stay in manifests, and versioned R2 accumulation is forbidden.
 - Qwik SSR site/revenue context lives in `docs/GO-TO-MARKET.md`; `site/README.md` documents only the legacy static snapshot.
 

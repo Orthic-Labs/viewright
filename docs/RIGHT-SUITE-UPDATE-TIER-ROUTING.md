@@ -14,14 +14,12 @@ The studio source of truth is `D:/Claude/docs/RIGHT-SUITE-RELEASE-PIPELINE.md`. 
 
 ```text
 pnpm release:doctor
-pnpm release:patch:win
-pnpm publish:patch:win
-pnpm release:update:win
-pnpm publish:update:win
-pnpm release:patch:mac
-pnpm publish:patch:mac
-pnpm release:update:mac
-pnpm publish:update:mac
+pnpm release:build:win
+pnpm release:upload:patch:win
+pnpm release:upload:update:win
+pnpm release:build:mac
+pnpm release:upload:patch:mac
+pnpm release:upload:update:mac
 ```
 
 All commands resolve the exact published `@rightkit/release` dependency. Direct `publish:r2`, app-local upload scripts, sibling RightKit paths, tierless release commands, hosted CI, direct S3 credentials, and `RIGHTAPPS_ADMIN_TOKEN` are forbidden.

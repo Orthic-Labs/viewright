@@ -40,9 +40,9 @@ Current checkpoint: latest `main` — **always verify the working tip with `git 
 ## Verification (re-run before release claims — tree moves fast)
 
 - Run `pnpm verify` before broad audit closeout, release handoff, or installer-build claims. `state.md` is the live source for the latest counts and release evidence.
-- Standard Right Suite checks: `pnpm run deps:audit`, `pnpm run deps:check`, and `pnpm run release:patch:win -- --dry-run`. These use the exact published `@rightkit/release` package plus `right-release.config.mjs`; sibling/path tooling and tierless release commands are forbidden.
+- Standard Right Suite checks: `pnpm run deps:audit`, `pnpm run deps:check`, and `pnpm run release:doctor -- --platform win`. Builds are tier-neutral through `pnpm run release:build:win`; uploads require `patch|update` through `release:upload:*`. These use the exact published `@rightkit/release` package plus `right-release.config.mjs`; sibling/path tooling and tierless release commands are forbidden.
 - `pnpm lint` / `pnpm format` (Biome) available; formatting is opt-in (no repo-wide reformat committed).
-- Windows release: use `pnpm release:patch:win` or `pnpm release:update:win`; publish only with the corresponding `pnpm publish:patch:win` / `pnpm publish:update:win`. The installed `right-release` package owns signing, hardening, updater signing, R2 routing, pruning, and RightApps registration. `pnpm package:win` is packaging-only validation and never a release/publish substitute.
+- Windows release: build and seal with `pnpm release:build:win`; upload with `pnpm release:upload:patch:win` or `pnpm release:upload:update:win`. The installed `right-release` package owns signing, hardening, updater signing, R2 routing, pruning, and RightApps registration. `pnpm package:win` is packaging-only validation and never a release/publish substitute.
 - macOS DMG rule: if Adrian asks for a "DMG" without saying signed/notarized or unsigned, ask which one before building. `pnpm build:mac` runs `scripts/build-mac-notarized.sh`, signs with `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`, notarizes through notarytool Keychain profile `apple-dev-notary`, staples, and verifies. `pnpm build:mac:unsigned` runs `scripts/build-mac-unsigned.sh` for local/CI smoke only; never label it a release.
 
 ## 2026-06-04 session (find/UX polish + cheap-wins backlog + dev baseline — committed)
@@ -76,7 +76,7 @@ $env:GH_TOKEN = [Environment]::GetEnvironmentVariable("GH_TOKEN", "User")
 $env:GITHUB_TOKEN = $env:GH_TOKEN
 ```
 
-- R2 release publication runs only through `pnpm publish:patch:<os>` or `pnpm publish:update:<os>`. Wrangler uses `CLOUDFLARE_API_TOKEN`; RightApps registration uses the durable `RIGHTAPPS_RELEASE_TOKEN` resolved by RightKit from secure machine storage. Never use direct S3 credentials, `RIGHTAPPS_ADMIN_TOKEN`, `publish:r2`, or an app-local publisher.
+- R2 release publication runs only through `pnpm release:upload:patch:<os>` or `pnpm release:upload:update:<os>` after `pnpm release:build:<os>` seals the artifacts. Wrangler uses `CLOUDFLARE_API_TOKEN`; RightApps registration uses the durable `RIGHTAPPS_RELEASE_TOKEN` resolved by RightKit from secure machine storage. Never use direct S3 credentials, `RIGHTAPPS_ADMIN_TOKEN`, `publish:r2`, or an app-local publisher.
 - Patch is public/free and may update existing installs; update alone is Pro-gated. macOS R2 artifacts are signed, notarized, and stapled; Windows R2 artifacts are signed. Current keys replace in place, signatures stay in manifests, and versioned R2 accumulation is forbidden.
 
 ## Right Suite release contract

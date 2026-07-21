@@ -80,8 +80,9 @@ Build and publish only through the exact pinned `@rightkit/release` package:
 
 ```powershell
 pnpm release:doctor
-pnpm publish:patch:win
-pnpm publish:update:win
+pnpm release:build:win
+pnpm release:upload:patch:win
+pnpm release:upload:update:win
 ```
 
 Use the matching `:mac` command on macOS. `patch` is the public/free repair lane: it replaces the
@@ -97,8 +98,8 @@ for release publication. Mac R2 artifacts must be Developer-ID signed, notarized
 ## Publishing A Paid Release
 
 1. Run `pnpm release:doctor`.
-2. Optionally build/sign/package without upload through `pnpm release:update:<os>`.
-3. Run `pnpm publish:update:<os>` for the complete signed build, R2 replacement, and registration.
+2. Build/sign/harden/seal without upload through `pnpm release:build:<os>`.
+3. Run `pnpm release:upload:update:<os>` for R2 replacement and registration of that sealed build.
 4. Smoke `https://viewright.cc/releases/latest.json`:
    - no auth should return `204` or the public/free behavior expected for that release
    - an invalid bearer should return `401`
