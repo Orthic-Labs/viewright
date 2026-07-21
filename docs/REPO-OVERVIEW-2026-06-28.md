@@ -142,7 +142,7 @@
 
 **Release pipeline (right-release.config.mjs):**
 - Mac: `pnpm run build:mac` (notarized via `scripts/build-mac-notarized.sh` → `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`, notarytool profile `apple-dev-notary`) then `pnpm run publish:r2`
-- Windows: `pnpm run package:win` (= `check-release-truth.mjs` + NSIS script + `copy-installer.mjs`) then `pnpm run publish:r2`
+- Windows: `pnpm run build:exe` (RightKit sealed release pipeline; its configured target runs `check-release-truth.mjs` + the NSIS script + `copy-installer.mjs`) then `pnpm run publish:r2`
 - R2 upload: public installer to `rightapps-downloads`; private updater bundle to `rightapps-updates`
 
 **Verification gate (`pnpm verify`):** TypeScript noEmit → Biome lint → Vitest → regression guards → Vite build → site preflight → cargo fmt/check/test/clippy.

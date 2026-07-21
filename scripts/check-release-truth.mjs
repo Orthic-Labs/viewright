@@ -71,12 +71,41 @@ for (const path of ["scripts/qa-browser.sh", "scripts/qa-browser-stop.sh"]) {
   requireIncludes(path, "set -euo pipefail");
 }
 
-const packageWin = packageJson.scripts?.["package:win"] ?? "";
-if (!packageWin.includes("pnpm run release:truth")) {
-  failures.push("package:win must run release:truth before packaging artifacts");
+for (const [script, command] of Object.entries({
+  "package:win": "right-release build --platform win",
+  "build:exe": "right-release build --platform win",
+  "build:mac": "right-release build --platform mac",
+  "mac:dmg": "right-release build --platform mac",
+  "mac:dmg:signed": "right-release build --platform mac",
+  "mac:dmg:notarized": "right-release build --platform mac",
+})) {
+  if (packageJson.scripts?.[script] !== command) {
+    failures.push(`${script} must enter the canonical RightKit release pipeline`);
+  }
+}
+if (packageJson.scripts?.["rightkit:package:win"] !== "pnpm run release:truth && node scripts/build-windows-nsis.mjs") {
+  failures.push("rightkit:package:win must remain the Windows config hook");
+}
+if (packageJson.scripts?.["rightkit:package:mac"] !== "bash scripts/build-mac-notarized.sh --notarize") {
+  failures.push("rightkit:package:mac must remain the macOS config hook");
+}
+if (packageJson.scripts?.["build:linux"] !== undefined) {
+  failures.push("build:linux must not expose an unmanaged production packaging entrypoint");
+}
+if (packageJson.scripts?.["build:linux:local:unsigned"] !== "tauri build --bundles appimage,deb") {
+  failures.push("build:linux:local:unsigned must remain explicitly local and unsigned");
 }
 if (packageJson.scripts?.["release:truth"] !== "node scripts/check-release-truth.mjs") {
   failures.push('package.json script "release:truth" must run scripts/check-release-truth.mjs');
+}
+if (packageJson.devDependencies?.["@rightkit/release"] !== "0.2.39") {
+  failures.push("package.json must pin @rightkit/release 0.2.39");
+}
+if (releaseConfig.targets.mac.package?.args?.[1] !== "rightkit:package:mac") {
+  failures.push("RightKit macOS target must use the internal macOS package hook");
+}
+if (releaseConfig.targets.win.package?.args?.[1] !== "rightkit:package:win") {
+  failures.push("RightKit Windows target must use the internal Windows package hook");
 }
 
 const staleDocs = [

@@ -19,7 +19,7 @@ export default {
   targets: {
     mac: {
       signed: true,
-      package: { cmd: "pnpm", args: ["run", "mac:dmg:notarized"] },
+      package: { cmd: "pnpm", args: ["run", "rightkit:package:mac"] },
       publish: { cmd: "right-release", args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "mac"] },
       artifacts: [macDmg],
       hardening: [macDmg],
@@ -35,7 +35,7 @@ export default {
       signed: true,
       package: {
         cmd: "pnpm",
-        args: ["run", "package:win"],
+        args: ["run", "rightkit:package:win"],
       },
       publish: { cmd: "right-release", args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "win"] },
       artifacts: ["src-tauri/target/release/bundle/nsis"],

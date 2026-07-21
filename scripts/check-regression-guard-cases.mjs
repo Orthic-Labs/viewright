@@ -127,7 +127,8 @@ export const expectedScripts = {
   "release:truth": "node scripts/check-release-truth.mjs",
   "verify:rust":
     "cargo fmt --manifest-path src-tauri/Cargo.toml --all --check && cargo check --manifest-path src-tauri/Cargo.toml && node scripts/check-rust-regression-guards.mjs && cargo test --manifest-path src-tauri/Cargo.toml && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
-  "package:win": "pnpm run release:truth && node scripts/build-windows-nsis.mjs",
+  "package:win": "right-release build --platform win",
+  "rightkit:package:win": "pnpm run release:truth && node scripts/build-windows-nsis.mjs",
   "qa:functional": "node scripts/qa-functional.mjs",
   "qa:functional:browser": "node scripts/qa-browser-functional.mjs",
   "qa:shot": "node scripts/qa-shot.mjs",
