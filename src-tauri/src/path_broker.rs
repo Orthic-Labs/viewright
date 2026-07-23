@@ -104,9 +104,22 @@ fn random_token(prefix: &str) -> Result<String, String> {
     Ok(token)
 }
 
+/// Strip the macOS quarantine attribute so Gatekeeper doesn't block subsequent
+/// opens of a file the user explicitly chose to open in ViewRight. Best-effort:
+/// the attribute may not exist, and failure is harmless.
+#[cfg(target_os = "macos")]
+fn clear_quarantine(path: &Path) {
+    let _ = std::process::Command::new("xattr")
+        .args(["-d", "com.apple.quarantine"])
+        .arg(path)
+        .output();
+}
+
 impl PathBroker {
     pub fn grant_existing_file_path(&self, path: impl AsRef<Path>) -> Result<String, String> {
         let normalized = normalize_existing_file(path)?;
+        #[cfg(target_os = "macos")]
+        clear_quarantine(&normalized);
         self.grant_normalized(normalized)
     }
 
