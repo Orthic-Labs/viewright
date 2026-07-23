@@ -39,6 +39,15 @@ pub fn record(event: impl Into<String>, level: Level) {
     ));
 }
 
+/// Record an event with a free-form detail field. Used for startup errors and
+/// panic hooks where the message carries diagnostic context (error text, panic
+/// location) that a bare event name can't convey.
+pub fn record_detail(event: impl Into<String>, level: Level, detail: impl Into<String>) {
+    JsonlStore::new(log_path(), MAX_LOG_BYTES).append_best_effort(
+        &EventRecord::new(now_ms(), level, event).with_field("detail", json!(detail.into())),
+    );
+}
+
 pub fn collect_for_path(path: &Path) -> DiagnosticsBundle {
     let mut policy = CollectionPolicy::default();
     for fragment in ["path", "url", "html", "query", "text"] {

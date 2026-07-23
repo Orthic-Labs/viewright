@@ -165,7 +165,9 @@ function freeSpaceGb() {
   return Number.isFinite(availKb) ? Math.round(availKb / 1024 / 1024) : null;
 }
 
-if (SKIP_PRUNE || !projectDir || targetDirs.length === 0) {
+if (process.env.RIGHT_RELEASE_CACHE_OWNER === "rightkit-v2") {
+  log("shared prune delegated to RightKit");
+} else if (SKIP_PRUNE || !projectDir || targetDirs.length === 0) {
   log("prune skipped.");
 } else if (spawnSync("cargo", ["sweep", "--version"], { stdio: "ignore" }).status !== 0) {
   log("cargo-sweep not installed — skipping prune (install: cargo install cargo-sweep).");

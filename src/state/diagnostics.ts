@@ -8,6 +8,12 @@ import { invoke } from "@tauri-apps/api/core";
 const KEY = "vr.diagnostics";
 const LEGACY_KEYS = ["vr.telemetry", "rr.telemetry"];
 const MAX = 80;
+// Consecutive-event dedup: the same kind+msg firing within this window is collapsed
+// into one entry. Kills hover-spam (sidebar:collapsed-close:show fires on every
+// pointerenter) without losing the first occurrence or genuinely repeated events.
+const DEDUP_WINDOW_MS = 1000;
+let lastEventKey = "";
+let lastEventAt = 0;
 // Mirrors settings.tsx STORE_KEY. diagnostics runs before the React settings context, so it reads
 // the persisted settings directly to honor the diagnostics toggle. Default ON (absent settings = on).
 const SETTINGS_KEY = "vr.settings.v1";
@@ -64,6 +70,13 @@ export function clearDiagnostics() {
 }
 
 function push(entry: Entry) {
+  // Consecutive-event dedup: skip the same kind+msg within the window.
+  const key = `${entry.kind}:${entry.msg}`;
+  const now = Date.now();
+  if (key === lastEventKey && now - lastEventAt < DEDUP_WINDOW_MS) return;
+  lastEventKey = key;
+  lastEventAt = now;
+
   if (diagnosticsEnabled()) {
     if (isTauri()) {
       const fields = { kind: entry.kind, surface: "renderer", name: entry.msg };

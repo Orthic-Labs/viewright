@@ -56,6 +56,29 @@ fn configure_webview2_profile(app_name: &str) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Write panics into the structured log so they survive into the next launch's
+    // diagnostics export. Release builds use `panic = "abort"`, so this hook is the
+    // only chance to record the message before the process dies.
+    std::panic::set_hook(Box::new(|info| {
+        let message = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            (*s).to_string()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "unknown panic payload".to_string()
+        };
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}", l.file(), l.line()))
+            .unwrap_or_default();
+        logs::record_detail(
+            "rust_panic",
+            rightkit_logs::Level::Error,
+            format!("{message} at {location}"),
+        );
+        eprintln!("ViewRight: PANIC: {message} at {location}");
+    }));
+
     #[cfg(target_os = "windows")]
     {
         let profile = if cfg!(debug_assertions) {
@@ -100,17 +123,30 @@ pub fn run() {
         app_lifecycle::on_second_instance(app, argv, cwd);
     }));
 
+    let database = match Db::open() {
+        Ok(db) => db,
+        Err(err) => {
+            let msg = format!("could not open the on-disk database ({err}); using an in-memory database for this session");
+            eprintln!("ViewRight: {msg}");
+            logs::record_detail("startup_db_fallback", rightkit_logs::Level::Warn, &msg);
+            match Db::open_in_memory() {
+                Ok(db) => db,
+                Err(in_memory_err) => {
+                    let msg = format!("could not open the in-memory database ({in_memory_err}); exiting safely");
+                    eprintln!("ViewRight: {msg}");
+                    logs::record_detail("startup_db_fatal", rightkit_logs::Level::Error, &msg);
+                    return;
+                }
+            }
+        }
+    };
+
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_http::init())
-        .manage(Db::open().unwrap_or_else(|e| {
-            // Don't hard-crash on a locked/unwritable data dir — fall back to an in-memory DB so the
-            // app still opens (this session won't persist recents/pins/view-state).
-            eprintln!("ViewRight: could not open the on-disk database ({e}); using an in-memory database for this session");
-            Db::open_in_memory().expect("failed to open in-memory database")
-        }))
+        .manage(database)
         .manage(PathBroker::default())
         .manage(pending_open_paths)
         .manage(WatcherState::default())
@@ -271,12 +307,19 @@ pub fn run() {
             logs::clear_diagnostic_logs,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building ViewRight")
-        .run(|_app, _event| {
+        .map(|app| {
+            app.run(|_app, _event| {
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Opened { urls } = _event {
-                app_lifecycle::on_opened_urls(_app, urls);
-            }
+                if let tauri::RunEvent::Opened { urls } = _event {
+                    app_lifecycle::on_opened_urls(_app, urls);
+                }
+            });
+        })
+        .unwrap_or_else(|err| {
+            let msg = format!("failed to initialize application ({err}); exiting safely");
+            eprintln!("ViewRight: {msg}");
+            logs::record_detail("startup_build_fatal", rightkit_logs::Level::Error, &msg);
+            return;
         });
 }
 
