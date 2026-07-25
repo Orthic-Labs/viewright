@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { getRecentUrls } from "../state/recentUrls";
+import { formatShortcut } from "../platform";
 
 function looksLikeLocalPath(input: string) {
   return /^file:\/\//i.test(input) || /^[a-z]:[\\/]/i.test(input) || /^\\\\/.test(input) || /^\/[^/]/.test(input);
@@ -278,8 +279,8 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
           primary
           onClick={onOpenDialog}
           ariaLabel="Open file…"
-          title="Open a file (Ctrl+O)"
-          hint="Ctrl+O"
+          title={`Open a file (${formatShortcut("Ctrl+O")})`}
+          hint={formatShortcut("Ctrl+O")}
           label="Open file…"
           icon={
             <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -290,8 +291,8 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
         <EmptyTile
           onClick={() => onNew()}
           ariaLabel="New text"
-          title="New text draft (Ctrl+N)"
-          hint="Ctrl+N"
+          title={`New text draft (${formatShortcut("Ctrl+N")})`}
+          hint={formatShortcut("Ctrl+N")}
           label="New text"
           icon={
             <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -316,8 +317,8 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
         <EmptyTile
           onClick={onOpenClipboard}
           ariaLabel="From clipboard"
-          title="Open files, an image, or text from the clipboard (Ctrl+Shift+V)"
-          hint="Ctrl+Shift+V"
+          title={`Open files, an image, or text from the clipboard (${formatShortcut("Ctrl+Shift+V")})`}
+          hint={formatShortcut("Ctrl+Shift+V")}
           label="From clipboard"
           icon={
             <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

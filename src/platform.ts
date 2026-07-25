@@ -11,3 +11,17 @@ export function isMac(): boolean {
     "";
   return /mac/i.test(platform);
 }
+
+const MAC_SHORTCUT_KEYS: Record<string, string> = {
+  Ctrl: "⌘",
+  Control: "⌘",
+  Alt: "⌥",
+  Shift: "⇧",
+  Esc: "esc",
+};
+
+/** Render a shortcut in the vocabulary of the current platform. */
+export function formatShortcut(shortcut: string): string {
+  if (!isMac()) return shortcut;
+  return shortcut.replace(/\bCtrl\b|\bControl\b|\bAlt\b|\bShift\b|\bEsc\b/g, (key) => MAC_SHORTCUT_KEYS[key] ?? key);
+}

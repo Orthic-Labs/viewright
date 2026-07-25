@@ -6,6 +6,7 @@ import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/toolbarPrimitives";
 import { useEditText } from "./useEditText";
 import { toast } from "../state/toastBus";
+import { formatShortcut } from "../platform";
 
 interface Props {
   doc: LoadedDocument;
@@ -146,19 +147,19 @@ function DocxMenus({ api, onSaveAs }: { api: DocxMenuApi; onSaveAs: () => void }
       <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={176} accelerator="f">
         {(close) => (
           <>
-            <Item hint="Ctrl+S" onRun={() => { api.save(); close(); }}>Save</Item>
-            <Item hint="Ctrl+Shift+S" onRun={() => { onSaveAs(); close(); }}>Save As…</Item>
+            <Item hint={formatShortcut("Ctrl+S")} onRun={() => { api.save(); close(); }}>Save</Item>
+            <Item hint={formatShortcut("Ctrl+Shift+S")} onRun={() => { onSaveAs(); close(); }}>Save As…</Item>
             <Item onRun={() => { api.pageSetup(); close(); }}>Page setup…</Item>
-            <Item hint="Ctrl+P" onRun={() => { api.print(); close(); }}>Print</Item>
+            <Item hint={formatShortcut("Ctrl+P")} onRun={() => { api.print(); close(); }}>Print</Item>
           </>
         )}
       </Dropdown>
       <Dropdown variant="menu" label="Format" title="Format (Alt+O)" panelWidth={158} accelerator="o">
         {(close) => (
           <>
-            <Item hint="Ctrl+B" onRun={() => { fmt("bold")(); close(); }}>Bold</Item>
-            <Item hint="Ctrl+I" onRun={() => { fmt("italic")(); close(); }}>Italic</Item>
-            <Item hint="Ctrl+U" onRun={() => { fmt("underline")(); close(); }}>Underline</Item>
+            <Item hint={formatShortcut("Ctrl+B")} onRun={() => { fmt("bold")(); close(); }}>Bold</Item>
+            <Item hint={formatShortcut("Ctrl+I")} onRun={() => { fmt("italic")(); close(); }}>Italic</Item>
+            <Item hint={formatShortcut("Ctrl+U")} onRun={() => { fmt("underline")(); close(); }}>Underline</Item>
             <Item onRun={() => { fmt("strikethrough")(); close(); }}>Strikethrough</Item>
             <Item onRun={() => { fmt("superscript")(); close(); }}>Superscript</Item>
             <Item onRun={() => { fmt("subscript")(); close(); }}>Subscript</Item>
@@ -225,9 +226,9 @@ function TextMenus({
         {(close) => (
           <>
             {/* No "Open…" here — opening is always available from the sidebar / Ctrl+O. */}
-            {saveable && <Item hint="Ctrl+S" onRun={() => { onSave(); close(); }}>Save</Item>}
-            {saveAs && <Item hint="Ctrl+Shift+S" onRun={() => { onSaveAs(); close(); }}>Save As…</Item>}
-            <Item hint="Ctrl+P" onRun={() => { onPrint(); close(); }}>Print</Item>
+            {saveable && <Item hint={formatShortcut("Ctrl+S")} onRun={() => { onSave(); close(); }}>Save</Item>}
+            {saveAs && <Item hint={formatShortcut("Ctrl+Shift+S")} onRun={() => { onSaveAs(); close(); }}>Save As…</Item>}
+            <Item hint={formatShortcut("Ctrl+P")} onRun={() => { onPrint(); close(); }}>Print</Item>
           </>
         )}
       </Dropdown>
@@ -235,12 +236,12 @@ function TextMenus({
         <Dropdown variant="menu" label="Edit" title="Edit (Alt+E)" panelWidth={140} accelerator="e">
           {(close) => (
             <>
-              <Item hint="Ctrl+Z" onRun={() => { dispatchEditorCommand("viewright:undo")(); close(); }}>Undo</Item>
-              <Item hint="Ctrl+Y" onRun={() => { dispatchEditorCommand("viewright:redo")(); close(); }}>Redo</Item>
-              <Item hint="Ctrl+X" onRun={() => { exec("cut")(); close(); }}>Cut</Item>
-              <Item hint="Ctrl+C" onRun={() => { exec("copy")(); close(); }}>Copy</Item>
-              <Item hint="Ctrl+V" onRun={() => { exec("paste")(); close(); }}>Paste</Item>
-              <Item hint="Ctrl+A" onRun={() => { selectAll(); close(); }}>Select all</Item>
+              <Item hint={formatShortcut("Ctrl+Z")} onRun={() => { dispatchEditorCommand("viewright:undo")(); close(); }}>Undo</Item>
+              <Item hint={formatShortcut("Ctrl+Y")} onRun={() => { dispatchEditorCommand("viewright:redo")(); close(); }}>Redo</Item>
+              <Item hint={formatShortcut("Ctrl+X")} onRun={() => { exec("cut")(); close(); }}>Cut</Item>
+              <Item hint={formatShortcut("Ctrl+C")} onRun={() => { exec("copy")(); close(); }}>Copy</Item>
+              <Item hint={formatShortcut("Ctrl+V")} onRun={() => { exec("paste")(); close(); }}>Paste</Item>
+              <Item hint={formatShortcut("Ctrl+A")} onRun={() => { selectAll(); close(); }}>Select all</Item>
             </>
           )}
         </Dropdown>

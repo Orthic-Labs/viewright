@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { DocxHostToolbarContext } from "./eigenpalReact";
 import { useDocxCommandBridge } from "./useDocxCommandBridge";
+import { formatShortcut } from "../../platform";
 
 // OOXML font size is in half-points (22 = 11pt). Inlined so we don't take a direct
 // dependency on @eigenpal/docx-editor-core (it's a transitive dep, not hoisted).
@@ -61,8 +62,8 @@ export function ViewRightDocxToolbar({ context, outlineOpen, onToggleOutline }: 
 
       {/* History (Save lives in the File menu) */}
       <Group>
-        <TBtn label={<IconUndo />} title="Undo (Ctrl+Z)" onRun={cmd.undo} disabled={!context.canUndo} />
-        <TBtn label={<IconRedo />} title="Redo (Ctrl+Y)" onRun={cmd.redo} disabled={!context.canRedo} />
+        <TBtn label={<IconUndo />} title={`Undo (${formatShortcut("Ctrl+Z")})`} onRun={cmd.undo} disabled={!context.canUndo} />
+        <TBtn label={<IconRedo />} title={`Redo (${formatShortcut("Ctrl+Y")})`} onRun={cmd.redo} disabled={!context.canRedo} />
       </Group>
       <Sep />
 
@@ -105,9 +106,9 @@ export function ViewRightDocxToolbar({ context, outlineOpen, onToggleOutline }: 
 
       {/* Character marks */}
       <Group>
-        <TBtn label="B" title="Bold (Ctrl+B)" bold active={!!f.bold} onRun={cmd.fmt("bold")} disabled={disabled} />
-        <TBtn label="I" title="Italic (Ctrl+I)" italic active={!!f.italic} onRun={cmd.fmt("italic")} disabled={disabled} />
-        <TBtn label="U" title="Underline (Ctrl+U)" underline active={!!f.underline} onRun={cmd.fmt("underline")} disabled={disabled} />
+        <TBtn label="B" title={`Bold (${formatShortcut("Ctrl+B")})`} bold active={!!f.bold} onRun={cmd.fmt("bold")} disabled={disabled} />
+        <TBtn label="I" title={`Italic (${formatShortcut("Ctrl+I")})`} italic active={!!f.italic} onRun={cmd.fmt("italic")} disabled={disabled} />
+        <TBtn label="U" title={`Underline (${formatShortcut("Ctrl+U")})`} underline active={!!f.underline} onRun={cmd.fmt("underline")} disabled={disabled} />
         <TBtn label="S" title="Strikethrough" strike active={!!f.strike} onRun={cmd.fmt("strikethrough")} disabled={disabled} />
         <TBtn label="x²" title="Superscript" active={!!f.superscript} onRun={cmd.fmt("superscript")} disabled={disabled} />
         <TBtn label="x₂" title="Subscript" active={!!f.subscript} onRun={cmd.fmt("subscript")} disabled={disabled} />

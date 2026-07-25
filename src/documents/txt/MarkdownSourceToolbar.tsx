@@ -1,5 +1,6 @@
 import { TBtn, Sep, Group, Dropdown, Item } from "../toolbarPrimitives";
 import { DIAGRAM_TEMPLATES, insertTableTemplate, mermaidBlock } from "../markdown/markdownTools";
+import { formatShortcut } from "../../platform";
 
 const HEADINGS = [
   { label: "Paragraph", level: 0 },
@@ -45,8 +46,8 @@ export function MarkdownSourceToolbar({
       </Dropdown>
       <Sep />
       <Group>
-        <TBtn label="B" title="Bold (Ctrl+B)" bold onRun={() => wrapInline("**", "**")} />
-        <TBtn label="I" title="Italic (Ctrl+I)" italic onRun={() => wrapInline("*", "*")} />
+        <TBtn label="B" title={`Bold (${formatShortcut("Ctrl+B")})`} bold onRun={() => wrapInline("**", "**")} />
+        <TBtn label="I" title={`Italic (${formatShortcut("Ctrl+I")})`} italic onRun={() => wrapInline("*", "*")} />
         <TBtn label="S" title="Strikethrough" strike onRun={() => wrapInline("~~", "~~")} />
         <TBtn label="<" title="Inline code" width={32} onRun={() => wrapInline("`", "`")} />
       </Group>
@@ -59,7 +60,7 @@ export function MarkdownSourceToolbar({
       </Group>
       <Sep />
       <Group>
-        <TBtn label="link" title="Link (Ctrl+K)" width={40} onRun={() => openLink("[")} />
+        <TBtn label="link" title={`Link (${formatShortcut("Ctrl+K")})`} width={40} onRun={() => openLink("[")} />
         <TBtn label="img" title="Image" width={36} onRun={() => openLink("![")} />
       </Group>
       <Sep />

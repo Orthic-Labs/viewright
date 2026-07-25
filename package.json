@@ -96,7 +96,7 @@
     "@tauri-apps/plugin-updater": "^2.10.1",
     "clsx": "2.1.1",
     "docxtemplater": "3.69.0",
-    "dompurify": "^3.4.11",
+    "dompurify": "^3.4.12",
     "fabric": "^7.4.0",
     "github-slugger": "^2.0.0",
     "jszip": "3.10.1",

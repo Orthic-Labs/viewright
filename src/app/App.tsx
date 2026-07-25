@@ -44,6 +44,7 @@ import {
 import { errorMessage } from "../state/errors";
 import type { DocumentRouter } from "../documents/DocumentRouter";
 import type { HtmlSessionPages } from "../documents/html/sessionTypes";
+import { formatShortcut } from "../platform";
 
 // Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
 // literal on every miss would defeat the cache's identity check for a session with no sub-pages.
@@ -602,7 +603,7 @@ export function App() {
     findOpen,
     toggleDistractionFree: () =>
       setDistractionFree((on) => {
-        if (!on) toast("Distraction-free — press Esc or Ctrl+Shift+F to exit", "info");
+        if (!on) toast(`Distraction-free — press ${formatShortcut("Esc")} or ${formatShortcut("Ctrl+Shift+F")} to exit`, "info");
         return !on;
       }),
   });

@@ -33,7 +33,9 @@ describe("release/update truth guard", () => {
     const liveCommerce = read("scripts/check-live-commerce-routes.mjs");
 
     expect(packageJson.scripts["release:truth"]).toBe("node scripts/check-release-truth.mjs");
-    expect(packageJson.scripts["package:win"]).toContain("pnpm run release:truth");
+    expect(packageJson.scripts["rightkit:package:win"]).toBe(
+      "pnpm run release:truth && node scripts/build-windows-nsis.mjs",
+    );
     expect(releaseConfig).toContain("const version = packageJson.version");
     expect(releaseConfig).not.toContain("ViewRight_0.1.3");
     expect(liveCommerce).toContain("const version = packageJson.version");

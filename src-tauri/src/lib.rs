@@ -132,7 +132,9 @@ pub fn run() {
             match Db::open_in_memory() {
                 Ok(db) => db,
                 Err(in_memory_err) => {
-                    let msg = format!("could not open the in-memory database ({in_memory_err}); exiting safely");
+                    let msg = format!(
+                        "could not open the in-memory database ({in_memory_err}); exiting safely"
+                    );
                     eprintln!("ViewRight: {msg}");
                     logs::record_detail("startup_db_fatal", rightkit_logs::Level::Error, &msg);
                     return;
@@ -319,7 +321,6 @@ pub fn run() {
             let msg = format!("failed to initialize application ({err}); exiting safely");
             eprintln!("ViewRight: {msg}");
             logs::record_detail("startup_build_fatal", rightkit_logs::Level::Error, &msg);
-            return;
         });
 }
 

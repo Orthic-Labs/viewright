@@ -6,6 +6,7 @@ import { BASE_THEME_IDS, themeById } from "../settings/themes";
 import type { FileEntry } from "../state/library";
 import type { Settings } from "../settings/settings";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
+import { formatShortcut } from "../platform";
 
 interface PaletteDeps {
   openDocs: LoadedDocument[];
@@ -49,10 +50,10 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
     const tabItems: PaletteItem[] = openDocs.map((doc) => ({ id: `tab:${doc.path}`, label: titleFor(doc), hint: "open tab", run: () => void activate(doc.path) }));
     const recentItems: PaletteItem[] = recents.map((r) => ({ id: `recent:${r.token}`, label: displayTitle(r.displayName), hint: "recent", run: () => void openRecent(r) }));
     const cmds: PaletteItem[] = [
-      { id: "cmd:new", label: "New text document", hint: "Ctrl+N", run: newDocument },
-      { id: "cmd:open", label: "Open file…", hint: "Ctrl+O", run: () => void onOpenDialog() },
+      { id: "cmd:new", label: "New text document", hint: formatShortcut("Ctrl+N"), run: newDocument },
+      { id: "cmd:open", label: "Open file…", hint: formatShortcut("Ctrl+O"), run: () => void onOpenDialog() },
       { id: "cmd:open-url", label: "Open URL…", hint: "web", run: onOpenUrl },
-      { id: "cmd:reopen", label: "Reopen closed tab", hint: "Ctrl+Shift+T", run: reopenClosed },
+      { id: "cmd:reopen", label: "Reopen closed tab", hint: formatShortcut("Ctrl+Shift+T"), run: reopenClosed },
       { id: "cmd:settings", label: "Settings", run: openSettings },
       { id: "cmd:shortcuts", label: "Keyboard shortcuts", hint: "?", run: showHelp },
       { id: "cmd:contrast", label: `Contrast: ${settings.contrast === "high" ? "Normal" : "High"}`, hint: "typography", run: () => update({ contrast: settings.contrast === "high" ? "normal" : "high" }) },
@@ -72,13 +73,13 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
         cmds.push({ id: "cmd:export-txt", label: "Export as plain text…", hint: "markdown", run: () => exportMarkdown("txt") });
       }
       if (activeEditable) {
-        cmds.push({ id: "cmd:save", label: "Save", hint: "Ctrl+S", run: () => (active.format === "docx" ? void docxMenu?.save() : void onSave(active)) });
+        cmds.push({ id: "cmd:save", label: "Save", hint: formatShortcut("Ctrl+S"), run: () => (active.format === "docx" ? void docxMenu?.save() : void onSave(active)) });
       }
       if (c.canSaveAs) {
-        cmds.push({ id: "cmd:saveas", label: "Save As…", hint: "Ctrl+Shift+S", run: () => void onSaveAs(active) });
+        cmds.push({ id: "cmd:saveas", label: "Save As…", hint: formatShortcut("Ctrl+Shift+S"), run: () => void onSaveAs(active) });
       }
-      if (c.canPrintInApp) cmds.push({ id: "cmd:print", label: "Print", hint: "Ctrl+P", run: () => onPrint(active) });
-      else if (active.format === "docx") cmds.push({ id: "cmd:print", label: "Print", hint: "Ctrl+P", run: () => void docxMenu?.print() });
+      if (c.canPrintInApp) cmds.push({ id: "cmd:print", label: "Print", hint: formatShortcut("Ctrl+P"), run: () => onPrint(active) });
+      else if (active.format === "docx") cmds.push({ id: "cmd:print", label: "Print", hint: formatShortcut("Ctrl+P"), run: () => void docxMenu?.print() });
       if (c.canSwitchView) {
         if (active.format === "html") {
           cmds.push({ id: "cmd:view-interactive", label: "View: Interactive", run: () => void onChangeView("interactive") });

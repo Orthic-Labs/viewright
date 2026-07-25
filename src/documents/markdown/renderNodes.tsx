@@ -9,6 +9,7 @@ import { MathBlock } from "./Math";
 import { MermaidBlock } from "./MermaidBlock";
 import { grantRelativeFile, openExternal, readRelativeAsset } from "../../state/tauriBridge";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
+import { formatShortcut } from "../../platform";
 
 export const MarkdownLinkContext = createContext<{
   documentPath?: string;
@@ -113,7 +114,7 @@ const RenderNode = memo(function RenderNode({ node }: { node: RootContent }): Re
           // In-page anchors scroll normally. Other links: Ctrl/Cmd+click hands the href (as written)
           // to the brokered opener (http/https/mailto allowed, rest blocked); a plain click never
           // navigates the webview away. Matches the DOCX editor / Notepad "Ctrl+Click to follow".
-          title={isAnchor ? undefined : "Ctrl+Click to follow link"}
+          title={isAnchor ? undefined : formatShortcut("Ctrl+Click to follow link")}
           onClick={
             isAnchor
               ? undefined

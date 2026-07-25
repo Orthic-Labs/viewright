@@ -15,15 +15,13 @@ describe("Windows signing wiring", () => {
 
     expect(config.bundle.windows.signCommand).toBeUndefined();
     expect(config.bundle.windows.nsis?.installerIcon).toBe("icons/icon.ico");
-    expect(packageJson.scripts["build:exe"]).toBe("right-release --platform win --tier patch");
+    expect(packageJson.scripts["build:exe"]).toBe("right-release build --platform win");
     expect(packageJson.scripts["build:exe"]).not.toMatch(/(?:\.\.\/|file:|link:|workspace:)/);
     expect(packageJson.scripts["build:exe"]).not.toContain("--skip-hardening");
     expect(packageJson.scripts["release:truth"]).toBe("node scripts/check-release-truth.mjs");
-    expect(packageJson.scripts["package:win"]).toBe(
-      "pnpm run release:truth && node scripts/build-windows-nsis.mjs",
-    );
+    expect(packageJson.scripts["package:win"]).toBe("right-release build --platform win");
     expect(releaseConfig).toContain('cmd: "pnpm"');
-    expect(releaseConfig).toContain('args: ["run", "package:win"]');
+    expect(releaseConfig).toContain('args: ["run", "rightkit:package:win"]');
     expect(releaseConfig).toContain("const version = packageJson.version");
     expect(releaseConfig).toContain("`src-tauri/target/release/bundle/nsis/ViewRight_${version}_x64-setup.exe`");
     expect(releaseConfig).not.toContain(`ViewRight_${packageJson.version}_x64-setup.exe"`);

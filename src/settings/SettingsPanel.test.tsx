@@ -2,6 +2,8 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { SettingsPanel } from "./SettingsPanel";
 import { SettingsProvider } from "./settings";
 
@@ -22,6 +24,8 @@ const nativeLicense = vi.hoisted(() => ({
   lifecycle: vi.fn(async () => ({ kind: "active_lifetime", isPro: true })),
   refresh: vi.fn(async () => {}),
 }));
+
+const packageVersion = (JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8")) as { version: string }).version;
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: updaterCheck }));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: updaterRelaunch }));
@@ -300,7 +304,7 @@ describe("SettingsPanel editor settings", () => {
     expect(updateLicense.compareDocumentPosition(desktopLicense)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(screen.getAllByText(/^ViewRight 0\.1\.24$/)).toHaveLength(1);
+    expect(screen.getAllByText(new RegExp(`^ViewRight ${packageVersion.replaceAll(".", "\\.")}$`))).toHaveLength(1);
     expect(document.querySelector("[data-update-license]")).toHaveClass("mt-auto");
     expect(screen.getByRole("link", { name: "hello@viewright.cc" })).toHaveAttribute(
       "href",
