@@ -1,6 +1,26 @@
 # ViewRight State
 
-Last updated: 2026-07-21
+Last updated: 2026-07-26
+
+## 2026-07-26 — macOS 0.1.27 patch published (native Command shortcut labels)
+
+- macOS shortcut labels now render the native Command symbol (`⌘`) instead of Control/Ctrl
+  throughout the visible action bars, empty states, command palette, DOCX toolbar, Markdown/text
+  toolbars, link actions, and shortcut toasts. Windows/Linux display remains unchanged. The shared
+  formatter also uses native macOS Option, Shift, and Escape labels. Added platform formatter tests.
+- Canonical `pnpm verify` passed on the released source from commit `6f3fdb61`: **101 frontend
+  files / 696 tests**, **103 Rust tests**, TypeScript, lint, regression/icon/brand/font/DOCX/legal
+  gates, production build, fmt/check/clippy, and production dependency audit. RightKit release
+  doctor passed with `@rightkit/release@0.2.44` and `pnpm@11.12.0`.
+- Sealed release `viewright-0.1.27-6f3fdb61` used the signed/notarized/stapled universal macOS
+  lane. Apple accepted final app submission `52046c88-d354-4289-bdf7-39323f34f330` and DMG
+  submission `1c6284d6-8ead-4fcd-9710-bce463fbc2b1`; Gatekeeper, codesign, stapler, and the
+  RightKit hardening scan all passed. RightApps patch registration: `0f9f959a-929c-48bb-a7e6-bc035dd30ed2`.
+- Live public artifacts match the seal byte-for-byte: `viewright/installers/mac/current/ViewRight_universal.dmg`
+  — **21,125,160 bytes**, SHA-256 `d0fb5d74ae66460f007ea1934d81380afd9e9fc6fe15df59b00eacf66fdc3031`;
+  updater `viewright/installers/mac/current/ViewRight.app.tar.gz` — **20,400,545 bytes**, SHA-256
+  `25ad17830dd82ad105930f767266d8ecb10293f9f6bf98ba2763f9bb9be5fe4c`. Both public R2 objects
+  were downloaded and compared against the sealed artifacts.
 
 ## 2026-07-21 — macOS 0.1.24 patch published (final compact Settings + sealed pipeline)
 
