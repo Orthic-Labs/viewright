@@ -130,7 +130,7 @@
     "xml-js": "1.6.11"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.2",
+    "@biomejs/biome": "^2.5.4",
     "@rightkit/legal": "0.3.0",
     "@rightkit/release": "0.2.44",
     "@tailwindcss/vite": "^4.3.2",
