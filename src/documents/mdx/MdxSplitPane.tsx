@@ -9,7 +9,7 @@
 // the other. The shared code (TextEditor, MarkdownSourceToolbar, MarkdownSourceActions, etc.)
 // lives in the markdown/ folder; this file reuses them by import.
 
-import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEditText } from "../../app/useEditText";
 import { useSplitResize } from "../useSplitResize";
 import type { SearchProvider } from "../types";
@@ -42,7 +42,21 @@ export function MdxSplitPane({ text, documentPath, subscribeEdits, getEditSnapsh
     getEditSnapshot ?? noopEditSnapshot,
     documentPath ?? "",
   );
-  const renderedText = liveText ?? text;
+  const [localText, setLocalText] = useState(() => liveText ?? text);
+  const propTextRef = useRef(text);
+  useEffect(() => {
+    if (propTextRef.current === text) return;
+    propTextRef.current = text;
+    setLocalText(text);
+  }, [text]);
+  useEffect(() => {
+    if (liveText !== undefined && liveText !== localText) setLocalText(liveText);
+  }, [liveText, localText]);
+  const handleChange = useCallback((next: string) => {
+    setLocalText(next);
+    onChange(next);
+  }, [onChange]);
+  const renderedText = localText;
   const containerRef = useRef<HTMLDivElement>(null);
   const { sourceWidth, setSourceWidth, sourceFullscreen, drawerProps } = useMarkdownSourceDrawer(renderedText);
 
@@ -98,7 +112,7 @@ export function MdxSplitPane({ text, documentPath, subscribeEdits, getEditSnapsh
       {drawer && (
         <MarkdownSourceDrawer
           text={renderedText}
-          onChange={onChange}
+          onChange={handleChange}
           onSave={onSave}
           registerSourceProvider={registerSourceProvider}
           findBar={findBar}

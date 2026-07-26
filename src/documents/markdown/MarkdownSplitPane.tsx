@@ -205,7 +205,21 @@ export function MarkdownSplitPane({
     getEditSnapshot ?? noopEditSnapshot,
     documentPath ?? "",
   );
-  const renderedText = liveText ?? text;
+  const [localText, setLocalText] = useState(() => liveText ?? text);
+  const propTextRef = useRef(text);
+  useEffect(() => {
+    if (propTextRef.current === text) return;
+    propTextRef.current = text;
+    setLocalText(text);
+  }, [text]);
+  useEffect(() => {
+    if (liveText !== undefined && liveText !== localText) setLocalText(liveText);
+  }, [liveText, localText]);
+  const handleChange = useCallback((next: string) => {
+    setLocalText(next);
+    onChange(next);
+  }, [onChange]);
+  const renderedText = localText;
   const containerRef = useRef<HTMLDivElement>(null);
   const pendingSourceLineRef = useRef<number | null>(null);
   const { sourceWidth, setSourceWidth, sourceFullscreen, sourceEditorRef, jumpSourceToLine, drawerProps } =
@@ -275,7 +289,7 @@ export function MarkdownSplitPane({
         <section className="relative min-h-0 min-w-0 flex-1">
           <MarkdownEditor
             text={renderedText}
-            onChange={onChange}
+            onChange={handleChange}
             onSave={onSave}
             documentPath={documentPath}
             onOpenPath={onOpenPath}
@@ -301,7 +315,7 @@ export function MarkdownSplitPane({
       {drawer && (
         <MarkdownSourceDrawer
           text={renderedText}
-          onChange={onChange}
+          onChange={handleChange}
           onSave={onSave}
           registerSourceProvider={registerSourceProvider}
           findBar={findBar}

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
+import { EditorView } from "@codemirror/view";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchProvider } from "../types";
@@ -22,6 +23,35 @@ afterEach(() => {
 });
 
 describe("MarkdownSplitPane", () => {
+  it("refreshes the preview from a source-editor change without closing the drawer", async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <SettingsProvider>
+        <MarkdownSplitPane
+          text="# Before"
+          showSource
+          onChange={onChange}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+        />
+      </SettingsProvider>,
+    );
+
+    await waitFor(() => expect(container.querySelector(".cm-editor")).toBeInTheDocument(), {
+      timeout: 8000,
+    });
+    const editor = EditorView.findFromDOM(container.querySelector(".cm-editor")!);
+    expect(editor).not.toBeNull();
+
+    act(() => {
+      editor?.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: "# After" } });
+    });
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "After" })).toBeInTheDocument());
+    expect(onChange).toHaveBeenCalledWith("# After");
+    expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBeInTheDocument();
+  });
+
   it("refreshes the rendered Markdown when the live source store publishes", async () => {
     let liveText = "# Before";
     const listeners = new Set<() => void>();
