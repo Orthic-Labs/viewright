@@ -2,6 +2,27 @@
 
 Last updated: 2026-07-26
 
+## 2026-07-26 — macOS 0.1.29 patch published (source preview repaint fix)
+
+- Fixed the remaining Markdown/MDX source-editor repaint gap: source edits now update the local
+  rendered pane synchronously while the source drawer stays open. Added a real CodeMirror-to-preview
+  regression test; focused split-pane tests passed (**9/9**), adjacent Markdown/MDX/tab tests passed
+  (**18/18**), browser QA passed while typing, and the full JavaScript gate passed (**101 frontend
+  files / 698 tests**) with regression guards, fonts, DOCX fidelity, and production Vite build.
+- Release source fix: `d0835832`; synchronized release bump: `66665a5d`; RightKit release
+  `@rightkit/release@0.2.44`, seal `viewright-0.1.29-66665a5d`. Apple accepted and stapled app
+  submission `2a2d4e83-eb6a-484e-adc1-ac4e7152e3da` and DMG submission
+  `814e4cba-1d21-4d03-9b50-c8133f9a00d2`; hardening scan and DMG stapler validation passed.
+- RightApps patch registration: `b0902ee9-230f-4fbc-83aa-37b68a4ce967`. Live public artifacts
+  match the seal byte-for-byte: DMG `viewright/installers/mac/current/ViewRight_universal.dmg`
+  — **21,125,125 bytes**, SHA-256 `bb0a5aa933b877a2d4bc1270d9fd44960c426174f971186c6b1c0bb3128fd96a`;
+  updater `viewright/installers/mac/current/ViewRight.app.tar.gz` — **20,400,842 bytes**, SHA-256
+  `5cec0e9c236647aa55b65e7c194a33d8f9f156409277511d2cf0441da95f3bb7`. Both public R2 objects
+  were downloaded and compared against the sealed artifacts; both public updater manifests report
+  version `0.1.29`, tier `patch`.
+- Release caches are now externalized on this Mac through the existing RightKit
+  `RIGHT_RELEASE_CACHE_ROOT` override; no RightKit code change was required.
+
 ## 2026-07-26 — macOS 0.1.28 patch published (live Markdown preview while typing)
 
 - Fixed Markdown and MDX split panes so the rendered preview refreshes immediately as source is
