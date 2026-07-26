@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useEditText } from "../../app/useEditText";
 import { FullscreenIcon } from "../FullscreenIcon";
 import { useSplitResize } from "../useSplitResize";
 import type { EditorView } from "@codemirror/view";
@@ -22,6 +23,8 @@ import { Dropdown, Item, Sep, TBtn } from "../toolbarPrimitives";
 // prefetches this chunk when a md doc opens, so by the time the drawer is opened it's already warm
 // (no skeleton). The preview never unmounts, so the Suspense fallback only ever covers the drawer.
 const TextEditor = lazy(() => import("../txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
+const noopSubscribeEdits = (_path: string, _cb: () => void) => () => {};
+const noopEditSnapshot = (_path: string) => undefined;
 
 export function selectAndScrollSourceLine(view: EditorView, lineNumber: number) {
   const line = view.state.doc.line(Math.max(1, Math.min(lineNumber, view.state.doc.lines)));
@@ -37,6 +40,8 @@ export function selectAndScrollSourceLine(view: EditorView, lineNumber: number) 
 interface Props {
   text: string;
   documentPath?: string;
+  subscribeEdits?: (path: string, cb: () => void) => () => void;
+  getEditSnapshot?: (path: string) => string | undefined;
   devMode?: boolean;
   /** Source drawer open. The preview stays MOUNTED across this toggle (drawer-style, like HTML) — no
    *  remount, so opening source no longer flashes a loading skeleton / re-renders / resets scroll. */
@@ -190,13 +195,21 @@ export function MarkdownSplitPane({
   registerSearchProvider,
   findBar,
   documentPath,
+  subscribeEdits,
+  getEditSnapshot,
   onOpenPath,
   onChangeView,
 }: Props) {
+  const liveText = useEditText(
+    subscribeEdits ?? noopSubscribeEdits,
+    getEditSnapshot ?? noopEditSnapshot,
+    documentPath ?? "",
+  );
+  const renderedText = liveText ?? text;
   const containerRef = useRef<HTMLDivElement>(null);
   const pendingSourceLineRef = useRef<number | null>(null);
   const { sourceWidth, setSourceWidth, sourceFullscreen, sourceEditorRef, jumpSourceToLine, drawerProps } =
-    useMarkdownSourceDrawer(text, (view, jumpLine) => {
+    useMarkdownSourceDrawer(renderedText, (view, jumpLine) => {
       if (view && pendingSourceLineRef.current != null) {
         const line = pendingSourceLineRef.current;
         pendingSourceLineRef.current = null;
@@ -261,7 +274,7 @@ export function MarkdownSplitPane({
       {!(drawer && sourceFullscreen) && (
         <section className="relative min-h-0 min-w-0 flex-1">
           <MarkdownEditor
-            text={text}
+            text={renderedText}
             onChange={onChange}
             onSave={onSave}
             documentPath={documentPath}
@@ -287,7 +300,7 @@ export function MarkdownSplitPane({
 
       {drawer && (
         <MarkdownSourceDrawer
-          text={text}
+          text={renderedText}
           onChange={onChange}
           onSave={onSave}
           registerSourceProvider={registerSourceProvider}

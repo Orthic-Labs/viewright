@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchProvider } from "../types";
 import { scrollPosIntoView } from "../txt/cmScroll";
@@ -22,6 +22,38 @@ afterEach(() => {
 });
 
 describe("MarkdownSplitPane", () => {
+  it("refreshes the rendered Markdown when the live source store publishes", async () => {
+    let liveText = "# Before";
+    const listeners = new Set<() => void>();
+    const subscribeEdits = (_path: string, callback: () => void) => {
+      listeners.add(callback);
+      return () => listeners.delete(callback);
+    };
+
+    render(
+      <SettingsProvider>
+        <MarkdownSplitPane
+          text={liveText}
+          documentPath="/notes/example.md"
+          subscribeEdits={subscribeEdits}
+          getEditSnapshot={() => liveText}
+          showSource
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+        />
+      </SettingsProvider>,
+    );
+
+    await screen.findByRole("heading", { name: "Before" });
+    act(() => {
+      liveText = "# After";
+      for (const listener of listeners) listener();
+    });
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "After" })).toBeInTheDocument());
+  });
+
   it("does not parse headings again when a mounted tab rerenders with unchanged text", () => {
     const parse = vi.spyOn(parseMarkdown, "parseToTree");
     const { rerender } = renderHook(({ text }) => useMarkdownSourceDrawer(text), {

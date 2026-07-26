@@ -820,6 +820,7 @@ export function App() {
             contentScrollRef={contentScrollRef}
             onContentScroll={onContentScroll}
             onDocumentWheel={onDocumentWheel}
+            subscribeEdits={subscribeEdits}
             getEditSnapshot={getEditSnapshot}
             onTxtChange={onTxtChange}
             onSave={onSave}

@@ -49,6 +49,9 @@ interface Props {
   devMode?: boolean;
   /** Live editable text (edits ?? content) + handlers, owned by App. */
   text: string;
+  /** Per-document live edit subscription used by split panes without repainting App. */
+  subscribeEdits?: (path: string, cb: () => void) => () => void;
+  getEditSnapshot?: (path: string) => string | undefined;
   onChange: (text: string) => void;
   onSave: () => void;
   /** DOCX editor writes its bytes back to disk via its own File→Save. */
@@ -104,6 +107,8 @@ function DocumentRouterImpl({
   view,
   devMode,
   text,
+  subscribeEdits,
+  getEditSnapshot,
   onChange,
   onSave,
   onDocxSave,
@@ -239,9 +244,11 @@ function DocumentRouterImpl({
           <MdxSplitPane
             key={doc.path}
             text={text}
+            documentPath={doc.path}
+            subscribeEdits={subscribeEdits}
+            getEditSnapshot={getEditSnapshot}
             showSource={view === "source"}
             devMode={devMode}
-            documentPath={doc.path}
             onChange={onChange}
             onSave={onSave}
             registerSearchProvider={registerSearchProvider}
@@ -259,9 +266,11 @@ function DocumentRouterImpl({
           <MarkdownSplitPane
             key={doc.path}
             text={text}
+            documentPath={doc.path}
+            subscribeEdits={subscribeEdits}
+            getEditSnapshot={getEditSnapshot}
             showSource={view === "source"}
             devMode={devMode}
-            documentPath={doc.path}
             onChange={onChange}
             onSave={onSave}
             registerSearchProvider={registerSearchProvider}

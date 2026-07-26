@@ -37,6 +37,7 @@ function DocumentRouterTableImpl({
   contentScrollRef,
   onContentScroll,
   onDocumentWheel,
+  subscribeEdits,
   getEditSnapshot,
   onTxtChange,
   onSave,
@@ -66,6 +67,7 @@ function DocumentRouterTableImpl({
   contentScrollRef: RefObject<HTMLDivElement | null>;
   onContentScroll: (e: React.UIEvent<HTMLDivElement>) => void;
   onDocumentWheel: (e: React.WheelEvent<HTMLDivElement>) => void;
+  subscribeEdits: (path: string, cb: () => void) => () => void;
   getEditSnapshot: (path: string) => string | undefined;
   onTxtChange: (path: string, prevContent: string, text: string) => void;
   onSave: (doc: LoadedDocument) => void;
@@ -143,6 +145,7 @@ function DocumentRouterTableImpl({
                   doc={doc}
                   active={isActive}
                   view={dView}
+                  subscribeEdits={subscribeEdits}
                   getEditSnapshot={getEditSnapshot}
                   onChange={(text) => onTxtChange(doc.path, doc.content, text)}
                   onSave={() => onSave(doc)}

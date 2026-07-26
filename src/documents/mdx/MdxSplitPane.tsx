@@ -10,14 +10,20 @@
 // lives in the markdown/ folder; this file reuses them by import.
 
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useEditText } from "../../app/useEditText";
 import { useSplitResize } from "../useSplitResize";
 import type { SearchProvider } from "../types";
 import { MarkdownSourceDrawer, useMarkdownSourceDrawer } from "../markdown/MarkdownSplitPane";
 import { MdxPreviewFrame } from "./MdxPreviewFrame";
 
+const noopSubscribeEdits = (_path: string, _cb: () => void) => () => {};
+const noopEditSnapshot = (_path: string) => undefined;
+
 interface Props {
   text: string;
   documentPath?: string;
+  subscribeEdits?: (path: string, cb: () => void) => () => void;
+  getEditSnapshot?: (path: string) => string | undefined;
   devMode?: boolean;
   showSource: boolean;
   onChange: (text: string) => void;
@@ -30,9 +36,15 @@ interface Props {
   onImportGranted?: (entryPath: string, grantedPath: string) => void;
 }
 
-export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath, onImportGranted }: Props) {
+export function MdxSplitPane({ text, documentPath, subscribeEdits, getEditSnapshot, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath, onImportGranted }: Props) {
+  const liveText = useEditText(
+    subscribeEdits ?? noopSubscribeEdits,
+    getEditSnapshot ?? noopEditSnapshot,
+    documentPath ?? "",
+  );
+  const renderedText = liveText ?? text;
   const containerRef = useRef<HTMLDivElement>(null);
-  const { sourceWidth, setSourceWidth, sourceFullscreen, drawerProps } = useMarkdownSourceDrawer(text);
+  const { sourceWidth, setSourceWidth, sourceFullscreen, drawerProps } = useMarkdownSourceDrawer(renderedText);
 
   // The active surface owns find: the source editor while the drawer is open, else the MDX
   // preview. publish() exposes whichever is active so neither child's register/unregister can
@@ -60,7 +72,7 @@ export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave,
         <section className="relative min-h-0 min-w-0 flex-1">
           <div data-document-scroll className="h-full overflow-auto">
             <MdxPreviewFrame
-              source={text}
+              source={renderedText}
               documentPath={documentPath ?? ""}
               onOpenPath={onOpenPath}
               registerSearchProvider={registerPreviewProvider}
@@ -85,7 +97,7 @@ export function MdxSplitPane({ text, documentPath, showSource, onChange, onSave,
 
       {drawer && (
         <MarkdownSourceDrawer
-          text={text}
+          text={renderedText}
           onChange={onChange}
           onSave={onSave}
           registerSourceProvider={registerSourceProvider}
