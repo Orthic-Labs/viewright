@@ -2,6 +2,26 @@
 
 Last updated: 2026-07-26
 
+## 2026-07-26 — macOS 0.1.28 patch published (live Markdown preview while typing)
+
+- Fixed Markdown and MDX split panes so the rendered preview refreshes immediately as source is
+  edited, without requiring focus to leave the source editor. The regression covered the external
+  edit snapshot/subscription path introduced by the shared live-edit optimization. Source fix:
+  `46290d95`; synchronized release bump: `c2ea44e4`.
+- Focused split-pane tests passed (**11/11**); the full JavaScript gate passed (**101 frontend
+  files / 697 tests**), and the release doctor, TypeScript check, production Vite build, and native
+  macOS build all passed. RightKit release: `@rightkit/release@0.2.44`, seal
+  `viewright-0.1.28-c2ea44e4`.
+- Apple accepted and stapled the app submission `ac405992-7bcd-4616-9cf5-8b6f877c7b18` and DMG
+  submission `5d839b5a-72e6-44bd-bcb0-6b8043a7eed3`; the RightKit hardening scan and DMG
+  stapler validation passed. RightApps patch registration: `c9ba4dec-0361-4368-8f20-b7651a6f1a77`.
+- Live public artifacts match the seal byte-for-byte: `viewright/installers/mac/current/ViewRight_universal.dmg`
+  — **21,123,510 bytes**, SHA-256 `be8eef964b29b4ee2640c5249ed80b497bb9761208b207110da6e470038d5de5`;
+  updater `viewright/installers/mac/current/ViewRight.app.tar.gz` — **20,401,205 bytes**, SHA-256
+  `e524137ab73721db5a0e7378f42db0470b0ee90ae44c17ff4b227fc338e6d626`. Both public R2 objects
+  were downloaded and compared against the sealed artifacts; both public updater manifests report
+  version `0.1.28`, tier `patch`.
+
 ## 2026-07-26 — macOS 0.1.27 patch published (native Command shortcut labels)
 
 - macOS shortcut labels now render the native Command symbol (`⌘`) instead of Control/Ctrl
