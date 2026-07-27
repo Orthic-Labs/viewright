@@ -190,6 +190,13 @@ pub fn run() {
                     .item(&window_menu)
                     .build()?;
                 app.set_menu(menu)?;
+                // Transparent NSWindows can remain absent from WindowServer when a hidden
+                // config-created window is first revealed through WebKit. Reveal it natively
+                // during setup; frontend still applies theme/effects before its first frame.
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                }
             }
             // Graft a "View source" item onto WebView2's native context menu (Windows) for the
             // interactive preview iframe, so native Inspect + VR's source-jump share one menu.
