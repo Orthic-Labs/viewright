@@ -9,7 +9,6 @@ import {
   connect,
   evaluate,
   evaluateJson,
-  fail,
   findBrowser,
   getFreePort,
   key,
@@ -185,11 +184,31 @@ try {
     const materialStyle = await evaluateJson(
       cdp,
       "translucent shell style",
-      `(() => { const shell = document.querySelector('[data-settings-shell]'); const style = getComputedStyle(shell); return { backdropFilter: style.backdropFilter, panel: style.getPropertyValue('--panel').trim() }; })()`,
+      `(() => {
+        const sidebar = document.querySelector('[data-vr-sidebar]');
+        const content = document.querySelector('[data-vr-content-plane]');
+        const style = getComputedStyle(sidebar);
+        const corner = getComputedStyle(content, '::before');
+        return {
+          backdropFilter: style.backdropFilter,
+          borderRightWidth: style.borderRightWidth,
+          cornerDisplay: corner.display,
+          cornerRadius: getComputedStyle(content).borderTopLeftRadius,
+          panel: style.getPropertyValue('--panel').trim(),
+        };
+      })()`,
     );
-    if (!materialStyle.backdropFilter.includes("blur") || !materialStyle.panel.startsWith("rgb(")) {
+    if (
+      !materialStyle.backdropFilter.includes("blur") ||
+      materialStyle.borderRightWidth !== "1px" ||
+      materialStyle.cornerDisplay !== "none" ||
+      materialStyle.cornerRadius !== "24px" ||
+      !materialStyle.panel.startsWith("rgb(")
+    ) {
       throw new Error(`Mac shell material styling missing: ${JSON.stringify(materialStyle)}`);
     }
+    await key(cdp, "Escape", "Escape", 27, 0);
+    await waitFor(cdp, "settings closed", "!document.querySelector('[role=\"dialog\"][aria-labelledby=\"settings-title\"]')");
     const materialScreenshot = await screenshot(cdp, OUT_DIR, "viewright-functional-mac-shell-material.png");
 
     await cdp.send("Page.navigate", { url: appUrl });

@@ -12,6 +12,7 @@
       "!**/.cache",
       "!**/.commandcode",
       "!**/.gstack",
+      "!**/.right-release",
       "!**/artifacts",
       "!**/qwik",
       "!**/release-artifacts",

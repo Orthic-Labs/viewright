@@ -13,8 +13,8 @@ const bridge = vi.hoisted(() => ({
   onContextOpenLinkExternal: vi.fn(async () => () => {}),
   getSettingsMirror: vi.fn(async () => null),
   isBrowserQaMode: vi.fn(() => false),
+  setMacShellMaterial: vi.fn(async () => false),
   setSettingsMirror: vi.fn(async () => {}),
 }));
 
 vi.mock("../../state/tauriBridge", () => bridge);
-

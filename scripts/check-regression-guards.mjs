@@ -25,6 +25,7 @@ const IGNORED_DIRS = new Set([
   ".commandcode",
   ".git",
   ".gstack",
+  ".right-release",
   "artifacts",
   "dist",
   "node_modules",

@@ -139,7 +139,7 @@ export const requiredFileSnippets = [
       "viewright-functional-close-x-before.png",
       "viewright-functional-close-x-active-before.png",
       "Collapsed inactive close did not leave the active document alone",
-      "empty state after active close",
+      "active path after active close",
       "VITE_VIEWRIGHT_BROWSER_QA",
       "remote-debugging-port",
     ],
@@ -209,7 +209,7 @@ export const requiredFileSnippets = [
   {
     file: "src/app/App.tsx",
     snippets: [
-      'className="flex h-full w-full bg-[var(--chrome)] text-paper"',
+      'className="vr-app-shell flex h-full w-full bg-[var(--chrome)] text-paper"',
       "data-vr-content-plane",
       'className="relative min-h-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"',
     ],
