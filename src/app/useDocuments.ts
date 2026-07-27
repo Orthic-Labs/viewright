@@ -9,7 +9,7 @@ import {
   type ViewMode,
 } from "../documents/types";
 import { isWebDocument, isWebTabKey } from "../documents/web/webUrl";
-import { editImageExternal, revokePath } from "../state/tauriBridge";
+import { editImageExternal, printCurrentWebview, revokePath } from "../state/tauriBridge";
 import type { DocumentTabs } from "./useDocumentTabs";
 import { bufferToBase64, createBlankDocxBuffer } from "../documents/docx/blankDocx";
 import { clearDraft, clearFileDraft, flushDraft, flushDrafts, writeDraftDebounced, writeFileDraftDebounced } from "./documentDrafts";
@@ -23,6 +23,7 @@ import { useDocumentSaver } from "./useDocumentSaver";
 import { useDocumentWatcher, pickNextActive } from "./useDocumentWatcher";
 import { useSettings } from "../settings/settings";
 import { toast } from "../state/toastBus";
+import { logError, logEvent } from "../state/diagnostics";
 import { editableImageOutputForPath } from "../documents/image/imageSave";
 import {
   captureSetupRecovery,
@@ -530,7 +531,14 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       void printPdf(doc.assetUrl);
       return;
     }
-    window.print();
+    // window.print() is intercepted by Tauri's protected webview plugin. Route through ViewRight's
+    // explicit native command instead: it preserves print CSS without needing the webview ACL.
+    logEvent("print:requested", doc?.format ?? "unknown");
+    void printCurrentWebview().then((printed) => {
+      if (printed) return;
+      logError("print:failed");
+      toast("Couldn't open print dialog", "error");
+    });
   }, []);
 
   useDocumentRuntimeEffects({

@@ -11,6 +11,7 @@ const settingsMirror = vi.hoisted(() => ({
 
 vi.mock("../state/tauriBridge", () => ({
   getSettingsMirror: settingsMirror.get,
+  setMacShellMaterial: vi.fn(async () => false),
   setSettingsMirror: settingsMirror.set,
 }));
 

@@ -115,6 +115,7 @@ vi.mock("../state/tauriBridge", () => {
     openExternal: vi.fn(),
     editImageExternal: vi.fn(async () => {}),
     printCurrentWebview: vi.fn(async () => true),
+    setMacShellMaterial: vi.fn(async () => false),
     setSecureUpdateLicense: vi.fn(async () => false),
     setWindowCollapsed: vi.fn(async () => {}),
     saveSession: vi.fn(async () => {}),
@@ -1256,7 +1257,7 @@ describe("App shell workflows", () => {
     expect(printCurrentWebview).not.toHaveBeenCalled();
   }, 10_000);
 
-  it("prints text-like documents through the browser print path so print CSS owns the output", async () => {
+  it("prints text-like documents through ViewRight's native print bridge", async () => {
     h.files.set(h.openPath, "# printable");
     renderApp();
     press("o");
@@ -1264,8 +1265,8 @@ describe("App shell workflows", () => {
 
     press("p");
 
-    expect(window.print).toHaveBeenCalledTimes(1);
-    expect(printCurrentWebview).not.toHaveBeenCalled();
+    await waitFor(() => expect(printCurrentWebview).toHaveBeenCalledTimes(1));
+    expect(window.print).not.toHaveBeenCalled();
     expect(printPdf).not.toHaveBeenCalled();
   });
 

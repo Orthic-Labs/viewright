@@ -391,6 +391,12 @@ mod tests {
     }
 
     #[test]
+    fn default_capabilities_allow_runtime_mac_shell_effects() {
+        let capabilities = include_str!("../capabilities/default.json");
+        assert!(capabilities.contains("\"core:window:allow-set-effects\""));
+    }
+
+    #[test]
     fn grants_every_file_in_a_multi_file_drop() {
         let dir = std::env::temp_dir().join(format!("viewright-drop-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

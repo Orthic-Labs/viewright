@@ -191,6 +191,22 @@ body {
   color: var(--paper);
 }
 
+/* Native NSVisualEffectMaterial sits behind WebKit only on macOS. Keep document surfaces opaque;
+   this limits translucency to app chrome while retaining a solid, high-contrast fallback. */
+html[data-shell-material="translucent"] body,
+html[data-shell-material="translucent"] .vr-app-shell {
+  background: transparent;
+}
+
+html[data-shell-material="translucent"] .vr-chrome {
+  --ink: rgb(var(--chrome-hover-rgb) / 0.78);
+  --panel: rgb(var(--chrome-rgb) / 0.76);
+  --panel-2: rgb(var(--chrome-2-rgb) / 0.84);
+  --chrome-line: rgb(var(--chrome-paper-rgb) / 0.16);
+  backdrop-filter: saturate(1.18) blur(18px);
+  -webkit-backdrop-filter: saturate(1.18) blur(18px);
+}
+
 /* Quiet scrollbars — track-less, thumb is a border tone, accent on hover. */
 * {
   scrollbar-width: thin;

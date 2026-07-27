@@ -48,6 +48,7 @@ vi.mock("../state/tauriBridge", () => ({
   openExternal: vi.fn(),
   editImageExternal: vi.fn(async () => {}),
   printCurrentWebview: vi.fn(async () => true),
+  setMacShellMaterial: vi.fn(async () => false),
   setSecureUpdateLicense: vi.fn(async () => false),
   setWindowCollapsed: vi.fn(async () => {}),
   saveSession: vi.fn(async () => {}),
