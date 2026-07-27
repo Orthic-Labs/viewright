@@ -196,6 +196,7 @@ pub fn run() {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.show();
                     let _ = window.unminimize();
+                    let _ = window.set_focus();
                 }
             }
             // Graft a "View source" item onto WebView2's native context menu (Windows) for the
