@@ -668,7 +668,7 @@ export function App() {
 
   return (
     <div
-      className="vr-app-shell flex h-full w-full bg-[var(--chrome)] text-paper"
+      className="flex h-full w-full bg-[var(--chrome)] text-paper"
       onDragEnter={(e) => {
         if (hasFileDrag(e.dataTransfer?.types)) {
           e.preventDefault();

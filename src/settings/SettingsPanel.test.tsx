@@ -41,7 +41,6 @@ vi.mock("../state/tauriBridge", () => ({
   openExternal: (url: string) => openExternal(url),
   refreshAndReanchorLicense: nativeLicense.refresh,
   setSecureUpdateLicense: secureStore.set,
-  setMacShellMaterial: vi.fn(async () => false),
   setSettingsMirror: settingsMirror.set,
 }));
 
@@ -71,28 +70,6 @@ afterEach(() => {
 });
 
 describe("SettingsPanel editor settings", () => {
-  it("shows & persists macOS shell material choices", () => {
-    const originalUserAgent = navigator.userAgent;
-    Object.defineProperty(navigator, "userAgent", {
-      configurable: true,
-      value: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
-    });
-
-    try {
-      renderSettingsPanel();
-      fireEvent.click(screen.getByRole("button", { name: "Theme" }));
-      expect(screen.getByText("Window material")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Mac shell translucent" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      fireEvent.click(screen.getByRole("button", { name: "Mac shell solid" }));
-      expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").shellMaterial).toBe("solid");
-    } finally {
-      Object.defineProperty(navigator, "userAgent", { configurable: true, value: originalUserAgent });
-    }
-  });
-
   it("migrates the old copper default to the ViewRight brand paper theme", () => {
     localStorage.setItem("vr.settings.v1", JSON.stringify({ themeId: "ink-copper" }));
 

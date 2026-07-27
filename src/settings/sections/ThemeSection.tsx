@@ -9,7 +9,6 @@ import {
   type AccentPreset,
 } from "../themes";
 import { Segmented } from "../SettingsPanelControls";
-import { isMacOS } from "../../platform/macos";
 
 const MIXED_PRESET = "black-parchment";
 
@@ -90,20 +89,6 @@ export function ThemeSection() {
         surface="shell"
         onSelect={(shellThemeId) => update({ shellThemeId })}
       />
-      {isMacOS() && (
-        <ThemeGroup title="Window material" hint="macOS shell only">
-          <Segmented
-            options={[
-              { id: "translucent", label: "Translucent", ariaLabel: "Mac shell translucent" },
-              { id: "solid", label: "Solid", ariaLabel: "Mac shell solid" },
-            ]}
-            value={settings.shellMaterial}
-            onChange={(shellMaterial) =>
-              update({ shellMaterial: shellMaterial as "solid" | "translucent" })
-            }
-          />
-        </ThemeGroup>
-      )}
       <SurfaceChoices
         title="Body"
         hint="Workspace and documents"

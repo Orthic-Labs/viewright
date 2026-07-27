@@ -1,6 +1,6 @@
 [package]
 name = "viewright"
-version = "0.1.35"
+version = "0.1.36"
 edition = "2021"
 
 [lib]
@@ -23,7 +23,7 @@ qa-native = ["dep:tauri-plugin-wdio-webdriver", "tauri/custom-protocol"]
 # `devtools` enables the WebView2/Chromium inspector (F12) in RELEASE builds, not just debug — gives
 # real CDP-backed inspect/live-edit on both the disk-HTML and localhost previews. Note: on macOS this
 # uses a private API, so a macOS App Store build must drop it (ViewRight ships direct-download, so OK).
-tauri = { version = "2", features = ["devtools", "macos-private-api"] }
+tauri = { version = "2", features = ["devtools"] }
 tauri-plugin-wdio-webdriver = { version = "1.2.0", optional = true }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"

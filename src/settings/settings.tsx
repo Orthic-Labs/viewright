@@ -7,8 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { getSettingsMirror, setMacShellMaterial, setSettingsMirror } from "../state/tauriBridge";
-import { isMacOS } from "../platform/macos";
+import { getSettingsMirror, setSettingsMirror } from "../state/tauriBridge";
 import {
   ACCENT_PRESETS,
   DEFAULT_DARK,
@@ -24,8 +23,6 @@ export interface Settings {
   themeId: string;
   /** Optional independent surface choices. Null follows the selected base preset. */
   shellThemeId: string | null;
-  /** Native AppKit material for macOS app chrome. Windows always resolves to solid. */
-  shellMaterial: "solid" | "translucent";
   bodyThemeId: string | null;
   /** Finite palette choices. Null follows a legacy custom color or the selected body preset. */
   primaryAccentId: string | null;
@@ -71,7 +68,6 @@ export interface Settings {
 const DEFAULTS: Settings = {
   themeId: DEFAULT_LIGHT,
   shellThemeId: null,
-  shellMaterial: "solid",
   bodyThemeId: null,
   primaryAccentId: null,
   secondaryAccentId: null,
@@ -96,10 +92,6 @@ const DEFAULTS: Settings = {
   legalEligibilityBasis: null,
   legalMaterialSha256: "",
 };
-
-function defaultSettings(): Settings {
-  return { ...DEFAULTS, shellMaterial: isMacOS() ? "translucent" : "solid" };
-}
 
 const STORE_KEY = "vr.settings.v1";
 
@@ -131,7 +123,7 @@ function migrate(raw: string): Settings {
     parsed.fontFamily = "spline-sans-mono";
     parsed.appFontDefaultMigrated = true;
   }
-  return { ...defaultSettings(), ...parsed };
+  return { ...DEFAULTS, ...parsed };
 }
 
 /** Sync fast path: localStorage only. Never touches the SQLite mirror — hydration from the mirror
@@ -265,7 +257,6 @@ function applySettings(settings: Settings) {
   }
   lastAppliedVars = vars;
   root.setAttribute("data-theme", theme.mode);
-  root.setAttribute("data-shell-material", isMacOS() ? settings.shellMaterial : "solid");
   // Remember the ink color so index.html can paint it before the bundle loads (no white flash).
   try {
     localStorage.setItem("vr.lastInk", t.ink);
@@ -284,7 +275,7 @@ const SettingsContext = createContext<Ctx | null>(null);
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const localOnLoad = useMemo(load, []);
-  const [settings, setSettings] = useState<Settings>(() => localOnLoad ?? defaultSettings());
+  const [settings, setSettings] = useState<Settings>(() => localOnLoad ?? DEFAULTS);
   // Only the very first save after a from-mirror hydration should skip re-writing the mirror with
   // the value it just gave us; every subsequent save mirrors normally.
   const hydratingRef = useRef(localOnLoad == null);
@@ -347,12 +338,6 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }
   }, [settings]);
 
-  // Match macOS menu glass across the full shell. The bridge also switches the native window
-  // background atomically so AppKit vibrancy is never covered by an opaque WebView backing color.
-  useEffect(() => {
-    void setMacShellMaterial(isMacOS() && settings.shellMaterial === "translucent");
-  }, [settings.shellMaterial]);
-
   useEffect(
     () => () => {
       if (mirrorWriteTimerRef.current != null) clearTimeout(mirrorWriteTimerRef.current);
@@ -386,7 +371,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       };
     });
   }, []);
-  const reset = useCallback(() => setSettings(defaultSettings()), []);
+  const reset = useCallback(() => setSettings(DEFAULTS), []);
 
   const value = useMemo<Ctx>(() => ({ settings, update, reset }), [settings, update, reset]);
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;

@@ -191,42 +191,6 @@ body {
   color: var(--paper);
 }
 
-/* Native NSVisualEffectMaterial sits behind WebKit only on macOS. Keep document surfaces opaque;
-   this limits translucency to app chrome while retaining a solid, high-contrast fallback. */
-html[data-shell-material="translucent"] body,
-html[data-shell-material="translucent"] .vr-app-shell {
-  background: transparent;
-}
-
-html[data-shell-material="translucent"] .vr-chrome {
-  --ink: rgb(24 25 28 / 0.42);
-  --panel: rgb(30 31 34 / 0.36);
-  --panel-2: rgb(39 40 44 / 0.46);
-  --chrome-line: rgb(255 255 255 / 0.11);
-}
-
-/* AppKit supplies one continuous menu-material layer behind the transparent WKWebView. Sidebar and
-   ViewRight's own titlebar use the same restrained tint, so both read as one shell while real desktop
-   content remains visible through the native blur. Document content stays opaque below the titlebar. */
-html[data-shell-material="translucent"] [data-vr-sidebar] {
-  background: rgb(28 29 32 / 0.22);
-  border-right: 1px solid rgb(255 255 255 / 0.10);
-  box-shadow:
-    inset -1px 0 0 rgb(0 0 0 / 0.18),
-    inset 0 1px 0 rgb(255 255 255 / 0.10);
-}
-
-html[data-shell-material="translucent"] .vr-app-shell > main {
-  background: transparent;
-}
-
-html[data-shell-material="translucent"] header.vr-chrome {
-  background: rgb(28 29 32 / 0.22);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.10),
-    inset 0 -1px 0 rgb(255 255 255 / 0.08);
-}
-
 /* Quiet scrollbars — track-less, thumb is a border tone, accent on hover. */
 * {
   scrollbar-width: thin;
@@ -371,16 +335,6 @@ html[data-shell-material="translucent"] header.vr-chrome {
   z-index: 5;
   background: radial-gradient(24px at 100% 100%, transparent 23.5px, var(--chrome) 24px);
   pointer-events: none;
-}
-
-/* Preserve the designed notch with real clipping. Its exposed underlay uses the same glass recipe
-   as the sidebar, unlike the solid-mode paint which would become an opaque black wedge. */
-html[data-shell-material="translucent"] [data-vr-content-plane] {
-  border-top-left-radius: 24px;
-}
-
-html[data-shell-material="translucent"] [data-vr-content-plane]::before {
-  display: none;
 }
 
 @media print {

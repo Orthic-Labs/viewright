@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
@@ -9,6 +9,7 @@ import {
   connect,
   evaluate,
   evaluateJson,
+  fail,
   findBrowser,
   getFreePort,
   key,
@@ -26,13 +27,6 @@ const OUT_DIR = resolve(".gstack/qa-reports/screenshots");
 const LOG_DIR = resolve(".cache/qa-functional");
 const WIDTH = 900;
 const HEIGHT = 900;
-const legalContract = JSON.parse(readFileSync(resolve("src/generated/legal-contract.json"), "utf8"));
-const qaSettings = JSON.stringify({
-  legalAcceptanceVersion: legalContract.acceptanceVersion,
-  legalAcceptedAt: new Date().toISOString(),
-  legalEligibilityBasis: "individual",
-  legalMaterialSha256: legalContract.materialSha256,
-});
 
 mkdirSync(OUT_DIR, { recursive: true });
 mkdirSync(LOG_DIR, { recursive: true });
@@ -43,9 +37,15 @@ const profileDir = resolve(`.cache/qa-cdp-profile-${debugPort}`);
 rmSync(profileDir, { recursive: true, force: true });
 mkdirSync(profileDir, { recursive: true });
 
-// Browser QA mocks are deliberately development-only. Serve Vite dev here; production output is
-// checked independently by `vite build` in CI/release verification.
-const vite = spawn(process.execPath, [resolve("node_modules/vite/bin/vite.js"), "--host", "127.0.0.1", "--port", String(appPort), "--strictPort"], {
+const build = spawnSync(process.execPath, [resolve("node_modules/vite/bin/vite.js"), "build"], {
+  cwd: ROOT,
+  env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
+  stdio: "inherit",
+  windowsHide: true,
+});
+if (build.status !== 0) fail(`Vite QA build failed with exit code ${build.status ?? 1}.`);
+
+const vite = spawn(process.execPath, [resolve("node_modules/vite/bin/vite.js"), "preview", "--host", "127.0.0.1", "--port", String(appPort), "--strictPort"], {
   cwd: ROOT,
   env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
   stdio: ["ignore", "pipe", "pipe"],
@@ -87,9 +87,6 @@ try {
   try {
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
-    await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `localStorage.setItem("vr.settings.v1", ${JSON.stringify(qaSettings)});`,
-    });
 
     const routeChecks = [
       ["md", "source-notes", "viewright-functional-md.png"],
@@ -149,90 +146,6 @@ try {
       }
       routeResults.push({ doc, expectedTitle, screenshot: await screenshot(cdp, OUT_DIR, shotName) });
     }
-
-    await cdp.send("Page.navigate", { url: appUrl });
-    await waitFor(cdp, "settings trigger", "!!document.querySelector('[aria-label=\"Settings\"]')");
-    const settingsOpened = await evaluate(
-      cdp,
-      "open settings trigger",
-      `(() => { const trigger = document.querySelector('[aria-label="Settings"]'); trigger.click(); return true; })()`,
-    );
-    if (!settingsOpened) throw new Error("Settings trigger could not be activated.");
-    await screenshot(cdp, OUT_DIR, "viewright-functional-settings-click.png");
-    await waitFor(cdp, "settings dialog", "!!document.querySelector('[role=\"dialog\"][aria-labelledby=\"settings-title\"]')");
-    const themeTarget = await evaluateJson(
-      cdp,
-      "theme target",
-      `(() => { const r = [...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Theme').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
-    );
-    await mouseClick(cdp, themeTarget.x, themeTarget.y);
-    await waitFor(cdp, "macOS material control", "!!document.querySelector('[aria-label=\"Mac shell solid\"]')");
-    const solidTarget = await evaluateJson(
-      cdp,
-      "solid material target",
-      `(() => { const r = document.querySelector('[aria-label="Mac shell solid"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
-    );
-    await mouseClick(cdp, solidTarget.x, solidTarget.y);
-    await waitFor(cdp, "solid shell state", "document.documentElement.dataset.shellMaterial === 'solid'");
-    const translucentTarget = await evaluateJson(
-      cdp,
-      "translucent material target",
-      `(() => { const r = document.querySelector('[aria-label="Mac shell translucent"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
-    );
-    await mouseClick(cdp, translucentTarget.x, translucentTarget.y);
-    await waitFor(cdp, "translucent shell state", "document.documentElement.dataset.shellMaterial === 'translucent'");
-    const materialStyle = await evaluateJson(
-      cdp,
-      "translucent shell style",
-      `(() => {
-        const sidebar = document.querySelector('[data-vr-sidebar]');
-        const titlebar = document.querySelector('header.vr-chrome');
-        const main = document.querySelector('.vr-app-shell > main');
-        const content = document.querySelector('[data-vr-content-plane]');
-        const style = getComputedStyle(sidebar);
-        const titlebarStyle = getComputedStyle(titlebar);
-        const corner = getComputedStyle(content, '::before');
-        return {
-          sidebarBackground: style.backgroundColor,
-          titlebarBackground: titlebarStyle.backgroundColor,
-          mainBackground: getComputedStyle(main).backgroundColor,
-          borderRightWidth: style.borderRightWidth,
-          cornerDisplay: corner.display,
-          cornerRadius: getComputedStyle(content).borderTopLeftRadius,
-          panel: style.getPropertyValue('--panel').trim(),
-        };
-      })()`,
-    );
-    if (
-      materialStyle.sidebarBackground !== materialStyle.titlebarBackground ||
-      !materialStyle.sidebarBackground.endsWith(", 0.22)") ||
-      materialStyle.mainBackground !== "rgba(0, 0, 0, 0)" ||
-      materialStyle.borderRightWidth !== "1px" ||
-      materialStyle.cornerDisplay !== "none" ||
-      materialStyle.cornerRadius !== "24px" ||
-      !materialStyle.panel.startsWith("rgb(")
-    ) {
-      throw new Error(`Mac shell material styling missing: ${JSON.stringify(materialStyle)}`);
-    }
-    await cdp.send("Runtime.evaluate", {
-      expression: `(() => {
-        const backdrop = document.createElement("div");
-        backdrop.dataset.qaShellBackdrop = "true";
-        Object.assign(backdrop.style, {
-          position: "fixed",
-          inset: "0",
-          zIndex: "0",
-          background: "linear-gradient(135deg, #2d7ff9 0 25%, #f97316 25% 50%, #8b5cf6 50% 75%, #22c55e 75%)",
-        });
-        document.body.prepend(backdrop);
-        const shell = document.querySelector(".vr-app-shell");
-        shell.style.position = "relative";
-        shell.style.zIndex = "1";
-      })()`,
-    });
-    await key(cdp, "Escape", "Escape", 27, 0);
-    await waitFor(cdp, "settings closed", "!document.querySelector('[role=\"dialog\"][aria-labelledby=\"settings-title\"]')");
-    const materialScreenshot = await screenshot(cdp, OUT_DIR, "viewright-functional-mac-shell-material.png");
 
     await cdp.send("Page.navigate", { url: appUrl });
     await waitFor(cdp, "md app mounted for close-X", "document.querySelector('[data-vr-content-plane]') && document.querySelectorAll('button').length > 5");
@@ -352,13 +265,9 @@ try {
     await mouseClick(cdp, activeClose.x, activeClose.y);
     await sleep(800);
     const afterActive = await collapsedTabState(cdp, "close-X after active tab");
-    const activeAfterClose = await evaluateJson(
-      cdp,
-      "active path after active close",
-      `(() => ({ activePath: document.querySelector('[data-vr-tab-path].vr-collapsed-tab-fuse')?.dataset.vrTabPath || null }))()`,
-    );
-    if (afterActive.count !== afterSecond.count - 1 || afterActive.closeLabel || !activeAfterClose.activePath) {
-      throw new Error(`Collapsed close-X did not focus a remaining tab: ${JSON.stringify({ afterSecond, activeTarget, afterActive, activeAfterClose })}`);
+    const emptyVisible = await evaluate(cdp, "empty state after active close", "document.body.innerText.includes('Open a document to read.')");
+    if (afterActive.count !== afterSecond.count - 1 || afterActive.closeLabel || !emptyVisible) {
+      throw new Error(`Collapsed close-X did not close the active tab: ${JSON.stringify({ afterSecond, activeTarget, afterActive })}`);
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-active-after.png");
 
@@ -367,7 +276,6 @@ try {
         {
           status: "ok",
           routes: routeResults,
-          macShellMaterial: { materialStyle, screenshot: materialScreenshot },
           collapsedClose: {
             beforeClose,
             focusRoute,
@@ -376,7 +284,6 @@ try {
             afterFirst,
             afterSecond,
             afterActive,
-            activeAfterClose,
             firstLabel: close1.label,
             secondLabel: close2.label,
             activeLabel: activeClose.label,

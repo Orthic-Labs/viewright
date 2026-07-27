@@ -8,7 +8,6 @@ import {
 } from "../documents/types";
 import { createViewRightTauriClient } from "@rightkit/tauri";
 import { qaDialogPath, qaDocumentForPath, qaInitialOpenPath } from "./browserQa";
-import { isMacOS } from "../platform/macos";
 
 /** True when running inside the Tauri webview (vs. plain `vite dev` in a browser). */
 function inTauri(): boolean {
@@ -340,30 +339,6 @@ export async function printCurrentWebview(): Promise<boolean> {
   if (!inTauri()) return false;
   try {
     await invoke("print_current_webview");
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Apply native AppKit material only in ViewRight's macOS webview. Windows intentionally keeps its
- * normal opaque shell even if settings were copied from a Mac profile. */
-export async function setMacShellMaterial(translucent: boolean): Promise<boolean> {
-  if (!inTauri() || !isMacOS()) return false;
-  try {
-    const { Effect, EffectState, getCurrentWindow } = await import("@tauri-apps/api/window");
-    const window = getCurrentWindow();
-    if (translucent) {
-      await window.setBackgroundColor("#00000000");
-      await window.setEffects({
-        effects: [Effect.Menu],
-        state: EffectState.FollowsWindowActiveState,
-      });
-    } else {
-      const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#F7F3EC";
-      await window.setBackgroundColor(ink);
-      await window.clearEffects();
-    }
     return true;
   } catch {
     return false;

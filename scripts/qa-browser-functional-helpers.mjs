@@ -10,18 +10,6 @@ export function fail(message) {
 }
 
 export function getFreePort() {
-  if (process.platform !== "win32") {
-    const result = spawnSync(
-      process.execPath,
-      [
-        "-e",
-        "const server=require('node:net').createServer();server.listen(0,'127.0.0.1',()=>{const port=server.address().port;server.close(()=>console.log(port))})",
-      ],
-      { encoding: "utf8", windowsHide: true },
-    );
-    if (result.status !== 0) fail(result.stderr || "Unable to find a free loopback port.");
-    return Number.parseInt(result.stdout.trim(), 10);
-  }
   const result = spawnSync(
     "powershell",
     [
@@ -44,18 +32,10 @@ export function findBrowser() {
           `${process.env.ProgramFiles}\\Microsoft\\Edge\\Application\\msedge.exe`,
           `${process.env["ProgramFiles(x86)"]}\\Microsoft\\Edge\\Application\\msedge.exe`,
         ]
-      : process.platform === "darwin"
-        ? [
-            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-            "/Applications/Chromium.app/Contents/MacOS/Chromium",
-          ]
-        : ["google-chrome", "chromium", "microsoft-edge"];
-  const found = candidates.find((candidate) => {
-    if (!candidate) return false;
-    if (candidate.includes("/")) return existsSync(candidate);
-    return spawnSync("which", [candidate], { stdio: "ignore" }).status === 0;
-  });
+      : ["google-chrome", "chromium", "microsoft-edge"];
+  const found = candidates.find(
+    (candidate) => candidate && (process.platform !== "win32" || existsSync(candidate)),
+  );
   if (!found) fail("No Chrome/Edge executable found for browser functional QA.");
   return found;
 }

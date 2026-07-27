@@ -36,7 +36,6 @@ export function Segmented({
           type="button"
           key={o.id}
           aria-label={o.ariaLabel}
-          aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
           className={`vr-press vr-focus min-h-7 rounded px-3 py-1 font-mono text-xs ${
             value === o.id
