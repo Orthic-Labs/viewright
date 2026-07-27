@@ -11,7 +11,7 @@
         "minWidth": 360,
         "minHeight": 420,
         "resizable": true,
-        "visible": false,
+        "visible": true,
         "center": true,
         "transparent": true,
         "decorations": true,
