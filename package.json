@@ -45,7 +45,7 @@
     "build:mac:unsigned": "bash scripts/build-mac-unsigned.sh",
     "build:linux:local:unsigned": "tauri build --bundles appimage,deb",
     "mac:dmg": "right-release build --platform mac",
-    "mac:dmg:signed": "right-release build --platform mac",
+    "mac:dmg:signed": "bash scripts/build-mac-notarized.sh",
     "mac:dmg:notarized": "right-release build --platform mac",
     "rightkit:package:mac": "bash scripts/build-mac-notarized.sh --notarize",
     "legal:notices:rust": "cargo about generate --manifest-path src-tauri/Cargo.toml --config about.toml -o legal/THIRD_PARTY_RUST_LICENSES.html legal/rust-licenses.hbs",
