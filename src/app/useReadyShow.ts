@@ -18,16 +18,20 @@ function currentInk(): string {
   }
 }
 
+function currentNativeBackground(): string {
+  return document.documentElement.dataset.shellMaterial === "translucent" ? "#00000000" : currentInk();
+}
+
 function showWindow(beforeShow?: () => void | Promise<void>) {
   if (shown) return;
   shown = true;
   void import("@tauri-apps/api/window")
     .then(async ({ getCurrentWindow }) => {
       const win = getCurrentWindow();
-      // Set the native surface to the theme color FIRST, then reveal — so even the single composite
-      // between show() and the webview's first paint is themed, never white.
+      // A translucent macOS shell needs a genuinely transparent native surface; painting `--ink`
+      // here would cover AppKit vibrancy and make the shell look like flat grey CSS.
       try {
-        await win.setBackgroundColor(currentInk());
+        await win.setBackgroundColor(currentNativeBackground());
       } catch {
         // Older webview without setBackgroundColor — the committed DOM is already themed, so the
         // reveal still paints theme-colored; carry on.

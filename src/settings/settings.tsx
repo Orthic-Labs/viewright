@@ -347,7 +347,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     }
   }, [settings]);
 
-  // Tauri maps this to NSVisualEffectMaterial::Sidebar. Solid restores an opaque shell live.
+  // Match macOS menu glass across the full shell. The bridge also switches the native window
+  // background atomically so AppKit vibrancy is never covered by an opaque WebView backing color.
   useEffect(() => {
     void setMacShellMaterial(isMacOS() && settings.shellMaterial === "translucent");
   }, [settings.shellMaterial]);

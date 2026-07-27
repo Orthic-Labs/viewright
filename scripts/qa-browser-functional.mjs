@@ -186,11 +186,16 @@ try {
       "translucent shell style",
       `(() => {
         const sidebar = document.querySelector('[data-vr-sidebar]');
+        const titlebar = document.querySelector('header.vr-chrome');
+        const main = document.querySelector('.vr-app-shell > main');
         const content = document.querySelector('[data-vr-content-plane]');
         const style = getComputedStyle(sidebar);
+        const titlebarStyle = getComputedStyle(titlebar);
         const corner = getComputedStyle(content, '::before');
         return {
-          backdropFilter: style.backdropFilter,
+          sidebarBackground: style.backgroundColor,
+          titlebarBackground: titlebarStyle.backgroundColor,
+          mainBackground: getComputedStyle(main).backgroundColor,
           borderRightWidth: style.borderRightWidth,
           cornerDisplay: corner.display,
           cornerRadius: getComputedStyle(content).borderTopLeftRadius,
@@ -199,7 +204,9 @@ try {
       })()`,
     );
     if (
-      !materialStyle.backdropFilter.includes("blur") ||
+      materialStyle.sidebarBackground !== materialStyle.titlebarBackground ||
+      !materialStyle.sidebarBackground.endsWith(", 0.22)") ||
+      materialStyle.mainBackground !== "rgba(0, 0, 0, 0)" ||
       materialStyle.borderRightWidth !== "1px" ||
       materialStyle.cornerDisplay !== "none" ||
       materialStyle.cornerRadius !== "24px" ||
@@ -207,6 +214,22 @@ try {
     ) {
       throw new Error(`Mac shell material styling missing: ${JSON.stringify(materialStyle)}`);
     }
+    await cdp.send("Runtime.evaluate", {
+      expression: `(() => {
+        const backdrop = document.createElement("div");
+        backdrop.dataset.qaShellBackdrop = "true";
+        Object.assign(backdrop.style, {
+          position: "fixed",
+          inset: "0",
+          zIndex: "0",
+          background: "linear-gradient(135deg, #2d7ff9 0 25%, #f97316 25% 50%, #8b5cf6 50% 75%, #22c55e 75%)",
+        });
+        document.body.prepend(backdrop);
+        const shell = document.querySelector(".vr-app-shell");
+        shell.style.position = "relative";
+        shell.style.zIndex = "1";
+      })()`,
+    });
     await key(cdp, "Escape", "Escape", 27, 0);
     await waitFor(cdp, "settings closed", "!document.querySelector('[role=\"dialog\"][aria-labelledby=\"settings-title\"]')");
     const materialScreenshot = await screenshot(cdp, OUT_DIR, "viewright-functional-mac-shell-material.png");

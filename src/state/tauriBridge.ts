@@ -354,11 +354,14 @@ export async function setMacShellMaterial(translucent: boolean): Promise<boolean
     const { Effect, EffectState, getCurrentWindow } = await import("@tauri-apps/api/window");
     const window = getCurrentWindow();
     if (translucent) {
+      await window.setBackgroundColor("#00000000");
       await window.setEffects({
-        effects: [Effect.Sidebar],
+        effects: [Effect.Menu],
         state: EffectState.FollowsWindowActiveState,
       });
     } else {
+      const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#F7F3EC";
+      await window.setBackgroundColor(ink);
       await window.clearEffects();
     }
     return true;

@@ -134,10 +134,20 @@ describe("AppRoot — legal gate routing", () => {
   });
 
   it("resizes the window to the locked 960x560 gate size and reveals it", async () => {
-    renderRoot();
-    await waitFor(() => expect(win.show).toHaveBeenCalled());
-    expect(win.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 960, height: 560 }));
-    expect(win.center).toHaveBeenCalled();
+    const originalUserAgent = navigator.userAgent;
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      value: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+    });
+    try {
+      renderRoot();
+      await waitFor(() => expect(win.show).toHaveBeenCalled());
+      expect(win.setBackgroundColor).toHaveBeenCalledWith("#00000000");
+      expect(win.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 960, height: 560 }));
+      expect(win.center).toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(navigator, "userAgent", { configurable: true, value: originalUserAgent });
+    }
   });
 
   it("persists the acceptance receipt, grows the window back to the app default, and swaps to the app shell after Agree", async () => {
