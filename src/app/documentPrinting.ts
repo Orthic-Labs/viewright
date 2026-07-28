@@ -132,10 +132,15 @@ export async function printPdfBytes(bytes: ArrayBuffer | Uint8Array): Promise<bo
     }
     if (pageImages.length === 0) return false;
     return await printHost(async (host) => {
-      for (const src of pageImages) {
+      for (const [index, src] of pageImages.entries()) {
+        const page = document.createElement("div");
+        // WKWebView can emit an empty sheet after `page-break-after` on a replaced <img>. Start
+        // only subsequent raster pages on a fresh sheet instead; this creates no trailing break.
+        if (index > 0) page.style.cssText = "break-before:page;page-break-before:always;";
         const img = document.createElement("img");
-        img.style.cssText = "display:block;width:100%;height:auto;page-break-after:always;";
-        host.appendChild(img);
+        img.style.cssText = "display:block;width:100%;height:auto;";
+        page.appendChild(img);
+        host.appendChild(page);
         img.src = src;
         try {
           await img.decode();

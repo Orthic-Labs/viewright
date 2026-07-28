@@ -151,6 +151,11 @@ describe("documentPrinting", () => {
       const imgs = document.body.querySelectorAll("[data-vr-print-host] img");
       expect(imgs.length).toBe(3);
       expect(document.body.querySelectorAll("[data-vr-print-host] canvas").length).toBe(0);
+      const pages = document.body.querySelectorAll("[data-vr-print-host] > div");
+      expect(pages).toHaveLength(3);
+      expect((pages[0] as HTMLElement).style.getPropertyValue("break-before")).toBe("");
+      expect((pages[1] as HTMLElement).style.getPropertyValue("break-before")).toBe("page");
+      expect(Array.from(imgs).every((img) => !(img as HTMLElement).style.cssText.includes("page-break-after"))).toBe(true);
       expect(destroy).toHaveBeenCalledTimes(1);
     });
 
