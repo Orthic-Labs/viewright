@@ -13,8 +13,10 @@ Last updated: 2026-07-29
   `@rightkit/release@0.2.44`, seal `viewright-0.1.43-4bbf0f9a`; hardening scan clean.
 - Current root installer: `D:\Claude\viewright\ViewRight_0.1.43_x64-setup.exe`, SHA-256
   `CF63F1393D12223A80422A96863C342426CA3BE307C54B80C068712C5B9DC2D8`, size `8,921,880` bytes,
-  Authenticode `Valid`. Signer `CN=Damned Ventures LLC`; RFC3161 timestamp verified. This installer
-  is local and sealed; it has not been uploaded to R2.
+  Authenticode `Valid`. Signer `CN=Damned Ventures LLC`; RFC3161 timestamp verified.
+- Published patch tier to `rightapps-downloads/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
+  RightApps registration `01843cc2-24c9-44db-9d70-a74492a129eb`. Public R2 re-download matched
+  `8,921,880` bytes and SHA-256 exactly; live Windows updater manifest reports version `0.1.43`.
 
 ## 2026-07-26 — macOS 0.1.29 patch published (source preview repaint fix)
 
