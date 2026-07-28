@@ -11,7 +11,7 @@ import {
   isInteractivePrintContent,
 } from "./htmlInteractiveProtocol";
 import { onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource, openExternal } from "../../state/tauriBridge";
-import { printHtmlMarkup } from "../../app/documentPrinting";
+import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
 import type { HtmlInspectTarget } from "./sourceMap";
@@ -97,7 +97,7 @@ export function useHtmlDocumentBridge({
       // The frame replied to postInteractivePrint with its own serialized document — print THAT in-flow
       // (documentPrinting.ts) instead of the frame's viewport-sized iframe box.
       if (isInteractivePrintContent(event.data, sessionId)) {
-        void printHtmlMarkup(event.data.html).then((printed) => {
+        void printIsolatedHtmlMarkup(event.data.html).then((printed) => {
           if (printed) return;
           logError("print:failed");
           toast("Couldn't open print dialog", "error");

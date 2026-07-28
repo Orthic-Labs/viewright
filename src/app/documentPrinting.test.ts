@@ -10,7 +10,7 @@ const GlobalWorkerOptions = vi.hoisted(() => ({ workerSrc: "" }));
 vi.mock("pdfjs-dist", () => ({ getDocument, GlobalWorkerOptions }));
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "worker-url" }));
 
-import { printHtmlMarkup, printImageDataUrl, printPdf, printPdfDocument } from "./documentPrinting";
+import { printHtmlMarkup, printImageDataUrl, printIsolatedHtmlMarkup, printPdf, printPdfDocument } from "./documentPrinting";
 
 function flushMicrotasks() {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -52,7 +52,6 @@ describe("documentPrinting", () => {
       const host = document.body.querySelector("[data-vr-print-host]");
       expect(host).not.toBeNull();
       expect(host?.innerHTML).toContain("hello");
-      expect((host as HTMLElement).style.getPropertyValue("print-color-adjust")).toBe("exact");
       expect(document.body.hasAttribute("data-vr-print-active")).toBe(true);
     });
 
@@ -69,6 +68,18 @@ describe("documentPrinting", () => {
       await expect(printHtmlMarkup("<p>hello</p>")).rejects.toThrow("boom");
       expect(document.body.querySelector("[data-vr-print-host]")).toBeNull();
       expect(document.body.hasAttribute("data-vr-print-active")).toBe(false);
+    });
+  });
+
+  describe("printIsolatedHtmlMarkup", () => {
+    it("keeps document styles inside a shadow print tree while preserving exact colors", async () => {
+      const printed = await printIsolatedHtmlMarkup("<style>.app-shell { color: red; }</style><p>hello</p>");
+      expect(printed).toBe(true);
+      const host = document.body.querySelector("[data-vr-print-host]") as HTMLDivElement | null;
+      expect(host?.querySelector("style")).toBeNull();
+      expect(host?.shadowRoot?.textContent).toContain("hello");
+      expect(host?.shadowRoot?.querySelector("style")?.textContent).toContain("print-color-adjust: exact");
+      expect(host?.shadowRoot?.querySelectorAll("style")).toHaveLength(2);
     });
   });
 

@@ -33,11 +33,6 @@ const PRINT_ACTIVE_ATTR = "data-vr-print-active";
 async function printHost(fill: (host: HTMLDivElement) => void | Promise<void>): Promise<boolean> {
   const host = document.createElement("div");
   host.setAttribute(PRINT_HOST_ATTR, "");
-  // WebKit's native print pipeline drops CSS backgrounds by default. The HTML preview may use
-  // background color as essential content (comparison cards, status panels), so preserve authored
-  // colors in the exported PDF rather than producing a washed-out document.
-  host.style.setProperty("-webkit-print-color-adjust", "exact", "important");
-  host.style.setProperty("print-color-adjust", "exact", "important");
   document.body.appendChild(host);
   document.body.setAttribute(PRINT_ACTIVE_ATTR, "");
   const cleanup = () => {
@@ -78,6 +73,26 @@ async function printHost(fill: (host: HTMLDivElement) => void | Promise<void>): 
 export async function printHtmlMarkup(markup: string): Promise<boolean> {
   return printHost((host) => {
     host.innerHTML = markup;
+  });
+}
+
+/** Print a serialized HTML document without allowing its styles to alter ViewRight's shell.
+ *
+ * Interactive and safe HTML previews send their complete document back to the parent for printing.
+ * That document can contain ordinary global CSS selectors, so mounting it directly in the app
+ * document lets those selectors restyle the app behind macOS's print sheet. A shadow root keeps
+ * both the document's authored CSS and print color settings inside this print-only subtree. */
+export async function printIsolatedHtmlMarkup(markup: string): Promise<boolean> {
+  return printHost((host) => {
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      <style>
+        :host, *, *::before, *::after {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+      </style>
+      ${markup}`;
   });
 }
 

@@ -8,7 +8,7 @@ import { scrollPosIntoView } from "../txt/cmScroll";
 import { previewBootHtml } from "./htmlInline";
 import { logEvent, logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
-import { printHtmlMarkup } from "../../app/documentPrinting";
+import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
 import { errorMessage } from "../../state/errors";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
@@ -257,7 +257,7 @@ export function HtmlDocument({
       // read its DOM directly — same clipping risk applies (fixed h-full/w-full box), same fix.
       const markup = iframeRef.current?.contentDocument?.documentElement?.outerHTML;
       if (!markup) return;
-      void printHtmlMarkup(markup).then((printed) => {
+      void printIsolatedHtmlMarkup(markup).then((printed) => {
         if (printed) return;
         logError("print:failed");
         toast("Couldn't open print dialog", "error");
