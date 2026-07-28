@@ -1,6 +1,20 @@
 # ViewRight State
 
-Last updated: 2026-07-26
+Last updated: 2026-07-29
+
+## 2026-07-29 — Windows 0.1.43 signed installer built (print repair)
+
+- Fixed Windows printing so Markdown and TXT print document-only snapshots instead of app chrome,
+  editor scroll containers, or virtualized editor DOM. Added white-paper typography and wrapping for
+  code/tables; normalized HTML print margins and overflow while preserving dedicated DOCX, MDX,
+  image, and PDF print routes.
+- Focused print tests passed (**31/31**), adjacent HTML/MDX/DOCX/image/PDF tests passed (**43/43**),
+  and TypeScript passed. Source/version commit: `4bbf0f9a`; RightKit
+  `@rightkit/release@0.2.44`, seal `viewright-0.1.43-4bbf0f9a`; hardening scan clean.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.43_x64-setup.exe`, SHA-256
+  `CF63F1393D12223A80422A96863C342426CA3BE307C54B80C068712C5B9DC2D8`, size `8,921,880` bytes,
+  Authenticode `Valid`. Signer `CN=Damned Ventures LLC`; RFC3161 timestamp verified. This installer
+  is local and sealed; it has not been uploaded to R2.
 
 ## 2026-07-26 — macOS 0.1.29 patch published (source preview repaint fix)
 
