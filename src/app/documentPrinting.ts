@@ -141,7 +141,10 @@ export async function printPdfBytes(bytes: ArrayBuffer | Uint8Array): Promise<bo
       host.appendChild(pageSize);
       for (const { src } of pageImages) {
         const img = document.createElement("img");
-        img.style.cssText = "display:block;width:100%;height:auto;break-inside:avoid;page-break-inside:avoid;";
+        // WKWebView rounds a full-sheet replaced element just beyond its fragment boundary, even
+        // when its PDF aspect ratio exactly matches @page. A half-percent inset leaves enough
+        // physical headroom to keep every raster page in its printable fragment.
+        img.style.cssText = "box-sizing:border-box;display:block;width:99.5%;height:auto;margin:0 auto;break-inside:avoid;page-break-inside:avoid;";
         host.appendChild(img);
         img.src = src;
         try {

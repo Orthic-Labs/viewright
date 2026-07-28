@@ -154,6 +154,8 @@ describe("documentPrinting", () => {
       const pageSize = document.body.querySelector("[data-vr-print-host] > style");
       expect(pageSize?.textContent).toContain("@page { size: 50pt 100pt; margin: 0; }");
       expect(document.body.querySelectorAll("[data-vr-print-host] > div")).toHaveLength(0);
+      expect(Array.from(imgs).every((img) => (img as HTMLElement).style.cssText.includes("width: 99.5%"))).toBe(true);
+      expect(Array.from(imgs).every((img) => (img as HTMLElement).style.cssText.includes("margin: 0px auto"))).toBe(true);
       expect(Array.from(imgs).every((img) => (img as HTMLElement).style.cssText.includes("page-break-inside: avoid"))).toBe(true);
       expect(Array.from(imgs).every((img) => !(img as HTMLElement).style.cssText.includes("page-break-after"))).toBe(true);
       expect(destroy).toHaveBeenCalledTimes(1);
