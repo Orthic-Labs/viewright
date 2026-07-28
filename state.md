@@ -13,6 +13,9 @@ Last updated: 2026-07-29
   `01BC3BD7E11CFD60BF3BA2E9FA86622116E0A935F7DE61683D0EFD81389C8A19`, size `8,924,928` bytes,
   Authenticode `Valid`.
 - RightKit seal: `viewright-0.1.44-bdddcec5`; hardening scan clean.
+- Published patch tier to `rightapps-downloads/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
+  RightApps registration `6491e437-9891-4525-94a5-e7ec55390796`.
+- Public R2 re-download returned `200` & matched local size and SHA-256 byte-for-byte.
 
 ## 2026-07-29 — Windows 0.1.43 signed installer built (print repair)
 
