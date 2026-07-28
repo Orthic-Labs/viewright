@@ -14,6 +14,9 @@ Last updated: 2026-07-29
   `A770F2C3B8D9FC9DF421339769536D1DECAF4019DCB318C9D1272753B0464082`, size `8,925,200` bytes,
   Authenticode `Valid`.
 - RightKit seal: `viewright-0.1.45-63ea8c6b`; hardening scan clean.
+- Published patch tier to `rightapps-downloads/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
+  RightApps registration `f18b84b1-331a-42bd-b366-f1e7827350e1`.
+- Public R2 re-download returned `200` & matched local size and SHA-256 byte-for-byte.
 
 ## Windows print host sequencing fix + signed installer (2026-07-29)
 
