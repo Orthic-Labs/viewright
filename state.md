@@ -2,6 +2,20 @@
 
 Last updated: 2026-07-29
 
+## Clean Windows browser print preview + signed installer (2026-07-29)
+
+- Restored WebView2 browser print preview through native `ShowPrintUI(BROWSER)`; Windows system
+  dialog was rejected because it cannot preview WebView2 content.
+- Added final `@page { margin: 0 !important; }` guard for every format, suppressing Chromium's
+  ViewRight/date/time headers; Markdown/TXT now use cloned page padding, smaller type, and tighter
+  leading to reduce page count and preview work.
+- Print suite `12/12`, TypeScript, Rust format, and Windows `cargo check` passed.
+- Source commit: `5c1d84fe` (`fix(print): restore clean Windows preview`).
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.46_x64-setup.exe`, SHA-256
+  `81D5A80391ABFD065716909B7F31EDB388E6C30B66BFCA32AB7AB0B6CAB77E32`, size `8,923,952` bytes,
+  Authenticode `Valid`.
+- RightKit seal: `viewright-0.1.46-5c1d84fe`; hardening scan clean.
+
 ## Windows native system print dialog + signed installer (2026-07-29)
 
 - Replaced Wry's Windows `window.print()` browser-preview path with WebView2
