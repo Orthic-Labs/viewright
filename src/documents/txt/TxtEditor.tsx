@@ -24,6 +24,9 @@ import { SourceEditorToolbar } from "./SourceEditorToolbar";
 import { useSourceSearch } from "./useSourceSearch";
 import { useTextEditorCommands } from "./useTextEditorCommands";
 import { useCodeMirrorSourceEditor } from "./useCodeMirrorSourceEditor";
+import { printDocumentContent } from "../../app/documentPrinting";
+import { logError } from "../../state/diagnostics";
+import { toast } from "../../state/toastBus";
 import type {
   SourceEditorViewState,
   SourceLinkState,
@@ -55,6 +58,7 @@ interface Props extends TextEditorProps {
   autoFocus?: boolean;
   sourceFocusMode?: boolean;
   sourceTypewriterMode?: boolean;
+  active?: boolean;
 }
 
 export function TextEditor({
@@ -75,10 +79,30 @@ export function TextEditor({
   autoFocus = false,
   sourceFocusMode = false,
   sourceTypewriterMode = false,
+  active = false,
 }: Props) {
   const { settings } = useSettings();
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+
+  useEffect(() => {
+    if (!active || language !== "plain") return;
+    const onPrint = (event: Event) => {
+      event.preventDefault();
+      void printDocumentContent({ kind: "plain-text", text: textRef.current })
+        .then((printed) => {
+          if (printed) return;
+          logError("print:failed", "txt");
+          toast("Couldn't open print dialog", "error");
+        })
+        .catch((error) => {
+          logError("print:failed", `txt: ${error instanceof Error ? error.message : String(error)}`);
+          toast("Couldn't open print dialog", "error");
+        });
+    };
+    window.addEventListener("viewright:print", onPrint);
+    return () => window.removeEventListener("viewright:print", onPrint);
+  }, [active, language]);
   const allowNextTabFocusRef = useRef(false);
   const suppressChangeRef = useRef(false);
   const textRef = useRef(text);

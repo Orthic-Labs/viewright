@@ -71,14 +71,60 @@ describe("documentPrinting", () => {
     });
   });
 
+  describe("document-content snapshots", () => {
+    it("prints a clean rich-text clone without editor state or scroll containers", async () => {
+      const printing = await import("./documentPrinting");
+      expect("printDocumentContent" in printing).toBe(true);
+      if (!("printDocumentContent" in printing)) return;
+      const printDocumentContent = printing.printDocumentContent as unknown as (input: {
+        kind: "rich-text";
+        element: HTMLElement;
+      }) => Promise<boolean>;
+      const source = document.createElement("article");
+      source.className = "vr-pm-markdown-doc";
+      source.contentEditable = "true";
+      source.innerHTML = "<h1>Heading</h1><pre style='overflow:auto'>wide code</pre>";
+
+      const printed = await printDocumentContent({ kind: "rich-text", element: source });
+
+      expect(printed).toBe(true);
+      const sheet = document.body.querySelector('[data-vr-print-document="rich-text"]');
+      expect(sheet?.querySelector("h1")?.textContent).toBe("Heading");
+      expect(sheet?.querySelector("[contenteditable]")).toBeNull();
+      expect(sheet?.querySelector("pre")?.style.overflow).toBe("");
+      expect(sheet?.previousElementSibling?.textContent).toContain("@page { margin: 0.65in 0.72in; }");
+      expect(sheet?.previousElementSibling?.textContent).toContain("overflow: visible !important");
+    });
+
+    it("prints full plain text as escaped, wrapping content instead of cloned CodeMirror DOM", async () => {
+      const printing = await import("./documentPrinting");
+      expect("printDocumentContent" in printing).toBe(true);
+      if (!("printDocumentContent" in printing)) return;
+      const printDocumentContent = printing.printDocumentContent as unknown as (input: {
+        kind: "plain-text";
+        text: string;
+      }) => Promise<boolean>;
+      const text = "<not html>\nA very long line";
+
+      const printed = await printDocumentContent({ kind: "plain-text", text });
+
+      expect(printed).toBe(true);
+      const sheet = document.body.querySelector('[data-vr-print-document="plain-text"]');
+      expect(sheet?.querySelector("pre")?.textContent).toBe(text);
+      expect(sheet?.innerHTML).toContain("&lt;not html&gt;");
+      expect(sheet?.querySelector(".cm-scroller")).toBeNull();
+    });
+  });
+
   describe("printIsolatedHtmlMarkup", () => {
     it("keeps document styles inside a shadow print tree while preserving exact colors", async () => {
       const printed = await printIsolatedHtmlMarkup("<style>.app-shell { color: red; }</style><p>hello</p>");
       expect(printed).toBe(true);
       const host = document.body.querySelector("[data-vr-print-host]") as HTMLDivElement | null;
-      expect(host?.querySelector("style")).toBeNull();
       expect(host?.shadowRoot?.textContent).toContain("hello");
       expect(host?.shadowRoot?.querySelector("style")?.textContent).toContain("print-color-adjust: exact");
+      expect(host?.shadowRoot?.querySelector("style")?.textContent).toContain("overflow: visible !important");
+      expect(host?.querySelector("style")?.textContent).toContain("@page { margin: 0.55in 0.6in; }");
       expect(host?.shadowRoot?.querySelectorAll("style")).toHaveLength(2);
     });
   });

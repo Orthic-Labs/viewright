@@ -25,6 +25,97 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, message: string):
 
 const PRINT_HOST_ATTR = "data-vr-print-host";
 const PRINT_ACTIVE_ATTR = "data-vr-print-active";
+const DOCUMENT_PRINT_CSS = `
+  @page { margin: 0.65in 0.72in; }
+  [data-vr-print-document] {
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    overflow: visible !important;
+    background: #fff;
+    color: #171717;
+    font-family: var(--doc-font, "Source Serif 4", Georgia, serif);
+    font-size: 11pt;
+    line-height: 1.55;
+  }
+  [data-vr-print-document] *, [data-vr-print-document] *::before, [data-vr-print-document] *::after {
+    box-sizing: border-box;
+  }
+  [data-vr-print-document="rich-text"] {
+    max-width: 7.2in;
+    margin: 0 auto;
+  }
+  [data-vr-print-document] :where(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+    page-break-after: avoid;
+    color: #111;
+    line-height: 1.2;
+  }
+  [data-vr-print-document] h1 { margin: 0 0 0.55em; font-size: 24pt; }
+  [data-vr-print-document] h2 { margin: 1.35em 0 0.45em; font-size: 17pt; }
+  [data-vr-print-document] h3 { margin: 1.15em 0 0.4em; font-size: 13pt; }
+  [data-vr-print-document] :where(p, ul, ol, blockquote, pre, table) { margin-block: 0.55em 0.9em; }
+  [data-vr-print-document] :where(pre, code) {
+    font-family: var(--font-mono, "IBM Plex Mono", Consolas, monospace);
+  }
+  [data-vr-print-document] pre {
+    max-width: 100%;
+    overflow: visible !important;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    border: 1px solid #d8d2c7;
+    border-radius: 5px;
+    background: #f6f3ed;
+    padding: 0.7em 0.8em;
+    font-size: 9pt;
+    line-height: 1.45;
+  }
+  [data-vr-print-document] :not(pre) > code {
+    border: 1px solid #ddd6ca;
+    border-radius: 3px;
+    background: #f6f3ed;
+    padding: 0.05em 0.28em;
+    color: #60320e;
+    font-size: 0.88em;
+  }
+  [data-vr-print-document] blockquote {
+    margin-inline: 0;
+    border-left: 3px solid #0c6aa5;
+    padding-left: 0.9em;
+    color: #444;
+  }
+  [data-vr-print-document] table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+  }
+  [data-vr-print-document] :where(th, td) {
+    border: 1px solid #cfc8bc;
+    padding: 0.38em 0.5em;
+    text-align: left;
+    vertical-align: top;
+  }
+  [data-vr-print-document] th { background: #f1eee8; }
+  [data-vr-print-document] :where(img, svg, video, canvas) {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+  [data-vr-print-document] a { color: #0c6aa5; text-decoration: underline; }
+  [data-vr-print-document="plain-text"] pre {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+    color: #171717;
+    font-size: 10pt;
+    line-height: 1.5;
+  }
+`;
+
+type PrintDocumentInput =
+  | { kind: "rich-text"; element: HTMLElement }
+  | { kind: "plain-text"; text: string };
 
 /** Mount arbitrary content in a body-level, print-only host, then invoke the app's native print
  *  command. The host and the rest of the app are toggled via [data-vr-print-active] in
@@ -76,6 +167,40 @@ export async function printHtmlMarkup(markup: string): Promise<boolean> {
   });
 }
 
+/** Print text formats from document state instead of the app's live scroll/editor tree.
+ *  Markdown clones its complete ProseMirror document; TXT uses its full model string because
+ *  CodeMirror virtualizes off-screen lines and therefore cannot be cloned for complete output. */
+export async function printDocumentContent(input: PrintDocumentInput): Promise<boolean> {
+  return printHost((host) => {
+    const style = document.createElement("style");
+    style.textContent = DOCUMENT_PRINT_CSS;
+    host.appendChild(style);
+
+    const sheet = document.createElement("article");
+    sheet.setAttribute("data-vr-print-document", input.kind);
+    if (input.kind === "plain-text") {
+      const pre = document.createElement("pre");
+      pre.textContent = input.text;
+      sheet.appendChild(pre);
+    } else {
+      const clone = input.element.cloneNode(true) as HTMLElement;
+      for (const node of [clone, ...Array.from(clone.querySelectorAll<HTMLElement>("*"))]) {
+        node.removeAttribute("contenteditable");
+        node.removeAttribute("spellcheck");
+        node.removeAttribute("tabindex");
+        node.style.removeProperty("overflow");
+        node.style.removeProperty("overflow-x");
+        node.style.removeProperty("overflow-y");
+        node.style.removeProperty("height");
+        node.style.removeProperty("max-height");
+        node.classList.remove("ProseMirror-focused", "ProseMirror-selectednode");
+      }
+      sheet.appendChild(clone);
+    }
+    host.appendChild(sheet);
+  });
+}
+
 /** Print a serialized HTML document without allowing its styles to alter ViewRight's shell.
  *
  * Interactive and safe HTML previews send their complete document back to the parent for printing.
@@ -84,12 +209,40 @@ export async function printHtmlMarkup(markup: string): Promise<boolean> {
  * both the document's authored CSS and print color settings inside this print-only subtree. */
 export async function printIsolatedHtmlMarkup(markup: string): Promise<boolean> {
   return printHost((host) => {
+    const pageStyle = document.createElement("style");
+    pageStyle.textContent = "@page { margin: 0.55in 0.6in; }";
+    host.appendChild(pageStyle);
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `
       <style>
+        :host {
+          display: block;
+          width: auto;
+          height: auto;
+          min-height: 0;
+          overflow: visible !important;
+          background: #fff;
+          color-scheme: light;
+        }
         :host, *, *::before, *::after {
+          box-sizing: border-box;
           -webkit-print-color-adjust: exact !important;
           print-color-adjust: exact !important;
+        }
+        html, body {
+          position: static !important;
+          width: auto !important;
+          height: auto !important;
+          min-height: 0 !important;
+          overflow: visible !important;
+        }
+        body { margin: 0 !important; }
+        img, svg, video, canvas { max-width: 100% !important; height: auto !important; }
+        pre {
+          max-width: 100%;
+          overflow: visible !important;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
         }
       </style>
       ${markup}`;

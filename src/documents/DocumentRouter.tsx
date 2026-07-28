@@ -206,7 +206,7 @@ function DocumentRouterImpl({
     case "txt":
       return (
         <ViewerShell doc={doc}>
-          <TextEditor key={doc.path} language="plain" text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+          <TextEditor key={doc.path} language="plain" text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} active={active} />
         </ViewerShell>
       );
     case "html":
@@ -282,6 +282,7 @@ function DocumentRouterImpl({
             findBar={findBar}
             onOpenPath={onOpenPath}
             onChangeView={onChangeView}
+            active={active}
           />
         </ViewerShell>
       );
@@ -299,7 +300,9 @@ const formatUsesActive = (doc: LoadedDocument | undefined) =>
   doc?.format === "image" ||
   doc?.format === "html" ||
   doc?.format === "docx" ||
-  doc?.format === "mdx";
+  doc?.format === "mdx" ||
+  doc?.format === "md" ||
+  doc?.format === "txt";
 
 const formatUsesFindBar = (doc: LoadedDocument | undefined) =>
   doc?.format !== "image" && doc?.format !== "web";

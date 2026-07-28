@@ -13,6 +13,9 @@ import {
 } from "./MarkdownSplitPane";
 import * as parseMarkdown from "./parseMarkdown";
 
+const printDocumentContent = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("../../app/documentPrinting", () => ({ printDocumentContent }));
+
 vi.mock("../txt/cmScroll", () => ({
   scrollPosIntoView: vi.fn(),
 }));
@@ -20,9 +23,35 @@ vi.mock("../txt/cmScroll", () => ({
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  printDocumentContent.mockClear();
 });
 
 describe("MarkdownSplitPane", () => {
+  it("prints rendered Markdown through a document-only snapshot", async () => {
+    render(
+      <SettingsProvider>
+        <MarkdownSplitPane
+          text="# Printable"
+          showSource={false}
+          active
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+        />
+      </SettingsProvider>,
+    );
+    await screen.findByRole("heading", { name: "Printable" });
+
+    const event = new Event("viewright:print", { cancelable: true });
+    expect(window.dispatchEvent(event)).toBe(false);
+    await waitFor(() =>
+      expect(printDocumentContent).toHaveBeenCalledWith({
+        kind: "rich-text",
+        element: expect.any(HTMLElement),
+      }),
+    );
+  });
+
   it("refreshes the preview from a source-editor change without closing the drawer", async () => {
     const onChange = vi.fn();
     const { container } = render(

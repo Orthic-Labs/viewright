@@ -646,17 +646,22 @@ body {
   outline-offset: 2px;
 }
 
-/* Body-level print host (documentPrinting.ts): PDF/DOCX/HTML/MDX print by mounting rendered content
- * here and calling the native print command, rather than printing the live app tree (which is what
- * md/txt/source/image do, and must keep working unmodified). Hidden on screen always; shown ONLY
+/* Body-level print host (documentPrinting.ts): every printable format mounts document-only content
+ * here and calls the native print command instead of printing app chrome or editor scrollers.
+ * Hidden on screen always; shown ONLY
  * while [data-vr-print-active] is set for the duration of that print call. */
 [data-vr-print-host] { display: none; }
 @media print {
   body[data-vr-print-active] #root { display: none !important; }
   body[data-vr-print-active] [data-vr-print-host] {
     display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
     background: #fff;
     color: #111;
+    color-scheme: light;
   }
 }
 

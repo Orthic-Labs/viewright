@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
 import { TextEditor } from "./TxtEditor";
 
+const printDocumentContent = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("../../app/documentPrinting", () => ({ printDocumentContent }));
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  printDocumentContent.mockClear();
 });
 
 function renderTextEditor(overrides: Partial<Parameters<typeof TextEditor>[0]> = {}) {
@@ -42,6 +46,19 @@ describe("TextEditor spellcheck", () => {
 });
 
 describe("TextEditor CodeMirror source surface", () => {
+  it("prints full TXT state through a document-only snapshot", async () => {
+    renderTextEditor({ language: "plain", active: true, text: "alpha\n<beta>" });
+
+    const event = new Event("viewright:print", { cancelable: true });
+    expect(window.dispatchEvent(event)).toBe(false);
+    await waitFor(() =>
+      expect(printDocumentContent).toHaveBeenCalledWith({
+        kind: "plain-text",
+        text: "alpha\n<beta>",
+      }),
+    );
+  });
+
   it("renders a clickable TXT margin without a visible full-height gutter strip", () => {
     const { container } = renderTextEditor({ language: "plain" });
 

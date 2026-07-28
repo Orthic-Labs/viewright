@@ -18,6 +18,9 @@ import { scrollPosIntoView } from "../txt/cmScroll";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { collectMarkdownHeadings } from "./markdownTools";
 import { Dropdown, Item, Sep, TBtn } from "../toolbarPrimitives";
+import { printDocumentContent } from "../../app/documentPrinting";
+import { logError } from "../../state/diagnostics";
+import { toast } from "../../state/toastBus";
 
 // Source editor (CodeMirror) is lazy so md OPEN stays light — only the preview loads. DocumentRouter
 // prefetches this chunk when a md doc opens, so by the time the drawer is opened it's already warm
@@ -52,6 +55,7 @@ interface Props {
   findBar?: ReactNode;
   onOpenPath?: (path: string) => void;
   onChangeView?: (view: ViewMode) => void;
+  active?: boolean;
 }
 
 export function MarkdownSourceDrawer({
@@ -199,6 +203,7 @@ export function MarkdownSplitPane({
   getEditSnapshot,
   onOpenPath,
   onChangeView,
+  active = false,
 }: Props) {
   const liveText = useEditText(
     subscribeEdits ?? noopSubscribeEdits,
@@ -261,6 +266,27 @@ export function MarkdownSplitPane({
   const startResize = useSplitResize(containerRef, setSourceWidth);
 
   const drawer = showSource;
+
+  useEffect(() => {
+    if (!active) return;
+    const onPrint = (event: Event) => {
+      const source = containerRef.current?.querySelector<HTMLElement>(".vr-pm-markdown-doc");
+      if (!source) return;
+      event.preventDefault();
+      void printDocumentContent({ kind: "rich-text", element: source })
+        .then((printed) => {
+          if (printed) return;
+          logError("print:failed", "md");
+          toast("Couldn't open print dialog", "error");
+        })
+        .catch((error) => {
+          logError("print:failed", `md: ${error instanceof Error ? error.message : String(error)}`);
+          toast("Couldn't open print dialog", "error");
+        });
+    };
+    window.addEventListener("viewright:print", onPrint);
+    return () => window.removeEventListener("viewright:print", onPrint);
+  }, [active]);
 
   const openSourceAtLine = useCallback(
     (lineNumber: number) => {
