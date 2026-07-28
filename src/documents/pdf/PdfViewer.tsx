@@ -131,7 +131,7 @@ export function PdfViewer({
       return printPdfDocument(doc);
     });
     return () => registerPrint(null);
-  }, [registerPrint, numPages]);
+  }, [registerPrint]);
 
   const goToPage = useCallback((n: number) => {
     const p = Math.max(1, Math.min(numPages, n));
