@@ -2,6 +2,18 @@
 
 Last updated: 2026-07-29
 
+## Windows print host sequencing fix + signed installer (2026-07-29)
+
+- Fixed Windows native print sequencing: every print now replaces any stale body-level print host
+  before mounting current HTML, PDF, Markdown, TXT, DOCX, MDX, or image content.
+- Regression coverage: sequential HTML -> text print without `afterprint` keeps exactly one current
+  host; focused print suite `12/12`; `pnpm typecheck` clean.
+- Source commit: `bdddcec5` (`fix(print): replace stale Windows print host`).
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.44_x64-setup.exe`, SHA-256
+  `01BC3BD7E11CFD60BF3BA2E9FA86622116E0A935F7DE61683D0EFD81389C8A19`, size `8,924,928` bytes,
+  Authenticode `Valid`.
+- RightKit seal: `viewright-0.1.44-bdddcec5`; hardening scan clean.
+
 ## 2026-07-29 — Windows 0.1.43 signed installer built (print repair)
 
 - Fixed Windows printing so Markdown and TXT print document-only snapshots instead of app chrome,
