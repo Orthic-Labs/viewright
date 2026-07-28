@@ -117,7 +117,7 @@ export async function printPdfBytes(bytes: ArrayBuffer | Uint8Array): Promise<bo
   const loadingTask = pdfjs.getDocument({ data });
   const doc = await withTimeout(loadingTask.promise, 20_000, "pdf.js getDocument timed out");
   try {
-    const pageImages: string[] = [];
+    const pageImages: Array<{ src: string; width: number; height: number }> = [];
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await withTimeout(doc.getPage(i), 20_000, `pdf.js getPage(${i}) timed out`);
       const viewport = page.getViewport({ scale: 2 });
@@ -127,20 +127,22 @@ export async function printPdfBytes(bytes: ArrayBuffer | Uint8Array): Promise<bo
       const ctx = canvas.getContext("2d");
       if (!ctx) continue;
       await withTimeout(page.render({ canvas, canvasContext: ctx, viewport }).promise, 30_000, `pdf.js render(page ${i}) timed out`);
-      pageImages.push(canvas.toDataURL("image/png"));
+      pageImages.push({ src: canvas.toDataURL("image/png"), width: viewport.width / 2, height: viewport.height / 2 });
       page.cleanup();
     }
     if (pageImages.length === 0) return false;
     return await printHost(async (host) => {
-      for (const [index, src] of pageImages.entries()) {
-        const page = document.createElement("div");
-        // WKWebView can emit an empty sheet after `page-break-after` on a replaced <img>. Start
-        // only subsequent raster pages on a fresh sheet instead; this creates no trailing break.
-        if (index > 0) page.style.cssText = "break-before:page;page-break-before:always;";
+      const firstPage = pageImages[0];
+      const pageSize = document.createElement("style");
+      // PDF.js viewport units at scale 1 are PDF points. Matching @page to those dimensions makes
+      // each raster image exactly one printer sheet; width-only fitting spilled an A4 PDF onto
+      // Letter's next sheet, which looked like alternating blank pages.
+      pageSize.textContent = `@page { size: ${firstPage.width}pt ${firstPage.height}pt; margin: 0; }`;
+      host.appendChild(pageSize);
+      for (const { src } of pageImages) {
         const img = document.createElement("img");
-        img.style.cssText = "display:block;width:100%;height:auto;";
-        page.appendChild(img);
-        host.appendChild(page);
+        img.style.cssText = "display:block;width:100%;height:auto;break-inside:avoid;page-break-inside:avoid;";
+        host.appendChild(img);
         img.src = src;
         try {
           await img.decode();
