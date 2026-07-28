@@ -161,6 +161,12 @@ function clampScale(scale: number): number {
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
+    // Without this, the canvas below gets tainted on ANY cross-origin load (viewright-stream:// is a
+    // different origin than the app's own tauri://localhost/http://tauri.localhost) regardless of the
+    // server's Access-Control-Allow-Origin header — that header only takes effect if the element
+    // actually requests CORS mode. A tainted canvas throws a SecurityError on the toBlob()/toDataURL()
+    // read-back this export always needs, which is what silently broke both Save and print here.
+    image.crossOrigin = "anonymous";
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error("could not load image for export"));
     image.src = src;

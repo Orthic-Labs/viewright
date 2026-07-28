@@ -646,6 +646,20 @@ body {
   outline-offset: 2px;
 }
 
+/* Body-level print host (documentPrinting.ts): PDF/DOCX/HTML/MDX print by mounting rendered content
+ * here and calling the native print command, rather than printing the live app tree (which is what
+ * md/txt/source/image do, and must keep working unmodified). Hidden on screen always; shown ONLY
+ * while [data-vr-print-active] is set for the duration of that print call. */
+[data-vr-print-host] { display: none; }
+@media print {
+  body[data-vr-print-active] #root { display: none !important; }
+  body[data-vr-print-active] [data-vr-print-host] {
+    display: block !important;
+    background: #fff;
+    color: #111;
+  }
+}
+
 /* Print — drop the app chrome, output only the document. */
 @media print {
   @page { margin: 0; }
@@ -690,6 +704,35 @@ body {
     overflow: visible !important;
   }
   .reading { color: #111 !important; }
+  /* Image editor uses a centered, transformed canvas for pan/zoom. Print needs image flow. */
+  [data-vr-image-stage] {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  [data-vr-image-stage] > div:first-of-type {
+    position: static !important;
+    transform: none !important;
+    display: block !important;
+  }
+  [data-vr-image-stage] > div:first-of-type > div,
+  [data-vr-image-stage] > div:first-of-type > div > div {
+    width: auto !important;
+    height: auto !important;
+    transform: none !important;
+    overflow: visible !important;
+  }
+  [data-vr-image-printable] {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: none !important;
+  }
+  [data-vr-image-stage] > div:not(:first-of-type) {
+    display: none !important;
+  }
 }
 
 /* Source-editor density — font-size, leading, and content padding for the CodeMirror surfaces.

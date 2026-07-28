@@ -3,7 +3,7 @@ import { useReadyShow } from "./useReadyShow";
 import { toast } from "../state/toastBus";
 import { addRecentUrl } from "../state/recentUrls";
 import { watchFiles, onAppEvent } from "../state/tauriBridge";
-import { checkForBackgroundUpdate, loadUpdateLicense } from "../state/updateLicense";
+import { checkForBackgroundUpdate } from "../state/updateLicense";
 
 /**
  * Self-contained app-lifecycle effects, extracted verbatim from App.tsx: the launch ready-show
@@ -38,8 +38,7 @@ export function useAppLifecycle({
     if (!autoCheckUpdates || autoUpdateCheckRan.current) return;
     autoUpdateCheckRan.current = true;
     let cancelled = false;
-    void loadUpdateLicense()
-      .then((license) => checkForBackgroundUpdate(license))
+    void checkForBackgroundUpdate()
       .then((update) => {
         if (!update || cancelled) return;
         // The shared updater adapter returns only eligible signed manifests here: public patches

@@ -76,7 +76,9 @@ function cwdOf(pid) {
   return line ? line.slice(1) : "";
 }
 
-const BUILD_RE = /(^|[/\\\s])(cargo|rustc|vite)([\s/\\]|$)/;
+// Vite's dev server is intentionally long-lived & does not lock Cargo's target dir. Treating it as
+// a competing build prevents `dev:tauri` from attaching to an already-running browser server.
+const BUILD_RE = /(^|[/\\\s])(cargo|rustc)([\s/\\]|$)/;
 
 function repoBuildProcesses() {
   const procs = isWindows ? listWindows() : listUnix();

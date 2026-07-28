@@ -528,11 +528,20 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       return;
     }
     if (doc?.format === "pdf" && doc.assetUrl) {
-      void printPdf(doc.assetUrl);
+      void printPdf(doc.assetUrl)
+        .then((printed) => {
+          if (printed) return;
+          logError("print:failed", "pdf");
+          toast("Couldn't open print dialog", "error");
+        })
+        .catch((e) => {
+          logError("print:failed", `pdf: ${errorMessage(e)}`);
+          toast("Couldn't open print dialog", "error");
+        });
       return;
     }
-    // window.print() is intercepted by Tauri's protected webview plugin. Route through ViewRight's
-    // explicit native command instead: it preserves print CSS without needing the webview ACL.
+    if (!window.dispatchEvent(new Event("viewright:print", { cancelable: true }))) return;
+    // Frame previews claim print above; native documents use the window-level print command.
     logEvent("print:requested", doc?.format ?? "unknown");
     void printCurrentWebview().then((printed) => {
       if (printed) return;

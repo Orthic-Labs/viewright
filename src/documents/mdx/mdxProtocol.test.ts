@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   isMdxCompileError,
   isMdxFindOpen,
@@ -15,11 +15,19 @@ import {
   MDX_LINK,
   MDX_RUNTIME_ERROR,
   MDX_COMPILE_ERROR,
+  MDX_PRINT,
+  postMdxPrint,
 } from "./mdxProtocol";
 
 const SID = "test-session";
 
 describe("mdxProtocol guards", () => {
+  it("routes Print into its sandboxed iframe", () => {
+    const postMessage = vi.fn();
+    postMdxPrint({ contentWindow: { postMessage } } as unknown as HTMLIFrameElement, SID);
+    expect(postMessage).toHaveBeenCalledWith({ type: MDX_PRINT, sessionId: SID }, "*");
+  });
+
   it("isMdxLinkMessage accepts a well-formed link message", () => {
     expect(isMdxLinkMessage({ type: MDX_LINK, sessionId: SID, href: "./x.mdx" }, SID)).toBe(true);
   });

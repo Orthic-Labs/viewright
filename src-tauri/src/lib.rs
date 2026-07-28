@@ -90,9 +90,6 @@ pub fn run() {
     }
 
     let pending_open_paths = commands::PendingOpenPaths::from_env();
-    if let Err(e) = commands::init_secure_license_store() {
-        eprintln!("ViewRight: secure update license storage unavailable ({e})");
-    }
     logs::record("app_started", rightkit_logs::Level::Info);
 
     #[allow(unused_mut)]
@@ -162,6 +159,13 @@ pub fn run() {
             std::env::args().any(|arg| arg == "--restore-setup"),
         ))
         .setup(|app| {
+            // Dev launches must be inspectable even when hot reload interrupts the renderer-owned
+            // reveal path. Production keeps its first-paint hidden-window behavior unchanged.
+            #[cfg(debug_assertions)]
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
             #[cfg(all(debug_assertions, feature = "qa-native"))]
             if rightkit_native_qa_enabled() {
                 app.add_capability(

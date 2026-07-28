@@ -4,6 +4,12 @@ import "./HtmlDocument.bridge-mock";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+
+// documentPrinting.ts statically imports pdfjs-dist for the PDF print path; its canvas module
+// references DOMMatrix at eval time, which jsdom doesn't provide. This test never prints a PDF, so a
+// bare mock is enough.
+vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
+vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 import { FindBar } from "../../app/FindBar";
 import { SettingsProvider } from "../../settings/settings";
 import type { SearchProvider } from "../types";

@@ -259,7 +259,9 @@ export function useDocumentRuntimeEffects({
           }
         })
         .then((u) => {
-          if (disposed) u();
+          if (disposed) {
+            try { u(); } catch { /* Tauri dev bridge may already have removed this listener. */ }
+          }
           else unlisten = u;
         });
     });

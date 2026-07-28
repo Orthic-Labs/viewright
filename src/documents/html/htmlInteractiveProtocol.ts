@@ -31,6 +31,14 @@ export const INTERACTIVE_HTML_CONTEXT_TARGET = "viewright:interactive-html-conte
 // breakpoint), scrolling the clicked element out of view — so ask the frame to scroll the LAST
 // right-clicked element back into view, keeping rendered + source aligned.
 export const INTERACTIVE_HTML_SCROLL_TO_INSPECT = "viewright:interactive-html-scroll-to-inspect";
+export const INTERACTIVE_HTML_PRINT = "viewright:interactive-html-print";
+// The frame replies with its own fully-rendered markup (parent → iframe → parent) instead of calling
+// window.print() itself: this iframe is pinned to the on-screen content-pane box (h-full w-full), and
+// printing an iframe prints only that rendered box, not the document's full scrollable height —
+// anything below the on-screen fold would silently never reach paper. Serializing the DOM back to the
+// parent lets the app print it in-flow (see documentPrinting.ts printHtmlMarkup), where it can paginate
+// naturally across as many pages as the content needs.
+export const INTERACTIVE_HTML_PRINT_CONTENT = "viewright:interactive-html-print-content";
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────────────────
 
@@ -89,6 +97,12 @@ export function postInteractiveScrollTop(iframe: HTMLIFrameElement | null, sessi
 /** Ask the frame to scroll the most-recently right-clicked element back into view (after View source). */
 export function postScrollToInspect(iframe: HTMLIFrameElement | null, sessionId: string): void {
   postInteractive(iframe, INTERACTIVE_HTML_SCROLL_TO_INSPECT, sessionId);
+}
+
+/** Ask the frame to serialize and return its own document for printing, rather than printing its
+ *  viewport-sized parent iframe box directly. */
+export function postInteractivePrint(iframe: HTMLIFrameElement | null, sessionId: string): void {
+  postInteractive(iframe, INTERACTIVE_HTML_PRINT, sessionId);
 }
 
 // ── Guards (validate iframe → parent messages) ──────────────────────────────────────────────────
@@ -169,4 +183,14 @@ export function isInteractiveInspectMenu(
   sessionId: string,
 ): data is { type: typeof INTERACTIVE_HTML_INSPECT_MENU; sessionId: string; text: string; selectedText?: string; tagName?: string; id?: string; classNames?: string[]; href?: string; src?: string; x: number; y: number } {
   return isObject(data) && data.type === INTERACTIVE_HTML_INSPECT_MENU && isInspectPayload(data, sessionId) && typeof data.x === "number" && typeof data.y === "number";
+}
+
+/** The frame's serialized document, sent in reply to postInteractivePrint. */
+export function isInteractivePrintContent(
+  data: unknown,
+  sessionId: string,
+): data is { type: typeof INTERACTIVE_HTML_PRINT_CONTENT; sessionId: string; html: string } {
+  if (!isObject(data)) return false;
+  const msg = data as { type?: unknown; sessionId?: unknown; html?: unknown };
+  return msg.type === INTERACTIVE_HTML_PRINT_CONTENT && msg.sessionId === sessionId && typeof msg.html === "string";
 }

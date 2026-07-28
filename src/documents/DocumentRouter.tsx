@@ -74,6 +74,9 @@ interface Props {
   /** Restored PDF view state (page/zoom/fit) and a callback to persist changes. */
   pdfInitialView?: ViewMeta;
   onPdfViewState?: (m: ViewMeta) => void;
+  /** Register the active PDF pane's print function (uses its own already-loaded document — see
+   *  documentPrinting.ts printPdfDocument for why re-fetching the stream URL is unreliable). */
+  registerPdfPrint?: (fn: (() => Promise<boolean>) | null) => void;
   /** Shared FindBar element, placed by the PDF viewer inside its page area (below its toolbar). */
   findBar?: ReactNode;
   /** Shell-level preview/source toggle. */
@@ -122,6 +125,7 @@ function DocumentRouterImpl({
   active = false,
   pdfInitialView,
   onPdfViewState,
+  registerPdfPrint,
   findBar,
   onChangeView,
   onRequestFind,
@@ -171,7 +175,7 @@ function DocumentRouterImpl({
     case "pdf":
       return (
         <ViewerShell doc={doc}>
-          <PdfViewer key={doc.path} url={doc.assetUrl} active={active} initialView={pdfInitialView} onViewState={onPdfViewState} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+          <PdfViewer key={doc.path} url={doc.assetUrl} active={active} initialView={pdfInitialView} onViewState={onPdfViewState} registerPrint={registerPdfPrint} registerSearchProvider={registerSearchProvider} findBar={findBar} />
         </ViewerShell>
       );
     case "docx":
@@ -255,6 +259,7 @@ function DocumentRouterImpl({
             findBar={findBar}
             onOpenPath={onOpenPath}
             onImportGranted={onMdxImportGranted}
+            active={active}
           />
         </ViewerShell>
       );
@@ -293,7 +298,8 @@ const formatUsesActive = (doc: LoadedDocument | undefined) =>
   doc?.format === "pdf" ||
   doc?.format === "image" ||
   doc?.format === "html" ||
-  doc?.format === "docx";
+  doc?.format === "docx" ||
+  doc?.format === "mdx";
 
 const formatUsesFindBar = (doc: LoadedDocument | undefined) =>
   doc?.format !== "image" && doc?.format !== "web";

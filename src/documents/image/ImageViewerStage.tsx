@@ -86,6 +86,7 @@ export function ImageViewerStage({
   return (
     <div
       ref={frameRef}
+      data-vr-image-stage
       role="img"
       aria-label={displayName}
       className="group relative min-h-0 flex-1 overflow-hidden outline-none"
@@ -134,6 +135,7 @@ export function ImageViewerStage({
               </Suspense>
             ) : (
               <img
+                data-vr-image-printable
                 src={displaySrc}
                 alt=""
                 className="block select-none"

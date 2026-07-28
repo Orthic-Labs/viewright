@@ -18,7 +18,7 @@ const props = (format: LoadedDocument["format"], active: boolean, findBar?: unkn
 });
 
 describe("documentRouterPropsEqual", () => {
-  it.each(["md", "mdx", "txt", "web"] as const)(
+  it.each(["md", "txt", "web"] as const)(
     "keeps a warm %s viewer isolated from active-only wrapper changes",
     (format) => {
       const previous = props(format, false);
@@ -26,7 +26,7 @@ describe("documentRouterPropsEqual", () => {
     },
   );
 
-  it.each(["pdf", "image", "html", "docx"] as const)(
+  it.each(["pdf", "image", "html", "docx", "mdx"] as const)(
     "rerenders %s when active changes because the viewer owns active side effects",
     (format) => {
       const previous = props(format, false);

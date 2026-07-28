@@ -10,6 +10,8 @@
   const stepType = "__VR_MDX_FIND_STEP__";
   const clearType = "__VR_MDX_FIND_CLEAR__";
   const resultType = "__VR_MDX_FIND_RESULT__";
+  const printType = "__VR_MDX_PRINT__";
+  const printContentType = "__VR_MDX_PRINT_CONTENT__";
 
   const MARK_CLASS = "__vr_find";
   const ACTIVE_CLASS = "__vr_find_active";
@@ -544,6 +546,14 @@
         clearMarks();
         matches = [];
         active = -1;
+        break;
+      case printType:
+        // Don't print this frame directly: it's pinned to the on-screen content-pane box, so
+        // window.print() here would paginate against that fixed viewport, not the document's full
+        // height. Send the rendered markup back to the parent, which prints it in-flow.
+        try {
+          parent.postMessage({ type: printContentType, sessionId: sessionId, html: document.documentElement.outerHTML }, parentTarget);
+        } catch (e) {}
         break;
     }
   });

@@ -16,6 +16,8 @@ import {
   INTERACTIVE_HTML_INSPECT_MENU,
   INTERACTIVE_HTML_CONTEXT_TARGET,
   INTERACTIVE_HTML_SCROLL_TO_INSPECT,
+  INTERACTIVE_HTML_PRINT,
+  INTERACTIVE_HTML_PRINT_CONTENT,
 } from "./htmlInteractiveProtocol";
 
 // Injected into the opaque-origin interactive preview iframe; protocol constants are interpolated.
@@ -44,6 +46,8 @@ export function bridgeScript(sessionId: string): string {
   const inspectMenuType = ${JSON.stringify(INTERACTIVE_HTML_INSPECT_MENU)};
   const contextTargetType = ${JSON.stringify(INTERACTIVE_HTML_CONTEXT_TARGET)};
   const scrollToInspectType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL_TO_INSPECT)};
+  const printType = ${JSON.stringify(INTERACTIVE_HTML_PRINT)};
+  const printContentType = ${JSON.stringify(INTERACTIVE_HTML_PRINT_CONTENT)};
   // Element under the last right-click — scrolled back into view after "View source" reflows the page.
   let lastInspectEl = null;
 
@@ -375,6 +379,13 @@ export function bridgeScript(sessionId: string): string {
       try { document.documentElement.style.cursor = inspectActive ? "crosshair" : ""; } catch (_) {}
     } else if (data.type === scrollToInspectType) {
       try { if (lastInspectEl && lastInspectEl.scrollIntoView) lastInspectEl.scrollIntoView({ block: "center", inline: "nearest" }); } catch (_) {}
+    } else if (data.type === printType) {
+      // Don't print this frame directly: it's pinned to the on-screen content-pane box, so window.print()
+      // here would paginate against that fixed viewport, not the document's full height. Send the
+      // rendered markup back to the parent, which prints it in-flow (documentPrinting.ts).
+      try {
+        parent.postMessage({ type: printContentType, sessionId, html: document.documentElement.outerHTML }, parentTarget);
+      } catch (_) {}
     }
   });
 

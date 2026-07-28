@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pickNextActive } from "./useDocuments";
 import type { LoadedDocument } from "../documents/types";
+
+// useDocuments.ts imports documentPrinting.ts, which statically imports pdfjs-dist for the PDF print
+// path; its canvas module references DOMMatrix at eval time, which jsdom/node doesn't provide. This
+// test only exercises pickNextActive, so a bare mock is enough.
+vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
+vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 
 // pickNextActive only reads `.path`, so a bare {path} cast is enough for these cases.
 const doc = (path: string) => ({ path }) as LoadedDocument;

@@ -5,6 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
 import { compileMdx } from "./mdxCompiler";
 import { MdxPreviewFrame } from "./MdxPreviewFrame";
+import { MDX_PRINT } from "./mdxProtocol";
+
+// documentPrinting.ts statically imports pdfjs-dist for the PDF print path; its canvas module
+// references DOMMatrix at eval time, which jsdom doesn't provide. This test never prints a PDF, so a
+// bare mock is enough.
+vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
+vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 
 // The compile path is mocked so jsdom doesn't have to evaluate MDX; the contract under test is
 // the iframe's sandbox + CSP and the in-app error-card surfacing for compile errors.
@@ -95,8 +102,25 @@ describe("MdxPreviewFrame", () => {
     );
     const iframe = (await screen.findByTitle("MDX preview")) as HTMLIFrameElement;
     const sandbox = iframe.getAttribute("sandbox") ?? "";
-    expect(sandbox).toBe("allow-scripts");
+    expect(sandbox).toContain("allow-scripts");
+    expect(sandbox).toContain("allow-modals");
     expect(sandbox).not.toContain("allow-same-origin");
+  });
+
+  it("routes app Print into the active sandboxed document", async () => {
+    render(
+      <SettingsProvider>
+        <MdxPreviewFrame source="ok" documentPath="/site/notes.mdx" registerSearchProvider={vi.fn()} />
+      </SettingsProvider>,
+    );
+    const iframe = (await screen.findByTitle("MDX preview")) as HTMLIFrameElement;
+    const postMessage = vi.spyOn(iframe.contentWindow!, "postMessage");
+
+    expect(window.dispatchEvent(new Event("viewright:print", { cancelable: true }))).toBe(false);
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: MDX_PRINT }),
+      "*",
+    );
   });
 
   it("srcdoc has a strict no-network CSP for the MDX iframe", async () => {

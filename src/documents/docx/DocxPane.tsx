@@ -9,6 +9,10 @@ import type { SearchProvider } from "../types";
 import { createDocxFindController, type DocxFindController } from "./docxFind";
 import { detectBlankDocxRender } from "./docxFallback";
 import { base64ToBuffer } from "./blankDocx";
+import { docxPrintMarkup } from "./docxPrint";
+import { printHtmlMarkup } from "../../app/documentPrinting";
+import { logError } from "../../state/diagnostics";
+import { toast } from "../../state/toastBus";
 
 interface Props {
   /** Asset-protocol URL for the .docx; bytes are fetched from disk, not passed as base64. */
@@ -55,7 +59,37 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
       // NOT ctx.save: the host-toolbar ctx.save maps to the vendor's "download document" flow, which
       // also drops a redundant .docx into the browser Downloads folder on every Ctrl+S.
       save: () => void ref.current?.save(),
-      print: () => ctxRef.current?.print(),
+      // NOT ctx.print: the vendor's own print path calls `window.open('', '_blank')` to build a
+      // detached print preview window, which Tauri's WKWebView returns null/unusable for — a silent
+      // no-op. Clone the rendered pages into the app's own print host and use the native print
+      // command instead (documentPrinting.ts), which is the one path confirmed to work here.
+      // Deliberately NO fallback to ctxRef.current.print(): that path cannot work in this shell, and
+      // falling back to it is what made a missed selector look like "print does nothing at all".
+      // Selector list is ordered most- to least-specific; the pane itself is the last resort so the
+      // user always gets either a print sheet or an explicit error.
+      print: () => {
+        const pane = paneRef.current;
+        const source =
+          pane?.querySelector(".paged-editor__pages") ??
+          pane?.querySelector("[class*='paged-editor']") ??
+          pane?.querySelector(".layout-page")?.parentElement ??
+          pane;
+        if (!source) {
+          logError("print:failed", "docx: no rendered pages found");
+          toast("Couldn't open print dialog", "error");
+          return;
+        }
+        void printHtmlMarkup(docxPrintMarkup(source))
+          .then((printed) => {
+            if (printed) return;
+            logError("print:failed", "docx");
+            toast("Couldn't open print dialog", "error");
+          })
+          .catch((e) => {
+            logError("print:failed", `docx: ${e instanceof Error ? e.message : String(e)}`);
+            toast("Couldn't open print dialog", "error");
+          });
+      },
       pageSetup: () => ctxRef.current?.pageSetup(),
       format: (a) => ctxRef.current?.format(a),
       insertTable: (r, c) => ctxRef.current?.insertTable(r, c),

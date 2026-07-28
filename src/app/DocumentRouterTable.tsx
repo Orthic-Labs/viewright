@@ -10,6 +10,7 @@ import type { ImageSaveFunction } from "../documents/image/imageSave";
 // must not change identity on every App render (their effects depend on these props).
 const inactiveDocxToolbar = (_api: DocxMenuApi | null) => {};
 const inactivePdfViewState = (_view: ViewMeta) => {};
+const inactivePdfPrint = (_fn: (() => Promise<boolean>) | null) => {};
 
 type LiveDocumentRouterProps = Omit<ComponentProps<typeof DocumentRouter>, "text"> & {
   getEditSnapshot: (path: string) => string | undefined;
@@ -49,6 +50,7 @@ function DocumentRouterTableImpl({
   docxSaversRef,
   imageSaversRef,
   setDocxMenu,
+  setPdfPrint,
   onImageChange,
   openImageSibling,
   registerSearchProviderFor,
@@ -79,6 +81,7 @@ function DocumentRouterTableImpl({
   docxSaversRef: RefObject<Map<string, () => Promise<ArrayBuffer | null>>>;
   imageSaversRef: RefObject<Map<string, ImageSaveFunction>>;
   setDocxMenu: (api: DocxMenuApi | null) => void;
+  setPdfPrint: (fn: (() => Promise<boolean>) | null) => void;
   onImageChange: (path: string) => void;
   openImageSibling: (currentPath: string, targetPath: string) => void;
   registerSearchProviderFor: (path: string) => (provider: SearchProvider | null) => void;
@@ -170,6 +173,7 @@ function DocumentRouterTableImpl({
                     if (doc.path === activePath) imageSaver.current = fn;
                   }}
                   onDocxToolbar={isActive ? setDocxMenu : inactiveDocxToolbar}
+                  registerPdfPrint={isActive ? setPdfPrint : inactivePdfPrint}
                   onImageChange={() => onImageChange(doc.path)}
                   onOpenImageSibling={openImageSibling}
                   registerSearchProvider={registerSearchProviderFor(doc.path)}

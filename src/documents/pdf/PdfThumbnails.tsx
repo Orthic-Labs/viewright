@@ -68,8 +68,27 @@ export function PdfThumbnails({
         canvas.style.height = `${vp.height}px`;
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
-        await page.render({ canvas, canvasContext: ctx, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
-        if (!visibleRef.current.has(n) || slotRefs.current.get(n) !== slot) {
+        // intent: "print" is NOT about printing — it's the cheapest way to give this render its own
+        // pdf.js-internal render slot. PdfViewer's main pane calls page.render() on the SAME cached
+        // PDFPageProxy (pdf.js caches proxies per document) for the same page, under the default
+        // "display" intent. pdf.js keys concurrent render/operator-list state by rendering intent
+        // (_intentStates, keyed by a cacheKey derived from the intent flags — see pdf.mjs
+        // getRenderingIntent/render), so two "display" renders on one page proxy collide and one
+        // silently produces a blank canvas. A distinct intent gets its own intentState entry instead
+        // of a second parsed document, which the print path uses for the same underlying collision
+        // (documentPrinting.ts printPdfBytes).
+        await page.render({ canvas, canvasContext: ctx, viewport: vp, intent: "print", transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
+        // Only discard on a genuine slot swap (this numbered DOM slot got reused for a different
+        // page — real virtualization reuse), NOT on `!visibleRef.current.has(n)`. That extra check
+        // used to race: `rotation` settles one commit after `pdf` (usePdfDocumentLoader sets them in
+        // two separate setState calls either side of an `await`), so the observer-setup effect below
+        // (deps: [renderThumb], which depends on `rotation`) can tear down and rebuild while THIS
+        // render is still in flight — its cleanup clears visibleRef out from under a render that was
+        // legitimately visible when it started and still is when it finishes, so the completed,
+        // correctly-rasterized canvas got thrown away every time. If the page truly scrolled out of
+        // view in the meantime, the intersection observer's own "not intersecting" branch already
+        // removes the canvas — that's the correct place for that decision, not a second check here.
+        if (slotRefs.current.get(n) !== slot) {
           renderedRef.current.delete(n);
           return;
         }

@@ -8,6 +8,8 @@ import {
   MDX_FIND_CLEAR,
   MDX_FIND_OPEN,
   MDX_FIND_RESULT,
+  MDX_PRINT,
+  MDX_PRINT_CONTENT,
   MDX_FIND_STEP,
   MDX_HEIGHT,
   MDX_LINK,
@@ -24,6 +26,8 @@ const PROTOCOL_TOKENS: Array<[string, string]> = [
   ['"__VR_MDX_FIND_STEP__"', MDX_FIND_STEP],
   ['"__VR_MDX_FIND_CLEAR__"', MDX_FIND_CLEAR],
   ['"__VR_MDX_FIND_RESULT__"', MDX_FIND_RESULT],
+  ['"__VR_MDX_PRINT__"', MDX_PRINT],
+  ['"__VR_MDX_PRINT_CONTENT__"', MDX_PRINT_CONTENT],
 ];
 
 export function mdxBridgeScript(sessionId: string): string {

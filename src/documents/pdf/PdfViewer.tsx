@@ -13,6 +13,7 @@ import { usePdfDocumentLoader } from "./usePdfDocumentLoader";
 import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "./pdfLinkService";
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfViewControls } from "./usePdfViewControls";
+import { printPdfDocument } from "../../app/documentPrinting";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -58,6 +59,7 @@ export function PdfViewer({
   active = true,
   initialView,
   onViewState,
+  registerPrint,
   registerSearchProvider,
   findBar,
 }: {
@@ -65,6 +67,9 @@ export function PdfViewer({
   active?: boolean;
   initialView?: ViewMeta;
   onViewState?: (m: ViewMeta) => void;
+  /** Register a print function that uses THIS pane's already-loaded PDFDocumentProxy — see
+   *  documentPrinting.ts printPdfDocument. */
+  registerPrint?: (fn: (() => Promise<boolean>) | null) => void;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   /** Shared FindBar element (or null), rendered floating top-right of the page area. */
   findBar?: ReactNode;
@@ -117,6 +122,16 @@ export function PdfViewer({
       setRotation,
       setFitMode,
     });
+
+  useEffect(() => {
+    if (!registerPrint) return;
+    registerPrint(async () => {
+      const doc = pdfRef.current;
+      if (!doc) return false;
+      return printPdfDocument(doc);
+    });
+    return () => registerPrint(null);
+  }, [registerPrint, numPages]);
 
   const goToPage = useCallback((n: number) => {
     const p = Math.max(1, Math.min(numPages, n));

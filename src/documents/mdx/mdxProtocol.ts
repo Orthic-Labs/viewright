@@ -17,6 +17,12 @@ export const MDX_FIND = "viewright:mdx-find"; // parent → iframe
 export const MDX_FIND_STEP = "viewright:mdx-find-step"; // parent → iframe
 export const MDX_FIND_CLEAR = "viewright:mdx-find-clear"; // parent → iframe
 export const MDX_FIND_RESULT = "viewright:mdx-find-result"; // iframe → parent
+export const MDX_PRINT = "viewright:mdx-print"; // parent → iframe
+// The frame replies with its own rendered markup rather than calling window.print() on itself: this
+// iframe is pinned to the on-screen content-pane box, so printing it directly paginates against that
+// fixed viewport, not the document's full height (see htmlInteractiveProtocol.ts for the identical
+// HTML-side rationale). documentPrinting.ts prints the returned markup in-flow instead.
+export const MDX_PRINT_CONTENT = "viewright:mdx-print-content"; // iframe → parent
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────
 
@@ -55,6 +61,11 @@ export function postMdxFindStep(iframe: HTMLIFrameElement | null, sessionId: str
 /** Clear all in-frame find highlights. Fire-and-forget. */
 export function postMdxFindClear(iframe: HTMLIFrameElement | null, sessionId: string): void {
   postMdx(iframe, MDX_FIND_CLEAR, sessionId);
+}
+
+/** Print the sandboxed document itself, never its empty parent iframe shell. */
+export function postMdxPrint(iframe: HTMLIFrameElement | null, sessionId: string): void {
+  postMdx(iframe, MDX_PRINT, sessionId);
 }
 
 // ── Guards (validate iframe → parent messages) ─────────────────────────────────────
@@ -128,4 +139,14 @@ export function isMdxFindResult(
     typeof msg.count === "number" &&
     typeof msg.activeIndex === "number"
   );
+}
+
+/** The frame's serialized document, sent in reply to postMdxPrint. */
+export function isMdxPrintContent(
+  data: unknown,
+  sessionId: string,
+): data is { type: typeof MDX_PRINT_CONTENT; sessionId: string; html: string } {
+  if (!isObject(data)) return false;
+  const msg = data as { type?: unknown; sessionId?: unknown; html?: unknown };
+  return msg.type === MDX_PRINT_CONTENT && msg.sessionId === sessionId && typeof msg.html === "string";
 }

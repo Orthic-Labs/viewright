@@ -30,6 +30,9 @@ import {
 import { DEFAULT_IMAGE_FONT_ID } from "./imageFonts";
 import { useDecodedImageSwap } from "./useDecodedImageSwap";
 import { useImageSiblingPaging } from "./useImageSiblingPaging";
+import { printImageDataUrl } from "../../app/documentPrinting";
+import { logError } from "../../state/diagnostics";
+import { toast } from "../../state/toastBus";
 
 const CENTER_ZOOM_STEP = 1.2;
 
@@ -105,6 +108,39 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     if (!stageSize || !ready) return;
     setView((current) => (current.mode === "fit" ? fitTransform(current, viewport, stageSize) : clampOffset(current, viewport, stageSize)));
   }, [ready, stageSize, viewport]);
+
+  useEffect(() => {
+    if (!active) return;
+    const onPrint = (event: Event) => {
+      if (!exportSrc) return;
+      event.preventDefault();
+      // Bake crop/filters/text into a single canvas (the same export exportNativeImageEdit uses for
+      // Save/Save As) rather than printing the on-screen stage or its asset:// image directly — see
+      // documentPrinting.ts printImageDataUrl for why those came up blank.
+      void exportNativeImageEdit(exportSrc, edit, "png")
+        .then((payload) => {
+          const blob = new Blob([payload.buffer], { type: payload.mime });
+          return new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+          });
+        })
+        .then((dataUrl) => printImageDataUrl(dataUrl))
+        .then((printed) => {
+          if (printed) return;
+          logError("print:failed");
+          toast("Couldn't open print dialog", "error");
+        })
+        .catch(() => {
+          logError("print:failed");
+          toast("Couldn't open print dialog", "error");
+        });
+    };
+    window.addEventListener("viewright:print", onPrint);
+    return () => window.removeEventListener("viewright:print", onPrint);
+  }, [active, exportSrc, edit]);
 
   useLayoutEffect(() => {
     if (!exportSrc) {

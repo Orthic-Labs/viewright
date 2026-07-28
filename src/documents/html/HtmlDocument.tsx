@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import type { EditorView } from "@codemirror/view";
 import type { SearchProvider, ViewMode } from "../types";
 import { buildInteractivePreviewHtml, extractInlineStyleCss } from "./htmlInteractive";
-import { postLiveCss, postInteractiveThemeCss, postInteractiveScrollTop, postInteractiveSelectAll, postScrollToInspect } from "./htmlInteractiveProtocol";
+import { postInteractivePrint, postLiveCss, postInteractiveThemeCss, postInteractiveScrollTop, postInteractiveSelectAll, postScrollToInspect } from "./htmlInteractiveProtocol";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { previewBootHtml } from "./htmlInline";
-import { logEvent } from "../../state/diagnostics";
+import { logEvent, logError } from "../../state/diagnostics";
+import { toast } from "../../state/toastBus";
+import { printHtmlMarkup } from "../../app/documentPrinting";
 import { errorMessage } from "../../state/errors";
 import { useSettings } from "../../settings/settings";
 import type { HtmlPageBuffer } from "./sessionTypes";
@@ -239,6 +241,31 @@ export function HtmlDocument({
   }, []);
 
   const mode: "interactive" | "preview" = view === "preview" ? "preview" : "interactive";
+
+  useEffect(() => {
+    if (!active || mode !== "interactive" || drawerOpen || error) return;
+    const onPrint = (event: Event) => {
+      event.preventDefault();
+      if (mode === "interactive") {
+        // Ask the frame for its rendered markup rather than printing it directly: the iframe is
+        // pinned to the on-screen content-pane box, so contentWindow.print() would paginate against
+        // that fixed viewport, not the full document (HtmlDocumentBridge.tsx handles the reply).
+        postInteractivePrint(iframeRef.current, sessionId);
+        return;
+      }
+      // Safe mode's iframe uses sandbox="allow-same-origin" (no allow-scripts), so the parent can
+      // read its DOM directly — same clipping risk applies (fixed h-full/w-full box), same fix.
+      const markup = iframeRef.current?.contentDocument?.documentElement?.outerHTML;
+      if (!markup) return;
+      void printHtmlMarkup(markup).then((printed) => {
+        if (printed) return;
+        logError("print:failed");
+        toast("Couldn't open print dialog", "error");
+      });
+    };
+    window.addEventListener("viewright:print", onPrint);
+    return () => window.removeEventListener("viewright:print", onPrint);
+  }, [active, drawerOpen, error, mode, sessionId]);
 
   // WebView2 paints a freshly-mounted iframe's compositor surface WHITE before its document commits
   // (ignoring the element's CSS background/color-scheme), so swapping the two preview subtrees flashes

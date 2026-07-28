@@ -41,6 +41,7 @@ import {
   ensureDeviceId,
   checkForUpdate,
   installPendingUpdate,
+  loadUpdateLicense,
   openPendingExternalUpdate,
   updateArtifactHeaders,
 } from "./updateLicense";
@@ -94,6 +95,15 @@ describe("deviceId", () => {
     await expect(ensureDeviceId()).resolves.toBe("native-device");
     expect(bridge.getOrCreateSecureDeviceId).toHaveBeenCalledWith();
     expect(bridge.setSecureUpdateLicense).not.toHaveBeenCalled();
+  });
+
+  it("does not touch device identity during a background license read", async () => {
+    const bridge = await import("./tauriBridge");
+    vi.mocked(bridge.getOrCreateSecureDeviceId).mockClear();
+
+    await loadUpdateLicense();
+
+    expect(bridge.getOrCreateSecureDeviceId).not.toHaveBeenCalled();
   });
 
   it("returns the same value on subsequent calls (cached in localStorage)", () => {
@@ -316,7 +326,7 @@ describe("installPendingUpdate — failure telemetry", () => {
   });
 });
 
-describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
+describe("checkForBackgroundUpdate", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("uses the exact updater manifest tier without a second network probe", async () => {
@@ -327,14 +337,14 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
     });
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-    await expect(checkForBackgroundUpdate(null)).resolves.toEqual({
+    await expect(checkForBackgroundUpdate()).resolves.toEqual({
       version: "2.0.0",
       tier: "patch",
     });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("sends Authorization: Bearer <activationToken> for active license; no X-ViewRight-License", async () => {
+  it("never reads Keychain-backed lifecycle state or sends license credentials", async () => {
     const { check } = await import("@tauri-apps/plugin-updater");
     let capturedHeaders: HeadersInit | undefined;
     (check as ReturnType<typeof vi.fn>).mockImplementationOnce(
@@ -344,17 +354,17 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
       },
     );
 
-    await checkForBackgroundUpdate(activeLicense());
+    await checkForBackgroundUpdate();
 
     const headers = capturedHeaders as Record<string, string> | undefined;
-    expect(headers?.Authorization).toBe("Bearer tok_abc");
-    expect(headers?.["X-ViewRight-Device"]).toBe("dev-1");
-    // FIX 3: redundant header must be absent
+    expect(headers?.Authorization).toBeUndefined();
+    expect(headers?.["X-ViewRight-Device"]).toBeUndefined();
     expect(headers?.["X-ViewRight-License"]).toBeUndefined();
+    expect(nativeBridge.lifecycle).not.toHaveBeenCalled();
     expect(nativeBridge.refresh).not.toHaveBeenCalled();
   });
 
-  it("sends no Authorization when license is active but activationToken is absent", async () => {
+  it("uses public routing without loading renderer license state", async () => {
     const { check } = await import("@tauri-apps/plugin-updater");
     let capturedHeaders: HeadersInit | undefined;
     (check as ReturnType<typeof vi.fn>).mockImplementationOnce(
@@ -364,15 +374,14 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
       },
     );
 
-    const noToken = { ...activeLicense(), activationToken: undefined };
-    await checkForBackgroundUpdate(noToken);
+    await checkForBackgroundUpdate();
 
     const headers = capturedHeaders as Record<string, string> | undefined;
-    // No token → no headers passed at all (opts is undefined)
     expect(headers?.Authorization).toBeUndefined();
+    expect(nativeBridge.lifecycle).not.toHaveBeenCalled();
   });
 
-  it("sends no Authorization when license has only a raw key (status: none)", async () => {
+  it("does not forward raw keys", async () => {
     const { check } = await import("@tauri-apps/plugin-updater");
     let capturedHeaders: HeadersInit | undefined;
     (check as ReturnType<typeof vi.fn>).mockImplementationOnce(
@@ -383,13 +392,7 @@ describe("licenseHeaders via checkForBackgroundUpdate (FIX 3)", () => {
     );
 
     // FIX 3: raw key must NEVER flow as Bearer on update checks
-    const keyOnly: StoredUpdateLicense = {
-      deviceId: "dev-2",
-      key: "VR-RAW-KEY",
-      status: "none",
-      message: "",
-    };
-    await checkForBackgroundUpdate(keyOnly);
+    await checkForBackgroundUpdate();
 
     const headers = capturedHeaders as Record<string, string> | undefined;
     expect(headers?.Authorization).toBeUndefined();

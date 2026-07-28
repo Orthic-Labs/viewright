@@ -280,7 +280,6 @@ export function cachedUpdateLicense(): StoredUpdateLicense | null {
 }
 
 export async function loadUpdateLicense(): Promise<StoredUpdateLicense | null> {
-  await ensureDeviceId(); // reconcile durable device id before any activation/check uses it
   return toVr(await licenseClient.load());
 }
 
@@ -653,11 +652,11 @@ export async function installPendingUpdate(
 }
 
 export async function checkForBackgroundUpdate(
-  license: StoredUpdateLicense | null,
 ): Promise<{ version: string; tier: UpdateTier | null } | null> {
   const { check } = await import("@tauri-apps/plugin-updater");
-  const lifecycle = await loadUpdateLicenseLifecycle();
-  const status = await createViewRightUpdateClient(license, lifecycle.isPro, check).checkOnce();
+  // Startup checks must remain public: reading Keychain-backed license/device state here makes
+  // ordinary dev launches prompt for credentials. Paid updates stay behind Settings' explicit check.
+  const status = await createViewRightUpdateClient(null, false, check).checkOnce();
   return status.kind === "available" && status.eligible
     ? { version: status.version, tier: status.tier }
     : null;

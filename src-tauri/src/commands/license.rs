@@ -1,6 +1,6 @@
 use std::{
     collections::HashMap,
-    sync::LazyLock,
+    sync::{LazyLock, OnceLock},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -154,6 +154,7 @@ struct DeviceKeyringStore;
 static LICENSE_STORE: LicenseKeyringStore = LicenseKeyringStore;
 static DEVICE_STORE: LazyLock<DeviceService<DeviceKeyringStore>> =
     LazyLock::new(|| DeviceService::new(DeviceKeyringStore));
+static SECURE_STORE_INITIALIZED: OnceLock<Result<(), String>> = OnceLock::new();
 
 fn keyring_message(error: ViewRightError) -> String {
     match error {
@@ -201,6 +202,14 @@ pub fn init_secure_license_store() -> Result<(), String> {
     {
         Err("secure update license storage is not supported on this platform".to_string())
     }
+}
+
+fn ensure_secure_license_store() -> Result<(), ViewRightError> {
+    SECURE_STORE_INITIALIZED
+        .get_or_init(init_secure_license_store)
+        .as_ref()
+        .map_err(|error| ViewRightError::Keyring(error.clone()))
+        .copied()
 }
 
 impl SecureStore<StoredUpdateLicense> for LicenseKeyringStore {
@@ -773,18 +782,21 @@ fn native_device_id() -> Result<String, ViewRightError> {
 }
 
 fn entry() -> Result<Entry, ViewRightError> {
+    ensure_secure_license_store()?;
     Entry::new(SERVICE, USER).map_err(|error| {
         ViewRightError::Keyring(format!("could not open secure update license: {error}"))
     })
 }
 
 fn device_entry() -> Result<Entry, ViewRightError> {
+    ensure_secure_license_store()?;
     Entry::new(DEVICE_SERVICE, DEVICE_USER).map_err(|error| {
         ViewRightError::Keyring(format!("could not open secure device id: {error}"))
     })
 }
 
 fn license_clock_entry() -> Result<Entry, ViewRightError> {
+    ensure_secure_license_store()?;
     Entry::new(CLOCK_SERVICE, CLOCK_USER).map_err(|error| {
         ViewRightError::Keyring(format!("could not open secure license clock: {error}"))
     })

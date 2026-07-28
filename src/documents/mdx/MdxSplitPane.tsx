@@ -25,6 +25,7 @@ interface Props {
   subscribeEdits?: (path: string, cb: () => void) => () => void;
   getEditSnapshot?: (path: string) => string | undefined;
   devMode?: boolean;
+  active?: boolean;
   showSource: boolean;
   onChange: (text: string) => void;
   onSave: () => void;
@@ -36,7 +37,7 @@ interface Props {
   onImportGranted?: (entryPath: string, grantedPath: string) => void;
 }
 
-export function MdxSplitPane({ text, documentPath, subscribeEdits, getEditSnapshot, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath, onImportGranted }: Props) {
+export function MdxSplitPane({ text, documentPath, subscribeEdits, getEditSnapshot, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath, onImportGranted, active = true }: Props) {
   const liveText = useEditText(
     subscribeEdits ?? noopSubscribeEdits,
     getEditSnapshot ?? noopEditSnapshot,
@@ -91,6 +92,8 @@ export function MdxSplitPane({ text, documentPath, subscribeEdits, getEditSnapsh
               onOpenPath={onOpenPath}
               registerSearchProvider={registerPreviewProvider}
               onImportGranted={onImportGranted}
+              active={active}
+              printPreview={!showSource}
             />
           </div>
         </section>

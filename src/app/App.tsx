@@ -25,7 +25,7 @@ import { baseName, formatFromPath, isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
-import { logEvent } from "../state/diagnostics";
+import { logEvent, logError } from "../state/diagnostics";
 import { canReplace, capabilitiesFor } from "../documents/capabilities";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
@@ -145,6 +145,37 @@ export function App() {
   const dragCounter = useRef(0);
   const { settings, update } = useSettings();
   const [docxMenu, setDocxMenu] = useState<DocxMenuApi | null>(null);
+  // The active PDF pane's own print function, using the PDFDocumentProxy it already has loaded/
+  // rendering on screen — NOT a fresh fetch of the same viewright-stream:// URL, which hung
+  // indefinitely with no error (see documentPrinting.ts printPdf's fallback for the no-registration
+  // case). Mirrors the docxMenu single-active-slot pattern above.
+  const [pdfPrint, setPdfPrint] = useState<(() => Promise<boolean>) | null>(null);
+  // MUST wrap in an extra arrow: React useState setters treat a bare function argument as an updater
+  // `(prev) => next`, so `setPdfPrint(fn)` would INVOKE the print function at registration time and
+  // store its Promise instead of the function. That made every later `pdfPrint()` call throw
+  // synchronously — no dialog, no toast, no timeout, which is exactly how PDF print "did nothing".
+  const registerPdfPrint = useCallback((fn: (() => Promise<boolean>) | null) => setPdfPrint(() => fn), []);
+  // Route PDF print through the active pane's registered function when available; every other
+  // format keeps using useDocuments' onPrint unchanged.
+  const handlePrint = useCallback(
+    (doc: LoadedDocument | null) => {
+      if (doc?.format === "pdf" && pdfPrint) {
+        void pdfPrint()
+          .then((printed) => {
+            if (printed) return;
+            logError("print:failed", "pdf");
+            toast("Couldn't open print dialog", "error");
+          })
+          .catch((e) => {
+            logError("print:failed", `pdf: ${e instanceof Error ? e.message : String(e)}`);
+            toast("Couldn't open print dialog", "error");
+          });
+        return;
+      }
+      onPrint(doc);
+    },
+    [pdfPrint, onPrint],
+  );
   const { menu: docContextMenu, close: closeDocContextMenu } = useDocumentContextMenu();
   const [zoomHud, setZoomHud] = useState<string | null>(null);
   const zoomHudTimer = useRef<number | null>(null);
@@ -503,7 +534,7 @@ export function App() {
     onOpenUrl: () => setOpenUrlDialog(true),
     onSave,
     onSaveAs,
-    onPrint,
+    onPrint: handlePrint,
     docxMenu,
     onChangeView,
     settings,
@@ -584,7 +615,7 @@ export function App() {
     docxMenu,
     newDocument,
     onOpenDialog,
-    onPrint,
+    onPrint: handlePrint,
     onSave,
     onSaveAs,
     requestClose,
@@ -654,12 +685,12 @@ export function App() {
           view={view}
           onSave={() => (active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active))}
           onSaveAs={() => onSaveAs(active)}
-          onPrint={() => onPrint(active)}
+          onPrint={() => handlePrint(active)}
           onChangeView={onChangeView}
           docxMenu={active.format === "docx" ? docxMenu : null}
         />
       ) : null,
-    [active, view, docxMenu, onChangeView, onSave, onSaveAs, onPrint, docs],
+    [active, view, docxMenu, onChangeView, onSave, onSaveAs, handlePrint, docs],
   );
   const modeSlot = useMemo(
     () => (active ? <DocumentModeControls doc={active} view={view} onChangeView={onChangeView} /> : null),
@@ -832,6 +863,7 @@ export function App() {
             docxSaversRef={docxSaversRef}
             imageSaversRef={imageSaversRef}
             setDocxMenu={setDocxMenu}
+            setPdfPrint={registerPdfPrint}
             onImageChange={onImageChange}
             openImageSibling={openImageSibling}
             registerSearchProviderFor={registerSearchProviderFor}

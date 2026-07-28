@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import "./HtmlDocument.bridge-mock";
+// documentPrinting.ts statically imports pdfjs-dist for the PDF print path; its canvas module
+// references DOMMatrix at eval time, which jsdom doesn't provide. This test never prints a PDF, so a
+// bare mock is enough.
+vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
+vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -9,6 +14,7 @@ import { viewportForPreviewWidth } from "../previewViewport";
 import type { SearchProvider } from "../types";
 import { HtmlDocument } from "./HtmlDocument";
 import { makeProps, renderWithSettings, toggleSource } from "./HtmlDocument.test-utils";
+import { INTERACTIVE_HTML_PRINT } from "./htmlInteractiveProtocol";
 
 const { parseAndMapSourceSpy } = vi.hoisted(() => ({ parseAndMapSourceSpy: vi.fn() }));
 
@@ -149,6 +155,18 @@ describe("HtmlDocument modes", () => {
     window.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("routes app Print into the active interactive document", async () => {
+    renderHtml({ view: "interactive" });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const postMessage = vi.spyOn(iframe.contentWindow!, "postMessage");
+
+    expect(window.dispatchEvent(new Event("viewright:print", { cancelable: true }))).toBe(false);
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: INTERACTIVE_HTML_PRINT }),
+      "*",
+    );
   });
 
   it("ignores app-wide HTML events while mounted as an inactive keep-alive pane", async () => {

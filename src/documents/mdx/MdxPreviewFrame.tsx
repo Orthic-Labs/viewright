@@ -18,15 +18,19 @@ import {
   isMdxFindResult,
   isMdxHeightMessage,
   isMdxLinkMessage,
+  isMdxPrintContent,
   isMdxRuntimeError,
   postMdxCompiled,
+  postMdxPrint,
 } from "./mdxProtocol";
 import { useMdxPreviewFind } from "./useMdxPreviewFind";
 import { openExternal, grantRelativeFile } from "../../state/tauriBridge";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { formatFromPath } from "../types";
-import { logEvent } from "../../state/diagnostics";
+import { logEvent, logError } from "../../state/diagnostics";
 import { errorMessage } from "../../state/errors";
+import { toast } from "../../state/toastBus";
+import { printHtmlMarkup } from "../../app/documentPrinting";
 
 interface Props {
   source: string;
@@ -39,6 +43,8 @@ interface Props {
    *  the owning tab can revoke them on close (see useDocuments.ts's teardownDoc). Optional — a caller
    *  that doesn't track grants (e.g. a future standalone preview) simply skips revocation. */
   onImportGranted?: (entryPath: string, grantedPath: string) => void;
+  active?: boolean;
+  printPreview?: boolean;
 }
 
 function errorTitle(kind: MdxErrorKind): string {
@@ -107,7 +113,7 @@ function buildIframeSrcDoc(sessionId: string): string {
 </html>`;
 }
 
-export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSearchProvider, onError, onImportGranted }: Props) {
+export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSearchProvider, onError, onImportGranted, active = true, printPreview = true }: Props) {
   const sessionId = useMemo(() => safeRandomUUID(), []);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [compileState, setCompileState] = useState<
@@ -133,6 +139,19 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
     ready: compileState.phase === "ok" && !runtimeError,
     registerSearchProvider,
   });
+
+  useEffect(() => {
+    const onPrint = (event: Event) => {
+      if (!active || !printPreview || !iframeRef.current) return;
+      event.preventDefault();
+      // Ask the frame for its rendered markup rather than printing it directly: the iframe is pinned
+      // to the on-screen content-pane box, so contentWindow.print() would paginate against that fixed
+      // viewport, not the full document (the isMdxPrintContent branch above handles the reply).
+      postMdxPrint(iframeRef.current, sessionId);
+    };
+    window.addEventListener("viewright:print", onPrint);
+    return () => window.removeEventListener("viewright:print", onPrint);
+  }, [active, printPreview, sessionId]);
 
   // ── Compile: debounce source → call mdxCompiler → post the function-body to the iframe.
   useEffect(() => {
@@ -213,6 +232,16 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
         // within the preview scroll container), so the message is consumed but not acted on.
         return;
       }
+      // The frame replied to postMdxPrint with its own serialized document — print THAT in-flow
+      // instead of the frame's viewport-sized iframe box (see mdxProtocol.ts for the rationale).
+      if (isMdxPrintContent(data, sessionId)) {
+        void printHtmlMarkup(data.html).then((printed) => {
+          if (printed) return;
+          logError("print:failed");
+          toast("Couldn't open print dialog", "error");
+        });
+        return;
+      }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -245,7 +274,7 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
       <iframe
         ref={iframeRef}
         title="MDX preview"
-        sandbox="allow-scripts"
+        sandbox="allow-scripts allow-modals"
         srcDoc={builtSrcDoc}
         onLoad={() => setFrameLoaded(true)}
         className="h-full w-full border-0"
@@ -354,4 +383,3 @@ async function handleHref(
   }
   onOpenPath?.(granted, newTab ? { background: true } : undefined);
 }
-

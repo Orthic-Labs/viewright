@@ -15,6 +15,7 @@ import {
   INTERACTIVE_HTML_SELECT_ALL,
   INTERACTIVE_HTML_SCROLL,
   INTERACTIVE_HTML_SCROLL_TOP,
+  INTERACTIVE_HTML_PRINT,
   INTERACTIVE_HTML_ZOOM,
   isInteractiveZoomMessage,
 } from "./htmlInteractiveProtocol";
@@ -120,6 +121,7 @@ describe("buildInteractivePreviewHtml", () => {
     expect(csp).toContain("connect-src http: https:");
     expect(html).toContain("session-2");
     expect(html).toContain("viewright:interactive-html-link");
+    expect(html).toContain(INTERACTIVE_HTML_PRINT);
   });
 
   it("keeps remote CDN scripts in place (browser-parity) instead of blocking them", async () => {
@@ -290,4 +292,3 @@ describe("live CSS bridge", () => {
     expect(html).toContain("window.scrollTo(0,y)");
   });
 });
-
