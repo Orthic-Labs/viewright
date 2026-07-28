@@ -154,13 +154,9 @@ async function printHost(fill: (host: HTMLDivElement) => void | Promise<void>): 
     // snapshotted mid-layout and print blank.
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     const printed = await printCurrentWebview();
-    // print_current_webview (Rust) presents the native sheet via
-    // runOperationModalForWindow:...didRunSelector:None — it returns as soon as the sheet BEGINS
-    // presenting, well before WebKit's async print-rendering pass actually captures the page. Tearing
-    // the host down here (as this used to) raced that pass and always lost: the print pipeline ended
-    // up capturing whatever #root looked like AFTER cleanup, not our print content — which is why
-    // every fix attempt still came up blank/wrong. Defer cleanup to the platform's `afterprint`
-    // signal, with a generous fallback timeout matching the old iframe-based PDF print's pattern.
+    // Native print UI returns before the platform has captured this print-only host. Tearing it down
+    // here races WKWebView's sheet and WebView2's system dialog, producing blank or wrong content.
+    // Defer cleanup to `afterprint`, with a generous fallback for Windows runtimes that omit it.
     onAfterPrint = cleanup;
     fallback = window.setTimeout(cleanup, 90_000);
     window.addEventListener("afterprint", onAfterPrint, { once: true });
