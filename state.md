@@ -2,6 +2,19 @@
 
 Last updated: 2026-07-29
 
+## Windows native system print dialog + signed installer (2026-07-29)
+
+- Replaced Wry's Windows `window.print()` browser-preview path with WebView2
+  `ShowPrintUI(COREWEBVIEW2_PRINT_DIALOG_KIND_SYSTEM)`.
+- System dialog removes Chromium's ViewRight/date/time headers, avoids embedded preview geometry,
+  and opens without pre-rendering browser thumbnail sheets. macOS print path is unchanged.
+- Print suite `12/12`, TypeScript, Rust format, and Windows `cargo check` passed.
+- Source commit: `63ea8c6b` (`fix(print): use Windows system dialog`).
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.45_x64-setup.exe`, SHA-256
+  `A770F2C3B8D9FC9DF421339769536D1DECAF4019DCB318C9D1272753B0464082`, size `8,925,200` bytes,
+  Authenticode `Valid`.
+- RightKit seal: `viewright-0.1.45-63ea8c6b`; hardening scan clean.
+
 ## Windows print host sequencing fix + signed installer (2026-07-29)
 
 - Fixed Windows native print sequencing: every print now replaces any stale body-level print host
