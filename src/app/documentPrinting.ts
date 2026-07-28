@@ -25,6 +25,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, message: string):
 
 const PRINT_HOST_ATTR = "data-vr-print-host";
 const PRINT_ACTIVE_ATTR = "data-vr-print-active";
+let activePrintCleanup: (() => void) | null = null;
 const DOCUMENT_PRINT_CSS = `
   @page { margin: 0.65in 0.72in; }
   [data-vr-print-document] {
@@ -122,14 +123,30 @@ type PrintDocumentInput =
  *  src/styles/index.css so this never touches the normal (non-print) native path used by
  *  md/txt/source/image, which prints the live app tree directly and must be left alone. */
 async function printHost(fill: (host: HTMLDivElement) => void | Promise<void>): Promise<boolean> {
+  // Windows WebView2 does not reliably emit `afterprint` when its native dialog closes. Replace
+  // any surviving host before mounting the next format so a later print can never capture stale
+  // HTML/PDF/Markdown content.
+  activePrintCleanup?.();
+
   const host = document.createElement("div");
   host.setAttribute(PRINT_HOST_ATTR, "");
   document.body.appendChild(host);
   document.body.setAttribute(PRINT_ACTIVE_ATTR, "");
+  let cleaned = false;
+  let fallback: number | undefined;
+  let onAfterPrint: (() => void) | undefined;
   const cleanup = () => {
-    document.body.removeAttribute(PRINT_ACTIVE_ATTR);
+    if (cleaned) return;
+    cleaned = true;
+    if (onAfterPrint) window.removeEventListener("afterprint", onAfterPrint);
+    if (fallback !== undefined) window.clearTimeout(fallback);
     host.remove();
+    if (activePrintCleanup === cleanup) {
+      activePrintCleanup = null;
+      document.body.removeAttribute(PRINT_ACTIVE_ATTR);
+    }
   };
+  activePrintCleanup = cleanup;
   try {
     await fill(host);
     // Let the mounted content actually paint before the native print pipeline captures the page —
@@ -144,12 +161,8 @@ async function printHost(fill: (host: HTMLDivElement) => void | Promise<void>): 
     // up capturing whatever #root looked like AFTER cleanup, not our print content — which is why
     // every fix attempt still came up blank/wrong. Defer cleanup to the platform's `afterprint`
     // signal, with a generous fallback timeout matching the old iframe-based PDF print's pattern.
-    const onAfterPrint = () => {
-      window.removeEventListener("afterprint", onAfterPrint);
-      clearTimeout(fallback);
-      cleanup();
-    };
-    const fallback = window.setTimeout(onAfterPrint, 90_000);
+    onAfterPrint = cleanup;
+    fallback = window.setTimeout(cleanup, 90_000);
     window.addEventListener("afterprint", onAfterPrint, { once: true });
     return printed;
   } catch (e) {

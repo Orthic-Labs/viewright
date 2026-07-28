@@ -10,7 +10,14 @@ const GlobalWorkerOptions = vi.hoisted(() => ({ workerSrc: "" }));
 vi.mock("pdfjs-dist", () => ({ getDocument, GlobalWorkerOptions }));
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "worker-url" }));
 
-import { printHtmlMarkup, printImageDataUrl, printIsolatedHtmlMarkup, printPdf, printPdfDocument } from "./documentPrinting";
+import {
+  printDocumentContent,
+  printHtmlMarkup,
+  printImageDataUrl,
+  printIsolatedHtmlMarkup,
+  printPdf,
+  printPdfDocument,
+} from "./documentPrinting";
 
 function flushMicrotasks() {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -28,6 +35,7 @@ if (!("decode" in HTMLImageElement.prototype)) {
 
 describe("documentPrinting", () => {
   beforeEach(() => {
+    window.dispatchEvent(new Event("afterprint"));
     printCurrentWebview.mockReset();
     printCurrentWebview.mockResolvedValue(true);
     getDocument.mockReset();
@@ -68,6 +76,18 @@ describe("documentPrinting", () => {
       await expect(printHtmlMarkup("<p>hello</p>")).rejects.toThrow("boom");
       expect(document.body.querySelector("[data-vr-print-host]")).toBeNull();
       expect(document.body.hasAttribute("data-vr-print-active")).toBe(false);
+    });
+
+    it("replaces stale content before the next format prints when Windows omits `afterprint`", async () => {
+      await printHtmlMarkup("<p>old html</p>");
+      await printDocumentContent({ kind: "plain-text", text: "current markdown" });
+
+      const hosts = document.body.querySelectorAll("[data-vr-print-host]");
+      expect(hosts).toHaveLength(1);
+      expect(hosts[0].textContent).toContain("current markdown");
+      expect(hosts[0].textContent).not.toContain("old html");
+      expect(printCurrentWebview).toHaveBeenCalledTimes(2);
+      expect(document.body.hasAttribute("data-vr-print-active")).toBe(true);
     });
   });
 
