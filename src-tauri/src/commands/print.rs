@@ -6,16 +6,18 @@ pub fn print_current_webview(window: tauri::WebviewWindow) -> Result<(), ViewRig
     window
         .with_webview(|webview| unsafe {
             use webview2_com::Microsoft::Web::WebView2::Win32::{
-                ICoreWebView2_16, COREWEBVIEW2_PRINT_DIALOG_KIND_SYSTEM,
+                ICoreWebView2_16, COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER,
             };
             use windows::core::Interface;
 
             let result = webview.controller().CoreWebView2().and_then(|core| {
                 let printable: ICoreWebView2_16 = core.cast()?;
-                printable.ShowPrintUI(COREWEBVIEW2_PRINT_DIALOG_KIND_SYSTEM)
+                // Use WebView2's in-app preview rather than Windows' system dialog, which cannot
+                // preview WebView2 content. Print CSS owns header suppression and page layout.
+                printable.ShowPrintUI(COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER)
             });
             if let Err(error) = result {
-                eprintln!("ViewRight: WebView2 system print dialog failed: {error:?}");
+                eprintln!("ViewRight: WebView2 browser print preview failed: {error:?}");
             }
         })
         .map_err(|e| ViewRightError::Other(e.to_string()))

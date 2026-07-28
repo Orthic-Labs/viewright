@@ -27,24 +27,27 @@ const PRINT_HOST_ATTR = "data-vr-print-host";
 const PRINT_ACTIVE_ATTR = "data-vr-print-active";
 let activePrintCleanup: (() => void) | null = null;
 const DOCUMENT_PRINT_CSS = `
-  @page { margin: 0.65in 0.72in; }
+  @page { margin: 0; }
   [data-vr-print-document] {
     box-sizing: border-box;
     width: 100%;
     height: auto;
+    padding: 0.5in 0.68in;
     overflow: visible !important;
     background: #fff;
     color: #171717;
     font-family: var(--doc-font, "Source Serif 4", Georgia, serif);
-    font-size: 11pt;
-    line-height: 1.55;
+    font-size: 10.5pt;
+    line-height: 1.45;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
   [data-vr-print-document] *, [data-vr-print-document] *::before, [data-vr-print-document] *::after {
     box-sizing: border-box;
   }
   [data-vr-print-document="rich-text"] {
-    max-width: 7.2in;
-    margin: 0 auto;
+    max-width: none;
+    margin: 0;
   }
   [data-vr-print-document] :where(h1, h2, h3, h4, h5, h6) {
     break-after: avoid;
@@ -149,6 +152,13 @@ async function printHost(fill: (host: HTMLDivElement) => void | Promise<void>): 
   activePrintCleanup = cleanup;
   try {
     await fill(host);
+    // Chromium adds page title/date headers whenever @page leaves room for them. A final zero-margin
+    // rule suppresses that browser chrome for every format; document hosts provide their own cloned
+    // page padding where needed.
+    const pageGuard = document.createElement("style");
+    pageGuard.setAttribute("data-vr-print-page-guard", "");
+    pageGuard.textContent = "@page { margin: 0 !important; }";
+    host.appendChild(pageGuard);
     // Let the mounted content actually paint before the native print pipeline captures the page —
     // otherwise a just-set image src (even a decoded one) or freshly-attached-to-DOM markup can be
     // snapshotted mid-layout and print blank.
@@ -219,7 +229,7 @@ export async function printDocumentContent(input: PrintDocumentInput): Promise<b
 export async function printIsolatedHtmlMarkup(markup: string): Promise<boolean> {
   return printHost((host) => {
     const pageStyle = document.createElement("style");
-    pageStyle.textContent = "@page { margin: 0.55in 0.6in; }";
+    pageStyle.textContent = "@page { margin: 0; }";
     host.appendChild(pageStyle);
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `
@@ -229,9 +239,12 @@ export async function printIsolatedHtmlMarkup(markup: string): Promise<boolean> 
           width: auto;
           height: auto;
           min-height: 0;
+          padding: 0.5in 0.6in;
           overflow: visible !important;
           background: #fff;
           color-scheme: light;
+          -webkit-box-decoration-break: clone;
+          box-decoration-break: clone;
         }
         :host, *, *::before, *::after {
           box-sizing: border-box;

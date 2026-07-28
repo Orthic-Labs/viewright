@@ -112,8 +112,12 @@ describe("documentPrinting", () => {
       expect(sheet?.querySelector("h1")?.textContent).toBe("Heading");
       expect(sheet?.querySelector("[contenteditable]")).toBeNull();
       expect(sheet?.querySelector("pre")?.style.overflow).toBe("");
-      expect(sheet?.previousElementSibling?.textContent).toContain("@page { margin: 0.65in 0.72in; }");
+      expect(sheet?.previousElementSibling?.textContent).toContain("@page { margin: 0; }");
       expect(sheet?.previousElementSibling?.textContent).toContain("overflow: visible !important");
+      expect(sheet?.previousElementSibling?.textContent).toContain("box-decoration-break: clone");
+      expect(document.body.querySelector("[data-vr-print-page-guard]")?.textContent).toBe(
+        "@page { margin: 0 !important; }",
+      );
     });
 
     it("prints full plain text as escaped, wrapping content instead of cloned CodeMirror DOM", async () => {
@@ -144,7 +148,7 @@ describe("documentPrinting", () => {
       expect(host?.shadowRoot?.textContent).toContain("hello");
       expect(host?.shadowRoot?.querySelector("style")?.textContent).toContain("print-color-adjust: exact");
       expect(host?.shadowRoot?.querySelector("style")?.textContent).toContain("overflow: visible !important");
-      expect(host?.querySelector("style")?.textContent).toContain("@page { margin: 0.55in 0.6in; }");
+      expect(host?.querySelector("style")?.textContent).toContain("@page { margin: 0; }");
       expect(host?.shadowRoot?.querySelectorAll("style")).toHaveLength(2);
     });
   });
