@@ -2,22 +2,24 @@
 
 Last updated: 2026-07-29
 
-## Reading-pane Windows print preview + signed installer (2026-07-29)
+## Centered modal Windows print preview + signed installer (2026-07-29)
 
-- Opens browser print preview inside a reading-pane-sized native child window, preserving ViewRight
-  chrome while keeping full dialog top visible and eliminating preview horizontal overflow.
-- Visually verified on Windows for MD, MDX, TXT, HTML, DOCX, PDF, and PNG.
+- Restored a centered, decorated native print-preview modal sized just inside the parent window.
+  ViewRight disables parent input until preview closes, then restores focus.
+- Native Windows QA verified full titlebar/dialog top visibility, no horizontal scrollbar, blocked
+  document-tab switching, Escape close, and restored parent input.
 - `pnpm verify` passed: 103 JS test files / 720 tests, Rust guard 108 tests, production build,
   hardening checks, and production dependency audit.
-- Source commit: `b09f4a45` (`fix(print): constrain Windows preview to reading pane`).
-- Current root installer: `D:\Claude\viewright\ViewRight_0.1.47_x64-setup.exe`, SHA-256
-  `4FA9A45DBA04D089060A3B8869DFD447C83A5DC7A85C41B924D09B60813D5439`, size `8,935,264` bytes,
+- Source commit: `4635c800` (`fix(print): restore centered modal preview`); version commit:
+  `8aec77b7` (`chore(release): bump to 0.1.48`).
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.48_x64-setup.exe`, SHA-256
+  `D0141303EE3E87E711E6E57F7DAC31AD124E577C505792D232B94CFF0BE5F342`, size `8,935,144` bytes,
   Authenticode `Valid`.
-- RightKit seal: `viewright-0.1.47-b09f4a45`; hardening scan clean.
+- RightKit seal: `viewright-0.1.48-8aec77b7`; hardening scan clean.
 - Published patch tier to `rightapps-downloads/viewright/installers/windows/current/ViewRight_x64-setup.exe`;
-  RightApps registration `1ba1a3dd-b1e8-4f6b-9267-6e46da4b95c5`.
-- Live updater manifest returns `0.1.47` / `patch` with signature; public R2 re-download returned
-  `8,935,264` bytes and matched local SHA-256 byte-for-byte.
+  RightApps registration `146a7cda-2b54-4749-83d6-75c063652526`.
+- Live updater manifest returns `0.1.48` / `patch` with signature; public R2 re-download returned
+  `8,935,144` bytes and matched local SHA-256 byte-for-byte.
 
 ## Clean Windows browser print preview + signed installer (2026-07-29)
 
