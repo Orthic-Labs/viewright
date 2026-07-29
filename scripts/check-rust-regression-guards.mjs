@@ -55,18 +55,24 @@ const printPreviewSource = readFileSync(
   "utf8",
 );
 for (const required of [
-  ".decorations(false)",
+  ".decorations(true)",
   ".skip_taskbar(true)",
-  ".position(",
   ".inner_size(",
+  ".center()",
+  ".set_enabled(false)",
+  ".set_enabled(true)",
+  "WindowEvent::Destroyed",
 ]) {
   if (!printPreviewSource.includes(required)) {
-    failures.push(`Windows print preview pane overlay is missing ${required}`);
+    failures.push(`Windows modal print preview is missing ${required}`);
   }
 }
-if (printPreviewSource.includes(".maximized(true)")) {
+if (
+  printPreviewSource.includes(".maximized(true)")
+  || printPreviewSource.includes(".decorations(false)")
+) {
   failures.push(
-    "Windows print preview must stay inside the reading pane instead of maximizing over the monitor",
+    "Windows print preview must be a centered decorated modal instead of a maximized or pane overlay",
   );
 }
 

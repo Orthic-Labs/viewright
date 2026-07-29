@@ -3,16 +3,6 @@
 pub struct PrintPreviewPayload {
     html: String,
     shadow_html: Option<String>,
-    bounds: Option<PrintPreviewBounds>,
-}
-
-#[derive(Clone, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct PrintPreviewBounds {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
 }
 
 static PRINT_PREVIEW_PAYLOAD: std::sync::OnceLock<std::sync::Mutex<Option<PrintPreviewPayload>>> =
@@ -57,33 +47,25 @@ fn create_windows_print_preview(
     window: tauri::WebviewWindow,
     payload: PrintPreviewPayload,
 ) -> Result<bool, String> {
-    use tauri::Manager;
+    use std::sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    };
+    use tauri::{Manager, WindowEvent};
 
     if let Some(existing) = app.get_webview_window("print-preview") {
         let _ = existing.destroy();
     }
 
-    let requested_bounds = payload.bounds.clone();
     *payload_slot().lock().map_err(|error| error.to_string())? = Some(payload);
 
     let scale = window.scale_factor().map_err(|error| error.to_string())?;
-    let parent_origin = window.inner_position().map_err(|error| error.to_string())?;
     let parent_size = window
         .inner_size()
         .map_err(|error| error.to_string())?
         .to_logical::<f64>(scale);
-    let bounds = requested_bounds.unwrap_or(PrintPreviewBounds {
-        x: 0.0,
-        y: 0.0,
-        width: parent_size.width,
-        height: parent_size.height,
-    });
-    let x = bounds.x.clamp(0.0, (parent_size.width - 1.0).max(0.0));
-    let y = bounds.y.clamp(0.0, (parent_size.height - 1.0).max(0.0));
-    let width = bounds.width.clamp(1.0, (parent_size.width - x).max(1.0));
-    let height = bounds.height.clamp(1.0, (parent_size.height - y).max(1.0));
-    let screen_x = parent_origin.x as f64 / scale + x;
-    let screen_y = parent_origin.y as f64 / scale + y;
+    let width = (parent_size.width - 96.0).max(1.0);
+    let height = (parent_size.height - 112.0).max(1.0);
 
     let builder = tauri::WebviewWindowBuilder::new(
         &app,
@@ -91,17 +73,42 @@ fn create_windows_print_preview(
         tauri::WebviewUrl::App("index.html?viewright-print-preview=1".into()),
     )
     .title("ViewRight Print")
-    .position(screen_x, screen_y)
     .inner_size(width, height)
-    .decorations(false)
-    .resizable(false)
+    .center()
+    .decorations(true)
+    .resizable(true)
     .skip_taskbar(true)
-    .shadow(false)
+    .shadow(true)
     .visible(false)
     .parent(&window)
     .map_err(|error| error.to_string())?;
 
-    if let Err(error) = builder.build() {
+    let preview = match builder.build() {
+        Ok(preview) => preview,
+        Err(error) => {
+            *payload_slot()
+                .lock()
+                .map_err(|lock_error| lock_error.to_string())? = None;
+            return Err(error.to_string());
+        }
+    };
+
+    let restored = Arc::new(AtomicBool::new(false));
+    let restored_for_event = restored.clone();
+    let parent_for_event = window.clone();
+    preview.on_window_event(move |event| {
+        if matches!(
+            event,
+            WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed
+        ) && !restored_for_event.swap(true, Ordering::SeqCst)
+        {
+            let _ = parent_for_event.set_enabled(true);
+            let _ = parent_for_event.set_focus();
+        }
+    });
+
+    if let Err(error) = window.set_enabled(false) {
+        let _ = preview.destroy();
         *payload_slot()
             .lock()
             .map_err(|lock_error| lock_error.to_string())? = None;

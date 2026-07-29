@@ -1,10 +1,7 @@
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { printCurrentWebview } from "../state/tauriBridge";
-import {
-  openPrintPreviewWindow,
-  type NativePrintPreviewBounds,
-} from "./nativePrintPreview";
+import { openPrintPreviewWindow } from "./nativePrintPreview";
 
 // Matches PdfViewer.tsx's own top-level setup exactly (same proven-working worker wiring) rather than
 // a dynamic import: pdf.js's getDocument() spins up a Web Worker to parse the PDF off the main
@@ -30,14 +27,6 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, message: string):
 const PRINT_HOST_ATTR = "data-vr-print-host";
 const PRINT_ACTIVE_ATTR = "data-vr-print-active";
 let activePrintCleanup: (() => void) | null = null;
-
-function readingPaneBounds(): NativePrintPreviewBounds | null {
-  const pane = document.querySelector<HTMLElement>("[data-vr-content-plane]");
-  if (!pane) return null;
-  const { left: x, top: y, width, height } = pane.getBoundingClientRect();
-  if (![x, y, width, height].every(Number.isFinite) || width < 1 || height < 1) return null;
-  return { x, y, width, height };
-}
 
 const DOCUMENT_PRINT_CSS = `
   @page { margin: 0; }
@@ -143,7 +132,6 @@ async function printHost(fill: (host: HTMLDivElement) => void | Promise<void>): 
   // any surviving host before mounting the next format so a later print can never capture stale
   // HTML/PDF/Markdown content.
   activePrintCleanup?.();
-  const previewBounds = readingPaneBounds();
 
   const host = document.createElement("div");
   host.setAttribute(PRINT_HOST_ATTR, "");
@@ -180,7 +168,6 @@ async function printHost(fill: (host: HTMLDivElement) => void | Promise<void>): 
     const previewOpened = await openPrintPreviewWindow({
       html: host.innerHTML,
       shadowHtml: host.shadowRoot?.innerHTML ?? null,
-      bounds: previewBounds,
     });
     if (previewOpened) {
       cleanup();

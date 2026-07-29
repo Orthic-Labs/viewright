@@ -94,7 +94,7 @@ describe("documentPrinting", () => {
       expect(document.body.hasAttribute("data-vr-print-active")).toBe(true);
     });
 
-    it("hands the reading-pane bounds to the owned Windows preview and cleans up the main window", async () => {
+    it("opens an owned modal preview without coupling native geometry to DOM coordinates", async () => {
       openPrintPreviewWindow.mockResolvedValueOnce(true);
       const contentPlane = document.createElement("div");
       contentPlane.setAttribute("data-vr-content-plane", "");
@@ -118,12 +118,6 @@ describe("documentPrinting", () => {
       expect(openPrintPreviewWindow).toHaveBeenCalledWith({
         html: expect.stringContaining("owned preview"),
         shadowHtml: null,
-        bounds: {
-          x: 256,
-          y: 40,
-          width: 1280,
-          height: 760,
-        },
       });
       expect(printCurrentWebview).not.toHaveBeenCalled();
       expect(document.body.querySelector("[data-vr-print-host]")).toBeNull();

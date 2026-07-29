@@ -3,14 +3,6 @@ import { invoke } from "@tauri-apps/api/core";
 export interface NativePrintPreviewPayload {
   html: string;
   shadowHtml: string | null;
-  bounds: NativePrintPreviewBounds | null;
-}
-
-export interface NativePrintPreviewBounds {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
 }
 
 export function openPrintPreviewWindow(payload: NativePrintPreviewPayload): Promise<boolean> {
