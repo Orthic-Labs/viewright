@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
 import { MdxSplitPane } from "./MdxSplitPane";
 
+vi.mock("../../app/documentPrinting", () => ({ printDocumentContent: vi.fn() }));
+
 // Heavy iframe runtime is intentionally mocked so jsdom doesn't have to evaluate MDX/React. The
 // contract under test is the SPLIT-PANE behavior — preview-slot mounting, source drawer wiring,
 // find-provider handoff — not the in-frame engine.

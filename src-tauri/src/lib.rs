@@ -140,11 +140,20 @@ pub fn run() {
         }
     };
 
-    builder
+    let builder = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(all(debug_assertions, feature = "qa-native"))]
+    let builder = if rightkit_native_qa_enabled() {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_http::init())
+    };
+    #[cfg(not(all(debug_assertions, feature = "qa-native")))]
+    let builder = builder.plugin(tauri_plugin_http::init());
+
+    builder
         .manage(database)
         .manage(PathBroker::default())
         .manage(pending_open_paths)
@@ -304,6 +313,8 @@ pub fn run() {
             commands::list_sibling_images,
             commands::file_fingerprint,
             commands::print_current_webview,
+            commands::open_print_preview_window,
+            commands::take_print_preview_payload,
             traffic_lights::set_window_collapsed,
             setup_restore_flag::is_setup_restore_active,
             logs::rightkit_logs_write,

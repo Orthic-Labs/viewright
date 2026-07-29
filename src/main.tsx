@@ -2,6 +2,7 @@
 import { createRoot } from "react-dom/client";
 import { AppRoot } from "./app/AppRoot";
 import { ErrorBoundary } from "./app/ErrorBoundary";
+import { isPrintPreviewWindow, mountPrintPreviewWindow } from "./app/PrintPreviewWindow";
 import { SettingsProvider } from "./settings/settings";
 import { installDiagnostics } from "./state/diagnostics";
 import { installExternalLinkGuard } from "./state/tauriBridge";
@@ -18,12 +19,16 @@ installNativeContextMenuBlocker();
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
 
-createRoot(root).render(
-  <React.StrictMode>
-    <SettingsProvider>
-      <ErrorBoundary label="ViewRight">
-        <AppRoot />
-      </ErrorBoundary>
-    </SettingsProvider>
-  </React.StrictMode>,
-);
+if (isPrintPreviewWindow()) {
+  mountPrintPreviewWindow(root);
+} else {
+  createRoot(root).render(
+    <React.StrictMode>
+      <SettingsProvider>
+        <ErrorBoundary label="ViewRight">
+          <AppRoot />
+        </ErrorBoundary>
+      </SettingsProvider>
+    </React.StrictMode>,
+  );
+}

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const printCurrentWebview = vi.hoisted(() => vi.fn(async () => true));
 vi.mock("../state/tauriBridge", () => ({ printCurrentWebview }));
+const openPrintPreviewWindow = vi.hoisted(() => vi.fn(async () => false));
+vi.mock("./nativePrintPreview", () => ({ openPrintPreviewWindow }));
 
 const getDocument = vi.hoisted(() => vi.fn());
 const GlobalWorkerOptions = vi.hoisted(() => ({ workerSrc: "" }));
@@ -38,6 +40,8 @@ describe("documentPrinting", () => {
     window.dispatchEvent(new Event("afterprint"));
     printCurrentWebview.mockReset();
     printCurrentWebview.mockResolvedValue(true);
+    openPrintPreviewWindow.mockReset();
+    openPrintPreviewWindow.mockResolvedValue(false);
     getDocument.mockReset();
     document.body.innerHTML = "";
     document.body.removeAttribute("data-vr-print-active");
@@ -88,6 +92,42 @@ describe("documentPrinting", () => {
       expect(hosts[0].textContent).not.toContain("old html");
       expect(printCurrentWebview).toHaveBeenCalledTimes(2);
       expect(document.body.hasAttribute("data-vr-print-active")).toBe(true);
+    });
+
+    it("hands the reading-pane bounds to the owned Windows preview and cleans up the main window", async () => {
+      openPrintPreviewWindow.mockResolvedValueOnce(true);
+      const contentPlane = document.createElement("div");
+      contentPlane.setAttribute("data-vr-content-plane", "");
+      contentPlane.getBoundingClientRect = () =>
+        ({
+          x: 256,
+          y: 40,
+          left: 256,
+          top: 40,
+          right: 1536,
+          bottom: 800,
+          width: 1280,
+          height: 760,
+          toJSON: () => ({}),
+        }) as DOMRect;
+      document.body.appendChild(contentPlane);
+
+      const printed = await printHtmlMarkup("<p>owned preview</p>");
+
+      expect(printed).toBe(true);
+      expect(openPrintPreviewWindow).toHaveBeenCalledWith({
+        html: expect.stringContaining("owned preview"),
+        shadowHtml: null,
+        bounds: {
+          x: 256,
+          y: 40,
+          width: 1280,
+          height: 760,
+        },
+      });
+      expect(printCurrentWebview).not.toHaveBeenCalled();
+      expect(document.body.querySelector("[data-vr-print-host]")).toBeNull();
+      expect(document.body.hasAttribute("data-vr-print-active")).toBe(false);
     });
   });
 

@@ -6,6 +6,8 @@ import { TextEditor } from "./TxtEditor";
 import { SettingsProvider } from "../../settings/settings";
 import type { SearchProvider, SearchResult } from "../types";
 
+vi.mock("../../app/documentPrinting", () => ({ printDocumentContent: vi.fn() }));
+
 afterEach(cleanup);
 
 // Render the source editor and hand back its registered search provider.

@@ -50,6 +50,26 @@ for (const file of walkRust(RUST_SRC)) {
   }
 }
 
+const printPreviewSource = readFileSync(
+  join(RUST_SRC, "commands", "print_preview.rs"),
+  "utf8",
+);
+for (const required of [
+  ".decorations(false)",
+  ".skip_taskbar(true)",
+  ".position(",
+  ".inner_size(",
+]) {
+  if (!printPreviewSource.includes(required)) {
+    failures.push(`Windows print preview pane overlay is missing ${required}`);
+  }
+}
+if (printPreviewSource.includes(".maximized(true)")) {
+  failures.push(
+    "Windows print preview must stay inside the reading pane instead of maximizing over the monitor",
+  );
+}
+
 if (failures.length > 0) {
   console.error(`rust regression guard failed (${failures.length}):`);
   for (const failure of failures) console.error(`- ${failure}`);

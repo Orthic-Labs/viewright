@@ -216,6 +216,18 @@ for (const [name, expected] of Object.entries(expectedScripts)) {
   }
 }
 
+const defaultCapability = JSON.parse(
+  readFileSync(join(ROOT, "src-tauri/capabilities/default.json"), "utf8"),
+);
+if (
+  defaultCapability.windows?.includes("print-preview") &&
+  !defaultCapability.permissions?.includes("core:window:allow-set-focus")
+) {
+  failures.push(
+    "print-preview window requires core:window:allow-set-focus before it can invoke the native print UI",
+  );
+}
+
 const qaShotWrapper = readFileSync(join(ROOT, "scripts/qa-shot.mjs"), "utf8");
 const qaShotArgsIndex = qaShotWrapper.indexOf("const args = process.argv.slice(2);");
 const qaShotWindowsDispatchIndex = qaShotWrapper.indexOf('if (process.platform === "win32"');

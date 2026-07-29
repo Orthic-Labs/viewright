@@ -7,6 +7,8 @@ import { SettingsProvider } from "../../settings/settings";
 import { formatHtmlSource, sourceDiagnostics, TextEditor } from "./TxtEditor";
 import { visualSourceLineSelection } from "./sourceExtensions";
 
+vi.mock("../../app/documentPrinting", () => ({ printDocumentContent: vi.fn() }));
+
 afterEach(() => {
   cleanup();
   localStorage.clear();

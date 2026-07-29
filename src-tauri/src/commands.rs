@@ -8,6 +8,7 @@ mod html_assets;
 mod library;
 mod license;
 mod print;
+mod print_preview;
 mod settings;
 mod system_fonts;
 
@@ -19,5 +20,6 @@ pub use html_assets::*;
 pub use library::*;
 pub use license::*;
 pub use print::*;
+pub use print_preview::*;
 pub use settings::*;
 pub use system_fonts::*;

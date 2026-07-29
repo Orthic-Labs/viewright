@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { applyInlineWrap, buildImageEmbed, buildMarkdownLink } from "./TxtEditor";
+
+vi.mock("../../app/documentPrinting", () => ({ printDocumentContent: vi.fn() }));
 
 // Links/images now go through the Display-text+Address dialog; buildMarkdownLink turns those into a
 // valid Markdown token (never the old malformed ")(url)"). Bold/italic/etc still use applyInlineWrap.
