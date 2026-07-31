@@ -43,3 +43,11 @@ src/app/App.tsx.bak
 
 # Agent orchestration scratch (/architect, blueprint — plans land in docs/plans/)
 /.agent/
+
+# Local release/build artifacts (never commit)
+/.right-release/
+/.tether/
+/tmp/
+*.dmg
+src-tauri/target.pre-*/
+tsconfig.tsbuildinfo
