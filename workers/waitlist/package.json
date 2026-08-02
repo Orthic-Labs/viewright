@@ -2,7 +2,7 @@
   "name": "viewright-waitlist",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@10.34.1",
+  "packageManager": "pnpm@11.18.0",
   "description": "Cloudflare Worker that captures waitlist email signups for viewright.cc",
   "scripts": {
     "dev": "wrangler dev",
