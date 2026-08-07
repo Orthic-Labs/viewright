@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchProvider } from "../types";
 import { MarkdownEditor } from "./MarkdownEditor";
 import * as parseMarkdown from "./parseMarkdown";
+import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 
 afterEach(() => {
   cleanup();
@@ -188,6 +189,32 @@ describe("MarkdownEditor behavior", () => {
 
     expect(view).toBe(firstView);
     expect(onEditorReady).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the caret at the edited block after a Hybrid core commit", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\backspace.md",
+      initialLogicalSource: "# Top\n\nFirst paragraph\n\nSecond paragraph\n\nBottom line\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    const before = textEnd(view!, "Bottom line");
+    view!.dispatch(view!.state.tr.setSelection(TextSelection.create(view!.state.doc, before)));
+    view!.dispatch(view!.state.tr.delete(before - 1, before));
+
+    expect(core.snapshot().logicalSource).toContain("Bottom lin");
+    expect(view!.state.selection.head).toBe(before - 1);
   });
 
   it("keeps the original source visible if Markdown parsing throws", async () => {

@@ -353,7 +353,11 @@ export function MarkdownEditor({
       },
     });
     viewRef.current = view;
-    const unsubscribeCore = core?.subscribe(MarkdownSurfaceId.ProseMirror, () => {
+    const unsubscribeCore = core?.subscribe(MarkdownSurfaceId.ProseMirror, (summary) => {
+      projectionRevisionRef.current = summary.revision;
+      const commands = summary.historyGroup.commands;
+      const origin = commands[commands.length - 1]?.origin;
+      if (origin === "hybrid") return;
       if (viewRef.current === view) syncFromCore(view, core);
     });
     onEditorReadyRef.current?.(view);
