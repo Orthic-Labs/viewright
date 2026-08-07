@@ -65,6 +65,7 @@ describe("MarkdownSplitPane", () => {
       </SettingsProvider>,
     );
     await screen.findByRole("heading", { name: "Printable" });
+    expect(screen.getByRole("toolbar", { name: "Markdown tools" })).toBeInTheDocument();
     await waitFor(() => expect(api).not.toBeNull());
     expect(api?.documentPath).toBe("/tmp/printable.md");
     view.unmount();
@@ -128,6 +129,7 @@ describe("MarkdownSplitPane", () => {
     );
 
     expect(core?.snapshot().lineEndings).toEqual(["\r\n"]);
+    expect(screen.queryByRole("toolbar", { name: "Markdown tools" })).not.toBeInTheDocument();
 
     await waitFor(() => expect(container.querySelector(".cm-editor")).toBeInTheDocument(), {
       timeout: 8000,

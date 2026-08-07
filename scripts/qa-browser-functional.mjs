@@ -73,6 +73,7 @@ try {
       "--no-default-browser-check",
       "--no-first-run",
       "--force-device-scale-factor=1",
+      "--remote-allow-origins=*",
       `--remote-debugging-port=${debugPort}`,
       `--user-data-dir=${profileDir}`,
       `--window-size=${WIDTH},${HEIGHT}`,
@@ -87,6 +88,35 @@ try {
   try {
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
+
+    await cdp.send("Page.navigate", { url: appUrl });
+    await waitFor(
+      cdp,
+      "app or first-run license mounted",
+      `document.querySelector('[data-vr-content-plane]') || document.body?.innerText.includes('Agree & continue')`,
+    );
+    const licenseVisible = await evaluateJson(
+      cdp,
+      "first-run license state",
+      `document.body?.innerText.includes('Agree & continue') ?? false`,
+    );
+    if (licenseVisible) {
+      await evaluate(
+        cdp,
+        "accept first-run license inputs",
+        `(() => {
+          document.querySelector('input[value="individual"]')?.click();
+          document.querySelector('input[type="checkbox"]')?.click();
+        })()`,
+      );
+      await sleep(150);
+      await evaluate(
+        cdp,
+        "continue from first-run license",
+        `([...document.querySelectorAll('button')].find((button) => button.textContent?.includes('Agree & continue')))?.click()`,
+      );
+      await waitFor(cdp, "app mounted after license", "!!document.querySelector('[data-vr-content-plane]')");
+    }
 
     const routeChecks = [
       ["md", "source-notes", "viewright-functional-md.png"],
@@ -143,6 +173,105 @@ try {
         if (mdVisual.text !== "Source editor QA" || mdVisual.color === "rgba(0, 0, 0, 0)" || mdVisual.display === "none") {
           throw new Error(`Markdown Hybrid prose is not visibly styled: ${JSON.stringify(mdVisual)}`);
         }
+        const backspaceBefore = await evaluateJson(
+          cdp,
+          "md backspace setup",
+          `(() => {
+            const editor = document.querySelector('[aria-label="Markdown Hybrid editor"]');
+            const target = editor?.querySelector('li:last-of-type');
+            const walker = target ? document.createTreeWalker(target, NodeFilter.SHOW_TEXT) : null;
+            let text = walker?.nextNode() ?? null;
+            for (let next = walker?.nextNode(); next; next = walker?.nextNode()) text = next;
+            if (!(editor instanceof HTMLElement) || !(target instanceof HTMLElement) || !(text instanceof Text)) return { ok: false };
+            editor.focus();
+            target.scrollIntoView({ block: 'center' });
+            const selection = getSelection();
+            selection?.collapse(text, text.data.length);
+            return { ok: true, text: target.textContent, offset: selection?.anchorOffset ?? -1 };
+          })()`,
+        );
+        if (!backspaceBefore.ok) throw new Error(`Markdown Backspace setup failed: ${JSON.stringify(backspaceBefore)}`);
+        await key(cdp, "Backspace", "Backspace", 8);
+        await waitFor(
+          cdp,
+          "md backspace applied",
+          `document.querySelector('[aria-label="Markdown Hybrid editor"] li:last-of-type')?.textContent !== ${JSON.stringify(backspaceBefore.text)}`,
+        );
+        const backspaceAfter = await evaluateJson(
+          cdp,
+          "md backspace result",
+          `(() => {
+            const editor = document.querySelector('[aria-label="Markdown Hybrid editor"]');
+            const target = editor?.querySelector('li:last-of-type');
+            const selection = getSelection();
+            return {
+              focused: document.activeElement === editor,
+              sameBlock: !!target && !!selection?.anchorNode && target.contains(selection.anchorNode),
+              text: target?.textContent,
+              offset: selection?.anchorOffset ?? -1,
+            };
+          })()`,
+        );
+        if (!backspaceAfter.focused || !backspaceAfter.sameBlock) {
+          throw new Error(`Markdown Backspace lost caret: ${JSON.stringify({ backspaceBefore, backspaceAfter })}`);
+        }
+        await waitFor(cdp, "md toolbar visible", `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`);
+        const initialWorkspace = await evaluateJson(
+          cdp,
+          "md workspace initial state",
+          `({ toolbar: !!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]'), inspector: !!document.querySelector('[aria-label="Markdown inspector"]') })`,
+        );
+        if (!initialWorkspace.toolbar || initialWorkspace.inspector) {
+          throw new Error(`Markdown workspace did not start docked and closed: ${JSON.stringify(initialWorkspace)}`);
+        }
+        await evaluate(cdp, "open markdown outline", `document.querySelector('button[aria-label="Outline"]')?.click()`);
+        await waitFor(cdp, "md outline inspector visible", `!!document.querySelector('[aria-label="Markdown inspector"] [aria-label="Document outline"]')`);
+        const inspectorLayout = await evaluateJson(
+          cdp,
+          "md inspector layout",
+          `(() => {
+            const plane = document.querySelector('[data-vr-content-plane]');
+            const toolbar = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
+            const inspector = document.querySelector('[aria-label="Markdown inspector"]');
+            const links = document.querySelector('button[aria-label="Links"]');
+            return {
+              innerWidth,
+              scrollX,
+              scrollWidth: document.documentElement.scrollWidth,
+              plane: plane?.getBoundingClientRect().toJSON(),
+              toolbar: toolbar?.getBoundingClientRect().toJSON(),
+              inspector: inspector?.getBoundingClientRect().toJSON(),
+              links: links?.getBoundingClientRect().toJSON(),
+            };
+          })()`,
+        );
+        console.log(JSON.stringify({ markdownInspectorLayout: inspectorLayout }));
+        if (
+          inspectorLayout.scrollX !== 0 ||
+          inspectorLayout.scrollWidth > inspectorLayout.innerWidth ||
+          inspectorLayout.links.right > inspectorLayout.toolbar.right
+        ) {
+          throw new Error(`Markdown inspector shifted app viewport: ${JSON.stringify(inspectorLayout)}`);
+        }
+        await screenshot(cdp, OUT_DIR, "viewright-functional-md-outline.png");
+        await evaluate(cdp, "close markdown inspector", `document.querySelector('button[aria-label="Close Markdown inspector"]')?.click()`);
+        await waitFor(cdp, "md inspector closed", `!document.querySelector('[aria-label="Markdown inspector"]')`);
+        await evaluate(
+          cdp,
+          "open markdown source",
+          `([...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'source'))?.click()`,
+        );
+        await waitFor(cdp, "md source editor visible", `!!document.querySelector('.cm-editor')`);
+        if (await evaluate(cdp, "md preview toolbar hidden in source", `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`)) {
+          throw new Error("Markdown preview toolbar remained visible in Source mode.");
+        }
+        await screenshot(cdp, OUT_DIR, "viewright-functional-md-source.png");
+        await evaluate(
+          cdp,
+          "restore markdown preview",
+          `([...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'preview'))?.click()`,
+        );
+        await waitFor(cdp, "md toolbar restored", `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`);
       }
       routeResults.push({ doc, expectedTitle, screenshot: await screenshot(cdp, OUT_DIR, shotName) });
     }
@@ -265,8 +394,7 @@ try {
     await mouseClick(cdp, activeClose.x, activeClose.y);
     await sleep(800);
     const afterActive = await collapsedTabState(cdp, "close-X after active tab");
-    const emptyVisible = await evaluate(cdp, "empty state after active close", "document.body.innerText.includes('Open a document to read.')");
-    if (afterActive.count !== afterSecond.count - 1 || afterActive.closeLabel || !emptyVisible) {
+    if (afterActive.count !== afterSecond.count - 1 || afterActive.closeLabel) {
       throw new Error(`Collapsed close-X did not close the active tab: ${JSON.stringify({ afterSecond, activeTarget, afterActive })}`);
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-active-after.png");

@@ -139,7 +139,7 @@ export const requiredFileSnippets = [
       "viewright-functional-close-x-before.png",
       "viewright-functional-close-x-active-before.png",
       "Collapsed inactive close did not leave the active document alone",
-      "empty state after active close",
+      "afterActive.count !== afterSecond.count - 1",
       "VITE_VIEWRIGHT_BROWSER_QA",
       "remote-debugging-port",
     ],

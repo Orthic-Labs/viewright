@@ -409,19 +409,8 @@ export function MarkdownSplitPane({
     <div ref={containerRef} className="flex h-full min-h-0 min-w-0 bg-ink">
       {/* Hybrid render is ALWAYS mounted unless source is fullscreen; Source remains the full-fidelity escape hatch. */}
       {!(drawer && sourceFullscreen) && (
-        <section className="relative min-h-0 min-w-0 flex-1">
-          <MarkdownEditor
-            text={renderedText}
-            onChange={handleHybridChange}
-            onSave={onSave}
-            documentPath={documentPath}
-            onOpenPath={onOpenPath}
-            onSourceJump={openSourceAtLine}
-            onCaretOffsetChange={setCaretOffset}
-            registerSearchProvider={registerHybridProvider}
-            core={resolvedCore}
-          />
-          {resolvedCore && (
+        <section className="min-h-0 min-w-0 flex-1">
+          {resolvedCore && !drawer ? (
             <MarkdownWorkspacePanel
               core={resolvedCore}
               caretOffset={caretOffset}
@@ -429,6 +418,30 @@ export function MarkdownSplitPane({
               safeHtml={settings.markdownSafeHtml}
               onJumpToRange={openSourceAtRange}
               getInsertAt={getInsertAt}
+            >
+              <MarkdownEditor
+                text={renderedText}
+                onChange={handleHybridChange}
+                onSave={onSave}
+                documentPath={documentPath}
+                onOpenPath={onOpenPath}
+                onSourceJump={openSourceAtLine}
+                onCaretOffsetChange={setCaretOffset}
+                registerSearchProvider={registerHybridProvider}
+                core={resolvedCore}
+              />
+            </MarkdownWorkspacePanel>
+          ) : (
+            <MarkdownEditor
+              text={renderedText}
+              onChange={handleHybridChange}
+              onSave={onSave}
+              documentPath={documentPath}
+              onOpenPath={onOpenPath}
+              onSourceJump={openSourceAtLine}
+              onCaretOffsetChange={setCaretOffset}
+              registerSearchProvider={registerHybridProvider}
+              core={resolvedCore}
             />
           )}
         </section>

@@ -61,9 +61,13 @@ describe("release/update truth guard", () => {
     expect(read("scripts/qa-browser.sh")).toContain("NODE_BIN=\"$(resolve_node)\"");
   });
 
-  it("compiles browser QA mocks out of production builds", () => {
+  it("keeps browser QA mocks behind dev or explicit QA builds", () => {
     const bridge = read("src/state/tauriBridge.ts");
-    expect(bridge).toContain("if (!import.meta.env.DEV) return false");
+    expect(bridge).toContain('const qaBuild = import.meta.env.VITE_VIEWRIGHT_BROWSER_QA === "1"');
+    expect(bridge).toContain("if (!import.meta.env.DEV && !qaBuild) return false");
+    expect(read("scripts/qa-browser-functional.mjs")).toContain(
+      'VITE_VIEWRIGHT_BROWSER_QA: "1"',
+    );
   });
 
   it("keeps public docs from conflating signed installers with updater availability", () => {
