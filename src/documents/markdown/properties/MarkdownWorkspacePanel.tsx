@@ -35,8 +35,8 @@ export function MarkdownWorkspacePanel({
   children: ReactNode;
 }): ReactNode {
   const [surface, setSurface] = useState<WorkspaceSurface | null>(null);
-  const { analysis } = useMarkdownAnalysis({ core, documentPath, safeHtml });
-  const { nodes, activeNodeId } = useMarkdownOutline({ core, caretOffset });
+  const { analysis } = useMarkdownAnalysis({ core: surface === "issues" ? core : undefined, documentPath, safeHtml });
+  const { nodes, activeNodeId } = useMarkdownOutline({ core: surface === "outline" ? core : undefined, caretOffset });
   const selectSurface = (next: WorkspaceSurface): void => {
     setSurface((current) => (current === next ? null : next));
   };
