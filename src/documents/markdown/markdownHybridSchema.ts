@@ -44,6 +44,29 @@ export const markdownHybridSchema = new Schema({
       },
       toDOM: () => ["li", 0],
     },
+    description_list: {
+      group: "block",
+      content: "description_item+",
+      attrs: containerAttrs(),
+      toDOM: () => ["dl", 0],
+    },
+    description_item: {
+      group: "block",
+      content: "description_term+ description_details+",
+      toDOM: () => ["div", { class: "vr-dl-item" }, 0],
+    },
+    description_term: {
+      inline: false,
+      group: "block",
+      content: "inline*",
+      toDOM: () => ["dt", 0],
+    },
+    description_details: {
+      inline: false,
+      group: "block",
+      content: "inline*",
+      toDOM: () => ["dd", 0],
+    },
     raw_block: {
       group: "block",
       atom: true,
@@ -63,6 +86,38 @@ export const markdownHybridSchema = new Schema({
       },
     },
     text: { group: "inline" },
+    wiki_link: {
+      group: "inline",
+      inline: true,
+      atom: true,
+      selectable: true,
+      attrs: {
+        target: { default: "" },
+        hash: { default: "" },
+        display: { default: "" },
+      },
+      toDOM(node) {
+        const href = node.attrs.target
+          ? node.attrs.hash
+            ? `${node.attrs.target}#${node.attrs.hash}`
+            : node.attrs.target
+          : `#${node.attrs.hash}`;
+        return ["a", { href, rel: "noreferrer" }, node.attrs.display || href];
+      },
+    },
+    citation: {
+      group: "inline",
+      inline: true,
+      atom: true,
+      selectable: true,
+      attrs: {
+        key: { default: "" },
+        locator: { default: "" },
+      },
+      toDOM(node) {
+        return ["span", { "data-vr-citation": node.attrs.key }, `[${node.attrs.key}]`];
+      },
+    },
   },
   marks: {
     strong: {
@@ -76,8 +131,20 @@ export const markdownHybridSchema = new Schema({
       inclusive: false,
       toDOM: () => ["code", 0],
     },
+    abbr: {
+      inclusive: false,
+      toDOM(node) {
+        return ["abbr", { title: node.attrs.title }, 0];
+      },
+      attrs: {
+        title: { default: "" },
+      },
+    },
     delete: {
       toDOM: () => ["s", 0],
+    },
+    mark: {
+      toDOM: () => ["mark", 0],
     },
     link: {
       attrs: {

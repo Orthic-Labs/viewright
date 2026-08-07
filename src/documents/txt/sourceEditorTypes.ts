@@ -43,4 +43,6 @@ export interface TextEditorProps {
   autoFocus?: boolean;
   sourceFocusMode?: boolean;
   sourceTypewriterMode?: boolean;
+  /** Use document-level undo/redo instead of CodeMirror history. */
+  externalHistory?: boolean;
 }

@@ -44,7 +44,9 @@ import {
 import { errorMessage } from "../state/errors";
 import type { DocumentRouter } from "../documents/DocumentRouter";
 import type { HtmlSessionPages } from "../documents/html/sessionTypes";
+import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
 import { formatShortcut } from "../platform";
+import { printHtmlMarkup } from "./documentPrinting";
 
 // Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
 // literal on every miss would defeat the cache's identity check for a session with no sub-pages.
@@ -79,7 +81,8 @@ function fileUrlToLocalPath(input: string): string | null {
 function initialSidebarCollapsed() {
   if (typeof window === "undefined") return false;
   const pinned = localStorage.getItem("vr.sidebar.pinned");
-  const compact = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches;
+  const compact =
+    typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches;
   return pinned === "0" || compact;
 }
 
@@ -150,11 +153,19 @@ export function App() {
   // indefinitely with no error (see documentPrinting.ts printPdf's fallback for the no-registration
   // case). Mirrors the docxMenu single-active-slot pattern above.
   const [pdfPrint, setPdfPrint] = useState<(() => Promise<boolean>) | null>(null);
+  const [markdownExport, setMarkdownExport] = useState<MarkdownExportApi | null>(null);
   // MUST wrap in an extra arrow: React useState setters treat a bare function argument as an updater
   // `(prev) => next`, so `setPdfPrint(fn)` would INVOKE the print function at registration time and
   // store its Promise instead of the function. That made every later `pdfPrint()` call throw
   // synchronously — no dialog, no toast, no timeout, which is exactly how PDF print "did nothing".
-  const registerPdfPrint = useCallback((fn: (() => Promise<boolean>) | null) => setPdfPrint(() => fn), []);
+  const registerPdfPrint = useCallback(
+    (fn: (() => Promise<boolean>) | null) => setPdfPrint(() => fn),
+    [],
+  );
+  const registerMarkdownExport = useCallback(
+    (api: MarkdownExportApi | null) => setMarkdownExport(api),
+    [],
+  );
   // Route PDF print through the active pane's registered function when available; every other
   // format keeps using useDocuments' onPrint unchanged.
   const handlePrint = useCallback(
@@ -172,9 +183,35 @@ export function App() {
           });
         return;
       }
+      if (doc?.format === "md" && markdownExport?.documentPath === doc.path) {
+        void markdownExport
+          .createSnapshot()
+          .then(async (snapshot) => {
+            const printed = await printHtmlMarkup(snapshot.htmlFragment);
+            if (!printed) throw new Error("Print dialog did not open");
+            if (snapshot.warnings.length) {
+              toast(
+                `Printed with ${snapshot.warnings.length} warning${snapshot.warnings.length === 1 ? "" : "s"}`,
+                "info",
+              );
+            }
+          })
+          .catch((error) => {
+            logError(
+              "print:failed",
+              `md: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            toast("Couldn't open print dialog", "error");
+          });
+        return;
+      }
+      if (doc?.format === "md") {
+        toast("Markdown renderer is still loading", "info");
+        return;
+      }
       onPrint(doc);
     },
-    [pdfPrint, onPrint],
+    [markdownExport, pdfPrint, onPrint],
   );
   const { menu: docContextMenu, close: closeDocContextMenu } = useDocumentContextMenu();
   const [zoomHud, setZoomHud] = useState<string | null>(null);
@@ -248,7 +285,8 @@ export function App() {
   // Title bar carries the extension (e.g. "notes.md"); sidebar tabs stay stripped (the badge shows extension).
   // As a function so the Toolbar's LiveTitle can recompute it live while typing an untitled doc.
   const titleBarTitleFor = useCallback(
-    (d: LoadedDocument) => (d.format === "web" || isUntitled(d.path) ? titleFor(d) : baseName(d.path)),
+    (d: LoadedDocument) =>
+      d.format === "web" || isUntitled(d.path) ? titleFor(d) : baseName(d.path),
     [titleFor],
   );
   const titleBarTitle = active ? titleBarTitleFor(active) : "ViewRight";
@@ -343,7 +381,12 @@ export function App() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const zoomStepsRef = useRef(0);
-  const zoomCtxRef = useRef<{ key: "fontSizePx" | "sourceFontSizePx"; base: number; min: number; max: number } | null>(null);
+  const zoomCtxRef = useRef<{
+    key: "fontSizePx" | "sourceFontSizePx";
+    base: number;
+    min: number;
+    max: number;
+  } | null>(null);
   const zoomRafRef = useRef<number | null>(null);
 
   useEffect(
@@ -387,7 +430,9 @@ export function App() {
       if (!sourceZoomable && !readingZoomable) return;
       e.preventDefault();
       e.stopPropagation();
-      const key: "fontSizePx" | "sourceFontSizePx" = sourceZoomable ? "sourceFontSizePx" : "fontSizePx";
+      const key: "fontSizePx" | "sourceFontSizePx" = sourceZoomable
+        ? "sourceFontSizePx"
+        : "fontSizePx";
       const base = sourceZoomable ? 12 : 16;
       const min = sourceZoomable ? 10 : 12;
       const max = sourceZoomable ? 24 : 28;
@@ -425,7 +470,8 @@ export function App() {
   >(new Map());
   const htmlPropsFor = useCallback(
     (entryPath: string): NonNullable<ComponentProps<typeof DocumentRouter>["html"]> => {
-      const pageBuffers: HtmlSessionPages[string] = tabs.htmlPages[entryPath] ?? EMPTY_HTML_SESSION_PAGE;
+      const pageBuffers: HtmlSessionPages[string] =
+        tabs.htmlPages[entryPath] ?? EMPTY_HTML_SESSION_PAGE;
       const applyNonce = tabs.htmlApplyNonce[entryPath] ?? 0;
       const dirty = docs.htmlDirtyPages(entryPath).map((d) => d.path);
       const dirtyKey = dirty.join(" ");
@@ -473,7 +519,9 @@ export function App() {
   // reload-on-switch) and a background tab is already fresh by the time you click it. Keyed on the
   // sorted path set so it re-arms only when a tab opens/closes/navigates, not on every keystroke.
   const watchKey = useMemo(() => {
-    const files = openDocs.filter((d) => d.format !== "web" && !isUntitled(d.path)).map((d) => d.path);
+    const files = openDocs
+      .filter((d) => d.format !== "web" && !isUntitled(d.path))
+      .map((d) => d.path);
     const subPages = Object.values(tabs.htmlPages).flatMap((session) => Object.keys(session));
     return [...new Set([...files, ...subPages])].sort().join("|");
   }, [openDocs, tabs.htmlPages]);
@@ -487,7 +535,7 @@ export function App() {
     openLiveUrl,
   });
 
-  // Open from clipboard: files copied in Explorer (CF_HDROP) open like a drag-drop; nothing → a toast.
+  // Open from clipboard: copied files (CF_HDROP) open like a drag-drop; nothing → a toast.
   const openFromClipboard = useCallback(async () => {
     const clip = await readClipboardContent();
     switch (clip.kind) {
@@ -548,47 +596,91 @@ export function App() {
       active && (active.format === "md" || active.format === "mdx")
         ? (target: "html" | "txt") => {
             const stem = baseName(active.path).replace(/\.(md|mdx|markdown)$/i, "");
+            if (active.format === "md") {
+              if (markdownExport?.documentPath !== active.path) {
+                toast("Markdown renderer is still loading", "info");
+                return;
+              }
+              void markdownExport
+                .createSnapshot()
+                .then(async (snapshot) => {
+                  const path = await saveFileDialog(
+                    `${stem}.${target === "html" ? "html" : "txt"}`,
+                    target === "html" ? "html" : "txt",
+                  );
+                  if (!path) return;
+                  await writeDocument(
+                    path,
+                    target === "html" ? snapshot.htmlDocument : snapshot.plainText,
+                  );
+                  toast(
+                    snapshot.warnings.length
+                      ? `Exported ${baseName(path)} with ${snapshot.warnings.length} warning${snapshot.warnings.length === 1 ? "" : "s"}`
+                      : `Exported ${baseName(path)}`,
+                    snapshot.warnings.length ? "info" : "success",
+                  );
+                })
+                .catch((error) => toast(`Export failed: ${errorMessage(error)}`, "error"));
+              return;
+            }
             // Lazy: exportMarkdown pulls the whole unified/remark toolchain. Only pay for it once the
-            // user actually asks to export, not on every app launch (was a static import — T3-1).
-            void import("../documents/markdown/exportMarkdown").then(({ markdownToHtml, markdownToPlainText }) => {
-              const output =
-                target === "html"
-                  ? markdownToHtml(activeText, stem)
-                  : markdownToPlainText(activeText);
-              void saveFileDialog(
-                `${stem}.${target === "html" ? "html" : "txt"}`,
-                target === "html" ? "html" : "txt",
-              ).then((path) => {
-                if (!path) return;
-                writeDocument(path, output)
-                  .then(() => toast(`Exported ${baseName(path)}`, "success"))
-                  .catch((e) => toast(`Export failed: ${errorMessage(e)}`, "error"));
-              });
-            });
+            // user actually asks to export MDX, whose sandbox renderer is separate from Markdown.
+            void import("../documents/markdown/exportMarkdown").then(
+              ({ markdownToHtml, markdownToPlainText }) => {
+                const output =
+                  target === "html"
+                    ? markdownToHtml(activeText, stem)
+                    : markdownToPlainText(activeText);
+                void saveFileDialog(
+                  `${stem}.${target === "html" ? "html" : "txt"}`,
+                  target === "html" ? "html" : "txt",
+                ).then((path) => {
+                  if (!path) return;
+                  writeDocument(path, output)
+                    .then(() => toast(`Exported ${baseName(path)}`, "success"))
+                    .catch((e) => toast(`Export failed: ${errorMessage(e)}`, "error"));
+                });
+              },
+            );
           }
         : null,
     copyRendered:
       active && (active.format === "md" || active.format === "mdx")
         ? () => {
-            // Copy the RENDERED markdown for pasting elsewhere: rich HTML (same remark pipeline as the
-            // preview) so formatting survives in email/docs/chat, plus a plain-text fallback. Degrade to
-            // text-only if the clipboard can't take an HTML item. Lazy-loaded (T3-1) — same toolchain as
-            // exportMarkdown above.
-            void import("../documents/markdown/exportMarkdown").then(({ markdownToHtmlFragment, markdownToPlainText }) => {
-              const html = markdownToHtmlFragment(activeText);
-              const text = markdownToPlainText(activeText);
+            const copy = (html: string, text: string) => {
               const clip = navigator.clipboard;
               const ok = () => toast("Rendered Markdown copied", "success");
               const fail = () => toast("Couldn't copy to clipboard", "error");
               if (clip?.write && typeof ClipboardItem !== "undefined") {
                 void clip
-                  .write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([text], { type: "text/plain" }) })])
+                  .write([
+                    new ClipboardItem({
+                      "text/html": new Blob([html], { type: "text/html" }),
+                      "text/plain": new Blob([text], { type: "text/plain" }),
+                    }),
+                  ])
                   .then(ok)
                   .catch(() => void clip.writeText(text).then(ok).catch(fail));
               } else {
                 void clip?.writeText(text).then(ok).catch(fail);
               }
-            });
+            };
+            if (active.format === "md") {
+              if (markdownExport?.documentPath !== active.path) {
+                toast("Markdown renderer is still loading", "info");
+                return;
+              }
+              void markdownExport
+                .createSnapshot()
+                .then((snapshot) => copy(snapshot.htmlFragment, snapshot.plainText))
+                .catch(() => toast("Couldn't copy to clipboard", "error"));
+              return;
+            }
+            void import("../documents/markdown/exportMarkdown").then(
+              ({ markdownToHtmlFragment, markdownToPlainText }) => {
+                copy(markdownToHtmlFragment(activeText), markdownToPlainText(activeText));
+              },
+            );
           }
         : null,
   });
@@ -634,7 +726,11 @@ export function App() {
     findOpen,
     toggleDistractionFree: () =>
       setDistractionFree((on) => {
-        if (!on) toast(`Distraction-free — press ${formatShortcut("Esc")} or ${formatShortcut("Ctrl+Shift+F")} to exit`, "info");
+        if (!on)
+          toast(
+            `Distraction-free — press ${formatShortcut("Esc")} or ${formatShortcut("Ctrl+Shift+F")} to exit`,
+            "info",
+          );
         return !on;
       }),
   });
@@ -683,7 +779,9 @@ export function App() {
         <DocumentMenus
           doc={active}
           view={view}
-          onSave={() => (active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active))}
+          onSave={() =>
+            active.format === "html" ? docs.onHtmlSaveShortcut(active.path) : onSave(active)
+          }
           onSaveAs={() => onSaveAs(active)}
           onPrint={() => handlePrint(active)}
           onChangeView={onChangeView}
@@ -693,7 +791,8 @@ export function App() {
     [active, view, docxMenu, onChangeView, onSave, onSaveAs, handlePrint, docs],
   );
   const modeSlot = useMemo(
-    () => (active ? <DocumentModeControls doc={active} view={view} onChangeView={onChangeView} /> : null),
+    () =>
+      active ? <DocumentModeControls doc={active} view={view} onChangeView={onChangeView} /> : null,
     [active, view, onChangeView],
   );
 
@@ -864,6 +963,7 @@ export function App() {
             imageSaversRef={imageSaversRef}
             setDocxMenu={setDocxMenu}
             setPdfPrint={registerPdfPrint}
+            setMarkdownExport={registerMarkdownExport}
             onImageChange={onImageChange}
             openImageSibling={openImageSibling}
             registerSearchProviderFor={registerSearchProviderFor}
@@ -884,7 +984,9 @@ export function App() {
             getEditSnapshot={getEditSnapshot}
             // docx/image dirty isn't in editsRef; pass it as a primitive (App re-renders on those state
             // changes). Text dirty is derived live inside the bar from its subscription.
-            nonTextDirty={active.format === "docx" || active.format === "image" ? isDirty(active) : false}
+            nonTextDirty={
+              active.format === "docx" || active.format === "image" ? isDirty(active) : false
+            }
             onSave={bottomBarSave}
             autoSave={settings.autoSave}
             onToggleAutoSave={() => update({ autoSave: !settings.autoSave })}
@@ -915,7 +1017,9 @@ export function App() {
           setOpenUrlDialog(false);
           const localPath = localPathFromClipboardText(input);
           if (localPath) {
-            void openLinkedDocument(localPath).then((readablePath) => open(readablePath ?? localPath));
+            void openLinkedDocument(localPath).then((readablePath) =>
+              open(readablePath ?? localPath),
+            );
             return;
           }
           addRecentUrl(input);
@@ -931,7 +1035,9 @@ export function App() {
         confirmDontSave={confirmDontSave}
         onCancelConfirmClose={() => setConfirmClose(null)}
         confirmQuit={confirmQuit}
-        quitDirtyNames={quitDirtyDocs.map((doc) => isUntitled(doc.path) ? titleFor(doc) : baseName(doc.path))}
+        quitDirtyNames={quitDirtyDocs.map((doc) =>
+          isUntitled(doc.path) ? titleFor(doc) : baseName(doc.path),
+        )}
         onQuitNow={quitNow}
         onCancelConfirmQuit={() => {
           setConfirmQuit(false);

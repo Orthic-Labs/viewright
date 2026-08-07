@@ -5,12 +5,14 @@ import { isUntitled } from "../documents/types";
 import type { LoadedDocument, SearchProvider, ViewMeta, ViewMode } from "../documents/types";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import type { ImageSaveFunction } from "../documents/image/imageSave";
+import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
 
 // Inactive DOCX/PDF panes must not publish toolbar or view-state updates, but their callbacks also
 // must not change identity on every App render (their effects depend on these props).
 const inactiveDocxToolbar = (_api: DocxMenuApi | null) => {};
 const inactivePdfViewState = (_view: ViewMeta) => {};
 const inactivePdfPrint = (_fn: (() => Promise<boolean>) | null) => {};
+const inactiveMarkdownExport = (_api: MarkdownExportApi | null) => {};
 
 type LiveDocumentRouterProps = Omit<ComponentProps<typeof DocumentRouter>, "text"> & {
   getEditSnapshot: (path: string) => string | undefined;
@@ -51,6 +53,7 @@ function DocumentRouterTableImpl({
   imageSaversRef,
   setDocxMenu,
   setPdfPrint,
+  setMarkdownExport,
   onImageChange,
   openImageSibling,
   registerSearchProviderFor,
@@ -82,6 +85,7 @@ function DocumentRouterTableImpl({
   imageSaversRef: RefObject<Map<string, ImageSaveFunction>>;
   setDocxMenu: (api: DocxMenuApi | null) => void;
   setPdfPrint: (fn: (() => Promise<boolean>) | null) => void;
+  setMarkdownExport: (api: MarkdownExportApi | null) => void;
   onImageChange: (path: string) => void;
   openImageSibling: (currentPath: string, targetPath: string) => void;
   registerSearchProviderFor: (path: string) => (provider: SearchProvider | null) => void;
@@ -174,6 +178,7 @@ function DocumentRouterTableImpl({
                   }}
                   onDocxToolbar={isActive ? setDocxMenu : inactiveDocxToolbar}
                   registerPdfPrint={isActive ? setPdfPrint : inactivePdfPrint}
+                  registerMarkdownExport={isActive ? setMarkdownExport : inactiveMarkdownExport}
                   onImageChange={() => onImageChange(doc.path)}
                   onOpenImageSibling={openImageSibling}
                   registerSearchProvider={registerSearchProviderFor(doc.path)}

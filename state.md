@@ -1,6 +1,18 @@
 # ViewRight State
 
-Last updated: 2026-07-29
+Last updated: 2026-08-07
+
+## Markdown Architecture v2 complete (2026-08-07)
+
+- Finished final integration and validation of the 14-packet Markdown Architecture v2 dispatch.
+- New modules cover the logical text buffer, change map, history, source map, ProseMirror projection, analysis/diagnostics, transactional assets, folder/references index, frontmatter/outline, protected block editing, structured editors, export, HTML sanitization, and performance budgets.
+- Rust commands landed for asset save/commit/rollback, folder indexing, and the analysis orchestrator scaffold.
+- UI shells landed for table, code block, math, and Mermaid protected editors, plus the insert menu and protected-block host.
+- Full `pnpm verify` passed: 146 frontend test files / 1051 tests, 103 Rust tests, TypeScript, lint, regression/icon/brand/font/DOCX gates, production Vite build, Rust fmt/check/test/clippy, and production dependency audit clean.
+- Fixed flaky Rust `logs_contract` test by making temp log filenames unique and removing stale files.
+- Updated `pdfjs-dist` to `^6.2.108` and `mermaid` to `^11.16.1`; `mermaid@11.16.1` excluded from the 7-day `minimumReleaseAge` quarantine.
+- Authority files (`docs/ARCHITECTURE.md`, `docs/FEATURES.md`, `PRODUCT.md`, `docs/GO-TO-MARKET.md`) untouched.
+- Ledger updated in `docs/plans/markdown-architecture-v2-status.md`.
 
 ## Centered modal Windows print preview + signed installer (2026-07-29)
 

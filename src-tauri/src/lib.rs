@@ -156,6 +156,7 @@ pub fn run() {
     builder
         .manage(database)
         .manage(PathBroker::default())
+        .manage(commands::MarkdownAssetTransactions::default())
         .manage(pending_open_paths)
         .manage(WatcherState::default())
         .manage(traffic_lights::TrafficLightState::default())
@@ -282,6 +283,11 @@ pub fn run() {
             commands::read_relative_script,
             commands::grant_relative_file,
             commands::open_external,
+            commands::save_markdown_asset,
+            commands::commit_markdown_asset,
+            commands::rollback_markdown_asset,
+            commands::index_markdown_folder,
+            commands::inspect_markdown_resources,
             commands::read_clipboard_content,
             commands::open_devtools,
             commands::edit_image_external,

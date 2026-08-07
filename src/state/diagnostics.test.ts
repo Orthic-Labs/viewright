@@ -62,6 +62,25 @@ describe("local diagnostics", () => {
     expect(getDiagnostics().filter((entry) => entry.kind === "load")).toHaveLength(1);
   });
 
+  it("downgrades Tauri's already-removed listener teardown race", async () => {
+    const { getDiagnostics, installDiagnostics } = await loadDiagnostics();
+    installDiagnostics();
+    const rejection = new Event("unhandledrejection", { cancelable: true });
+    Object.defineProperty(rejection, "reason", {
+      value: new TypeError(
+        "undefined is not an object (evaluating 'listeners[eventId].handlerId')",
+      ),
+    });
+
+    window.dispatchEvent(rejection);
+
+    expect(rejection.defaultPrevented).toBe(true);
+    expect(getDiagnostics().some((entry) => entry.kind === "rejection")).toBe(false);
+    expect(getDiagnostics().some((entry) => entry.msg === "tauri:event-listener-teardown")).toBe(
+      true,
+    );
+  });
+
   it("sends a handled failure to shared telemetry as renderer_error, not an anonymous event", async () => {
     // The bundle now carries `name` (the static call-site label), so events are no longer anonymous.
     // Level still matters: an error routed as an info-level `renderer_event` is buried among hundreds

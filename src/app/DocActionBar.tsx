@@ -6,7 +6,7 @@ import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { Dropdown, Item } from "../documents/toolbarPrimitives";
 import { useEditText } from "./useEditText";
 import { toast } from "../state/toastBus";
-import { formatShortcut } from "../platform";
+import { formatShortcut, isMac } from "../platform";
 
 interface Props {
   doc: LoadedDocument;
@@ -23,6 +23,11 @@ interface Props {
 
 export const DocumentMenus = memo(DocumentMenusImpl);
 
+/** Menu title that hides the Windows-style Alt-letter accelerator hint on macOS. */
+function menuTitle(label: string, accelerator: string): string {
+  return isMac() ? label : `${label} (Alt+${accelerator})`;
+}
+
 function DocumentMenusImpl({
   doc,
   view,
@@ -34,7 +39,16 @@ function DocumentMenusImpl({
 }: Pick<Props, "doc" | "view" | "onSave" | "onSaveAs" | "onPrint" | "onChangeView" | "docxMenu">) {
   if (doc.format === "docx" && docxMenu) return <DocxMenus api={docxMenu} onSaveAs={onSaveAs} />;
   if (doc.format === "web") return null;
-  return <TextMenus doc={doc} view={view} onSave={onSave} onSaveAs={onSaveAs} onPrint={onPrint} onChangeView={onChangeView} />;
+  return (
+    <TextMenus
+      doc={doc}
+      view={view}
+      onSave={onSave}
+      onSaveAs={onSaveAs}
+      onPrint={onPrint}
+      onChangeView={onChangeView}
+    />
+  );
 }
 
 export const DocumentBottomBar = memo(DocumentBottomBarImpl);
@@ -129,11 +143,21 @@ function DocumentModeControlsImpl({
 }
 
 function documentStats(doc: LoadedDocument, text: string): string[] {
-  if (doc.format === "pdf" || doc.format === "docx" || doc.format === "web" || doc.format === "image") return [];
+  if (
+    doc.format === "pdf" ||
+    doc.format === "docx" ||
+    doc.format === "web" ||
+    doc.format === "image"
+  )
+    return [];
   const trimmed = text.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
   const mins = words ? Math.max(1, Math.round(words / 230)) : 0;
-  return [`${words.toLocaleString()} words`, `${text.length.toLocaleString()} chars`, `~${mins} min read`];
+  return [
+    `${words.toLocaleString()} words`,
+    `${text.length.toLocaleString()} chars`,
+    `~${mins} min read`,
+  ];
 }
 
 /** ViewRight's own DOCX menu bar (File/Format/Insert) — drives the lifted bridge API, no Eigenpal UI.
@@ -144,37 +168,173 @@ function DocxMenus({ api, onSaveAs }: { api: DocxMenuApi; onSaveAs: () => void }
   const fmt = (a: Parameters<DocxMenuApi["format"]>[0]) => () => api.format(a);
   return (
     <div className="-ml-2 flex items-center font-sans text-[12px]">
-      <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={176} accelerator="f">
+      <Dropdown
+        variant="menu"
+        label="File"
+        title={menuTitle("File", "F")}
+        panelWidth={176}
+        accelerator="f"
+      >
         {(close) => (
           <>
-            <Item hint={formatShortcut("Ctrl+S")} onRun={() => { api.save(); close(); }}>Save</Item>
-            <Item hint={formatShortcut("Ctrl+Shift+S")} onRun={() => { onSaveAs(); close(); }}>Save As…</Item>
-            <Item onRun={() => { api.pageSetup(); close(); }}>Page setup…</Item>
-            <Item hint={formatShortcut("Ctrl+P")} onRun={() => { api.print(); close(); }}>Print</Item>
+            <Item
+              hint={formatShortcut("Ctrl+S")}
+              onRun={() => {
+                api.save();
+                close();
+              }}
+            >
+              Save
+            </Item>
+            <Item
+              hint={formatShortcut("Ctrl+Shift+S")}
+              onRun={() => {
+                onSaveAs();
+                close();
+              }}
+            >
+              Save As…
+            </Item>
+            <Item
+              onRun={() => {
+                api.pageSetup();
+                close();
+              }}
+            >
+              Page setup…
+            </Item>
+            <Item
+              hint={formatShortcut("Ctrl+P")}
+              onRun={() => {
+                api.print();
+                close();
+              }}
+            >
+              Print
+            </Item>
           </>
         )}
       </Dropdown>
-      <Dropdown variant="menu" label="Format" title="Format (Alt+O)" panelWidth={158} accelerator="o">
+      <Dropdown
+        variant="menu"
+        label="Format"
+        title={menuTitle("Format", "O")}
+        panelWidth={158}
+        accelerator="o"
+      >
         {(close) => (
           <>
-            <Item hint={formatShortcut("Ctrl+B")} onRun={() => { fmt("bold")(); close(); }}>Bold</Item>
-            <Item hint={formatShortcut("Ctrl+I")} onRun={() => { fmt("italic")(); close(); }}>Italic</Item>
-            <Item hint={formatShortcut("Ctrl+U")} onRun={() => { fmt("underline")(); close(); }}>Underline</Item>
-            <Item onRun={() => { fmt("strikethrough")(); close(); }}>Strikethrough</Item>
-            <Item onRun={() => { fmt("superscript")(); close(); }}>Superscript</Item>
-            <Item onRun={() => { fmt("subscript")(); close(); }}>Subscript</Item>
-            <Item onRun={() => { fmt("clearFormatting")(); close(); }}>Clear formatting</Item>
+            <Item
+              hint={formatShortcut("Ctrl+B")}
+              onRun={() => {
+                fmt("bold")();
+                close();
+              }}
+            >
+              Bold
+            </Item>
+            <Item
+              hint={formatShortcut("Ctrl+I")}
+              onRun={() => {
+                fmt("italic")();
+                close();
+              }}
+            >
+              Italic
+            </Item>
+            <Item
+              hint={formatShortcut("Ctrl+U")}
+              onRun={() => {
+                fmt("underline")();
+                close();
+              }}
+            >
+              Underline
+            </Item>
+            <Item
+              onRun={() => {
+                fmt("strikethrough")();
+                close();
+              }}
+            >
+              Strikethrough
+            </Item>
+            <Item
+              onRun={() => {
+                fmt("superscript")();
+                close();
+              }}
+            >
+              Superscript
+            </Item>
+            <Item
+              onRun={() => {
+                fmt("subscript")();
+                close();
+              }}
+            >
+              Subscript
+            </Item>
+            <Item
+              onRun={() => {
+                fmt("clearFormatting")();
+                close();
+              }}
+            >
+              Clear formatting
+            </Item>
           </>
         )}
       </Dropdown>
-      <Dropdown variant="menu" label="Insert" title="Insert (Alt+N)" panelWidth={170} accelerator="n">
+      <Dropdown
+        variant="menu"
+        label="Insert"
+        title={menuTitle("Insert", "N")}
+        panelWidth={170}
+        accelerator="n"
+      >
         {(close) => (
           <>
-            <Item onRun={() => { api.insertTable(3, 3); close(); }}>Table (3 × 3)</Item>
-            <Item onRun={() => { api.insertImage(); close(); }}>Image…</Item>
-            <Item onRun={() => { fmt("insertLink")(); close(); }}>Link…</Item>
-            <Item onRun={() => { api.insertPageBreak(); close(); }}>Page break</Item>
-            <Item onRun={() => { api.insertTOC(); close(); }}>Table of contents</Item>
+            <Item
+              onRun={() => {
+                api.insertTable(3, 3);
+                close();
+              }}
+            >
+              Table (3 × 3)
+            </Item>
+            <Item
+              onRun={() => {
+                api.insertImage();
+                close();
+              }}
+            >
+              Image…
+            </Item>
+            <Item
+              onRun={() => {
+                fmt("insertLink")();
+                close();
+              }}
+            >
+              Link…
+            </Item>
+            <Item
+              onRun={() => {
+                api.insertPageBreak();
+                close();
+              }}
+            >
+              Page break
+            </Item>
+            <Item
+              onRun={() => {
+                api.insertTOC();
+                close();
+              }}
+            >
+              Table of contents
+            </Item>
           </>
         )}
       </Dropdown>
@@ -222,26 +382,114 @@ function TextMenus({
   };
   return (
     <div className="-ml-2 flex items-center font-sans text-[12px]">
-      <Dropdown variant="menu" label="File" title="File (Alt+F)" panelWidth={176} accelerator="f">
+      <Dropdown
+        variant="menu"
+        label="File"
+        title={menuTitle("File", "F")}
+        panelWidth={176}
+        accelerator="f"
+      >
         {(close) => (
           <>
             {/* No "Open…" here — opening is always available from the sidebar / Ctrl+O. */}
-            {saveable && <Item hint={formatShortcut("Ctrl+S")} onRun={() => { onSave(); close(); }}>Save</Item>}
-            {saveAs && <Item hint={formatShortcut("Ctrl+Shift+S")} onRun={() => { onSaveAs(); close(); }}>Save As…</Item>}
-            <Item hint={formatShortcut("Ctrl+P")} onRun={() => { onPrint(); close(); }}>Print</Item>
+            {saveable && (
+              <Item
+                hint={formatShortcut("Ctrl+S")}
+                onRun={() => {
+                  onSave();
+                  close();
+                }}
+              >
+                Save
+              </Item>
+            )}
+            {saveAs && (
+              <Item
+                hint={formatShortcut("Ctrl+Shift+S")}
+                onRun={() => {
+                  onSaveAs();
+                  close();
+                }}
+              >
+                Save As…
+              </Item>
+            )}
+            <Item
+              hint={formatShortcut("Ctrl+P")}
+              onRun={() => {
+                onPrint();
+                close();
+              }}
+            >
+              Print
+            </Item>
           </>
         )}
       </Dropdown>
       {editable && (
-        <Dropdown variant="menu" label="Edit" title="Edit (Alt+E)" panelWidth={140} accelerator="e">
+        <Dropdown
+          variant="menu"
+          label="Edit"
+          title={menuTitle("Edit", "E")}
+          panelWidth={140}
+          accelerator="e"
+        >
           {(close) => (
             <>
-              <Item hint={formatShortcut("Ctrl+Z")} onRun={() => { dispatchEditorCommand("viewright:undo")(); close(); }}>Undo</Item>
-              <Item hint={formatShortcut("Ctrl+Y")} onRun={() => { dispatchEditorCommand("viewright:redo")(); close(); }}>Redo</Item>
-              <Item hint={formatShortcut("Ctrl+X")} onRun={() => { exec("cut")(); close(); }}>Cut</Item>
-              <Item hint={formatShortcut("Ctrl+C")} onRun={() => { exec("copy")(); close(); }}>Copy</Item>
-              <Item hint={formatShortcut("Ctrl+V")} onRun={() => { exec("paste")(); close(); }}>Paste</Item>
-              <Item hint={formatShortcut("Ctrl+A")} onRun={() => { selectAll(); close(); }}>Select all</Item>
+              <Item
+                hint={formatShortcut("Ctrl+Z")}
+                onRun={() => {
+                  dispatchEditorCommand("viewright:undo")();
+                  close();
+                }}
+              >
+                Undo
+              </Item>
+              <Item
+                hint={formatShortcut("Ctrl+Y")}
+                onRun={() => {
+                  dispatchEditorCommand("viewright:redo")();
+                  close();
+                }}
+              >
+                Redo
+              </Item>
+              <Item
+                hint={formatShortcut("Ctrl+X")}
+                onRun={() => {
+                  exec("cut")();
+                  close();
+                }}
+              >
+                Cut
+              </Item>
+              <Item
+                hint={formatShortcut("Ctrl+C")}
+                onRun={() => {
+                  exec("copy")();
+                  close();
+                }}
+              >
+                Copy
+              </Item>
+              <Item
+                hint={formatShortcut("Ctrl+V")}
+                onRun={() => {
+                  exec("paste")();
+                  close();
+                }}
+              >
+                Paste
+              </Item>
+              <Item
+                hint={formatShortcut("Ctrl+A")}
+                onRun={() => {
+                  selectAll();
+                  close();
+                }}
+              >
+                Select all
+              </Item>
             </>
           )}
         </Dropdown>
@@ -249,27 +497,81 @@ function TextMenus({
       {/* View owns the render mode (when there is one) plus Spell check + Word wrap for ALL editable
           text — so plain txt, md, and html toggle them in the same place (consistent home). */}
       {(viewSwitch || editable) && (
-        <Dropdown variant="menu" label="View" title="View (Alt+V)" panelWidth={150} accelerator="v">
+        <Dropdown
+          variant="menu"
+          label="View"
+          title={menuTitle("View", "V")}
+          panelWidth={150}
+          accelerator="v"
+        >
           {(close) => (
             <>
               {viewSwitch && doc.format === "html" && (
                 <>
                   {/* Interactive = scripts + in-page nav (default); Safe = scriptless no-network render.
                       Source is the in-place drawer (the `source` button in the page chrome), not a mode. */}
-                  <Item active={view === "interactive"} onRun={() => { onChangeView("interactive"); close(); }}>Interactive</Item>
-                  <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Safe</Item>
+                  <Item
+                    active={view === "interactive"}
+                    onRun={() => {
+                      onChangeView("interactive");
+                      close();
+                    }}
+                  >
+                    Interactive
+                  </Item>
+                  <Item
+                    active={view === "preview"}
+                    onRun={() => {
+                      onChangeView("preview");
+                      close();
+                    }}
+                  >
+                    Safe
+                  </Item>
                 </>
               )}
               {viewSwitch && doc.format !== "html" && (
                 <>
-                  <Item active={view === "preview"} onRun={() => { onChangeView("preview"); close(); }}>Preview</Item>
-                  <Item active={view === "source"} onRun={() => { onChangeView("source"); close(); }}>Source</Item>
+                  <Item
+                    active={view === "preview"}
+                    onRun={() => {
+                      onChangeView("preview");
+                      close();
+                    }}
+                  >
+                    Preview
+                  </Item>
+                  <Item
+                    active={view === "source"}
+                    onRun={() => {
+                      onChangeView("source");
+                      close();
+                    }}
+                  >
+                    Source
+                  </Item>
                 </>
               )}
               {editable && (
                 <>
-                  <Item active={settings.spellcheck} onRun={() => { update({ spellcheck: !settings.spellcheck }); close(); }}>Spell check</Item>
-                  <Item active={settings.wordWrap} onRun={() => { update({ wordWrap: !settings.wordWrap }); close(); }}>Word wrap</Item>
+                  <Item
+                    active={settings.spellcheck}
+                    onRun={() => {
+                      update({ spellcheck: !settings.spellcheck });
+                      close();
+                    }}
+                  >
+                    Spell check
+                  </Item>
+                  <Item
+                    active={settings.wordWrap}
+                    onRun={() => {
+                      update({ wordWrap: !settings.wordWrap });
+                      close();
+                    }}
+                  >
+                    Word wrap
+                  </Item>
                 </>
               )}
             </>
@@ -283,7 +585,15 @@ function TextMenus({
 /** Preview/Source (md) or Interactive/Safe (html) toggle, in the action bar next to save/print/close.
  *  One click target: clicking anywhere flips to the other mode (no aiming at the right button), with
  *  the active label highlighted. Returns null for formats with no alternate view (txt/pdf/image/web). */
-function ViewSwitch({ format, view, onChangeView }: { format: LoadedDocument["format"]; view: ViewMode; onChangeView: (v: ViewMode) => void }) {
+function ViewSwitch({
+  format,
+  view,
+  onChangeView,
+}: {
+  format: LoadedDocument["format"];
+  view: ViewMode;
+  onChangeView: (v: ViewMode) => void;
+}) {
   // ViewSwitch handles md/mdx preview↔source only. HTML's interactive/safe is the separate
   // ScriptsSwitch (below, in this same action bar) — it is NOT in the page URL chrome anymore.
   const switches: [{ label: string; mode: ViewMode }, { label: string; mode: ViewMode }] | null =
@@ -333,7 +643,15 @@ function ViewSwitch({ format, view, onChangeView }: { format: LoadedDocument["fo
  *  action bar — same place/feel as md's preview/source switch — not in the page URL chrome. Returns
  *  null for every non-HTML format. HTML's `view` is only ever "interactive" or "preview" (the source
  *  drawer is separate internal state), so `view !== "preview"` cleanly means scripts ON. */
-function ScriptsSwitch({ format, view, onChangeView }: { format: LoadedDocument["format"]; view: ViewMode; onChangeView: (v: ViewMode) => void }) {
+function ScriptsSwitch({
+  format,
+  view,
+  onChangeView,
+}: {
+  format: LoadedDocument["format"];
+  view: ViewMode;
+  onChangeView: (v: ViewMode) => void;
+}) {
   if (format !== "html") return null;
   // Mirror HtmlDocument's `mode` (view === "preview" ? Safe : Interactive) exactly, so the knob never
   // disagrees with what the preview is actually doing — a stale/odd ViewMode reads as Interactive in
@@ -353,7 +671,11 @@ function ScriptsSwitch({ format, view, onChangeView }: { format: LoadedDocument[
         type="button"
         role="switch"
         aria-checked={interactive}
-        aria-label={interactive ? "Scripts on (Interactive). Switch to Safe." : "Scripts off (Safe). Switch to Interactive."}
+        aria-label={
+          interactive
+            ? "Scripts on (Interactive). Switch to Safe."
+            : "Scripts off (Safe). Switch to Interactive."
+        }
         onClick={() => onChangeView(interactive ? "preview" : "interactive")}
         className={`vr-focus flex h-4 w-8 shrink-0 items-center rounded-full border px-0.5 ${
           interactive
@@ -361,7 +683,9 @@ function ScriptsSwitch({ format, view, onChangeView }: { format: LoadedDocument[
             : "justify-start border-[color:color-mix(in_srgb,var(--accent-2)_60%,var(--line))] bg-[color:color-mix(in_srgb,var(--accent-2)_20%,transparent)]"
         }`}
       >
-        <span className={`h-2.5 w-2.5 rounded-full transition-all duration-150 ${interactive ? "bg-danger-hi" : "bg-accent2"}`} />
+        <span
+          className={`h-2.5 w-2.5 rounded-full transition-all duration-150 ${interactive ? "bg-danger-hi" : "bg-accent2"}`}
+        />
       </button>
     </div>
   );
@@ -371,11 +695,12 @@ function ScriptsSwitch({ format, view, onChangeView }: { format: LoadedDocument[
  *  actionable rather than looking like passive status text. */
 function AutoSaveSwitch({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) {
   return (
-    <div className="flex select-none items-center gap-2" title={enabled ? "Autosave is on" : "Autosave is off"}>
+    <div
+      className="flex select-none items-center gap-2"
+      title={enabled ? "Autosave is on" : "Autosave is off"}
+    >
       <span className="text-muted-2">autosave</span>
-      <span className={enabled ? "text-copper-hi" : "text-muted-2"}>
-        on
-      </span>
+      <span className={enabled ? "text-copper-hi" : "text-muted-2"}>on</span>
       <button
         type="button"
         role="switch"
@@ -387,16 +712,25 @@ function AutoSaveSwitch({ enabled, onToggle }: { enabled: boolean; onToggle: () 
       >
         <span className="h-2.5 w-2.5 rounded-full bg-copper transition-all duration-150" />
       </button>
-      <span className={!enabled ? "text-copper-hi" : "text-muted-2"}>
-        off
-      </span>
+      <span className={!enabled ? "text-copper-hi" : "text-muted-2"}>off</span>
     </div>
   );
 }
 
-function Action({ onClick, accent, title, children }: { onClick: () => void; accent?: boolean; title?: string; children: React.ReactNode }) {
+function Action({
+  onClick,
+  accent,
+  title,
+  children,
+}: {
+  onClick: () => void;
+  accent?: boolean;
+  title?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <button type="button"
+    <button
+      type="button"
       onClick={onClick}
       title={title}
       className={`vr-press vr-focus rounded px-2 py-0.5 ${accent ? "text-copper-hi" : "hover:text-paper"}`}

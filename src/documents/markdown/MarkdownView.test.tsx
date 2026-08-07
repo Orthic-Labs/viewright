@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SettingsProvider } from "../../settings/settings";
 import { MarkdownView } from "./MarkdownView";
+
+const renderView = (element: ReactElement) =>
+  render(<SettingsProvider>{element}</SettingsProvider>);
 
 afterEach(() => {
   cleanup();
@@ -12,7 +17,7 @@ afterEach(() => {
 
 describe("MarkdownView keyboard selection", () => {
   it("scopes Ctrl+A in rendered preview to the reading article", () => {
-    render(
+    renderView(
       <>
         <div>File Edit View</div>
         <MarkdownView
@@ -33,7 +38,7 @@ describe("MarkdownView keyboard selection", () => {
   });
 
   it("leaves focused inputs with their native Ctrl+A behavior", () => {
-    render(
+    renderView(
       <>
         <input aria-label="Find" defaultValue="needle" />
         <MarkdownView
@@ -51,7 +56,7 @@ describe("MarkdownView keyboard selection", () => {
   });
 
   it("uses a wider preview surface and contains horizontal overflow", () => {
-    render(
+    renderView(
       <MarkdownView
         source={"| one | two |\n| --- | --- |\n| alpha | beta |"}
         registerSearchProvider={vi.fn()}
@@ -67,7 +72,7 @@ describe("MarkdownView keyboard selection", () => {
 
   it("scrolls the document pane back to top", () => {
     const scrollTo = vi.fn();
-    render(
+    renderView(
       <div data-document-scroll>
         <MarkdownView source="# Alpha" registerSearchProvider={vi.fn()} />
       </div>,
@@ -81,7 +86,7 @@ describe("MarkdownView keyboard selection", () => {
   });
 
   it("renders [toc] from document headings", () => {
-    render(
+    renderView(
       <MarkdownView source={"[toc]\n\n# Alpha\n\n## Beta"} registerSearchProvider={vi.fn()} />,
     );
 
@@ -92,7 +97,7 @@ describe("MarkdownView keyboard selection", () => {
 
   it("reports the clicked rendered block's source line", () => {
     const onSourceJump = vi.fn();
-    render(
+    renderView(
       <MarkdownView
         source={"# Alpha\n\nParagraph body"}
         registerSearchProvider={vi.fn()}
@@ -106,7 +111,7 @@ describe("MarkdownView keyboard selection", () => {
   });
 
   it("selects only the clicked rendered visual line from its far-left edge", () => {
-    render(
+    renderView(
       <MarkdownView
         source={"# Alpha\n\nFirst visual line second visual line\n\nNext paragraph"}
         registerSearchProvider={vi.fn()}

@@ -3,7 +3,14 @@ import type { RootContent } from "mdast";
 /** Confidence threshold above which a semantic component renders instead of plain markdown. */
 export const CONFIDENCE_THRESHOLD = 0.6;
 
-export type SemanticKind = "frontmatter" | "callout" | "stepper" | "comparison" | "faq" | "richTable";
+export type SemanticKind =
+  | "frontmatter"
+  | "callout"
+  | "stepper"
+  | "comparison"
+  | "faq"
+  | "richTable"
+  | "descriptionList";
 
 /**
  * A detector inspects a slice of top-level mdast nodes and either claims them
@@ -27,4 +34,8 @@ export interface DetectorHit {
  * @param index  current position to attempt a match at
  * @param hint   explicit component hint active at this position, if any
  */
-export type Detector = (nodes: RootContent[], index: number, hint: SemanticKind | null) => DetectorHit | null;
+export type Detector = (
+  nodes: RootContent[],
+  index: number,
+  hint: SemanticKind | null,
+) => DetectorHit | null;

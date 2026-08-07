@@ -324,8 +324,8 @@ export type ClipboardContent =
   | { kind: "text"; text: string }
   | { kind: "empty" };
 
-/** Read the clipboard: copied Explorer files (granted paths), a bitmap (granted temp `.bmp`), or plain
- *  text. Returns `{ kind: "empty" }` outside Tauri or when nothing openable is present. Windows only. */
+/** Read the clipboard: copied files (granted paths), a bitmap (granted temp `.bmp`), or plain
+ *  text. Returns `{ kind: "empty" }` outside Tauri or when nothing openable is present. */
 export async function readClipboardContent(): Promise<ClipboardContent> {
   if (!inTauri()) return { kind: "empty" };
   try {
@@ -492,7 +492,10 @@ export async function grantKnownFileToken(token: string): Promise<string | null>
 //     typed/pasted text, which carries the same trust level as a native open-file dialog result.
 //   - regrantSavedTarget: re-grant a path ViewRight itself just wrote (save-as, duplicate, DOCX
 //     save-as) — refused unless the exact path was written in the last few writes.
-export async function openLinkedDocument(target: string, from?: string | null): Promise<string | null> {
+export async function openLinkedDocument(
+  target: string,
+  from?: string | null,
+): Promise<string | null> {
   if (isBrowserQaMode()) return target;
   if (!inTauri()) return null;
   return invoke<string | null>("open_linked_document", { target, from: from ?? null });
@@ -504,5 +507,10 @@ export async function regrantSavedTarget(path: string): Promise<string | null> {
   return invoke<string | null>("regrant_saved_target", { path });
 }
 
-export { onAppEvent, onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource } from "./bridgeEvents";
+export {
+  onAppEvent,
+  onContextOpenLinkExternal,
+  onContextOpenLinkTab,
+  onContextViewSource,
+} from "./bridgeEvents";
 export { inTauri };

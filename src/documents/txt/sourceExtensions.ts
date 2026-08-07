@@ -5,16 +5,9 @@ import {
   indentMore,
   toggleComment,
 } from "@codemirror/commands";
-import {
-  autocompletion,
-  closeBracketsKeymap,
-  completionKeymap,
-} from "@codemirror/autocomplete";
-import {
-  foldGutter,
-  foldKeymap,
-  LanguageDescription,
-} from "@codemirror/language";
+import { autocompletion, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
+import type { CompletionContext } from "@codemirror/autocomplete";
+import { foldGutter, foldKeymap, LanguageDescription } from "@codemirror/language";
 import { html } from "@codemirror/lang-html";
 import { javascript } from "@codemirror/lang-javascript";
 import { markdown } from "@codemirror/lang-markdown";
@@ -42,15 +35,17 @@ import {
   type Extension,
 } from "@codemirror/state";
 import type { MutableRefObject } from "react";
+import type { MarkdownDocumentCore } from "../markdown/core/MarkdownDocumentCore";
+import { completionStartAt, completionsAt } from "../markdown/references/markdownCompletion";
+import { analyzeMarkdown } from "../markdown/analysis/analyzeMarkdown";
+import { buildCodeMirrorDiagnostics } from "../markdown/analysis/markdownIssueCodeMirror";
 import type { TextMatch } from "../searchUtils";
-import {
-  buildImageEmbed,
-  sourceDiagnostics,
-  type SourceLanguage,
-} from "./sourceFormatting";
+import { buildImageEmbed, sourceDiagnostics, type SourceLanguage } from "./sourceFormatting";
 
-export const setSearchHighlights =
-  StateEffect.define<{ matches: TextMatch[]; activeIndex: number }>();
+export const setSearchHighlights = StateEffect.define<{
+  matches: TextMatch[];
+  activeIndex: number;
+}>();
 
 export const searchHighlightField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -110,9 +105,17 @@ function buildInvisibleDecorations(view: EditorView): DecorationSet {
       const char = text[i];
       const pos = from + i;
       if (char === " ")
-        builder.add(pos, pos + 1, Decoration.replace({ widget: new InvisibleCharWidget("\u00b7") }));
+        builder.add(
+          pos,
+          pos + 1,
+          Decoration.replace({ widget: new InvisibleCharWidget("\u00b7") }),
+        );
       else if (char === "\t")
-        builder.add(pos, pos + 1, Decoration.replace({ widget: new InvisibleCharWidget("\u2192") }));
+        builder.add(
+          pos,
+          pos + 1,
+          Decoration.replace({ widget: new InvisibleCharWidget("\u2192") }),
+        );
     }
   }
   return builder.finish();
@@ -243,11 +246,26 @@ export function sourceWrapExtension(
   return language === "plain" ? wordWrapExtension(wordWrap) : wordWrapExtension(sourceWrap);
 }
 
-export function imagePasteExtension(language: SourceLanguage): Extension[] {
+export function imagePasteExtension(
+  language: SourceLanguage,
+  onMarkdownHtmlPaste?: (event: ClipboardEvent, view: EditorView) => boolean | Promise<boolean>,
+): Extension[] {
   if (language === "plain") return [];
   return [
     EditorView.domEventHandlers({
       paste(event, view) {
+        if (
+          language === "markdown" &&
+          onMarkdownHtmlPaste &&
+          event.clipboardData?.getData("text/html")
+        ) {
+          const handled = onMarkdownHtmlPaste(event, view);
+          if (handled instanceof Promise) {
+            void handled;
+            return true;
+          }
+          if (handled) return true;
+        }
         const items = event.clipboardData?.items;
         if (!items) return false;
         const image = Array.from(items).find(
@@ -275,9 +293,23 @@ export function imagePasteExtension(language: SourceLanguage): Extension[] {
   ];
 }
 
-export function diagnosticsExtension(language: SourceLanguage): Extension[] {
+export function diagnosticsExtension(
+  language: SourceLanguage,
+  core: MarkdownDocumentCore | null = null,
+): Extension[] {
   if (language === "plain") return [];
-  return [linter((view) => sourceDiagnostics(language, view.state.doc.toString()), { delay: 350 })];
+  return [
+    linter(
+      (view) => {
+        const diagnostics = sourceDiagnostics(language, view.state.doc.toString());
+        if (language !== "markdown" || !core) return diagnostics;
+        const snapshot = core.snapshot();
+        if (snapshot.logicalSource !== view.state.doc.toString()) return diagnostics;
+        return [...diagnostics, ...buildCodeMirrorDiagnostics(analyzeMarkdown(snapshot))];
+      },
+      { delay: 350 },
+    ),
+  ];
 }
 
 export function completionExtension(language: SourceLanguage): Extension {
@@ -288,6 +320,43 @@ export function completionExtension(language: SourceLanguage): Extension {
   });
 }
 
+/** Core-backed Markdown completion. Folder traversal is deliberately absent: only current-document
+ * headings are offered until a visible picker obtains explicit folder-index consent. */
+export function markdownCoreCompletionExtension(core: MarkdownDocumentCore | null): Extension[] {
+  if (!core) return [];
+  return [
+    autocompletion({
+      override: [
+        (context: CompletionContext) => {
+          const before = context.state.sliceDoc(0, context.pos);
+          const from = completionStartAt(before);
+          if (from === null) return null;
+          const snapshot = core.snapshot();
+          const options = completionsAt({
+            textBefore: before,
+            folderFiles: [],
+            sessionFiles: [],
+            headings: snapshot.sourceMap.nodes,
+          });
+          if (!options.length) return null;
+          return {
+            from,
+            options: options.map((option) => ({
+              label: option.label,
+              detail: option.detail,
+              type: option.kind === "image" ? "text" : "link",
+              apply: option.insertText,
+            })),
+          };
+        },
+      ],
+      activateOnTyping: true,
+      defaultKeymap: false,
+      icons: false,
+    }),
+  ];
+}
+
 export function sourceKeymap(
   markdownToolbar: boolean,
   onSave: () => void,
@@ -295,6 +364,7 @@ export function sourceKeymap(
   allowNextTabFocusRef: MutableRefObject<boolean>,
   wrapInline: (before: string, after: string) => void,
   openLink: (prefix: "[" | "![") => void,
+  externalHistory = false,
 ): Extension {
   return keymap.of([
     {
@@ -356,7 +426,7 @@ export function sourceKeymap(
         ]
       : []),
     ...defaultKeymap,
-    ...historyKeymap,
+    ...(externalHistory ? [] : historyKeymap),
     ...closeBracketsKeymap,
     ...completionKeymap,
     ...lintKeymap,

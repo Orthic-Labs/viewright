@@ -9,6 +9,7 @@ import type { StepperData } from "../detectors/stepper";
 import type { ComparisonData } from "../detectors/comparison";
 import type { FaqData } from "../detectors/faq";
 import type { RichTableData } from "../detectors/richTable";
+import type { DescriptionListData } from "../detectors/descriptionList";
 
 const CALLOUT_TINT: Record<string, string> = {
   NOTE: "border-muted-2",
@@ -33,6 +34,8 @@ export function SemanticBlock({ block }: { block: Extract<Block, { kind: "semant
       return <Faq data={hit.data as FaqData} />;
     case "richTable":
       return <RichTable data={hit.data as RichTableData} />;
+    case "descriptionList":
+      return <DescriptionList data={hit.data as DescriptionListData} />;
     default:
       return null;
   }
@@ -54,7 +57,9 @@ function FrontmatterRow({ k, v }: { k: string; v: string }) {
   // (e.g. [Tour](url) → a real link), instead of literal "[Tour](url)" text.
   const rendered = useMemo(() => {
     const first = parseToTree(v).children[0];
-    return first && first.type === "paragraph" ? renderNodes((first.children as RootContent[]) ?? []) : v;
+    return first && first.type === "paragraph"
+      ? renderNodes((first.children as RootContent[]) ?? [])
+      : v;
   }, [v]);
   return (
     <>
@@ -66,8 +71,12 @@ function FrontmatterRow({ k, v }: { k: string; v: string }) {
 
 function Callout({ data }: { data: CalloutData }) {
   return (
-    <div className={`my-4 rounded-lg border-l-4 bg-panel p-4 ${CALLOUT_TINT[data.type] ?? "border-muted-2"}`}>
-      <div className="mb-1 font-mono text-xs uppercase tracking-[0.2em] text-copper">{data.title ?? data.type}</div>
+    <div
+      className={`my-4 rounded-lg border-l-4 bg-panel p-4 ${CALLOUT_TINT[data.type] ?? "border-muted-2"}`}
+    >
+      <div className="mb-1 font-mono text-xs uppercase tracking-[0.2em] text-copper">
+        {data.title ?? data.type}
+      </div>
       <div className="text-paper/90">{renderNodes(data.body)}</div>
     </div>
   );
@@ -93,7 +102,11 @@ function Stepper({ data }: { data: StepperData }) {
 
 function Comparison({ data }: { data: ComparisonData }) {
   const tint = (side: "left" | "right") =>
-    data.tone === "pro-con" ? (side === "left" ? "border-emerald-500/40" : "border-red-500/40") : "border-line";
+    data.tone === "pro-con"
+      ? side === "left"
+        ? "border-emerald-500/40"
+        : "border-red-500/40"
+      : "border-line";
   return (
     <div className="my-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
       {(["left", "right"] as const).map((side) => (
@@ -123,7 +136,8 @@ function FaqRow({ q, a }: { q: string; a: FaqData["items"][number]["answer"] }) 
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <button type="button"
+      <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         title={open ? "Collapse answer" : "Expand answer"}
@@ -147,13 +161,16 @@ function RichTable({ data }: { data: RichTableData }) {
     rows.sort((a, b) => {
       const av = a[col] ?? "";
       const bv = b[col] ?? "";
-      if (numeric) return (Number(av.replace(/[,$%\s]/g, "")) - Number(bv.replace(/[,$%\s]/g, ""))) * dir;
+      if (numeric)
+        return (Number(av.replace(/[,$%\s]/g, "")) - Number(bv.replace(/[,$%\s]/g, ""))) * dir;
       return av.localeCompare(bv) * dir;
     });
   }
 
   const colMax = data.numericColumns.map((isNum, c) =>
-    isNum ? Math.max(...data.rows.map((r) => Number((r[c] ?? "0").replace(/[,$%\s]/g, "")) || 0)) : 0,
+    isNum
+      ? Math.max(...data.rows.map((r) => Number((r[c] ?? "0").replace(/[,$%\s]/g, "")) || 0))
+      : 0,
   );
 
   return (
@@ -164,7 +181,9 @@ function RichTable({ data }: { data: RichTableData }) {
             {data.headers.map((h, c) => (
               <th
                 key={c}
-                onClick={() => setSort((s) => ({ col: c, dir: s?.col === c && s.dir === 1 ? -1 : 1 }))}
+                onClick={() =>
+                  setSort((s) => ({ col: c, dir: s?.col === c && s.dir === 1 ? -1 : 1 }))
+                }
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
@@ -191,7 +210,9 @@ function RichTable({ data }: { data: RichTableData }) {
                       <span className="tabular-nums">{cell}</span>
                       <span
                         className="h-1.5 rounded bg-copper/50"
-                        style={{ width: `${Math.max(2, (Number(cell.replace(/[,$%\s]/g, "")) / colMax[c]) * 60)}px` }}
+                        style={{
+                          width: `${Math.max(2, (Number(cell.replace(/[,$%\s]/g, "")) / colMax[c]) * 60)}px`,
+                        }}
                       />
                     </div>
                   ) : (
@@ -204,5 +225,26 @@ function RichTable({ data }: { data: RichTableData }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+function DescriptionList({ data }: { data: DescriptionListData }) {
+  return (
+    <dl className="my-4 space-y-2">
+      {data.items.map((item, i) => (
+        <div key={i} className="grid grid-cols-1 gap-1 sm:grid-cols-[max-content_1fr]">
+          {item.terms.map((term, ti) => (
+            <dt key={ti} className="font-semibold text-paper">
+              {term}
+            </dt>
+          ))}
+          {item.details.map((detail, di) => (
+            <dd key={di} className="text-paper/90">
+              {detail}
+            </dd>
+          ))}
+        </div>
+      ))}
+    </dl>
   );
 }

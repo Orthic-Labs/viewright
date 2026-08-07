@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
+import { MarkdownRenderTrackerContext } from "./export/MarkdownRenderTracker";
 
 // Lazy-load mermaid; render with strict security (no script/HTML injection from diagram source).
 let mermaidPromise: Promise<typeof import("mermaid").default> | null = null;
@@ -172,12 +173,14 @@ function fitMermaidSvg(svg: SVGSVGElement) {
 
 /** ```mermaid fenced blocks → rendered diagram. SVG is sanitized before injection. */
 export function MermaidBlock({ code }: { code: string }) {
+  const tracker = useContext(MarkdownRenderTrackerContext);
   const [svg, setSvg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const theme = useMermaidTheme();
 
   useEffect(() => {
+    const finish = tracker?.begin("Mermaid");
     let cancelled = false;
     setSvg(null);
     setErr(null);
@@ -195,12 +198,15 @@ export function MermaidBlock({ code }: { code: string }) {
         }
       })
       .catch((e) => {
+        tracker?.fail("Mermaid", e);
         if (!cancelled) setErr(String(e?.message ?? e));
-      });
+      })
+      .finally(() => finish?.());
     return () => {
       cancelled = true;
+      finish?.();
     };
-  }, [code, theme]);
+  }, [code, theme, tracker]);
 
   // Mermaid can emit bounds that are too tight for its own labels/markers. After the sanitized SVG
   // is in the DOM, re-measure the rendered content and give the SVG a natural pixel box inside the
@@ -217,7 +223,10 @@ export function MermaidBlock({ code }: { code: string }) {
 
   if (err) {
     return (
-      <pre className="my-4 overflow-auto rounded border border-line bg-panel p-3 font-mono text-xs text-copper-hi">
+      <pre
+        data-vr-export-state="error"
+        className="my-4 overflow-auto rounded border border-line bg-panel p-3 font-mono text-xs text-copper-hi"
+      >
         diagram error: {err}
         {"\n\n"}
         {code}
@@ -225,12 +234,17 @@ export function MermaidBlock({ code }: { code: string }) {
     );
   }
   if (svg == null) {
-    return <div className="my-4 font-mono text-xs text-muted-2">rendering diagram…</div>;
+    return (
+      <div data-vr-export-state="loading" className="my-4 font-mono text-xs text-muted-2">
+        rendering diagram…
+      </div>
+    );
   }
   // The wrapper owns horizontal overflow; the inner SVG keeps its natural measured size.
   return (
     <div
       ref={hostRef}
+      data-vr-export-state="ready"
       className="vr-mermaid my-4 overflow-auto rounded-lg border border-line bg-[var(--reader-surface)] p-4"
       // biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid returns SVG markup and the app injects it only into this isolated diagram host.
       dangerouslySetInnerHTML={{ __html: svg }}

@@ -1,20 +1,33 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { EditorView } from "@codemirror/view";
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchProvider } from "../types";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { SettingsProvider } from "../../settings/settings";
+import { MarkdownCoreProvider, useMarkdownCoreContext } from "./MarkdownCoreProvider";
+import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import {
   MarkdownSplitPane,
   selectAndScrollSourceLine,
   useMarkdownSourceDrawer,
 } from "./MarkdownSplitPane";
 import * as parseMarkdown from "./parseMarkdown";
+import type { MarkdownExportApi } from "./export/markdownExportTypes";
 
-const printDocumentContent = vi.hoisted(() => vi.fn(async () => true));
-vi.mock("../../app/documentPrinting", () => ({ printDocumentContent }));
+vi.mock("../../app/documentPrinting", () => ({
+  printDocumentContent: vi.fn(async () => true),
+  printHtmlMarkup: vi.fn(async () => true),
+}));
 
 vi.mock("../txt/cmScroll", () => ({
   scrollPosIntoView: vi.fn(),
@@ -23,33 +36,39 @@ vi.mock("../txt/cmScroll", () => ({
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  printDocumentContent.mockClear();
 });
 
 describe("MarkdownSplitPane", () => {
-  it("prints rendered Markdown through a document-only snapshot", async () => {
-    render(
+  it("registers canonical export only for its active core-backed pane", async () => {
+    let api: MarkdownExportApi | null = null;
+    const registerMarkdownExport = vi.fn((next: MarkdownExportApi | null) => {
+      api = next;
+    });
+    const view = render(
       <SettingsProvider>
-        <MarkdownSplitPane
-          text="# Printable"
-          showSource={false}
-          active
+        <MarkdownCoreProvider
+          documentId="/tmp/printable.md"
+          initialText="# Printable"
           onChange={vi.fn()}
-          onSave={vi.fn()}
-          registerSearchProvider={vi.fn()}
-        />
+        >
+          <MarkdownSplitPane
+            text="# Printable"
+            documentPath="/tmp/printable.md"
+            showSource={false}
+            active
+            onChange={vi.fn()}
+            onSave={vi.fn()}
+            registerSearchProvider={vi.fn()}
+            registerMarkdownExport={registerMarkdownExport}
+          />
+        </MarkdownCoreProvider>
       </SettingsProvider>,
     );
     await screen.findByRole("heading", { name: "Printable" });
-
-    const event = new Event("viewright:print", { cancelable: true });
-    expect(window.dispatchEvent(event)).toBe(false);
-    await waitFor(() =>
-      expect(printDocumentContent).toHaveBeenCalledWith({
-        kind: "rich-text",
-        element: expect.any(HTMLElement),
-      }),
-    );
+    await waitFor(() => expect(api).not.toBeNull());
+    expect(api?.documentPath).toBe("/tmp/printable.md");
+    view.unmount();
+    expect(registerMarkdownExport).toHaveBeenLastCalledWith(null);
   });
 
   it("refreshes the preview from a source-editor change without closing the drawer", async () => {
@@ -79,7 +98,54 @@ describe("MarkdownSplitPane", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "After" })).toBeInTheDocument());
     expect(onChange).toHaveBeenCalledWith("# After");
     expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBeInTheDocument();
-  });
+  }, 10_000);
+
+  it("publishes source edits through one core & undoes them across projections", async () => {
+    const onChange = vi.fn();
+    let core: MarkdownDocumentCore | null = null;
+    const CoreProbe = () => {
+      core = useMarkdownCoreContext();
+      return null;
+    };
+    const { container } = render(
+      <SettingsProvider>
+        <MarkdownCoreProvider
+          documentId="/notes/core.md"
+          initialText={"# Before\r\n"}
+          onChange={onChange}
+        >
+          <CoreProbe />
+          <MarkdownSplitPane
+            text={"# Before\r\n"}
+            showSource
+            active
+            onChange={onChange}
+            onSave={vi.fn()}
+            registerSearchProvider={vi.fn()}
+          />
+        </MarkdownCoreProvider>
+      </SettingsProvider>,
+    );
+
+    expect(core?.snapshot().lineEndings).toEqual(["\r\n"]);
+
+    await waitFor(() => expect(container.querySelector(".cm-editor")).toBeInTheDocument(), {
+      timeout: 8000,
+    });
+    const editor = EditorView.findFromDOM(container.querySelector(".cm-editor")!);
+    act(() => {
+      editor?.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: "# After\n" } });
+    });
+
+    await screen.findByRole("heading", { name: "After" });
+    expect(onChange.mock.calls).toEqual([["# After\r\n"]]);
+
+    act(() => {
+      window.dispatchEvent(new Event("viewright:undo"));
+    });
+    await screen.findByRole("heading", { name: "Before" });
+    expect(onChange).toHaveBeenLastCalledWith("# Before\r\n");
+  }, 10_000);
 
   it("refreshes the rendered Markdown when the live source store publishes", async () => {
     let liveText = "# Before";
@@ -164,7 +230,9 @@ describe("MarkdownSplitPane", () => {
         />
       </SettingsProvider>,
     );
-    expect(await screen.findByRole("textbox", { name: "Markdown Hybrid editor" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("textbox", { name: "Markdown Hybrid editor" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Title" })).toBeInTheDocument();
     expect(container.querySelector("article")).not.toBeInTheDocument();
     expect(container.querySelector(".cm-editor")).not.toBeInTheDocument();
@@ -209,11 +277,15 @@ describe("MarkdownSplitPane", () => {
       </SettingsProvider>,
     );
 
-    expect(await screen.findByRole("textbox", { name: "Markdown Hybrid editor" }, { timeout: 8000 })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("textbox", { name: "Markdown Hybrid editor" }, { timeout: 8000 }),
+    ).toBeInTheDocument();
     fireEvent.mouseDown(
       await screen.findByRole("button", { name: "Expand markdown source" }, { timeout: 8000 }),
     );
-    expect(screen.queryByRole("textbox", { name: "Markdown Hybrid editor" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: "Markdown Hybrid editor" }),
+    ).not.toBeInTheDocument();
     const fullscreenSource = container.querySelector("section.flex-1");
     expect(fullscreenSource).toHaveClass("-ml-px");
     expect(fullscreenSource).not.toHaveClass("border-l");

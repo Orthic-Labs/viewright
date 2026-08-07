@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import DOMPurify from "dompurify";
 import type { BundledLanguage, HighlighterGeneric } from "shiki/bundle/web";
+import { MarkdownRenderTrackerContext } from "./export/MarkdownRenderTracker";
 
 type WebHighlighter = HighlighterGeneric<BundledLanguage, "github-dark" | "github-light">;
 
@@ -42,7 +43,10 @@ function rememberHighlight(key: string, html: string) {
 }
 
 export function CodeBlock({ code, lang }: { code: string; lang: string | null }) {
-  const [html, setHtml] = useState<string | null>(() => HIGHLIGHT_CACHE.get(highlightKey(code, lang)) ?? null);
+  const tracker = useContext(MarkdownRenderTrackerContext);
+  const [html, setHtml] = useState<string | null>(
+    () => HIGHLIGHT_CACHE.get(highlightKey(code, lang)) ?? null,
+  );
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -52,6 +56,7 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
       setHtml(cached); // already highlighted — render synchronously, no re-highlight flash
       return;
     }
+    const finish = tracker?.begin(`Shiki: ${lang || "text"}`);
     let cancelled = false;
     (async () => {
       try {
@@ -68,14 +73,18 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
         const sanitized = DOMPurify.sanitize(out);
         rememberHighlight(key, sanitized);
         if (!cancelled) setHtml(sanitized);
-      } catch {
+      } catch (error) {
+        tracker?.fail(`Shiki: ${lang || "text"}`, error);
         if (!cancelled) setHtml(null);
+      } finally {
+        finish?.();
       }
     })();
     return () => {
       cancelled = true;
+      finish?.();
     };
-  }, [code, lang]);
+  }, [code, lang, tracker]);
 
   const copy = () => {
     navigator.clipboard?.writeText(code).then(() => {
@@ -85,10 +94,15 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
   };
 
   return (
-    <div className="group/code relative my-4 overflow-hidden rounded-lg border border-line">
+    <div
+      data-vr-export-state={html ? "ready" : "loading"}
+      className="group/code relative my-4 overflow-hidden rounded-lg border border-line"
+    >
       <div className="flex items-center justify-between border-b border-line bg-panel px-3 py-1 font-mono text-[10px] text-muted-2">
         <span>{lang || "text"}</span>
-        <button type="button"
+        <button
+          type="button"
+          data-vr-export-ignore=""
           onClick={copy}
           title="Copy code"
           aria-label="Copy code"

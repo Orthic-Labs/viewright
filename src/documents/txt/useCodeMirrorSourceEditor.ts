@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { closeBrackets } from "@codemirror/autocomplete";
 import { history, redo, undo } from "@codemirror/commands";
-import {
-  bracketMatching,
-  indentOnInput,
-  syntaxHighlighting,
-} from "@codemirror/language";
+import { bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { highlightSelectionMatches } from "@codemirror/search";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
@@ -18,6 +14,11 @@ import type { SearchProvider } from "../types";
 import type { TextMatch } from "../searchUtils";
 import type { SourceLanguage } from "./sourceFormatting";
 import type { SourceEditorViewState, SourceLinkPrefix } from "./sourceEditorTypes";
+import { MarkdownDocumentCore } from "../markdown/core/MarkdownDocumentCore";
+import { MarkdownSurfaceId } from "../markdown/core/MarkdownDocumentTypes";
+import { NativeMarkdownAssetClient, validateMarkdownAsset } from "../markdown/assets/markdownAsset";
+import { DEFAULT_MARKDOWN_ASSET_SETTINGS } from "../markdown/assets/markdownAssetSettings";
+import { smartPaste } from "../markdown/assets/smartPaste";
 import {
   completionExtension,
   contentAttributesExtension,
@@ -26,6 +27,7 @@ import {
   imagePasteExtension,
   invisibleCharactersExtension,
   languageExtension,
+  markdownCoreCompletionExtension,
   readOnlyExtension,
   searchHighlightField,
   sourceKeymap,
@@ -37,11 +39,13 @@ interface UseCodeMirrorSourceEditorArgs {
   allowNextTabFocusRef: MutableRefObject<boolean>;
   autoFocus: boolean;
   dispatchSearchHighlights: (matches: TextMatch[], activeIndex: number) => void;
+  externalHistory: boolean;
   formatFromEditor: () => void;
   hostRef: MutableRefObject<HTMLDivElement | null>;
   initialViewState: SourceEditorViewState | null;
   language: SourceLanguage;
   markdownToolbar: boolean;
+  markdownCore: MarkdownDocumentCore | null;
   onChangeRef: MutableRefObject<(text: string) => void>;
   onEditorReadyRef: MutableRefObject<((view: EditorView | null) => void) | undefined>;
   onSourceScrollLineRef: MutableRefObject<((line: number) => void) | undefined>;
@@ -106,8 +110,55 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
     const args = constructionArgsRef.current;
     const host = args.hostRef.current;
     if (!host) return;
+    let applyingFromCore = false;
+    const handleSmartPaste = async (event: ClipboardEvent, view: EditorView) => {
+      const core = args.markdownCore;
+      if (!core || args.language !== "markdown") return false;
+      const html = event.clipboardData?.getData("text/html") ?? "";
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!html) return false;
+      event.preventDefault();
+      const selection = view.state.selection.main;
+      const snapshot = core.snapshot();
+      const client = new NativeMarkdownAssetClient();
+      const saved: string[] = [];
+      try {
+        const result = await smartPaste({
+          html,
+          text,
+          documentBasename: core.state.documentId.split(/[\\/]/).pop() ?? "document",
+          settings: DEFAULT_MARKDOWN_ASSET_SETTINGS,
+          insertAt: selection.from,
+          resolveAssetPath: async (payload) => {
+            const error = validateMarkdownAsset(payload);
+            if (error) throw error;
+            const source = assetPayloadBase64(payload.source);
+            const savedAsset = await client.save({
+              payloadBase64: source,
+              hintName: payload.hintName,
+              mimeKind: payload.mimeKind,
+              documentPath: core.state.documentId,
+            });
+            if (savedAsset.rollbackToken) saved.push(savedAsset.rollbackToken);
+            return savedAsset.relativePath;
+          },
+        });
+        const edits = result.edits.map((edit) => ({ ...edit, to: selection.to }));
+        core.applyCommand({
+          edits,
+          expectedRevision: snapshot.revision,
+          origin: "source",
+          label: "Paste",
+          isolateHistory: true,
+        });
+        await Promise.all(saved.map((token) => client.commit(token)));
+      } catch {
+        await Promise.all(saved.map((token) => client.rollback(token)));
+      }
+      return true;
+    };
     const extensions: Extension[] = [
-      history(),
+      ...(args.externalHistory ? [] : [history()]),
       dropCursor(),
       rectangularSelection(),
       highlightActiveLine(),
@@ -119,7 +170,7 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       highlightSelectionMatches(),
       searchHighlightField,
       gutterCompartment.of(gutterExtension(args.language)),
-      diagnosticsCompartment.of(diagnosticsExtension(args.language)),
+      diagnosticsCompartment.of(diagnosticsExtension(args.language, args.markdownCore)),
       themeCompartment.of(args.themeExtension),
       readOnlyCompartment.of(readOnlyExtension(args.readOnly)),
       contentAttributesCompartment.of(
@@ -129,7 +180,8 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
         sourceWrapExtension(args.settingsWordWrap, args.language, args.sourceWrap),
       ),
       invisiblesCompartment.of(invisibleCharactersExtension(args.showInvisibles)),
-      imagePasteExtension(args.language),
+      imagePasteExtension(args.language, args.markdownCore ? handleSmartPaste : undefined),
+      ...markdownCoreCompletionExtension(args.language === "markdown" ? args.markdownCore : null),
       EditorView.updateListener.of((update) => {
         if (update.selectionSet && args.sourceTypewriterMode) {
           const head = update.state.selection.main.head;
@@ -138,7 +190,35 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
         if (!update.docChanged) return;
         const next = update.state.doc.toString();
         args.textRef.current = next;
-        if (!args.suppressChangeRef.current) args.onChangeRef.current(next);
+        if (args.suppressChangeRef.current || applyingFromCore) return;
+        const core = args.markdownCore;
+        if (!core) {
+          args.onChangeRef.current(next);
+          return;
+        }
+        const snapshot = core.snapshot();
+        if (snapshot.logicalSource === next) return;
+        try {
+          core.applyCommand({
+            edits: MarkdownDocumentCore.diff(snapshot.logicalSource, next).map((edit) => ({
+              ...edit,
+              inheritMode: "inherit" as const,
+            })),
+            expectedRevision: snapshot.revision,
+            origin: "source",
+            label: "Typing",
+            coalesceKey: "source:typing",
+          });
+        } catch {
+          applyingFromCore = true;
+          try {
+            const current = core.snapshot().logicalSource;
+            view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: current } });
+            args.textRef.current = current;
+          } finally {
+            applyingFromCore = false;
+          }
+        }
       }),
       keymapCompartment.of(
         sourceKeymap(
@@ -148,6 +228,7 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
           args.allowNextTabFocusRef,
           args.wrapInline,
           args.openLink,
+          args.externalHistory,
         ),
       ),
       languageCompartment.of(languageExtension(args.language)),
@@ -167,6 +248,17 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       parent: host,
     });
     args.viewRef.current = view;
+    const unsubscribeCore = args.markdownCore?.subscribe(MarkdownSurfaceId.CodeMirrorSource, () => {
+      const next = args.markdownCore?.snapshot().logicalSource;
+      if (next === undefined || view.state.doc.toString() === next) return;
+      applyingFromCore = true;
+      try {
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
+        args.textRef.current = next;
+      } finally {
+        applyingFromCore = false;
+      }
+    });
     args.onEditorReadyRef.current?.(view);
     if (args.autoFocus && !args.readOnlyRef.current) {
       requestAnimationFrame(() => {
@@ -181,8 +273,10 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
 
     const onUndo = () => undo(view);
     const onRedo = () => redo(view);
-    window.addEventListener("viewright:undo", onUndo);
-    window.addEventListener("viewright:redo", onRedo);
+    if (!args.externalHistory) {
+      window.addEventListener("viewright:undo", onUndo);
+      window.addEventListener("viewright:redo", onRedo);
+    }
     requestAnimationFrame(() => {
       if (args.viewRef.current !== view) return;
       view.requestMeasure();
@@ -223,8 +317,11 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
     args.registerSearchProviderRef.current(provider);
 
     return () => {
-      window.removeEventListener("viewright:undo", onUndo);
-      window.removeEventListener("viewright:redo", onRedo);
+      unsubscribeCore?.();
+      if (!args.externalHistory) {
+        window.removeEventListener("viewright:undo", onUndo);
+        window.removeEventListener("viewright:redo", onRedo);
+      }
       view.scrollDOM.removeEventListener("scroll", onSourceScroll);
       const sel = view.state.selection.main;
       args.onViewStateChangeRef.current?.({
@@ -260,10 +357,18 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
         languageCompartment.reconfigure(languageExtension(args.language)),
         gutterCompartment.reconfigure(gutterExtension(args.language)),
         completionCompartment.reconfigure(completionExtension(args.language)),
-        diagnosticsCompartment.reconfigure(diagnosticsExtension(args.language)),
+        diagnosticsCompartment.reconfigure(diagnosticsExtension(args.language, args.markdownCore)),
       ],
     });
-  }, [args.language, args.viewRef, completionCompartment, diagnosticsCompartment, gutterCompartment, languageCompartment]);
+  }, [
+    args.language,
+    args.markdownCore,
+    args.viewRef,
+    completionCompartment,
+    diagnosticsCompartment,
+    gutterCompartment,
+    languageCompartment,
+  ]);
 
   useEffect(() => {
     args.viewRef.current?.dispatch({ effects: themeCompartment.reconfigure(args.themeExtension) });
@@ -287,7 +392,16 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
         ),
       ],
     });
-  }, [args.readOnly, args.readOnlyRef, args.registerSearchProviderRef, args.registeredProviderRef, args.settingsSpellcheck, args.viewRef, contentAttributesCompartment, readOnlyCompartment]);
+  }, [
+    args.readOnly,
+    args.readOnlyRef,
+    args.registerSearchProviderRef,
+    args.registeredProviderRef,
+    args.settingsSpellcheck,
+    args.viewRef,
+    contentAttributesCompartment,
+    readOnlyCompartment,
+  ]);
 
   useEffect(() => {
     args.viewRef.current?.dispatch({
@@ -313,10 +427,21 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
           args.allowNextTabFocusRef,
           args.wrapInline,
           args.openLink,
+          args.externalHistory,
         ),
       ),
     });
-  }, [args.allowNextTabFocusRef, args.formatFromEditor, args.markdownToolbar, args.openLink, args.saveFromEditor, args.viewRef, args.wrapInline, keymapCompartment]);
+  }, [
+    args.allowNextTabFocusRef,
+    args.externalHistory,
+    args.formatFromEditor,
+    args.markdownToolbar,
+    args.openLink,
+    args.saveFromEditor,
+    args.viewRef,
+    args.wrapInline,
+    keymapCompartment,
+  ]);
 
   useEffect(() => {
     const view = args.viewRef.current;
@@ -329,4 +454,19 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
     if (args.searchRef.current.query)
       args.runFind(args.searchRef.current.query, args.searchRef.current.options);
   }, [args.runFind, args.searchRef, args.suppressChangeRef, args.text, args.textRef, args.viewRef]);
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    const chunk = bytes.subarray(start, start + 0x8000);
+    for (const byte of chunk) binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+}
+
+function assetPayloadBase64(source: Uint8Array | string): string {
+  if (typeof source !== "string") return bytesToBase64(source);
+  const comma = source.indexOf(",");
+  return source.startsWith("data:") && comma >= 0 ? source.slice(comma + 1) : source;
 }

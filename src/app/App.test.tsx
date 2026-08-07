@@ -123,7 +123,9 @@ vi.mock("../state/tauriBridge", () => {
     saveSetupRecovery: vi.fn(async (snapshot: unknown) => {
       h.savedSetupRecoveries.push(snapshot);
     }),
-    loadSetupRecovery: vi.fn(async () => h.setupRecovery ? JSON.stringify(h.setupRecovery) : null),
+    loadSetupRecovery: vi.fn(async () =>
+      h.setupRecovery ? JSON.stringify(h.setupRecovery) : null,
+    ),
     clearSetupRecovery: vi.fn(async () => {
       h.setupRecovery = null;
     }),
@@ -143,6 +145,7 @@ vi.mock("../state/library", () => ({
 
 vi.mock("./documentPrinting", () => ({
   printPdf: vi.fn(async () => {}),
+  printHtmlMarkup: vi.fn(async () => true),
 }));
 
 vi.mock("@tauri-apps/plugin-updater", () => ({
@@ -170,9 +173,23 @@ type MockRouterProps = {
   onPdfViewState?: (state: { page: number; scale: number; fit: string }) => void;
   onImageChange: () => void;
   registerImageSave: (
-    save: ((ext?: string) => Promise<{ buffer: ArrayBuffer; extension: string; mime: string }>) | null,
+    save:
+      | ((ext?: string) => Promise<{ buffer: ArrayBuffer; extension: string; mime: string }>)
+      | null,
   ) => void;
   registerDocxSave: (save: (() => Promise<ArrayBuffer>) | null) => void;
+  registerMarkdownExport?: (
+    api: {
+      documentPath?: string;
+      getRevision: () => number;
+      createSnapshot: () => Promise<{
+        htmlFragment: string;
+        htmlDocument: string;
+        plainText: string;
+        warnings: string[];
+      }>;
+    } | null,
+  ) => void;
 };
 
 vi.mock("../documents/DocumentRouter", async () => {
@@ -191,6 +208,7 @@ vi.mock("../documents/DocumentRouter", async () => {
       onImageChange,
       registerImageSave,
       registerDocxSave,
+      registerMarkdownExport,
     }: MockRouterProps) => {
       // Runs every render of this pane → render counter (distinct from the mount effect below).
       h.routerRenders.set(doc.path, (h.routerRenders.get(doc.path) ?? 0) + 1);
@@ -215,6 +233,20 @@ vi.mock("../documents/DocumentRouter", async () => {
         });
         return () => registerDocxSave(null);
       }, [doc.format, registerDocxSave]);
+      useLayoutEffect(() => {
+        if (doc.format !== "md" || !registerMarkdownExport) return;
+        registerMarkdownExport({
+          documentPath: doc.path,
+          getRevision: () => 0,
+          createSnapshot: async () => ({
+            htmlFragment: "<h1>printable</h1>",
+            htmlDocument: "<!doctype html><h1>printable</h1>",
+            plainText: "printable",
+            warnings: [],
+          }),
+        });
+        return () => registerMarkdownExport(null);
+      }, [doc.format, doc.path, registerMarkdownExport]);
       // Inactive warm panes stay MOUNTED but render nothing visible — so tests still see a single
       // active set of testids while the component (and its mount count) persists.
       if (active === false) return null;
@@ -233,7 +265,8 @@ vi.mock("../documents/DocumentRouter", async () => {
             </button>
           )}
           {doc.format === "pdf" && (
-            <button type="button"
+            <button
+              type="button"
               data-testid="pdf-view-state"
               onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}
             >
@@ -242,7 +275,11 @@ vi.mock("../documents/DocumentRouter", async () => {
           )}
           {doc.format === "docx" && (
             <>
-              <button type="button" data-testid="docx-direct-save" onClick={() => onDocxSave(new Uint8Array([8, 6, 7, 5]).buffer)}>
+              <button
+                type="button"
+                data-testid="docx-direct-save"
+                onClick={() => onDocxSave(new Uint8Array([8, 6, 7, 5]).buffer)}
+              >
                 docx direct save
               </button>
               <button type="button" data-testid="docx-edit" onClick={onDocxChange}>
@@ -257,7 +294,7 @@ vi.mock("../documents/DocumentRouter", async () => {
 });
 
 import { App } from "./App";
-import { printPdf } from "./documentPrinting";
+import { printHtmlMarkup, printPdf } from "./documentPrinting";
 import {
   editImageExternal,
   loadSession,
@@ -353,10 +390,7 @@ describe("App shell workflows", () => {
     renderApp();
 
     await waitFor(() => expect(h.openLifecycleOrder).toContain("initial-path-drain"));
-    expect(h.openLifecycleOrder.slice(0, 2)).toEqual([
-      "open-file-listener",
-      "initial-path-drain",
-    ]);
+    expect(h.openLifecycleOrder.slice(0, 2)).toEqual(["open-file-listener", "initial-path-drain"]);
   });
 
   it("opens a .mdx file via the brokered dialog and routes it as mdx", async () => {
@@ -380,7 +414,9 @@ describe("App shell workflows", () => {
     fireEvent.change(screen.getByTestId("editor"), { target: { value: "# Live preview" } });
     await waitFor(() => expect(screen.getByText(/3 words/)).toBeInTheDocument());
     fireEvent.click(screen.getByTestId("router-save"));
-    await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: "/test/live.md", content: "# Live preview" }));
+    await waitFor(() =>
+      expect(h.writes.at(-1)).toEqual({ path: "/test/live.md", content: "# Live preview" }),
+    );
   });
 
   it("save-as for a new DOCX grants the saved path before reopening it", async () => {
@@ -393,7 +429,9 @@ describe("App shell workflows", () => {
 
     fireEvent.click(screen.getByTestId("router-save"));
 
-    await waitFor(() => expect(h.byteWrites.at(-1)).toEqual({ path: "/test/created.docx", bytes: [5, 4, 3, 2] }));
+    await waitFor(() =>
+      expect(h.byteWrites.at(-1)).toEqual({ path: "/test/created.docx", bytes: [5, 4, 3, 2] }),
+    );
     expect(regrantSavedTarget).toHaveBeenCalledWith("/test/created.docx");
     expect(readDocument).toHaveBeenCalledWith("/test/created.docx");
   });
@@ -408,7 +446,9 @@ describe("App shell workflows", () => {
 
     fireEvent.click(screen.getByTestId("docx-direct-save"));
 
-    await waitFor(() => expect(h.byteWrites).toEqual([{ path: "/test/direct.docx", bytes: [8, 6, 7, 5] }]));
+    await waitFor(() =>
+      expect(h.byteWrites).toEqual([{ path: "/test/direct.docx", bytes: [8, 6, 7, 5] }]),
+    );
     expect(h.docxSaverCalls).toBe(0);
     expect(regrantSavedTarget).toHaveBeenCalledWith("/test/direct.docx");
   });
@@ -510,13 +550,15 @@ describe("App shell workflows", () => {
 
     await waitFor(() => expect(h.savedSetupRecoveries).toHaveLength(1));
     expect(JSON.parse(h.savedSetupRecoveries[0] as string)).toMatchObject({
-      documents: [{
-        document: { path: h.openPath, format: "docx" },
-        binary: {
-          base64: "BQQDAg==",
-          mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      documents: [
+        {
+          document: { path: h.openPath, format: "docx" },
+          binary: {
+            base64: "BQQDAg==",
+            mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          },
         },
-      }],
+      ],
     });
     expect(h.docxSaverCalls).toBe(1);
     await waitFor(() => expect(h.destroyedWindows).toBe(1));
@@ -533,10 +575,12 @@ describe("App shell workflows", () => {
 
     await waitFor(() => expect(h.savedSetupRecoveries).toHaveLength(1));
     expect(JSON.parse(h.savedSetupRecoveries[0] as string)).toMatchObject({
-      documents: [{
-        document: { path: h.openPath, format: "image" },
-        binary: { base64: "AQID", mime: "image/png" },
-      }],
+      documents: [
+        {
+          document: { path: h.openPath, format: "image" },
+          binary: { base64: "AQID", mime: "image/png" },
+        },
+      ],
     });
     await waitFor(() => expect(h.destroyedWindows).toBe(1));
   });
@@ -632,6 +676,26 @@ describe("App shell workflows", () => {
     expect(placeholderPaints).toContain("path=untitled:7");
   });
 
+  // Regression: the saved-active untitled test above only checked that the tab restored and the
+  // active format was "txt". It did NOT verify that the draft CONTENT was restored from
+  // `vr.draft.untitled:*` back into the editor — the original "drafts menu" UX was added as a
+  // workaround when this round-trip silently dropped the typed text. The session restore is now
+  // the canonical path; this test pins that contract end-to-end.
+  it("session restore: restores the typed content of a saved-active untitled buffer from its draft", async () => {
+    const draftText = "Recovered body across launch";
+    localStorage.setItem("vr.draft.untitled:3", draftText);
+    localStorage.setItem("vr.session.open", JSON.stringify(["untitled:3"]));
+    localStorage.setItem("vr.session.active", "untitled:3");
+    vi.mocked(loadSession).mockResolvedValueOnce([]);
+
+    renderApp();
+
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
+    await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue(draftText));
+    // The restored buffer is dirty — the user typed something, so the tab still shows unsaved.
+    expect(screen.getByText("unsaved")).toBeInTheDocument();
+  });
+
   // Restore-only-file-backed session (no untitled buffers at all): when there is no tab to
   // activate up front, the user previously saw the EmptyState for ~100–150ms during the
   // file-backed restore loop — which read as "the app isn't loaded". The fix adds a
@@ -701,7 +765,9 @@ describe("App shell workflows", () => {
     fireEvent.change(editor, { target: { value: "Hello world from viewright" } });
 
     // untitledTitle() names the buffer by its first two words; both the sidebar tab and titlebar show it.
-    await waitFor(() => expect(screen.getAllByText("Hello world").length).toBeGreaterThanOrEqual(1));
+    await waitFor(() =>
+      expect(screen.getAllByText("Hello world").length).toBeGreaterThanOrEqual(1),
+    );
     expect(screen.queryByText("Untitled")).not.toBeInTheDocument();
   });
 
@@ -723,7 +789,9 @@ describe("App shell workflows", () => {
 
     // Save reads editsRef directly, so avoiding the router re-render does not risk stale writes.
     fireEvent.click(screen.getByTestId("router-save"));
-    await waitFor(() => expect(h.writes.at(-1)).toEqual({ path: h.openPath, content: "one two three" }));
+    await waitFor(() =>
+      expect(h.writes.at(-1)).toEqual({ path: h.openPath, content: "one two three" }),
+    );
   });
 
   // Regression (review F7): closing a dirty file without saving must purge its in-memory edits, so
@@ -759,10 +827,9 @@ describe("App shell workflows", () => {
     fireEvent.change(editor, { target: { value: "first" } });
     fireEvent.change(editor, { target: { value: "second" } });
 
-    await waitFor(
-      () => expect(h.writes).toEqual([{ path: "/test/auto.md", content: "second" }]),
-      { timeout: 3000 },
-    );
+    await waitFor(() => expect(h.writes).toEqual([{ path: "/test/auto.md", content: "second" }]), {
+      timeout: 3000,
+    });
     expect(saveFileDialog).not.toHaveBeenCalled();
   });
 
@@ -952,7 +1019,9 @@ describe("App shell workflows", () => {
     for (const path of ["/test/a.md", "/test/b.md"]) {
       h.openPath = path;
       press("o");
-      await waitFor(() => expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`));
+      await waitFor(() =>
+        expect(screen.getByTestId("editor")).toHaveValue(`# ${path.at(-4)?.toUpperCase()}`),
+      );
     }
     // b.md is active. Drag a.md a few px and release over empty space (no tab under the pointer).
     const source = [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")].find(
@@ -1097,7 +1166,9 @@ describe("App shell workflows", () => {
     );
     expect(revokePath).toHaveBeenCalledWith("/test/source.png");
     // Watch-all model: the saved-as file is picked up by the open-set watch effect, not a per-file watchFile.
-    await waitFor(() => expect(watchFiles).toHaveBeenCalledWith(expect.arrayContaining(["/test/export.jpg"])));
+    await waitFor(() =>
+      expect(watchFiles).toHaveBeenCalledWith(expect.arrayContaining(["/test/export.jpg"])),
+    );
   });
 
   it("image edits save in place through the binary writer", async () => {
@@ -1256,7 +1327,7 @@ describe("App shell workflows", () => {
     expect(printCurrentWebview).not.toHaveBeenCalled();
   }, 10_000);
 
-  it("prints text-like documents through ViewRight's native print bridge", async () => {
+  it("prints Markdown through its canonical rendered print bridge", async () => {
     h.files.set(h.openPath, "# printable");
     renderApp();
     press("o");
@@ -1264,9 +1335,10 @@ describe("App shell workflows", () => {
 
     press("p");
 
-    await waitFor(() => expect(printCurrentWebview).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(printHtmlMarkup).toHaveBeenCalledWith("<h1>printable</h1>"));
     expect(window.print).not.toHaveBeenCalled();
     expect(printPdf).not.toHaveBeenCalled();
+    expect(printCurrentWebview).not.toHaveBeenCalled();
   });
 
   it("checks for updates automatically when enabled and announces an available build", async () => {

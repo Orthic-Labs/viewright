@@ -52,7 +52,24 @@ export function EditorSection() {
         />
       </Section>
 
-      <Section title="Auto save" hint="Save file-backed edits after you pause. Untitled drafts wait for their first Save.">
+      <Section
+        title="Safe Markdown HTML"
+        hint="Render only sanitized local HTML. Source remains unchanged."
+      >
+        <Segmented
+          options={[
+            { id: "on", label: "on", ariaLabel: "Safe Markdown HTML on" },
+            { id: "off", label: "off", ariaLabel: "Safe Markdown HTML off" },
+          ]}
+          value={settings.markdownSafeHtml ? "on" : "off"}
+          onChange={(v) => update({ markdownSafeHtml: v === "on" })}
+        />
+      </Section>
+
+      <Section
+        title="Auto save"
+        hint="Save file-backed edits after you pause. Untitled drafts wait for their first Save."
+      >
         <Segmented
           options={[
             { id: "on", label: "on", ariaLabel: "Auto save on" },

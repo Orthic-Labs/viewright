@@ -4,18 +4,32 @@ import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types
 import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
 import type { HtmlPageBuffer } from "./html/sessionTypes";
+import type { MarkdownExportApi } from "./markdown/export/markdownExportTypes";
 import { logEvent } from "../state/diagnostics";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
 // MarkdownSplitPane pulls the unified/remark engine (its preview) + lazies the CodeMirror source;
 // HtmlViewer pulls DOMPurify — all lazy so a cold launch or opening a plain TXT never pays for them.
-const MarkdownSplitPane = lazy(() => import("./markdown/MarkdownSplitPane").then((m) => ({ default: m.MarkdownSplitPane })));
-const MdxSplitPane = lazy(() => import("./mdx/MdxSplitPane").then((m) => ({ default: m.MdxSplitPane })));
-const HtmlDocument = lazy(() => import("./html/HtmlDocument").then((m) => ({ default: m.HtmlDocument })));
+const MarkdownSplitPane = lazy(() =>
+  import("./markdown/MarkdownSplitPane").then((m) => ({ default: m.MarkdownSplitPane })),
+);
+const MarkdownCoreProvider = lazy(() =>
+  import("./markdown/MarkdownCoreProvider").then((m) => ({ default: m.MarkdownCoreProvider })),
+);
+const MdxSplitPane = lazy(() =>
+  import("./mdx/MdxSplitPane").then((m) => ({ default: m.MdxSplitPane })),
+);
+const HtmlDocument = lazy(() =>
+  import("./html/HtmlDocument").then((m) => ({ default: m.HtmlDocument })),
+);
 const DocxPane = lazy(() => import("./docx/DocxPane").then((m) => ({ default: m.DocxPane })));
 const PdfViewer = lazy(() => import("./pdf/PdfViewer").then((m) => ({ default: m.PdfViewer })));
-const LivePreviewPane = lazy(() => import("./web/LivePreviewPane").then((m) => ({ default: m.LivePreviewPane })));
-const ImageViewer = lazy(() => import("./image/ImageViewer").then((m) => ({ default: m.ImageViewer })));
+const LivePreviewPane = lazy(() =>
+  import("./web/LivePreviewPane").then((m) => ({ default: m.LivePreviewPane })),
+);
+const ImageViewer = lazy(() =>
+  import("./image/ImageViewer").then((m) => ({ default: m.ImageViewer })),
+);
 const TextEditor = lazy(() => import("./txt/TxtEditor").then((m) => ({ default: m.TextEditor })));
 
 // The image viewer's React key: the containing folder, so same-folder paging reuses one instance
@@ -37,7 +51,10 @@ const Loading = () => (
 
 function ViewerShell({ doc, children }: { doc: LoadedDocument; children: ReactNode }) {
   return (
-    <ErrorBoundary label={`${doc.displayName || doc.format} viewer`} resetKey={`${doc.path}:${doc.format}`}>
+    <ErrorBoundary
+      label={`${doc.displayName || doc.format} viewer`}
+      resetKey={`${doc.path}:${doc.format}`}
+    >
       <Suspense fallback={<Loading />}>{children}</Suspense>
     </ErrorBoundary>
   );
@@ -77,6 +94,8 @@ interface Props {
   /** Register the active PDF pane's print function (uses its own already-loaded document — see
    *  documentPrinting.ts printPdfDocument for why re-fetching the stream URL is unreliable). */
   registerPdfPrint?: (fn: (() => Promise<boolean>) | null) => void;
+  /** Register canonical rendered Markdown export for app-level print, export, & clipboard commands. */
+  registerMarkdownExport?: (api: MarkdownExportApi | null) => void;
   /** Shared FindBar element, placed by the PDF viewer inside its page area (below its toolbar). */
   findBar?: ReactNode;
   /** Shell-level preview/source toggle. */
@@ -126,6 +145,7 @@ function DocumentRouterImpl({
   pdfInitialView,
   onPdfViewState,
   registerPdfPrint,
+  registerMarkdownExport,
   findBar,
   onChangeView,
   onRequestFind,
@@ -175,7 +195,16 @@ function DocumentRouterImpl({
     case "pdf":
       return (
         <ViewerShell doc={doc}>
-          <PdfViewer key={doc.path} url={doc.assetUrl} active={active} initialView={pdfInitialView} onViewState={onPdfViewState} registerPrint={registerPdfPrint} registerSearchProvider={registerSearchProvider} findBar={findBar} />
+          <PdfViewer
+            key={doc.path}
+            url={doc.assetUrl}
+            active={active}
+            initialView={pdfInitialView}
+            onViewState={onPdfViewState}
+            registerPrint={registerPdfPrint}
+            registerSearchProvider={registerSearchProvider}
+            findBar={findBar}
+          />
         </ViewerShell>
       );
     case "docx":
@@ -200,13 +229,29 @@ function DocumentRouterImpl({
           {/* Keyed by FOLDER, not file: paging to a sibling image keeps this instance mounted (the
               viewport stays measured and the new image is decoded before it's swapped in), so folder
               paging is seamless instead of a remount → blank → resize. Cross-folder images remount. */}
-          <ImageViewer key={imageInstanceKey(doc.path)} doc={doc} active={active} onChange={onImageChange} registerSave={registerImageSave} onOpenSibling={onOpenImageSibling} />
+          <ImageViewer
+            key={imageInstanceKey(doc.path)}
+            doc={doc}
+            active={active}
+            onChange={onImageChange}
+            registerSave={registerImageSave}
+            onOpenSibling={onOpenImageSibling}
+          />
         </ViewerShell>
       );
     case "txt":
       return (
         <ViewerShell doc={doc}>
-          <TextEditor key={doc.path} language="plain" text={text} onChange={onChange} onSave={onSave} registerSearchProvider={registerSearchProvider} findBar={findBar} active={active} />
+          <TextEditor
+            key={doc.path}
+            language="plain"
+            text={text}
+            onChange={onChange}
+            onSave={onSave}
+            registerSearchProvider={registerSearchProvider}
+            findBar={findBar}
+            active={active}
+          />
         </ViewerShell>
       );
     case "html":
@@ -268,22 +313,27 @@ function DocumentRouterImpl({
       // component swap, so opening source no longer remounts/refreshes the preview, like HTML's drawer).
       return (
         <ViewerShell doc={doc}>
-          <MarkdownSplitPane
-            key={doc.path}
-            text={text}
-            documentPath={doc.path}
-            subscribeEdits={subscribeEdits}
-            getEditSnapshot={getEditSnapshot}
-            showSource={view === "source"}
-            devMode={devMode}
-            onChange={onChange}
-            onSave={onSave}
-            registerSearchProvider={registerSearchProvider}
-            findBar={findBar}
-            onOpenPath={onOpenPath}
-            onChangeView={onChangeView}
-            active={active}
-          />
+          <Suspense fallback={null}>
+            <MarkdownCoreProvider documentId={doc.path} initialText={text} onChange={onChange}>
+              <MarkdownSplitPane
+                key={doc.path}
+                text={text}
+                documentPath={doc.path}
+                subscribeEdits={subscribeEdits}
+                getEditSnapshot={getEditSnapshot}
+                showSource={view === "source"}
+                devMode={devMode}
+                onChange={onChange}
+                onSave={onSave}
+                registerSearchProvider={registerSearchProvider}
+                findBar={findBar}
+                onOpenPath={onOpenPath}
+                onChangeView={onChangeView}
+                active={active}
+                registerMarkdownExport={registerMarkdownExport}
+              />
+            </MarkdownCoreProvider>
+          </Suspense>
         </ViewerShell>
       );
   }
@@ -331,10 +381,7 @@ function htmlPropsEqual(prev: Props["html"], next: Props["html"]): boolean {
 type MemoProps = Pick<Props, "doc" | "active" | "view" | "text" | "findBar" | "html">;
 
 export function documentRouterPropsEqual(prev: MemoProps, next: MemoProps) {
-  if (
-    (formatUsesActive(prev.doc) || formatUsesActive(next.doc)) &&
-    prev.active !== next.active
-  ) {
+  if ((formatUsesActive(prev.doc) || formatUsesActive(next.doc)) && prev.active !== next.active) {
     return false;
   }
   if (

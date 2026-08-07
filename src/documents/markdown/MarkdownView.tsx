@@ -3,10 +3,7 @@ import { useMemo, useEffect, useRef, useState, type MouseEvent as ReactMouseEven
 import type { Heading } from "mdast";
 import { parseToTree } from "./parseMarkdown";
 import { buildBlocks } from "./detectors";
-import { SemanticBlock } from "./components";
-import { MarkdownLinkContext, TableOfContentsContext, renderNodes } from "./renderNodes";
-import { collectFootnotes, FootnotesContext } from "./footnotes";
-import { buildHeadingSlugs, HeadingSlugContext } from "./headingSlugs";
+import { buildHeadingSlugs } from "./headingSlugs";
 import { nodeText } from "./detectors/nodeText";
 import { Outline, type OutlineHeading } from "./Outline";
 import {
@@ -27,8 +24,10 @@ import {
 } from "../scopedSelectAll";
 import { BackToTopButton } from "../BackToTopButton";
 import { scrollBehaviorForMotion } from "../../state/motion";
-import { firstSourceLine } from "./markdownTools";
 import { firstVisibleMarkdownBlock } from "./markdownLineTracking";
+import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
+import { MarkdownDocumentBody } from "./MarkdownDocumentBody";
+import { useSettings } from "../../settings/settings";
 
 interface Props {
   source: string;
@@ -50,8 +49,9 @@ export function MarkdownView({
   onSourceJump,
   onPreviewLineChange,
 }: Props) {
+  const { settings } = useSettings();
   const debouncedSource = useDebouncedValue(source, 150);
-  const { blocks, footnotes, headings, headingSlugs } = useMemo(() => {
+  const { blocks, headings } = useMemo(() => {
     const tree = parseToTree(debouncedSource);
     const slugs = buildHeadingSlugs(tree);
     const hs: OutlineHeading[] = tree.children
@@ -59,13 +59,20 @@ export function MarkdownView({
       .map((h) => ({ depth: h.depth, text: nodeText(h), id: slugs.get(h) ?? "" }));
     return {
       blocks: buildBlocks(tree.children),
-      footnotes: collectFootnotes(tree),
       headings: hs,
-      headingSlugs: slugs,
     };
   }, [debouncedSource]);
+  const bodySnapshot = useMemo(() => {
+    const core = MarkdownDocumentCore.create({
+      documentId: documentPath ?? "markdown-preview",
+      initialLogicalSource: debouncedSource,
+    });
+    const snapshot = core.snapshot();
+    core.dispose();
+    return snapshot;
+  }, [debouncedSource, documentPath]);
 
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
   const lineBlocksRef = useRef<HTMLElement[]>([]);
   const [matches, setMatches] = useState<TextMatch[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -251,81 +258,22 @@ export function MarkdownView({
   }, [matches, activeIndex]);
 
   return (
-    <FootnotesContext.Provider value={footnotes}>
-      <HeadingSlugContext.Provider value={headingSlugs}>
-        <TableOfContentsContext.Provider value={headings}>
-          <MarkdownLinkContext.Provider value={{ documentPath, onOpenPath }}>
-            <div className="min-h-full overflow-x-hidden">
-              <Outline headings={headings} />
-              <article
-                ref={rootRef}
-                onMouseDown={selectLineFromLeftEdge}
-                onClick={jumpFromClick}
-                className="reading mx-auto box-border w-full max-w-[96rem] px-6 py-10 sm:px-8 lg:px-12"
-              >
-                {blocks.map((block, i) => {
-                  const sourceLine = block.kind === "plain" ? firstSourceLine(block.nodes) : null;
-                  if (block.kind === "plain") {
-                    return (
-                      <div key={i}>
-                        {block.nodes.map((node, nodeIndex) => (
-                          <div
-                            key={nodeIndex}
-                            data-md-line={node.position?.start.line ?? sourceLine ?? undefined}
-                          >
-                            {renderNodes([node])}
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  }
-                  return (
-                    <div key={i} data-md-line={sourceLine ?? undefined} className="relative">
-                      {devMode && (
-                        <span className="absolute -left-2 -top-2 z-10 rounded bg-copper/20 px-1.5 py-0.5 font-mono text-[10px] text-copper-hi">
-                          {block.hit.kind} · {(block.hit.confidence * 100).toFixed(0)}%
-                          {block.hit.forced ? " · forced" : ""}
-                        </span>
-                      )}
-                      <SemanticBlock block={block} />
-                    </div>
-                  );
-                })}
-                {footnotes.size > 0 && (
-                  <section className="mt-10 border-t border-line pt-4 text-sm text-muted">
-                    <div className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">
-                      Notes
-                    </div>
-                    <ol className="space-y-2">
-                      {[...footnotes.entries()]
-                        .sort((a, b) => a[1].num - b[1].num)
-                        .map(([id, fn]) => (
-                          <li key={id} id={`fn-${id}`} className="flex gap-2.5 leading-relaxed">
-                            <span className="shrink-0 font-mono text-xs text-muted-2">
-                              {fn.num}.
-                            </span>
-                            <div className="min-w-0 flex-1 [&_p]:my-0 [&_p]:inline">
-                              {renderNodes(fn.children)}
-                              <a
-                                href={`#fnref-${id}`}
-                                className="ml-1.5 text-copper-hi no-underline"
-                                aria-label="Back to reference"
-                              >
-                                ↩
-                              </a>
-                            </div>
-                          </li>
-                        ))}
-                    </ol>
-                  </section>
-                )}
-              </article>
-              <BackToTopButton onClick={scrollToTop} />
-            </div>
-          </MarkdownLinkContext.Provider>
-        </TableOfContentsContext.Provider>
-      </HeadingSlugContext.Provider>
-    </FootnotesContext.Provider>
+    <div className="min-h-full overflow-x-hidden">
+      <Outline headings={headings} />
+      <MarkdownDocumentBody
+        snapshot={bodySnapshot}
+        documentPath={documentPath}
+        devMode={devMode}
+        safeHtmlEnabled={settings.markdownSafeHtml}
+        onOpenPath={onOpenPath}
+        onSourceJump={onSourceJump}
+        onPreviewLineChange={onPreviewLineChange}
+        articleRef={rootRef}
+        onArticleMouseDown={selectLineFromLeftEdge}
+        onArticleClick={jumpFromClick}
+      />
+      <BackToTopButton onClick={scrollToTop} />
+    </div>
   );
 }
 

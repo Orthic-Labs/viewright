@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type MouseEventHandler } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type MouseEventHandler,
+} from "react";
 import { createPortal } from "react-dom";
+import { isMac } from "../platform";
 
 // Native ViewRight toolbar/menu primitives — square, copper-on-theme, compact app UI.
 // Zero eigenpal UI. Every interactive element uses onMouseDown + preventDefault so clicking
@@ -48,7 +56,9 @@ export function TBtn({
       style={{ width }}
       className={[
         "grid h-7 flex-shrink-0 place-items-center rounded-md border text-center text-[12px] leading-none transition-colors",
-        active ? "border-copper bg-copper/15 text-copper-hi" : "border-transparent text-muted hover:border-line hover:text-paper",
+        active
+          ? "border-copper bg-copper/15 text-copper-hi"
+          : "border-transparent text-muted hover:border-line hover:text-paper",
         disabled ? "cursor-not-allowed opacity-35 hover:border-transparent hover:text-muted" : "",
         bold ? "font-bold" : "",
         italic ? "italic" : "",
@@ -107,10 +117,16 @@ export function Dropdown({
   const toggle = useCallback(() => (open ? setOpen(false) : openMenu()), [open, openMenu]);
 
   // Word-style menu accelerator: Alt+<letter> opens this menu (no Ctrl/Meta).
+  // Disabled on macOS — Option+<letter> is used for typing special characters, not menus.
   useEffect(() => {
-    if (!accelerator || disabled) return;
+    if (!accelerator || disabled || isMac()) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === accelerator.toLowerCase()) {
+      if (
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        e.key.toLowerCase() === accelerator.toLowerCase()
+      ) {
         e.preventDefault();
         openMenu();
       }
@@ -130,8 +146,10 @@ export function Dropdown({
     };
     // Keyboard nav inside the open panel: arrows move, Enter/letter activate (items use
     // onMouseDown for focus-safety, so we activate by dispatching a real mousedown).
-    const items = () => Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
-    const activate = (el: HTMLElement) => el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    const items = () =>
+      Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+    const activate = (el: HTMLElement) =>
+      el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") return setOpen(false);
       const list = items();
@@ -150,7 +168,13 @@ export function Dropdown({
           activate(el);
         }
       } else if (/^[a-z0-9]$/i.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        const m = list.find((b) => (b.textContent ?? "").trim().replace(/^✓\s*/, "").toLowerCase().startsWith(e.key.toLowerCase()));
+        const m = list.find((b) =>
+          (b.textContent ?? "")
+            .trim()
+            .replace(/^✓\s*/, "")
+            .toLowerCase()
+            .startsWith(e.key.toLowerCase()),
+        );
         if (m) {
           e.preventDefault();
           activate(m);
@@ -209,7 +233,13 @@ export function Dropdown({
             ref={panelRef}
             role="menu"
             aria-label={title}
-            style={{ position: "fixed", left: pos.left, top: pos.top, minWidth: panelWidth ?? Math.max(minWidth, pos.minW), maxWidth: "calc(100vw - 16px)" }}
+            style={{
+              position: "fixed",
+              left: pos.left,
+              top: pos.top,
+              minWidth: panelWidth ?? Math.max(minWidth, pos.minW),
+              maxWidth: "calc(100vw - 16px)",
+            }}
             className="no-print z-[100] max-h-72 w-max overflow-y-auto rounded-lg border border-line bg-panel-2 py-1 font-sans text-[11px] shadow-xl"
           >
             {children(() => setOpen(false))}
@@ -250,7 +280,11 @@ export function Item({
       ].join(" ")}
     >
       <span className="flex min-w-0 items-center gap-2">
-        {active ? <span className="shrink-0 text-[10px]">✓</span> : <span className="w-[10px] shrink-0" />}
+        {active ? (
+          <span className="shrink-0 text-[10px]">✓</span>
+        ) : (
+          <span className="w-[10px] shrink-0" />
+        )}
         <span className="whitespace-nowrap">{children}</span>
       </span>
       {hint && <span className="shrink-0 whitespace-nowrap text-[10px] text-muted-2">{hint}</span>}

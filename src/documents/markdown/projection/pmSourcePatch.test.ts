@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import { Schema, type Node as ProseMirrorNode } from "prosemirror-model";
+import {
+  computePmSourcePatch,
+  readPmBlockRangeAttrs,
+  serializeBlockToMarkdown,
+} from "./pmSourcePatch";
+
+const schema = new Schema({
+  nodes: {
+    doc: { content: "block+" },
+    paragraph: {
+      group: "block",
+      content: "text*",
+      attrs: {
+        prefix: { default: "" },
+        rawSource: { default: "" },
+        rawText: { default: "" },
+        sourceFrom: { default: -1 },
+        sourceTo: { default: -1 },
+        prefixFrom: { default: -1 },
+        prefixTo: { default: -1 },
+      },
+      toDOM: () => ["p", 0],
+    },
+    heading: {
+      group: "block",
+      content: "text*",
+      attrs: {
+        prefix: { default: "" },
+        rawSource: { default: "" },
+        rawText: { default: "" },
+        level: { default: 1 },
+        sourceFrom: { default: -1 },
+        sourceTo: { default: -1 },
+        prefixFrom: { default: -1 },
+        prefixTo: { default: -1 },
+      },
+      toDOM: () => ["h1", 0],
+    },
+    raw_block: {
+      group: "block",
+      atom: true,
+      attrs: {
+        prefix: { default: "" },
+        rawSource: { default: "" },
+        mdastType: { default: "unknown" },
+        sourceLine: { default: 1 },
+        sourceFrom: { default: -1 },
+        sourceTo: { default: -1 },
+        prefixFrom: { default: -1 },
+        prefixTo: { default: -1 },
+      },
+      toDOM: () => ["pre", 0],
+    },
+    text: { group: "inline" },
+  },
+});
+
+function makeParagraph(
+  text: string,
+  sourceFrom: number,
+  sourceTo: number,
+  prefixFrom: number,
+  prefixTo: number,
+): ProseMirrorNode {
+  return schema.nodes.paragraph.create(
+    {
+      prefix: "",
+      rawSource: "",
+      rawText: text,
+      sourceFrom,
+      sourceTo,
+      prefixFrom,
+      prefixTo,
+    },
+    text ? schema.text(text) : null,
+  );
+}
+
+describe("pmSourcePatch — readPmBlockRangeAttrs", () => {
+  it("returns attrs when present", () => {
+    const node = makeParagraph("hi", 0, 5, 0, 0);
+    const range = readPmBlockRangeAttrs(node);
+    expect(range).toEqual({
+      sourceFrom: 0,
+      sourceTo: 5,
+      prefixFrom: 0,
+      prefixTo: 0,
+    });
+  });
+
+  it("returns null when attrs are missing or negative", () => {
+    const node = schema.nodes.paragraph.create({}, schema.text("x"));
+    expect(readPmBlockRangeAttrs(node)).toBeNull();
+  });
+});
+
+describe("pmSourcePatch — computePmSourcePatch", () => {
+  it("emits a single edit covering [prefixFrom, sourceTo)", () => {
+    const node = makeParagraph("hello", 5, 10, 2, 5);
+    const edit = computePmSourcePatch(node, "## ", serializeBlockToMarkdown);
+    expect(edit).toEqual({
+      from: 2,
+      to: 10,
+      insert: "## hello",
+      inheritMode: "preserve",
+    });
+  });
+
+  it("returns null when the block has no v2 attrs", () => {
+    const node = schema.nodes.paragraph.create({}, schema.text("x"));
+    expect(computePmSourcePatch(node, "", serializeBlockToMarkdown)).toBeNull();
+  });
+});
+
+describe("pmSourcePatch — serializeBlockToMarkdown", () => {
+  it("serializes headings with depth markers", () => {
+    const node = schema.nodes.heading.create(
+      {
+        level: 2,
+        rawSource: "## Hi",
+        rawText: "Hi",
+        sourceFrom: 0,
+        sourceTo: 5,
+        prefixFrom: 0,
+        prefixTo: 0,
+      },
+      schema.text("Hi"),
+    );
+    expect(serializeBlockToMarkdown(node)).toBe("## Hi");
+  });
+
+  it("falls back to textContent when rawSource doesn't match", () => {
+    const node = schema.nodes.paragraph.create(
+      {
+        rawSource: "old",
+        rawText: "old",
+        sourceFrom: 0,
+        sourceTo: 3,
+        prefixFrom: 0,
+        prefixTo: 0,
+      },
+      schema.text("new"),
+    );
+    expect(serializeBlockToMarkdown(node)).toBe("new");
+  });
+
+  it("emits rawSource unchanged when textContent matches rawText", () => {
+    const node = schema.nodes.paragraph.create(
+      {
+        rawSource: "stable",
+        rawText: "stable",
+        sourceFrom: 0,
+        sourceTo: 6,
+        prefixFrom: 0,
+        prefixTo: 0,
+      },
+      schema.text("stable"),
+    );
+    expect(serializeBlockToMarkdown(node)).toBe("stable");
+  });
+});

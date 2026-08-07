@@ -1,0 +1,192 @@
+/**
+ * Canonical ProseMirror projection over {@link MarkdownDocumentCore}.
+ *
+ * The projection:
+ *  - reads the core's logical source and source-map,
+ *  - parses the source through {@link parseToTree},
+ *  - walks the source-map nodes and emits a ProseMirror document
+ *    whose block nodes carry the v2 source attributes
+ *    (`blockId`, `sourceFrom`, `sourceTo`, `prefixFrom`,
+ *    `prefixTo`, `rawSignature`).
+ *
+ * The projection never mutates the core. It is consumed by the
+ * ProseMirror editor to seed itself from the core on mount and to
+ * re-sync on commits.
+ */
+
+import type { Node as ProseMirrorNode, Schema } from "prosemirror-model";
+import { parseToTree } from "../parseMarkdown";
+import type { MarkdownSourceMap, MarkdownSourceNode } from "../core/MarkdownSourceMap";
+import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
+import { markdownHash } from "../core/markdownHash";
+
+/**
+ * V2 block attributes attached to every top-level block and
+ * `raw_block`. Existing v1 attrs (`prefix`, `rawSource`,
+ * `rawText`) are still attached so v1 nodes that haven't migrated
+ * continue to render.
+ */
+export interface MarkdownBlockV2Attrs {
+  /** Stable Markdown source-map node ID. */
+  readonly blockId: string;
+  /** Logical-source `[from, to)` for the block content. */
+  readonly sourceFrom: number;
+  readonly sourceTo: number;
+  /** Logical-source `[from, to)` for the inter-block prefix. */
+  readonly prefixFrom: number;
+  readonly prefixTo: number;
+  /**
+   * Hex hash of the raw block content (used by reconciliation and
+   * the changed-block patcher).
+   */
+  readonly rawSignature: string;
+}
+
+/**
+ * Default attributes applied when no source-map node is available.
+ * The default blockId is `""` to match the v1 schema default.
+ */
+export const EMPTY_BLOCK_V2_ATTRS: MarkdownBlockV2Attrs = {
+  blockId: "",
+  sourceFrom: -1,
+  sourceTo: -1,
+  prefixFrom: -1,
+  prefixTo: -1,
+  rawSignature: "",
+};
+
+/**
+ * Build the v2 attribute set for a top-level block at `range` with
+ * `prefixRange` and `rawSource`. The `blockId` is taken from the
+ * source-map node that matches the block; when no node matches, the
+ * factory is queried for a fresh ID.
+ */
+export function buildMarkdownBlockV2Attrs(
+  source: string,
+  sourceMap: MarkdownSourceMap,
+  range: { from: number; to: number },
+  prefixRange: { from: number; to: number },
+  _core: MarkdownDocumentCore,
+): MarkdownBlockV2Attrs {
+  const node = findNodeAtRange(sourceMap, range);
+  const blockId = node?.id ?? "";
+  const raw = source.slice(range.from, range.to);
+  return {
+    blockId,
+    sourceFrom: range.from,
+    sourceTo: range.to,
+    prefixFrom: prefixRange.from,
+    prefixTo: prefixRange.to,
+    rawSignature: markdownHash(raw),
+  };
+}
+
+/**
+ * Walk a {@link MarkdownSourceMap} and return the first node whose
+ * range covers `[range.from, range.to)`. Returns `null` when no
+ * node matches.
+ */
+export function findNodeAtRange(
+  sourceMap: MarkdownSourceMap,
+  range: { from: number; to: number },
+): MarkdownSourceNode | null {
+  for (const node of sourceMap.nodes) {
+    if (node.range.from <= range.from && node.range.to >= range.to) {
+      return node;
+    }
+  }
+  return null;
+}
+
+/**
+ * Project the logical source into a ProseMirror document. The
+ * schema must already expose the v2 attrs; the projection simply
+ * supplies values.
+ */
+export function projectMarkdownToPm(core: MarkdownDocumentCore, schema: Schema): ProseMirrorNode {
+  const snapshot = core.snapshot();
+  const source = snapshot.logicalSource;
+  const tree = (() => {
+    try {
+      return parseToTree(source);
+    } catch {
+      return null;
+    }
+  })();
+  const blocks: ProseMirrorNode[] = [];
+  let priorEnd = 0;
+  const fallbackBlock = (
+    rawSource: string,
+    prefix: string,
+    sourceFrom: number,
+    sourceTo: number,
+    prefixFrom: number,
+    prefixTo: number,
+  ) => {
+    const v2 = buildMarkdownBlockV2Attrs(
+      source,
+      snapshot.sourceMap,
+      { from: sourceFrom, to: sourceTo },
+      { from: prefixFrom, to: prefixTo },
+      core,
+    );
+    return schema.nodes.raw_block.create({
+      prefix,
+      rawSource,
+      mdastType: "fallback",
+      sourceLine: 1,
+      blockId: v2.blockId,
+      sourceFrom: v2.sourceFrom,
+      sourceTo: v2.sourceTo,
+      prefixFrom: v2.prefixFrom,
+      prefixTo: v2.prefixTo,
+      rawSignature: v2.rawSignature,
+    });
+  };
+  if (!tree) {
+    blocks.push(fallbackBlock(source, "", 0, source.length, 0, 0));
+  } else {
+    for (const child of tree.children) {
+      const start = child.position?.start.offset;
+      const end = child.position?.end.offset;
+      if (typeof start !== "number" || typeof end !== "number") {
+        continue;
+      }
+      blocks.push(
+        fallbackBlock(
+          source.slice(start, end),
+          source.slice(priorEnd, start),
+          start,
+          end,
+          priorEnd,
+          start,
+        ),
+      );
+      priorEnd = end;
+    }
+  }
+  if (!blocks.length) {
+    const v2 = buildMarkdownBlockV2Attrs(
+      source,
+      snapshot.sourceMap,
+      { from: 0, to: 0 },
+      { from: 0, to: 0 },
+      core,
+    );
+    const paragraphAttrs: Record<string, unknown> = {
+      prefix: "",
+      rawSource: "",
+      rawText: "",
+      blockId: v2.blockId,
+      sourceFrom: v2.sourceFrom,
+      sourceTo: v2.sourceTo,
+      prefixFrom: v2.prefixFrom,
+      prefixTo: v2.prefixTo,
+      rawSignature: v2.rawSignature,
+    };
+    if (schema.nodes.paragraph) {
+      blocks.push(schema.nodes.paragraph.create(paragraphAttrs));
+    }
+  }
+  return schema.nodes.doc.create({ trailing: source.slice(priorEnd) }, blocks);
+}

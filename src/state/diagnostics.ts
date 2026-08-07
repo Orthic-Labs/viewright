@@ -18,6 +18,7 @@ let lastEventAt = 0;
 // the persisted settings directly to honor the diagnostics toggle. Default ON (absent settings = on).
 const SETTINGS_KEY = "vr.settings.v1";
 let installed = false;
+const TAURI_LISTENER_TEARDOWN_RACE = "listeners[eventId].handlerId";
 
 function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -40,7 +41,10 @@ interface Entry {
 
 function loadStoredEntries(): Entry[] {
   try {
-    const raw = localStorage.getItem(KEY) ?? LEGACY_KEYS.map((legacy) => localStorage.getItem(legacy)).find(Boolean) ?? "[]";
+    const raw =
+      localStorage.getItem(KEY) ??
+      LEGACY_KEYS.map((legacy) => localStorage.getItem(legacy)).find(Boolean) ??
+      "[]";
     return JSON.parse(raw);
   } catch {
     return [];
@@ -132,7 +136,12 @@ export function logError(msg: string, detail?: string) {
  */
 export function logPerf(msg: string, startedAt: number, detail?: string) {
   const elapsedMs = Math.max(0, Math.round(performance.now() - startedAt));
-  push({ t: new Date().toISOString(), kind: "perf", msg, detail: detail ? `${detail}; ${elapsedMs}ms` : `${elapsedMs}ms` });
+  push({
+    t: new Date().toISOString(),
+    kind: "perf",
+    msg,
+    detail: detail ? `${detail}; ${elapsedMs}ms` : `${elapsedMs}ms`,
+  });
 }
 
 export function getDiagnostics(): Entry[] {
@@ -156,16 +165,35 @@ export async function clearAllDiagnostics(): Promise<void> {
   if (isTauri()) await sharedLogs.clear();
 }
 
+export function isBenignTauriListenerTeardown(reason: unknown): boolean {
+  return String(reason ?? "").includes(TAURI_LISTENER_TEARDOWN_RACE);
+}
+
 export function installDiagnostics() {
   if (installed) return;
   installed = true;
-  push({ t: new Date().toISOString(), kind: "load", msg: `loaded ${location.pathname}${location.search}` });
+  push({
+    t: new Date().toISOString(),
+    kind: "load",
+    msg: `loaded ${location.pathname}${location.search}`,
+  });
   window.addEventListener("error", (e) =>
-    push({ t: new Date().toISOString(), kind: "error", msg: e.message || "error", detail: `${e.filename}:${e.lineno}:${e.colno}` }),
+    push({
+      t: new Date().toISOString(),
+      kind: "error",
+      msg: e.message || "error",
+      detail: `${e.filename}:${e.lineno}:${e.colno}`,
+    }),
   );
-  window.addEventListener("unhandledrejection", (e) =>
-    push({ t: new Date().toISOString(), kind: "rejection", msg: String((e as PromiseRejectionEvent).reason ?? "unknown") }),
-  );
+  window.addEventListener("unhandledrejection", (e) => {
+    const reason = (e as PromiseRejectionEvent).reason;
+    if (isBenignTauriListenerTeardown(reason)) {
+      e.preventDefault();
+      push({ t: new Date().toISOString(), kind: "event", msg: "tauri:event-listener-teardown" });
+      return;
+    }
+    push({ t: new Date().toISOString(), kind: "rejection", msg: String(reason ?? "unknown") });
+  });
   // Console helpers to dump / clear the trail after a restart.
   const w = window as unknown as {
     vrDiagnostics?: () => Entry[];

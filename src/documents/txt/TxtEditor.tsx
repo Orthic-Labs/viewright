@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { SearchProvider } from "../types";
 import { useSettings } from "../../settings/settings";
@@ -24,14 +18,11 @@ import { SourceEditorToolbar } from "./SourceEditorToolbar";
 import { useSourceSearch } from "./useSourceSearch";
 import { useTextEditorCommands } from "./useTextEditorCommands";
 import { useCodeMirrorSourceEditor } from "./useCodeMirrorSourceEditor";
+import { useMarkdownCoreOptional } from "../markdown/MarkdownCoreProvider";
 import { printDocumentContent } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
-import type {
-  SourceEditorViewState,
-  SourceLinkState,
-  TextEditorProps,
-} from "./sourceEditorTypes";
+import type { SourceEditorViewState, SourceLinkState, TextEditorProps } from "./sourceEditorTypes";
 export type { SourceEditorViewState } from "./sourceEditorTypes";
 
 interface Props extends TextEditorProps {
@@ -79,8 +70,11 @@ export function TextEditor({
   autoFocus = false,
   sourceFocusMode = false,
   sourceTypewriterMode = false,
+  externalHistory = false,
   active = false,
 }: Props) {
+  const markdownCore = useMarkdownCoreOptional();
+  const coreHistory = language === "markdown" ? markdownCore : null;
   const { settings } = useSettings();
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -96,7 +90,10 @@ export function TextEditor({
           toast("Couldn't open print dialog", "error");
         })
         .catch((error) => {
-          logError("print:failed", `txt: ${error instanceof Error ? error.message : String(error)}`);
+          logError(
+            "print:failed",
+            `txt: ${error instanceof Error ? error.message : String(error)}`,
+          );
           toast("Couldn't open print dialog", "error");
         });
     };
@@ -188,6 +185,7 @@ export function TextEditor({
     allowNextTabFocusRef,
     autoFocus,
     dispatchSearchHighlights,
+    externalHistory: externalHistory || Boolean(coreHistory),
     formatFromEditor,
     hostRef,
     initialViewState,
@@ -219,6 +217,7 @@ export function TextEditor({
     themeExtension,
     viewRef,
     wrapInline,
+    markdownCore: coreHistory,
   });
 
   return (

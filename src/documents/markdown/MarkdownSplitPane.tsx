@@ -18,9 +18,13 @@ import { scrollPosIntoView } from "../txt/cmScroll";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { collectMarkdownHeadings } from "./markdownTools";
 import { Dropdown, Item, Sep, TBtn } from "../toolbarPrimitives";
-import { printDocumentContent } from "../../app/documentPrinting";
-import { logError } from "../../state/diagnostics";
-import { toast } from "../../state/toastBus";
+import { useMarkdownCoreSubscription } from "./core/useMarkdownCoreSubscription";
+import { useMarkdownCoreOptional } from "./MarkdownCoreProvider";
+import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
+import { MarkdownWorkspacePanel } from "./properties/MarkdownWorkspacePanel";
+import { renderMarkdownExport } from "./export/renderMarkdownExport";
+import type { MarkdownExportApi } from "./export/markdownExportTypes";
+import { useSettings } from "../../settings/settings";
 
 // Source editor (CodeMirror) is lazy so md OPEN stays light — only the preview loads. DocumentRouter
 // prefetches this chunk when a md doc opens, so by the time the drawer is opened it's already warm
@@ -56,6 +60,14 @@ interface Props {
   onOpenPath?: (path: string) => void;
   onChangeView?: (view: ViewMode) => void;
   active?: boolean;
+  registerMarkdownExport?: (api: MarkdownExportApi | null) => void;
+  /**
+   * Optional: Markdown document core to wire edits through. When
+   * supplied, the source editor applies edits via the core instead
+   * of the legacy `subscribeEdits`/`onChange` pipeline. Off by
+   * default to preserve existing behavior.
+   */
+  markdownCore?: import("./core/MarkdownDocumentCore").MarkdownDocumentCore;
 }
 
 export function MarkdownSourceDrawer({
@@ -76,6 +88,7 @@ export function MarkdownSourceDrawer({
   onToggleFullscreen,
   onViewStateChange,
   onEditorReady,
+  externalHistory = false,
   restoreTitle,
   expandTitle,
   className = `relative flex min-h-0 min-w-0 flex-col bg-panel ${sourceFullscreen ? "-ml-px flex-1" : "shrink-0 border-l border-line"}`,
@@ -97,12 +110,16 @@ export function MarkdownSourceDrawer({
   onToggleFullscreen: () => void;
   onViewStateChange: (state: SourceEditorViewState) => void;
   onEditorReady: (view: EditorView | null) => void;
+  externalHistory?: boolean;
   restoreTitle?: string;
   expandTitle?: string;
   className?: string;
 }) {
   return (
-    <section className={className} style={sourceFullscreen ? undefined : { width: `${sourceWidth}%` }}>
+    <section
+      className={className}
+      style={sourceFullscreen ? undefined : { width: `${sourceWidth}%` }}
+    >
       <div className="min-h-0 flex-1">
         <Suspense fallback={<div className="h-full w-full bg-panel" />}>
           <TextEditor
@@ -133,6 +150,7 @@ export function MarkdownSourceDrawer({
             autoFocus
             sourceFocusMode={sourceFocusMode}
             sourceTypewriterMode={sourceTypewriterMode}
+            externalHistory={externalHistory}
           />
         </Suspense>
       </div>
@@ -143,6 +161,7 @@ export function MarkdownSourceDrawer({
 export function useMarkdownSourceDrawer(
   text: string,
   onEditorReady?: (view: EditorView | null, jumpSourceToLine: (lineNumber: number) => void) => void,
+  onCaretOffsetChange?: (offset: number) => void,
 ) {
   const sourceViewStateRef = useRef<SourceEditorViewState | null>(null);
   const sourceEditorRef = useRef<EditorView | null>(null);
@@ -174,6 +193,7 @@ export function useMarkdownSourceDrawer(
     onToggleFullscreen: () => setSourceFullscreen((value) => !value),
     onViewStateChange: (state: SourceEditorViewState) => {
       sourceViewStateRef.current = state;
+      onCaretOffsetChange?.(state.head);
     },
     onEditorReady: (view: EditorView | null) => {
       sourceEditorRef.current = view;
@@ -204,37 +224,109 @@ export function MarkdownSplitPane({
   onOpenPath,
   onChangeView,
   active = false,
+  registerMarkdownExport,
+  markdownCore,
 }: Props) {
+  const { settings } = useSettings();
+  // When the core is supplied, mirror its snapshot into local state
+  // so the rest of the component works without further changes. The
+  // source editor's own updates route back through the core via the
+  // legacy `onChange` path; the core is the source of truth.
+  const contextCore = useMarkdownCoreOptional();
+  const resolvedCore = markdownCore ?? contextCore;
+  const coreSnapshot = useMarkdownCoreSubscription(resolvedCore ?? undefined);
   const liveText = useEditText(
     subscribeEdits ?? noopSubscribeEdits,
     getEditSnapshot ?? noopEditSnapshot,
     documentPath ?? "",
   );
-  const [localText, setLocalText] = useState(() => liveText ?? text);
-  const propTextRef = useRef(text);
+  const [legacyText, setLegacyText] = useState(() => liveText ?? text);
+  const previousPropTextRef = useRef(text);
   useEffect(() => {
-    if (propTextRef.current === text) return;
-    propTextRef.current = text;
-    setLocalText(text);
-  }, [text]);
+    const next = liveText ?? text;
+    if (resolvedCore) {
+      resolvedCore.replaceFromExternal(next);
+      return;
+    }
+    if (liveText !== undefined || previousPropTextRef.current !== text) setLegacyText(next);
+    previousPropTextRef.current = text;
+  }, [liveText, resolvedCore, text]);
+  const commitSurfaceChange = useCallback(
+    (next: string, origin: "source" | "hybrid") => {
+      if (!resolvedCore) {
+        setLegacyText(next);
+        onChange(next);
+        return;
+      }
+      const current = resolvedCore.snapshot();
+      if (current.logicalSource === next) return;
+      const edits = MarkdownDocumentCore.diff(current.logicalSource, next).map((edit) => ({
+        ...edit,
+        inheritMode: "inherit" as const,
+      }));
+      resolvedCore.applyCommand({
+        edits,
+        expectedRevision: current.revision,
+        origin,
+        label: "Typing",
+        coalesceKey: `${origin}:typing`,
+      });
+    },
+    [onChange, resolvedCore],
+  );
+  const handleHybridChange = useCallback(
+    (next: string) => commitSurfaceChange(next, "hybrid"),
+    [commitSurfaceChange],
+  );
+  const handleSourceChange = useCallback(
+    (next: string) => commitSurfaceChange(next, "source"),
+    [commitSurfaceChange],
+  );
+  const renderedText = coreSnapshot?.logicalSource ?? legacyText;
+  const [caretOffset, setCaretOffset] = useState(0);
+
   useEffect(() => {
-    if (liveText !== undefined && liveText !== localText) setLocalText(liveText);
-  }, [liveText, localText]);
-  const handleChange = useCallback((next: string) => {
-    setLocalText(next);
-    onChange(next);
-  }, [onChange]);
-  const renderedText = localText;
+    if (!active || !resolvedCore || !registerMarkdownExport) return;
+    const fallbackTitle = (documentPath?.split(/[\\/]/).pop() ?? "Untitled").replace(
+      /\.(md|markdown)$/i,
+      "",
+    );
+    const api: MarkdownExportApi = {
+      documentPath,
+      getRevision: () => resolvedCore.snapshot().revision,
+      createSnapshot: (options) =>
+        renderMarkdownExport({
+          snapshot: resolvedCore.snapshot(),
+          documentPath,
+          fallbackTitle,
+          theme: options?.theme ?? "current",
+          remoteImages: options?.remoteImages ?? "preserve",
+          safeHtmlEnabled: settings.markdownSafeHtml,
+        }),
+    };
+    registerMarkdownExport(api);
+    return () => registerMarkdownExport(null);
+  }, [active, documentPath, registerMarkdownExport, resolvedCore, settings.markdownSafeHtml]);
   const containerRef = useRef<HTMLDivElement>(null);
   const pendingSourceLineRef = useRef<number | null>(null);
-  const { sourceWidth, setSourceWidth, sourceFullscreen, sourceEditorRef, jumpSourceToLine, drawerProps } =
-    useMarkdownSourceDrawer(renderedText, (view, jumpLine) => {
+  const {
+    sourceWidth,
+    setSourceWidth,
+    sourceFullscreen,
+    sourceEditorRef,
+    jumpSourceToLine,
+    drawerProps,
+  } = useMarkdownSourceDrawer(
+    renderedText,
+    (view, jumpLine) => {
       if (view && pendingSourceLineRef.current != null) {
         const line = pendingSourceLineRef.current;
         pendingSourceLineRef.current = null;
         jumpLine(line);
       }
-    });
+    },
+    setCaretOffset,
+  );
 
   // The active surface owns find: Hybrid when rendered, Source while the drawer is open.
   const hybridProviderRef = useRef<SearchProvider | null>(null);
@@ -242,7 +334,9 @@ export function MarkdownSplitPane({
   const showSourceRef = useRef(showSource);
   showSourceRef.current = showSource;
   const publish = useCallback(() => {
-    registerSearchProvider(showSourceRef.current ? sourceProviderRef.current : hybridProviderRef.current);
+    registerSearchProvider(
+      showSourceRef.current ? sourceProviderRef.current : hybridProviderRef.current,
+    );
   }, [registerSearchProvider]);
   const registerHybridProvider = useCallback(
     (p: SearchProvider | null) => {
@@ -268,25 +362,16 @@ export function MarkdownSplitPane({
   const drawer = showSource;
 
   useEffect(() => {
-    if (!active) return;
-    const onPrint = (event: Event) => {
-      const source = containerRef.current?.querySelector<HTMLElement>(".vr-pm-markdown-doc");
-      if (!source) return;
-      event.preventDefault();
-      void printDocumentContent({ kind: "rich-text", element: source })
-        .then((printed) => {
-          if (printed) return;
-          logError("print:failed", "md");
-          toast("Couldn't open print dialog", "error");
-        })
-        .catch((error) => {
-          logError("print:failed", `md: ${error instanceof Error ? error.message : String(error)}`);
-          toast("Couldn't open print dialog", "error");
-        });
+    if (!active || !resolvedCore) return;
+    const onUndo = () => resolvedCore.undo();
+    const onRedo = () => resolvedCore.redo();
+    window.addEventListener("viewright:undo", onUndo);
+    window.addEventListener("viewright:redo", onRedo);
+    return () => {
+      window.removeEventListener("viewright:undo", onUndo);
+      window.removeEventListener("viewright:redo", onRedo);
     };
-    window.addEventListener("viewright:print", onPrint);
-    return () => window.removeEventListener("viewright:print", onPrint);
-  }, [active]);
+  }, [active, resolvedCore]);
 
   const openSourceAtLine = useCallback(
     (lineNumber: number) => {
@@ -308,6 +393,18 @@ export function MarkdownSplitPane({
     jumpSourceToLine(line);
   }, [drawer, jumpSourceToLine, sourceEditorRef.current]);
 
+  const openSourceAtRange = useCallback(
+    (range: { from: number; to: number }) => {
+      const before = renderedText.slice(0, range.from);
+      openSourceAtLine(before.split(/\r\n|\r|\n/).length);
+    },
+    [openSourceAtLine, renderedText],
+  );
+
+  const getInsertAt = useCallback(() => {
+    return sourceEditorRef.current?.state.selection.main.from ?? caretOffset;
+  }, [caretOffset, sourceEditorRef]);
+
   return (
     <div ref={containerRef} className="flex h-full min-h-0 min-w-0 bg-ink">
       {/* Hybrid render is ALWAYS mounted unless source is fullscreen; Source remains the full-fidelity escape hatch. */}
@@ -315,13 +412,25 @@ export function MarkdownSplitPane({
         <section className="relative min-h-0 min-w-0 flex-1">
           <MarkdownEditor
             text={renderedText}
-            onChange={handleChange}
+            onChange={handleHybridChange}
             onSave={onSave}
             documentPath={documentPath}
             onOpenPath={onOpenPath}
             onSourceJump={openSourceAtLine}
+            onCaretOffsetChange={setCaretOffset}
             registerSearchProvider={registerHybridProvider}
+            core={resolvedCore}
           />
+          {resolvedCore && (
+            <MarkdownWorkspacePanel
+              core={resolvedCore}
+              caretOffset={caretOffset}
+              documentPath={documentPath}
+              safeHtml={settings.markdownSafeHtml}
+              onJumpToRange={openSourceAtRange}
+              getInsertAt={getInsertAt}
+            />
+          )}
         </section>
       )}
 
@@ -341,7 +450,8 @@ export function MarkdownSplitPane({
       {drawer && (
         <MarkdownSourceDrawer
           text={renderedText}
-          onChange={handleChange}
+          onChange={handleSourceChange}
+          externalHistory={Boolean(resolvedCore)}
           onSave={onSave}
           registerSourceProvider={registerSourceProvider}
           findBar={findBar}

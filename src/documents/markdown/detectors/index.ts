@@ -6,6 +6,7 @@ import { stepperDetector } from "./stepper";
 import { comparisonDetector } from "./comparison";
 import { faqDetector } from "./faq";
 import { richTableDetector } from "./richTable";
+import { descriptionListDetector } from "./descriptionList";
 
 export * from "./types";
 
@@ -15,15 +16,17 @@ const DETECTORS: Detector[] = [
   calloutDetector,
   richTableDetector,
   faqDetector,
+  descriptionListDetector,
   comparisonDetector,
   stepperDetector,
 ];
 
 export type Block =
-  | { kind: "semantic"; hit: DetectorHit }
+  | { kind: "semantic"; hit: DetectorHit; position: { start: number; end: number } }
   | { kind: "plain"; nodes: RootContent[] };
 
-const HINT_RE = /<!--\s*viewright:\s*(frontmatter|callout|stepper|comparison|faq|richTable)\s*-->/i;
+const HINT_RE =
+  /<!--\s*viewright:\s*(frontmatter|callout|stepper|comparison|faq|richTable|descriptionList)\s*-->/i;
 
 function parseHint(node: RootContent): SemanticKind | null {
   if ((node.type as string) !== "html") return null;
@@ -72,7 +75,11 @@ export function buildBlocks(nodes: RootContent[]): Block[] {
 
     if (chosen && (chosen.confidence >= CONFIDENCE_THRESHOLD || chosen.forced)) {
       flushPlain();
-      blocks.push({ kind: "semantic", hit: chosen });
+      const startNode = nodes[i];
+      const endNode = nodes[i + chosen.consumed - 1];
+      const start = startNode.position?.start.offset ?? 0;
+      const end = endNode.position?.end.offset ?? startNode.position?.start.offset ?? 0;
+      blocks.push({ kind: "semantic", hit: chosen, position: { start, end } });
       i += chosen.consumed;
     } else if (chosen) {
       // Below threshold: render the nodes the detector eyed as ordinary markdown.

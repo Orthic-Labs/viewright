@@ -46,9 +46,20 @@ export function MarkdownSourceToolbar({
       </Dropdown>
       <Sep />
       <Group>
-        <TBtn label="B" title={`Bold (${formatShortcut("Ctrl+B")})`} bold onRun={() => wrapInline("**", "**")} />
-        <TBtn label="I" title={`Italic (${formatShortcut("Ctrl+I")})`} italic onRun={() => wrapInline("*", "*")} />
+        <TBtn
+          label="B"
+          title={`Bold (${formatShortcut("Ctrl+B")})`}
+          bold
+          onRun={() => wrapInline("**", "**")}
+        />
+        <TBtn
+          label="I"
+          title={`Italic (${formatShortcut("Ctrl+I")})`}
+          italic
+          onRun={() => wrapInline("*", "*")}
+        />
         <TBtn label="S" title="Strikethrough" strike onRun={() => wrapInline("~~", "~~")} />
+        <TBtn label="H" title="Highlight" onRun={() => wrapInline("==", "==")} />
         <TBtn label="<" title="Inline code" width={32} onRun={() => wrapInline("`", "`")} />
       </Group>
       <Sep />
@@ -60,22 +71,42 @@ export function MarkdownSourceToolbar({
       </Group>
       <Sep />
       <Group>
-        <TBtn label="link" title={`Link (${formatShortcut("Ctrl+K")})`} width={40} onRun={() => openLink("[")} />
+        <TBtn
+          label="link"
+          title={`Link (${formatShortcut("Ctrl+K")})`}
+          width={40}
+          onRun={() => openLink("[")}
+        />
+        <TBtn label="[[" title="Wiki link" width={32} onRun={() => wrapInline("[[", "]]")} />
         <TBtn label="img" title="Image" width={36} onRun={() => openLink("![")} />
       </Group>
       <Sep />
       <Group>
-        <TBtn label="▦" title="Insert table" onRun={() => {
-          const table = insertTableTemplate(3, 3);
-          insertBlock(table, table.length);
-        }} />
+        <TBtn
+          label="▦"
+          title="Insert table"
+          onRun={() => {
+            const table = insertTableTemplate(3, 3);
+            insertBlock(table, table.length);
+          }}
+        />
         <TBtn label="fmt|" title="Format tables" width={42} onRun={formatTables} />
         <TBtn label="―" title="Horizontal rule" onRun={() => insertBlock("---\n")} />
-        <TBtn label="{ }" title="Code block" width={32} onRun={() => insertBlock("```\n\n```\n", 4)} />
+        <TBtn
+          label="{ }"
+          title="Code block"
+          width={32}
+          onRun={() => insertBlock("```\n\n```\n", 4)}
+        />
       </Group>
       <Sep />
       <Group>
-        <TBtn label="toc" title="Insert table of contents" width={38} onRun={() => insertBlock("[toc]\n\n")} />
+        <TBtn
+          label="toc"
+          title="Insert table of contents"
+          width={38}
+          onRun={() => insertBlock("[toc]\n\n")}
+        />
         <Dropdown label="diagram" title="Insert Mermaid diagram" minWidth={74} panelWidth={158}>
           {(close) =>
             DIAGRAM_TEMPLATES.map((template) => (

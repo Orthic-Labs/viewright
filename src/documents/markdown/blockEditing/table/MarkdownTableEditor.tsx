@@ -1,0 +1,174 @@
+/**
+ * Table editor shell.
+ *
+ * Composes {@link parseMarkdownTable} and {@link stringifyMarkdownTable}
+ * to render an editable grid; commits through the document core via
+ * `applyCommand`. 200×50 and 100 000-code-unit caps enforced per
+ * Packet 10 §20.2.
+ */
+
+import { useMemo, useState, type ReactNode } from "react";
+import {
+  parseMarkdownTable,
+  stringifyMarkdownTable,
+  insertRow,
+  deleteRow,
+  insertColumn,
+  deleteColumn,
+  type MarkdownTableModel,
+  type TableCell,
+  type TableRow,
+} from "../../editors/tableModel";
+import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
+import type { MarkdownTextEdit } from "../../core/types";
+
+export interface MarkdownTableEditorProps {
+  readonly core: MarkdownDocumentCore;
+  readonly range: { from: number; to: number };
+}
+
+const MAX_ROWS = 200;
+const MAX_COLS = 50;
+const MAX_CODE_UNITS = 100_000;
+
+/**
+ * Render the table editor. Reads the table from `range`, tracks an
+ * internal model, and writes back via `core.applyCommand` on
+ * every change.
+ */
+export function MarkdownTableEditor({ core, range }: MarkdownTableEditorProps): ReactNode {
+  const initial = useMemo(() => {
+    const snap = core.snapshot();
+    return parseMarkdownTable(snap.logicalSource, range.from, range.to);
+  }, [core, range.from, range.to]);
+
+  const [model, setModel] = useState<MarkdownTableModel | null>(initial);
+
+  if (!model) {
+    return <div data-testid="markdown-table-editor-invalid">Not a valid table.</div>;
+  }
+
+  const commit = (next: MarkdownTableModel): void => {
+    if (!withinCaps(next)) return;
+    const serialized = stringifyMarkdownTable(next);
+    if (serialized.length > MAX_CODE_UNITS) return;
+    const edit: MarkdownTextEdit = {
+      from: range.from,
+      to: range.to,
+      insert: serialized,
+      inheritMode: "preserve",
+    };
+    core.applyCommand({
+      edits: [edit],
+      origin: "block-editor",
+      label: "Format",
+      isolateHistory: true,
+      timestampMs: Math.round(performance.now()),
+    });
+    setModel(next);
+  };
+
+  const onCellChange = (rowIdx: number, colIdx: number, value: string): void => {
+    const rows: TableRow[] = model.rows.map((r: TableRow, i: number) => {
+      if (i !== rowIdx) return r;
+      const cells: TableCell[] = r.cells.map((c: TableCell, j: number) =>
+        j === colIdx ? { text: value } : c,
+      );
+      return { cells };
+    });
+    commit({ ...model, rows });
+  };
+
+  const onAddRow = (): void => {
+    if (model.rows.length >= MAX_ROWS) return;
+    commit(
+      insertRow(model, model.rows.length, {
+        cells: model.header.cells.map(() => ({ text: "" })),
+      }),
+    );
+  };
+
+  const onDeleteRow = (rowIdx: number): void => {
+    commit(deleteRow(model, rowIdx));
+  };
+
+  const onAddColumn = (): void => {
+    if (model.header.cells.length >= MAX_COLS) return;
+    commit(insertColumn(model, model.header.cells.length, null));
+  };
+
+  const onDeleteColumn = (colIdx: number): void => {
+    commit(deleteColumn(model, colIdx));
+  };
+
+  return (
+    <div data-testid="markdown-table-editor">
+      <table>
+        <thead>
+          <tr>
+            {model.header.cells.map((cell, colIdx) => (
+              <th key={colIdx}>
+                <input
+                  type="text"
+                  value={cell.text}
+                  onChange={(e) => onCellChange(-1, colIdx, e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={() => onDeleteColumn(colIdx)}
+                  data-testid={`md-table-del-col-${colIdx}`}
+                >
+                  ×
+                </button>
+              </th>
+            ))}
+            <th>
+              <button type="button" onClick={onAddColumn} data-testid="md-table-add-col">
+                + col
+              </button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {model.rows.map((row, rowIdx) => (
+            <tr key={rowIdx}>
+              {row.cells.map((cell, colIdx) => (
+                <td key={colIdx}>
+                  <input
+                    type="text"
+                    value={cell.text}
+                    onChange={(e) => onCellChange(rowIdx, colIdx, e.target.value)}
+                  />
+                </td>
+              ))}
+              <td>
+                <button
+                  type="button"
+                  onClick={() => onDeleteRow(rowIdx)}
+                  data-testid={`md-table-del-row-${rowIdx}`}
+                >
+                  ×
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button type="button" onClick={onAddRow} data-testid="md-table-add-row">
+        + row
+      </button>
+    </div>
+  );
+}
+
+function withinCaps(model: MarkdownTableModel): boolean {
+  if (model.rows.length >= MAX_ROWS) return false;
+  if (model.header.cells.length >= MAX_COLS) return false;
+  let total = 0;
+  for (const row of model.rows) {
+    for (const cell of row.cells) {
+      total += cell.text.length;
+    }
+  }
+  return total <= MAX_CODE_UNITS;
+}

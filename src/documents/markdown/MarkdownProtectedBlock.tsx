@@ -1,20 +1,24 @@
-import { useMemo, type MutableRefObject } from "react";
+import { useMemo, useState, type MutableRefObject } from "react";
 import { createRoot, type Root as ReactRoot } from "react-dom/client";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
 import type { ListItem } from "mdast";
 import type { OutlineHeading } from "./Outline";
 import { parseToTree } from "./parseMarkdown";
-import { buildBlocks } from "./detectors";
+import { buildBlocks, type Block } from "./detectors";
 import { SemanticBlock } from "./components";
 import { collectFootnotes, FootnotesContext } from "./footnotes";
 import { buildHeadingSlugs, HeadingSlugContext } from "./headingSlugs";
 import {
+  BibliographyContext,
   MarkdownInteractionContext,
   MarkdownLinkContext,
   renderNodes,
   TableOfContentsContext,
 } from "./renderNodes";
+import { ProtectedBlockHost } from "./blockEditing/ProtectedBlockHost";
+import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
+import type { BlockKind } from "./blockEditing/types";
 
 export interface ProtectedRenderContext {
   documentPath?: string;
@@ -23,17 +27,23 @@ export interface ProtectedRenderContext {
   sourceHeadings: OutlineHeading[];
 }
 
+interface RenderedProtectedMarkdownBlockProps {
+  source: string;
+  mdastType: string;
+  renderContext: ProtectedRenderContext;
+  onTaskToggle?: (item: ListItem, checked: boolean) => void;
+  core: MarkdownDocumentCore | null;
+  sourceOffset: number;
+}
+
 function RenderedProtectedMarkdownBlock({
   source,
   mdastType,
   renderContext,
   onTaskToggle,
-}: {
-  source: string;
-  mdastType: string;
-  renderContext: ProtectedRenderContext;
-  onTaskToggle?: (item: ListItem, checked: boolean) => void;
-}) {
+  core,
+  sourceOffset,
+}: RenderedProtectedMarkdownBlockProps) {
   const showRawSource = mdastType === "html";
   const rendered = useMemo(() => {
     if (showRawSource) return null;
@@ -49,11 +59,30 @@ function RenderedProtectedMarkdownBlock({
     }
   }, [showRawSource, source]);
 
+  const [editing, setEditing] = useState<{ index: number; kind: BlockKind } | null>(null);
+  const openOuterSource = () => {
+    if (!core) return;
+    const fullSource = core.snapshot().logicalSource;
+    renderContext.onSourceJump?.(fullSource.slice(0, sourceOffset).split(/\r\n|\r|\n/).length);
+  };
+
   if (showRawSource || !rendered) {
     return (
-      <pre data-vr-raw-block={mdastType}>
-        <code>{source}</code>
-      </pre>
+      <div className="relative">
+        <pre data-vr-raw-block={mdastType}>
+          <code>{source}</code>
+        </pre>
+        {core && (
+          <button
+            type="button"
+            onClick={openOuterSource}
+            className="absolute right-0 top-0 text-xs text-muted hover:text-paper"
+            title="Open block in source"
+          >
+            Source
+          </button>
+        )}
+      </div>
     );
   }
 
@@ -61,23 +90,88 @@ function RenderedProtectedMarkdownBlock({
     <FootnotesContext.Provider value={rendered.footnotes}>
       <HeadingSlugContext.Provider value={rendered.headingSlugs}>
         <TableOfContentsContext.Provider value={renderContext.sourceHeadings}>
-          <MarkdownLinkContext.Provider value={renderContext.documentPath ? renderContext : null}>
-            <MarkdownInteractionContext.Provider value={onTaskToggle ? { onTaskToggle } : null}>
-              <div className="vr-pm-protected-markdown">
-                {rendered.blocks.map((block, blockIndex) =>
-                  block.kind === "plain" ? (
-                    <div key={blockIndex}>
-                      {block.nodes.map((node, nodeIndex) => (
-                        <div key={nodeIndex}>{renderNodes([node])}</div>
-                      ))}
-                    </div>
-                  ) : (
-                    <SemanticBlock key={blockIndex} block={block} />
-                  ),
-                )}
-              </div>
-            </MarkdownInteractionContext.Provider>
-          </MarkdownLinkContext.Provider>
+          <BibliographyContext.Provider value={new Map()}>
+            <MarkdownLinkContext.Provider value={renderContext.documentPath ? renderContext : null}>
+              <MarkdownInteractionContext.Provider value={onTaskToggle ? { onTaskToggle } : null}>
+                <div className="vr-pm-protected-markdown">
+                  {rendered.blocks.map((block, blockIndex) =>
+                    block.kind === "plain" ? (
+                      <div key={blockIndex} className="relative">
+                        {block.nodes.map((node, nodeIndex) => (
+                          <div key={nodeIndex}>{renderNodes([node])}</div>
+                        ))}
+                        {core && (
+                          <button
+                            type="button"
+                            onClick={openOuterSource}
+                            className="absolute right-0 top-0 text-xs text-muted hover:text-paper"
+                            title="Open block in source"
+                          >
+                            Source
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div key={blockIndex} className="relative">
+                        {editing?.index === blockIndex && core ? (
+                          <ProtectedBlockHost
+                            core={core}
+                            kind={block.hit.kind as BlockKind}
+                            range={{
+                              from:
+                                sourceOffset +
+                                (block as Block & { position: { start: number; end: number } })
+                                  .position.start,
+                              to:
+                                sourceOffset +
+                                (block as Block & { position: { start: number; end: number } })
+                                  .position.end,
+                            }}
+                          />
+                        ) : (
+                          <SemanticBlock block={block} />
+                        )}
+                        {core && (
+                          <div className="absolute right-0 top-0 flex gap-2 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const offset = (block as Block & { position: { start: number } })
+                                  .position.start;
+                                const fullSource = core.snapshot().logicalSource;
+                                renderContext.onSourceJump?.(
+                                  fullSource.slice(0, sourceOffset + offset).split(/\r\n|\r|\n/)
+                                    .length,
+                                );
+                              }}
+                              className="text-muted hover:text-paper"
+                              title="Open block in source"
+                            >
+                              Source
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditing(
+                                  editing?.index === blockIndex
+                                    ? null
+                                    : { index: blockIndex, kind: block.hit.kind as BlockKind },
+                                )
+                              }
+                              className="text-muted hover:text-paper"
+                              title={editing?.index === blockIndex ? "Stop editing" : "Edit block"}
+                            >
+                              {editing?.index === blockIndex ? "Done" : "Edit"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ),
+                  )}
+                </div>
+              </MarkdownInteractionContext.Provider>
+            </MarkdownLinkContext.Provider>
+          </BibliographyContext.Provider>
         </TableOfContentsContext.Provider>
       </HeadingSlugContext.Provider>
     </FootnotesContext.Provider>
@@ -94,6 +188,7 @@ export class RenderedRawBlockView implements NodeView {
     private view: EditorView,
     private getPos: () => number | undefined,
     private renderContextRef: MutableRefObject<ProtectedRenderContext>,
+    private core: MarkdownDocumentCore | null,
   ) {
     this.node = node;
     this.dom = document.createElement("div");
@@ -127,14 +222,18 @@ export class RenderedRawBlockView implements NodeView {
 
   private render(node: ProseMirrorNode) {
     const mdastType = String(node.attrs.mdastType ?? "unknown");
+    const rawSource = String(node.attrs.rawSource ?? "");
     this.dom.dataset.vrProtectedBlock = mdastType;
     this.dom.dataset.vrSourceLine = String(node.attrs.sourceLine ?? 1);
+    const sourceOffset = this.core ? findSourceOffset(this.core, rawSource) : 0;
     this.root.render(
       <RenderedProtectedMarkdownBlock
-        source={String(node.attrs.rawSource ?? "")}
+        source={rawSource}
         mdastType={mdastType}
         renderContext={this.renderContextRef.current}
         onTaskToggle={this.toggleTask}
+        core={this.core}
+        sourceOffset={sourceOffset}
       />,
     );
   }
@@ -175,4 +274,10 @@ function toggleTaskItemSource(source: string, item: ListItem, checked: boolean) 
     `$1${checked ? "x" : " "}$2`,
   );
   return nextLine === line ? source : source.slice(0, start) + nextLine + source.slice(lineEnd);
+}
+
+function findSourceOffset(core: MarkdownDocumentCore, rawSource: string): number {
+  const snap = core.snapshot();
+  const idx = snap.logicalSource.indexOf(rawSource);
+  return idx >= 0 ? idx : 0;
 }

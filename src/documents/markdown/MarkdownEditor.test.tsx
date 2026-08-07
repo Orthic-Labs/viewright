@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { undo } from "prosemirror-history";
 import type { EditorView } from "prosemirror-view";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 
 afterEach(() => cleanup());
 
@@ -100,9 +101,13 @@ describe("MarkdownEditor Phase 1B proof", () => {
     await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
     expect(screen.getByText("bold").closest("strong")).toBeInTheDocument();
     expect(screen.getByText("inline code").closest("code")).toBeInTheDocument();
-    expect(screen.queryByText("This has **bold** markup and `inline code`")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("This has **bold** markup and `inline code`"),
+    ).not.toBeInTheDocument();
 
-    view?.dispatch(view.state.tr.insertText(" edited", textEnd(view, "This has bold markup and inline code")));
+    view?.dispatch(
+      view.state.tr.insertText(" edited", textEnd(view, "This has bold markup and inline code")),
+    );
 
     await waitFor(() =>
       expect(onChange).toHaveBeenLastCalledWith(
@@ -184,10 +189,27 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(onSourceJump).toHaveBeenCalledWith(3);
   });
 
+  it("offers a keyboard-reachable Source action for protected blocks", async () => {
+    const source = "Intro\n\n```text\nprotected block\n```\n";
+    const onSourceJump = vi.fn();
+    const core = MarkdownDocumentCore.create({
+      documentId: "/tmp/example.md",
+      initialLogicalSource: source,
+    });
+    render(
+      <MarkdownEditor text={source} onChange={vi.fn()} onSourceJump={onSourceJump} core={core} />,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Source" }));
+    expect(onSourceJump).toHaveBeenCalledWith(3);
+  });
+
   it("keeps raw HTML visible as source-owned text", async () => {
     render(
       <MarkdownEditor
-        text={"Intro\n\n<section data-vr-dogfood=\"html\">\n  <strong>Raw HTML</strong>\n</section>\n"}
+        text={
+          'Intro\n\n<section data-vr-dogfood="html">\n  <strong>Raw HTML</strong>\n</section>\n'
+        }
         onChange={vi.fn()}
       />,
     );
@@ -269,19 +291,25 @@ describe("MarkdownEditor Phase 1B proof", () => {
 
     fireEvent.click(boxes[1]);
 
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("- [x] Done task\n- [x] Open task\n"));
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith("- [x] Done task\n- [x] Open task\n"),
+    );
   });
 
   it("renders protected fenced code through the preview code block", async () => {
     render(
       <MarkdownEditor
-        text={"Command:\n\n```powershell\npnpm test -- src/tests/studio-hyperframes.test.mjs\n```\n"}
+        text={
+          "Command:\n\n```powershell\npnpm test -- src/tests/studio-hyperframes.test.mjs\n```\n"
+        }
         onChange={vi.fn()}
       />,
     );
 
     expect(await screen.findByText("powershell")).toBeInTheDocument();
-    expect(screen.getByText("pnpm test -- src/tests/studio-hyperframes.test.mjs")).toBeInTheDocument();
+    expect(
+      screen.getByText("pnpm test -- src/tests/studio-hyperframes.test.mjs"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("```powershell")).not.toBeInTheDocument();
   });
 
@@ -358,7 +386,4 @@ describe("MarkdownEditor Phase 1B proof", () => {
 
     expect(document.activeElement).toBe(editor);
   });
-
 });
-
-

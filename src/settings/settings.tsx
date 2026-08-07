@@ -41,6 +41,8 @@ export interface Settings {
   spellcheck: boolean;
   /** Reformat md/mdx/html source on save (opt-in — off by default to avoid surprise diffs). */
   formatOnSave: boolean;
+  /** Render sanitized raw HTML in Markdown previews and exports. Source stays raw. */
+  markdownSafeHtml: boolean;
   /** Save file-backed edits after a short idle delay. Untitled drafts stay local until first Save. */
   autoSave: boolean;
   /** Restore file-backed tabs from the last desktop session. Untitled scratch buffers are always
@@ -81,6 +83,7 @@ const DEFAULTS: Settings = {
   wordWrap: true,
   spellcheck: true,
   formatOnSave: false,
+  markdownSafeHtml: false,
   autoSave: false,
   restoreSession: true,
   diagnostics: true,

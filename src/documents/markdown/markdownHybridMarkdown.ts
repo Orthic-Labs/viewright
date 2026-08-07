@@ -1,5 +1,5 @@
 import type { Mark, Node as ProseMirrorNode } from "prosemirror-model";
-import type { Heading, ListItem, PhrasingContent, Root, RootContent } from "mdast";
+import type { Heading, ListItem, PhrasingContent, Root, RootContent, Text } from "mdast";
 import { parseToTree } from "./parseMarkdown";
 import { sourceSliceForPosition } from "./pmMarkdownSerialize";
 import { buildHeadingSlugs } from "./headingSlugs";
@@ -22,7 +22,12 @@ export function markdownToPmDoc(source: string) {
   for (const child of tree.children) {
     const start = child.position?.start.offset;
     const end = child.position?.end.offset;
-    if (typeof start !== "number" || typeof end !== "number" || start < priorEnd || end < start) {
+    if (typeof start !== "number" || typeof end !== "number") {
+      // Synthetic nodes (definition lists, abbreviation definitions) carry no source positions.
+      blocks.push(mdastBlockToPm(source, child, ""));
+      continue;
+    }
+    if (start < priorEnd || end < start) {
       return rawDocFromSource(source, "missing-position");
     }
     blocks.push(mdastBlockToPm(source, child, source.slice(priorEnd, start)));
@@ -50,7 +55,11 @@ function mdastBlockToPm(source: string, node: RootContent, prefix: string): Pros
   if (node.type === "heading") {
     const text = mdastText(node);
     const inlineContent = inlineContentFromMdast(node);
-    if (!inlineContent || (!isPlainHeadingSource(rawSource, node.depth, text) && !rawSource.startsWith("#".repeat(node.depth)))) {
+    if (
+      !inlineContent ||
+      (!isPlainHeadingSource(rawSource, node.depth, text) &&
+        !rawSource.startsWith("#".repeat(node.depth)))
+    ) {
       return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
     }
     return markdownHybridSchema.nodes.heading.create(
@@ -91,12 +100,60 @@ function mdastBlockToPm(source: string, node: RootContent, prefix: string): Pros
   }
   if (node.type === "list" && !node.children.some((item) => typeof item.checked === "boolean")) {
     const items = node.children.map((item) => listItemToPm(source, item));
-    if (items.some((item) => !item)) return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
-    const type = node.ordered ? markdownHybridSchema.nodes.ordered_list : markdownHybridSchema.nodes.bullet_list;
+    if (items.some((item) => !item))
+      return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
+    const type = node.ordered
+      ? markdownHybridSchema.nodes.ordered_list
+      : markdownHybridSchema.nodes.bullet_list;
     return type.create(
       { prefix, rawSource, rawText: mdastText(node), start: node.start ?? 1 },
       items as ProseMirrorNode[],
     );
+  }
+  if ((node.type as string) === "descriptionList") {
+    const list = node as unknown as {
+      children: { terms: { children: RootContent[] }[]; details: { children: RootContent[] }[] }[];
+    };
+    const items = list.children.map((item) => {
+      const terms = item.terms
+        .map((t) =>
+          inlineContentFromMdast({ type: "paragraph", children: t.children } as RootContent),
+        )
+        .flatMap((content) =>
+          content ? [markdownHybridSchema.nodes.description_term.create(null, content)] : [],
+        );
+      const details = item.details
+        .map((d) =>
+          inlineContentFromMdast({ type: "paragraph", children: d.children } as RootContent),
+        )
+        .flatMap((content) =>
+          content ? [markdownHybridSchema.nodes.description_details.create(null, content)] : [],
+        );
+      if (!terms.length || !details.length) return null;
+      return markdownHybridSchema.nodes.description_item.create(null, [...terms, ...details]);
+    });
+    if (items.some((item) => !item))
+      return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
+    return markdownHybridSchema.nodes.description_list.create(
+      { prefix, rawSource, rawText: mdastText(node) },
+      items as ProseMirrorNode[],
+    );
+  }
+  if ((node.type as string) === "abbreviationDefinition") {
+    const abbrNode = node as unknown as {
+      short: string;
+      long: string;
+      position?: { start: { line: number } };
+    };
+    return rawBlock(
+      prefix,
+      `*[${abbrNode.short}]: ${abbrNode.long}`,
+      "abbreviationDefinition",
+      abbrNode.position?.start.line,
+    );
+  }
+  if ((node.type as string) === "bibliography") {
+    return rawBlock(prefix, "[bibliography]", "bibliography", node.position?.start.line);
   }
   return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
 }
@@ -110,7 +167,10 @@ function listItemToPm(source: string, item: ListItem): ProseMirrorNode | null {
   if (typeof item.checked === "boolean") return null;
   const children = childBlocksToPm(source, item.children as RootContent[]);
   if (!children?.length) return null;
-  return markdownHybridSchema.nodes.list_item.create({ rawText: mdastText(item as RootContent) }, children);
+  return markdownHybridSchema.nodes.list_item.create(
+    { rawText: mdastText(item as RootContent) },
+    children,
+  );
 }
 
 function rawBlock(prefix: string, rawSource: string, mdastType: string, sourceLine = 1) {
@@ -127,12 +187,24 @@ function isPlainHeadingSource(rawSource: string, depth: number, text: string) {
   return rawSource === (text ? `${marker} ${text}` : marker);
 }
 
-function inlineContentFromMdast(node: Mdastish | PhrasingContent, marks: Mark[] = []): ProseMirrorNode[] | null {
+function inlineContentFromMdast(
+  node: Mdastish | PhrasingContent,
+  marks: Mark[] = [],
+): ProseMirrorNode[] | null {
   if (node.type === "text") {
     return node.value ? [markdownHybridSchema.text(node.value, marks)] : [];
   }
+  if ((node as { type?: string }).type === "abbr") {
+    const abbr = node as { title: string; children: Text[] };
+    return inlineChildren(
+      { type: "paragraph", children: abbr.children } as RootContent,
+      withMark(marks, "abbr", { title: abbr.title }),
+    );
+  }
   if (node.type === "inlineCode") {
-    return node.value ? [markdownHybridSchema.text(node.value, [markdownHybridSchema.marks.code.create()])] : [];
+    return node.value
+      ? [markdownHybridSchema.text(node.value, [markdownHybridSchema.marks.code.create()])]
+      : [];
   }
   if (node.type === "break") {
     return [markdownHybridSchema.text("\n", marks)];
@@ -140,6 +212,8 @@ function inlineContentFromMdast(node: Mdastish | PhrasingContent, marks: Mark[] 
   if (node.type === "strong") return inlineChildren(node, withMark(marks, "strong"));
   if (node.type === "emphasis") return inlineChildren(node, withMark(marks, "em"));
   if (node.type === "delete") return inlineChildren(node, withMark(marks, "delete"));
+  if ((node as unknown as { type: string }).type === "mark")
+    return inlineChildren(node, withMark(marks, "mark"));
   if (node.type === "link") {
     return inlineChildren(
       node,
@@ -148,6 +222,25 @@ function inlineContentFromMdast(node: Mdastish | PhrasingContent, marks: Mark[] 
         title: node.title ?? null,
       }),
     );
+  }
+  if ((node as { type?: string }).type === "wikiLink") {
+    const wiki = node as unknown as { target: string; hash?: string; display?: string | null };
+    return [
+      markdownHybridSchema.nodes.wiki_link.create({
+        target: wiki.target,
+        hash: wiki.hash ?? "",
+        display: wiki.display ?? "",
+      }),
+    ];
+  }
+  if ((node as { type?: string }).type === "citation") {
+    const citation = node as unknown as { key: string; locator?: string };
+    return [
+      markdownHybridSchema.nodes.citation.create({
+        key: citation.key,
+        locator: citation.locator ?? "",
+      }),
+    ];
   }
   if (node.type === "paragraph" || node.type === "heading") return inlineChildren(node, marks);
   return null;
@@ -166,7 +259,7 @@ function inlineChildren(node: Mdastish | PhrasingContent, marks: Mark[]) {
 
 function withMark(
   marks: Mark[],
-  name: "strong" | "em" | "code" | "delete" | "link",
+  name: "strong" | "em" | "code" | "delete" | "mark" | "link" | "abbr",
   attrs?: Record<string, unknown>,
 ) {
   const type = markdownHybridSchema.marks[name];
@@ -196,7 +289,9 @@ function pmBlockToMarkdown(node: ProseMirrorNode) {
   const inline = pmInlineToMarkdown(node);
   if (node.type.name === "heading") return `${"#".repeat(node.attrs.level)} ${inline}`;
   if (node.type.name === "blockquote") return pmBlockquoteToMarkdown(node);
-  if (node.type.name === "bullet_list" || node.type.name === "ordered_list") return pmListToMarkdown(node);
+  if (node.type.name === "bullet_list" || node.type.name === "ordered_list")
+    return pmListToMarkdown(node);
+  if (node.type.name === "description_list") return pmDescriptionListToMarkdown(node);
   return inline;
 }
 
@@ -226,9 +321,39 @@ function childBlocksToMarkdown(node: ProseMirrorNode) {
   return blocks.join("\n");
 }
 
+function pmDescriptionListToMarkdown(node: ProseMirrorNode) {
+  const lines: string[] = [];
+  node.forEach((item) => {
+    if (item.type.name !== "description_item") return;
+    let termLine = "";
+    let detailsLine = "";
+    item.forEach((child) => {
+      if (child.type.name === "description_term") {
+        termLine = pmInlineToMarkdown(child);
+      } else if (child.type.name === "description_details") {
+        const detail = pmInlineToMarkdown(child);
+        if (!detailsLine) detailsLine = detail;
+        else detailsLine += `\n${detail}`;
+      }
+    });
+    if (termLine) lines.push(termLine);
+    if (detailsLine) lines.push(`:   ${detailsLine}`);
+  });
+  return lines.join("\n");
+}
+
 function pmInlineToMarkdown(node: ProseMirrorNode) {
   let markdown = "";
   node.forEach((child) => {
+    if (child.type.name === "wiki_link") {
+      markdown += wikiLinkToMarkdown(child);
+      return;
+    }
+    if (child.type.name === "citation") {
+      const { key, locator } = child.attrs as { key: string; locator: string };
+      markdown += locator ? `[@${key} ${locator}]` : `[@${key}]`;
+      return;
+    }
     if (!child.isText) {
       markdown += child.textContent;
       return;
@@ -236,6 +361,13 @@ function pmInlineToMarkdown(node: ProseMirrorNode) {
     markdown += textWithMarksToMarkdown(child.text ?? "", child.marks);
   });
   return markdown;
+}
+
+function wikiLinkToMarkdown(node: ProseMirrorNode): string {
+  const { target, hash, display } = node.attrs as { target: string; hash: string; display: string };
+  const address = target ? (hash ? `${target}#${hash}` : target) : `#${hash}`;
+  if (display) return `[[${address}|${display}]]`;
+  return `[[${address}]]`;
 }
 
 function textWithMarksToMarkdown(text: string, marks: readonly Mark[]) {
@@ -246,6 +378,9 @@ function textWithMarksToMarkdown(text: string, marks: readonly Mark[]) {
   if (marks.some((mark) => mark.type.name === "strong")) markdown = `**${markdown}**`;
   if (marks.some((mark) => mark.type.name === "em")) markdown = `*${markdown}*`;
   if (marks.some((mark) => mark.type.name === "delete")) markdown = `~~${markdown}~~`;
+  if (marks.some((mark) => mark.type.name === "mark")) markdown = `==${markdown}==`;
+  // abbr has no inline Markdown syntax; the abbreviation definition block preserves it.
+  if (marks.some((mark) => mark.type.name === "abbr")) markdown = `${markdown}`;
   const linkMark = marks.find((mark) => mark.type.name === "link");
   if (linkMark) {
     const title = linkMark.attrs.title ? ` "${String(linkMark.attrs.title)}"` : "";
@@ -264,7 +399,8 @@ function mdastText(node: Mdastish): string {
   if (node.type === "break") return "\n";
   if (node.type === "footnoteReference") return `[^${node.identifier}]`;
   if (node.type === "image") return node.alt ?? "";
-  if ("children" in node && Array.isArray(node.children)) return node.children.map(mdastText).join("");
+  if ("children" in node && Array.isArray(node.children))
+    return node.children.map(mdastText).join("");
   return "";
 }
 
