@@ -16,7 +16,7 @@ import type { SearchProvider, ViewMode } from "../types";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { MarkdownEditor } from "./MarkdownEditor";
-import { collectMarkdownHeadings } from "./markdownTools";
+import { collectMarkdownHeadings, collectSourceMapHeadings, type MarkdownHeading } from "./markdownTools";
 import { Dropdown, Item, Sep, TBtn } from "../toolbarPrimitives";
 import { useMarkdownCoreSubscription } from "./core/useMarkdownCoreSubscription";
 import { useMarkdownCoreOptional } from "./MarkdownCoreProvider";
@@ -162,6 +162,7 @@ export function useMarkdownSourceDrawer(
   text: string,
   onEditorReady?: (view: EditorView | null, jumpSourceToLine: (lineNumber: number) => void) => void,
   onCaretOffsetChange?: (offset: number) => void,
+  mappedHeadings?: MarkdownHeading[],
 ) {
   const sourceViewStateRef = useRef<SourceEditorViewState | null>(null);
   const sourceEditorRef = useRef<EditorView | null>(null);
@@ -169,7 +170,7 @@ export function useMarkdownSourceDrawer(
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
   const [sourceFocusMode, setSourceFocusMode] = useState(false);
   const [sourceTypewriterMode, setSourceTypewriterMode] = useState(false);
-  const headings = useMemo(() => collectMarkdownHeadings(text), [text]);
+  const headings = useMemo(() => mappedHeadings ?? collectMarkdownHeadings(text), [mappedHeadings, text]);
 
   const jumpSourceToLine = useCallback((lineNumber: number) => {
     const view = sourceEditorRef.current;
@@ -283,6 +284,9 @@ export function MarkdownSplitPane({
     [commitSurfaceChange],
   );
   const renderedText = coreSnapshot?.logicalSource ?? legacyText;
+  const mappedHeadings = useMemo(() => coreSnapshot
+    ? collectSourceMapHeadings(coreSnapshot.logicalSource, coreSnapshot.sourceMap)
+    : undefined, [coreSnapshot]);
   const [caretOffset, setCaretOffset] = useState(0);
 
   useEffect(() => {
@@ -326,6 +330,7 @@ export function MarkdownSplitPane({
       }
     },
     setCaretOffset,
+    mappedHeadings,
   );
 
   // The active surface owns find: Hybrid when rendered, Source while the drawer is open.

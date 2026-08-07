@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { collectMarkdownHeadings, formatMarkdownTables, insertTableTemplate, mermaidBlock } from "./markdownTools";
+import { collectMarkdownHeadings, collectSourceMapHeadings, formatMarkdownTables, insertTableTemplate, mermaidBlock } from "./markdownTools";
+import { createInitialMarkdownSourceMap } from "./core/buildMarkdownSourceMap";
+import { MarkdownNodeIdFactory } from "./core/MarkdownNodeIdFactory";
 
 describe("markdownTools", () => {
   it("collects headings with source line numbers", () => {
     expect(collectMarkdownHeadings("# Alpha\n\nBody\n\n## Beta")).toEqual([
       { depth: 1, text: "Alpha", line: 1 },
       { depth: 2, text: "Beta", line: 5 },
+    ]);
+  });
+
+  it("collects mapped headings without reparsing source", () => {
+    const source = "# Alpha\n\nBody\n\n## Beta";
+    const map = createInitialMarkdownSourceMap(source, 0, new MarkdownNodeIdFactory("test"));
+    expect(collectSourceMapHeadings(source, map)).toEqual([
+      { depth: 1, text: "Alpha", line: 1, id: "alpha" },
+      { depth: 2, text: "Beta", line: 5, id: "beta" },
     ]);
   });
 

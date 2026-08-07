@@ -232,6 +232,7 @@ describe("MarkdownEditor behavior", () => {
     expect(core.snapshot().logicalSource).toBe("Body!\n");
     fireEvent.keyDown(editor, { key: "z", ctrlKey: true });
     expect(core.snapshot().logicalSource).toBe("Body\n");
+    expect(view!.state.doc.textContent).toBe("Body");
   });
 
   it("keeps the original source visible if Markdown parsing throws", async () => {

@@ -20,6 +20,7 @@ import {
   pmDocToMarkdown,
   shouldParseMarkdownPaste,
 } from "./markdownHybridMarkdown";
+import { collectSourceMapHeadings } from "./markdownTools";
 import { RenderedRawBlockView, type ProtectedRenderContext } from "./MarkdownProtectedBlock";
 import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import { MarkdownSurfaceId } from "./core/MarkdownDocumentTypes";
@@ -65,7 +66,12 @@ export function MarkdownEditor({
   onCaretOffsetChange,
   core,
 }: Props) {
-  const sourceHeadings = useMemo(() => outlineHeadingsFor(text), [text]);
+  const sourceHeadings = useMemo(() => {
+    if (!core) return outlineHeadingsFor(text);
+    const snapshot = core.snapshot();
+    return collectSourceMapHeadings(snapshot.logicalSource, snapshot.sourceMap)
+      .filter((heading) => heading.depth <= 3);
+  }, [core, text]);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const latestTextRef = useRef(text);
@@ -357,7 +363,7 @@ export function MarkdownEditor({
       projectionRevisionRef.current = summary.revision;
       const commands = summary.historyGroup.commands;
       const origin = commands[commands.length - 1]?.origin;
-      if (origin === "hybrid") return;
+      if (origin === "hybrid" && summary.inverseEdits.length > 0) return;
       if (viewRef.current === view) syncFromCore(view, core);
     });
     onEditorReadyRef.current?.(view);

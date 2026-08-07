@@ -1,6 +1,8 @@
 import type { Heading, RootContent } from "mdast";
 import { parseToTree } from "./parseMarkdown";
 import { nodeText } from "./detectors/nodeText";
+import type { MarkdownSourceMap } from "./core/MarkdownSourceMap";
+import { stripMarkdown } from "./export/exportMarkdown";
 
 export interface MarkdownHeading {
   depth: number;
@@ -8,10 +10,34 @@ export interface MarkdownHeading {
   line: number;
 }
 
+export interface MappedMarkdownHeading extends MarkdownHeading {
+  id: string;
+}
+
 export function collectMarkdownHeadings(source: string): MarkdownHeading[] {
   return parseToTree(source).children
     .filter((node): node is Heading => node.type === "heading" && !!node.position?.start.line)
     .map((node) => ({ depth: node.depth, text: nodeText(node), line: node.position?.start.line ?? 1 }));
+}
+
+export function collectSourceMapHeadings(
+  source: string,
+  sourceMap: MarkdownSourceMap,
+): MappedMarkdownHeading[] {
+  const headings: MappedMarkdownHeading[] = [];
+  let cursor = 0;
+  let line = 1;
+  for (const node of sourceMap.nodes) {
+    if (node.kind !== "heading" || !node.depth) continue;
+    while (cursor < node.range.from) if (source.charCodeAt(cursor++) === 10) line++;
+    headings.push({
+      depth: node.depth,
+      text: stripMarkdown(source.slice(node.range.from, node.range.to)),
+      line,
+      id: node.headingId ?? "",
+    });
+  }
+  return headings;
 }
 
 export function sourceLineForNode(node: RootContent): number | null {
