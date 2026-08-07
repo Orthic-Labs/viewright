@@ -6,7 +6,7 @@
  * performs no source mutation — reads only.
  */
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   readFrontmatterDocument,
   stringifyFrontmatterDocument,
@@ -51,21 +51,17 @@ function FieldRow({
 export function MarkdownPropertiesPanel({ core }: MarkdownPropertiesPanelProps): ReactNode {
   const snapshot = core?.snapshot();
   const source = snapshot?.logicalSource ?? "";
-  const fm = readFrontmatterDocument(source);
+  const fm = useMemo(() => readFrontmatterDocument(source), [source]);
   const [draft, setDraft] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const next: Record<string, string> = {};
     const doc = fm.parsed;
     if (doc) {
-      const contents = doc.contents;
-      if (contents && "items" in contents) {
-        for (const item of contents.items) {
-          if ("key" in item && "value" in item) {
-            const key = String((item as { key: { value: string } }).key.value);
-            const value = (item as { value: { value?: unknown; toString(): string } }).value;
-            next[key] = typeof value === "object" ? JSON.stringify(value) : String(value);
-          }
+      const values = doc.toJS();
+      if (values && typeof values === "object" && !Array.isArray(values)) {
+        for (const [key, value] of Object.entries(values)) {
+          next[key] = typeof value === "object" ? JSON.stringify(value) : String(value);
         }
       }
     }
