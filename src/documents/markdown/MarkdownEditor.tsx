@@ -432,7 +432,14 @@ export function MarkdownEditor({
 function createStateFromCore(core: MarkdownDocumentCore): EditorState {
   return EditorState.create({
     doc: markdownToPmDoc(core.snapshot().logicalSource),
-    plugins: [keymap(baseKeymap)],
+    plugins: [
+      keymap({
+        "Mod-z": () => core.undo() !== null,
+        "Mod-y": () => core.redo() !== null,
+        "Mod-Shift-z": () => core.redo() !== null,
+      }),
+      keymap(baseKeymap),
+    ],
   });
 }
 

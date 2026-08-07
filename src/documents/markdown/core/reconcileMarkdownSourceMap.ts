@@ -21,6 +21,7 @@ import type {
 } from "./MarkdownSourceMap";
 import type { MarkdownNodeId } from "./MarkdownNodeIdFactory";
 import { buildMarkdownSourceMapCandidates } from "./buildMarkdownSourceMap";
+import GithubSlugger from "github-slugger";
 
 /**
  * Inputs for {@link reconcileMarkdownSourceMap}.
@@ -50,6 +51,12 @@ export interface MarkdownReconcileOptions {
  */
 export interface MarkdownChangeMapLike {
   mapRange(from: number, to: number): { from: number; to: number; deleted: boolean };
+  readonly changes?: readonly {
+    fromA: number;
+    toA: number;
+    fromB: number;
+    toB: number;
+  }[];
 }
 
 /**
@@ -65,6 +72,8 @@ const KIND_MATCH_THRESHOLD = 300;
 const STRUCTURAL_THRESHOLD = 450;
 
 export function reconcileMarkdownSourceMap(options: MarkdownReconcileOptions): MarkdownSourceMap {
+  const local = reconcileSingleTopLevelChange(options);
+  if (local) return local;
   const { oldMap, newLogicalSource, newRevision, changeMap, ids } = options;
   const preserveOrder = options.preserveNodeIds ?? [];
 
@@ -98,7 +107,6 @@ export function reconcileMarkdownSourceMap(options: MarkdownReconcileOptions): M
     assignedOld.add(preserveId);
     assignedNew.set(bestIdx, preserveId);
   }
-
   // Pass 2: exact raw fingerprint.
   for (let i = 0; i < oldMap.nodes.length; i++) {
     const oldNode = oldMap.nodes[i];
@@ -109,7 +117,6 @@ export function reconcileMarkdownSourceMap(options: MarkdownReconcileOptions): M
     assignedOld.add(oldNode.id);
     assignedNew.set(bestIdx, oldNode.id);
   }
-
   // Pass 3: structural overlap.
   // Top-level pass.
   for (let i = 0; i < oldMap.nodes.length; i++) {
@@ -224,6 +231,90 @@ export function reconcileMarkdownSourceMap(options: MarkdownReconcileOptions): M
     nodes,
     topLevelStartIndex: topLevelStarts,
     logicalSource: newLogicalSource,
+  };
+}
+
+function reconcileSingleTopLevelChange(
+  options: MarkdownReconcileOptions,
+): MarkdownSourceMap | null {
+  const { oldMap, newLogicalSource, newRevision, changeMap, ids } = options;
+  const changes = changeMap.changes;
+  if (changes?.length !== 1) return null;
+  const change = changes[0];
+  if (
+    /[\r\n]/.test(oldMap.logicalSource.slice(change.fromA, change.toA)) ||
+    /[\r\n]/.test(newLogicalSource.slice(change.fromB, change.toB))
+  ) return null;
+  const top = oldMap.nodes.find((node) => node.parentId === null &&
+    change.fromA >= node.range.from && change.toA <= node.range.to);
+  if (!top) return null;
+  const mapped = changeMap.mapRange(top.range.from, top.range.to);
+  if (mapped.deleted) return null;
+  const nextSlice = newLogicalSource.slice(mapped.from, mapped.to);
+  const candidates = buildMarkdownSourceMapCandidates(nextSlice).candidates;
+  const localTops = candidates.filter((node) => node.parentCandidateIndex === null);
+  if (localTops.length !== 1 || localTops[0]?.kind !== top.kind) return null;
+
+  const group = oldMap.nodes.filter((node) => node.topLevelIndex === top.topLevelIndex);
+  const localOld: MarkdownSourceMap = {
+    revision: oldMap.revision,
+    logicalSource: oldMap.logicalSource.slice(top.range.from, top.range.to),
+    topLevelStartIndex: [0, group.length],
+    nodes: group.map((node) => ({
+      ...node,
+      topLevelIndex: 0,
+      ordinal: node.parentId === null ? 0 : node.ordinal,
+      range: rangeOf(node.range.from - top.range.from, node.range.to - top.range.from),
+      prefixRange: node.parentId === null ? rangeOf(0, 0) : rangeOf(
+        node.prefixRange.from - top.range.from, node.prefixRange.to - top.range.from),
+    })),
+  };
+  const local = reconcileMarkdownSourceMap({
+    oldMap: localOld,
+    newLogicalSource: nextSlice,
+    newRevision,
+    ids,
+    changeMap: {
+      mapRange(from, to) {
+        const next = changeMap.mapRange(from + top.range.from, to + top.range.from);
+        return { ...next, from: next.from - mapped.from, to: next.to - mapped.from };
+      },
+    },
+  });
+  const prefix = changeMap.mapRange(top.prefixRange.from, top.prefixRange.to);
+  const localNodes = local.nodes.map((node) => ({
+    ...node,
+    topLevelIndex: top.topLevelIndex,
+    ordinal: node.parentId === null ? top.ordinal : node.ordinal,
+    range: rangeOf(node.range.from + mapped.from, node.range.to + mapped.from),
+    prefixRange: node.parentId === null ? rangeOf(prefix.from, prefix.to) : rangeOf(
+      node.prefixRange.from + mapped.from, node.prefixRange.to + mapped.from),
+  }));
+  const nodes: MarkdownSourceNode[] = [];
+  const starts: number[] = [];
+  for (let index = 0; index < oldMap.topLevelStartIndex.length - 1; index++) {
+    const start = oldMap.topLevelStartIndex[index];
+    const end = oldMap.topLevelStartIndex[index + 1];
+    starts.push(nodes.length);
+    if (oldMap.nodes[start]?.id === top.id) nodes.push(...localNodes);
+    else for (const node of oldMap.nodes.slice(start, end)) {
+      const range = changeMap.mapRange(node.range.from, node.range.to);
+      const owned = changeMap.mapRange(node.prefixRange.from, node.prefixRange.to);
+      nodes.push({ ...node, range: rangeOf(range.from, range.to),
+        prefixRange: rangeOf(owned.from, owned.to) });
+    }
+  }
+  starts.push(nodes.length);
+  const slugger = new GithubSlugger();
+  return {
+    revision: newRevision,
+    logicalSource: newLogicalSource,
+    topLevelStartIndex: starts,
+    nodes: nodes.map((node) =>
+      node.kind === "heading"
+        ? { ...node, headingId: slugger.slug(node.semanticKey.split("\0").slice(1).join("\0")) }
+        : node,
+    ),
   };
 }
 

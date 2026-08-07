@@ -56,6 +56,13 @@ describe("MarkdownTextBuffer — raw/logical decomposition", () => {
     expect(buffer.lineEndings).toEqual(["\n", "\n", "\n"]);
     expect(buffer.toRaw()).toBe(raw);
   });
+
+  it("materializes a large document within an input-frame budget", () => {
+    const buffer = doc("line\r\n".repeat(30_000));
+    const started = performance.now();
+    expect(buffer.toRaw()).toHaveLength(180_000);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
 });
 
 describe("MarkdownTextBuffer — apply", () => {

@@ -155,18 +155,8 @@ export function materializeMarkdownSource(
       `materializeMarkdownSource: newline count mismatch (${nlCount} vs ${lineEndings.length})`,
     );
   }
-  let out = "";
   let endingIdx = 0;
-  for (let i = 0; i < logicalSource.length; i++) {
-    const ch = logicalSource[i];
-    out += ch;
-    if (ch === "\n" && endingIdx < lineEndings.length) {
-      // Replace the just-written logical \n with the vector entry.
-      out = out.slice(0, out.length - 1) + lineEndings[endingIdx];
-      endingIdx++;
-    }
-  }
-  return out;
+  return logicalSource.replace(/\n/g, () => lineEndings[endingIdx++]);
 }
 
 /**

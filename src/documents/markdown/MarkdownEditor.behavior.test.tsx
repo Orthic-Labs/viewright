@@ -217,6 +217,23 @@ describe("MarkdownEditor behavior", () => {
     expect(view!.state.selection.head).toBe(before - 1);
   });
 
+  it("undoes a Hybrid core edit with Ctrl+Z", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\undo.md",
+      initialLogicalSource: "Body\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor text={core.snapshot().logicalSource} core={core} onChange={vi.fn()}
+        onEditorReady={(next) => { view = next; }} />,
+    );
+    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    view!.dispatch(view!.state.tr.insertText("!", textEnd(view!, "Body")));
+    expect(core.snapshot().logicalSource).toBe("Body!\n");
+    fireEvent.keyDown(editor, { key: "z", ctrlKey: true });
+    expect(core.snapshot().logicalSource).toBe("Body\n");
+  });
+
   it("keeps the original source visible if Markdown parsing throws", async () => {
     vi.spyOn(parseMarkdown, "parseToTree").mockImplementation(() => {
       throw new Error("parser unavailable");
