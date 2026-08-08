@@ -63,12 +63,13 @@ function makeParagraph(
   sourceTo: number,
   prefixFrom: number,
   prefixTo: number,
+  rawSource = text,
 ): ProseMirrorNode {
   return schema.nodes.paragraph.create(
     {
       prefix: "",
-      rawSource: "",
-      rawText: text,
+      rawSource,
+      rawText: rawSource,
       sourceFrom,
       sourceTo,
       prefixFrom,
@@ -97,14 +98,21 @@ describe("pmSourcePatch — readPmBlockRangeAttrs", () => {
 });
 
 describe("pmSourcePatch — computePmSourcePatch", () => {
-  it("emits a single edit covering [prefixFrom, sourceTo)", () => {
-    const node = makeParagraph("hello", 5, 10, 2, 5);
+  it("replaces block source without touching its unchanged prefix", () => {
+    const node = makeParagraph("hello", 5, 10, 2, 5, "world");
     const edit = computePmSourcePatch(node, "## ", serializeBlockToMarkdown);
     expect(edit).toEqual({
-      from: 2,
+      from: 5,
       to: 10,
-      insert: "## hello",
+      insert: "hello",
       inheritMode: "preserve",
+    });
+  });
+
+  it("emits only the changed suffix for ordinary typing", () => {
+    const node = makeParagraph("hello!", 5, 10, 2, 5, "hello");
+    expect(computePmSourcePatch(node, "\n\n", serializeBlockToMarkdown)).toMatchObject({
+      from: 10, to: 10, insert: "!",
     });
   });
 

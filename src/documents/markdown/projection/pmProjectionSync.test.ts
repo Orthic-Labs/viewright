@@ -105,6 +105,21 @@ describe("pmProjectionSync — commitPmTransactionToCore", () => {
     expect(summary.revision).toBe(0);
     expect(core.canUndo).toBe(false);
   });
+
+  it("commits ordinary typing in a large document within an input-frame budget", () => {
+    const source = Array.from({ length: 2000 }, (_, index) => `paragraph ${index}`).join("\n\n");
+    const core = MarkdownDocumentCore.create({ documentId: "large", initialLogicalSource: source });
+    const before = applyCoreCommitToPm(core, schema);
+    const blocks: ProseMirrorNode[] = [];
+    before.forEach((node) => blocks.push(node));
+    const last = blocks.at(-1)!;
+    blocks[blocks.length - 1] = last.type.create(last.attrs, schema.text(`${last.textContent}!`));
+    const started = performance.now();
+    commitPmTransactionToCore(core, before, schema.nodes.doc.create({}, blocks), {
+      origin: "hybrid", label: "Typing", coalesceKey: "hybrid:typing",
+    });
+    expect(performance.now() - started).toBeLessThan(50);
+  });
 });
 
 function _ignore(_n: ProseMirrorNode) {

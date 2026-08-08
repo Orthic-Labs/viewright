@@ -59,10 +59,25 @@ export function computePmSourcePatch(
 ): MarkdownTextEdit | null {
   const range = readPmBlockRangeAttrs(node);
   if (!range) return null;
+  const before = String(node.attrs.rawSource ?? "");
+  const after = serialize(node);
+  if (before.length === range.sourceTo - range.sourceFrom) {
+    let start = 0;
+    while (start < before.length && before[start] === after[start]) start++;
+    let end = 0;
+    while (end < before.length - start && end < after.length - start &&
+      before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+    return {
+      from: range.sourceFrom + start,
+      to: range.sourceTo - end,
+      insert: after.slice(start, after.length - end),
+      inheritMode: "preserve",
+    };
+  }
   return {
     from: range.prefixFrom,
     to: range.sourceTo,
-    insert: prefix + serialize(node),
+    insert: prefix + after,
     inheritMode: "preserve",
   };
 }
