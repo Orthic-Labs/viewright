@@ -13,7 +13,7 @@ import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import type { MarkdownTextEdit } from "../core/types";
 
 const INSERT_GROUPS = [
-  { label: "Structure", kinds: ["table", "task-list"] },
+  { label: "Content", kinds: ["table", "task-list", "image"] },
   { label: "Code & diagrams", kinds: ["code", "mermaid"] },
   { label: "Math & notes", kinds: ["math-block", "math-inline", "footnote"] },
 ] as const;
@@ -22,6 +22,7 @@ const INSERT_META: Record<MarkdownInsertTemplate["kind"], { glyph: string; descr
   {
     table: { glyph: "TB", description: "Columns with a header row" },
     "task-list": { glyph: "[]", description: "Track checkable items" },
+    image: { glyph: "IMG", description: "Path, URL, or paste directly" },
     code: { glyph: "</>", description: "Fenced TypeScript example" },
     mermaid: { glyph: "MR", description: "Editable flow diagram" },
     "math-block": { glyph: "$$", description: "Display equation" },

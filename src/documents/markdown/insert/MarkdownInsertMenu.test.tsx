@@ -38,4 +38,20 @@ describe("MarkdownInsertMenu", () => {
     expect(caret).toBeGreaterThan(0);
     expect(closed).toBe(true);
   });
+
+  it("offers an image template with editable alt text", () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "t",
+      initialLogicalSource: "",
+    });
+    let caret = -1;
+    const { getByTestId } = render(
+      <MarkdownInsertMenu core={core} insertAt={0} onAfterInsert={(next) => (caret = next)} />,
+    );
+
+    fireEvent.click(getByTestId("md-insert-image"));
+
+    expect(core.snapshot().logicalSource).toBe("![alt text](image-path-or-url)");
+    expect(caret).toBe(2);
+  });
 });

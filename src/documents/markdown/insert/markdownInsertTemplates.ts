@@ -8,6 +8,7 @@
 
 export type MarkdownInsertKind =
   | "table"
+  | "image"
   | "code"
   | "mermaid"
   | "math-block"
@@ -25,6 +26,7 @@ export interface MarkdownInsertTemplate {
 
 const TABLE_SNIPPET =
   "| Column A | Column B |\n| -------- | -------- |\n| A1       | B1       |\n| A2       | B2       |\n";
+const IMAGE_SNIPPET = "![alt text](image-path-or-url)";
 const CODE_SNIPPET = "```ts\n\n```\n";
 const MERMAID_SNIPPET = "```mermaid\ngraph TD; A --> B;\n```\n";
 const MATH_BLOCK_SNIPPET = "$$\n\n$$\n";
@@ -38,6 +40,12 @@ export const MARKDOWN_INSERT_TEMPLATES: readonly MarkdownInsertTemplate[] = [
     label: "Table",
     snippet: TABLE_SNIPPET,
     cursorOffset: TABLE_SNIPPET.indexOf("Column"),
+  },
+  {
+    kind: "image",
+    label: "Image",
+    snippet: IMAGE_SNIPPET,
+    cursorOffset: IMAGE_SNIPPET.indexOf("alt text"),
   },
   {
     kind: "code",
