@@ -11,6 +11,7 @@ export const markdownHybridSchema = new Schema({
         prefix: { default: "" },
         rawSource: { default: "" },
         rawText: { default: "" },
+        ...sourceRangeAttrs(),
       },
       toDOM(node) {
         return [`h${node.attrs.level}`, 0];
@@ -76,6 +77,7 @@ export const markdownHybridSchema = new Schema({
         rawSource: { default: "" },
         mdastType: { default: "unknown" },
         sourceLine: { default: 1 },
+        ...sourceRangeAttrs(),
       },
       toDOM(node) {
         return [
@@ -169,6 +171,7 @@ function blockSpec(tag: "p" | "h1"): NodeSpec {
       prefix: { default: "" },
       rawSource: { default: "" },
       rawText: { default: "" },
+      ...sourceRangeAttrs(),
     },
     toDOM: () => [tag, 0],
   };
@@ -179,6 +182,16 @@ function containerAttrs() {
     prefix: { default: "" },
     rawSource: { default: "" },
     rawText: { default: "" },
+    ...sourceRangeAttrs(),
+  };
+}
+
+function sourceRangeAttrs() {
+  return {
+    sourceFrom: { default: -1 },
+    sourceTo: { default: -1 },
+    prefixFrom: { default: -1 },
+    prefixTo: { default: -1 },
   };
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
+import { markdownToPmDoc } from "../markdownHybridMarkdown";
 import { Schema, type Node as ProseMirrorNode } from "prosemirror-model";
 import { applyCoreCommitToPm, commitPmTransactionToCore } from "./pmProjectionSync";
 
@@ -107,18 +108,28 @@ describe("pmProjectionSync — commitPmTransactionToCore", () => {
   });
 
   it("commits ordinary typing in a large document within an input-frame budget", () => {
-    const source = Array.from({ length: 2000 }, (_, index) => `paragraph ${index}`).join("\n\n");
+    const source = `${Array.from({ length: 2000 }, (_, index) => `paragraph ${index}`).join("\n\n")}\n\n1. alpha\n2. omega`;
     const core = MarkdownDocumentCore.create({ documentId: "large", initialLogicalSource: source });
-    const before = applyCoreCommitToPm(core, schema);
+    const before = markdownToPmDoc(source);
     const blocks: ProseMirrorNode[] = [];
     before.forEach((node) => blocks.push(node));
-    const last = blocks.at(-1)!;
-    blocks[blocks.length - 1] = last.type.create(last.attrs, schema.text(`${last.textContent}!`));
+    const list = blocks.at(-1)!;
+    const items: ProseMirrorNode[] = [];
+    list.forEach((node) => items.push(node));
+    const item = items.at(-1)!;
+    const paragraph = item.child(0);
+    const nextParagraph = paragraph.type.create(
+      paragraph.attrs,
+      paragraph.type.schema.text(`${paragraph.textContent}!`),
+    );
+    items[items.length - 1] = item.type.create(item.attrs, [nextParagraph]);
+    blocks[blocks.length - 1] = list.type.create(list.attrs, items);
     const started = performance.now();
-    commitPmTransactionToCore(core, before, schema.nodes.doc.create({}, blocks), {
+    commitPmTransactionToCore(core, before, before.type.create(before.attrs, blocks), {
       origin: "hybrid", label: "Typing", coalesceKey: "hybrid:typing",
     });
     expect(performance.now() - started).toBeLessThan(50);
+    expect(core.snapshot().logicalSource.endsWith("2. omega!")).toBe(true);
   });
 });
 

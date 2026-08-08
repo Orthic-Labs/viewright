@@ -30,7 +30,14 @@ export function markdownToPmDoc(source: string) {
     if (start < priorEnd || end < start) {
       return rawDocFromSource(source, "missing-position");
     }
-    blocks.push(mdastBlockToPm(source, child, source.slice(priorEnd, start)));
+    const block = mdastBlockToPm(source, child, source.slice(priorEnd, start));
+    blocks.push(block.type.create({
+      ...block.attrs,
+      sourceFrom: start,
+      sourceTo: end,
+      prefixFrom: priorEnd,
+      prefixTo: start,
+    }, block.content, block.marks));
     priorEnd = end;
   }
   if (!blocks.length) {
