@@ -28,7 +28,9 @@ describe("MarkdownWorkspacePanel", () => {
 
     expect(screen.getByRole("toolbar", { name: "Markdown tools" })).toBeInTheDocument();
     expect(screen.getByTestId("markdown-canvas")).toBeInTheDocument();
-    expect(screen.queryByRole("complementary", { name: "Markdown inspector" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("complementary", { name: "Markdown inspector" }),
+    ).not.toBeInTheDocument();
     expect(analyze).not.toHaveBeenCalled();
 
     const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
@@ -45,9 +47,11 @@ describe("MarkdownWorkspacePanel", () => {
     expect(screen.getByLabelText("title")).toHaveValue("Test");
 
     fireEvent.click(within(toolbar).getByRole("button", { name: "Insert" }));
-    expect(screen.getByTestId("md-insert-table")).toBeInTheDocument();
+    expect(screen.getAllByRole("group")).toHaveLength(3);
 
     fireEvent.click(screen.getByRole("button", { name: "Close Markdown inspector" }));
-    expect(screen.queryByRole("complementary", { name: "Markdown inspector" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("complementary", { name: "Markdown inspector" }),
+    ).not.toBeInTheDocument();
   });
 });

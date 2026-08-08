@@ -31,13 +31,19 @@ export function markdownToPmDoc(source: string) {
       return rawDocFromSource(source, "missing-position");
     }
     const block = mdastBlockToPm(source, child, source.slice(priorEnd, start));
-    blocks.push(block.type.create({
-      ...block.attrs,
-      sourceFrom: start,
-      sourceTo: end,
-      prefixFrom: priorEnd,
-      prefixTo: start,
-    }, block.content, block.marks));
+    blocks.push(
+      block.type.create(
+        {
+          ...block.attrs,
+          sourceFrom: start,
+          sourceTo: end,
+          prefixFrom: priorEnd,
+          prefixTo: start,
+        },
+        block.content,
+        block.marks,
+      ),
+    );
     priorEnd = end;
   }
   if (!blocks.length) {
@@ -199,7 +205,8 @@ function inlineContentFromMdast(
   marks: Mark[] = [],
 ): ProseMirrorNode[] | null {
   if (node.type === "text") {
-    return node.value ? [markdownHybridSchema.text(node.value, marks)] : [];
+    const value = normalizeSoftWraps(node.value);
+    return value ? [markdownHybridSchema.text(value, marks)] : [];
   }
   if ((node as { type?: string }).type === "abbr") {
     const abbr = node as { title: string; children: Text[] };
@@ -402,13 +409,17 @@ function inlineCodeToMarkdown(text: string) {
 }
 
 function mdastText(node: Mdastish): string {
-  if ("value" in node && typeof node.value === "string") return node.value;
+  if ("value" in node && typeof node.value === "string") return normalizeSoftWraps(node.value);
   if (node.type === "break") return "\n";
   if (node.type === "footnoteReference") return `[^${node.identifier}]`;
   if (node.type === "image") return node.alt ?? "";
   if ("children" in node && Array.isArray(node.children))
     return node.children.map(mdastText).join("");
   return "";
+}
+
+function normalizeSoftWraps(value: string): string {
+  return value.replace(/\r?\n/g, " ");
 }
 
 export function outlineHeadingsFor(source: string): OutlineHeading[] {

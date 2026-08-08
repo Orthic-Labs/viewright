@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
-import { markdownToPmDoc } from "../markdownHybridMarkdown";
+import { markdownToPmDoc, pmDocToMarkdown } from "../markdownHybridMarkdown";
 import { Schema, type Node as ProseMirrorNode } from "prosemirror-model";
 import { applyCoreCommitToPm, commitPmTransactionToCore } from "./pmProjectionSync";
 
@@ -70,6 +70,18 @@ describe("pmProjectionSync — applyCoreCommitToPm", () => {
     const doc = applyCoreCommitToPm(core, schema);
     expect(doc.childCount).toBeGreaterThanOrEqual(2);
   });
+
+  it("renders source-wrapped prose as one flowing paragraph without rewriting its source", () => {
+    const source =
+      "Status: partially wired. No positive audio has been tested. Do\nnot read this as a passing gate.\n\n`file`, 40 bytes\n`hash`:\n";
+    const doc = markdownToPmDoc(source);
+
+    expect(doc.child(0).textContent).toBe(
+      "Status: partially wired. No positive audio has been tested. Do not read this as a passing gate.",
+    );
+    expect(doc.child(1).textContent).toBe("file, 40 bytes hash:");
+    expect(pmDocToMarkdown(doc)).toBe(source);
+  });
 });
 
 describe("pmProjectionSync — commitPmTransactionToCore", () => {
@@ -126,7 +138,9 @@ describe("pmProjectionSync — commitPmTransactionToCore", () => {
     blocks[blocks.length - 1] = list.type.create(list.attrs, items);
     const started = performance.now();
     commitPmTransactionToCore(core, before, before.type.create(before.attrs, blocks), {
-      origin: "hybrid", label: "Typing", coalesceKey: "hybrid:typing",
+      origin: "hybrid",
+      label: "Typing",
+      coalesceKey: "hybrid:typing",
     });
     expect(performance.now() - started).toBeLessThan(50);
     expect(core.snapshot().logicalSource.endsWith("2. omega!")).toBe(true);

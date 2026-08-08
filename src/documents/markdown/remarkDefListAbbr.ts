@@ -147,6 +147,7 @@ function splitAbbreviationDefinition(
 }
 
 function parseInlineDefinitionList(node: Paragraph): DescriptionList | null {
+  if (node.children.some((child) => child.type !== "text")) return null;
   const text = paragraphText(node);
   const lines = text.split("\n");
   const items: DescriptionItem[] = [];
