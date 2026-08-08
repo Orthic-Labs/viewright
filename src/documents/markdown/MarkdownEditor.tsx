@@ -462,7 +462,7 @@ function createStateFromCore(
       Math.max(preservedSelection.relativeHead, 1),
       Math.max(block.nodeSize - 1, 1),
     );
-    selection = TextSelection.near(doc.resolve(head));
+    selection = TextSelection.near(doc.resolve(head), -1);
   }
   return EditorState.create({
     doc,

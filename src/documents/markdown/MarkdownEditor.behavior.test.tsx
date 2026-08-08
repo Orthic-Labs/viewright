@@ -18,8 +18,8 @@ afterEach(() => {
 function textEnd(view: EditorView, text: string) {
   let found = 1;
   view.state.doc.descendants((node, pos) => {
-    if (node.textContent === text) {
-      found = pos + 1 + text.length;
+    if (node.isText && node.text === text) {
+      found = pos + text.length;
       return false;
     }
     return true;
@@ -220,7 +220,7 @@ describe("MarkdownEditor behavior", () => {
   it("undoes a Hybrid core edit with Ctrl+Z", async () => {
     const core = MarkdownDocumentCore.create({
       documentId: "D:\\ViewRight QA\\undo.md",
-      initialLogicalSource: "Body\n",
+      initialLogicalSource: "1. alpha\n2. Body\n\nNext\n",
     });
     let view: EditorView | null = null;
     render(
@@ -232,10 +232,10 @@ describe("MarkdownEditor behavior", () => {
       TextSelection.create(view!.state.doc, textEnd(view!, "Body")),
     ));
     view!.dispatch(view!.state.tr.insertText("!"));
-    expect(core.snapshot().logicalSource).toBe("Body!\n");
+    expect(core.snapshot().logicalSource).toBe("1. alpha\n2. Body!\n\nNext\n");
     fireEvent.keyDown(editor, { key: "z", ctrlKey: true });
-    expect(core.snapshot().logicalSource).toBe("Body\n");
-    expect(view!.state.doc.textContent).toBe("Body");
+    expect(core.snapshot().logicalSource).toBe("1. alpha\n2. Body\n\nNext\n");
+    expect(view!.state.doc.textContent).toBe("alphaBodyNext");
     expect(view!.state.selection.head).toBe(textEnd(view!, "Body"));
   });
 
