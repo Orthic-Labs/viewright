@@ -3,7 +3,7 @@ import { baseKeymap } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
-import { EditorState } from "prosemirror-state";
+import { EditorState, TextSelection, type Selection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
 import {
@@ -164,7 +164,7 @@ export function MarkdownEditor({
   const syncFromCore = useCallback(
     (view: EditorView, documentCore: MarkdownDocumentCore) => {
       projectionRevisionRef.current = documentCore.state.revision;
-      view.updateState(createStateFromCore(documentCore));
+      view.updateState(createStateFromCore(documentCore, captureTopLevelSelection(view.state)));
       queueMicrotask(refreshFind);
     },
     [refreshFind],
@@ -435,9 +435,38 @@ export function MarkdownEditor({
   );
 }
 
-function createStateFromCore(core: MarkdownDocumentCore): EditorState {
+interface TopLevelSelection {
+  readonly index: number;
+  readonly relativeHead: number;
+}
+
+function captureTopLevelSelection(state: EditorState): TopLevelSelection {
+  const index = state.selection.$head.index(0);
+  let blockStart = 0;
+  for (let current = 0; current < index; current++) blockStart += state.doc.child(current).nodeSize;
+  return { index, relativeHead: state.selection.head - blockStart };
+}
+
+function createStateFromCore(
+  core: MarkdownDocumentCore,
+  preservedSelection?: TopLevelSelection,
+): EditorState {
+  const doc = markdownToPmDoc(core.snapshot().logicalSource);
+  let selection: Selection | undefined;
+  if (preservedSelection && doc.childCount > 0) {
+    const index = Math.min(preservedSelection.index, doc.childCount - 1);
+    let blockStart = 0;
+    for (let current = 0; current < index; current++) blockStart += doc.child(current).nodeSize;
+    const block = doc.child(index);
+    const head = blockStart + Math.min(
+      Math.max(preservedSelection.relativeHead, 1),
+      Math.max(block.nodeSize - 1, 1),
+    );
+    selection = TextSelection.near(doc.resolve(head));
+  }
   return EditorState.create({
-    doc: markdownToPmDoc(core.snapshot().logicalSource),
+    doc,
+    selection,
     plugins: [
       keymap({
         "Mod-z": () => core.undo() !== null,

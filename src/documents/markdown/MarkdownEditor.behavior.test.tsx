@@ -228,11 +228,15 @@ describe("MarkdownEditor behavior", () => {
         onEditorReady={(next) => { view = next; }} />,
     );
     const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    view!.dispatch(view!.state.tr.insertText("!", textEnd(view!, "Body")));
+    view!.dispatch(view!.state.tr.setSelection(
+      TextSelection.create(view!.state.doc, textEnd(view!, "Body")),
+    ));
+    view!.dispatch(view!.state.tr.insertText("!"));
     expect(core.snapshot().logicalSource).toBe("Body!\n");
     fireEvent.keyDown(editor, { key: "z", ctrlKey: true });
     expect(core.snapshot().logicalSource).toBe("Body\n");
     expect(view!.state.doc.textContent).toBe("Body");
+    expect(view!.state.selection.head).toBe(textEnd(view!, "Body"));
   });
 
   it("keeps the original source visible if Markdown parsing throws", async () => {
