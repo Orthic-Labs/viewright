@@ -16,11 +16,15 @@
   --color-accent2: var(--accent-2);
   --color-danger: var(--danger);
   --color-danger-hi: var(--danger-hi);
-  --font-sans: "Switzer", system-ui, sans-serif;
+  /* Chrome is set in Inter (Adrian's decision 2026-08-09): Switzer/Geist both carry more display
+     character than dense 16px UI wants, and mono-everywhere was what made the chrome read as a
+     terminal. Mono is now an ACCENT only — paths, shortcuts, badges, encodings, code. Switzer stays
+     bundled and user-selectable for document text; the Tanker wordmark is unchanged. */
+  --font-sans: "Inter", system-ui, sans-serif;
   --font-serif: "Sentient", Georgia, serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
-  --font-wordmark: "Tanker", "Switzer", system-ui, sans-serif;
-  --app-font: "Switzer", system-ui, sans-serif;
+  --font-wordmark: "Tanker", "Inter", system-ui, sans-serif;
+  --app-font: "Inter", system-ui, sans-serif;
 }
 
 /* Bundled fonts — served from /public/fonts, no CDN, fully offline. */
@@ -125,10 +129,10 @@
   --chrome-hover: #253558;
   --chrome-hover-rgb: 37 53 88;
 
-  --font-sans: "Switzer", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
   --font-serif: "Sentient", Georgia, serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
-  --app-font: "Switzer", system-ui, sans-serif;
+  --app-font: "Inter", system-ui, sans-serif;
 
   --doc-font: "Sentient", Georgia, serif;
   --doc-size: 16px;
@@ -440,7 +444,6 @@ body {
 .vr-pm-markdown-doc {
   box-sizing: border-box;
   width: 100%;
-  max-width: 96rem;
   margin: 0 auto;
   color: var(--doc-fg);
   font-family: var(--doc-font);
@@ -448,6 +451,56 @@ body {
   line-height: var(--doc-leading);
   outline: none;
   white-space: pre-wrap;
+}
+
+/* Reading measure — a centred, width-limited text column instead of full-bleed prose.
+ * `ch` is relative to THIS element's own font-size/font (var(--doc-font) + var(--doc-size)),
+ * so the measure scales with the user's document font-size setting (S/M/L/XL) instead of
+ * breaking at a fixed px value.
+ *
+ * Scoped to `#root .vr-pm-markdown-doc` (the live editor tree) rather than the bare class:
+ * documentPrinting.ts clones this exact element into a print-only host mounted as a SIBLING
+ * of #root (same document, so global stylesheet rules would otherwise still apply — see its
+ * own `[data-vr-print-document="rich-text"] { max-width: none; margin: 0; }` reset), and the
+ * standalone Markdown export renderer never touches this class at all. Keeping the measure
+ * under #root means print/export page geometry is untouched by this change.
+ */
+/* The measure must be computed ONCE, at the container's font-size, and then inherited as an
+ * absolute length. `ch` resolves against each element's OWN font-size, so a bare `max-width: 72ch`
+ * on the shared selector below gives an h1 (font-size: 1.5em) a ~50% wider measure than a
+ * paragraph — the heading then overflows the column cap and hangs left of its own body text.
+ * Registering the property as a <length> makes `72ch` compute here and inherit resolved, so every
+ * prose block shares one edge regardless of its type size. Chromium-only is fine: this ships in
+ * WebView2/WKWebView. */
+@property --vr-doc-measure {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+#root .vr-pm-markdown-doc {
+  --vr-doc-measure: 72ch; /* comfortable 45–90ch reading band, resolved at the doc font-size */
+  max-width: 96ch; /* breakout ceiling — see the protected-block rule below */
+}
+
+/* Prose blocks (paragraphs, headings, lists, blockquotes) share the reading measure, centred
+ * inside the wider 96ch column above. Below the measure the block simply falls back to the
+ * available width (minus the host's existing px-8 padding), so narrow windows never overflow
+ * or produce horizontal scroll. */
+#root .vr-pm-markdown-doc > :where(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, dl) {
+  max-width: var(--vr-doc-measure);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Breakout: tables, fenced code blocks, Mermaid diagrams, and other protected/raw blocks
+ * (the `raw_block` node view — see MarkdownProtectedBlock.tsx) are exempt from the 72ch prose
+ * rule above and instead fill the wider 96ch column, Notion-style — squeezing a wide table or
+ * code sample into reading width hurts more than a wider block does. */
+#root .vr-pm-markdown-doc > .vr-pm-protected-block {
+  max-width: 96ch;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 /* The vendored DOCX editor ships an UNSCOPED global `[contenteditable=true]{caret-color:#000}`

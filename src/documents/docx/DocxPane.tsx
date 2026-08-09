@@ -217,13 +217,13 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
   }, [registerSave]);
 
   if (!url && !initialBase64) {
-    return <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Open via the desktop app.</div>;
+    return <div className="flex h-full items-center justify-center text-sm text-muted-2">Open via the desktop app.</div>;
   }
   if (loadError) {
-    return <div className="flex h-full items-center justify-center px-6 text-center font-mono text-sm text-copper-hi">DOCX error: {loadError}</div>;
+    return <div className="flex h-full items-center justify-center px-6 text-center text-sm text-copper-hi">DOCX error: {loadError}</div>;
   }
   if (!buffer) {
-    return <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Loading…</div>;
+    return <div className="flex h-full items-center justify-center text-sm text-muted-2">Loading…</div>;
   }
 
   return (
@@ -257,8 +257,8 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
 function DocxTextFallback({ text }: { text: string }) {
   return (
     <div className="absolute left-6 top-24 z-30 max-h-72 w-[min(720px,calc(100%-3rem))] overflow-auto rounded border border-copper/35 bg-panel-2/95 p-4 shadow-xl">
-      <div className="mb-2 font-mono text-[11px] uppercase tracking-wide text-copper-hi">DOCX text fallback</div>
-      <p className="mb-3 max-w-2xl font-mono text-xs leading-5 text-muted">
+      <div className="mb-2 text-[11px] uppercase tracking-wide text-copper-hi">DOCX text fallback</div>
+      <p className="mb-3 max-w-2xl text-xs leading-5 text-muted">
         ViewRight could read text from this DOCX, but the editable page renderer produced a blank page.
         Showing extracted text read-only so the document is not mistaken for empty.
       </p>

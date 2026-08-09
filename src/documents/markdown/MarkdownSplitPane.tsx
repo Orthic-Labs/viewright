@@ -415,7 +415,10 @@ export function MarkdownSplitPane({
       {/* Hybrid render is ALWAYS mounted unless source is fullscreen; Source remains the full-fidelity escape hatch. */}
       {!(drawer && sourceFullscreen) && (
         <section className="min-h-0 min-w-0 flex-1">
-          {resolvedCore && !drawer ? (
+          {/* resolvedCore is fixed for a mounted tab, and chromeHidden only hides the panel's own
+              chrome — the editor's parent chain never changes shape, so toggling the source drawer
+              can NEVER remount the hybrid editor (the DocumentRouter md invariant, one level down). */}
+          {resolvedCore ? (
             <MarkdownWorkspacePanel
               core={resolvedCore}
               caretOffset={caretOffset}
@@ -423,6 +426,7 @@ export function MarkdownSplitPane({
               safeHtml={settings.markdownSafeHtml}
               onJumpToRange={openSourceAtRange}
               getInsertAt={getInsertAt}
+              chromeHidden={drawer}
             >
               <MarkdownEditor
                 text={renderedText}
@@ -434,6 +438,7 @@ export function MarkdownSplitPane({
                 onCaretOffsetChange={setCaretOffset}
                 registerSearchProvider={registerHybridProvider}
                 core={resolvedCore}
+                mappedHeadings={mappedHeadings}
               />
             </MarkdownWorkspacePanel>
           ) : (

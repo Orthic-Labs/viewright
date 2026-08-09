@@ -181,7 +181,7 @@ export function TextPanel({
         </select>
       </label>
       <label className="vr-focus flex h-7 items-center gap-2 border border-line bg-ink px-2 text-muted hover:border-copper/60 hover:text-paper" title="Text color">
-        <span className="font-mono text-[11px] leading-none" aria-hidden="true">
+        <span className="text-[11px] leading-none" aria-hidden="true">
           color
         </span>
         <span

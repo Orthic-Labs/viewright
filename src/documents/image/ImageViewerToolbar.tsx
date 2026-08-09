@@ -82,7 +82,7 @@ export function ImageViewerToolbar({
   onResize,
 }: ImageViewerToolbarProps) {
   return (
-    <div className="no-print vr-chrome vr-document-toolbar flex flex-shrink-0 flex-col border-b border-line bg-panel-2 font-mono text-[11px] text-muted">
+    <div className="no-print vr-chrome vr-document-toolbar flex flex-shrink-0 flex-col border-b border-line bg-panel-2 text-[11px] text-muted">
       <div className="flex min-h-11 items-center justify-center overflow-x-auto py-1 pl-5 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex items-center gap-1">
           <Group>

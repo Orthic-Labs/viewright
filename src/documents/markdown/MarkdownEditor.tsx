@@ -20,7 +20,7 @@ import {
   pmDocToMarkdown,
   shouldParseMarkdownPaste,
 } from "./markdownHybridMarkdown";
-import { collectSourceMapHeadings } from "./markdownTools";
+import { collectSourceMapHeadings, type MappedMarkdownHeading } from "./markdownTools";
 import { RenderedRawBlockView, type ProtectedRenderContext } from "./MarkdownProtectedBlock";
 import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import { MarkdownSurfaceId } from "./core/MarkdownDocumentTypes";
@@ -45,6 +45,9 @@ interface Props {
   onSourceJump?: (line: number) => void;
   onCaretOffsetChange?: (offset: number) => void;
   core?: MarkdownDocumentCore | null;
+  /** Source-map headings already collected by the owning split pane. Supplying them keeps the scan
+   *  to ONE pass per revision — both surfaces need the same list, and it is recomputed per keystroke. */
+  mappedHeadings?: readonly MappedMarkdownHeading[];
 }
 
 const EMPTY_SEARCH: SearchResult = { count: 0, activeIndex: -1 };
@@ -65,13 +68,18 @@ export function MarkdownEditor({
   onSourceJump,
   onCaretOffsetChange,
   core,
+  mappedHeadings,
 }: Props) {
   const sourceHeadings = useMemo(() => {
     if (!core) return outlineHeadingsFor(text);
-    const snapshot = core.snapshot();
-    return collectSourceMapHeadings(snapshot.logicalSource, snapshot.sourceMap)
-      .filter((heading) => heading.depth <= 3);
-  }, [core, text]);
+    const collected =
+      mappedHeadings ??
+      (() => {
+        const snapshot = core.snapshot();
+        return collectSourceMapHeadings(snapshot.logicalSource, snapshot.sourceMap);
+      })();
+    return collected.filter((heading) => heading.depth <= 3);
+  }, [core, text, mappedHeadings]);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const latestTextRef = useRef(text);

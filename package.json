@@ -84,6 +84,7 @@
     "@eigenpal/docx-editor-react": "file:vendor\\docx-editor\\packages\\react",
     "@lezer/highlight": "^1.2.3",
     "@mdx-js/mdx": "^3.1.1",
+    "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-select": "2.3.2",
     "@rightkit/legal-ui": "0.1.0",
     "@rightkit/license": "0.1.6",

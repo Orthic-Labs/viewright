@@ -69,7 +69,7 @@ export function HeaderBtn({
       aria-label={title}
       data-vr-tooltip={title}
       data-vr-tooltip-side="bottom"
-      className={`vr-icon-tooltip vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 font-mono text-xs text-muted hover:text-paper ${
+      className={`vr-icon-tooltip vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 font-sans text-xs text-muted hover:text-paper ${
         bordered ? "border border-line hover:border-muted" : "hover:bg-ink/40"
       }`}
     >
@@ -101,7 +101,7 @@ export function RailBtn({
       data-vr-tooltip={title}
       data-vr-tooltip-side="right"
       data-vr-shell-control={shellControl}
-      className={`vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded font-mono text-sm text-muted hover:text-paper ${
+      className={`vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded font-sans text-sm text-muted hover:text-paper ${
         bordered ? "border border-line hover:border-muted" : "hover:bg-ink/40"
       } ${className}`}
     >

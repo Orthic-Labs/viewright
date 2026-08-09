@@ -49,9 +49,9 @@ export function RecentsMenu({
 }) {
   return (
     <Popover onClose={onClose} className={className}>
-      <div className="px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</div>
+      <div className="px-3 py-1 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</div>
       {recents.length === 0 ? (
-        <div className="px-3 py-1 font-mono text-xs text-muted-2">Nothing yet.</div>
+        <div className="px-3 py-1 font-sans text-xs text-muted-2">Nothing yet.</div>
       ) : (
         <>
           {recents.slice(0, 12).map((r) => (

@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import * as markdownAnalysis from "../analysis/analyzeMarkdown";
 import { MarkdownWorkspacePanel } from "./MarkdownWorkspacePanel";
+
+afterEach(() => {
+  cleanup();
+});
 
 describe("MarkdownWorkspacePanel", () => {
   it("uses a docked toolbar with a closed-by-default inspector", () => {
@@ -53,5 +57,60 @@ describe("MarkdownWorkspacePanel", () => {
     expect(
       screen.queryByRole("complementary", { name: "Markdown inspector" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("closes the open panel on Escape and restores focus to its trigger button", () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "workspace-escape",
+      initialLogicalSource: "# One\n",
+    });
+    render(
+      <MarkdownWorkspacePanel
+        core={core}
+        caretOffset={0}
+        safeHtml={false}
+        onJumpToRange={vi.fn()}
+        getInsertAt={() => 0}
+      >
+        <div data-testid="markdown-canvas" />
+      </MarkdownWorkspacePanel>,
+    );
+
+    const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
+    const outlineButton = within(toolbar).getByRole("button", { name: "Outline" });
+    fireEvent.click(outlineButton);
+    expect(screen.getByRole("complementary", { name: "Markdown inspector" })).toBeInTheDocument();
+
+    const escapeEvent = fireEvent.keyDown(document, { key: "Escape" });
+    expect(
+      screen.queryByRole("complementary", { name: "Markdown inspector" }),
+    ).not.toBeInTheDocument();
+    expect(escapeEvent).toBe(false); // preventDefault() was called
+    expect(outlineButton).toHaveFocus();
+  });
+
+  it("does not intercept Escape when no panel is open", () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "workspace-escape-noop",
+      initialLogicalSource: "# One\n",
+    });
+    render(
+      <MarkdownWorkspacePanel
+        core={core}
+        caretOffset={0}
+        safeHtml={false}
+        onJumpToRange={vi.fn()}
+        getInsertAt={() => 0}
+      >
+        <div data-testid="markdown-canvas" />
+      </MarkdownWorkspacePanel>,
+    );
+
+    expect(
+      screen.queryByRole("complementary", { name: "Markdown inspector" }),
+    ).not.toBeInTheDocument();
+
+    const escapeEvent = fireEvent.keyDown(document, { key: "Escape" });
+    expect(escapeEvent).toBe(true); // not preventDefault()'d — free to reach other handlers
   });
 });

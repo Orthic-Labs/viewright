@@ -8,6 +8,9 @@ import type { FileEntry } from "../../state/library";
 import { LiveTitle } from "../LiveTitle";
 import { AppearanceMenu } from "../../settings/AppearanceMenu";
 import { isMac } from "../../platform";
+import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
+import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
+import { Palette } from "@phosphor-icons/react/dist/icons/Palette";
 import { ClockIcon, PanelIcon, PlusIcon } from "./SidebarIcons";
 import { HeaderBtn } from "./SidebarPrimitives";
 import { DocumentMenu } from "./SidebarDocumentMenu";
@@ -123,14 +126,11 @@ export function SidebarExpandedPanel({
 
       <div data-vr-sidebar-documents-list className="mt-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div data-vr-sidebar-documents-header className="flex items-center justify-between px-4 py-1">
-          <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Documents</div>
+          <div className="font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">Documents</div>
           <div className="-mr-1 flex items-center gap-1">
             {sorted.length >= 2 && onSearchAll && (
               <HeaderBtn title="Search contents of open documents" onClick={onSearchAll}>
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <circle cx="11" cy="11" r="6" />
-                  <path d="m16 16 4 4" />
-                </svg>
+                <MagnifyingGlass size={14} weight="regular" />
               </HeaderBtn>
             )}
             <HeaderBtn title="New or open document" onClick={() => setPlusOpen((o) => !o)}>
@@ -152,14 +152,14 @@ export function SidebarExpandedPanel({
               onKeyDown={(e) => e.key === "Escape" && setFilter("")}
               aria-label="Filter open documents"
               placeholder="Filter names…"
-              className="vr-focus w-full rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-paper placeholder:text-muted-2 focus:border-copper/60"
+              className="vr-focus w-full rounded border border-line bg-panel-2 px-2 py-1 font-sans text-xs text-paper placeholder:text-muted-2 focus:border-copper/60"
             />
           </div>
         )}
         {sorted.length === 0 ? (
-          <div className="px-4 py-1 font-mono text-xs text-muted-2">No documents open.</div>
+          <div className="px-4 py-1 font-sans text-xs text-muted-2">No documents open.</div>
         ) : visibleDocs.length === 0 ? (
-          <div className="px-4 py-1 font-mono text-xs text-muted-2">No matches.</div>
+          <div className="px-4 py-1 font-sans text-xs text-muted-2">No matches.</div>
         ) : (
           visibleDocs.map((d) => {
             const active = d.path === activePath;
@@ -207,10 +207,7 @@ export function SidebarExpandedPanel({
           data-vr-tooltip-side="top"
           className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
         >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
+          <Gear size={14} weight="regular" />
         </button>
         <button type="button"
           onClick={() => setAppearanceOpen((o) => !o)}
@@ -220,10 +217,7 @@ export function SidebarExpandedPanel({
           data-vr-tooltip-side="top"
           className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
         >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 3a9 9 0 0 1 0 18" fill="currentColor" stroke="none" />
-          </svg>
+          <Palette size={14} weight="regular" />
         </button>
         </div>
         {appearanceOpen && <AppearanceMenu onClose={() => setAppearanceOpen(() => false)} onMore={onOpenSettings} />}

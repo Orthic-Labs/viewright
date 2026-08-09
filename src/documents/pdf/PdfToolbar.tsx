@@ -1,3 +1,8 @@
+import { Minus } from "@phosphor-icons/react/dist/icons/Minus";
+import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
+import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/icons/ArrowCounterClockwise";
+import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise";
+
 // Presentational PDF toolbar: panel toggles (thumbnails/outline), page box, zoom, fit, rotate.
 // All state lives in PdfViewer; this is props-in / callbacks-out.
 export function PdfToolbar({
@@ -36,7 +41,7 @@ export function PdfToolbar({
   onRotate: (delta: number) => void;
 }) {
   return (
-    <div className="no-print vr-chrome vr-document-toolbar flex items-center justify-between border-b border-line bg-panel-2 py-1.5 pl-5 pr-4 font-mono text-xs text-muted">
+    <div className="no-print vr-chrome vr-document-toolbar flex items-center justify-between border-b border-line bg-panel-2 py-1.5 pl-5 pr-4 text-xs text-muted">
       <div className="flex items-center gap-1">
         <button type="button"
           onClick={() => onTogglePanel("thumbs")}
@@ -70,12 +75,12 @@ export function PdfToolbar({
             }
           }}
           onBlur={onCommitPageDraft}
-          className={`w-12 rounded-md border bg-ink px-1 py-0.5 text-center text-paper outline-none focus:border-copper ${pageShake ? "vr-shake border-danger" : "border-line"}`}
+          className={`w-12 rounded-md border bg-ink px-1 py-0.5 text-center font-mono text-paper outline-none focus:border-copper ${pageShake ? "vr-shake border-danger" : "border-line"}`}
         />
-        <span className="text-muted-2">/ {numPages || "…"}</span>
+        <span className="font-mono text-muted-2">/ {numPages || "…"}</span>
       </div>
       <div className="flex items-center gap-1">
-        <button type="button" onClick={() => onZoom(-0.15)} aria-label="Zoom out" title="Zoom out" className="vr-press vr-focus rounded-md px-2 py-0.5 hover:text-paper">−</button>
+        <button type="button" onClick={() => onZoom(-0.15)} aria-label="Zoom out" title="Zoom out" className="vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 hover:text-paper"><Minus size={14} weight="regular" aria-hidden /></button>
         <input
           type="number"
           value={scaleDraft}
@@ -88,16 +93,16 @@ export function PdfToolbar({
             }
           }}
           onBlur={onCommitScaleDraft}
-          className="w-14 rounded-md border border-line bg-ink px-1 py-0.5 text-center text-paper outline-none focus:border-copper"
+          className="w-14 rounded-md border border-line bg-ink px-1 py-0.5 text-center font-mono text-paper outline-none focus:border-copper"
         />
-        <span className="text-muted-2">%</span>
-        <button type="button" onClick={() => onZoom(0.15)} aria-label="Zoom in" title="Zoom in" className="vr-press vr-focus rounded-md px-2 py-0.5 hover:text-paper">+</button>
+        <span className="font-mono text-muted-2">%</span>
+        <button type="button" onClick={() => onZoom(0.15)} aria-label="Zoom in" title="Zoom in" className="vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 hover:text-paper"><Plus size={14} weight="regular" aria-hidden /></button>
         <span className="mx-1 text-muted-2">|</span>
         <button type="button" onClick={() => onSetFit("width")} aria-pressed={fitMode === "width"} title="Fit to width" className={`vr-press vr-focus rounded-md px-2 py-0.5 ${fitMode === "width" ? "text-copper-hi" : "hover:text-paper"}`}>fit width</button>
         <button type="button" onClick={() => onSetFit("page")} aria-pressed={fitMode === "page"} title="Fit full page" className={`vr-press vr-focus rounded-md px-2 py-0.5 ${fitMode === "page" ? "text-copper-hi" : "hover:text-paper"}`}>fit page</button>
         <span className="mx-1 text-muted-2">|</span>
-        <button type="button" onClick={() => onRotate(-90)} aria-label="Rotate left" className="vr-press vr-focus rounded-md px-2 py-0.5 hover:text-paper" title="Rotate left">↺</button>
-        <button type="button" onClick={() => onRotate(90)} aria-label="Rotate right" className="vr-press vr-focus rounded-md px-2 py-0.5 hover:text-paper" title="Rotate right">↻</button>
+        <button type="button" onClick={() => onRotate(-90)} aria-label="Rotate left" className="vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 hover:text-paper" title="Rotate left"><ArrowCounterClockwise size={14} weight="regular" aria-hidden /></button>
+        <button type="button" onClick={() => onRotate(90)} aria-label="Rotate right" className="vr-press vr-focus grid place-items-center rounded-md px-2 py-0.5 hover:text-paper" title="Rotate right"><ArrowClockwise size={14} weight="regular" aria-hidden /></button>
       </div>
     </div>
   );

@@ -362,7 +362,7 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     });
   };
 
-  if (!displaySrc) return <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">No image data.</div>;
+  if (!displaySrc) return <div className="flex h-full items-center justify-center text-sm text-muted-2">No image data.</div>;
 
   return (
     <ImageViewerShell

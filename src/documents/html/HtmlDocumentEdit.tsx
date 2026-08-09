@@ -37,7 +37,7 @@ export function HtmlDocumentEdit({
       <div
         role="menu"
         aria-label="HTML actions"
-        className="no-print fixed z-[80] overflow-x-hidden overflow-y-auto rounded-md border border-line bg-panel p-0.5 font-mono text-xs shadow-2xl"
+        className="no-print fixed z-[80] overflow-x-hidden overflow-y-auto rounded-md border border-line bg-panel p-0.5 text-xs shadow-2xl"
         style={position}
         onMouseDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}

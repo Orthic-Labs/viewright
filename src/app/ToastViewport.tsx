@@ -13,7 +13,7 @@ function ToastRow({ toast, dismissing, onDismiss }: { toast: Toast; dismissing: 
   return (
     <div
       role={toast.kind === "error" ? "alert" : undefined}
-      className={`vr-toast-row${dismissing ? " vr-toast-exit" : ""} pointer-events-auto flex items-start gap-2 rounded-lg border ${tone} bg-panel px-2.5 py-1.5 font-mono text-xs shadow-2xl`}
+      className={`vr-toast-row${dismissing ? " vr-toast-exit" : ""} pointer-events-auto flex items-start gap-2 rounded-lg border ${tone} bg-panel px-2.5 py-1.5 font-sans text-xs shadow-2xl`}
     >
       <span
         aria-hidden="true"

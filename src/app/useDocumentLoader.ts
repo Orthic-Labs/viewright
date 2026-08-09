@@ -154,14 +154,23 @@ export function useDocumentLoader({
         // the current document stays mounted and keeps its scroll position, like a browser. Skipping
         // activate() also skips the active-file watcher swap; clicking the tab later activates normally.
         if (!opts.background) await activate(path);
-        // recordRecent and syncPinned touch independent DB tables (record_recent vs. is_pinned_path)
-        // and neither depends on the other's result — run them concurrently.
-        await Promise.all([recordRecent(loaded), syncPinned(loaded.path)]);
-        // Callers doing a batch of background opens (session restore) skip the per-open library
-        // refresh and refresh once after the whole batch instead — refreshLibrary re-queries the
-        // entire recents list, so doing it per-tab is redundant work during a multi-tab restore.
-        if (!opts.deferLibraryRefresh) await refreshLibrary();
+        // The document is on screen once activation lands. Release the spinner and mark the open
+        // READY here rather than after the library writes below: those only feed the sidebar's
+        // recent list, and awaiting them used to hold the indicator up for ~1s on a large recents
+        // DB (see the 3.7s open:ready in the 2026-08-08 diagnostics). The `finally` clear becomes a
+        // no-op second call. The bookkeeping is still awaited BELOW rather than detached, so it can
+        // never settle after the tab (or the whole app) is torn down.
+        setOpeningPath((current) => (current === path ? null : current));
         logPerf("open:ready", startedAt, `${loaded.format}:${loaded.displayName}`);
+        // recordRecent and syncPinned touch independent DB tables (record_recent vs. is_pinned_path)
+        // and neither depends on the other's result — run them concurrently. Callers doing a batch
+        // of background opens (session restore) skip the per-open library refresh and refresh once
+        // after the whole batch instead — refreshLibrary re-queries the entire recents list, so
+        // doing it per-tab is redundant work during a multi-tab restore.
+        const libraryStartedAt = performance.now();
+        await Promise.all([recordRecent(loaded), syncPinned(loaded.path)]);
+        if (!opts.deferLibraryRefresh) await refreshLibrary();
+        logPerf("open:library", libraryStartedAt, loaded.displayName);
       } catch (e) {
         const message = errorMessage(e);
         setError(message);

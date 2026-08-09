@@ -5,7 +5,14 @@
  * mutation paths: every change continues through the revisioned core bus.
  */
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ListBullets } from "@phosphor-icons/react/dist/icons/ListBullets";
+import { LinkSimple } from "@phosphor-icons/react/dist/icons/LinkSimple";
+import { SlidersHorizontal } from "@phosphor-icons/react/dist/icons/SlidersHorizontal";
+import { TreeStructure } from "@phosphor-icons/react/dist/icons/TreeStructure";
+import { WarningCircle } from "@phosphor-icons/react/dist/icons/WarningCircle";
+import { X } from "@phosphor-icons/react/dist/icons/X";
+import type { Icon } from "@phosphor-icons/react";
 import { MarkdownIssuesPanel } from "../analysis/MarkdownIssuesPanel";
 import { useMarkdownAnalysis } from "../analysis/useMarkdownAnalysis";
 import { MarkdownInsertMenu } from "../insert/MarkdownInsertMenu";
@@ -24,6 +31,7 @@ export function MarkdownWorkspacePanel({
   caretOffset,
   documentPath,
   safeHtml,
+  chromeHidden = false,
   children,
 }: {
   core: MarkdownDocumentCore;
@@ -32,89 +40,126 @@ export function MarkdownWorkspacePanel({
   caretOffset: number;
   documentPath?: string;
   safeHtml: boolean;
+  /** Hide the toolbar + inspector while keeping children mounted in the SAME tree position —
+   *  the source drawer sets this instead of unmounting the panel, so the hybrid editor never
+   *  remounts on a preview/source toggle. `surface` survives, restoring the inspector on return. */
+  chromeHidden?: boolean;
   children: ReactNode;
 }): ReactNode {
   const [surface, setSurface] = useState<WorkspaceSurface | null>(null);
+  const activeSurface = chromeHidden ? null : surface;
   const { analysis } = useMarkdownAnalysis({
-    core: surface === "issues" ? core : undefined,
+    core: activeSurface === "issues" ? core : undefined,
     documentPath,
     safeHtml,
   });
   const { nodes, activeNodeId } = useMarkdownOutline({
-    core: surface === "outline" ? core : undefined,
+    core: activeSurface === "outline" ? core : undefined,
     caretOffset,
   });
+  const toolButtonRefs = useRef<Partial<Record<WorkspaceSurface, HTMLButtonElement | null>>>({});
   const selectSurface = (next: WorkspaceSurface): void => {
     setSurface((current) => (current === next ? null : next));
   };
+  const closeSurface = (): void => {
+    const trigger = surface ? toolButtonRefs.current[surface] : null;
+    setSurface(null);
+    trigger?.focus();
+  };
+  // "Latest ref" so the effect below can stay mounted/unmounted purely on
+  // whether a panel is open, without resubscribing on every render.
+  const closeSurfaceRef = useRef(closeSurface);
+  closeSurfaceRef.current = closeSurface;
+
+  // Escape closes the open inspector and returns focus to the tool button that
+  // opened it. The listener is only attached while a panel is open — when closed,
+  // it must not exist at all, so Escape keeps reaching the FindBar and modal
+  // dialogs that also own that key.
+  useEffect(() => {
+    if (!activeSurface) return;
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeSurfaceRef.current();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [activeSurface]);
 
   return (
-    <div className="flex h-full min-h-0 min-w-0">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div className="relative flex h-full min-h-0 min-w-0">
+      {/* Content plane — a static right gutter keeps the text column clear of the floating
+       *  rail/panel at all times, so opening or closing a tool never resizes this element. */}
+      <div className={`min-h-0 min-w-0 flex-1 ${chromeHidden ? "" : "pr-14"}`}>{children}</div>
+
+      {!chromeHidden && (
         <div
           role="toolbar"
           aria-label="Markdown tools"
-          className="no-print vr-chrome flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-panel-2 px-3 text-muted [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className={`no-print vr-chrome pointer-events-auto absolute right-3 top-3 z-20 flex flex-col items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg backdrop-blur-sm transition-opacity focus-within:opacity-100 hover:opacity-100 ${
+            activeSurface ? "opacity-100" : "opacity-70"
+          }`}
         >
-          <span className="mr-1 flex shrink-0 select-none items-center pr-2 text-paper">
-            <span className="grid h-6 min-w-7 place-items-center rounded border border-copper/50 bg-copper/10 font-mono text-[9px] tracking-wide">
-              MD
-            </span>
-          </span>
-          <span aria-hidden="true" className="mr-1 h-5 w-px shrink-0 bg-line" />
-          <ToolButton item="insert" active={surface === "insert"} onSelect={selectSurface} />
+          <ToolButton
+            item="insert"
+            active={surface === "insert"}
+            onSelect={selectSurface}
+            buttonRef={(el) => {
+              toolButtonRefs.current.insert = el;
+            }}
+          />
           {(["issues", "outline", "properties", "links"] as const).map((item) => (
-            <ToolButton key={item} item={item} active={surface === item} onSelect={selectSurface} />
+            <ToolButton
+              key={item}
+              item={item}
+              active={surface === item}
+              onSelect={selectSurface}
+              buttonRef={(el) => {
+                toolButtonRefs.current[item] = el;
+              }}
+            />
           ))}
         </div>
-        <div className="min-h-0 min-w-0 flex-1">{children}</div>
-      </div>
-      {surface && (
+      )}
+
+      {activeSurface && (
         <aside
           aria-label="Markdown inspector"
-          className="vr-chrome flex min-h-0 w-80 max-w-[42%] shrink-0 flex-col border-l border-line bg-panel text-muted shadow-[-10px_0_30px_rgba(0,0,0,0.12)]"
+          className="vr-chrome pointer-events-auto absolute right-16 top-3 z-20 flex max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-5rem)] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel/95 text-muted shadow-xl backdrop-blur-sm"
         >
           <header className="flex h-11 shrink-0 items-center justify-between border-b border-line px-4">
             <div className="flex items-center gap-2 font-sans text-xs font-semibold text-paper">
-              <ToolIcon item={surface} />
-              <span className="capitalize">{surface}</span>
+              <ToolIcon item={activeSurface} size={16} />
+              <span className="capitalize">{activeSurface}</span>
             </div>
             <button
               type="button"
               aria-label="Close Markdown inspector"
               title="Close Markdown inspector"
-              onClick={() => setSurface(null)}
+              onClick={closeSurface}
               className="vr-press vr-focus grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-ink hover:text-paper"
             >
-              <svg
-                viewBox="0 0 16 16"
-                aria-hidden
-                className="h-3.5 w-3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              >
-                <path d="m4 4 8 8M12 4l-8 8" />
-              </svg>
+              <X size={14} weight="regular" aria-hidden />
             </button>
           </header>
           <div
-            className={`min-h-0 flex-1 overflow-y-auto text-xs ${surface === "insert" ? "p-0" : "p-3"}`}
+            className={`min-h-0 flex-1 overflow-y-auto text-xs ${activeSurface === "insert" ? "p-0" : "p-3"}`}
           >
-            {surface === "issues" && (
+            {activeSurface === "issues" && (
               <MarkdownIssuesPanel analysis={analysis} core={core} onJumpToRange={onJumpToRange} />
             )}
-            {surface === "properties" && <MarkdownPropertiesPanel core={core} />}
-            {surface === "outline" && (
+            {activeSurface === "properties" && <MarkdownPropertiesPanel core={core} />}
+            {activeSurface === "outline" && (
               <MarkdownOutlineTree
                 nodes={nodes}
                 activeNodeId={activeNodeId}
                 onJump={onJumpToRange}
               />
             )}
-            {surface === "insert" && <MarkdownInsertMenu core={core} insertAt={getInsertAt()} />}
-            {surface === "links" && (
+            {activeSurface === "insert" && (
+              <MarkdownInsertMenu core={core} insertAt={getInsertAt()} />
+            )}
+            {activeSurface === "links" && (
               <MarkdownLinkPanel
                 core={core}
                 documentPath={documentPath}
@@ -132,14 +177,17 @@ function ToolButton({
   item,
   active,
   onSelect,
+  buttonRef,
 }: {
   item: WorkspaceSurface;
   active: boolean;
   onSelect: (item: WorkspaceSurface) => void;
+  buttonRef: (el: HTMLButtonElement | null) => void;
 }): ReactNode {
   const label = item[0].toUpperCase() + item.slice(1);
   return (
     <button
+      ref={buttonRef}
       type="button"
       aria-label={label}
       aria-pressed={active}
@@ -151,35 +199,30 @@ function ToolButton({
           : "border-transparent text-muted hover:border-line hover:bg-ink/70 hover:text-paper"
       }`}
     >
-      <ToolIcon item={item} />
+      <ToolIcon item={item} active={active} size={16} />
     </button>
   );
 }
 
-const TOOL_ICON_PATHS: Record<WorkspaceSurface, string> = {
-  insert: "M8 3v10M3 8h10",
-  issues: "M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11M8 5v3.5M8 11h.01",
-  outline: "M3 4h2M3 8h2M3 12h2M7 4h6M7 8h6M7 12h6",
-  properties: "M3 4h4M10 4h3M3 8h7M12 8h1M3 12h2M8 12h5M8.5 3v2M11 7v2M6.5 11v2",
-  links:
-    "M6.5 9.5 9.5 6.5M7 4.5 8.5 3A2.5 2.5 0 0 1 12 6.5L10.5 8M9 11.5 7.5 13A2.5 2.5 0 0 1 4 9.5L5.5 8",
+const TOOL_ICONS: Record<WorkspaceSurface, Icon> = {
+  insert: ListBullets,
+  issues: WarningCircle,
+  outline: TreeStructure,
+  properties: SlidersHorizontal,
+  links: LinkSimple,
 };
 
-function ToolIcon({ item }: { item: WorkspaceSurface }): ReactNode {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden
-      className="h-3.5 w-3.5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={TOOL_ICON_PATHS[item]} />
-    </svg>
-  );
+function ToolIcon({
+  item,
+  active,
+  size,
+}: {
+  item: WorkspaceSurface;
+  active?: boolean;
+  size: number;
+}): ReactNode {
+  const IconComponent = TOOL_ICONS[item];
+  return <IconComponent size={size} weight={active ? "fill" : "regular"} aria-hidden />;
 }
 
 function MarkdownOutlineTree({

@@ -39,7 +39,7 @@ export class ErrorBoundary extends Component<Props, State> {
             type="button"
             aria-label={`Reload ${label}`}
             onClick={() => this.setState({ error: null })}
-            className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 font-mono text-xs text-copper-hi hover:bg-copper/30"
+            className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 font-sans text-xs text-copper-hi hover:bg-copper/30"
           >
             Reload
           </button>

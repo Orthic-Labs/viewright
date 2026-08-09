@@ -132,7 +132,7 @@ function DocumentRouterTableImpl({
             {!hasRendered ? null : (
               <>
                 {dTextLike && doc.lossy ? (
-                  <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-mono text-xs text-muted">
+                  <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-sans text-xs text-muted">
                     This file couldn’t be decoded cleanly even after detecting its encoding (
                     {doc.encoding}); some bytes were shown as replacement characters. Keep a backup
                     if the exact bytes matter.
@@ -141,7 +141,7 @@ function DocumentRouterTableImpl({
                   dTextLike &&
                   doc.encoding &&
                   doc.encoding !== "UTF-8" && (
-                    <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-mono text-xs text-muted">
+                    <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-sans text-xs text-muted">
                       Detected <span className="text-copper-hi">{doc.encoding}</span> encoding.
                       ViewRight preserves it when you save (it switches to UTF-8 only if you add
                       characters that encoding can’t represent).

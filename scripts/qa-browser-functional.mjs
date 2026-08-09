@@ -224,6 +224,19 @@ try {
         if (!initialWorkspace.toolbar || initialWorkspace.inspector) {
           throw new Error(`Markdown workspace did not start docked and closed: ${JSON.stringify(initialWorkspace)}`);
         }
+        const planeWidthBefore = await evaluateJson(
+          cdp,
+          "md content plane width before floating panel",
+          `(() => {
+            const plane = document.querySelector('[data-vr-content-plane]');
+            return {
+              width: plane?.getBoundingClientRect().width ?? null,
+              scrollX,
+              scrollWidth: document.documentElement.scrollWidth,
+              innerWidth,
+            };
+          })()`,
+        );
         await evaluate(cdp, "open markdown outline", `document.querySelector('button[aria-label="Outline"]')?.click()`);
         await waitFor(cdp, "md outline inspector visible", `!!document.querySelector('[aria-label="Markdown inspector"] [aria-label="Document outline"]')`);
         const inspectorLayout = await evaluateJson(
@@ -231,27 +244,27 @@ try {
           "md inspector layout",
           `(() => {
             const plane = document.querySelector('[data-vr-content-plane]');
-            const toolbar = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
+            const rail = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
             const inspector = document.querySelector('[aria-label="Markdown inspector"]');
-            const links = document.querySelector('button[aria-label="Links"]');
             return {
               innerWidth,
               scrollX,
               scrollWidth: document.documentElement.scrollWidth,
-              plane: plane?.getBoundingClientRect().toJSON(),
-              toolbar: toolbar?.getBoundingClientRect().toJSON(),
+              planeWidth: plane?.getBoundingClientRect().width ?? null,
+              rail: rail?.getBoundingClientRect().toJSON(),
               inspector: inspector?.getBoundingClientRect().toJSON(),
-              links: links?.getBoundingClientRect().toJSON(),
             };
           })()`,
         );
-        console.log(JSON.stringify({ markdownInspectorLayout: inspectorLayout }));
+        console.log(JSON.stringify({ markdownInspectorLayout: { before: planeWidthBefore, after: inspectorLayout } }));
         if (
           inspectorLayout.scrollX !== 0 ||
           inspectorLayout.scrollWidth > inspectorLayout.innerWidth ||
-          inspectorLayout.links.right > inspectorLayout.toolbar.right
+          inspectorLayout.planeWidth !== planeWidthBefore.width
         ) {
-          throw new Error(`Markdown inspector shifted app viewport: ${JSON.stringify(inspectorLayout)}`);
+          throw new Error(
+            `Markdown floating inspector reflowed or scrolled the content plane: ${JSON.stringify({ before: planeWidthBefore, after: inspectorLayout })}`,
+          );
         }
         await screenshot(cdp, OUT_DIR, "viewright-functional-md-outline.png");
         await evaluate(cdp, "close markdown inspector", `document.querySelector('button[aria-label="Close Markdown inspector"]')?.click()`);

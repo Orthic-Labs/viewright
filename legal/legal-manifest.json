@@ -67,7 +67,7 @@
       "role": "third_party_notices",
       "title": "ViewRight Third-Party Notices",
       "version": "1.0",
-      "sha256": "6ec29e685d7ed5cd3969a4db5649601c13f2c1a03c53fea893f4f4fe0ba80597",
+      "sha256": "8814b727756b69d9eb2377f501c9603b838ca1776dad6a010de12fc263f2fe1b",
       "path": "THIRD_PARTY_NOTICES.md",
       "publicUrl": "https://viewright.cc/legal/third-party/",
       "treatment": "notice",
@@ -76,7 +76,7 @@
   ],
   "appendices": [
     { "id": "rust-licenses", "title": "Rust dependency licenses", "path": "THIRD_PARTY_RUST_LICENSES.html", "sha256": "36be012c4ef9eea6f68929efecfcfd219ad4ec421ea8ad9eec19648cf66a9e2e" },
-    { "id": "npm-licenses", "title": "npm dependency licenses", "path": "THIRD_PARTY_NPM_LICENSES.html", "sha256": "52dfdfca6c2676f814fd41b6e14194f3991098188d8943407460b48905841c64" },
+    { "id": "npm-licenses", "title": "npm dependency licenses", "path": "THIRD_PARTY_NPM_LICENSES.html", "sha256": "d3feadb5909fae452f8fa6138509def6de5da0097e83408ae330a25086b69aa1" },
     { "id": "eigenpal-apache-2.0", "title": "Eigenpal document editor Apache License 2.0", "path": "third-party/EIGENPAL_APACHE_2.0.txt", "sha256": "4d6b9894fdbf8d8e99b185db108c42e1929961d265a0384e9bcaba9d6a75e88c" },
     { "id": "fontshare-itf-ffl", "title": "Fontshare ITF Free Font License", "path": "third-party/FONTSHARE_ITF_FFL.html", "sha256": "39fa3060200bbc04cf7164227f61b1d6d02c5fa4ae51a641bd7a0bf69fe48ea9" },
     { "id": "sil-ofl-1.1", "title": "SIL Open Font License 1.1", "path": "third-party/SIL_OFL_1.1.txt", "sha256": "ebc109078c06f79af74cf2b27454c262830d12a65749f0e2bf25d1ac1db7a02a" }

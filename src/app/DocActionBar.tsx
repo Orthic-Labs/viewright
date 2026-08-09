@@ -97,21 +97,33 @@ function DocumentBottomBarImpl({
   };
 
   return (
-    <div className="no-print vr-chrome relative grid h-8 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-line bg-panel px-4 font-mono text-[11px] text-muted-2">
-      <div className="flex min-w-0 items-center gap-3 text-muted">
+    // Container query, not a viewport breakpoint: the bar's own width depends on the sidebar's
+    // collapsed/expanded state as well as the window, so it has to respond to itself. Groups clip
+    // rather than spill — three grid tracks with unshrinkable text used to paint over each other
+    // (garbled "unsaved"/"autosave" at ~700px of bar width, which a half-screen window hits).
+    <div className="@container no-print vr-chrome relative grid h-8 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-line bg-panel px-4 font-sans text-[11px] text-muted-2">
+      <div className="flex min-w-0 items-center gap-3 overflow-hidden text-muted">
         {isMarkdown && (
           <Action onClick={copyAll} title="Copy the whole document to the clipboard">
             copy
           </Action>
         )}
       </div>
-      <div className="pointer-events-none flex min-w-0 items-center justify-center gap-3 text-center tabular-nums">
-        {stats.map((stat) => (
-          <span key={stat}>{stat}</span>
+      {/* Reading stats are decorative (pointer-events-none) and the first thing to go: below ~40rem
+          of bar width they'd collide with the actions, which are what the user actually clicks.
+          Within the stats, "min read" drops before "chars" drops before "words". */}
+      <div className="pointer-events-none hidden min-w-0 items-center justify-center gap-3 overflow-hidden text-center tabular-nums @2xl:flex">
+        {stats.map((stat, index) => (
+          <span
+            key={stat}
+            className={`whitespace-nowrap ${index === 2 ? "hidden @4xl:inline" : index === 1 ? "hidden @3xl:inline" : ""}`}
+          >
+            {stat}
+          </span>
         ))}
       </div>
-      <div className="flex min-w-0 items-center justify-end gap-3 text-muted">
-        {dirty && <span className="text-copper-hi">unsaved</span>}
+      <div className="flex min-w-0 items-center justify-end gap-3 overflow-hidden text-muted">
+        {dirty && <span className="whitespace-nowrap text-copper-hi">unsaved</span>}
         {showSave && <AutoSaveSwitch enabled={autoSave} onToggle={onToggleAutoSave} />}
         {showSave && (
           <Action onClick={() => save?.()} accent={dirty}>
@@ -135,7 +147,7 @@ function DocumentModeControlsImpl({
   onChangeView,
 }: Pick<Props, "doc" | "view" | "onChangeView">) {
   return (
-    <div className="flex min-w-0 items-center gap-3 font-mono text-[11px] text-muted-2">
+    <div className="flex min-w-0 items-center gap-3 font-sans text-[11px] text-muted-2">
       <ViewSwitch format={doc.format} view={view} onChangeView={onChangeView} />
       <ScriptsSwitch format={doc.format} view={view} onChangeView={onChangeView} />
     </div>

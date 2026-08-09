@@ -51,7 +51,7 @@ export function ViewRightDocxToolbar({ context, outlineOpen, onToggleOutline }: 
   const currentStyle = paragraphStyles.find((s) => s.styleId === f.styleId);
 
   return (
-    <div className="no-print vr-chrome vr-document-toolbar flex h-11 flex-shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b border-line bg-panel-2 py-1 pl-5 pr-3 font-mono text-[11px] text-muted [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="no-print vr-chrome vr-document-toolbar flex h-11 flex-shrink-0 flex-nowrap items-center gap-1 overflow-x-auto border-b border-line bg-panel-2 py-1 pl-5 pr-3 text-[11px] text-muted [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {/* Outline (headings) panel toggle — docked, like the PDF outline. */}
       {onToggleOutline && (
         <>
@@ -166,7 +166,7 @@ export function ViewRightDocxToolbar({ context, outlineOpen, onToggleOutline }: 
       <Sep />
       <div className="flex flex-shrink-0 items-center gap-1">
         <TBtn label="−" title="Zoom out" onRun={cmd.zoomOut} />
-        <button type="button" title="Reset zoom" onMouseDown={(e) => { e.preventDefault(); cmd.resetZoom(); }} className="w-12 text-center tabular-nums text-muted-2 hover:text-paper">
+        <button type="button" title="Reset zoom" onMouseDown={(e) => { e.preventDefault(); cmd.resetZoom(); }} className="w-12 text-center font-mono tabular-nums text-muted-2 hover:text-paper">
           {Math.round(context.zoom * 100)}%
         </button>
         <TBtn label="+" title="Zoom in" onRun={cmd.zoomIn} />
@@ -182,7 +182,7 @@ function TableGridPicker({ onPick }: { onPick: (rows: number, cols: number) => v
   const ROWS = 10;
   return (
     <div className="px-2 py-1.5">
-      <div className="mb-1 text-center text-[11px] text-muted">{hover.r > 0 ? `${hover.r} × ${hover.c}` : "Insert table"}</div>
+      <div className="mb-1 text-center text-[11px] text-muted">{hover.r > 0 ? <span className="font-mono">{hover.r} × {hover.c}</span> : "Insert table"}</div>
       <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }} onMouseLeave={() => setHover({ r: 0, c: 0 })}>
         {Array.from({ length: ROWS * COLS }).map((_, i) => {
           const r = Math.floor(i / COLS) + 1;

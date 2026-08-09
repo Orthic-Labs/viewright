@@ -147,7 +147,7 @@ export function PdfThumbnails({
   return (
     <div
       ref={rootRef}
-      className="h-full overflow-auto py-2 font-mono text-[11px]"
+      className="h-full overflow-auto py-2 text-[11px]"
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
     >
       {windowed.before > 0 && <div aria-hidden="true" style={{ height: windowed.before }} />}
@@ -174,7 +174,7 @@ export function PdfThumbnails({
             className={`flex items-center justify-center overflow-hidden border bg-white ${n === current ? "border-copper" : "border-line"}`}
             style={{ width: THUMB_W, minHeight: Math.round(THUMB_W * 1.3) }}
           />
-          <span className={n === current ? "text-copper-hi" : "text-muted-2"}>{n}</span>
+          <span className={`font-mono ${n === current ? "text-copper-hi" : "text-muted-2"}`}>{n}</span>
         </button>
       ))}
       {windowed.after > 0 && <div aria-hidden="true" style={{ height: windowed.after }} />}

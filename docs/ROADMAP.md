@@ -1,6 +1,6 @@
 # ViewRight Roadmap
 
-Parked, prioritized future work. Not commitments — each item goes through normal design/GTM gates before build. Created 2026-07-15; source context: [PERF-AUDIT-2026-07-15.md](PERF-AUDIT-2026-07-15.md) (fixed items + deferred tail) and the SOL second-opinion audit of the same date.
+Parked, prioritized future work. Not commitments — each item goes through normal design/GTM gates before build. Created 2026-07-15; source context: [PERF-AUDIT-2026-07-15.md](PERF-AUDIT-2026-07-15.md) (fixed items + deferred tail) and the SOL second-opinion audit of the same date. Updated 2026-08-09: added §3 (PDF engine spike), §4 (chrome design refresh), the markdown projection cache under P2, and the tooling-defects note, from the 2026-08-09 performance/diagnostics session.
 
 ---
 
@@ -30,6 +30,7 @@ Ranked by differentiation-per-effort:
 
 ### P2 — worthwhile, lower urgency
 
+- **Markdown: cache the projected ProseMirror doc per core revision** (2026-08-09 session). `markdownToPmDoc` re-parses the whole document on every editor (re)mount — external-change reloads and tab close/reopen pay the full parse (~300 ms on a large doc). The preview/source-toggle remount itself was fixed 2026-08-09 (`chromeHidden` on `MarkdownWorkspacePanel`); this cache makes the remaining remount paths near-free. Keyed by `(documentId, revision)`, single-entry per document is enough.
 - **DOCX save encode off the renderer thread** (audit T1-3 / SOL H5): byte-loop + `btoa` freeze the UI on very large saves even though the Rust write is now offloaded. Options: worker-side encode, or binary/streaming IPC for writes (read side already has `binary_stream`).
 - **Settings context split** (SOL M2): one context value change reaches every warm hidden viewer; `DocxPane` rebuilds theme CSS on ANY settings change. Split into theme/typography/behavior slices (or selector subscriptions) and keep document zoom local to the active tab.
 - **Fabric/image memory ceiling** (SOL H6): editing overlay at natural resolution + full-res export canvas ≈ 200 MB RGBA at the 50 MP cap. Scaled editing overlay (display-resolution canvas, transform-mapped edits) + OffscreenCanvas/worker export with an adaptive pixel budget.
@@ -52,3 +53,53 @@ Ranked by differentiation-per-effort:
 
 - "Restore concurrently defeats lazy loading" as stated — restore was *serialized* before (the actual bug); island prefetch on background open is deliberate (first-activation latency). The valid kernel — unbounded fan-out — is fixed via the concurrency bound.
 - Deadlock/lock-order concerns — none found by either audit; the Rust crate has no `.await`-holding-lock pattern.
+
+---
+
+## 3. PDF engine spike — PDFium (parked 2026-08-09)
+
+Question: does a PDFium-backed renderer (`pdfium-render` crate, BSD, ships in Chrome/Edge) beat pdf.js enough on ViewRight's real worst-case PDFs to justify rebuilding the text layer?
+
+- **Order matters:** do P1 "stream instead of full-buffer load" FIRST — it is already designed against the existing `viewright-stream` 206-range protocol and may remove the pain that motivates PDFium at all. PDFium is only on the table if streaming + pdf.js still lose on render latency/memory for large documents.
+- **Spike shape (1 day, bounded):** render the worst real-world PDFs (large scanned, image-heavy, CJK) through `pdfium-render` behind the existing `PdfViewer` contract; measure first-page latency, full-render throughput, and peak memory vs pdf.js on the same files. No text layer, no search — measurement only.
+- **Decision criteria:** adopt only if the measured win is large (≥2× on first-page or memory for the worst cases), because adoption costs: native binary per platform (~5 MB), and reimplementing text selection, find, and the text layer that pdf.js provides for free.
+- **Owner gate:** Adrian decides on the spike numbers; no adoption work before that.
+
+---
+
+## 4. Chrome 2.0 design refresh
+
+**Landed 2026-08-09:** Inter chrome default (mono demoted to an accent role), Phosphor icon vocabulary across app + viewer + markdown chrome, and the Markdown floating ToolDock (vertical icon rail + anchored inspector card) replacing the docked 44px band and 320px sidebar. Decisions recorded in `PRODUCT.md`.
+
+Also landed: a reading measure for the Markdown hybrid editor (prose in a centred column, tables/code/Mermaid breaking out wider), and the inspector card as a translucent layer with Escape-to-close.
+
+Three traps found the hard way on 2026-08-09 — read before touching any of this:
+
+- **Chrome font**: the CSS token in `src/styles/index.css` is only the **fallback**. The live value is `settings.fontFamily` → `--app-font`, written onto `<html>` at runtime (`src/settings/settings.tsx`), with a one-shot migration flag per default change (`appFontDefaultMigrated`, then `appFontInterMigrated`). Changing the CSS alone has no runtime effect *and the whole test suite still passes*.
+- **Never import Phosphor icons from the barrel** (`@phosphor-icons/react`). It re-exports ~3,000 separate module files, so Vite/vitest resolve the whole graph per importing module: `App.test.tsx` import time went 1.8s → 38–157s, which surfaced as randomly timing-out "flaky" tests rather than an obvious perf bug. Production output was fine (tree-shaken), so the build gave no signal. Use `@phosphor-icons/react/dist/icons/<Name>`; type-only barrel imports are fine (erased). Pinned by `src/iconImports.test.ts`.
+- **`ch` resolves against each element's own font-size.** A shared `max-width: 72ch` gave headings (`font-size: 1.5em`) a ~50% wider measure than their own body text, so the h1 visibly hung left of the paragraph under it. The measure is now computed once at the container via an `@property`-registered `<length>` (`--vr-doc-measure`) so it inherits already-resolved.
+
+Still open:
+
+1. **Caret-anchored `/` insert menu** for md/mdx — the insert surface is the one tool that belongs at the cursor rather than in a panel (Notion/Craft/Linear pattern). Templates and the grouped menu already exist in `src/documents/markdown/insert/`; only the trigger and positioning are missing.
+2. **Context menus** — custom HTML (theme control) vs native (OS consistency); currently custom. Undecided.
+3. **Spacing/elevation token pass** — the refresh used existing colour tokens only; a deliberate type-scale and elevation scale was not introduced.
+
+## 5. Repo / test-infrastructure debt
+
+Nothing in this section is user-facing. These do not ship, do not run on a user's machine, and cannot affect the installed app — they degrade confidence in the verification gate, which is a release-process problem, not a product defect. User-visible bugs belong in §6.
+
+- **`AppRoot.test.tsx` and `App.test.tsx` are intermittently flaky in full-suite runs.** Symptoms: `AppRoot` reads an empty acceptance receipt; `App.test.tsx` fails one or two random cases with `Unable to find an element by: [data-testid=...]`. Both pass in isolation (54/54) and on immediate full re-runs, and a *different* case fails each time, so this is cross-test state leakage/timing. Independently reproduced on a clean stashed tree, so it predates the 2026-08-09 work. Worth isolating the shared `localStorage`/settings state between suites. **Cost of leaving it:** every full-gate run needs a confirming re-run before "green" means anything.
+- **Do not reflexively write that signature off as flake.** During the 2026-08-09 refresh the identical symptom was produced by a *real* defect — the Phosphor barrel import (§4) — which the build could not detect. Triage rule: check suite import time first. Healthy `App.test.tsx` import is ~1.5–2s; 30s+ means a genuine module-graph problem, not flake.
+
+## 6. User-facing defects
+
+Fixed 2026-08-09: bottom-bar text overlap at narrow widths (`DocActionBar.tsx`). The 3-track grid let the centre reading-stats spill out of their track and paint over "unsaved"/the autosave switch at roughly ≤700px of bar width — reachable by simply snapping the window to half a 1920 screen. Each group now clips, and the decorative stats shed progressively via **container** queries (the bar's width depends on the sidebar's collapsed state, so a viewport breakpoint would have been wrong). Window `minWidth`/`minHeight` also raised 360×420 → 640×480: a phone-sized floor on a desktop document app, though note the minimum was never the real fix here since the bug appeared far above it.
+
+None currently open.
+
+---
+
+## Tooling defects (not roadmap, do not lose)
+
+- `pnpm qa:browser` (scripts/qa-browser.sh) fails on the primary Windows machine: the hidden PowerShell `Start-Process` spawn returns a PID but Vite never starts and neither log file is created (observed 2026-08-09). `scripts/qa-browser-functional.mjs` works and is the current QA path; the interactive hidden-server lane needs its launcher debugged.

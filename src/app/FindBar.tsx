@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CaretLeft } from "@phosphor-icons/react/dist/icons/CaretLeft";
+import { CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
 import type { SearchOptions, SearchProvider, SearchResult } from "../documents/types";
 
 interface FindBarProps {
@@ -24,19 +26,11 @@ function rememberQuery(query: string) {
 }
 
 function PrevIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
-      <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <CaretLeft size={14} weight="regular" aria-hidden="true" />;
 }
 
 function NextIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3.5 w-3.5">
-      <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <CaretRight size={14} weight="regular" aria-hidden="true" />;
 }
 
 export function FindBar({ provider, onClose, initialReplaceMode = false, scope = "current", onScopeChange, canCrossDoc = false }: FindBarProps) {
@@ -160,7 +154,7 @@ export function FindBar({ provider, onClose, initialReplaceMode = false, scope =
     }`;
 
   return (
-    <div className="no-print flex w-fit max-w-full flex-col gap-1 rounded-lg border border-line bg-panel p-1 font-mono text-[11px] shadow-xl select-none">
+    <div className="no-print flex w-fit max-w-full flex-col gap-1 rounded-lg border border-line bg-panel p-1 font-sans text-[11px] shadow-xl select-none">
       <div className="flex max-w-full items-center gap-1 overflow-x-auto">
         {canReplace && (
           <button

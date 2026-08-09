@@ -107,7 +107,7 @@ describe("SettingsPanel editor settings", () => {
     expect(root.style.getPropertyValue("--chrome-2-rgb")).toBe("36 48 80");
   });
 
-  it("uses Spline Sans Mono as the default app UI font while keeping document typography separate", () => {
+  it("uses Inter as the default app UI font while keeping document typography separate", () => {
     render(
       <SettingsProvider>
         <div />
@@ -115,17 +115,15 @@ describe("SettingsPanel editor settings", () => {
     );
 
     expect(document.documentElement.style.getPropertyValue("--app-font")).toBe(
-      "'Spline Sans Mono', ui-monospace, monospace",
+      "'Inter', system-ui, sans-serif",
     );
     expect(document.documentElement.style.getPropertyValue("--doc-font")).toBe(
       '"Sentient", Georgia, serif',
     );
-    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe(
-      "spline-sans-mono",
-    );
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("inter");
   });
 
-  it("migrates the old brand app-font default to the mono UI default", () => {
+  it("migrates the old brand app-font default forward to the Inter UI default", () => {
     localStorage.setItem(
       "vr.settings.v1",
       JSON.stringify({ fontFamily: "sentient", brandDefaultMigrated: true }),
@@ -138,8 +136,44 @@ describe("SettingsPanel editor settings", () => {
     );
 
     const saved = JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}");
-    expect(saved.fontFamily).toBe("spline-sans-mono");
+    // Chains through both migrations: sentient → mono → Inter.
+    expect(saved.fontFamily).toBe("inter");
     expect(saved.appFontDefaultMigrated).toBe(true);
+    expect(saved.appFontInterMigrated).toBe(true);
+  });
+
+  it("moves a user still on the previous mono default onto Inter, but keeps an explicit choice", () => {
+    localStorage.setItem(
+      "vr.settings.v1",
+      JSON.stringify({
+        fontFamily: "spline-sans-mono",
+        brandDefaultMigrated: true,
+        appFontDefaultMigrated: true,
+      }),
+    );
+    const { unmount } = render(
+      <SettingsProvider>
+        <div />
+      </SettingsProvider>,
+    );
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("inter");
+    unmount();
+
+    // An explicitly chosen family is never rewritten by the migration.
+    localStorage.setItem(
+      "vr.settings.v1",
+      JSON.stringify({
+        fontFamily: "geist",
+        brandDefaultMigrated: true,
+        appFontDefaultMigrated: true,
+      }),
+    );
+    render(
+      <SettingsProvider>
+        <div />
+      </SettingsProvider>,
+    );
+    expect(JSON.parse(localStorage.getItem("vr.settings.v1") ?? "{}").fontFamily).toBe("geist");
   });
 
   it("applies font choices to the app CSS variable without changing document fonts", () => {

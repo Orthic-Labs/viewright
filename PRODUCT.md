@@ -244,8 +244,21 @@ without uploading files to the cloud, and without an account.
   `settings.tsx:108`.
 - **Bundled fonts** [code — `src/settings/fonts.ts:10-19`]: Sentient, Source Serif 4,
   Newsreader (serif); Switzer, Inter, Geist (sans); Spline Sans Mono, JetBrains Mono
-  (mono). Stack defaults: `--font-sans: "Switzer"`, `--font-serif: "Sentient"` in
-  `src/styles/index.css:19-20, 121-126`.
+  (mono). Stack defaults: `--font-sans: "Inter"`, `--font-serif: "Sentient"` in
+  `src/styles/index.css:19-23, 128-131`.
+- **Typography roles** (Adrian's decision 2026-08-09, supersedes the Switzer chrome default):
+  application chrome is set in **Inter** — chosen over Switzer/Geist because dense 16px UI wants a
+  neutral screen face rather than a display one, and over `system-ui` because ViewRight ships
+  screenshot/contrast regression lanes that need deterministic cross-platform rendering and the Right
+  suite shares one designed chrome. **Monospace (Spline Sans Mono) is an ACCENT role only** — file
+  paths, keyboard shortcuts, technical badges, encodings, hashes, and code. Mono-as-chrome-default was
+  what made the app read as a terminal. Document text keeps its own typography: DOCX uses DOCX fonts,
+  HTML uses CSS, PDF owns its own, and Markdown/TXT use fixed Sentient reading typography. Settings font selection applies to ViewRight's interface; bundled and system families remain user-selectable there. Switzer stays bundled and user-selectable.
+- **Icons** (Adrian's decision 2026-08-09): **Phosphor** (`@phosphor-icons/react`) is the canonical UI
+  icon vocabulary — matches HeardRight, so the Right suite shares one icon language; `regular` weight
+  for chrome, `fill` for active states. Custom SVG is permitted only for product-specific concepts
+  with no standard glyph (notably the per-format `FileTypeIcon` badges, which are a product feature
+  guarded by `scripts/check-filetype-icons.mjs`).
 
 ### Search [code]
 

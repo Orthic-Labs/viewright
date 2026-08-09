@@ -101,7 +101,7 @@ function RowImpl({
           data-vr-tab-action
           title="Close"
           aria-label={`Close ${title}`}
-          className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-mono text-base text-muted-2 opacity-80 hover:bg-ink/40 hover:text-paper group-hover:opacity-100"
+          className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-sans text-base text-muted-2 opacity-80 hover:bg-ink/40 hover:text-paper group-hover:opacity-100"
         >
           &#x2715;
         </button>

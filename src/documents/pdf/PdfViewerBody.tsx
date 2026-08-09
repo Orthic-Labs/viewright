@@ -45,7 +45,7 @@ export function PdfViewerBody({
       {panel && (
         <aside className={`no-print shrink-0 overflow-hidden border-r border-line bg-panel ${panel === "outline" ? "w-64" : "w-44"}`}>
           {panel === "outline" && outline && outline.length > 0 && (
-            <div className="h-full overflow-auto py-2 font-mono text-xs">
+            <div className="h-full overflow-auto py-2 text-xs">
               <PdfOutline nodes={outline} onSelect={onSelectDestination} />
             </div>
           )}
@@ -95,7 +95,7 @@ export function PdfViewerBody({
                   }}
                 >
                   {renderErrors.has(n) && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-white p-4 text-center font-mono text-xs text-red-700">
+                    <div className="absolute inset-0 flex items-center justify-center bg-white p-4 text-center text-xs text-red-700">
                       Page {n} render error: {renderErrors.get(n)}
                     </div>
                   )}

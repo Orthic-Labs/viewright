@@ -1,4 +1,8 @@
 import { useState, type ReactNode } from "react";
+import { FileArrowUp } from "@phosphor-icons/react/dist/icons/FileArrowUp";
+import { FilePlus } from "@phosphor-icons/react/dist/icons/FilePlus";
+import { ClipboardText } from "@phosphor-icons/react/dist/icons/ClipboardText";
+import { GlobeSimple } from "@phosphor-icons/react/dist/icons/GlobeSimple";
 import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { getRecentUrls } from "../state/recentUrls";
 import { formatShortcut } from "../platform";
@@ -24,7 +28,7 @@ export function QuitConfirm({ dirtyNames, onQuit, onCancel }: { dirtyNames: stri
           {dirtyNames.map((name) => <li key={name} className="truncate py-0.5">{name}</li>)}
         </ul>
       )}
-      <div className="flex justify-end gap-2 font-mono text-xs">
+      <div className="flex justify-end gap-2 font-sans text-xs">
         <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
@@ -43,7 +47,7 @@ export function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: s
       <p className="mb-5 text-sm text-muted">
         “{title}” has unsaved changes. Save before closing?
       </p>
-      <div className="flex justify-end gap-2 font-mono text-xs">
+      <div className="flex justify-end gap-2 font-sans text-xs">
         <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
@@ -98,7 +102,7 @@ export function HtmlCloseConfirm({
           </li>
         ))}
       </ul>
-      <div className="flex justify-end gap-2 font-mono text-xs">
+      <div className="flex justify-end gap-2 font-sans text-xs">
         <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>
@@ -126,7 +130,7 @@ export function ConflictReload({ name, onReload, onKeep }: { name: string; onRel
         “{name}” changed outside ViewRight while you have unsaved edits. Reload from disk to discard your
         edits, or keep your version and ignore the on-disk change.
       </p>
-      <div className="flex justify-end gap-2 font-mono text-xs">
+      <div className="flex justify-end gap-2 font-sans text-xs">
         <button type="button" onClick={onKeep} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Keep my changes
         </button>
@@ -171,13 +175,13 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
           placeholder="e.g. localhost:5173 or D:\Docs\file.md"
         />
         {error && (
-          <p id="open-url-error" className="mt-2 font-mono text-xs text-danger">
+          <p id="open-url-error" className="mt-2 font-sans text-xs text-danger">
             {error}
           </p>
         )}
         {recent.length > 0 && (
           <div className="mt-4">
-            <p className="mb-1.5 font-mono text-xs uppercase tracking-wide text-muted-2">Recent</p>
+            <p className="mb-1.5 font-sans text-xs uppercase tracking-wide text-muted-2">Recent</p>
             <div className="flex flex-col gap-1">
               {recent.map((url) => (
                 <button
@@ -193,7 +197,7 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
             </div>
           </div>
         )}
-        <div className="mt-5 flex justify-end gap-2 font-mono text-xs">
+        <div className="mt-5 flex justify-end gap-2 font-sans text-xs">
           <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
             Cancel
           </button>
@@ -209,7 +213,7 @@ export function AppErrorNotice({ message, onClose }: { message: string; onClose:
   return (
     <ModalShell label="Couldn’t open that" onClose={onClose} width={560} align="top">
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-copper/40 font-mono text-sm text-copper-hi">!</div>
+          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-copper/40 font-sans text-sm text-copper-hi">!</div>
           <div className="min-w-0 flex-1">
             <p className="font-serif text-lg font-semibold text-paper">Couldn’t open that</p>
             <p className="mt-1 text-sm text-muted">{message}</p>
@@ -219,7 +223,7 @@ export function AppErrorNotice({ message, onClose }: { message: string; onClose:
             aria-label="Close error"
             title="Close error"
             onClick={onClose}
-            className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-mono text-sm text-muted hover:bg-ink/40 hover:text-paper"
+            className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-sans text-sm text-muted hover:bg-ink/40 hover:text-paper"
           >
             ×
           </button>
@@ -264,7 +268,7 @@ function EmptyTile({ icon, label, hint, onClick, primary, ariaLabel, title }: { 
   );
 }
 
-const EMPTY_ICON = "size-4";
+const EMPTY_ICON_SIZE = 16;
 
 export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, recents, onOpenRecent }: { onNew: () => void; onOpenDialog: () => void; onOpenUrl: () => void; onOpenClipboard: () => void; recents?: import("../state/library").FileEntry[]; onOpenRecent?: (entry: import("../state/library").FileEntry) => void }) {
   return (
@@ -272,7 +276,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
       <DocStackMark />
       <div className="w-full min-w-0 max-w-md space-y-1.5">
         <p className="text-balance font-serif text-2xl text-paper/90 sm:text-3xl">Open a document to read.</p>
-        <p className="font-mono text-xs text-muted">Local files stay local. Pick a document, start a draft, or open a URL preview.</p>
+        <p className="font-sans text-xs text-muted">Local files stay local. Pick a document, start a draft, or open a URL preview.</p>
       </div>
       <div className="grid w-full max-w-[300px] grid-cols-1 gap-2 sm:max-w-md sm:grid-cols-2">
         <EmptyTile
@@ -282,11 +286,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
           title={`Open a file (${formatShortcut("Ctrl+O")})`}
           hint={formatShortcut("Ctrl+O")}
           label="Open file…"
-          icon={
-            <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" />
-            </svg>
-          }
+          icon={<FileArrowUp size={EMPTY_ICON_SIZE} weight="regular" />}
         />
         <EmptyTile
           onClick={() => onNew()}
@@ -294,12 +294,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
           title={`New text draft (${formatShortcut("Ctrl+N")})`}
           hint={formatShortcut("Ctrl+N")}
           label="New text"
-          icon={
-            <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
-              <path d="M14 3v5h5M12 12v6M9 15h6" />
-            </svg>
-          }
+          icon={<FilePlus size={EMPTY_ICON_SIZE} weight="regular" />}
         />
         <EmptyTile
           onClick={onOpenUrl}
@@ -307,12 +302,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
           title="Open a URL preview"
           hint="localhost"
           label="Open URL…"
-          icon={
-            <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M3 12h18M12 3c2.5 2.4 3.9 5.6 4 9-.1 3.4-1.5 6.6-4 9-2.5-2.4-3.9-5.6-4-9 .1-3.4 1.5-6.6 4-9Z" />
-            </svg>
-          }
+          icon={<GlobeSimple size={EMPTY_ICON_SIZE} weight="regular" />}
         />
         <EmptyTile
           onClick={onOpenClipboard}
@@ -320,12 +310,7 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
           title={`Open files, an image, or text from the clipboard (${formatShortcut("Ctrl+Shift+V")})`}
           hint={formatShortcut("Ctrl+Shift+V")}
           label="From clipboard"
-          icon={
-            <svg viewBox="0 0 24 24" className={EMPTY_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="8" y="3" width="8" height="4" rx="1" />
-              <path d="M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3" />
-            </svg>
-          }
+          icon={<ClipboardText size={EMPTY_ICON_SIZE} weight="regular" />}
         />
       </div>
       <div className="flex w-full min-w-0 max-w-sm flex-col items-center gap-2">
@@ -336,11 +321,11 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
             </span>
           ))}
         </div>
-        <p className="font-mono text-[11px] text-muted-2">…or drag them onto the window</p>
+        <p className="font-sans text-[11px] text-muted-2">…or drag them onto the window</p>
       </div>
       {recents && recents.length > 0 && onOpenRecent && (
         <div className="w-full max-w-[300px] sm:max-w-md">
-          <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</p>
+          <p className="mb-1.5 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</p>
           <div className="flex flex-col gap-1">
             {recents.slice(0, 5).map((r) => (
               <button type="button"

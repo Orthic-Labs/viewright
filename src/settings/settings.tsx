@@ -57,6 +57,9 @@ export interface Settings {
   brandDefaultMigrated: boolean;
   /** Hidden migration marker: app chrome moved from brand/display typography to mono UI. */
   appFontDefaultMigrated: boolean;
+  /** Hidden migration marker: app chrome moved OFF the mono UI default onto Inter (2026-08-09).
+   *  Supersedes appFontDefaultMigrated — mono-as-chrome is now an accent role, not the UI face. */
+  appFontInterMigrated: boolean;
   /** Right Suite desktop legal-gate acceptance receipt (src/app/AppRoot.tsx + src/state/legal.ts).
    *  Empty string = never accepted. All four fields are set together by the gate's onAgree handler
    *  and read together by legalAcceptanceCurrent() — never partially. */
@@ -75,7 +78,7 @@ const DEFAULTS: Settings = {
   secondaryAccentId: null,
   customPrimary: null,
   customSecondary: null,
-  fontFamily: "spline-sans-mono",
+  fontFamily: "inter",
   fontSizePx: 16,
   sourceFontSizePx: 12,
   lineHeight: 1.7,
@@ -90,6 +93,7 @@ const DEFAULTS: Settings = {
   autoCheckUpdates: false,
   brandDefaultMigrated: true,
   appFontDefaultMigrated: true,
+  appFontInterMigrated: true,
   legalAcceptanceVersion: "",
   legalAcceptedAt: "",
   legalEligibilityBasis: null,
@@ -125,6 +129,15 @@ function migrate(raw: string): Settings {
   if (parsed.appFontDefaultMigrated !== true && parsed.fontFamily === "sentient") {
     parsed.fontFamily = "spline-sans-mono";
     parsed.appFontDefaultMigrated = true;
+  }
+  // 2026-08-09: chrome moves off the mono UI default onto Inter. Monospace as the UI face is what
+  // made the app read as a terminal; it is now an accent role (paths, shortcuts, badges, code) and
+  // stays user-selectable. Only carries over the OLD DEFAULT — anyone who picked a different family
+  // keeps it. Same shape as the sentient→mono migration above, so a user still sitting on the
+  // previous default is moved exactly once.
+  if (parsed.appFontInterMigrated !== true) {
+    if (!parsed.fontFamily || parsed.fontFamily === "spline-sans-mono") parsed.fontFamily = "inter";
+    parsed.appFontInterMigrated = true;
   }
   return { ...DEFAULTS, ...parsed };
 }

@@ -1,31 +1,20 @@
 import { useState } from "react";
+import { CaretLeft } from "@phosphor-icons/react/dist/icons/CaretLeft";
+import { CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
+import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise";
 import { ViewportSwitch, type Viewport } from "./previewViewport";
 import { ChromeButton } from "./ChromeButton";
 
 export type { Viewport };
 
-const ICON = "h-3.5 w-3.5";
-
 function ChevronLeft() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
-      <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <CaretLeft size={14} weight="regular" aria-hidden />;
 }
 function ChevronRight() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
-      <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <CaretRight size={14} weight="regular" aria-hidden />;
 }
 function ReloadIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden className={ICON}>
-      <path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.5V5h-2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <ArrowClockwise size={14} weight="regular" aria-hidden />;
 }
 
 /** The trailing control that differs per surface: a disk file gets "source" (toggles the editable
@@ -88,7 +77,7 @@ export function PreviewChrome({
       });
   };
   return (
-    <div className="no-print vr-chrome vr-document-toolbar flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 py-1.5 pl-5 pr-3 font-mono text-xs">
+    <div className="no-print vr-chrome vr-document-toolbar flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 py-1.5 pl-5 pr-3 text-xs">
       {hasNav && (
         <>
           <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={navBack}>
@@ -107,7 +96,7 @@ export function PreviewChrome({
           type="button"
           onClick={copyAddress}
           title={`${address}\n(click to copy)`}
-          className="vr-focus min-w-0 flex-1 truncate px-3 py-1 text-left text-muted hover:text-paper"
+          className="vr-focus min-w-0 flex-1 truncate px-3 py-1 text-left font-mono text-muted hover:text-paper"
         >
           {address}
           {dirty && <span className="text-copper-hi"> *</span>}

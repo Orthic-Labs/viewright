@@ -320,6 +320,36 @@ describe("MarkdownSplitPane", () => {
     expect(type).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("keeps the hybrid editor mounted across a preview/source toggle (no remount)", async () => {
+    const ui = (showSource: boolean) => (
+      <SettingsProvider>
+        <MarkdownCoreProvider documentId="/notes/toggle.md" initialText="# Title" onChange={vi.fn()}>
+          <MarkdownSplitPane
+            text="# Title"
+            documentPath="/notes/toggle.md"
+            showSource={showSource}
+            active
+            onChange={vi.fn()}
+            onSave={vi.fn()}
+            registerSearchProvider={vi.fn()}
+          />
+        </MarkdownCoreProvider>
+      </SettingsProvider>
+    );
+    const { rerender } = render(ui(false));
+    const editorBefore = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    expect(screen.getByRole("toolbar", { name: "Markdown tools" })).toBeInTheDocument();
+
+    rerender(ui(true));
+    expect(screen.queryByRole("toolbar", { name: "Markdown tools" })).not.toBeInTheDocument();
+    // Same DOM node — the ProseMirror view survived the toggle instead of being rebuilt.
+    expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBe(editorBefore);
+
+    rerender(ui(false));
+    expect(screen.getByRole("toolbar", { name: "Markdown tools" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBe(editorBefore);
+  });
+
   it("opens source when a protected preview block asks for its source line", async () => {
     const onChangeView = vi.fn();
     render(

@@ -104,7 +104,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
         />
         <div className="max-h-[50vh] overflow-auto py-1">
           {filtered.length === 0 ? (
-            <div className="px-4 py-3 font-mono text-xs text-muted-2">No matches.</div>
+            <div className="px-4 py-3 font-sans text-xs text-muted-2">No matches.</div>
           ) : (
             filtered.map((it, i) => (
               <button type="button"

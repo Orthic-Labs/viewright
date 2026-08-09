@@ -47,7 +47,7 @@ export function LinkDialog({
   return (
     <ModalShell label="Link" onClose={onCancel} width={420} autoFocus={false}>
       <p className="mb-4 font-serif text-lg font-semibold text-paper">Link</p>
-      <label htmlFor="vr-link-text" className="mb-1 block font-mono text-[11px] uppercase tracking-[0.15em] text-muted-2">Display text</label>
+      <label htmlFor="vr-link-text" className="mb-1 block text-[11px] uppercase tracking-[0.15em] text-muted-2">Display text</label>
       <input
         id="vr-link-text"
         ref={textRef}
@@ -57,7 +57,7 @@ export function LinkDialog({
         placeholder="Text to show"
         className="mb-4 w-full rounded border border-line bg-ink px-3 py-1.5 text-sm text-paper outline-none focus:border-copper"
       />
-      <label htmlFor="vr-link-url" className="mb-1 block font-mono text-[11px] uppercase tracking-[0.15em] text-muted-2">Address</label>
+      <label htmlFor="vr-link-url" className="mb-1 block text-[11px] uppercase tracking-[0.15em] text-muted-2">Address</label>
       <input
         id="vr-link-url"
         ref={urlRef}
@@ -67,7 +67,7 @@ export function LinkDialog({
         placeholder="https://example.com"
         className="mb-5 w-full rounded border border-line bg-ink px-3 py-1.5 font-mono text-sm text-paper outline-none focus:border-copper"
       />
-      <div className="flex items-center gap-2 font-mono text-xs">
+      <div className="flex items-center gap-2 text-xs">
         {onRemove && (
           <button type="button" onClick={onRemove} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
             Remove link

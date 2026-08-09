@@ -59,6 +59,19 @@ pub fn resume(window: &tauri::Window, state: &tauri::State<'_, WebviewIdleState>
     }
 }
 
+/// Resume by window label, for callers holding only an `AppHandle`. The second-instance path uses
+/// this to wake a suspended renderer BEFORE it shows the window and emits the open request —
+/// otherwise the open waits on the `Focused(true)` event to round-trip through the event loop and
+/// trigger the resume. Idempotent: resuming a running WebView2 is a no-op.
+pub fn resume_labeled(app: &tauri::AppHandle, label: &str) {
+    if let Some(state) = app.try_state::<WebviewIdleState>() {
+        state.bump();
+    }
+    if let Some(webview) = app.get_webview_window(label) {
+        resume_now(&webview);
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn suspend_now(window: &tauri::WebviewWindow) {
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_3;

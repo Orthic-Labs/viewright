@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook, act } from "@testing-library/react";
+import { renderHook, act, waitFor } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedDocument, ViewMeta, ViewMode } from "../documents/types";
@@ -24,7 +24,7 @@ vi.mock("../state/library", () => ({
   recordRecent: vi.fn(async () => {}),
 }));
 
-function useHarness() {
+function useHarness(overrides?: { refreshLibrary?: () => Promise<void> }) {
   const [openDocs, setOpenDocs] = useState<LoadedDocument[]>([]);
   const [views, setViews] = useState<Record<string, ViewMode>>({});
   const viewsRef = useRef<Record<string, ViewMode>>({});
@@ -34,7 +34,7 @@ function useHarness() {
   const [openingPath, setOpeningPath] = useState<string | null>(null);
   const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
   const writeEdits = vi.fn();
-  const refreshLibrary = vi.fn(async () => {});
+  const refreshLibrary = vi.fn(overrides?.refreshLibrary ?? (async () => {}));
   const syncPinned = vi.fn(async () => {});
   const isDirty = vi.fn(() => false);
   const clearImageDirty = vi.fn();
@@ -105,6 +105,33 @@ describe("useDocumentLoader", () => {
       await opening;
     });
     expect(result.current.openingPath).toBeNull();
+  });
+
+  it("releases the opening indicator before library bookkeeping settles", async () => {
+    // The tab is on screen and the spinner is gone while refreshLibrary is still in flight — the
+    // recents query must never sit on the critical path of an interactive open.
+    let releaseLibrary!: () => void;
+    const { result } = renderHook(() =>
+      useHarness({
+        refreshLibrary: () =>
+          new Promise<void>((resolve) => {
+            releaseLibrary = resolve;
+          }),
+      }),
+    );
+    let opening!: Promise<void>;
+    act(() => {
+      opening = result.current.loader.open(FILE);
+    });
+
+    await waitFor(() => expect(result.current.openingPath).toBeNull());
+    expect(result.current.openDocs).toHaveLength(1);
+    expect(result.current.activePath).toBe(FILE);
+
+    await act(async () => {
+      releaseLibrary();
+      await opening;
+    });
   });
 
   it("open() rejects unsupported binary formats without reading the file", async () => {

@@ -20,7 +20,7 @@ export function BlockedLinkPrompt({
       <p className="font-serif text-base font-semibold text-paper">Linked file not found</p>
       <p className="mt-1 text-sm text-muted">{reason} Locate it manually, copy the link, or dismiss this prompt.</p>
       <p className="mt-2 truncate font-mono text-xs text-muted-2">{href}</p>
-      <div className="mt-3 flex justify-end gap-2 font-mono text-xs">
+      <div className="mt-3 flex justify-end gap-2 text-xs">
         <button type="button" onClick={onLocate} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Locate file…
         </button>

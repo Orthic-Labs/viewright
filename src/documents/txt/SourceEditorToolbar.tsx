@@ -18,7 +18,7 @@ export function SourceEditorToolbar({
   onToggleInvisibles: () => void;
 }) {
   return (
-    <div className="no-print vr-chrome flex min-h-9 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel-2 px-2 py-1 font-mono text-[11px] text-muted">
+    <div className="no-print vr-chrome flex min-h-9 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel-2 px-2 py-1 text-[11px] text-muted">
       <button
         type="button"
         title="Format source"

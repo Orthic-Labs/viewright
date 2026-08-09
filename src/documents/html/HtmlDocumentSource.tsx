@@ -126,7 +126,7 @@ export function HtmlDocumentSource({
               }}
             />
           ) : (
-            <div className="flex h-full items-center justify-center font-mono text-xs text-muted-2">Loading source…</div>
+            <div className="flex h-full items-center justify-center text-xs text-muted-2">Loading source…</div>
           )}
         </div>
       </div>

@@ -55,6 +55,47 @@ describe("DocumentBottomBar live edit subscription", () => {
   });
 });
 
+// Regression: the bar is a 3-track grid whose groups had no clipping, so at narrow widths the
+// centre reading-stats spilled out of their track and painted over "unsaved"/the autosave switch —
+// visibly garbled text at ~700px of bar width, which a half-screen window hits. Fixed by clipping
+// each group and dropping the decorative stats first, via CONTAINER queries (the bar's width
+// depends on the sidebar's collapsed state, not just the window's). jsdom applies no stylesheet, so
+// this asserts the mechanism is wired rather than the computed layout; the rendered result is
+// covered by the browser QA screenshots.
+describe("DocumentBottomBar narrow-width layout", () => {
+  it("clips each group and sheds the decorative stats before the actions", () => {
+    const doc = { path: "/n.md", displayName: "n.md", format: "md", content: "hi there" } as LoadedDocument;
+    const store = makeStore({ [doc.path]: "hi there" });
+    const { container } = render(
+      <DocumentBottomBar
+        doc={doc}
+        isDirty={() => true}
+        subscribeEdits={store.subscribeEdits}
+        getEditSnapshot={store.getEditSnapshot}
+        nonTextDirty={false}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        docxMenu={null}
+      />,
+    );
+
+    const bar = container.firstElementChild as HTMLElement;
+    // Responds to its OWN width, not the viewport.
+    expect(bar.className).toContain("@container");
+    // Every grid track clips instead of spilling into its neighbour.
+    for (const group of Array.from(bar.children)) {
+      expect(group.className).toContain("min-w-0");
+      expect(group.className).toContain("overflow-hidden");
+    }
+    // The stats group is hidden until the bar is wide enough to hold it alongside the actions.
+    const stats = screen.getByText("8 chars").parentElement as HTMLElement;
+    expect(stats.className).toContain("hidden");
+    expect(stats.className).toContain("@2xl:flex");
+    // Actions are never width-gated — they must survive at any size.
+    expect(screen.getByRole("button", { name: "close" }).className).not.toContain("hidden");
+  });
+});
+
 describe("DocumentBottomBar copy-contents button", () => {
   const bar = (doc: LoadedDocument, text: string) => {
     const store = makeStore({ [doc.path]: text });

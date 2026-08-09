@@ -124,7 +124,7 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
           {GROUPS.map((group) => (
             <section key={group.title}>
-              <h3 className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">{group.title}</h3>
+              <h3 className="mb-2 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">{group.title}</h3>
               <ul className="space-y-1.5">
                 {group.items.map(([combo, label]) => (
                   <li key={combo} className="flex items-center justify-between gap-3 text-sm text-paper/85">

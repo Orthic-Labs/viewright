@@ -28,9 +28,9 @@ export function PdfPasswordPrompt({ retry, onSubmit, onCancel }: { retry: boolea
           }
         }}
         placeholder="Password"
-        className="mb-5 w-full rounded border border-line bg-ink px-3 py-1.5 font-mono text-sm text-paper outline-none focus:border-copper"
+        className="mb-5 w-full rounded border border-line bg-ink px-3 py-1.5 text-sm text-paper outline-none focus:border-copper"
       />
-      <div className="flex justify-end gap-2 font-mono text-xs">
+      <div className="flex justify-end gap-2 text-xs">
         <button type="button" onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
           Cancel
         </button>

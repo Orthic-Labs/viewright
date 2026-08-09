@@ -471,9 +471,9 @@ export function PdfViewer({
   }, [current, scale, fitMode, rotation, onViewState]);
 
   if (!url) {
-    return <div className="flex h-full items-center justify-center font-mono text-sm text-muted-2">Open via the desktop app.</div>;
+    return <div className="flex h-full items-center justify-center text-sm text-muted-2">Open via the desktop app.</div>;
   }
-  if (error) return <div className="m-4 font-mono text-sm text-copper-hi">PDF error: {error}</div>;
+  if (error) return <div className="m-4 text-sm text-copper-hi">PDF error: {error}</div>;
 
   return (
     <div className="flex h-full flex-col">
