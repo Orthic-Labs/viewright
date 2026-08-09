@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { act, render } from "@testing-library/react";
+import { useEffect } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { DocumentRouterTable } from "./DocumentRouterTable";
+
+const mounts = new Map<string, number>();
+
+vi.mock("../documents/DocumentRouter", () => ({
+  DocumentRouter: ({ doc }: { doc: { path: string } }) => {
+    useEffect(() => {
+      mounts.set(doc.path, (mounts.get(doc.path) ?? 0) + 1);
+    }, [doc.path]);
+    return <iframe data-testid={doc.path} title={doc.path} />;
+  },
+}));
+
+const docs = [
+  { path: "/one.md", content: "one", format: "md", displayName: "one.md" },
+  { path: "/two.md", content: "two", format: "md", displayName: "two.md" },
+  { path: "/three.md", content: "three", format: "md", displayName: "three.md" },
+] as const;
+
+function props(activePath: string) {
+  return {
+    mountedDocs: docs,
+    activePath,
+    renderedPaths: new Set(docs.map((doc) => doc.path)),
+    views: {}, contentScrollRef: { current: null }, onContentScroll: vi.fn(), onDocumentWheel: vi.fn(),
+    subscribeEdits: vi.fn(() => () => {}), getEditSnapshot: vi.fn(), onTxtChange: vi.fn(), onSave: vi.fn(),
+    onDocxSaveAs: vi.fn(), onDocxSave: vi.fn(), onDocxChange: vi.fn(), docxSaver: { current: null }, imageSaver: { current: null },
+    docxSaversRef: { current: new Map() }, imageSaversRef: { current: new Map() }, setDocxMenu: vi.fn(), setPdfPrint: vi.fn(),
+    setMarkdownExport: vi.fn(), onImageChange: vi.fn(), openImageSibling: vi.fn(), registerSearchProviderFor: vi.fn(() => vi.fn()),
+    onPdfViewState: vi.fn(), findBarEl: null, onChangeView: vi.fn(), openFind: vi.fn(), onOpenPath: vi.fn(), trackMdxGrant: vi.fn(), htmlPropsFor: vi.fn(),
+  };
+}
+
+describe("DocumentRouterTable", () => {
+  it("keeps only previous pane prelayout-warm without remounting", () => {
+    mounts.clear();
+    const { container, rerender } = render(<DocumentRouterTable {...(props("/one.md") as never)} />);
+    const [one, two, three] = [...container.querySelectorAll(".absolute")];
+    expect(one).toHaveAttribute("data-vr-pane-state", "active");
+    expect(one).not.toHaveAttribute("aria-hidden");
+    expect(one).not.toHaveAttribute("inert");
+    expect(one).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "1", willChange: "opacity", zIndex: "1" });
+    expect(two).toHaveStyle({ contentVisibility: "hidden", visibility: "hidden", pointerEvents: "none", zIndex: "0" });
+    rerender(<DocumentRouterTable {...(props("/two.md") as never)} />);
+    expect(mounts).toEqual(new Map([["/one.md", 1], ["/two.md", 1], ["/three.md", 1]]));
+    expect(one).toHaveAttribute("data-vr-pane-state", "warm");
+    expect(one).toHaveAttribute("aria-hidden", "true");
+    expect(one).toHaveAttribute("inert");
+    expect(one).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "0", willChange: "opacity", pointerEvents: "none", zIndex: "0" });
+    expect(two).toHaveAttribute("data-vr-pane-state", "active");
+    expect(two).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "1", zIndex: "1" });
+    expect(three).toHaveStyle({ contentVisibility: "hidden", visibility: "hidden", pointerEvents: "none", zIndex: "0" });
+    expect(three).toHaveAttribute("data-vr-pane-state", "cold");
+  });
+
+  it("hides every inactive pane during resize, then restores only previous pane after one frame", () => {
+    vi.useFakeTimers();
+    const { container, rerender } = render(<DocumentRouterTable {...(props("/one.md") as never)} />);
+    rerender(<DocumentRouterTable {...(props("/two.md") as never)} />);
+    const [one, , three] = [...container.querySelectorAll(".absolute")];
+    act(() => window.dispatchEvent(new Event("resize")));
+    expect(one).toHaveStyle({ contentVisibility: "hidden" });
+    expect(three).toHaveStyle({ contentVisibility: "hidden" });
+    expect(one).toHaveAttribute("inert");
+    expect(three).toHaveAttribute("inert");
+    act(() => vi.advanceTimersByTime(120));
+    expect(one).toHaveStyle({ contentVisibility: "hidden" });
+    act(() => vi.advanceTimersByTime(16));
+    expect(one).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "0" });
+    vi.useRealTimers();
+  });
+});

@@ -76,10 +76,13 @@ afterEach(() => {
 });
 
 describe("AppRoot — legal gate routing", () => {
-  it("renders the legal gate instead of the app shell when acceptance is missing", () => {
+  it("renders the legal gate at its locked size instead of the app shell when acceptance is missing", async () => {
     renderRoot();
+    await waitFor(() => expect(win.show).toHaveBeenCalled());
     expect(screen.getByRole("button", { name: /agree/i })).toBeInTheDocument();
     expect(screen.queryByTestId("app-shell")).not.toBeInTheDocument();
+    expect(win.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 960, height: 560 }));
+    expect(win.center).toHaveBeenCalled();
   });
 
   it("renders the checkbox unticked and Agree disabled by default", () => {
@@ -130,13 +133,6 @@ describe("AppRoot — legal gate routing", () => {
     renderRoot();
     expect(screen.getByTestId("app-shell")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /agree/i })).not.toBeInTheDocument();
-  });
-
-  it("resizes the window to the locked 960x560 gate size and reveals it", async () => {
-    renderRoot();
-    await waitFor(() => expect(win.show).toHaveBeenCalled());
-    expect(win.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 960, height: 560 }));
-    expect(win.center).toHaveBeenCalled();
   });
 
   it("persists the acceptance receipt, grows the window back to the app default, and swaps to the app shell after Agree", async () => {

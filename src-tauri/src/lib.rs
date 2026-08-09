@@ -11,14 +11,12 @@ mod native_license_adapter;
 mod path_broker;
 mod persistence;
 mod setup_recovery;
-mod setup_restore_flag;
 mod traffic_lights;
 mod watcher;
 mod webview_idle;
 
 use path_broker::PathBroker;
 use persistence::Db;
-use setup_restore_flag::SetupRestoreActive;
 use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, WebviewEvent, WindowEvent};
 use watcher::WatcherState;
@@ -90,8 +88,6 @@ pub fn run() {
     }
 
     let pending_open_paths = commands::PendingOpenPaths::from_env();
-    logs::record("app_started", rightkit_logs::Level::Info);
-
     #[allow(unused_mut)]
     let mut builder = tauri::Builder::default();
     #[cfg(all(debug_assertions, feature = "qa-native"))]
@@ -161,14 +157,8 @@ pub fn run() {
         .manage(WatcherState::default())
         .manage(traffic_lights::TrafficLightState::default())
         .manage(webview_idle::WebviewIdleState::default())
-        // Capture the installer's recovery-launch flag ONCE at process start. The webview polls
-        // `is_setup_restore_active` (Tauri command) to decide whether to auto-show its window — it
-        // must STAY hidden during the installer's Finish page; the second-instance launch from
-        // `MUI_FINISHPAGE_RUN` brings the existing window up via app_lifecycle::on_second_instance.
-        .manage(SetupRestoreActive(
-            std::env::args().any(|arg| arg == "--restore-setup"),
-        ))
         .setup(|app| {
+            logs::record("app_started", rightkit_logs::Level::Info);
             // Dev launches must be inspectable even when hot reload interrupts the renderer-owned
             // reveal path. Production keeps its first-paint hidden-window behavior unchanged.
             #[cfg(debug_assertions)]
@@ -322,7 +312,6 @@ pub fn run() {
             commands::open_print_preview_window,
             commands::take_print_preview_payload,
             traffic_lights::set_window_collapsed,
-            setup_restore_flag::is_setup_restore_active,
             logs::rightkit_logs_write,
             logs::rightkit_logs_collect,
             logs::rightkit_logs_clear,
@@ -409,6 +398,16 @@ mod tests {
             device_commands,
             ["commands::secure_device_id_get_or_create,"]
         );
+    }
+
+    #[test]
+    fn records_startup_only_after_single_instance_arbitration() {
+        let source = include_str!("lib.rs");
+        assert!(
+            source.find("tauri_plugin_single_instance::init").unwrap()
+                < source.find("logs::record(\"app_started\"").unwrap()
+        );
+        assert!(source.contains(".setup(|app| {\n            logs::record(\"app_started\""));
     }
 
     #[test]

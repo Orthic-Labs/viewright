@@ -5,7 +5,7 @@ function inTauri(): boolean {
 type Unlisten = () => void;
 
 export async function onAppEvent(
-  event: "open-file" | "file-changed" | "drop-debug" | "viewright:open-url" | "prepare-setup" | "restore-setup",
+  event: "open-file" | "file-changed" | "drop-debug" | "viewright:open-url" | "prepare-setup",
   cb: (path: string) => void,
 ): Promise<Unlisten> {
   if (!inTauri()) return () => {};

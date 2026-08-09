@@ -1,4 +1,4 @@
-import { memo, type ComponentProps, type RefObject } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { DocumentRouter } from "../documents/DocumentRouter";
 import { canReplace } from "../documents/capabilities";
 import { isUntitled } from "../documents/types";
@@ -97,10 +97,40 @@ function DocumentRouterTableImpl({
   trackMdxGrant: (entryPath: string, grantedPath: string) => void;
   htmlPropsFor: (entryPath: string) => ComponentProps<typeof DocumentRouter>["html"] | undefined;
 }) {
+  const activePathRef = useRef(activePath);
+  const [previousActivePath, setPreviousActivePath] = useState<string | null>(null);
+  const [resizeActive, setResizeActive] = useState(false);
+
+  useLayoutEffect(() => {
+    if (activePathRef.current === activePath) return;
+    setPreviousActivePath(activePathRef.current);
+    activePathRef.current = activePath;
+  }, [activePath]);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    let frame: number | undefined;
+    const onResize = (): void => {
+      setResizeActive(true);
+      if (timer) window.clearTimeout(timer);
+      if (frame) window.cancelAnimationFrame(frame);
+      timer = window.setTimeout(() => {
+        frame = window.requestAnimationFrame(() => setResizeActive(false));
+      }, 120);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      if (timer) window.clearTimeout(timer);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
   return (
     <>
       {mountedDocs.map((doc) => {
         const isActive = doc.path === activePath;
+        const isPrevious = !resizeActive && doc.path === previousActivePath;
         const dView = views[doc.path] ?? "preview";
         const dTextLike = canReplace(doc.format);
         // Render the viewer once the tab has been activated at least once; until then the pane is an
@@ -117,7 +147,10 @@ function DocumentRouterTableImpl({
             // mounted, but the iframe content is discarded and re-run — the "reload on switch" bug).
             // visibility:hidden keeps the iframe alive; the active pane sits on top (z-index) and is
             // the only one that takes pointer/scroll/focus.
-            aria-hidden={!isActive}
+            aria-hidden={isActive ? undefined : true}
+            inert={isActive ? undefined : true}
+            data-vr-document-path={doc.path}
+            data-vr-pane-state={isActive ? "active" : isPrevious ? "warm" : "cold"}
             id={isActive ? "vr-main-content" : undefined}
             tabIndex={isActive ? -1 : undefined}
             ref={isActive ? contentScrollRef : undefined}
@@ -125,7 +158,11 @@ function DocumentRouterTableImpl({
             onWheelCapture={isActive ? onDocumentWheel : undefined}
             {...(isActive ? { "data-document-scroll": "" } : {})}
             style={
-              isActive ? { zIndex: 1 } : { visibility: "hidden", zIndex: 0, pointerEvents: "none" }
+              isActive
+                ? { contentVisibility: "visible", visibility: "visible", opacity: 1, willChange: "opacity", zIndex: 1 }
+                : isPrevious
+                  ? { contentVisibility: "visible", visibility: "visible", opacity: 0, willChange: "opacity", zIndex: 0, pointerEvents: "none" }
+                  : { contentVisibility: "hidden", visibility: "hidden", zIndex: 0, pointerEvents: "none" }
             }
             className="absolute inset-0 overflow-auto outline-none"
           >

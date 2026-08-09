@@ -40,7 +40,7 @@ describe("Windows signing wiring", () => {
 
     expect(hooks).toContain("!macroundef CheckIfAppIsRunning");
     expect(hooks).toContain("--prepare-setup");
-    expect(hooks).toContain("--restore-setup");
+    expect(hooks).not.toContain("--restore-setup");
     expect(hooks).toContain("nsis_tauri_utils::FindProcessCurrentUser");
     expect(hooks).toContain("CreateFileW");
     expect(hooks).toContain("Sleep");
@@ -48,6 +48,9 @@ describe("Windows signing wiring", () => {
     expect(hooks).not.toContain("SendMessage $R1 0x0010");
     expect(hooks).not.toContain("KillProcess");
     expect(hooks).not.toContain("taskkill");
+    expect(hooks).toMatch(/Function ViewRightResumeAfterSetup[\s\S]*Exec '"\$INSTDIR\\viewright\.exe"'/);
+    expect(hooks).toMatch(/viewright_setup_cancel_[\s\S]*Exec '"\$INSTDIR\\viewright\.exe"'/);
+    expect(hooks.match(/Exec '"\$INSTDIR\\viewright\.exe"'/g)).toHaveLength(3);
   });
 
   it("distinguishes uninstall from setup without relying on the uninstaller executable path", () => {

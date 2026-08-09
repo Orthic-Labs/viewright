@@ -25,6 +25,15 @@ This markdown file exists only in browser QA mode.
 const product = "ViewRight";
 console.log(product);
 \`\`\`
+
+| Very wide protected table with SupercalifragilisticexpialidociousSupercalifragilisticexpialidociousSupercalifragilisticexpialidocious | Column two | Column three | Column four | Column five | Column six | Column seven | Column eight |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| This oversized fixture must remain inside its editor rail | Two | Three | Four | Five | Six | Seven | Eight |
+
+\`\`\`ts
+const oversizedCodeFixture = "SupercalifragilisticexpialidociousSupercalifragilisticexpialidociousSupercalifragilisticexpialidociousSupercalifragilisticexpialidociousSupercalifragilisticexpialidocious";
+\`\`\`
+${Array.from({ length: 72 }, (_, index) => `\n\n## Outer scroll fixture ${index + 1}\nThis real Markdown line proves visible-line tracking & Back to top use document scroll owner.`).join("")}
 `,
   },
   mdMermaid: {
@@ -100,7 +109,7 @@ function qaDocKey(): keyof typeof qaDocs | null {
 }
 
 export function qaDialogPath(): string {
-  return qaDocs[qaDocKey() ?? "md"].path;
+  return qaDocKey() === "md" ? qaDocs.mdMermaid.path : qaDocs[qaDocKey() ?? "md"].path;
 }
 
 export function qaInitialOpenPath(): string | null {

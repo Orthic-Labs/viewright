@@ -87,11 +87,8 @@ export function MarkdownWorkspacePanel({
   }, [activeSurface]);
 
   return (
-    <div className="relative flex h-full min-h-0 min-w-0">
-      {/* Content plane — a static right gutter keeps the text column clear of the floating
-       *  rail/panel at all times, so opening or closing a tool never resizes this element. */}
-      <div className={`min-h-0 min-w-0 flex-1 ${chromeHidden ? "" : "pr-14"}`}>{children}</div>
-
+    <div className="relative min-h-full min-w-0">
+      <div className="sticky top-0 z-20 h-0 w-full">
       {!chromeHidden && (
         <div
           role="toolbar"
@@ -169,6 +166,9 @@ export function MarkdownWorkspacePanel({
           </div>
         </aside>
       )}
+      </div>
+
+      <div className="min-h-full min-w-0">{children}</div>
     </div>
   );
 }

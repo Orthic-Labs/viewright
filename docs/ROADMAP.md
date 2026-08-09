@@ -71,13 +71,13 @@ Question: does a PDFium-backed renderer (`pdfium-render` crate, BSD, ships in Ch
 
 **Landed 2026-08-09:** Inter chrome default (mono demoted to an accent role), Phosphor icon vocabulary across app + viewer + markdown chrome, and the Markdown floating ToolDock (vertical icon rail + anchored inspector card) replacing the docked 44px band and 320px sidebar. Decisions recorded in `PRODUCT.md`.
 
-Also landed: a reading measure for the Markdown hybrid editor (prose in a centred column, tables/code/Mermaid breaking out wider), and the inspector card as a translucent layer with Escape-to-close.
+Also landed: a shared restored 96rem reading width for the Markdown hybrid editor, with protected-block overflow contained, and the inspector card as a translucent layer with Escape-to-close.
 
 Three traps found the hard way on 2026-08-09 — read before touching any of this:
 
 - **Chrome font**: the CSS token in `src/styles/index.css` is only the **fallback**. The live value is `settings.fontFamily` → `--app-font`, written onto `<html>` at runtime (`src/settings/settings.tsx`), with a one-shot migration flag per default change (`appFontDefaultMigrated`, then `appFontInterMigrated`). Changing the CSS alone has no runtime effect *and the whole test suite still passes*.
 - **Never import Phosphor icons from the barrel** (`@phosphor-icons/react`). It re-exports ~3,000 separate module files, so Vite/vitest resolve the whole graph per importing module: `App.test.tsx` import time went 1.8s → 38–157s, which surfaced as randomly timing-out "flaky" tests rather than an obvious perf bug. Production output was fine (tree-shaken), so the build gave no signal. Use `@phosphor-icons/react/dist/icons/<Name>`; type-only barrel imports are fine (erased). Pinned by `src/iconImports.test.ts`.
-- **`ch` resolves against each element's own font-size.** A shared `max-width: 72ch` gave headings (`font-size: 1.5em`) a ~50% wider measure than their own body text, so the h1 visibly hung left of the paragraph under it. The measure is now computed once at the container via an `@property`-registered `<length>` (`--vr-doc-measure`) so it inherits already-resolved.
+- **Reading width is shared.** `.vr-pm-markdown-doc { max-width: 96rem; }` is the shared cap; protected blocks use `max-width: 100%` plus local `overflow-x: auto`.
 
 Still open:
 

@@ -1,13 +1,11 @@
 import { useEffect } from "react";
-import { useReadyShow } from "./useReadyShow";
 import { toast } from "../state/toastBus";
 import { addRecentUrl } from "../state/recentUrls";
 import { watchFiles, onAppEvent } from "../state/tauriBridge";
 import { checkForBackgroundUpdate } from "../state/updateLicense";
 
 /**
- * Self-contained app-lifecycle effects, extracted verbatim from App.tsx: the launch ready-show
- * (delegates to useReadyShow), the file watcher re-arm on the open-tab/sub-page set, the one-shot
+ * Self-contained app-lifecycle effects, extracted from App.tsx: the file watcher re-arm on the open-tab/sub-page set, the one-shot
  * background update check gated on settings, and the "open URL as a tab" event wiring (custom
  * window event + the Rust "viewright:open-url" bridge event). None of these read per-keystroke
  * state, so moving them here does not change render/perf characteristics.
@@ -23,8 +21,6 @@ export function useAppLifecycle({
   autoUpdateCheckRan: React.MutableRefObject<boolean>;
   openLiveUrl: (url: string, opts?: { background?: boolean }) => Promise<unknown>;
 }) {
-  useReadyShow(); // show the launch-hidden window after first paint (not a fixed timer)
-
   // Watch EVERY open file-backed tab plus each HTML session's visited sub-pages, in the one watcher.
   // An external edit to ANY of them (active or background) arrives via the `file-changed` event and
   // reloads that tab when it happens — so tab activation is a pure state change (no re-stat /

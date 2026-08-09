@@ -4,6 +4,7 @@ import { getInitialOpenPaths, inTauri, onAppEvent, grantKnownFileToken } from ".
 import { clearSession, loadSession, saveSession } from "../state/tauriBridge";
 import { toast } from "../state/toastBus";
 import { readDraft } from "./documentDrafts";
+import { scheduleAfterPaint } from "./deferredMount";
 
 interface RuntimeEffectsDeps {
   openDocs: LoadedDocument[];
@@ -140,7 +141,31 @@ export function useDocumentRuntimeEffects({
           let firstRestored: string | null = null;
           try {
             const session = await loadSession();
-            // Fan out the per-tab grant + background open — each is an independent IPC round-trip
+            // Restore saved-active first so the user sees their document before background work starts.
+            // Yield one committed frame before the remaining opens compete for startup resources.
+            const sessionOrder = new Map(session.map(([token], index) => [token, index]));
+            const restoredOrder = new Map<string, number>();
+            const restoreEntry = async ([token, active]: [string, boolean]) => {
+              const restored = await grantKnownFileToken(token);
+              if (!restored) return { active, restored: null };
+              restoredOrder.set(restored, sessionOrder.get(token) ?? session.length);
+              await open(restored, { background: true, deferLibraryRefresh: true });
+              return { active, restored };
+            };
+            const activeEntry = session.find(([, active]) => active);
+            const backgroundEntries = session.filter((entry) => entry !== activeEntry);
+            if (activeEntry) {
+              const activeResult = await restoreEntry(activeEntry);
+              if (activeResult.restored) {
+                sessionActivePath = activeResult.restored;
+                firstRestored = activeResult.restored;
+                await activate(activeResult.restored);
+                await new Promise<void>((resolve) => scheduleAfterPaint(resolve));
+              } else {
+                fileMissing++;
+              }
+            }
+            // Fan out the remaining per-tab grant + background open — each is an independent IPC round-trip
             // (token grant, then read_document), so serializing them was the dominant cost of a
             // multi-tab restore. Promise.allSettled keeps one bad token/file from aborting the rest
             // (matches the original per-token try/catch), and it preserves the INPUT order in its
@@ -153,15 +178,10 @@ export function useDocumentRuntimeEffects({
             // I/O + chunk-download burst. Four at a time keeps the pipeline busy without the stampede.
             const RESTORE_CONCURRENCY = 4;
             const results: PromiseSettledResult<{ active: boolean; restored: string | null }>[] = [];
-            for (let i = 0; i < session.length; i += RESTORE_CONCURRENCY) {
+            for (let i = 0; i < backgroundEntries.length; i += RESTORE_CONCURRENCY) {
               results.push(
                 ...(await Promise.allSettled(
-                  session.slice(i, i + RESTORE_CONCURRENCY).map(async ([token, active]): Promise<{ active: boolean; restored: string | null }> => {
-                    const restored = await grantKnownFileToken(token);
-                    if (!restored) return { active, restored: null };
-                    await open(restored, { background: true, deferLibraryRefresh: true });
-                    return { active, restored };
-                  }),
+                  backgroundEntries.slice(i, i + RESTORE_CONCURRENCY).map(restoreEntry),
                 )),
               );
             }
@@ -175,6 +195,13 @@ export function useDocumentRuntimeEffects({
               if (active) sessionActivePath = restored;
             }
             if (firstRestored) await refreshLibrary();
+            setOpenDocs((prev) => {
+              const restored = prev.filter((doc) => restoredOrder.has(doc.path));
+              const other = prev.filter((doc) => !restoredOrder.has(doc.path));
+              return [...other, ...restored.sort((a, b) =>
+                (restoredOrder.get(a.path) ?? session.length) - (restoredOrder.get(b.path) ?? session.length),
+              )];
+            });
           } catch {
             /* session load failed — non-fatal */
           }
@@ -227,11 +254,6 @@ export function useDocumentRuntimeEffects({
     const track = (p: Promise<() => void>) => void p.then((u) => (disposed ? u() : uns.push(u)));
     track(onAppEvent("file-changed", (path) => reload(path)));
     track(onAppEvent("prepare-setup", () => void prepareSetupRecovery()));
-    track(onAppEvent("restore-setup", () => {
-      void restoreSetupRecovery().then((path) => {
-        if (path) void activate(path);
-      });
-    }));
     // Diagnostic: surface the Rust drag-drop event stream in the devtools console so we can see
     // whether drops over the sidebar reach the webview at all.
     track(onAppEvent("drop-debug", (msg) => console.info("[viewright][dragdrop]", msg)));
@@ -239,7 +261,7 @@ export function useDocumentRuntimeEffects({
       disposed = true;
       uns.forEach((u) => u());
     };
-  }, [activate, prepareSetupRecovery, reload, restoreSetupRecovery]);
+  }, [prepareSetupRecovery, reload]);
 
   // Guard the window close: if any doc has unsaved changes, prompt instead of quitting — EXCEPT
   // untitled txt scratch buffers, which are auto-persisted to localStorage and restored on next

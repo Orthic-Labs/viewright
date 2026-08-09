@@ -16,7 +16,10 @@ fn requested_file_paths(argv: &[String]) -> Vec<&str> {
 /// was passed on the command line, asks the webview to open it.
 pub fn on_second_instance(app: &AppHandle, argv: Vec<String>, _cwd: String) {
     let prepare_setup = argv.iter().skip(1).any(|arg| arg == "--prepare-setup");
-    let restore_setup = argv.iter().skip(1).any(|arg| arg == "--restore-setup");
+    if prepare_setup {
+        let _ = app.emit("prepare-setup", ());
+        return;
+    }
     if let Some(win) = app.get_webview_window("main") {
         // Wake first, then reveal: after 45s minimized the renderer is TrySuspend()ed, and the
         // open request emitted below cannot run until it resumes. Waiting for Focused(true) to
@@ -25,14 +28,6 @@ pub fn on_second_instance(app: &AppHandle, argv: Vec<String>, _cwd: String) {
         let _ = win.show();
         let _ = win.unminimize();
         let _ = win.set_focus();
-    }
-    if prepare_setup {
-        let _ = app.emit("prepare-setup", ());
-        return;
-    }
-    if restore_setup {
-        let _ = app.emit("restore-setup", ());
-        return;
     }
     let paths = requested_file_paths(&argv);
     if paths.is_empty() {

@@ -297,6 +297,7 @@ import { App } from "./App";
 import { printHtmlMarkup, printPdf } from "./documentPrinting";
 import {
   editImageExternal,
+  grantKnownFileToken,
   loadSession,
   openLinkedDocument,
   regrantSavedTarget,
@@ -349,6 +350,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   vi.clearAllMocks();
+  vi.mocked(grantKnownFileToken).mockImplementation(async (token) => token);
   Object.defineProperty(window, "print", { value: vi.fn(), configurable: true });
 });
 
@@ -652,6 +654,30 @@ describe("App shell workflows", () => {
     // The restore indicator must have been visible at some point (gates on
     // `!active && restoringSession && openDocs.length > 0`) and must be cleared now.
     expect(screen.queryByTestId("restoring-session")).toBeNull();
+  });
+
+  it("session restore: shows saved-active before delayed background work and restores persisted order", async () => {
+    const first = "/test/first.md";
+    const active = "/test/active.md";
+    const firstToken = "session-token-first";
+    const activeToken = "session-token-active";
+    h.files.set(first, "First");
+    h.files.set(active, "Active");
+    let releaseBackground!: (path: string) => void;
+    vi.mocked(loadSession).mockResolvedValueOnce([[firstToken, false], [activeToken, true]]);
+    vi.mocked(grantKnownFileToken).mockImplementation((path) =>
+      path === firstToken
+        ? new Promise((resolve) => { releaseBackground = () => resolve(first); })
+        : Promise.resolve(active),
+    );
+
+    renderApp();
+    await waitFor(() => expect(screen.getByTestId("live-router-text")).toHaveTextContent("Active"));
+    expect(releaseBackground).toBeDefined();
+
+    releaseBackground(first);
+    await waitFor(() => expect([...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")]
+      .map((tab) => tab.dataset.vrTabPath)).toEqual([first, active]));
   });
 
   // Companion to the test above: when the previous session's active tab was an UNTITLED

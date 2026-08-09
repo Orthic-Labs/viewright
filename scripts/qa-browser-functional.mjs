@@ -291,6 +291,95 @@ try {
 
     await cdp.send("Page.navigate", { url: appUrl });
     await waitFor(cdp, "md app mounted for close-X", "document.querySelector('[data-vr-content-plane]') && document.querySelectorAll('button').length > 5");
+    await waitFor(cdp, "oversized markdown fixture", "document.body.innerText.includes('Very wide protected table') && document.body.innerText.includes('oversizedCodeFixture')");
+    const sourcePath = "D:\\ViewRight QA\\source-notes.md";
+    const mermaidPath = "D:\\ViewRight QA\\wide-mermaid.md";
+    await key(cdp, "o", "KeyO", 79, 2);
+    await waitFor(cdp, "mermaid file-backed tab opened", `document.querySelectorAll('[data-vr-tab-path]').length >= 2 && document.body.innerText.includes('Media Console Mermaid QA')`);
+    await evaluate(cdp, "warm mermaid pane", "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+    await sleep(500);
+    await evaluate(cdp, "warm source tab", `([...document.querySelectorAll('[data-vr-tab-path]')].find((tab) => tab.dataset.vrTabPath === ${JSON.stringify(sourcePath)}))?.click()`);
+    await waitFor(cdp, "source tab active", `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(sourcePath)} && document.body.innerText.includes('Outer scroll fixture 72')`);
+    const overflowOwner = await evaluateJson(cdp, "real markdown workspace overflow", `(() => {
+      const owner = document.querySelector('[data-document-scroll]');
+      const rail = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
+      owner.scrollTop = Math.min(500, owner.scrollHeight - owner.clientHeight);
+      owner.dispatchEvent(new Event('scroll'));
+      return { scrollTop: owner.scrollTop, scrollHeight: owner.scrollHeight, clientHeight: owner.clientHeight, railVisible: !!rail && getComputedStyle(rail).visibility === 'visible' };
+    })()`);
+    if (overflowOwner.scrollHeight <= overflowOwner.clientHeight || overflowOwner.scrollTop <= 0 || !overflowOwner.railVisible) throw new Error(`Real Markdown outer-scroll proof failed: ${JSON.stringify(overflowOwner)}`);
+    await evaluate(cdp, "restore outer scroll position", "document.querySelector('[data-document-scroll]').scrollTop = 500");
+    await evaluate(cdp, "complete mermaid warm-up", `([...document.querySelectorAll('[data-vr-tab-path]')].find((tab) => tab.dataset.vrTabPath === ${JSON.stringify(mermaidPath)}))?.click()`);
+    await waitFor(cdp, "mermaid warm-up active", `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(mermaidPath)}`);
+    await sleep(500);
+    await evaluate(cdp, "complete source warm-up", `([...document.querySelectorAll('[data-vr-tab-path]')].find((tab) => tab.dataset.vrTabPath === ${JSON.stringify(sourcePath)}))?.click()`);
+    await waitFor(cdp, "source warm-up active", `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(sourcePath)}`);
+    await sleep(500);
+    const overflowGeometry = await evaluateJson(cdp, "markdown overflow rail geometry", `(() => {
+      const workspace = document.querySelector('[data-vr-content-plane]');
+      const owner = document.querySelector('[data-document-scroll]');
+      const rail = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
+      const workspaceRect = workspace?.getBoundingClientRect();
+      const ownerRect = owner?.getBoundingClientRect();
+      const railRect = rail?.getBoundingClientRect();
+      return { workspaceRight: workspaceRect?.right, ownerRight: ownerRect?.right, scrollbarLeft: owner && ownerRect ? ownerRect.left + owner.clientWidth : undefined, railRight: railRect?.right, scrollHeight: owner?.scrollHeight, clientHeight: owner?.clientHeight };
+    })()`);
+    if (!overflowGeometry.workspaceRight || !overflowGeometry.ownerRight || !overflowGeometry.scrollbarLeft || !overflowGeometry.railRight || overflowGeometry.scrollHeight <= overflowGeometry.clientHeight || Math.abs(overflowGeometry.ownerRight - overflowGeometry.workspaceRight) > 1 || overflowGeometry.railRight >= overflowGeometry.scrollbarLeft) {
+      throw new Error(`Markdown overflow rail geometry failed: ${JSON.stringify(overflowGeometry)}`);
+    }
+    const overflowScreenshot = await screenshot(cdp, OUT_DIR, "viewright-functional-md-overflow-rail.png");
+    const tabPerf = [];
+    for (let i = 0; i < 5; i++) {
+      const target = i % 2 === 0 ? mermaidPath : sourcePath;
+      const text = i % 2 === 0 ? "Media Console Mermaid QA" : "Outer scroll fixture 72";
+      const warm = await evaluate(cdp, `warm target ${i + 1}`, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve([...document.querySelectorAll('[data-vr-document-path]')].some((pane) => pane.dataset.vrDocumentPath === ${JSON.stringify(target)} && pane.dataset.vrPaneState === 'warm')))))`);
+      if (!warm) throw new Error(`Warm target ${i + 1} was not prelayout-ready.`);
+      const result = await evaluate(cdp, `warm tab switch ${i + 1}`, `new Promise((resolve, reject) => {
+        const start = performance.now(); const tab = [...document.querySelectorAll('[data-vr-tab-path]')].find((node) => node.dataset.vrTabPath === ${JSON.stringify(target)});
+        if (!(tab instanceof HTMLElement)) return reject(new Error('missing target tab'));
+        tab.click();
+        const ready = () => {
+          const pane = document.querySelector('#vr-main-content');
+          if (pane?.dataset.vrDocumentPath !== ${JSON.stringify(target)} || !document.body.innerText.includes(${JSON.stringify(text)})) return requestAnimationFrame(ready);
+          const editor = document.querySelector('[aria-label="Markdown Hybrid editor"]'); void pane.getBoundingClientRect(); void editor?.getBoundingClientRect();
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve({ elapsed: performance.now() - start, geometry: { path: pane.dataset.vrDocumentPath, pane: pane.getBoundingClientRect().toJSON(), editor: editor?.getBoundingClientRect().toJSON(), scrollTop: pane.scrollTop } })));
+        }; requestAnimationFrame(ready);
+      })`);
+      const { elapsed, geometry } = result;
+      if (elapsed > 250) throw new Error(`Warm tab switch ${i + 1} exceeded 250ms: ${elapsed.toFixed(1)}ms.`);
+      if (!geometry.pane || geometry.path !== target) throw new Error(`Warm tab switch ${i + 1} geometry missing: ${JSON.stringify(geometry)}`);
+      tabPerf.push({ target, elapsed, geometry });
+    }
+    const sourceSamples = tabPerf.filter((sample) => sample.target === sourcePath);
+    const mermaidSamples = tabPerf.filter((sample) => sample.target === mermaidPath);
+    if (sourceSamples.some((sample) => sample.geometry.scrollTop !== 500)) {
+      throw new Error(`Warm source tab lost outer scroll position: ${JSON.stringify(sourceSamples)}`);
+    }
+    if (mermaidSamples.some((sample) => sample.geometry.scrollTop !== 0)) {
+      throw new Error(`Warm mermaid tab changed its independent scroll position: ${JSON.stringify(mermaidSamples)}`);
+    }
+    const resizePerf = [];
+    for (const width of [700, 1600, 700]) {
+      await evaluate(cdp, `resize ${width} promise`, `(() => { window.__vrQaResize = new Promise((resolve) => {
+        const start = performance.now(); const ready = () => { if (innerWidth !== ${width}) return; removeEventListener('resize', ready); visualViewport?.removeEventListener('resize', ready); const pane = document.querySelector('#vr-main-content'); const editor = pane?.querySelector('[aria-label="Markdown Hybrid editor"]'); void pane?.getBoundingClientRect(); void editor?.getBoundingClientRect(); requestAnimationFrame(() => requestAnimationFrame(() => resolve({ elapsed: performance.now() - start, pane: pane?.getBoundingClientRect().toJSON(), editor: editor?.getBoundingClientRect().toJSON() }))); }; addEventListener('resize', ready); visualViewport?.addEventListener('resize', ready);
+      }); return true; })()`);
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+      const resize = await evaluate(cdp, `resize ${width}`, "window.__vrQaResize");
+      const { elapsed } = resize;
+      const layout = await evaluateJson(cdp, `resize ${width} protected layout`, `(() => {
+        const pane = document.querySelector('#vr-main-content');
+        const editor = pane?.querySelector('[aria-label="Markdown Hybrid editor"]');
+        const blocks = [...(pane?.querySelectorAll('.vr-pm-protected-block') ?? [])];
+        const editorRect = editor?.getBoundingClientRect();
+        return { editor: editorRect?.toJSON(), blocks: blocks.map((block) => ({ rect: block.getBoundingClientRect().toJSON(), overflowX: getComputedStyle(block).overflowX, scrollWidth: block.scrollWidth, clientWidth: block.clientWidth })) };
+      })()`);
+      if (elapsed > 250) throw new Error(`Resize ${width} exceeded 250ms: ${elapsed.toFixed(1)}ms.`);
+      if (!layout.editor || layout.editor.width > 1536 || layout.blocks.some((block) => block.rect.left < layout.editor.left || block.rect.right > layout.editor.right || block.overflowX !== "auto")) {
+        throw new Error(`Resize ${width} lost protected-block rail bounds or local overflow: ${JSON.stringify(layout)}`);
+      }
+      if (resizePerf.length && resizePerf.at(-1).layout.editor.width === layout.editor.width) throw new Error(`Resize ${width} did not change editor geometry.`);
+      resizePerf.push({ width, elapsed, layout });
+    }
     for (let i = 0; i < 4; i++) {
       await key(cdp, "n", "KeyN", 78, 2);
       await sleep(350);
@@ -417,6 +506,7 @@ try {
         {
           status: "ok",
           routes: routeResults,
+          panePerformance: { tabPerf, resizePerf, overflowGeometry, overflowScreenshot },
           collapsedClose: {
             beforeClose,
             focusRoute,

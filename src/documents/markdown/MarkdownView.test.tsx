@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
@@ -83,6 +83,22 @@ describe("MarkdownView keyboard selection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to top" }));
 
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+  });
+
+  it("reports visible lines from the outer document scroll owner", async () => {
+    const onPreviewLineChange = vi.fn();
+    renderView(
+      <div data-document-scroll>
+        <MarkdownView source={"# Alpha\n\nParagraph body"} registerSearchProvider={vi.fn()} onPreviewLineChange={onPreviewLineChange} />
+      </div>,
+    );
+    const scroller = screen.getByRole("article").closest("[data-document-scroll]") as HTMLElement;
+    Object.defineProperty(scroller, "getBoundingClientRect", { value: () => ({ top: 0 }) });
+    for (const [index, block] of [...document.querySelectorAll<HTMLElement>("[data-md-line]")].entries()) {
+      Object.defineProperty(block, "getBoundingClientRect", { value: () => ({ top: index * 40, bottom: index * 40 + 24 }) });
+    }
+    fireEvent.scroll(scroller);
+    await waitFor(() => expect(onPreviewLineChange).toHaveBeenCalled());
   });
 
   it("renders [toc] from document headings", () => {
