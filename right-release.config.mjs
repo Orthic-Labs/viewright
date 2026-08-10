@@ -104,7 +104,7 @@ export default {
       },
       package: {
         cmd: "pnpm",
-        args: ["run", "rightkit:package:win", "--", "--bundle-only"],
+        args: ["run", "rightkit:package:win", "--bundle-only"],
       },
       publish: { cmd: "right-release", args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "win"] },
       artifacts: ["src-tauri/target/release/bundle/nsis"],

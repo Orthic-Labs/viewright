@@ -21,7 +21,7 @@ describe("Windows signing wiring", () => {
     expect(packageJson.scripts["release:truth"]).toBe("node scripts/check-release-truth.mjs");
     expect(packageJson.scripts["package:win"]).toBe("right-release build --platform win");
     expect(releaseConfig).toContain('cmd: "pnpm"');
-    expect(releaseConfig).toContain('args: ["run", "rightkit:package:win", "--", "--bundle-only"]');
+    expect(releaseConfig).toContain('args: ["run", "rightkit:package:win", "--bundle-only"]');
     expect(releaseConfig).toContain("const version = packageJson.version");
     expect(releaseConfig).toContain("`src-tauri/target/release/bundle/nsis/ViewRight_${version}_x64-setup.exe`");
     expect(releaseConfig).not.toContain(`ViewRight_${packageJson.version}_x64-setup.exe"`);
