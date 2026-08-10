@@ -97,13 +97,18 @@ export default {
     },
     win: {
       signed: true,
+      signingContract: "windows-raw-exe-authenticode-before-nsis-v1",
+      prePackage: {
+        cmd: "node",
+        args: ["scripts/build-windows-nsis.mjs", "--build-only"],
+      },
       package: {
         cmd: "pnpm",
-        args: ["run", "rightkit:package:win"],
+        args: ["run", "rightkit:package:win", "--", "--bundle-only"],
       },
       publish: { cmd: "right-release", args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "win"] },
       artifacts: ["src-tauri/target/release/bundle/nsis"],
-      sign: { files: [windowsInstaller] },
+      sign: { prePackageFiles: ["src-tauri/target/release/viewright.exe"], files: [windowsInstaller] },
       postSign: { cmd: "node", args: ["scripts/copy-installer.mjs"] },
       hardening: ["src-tauri/target/release/bundle/nsis"],
       installer: { artifacts: [{ file: windowsInstaller, key: "viewright/installers/windows/current/ViewRight_x64-setup.exe" }] },

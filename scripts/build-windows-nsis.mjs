@@ -10,10 +10,18 @@ import "./build-guard.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const version = packageJson.version;
+const flags = new Set(process.argv.slice(2));
+const buildOnly = flags.has("--build-only");
+const bundleOnly = flags.has("--bundle-only");
+if (buildOnly === bundleOnly || [...flags].some((flag) => !["--build-only", "--bundle-only"].includes(flag))) {
+  fail("usage: node scripts/build-windows-nsis.mjs --build-only|--bundle-only");
+}
 const nsisDir = join(root, "src-tauri", "target", "release", "bundle", "nsis");
+const rawExePath = join(root, "src-tauri", "target", "release", "viewright.exe");
 const installerName = `ViewRight_${version}_x64-setup.exe`;
-const installerPath = join(nsisDir, installerName);
+const installerPath = buildOnly ? rawExePath : join(nsisDir, installerName);
 const rootInstallerPath = join(root, installerName);
+const artifactLabel = buildOnly ? "raw EXE" : installerName;
 const updaterKeyPath = join(process.env.APPDATA ?? "", "ViewRight", "updater.key");
 const timeoutMs = readDurationEnv("VIEWRIGHT_TAURI_BUILD_TIMEOUT_MS", 10 * 60 * 1000);
 const artifactStableMs = readDurationEnv("VIEWRIGHT_TAURI_ARTIFACT_STABLE_MS", 30 * 1000);
@@ -25,17 +33,17 @@ mkdirSync(cacheDir, { recursive: true });
 mkdirSync(nsisDir, { recursive: true });
 removeStaleOutputs();
 
-if (!existsSync(updaterKeyPath)) {
+if (bundleOnly && !existsSync(updaterKeyPath)) {
   fail(`missing updater signing key: ${updaterKeyPath}`);
 }
 
 const log = createWriteStream(logPath, { flags: "w" });
 // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true -- Windows requires cmd.exe to launch the fixed tauri.cmd shim; neither executable nor argv accept user input.
-const child = spawn(process.platform === "win32" ? "tauri.cmd" : "tauri", ["build", "--bundles", "nsis"], {
+const child = spawn(process.platform === "win32" ? "tauri.cmd" : "tauri", buildOnly ? ["build", "--no-bundle"] : ["bundle", "--bundles", "nsis"], {
   cwd: root,
   env: {
     ...process.env,
-    TAURI_SIGNING_PRIVATE_KEY: readFileSync(updaterKeyPath, "utf8"),
+    TAURI_SIGNING_PRIVATE_KEY: bundleOnly ? readFileSync(updaterKeyPath, "utf8") : "",
     TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
   },
   stdio: ["ignore", "pipe", "pipe"],
@@ -69,9 +77,9 @@ const artifactPoll = setInterval(() => {
     return;
   }
   if (postArtifactTimer || Date.now() - artifactStableSince < artifactStableMs) return;
-  console.error(`[build-windows-nsis] ${installerName} is stable; waiting for Tauri to exit`);
+  console.error(`[build-windows-nsis] ${artifactLabel} is stable; waiting for Tauri to exit`);
   postArtifactTimer = setTimeout(() => {
-    killAndFail(`Tauri did not exit within ${Math.round(postArtifactTimeoutMs / 1000)}s after ${installerName} stabilized`);
+    killAndFail(`Tauri did not exit within ${Math.round(postArtifactTimeoutMs / 1000)}s after ${artifactLabel} stabilized`);
   }, postArtifactTimeoutMs);
 }, 1000);
 
@@ -96,7 +104,8 @@ child.on("exit", (code) => {
 });
 
 function removeStaleOutputs() {
-  for (const file of [installerPath, `${installerPath}.sig`, rootInstallerPath, `${rootInstallerPath}.sig`]) {
+  const files = buildOnly ? [rawExePath] : [installerPath, `${installerPath}.sig`, rootInstallerPath, `${rootInstallerPath}.sig`];
+  for (const file of files) {
     rmSync(file, { force: true });
   }
 }
