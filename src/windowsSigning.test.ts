@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { patchTauriBundleTypeForNsis } from "../scripts/patch-tauri-bundle-type.mjs";
 
 describe("Windows signing wiring", () => {
   it("keeps Azure signing out of the Tauri bundle step and routes build:exe through right-release", () => {
@@ -33,6 +35,31 @@ describe("Windows signing wiring", () => {
     expect(wrapper).toContain("TAURI_SIGNING_PRIVATE_KEY");
     expect(wrapper).toContain("TAURI_SIGNING_PRIVATE_KEY_PASSWORD");
     expect(wrapper).toContain("taskkill");
+    expect(wrapper).toContain("patchTauriBundleTypeForNsis(rawExePath)");
+  });
+
+  it("patches exactly one Tauri bundle marker before Authenticode signing", () => {
+    const directory = mkdtempSync(join(tmpdir(), "viewright-tauri-marker-"));
+    const executable = join(directory, "viewright.exe");
+    const unknown = Buffer.from("__TAURI_BUNDLE_TYPE_VAR_UNK", "ascii");
+    const nsis = Buffer.from("__TAURI_BUNDLE_TYPE_VAR_NSS", "ascii");
+    const before = Buffer.concat([Buffer.from("prefix"), unknown, Buffer.from("suffix")]);
+    writeFileSync(executable, before);
+
+    try {
+      const receipt = patchTauriBundleTypeForNsis(executable);
+      const after = readFileSync(executable);
+      expect(receipt).toEqual({ offset: 6, changedBytes: 3, size: before.length });
+      expect(after.length).toBe(before.length);
+      expect(after.subarray(6, 6 + nsis.length)).toEqual(nsis);
+      expect([...after].filter((byte, index) => byte !== before[index])).toHaveLength(3);
+
+      expect(() => patchTauriBundleTypeForNsis(executable)).toThrow(/found 0/);
+      writeFileSync(executable, Buffer.concat([unknown, unknown]));
+      expect(() => patchTauriBundleTypeForNsis(executable)).toThrow(/found 2/);
+    } finally {
+      rmSync(directory, { force: true, recursive: true });
+    }
   });
 
   it("replaces Tauri's force-kill running-app gate with automatic recovery and relaunch", () => {
