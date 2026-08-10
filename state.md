@@ -2,6 +2,17 @@
 
 Last updated: 2026-08-07
 
+## Windows 0.1.62 signed installer (2026-08-11)
+
+- Kept rendered Markdown, MDX, and HTML panes paint-warm so switching tabs no longer visibly repaints older documents; hidden functional QA measured five Markdown switches at 49–82 ms.
+- Added keyboard navigation and activation to the DOCX table picker, isolated print preview to four required Tauri permissions, and removed two unused diagnostics IPC aliases.
+- `pnpm verify` passed: 165 frontend test files / 1138 tests, TypeScript, lint, production build, Rust fmt/check/test/clippy, DOCX fidelity, and production dependency audit. Hidden browser functional QA passed on rerun.
+- Source commits: `c2eba7ee` (fixes) and `0778319f` (0.1.62 release sync).
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.62_x64-setup.exe`, SHA-256
+  `AB57F9BC20D8F2FAB6FA6ECCF44E01BC0D5ACE3ED781FB6B120633A47CB90891`, size `9,050,280` bytes,
+  Authenticode `Valid`.
+- RightKit seal: `viewright-0.1.62-0778319f`; raw EXE and installer signatures verified, installer payload matched the signed EXE, and hardening scan passed. Build only; not uploaded or published.
+
 ## Markdown Architecture v2 complete (2026-08-07)
 
 - Finished final integration and validation of the 14-packet Markdown Architecture v2 dispatch.
