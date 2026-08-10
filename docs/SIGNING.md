@@ -18,11 +18,9 @@ Two independent tracks. Do Windows first. macOS has no unsigned path — Gatekee
 EV/OV no longer matter for SmartScreen (Microsoft treats them the same since Aug 2024); reputation
 builds from download volume on a **stable identity**, so never change the identity once set.
 
-### 1. One-time Azure setup
-1. Azure portal → create a **Trusted Signing Account** (pick a region that offers it).
-2. Complete **identity validation** (individual or organization). Individual is allowed; allow a few business days.
-3. Create a **Certificate Profile** under the account (type: Public Trust).
-4. Create an **App Registration** (service principal) and grant it the **Trusted Signing Certificate Profile Signer** role on the account. Record: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, the account **endpoint** (e.g. `https://eus.codesigning.azure.net/`), the **account name**, and the **profile name**.
+### 1. Provisioned signing authority
+Azure Artifact Signing is a solved workspace capability owned by RightKit. Do not recreate its account,
+certificate profile, credential flow, or installer machinery in this repository.
 
 ### 2. Tooling
 ```powershell
@@ -32,20 +30,20 @@ signtool.exe
 ```
 
 ### 3. Build wiring
-`pnpm build:exe` is the signed Windows installer path. It calls the shared `right-release`
-pipeline, which runs `pnpm run package:win`, signs the NSIS bundle installer with Azure Artifact
-Signing, copies that signed installer to the repo root, then runs the hardening scan. `package:win`
-wraps `tauri build --bundles nsis`, clears stale installer outputs, writes the detailed build log to
-`.cache/build-windows-nsis.log`, and kills the Tauri process tree if it hangs after the installer is
-written.
+`pnpm build:exe` is the signed Windows installer path. It calls shared `right-release`, which runs
+`tauri build --no-bundle`, replaces exactly one Tauri bundle marker from `UNK` to `NSS`, then
+Authenticode-signs and verifies that package-final raw EXE. Tauri's bundle-only phase embeds those
+exact signed bytes into NSIS; RightKit then signs and verifies the installer, creates the updater
+signature, runs hardening, seals the release, and mirrors the installer to the repository root.
+Zero or multiple raw markers fail before signing. `.cache/build-windows-nsis.log` owns detailed Tauri
+output and the wrapper kills a stuck process tree.
 
-Do not add `bundle.windows.signCommand` back to `src-tauri/tauri.conf.json`. Azure signing belongs
-after packaging in `D:\Claude\tools\right-release\sign-windows.mjs`.
+Do not add `bundle.windows.signCommand` back to `src-tauri/tauri.conf.json`. RightKit owns both Azure
+signing points: after the package-type marker is final for the raw EXE, and after NSIS emits the installer.
 
 ### 4. Build (local)
 ```powershell
-$env:AZURE_TENANT_ID="…"; $env:AZURE_CLIENT_ID="…"; $env:AZURE_CLIENT_SECRET="…"
-$env:AZURE_ENDPOINT="https://eus.codesigning.azure.net/"; $env:AZURE_ACCOUNT="…"; $env:AZURE_PROFILE="…"
+pnpm release:doctor -- --platform win
 pnpm build:exe
 ```
 Two different signatures are involved and must not be confused:
@@ -54,13 +52,15 @@ Two different signatures are involved and must not be confused:
 
 ### 5. Verify
 ```powershell
-signtool verify /pa /v .\ViewRight_<version>_x64-setup.exe
+signtool verify /pa /all /v "$env:LOCALAPPDATA\ViewRight\viewright.exe"
+signtool verify /pa /all /v .\ViewRight_<version>_x64-setup.exe
 ```
 
 ### 6. Local release path
 This repo no longer ships a desktop-installer workflow. Windows installers are built locally through
-`pnpm build:exe`, which calls the shared Right Suite release pipeline, packages the NSIS bundle,
-signs the installer, copies the signed artifact to the repo root, and runs hardening. Expect
+`pnpm build:exe`, which calls the shared Right Suite release pipeline, signs the package-final raw
+EXE, packages it unchanged into NSIS, signs the installer, copies it to the repo root, and runs
+hardening. Expect
 SmartScreen warnings while publisher reputation warms up, even for signed installers.
 
 ---
