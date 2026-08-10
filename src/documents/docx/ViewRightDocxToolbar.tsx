@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { DocxHostToolbarContext } from "./eigenpalReact";
 import { useDocxCommandBridge } from "./useDocxCommandBridge";
 import { formatShortcut } from "../../platform";
@@ -176,23 +176,55 @@ export function ViewRightDocxToolbar({ context, outlineOpen, onToggleOutline }: 
 }
 
 /** Hover-to-size table grid (max 8×10), like Word's table inserter. */
-function TableGridPicker({ onPick }: { onPick: (rows: number, cols: number) => void }) {
+export function TableGridPicker({ onPick }: { onPick: (rows: number, cols: number) => void }) {
   const [hover, setHover] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
+  const [active, setActive] = useState({ r: 1, c: 1 });
+  const cells = useRef<Array<HTMLButtonElement | null>>([]);
   const COLS = 8;
   const ROWS = 10;
+
+  const focusCell = (r: number, c: number) => {
+    const next = {
+      r: Math.min(ROWS, Math.max(1, r)),
+      c: Math.min(COLS, Math.max(1, c)),
+    };
+    setActive(next);
+    setHover(next);
+    cells.current[(next.r - 1) * COLS + next.c - 1]?.focus();
+  };
+
   return (
     <div className="px-2 py-1.5">
       <div className="mb-1 text-center text-[11px] text-muted">{hover.r > 0 ? <span className="font-mono">{hover.r} × {hover.c}</span> : "Insert table"}</div>
-      <div className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }} onMouseLeave={() => setHover({ r: 0, c: 0 })}>
+      <div role="group" aria-label="Table size" className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }} onMouseLeave={() => setHover({ r: 0, c: 0 })}>
         {Array.from({ length: ROWS * COLS }).map((_, i) => {
           const r = Math.floor(i / COLS) + 1;
           const c = (i % COLS) + 1;
           const on = r <= hover.r && c <= hover.c;
           return (
-            <div
+            <button
               key={i}
+              ref={(cell) => { cells.current[i] = cell; }}
+              type="button"
+              aria-label={`Insert ${r} ${r === 1 ? "row" : "rows"} by ${c} ${c === 1 ? "column" : "columns"}`}
+              tabIndex={active.r === r && active.c === c ? 0 : -1}
+              onFocus={() => { setActive({ r, c }); setHover({ r, c }); }}
               onMouseEnter={() => setHover({ r, c })}
-              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); onPick(r, c); }}
+              onClick={(e) => { e.stopPropagation(); onPick(r, c); }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onPick(r, c);
+                  return;
+                }
+                if (e.key === "ArrowLeft") focusCell(r, c - 1);
+                else if (e.key === "ArrowRight") focusCell(r, c + 1);
+                else if (e.key === "ArrowUp") focusCell(r - 1, c);
+                else if (e.key === "ArrowDown") focusCell(r + 1, c);
+                else return;
+                e.preventDefault();
+              }}
               className={`h-3.5 w-3.5 border ${on ? "border-copper bg-copper/30" : "border-line"}`}
             />
           );

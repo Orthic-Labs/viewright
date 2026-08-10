@@ -315,8 +315,6 @@ pub fn run() {
             logs::rightkit_logs_write,
             logs::rightkit_logs_collect,
             logs::rightkit_logs_clear,
-            logs::collect_diagnostics,
-            logs::clear_diagnostic_logs,
         ])
         .build(tauri::generate_context!())
         .map(|app| {

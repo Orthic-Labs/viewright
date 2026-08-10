@@ -22,11 +22,12 @@ const docs = [
   { path: "/three.md", content: "three", format: "md", displayName: "three.md" },
 ] as const;
 
-function props(activePath: string) {
+function props(activePath: string, format: "md" | "html" = "md") {
+  const mountedDocs = docs.map((doc) => ({ ...doc, format }));
   return {
-    mountedDocs: docs,
+    mountedDocs,
     activePath,
-    renderedPaths: new Set(docs.map((doc) => doc.path)),
+    renderedPaths: new Set(mountedDocs.map((doc) => doc.path)),
     views: {}, contentScrollRef: { current: null }, onContentScroll: vi.fn(), onDocumentWheel: vi.fn(),
     subscribeEdits: vi.fn(() => () => {}), getEditSnapshot: vi.fn(), onTxtChange: vi.fn(), onSave: vi.fn(),
     onDocxSaveAs: vi.fn(), onDocxSave: vi.fn(), onDocxChange: vi.fn(), docxSaver: { current: null }, imageSaver: { current: null },
@@ -37,7 +38,7 @@ function props(activePath: string) {
 }
 
 describe("DocumentRouterTable", () => {
-  it("keeps only previous pane prelayout-warm without remounting", () => {
+  it("keeps every rendered Markdown pane paint-warm without remounting", () => {
     mounts.clear();
     const { container, rerender } = render(<DocumentRouterTable {...(props("/one.md") as never)} />);
     const [one, two, three] = [...container.querySelectorAll(".absolute")];
@@ -45,7 +46,8 @@ describe("DocumentRouterTable", () => {
     expect(one).not.toHaveAttribute("aria-hidden");
     expect(one).not.toHaveAttribute("inert");
     expect(one).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "1", willChange: "opacity", zIndex: "1" });
-    expect(two).toHaveStyle({ contentVisibility: "hidden", visibility: "hidden", pointerEvents: "none", zIndex: "0" });
+    expect(two).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "0", pointerEvents: "none", zIndex: "0" });
+    expect(three).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "0", pointerEvents: "none", zIndex: "0" });
     rerender(<DocumentRouterTable {...(props("/two.md") as never)} />);
     expect(mounts).toEqual(new Map([["/one.md", 1], ["/two.md", 1], ["/three.md", 1]]));
     expect(one).toHaveAttribute("data-vr-pane-state", "warm");
@@ -54,11 +56,27 @@ describe("DocumentRouterTable", () => {
     expect(one).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "0", willChange: "opacity", pointerEvents: "none", zIndex: "0" });
     expect(two).toHaveAttribute("data-vr-pane-state", "active");
     expect(two).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "1", zIndex: "1" });
-    expect(three).toHaveStyle({ contentVisibility: "hidden", visibility: "hidden", pointerEvents: "none", zIndex: "0" });
-    expect(three).toHaveAttribute("data-vr-pane-state", "cold");
+    expect(three).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "0", pointerEvents: "none", zIndex: "0" });
+    expect(three).toHaveAttribute("data-vr-pane-state", "warm");
+    rerender(<DocumentRouterTable {...(props("/three.md") as never)} />);
+    rerender(<DocumentRouterTable {...(props("/one.md") as never)} />);
+    expect(mounts).toEqual(new Map([["/one.md", 1], ["/two.md", 1], ["/three.md", 1]]));
+    expect(three).toHaveStyle({ contentVisibility: "visible", visibility: "visible" });
   });
 
-  it("hides every inactive pane during resize, then restores only previous pane after one frame", () => {
+  it("keeps every rendered HTML pane paint-warm without remounting", () => {
+    mounts.clear();
+    const { container, rerender } = render(<DocumentRouterTable {...(props("/one.md", "html") as never)} />);
+    rerender(<DocumentRouterTable {...(props("/two.md", "html") as never)} />);
+    rerender(<DocumentRouterTable {...(props("/three.md", "html") as never)} />);
+    rerender(<DocumentRouterTable {...(props("/one.md", "html") as never)} />);
+    expect(mounts).toEqual(new Map([["/one.md", 1], ["/two.md", 1], ["/three.md", 1]]));
+    const panes = [...container.querySelectorAll(".absolute")];
+    expect(panes[1]).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "0" });
+    expect(panes[2]).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "0" });
+  });
+
+  it("hides inactive panes during resize, then restores rendered Markdown panes", () => {
     vi.useFakeTimers();
     const { container, rerender } = render(<DocumentRouterTable {...(props("/one.md") as never)} />);
     rerender(<DocumentRouterTable {...(props("/two.md") as never)} />);
@@ -72,6 +90,7 @@ describe("DocumentRouterTable", () => {
     expect(one).toHaveStyle({ contentVisibility: "hidden" });
     act(() => vi.advanceTimersByTime(16));
     expect(one).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "0" });
+    expect(three).toHaveStyle({ contentVisibility: "visible", visibility: "visible", opacity: "0" });
     vi.useRealTimers();
   });
 });

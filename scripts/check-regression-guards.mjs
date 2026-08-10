@@ -219,13 +219,29 @@ for (const [name, expected] of Object.entries(expectedScripts)) {
 const defaultCapability = JSON.parse(
   readFileSync(join(ROOT, "src-tauri/capabilities/default.json"), "utf8"),
 );
-if (
-  defaultCapability.windows?.includes("print-preview") &&
-  !defaultCapability.permissions?.includes("core:window:allow-set-focus")
-) {
-  failures.push(
-    "print-preview window requires core:window:allow-set-focus before it can invoke the native print UI",
-  );
+const printPreviewCapability = JSON.parse(
+  readFileSync(join(ROOT, "src-tauri/capabilities/print-preview.json"), "utf8"),
+);
+if (defaultCapability.windows?.includes("print-preview")) {
+  failures.push("print-preview must not inherit main-window capabilities");
+}
+for (const permission of [
+  "core:window:allow-show",
+  "core:window:allow-set-focus",
+  "core:window:allow-close",
+  "core:webview:allow-print",
+]) {
+  if (!printPreviewCapability.permissions?.includes(permission)) {
+    failures.push(`print-preview capability must grant ${permission}`);
+  }
+}
+const printPreviewPermissionIds = printPreviewCapability.permissions?.map((permission) =>
+  typeof permission === "string" ? permission : permission.identifier,
+);
+for (const permission of ["updater:default", "process:allow-restart", "http:default"]) {
+  if (printPreviewPermissionIds?.includes(permission)) {
+    failures.push(`print-preview capability must not grant ${permission}`);
+  }
 }
 
 const qaShotWrapper = readFileSync(join(ROOT, "scripts/qa-shot.mjs"), "utf8");

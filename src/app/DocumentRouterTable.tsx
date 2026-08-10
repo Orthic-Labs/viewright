@@ -130,7 +130,6 @@ function DocumentRouterTableImpl({
     <>
       {mountedDocs.map((doc) => {
         const isActive = doc.path === activePath;
-        const isPrevious = !resizeActive && doc.path === previousActivePath;
         const dView = views[doc.path] ?? "preview";
         const dTextLike = canReplace(doc.format);
         // Render the viewer once the tab has been activated at least once; until then the pane is an
@@ -139,6 +138,13 @@ function DocumentRouterTableImpl({
         // placeholder first (App.tsx's deferred-mount rAF×2 effect), then the viewer mounts on the
         // following frame. Keeps the tab-selection render from blocking on EditorView construction.
         const hasRendered = renderedPaths.has(doc.path);
+        // Keep every rendered Markdown/HTML pane paint-warm. Hiding older panes with
+        // content-visibility forced a full layout/paint when users returned to a third-or-older tab,
+        // which looked exactly like a document refresh even though React kept the editor mounted.
+        const isPaintWarm =
+          !resizeActive &&
+          (doc.path === previousActivePath ||
+            (hasRendered && (doc.format === "md" || doc.format === "mdx" || doc.format === "html")));
         return (
           <div
             key={doc.tabKey ?? doc.path}
@@ -150,7 +156,7 @@ function DocumentRouterTableImpl({
             aria-hidden={isActive ? undefined : true}
             inert={isActive ? undefined : true}
             data-vr-document-path={doc.path}
-            data-vr-pane-state={isActive ? "active" : isPrevious ? "warm" : "cold"}
+            data-vr-pane-state={isActive ? "active" : isPaintWarm ? "warm" : "cold"}
             id={isActive ? "vr-main-content" : undefined}
             tabIndex={isActive ? -1 : undefined}
             ref={isActive ? contentScrollRef : undefined}
@@ -160,7 +166,7 @@ function DocumentRouterTableImpl({
             style={
               isActive
                 ? { contentVisibility: "visible", visibility: "visible", opacity: 1, willChange: "opacity", zIndex: 1 }
-                : isPrevious
+                : isPaintWarm
                   ? { contentVisibility: "visible", visibility: "visible", opacity: 0, willChange: "opacity", zIndex: 0, pointerEvents: "none" }
                   : { contentVisibility: "hidden", visibility: "hidden", zIndex: 0, pointerEvents: "none" }
             }

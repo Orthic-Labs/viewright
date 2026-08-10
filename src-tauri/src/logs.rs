@@ -117,13 +117,3 @@ pub fn rightkit_logs_collect() -> DiagnosticsBundle {
 pub fn rightkit_logs_clear() -> Result<(), String> {
     clear_path(&log_path()).map_err(|error| format!("clear diagnostic logs: {error}"))
 }
-
-#[tauri::command]
-pub fn collect_diagnostics() -> DiagnosticsBundle {
-    rightkit_logs_collect()
-}
-
-#[tauri::command]
-pub fn clear_diagnostic_logs() -> Result<(), String> {
-    rightkit_logs_clear()
-}
