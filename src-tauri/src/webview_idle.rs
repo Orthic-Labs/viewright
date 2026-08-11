@@ -25,7 +25,11 @@ pub fn schedule_if_idle(window: &tauri::Window, state: &tauri::State<'_, Webview
     let minimized = window.is_minimized().unwrap_or(false);
     let visible = window.is_visible().unwrap_or(true);
     if !minimized && visible {
-        resume(window, state);
+        // A normal resize (including maximize) can emit hundreds of events. Calling WebView2
+        // Resume for each one starves its bounds/compositor updates and leaves the old webview size
+        // painted inside the enlarged native window for seconds. Focused(true) owns the actual
+        // restore resume; visible resize only needs to cancel any pending idle-suspend generation.
+        state.bump();
         return;
     }
 
