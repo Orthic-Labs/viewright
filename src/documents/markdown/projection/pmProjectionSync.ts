@@ -51,7 +51,15 @@ export function commitPmTransactionToCore(
     isolateHistory?: boolean;
   },
 ): MarkdownCommitSummary {
-  const edits = collectEditsFromBlocks(before, after);
+  let edits: readonly MarkdownTextEdit[] = collectEditsFromBlocks(before, after);
+  const currentSource = core.snapshot().logicalSource;
+  if (
+    edits.length > 0 &&
+    transactionMeta.fallbackSource !== undefined &&
+    applyLogicalEdits(currentSource, edits) !== transactionMeta.fallbackSource
+  ) {
+    edits = MarkdownDocumentCore.diff(currentSource, transactionMeta.fallbackSource);
+  }
   if (edits.length === 0) {
     if (transactionMeta.fallbackSource !== undefined) {
       return core.applyCommand({
@@ -83,6 +91,25 @@ export function commitPmTransactionToCore(
     timestampMs: transactionMeta.timestampMs,
     expectedRevision: transactionMeta.expectedRevision,
   });
+}
+
+function applyLogicalEdits(
+  source: string,
+  edits: readonly MarkdownTextEdit[],
+): string | null {
+  const sorted = edits
+    .map((edit, index) => ({ edit, index }))
+    .sort((a, b) => a.edit.from - b.edit.from || a.edit.to - b.edit.to || a.index - b.index);
+  let cursor = 0;
+  let output = "";
+  for (const { edit } of sorted) {
+    if (edit.from < cursor || edit.from < 0 || edit.to < edit.from || edit.to > source.length) {
+      return null;
+    }
+    output += source.slice(cursor, edit.from) + edit.insert;
+    cursor = edit.to;
+  }
+  return output + source.slice(cursor);
 }
 
 function collectEditsFromBlocks(

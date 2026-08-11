@@ -154,6 +154,35 @@ describe("pmProjectionSync — commitPmTransactionToCore", () => {
     expect(core.snapshot().logicalSource).toBe("first\n\nlast\n");
   });
 
+  it("returns to the exact saved source after typing then deleting in one block", () => {
+    const saved = "Body";
+    const core = MarkdownDocumentCore.create({ documentId: "t", initialLogicalSource: saved });
+    const beforeAdd = markdownToPmDoc(saved);
+    const paragraph = beforeAdd.child(0);
+    const addedParagraph = paragraph.type.create(paragraph.attrs, paragraph.type.schema.text("Bodyx"));
+    const afterAdd = beforeAdd.type.create(beforeAdd.attrs, [addedParagraph]);
+
+    commitPmTransactionToCore(core, beforeAdd, afterAdd, {
+      origin: "hybrid",
+      label: "Typing",
+      fallbackSource: pmDocToMarkdown(afterAdd),
+    });
+    expect(core.snapshot().logicalSource).toBe("Bodyx");
+
+    const revertedParagraph = addedParagraph.type.create(
+      addedParagraph.attrs,
+      addedParagraph.type.schema.text("Body"),
+    );
+    const afterDelete = afterAdd.type.create(afterAdd.attrs, [revertedParagraph]);
+    commitPmTransactionToCore(core, afterAdd, afterDelete, {
+      origin: "hybrid",
+      label: "Typing",
+      fallbackSource: pmDocToMarkdown(afterDelete),
+    });
+
+    expect(core.snapshot().logicalSource).toBe(saved);
+  });
+
   it("commits ordinary typing in a large document within an input-frame budget", () => {
     const source = `${Array.from({ length: 2000 }, (_, index) => `paragraph ${index}`).join("\n\n")}\n\n1. alpha\n2. omega`;
     const core = MarkdownDocumentCore.create({ documentId: "large", initialLogicalSource: source });

@@ -21,3 +21,4 @@
 - Prefer clipboard plain text only when it contains actual Markdown syntax; multiline text alone is not proof of Markdown.
 - Parse rich clipboard HTML as DOM. Never use tag regexes as an HTML-to-Markdown parser.
 - Test complete clipboard documents with `html/body`, fragment comments, attributes, nested formatting, lists & tables—not only exact `<p>` fixtures.
+- ProseMirror block source ranges describe the parsed snapshot & can become stale after a local edit. Validate each local patch against the editor's full serialization; otherwise an add-then-delete can look reverted while the core remains dirty.
