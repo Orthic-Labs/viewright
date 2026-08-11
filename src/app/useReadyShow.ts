@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import { logPerf } from "../state/diagnostics";
+import { logError, logPerf } from "../state/diagnostics";
 
 // Captured at module load (early in the import graph) so app:shown measures from near-boot.
 const bootStartedAt = performance.now();
@@ -31,10 +31,26 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
       // between show() and the webview's first paint is themed, never white.
       try {
         await win.setBackgroundColor(currentReaderBackground());
-      } catch {
-        // Older webview without setBackgroundColor — the committed DOM is already themed, so the
-        // reveal still paints theme-colored; carry on.
+      } catch (error) {
+        if ("__TAURI_INTERNALS__" in window) {
+          logError("window:background-color-failed", String(error));
+        }
       }
+      let resizeStartedAt: number | undefined;
+      let resizeTimer: number | undefined;
+      void win.onResized(({ payload }) => {
+        resizeStartedAt ??= performance.now();
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => {
+          logPerf("window:resize", resizeStartedAt!, `${payload.width}x${payload.height}`);
+          resizeStartedAt = undefined;
+        }, 150);
+      }).then((unlisten) => window.addEventListener("beforeunload", unlisten, { once: true }))
+        .catch((error) => {
+          if ("__TAURI_INTERNALS__" in window) {
+            logError("window:resize-listener-failed", String(error));
+          }
+        });
       // Caller-supplied pre-reveal step (e.g. the legal gate resizing/centering the window to its
       // own 960x560 before it becomes visible) so the FIRST thing the user ever sees is already the
       // right size — never a flash of the full app window followed by a shrink.
@@ -68,12 +84,15 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
 export function useReadyShow(beforeShow?: () => void | Promise<void>) {
   useLayoutEffect(() => {
     showWindow(beforeShow);
+    const isTauri = "__TAURI_INTERNALS__" in window;
     let color = currentReaderBackground();
     const observer = new MutationObserver(() => {
       const next = currentReaderBackground();
       if (next === color) return;
       color = next;
-      void setNativeBackground().catch(() => {});
+      void setNativeBackground().catch((error) => {
+        if (isTauri) logError("window:background-color-failed", String(error));
+      });
     });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
     // beforeShow is intentionally a dependency: re-running this effect after the window has already

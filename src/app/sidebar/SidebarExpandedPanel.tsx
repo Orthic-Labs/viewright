@@ -144,7 +144,7 @@ export function SidebarExpandedPanel({
           {recentsOpen && <RecentsMenu className="right-3 top-[4.25rem] w-56" onClose={() => setRecentsOpen(() => false)} recents={recents} onOpenRecent={onOpenRecent} onClearRecents={onClearRecents} />}
         </div>
         {sorted.length > 4 && (
-          <div className="px-3 pb-1.5">
+          <div className="relative px-3 pb-1.5">
             <input
               data-vr-filter-input
               value={filter}
@@ -152,8 +152,19 @@ export function SidebarExpandedPanel({
               onKeyDown={(e) => e.key === "Escape" && setFilter("")}
               aria-label="Filter open documents"
               placeholder="Filter names…"
-              className="vr-focus w-full rounded border border-line bg-panel-2 px-2 py-1 font-sans text-xs text-paper placeholder:text-muted-2 focus:border-copper/60"
+              className="vr-focus w-full rounded border border-line bg-panel-2 py-1 pl-2 pr-8 font-sans text-xs text-paper placeholder:text-muted-2 focus:border-copper/60"
             />
+            {filter && (
+              <button
+                type="button"
+                onClick={() => setFilter("")}
+                aria-label="Clear document filter"
+                title="Clear"
+                className="vr-focus absolute right-3 top-0 flex h-7 w-7 items-center justify-center rounded font-sans text-xs text-muted hover:bg-ink/40 hover:text-paper"
+              >
+                &#x2715;
+              </button>
+            )}
           </div>
         )}
         {sorted.length === 0 ? (

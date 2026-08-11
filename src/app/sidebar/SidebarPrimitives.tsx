@@ -67,9 +67,7 @@ export function HeaderBtn({
       onClick={onClick}
       title={title}
       aria-label={title}
-      data-vr-tooltip={title}
-      data-vr-tooltip-side="bottom"
-      className={`vr-icon-tooltip vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 font-sans text-xs text-muted hover:text-paper ${
+      className={`vr-press vr-focus flex h-7 min-w-7 items-center justify-center rounded px-1 font-sans text-xs text-muted hover:text-paper ${
         bordered ? "border border-line hover:border-muted" : "hover:bg-ink/40"
       }`}
     >

@@ -295,7 +295,7 @@ describe("Sidebar", () => {
     expect(onSearchAll).toHaveBeenCalledTimes(1);
   });
 
-  it("adds accessible names and visible tooltip hooks to shell icon buttons", () => {
+  it("uses native titles without duplicate custom tooltips on header buttons", () => {
     render(
       <Sidebar
         openDocs={[]}
@@ -314,18 +314,30 @@ describe("Sidebar", () => {
       />,
     );
 
-    for (const name of [
-      "Collapse sidebar",
-      "New or open document",
-      "Recent documents",
-      "Settings",
-      "Appearance",
-    ]) {
+    for (const name of ["Collapse sidebar", "New or open document", "Recent documents"]) {
       const button = screen.getByRole("button", { name });
       expect(button).toHaveAttribute("aria-label", name);
       expect(button).toHaveAttribute("title", name);
-      expect(button).toHaveAttribute("data-vr-tooltip", name);
+      expect(button).not.toHaveAttribute("data-vr-tooltip");
     }
+    for (const name of ["Settings", "Appearance"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("data-vr-tooltip", name);
+    }
+  });
+
+  it("clears the open-document filename filter", () => {
+    const docs = Array.from({ length: 5 }, (_, index) => ({
+      path: `/${index}.md`, displayName: `Document ${index}`, format: "md", content: "",
+    })) as LoadedDocument[];
+    renderSidebar({ openDocs: docs, activePath: docs[0].path });
+
+    const filter = screen.getByRole("textbox", { name: "Filter open documents" });
+    fireEvent.change(filter, { target: { value: "Document 4" } });
+    expect(screen.getByText("Document 4")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear document filter" }));
+    expect(filter).toHaveValue("");
+    expect(screen.getByText("Document 0")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear document filter" })).toBeNull();
   });
 
   it("clips horizontal overflow in the expanded document list", () => {
