@@ -70,6 +70,33 @@ describe("smartPaste", () => {
     expect(result.edits[0]!.from).toBe(5);
   });
 
+  it("converts attributed clipboard documents without leaking HTML", async () => {
+    const result = await smartPaste({
+      html: '<html><body><!--StartFragment--><h1 dir="ltr">Final shape</h1><h2 dir="ltr">Correction first</h2><p dir="ltr">You are <strong>right</strong>.</p><!--EndFragment--></body></html>',
+      text: "Final shape\nCorrection first\nYou are right.",
+      documentBasename: "doc",
+      settings,
+      insertAt: 0,
+      resolveAssetPath: () => null,
+    });
+    expect(result.edits[0]!.insert).toBe(
+      "# Final shape\n\n## Correction first\n\nYou are **right**.",
+    );
+    expect(result.edits[0]!.insert).not.toContain("<html>");
+  });
+
+  it("prefers original Markdown when rendered HTML is also present", async () => {
+    const result = await smartPaste({
+      html: "<h1>Heading</h1><p>Body</p>",
+      text: "# Heading\n\n**Body**",
+      documentBasename: "doc",
+      settings,
+      insertAt: 0,
+      resolveAssetPath: () => null,
+    });
+    expect(result.edits[0]!.insert).toBe("# Heading\n\n**Body**");
+  });
+
   it("converts a table into Markdown", async () => {
     const html = "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>";
     const result = await smartPaste({

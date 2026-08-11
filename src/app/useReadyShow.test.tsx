@@ -22,26 +22,38 @@ describe("useReadyShow", () => {
   it("prepaints, runs beforeShow, then shows once after first layout commit", async () => {
     Object.defineProperty(window, "__TAURI_INTERNALS__", { value: {}, configurable: true });
     document.documentElement.style.setProperty("--reader-surface", "#F7F3EC");
-    document.body.innerHTML = '<section data-testid="html-pane" data-vr-pane-state="active"><iframe data-vr-html-surface="#101010"></iframe></section><section data-testid="markdown-pane" data-vr-pane-state="inactive"></section>';
+    document.body.innerHTML =
+      '<section data-testid="html-pane" data-vr-pane-state="active"><iframe data-vr-html-surface="rgb(16, 16, 16)"></iframe></section><section data-testid="markdown-pane" data-vr-pane-state="inactive"></section>';
     const { useReadyShow } = await import("./useReadyShow");
     const beforeShow = vi.fn(async () => {});
-    function Root() { useReadyShow(beforeShow); return null; }
+    function Root() {
+      useReadyShow(beforeShow);
+      return null;
+    }
 
     render(<Root />);
     await vi.waitFor(() => expect(win.show).toHaveBeenCalledOnce());
-    expect(win.setBackgroundColor).toHaveBeenCalledWith("#101010");
+    expect(win.setBackgroundColor).toHaveBeenCalledWith([16, 16, 16, 255]);
     expect(win.setBackgroundColor).toHaveBeenCalledBefore(beforeShow);
     expect(beforeShow).toHaveBeenCalledBefore(win.show);
     expect(win.onResized).toHaveBeenCalledOnce();
     win.emitResize(1920, 1080);
     await new Promise((resolve) => window.setTimeout(resolve, 160));
     expect(diagnostics.logPerf).toHaveBeenCalledWith(
-      "window:resize", expect.any(Number), "1920x1080",
+      "window:resize",
+      expect.any(Number),
+      "1920x1080",
     );
-    document.querySelector("iframe")!.dataset.vrHtmlSurface = "#202020";
-    await vi.waitFor(() => expect(win.setBackgroundColor).toHaveBeenLastCalledWith("#202020"));
-    document.querySelector("[data-testid=html-pane]")!.setAttribute("data-vr-pane-state", "inactive");
-    document.querySelector("[data-testid=markdown-pane]")!.setAttribute("data-vr-pane-state", "active");
+    document.querySelector("iframe")!.dataset.vrHtmlSurface = "rgba(32, 32, 32, 1)";
+    await vi.waitFor(() =>
+      expect(win.setBackgroundColor).toHaveBeenLastCalledWith([32, 32, 32, 255]),
+    );
+    document
+      .querySelector("[data-testid=html-pane]")!
+      .setAttribute("data-vr-pane-state", "inactive");
+    document
+      .querySelector("[data-testid=markdown-pane]")!
+      .setAttribute("data-vr-pane-state", "active");
     document.documentElement.style.setProperty("--reader-surface", "#303030");
     await vi.waitFor(() => expect(win.setBackgroundColor).toHaveBeenLastCalledWith("#303030"));
     document.documentElement.style.removeProperty("--reader-surface");

@@ -1,4 +1,5 @@
 import { useLayoutEffect } from "react";
+import type { Color } from "@tauri-apps/api/window";
 import { logError, logPerf } from "../state/diagnostics";
 
 // Captured at module load (early in the import graph) so app:shown measures from near-boot.
@@ -7,11 +8,39 @@ let shown = false;
 
 // WebView2 can briefly reveal the native surface while maximizing. Match it to the selected reading
 // pane so exposed resize pixels blend into the document instead of flashing white.
-function currentReaderBackground(): string {
+function nativeColor(value: string): Color {
+  const channels = value.match(
+    /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i,
+  );
+  if (!channels) return value;
+  const byte = (channel: string) => Math.round(Math.max(0, Math.min(255, Number(channel))));
+  const alpha = channels[4]
+    ? Math.round(
+        Math.max(
+          0,
+          Math.min(
+            1,
+            channels[4].endsWith("%")
+              ? Number(channels[4].slice(0, -1)) / 100
+              : Number(channels[4]),
+          ),
+        ) * 255,
+      )
+    : 255;
+  return [byte(channels[1]), byte(channels[2]), byte(channels[3]), alpha];
+}
+
+function currentReaderBackground(): Color {
   try {
-    const htmlSurface = document.querySelector<HTMLIFrameElement>('[data-vr-pane-state="active"] iframe[data-vr-html-surface]')?.dataset.vrHtmlSurface?.trim();
-    if (htmlSurface) return htmlSurface;
-    const v = getComputedStyle(document.documentElement).getPropertyValue("--reader-surface").trim();
+    const htmlSurface = document
+      .querySelector<HTMLIFrameElement>(
+        '[data-vr-pane-state="active"] iframe[data-vr-html-surface]',
+      )
+      ?.dataset.vrHtmlSurface?.trim();
+    if (htmlSurface) return nativeColor(htmlSurface);
+    const v = getComputedStyle(document.documentElement)
+      .getPropertyValue("--reader-surface")
+      .trim();
     return v || "#F7F3EC";
   } catch {
     return "#F7F3EC";
@@ -40,14 +69,16 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
       }
       let resizeStartedAt: number | undefined;
       let resizeTimer: number | undefined;
-      void win.onResized(({ payload }) => {
-        resizeStartedAt ??= performance.now();
-        window.clearTimeout(resizeTimer);
-        resizeTimer = window.setTimeout(() => {
-          logPerf("window:resize", resizeStartedAt!, `${payload.width}x${payload.height}`);
-          resizeStartedAt = undefined;
-        }, 150);
-      }).then((unlisten) => window.addEventListener("beforeunload", unlisten, { once: true }))
+      void win
+        .onResized(({ payload }) => {
+          resizeStartedAt ??= performance.now();
+          window.clearTimeout(resizeTimer);
+          resizeTimer = window.setTimeout(() => {
+            logPerf("window:resize", resizeStartedAt!, `${payload.width}x${payload.height}`);
+            resizeStartedAt = undefined;
+          }, 150);
+        })
+        .then((unlisten) => window.addEventListener("beforeunload", unlisten, { once: true }))
         .catch((error) => {
           if ("__TAURI_INTERNALS__" in window) {
             logError("window:resize-listener-failed", String(error));
@@ -87,17 +118,21 @@ export function useReadyShow(beforeShow?: () => void | Promise<void>) {
   useLayoutEffect(() => {
     showWindow(beforeShow);
     const isTauri = "__TAURI_INTERNALS__" in window;
-    let color = currentReaderBackground();
+    let color = JSON.stringify(currentReaderBackground());
     const refreshBackground = () => {
       const next = currentReaderBackground();
-      if (next === color) return;
-      color = next;
+      const serialized = JSON.stringify(next);
+      if (serialized === color) return;
+      color = serialized;
       void setNativeBackground().catch((error) => {
         if (isTauri) logError("window:background-color-failed", String(error));
       });
     };
     const rootObserver = new MutationObserver(refreshBackground);
-    rootObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    rootObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["style"],
+    });
     const paneObserver = new MutationObserver(refreshBackground);
     paneObserver.observe(document.documentElement, {
       attributes: true,

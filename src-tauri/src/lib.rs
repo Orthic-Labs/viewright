@@ -13,7 +13,6 @@ mod persistence;
 mod setup_recovery;
 mod traffic_lights;
 mod watcher;
-mod webview_idle;
 
 use path_broker::PathBroker;
 use persistence::Db;
@@ -31,6 +30,16 @@ fn rightkit_native_qa_enabled() -> bool {
 
 #[cfg(target_os = "windows")]
 fn configure_webview2_profile(app_name: &str) {
+    if std::env::var("WEBVIEW2_DEFAULT_BACKGROUND_COLOR")
+        .map(|value| value.trim().is_empty())
+        .unwrap_or(true)
+    {
+        // Read once by WebView2 while its controller is created.
+        unsafe {
+            std::env::set_var("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "FFF7F3EC");
+        }
+    }
+
     if std::env::var("WEBVIEW2_USER_DATA_FOLDER")
         .map(|value| !value.trim().is_empty())
         .unwrap_or(false)
@@ -156,7 +165,6 @@ pub fn run() {
         .manage(pending_open_paths)
         .manage(WatcherState::default())
         .manage(traffic_lights::TrafficLightState::default())
-        .manage(webview_idle::WebviewIdleState::default())
         .setup(|app| {
             logs::record("app_started", rightkit_logs::Level::Info);
             // Dev launches must be inspectable even when hot reload interrupts the renderer-owned
@@ -215,9 +223,6 @@ pub fn run() {
             match event {
                 WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), drag),
                 WindowEvent::Resized(_) => {
-                    if let Some(state) = window.app_handle().try_state::<webview_idle::WebviewIdleState>() {
-                        webview_idle::schedule_if_idle(window, &state);
-                    }
                     #[cfg(target_os = "macos")]
                     {
                         let app = window.app_handle();
@@ -229,15 +234,7 @@ pub fn run() {
                         }
                     }
                 }
-                WindowEvent::Focused(false) => {
-                    if let Some(state) = window.app_handle().try_state::<webview_idle::WebviewIdleState>() {
-                        webview_idle::schedule_if_idle(window, &state);
-                    }
-                }
                 WindowEvent::Focused(true) => {
-                    if let Some(state) = window.app_handle().try_state::<webview_idle::WebviewIdleState>() {
-                        webview_idle::resume(window, &state);
-                    }
                     // macOS clears manual traffic-light positions on resize / fullscreen-exit (which
                     // refocuses the window), so re-assert the last-applied inset from those events.
                     #[cfg(target_os = "macos")]

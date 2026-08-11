@@ -18,7 +18,6 @@
  *  - returns the resulting Markdown plus the queued asset ops.
  */
 
-import { parseToTree } from "../parseMarkdown";
 import type { MarkdownTextEdit } from "../core/types";
 import type { MarkdownAssetMimeKind, MarkdownAssetPayload } from "./markdownAsset";
 import type { MarkdownAssetSettings } from "./markdownAssetSettings";
@@ -75,6 +74,10 @@ export async function smartPaste(input: SmartPasteInput): Promise<SmartPasteResu
   if (html.length === 0) {
     return plainPaste(input);
   }
+  // Rich clipboard payloads often include original Markdown. Preserve it exactly when available.
+  if (input.text && hasMarkdownSyntax(input.text)) {
+    return plainPaste(input);
+  }
   const cleaned = sanitizeHtml(html, input.settings);
   const assetRequests: MarkdownAssetPayload[] = [];
   const markdownWithPending = await htmlToMarkdown(cleaned, assetRequests, input);
@@ -88,6 +91,13 @@ export async function smartPaste(input: SmartPasteInput): Promise<SmartPasteResu
     },
   ];
   return { edits, assetRequests, strippedHtml: cleaned };
+}
+
+function hasMarkdownSyntax(text: string): boolean {
+  return (
+    /(^|\n)\s{0,3}(#{1,6}\s|>\s|[-*+]\s|\d+\.\s|```|~~~)/.test(text) ||
+    /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\[[^\]]+\]\([^)]+\))/.test(text)
+  );
 }
 
 /**
@@ -184,45 +194,98 @@ export async function htmlToMarkdown(
     });
     return `![${alt}](__PENDING_ASSET__)`;
   });
-  const tables = convertTables(sanitized);
-  const paragraphs = convertParagraphs(tables);
-  return paragraphs;
+  const document = new DOMParser().parseFromString(sanitized, "text/html");
+  return Array.from(document.body.childNodes)
+    .map(nodeToMarkdown)
+    .join("")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
-function convertTables(html: string): string {
-  return html.replace(/<table>([\s\S]*?)<\/table>/g, (_match, inner: string) => {
-    const rows: string[][] = [];
-    const rowPattern = /<tr>([\s\S]*?)<\/tr>/g;
-    let rowMatch = rowPattern.exec(inner) as RegExpExecArray | null;
-    while (rowMatch !== null) {
-      const cells: string[] = [];
-      const cellPattern = /<t[hd]>([\s\S]*?)<\/t[hd]>/g;
-      const rowContent = rowMatch[1] as string;
-      let cellMatch = cellPattern.exec(rowContent) as RegExpExecArray | null;
-      while (cellMatch !== null) {
-        cells.push(stripTags(cellMatch[1] as string));
-        cellMatch = cellPattern.exec(rowContent) as RegExpExecArray | null;
-      }
-      rows.push(cells);
-      rowMatch = rowPattern.exec(inner) as RegExpExecArray | null;
-    }
-    if (rows.length === 0) return _match;
-    const header = rows[0] ?? [];
-    const width = header.length;
-    const separator = `| ${Array(width).fill("---").join(" | ")} |`;
-    const body = rows.map((r) => `| ${r.join(" | ")} |`).join("\n");
-    return `${body}\n${separator}\n`;
-  });
+function childMarkdown(node: Node): string {
+  return Array.from(node.childNodes).map(nodeToMarkdown).join("");
 }
 
-function convertParagraphs(html: string): string {
-  return html
-    .replace(/<p>([\s\S]*?)<\/p>/g, (_match, inner: string) => `${stripTags(inner)}\n\n`)
-    .replace(/<br\s*\/?>/g, "\n");
+function nodeToMarkdown(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return (node.nodeValue ?? "").replace(/\s+/g, " ");
+  if (!(node instanceof HTMLElement)) return "";
+  const tag = node.tagName.toLowerCase();
+  const inner = childMarkdown(node);
+  if (/^h[1-6]$/.test(tag)) return `${"#".repeat(Number(tag[1]))} ${inner.trim()}\n\n`;
+  if (tag === "p" || tag === "div") return `${inner.trim()}\n\n`;
+  if (tag === "strong" || tag === "b") return `**${inner.trim()}**`;
+  if (tag === "em" || tag === "i") return `*${inner.trim()}*`;
+  if (tag === "s" || tag === "del" || tag === "strike") return `~~${inner.trim()}~~`;
+  if (tag === "code" && node.parentElement?.tagName.toLowerCase() !== "pre")
+    return `\`${inner.trim()}\``;
+  if (tag === "pre") return `\n\n\`\`\`\n${node.textContent ?? ""}\n\`\`\`\n\n`;
+  if (tag === "a") {
+    const href = node.getAttribute("href") ?? "";
+    return href ? `[${inner.trim() || href}](${href})` : inner;
+  }
+  if (tag === "img") {
+    const src = node.getAttribute("src") ?? "";
+    const alt = node.getAttribute("alt") ?? "";
+    return src ? `![${alt}](${src})` : alt;
+  }
+  if (tag === "br") return "\n";
+  if (tag === "hr") return "\n\n---\n\n";
+  if (tag === "blockquote") {
+    return `${inner
+      .trim()
+      .split("\n")
+      .map((line) => `> ${line}`)
+      .join("\n")}\n\n`;
+  }
+  if (tag === "ul" || tag === "ol") return listToMarkdown(node, tag === "ol");
+  if (tag === "table") return tableToMarkdown(node);
+  return inner;
 }
 
-function stripTags(text: string): string {
-  return text.replace(/<[^>]+>/g, "").trim();
+function listToMarkdown(list: HTMLElement, ordered: boolean): string {
+  const items = Array.from(list.children).filter((child) => child.tagName === "LI");
+  return `${items
+    .map((item, index) => {
+      const nested = Array.from(item.children).filter(
+        (child) => child.tagName === "UL" || child.tagName === "OL",
+      );
+      const content = Array.from(item.childNodes)
+        .filter(
+          (child) =>
+            !(child instanceof HTMLElement && (child.tagName === "UL" || child.tagName === "OL")),
+        )
+        .map(nodeToMarkdown)
+        .join("")
+        .trim();
+      const nestedText = nested.map(nodeToMarkdown).join("").trim();
+      const marker = ordered ? `${index + 1}.` : "-";
+      return `${marker} ${content}${
+        nestedText
+          ? `\n${nestedText
+              .split("\n")
+              .map((line) => `  ${line}`)
+              .join("\n")}`
+          : ""
+      }`;
+    })
+    .join("\n")}\n\n`;
+}
+
+function tableToMarkdown(table: HTMLElement): string {
+  const rows = Array.from(table.querySelectorAll("tr"))
+    .map((row) =>
+      Array.from(row.cells).map((cell) => childMarkdown(cell).trim().replace(/\|/g, "\\|")),
+    )
+    .filter((row) => row.length > 0);
+  if (!rows.length) return "";
+  const width = Math.max(...rows.map((row) => row.length));
+  const line = (row: string[]) =>
+    `| ${Array.from({ length: width }, (_, index) => row[index] ?? "").join(" | ")} |`;
+  return `${line(rows[0])}\n${line(Array(width).fill("---"))}${rows
+    .slice(1)
+    .map((row) => `\n${line(row)}`)
+    .join("")}\n\n`;
 }
 
 function inferMimeFromDataUrl(src: string): MarkdownAssetMimeKind | null {
@@ -249,5 +312,3 @@ function dataUrlToBytes(src: string): Uint8Array | null {
     return null;
   }
 }
-
-void parseToTree;

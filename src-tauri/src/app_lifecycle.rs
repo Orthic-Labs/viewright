@@ -21,10 +21,6 @@ pub fn on_second_instance(app: &AppHandle, argv: Vec<String>, _cwd: String) {
         return;
     }
     if let Some(win) = app.get_webview_window("main") {
-        // Wake first, then reveal: after 45s minimized the renderer is TrySuspend()ed, and the
-        // open request emitted below cannot run until it resumes. Waiting for Focused(true) to
-        // reach the event loop puts that wake behind the window animation.
-        crate::webview_idle::resume_labeled(app, win.label());
         let _ = win.show();
         let _ = win.unminimize();
         let _ = win.set_focus();
