@@ -2,6 +2,19 @@
 
 Last updated: 2026-08-11
 
+## Windows 0.1.65 signed installer (2026-08-11)
+
+- Restored stable fused sidebar styling for active HTML documents, removed duplicate custom header tooltips, and added an accessible clear control to the filename filter.
+- Granted the native background-color capability so maximize resize pixels match the selected reading surface; native background failures and settled resize duration/dimensions are now logged.
+- Focused UI/HTML suites passed 54/54, TypeScript passed, hidden browser functional QA passed, and legal release contracts passed 6/6.
+- Source commit: `118d938e` on `main`, pushed to origin.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.65_x64-setup.exe`, SHA-256
+  `EA7F9CE29AA8DE6017C184ED6464D771FD04E3DADBA35DA048003BE5CA4B5447`, size `9,051,000` bytes,
+  Authenticode `Valid` with RFC3161 timestamp.
+- RightKit seal: `viewright-0.1.65-118d938e`; raw EXE and installer signatures verified, installer payload matched the signed EXE, updater signature generated, and hardening scan passed. Build only; not uploaded or published.
+- Silent install exited 0. Installed binary reports product/file version `0.1.65`, SHA-256
+  `E739E3CB7AB5A7A43C56B44ACB6B516A5D8EB40103075038439B629E75AFC671`, and Authenticode `Valid`.
+
 ## Windows 0.1.63 signed installer (2026-08-11)
 
 - Fixed every actionable gap in the attached Markdown v2 review: hybrid view starvation, structural block fallback, multi-paragraph list serialization, nested parent identity, deep nested caret restoration, dirty frontmatter preservation, and repeated marked-text source mapping. Soft-wrap normalization remains intentional.
