@@ -1,6 +1,17 @@
 # ViewRight State
 
-Last updated: 2026-08-07
+Last updated: 2026-08-11
+
+## Windows 0.1.63 signed installer (2026-08-11)
+
+- Fixed every actionable gap in the attached Markdown v2 review: hybrid view starvation, structural block fallback, multi-paragraph list serialization, nested parent identity, deep nested caret restoration, dirty frontmatter preservation, and repeated marked-text source mapping. Soft-wrap normalization remains intentional.
+- Replaced the right-side vertical Markdown controls with a horizontal top-right strip and placed the 320x637 inspector below it without content-plane reflow or horizontal scrolling.
+- Independent Oracle review passed after its no-op Save regression was fixed. Focused Markdown suites passed 48/48; `pnpm verify` passed 166 frontend files / 1,148 tests plus TypeScript, lint, production build, Rust gates, DOCX fidelity, and dependency audit. Hidden browser QA passed with five warm Markdown switches at 61–81 ms.
+- Source commits: `fecae0f5` (Markdown fixes) and `292ceca9` (0.1.63 release sync).
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.63_x64-setup.exe`, SHA-256
+  `A6A2245E82BA38B160EB6D73A5532B7A6B82C8255BB315481F2CD44AFC063209`, size `9,050,760` bytes,
+  Authenticode `Valid` with RFC3161 timestamp.
+- RightKit seal: `viewright-0.1.63-292ceca9`; raw EXE and installer signatures verified, updater signature generated, and hardening scan passed. Build only; not uploaded or published.
 
 ## Windows 0.1.62 signed installer (2026-08-11)
 
