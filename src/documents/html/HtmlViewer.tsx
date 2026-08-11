@@ -10,6 +10,7 @@ import type { HtmlInspectTarget } from "./sourceMap";
 import { scrollBehaviorForMotion } from "../../state/motion";
 import { applyHtmlThemeStyle, htmlThemeStyleHtml } from "./htmlTheme";
 import { clampPreviewZoom, inspectTargetFromClick } from "./htmlViewerUtils";
+import { publishHtmlSurface } from "./htmlBridgeScript";
 
 /**
  * Renders opened .html in a sanitized, scriptless, **no-network** iframe.
@@ -337,6 +338,8 @@ export function HtmlViewer({
         attachedWin = win;
       }
       if (doc.documentElement) doc.documentElement.style.cursor = inspectActiveRef.current ? "crosshair" : "";
+      const bodyColor = win?.getComputedStyle(doc.body).backgroundColor ?? "";
+      publishHtmlSurface(iframe, bodyColor) || publishHtmlSurface(iframe, win?.getComputedStyle(doc.documentElement).backgroundColor ?? "");
       applySafeZoom(doc);
       if (queryRef.current) runFind(queryRef.current, optionsRef.current);
     };
@@ -348,11 +351,15 @@ export function HtmlViewer({
       if (attempts < 120) raf = window.requestAnimationFrame(watchDocumentSwap);
     };
     iframe.addEventListener("load", setup);
+    const pane = iframe.closest("[data-vr-pane-state]");
+    const observer = pane ? new MutationObserver(setup) : null;
+    if (pane && observer) observer.observe(pane, { attributes: true, attributeFilter: ["data-vr-pane-state"] });
     setup(); // first-mount race: srcDoc may already have loaded before any load listener exists.
     raf = window.requestAnimationFrame(watchDocumentSwap);
     return () => {
       if (raf) window.cancelAnimationFrame(raf);
       iframe.removeEventListener("load", setup);
+      observer?.disconnect();
       detach();
     };
   }, [runFind, applySafeZoom, adjustSafeZoom]);

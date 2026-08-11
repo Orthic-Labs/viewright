@@ -6,6 +6,7 @@ import type { LoadedDocument, SearchProvider, ViewMeta, ViewMode } from "../docu
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import type { ImageSaveFunction } from "../documents/image/imageSave";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
+import { scheduleAfterPaint } from "./deferredMount";
 
 // Inactive DOCX/PDF panes must not publish toolbar or view-state updates, but their callbacks also
 // must not change identity on every App render (their effects depend on these props).
@@ -99,6 +100,7 @@ function DocumentRouterTableImpl({
 }) {
   const activePathRef = useRef(activePath);
   const [previousActivePath, setPreviousActivePath] = useState<string | null>(null);
+  const [prewarmedPaths, setPrewarmedPaths] = useState<Set<string>>(() => new Set());
   const [resizeActive, setResizeActive] = useState(false);
 
   useLayoutEffect(() => {
@@ -126,6 +128,31 @@ function DocumentRouterTableImpl({
     };
   }, []);
 
+  const nextPrewarmPath = renderedPaths.has(activePath ?? "")
+    ? mountedDocs.find(
+        (doc) =>
+          doc.path !== activePath &&
+          doc.format === "md" &&
+          !renderedPaths.has(doc.path) &&
+          !prewarmedPaths.has(doc.path),
+      )?.path
+    : undefined;
+  useEffect(() => {
+    if (!nextPrewarmPath) return;
+    let timer: number | undefined;
+    const cancelFrames = scheduleAfterPaint(() => {
+      timer = window.setTimeout(() => {
+        setPrewarmedPaths((current) =>
+          current.has(nextPrewarmPath) ? current : new Set(current).add(nextPrewarmPath),
+        );
+      }, 120);
+    });
+    return () => {
+      cancelFrames();
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [nextPrewarmPath]);
+
   return (
     <>
       {mountedDocs.map((doc) => {
@@ -137,7 +164,7 @@ function DocumentRouterTableImpl({
         // `isActive` is intentionally NOT in this gate: a cold activation paints the pane
         // placeholder first (App.tsx's deferred-mount rAF×2 effect), then the viewer mounts on the
         // following frame. Keeps the tab-selection render from blocking on EditorView construction.
-        const hasRendered = renderedPaths.has(doc.path);
+        const hasRendered = renderedPaths.has(doc.path) || prewarmedPaths.has(doc.path);
         // Keep every rendered Markdown/HTML pane paint-warm. Hiding older panes with
         // content-visibility forced a full layout/paint when users returned to a third-or-older tab,
         // which looked exactly like a document refresh even though React kept the editor mounted.

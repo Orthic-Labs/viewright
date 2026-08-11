@@ -43,6 +43,7 @@ function RowImpl({
   dropPosition?: "before" | "after";
   onContextMenu: (doc: LoadedDocument, event: MouseEvent) => void;
 }) {
+  const htmlSurfaceActive = active && doc.format === "html";
   return (
     <div
       data-vr-tab-path={doc.path}
@@ -52,6 +53,7 @@ function RowImpl({
       data-vr-row-active={active ? "true" : undefined}
       onContextMenu={(event) => onContextMenu(doc, event)}
       onPointerDown={(event) => onPointerDragStart(doc.path, event)}
+      style={htmlSurfaceActive ? { backgroundColor: "var(--active-html-surface, var(--reader-surface))", color: "var(--active-html-text, var(--reader-text))" } : undefined}
       onClick={(event) => {
         if ((event.target as HTMLElement | null)?.closest("[data-vr-tab-action]")) return;
         if (onConsumeSuppressedClick(doc.path, event)) return;
@@ -90,7 +92,7 @@ function RowImpl({
             title={pinned ? "Unpin" : "Pin"}
             aria-label={pinned ? `Unpin ${title}` : `Pin ${title}`}
             className={`vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded ${
-              pinned ? "text-paper" : "text-muted-2 opacity-80 hover:bg-ink/40 group-hover:opacity-100"
+              htmlSurfaceActive ? "text-current opacity-80 hover:opacity-100" : pinned ? "text-paper" : "text-muted-2 opacity-80 hover:bg-ink/40 group-hover:opacity-100"
             }`}
           >
             <StarIcon filled={pinned} />
@@ -101,7 +103,7 @@ function RowImpl({
           data-vr-tab-action
           title="Close"
           aria-label={`Close ${title}`}
-          className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-sans text-base text-muted-2 opacity-80 hover:bg-ink/40 hover:text-paper group-hover:opacity-100"
+          className={`vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-sans text-base opacity-80 group-hover:opacity-100 ${htmlSurfaceActive ? "text-current hover:opacity-100" : "text-muted-2 hover:bg-ink/40 hover:text-paper"}`}
         >
           &#x2715;
         </button>

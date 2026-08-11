@@ -16,6 +16,7 @@ import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
 import type { HtmlInspectTarget } from "./sourceMap";
 import type { SearchResult } from "../types";
+import { HTML_SURFACE_MESSAGE, publishHtmlSurface } from "./htmlBridgeScript";
 
 /**
  * The interactive-preview postMessage bridge + the three native-context-menu Tauri event listeners
@@ -58,7 +59,14 @@ export function useHtmlDocumentBridge({
     const onMessage = (event: MessageEvent) => {
       const frame = iframeRef.current?.contentWindow;
       if (!frame || event.source !== frame) return;
-      const data = event.data as { type?: unknown; sessionId?: unknown; y?: unknown };
+      const data = event.data as { type?: unknown; sessionId?: unknown; y?: unknown; body?: unknown; root?: unknown };
+      if (data?.type === HTML_SURFACE_MESSAGE && data.sessionId === sessionId) {
+        const iframe = iframeRef.current;
+        if (iframe && typeof data.body === "string" && typeof data.root === "string") {
+          publishHtmlSurface(iframe, data.body) || publishHtmlSurface(iframe, data.root);
+        }
+        return;
+      }
       if (data && data.type === INTERACTIVE_HTML_SCROLL && data.sessionId === sessionId && typeof data.y === "number") {
         scrollYRef.current = data.y;
         onPreviewScrollRef.current?.(data.y); // persist to App's durable per-tab store (Phase 1)
@@ -108,7 +116,16 @@ export function useHtmlDocumentBridge({
       void handleHref(event.data.href, event.data.newTab);
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    const pane = iframeRef.current?.closest("[data-vr-pane-state]");
+    const observer = pane ? new MutationObserver(() => {
+      const iframe = iframeRef.current;
+      if (iframe?.dataset.vrHtmlSurface) publishHtmlSurface(iframe, iframe.dataset.vrHtmlSurface);
+    }) : null;
+    if (pane && observer) observer.observe(pane, { attributes: true, attributeFilter: ["data-vr-pane-state"] });
+    return () => {
+      window.removeEventListener("message", onMessage);
+      observer?.disconnect();
+    };
   }, [
     handleHref,
     sessionId,

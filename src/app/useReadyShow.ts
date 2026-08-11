@@ -5,17 +5,20 @@ import { logPerf } from "../state/diagnostics";
 const bootStartedAt = performance.now();
 let shown = false;
 
-// The live theme background (canvas `--ink`). By the time we reveal (a layout effect, after the
-// first commit) the theme is already applied to <html>, so this is exactly the color the window
-// should be — including the first-launch default. Used to pre-paint the native surface so the
-// reveal is never a white flash.
-function currentInk(): string {
+// WebView2 can briefly reveal the native surface while maximizing. Match it to the selected reading
+// pane so exposed resize pixels blend into the document instead of flashing white.
+function currentReaderBackground(): string {
   try {
-    const v = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+    const v = getComputedStyle(document.documentElement).getPropertyValue("--reader-surface").trim();
     return v || "#F7F3EC";
   } catch {
     return "#F7F3EC";
   }
+}
+
+async function setNativeBackground(): Promise<void> {
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  await getCurrentWindow().setBackgroundColor(currentReaderBackground());
 }
 
 function showWindow(beforeShow?: () => void | Promise<void>) {
@@ -27,7 +30,7 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
       // Set the native surface to the theme color FIRST, then reveal — so even the single composite
       // between show() and the webview's first paint is themed, never white.
       try {
-        await win.setBackgroundColor(currentInk());
+        await win.setBackgroundColor(currentReaderBackground());
       } catch {
         // Older webview without setBackgroundColor — the committed DOM is already themed, so the
         // reveal still paints theme-colored; carry on.
@@ -65,9 +68,18 @@ function showWindow(beforeShow?: () => void | Promise<void>) {
 export function useReadyShow(beforeShow?: () => void | Promise<void>) {
   useLayoutEffect(() => {
     showWindow(beforeShow);
+    let color = currentReaderBackground();
+    const observer = new MutationObserver(() => {
+      const next = currentReaderBackground();
+      if (next === color) return;
+      color = next;
+      void setNativeBackground().catch(() => {});
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
     // beforeShow is intentionally a dependency: re-running this effect after the window has already
     // shown is a harmless no-op (`showWindow`'s module-level `shown` guard short-circuits it), so callers
     // that pass a beforeShow whose identity changes (e.g. AppRoot's resize callback, stable via
     // useCallback but re-created when the legal-gate/app decision flips) never risk a stale closure.
+    return () => observer.disconnect();
   }, [beforeShow]);
 }

@@ -16,7 +16,12 @@ describe("useReadyShow", () => {
 
     render(<Root />);
     await vi.waitFor(() => expect(win.show).toHaveBeenCalledOnce());
+    expect(win.setBackgroundColor).toHaveBeenCalledWith("#F7F3EC");
     expect(win.setBackgroundColor).toHaveBeenCalledBefore(beforeShow);
     expect(beforeShow).toHaveBeenCalledBefore(win.show);
+
+    document.documentElement.style.setProperty("--reader-surface", "#101010");
+    await vi.waitFor(() => expect(win.setBackgroundColor).toHaveBeenLastCalledWith("#101010"));
+    document.documentElement.style.removeProperty("--reader-surface");
   });
 });

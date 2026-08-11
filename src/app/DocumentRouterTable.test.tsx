@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { act, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { useEffect } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DocumentRouterTable } from "./DocumentRouterTable";
 
 const mounts = new Map<string, number>();
@@ -38,6 +38,17 @@ function props(activePath: string, format: "md" | "html" = "md") {
 }
 
 describe("DocumentRouterTable", () => {
+  afterEach(cleanup);
+
+  it("prewarms inactive Markdown panes one at a time after active paint", async () => {
+    const cold = props("/one.md");
+    cold.renderedPaths = new Set(["/one.md"]);
+    render(<DocumentRouterTable {...(cold as never)} />);
+    expect(document.querySelector('[data-testid="/two.md"]')).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="/two.md"]')).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="/three.md"]')).not.toBeNull());
+  });
+
   it("keeps every rendered Markdown pane paint-warm without remounting", () => {
     mounts.clear();
     const { container, rerender } = render(<DocumentRouterTable {...(props("/one.md") as never)} />);

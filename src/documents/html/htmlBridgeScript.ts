@@ -20,6 +20,30 @@ import {
   INTERACTIVE_HTML_PRINT_CONTENT,
 } from "./htmlInteractiveProtocol";
 
+export const HTML_SURFACE_MESSAGE = "viewright:interactive-html-surface";
+
+function surfaceTokens(value: string): [string, string] | null {
+  if (!value.startsWith("rgb")) return null;
+  const parts = value.match(/[\d.]+/g)?.map(Number) ?? [];
+  if (parts.length < 3 || (parts[3] !== undefined && parts[3] < 0.99)) return null;
+  const linear = parts.slice(0, 3).map((n) => {
+    const c = n / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  return [value, luminance > 0.179 ? "#111111" : "#ffffff"];
+}
+
+export function publishHtmlSurface(iframe: HTMLIFrameElement, value: string): boolean {
+  const tokens = surfaceTokens(value);
+  if (!tokens) return false;
+  iframe.dataset.vrHtmlSurface = tokens[0];
+  if (!iframe.closest('[data-vr-pane-state="active"]')) return true;
+  document.documentElement.style.setProperty("--active-html-surface", tokens[0]);
+  document.documentElement.style.setProperty("--active-html-text", tokens[1]);
+  return true;
+}
+
 // Injected into the opaque-origin interactive preview iframe; protocol constants are interpolated.
 export function bridgeScript(sessionId: string): string {
   return `
@@ -48,6 +72,23 @@ export function bridgeScript(sessionId: string): string {
   const scrollToInspectType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL_TO_INSPECT)};
   const printType = ${JSON.stringify(INTERACTIVE_HTML_PRINT)};
   const printContentType = ${JSON.stringify(INTERACTIVE_HTML_PRINT_CONTENT)};
+  const surfaceType = ${JSON.stringify(HTML_SURFACE_MESSAGE)};
+  let lastSurface = "";
+  const reportSurface = () => {
+    const body = document.body ? getComputedStyle(document.body).backgroundColor : "";
+    const root = getComputedStyle(document.documentElement).backgroundColor;
+    const next = body + "|" + root;
+    if (next === lastSurface) return;
+    lastSurface = next;
+    parent.postMessage({ type: surfaceType, sessionId, body, root }, parentTarget);
+  };
+  const surfaceObserver = new MutationObserver(() => requestAnimationFrame(reportSurface));
+  surfaceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+  document.addEventListener("DOMContentLoaded", () => {
+    if (document.body) surfaceObserver.observe(document.body, { attributes: true, attributeFilter: ["style", "class"] });
+    reportSurface();
+  });
+  window.addEventListener("load", reportSurface);
   // Element under the last right-click — scrolled back into view after "View source" reflows the page.
   let lastInspectEl = null;
 
@@ -342,6 +383,7 @@ export function bridgeScript(sessionId: string): string {
         (document.head || document.documentElement).appendChild(el);
       }
       el.textContent = data.css;
+      requestAnimationFrame(reportSurface);
     } else if (data.type === themeType && typeof data.css === "string") {
       let el = document.querySelector("style[data-vr-theme-style]");
       if (!el) {
@@ -350,6 +392,7 @@ export function bridgeScript(sessionId: string): string {
         (document.head || document.documentElement).appendChild(el);
       }
       el.textContent = data.css;
+      requestAnimationFrame(reportSurface);
     } else if (data.type === findType) {
       clearMarks(); // unwrap prior spans + normalize so the text index is rebuilt over merged nodes
       const text = buildIndex();

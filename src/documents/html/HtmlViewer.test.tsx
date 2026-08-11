@@ -14,6 +14,16 @@ vi.mock("../../state/tauriBridge", () => bridge);
 afterEach(() => cleanup());
 
 describe("HtmlViewer find bridge", () => {
+  it("publishes a contrast-safe page surface for an active HTML tab", async () => {
+    const { container } = render(<div data-vr-pane-state="active"><HtmlViewer content="<style>body{background:#111}</style><p>Dark</p>" /></div>);
+    const iframe = container.querySelector("iframe")!;
+    Object.defineProperty(iframe, "contentDocument", { value: document.implementation.createHTMLDocument() });
+    iframe.contentDocument!.body.style.backgroundColor = "rgb(17, 17, 17)";
+    iframe.dispatchEvent(new Event("load"));
+    await vi.waitFor(() => expect(document.documentElement.style.getPropertyValue("--active-html-surface")).toBe("rgb(17, 17, 17)"));
+    expect(document.documentElement.style.getPropertyValue("--active-html-text")).toBe("#ffffff");
+  });
+
   it("updates theme styles without rebuilding safe-mode srcdoc", async () => {
     const { rerender } = render(<HtmlViewer content="<p>Alpha</p>" themeKey="a" />);
     const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
@@ -206,4 +216,3 @@ describe("HtmlViewer find bridge", () => {
     );
   });
 });
-
