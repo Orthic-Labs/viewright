@@ -260,6 +260,9 @@ try {
         if (
           inspectorLayout.scrollX !== 0 ||
           inspectorLayout.scrollWidth > inspectorLayout.innerWidth ||
+          inspectorLayout.rail?.width <= inspectorLayout.rail?.height ||
+          inspectorLayout.inspector?.height < 100 ||
+          inspectorLayout.inspector?.top < inspectorLayout.rail?.bottom ||
           inspectorLayout.planeWidth !== planeWidthBefore.width
         ) {
           throw new Error(

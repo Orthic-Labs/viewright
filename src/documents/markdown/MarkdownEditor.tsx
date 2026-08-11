@@ -16,10 +16,12 @@ import { logEvent, logPerf } from "../../state/diagnostics";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import {
   markdownToPmDoc,
+  normalizeSoftWraps,
   outlineHeadingsFor,
   pmDocToMarkdown,
   shouldParseMarkdownPaste,
 } from "./markdownHybridMarkdown";
+import { parseToTree } from "./parseMarkdown";
 import { collectSourceMapHeadings, type MappedMarkdownHeading } from "./markdownTools";
 import { RenderedRawBlockView, type ProtectedRenderContext } from "./MarkdownProtectedBlock";
 import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
@@ -87,6 +89,7 @@ export function MarkdownEditor({
   const composingRef = useRef(false);
   const compositionBaseDocRef = useRef<ProseMirrorNode | null>(null);
   const projectionRevisionRef = useRef(core?.state.revision ?? 0);
+  const committingHybridProjectionRef = useRef(false);
   const onChangeRef = useRef(onChange);
   const onCaretOffsetChangeRef = useRef(onCaretOffsetChange);
   const onEditorReadyRef = useRef(onEditorReady);
@@ -176,6 +179,19 @@ export function MarkdownEditor({
       queueMicrotask(refreshFind);
     },
     [refreshFind],
+  );
+
+  const commitHybridProjection = useCallback(
+    (before: ProseMirrorNode, after: ProseMirrorNode, options: Parameters<typeof commitPmTransactionToCore>[3]) => {
+      if (!core) return;
+      committingHybridProjectionRef.current = true;
+      try {
+        commitPmTransactionToCore(core, before, after, options);
+      } finally {
+        committingHybridProjectionRef.current = false;
+      }
+    },
+    [core],
   );
 
   const pasteThroughCore = useCallback(
@@ -305,7 +321,7 @@ export function MarkdownEditor({
               return;
             }
             try {
-              commitPmTransactionToCore(core, before, nextView.state.doc, {
+              commitHybridProjection(before, nextView.state.doc, {
                 origin: "hybrid",
                 label: "Typing",
                 coalesceKey: "hybrid:ime",
@@ -351,7 +367,7 @@ export function MarkdownEditor({
             emitChange(nextState.doc);
           } else {
             try {
-              commitPmTransactionToCore(core, before, nextState.doc, {
+              commitHybridProjection(before, nextState.doc, {
                 origin: "hybrid",
                 label: "Typing",
                 coalesceKey: "hybrid:typing",
@@ -371,7 +387,7 @@ export function MarkdownEditor({
       projectionRevisionRef.current = summary.revision;
       const commands = summary.historyGroup.commands;
       const origin = commands[commands.length - 1]?.origin;
-      if (origin === "hybrid" && summary.inverseEdits.length > 0) return;
+      if (committingHybridProjectionRef.current && origin === "hybrid") return;
       if (viewRef.current === view) syncFromCore(view, core);
     });
     onEditorReadyRef.current?.(view);
@@ -396,7 +412,7 @@ export function MarkdownEditor({
       clearHighlights();
       view.destroy();
     };
-  }, [createState, emitChange, refreshFind, documentPath, core, syncFromCore, pasteThroughCore]);
+  }, [createState, emitChange, refreshFind, documentPath, core, syncFromCore, pasteThroughCore, commitHybridProjection]);
 
   useEffect(() => {
     if (!registerSearchProvider) return;
@@ -443,33 +459,61 @@ export function MarkdownEditor({
   );
 }
 
+interface TextblockSelection {
+  readonly kind: "textblock";
+  readonly childPath: readonly number[];
+  readonly offset: number;
+}
+
 interface TopLevelSelection {
+  readonly kind: "top-level";
   readonly index: number;
   readonly relativeHead: number;
 }
 
-function captureTopLevelSelection(state: EditorState): TopLevelSelection {
+function captureTopLevelSelection(state: EditorState): TextblockSelection | TopLevelSelection {
+  for (let depth = state.selection.$head.depth; depth > 0; depth--) {
+    if (!state.selection.$head.node(depth).isTextblock) continue;
+    return {
+      kind: "textblock",
+      childPath: Array.from({ length: depth }, (_, current) => state.selection.$head.index(current)),
+      offset: state.selection.$head.parentOffset,
+    };
+  }
   const index = state.selection.$head.index(0);
   let blockStart = 0;
   for (let current = 0; current < index; current++) blockStart += state.doc.child(current).nodeSize;
-  return { index, relativeHead: state.selection.head - blockStart };
+  return { kind: "top-level", index, relativeHead: state.selection.head - blockStart };
 }
 
 function createStateFromCore(
   core: MarkdownDocumentCore,
-  preservedSelection?: TopLevelSelection,
+  preservedSelection?: TextblockSelection | TopLevelSelection,
 ): EditorState {
   const doc = markdownToPmDoc(core.snapshot().logicalSource);
   let selection: Selection | undefined;
-  if (preservedSelection && doc.childCount > 0) {
+  if (preservedSelection?.kind === "textblock") {
+    let node = doc;
+    let contentStart = 0;
+    for (const requestedIndex of preservedSelection.childPath) {
+      if (!node.childCount) break;
+      const index = Math.min(requestedIndex, node.childCount - 1);
+      for (let current = 0; current < index; current++) contentStart += node.child(current).nodeSize;
+      node = node.child(index);
+      contentStart += 1;
+    }
+    selection = TextSelection.near(
+      doc.resolve(contentStart + Math.min(preservedSelection.offset, node.content.size)),
+      -1,
+    );
+  } else if (preservedSelection && doc.childCount > 0) {
     const index = Math.min(preservedSelection.index, doc.childCount - 1);
     let blockStart = 0;
     for (let current = 0; current < index; current++) blockStart += doc.child(current).nodeSize;
     const block = doc.child(index);
-    const head = blockStart + Math.min(
-      Math.max(preservedSelection.relativeHead, 1),
-      Math.max(block.nodeSize - 1, 1),
-    );
+    const head =
+      blockStart +
+      Math.min(Math.max(preservedSelection.relativeHead, 1), Math.max(block.nodeSize - 1, 1));
     selection = TextSelection.near(doc.resolve(head), -1);
   }
   return EditorState.create({
@@ -510,12 +554,54 @@ function markdownOffsetForSelection(state: EditorState): number {
   }
   const block = state.doc.child(Math.min(topLevelIndex, state.doc.childCount - 1));
   if (!block) return offset;
-  const prefix = String(block.attrs.prefix ?? "");
-  const rawSource = String(block.attrs.rawSource ?? "");
-  const rawText = String(block.attrs.rawText ?? block.textContent);
-  const contentStart = rawSource.indexOf(rawText);
-  const blockStart =
-    state.selection.$head.depth > 0 ? state.selection.$head.start(1) : state.selection.head;
-  const intraBlock = Math.max(0, state.selection.head - blockStart);
-  return offset + prefix.length + Math.max(0, contentStart) + Math.min(intraBlock, rawText.length);
+  const sourceFrom = Number(block.attrs.sourceFrom ?? -1);
+  const sourceTo = Number(block.attrs.sourceTo ?? -1);
+  const mapped = sourceOffsetForRenderedLeaf(state, block, topLevelIndex, sourceFrom);
+  if (mapped !== null) return mapped;
+  return sourceTo >= 0 ? sourceTo : offset + String(block.attrs.prefix ?? "").length;
+}
+
+function sourceOffsetForRenderedLeaf(
+  state: EditorState,
+  block: ProseMirrorNode,
+  topLevelIndex: number,
+  sourceFrom: number,
+): number | null {
+  if (sourceFrom < 0) return null;
+  const renderedLeaves: { text: string; start: number }[] = [];
+  block.descendants((node, position) => {
+    if (node.isText) renderedLeaves.push({ text: node.text ?? "", start: position });
+  });
+  const blockStart = Array.from({ length: topLevelIndex }, (_, index) => state.doc.child(index))
+    .reduce((total, node) => total + node.nodeSize, 0);
+  const relativeHead = state.selection.head - blockStart - 1;
+  const ordinal = renderedLeaves.findIndex(
+    (leaf) =>
+      relativeHead >= leaf.start &&
+      (relativeHead < leaf.start + leaf.text.length ||
+        (leaf === renderedLeaves[renderedLeaves.length - 1] &&
+          relativeHead === leaf.start + leaf.text.length)),
+  );
+  if (ordinal < 0) return null;
+  const rawLeaves = positionedRawTextLeaves(String(block.attrs.rawSource ?? ""));
+  const rendered = renderedLeaves[ordinal];
+  const raw = rawLeaves[ordinal];
+  if (!raw || normalizeSoftWraps(raw.text) !== rendered.text) return null;
+  return sourceFrom + raw.from + Math.min(relativeHead - rendered.start, rendered.text.length);
+}
+
+function positionedRawTextLeaves(source: string): { text: string; from: number }[] {
+  try {
+    const leaves: { text: string; from: number }[] = [];
+    const visit = (node: { value?: unknown; position?: { start?: { offset?: unknown } }; children?: unknown }) => {
+      if (typeof node.value === "string" && typeof node.position?.start?.offset === "number") {
+        leaves.push({ text: node.value, from: node.position.start.offset });
+      }
+      if (Array.isArray(node.children)) node.children.forEach(visit);
+    };
+    visit(parseToTree(source));
+    return leaves;
+  } catch {
+    return [];
+  }
 }

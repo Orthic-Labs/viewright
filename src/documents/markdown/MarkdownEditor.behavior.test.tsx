@@ -123,9 +123,7 @@ describe("MarkdownEditor behavior", () => {
       },
     });
 
-    await waitFor(() =>
-      expect(onChange).toHaveBeenLastCalledWith("Before\n\nPasted paragraph"),
-    );
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("Before\n\nPasted paragraph"));
   });
 
   it("leaves Ctrl/Cmd+S to the shell instead of issuing a second editor save", async () => {
@@ -237,6 +235,62 @@ describe("MarkdownEditor behavior", () => {
     expect(core.snapshot().logicalSource).toBe("1. alpha\n2. Body\n\nNext\n");
     expect(view!.state.doc.textContent).toBe("alphaBodyNext");
     expect(view!.state.selection.head).toBe(textEnd(view!, "Body"));
+  });
+
+  it("restores deep list & blockquote selections after earlier siblings lengthen", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "D:\\ViewRight QA\\nested-selection.md",
+      initialLogicalSource: "- First\n- Second item\n\n> First quote\n>\n> Second quote\n",
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor text={core.snapshot().logicalSource} core={core} onChange={vi.fn()}
+        onEditorReady={(next) => { view = next; }} />,
+    );
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+
+    view!.dispatch(view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Second item"))));
+    core.replaceFromExternal("- First sibling lengthened\n- Second item\n\n> First quote lengthened\n>\n> Second quote\n");
+    expect(view!.state.selection.head).toBe(textEnd(view!, "Second item"));
+
+    view!.dispatch(view!.state.tr.setSelection(TextSelection.create(view!.state.doc, textEnd(view!, "Second quote"))));
+    core.replaceFromExternal("- First sibling lengthened again\n- Second item\n\n> First quote lengthened again\n>\n> Second quote\n");
+    expect(view!.state.selection.head).toBe(textEnd(view!, "Second quote"));
+  });
+
+  it("maps repeated rendered text to its positioned Markdown leaf", async () => {
+    const offsets: number[] = [];
+    let view: EditorView | null = null;
+    const source = "**same** [same](same)\n\n- same\n\n> same\n";
+    render(
+      <MarkdownEditor text={source} onChange={vi.fn()} onCaretOffsetChange={(offset) => offsets.push(offset)}
+        onEditorReady={(next) => { view = next; }} />,
+    );
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    const positions: number[] = [];
+    view!.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === "same") positions.push(pos + node.text.length);
+    });
+    for (const position of positions) view!.dispatch(view!.state.tr.setSelection(TextSelection.create(view!.state.doc, position)));
+
+    expect(offsets).toEqual([
+      source.indexOf("**same**") + 8,
+      source.indexOf("[same") + 5,
+      source.indexOf("- same") + 6,
+      source.lastIndexOf("> same") + 6,
+    ]);
+  });
+
+  it("syncs smart HTML paste commits back into the ProseMirror view", async () => {
+    const core = MarkdownDocumentCore.create({ documentId: "smart-paste.md", initialLogicalSource: "Before\n" });
+    let view: EditorView | null = null;
+    render(<MarkdownEditor text={core.snapshot().logicalSource} core={core} onChange={vi.fn()} onEditorReady={(next) => { view = next; }} />);
+    const editor = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    fireEvent.paste(editor, { clipboardData: { getData: (type: string) => type === "text/html" ? "<p>Pasted</p>" : "Pasted" } });
+    await waitFor(() => expect(core.snapshot().logicalSource).toContain("Pasted"));
+    expect(view!.state.doc.textContent).toContain("Pasted");
+    core.undo();
+    expect(view!.state.doc.textContent).toBe("Before");
   });
 
   it("keeps the original source visible if Markdown parsing throws", async () => {

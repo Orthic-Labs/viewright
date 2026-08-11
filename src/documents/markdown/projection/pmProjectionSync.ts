@@ -94,6 +94,9 @@ function collectEditsFromBlocks(
   const afterBlocks: ProseMirrorNode[] = [];
   before.forEach((node) => beforeBlocks.push(node));
   after.forEach((node) => afterBlocks.push(node));
+  // A top-level structural edit has no stable one-to-one block range.
+  // Returning no local edits makes the caller use its full-source fallback.
+  if (beforeBlocks.length !== afterBlocks.length) return [];
   const max = Math.max(beforeBlocks.length, afterBlocks.length);
   for (let i = 0; i < max; i++) {
     const a = beforeBlocks[i];

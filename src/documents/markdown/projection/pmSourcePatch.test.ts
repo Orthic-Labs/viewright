@@ -5,6 +5,7 @@ import {
   readPmBlockRangeAttrs,
   serializeBlockToMarkdown,
 } from "./pmSourcePatch";
+import { markdownToPmDoc } from "../markdownHybridMarkdown";
 
 const schema = new Schema({
   nodes: {
@@ -167,5 +168,17 @@ describe("pmSourcePatch — serializeBlockToMarkdown", () => {
       schema.text("stable"),
     );
     expect(serializeBlockToMarkdown(node)).toBe("stable");
+  });
+
+  it("preserves all list-item paragraphs during serialization", () => {
+    const doc = markdownToPmDoc("- first\n\n  second paragraph\n");
+    const list = doc.child(0)!;
+    const item = list.child(0)!;
+    const first = item.child(0)!;
+    const changed = first.type.create(first.attrs, first.type.schema.text("updated"));
+    const nextItem = item.type.create(item.attrs, [changed, item.child(1)!]);
+    const nextList = list.type.create(list.attrs, [nextItem]);
+
+    expect(serializeBlockToMarkdown(nextList)).toBe("- updated\n  second paragraph");
   });
 });

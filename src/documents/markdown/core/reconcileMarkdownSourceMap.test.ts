@@ -52,6 +52,24 @@ describe("reconcileMarkdownSourceMap — Pass 1 explicit preservation", () => {
     expect(sameHeading).toBeDefined();
     expect(sameHeading?.kind).toBe("heading");
   });
+
+  it("preserves an explicitly selected nested link after its parent is assigned", () => {
+    const source = "[Alpha](https://example.com)\n";
+    const { map, factory } = buildMap(source);
+    const parent = map.nodes.find((node) => node.kind === "paragraph")!;
+    const child = map.nodes.find((node) => node.parentId === parent.id)!;
+    const edit = applyEdit(source, 0, source.length, "[Alpha](https://example.org)\n");
+    const newMap = reconcileMarkdownSourceMap({
+      oldMap: map,
+      newLogicalSource: edit.buffer.logicalSource,
+      newRevision: REVISION + 1,
+      changeMap: new MarkdownChangeMap(edit.changeMap.codeMirror),
+      preserveNodeIds: [parent.id, child.id],
+      ids: factory,
+    });
+
+    expect(newMap.nodes.find((node) => node.id === child.id)?.parentId).toBe(parent.id);
+  });
 });
 
 describe("reconcileMarkdownSourceMap — Pass 2 exact fingerprint", () => {

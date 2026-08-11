@@ -101,7 +101,7 @@ export function reconcileMarkdownSourceMap(options: MarkdownReconcileOptions): M
       oldNode,
       newCandidates[bestIdx],
       mapped,
-      oldParentMatchesParent(parentId, newCandidates[bestIdx].parentCandidateIndex, newCandidates),
+      oldParentMatchesParent(parentId, newCandidates[bestIdx].parentCandidateIndex, assignedNew),
     );
     if (score < KIND_MATCH_THRESHOLD) continue;
     assignedOld.add(preserveId);
@@ -133,7 +133,7 @@ export function reconcileMarkdownSourceMap(options: MarkdownReconcileOptions): M
       oldParentMatchesParent(
         oldParentById.get(oldNode.id) ?? null,
         newCandidates[bestIdx].parentCandidateIndex,
-        newCandidates,
+        assignedNew,
       ),
     );
     if (score < STRUCTURAL_THRESHOLD) continue;
@@ -330,7 +330,7 @@ function pickBestCandidate(
   for (let i = 0; i < candidates.length; i++) {
     if (assignedNew.has(i)) continue;
     const candidate = candidates[i];
-    const sameParent = oldParentMatchesParent(parentId, candidate.parentCandidateIndex, candidates);
+    const sameParent = oldParentMatchesParent(parentId, candidate.parentCandidateIndex, assignedNew);
     const score = computeScore(oldNode, candidate, mapped, sameParent);
     if (score > bestScore || (score === bestScore && bestIdx !== null && i < bestIdx)) {
       bestScore = score;
@@ -508,14 +508,11 @@ function sameFingerprint(a: NodeLike, b: NodeLike): boolean {
 function oldParentMatchesParent(
   oldParentId: MarkdownNodeId | null,
   newParentCandidateIndex: number | null,
-  candidates: readonly MarkdownSourceNodeCandidate[],
+  assignedNew: ReadonlyMap<number, MarkdownNodeId>,
 ): boolean {
   if (oldParentId === null && newParentCandidateIndex === null) return true;
   if (oldParentId === null || newParentCandidateIndex === null) return false;
-  // The caller resolves `newParentCandidateIndex` to its assigned
-  // old ID before comparing.
-  void candidates;
-  return false;
+  return assignedNew.get(newParentCandidateIndex) === oldParentId;
 }
 
 /**

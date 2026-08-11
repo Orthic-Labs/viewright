@@ -6,7 +6,7 @@
  * performs no source mutation — reads only.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   readFrontmatterDocument,
   stringifyFrontmatterDocument,
@@ -53,6 +53,12 @@ export function MarkdownPropertiesPanel({ core }: MarkdownPropertiesPanelProps):
   const source = snapshot?.logicalSource ?? "";
   const fm = useMemo(() => readFrontmatterDocument(source), [source]);
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const dirtyKeysRef = useRef(new Set<string>());
+
+  useEffect(() => {
+    void core;
+    dirtyKeysRef.current.clear();
+  }, [core]);
 
   useEffect(() => {
     const next: Record<string, string> = {};
@@ -65,7 +71,13 @@ export function MarkdownPropertiesPanel({ core }: MarkdownPropertiesPanelProps):
         }
       }
     }
-    setDraft(next);
+    setDraft((previous) => {
+      const merged = { ...next };
+      for (const key of dirtyKeysRef.current) {
+        if (key in previous) merged[key] = previous[key];
+      }
+      return merged;
+    });
   }, [fm.parsed]);
 
   if (!core) return <div data-testid="properties-empty">No document</div>;
@@ -85,7 +97,10 @@ export function MarkdownPropertiesPanel({ core }: MarkdownPropertiesPanelProps):
     }
     const newYaml = stringifyFrontmatterDocument(doc);
     const newSource = writeFrontmatterDocument(source, newYaml);
-    if (newSource === source) return;
+    if (newSource === source) {
+      dirtyKeysRef.current.clear();
+      return;
+    }
     const edits = computeReplaceAllEdits(source, newSource);
     const command: MarkdownCommand = {
       edits,
@@ -96,9 +111,11 @@ export function MarkdownPropertiesPanel({ core }: MarkdownPropertiesPanelProps):
       timestampMs: Math.round(performance.now()),
     };
     core.applyCommand(command);
+    dirtyKeysRef.current.clear();
   };
 
   const onFieldChange = (key: string, value: string): void => {
+    dirtyKeysRef.current.add(key);
     setDraft((prev) => ({ ...prev, [key]: value }));
   };
 

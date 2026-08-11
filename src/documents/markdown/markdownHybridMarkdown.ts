@@ -314,7 +314,7 @@ function pmBlockquoteToMarkdown(node: ProseMirrorNode) {
   return markdown.map((line) => (line ? `> ${line}` : ">")).join("\n");
 }
 
-function pmListToMarkdown(node: ProseMirrorNode) {
+export function pmListToMarkdown(node: ProseMirrorNode) {
   const ordered = node.type.name === "ordered_list";
   let index = Number(node.attrs.start ?? 1);
   const lines: string[] = [];
@@ -418,7 +418,7 @@ function mdastText(node: Mdastish): string {
   return "";
 }
 
-function normalizeSoftWraps(value: string): string {
+export function normalizeSoftWraps(value: string): string {
   return value.replace(/\r?\n/g, " ");
 }
 

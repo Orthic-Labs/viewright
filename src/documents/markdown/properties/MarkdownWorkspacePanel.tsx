@@ -93,7 +93,7 @@ export function MarkdownWorkspacePanel({
         <div
           role="toolbar"
           aria-label="Markdown tools"
-          className={`no-print vr-chrome pointer-events-auto absolute right-3 top-3 z-20 flex flex-col items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg backdrop-blur-sm transition-opacity focus-within:opacity-100 hover:opacity-100 ${
+          className={`no-print vr-chrome pointer-events-auto absolute right-3 top-3 z-20 flex flex-row items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg backdrop-blur-sm transition-opacity focus-within:opacity-100 hover:opacity-100 ${
             activeSurface ? "opacity-100" : "opacity-70"
           }`}
         >
@@ -122,7 +122,7 @@ export function MarkdownWorkspacePanel({
       {activeSurface && (
         <aside
           aria-label="Markdown inspector"
-          className="vr-chrome pointer-events-auto absolute right-16 top-3 z-20 flex max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-5rem)] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel/95 text-muted shadow-xl backdrop-blur-sm"
+          className="vr-chrome pointer-events-auto absolute right-3 top-16 z-20 flex max-h-[calc(100vh-10rem)] w-80 max-w-[calc(100%-1.5rem)] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel/95 text-muted shadow-xl backdrop-blur-sm"
         >
           <header className="flex h-11 shrink-0 items-center justify-between border-b border-line px-4">
             <div className="flex items-center gap-2 font-sans text-xs font-semibold text-paper">

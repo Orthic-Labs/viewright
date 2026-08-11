@@ -119,6 +119,41 @@ describe("pmProjectionSync — commitPmTransactionToCore", () => {
     expect(core.canUndo).toBe(false);
   });
 
+  it("uses full-source fallback for a structural top-level edit", () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "t",
+      initialLogicalSource: "first\n\nsecond\n",
+    });
+    const before = applyCoreCommitToPm(core, schema);
+    const inserted = schema.nodes.paragraph.create(before.child(0)!.attrs, schema.text("middle"));
+    const after = schema.nodes.doc.create({}, [before.child(0)!, inserted, before.child(1)!]);
+
+    commitPmTransactionToCore(core, before, after, {
+      origin: "hybrid",
+      label: "BlockEdit",
+      fallbackSource: "first\n\nmiddle\n\nsecond\n",
+    });
+
+    expect(core.snapshot().logicalSource).toBe("first\n\nmiddle\n\nsecond\n");
+  });
+
+  it("uses full-source fallback for a structural top-level delete", () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "t",
+      initialLogicalSource: "first\n\nmiddle\n\nlast\n",
+    });
+    const before = applyCoreCommitToPm(core, schema);
+    const after = schema.nodes.doc.create({}, [before.child(0)!, before.child(2)!]);
+
+    commitPmTransactionToCore(core, before, after, {
+      origin: "hybrid",
+      label: "BlockEdit",
+      fallbackSource: "first\n\nlast\n",
+    });
+
+    expect(core.snapshot().logicalSource).toBe("first\n\nlast\n");
+  });
+
   it("commits ordinary typing in a large document within an input-frame budget", () => {
     const source = `${Array.from({ length: 2000 }, (_, index) => `paragraph ${index}`).join("\n\n")}\n\n1. alpha\n2. omega`;
     const core = MarkdownDocumentCore.create({ documentId: "large", initialLogicalSource: source });

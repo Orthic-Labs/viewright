@@ -18,6 +18,7 @@
 
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { MarkdownTextEdit } from "../core/types";
+import { pmListToMarkdown } from "../markdownHybridMarkdown";
 
 /**
  * Range fields attached to a PM block per the v2 schema.
@@ -104,21 +105,10 @@ export function serializeBlockToMarkdown(node: ProseMirrorNode): string {
       .join("\n");
   }
   if (name === "bullet_list") {
-    const lines: string[] = [];
-    node.forEach((item) => {
-      const itemText = item.textContent;
-      const firstLine = itemText.split("\n")[0] ?? "";
-      lines.push(`- ${firstLine}`);
-    });
-    return lines.join("\n");
+    return pmListToMarkdown(node);
   }
   if (name === "ordered_list") {
-    let n = Number(node.attrs.start ?? 1);
-    const lines: string[] = [];
-    node.forEach((item) => {
-      lines.push(`${n++}. ${item.textContent.split("\n")[0] ?? ""}`);
-    });
-    return lines.join("\n");
+    return pmListToMarkdown(node);
   }
   return text;
 }

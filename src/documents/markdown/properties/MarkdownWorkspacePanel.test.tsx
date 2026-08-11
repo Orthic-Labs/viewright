@@ -43,12 +43,15 @@ describe("MarkdownWorkspacePanel", () => {
     expect(analyze).not.toHaveBeenCalled();
 
     const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
-    expect(toolbar).toHaveClass("right-3");
+    expect(toolbar).toHaveClass("right-3", "flex-row");
     expect(toolbar.parentElement).toHaveClass("sticky", "top-0", "h-0");
     fireEvent.click(within(toolbar).getByRole("button", { name: "Issues" }));
     expect(analyze).toHaveBeenCalled();
     fireEvent.click(within(toolbar).getByRole("button", { name: "Outline" }));
-    expect(screen.getByRole("complementary", { name: "Markdown inspector" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Markdown inspector" })).toHaveClass(
+      "right-3",
+      "top-16",
+    );
     expect(screen.getByRole("button", { name: "H1 One" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "H6 Six" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "H1 One" }));
