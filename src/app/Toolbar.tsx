@@ -1,4 +1,5 @@
 ﻿import { memo, type ReactNode } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { LoadedDocument } from "../documents/types";
 import { inTauri } from "../state/tauriBridge";
 import { isMac } from "../platform";
@@ -20,7 +21,6 @@ interface Props {
 async function windowAction(action: "minimize" | "toggleMaximize" | "close", el?: HTMLButtonElement) {
   el?.blur(); // drop focus so the control doesn't keep a lingering (WebView2) focus ring after click
   if (!inTauri()) return;
-  const { getCurrentWindow } = await import("@tauri-apps/api/window");
   const w = getCurrentWindow();
   if (action === "minimize") await w.minimize();
   else if (action === "toggleMaximize") await w.toggleMaximize();
@@ -87,4 +87,3 @@ function WindowControls() {
     </div>
   );
 }
-

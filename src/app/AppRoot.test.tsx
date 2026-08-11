@@ -27,6 +27,7 @@ const win = vi.hoisted(() => ({
   setSize: vi.fn(async () => {}),
   center: vi.fn(async () => {}),
   setBackgroundColor: vi.fn(async () => {}),
+  onResized: vi.fn(async () => () => {}),
   show: vi.fn(async () => {}),
   destroy: vi.fn(async () => {}),
 }));
@@ -71,6 +72,7 @@ afterEach(() => {
   win.setSize.mockClear();
   win.center.mockClear();
   win.setBackgroundColor.mockClear();
+  win.onResized.mockClear();
   win.show.mockClear();
   win.destroy.mockClear();
 });

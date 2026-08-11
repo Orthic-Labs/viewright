@@ -21,13 +21,15 @@ vi.mock("../state/diagnostics", () => diagnostics);
 describe("useReadyShow", () => {
   it("prepaints, runs beforeShow, then shows once after first layout commit", async () => {
     Object.defineProperty(window, "__TAURI_INTERNALS__", { value: {}, configurable: true });
+    document.documentElement.style.setProperty("--reader-surface", "#F7F3EC");
+    document.body.innerHTML = '<section data-testid="html-pane" data-vr-pane-state="active"><iframe data-vr-html-surface="#101010"></iframe></section><section data-testid="markdown-pane" data-vr-pane-state="inactive"></section>';
     const { useReadyShow } = await import("./useReadyShow");
     const beforeShow = vi.fn(async () => {});
     function Root() { useReadyShow(beforeShow); return null; }
 
     render(<Root />);
     await vi.waitFor(() => expect(win.show).toHaveBeenCalledOnce());
-    expect(win.setBackgroundColor).toHaveBeenCalledWith("#F7F3EC");
+    expect(win.setBackgroundColor).toHaveBeenCalledWith("#101010");
     expect(win.setBackgroundColor).toHaveBeenCalledBefore(beforeShow);
     expect(beforeShow).toHaveBeenCalledBefore(win.show);
     expect(win.onResized).toHaveBeenCalledOnce();
@@ -36,9 +38,14 @@ describe("useReadyShow", () => {
     expect(diagnostics.logPerf).toHaveBeenCalledWith(
       "window:resize", expect.any(Number), "1920x1080",
     );
-    document.documentElement.style.setProperty("--reader-surface", "#101010");
-    await vi.waitFor(() => expect(win.setBackgroundColor).toHaveBeenLastCalledWith("#101010"));
+    document.querySelector("iframe")!.dataset.vrHtmlSurface = "#202020";
+    await vi.waitFor(() => expect(win.setBackgroundColor).toHaveBeenLastCalledWith("#202020"));
+    document.querySelector("[data-testid=html-pane]")!.setAttribute("data-vr-pane-state", "inactive");
+    document.querySelector("[data-testid=markdown-pane]")!.setAttribute("data-vr-pane-state", "active");
+    document.documentElement.style.setProperty("--reader-surface", "#303030");
+    await vi.waitFor(() => expect(win.setBackgroundColor).toHaveBeenLastCalledWith("#303030"));
     document.documentElement.style.removeProperty("--reader-surface");
+    document.body.innerHTML = "";
     delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
   });
 });

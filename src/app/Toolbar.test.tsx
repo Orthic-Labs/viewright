@@ -1,6 +1,6 @@
 ﻿// @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../documents/types";
 import { Toolbar } from "./Toolbar";
@@ -8,6 +8,12 @@ import { Toolbar } from "./Toolbar";
 vi.mock("../state/tauriBridge", () => ({
   inTauri: () => true,
 }));
+const win = vi.hoisted(() => ({
+  minimize: vi.fn(async () => {}),
+  toggleMaximize: vi.fn(async () => {}),
+  close: vi.fn(async () => {}),
+}));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => win }));
 
 const originalPlatform = window.navigator.platform;
 
@@ -21,6 +27,7 @@ function setPlatform(platform: string) {
 afterEach(() => {
   cleanup();
   setPlatform(originalPlatform);
+  vi.clearAllMocks();
 });
 
 const htmlDoc: LoadedDocument = {
@@ -98,5 +105,16 @@ describe("Toolbar", () => {
     expect(container.querySelector("header")).toHaveClass("justify-between");
     expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Minimize", "Maximize", "Close"]);
   });
-});
 
+  it("dispatches Windows controls to their matching native window actions", async () => {
+    setPlatform("Win32");
+    render(<Toolbar doc={htmlDoc} title="local-preview.html" />);
+    fireEvent.click(screen.getByLabelText("Minimize"));
+    fireEvent.click(screen.getByLabelText("Maximize"));
+    fireEvent.click(screen.getByLabelText("Close"));
+
+    await vi.waitFor(() => expect(win.minimize).toHaveBeenCalledOnce());
+    expect(win.toggleMaximize).toHaveBeenCalledOnce();
+    expect(win.close).toHaveBeenCalledOnce();
+  });
+});

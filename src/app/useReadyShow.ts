@@ -9,6 +9,8 @@ let shown = false;
 // pane so exposed resize pixels blend into the document instead of flashing white.
 function currentReaderBackground(): string {
   try {
+    const htmlSurface = document.querySelector<HTMLIFrameElement>('[data-vr-pane-state="active"] iframe[data-vr-html-surface]')?.dataset.vrHtmlSurface?.trim();
+    if (htmlSurface) return htmlSurface;
     const v = getComputedStyle(document.documentElement).getPropertyValue("--reader-surface").trim();
     return v || "#F7F3EC";
   } catch {
@@ -86,19 +88,29 @@ export function useReadyShow(beforeShow?: () => void | Promise<void>) {
     showWindow(beforeShow);
     const isTauri = "__TAURI_INTERNALS__" in window;
     let color = currentReaderBackground();
-    const observer = new MutationObserver(() => {
+    const refreshBackground = () => {
       const next = currentReaderBackground();
       if (next === color) return;
       color = next;
       void setNativeBackground().catch((error) => {
         if (isTauri) logError("window:background-color-failed", String(error));
       });
+    };
+    const rootObserver = new MutationObserver(refreshBackground);
+    rootObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    const paneObserver = new MutationObserver(refreshBackground);
+    paneObserver.observe(document.documentElement, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["data-vr-pane-state", "data-vr-html-surface"],
     });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
     // beforeShow is intentionally a dependency: re-running this effect after the window has already
     // shown is a harmless no-op (`showWindow`'s module-level `shown` guard short-circuits it), so callers
     // that pass a beforeShow whose identity changes (e.g. AppRoot's resize callback, stable via
     // useCallback but re-created when the legal-gate/app decision flips) never risk a stale closure.
-    return () => observer.disconnect();
+    return () => {
+      rootObserver.disconnect();
+      paneObserver.disconnect();
+    };
   }, [beforeShow]);
 }
