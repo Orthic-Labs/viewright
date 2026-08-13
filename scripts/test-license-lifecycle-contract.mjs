@@ -34,5 +34,8 @@ test("desktop keyring failures cannot spill license material into localStorage",
   assert.match(updateLicense, /if \(!inTauri\(\)\)/);
   assert.doesNotMatch(updateLicense, /if \(saved\)[\s\S]{0,300}localStorage\.setItem/);
   assert.doesNotMatch(bridge, /getSecureUpdateLicense[\s\S]{0,220}catch \{[\s\S]{0,80}return null/);
-  assert.doesNotMatch(bridge, /setSecureUpdateLicense[\s\S]{0,220}catch \{[\s\S]{0,80}return false/);
+  assert.doesNotMatch(
+    bridge,
+    /setSecureUpdateLicense[\s\S]{0,220}catch \{[\s\S]{0,80}return false/,
+  );
 });

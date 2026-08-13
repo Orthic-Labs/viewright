@@ -107,21 +107,31 @@ export function PdfViewer({
     }
   }, [panel]);
 
-  const { pdfDoc, numPages, base, pageSizes, setPageSizes, error, renderErrors, setRenderErrors, pwPrompt, outline } =
-    usePdfDocumentLoader({
-      url,
-      initialView,
-      pdfRef,
-      renderedRef,
-      slotRefs,
-      visibleRef,
-      restoredRef,
-      reportReadyRef,
-      setCurrent,
-      setScale,
-      setRotation,
-      setFitMode,
-    });
+  const {
+    pdfDoc,
+    numPages,
+    base,
+    pageSizes,
+    setPageSizes,
+    error,
+    renderErrors,
+    setRenderErrors,
+    pwPrompt,
+    outline,
+  } = usePdfDocumentLoader({
+    url,
+    initialView,
+    pdfRef,
+    renderedRef,
+    slotRefs,
+    visibleRef,
+    restoredRef,
+    reportReadyRef,
+    setCurrent,
+    setScale,
+    setRotation,
+    setFitMode,
+  });
 
   useEffect(() => {
     if (!registerPrint) return;
@@ -133,11 +143,14 @@ export function PdfViewer({
     return () => registerPrint(null);
   }, [registerPrint]);
 
-  const goToPage = useCallback((n: number) => {
-    const p = Math.max(1, Math.min(numPages, n));
-    slotRefs.current.get(p)?.scrollIntoView({ block: "start" });
-    setCurrent(p);
-  }, [numPages]);
+  const goToPage = useCallback(
+    (n: number) => {
+      const p = Math.max(1, Math.min(numPages, n));
+      slotRefs.current.get(p)?.scrollIntoView({ block: "start" });
+      setCurrent(p);
+    },
+    [numPages],
+  );
 
   // Link service for the per-page annotation layer. The service object must stay stable (it is
   // captured by renderPage, whose dependency list must not grow), so it delegates through a ref
@@ -160,7 +173,14 @@ export function PdfViewer({
 
   // Find lives in its own hook (owns the match model + committed query). It returns the committed
   // query (highlight re-render dependency) and a ref the per-page render reads to apply <mark>s.
-  const { queryRef, optionsRef } = usePdfSearch({ url, pdfRef, slotRefs, scrollRef, goToPage, registerSearchProvider });
+  const { queryRef, optionsRef } = usePdfSearch({
+    url,
+    pdfRef,
+    slotRefs,
+    scrollRef,
+    goToPage,
+    registerSearchProvider,
+  });
 
   // --- Fit-to-width: compute scale from the container width ----------------------
   const applyFit = useCallback(
@@ -220,7 +240,9 @@ export function PdfViewer({
       if (!pdf || !slot || renderedRef.current.has(n)) return;
 
       let disposed = false;
-      let renderTask: ReturnType<Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]> | null = null;
+      let renderTask: ReturnType<
+        Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]
+      > | null = null;
       let textLayer: pdfjs.TextLayer | null = null;
       const cleanup = () => {
         disposed = true;
@@ -270,7 +292,12 @@ export function PdfViewer({
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
         const renderStart = performance.now();
-        renderTask = page.render({ canvas, canvasContext: ctx, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
+        renderTask = page.render({
+          canvas,
+          canvasContext: ctx,
+          viewport,
+          transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+        });
         await renderTask.promise;
         if (disposed) return;
         // An expensive render marks the page for scroll-out keep-alive; a page
@@ -285,13 +312,20 @@ export function PdfViewer({
         const textDiv = document.createElement("div");
         textDiv.className = "textLayer";
         slot.appendChild(textDiv);
-        textLayer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: textDiv, viewport });
+        textLayer = new pdfjs.TextLayer({
+          textContentSource: page.streamTextContent(),
+          container: textDiv,
+          viewport,
+        });
         await textLayer.render();
         if (disposed) return;
 
         // Apply find highlights to this freshly-rendered text layer.
         const q = queryRef.current;
-        if (q) textDiv.querySelectorAll<HTMLElement>("span").forEach((s) => highlightSpan(s, q, optionsRef.current));
+        if (q)
+          textDiv
+            .querySelectorAll<HTMLElement>("span")
+            .forEach((s) => highlightSpan(s, q, optionsRef.current));
 
         // Annotation layer: interactive DOM (clickable links, note popups) on top of the canvas.
         // Visual appearances are already painted into the canvas by page.render; this layer only
@@ -321,7 +355,9 @@ export function PdfViewer({
           viewport: layerViewport,
           // The declared param type is pdf.js's own web-viewer class; the layer only calls the
           // IPDFLinkService surface our structural service implements (see pdfLinkService.ts).
-          linkService: linkServiceRef.current as unknown as Parameters<pdfjs.AnnotationLayer["render"]>[0]["linkService"],
+          linkService: linkServiceRef.current as unknown as Parameters<
+            pdfjs.AnnotationLayer["render"]
+          >[0]["linkService"],
           renderForms: false,
           imageResourcesPath: "",
         });
@@ -366,7 +402,9 @@ export function PdfViewer({
                 (p) => p !== n && renderedRef.current.has(p) && !visibleRef.current.has(p),
               );
               if (kept.length >= MAX_KEPT_COSTLY) {
-                kept.sort((a, b) => (costlyRef.current.get(a) ?? 0) - (costlyRef.current.get(b) ?? 0));
+                kept.sort(
+                  (a, b) => (costlyRef.current.get(a) ?? 0) - (costlyRef.current.get(b) ?? 0),
+                );
                 renderedRef.current.get(kept[0])?.();
               }
             } else {
@@ -409,22 +447,23 @@ export function PdfViewer({
     };
   }, [base, updateCurrentPage]);
 
-  const { goToDest, commitPageDraft, zoom, commitScaleDraft, onWheelZoom, rotate } = usePdfViewControls({
-    active,
-    numPages,
-    pageDraft,
-    scale,
-    scaleDraft,
-    scrollRef,
-    pdfRef,
-    goToPage,
-    setPageDraft,
-    setPageShake,
-    setScale,
-    setScaleDraft,
-    setFitMode,
-    setRotation,
-  });
+  const { goToDest, commitPageDraft, zoom, commitScaleDraft, onWheelZoom, rotate } =
+    usePdfViewControls({
+      active,
+      numPages,
+      pageDraft,
+      scale,
+      scaleDraft,
+      scrollRef,
+      pdfRef,
+      goToPage,
+      setPageDraft,
+      setPageShake,
+      setScale,
+      setScaleDraft,
+      setFitMode,
+      setRotation,
+    });
 
   // Keep the link service's delegate pointed at the live navigation callbacks and page state.
   useEffect(() => {
@@ -471,7 +510,11 @@ export function PdfViewer({
   }, [current, scale, fitMode, rotation, onViewState]);
 
   if (!url) {
-    return <div className="flex h-full items-center justify-center text-sm text-muted-2">Open via the desktop app.</div>;
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-muted-2">
+        Open via the desktop app.
+      </div>
+    );
   }
   if (error) return <div className="m-4 text-sm text-copper-hi">PDF error: {error}</div>;
 
@@ -515,7 +558,13 @@ export function PdfViewer({
         onWheel={onWheelZoom}
       />
 
-      {pwPrompt && <PdfPasswordPrompt retry={pwPrompt.retry} onSubmit={pwPrompt.onSubmit} onCancel={pwPrompt.onCancel} />}
+      {pwPrompt && (
+        <PdfPasswordPrompt
+          retry={pwPrompt.retry}
+          onSubmit={pwPrompt.onSubmit}
+          onCancel={pwPrompt.onCancel}
+        />
+      )}
     </div>
   );
 }

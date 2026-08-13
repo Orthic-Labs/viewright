@@ -20,11 +20,12 @@ import {
   type TableRow,
 } from "../../editors/tableModel";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
-import type { MarkdownTextEdit } from "../../core/types";
+import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
 
 export interface MarkdownTableEditorProps {
   readonly core: MarkdownDocumentCore;
   readonly range: { from: number; to: number };
+  readonly onClose?: () => void;
 }
 
 const MAX_ROWS = 200;
@@ -36,13 +37,14 @@ const MAX_CODE_UNITS = 100_000;
  * internal model, and writes back via `core.applyCommand` on
  * every change.
  */
-export function MarkdownTableEditor({ core, range }: MarkdownTableEditorProps): ReactNode {
+export function MarkdownTableEditor({ core, range, onClose }: MarkdownTableEditorProps): ReactNode {
   const initial = useMemo(() => {
     const snap = core.snapshot();
     return parseMarkdownTable(snap.logicalSource, range.from, range.to);
   }, [core, range.from, range.to]);
 
   const [model, setModel] = useState<MarkdownTableModel | null>(initial);
+  const draft = useMarkdownBlockDraft(core, "table", range);
 
   if (!model) {
     return <div data-testid="markdown-table-editor-invalid">Not a valid table.</div>;
@@ -52,20 +54,17 @@ export function MarkdownTableEditor({ core, range }: MarkdownTableEditorProps): 
     if (!withinCaps(next)) return;
     const serialized = stringifyMarkdownTable(next);
     if (serialized.length > MAX_CODE_UNITS) return;
-    const edit: MarkdownTextEdit = {
-      from: range.from,
-      to: range.to,
-      insert: serialized,
-      inheritMode: "preserve",
-    };
-    core.applyCommand({
-      edits: [edit],
-      origin: "block-editor",
-      label: "Format",
-      isolateHistory: true,
-      timestampMs: Math.round(performance.now()),
-    });
+    draft.update(serialized);
     setModel(next);
+  };
+
+  const discard = async () => {
+    const result = await draft.discard();
+    if (result.outcome === "discarded" || result.outcome === "missing") onClose?.();
+  };
+  const done = async () => {
+    const result = await draft.done();
+    if (result.outcome === "done") onClose?.();
   };
 
   const onCellChange = (rowIdx: number, colIdx: number, value: string): void => {
@@ -111,7 +110,15 @@ export function MarkdownTableEditor({ core, range }: MarkdownTableEditorProps): 
   };
 
   return (
-    <div data-testid="markdown-table-editor">
+    <div
+      data-testid="markdown-table-editor"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          void discard();
+        }
+      }}
+    >
       <table>
         <thead>
           <tr>
@@ -165,6 +172,12 @@ export function MarkdownTableEditor({ core, range }: MarkdownTableEditorProps): 
       </table>
       <button type="button" onClick={onAddRow} data-testid="md-table-add-row">
         + row
+      </button>
+      <button type="button" onClick={() => void done()} data-testid="md-table-done">
+        Done
+      </button>
+      <button type="button" onClick={() => void discard()} data-testid="md-table-cancel">
+        Cancel
       </button>
     </div>
   );

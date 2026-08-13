@@ -18,11 +18,7 @@ describe("MarkdownImageDialog", () => {
       initialLogicalSource: "text",
     });
     const view = render(
-      <MarkdownImageDialog
-        core={core}
-        initialSelection={{ from: 2, to: 2 }}
-        onClose={onClose}
-      />,
+      <MarkdownImageDialog core={core} initialSelection={{ from: 2, to: 2 }} onClose={onClose} />,
     );
 
     const dialog = screen.getByRole("dialog", { name: "Insert image" });

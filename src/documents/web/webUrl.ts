@@ -31,7 +31,12 @@ function looksLikeBareWebHost(input: string): boolean {
 export function normalizeLivePreviewUrl(input: string): string | null {
   const raw = input.trim();
   if (!raw || /\s/.test(raw)) return null;
-  const withScheme = hasScheme(raw) && !looksLikeBareLoopback(raw) ? raw : looksLikeBareLoopback(raw) ? `http://${raw}` : `https://${raw}`;
+  const withScheme =
+    hasScheme(raw) && !looksLikeBareLoopback(raw)
+      ? raw
+      : looksLikeBareLoopback(raw)
+        ? `http://${raw}`
+        : `https://${raw}`;
   if (!hasScheme(raw) && !looksLikeBareWebHost(raw)) return null;
   let url: URL;
   try {
@@ -43,7 +48,10 @@ export function normalizeLivePreviewUrl(input: string): string | null {
   return url.toString();
 }
 
-export function isViewRightAppOrigin(url: string, appOrigin = typeof window !== "undefined" ? window.location.origin : ""): boolean {
+export function isViewRightAppOrigin(
+  url: string,
+  appOrigin = typeof window !== "undefined" ? window.location.origin : "",
+): boolean {
   if (!appOrigin) return false;
   try {
     return new URL(url).origin === new URL(appOrigin).origin;
@@ -60,7 +68,9 @@ export function isWebTabKey(path: string): boolean {
   return path.startsWith("web:");
 }
 
-export function isWebDocument(doc: LoadedDocument | null | undefined): doc is LoadedDocument & { format: "web"; web: WebDocument } {
+export function isWebDocument(
+  doc: LoadedDocument | null | undefined,
+): doc is LoadedDocument & { format: "web"; web: WebDocument } {
   return doc?.format === "web" && !!doc.web;
 }
 

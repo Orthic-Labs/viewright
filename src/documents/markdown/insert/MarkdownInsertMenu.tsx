@@ -7,7 +7,8 @@
  * through `core.applyCommand`.
  */
 
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
 import { Code } from "@phosphor-icons/react/dist/icons/Code";
 import { FlowArrow } from "@phosphor-icons/react/dist/icons/FlowArrow";
 import { Function as FunctionIcon } from "@phosphor-icons/react/dist/icons/Function";
@@ -61,8 +62,56 @@ export function MarkdownInsertMenu({
   getEditorView,
 }: MarkdownInsertMenuProps): ReactNode {
   const [tablePickerOpen, setTablePickerOpen] = useState(false);
+  const blockDrafts = useOptionalBlockDrafts();
+  const [draftTick, setDraftTick] = useState(0);
+  useEffect(() => {
+    if (!blockDrafts) return;
+    return blockDrafts.subscribe(() => setDraftTick((t) => t + 1));
+  }, [blockDrafts]);
+  void draftTick;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: draftTick forces invalidation on registry changes
+  const activeDraft = useMemo(() => {
+    if (!blockDrafts) return null;
+    const docId = core.state.documentId;
+    return blockDrafts.get({ documentPath: docId, pagePath: docId });
+  }, [blockDrafts, core, draftTick]);
+  const getDraftIdentity = () => {
+    const docId = core.state.documentId;
+    return { documentPath: docId, pagePath: docId } as const;
+  };
+  const getInsertDisabledReason = (): string | null => {
+    if (!activeDraft) return null;
+    if (activeDraft.status === "stale")
+      return activeDraft.reason ?? "Block changed outside this editor.";
+    if (activeDraft.status === "committing") return "Committing…";
+    const base = activeDraft.sourceRange?.start ?? 0;
+    const end = activeDraft.sourceRange?.end ?? base + activeDraft.originalText.length;
+    if (insertAt < base || insertAt > end) return "No valid target in edited block";
+    return null;
+  };
+  const disabledReason = getInsertDisabledReason();
 
   const insertTable = (rows: number, columns: number): void => {
+    if (disabledReason) return;
+    if (activeDraft && blockDrafts) {
+      const base = activeDraft.sourceRange?.start ?? 0;
+      const current = activeDraft.currentText;
+      const localAt = Math.max(0, Math.min(insertAt - base, current.length));
+      // For draft, insert a simple table snippet (reuse template but adapt dimensions)
+      const header = `| ${Array.from({ length: columns }, (_, i) => `Column ${String.fromCharCode(65 + i)}`).join(" | ")} |`;
+      const separator = `| ${Array.from({ length: columns }, () => "--------").join(" | ")} |`;
+      const rowsText = Array.from(
+        { length: rows - 1 },
+        () => `| ${Array.from({ length: columns }, () => "        ").join(" | ")} |`,
+      ).join("\n");
+      const snippet = `${header}\n${separator}\n${rowsText}\n`;
+      const next = current.slice(0, localAt) + snippet + current.slice(localAt);
+      blockDrafts.update(getDraftIdentity(), next, activeDraft.selectionBookmark);
+      onAfterInsert?.(insertAt + snippet.length);
+      setTablePickerOpen(false);
+      onClose?.();
+      return;
+    }
     const view = getEditorView?.();
     if (
       view &&
@@ -89,6 +138,26 @@ export function MarkdownInsertMenu({
   };
 
   const onSelect = (template: MarkdownInsertTemplate): void => {
+    if (disabledReason) return;
+    if (activeDraft && blockDrafts) {
+      if (template.kind === "image" && onInsertImage) {
+        onInsertImage();
+        onClose?.();
+        return;
+      }
+      if (template.kind === "table") {
+        setTablePickerOpen((open) => !open);
+        return;
+      }
+      const base = activeDraft.sourceRange?.start ?? 0;
+      const current = activeDraft.currentText;
+      const localAt = Math.max(0, Math.min(insertAt - base, current.length));
+      const next = current.slice(0, localAt) + template.snippet + current.slice(localAt);
+      blockDrafts.update(getDraftIdentity(), next, activeDraft.selectionBookmark);
+      onAfterInsert?.(insertAt + template.cursorOffset);
+      onClose?.();
+      return;
+    }
     if (template.kind === "image" && onInsertImage) {
       onInsertImage();
       onClose?.();
@@ -138,9 +207,12 @@ export function MarkdownInsertMenu({
                     type="button"
                     role="menuitem"
                     aria-expanded={template.kind === "table" ? tablePickerOpen : undefined}
+                    aria-disabled={!!disabledReason}
+                    disabled={!!disabledReason}
+                    title={disabledReason ?? undefined}
                     onClick={() => onSelect(template)}
                     data-testid={`md-insert-${template.kind}`}
-                    className="vr-press vr-focus group flex w-full items-center gap-3 rounded-md border border-transparent px-2 py-2 text-left hover:border-line hover:bg-ink/60"
+                    className={`vr-press vr-focus group flex w-full items-center gap-3 rounded-md border border-transparent px-2 py-2 text-left hover:border-line hover:bg-ink/60 ${disabledReason ? "opacity-40" : ""}`}
                   >
                     <span className="grid h-8 w-9 shrink-0 place-items-center rounded border border-line bg-panel-2 text-muted group-hover:border-copper/60 group-hover:text-paper">
                       <MetaIcon size={16} weight="regular" aria-hidden />

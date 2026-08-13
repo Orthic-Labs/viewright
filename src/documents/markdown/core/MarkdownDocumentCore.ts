@@ -25,6 +25,7 @@ import { createInitialMarkdownSourceMap } from "./buildMarkdownSourceMap";
 import { reconcileMarkdownSourceMap } from "./reconcileMarkdownSourceMap";
 import { diffLogicalMarkdown, willUseLcsBranch } from "./markdownLogicalDiff";
 import { splitRawMarkdownSource } from "./markdownTextEdits";
+import { incHistoryEntries, incSourceWrites } from "../performance/perfEventCounters";
 import type { MarkdownSourceMap } from "./MarkdownSourceMap";
 import type { MarkdownNodeId } from "./MarkdownNodeIdFactory";
 import type { MarkdownAppliedCommand, MarkdownTextEdit } from "./types";
@@ -284,7 +285,9 @@ export class MarkdownDocumentCore {
     const shouldRecord = this.recordAllCommands || command.origin !== "external";
     if (shouldRecord) {
       this.history.push(recorded);
+      incHistoryEntries(1);
     }
+    incSourceWrites(1);
     this.buffer = applyResult.buffer;
     this.sourceMap = newMap;
     this.revisionNumber = newMap.revision;
@@ -436,6 +439,7 @@ export class MarkdownDocumentCore {
       changeMap,
       ids: this.nodeIds,
     });
+    incSourceWrites(1);
     this.buffer = nextBuffer;
     this.sourceMap = newMap;
     this.revisionNumber = newMap.revision;
@@ -457,7 +461,7 @@ export class MarkdownDocumentCore {
     return summary;
   }
 
-  // @ts-ignore TS6133 - retained for external reconciliation regression guard
+  // @ts-expect-error TS6133 - retained for external reconciliation regression guard
   private commitHistoryTransition(
     nextBuffer: MarkdownTextBuffer,
     group: import("./types").MarkdownHistoryGroup,

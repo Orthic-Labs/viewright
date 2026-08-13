@@ -111,7 +111,8 @@ interface Props {
   /** HTML site-session state + handlers (consumed only by the html branch). */
   html?: {
     pageBuffers: Record<string, HtmlPageBuffer>;
-    applyNonce: number;
+    /** @deprecated — renderedRevision is sole owner; kept for compat, ignored by HtmlDocument */
+    applyNonce?: number;
     dirtyPagePaths: string[];
     onEnsurePage: (entryPath: string, pagePath: string) => void;
     onPageChange: (entryPath: string, pagePath: string, text: string) => void;
@@ -267,6 +268,7 @@ function DocumentRouterImpl({
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
             onRequestFind={onRequestFind}
+            onRequestViewChange={onChangeView ? () => onChangeView("preview") : undefined}
             onOpenPath={onOpenPath}
             active={active}
             pageBuffers={html.pageBuffers}
@@ -368,7 +370,8 @@ function htmlPropsEqual(prev: Props["html"], next: Props["html"]): boolean {
   if (prev === next) return true;
   if (!prev || !next) return false;
   if (prev.pageBuffers !== next.pageBuffers) return false;
-  if (prev.applyNonce !== next.applyNonce) return false;
+  // applyNonce is deprecated — renderedRevision (checksum) is sole owner, so ignore nonce diffs
+  // to prevent save-same-revision bumps from forcing a re-render/reload.
   if (prev.dirtyPagePaths !== next.dirtyPagePaths) {
     if (prev.dirtyPagePaths.length !== next.dirtyPagePaths.length) return false;
     for (let i = 0; i < prev.dirtyPagePaths.length; i++) {

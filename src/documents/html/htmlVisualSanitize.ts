@@ -2,9 +2,9 @@ import DOMPurify from "dompurify";
 import * as parse5 from "parse5";
 
 /**
- * Strict sanitization for Visual mode.
+ * Strict sanitization for Safe block editing.
  * Every parse/paste goes through DOMPurify + explicit element/attribute/protocol policy
- * before creating editor DOM. This is the only place that decides what becomes live Visual DOM.
+ * before creating editor DOM. This is the only place that decides what becomes live editor DOM.
  * Original source bytes are preserved unless user explicitly edits that range.
  * Policy mirrors CKEditor GHS + H1 spec: strip on*, active schemes, unsafe data:, dangerous styles, srcdoc, embeds.
  */

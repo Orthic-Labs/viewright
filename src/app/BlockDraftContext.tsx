@@ -19,4 +19,8 @@ export function useBlockDrafts(): BlockDraftRegistry {
   return registry;
 }
 
+export function useOptionalBlockDrafts(): BlockDraftRegistry | null {
+  return useContext(BlockDraftContext);
+}
+
 export const useBlockDraftRegistry = useBlockDrafts;

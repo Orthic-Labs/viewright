@@ -5,7 +5,13 @@ import { htmlThemeStyleHtml } from "./htmlTheme";
 
 function isClassicScript(type: string | null): boolean {
   const t = (type ?? "").trim().toLowerCase();
-  return t === "" || t === "text/javascript" || t === "application/javascript" || t === "application/ecmascript" || t === "text/ecmascript";
+  return (
+    t === "" ||
+    t === "text/javascript" ||
+    t === "application/javascript" ||
+    t === "application/ecmascript" ||
+    t === "text/ecmascript"
+  );
 }
 
 /** http(s) or protocol-relative URL — a remote script the browser can load like a normal tab. The
@@ -107,7 +113,8 @@ export async function buildInteractivePreviewHtml(
 
   // App-themed scrollbar + find colors. Theme changes hot-apply this style over postMessage, so
   // palette switching does not rebuild srcDoc or rerun page scripts.
-  const themeStyle = new DOMParser().parseFromString(htmlThemeStyleHtml(), "text/html").head.firstElementChild;
+  const themeStyle = new DOMParser().parseFromString(htmlThemeStyleHtml(), "text/html").head
+    .firstElementChild;
   if (themeStyle) head.insertBefore(doc.importNode(themeStyle, true), csp.nextSibling);
 
   const bridge = doc.createElement("script");
@@ -147,4 +154,3 @@ export function extractInlineStyleCss(html: string): string {
     .map((s) => s.textContent ?? "")
     .join("\n");
 }
-

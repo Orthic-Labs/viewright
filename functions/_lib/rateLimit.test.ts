@@ -14,7 +14,15 @@ describe("rate-limit helper", () => {
   });
 
   it("ignores spoofable X-Forwarded-For and trusts only Cloudflare's client IP", () => {
-    expect(clientIp(new Request("https://viewright.app", { headers: { "X-Forwarded-For": "1.2.3.4" } }))).toBe("unknown");
-    expect(clientIp(new Request("https://viewright.app", { headers: { "CF-Connecting-IP": "203.0.113.7", "X-Forwarded-For": "1.2.3.4" } }))).toBe("203.0.113.7");
+    expect(
+      clientIp(new Request("https://viewright.app", { headers: { "X-Forwarded-For": "1.2.3.4" } })),
+    ).toBe("unknown");
+    expect(
+      clientIp(
+        new Request("https://viewright.app", {
+          headers: { "CF-Connecting-IP": "203.0.113.7", "X-Forwarded-For": "1.2.3.4" },
+        }),
+      ),
+    ).toBe("203.0.113.7");
   });
 });

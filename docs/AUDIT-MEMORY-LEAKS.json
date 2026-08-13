@@ -157,22 +157,70 @@
   "verified_clean": {
     "description": "These were inspected and have correct cleanup — listed for refactor reference, not as findings.",
     "frontend": [
-      {"file": "src/documents/pdf/usePdfDocumentLoader.ts", "line": "134-141", "note": "PDFDocumentProxy destroyed in cleanup; AbortController cancels fetch; renderedRef cleaned"},
-      {"file": "src/documents/txt/useCodeMirrorSourceEditor.ts", "line": "225-241", "note": "EditorView.destroy() + window listener removal on unmount"},
-      {"file": "src/documents/markdown/MarkdownProtectedBlock.tsx", "line": "123-126", "note": "NodeView destroy removes dblclick listener + unmounts React root"},
-      {"file": "src/documents/markdown/MermaidBlock.tsx", "line": "49-58", "note": "MutationObserver.disconnect() in cleanup"},
-      {"file": "src/app/useDocuments.ts", "line": "432-438", "note": "autoSaveTimers cleared on unmount"},
-      {"file": "src/app/useDocumentTabs.ts", "line": "50-56", "note": "liveNotifyTimers cleared on unmount"},
-      {"file": "src/app/App.tsx", "line": "280-285", "note": "zoomHudTimer cleared on unmount"},
-      {"file": "src/documents/pdf/PdfViewer.tsx", "line": "164-170", "note": "renderPage cleanup cancels renderTask + textLayer + slot children"},
-      {"file": "src/state/recentUrls.ts", "line": "7, 19-28", "note": "MAX=8 bounded list"},
-      {"file": "src/app/documentPrinting.ts", "line": "1-33", "note": "objUrl revoked in three paths (afterprint, catch, 90s fallback)"},
-      {"file": "src/documents/html/HtmlDocumentBridge.tsx", "line": "96-97, 124-165", "note": "message + 3x onContext unlisten pairs"}
+      {
+        "file": "src/documents/pdf/usePdfDocumentLoader.ts",
+        "line": "134-141",
+        "note": "PDFDocumentProxy destroyed in cleanup; AbortController cancels fetch; renderedRef cleaned"
+      },
+      {
+        "file": "src/documents/txt/useCodeMirrorSourceEditor.ts",
+        "line": "225-241",
+        "note": "EditorView.destroy() + window listener removal on unmount"
+      },
+      {
+        "file": "src/documents/markdown/MarkdownProtectedBlock.tsx",
+        "line": "123-126",
+        "note": "NodeView destroy removes dblclick listener + unmounts React root"
+      },
+      {
+        "file": "src/documents/markdown/MermaidBlock.tsx",
+        "line": "49-58",
+        "note": "MutationObserver.disconnect() in cleanup"
+      },
+      {
+        "file": "src/app/useDocuments.ts",
+        "line": "432-438",
+        "note": "autoSaveTimers cleared on unmount"
+      },
+      {
+        "file": "src/app/useDocumentTabs.ts",
+        "line": "50-56",
+        "note": "liveNotifyTimers cleared on unmount"
+      },
+      { "file": "src/app/App.tsx", "line": "280-285", "note": "zoomHudTimer cleared on unmount" },
+      {
+        "file": "src/documents/pdf/PdfViewer.tsx",
+        "line": "164-170",
+        "note": "renderPage cleanup cancels renderTask + textLayer + slot children"
+      },
+      { "file": "src/state/recentUrls.ts", "line": "7, 19-28", "note": "MAX=8 bounded list" },
+      {
+        "file": "src/app/documentPrinting.ts",
+        "line": "1-33",
+        "note": "objUrl revoked in three paths (afterprint, catch, 90s fallback)"
+      },
+      {
+        "file": "src/documents/html/HtmlDocumentBridge.tsx",
+        "line": "96-97, 124-165",
+        "note": "message + 3x onContext unlisten pairs"
+      }
     ],
     "backend": [
-      {"file": "src-tauri/src/watcher.rs", "line": "108-149", "note": "Debounce thread exits when watcher (sender) is dropped; channel + watcher scoped to each watch_many call"},
-      {"file": "src-tauri/src/path_broker.rs", "line": "8, 14, 207-211, 274", "note": "KNOWN_TOKEN_CAP=256, WRITE_TARGET_RING_CAP=8, stream_tokens dedupes on re-mint"},
-      {"file": "src-tauri/src/binary_stream.rs", "line": "98-106", "note": "File handle scoped to read_range closure, dropped at fn return"}
+      {
+        "file": "src-tauri/src/watcher.rs",
+        "line": "108-149",
+        "note": "Debounce thread exits when watcher (sender) is dropped; channel + watcher scoped to each watch_many call"
+      },
+      {
+        "file": "src-tauri/src/path_broker.rs",
+        "line": "8, 14, 207-211, 274",
+        "note": "KNOWN_TOKEN_CAP=256, WRITE_TARGET_RING_CAP=8, stream_tokens dedupes on re-mint"
+      },
+      {
+        "file": "src-tauri/src/binary_stream.rs",
+        "line": "98-106",
+        "note": "File handle scoped to read_range closure, dropped at fn return"
+      }
     ]
   },
   "methodology": {
@@ -196,7 +244,7 @@
   },
   "summary": {
     "total_findings": 15,
-    "by_severity": {"5": 0, "4": 0, "3": 2, "2": 7, "1": 6},
+    "by_severity": { "5": 0, "4": 0, "3": 2, "2": 7, "1": 6 },
     "by_category": {
       "listener-leak": 1,
       "timer-leak": 5,

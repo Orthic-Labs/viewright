@@ -102,7 +102,9 @@ describe("useDocumentTabs", () => {
 
   it("writeHtmlPages updates ref + state immediately (no debounce — sub-page edits must be instantly visible to the quit guard)", () => {
     const { result } = renderHook(() => useDocumentTabs());
-    const pages = { "D:\\site\\index.html": { "D:\\site\\index.html": { original: "a", edited: "b" } } } as unknown as HtmlSessionPages;
+    const pages = {
+      "D:\\site\\index.html": { "D:\\site\\index.html": { original: "a", edited: "b" } },
+    } as unknown as HtmlSessionPages;
     act(() => {
       result.current.writeHtmlPages(() => pages);
     });
@@ -120,7 +122,10 @@ describe("useDocumentTabs", () => {
       });
     });
     act(() => {
-      result.current.writeHtmlPages(() => ({ [entry]: { [entry]: { original: "a", edited: "b" } } }) as unknown as HtmlSessionPages);
+      result.current.writeHtmlPages(
+        () =>
+          ({ [entry]: { [entry]: { original: "a", edited: "b" } } }) as unknown as HtmlSessionPages,
+      );
     });
     expect(fired).toBe(1);
   });

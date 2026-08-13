@@ -89,9 +89,10 @@ describe("useDocumentLoader", () => {
   it("reports an indeterminate opening state until the bridge read settles", async () => {
     let resolveRead!: (value: Awaited<ReturnType<typeof readDocument>>) => void;
     vi.mocked(readDocument).mockImplementationOnce(
-      () => new Promise((resolve) => {
-        resolveRead = resolve;
-      }),
+      () =>
+        new Promise((resolve) => {
+          resolveRead = resolve;
+        }),
     );
     const { result } = renderHook(() => useHarness());
     let opening!: Promise<void>;

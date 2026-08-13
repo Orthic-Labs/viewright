@@ -22,5 +22,10 @@ export const frontmatterDetector: Detector = (nodes, index): DetectorHit | null 
   // Only worth a header card if there's at least one usable field.
   if (fields.length === 0) return null;
 
-  return { kind: "frontmatter", confidence: 1, consumed: 1, data: { fields, raw } satisfies FrontmatterData };
+  return {
+    kind: "frontmatter",
+    confidence: 1,
+    consumed: 1,
+    data: { fields, raw } satisfies FrontmatterData,
+  };
 };

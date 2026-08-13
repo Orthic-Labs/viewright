@@ -65,7 +65,7 @@ export function MarkdownLinkPopover({
   useEffect(() => {
     if (model.mode === "protected") return;
     addressRef.current?.focus();
-  }, [model.mode, modelKey]);
+  }, [model.mode]);
 
   useEffect(() => {
     const handleShortcut = (event: globalThis.KeyboardEvent) => {

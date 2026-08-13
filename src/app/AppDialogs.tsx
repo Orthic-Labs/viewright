@@ -1,6 +1,7 @@
 import {
   QuitConfirm,
   CloseConfirm,
+  CloseAllConfirm,
   HtmlCloseConfirm,
   ConflictReload,
   OpenUrlDialog,
@@ -36,9 +37,15 @@ export function AppDialogs({
   confirmSave,
   confirmDontSave,
   onCancelConfirmClose,
+  confirmCloseAll,
+  onCloseAllSaveAll,
+  onCloseAllDontSave,
+  onCloseAllCancel,
   confirmQuit,
   quitDirtyNames,
   onQuitNow,
+  onQuitWithoutSaving,
+  onQuitSaveAll,
   onCancelConfirmQuit,
   conflict,
   onReloadConflict,
@@ -72,9 +79,15 @@ export function AppDialogs({
   confirmSave: () => void;
   confirmDontSave: () => void;
   onCancelConfirmClose: () => void;
+  confirmCloseAll: { orderedPaths: string[]; affectedPaths: string[] } | null;
+  onCloseAllSaveAll: () => void;
+  onCloseAllDontSave: () => void;
+  onCloseAllCancel: () => void;
   confirmQuit: boolean;
   quitDirtyNames: string[];
   onQuitNow: () => void;
+  onQuitWithoutSaving: () => void;
+  onQuitSaveAll: () => void;
   onCancelConfirmQuit: () => void;
   conflict: string | null;
   onReloadConflict: (path: string) => void;
@@ -112,10 +125,30 @@ export function AppDialogs({
           onCancel={onCancelConfirmClose}
         />
       )}
+      {confirmCloseAll && (
+        <CloseAllConfirm
+          dirtyNames={confirmCloseAll.affectedPaths.map(
+            (p) =>
+              titleFor(
+                openDocs.find((d) => d.path === p) ?? {
+                  path: p,
+                  displayName: baseName(p),
+                  format: "txt",
+                  content: "",
+                },
+              ) || baseName(p),
+          )}
+          onSaveAll={onCloseAllSaveAll}
+          onDontSave={onCloseAllDontSave}
+          onCancel={onCloseAllCancel}
+        />
+      )}
       {confirmQuit && (
         <QuitConfirm
           dirtyNames={quitDirtyNames}
           onQuit={onQuitNow}
+          onQuitWithoutSaving={onQuitWithoutSaving}
+          onSaveAll={onQuitSaveAll}
           onCancel={onCancelConfirmQuit}
         />
       )}

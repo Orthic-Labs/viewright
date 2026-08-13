@@ -1,4 +1,11 @@
-import { lazy, Suspense, type RefObject, type SyntheticEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  type RefObject,
+  type SyntheticEvent,
+  type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
+} from "react";
 import { CaretLeft } from "@phosphor-icons/react/dist/icons/CaretLeft";
 import { CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
 import type { CropRect, NativeImageEdit, TextLayer } from "./nativeImageEdit";
@@ -9,8 +16,12 @@ const PAN_KEY_STEP = 44;
 
 // Both tools are only ever mounted once the user picks that tool, so load their (heavy) modules
 // on demand: fabric (~300KB) for the text overlay, react-image-crop + its CSS for the crop tool.
-const FabricTextOverlay = lazy(() => import("./FabricTextOverlay").then((m) => ({ default: m.FabricTextOverlay })));
-const ImageCropTool = lazy(() => import("./ImageCropTool").then((m) => ({ default: m.ImageCropTool })));
+const FabricTextOverlay = lazy(() =>
+  import("./FabricTextOverlay").then((m) => ({ default: m.FabricTextOverlay })),
+);
+const ImageCropTool = lazy(() =>
+  import("./ImageCropTool").then((m) => ({ default: m.ImageCropTool })),
+);
 
 export function ImageViewerStage({
   displayName,
@@ -112,7 +123,13 @@ export function ImageViewerStage({
         event.preventDefault();
       }}
     >
-      <div className="absolute left-1/2 top-1/2 select-none" style={{ transform: `translate(-50%, -50%) translate(${view.offsetX}px, ${view.offsetY}px)`, willChange: "transform" }}>
+      <div
+        className="absolute left-1/2 top-1/2 select-none"
+        style={{
+          transform: `translate(-50%, -50%) translate(${view.offsetX}px, ${view.offsetY}px)`,
+          willChange: "transform",
+        }}
+      >
         <div
           className="relative overflow-hidden"
           style={{
@@ -128,12 +145,23 @@ export function ImageViewerStage({
             style={{
               width: imageSize?.width,
               height: imageSize?.height,
-              transform: tool !== "crop" && edit.crop ? `translate(${-edit.crop.x}px, ${-edit.crop.y}px)` : undefined,
+              transform:
+                tool !== "crop" && edit.crop
+                  ? `translate(${-edit.crop.x}px, ${-edit.crop.y}px)`
+                  : undefined,
             }}
           >
             {tool === "crop" && imageSize && cropDraft ? (
               <Suspense fallback={null}>
-                <ImageCropTool src={displaySrc} imageSize={imageSize} crop={cropDraft} aspect={cropRatio} filter={filter} onImageLoad={onImageLoad} onChange={onCropChange} />
+                <ImageCropTool
+                  src={displaySrc}
+                  imageSize={imageSize}
+                  crop={cropDraft}
+                  aspect={cropRatio}
+                  filter={filter}
+                  onImageLoad={onImageLoad}
+                  onChange={onCropChange}
+                />
               </Suspense>
             ) : (
               <img
@@ -154,7 +182,14 @@ export function ImageViewerStage({
             )}
             {tool !== "crop" && imageSize && edit.text.length > 0 && (
               <Suspense fallback={null}>
-                <FabricTextOverlay text={edit.text} selectedId={selectedText} imageSize={imageSize} interactive={tool === "text"} onSelect={onTextSelect} onChange={onTextChange} />
+                <FabricTextOverlay
+                  text={edit.text}
+                  selectedId={selectedText}
+                  imageSize={imageSize}
+                  interactive={tool === "text"}
+                  onSelect={onTextSelect}
+                  onChange={onTextChange}
+                />
               </Suspense>
             )}
           </div>
@@ -181,7 +216,15 @@ export function ImageViewerStage({
 }
 
 // Hover-revealed prev/next pager, Windows-Photos style. Disabled (and dimmed) at the folder ends.
-function SiblingButton({ side, disabled, onClick }: { side: "left" | "right"; disabled: boolean; onClick: () => void }) {
+function SiblingButton({
+  side,
+  disabled,
+  onClick,
+}: {
+  side: "left" | "right";
+  disabled: boolean;
+  onClick: () => void;
+}) {
   const isLeft = side === "left";
   return (
     <button
@@ -192,7 +235,11 @@ function SiblingButton({ side, disabled, onClick }: { side: "left" | "right"; di
       onPointerDown={(e) => e.stopPropagation()}
       className={`absolute top-1/2 z-10 -translate-y-1/2 ${isLeft ? "left-3" : "right-3"} grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-line bg-panel/80 text-muted opacity-0 shadow-lg backdrop-blur-sm transition hover:bg-panel hover:text-copper-hi focus-visible:opacity-100 disabled:cursor-default disabled:opacity-0 group-hover:opacity-100 disabled:group-hover:opacity-30`}
     >
-      {isLeft ? <CaretLeft size={18} weight="regular" aria-hidden="true" /> : <CaretRight size={18} weight="regular" aria-hidden="true" />}
+      {isLeft ? (
+        <CaretLeft size={18} weight="regular" aria-hidden="true" />
+      ) : (
+        <CaretRight size={18} weight="regular" aria-hidden="true" />
+      )}
     </button>
   );
 }

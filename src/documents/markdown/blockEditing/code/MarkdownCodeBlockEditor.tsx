@@ -16,11 +16,12 @@ import {
   type MarkdownCodeBlockModel,
 } from "../../editors/codeBlockModel";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
-import type { MarkdownTextEdit } from "../../core/types";
+import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
 
 export interface MarkdownCodeBlockEditorProps {
   readonly core: MarkdownDocumentCore;
   readonly range: { from: number; to: number };
+  readonly onClose?: () => void;
 }
 
 const SUGGESTED_LANGUAGES: readonly string[] = [
@@ -44,13 +45,26 @@ const SUGGESTED_LANGUAGES: readonly string[] = [
  * Render the code-block editor. Re-parses on every commit so the
  * editor always reflects the document's current state.
  */
-export function MarkdownCodeBlockEditor({ core, range }: MarkdownCodeBlockEditorProps): ReactNode {
+export function MarkdownCodeBlockEditor({
+  core,
+  range,
+  onClose,
+}: MarkdownCodeBlockEditorProps): ReactNode {
   const initial = useMemo(() => {
     const snap = core.snapshot();
     return parseMarkdownCodeBlock(snap.logicalSource, range.from, range.to);
   }, [core, range.from, range.to]);
 
   const [model, setModel] = useState<MarkdownCodeBlockModel | null>(initial);
+  const draft = useMarkdownBlockDraft(core, "code", range);
+  const discard = async () => {
+    const result = await draft.discard();
+    if (result.outcome === "discarded" || result.outcome === "missing") onClose?.();
+  };
+  const done = async () => {
+    const result = await draft.done();
+    if (result.outcome === "done") onClose?.();
+  };
 
   if (!model) {
     return <div data-testid="markdown-code-editor-invalid">Not a valid code block.</div>;
@@ -58,19 +72,7 @@ export function MarkdownCodeBlockEditor({ core, range }: MarkdownCodeBlockEditor
 
   const commit = (next: MarkdownCodeBlockModel): void => {
     const serialized = stringifyMarkdownCodeBlock(next);
-    const edit: MarkdownTextEdit = {
-      from: range.from,
-      to: range.to,
-      insert: serialized,
-      inheritMode: "preserve",
-    };
-    core.applyCommand({
-      edits: [edit],
-      origin: "block-editor",
-      label: "Format",
-      isolateHistory: true,
-      timestampMs: Math.round(performance.now()),
-    });
+    draft.update(serialized);
     setModel(next);
   };
 
@@ -102,9 +104,21 @@ export function MarkdownCodeBlockEditor({ core, range }: MarkdownCodeBlockEditor
       <textarea
         value={model.content}
         onChange={(e) => onContentChange(e.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            void discard();
+          }
+        }}
         spellCheck={false}
         data-testid="md-code-content"
       />
+      <button type="button" onClick={() => void done()} data-testid="md-code-done">
+        Done
+      </button>
+      <button type="button" onClick={() => void discard()} data-testid="md-code-cancel">
+        Cancel
+      </button>
     </div>
   );
 }

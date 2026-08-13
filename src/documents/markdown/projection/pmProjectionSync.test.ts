@@ -159,7 +159,10 @@ describe("pmProjectionSync — commitPmTransactionToCore", () => {
     const core = MarkdownDocumentCore.create({ documentId: "t", initialLogicalSource: saved });
     const beforeAdd = markdownToPmDoc(saved);
     const paragraph = beforeAdd.child(0);
-    const addedParagraph = paragraph.type.create(paragraph.attrs, paragraph.type.schema.text("Bodyx"));
+    const addedParagraph = paragraph.type.create(
+      paragraph.attrs,
+      paragraph.type.schema.text("Bodyx"),
+    );
     const afterAdd = beforeAdd.type.create(beforeAdd.attrs, [addedParagraph]);
 
     commitPmTransactionToCore(core, beforeAdd, afterAdd, {

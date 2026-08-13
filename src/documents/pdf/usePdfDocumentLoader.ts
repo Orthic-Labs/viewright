@@ -1,4 +1,10 @@
-import { useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import {
+  useEffect,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { ViewMeta } from "../types";
@@ -43,7 +49,11 @@ export function usePdfDocumentLoader({
   const [pageSizes, setPageSizes] = useState<Map<number, Size>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [renderErrors, setRenderErrors] = useState<Map<number, string>>(new Map());
-  const [pwPrompt, setPwPrompt] = useState<{ retry: boolean; onSubmit: (pw: string) => void; onCancel: () => void } | null>(null);
+  const [pwPrompt, setPwPrompt] = useState<{
+    retry: boolean;
+    onSubmit: (pw: string) => void;
+    onCancel: () => void;
+  } | null>(null);
   const [outline, setOutline] = useState<OutlineNode[] | null>(null);
 
   useEffect(() => {
@@ -106,7 +116,8 @@ export function usePdfDocumentLoader({
         pdfRef.current = doc;
         setPdfDoc(doc);
         setNumPages(doc.numPages);
-        doc.getOutline()
+        doc
+          .getOutline()
           .then((o) => {
             if (!cancelled) setOutline((o as OutlineNode[] | null) ?? []);
           })
@@ -117,7 +128,7 @@ export function usePdfDocumentLoader({
         const v = first.getViewport({ scale: 1 });
         if (!cancelled) {
           setBase({ w: v.width, h: v.height });
-          setRotation(((initialView?.rotation ?? 0) % 360 + 360) % 360);
+          setRotation((((initialView?.rotation ?? 0) % 360) + 360) % 360);
           if (initialView?.fit) setFitMode(initialView.fit);
           else if (initialView?.scale) {
             setScale(initialView.scale);
@@ -139,7 +150,23 @@ export function usePdfDocumentLoader({
       task?.destroy();
       pdfRef.current = null;
     };
-  }, [url, slotRefs.current.clear, setScale, visibleRef.current.clear, setRotation, setFitMode, setCurrent, restoredRef, reportReadyRef, pdfRef, renderedRef.current.forEach, initialView?.scale, renderedRef.current.clear, initialView?.rotation, initialView?.fit]);
+  }, [
+    url,
+    slotRefs.current.clear,
+    setScale,
+    visibleRef.current.clear,
+    setRotation,
+    setFitMode,
+    setCurrent,
+    restoredRef,
+    reportReadyRef,
+    pdfRef,
+    renderedRef.current.forEach,
+    initialView?.scale,
+    renderedRef.current.clear,
+    initialView?.rotation,
+    initialView?.fit,
+  ]);
 
   return {
     pdfDoc,

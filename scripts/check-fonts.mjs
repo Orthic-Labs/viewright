@@ -54,21 +54,29 @@ const orphaned = [...onDisk].filter((name) => !referenced.has(name)).sort();
 
 if (referenced.size === 0) {
   console.error("check-fonts: found zero /fonts/ references in src/styles/index.css + index.html.");
-  console.error("This almost certainly means the scan regex broke, not that fonts were removed on purpose.");
+  console.error(
+    "This almost certainly means the scan regex broke, not that fonts were removed on purpose.",
+  );
   process.exit(1);
 }
 
 if (missing.length === 0 && orphaned.length === 0) {
-  console.log(`check-fonts: OK — ${referenced.size} referenced font file(s), all present in public/fonts/.`);
+  console.log(
+    `check-fonts: OK — ${referenced.size} referenced font file(s), all present in public/fonts/.`,
+  );
   process.exit(0);
 }
 
 if (missing.length > 0) {
-  console.error(`check-fonts: MISSING ${missing.length} font file(s) referenced in CSS/HTML but absent from public/fonts/:`);
+  console.error(
+    `check-fonts: MISSING ${missing.length} font file(s) referenced in CSS/HTML but absent from public/fonts/:`,
+  );
   for (const name of missing) console.error(`  - ${name}`);
 }
 if (orphaned.length > 0) {
-  console.error(`check-fonts: ORPHANED ${orphaned.length} font file(s) present in public/fonts/ but never referenced:`);
+  console.error(
+    `check-fonts: ORPHANED ${orphaned.length} font file(s) present in public/fonts/ but never referenced:`,
+  );
   for (const name of orphaned) console.error(`  - ${name}`);
 }
 process.exit(1);

@@ -651,8 +651,10 @@ export async function installPendingUpdate(
   return "install-failed";
 }
 
-export async function checkForBackgroundUpdate(
-): Promise<{ version: string; tier: UpdateTier | null } | null> {
+export async function checkForBackgroundUpdate(): Promise<{
+  version: string;
+  tier: UpdateTier | null;
+} | null> {
   const { check } = await import("@tauri-apps/plugin-updater");
   // Startup checks must remain public: reading Keychain-backed license/device state here makes
   // ordinary dev launches prompt for credentials. Paid updates stay behind Settings' explicit check.

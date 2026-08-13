@@ -25,12 +25,9 @@ describe("compileMdx", () => {
       ],
       [
         "/site/words.ts",
-        [
-          "export function shout(value: string) {",
-          "  return value.toUpperCase();",
-          "}",
-          "",
-        ].join("\n"),
+        ["export function shout(value: string) {", "  return value.toUpperCase();", "}", ""].join(
+          "\n",
+        ),
       ],
     ]);
 
@@ -49,10 +46,18 @@ describe("compileMdx", () => {
         "https://viewright.invalid/site/words.ts",
       ]),
     );
-    expect(result.modules["https://viewright.invalid/site/notes.mdx"]).toMatchObject({ kind: "mdx" });
-    expect(result.modules["https://viewright.invalid/site/Counter.tsx"]).toMatchObject({ kind: "cjs" });
-    expect(result.modules["https://viewright.invalid/site/Counter.tsx"]?.code).toContain("require('./words.ts')");
-    expect(result.modules["https://viewright.invalid/site/Counter.tsx"]?.code).toContain("createElement('section'");
+    expect(result.modules["https://viewright.invalid/site/notes.mdx"]).toMatchObject({
+      kind: "mdx",
+    });
+    expect(result.modules["https://viewright.invalid/site/Counter.tsx"]).toMatchObject({
+      kind: "cjs",
+    });
+    expect(result.modules["https://viewright.invalid/site/Counter.tsx"]?.code).toContain(
+      "require('./words.ts')",
+    );
+    expect(result.modules["https://viewright.invalid/site/Counter.tsx"]?.code).toContain(
+      "createElement('section'",
+    );
   });
 
   it("includes side-effect-only local imports in the contained module graph", async () => {
@@ -68,26 +73,17 @@ describe("compileMdx", () => {
     ]);
 
     const { compileMdx } = await importFresh(files);
-    const result = await compileMdx(
-      ['import "./setup.js";', "", "# hi", ""].join("\n"),
-      rootCtx,
-    );
+    const result = await compileMdx(['import "./setup.js";', "", "# hi", ""].join("\n"), rootCtx);
 
     if (!result.ok) throw new Error(JSON.stringify(result.error));
-    expect(Object.keys(result.modules)).toContain(
-      "https://viewright.invalid/site/setup.js",
-    );
+    expect(Object.keys(result.modules)).toContain("https://viewright.invalid/site/setup.js");
     expect(result.modules["https://viewright.invalid/site/setup.js"]).toMatchObject({
       kind: "cjs",
     });
   });
 
   it("compiles the root MDX dogfood fixture with same-folder imports", async () => {
-    const names = [
-      "MDX-COVERAGE-DOGFOOD.mdx",
-      "MDX-COVERAGE-CHILD.mdx",
-      "MDX-COVERAGE-IMPORT.tsx",
-    ];
+    const names = ["MDX-COVERAGE-DOGFOOD.mdx", "MDX-COVERAGE-CHILD.mdx", "MDX-COVERAGE-IMPORT.tsx"];
     const files = new Map<string, string>(
       names.map((name) => [`/${name}`, readFileSync(join(process.cwd(), name), "utf8")]),
     );
@@ -116,7 +112,7 @@ describe("compileMdx", () => {
           'import React from "react";',
           "",
           "export default function Counter() {",
-          '  return <div>bad</div>;',
+          "  return <div>bad</div>;",
           "}",
           "",
         ].join("\n"),
@@ -152,4 +148,3 @@ async function importFresh(files: Map<string, string>) {
   }));
   return await import("./mdxCompiler");
 }
-

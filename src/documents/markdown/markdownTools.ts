@@ -15,9 +15,15 @@ export interface MappedMarkdownHeading extends MarkdownHeading {
 }
 
 export function collectMarkdownHeadings(source: string): MarkdownHeading[] {
-  return parseToTree(source).children
-    .filter((node): node is Heading => node.type === "heading" && !!node.position?.start.line)
-    .map((node) => ({ depth: node.depth, text: nodeText(node), line: node.position?.start.line ?? 1 }));
+  return parseToTree(source)
+    .children.filter(
+      (node): node is Heading => node.type === "heading" && !!node.position?.start.line,
+    )
+    .map((node) => ({
+      depth: node.depth,
+      text: nodeText(node),
+      line: node.position?.start.line ?? 1,
+    }));
 }
 
 export function collectSourceMapHeadings(
@@ -55,7 +61,9 @@ export function firstSourceLine(nodes: RootContent[]): number | null {
 export function insertTableTemplate(rows = 3, cols = 3): string {
   const headers = Array.from({ length: cols }, (_, i) => `Column ${i + 1}`);
   const divider = Array.from({ length: cols }, () => "---");
-  const body = Array.from({ length: Math.max(1, rows - 1) }, () => Array.from({ length: cols }, () => "Cell"));
+  const body = Array.from({ length: Math.max(1, rows - 1) }, () =>
+    Array.from({ length: cols }, () => "Cell"),
+  );
   return `${[...[headers, divider], ...body].map((row) => `| ${row.join(" | ")} |`).join("\n")}\n`;
 }
 
@@ -76,23 +84,74 @@ export function formatMarkdownTables(source: string): string {
 }
 
 export const DIAGRAM_TEMPLATES = [
-  { label: "Flowchart", code: "flowchart TD\n  Start([Start]) --> Step[Review document]\n  Step --> Done([Done])" },
-  { label: "Sequence", code: "sequenceDiagram\n  participant User\n  participant ViewRight\n  User->>ViewRight: Open Markdown\n  ViewRight-->>User: Render preview" },
-  { label: "Class", code: "classDiagram\n  class Document {\n    +path\n    +format\n  }\n  class Preview\n  Document --> Preview" },
-  { label: "State", code: "stateDiagram-v2\n  [*] --> Preview\n  Preview --> Source\n  Source --> Preview" },
-  { label: "ER", code: "erDiagram\n  DOCUMENT ||--o{ HEADING : contains\n  DOCUMENT {\n    string path\n    string format\n  }" },
-  { label: "Journey", code: "journey\n  title Review a document\n  section Open\n    Pick file: 5: User\n  section Inspect\n    Compare source and preview: 5: User" },
-  { label: "Gantt", code: "gantt\n  title Launch checklist\n  dateFormat  YYYY-MM-DD\n  section Build\n  Markdown QA :done, 2026-06-14, 1d\n  Release :active, 2026-06-15, 1d" },
-  { label: "Pie", code: "pie title Document mix\n  \"Markdown\" : 40\n  \"PDF\" : 30\n  \"DOCX\" : 20\n  \"Images\" : 10" },
-  { label: "Git", code: "gitGraph\n  commit\n  branch polish\n  checkout polish\n  commit\n  checkout main\n  merge polish" },
-  { label: "Mindmap", code: "mindmap\n  root((ViewRight))\n    Source\n    Preview\n    Local files" },
-  { label: "Timeline", code: "timeline\n  title ViewRight Markdown\n  Source : edit truth\n  Preview : inspect result\n  QA : verify both" },
-  { label: "Quadrant", code: "quadrantChart\n  title Markdown priorities\n  x-axis Low effort --> High effort\n  y-axis Low value --> High value\n  Sync scroll: [0.35, 0.85]\n  Inline editor: [0.9, 0.35]" },
-  { label: "Requirement", code: "requirementDiagram\n  requirement local_first {\n    id: VR-1\n    text: Files stay local\n    risk: low\n    verifymethod: test\n  }" },
-  { label: "Sankey", code: "sankey-beta\n  Source,Preview,10\n  Preview,Decision,7\n  Preview,Edit,3" },
-  { label: "XY Chart", code: "xychart-beta\n  title \"Load time\"\n  x-axis [Open, Parse, Render]\n  y-axis \"ms\" 0 --> 100\n  bar [12, 24, 32]" },
-  { label: "Block", code: "block-beta\n  columns 3\n  source[\"Source\"] preview[\"Preview\"] qa[\"QA\"]\n  source --> preview\n  preview --> qa" },
-  { label: "Packet", code: "packet-beta\n  title Markdown event\n  0-15: \"source line\"\n  16-31: \"preview block\"" },
+  {
+    label: "Flowchart",
+    code: "flowchart TD\n  Start([Start]) --> Step[Review document]\n  Step --> Done([Done])",
+  },
+  {
+    label: "Sequence",
+    code: "sequenceDiagram\n  participant User\n  participant ViewRight\n  User->>ViewRight: Open Markdown\n  ViewRight-->>User: Render preview",
+  },
+  {
+    label: "Class",
+    code: "classDiagram\n  class Document {\n    +path\n    +format\n  }\n  class Preview\n  Document --> Preview",
+  },
+  {
+    label: "State",
+    code: "stateDiagram-v2\n  [*] --> Preview\n  Preview --> Source\n  Source --> Preview",
+  },
+  {
+    label: "ER",
+    code: "erDiagram\n  DOCUMENT ||--o{ HEADING : contains\n  DOCUMENT {\n    string path\n    string format\n  }",
+  },
+  {
+    label: "Journey",
+    code: "journey\n  title Review a document\n  section Open\n    Pick file: 5: User\n  section Inspect\n    Compare source and preview: 5: User",
+  },
+  {
+    label: "Gantt",
+    code: "gantt\n  title Launch checklist\n  dateFormat  YYYY-MM-DD\n  section Build\n  Markdown QA :done, 2026-06-14, 1d\n  Release :active, 2026-06-15, 1d",
+  },
+  {
+    label: "Pie",
+    code: 'pie title Document mix\n  "Markdown" : 40\n  "PDF" : 30\n  "DOCX" : 20\n  "Images" : 10',
+  },
+  {
+    label: "Git",
+    code: "gitGraph\n  commit\n  branch polish\n  checkout polish\n  commit\n  checkout main\n  merge polish",
+  },
+  {
+    label: "Mindmap",
+    code: "mindmap\n  root((ViewRight))\n    Source\n    Preview\n    Local files",
+  },
+  {
+    label: "Timeline",
+    code: "timeline\n  title ViewRight Markdown\n  Source : edit truth\n  Preview : inspect result\n  QA : verify both",
+  },
+  {
+    label: "Quadrant",
+    code: "quadrantChart\n  title Markdown priorities\n  x-axis Low effort --> High effort\n  y-axis Low value --> High value\n  Sync scroll: [0.35, 0.85]\n  Inline editor: [0.9, 0.35]",
+  },
+  {
+    label: "Requirement",
+    code: "requirementDiagram\n  requirement local_first {\n    id: VR-1\n    text: Files stay local\n    risk: low\n    verifymethod: test\n  }",
+  },
+  {
+    label: "Sankey",
+    code: "sankey-beta\n  Source,Preview,10\n  Preview,Decision,7\n  Preview,Edit,3",
+  },
+  {
+    label: "XY Chart",
+    code: 'xychart-beta\n  title "Load time"\n  x-axis [Open, Parse, Render]\n  y-axis "ms" 0 --> 100\n  bar [12, 24, 32]',
+  },
+  {
+    label: "Block",
+    code: 'block-beta\n  columns 3\n  source["Source"] preview["Preview"] qa["QA"]\n  source --> preview\n  preview --> qa',
+  },
+  {
+    label: "Packet",
+    code: 'packet-beta\n  title Markdown event\n  0-15: "source line"\n  16-31: "preview block"',
+  },
 ] as const;
 
 export function mermaidBlock(template: string = DIAGRAM_TEMPLATES[0].code): string {
@@ -110,14 +169,21 @@ function isTableDivider(line: string): boolean {
 }
 
 function splitTableRow(line: string): string[] {
-  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
 }
 
 function formatTableBlock(lines: string[]): string[] | null {
   if (lines.length < 2) return null;
   const rows = lines.map(splitTableRow);
   const cols = Math.max(...rows.map((row) => row.length));
-  const widths = Array.from({ length: cols }, (_, col) => Math.max(3, ...rows.map((row) => (row[col] ?? "").length)));
+  const widths = Array.from({ length: cols }, (_, col) =>
+    Math.max(3, ...rows.map((row) => (row[col] ?? "").length)),
+  );
   return rows.map((row, rowIndex) => {
     const cells = Array.from({ length: cols }, (_, col) => {
       const cell = row[col] ?? "";

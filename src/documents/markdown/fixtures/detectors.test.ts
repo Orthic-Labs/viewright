@@ -6,7 +6,9 @@ function kinds(blocks: Block[]): string[] {
   return blocks.map((b) => (b.kind === "semantic" ? b.hit.kind : "plain"));
 }
 function semantic(blocks: Block[], kind: string) {
-  return blocks.find((b): b is Extract<Block, { kind: "semantic" }> => b.kind === "semantic" && b.hit.kind === kind);
+  return blocks.find(
+    (b): b is Extract<Block, { kind: "semantic" }> => b.kind === "semantic" && b.hit.kind === kind,
+  );
 }
 
 describe("frontmatter", () => {

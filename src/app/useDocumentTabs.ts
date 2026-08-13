@@ -96,7 +96,10 @@ export function useDocumentTabs() {
   const [docxDirty, setDocxDirtyState] = useState<Set<string>>(new Set());
   const docxDirtyRef = useRef<Set<string>>(new Set());
   const setDocxDirty = useCallback((next: SetStateAction<Set<string>>) => {
-    const value = typeof next === "function" ? (next as (prev: Set<string>) => Set<string>)(docxDirtyRef.current) : next;
+    const value =
+      typeof next === "function"
+        ? (next as (prev: Set<string>) => Set<string>)(docxDirtyRef.current)
+        : next;
     docxDirtyRef.current = value;
     setDocxDirtyState(value);
   }, []);
@@ -104,7 +107,10 @@ export function useDocumentTabs() {
   const [imageDirty, setImageDirtyState] = useState<Set<string>>(new Set());
   const imageDirtyRef = useRef<Set<string>>(new Set());
   const setImageDirty = useCallback((next: SetStateAction<Set<string>>) => {
-    const value = typeof next === "function" ? (next as (prev: Set<string>) => Set<string>)(imageDirtyRef.current) : next;
+    const value =
+      typeof next === "function"
+        ? (next as (prev: Set<string>) => Set<string>)(imageDirtyRef.current)
+        : next;
     imageDirtyRef.current = value;
     setImageDirtyState(value);
   }, []);
@@ -125,13 +131,17 @@ export function useDocumentTabs() {
   // the latest buffer, so the state is never stale when it actually matters.
   const htmlPagesPublishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const writeHtmlPages = useCallback(
-    (updater: (prev: HtmlSessionPages) => HtmlSessionPages, options: { immediate?: boolean } = {}) => {
+    (
+      updater: (prev: HtmlSessionPages) => HtmlSessionPages,
+      options: { immediate?: boolean } = {},
+    ) => {
       htmlPagesRef.current = updater(htmlPagesRef.current);
       // Notify entry-path subscribers so the bottom bar's isDirty(htmlDoc) — which folds in sub-page
       // dirtiness — re-evaluates live while editing a navigated sub-page (no tab switch needed).
       for (const entryPath of Object.keys(htmlPagesRef.current)) notifyEdits(entryPath);
       if (options.immediate === false) {
-        if (htmlPagesPublishTimerRef.current != null) clearTimeout(htmlPagesPublishTimerRef.current);
+        if (htmlPagesPublishTimerRef.current != null)
+          clearTimeout(htmlPagesPublishTimerRef.current);
         htmlPagesPublishTimerRef.current = setTimeout(() => {
           htmlPagesPublishTimerRef.current = null;
           setHtmlPages(htmlPagesRef.current);
@@ -155,9 +165,8 @@ export function useDocumentTabs() {
   // entryPath → the in-site page currently shown in that HTML tab (roams as the user navigates).
   // App needs it for Ctrl+S / Save targeting and the per-page dirty indicator.
   const [htmlActivePage, setHtmlActivePage] = useState<Record<string, string>>({});
-  // entryPath → counter bumped on save/apply/navigation to force HtmlDocument to rebuild its preview
-  // from the current buffer. While the source drawer is open, live edits ALSO rebuild after a ~250ms
-  // debounce without a bump (and CSS hot-applies with no reload) — see HtmlDocument's live-preview effect.
+  // @deprecated — renderedRevision (sourceChecksum) is now sole owner of preview reload.
+  // Kept for backward compat; HtmlDocument ignores it. New code should not bump this.
   const [htmlApplyNonce, setHtmlApplyNonce] = useState<Record<string, number>>({});
 
   // MDX component-import grants. Unlike HTML sub-pages, these have no editable buffer — the sandboxed

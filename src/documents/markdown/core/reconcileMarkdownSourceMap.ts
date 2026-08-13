@@ -244,9 +244,12 @@ function reconcileSingleTopLevelChange(
   if (
     /[\r\n]/.test(oldMap.logicalSource.slice(change.fromA, change.toA)) ||
     /[\r\n]/.test(newLogicalSource.slice(change.fromB, change.toB))
-  ) return null;
-  const top = oldMap.nodes.find((node) => node.parentId === null &&
-    change.fromA >= node.range.from && change.toA <= node.range.to);
+  )
+    return null;
+  const top = oldMap.nodes.find(
+    (node) =>
+      node.parentId === null && change.fromA >= node.range.from && change.toA <= node.range.to,
+  );
   if (!top) return null;
   const mapped = changeMap.mapRange(top.range.from, top.range.to);
   if (mapped.deleted) return null;
@@ -265,8 +268,10 @@ function reconcileSingleTopLevelChange(
       topLevelIndex: 0,
       ordinal: node.parentId === null ? 0 : node.ordinal,
       range: rangeOf(node.range.from - top.range.from, node.range.to - top.range.from),
-      prefixRange: node.parentId === null ? rangeOf(0, 0) : rangeOf(
-        node.prefixRange.from - top.range.from, node.prefixRange.to - top.range.from),
+      prefixRange:
+        node.parentId === null
+          ? rangeOf(0, 0)
+          : rangeOf(node.prefixRange.from - top.range.from, node.prefixRange.to - top.range.from),
     })),
   };
   const local = reconcileMarkdownSourceMap({
@@ -287,8 +292,10 @@ function reconcileSingleTopLevelChange(
     topLevelIndex: top.topLevelIndex,
     ordinal: node.parentId === null ? top.ordinal : node.ordinal,
     range: rangeOf(node.range.from + mapped.from, node.range.to + mapped.from),
-    prefixRange: node.parentId === null ? rangeOf(prefix.from, prefix.to) : rangeOf(
-      node.prefixRange.from + mapped.from, node.prefixRange.to + mapped.from),
+    prefixRange:
+      node.parentId === null
+        ? rangeOf(prefix.from, prefix.to)
+        : rangeOf(node.prefixRange.from + mapped.from, node.prefixRange.to + mapped.from),
   }));
   const nodes: MarkdownSourceNode[] = [];
   const starts: number[] = [];
@@ -297,12 +304,16 @@ function reconcileSingleTopLevelChange(
     const end = oldMap.topLevelStartIndex[index + 1];
     starts.push(nodes.length);
     if (oldMap.nodes[start]?.id === top.id) nodes.push(...localNodes);
-    else for (const node of oldMap.nodes.slice(start, end)) {
-      const range = changeMap.mapRange(node.range.from, node.range.to);
-      const owned = changeMap.mapRange(node.prefixRange.from, node.prefixRange.to);
-      nodes.push({ ...node, range: rangeOf(range.from, range.to),
-        prefixRange: rangeOf(owned.from, owned.to) });
-    }
+    else
+      for (const node of oldMap.nodes.slice(start, end)) {
+        const range = changeMap.mapRange(node.range.from, node.range.to);
+        const owned = changeMap.mapRange(node.prefixRange.from, node.prefixRange.to);
+        nodes.push({
+          ...node,
+          range: rangeOf(range.from, range.to),
+          prefixRange: rangeOf(owned.from, owned.to),
+        });
+      }
   }
   starts.push(nodes.length);
   const slugger = new GithubSlugger();
@@ -330,7 +341,11 @@ function pickBestCandidate(
   for (let i = 0; i < candidates.length; i++) {
     if (assignedNew.has(i)) continue;
     const candidate = candidates[i];
-    const sameParent = oldParentMatchesParent(parentId, candidate.parentCandidateIndex, assignedNew);
+    const sameParent = oldParentMatchesParent(
+      parentId,
+      candidate.parentCandidateIndex,
+      assignedNew,
+    );
     const score = computeScore(oldNode, candidate, mapped, sameParent);
     if (score > bestScore || (score === bestScore && bestIdx !== null && i < bestIdx)) {
       bestScore = score;

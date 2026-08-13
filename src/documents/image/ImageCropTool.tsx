@@ -15,7 +15,15 @@ interface Props {
   onChange: (crop: CropRect) => void;
 }
 
-export function ImageCropTool({ src, imageSize, crop, aspect, filter, onImageLoad, onChange }: Props) {
+export function ImageCropTool({
+  src,
+  imageSize,
+  crop,
+  aspect,
+  filter,
+  onImageLoad,
+  onChange,
+}: Props) {
   const percentCrop = toPercentCrop(crop, imageSize);
   return (
     <ReactCrop
@@ -62,4 +70,3 @@ function fromPercentCrop(crop: PercentCrop, image: ImageSize): CropRect {
     image,
   );
 }
-

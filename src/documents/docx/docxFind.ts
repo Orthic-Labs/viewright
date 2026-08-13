@@ -93,7 +93,10 @@ export interface DocxFindController {
  * onEditorViewReady). Appends a decoration plugin once; drives matches/active via transaction meta;
  * scrolls the active match into view; replace preserves the active run's marks.
  */
-export function createDocxFindController(view: EditorView, scrollToPos: (pos: number) => void): DocxFindController {
+export function createDocxFindController(
+  view: EditorView,
+  scrollToPos: (pos: number) => void,
+): DocxFindController {
   let ranges: Range[] = [];
   let active = -1;
   let query = "";
@@ -121,7 +124,9 @@ export function createDocxFindController(view: EditorView, scrollToPos: (pos: nu
   const paint = () => {
     ensurePlugin();
     const decos = ranges.map((r, i) =>
-      Decoration.inline(r.from, r.to, { class: i === active ? "vr-docx-search-active" : "vr-docx-search-match" }),
+      Decoration.inline(r.from, r.to, {
+        class: i === active ? "vr-docx-search-active" : "vr-docx-search-match",
+      }),
     );
     view.dispatch(view.state.tr.setMeta(findKey, DecorationSet.create(view.state.doc, decos)));
   };
@@ -171,7 +176,11 @@ export function createDocxFindController(view: EditorView, scrollToPos: (pos: nu
       if (r) {
         const marks = view.state.doc.resolve(r.from).marks();
         const content = replacement ? view.state.schema.text(replacement, marks) : null;
-        view.dispatch(content ? view.state.tr.replaceWith(r.from, r.to, content) : view.state.tr.delete(r.from, r.to));
+        view.dispatch(
+          content
+            ? view.state.tr.replaceWith(r.from, r.to, content)
+            : view.state.tr.delete(r.from, r.to),
+        );
         rescan(false);
       }
       return result();
@@ -184,7 +193,8 @@ export function createDocxFindController(view: EditorView, scrollToPos: (pos: nu
         for (let i = all.length - 1; i >= 0; i--) {
           const r = all[i];
           const marks = tr.doc.resolve(r.from).marks();
-          if (replacement) tr = tr.replaceWith(r.from, r.to, view.state.schema.text(replacement, marks));
+          if (replacement)
+            tr = tr.replaceWith(r.from, r.to, view.state.schema.text(replacement, marks));
           else tr = tr.delete(r.from, r.to);
         }
         view.dispatch(tr);

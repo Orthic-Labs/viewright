@@ -13,7 +13,9 @@ describe("OpenUrlDialog", () => {
     const onOpen = vi.fn();
     render(<OpenUrlDialog onOpen={onOpen} onCancel={vi.fn()} />);
 
-    fireEvent.change(screen.getByPlaceholderText(inputPlaceholder), { target: { value: "localhost:5173" } });
+    fireEvent.change(screen.getByPlaceholderText(inputPlaceholder), {
+      target: { value: "localhost:5173" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
     expect(onOpen).toHaveBeenCalledWith("localhost:5173");
@@ -23,7 +25,9 @@ describe("OpenUrlDialog", () => {
     const onOpen = vi.fn();
     render(<OpenUrlDialog onOpen={onOpen} onCancel={vi.fn()} />);
 
-    fireEvent.change(screen.getByPlaceholderText(inputPlaceholder), { target: { value: "https://dev.oneclickdrive.biz/license/" } });
+    fireEvent.change(screen.getByPlaceholderText(inputPlaceholder), {
+      target: { value: "https://dev.oneclickdrive.biz/license/" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
     expect(onOpen).toHaveBeenCalledWith("https://dev.oneclickdrive.biz/license/");
@@ -33,7 +37,9 @@ describe("OpenUrlDialog", () => {
     const onOpen = vi.fn();
     render(<OpenUrlDialog onOpen={onOpen} onCancel={vi.fn()} />);
 
-    fireEvent.change(screen.getByPlaceholderText(inputPlaceholder), { target: { value: "D:\\Docs\\file.md" } });
+    fireEvent.change(screen.getByPlaceholderText(inputPlaceholder), {
+      target: { value: "D:\\Docs\\file.md" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
     expect(onOpen).toHaveBeenCalledWith("D:\\Docs\\file.md");
@@ -43,10 +49,14 @@ describe("OpenUrlDialog", () => {
     const onOpen = vi.fn();
     render(<OpenUrlDialog onOpen={onOpen} onCancel={vi.fn()} />);
 
-    fireEvent.change(screen.getByPlaceholderText(inputPlaceholder), { target: { value: "not a url" } });
+    fireEvent.change(screen.getByPlaceholderText(inputPlaceholder), {
+      target: { value: "not a url" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
     expect(onOpen).not.toHaveBeenCalled();
-    expect(screen.getByText("Enter a URL, localhost preview, bare domain, or local file path.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Enter a URL, localhost preview, bare domain, or local file path."),
+    ).toBeInTheDocument();
   });
 });

@@ -1,5 +1,10 @@
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
-import { isUnsupportedBinary, type LoadedDocument, type ViewMeta, type ViewMode } from "../documents/types";
+import {
+  isUnsupportedBinary,
+  type LoadedDocument,
+  type ViewMeta,
+  type ViewMode,
+} from "../documents/types";
 import {
   isViewRightAppOrigin,
   normalizeLivePreviewUrl,
@@ -106,7 +111,11 @@ export function useDocumentLoader({
         // split view (you always land on the rendered view; hit the switch for source).
         const defaultView = loaded.format === "html" ? "interactive" : "preview";
         const restoredView =
-          loaded.format === "html" ? "interactive" : loaded.format === "md" || loaded.format === "mdx" ? "preview" : loaded.lastView;
+          loaded.format === "html"
+            ? "interactive"
+            : loaded.format === "md" || loaded.format === "mdx"
+              ? "preview"
+              : loaded.lastView;
         setViews((v) => ({ ...v, [path]: v[path] ?? restoredView ?? defaultView }));
         viewsRef.current[path] = viewsRef.current[path] ?? restoredView ?? defaultView;
         viewMetaRef.current[path] = loaded.viewMeta ?? {};
@@ -181,7 +190,20 @@ export function useDocumentLoader({
         setOpeningPath((current) => (current === path ? null : current));
       }
     },
-    [activate, refreshLibrary, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef, withTabKey, fingerprints, writeEdits, setError, setOpeningPath],
+    [
+      activate,
+      refreshLibrary,
+      syncPinned,
+      setOpenDocs,
+      setViews,
+      viewsRef,
+      viewMetaRef,
+      withTabKey,
+      fingerprints,
+      writeEdits,
+      setError,
+      setOpeningPath,
+    ],
   );
 
   const openLiveUrl = useCallback(
@@ -193,7 +215,9 @@ export function useDocumentLoader({
         return;
       }
       if (isViewRightAppOrigin(url)) {
-        setError("ViewRight cannot frame its own app origin. Use the localhost port for the app you want to preview.");
+        setError(
+          "ViewRight cannot frame its own app origin. Use the localhost port for the app you want to preview.",
+        );
         return;
       }
       const path = webTabPath(url);
@@ -202,7 +226,13 @@ export function useDocumentLoader({
         return;
       }
       const web = { kind: "url" as const, url };
-      const doc: LoadedDocument = withTabKey({ path, displayName: webDisplayTitle(web), format: "web", content: "", web });
+      const doc: LoadedDocument = withTabKey({
+        path,
+        displayName: webDisplayTitle(web),
+        format: "web",
+        content: "",
+        web,
+      });
       setOpenDocs((prev) => [...prev, doc]);
       setViews((v) => ({ ...v, [path]: "preview" }));
       viewsRef.current[path] = "preview";
@@ -248,7 +278,9 @@ export function useDocumentLoader({
       try {
         const loaded = await readDocument(targetPath);
         if (loaded.fingerprint) fingerprints.current.set(targetPath, loaded.fingerprint);
-        setOpenDocs((prev) => prev.map((d) => (d.path === currentPath ? withTabKey(loaded, d.tabKey) : d)));
+        setOpenDocs((prev) =>
+          prev.map((d) => (d.path === currentPath ? withTabKey(loaded, d.tabKey) : d)),
+        );
         setViews((v) => ({ ...v, [targetPath]: "preview" }));
         viewsRef.current[targetPath] = "preview";
         viewMetaRef.current[targetPath] = {};
@@ -261,7 +293,21 @@ export function useDocumentLoader({
         setError(errorMessage(e));
       }
     },
-    [openDocs, isDirty, open, activate, clearImageDirty, syncPinned, setOpenDocs, setViews, viewsRef, viewMetaRef, withTabKey, fingerprints, setError],
+    [
+      openDocs,
+      isDirty,
+      open,
+      activate,
+      clearImageDirty,
+      syncPinned,
+      setOpenDocs,
+      setViews,
+      viewsRef,
+      viewMetaRef,
+      withTabKey,
+      fingerprints,
+      setError,
+    ],
   );
 
   return {

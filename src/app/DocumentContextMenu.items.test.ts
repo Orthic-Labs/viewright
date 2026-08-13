@@ -25,13 +25,21 @@ describe("documentMenuItems", () => {
   });
 
   it("read-only with no selection still allows Select all + Copy contents", () => {
-    const items = documentMenuItems({ editable: false, hasSelection: false, canCopyContents: true });
+    const items = documentMenuItems({
+      editable: false,
+      hasSelection: false,
+      canCopyContents: true,
+    });
     expect(ids(items)).toEqual(["copy", "selectAll", "copyContents"]);
     expect(disabled(items)).toEqual(["copy"]);
   });
 
   it("drops Copy contents for non-text formats", () => {
-    const items = documentMenuItems({ editable: false, hasSelection: true, canCopyContents: false });
+    const items = documentMenuItems({
+      editable: false,
+      hasSelection: true,
+      canCopyContents: false,
+    });
     expect(ids(items)).toEqual(["copy", "selectAll"]);
   });
 

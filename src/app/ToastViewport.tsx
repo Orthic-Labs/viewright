@@ -3,7 +3,15 @@ import { subscribeToasts, type Toast } from "../state/toastBus";
 
 const TTL: Record<Toast["kind"], number> = { info: 3000, success: 3000, error: 6000 };
 
-function ToastRow({ toast, dismissing, onDismiss }: { toast: Toast; dismissing: boolean; onDismiss: () => void }) {
+function ToastRow({
+  toast,
+  dismissing,
+  onDismiss,
+}: {
+  toast: Toast;
+  dismissing: boolean;
+  onDismiss: () => void;
+}) {
   const tone =
     toast.kind === "error"
       ? "border-[color:color-mix(in_srgb,#b3402a_55%,var(--line))] text-paper"
@@ -48,7 +56,11 @@ export function ToastViewport() {
       // schedule actual removal after exit animation
       const exit = window.setTimeout(() => {
         setToasts((t) => t.filter((x) => x.id !== id));
-        setDismissing((d) => { const n = new Set(d); n.delete(id); return n; });
+        setDismissing((d) => {
+          const n = new Set(d);
+          n.delete(id);
+          return n;
+        });
         timers.current.delete(id); // this timer fired — stop tracking it (fixes a Map leak)
       }, 150);
       timers.current.set(id, exit);
@@ -71,9 +83,18 @@ export function ToastViewport() {
   }, [dismiss]);
 
   return (
-    <div className="no-print pointer-events-none fixed bottom-2 right-2 z-[95] flex max-h-[calc(100vh-1rem)] w-[min(20rem,calc(100vw-1rem))] flex-col gap-1.5 overflow-y-auto" aria-live="polite" aria-atomic="false">
+    <div
+      className="no-print pointer-events-none fixed bottom-2 right-2 z-[95] flex max-h-[calc(100vh-1rem)] w-[min(20rem,calc(100vw-1rem))] flex-col gap-1.5 overflow-y-auto"
+      aria-live="polite"
+      aria-atomic="false"
+    >
       {toasts.map((toast) => (
-        <ToastRow key={toast.id} toast={toast} dismissing={dismissing.has(toast.id)} onDismiss={() => dismiss(toast.id)} />
+        <ToastRow
+          key={toast.id}
+          toast={toast}
+          dismissing={dismissing.has(toast.id)}
+          onDismiss={() => dismiss(toast.id)}
+        />
       ))}
     </div>
   );

@@ -35,16 +35,23 @@ function contrast(a: string, b: string): number {
 }
 
 describe("FileTypeIcon", () => {
-  it.each(["pdf", "md", "mdx", "html", "docx", "image", "web", "txt", "unknown"] as DocFormat[])(
-    "keeps the %s badge text at AA contrast",
-    (format) => {
-      render(<FileTypeIcon format={format} />);
+  it.each([
+    "pdf",
+    "md",
+    "mdx",
+    "html",
+    "docx",
+    "image",
+    "web",
+    "txt",
+    "unknown",
+  ] as DocFormat[])("keeps the %s badge text at AA contrast", (format) => {
+    render(<FileTypeIcon format={format} />);
 
-      const badge = screen.getByRole("img");
-      const background = badge.style.backgroundColor;
-      expect(contrast("#FFFFFF", background)).toBeGreaterThanOrEqual(4.5);
-    },
-  );
+    const badge = screen.getByRole("img");
+    const background = badge.style.backgroundColor;
+    expect(contrast("#FFFFFF", background)).toBeGreaterThanOrEqual(4.5);
+  });
 
   it("renders four-letter extensions as a deliberate 2x2 badge", () => {
     render(<FileTypeIcon format="docx" path="D:\\docs\\contract.docx" />);

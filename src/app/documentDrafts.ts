@@ -14,7 +14,10 @@
 //    beforeunload/visibilitychange-hidden) so no in-flight edit is silently dropped.
 const DRAFT_DEBOUNCE_MS = 400;
 const untitledPending = new Map<string, { timer: ReturnType<typeof setTimeout>; text: string }>();
-const fileDraftPending = new Map<string, { timer: ReturnType<typeof setTimeout>; draft: FileDraft }>();
+const fileDraftPending = new Map<
+  string,
+  { timer: ReturnType<typeof setTimeout>; draft: FileDraft }
+>();
 
 export const draftKey = (path: string) => `vr.draft.${path}`;
 
@@ -39,7 +42,10 @@ export function clearDraft(path: string): void {
 // Stored under a separate key prefix so the untitled-buffer startup restore doesn't touch them.
 // On reopen: if `base` still matches disk content, the draft is applied; if the file changed on
 // disk between sessions, the draft is discarded silently rather than clobbering new disk content.
-export interface FileDraft { base: string; text: string }
+export interface FileDraft {
+  base: string;
+  text: string;
+}
 const fileDraftKey = (path: string) => `vr.filedraft.${path}`;
 export function readFileDraft(path: string): FileDraft | null {
   try {
@@ -50,12 +56,16 @@ export function readFileDraft(path: string): FileDraft | null {
       return { base: d.base, text: d.text };
     }
     return null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 export function writeFileDraft(path: string, draft: FileDraft): void {
   try {
     localStorage.setItem(fileDraftKey(path), JSON.stringify(draft));
-  } catch { /* storage full — skip */ }
+  } catch {
+    /* storage full — skip */
+  }
 }
 export function clearFileDraft(path: string): void {
   const pending = fileDraftPending.get(path);
@@ -104,5 +114,6 @@ export function flushDraft(path: string): void {
 
 /** Synchronously commit every pending debounced draft write. Call before the process may exit. */
 export function flushDrafts(): void {
-  for (const path of new Set([...untitledPending.keys(), ...fileDraftPending.keys()])) flushDraft(path);
+  for (const path of new Set([...untitledPending.keys(), ...fileDraftPending.keys()]))
+    flushDraft(path);
 }

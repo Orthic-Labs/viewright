@@ -18,7 +18,12 @@
 import { existsSync, copyFileSync, chmodSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildDocxPackage, headerRelId, footerRelId, escapeXmlText } from "./docx-package-builder.mjs";
+import {
+  buildDocxPackage,
+  headerRelId,
+  footerRelId,
+  escapeXmlText,
+} from "./docx-package-builder.mjs";
 import { minimalPng } from "../png-fixture.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -42,7 +47,9 @@ export const FIXTURES = [
         "This is the first plain paragraph of the fidelity corpus.",
         "A second paragraph follows, with no special formatting at all.",
         "A third paragraph closes out the plain-text baseline case.",
-      ].map(p).join("");
+      ]
+        .map(p)
+        .join("");
       return { documentXml: paras + SECT_PR };
     },
   },
@@ -50,14 +57,21 @@ export const FIXTURES = [
     name: "02-cjk-simplified",
     async build() {
       // The proven failure class from state.md 2026-06-12 (real-wechat-docx-copy.docx): CJK text.
-      const paras = [p("这是一个中文段落，用于测试文档解析的完整性。"), p("第二段包含更多的简体中文字符和标点符号。"), p("最后一段验证长文本的往返保真度是否保持一致。")].join("");
+      const paras = [
+        p("这是一个中文段落，用于测试文档解析的完整性。"),
+        p("第二段包含更多的简体中文字符和标点符号。"),
+        p("最后一段验证长文本的往返保真度是否保持一致。"),
+      ].join("");
       return { documentXml: paras + SECT_PR };
     },
   },
   {
     name: "03-cjk-traditional",
     async build() {
-      const paras = [p("這是一個繁體中文段落，用於測試文件解析的完整性。"), p("第二段包含更多的繁體中文字符和標點符號。")].join("");
+      const paras = [
+        p("這是一個繁體中文段落，用於測試文件解析的完整性。"),
+        p("第二段包含更多的繁體中文字符和標點符號。"),
+      ].join("");
       return { documentXml: paras + SECT_PR };
     },
   },
@@ -75,14 +89,20 @@ export const FIXTURES = [
   {
     name: "05-japanese-kana",
     async build() {
-      const paras = [p("これはひらがなとカタカナのテストです。"), p("コンピュータープログラムは正しく動作します。")].join("");
+      const paras = [
+        p("これはひらがなとカタカナのテストです。"),
+        p("コンピュータープログラムは正しく動作します。"),
+      ].join("");
       return { documentXml: paras + SECT_PR };
     },
   },
   {
     name: "06-korean-hangul",
     async build() {
-      const paras = [p("이것은 한글 텍스트 테스트입니다."), p("문서 파싱이 올바르게 작동하는지 확인합니다.")].join("");
+      const paras = [
+        p("이것은 한글 텍스트 테스트입니다."),
+        p("문서 파싱이 올바르게 작동하는지 확인합니다."),
+      ].join("");
       return { documentXml: paras + SECT_PR };
     },
   },
@@ -128,7 +148,8 @@ export const FIXTURES = [
   </w:abstractNum>
   <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
 </w:numbering>`;
-      const item = (text, ilvl) => `<w:p><w:pPr><w:numPr><w:ilvl w:val="${ilvl}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">${escapeXmlText(text)}</w:t></w:r></w:p>`;
+      const item = (text, ilvl) =>
+        `<w:p><w:pPr><w:numPr><w:ilvl w:val="${ilvl}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t xml:space="preserve">${escapeXmlText(text)}</w:t></w:r></w:p>`;
       const body = [
         item("Top-level item one", 0),
         item("Nested sub-item one-a", 1),
@@ -152,7 +173,11 @@ export const FIXTURES = [
         <w:footerReference w:type="default" r:id="${footerRelId("footer1.xml")}"/>
         <w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>
       </w:sectPr>`;
-      return { documentXml: p("Body text with a header and footer attached.") + sectPr, headers, footers };
+      return {
+        documentXml: p("Body text with a header and footer attached.") + sectPr,
+        headers,
+        footers,
+      };
     },
   },
   {
@@ -172,7 +197,11 @@ export const FIXTURES = [
         </wp:inline>
       </w:drawing></w:r></w:p>`;
       return {
-        documentXml: p("An embedded image follows this paragraph.") + drawing + p("Text after the image.") + SECT_PR,
+        documentXml:
+          p("An embedded image follows this paragraph.") +
+          drawing +
+          p("Text after the image.") +
+          SECT_PR,
         media: [{ name: "image1.png", bytes: png, contentType: { ext: "png", mime: "image/png" } }],
         imageRels: [{ id: imageRelId, target: "media/image1.png" }],
       };
@@ -202,7 +231,12 @@ export const FIXTURES = [
     <a:fmtScheme name="Corpus"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>
   </a:themeElements>
 </a:theme>`;
-      const body = [pStyled("Heading One Styled Text", "Heading1"), p("Body paragraph under the heading, using themed colors."), pStyled("Heading Two Styled Text", "Heading2"), p("Another body paragraph closing the styled section.")].join("");
+      const body = [
+        pStyled("Heading One Styled Text", "Heading1"),
+        p("Body paragraph under the heading, using themed colors."),
+        pStyled("Heading Two Styled Text", "Heading2"),
+        p("Another body paragraph closing the styled section."),
+      ].join("");
       return { documentXml: body + SECT_PR, themeXml };
     },
   },
@@ -236,7 +270,10 @@ export const FIXTURES = [
     async build() {
       const relId = "rIdLink1";
       const body = `<w:p><w:r><w:t xml:space="preserve">Visit the </w:t></w:r><w:hyperlink r:id="${relId}"><w:r><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">ViewRight homepage</w:t></w:r></w:hyperlink><w:r><w:t xml:space="preserve"> for more information.</w:t></w:r></w:p>`;
-      return { documentXml: body + SECT_PR, hyperlinkRels: [{ id: relId, target: "https://viewright.cc", external: true }] };
+      return {
+        documentXml: body + SECT_PR,
+        hyperlinkRels: [{ id: relId, target: "https://viewright.cc", external: true }],
+      };
     },
   },
   {
@@ -255,14 +292,20 @@ export const FIXTURES = [
   {
     name: "18-unicode-rtl-arabic",
     async build() {
-      const body = [p("مرحبا بكم في هذا المستند التجريبي."), p("هذه فقرة ثانية باللغة العربية لاختبار النص من اليمين إلى اليسار.")].join("");
+      const body = [
+        p("مرحبا بكم في هذا المستند التجريبي."),
+        p("هذه فقرة ثانية باللغة العربية لاختبار النص من اليمين إلى اليسار."),
+      ].join("");
       return { documentXml: body + SECT_PR };
     },
   },
   {
     name: "19-unicode-rtl-hebrew",
     async build() {
-      const body = [p("שלום וברוכים הבאים למסמך הבדיקה הזה."), p("זהו פסקה שנייה בעברית לבדיקת טקסט מימין לשמאל.")].join("");
+      const body = [
+        p("שלום וברוכים הבאים למסמך הבדיקה הזה."),
+        p("זהו פסקה שנייה בעברית לבדיקת טקסט מימין לשמאל."),
+      ].join("");
       return { documentXml: body + SECT_PR };
     },
   },
@@ -271,7 +314,9 @@ export const FIXTURES = [
     async build() {
       const body = [
         p("Emoji stress test: 😀 😃 😄 😁 🎉 🚀 ✅ ❌ 🔥 💯"),
-        p("Combined emoji with skin tone modifiers: 👍🏻 👍🏽 👍🏿 and ZWJ sequences: 👨‍👩‍👧‍👦 🏳️‍🌈"),
+        p(
+          "Combined emoji with skin tone modifiers: 👍🏻 👍🏽 👍🏿 and ZWJ sequences: 👨‍👩‍👧‍👦 🏳️‍🌈",
+        ),
       ].join("");
       return { documentXml: body + SECT_PR };
     },
@@ -282,7 +327,11 @@ export const FIXTURES = [
       // Combining diacritics (NFD-style) mixed with precomposed (NFC) forms of similar text.
       const nfd = "é à ô ñ ç"; // e + combining acute, etc.
       const nfc = "café àbc ôtel ñ garçon";
-      const body = [p(`NFD combining marks: ${nfd}`), p(`NFC precomposed equivalents: ${nfc}`), p("Vietnamese multi-diacritic: Việt Nam, Thành phố Hồ Chí Minh")].join("");
+      const body = [
+        p(`NFD combining marks: ${nfd}`),
+        p(`NFC precomposed equivalents: ${nfc}`),
+        p("Vietnamese multi-diacritic: Việt Nam, Thành phố Hồ Chí Minh"),
+      ].join("");
       return { documentXml: body + SECT_PR };
     },
   },
@@ -291,7 +340,11 @@ export const FIXTURES = [
     async build() {
       const paras = [];
       for (let i = 1; i <= 60; i++) {
-        paras.push(p(`Stress paragraph ${i} of 60 — repeated body copy to exercise a longer document with ${i} numbered markers scattered through the text for spot-checking.`));
+        paras.push(
+          p(
+            `Stress paragraph ${i} of 60 — repeated body copy to exercise a longer document with ${i} numbered markers scattered through the text for spot-checking.`,
+          ),
+        );
       }
       return { documentXml: paras.join("") + SECT_PR };
     },
@@ -299,14 +352,23 @@ export const FIXTURES = [
   {
     name: "23-empty-paragraphs-whitespace",
     async build() {
-      const body = [p("Paragraph with real content."), `<w:p/>`, `<w:p><w:r><w:t xml:space="preserve">   </w:t></w:r></w:p>`, p("Another paragraph with real content after blank/whitespace-only paragraphs."), `<w:p/>`].join("");
+      const body = [
+        p("Paragraph with real content."),
+        `<w:p/>`,
+        `<w:p><w:r><w:t xml:space="preserve">   </w:t></w:r></w:p>`,
+        p("Another paragraph with real content after blank/whitespace-only paragraphs."),
+        `<w:p/>`,
+      ].join("");
       return { documentXml: body + SECT_PR };
     },
   },
   {
     name: "24-special-xml-chars",
     async build() {
-      const body = [p('Text with special XML characters: <tag> & "quotes" \'apostrophes\' and 100% > 50%.'), p("Ampersands & less-than < greater-than > in sequence: a & b < c > d.")].join("");
+      const body = [
+        p("Text with special XML characters: <tag> & \"quotes\" 'apostrophes' and 100% > 50%."),
+        p("Ampersands & less-than < greater-than > in sequence: a & b < c > d."),
+      ].join("");
       return { documentXml: body + SECT_PR };
     },
   },
@@ -321,7 +383,10 @@ export const FIXTURES = [
  * @returns {string|null}
  */
 export function findWechatSource() {
-  const candidates = [join(REPO_ROOT, "dogfood-fixtures", "real-wechat-docx-copy.docx"), join(REPO_ROOT, "real-wechat-docx-copy.docx")];
+  const candidates = [
+    join(REPO_ROOT, "dogfood-fixtures", "real-wechat-docx-copy.docx"),
+    join(REPO_ROOT, "real-wechat-docx-copy.docx"),
+  ];
   return candidates.find((path) => existsSync(path)) ?? null;
 }
 
@@ -368,7 +433,11 @@ export async function buildFixtureFiles() {
   if (wechatSource) {
     const { readFileSync } = await import("node:fs");
     const bytes = readFileSync(wechatSource);
-    results.unshift({ name: "00-real-wechat-docx-copy", buffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), note: `copied from ${wechatSource}` });
+    results.unshift({
+      name: "00-real-wechat-docx-copy",
+      buffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      note: `copied from ${wechatSource}`,
+    });
   }
 
   return results;

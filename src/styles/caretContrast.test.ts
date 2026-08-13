@@ -11,7 +11,9 @@ describe("editor caret contrast", () => {
     const css = readFileSync(resolve(__dirname, "index.css"), "utf8");
 
     expect(css).toContain('.vr-pm-markdown-doc[contenteditable="true"]');
-    expect(css).toMatch(/\.vr-pm-markdown-doc\[contenteditable="true"\]\s*\{[^}]*caret-color:\s*var\(--copper\)/);
+    expect(css).toMatch(
+      /\.vr-pm-markdown-doc\[contenteditable="true"\]\s*\{[^}]*caret-color:\s*var\(--copper\)/,
+    );
   });
 
   it("keeps the vendored leaked global that the override defends against (guards the assumption)", () => {

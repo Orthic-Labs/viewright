@@ -85,14 +85,33 @@ export default {
     mac: {
       signed: true,
       package: { cmd: "pnpm", args: ["run", "rightkit:package:mac"] },
-      publish: { cmd: "right-release", args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "mac"] },
+      publish: {
+        cmd: "right-release",
+        args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "mac"],
+      },
       artifacts: [macDmg],
       hardening: [macDmg],
-      installer: { artifacts: [{ file: macDmg, key: "viewright/installers/mac/current/ViewRight_universal.dmg" }] },
+      installer: {
+        artifacts: [
+          { file: macDmg, key: "viewright/installers/mac/current/ViewRight_universal.dmg" },
+        ],
+      },
       updater: {
         artifacts: [
-          { file: "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz", signature: "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz.sig", platform: "darwin-aarch64", key: "viewright/updates/mac/current/ViewRight.app.tar.gz" },
-          { file: "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz", signature: "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz.sig", platform: "darwin-x86_64", key: "viewright/updates/mac/current/ViewRight.app.tar.gz" },
+          {
+            file: "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz",
+            signature:
+              "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz.sig",
+            platform: "darwin-aarch64",
+            key: "viewright/updates/mac/current/ViewRight.app.tar.gz",
+          },
+          {
+            file: "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz",
+            signature:
+              "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app.tar.gz.sig",
+            platform: "darwin-x86_64",
+            key: "viewright/updates/mac/current/ViewRight.app.tar.gz",
+          },
         ],
       },
     },
@@ -107,14 +126,34 @@ export default {
         cmd: "pnpm",
         args: ["run", "rightkit:package:win", "--bundle-only"],
       },
-      publish: { cmd: "right-release", args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "win"] },
+      publish: {
+        cmd: "right-release",
+        args: ["publish-update", "--config", "right-release.config.mjs", "--platform", "win"],
+      },
       artifacts: ["src-tauri/target/release/bundle/nsis"],
-      sign: { prePackageFiles: ["src-tauri/target/release/viewright.exe"], files: [windowsInstaller] },
+      sign: {
+        prePackageFiles: ["src-tauri/target/release/viewright.exe"],
+        files: [windowsInstaller],
+      },
       postSign: { cmd: "node", args: ["scripts/copy-installer.mjs"] },
       hardening: ["src-tauri/target/release/bundle/nsis"],
-      installer: { artifacts: [{ file: windowsInstaller, key: "viewright/installers/windows/current/ViewRight_x64-setup.exe" }] },
+      installer: {
+        artifacts: [
+          {
+            file: windowsInstaller,
+            key: "viewright/installers/windows/current/ViewRight_x64-setup.exe",
+          },
+        ],
+      },
       updater: {
-        artifacts: [{ file: windowsInstaller, signature: `${windowsInstaller}.sig`, platform: "windows-x86_64", key: "viewright/updates/windows/current/ViewRight_x64-setup.exe" }],
+        artifacts: [
+          {
+            file: windowsInstaller,
+            signature: `${windowsInstaller}.sig`,
+            platform: "windows-x86_64",
+            key: "viewright/updates/windows/current/ViewRight_x64-setup.exe",
+          },
+        ],
       },
     },
   },

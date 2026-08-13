@@ -14,7 +14,9 @@ let entries;
 try {
   entries = readdirSync(nsisDir).filter((f) => f.endsWith(SUFFIX));
 } catch {
-  console.error(`[copy-installer] no NSIS bundle dir at ${nsisDir} — run a release build first (pnpm build:exe).`);
+  console.error(
+    `[copy-installer] no NSIS bundle dir at ${nsisDir} — run a release build first (pnpm build:exe).`,
+  );
   process.exit(1);
 }
 if (entries.length === 0) {

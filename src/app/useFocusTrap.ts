@@ -1,13 +1,18 @@
 import { useEffect, type RefObject } from "react";
 
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const FOCUSABLE =
+  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /**
  * Trap Tab focus inside `ref` while `active`, focus the first control on open, and restore focus to
  * the previously-focused element on close. Shared so modal surfaces (help overlay, dialogs) don't each
  * reimplement it. Scoped to the container's own keydown so a focused editor elsewhere is unaffected.
  */
-export function useFocusTrap(ref: RefObject<HTMLElement | null>, active = true, opts: { autoFocus?: boolean } = {}) {
+export function useFocusTrap(
+  ref: RefObject<HTMLElement | null>,
+  active = true,
+  opts: { autoFocus?: boolean } = {},
+) {
   const { autoFocus = true } = opts;
   useEffect(() => {
     const el = ref.current;

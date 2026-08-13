@@ -33,7 +33,14 @@ function NextIcon() {
   return <CaretRight size={14} weight="regular" aria-hidden="true" />;
 }
 
-export function FindBar({ provider, onClose, initialReplaceMode = false, scope = "current", onScopeChange, canCrossDoc = false }: FindBarProps) {
+export function FindBar({
+  provider,
+  onClose,
+  initialReplaceMode = false,
+  scope = "current",
+  onScopeChange,
+  canCrossDoc = false,
+}: FindBarProps) {
   const [query, setQuery] = useState("");
   const [replaceText, setReplaceText] = useState("");
   const [result, setResult] = useState<SearchResult>(EMPTY); // provider-owned count + activeIndex
@@ -150,7 +157,9 @@ export function FindBar({ provider, onClose, initialReplaceMode = false, scope =
 
   const toggleCls = (on: boolean) =>
     `vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded border text-[10px] ${
-      on ? "border-copper/40 bg-copper/20 text-copper-hi" : "border-line text-muted hover:bg-panel-2 hover:text-paper"
+      on
+        ? "border-copper/40 bg-copper/20 text-copper-hi"
+        : "border-line text-muted hover:bg-panel-2 hover:text-paper"
     }`;
 
   return (
@@ -163,7 +172,9 @@ export function FindBar({ provider, onClose, initialReplaceMode = false, scope =
             aria-label={showReplace ? "Hide replace field" : "Show replace field"}
             aria-pressed={showReplace}
             className={`vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line text-[10px] hover:text-paper ${
-              showReplace ? "bg-copper/20 text-copper-hi border-copper/35" : "text-muted hover:bg-panel-2"
+              showReplace
+                ? "bg-copper/20 text-copper-hi border-copper/35"
+                : "text-muted hover:bg-panel-2"
             }`}
             title={showReplace ? "Hide replace field" : "Show replace field"}
           >
@@ -189,20 +200,43 @@ export function FindBar({ provider, onClose, initialReplaceMode = false, scope =
         {(showCaseToggle || showWordToggle) && (
           <div className="flex items-center gap-1">
             {showCaseToggle && (
-              <button type="button" onClick={() => setMatchCase((v) => !v)} aria-label="Match case" aria-pressed={matchCase} className={toggleCls(matchCase)} title="Match case">Aa</button>
+              <button
+                type="button"
+                onClick={() => setMatchCase((v) => !v)}
+                aria-label="Match case"
+                aria-pressed={matchCase}
+                className={toggleCls(matchCase)}
+                title="Match case"
+              >
+                Aa
+              </button>
             )}
             {showWordToggle && (
-              <button type="button" onClick={() => setWholeWord((v) => !v)} aria-label="Whole word" aria-pressed={wholeWord} className={toggleCls(wholeWord)} title="Whole word">W</button>
+              <button
+                type="button"
+                onClick={() => setWholeWord((v) => !v)}
+                aria-label="Whole word"
+                aria-pressed={wholeWord}
+                className={toggleCls(wholeWord)}
+                title="Whole word"
+              >
+                W
+              </button>
             )}
           </div>
         )}
         {canCrossDoc && onScopeChange && (
-          <button type="button"
+          <button
+            type="button"
             onClick={() => onScopeChange(scope === "current" ? "all" : "current")}
             aria-label={scope === "all" ? "Searching all tabs" : "Search this tab only"}
             aria-pressed={scope === "all"}
             className={`${toggleCls(scope === "all")} w-auto px-1.5`}
-            title={scope === "all" ? "Searching all tabs — click to limit to this tab" : "Search this tab only — click to search all tabs"}
+            title={
+              scope === "all"
+                ? "Searching all tabs — click to limit to this tab"
+                : "Search this tab only — click to search all tabs"
+            }
           >
             {scope === "all" ? "all" : "1"}
           </button>
@@ -231,7 +265,13 @@ export function FindBar({ provider, onClose, initialReplaceMode = false, scope =
           <NextIcon />
         </button>
         <div className="flex-1" />
-        <button type="button" onClick={onClose} aria-label="Close find" title="Close find" className="vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close find"
+          title="Close find"
+          className="vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:bg-panel-2 hover:text-paper"
+        >
           ✕
         </button>
       </div>

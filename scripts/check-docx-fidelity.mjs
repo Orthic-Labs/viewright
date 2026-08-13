@@ -47,7 +47,9 @@ function readKnownFailures() {
   try {
     return JSON.parse(readFileSync(KNOWN_FAILURES_PATH, "utf8"));
   } catch (error) {
-    throw new Error(`known-failures.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(
+      `known-failures.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 
@@ -111,7 +113,9 @@ async function main() {
       if (!currentNamesForUpdate.has(name) && !(name in next)) next[name] = entry;
     }
     writeFileSync(KNOWN_FAILURES_PATH, `${JSON.stringify(next, null, 2)}\n`);
-    console.log(`Wrote ${Object.keys(next).length} known-failure entr${Object.keys(next).length === 1 ? "y" : "ies"} to ${KNOWN_FAILURES_PATH}`);
+    console.log(
+      `Wrote ${Object.keys(next).length} known-failure entr${Object.keys(next).length === 1 ? "y" : "ies"} to ${KNOWN_FAILURES_PATH}`,
+    );
     return;
   }
 
@@ -144,7 +148,8 @@ async function main() {
     if (!currentNames.has(knownName)) missingKnownEntries.push(knownName);
   }
 
-  const gatePassed = newFailures.length === 0 && blankRenderFailures.length === 0 && staleKnownEntries.length === 0;
+  const gatePassed =
+    newFailures.length === 0 && blankRenderFailures.length === 0 && staleKnownEntries.length === 0;
 
   if (asJson) {
     console.log(
@@ -164,33 +169,51 @@ async function main() {
       ),
     );
   } else {
-    console.log(`DOCX fidelity corpus: ${results.length} fixture(s), threshold ${FIDELITY_THRESHOLD}`);
+    console.log(
+      `DOCX fidelity corpus: ${results.length} fixture(s), threshold ${FIDELITY_THRESHOLD}`,
+    );
     console.log("");
     console.log("STATUS   FIXTURE                                 TRUTH  PARSED  ROUNDTRIP  NOTE");
     for (const r of results) {
       const known = knownNames.has(r.name);
       let status = r.passed ? "PASS" : known ? "KNOWN" : "FAIL";
       if (r.isBlankRender) status = "BLANK";
-      const note = r.error ? `ERROR: ${r.error}` : known && !r.passed ? knownFailures[r.name]?.note ?? "" : "";
-      console.log(`${status.padEnd(8)} ${r.name.padEnd(38)} ${String(r.truthLength).padEnd(6)} ${r.scoreParsed.toFixed(3).padEnd(7)} ${r.scoreRoundTrip.toFixed(3).padEnd(10)} ${note}`);
+      const note = r.error
+        ? `ERROR: ${r.error}`
+        : known && !r.passed
+          ? (knownFailures[r.name]?.note ?? "")
+          : "";
+      console.log(
+        `${status.padEnd(8)} ${r.name.padEnd(38)} ${String(r.truthLength).padEnd(6)} ${r.scoreParsed.toFixed(3).padEnd(7)} ${r.scoreRoundTrip.toFixed(3).padEnd(10)} ${note}`,
+      );
     }
     console.log("");
     console.log(`Known failures pinned: ${knownNames.size}`);
     if (blankRenderFailures.length > 0) {
-      console.log(`BLANK-RENDER CLASS (never allowed as known-failure): ${blankRenderFailures.join(", ")}`);
+      console.log(
+        `BLANK-RENDER CLASS (never allowed as known-failure): ${blankRenderFailures.join(", ")}`,
+      );
     }
     if (newFailures.length > 0) {
       console.log(`NEW FAILURES (not in known-failures.json): ${newFailures.join(", ")}`);
-      console.log("  -> If this is an intentional pre-existing gap, add it via --update-known-failures and review the diff.");
+      console.log(
+        "  -> If this is an intentional pre-existing gap, add it via --update-known-failures and review the diff.",
+      );
     }
     if (staleKnownEntries.length > 0) {
-      console.log(`STALE KNOWN-FAILURE ENTRIES (now passing — remove from known-failures.json): ${staleKnownEntries.join(", ")}`);
+      console.log(
+        `STALE KNOWN-FAILURE ENTRIES (now passing — remove from known-failures.json): ${staleKnownEntries.join(", ")}`,
+      );
     }
     if (missingKnownEntries.length > 0) {
-      console.log(`INFO: known-failure entries absent from this run's corpus (optional dogfood-only fixture not present locally — not a gate failure): ${missingKnownEntries.join(", ")}`);
+      console.log(
+        `INFO: known-failure entries absent from this run's corpus (optional dogfood-only fixture not present locally — not a gate failure): ${missingKnownEntries.join(", ")}`,
+      );
     }
     console.log("");
-    console.log(gatePassed ? "PASS: docx fidelity gate green." : "FAIL: docx fidelity gate red — see above.");
+    console.log(
+      gatePassed ? "PASS: docx fidelity gate green." : "FAIL: docx fidelity gate red — see above.",
+    );
   }
 
   process.exit(gatePassed ? 0 : 1);

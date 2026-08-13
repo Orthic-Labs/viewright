@@ -10,7 +10,9 @@ export function getRecentUrls(): string[] {
   try {
     const raw = localStorage.getItem(KEY);
     const list = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(list) ? list.filter((u): u is string => typeof u === "string").slice(0, MAX) : [];
+    return Array.isArray(list)
+      ? list.filter((u): u is string => typeof u === "string").slice(0, MAX)
+      : [];
   } catch {
     return [];
   }

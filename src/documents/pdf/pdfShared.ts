@@ -19,7 +19,10 @@ export interface Size {
   h: number;
 }
 
-export function boundedCanvasDpr(viewport: { width: number; height: number }, desiredDpr: number): number {
+export function boundedCanvasDpr(
+  viewport: { width: number; height: number },
+  desiredDpr: number,
+): number {
   const dpr = Number.isFinite(desiredDpr) && desiredDpr > 0 ? desiredDpr : 1;
   const cssPixels = Math.max(1, viewport.width * viewport.height);
   const maxDpr = Math.sqrt(MAX_PDF_CANVAS_PIXELS / cssPixels);
@@ -27,9 +30,9 @@ export function boundedCanvasDpr(viewport: { width: number; height: number }, de
 }
 
 export function viewportRotation(pageRotation: number | undefined, userRotation: number): number {
-  const page = Number.isFinite(pageRotation) ? pageRotation ?? 0 : 0;
+  const page = Number.isFinite(pageRotation) ? (pageRotation ?? 0) : 0;
   const user = Number.isFinite(userRotation) ? userRotation : 0;
-  return ((page + user) % 360 + 360) % 360;
+  return (((page + user) % 360) + 360) % 360;
 }
 
 export interface Match {
@@ -52,7 +55,11 @@ export interface OutlineNode {
  *  span with <mark>. Reads the span's (clean) textContent each call, so re-running it with a new
  *  query/options is safe and idempotent. When the span has no match, any stale <mark>s from a
  *  previous query are flattened back to plain text. */
-export function highlightSpan(span: HTMLElement, q: string, options?: { matchCase?: boolean; wholeWord?: boolean }) {
+export function highlightSpan(
+  span: HTMLElement,
+  q: string,
+  options?: { matchCase?: boolean; wholeWord?: boolean },
+) {
   const text = span.textContent ?? "";
   const matches = findLiteralMatches(text, q, options);
   if (matches.length === 0) {

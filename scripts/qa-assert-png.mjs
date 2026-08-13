@@ -30,5 +30,7 @@ if (bytes.readUInt32BE(8) !== 13 || bytes.subarray(12, 16).toString("ascii") !==
 const actualWidth = bytes.readUInt32BE(16);
 const actualHeight = bytes.readUInt32BE(20);
 if (actualWidth !== expectedWidth || actualHeight !== expectedHeight) {
-  fail(`Headless browser screenshot dimensions mismatch: expected ${expectedWidth}x${expectedHeight}, got ${actualWidth}x${actualHeight}.`);
+  fail(
+    `Headless browser screenshot dimensions mismatch: expected ${expectedWidth}x${expectedHeight}, got ${actualWidth}x${actualHeight}.`,
+  );
 }

@@ -48,7 +48,12 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
     closeTimer.current = window.setTimeout(onClose, 80);
   }, [closing, onClose]);
 
-  useEffect(() => () => { if (closeTimer.current != null) window.clearTimeout(closeTimer.current); }, []);
+  useEffect(
+    () => () => {
+      if (closeTimer.current != null) window.clearTimeout(closeTimer.current);
+    },
+    [],
+  );
 
   const filtered = useMemo(() => {
     const scored: { it: PaletteItem; s: number }[] = [];
@@ -107,7 +112,8 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
             <div className="px-4 py-3 font-sans text-xs text-muted-2">No matches.</div>
           ) : (
             filtered.map((it, i) => (
-              <button type="button"
+              <button
+                type="button"
                 key={it.id}
                 onClick={() => run(it)}
                 onMouseMove={() => setSel(i)}
@@ -116,7 +122,11 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
                 }`}
               >
                 <span className="truncate">{it.label}</span>
-                {it.hint && <span className="ml-3 shrink-0 font-mono text-[10px] text-muted-2">{it.hint}</span>}
+                {it.hint && (
+                  <span className="ml-3 shrink-0 font-mono text-[10px] text-muted-2">
+                    {it.hint}
+                  </span>
+                )}
               </button>
             ))
           )}

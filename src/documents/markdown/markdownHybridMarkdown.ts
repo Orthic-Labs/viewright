@@ -9,10 +9,18 @@ import type { OutlineHeading } from "./Outline";
 import { markdownHybridSchema } from "./markdownHybridSchema";
 import { parseGfmTable } from "./tables/markdownTableParser";
 import { serializeGfmTable } from "./tables/markdownTableSerializer";
+import { incParseCount } from "./performance/perfEventCounters";
 
 type Mdastish = Root | RootContent;
 
-export function markdownToPmDoc(source: string) {
+/** Cached parse: markdownToPmDoc is pure by source, so cache by
+ * source string to avoid reparsing on selection/pointer movement.
+ * The cache is bounded to the last source to keep memory stable.
+ */
+let cachedPmSource: string | null = null;
+let cachedPmDoc: ReturnType<typeof markdownToPmDocUncached> | null = null;
+
+function markdownToPmDocUncached(source: string) {
   let tree: Root;
   try {
     tree = parseToTree(source);
@@ -52,6 +60,20 @@ export function markdownToPmDoc(source: string) {
     blocks.push(markdownHybridSchema.nodes.paragraph.create({ rawSource: "", rawText: "" }));
   }
   return markdownHybridSchema.nodes.doc.create({ trailing: source.slice(priorEnd) }, blocks);
+}
+
+export function markdownToPmDoc(source: string) {
+  if (cachedPmSource === source && cachedPmDoc) return cachedPmDoc;
+  incParseCount(1);
+  const doc = markdownToPmDocUncached(source);
+  cachedPmSource = source;
+  cachedPmDoc = doc;
+  return doc;
+}
+
+export function clearMarkdownToPmDocCache(): void {
+  cachedPmSource = null;
+  cachedPmDoc = null;
 }
 
 function rawDocFromSource(source: string, reason: string) {

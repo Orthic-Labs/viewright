@@ -9,7 +9,7 @@
  */
 
 import type { Node as ProseMirrorNode } from "prosemirror-model";
-import { AllSelection, NodeSelection, Selection } from "prosemirror-state";
+import { AllSelection, NodeSelection, type Selection } from "prosemirror-state";
 import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import type { MarkdownSelectionHint } from "../core/MarkdownDocumentTypes";
 import { parseToTree } from "../parseMarkdown";

@@ -14,8 +14,9 @@ import { DocumentBottomBar, DocumentMenus, DocumentModeControls } from "./DocAct
 import { DocumentContextMenu, useDocumentContextMenu } from "./DocumentContextMenu";
 import { ToastViewport } from "./ToastViewport";
 import { toast } from "../state/toastBus";
-import { EmptyState } from "./chrome";
+import { BlockDraftViewConfirm, EmptyState } from "./chrome";
 import { AppDialogs } from "./AppDialogs";
+import { resolveDocumentDrafts } from "./draftResolution";
 import { DocumentRouterTable } from "./DocumentRouterTable";
 import { useAppLifecycle } from "./AppLifecycle";
 import { useGlobalShortcuts } from "./useGlobalShortcuts";
@@ -48,6 +49,7 @@ import type { MarkdownExportApi } from "../documents/markdown/export/markdownExp
 import { formatShortcut } from "../platform";
 import { printHtmlMarkup } from "./documentPrinting";
 import { BlockDraftProvider } from "./BlockDraftContext";
+import { createBlockDraftRegistry } from "./blockDrafts";
 
 // Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
 // literal on every miss would defeat the cache's identity check for a session with no sub-pages.
@@ -91,13 +93,22 @@ export function App() {
   // Document state + lifecycle, composed from focused hooks. useDocumentTabs owns the shared tab /
   // edit state; useViewState + useLibrary take it; useDocuments owns open/save/dirty/close + the
   // watcher/session/launch wiring. App is just the shell: compose, derive, render.
+  const [blockDrafts] = useState(() => createBlockDraftRegistry());
   const tabs = useDocumentTabs();
   const { openDocs, activePath, editsRef, subscribeEdits, getEditSnapshot } = tabs;
-  const viewState = useViewState(activePath, openDocs);
-  const { views, contentScrollRef, onChangeView, onContentScroll, onPdfViewState } = viewState;
+  const viewState = useViewState(activePath, openDocs, blockDrafts);
+  const {
+    views,
+    contentScrollRef,
+    onChangeView,
+    confirmViewChange,
+    pendingViewChange,
+    onContentScroll,
+    onPdfViewState,
+  } = viewState;
   const library = useLibrary(openDocs);
   const { recents, pinnedPaths, onTogglePin, onClearRecents } = library;
-  const docs = useDocuments({ tabs, viewState, library });
+  const docs = useDocuments({ tabs, viewState, library, blockDrafts });
   const {
     activate,
     open,
@@ -129,6 +140,10 @@ export function App() {
     setError,
     confirmClose,
     setConfirmClose,
+    confirmCloseAll,
+    confirmCloseAllSaveAll,
+    confirmCloseAllDontSave,
+    confirmCloseAllCancel,
     confirmQuit,
     setConfirmQuit,
     conflict,
@@ -143,6 +158,9 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [distractionFree, setDistractionFree] = useState(false);
+  const [pendingFullscreenDraft, setPendingFullscreenDraft] = useState<null | {
+    drafts: ReturnType<typeof blockDrafts.snapshotModified>;
+  }>(null);
   const [openUrlDialog, setOpenUrlDialog] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
@@ -446,24 +464,19 @@ export function App() {
     [flushZoom],
   );
 
-  // HTML site-session props for the router. Sub-page buffers + apply counter come from tabs; the
-  // dirty-page list is derived (reads the synchronous mirror); the handlers are stable from useDocuments.
-  // Per-html-tab session props (keyed by the tab's entry path), so each warm html pane is wired to its
-  // OWN session — not the active one. (Was a single active-only object before keep-alive.)
-  // T2-3/T5-1: PER-PATH cache, not a single `useMemo` over every open html doc. tabs.htmlPages changes
-  // identity on every write (even a debounced one, see useDocumentTabs' writeHtmlPages), which used to
-  // rebuild EVERY open html tab's props object and — once DocumentRouter's memo (T5-1) compares the
-  // `html` prop — force every mounted html pane to re-render for an edit in just ONE of them. Cache a
-  // props object per entryPath and only replace it when THAT path's own pageBuffers/applyNonce/dirty
-  // slice actually changed (writeHtmlPages only replaces the touched entryPath's sub-object, so an
-  // unrelated tab's `tabs.htmlPages[path]` keeps its old reference — the cache hits and returns the
-  // same object). Evicted on tab close in the auto-evict effect above.
+  // HTML site-session props for the router. Sub-page buffers come from tabs; renderedRevision
+  // (checksum) is sole owner of preview reload, so applyNonce is deprecated and ignored (kept for
+  // compat only). Per-html-tab session props (keyed by entry path), so each warm pane is wired to
+  // its OWN session. Cache a props object per entryPath and only replace it when THAT path's own
+  // pageBuffers/dirty slice actually changed (writeHtmlPages only replaces touched entryPath's
+  // sub-object, so unrelated tabs keep old reference — cache hits and same object returned).
+  // applyNonce no longer participates in cache key to prevent save-same-revision bumps from
+  // forcing re-renders/reloads.
   const htmlPropsCacheRef = useRef<
     Map<
       string,
       {
         pageBuffers: HtmlSessionPages[string];
-        applyNonce: number;
         dirtyKey: string;
         props: NonNullable<ComponentProps<typeof DocumentRouter>["html"]>;
       }
@@ -473,22 +486,16 @@ export function App() {
     (entryPath: string): NonNullable<ComponentProps<typeof DocumentRouter>["html"]> => {
       const pageBuffers: HtmlSessionPages[string] =
         tabs.htmlPages[entryPath] ?? EMPTY_HTML_SESSION_PAGE;
-      const applyNonce = tabs.htmlApplyNonce[entryPath] ?? 0;
       const dirty = docs.htmlDirtyPages(entryPath).map((d) => d.path);
       const dirtyKey = dirty.join(" ");
       const cache = htmlPropsCacheRef.current;
       const cached = cache.get(entryPath);
-      if (
-        cached &&
-        cached.pageBuffers === pageBuffers &&
-        cached.applyNonce === applyNonce &&
-        cached.dirtyKey === dirtyKey
-      ) {
+      if (cached && cached.pageBuffers === pageBuffers && cached.dirtyKey === dirtyKey) {
         return cached.props;
       }
       const props = {
         pageBuffers,
-        applyNonce,
+        applyNonce: 0,
         dirtyPagePaths: dirty,
         onEnsurePage: docs.ensureHtmlPage,
         onPageChange: docs.setHtmlPageEdited,
@@ -499,7 +506,8 @@ export function App() {
         initialPreviewScrollY: previewScrollStore.current.get(entryPath) ?? 0,
         onPreviewScroll: (y: number) => previewScrollStore.current.set(entryPath, y),
       };
-      cache.set(entryPath, { pageBuffers, applyNonce, dirtyKey, props });
+      // applyNonce deprecated — not in cache key; pass 0 for compat
+      cache.set(entryPath, { pageBuffers, dirtyKey, props });
       return props;
     },
     [
@@ -510,7 +518,6 @@ export function App() {
       docs.saveHtmlPage,
       docs.setHtmlActive,
       docs.setHtmlPageEdited,
-      tabs.htmlApplyNonce,
       tabs.htmlPages,
     ],
   );
@@ -725,7 +732,17 @@ export function App() {
     toggleSidebar: () => window.dispatchEvent(new CustomEvent("viewright:toggle-sidebar")),
     showHelp: () => setHelpOpen(true),
     findOpen,
-    toggleDistractionFree: () =>
+    toggleDistractionFree: () => {
+      const path = active?.path;
+      if (path && blockDrafts.snapshotModified(path).length > 0) {
+        setPendingFullscreenDraft({ drafts: blockDrafts.snapshotModified(path) });
+        return;
+      }
+      // Clean draft closes silently before entering fullscreen
+      if (path) {
+        const clean = blockDrafts.snapshotAll(path);
+        for (const d of clean) blockDrafts.discard(d.identity);
+      }
       setDistractionFree((on) => {
         if (!on)
           toast(
@@ -733,7 +750,8 @@ export function App() {
             "info",
           );
         return !on;
-      }),
+      });
+    },
   });
 
   // Esc leaves distraction-free reading (when nothing else owns Esc).
@@ -943,7 +961,7 @@ export function App() {
               React keeps their state (DOM, iframe, scroll), and WebView2 doesn't discard srcdoc
               iframes the way it can on display:none transitions. Only the active pane owns the
               shared scroll ref + wheel/scroll handlers. */}
-          <BlockDraftProvider registry={docs.blockDrafts}>
+          <BlockDraftProvider registry={blockDrafts}>
             <DocumentRouterTable
               mountedDocs={mountedDocs}
               activePath={activePath}
@@ -1037,11 +1055,17 @@ export function App() {
         confirmSave={confirmSave}
         confirmDontSave={confirmDontSave}
         onCancelConfirmClose={() => setConfirmClose(null)}
+        confirmCloseAll={confirmCloseAll}
+        onCloseAllSaveAll={() => void confirmCloseAllSaveAll()}
+        onCloseAllDontSave={() => void confirmCloseAllDontSave()}
+        onCloseAllCancel={confirmCloseAllCancel}
         confirmQuit={confirmQuit}
         quitDirtyNames={quitDirtyDocs.map((doc) =>
           isUntitled(doc.path) ? titleFor(doc) : baseName(doc.path),
         )}
         onQuitNow={quitNow}
+        onQuitWithoutSaving={() => void docs.quitDiscardAll()}
+        onQuitSaveAll={() => void docs.quitSaveAll()}
         onCancelConfirmQuit={() => {
           setConfirmQuit(false);
         }}
@@ -1062,6 +1086,62 @@ export function App() {
         onHtmlConflictReload={docs.htmlConflictReload}
         onHtmlConflictKeep={docs.htmlConflictKeep}
       />
+      {pendingViewChange && (
+        <BlockDraftViewConfirm
+          onDone={() => void confirmViewChange("done")}
+          onDiscard={() => void confirmViewChange("discard")}
+          onStay={() => void confirmViewChange("stay")}
+          error={
+            pendingViewChange.drafts.find((d) => d.error)?.error ??
+            pendingViewChange.drafts.find((d) => d.reason)?.reason ??
+            null
+          }
+        />
+      )}
+      {pendingFullscreenDraft && (
+        <BlockDraftViewConfirm
+          onDone={async () => {
+            const path = active?.path;
+            if (!path) {
+              setPendingFullscreenDraft(null);
+              return;
+            }
+            const outcome = await resolveDocumentDrafts(blockDrafts, path, "view-change", "done");
+            if (outcome !== "resolved") {
+              setPendingFullscreenDraft({ drafts: blockDrafts.snapshotModified(path) });
+              return;
+            }
+            setPendingFullscreenDraft(null);
+            setDistractionFree((on) => {
+              if (!on)
+                toast(
+                  `Distraction-free — press ${formatShortcut("Esc")} or ${formatShortcut("Ctrl+Shift+F")} to exit`,
+                  "info",
+                );
+              return !on;
+            });
+          }}
+          onDiscard={async () => {
+            const path = active?.path;
+            if (path) await resolveDocumentDrafts(blockDrafts, path, "view-change", "discard");
+            setPendingFullscreenDraft(null);
+            setDistractionFree((on) => {
+              if (!on)
+                toast(
+                  `Distraction-free — press ${formatShortcut("Esc")} or ${formatShortcut("Ctrl+Shift+F")} to exit`,
+                  "info",
+                );
+              return !on;
+            });
+          }}
+          onStay={() => setPendingFullscreenDraft(null)}
+          error={
+            pendingFullscreenDraft.drafts.find((d) => d.error)?.error ??
+            pendingFullscreenDraft.drafts.find((d) => d.reason)?.reason ??
+            null
+          }
+        />
+      )}
     </div>
   );
 }

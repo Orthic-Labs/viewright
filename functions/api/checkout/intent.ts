@@ -66,7 +66,8 @@ const handleCheckoutIntent: PagesFunction<Env> = async ({ request, env }) => {
   }
   const plan = String(body.plan || "").toLowerCase();
   if (!PLANS[plan]) return jsonWithCors({ ok: false, error: "unknown plan" }, 400, origin, METHODS);
-  if (!isEmail(body.email)) return jsonWithCors({ ok: false, error: "invalid email" }, 400, origin, METHODS);
+  if (!isEmail(body.email))
+    return jsonWithCors({ ok: false, error: "invalid email" }, 400, origin, METHODS);
   const email = body.email.trim().toLowerCase();
   if (!(await hitRateLimit(env.LICENSES, "checkout:email", email, 5)).ok) {
     return jsonWithCors({ ok: false, error: "rate_limited" }, 429, origin, METHODS);
@@ -102,7 +103,12 @@ const handleCheckoutIntent: PagesFunction<Env> = async ({ request, env }) => {
         };
         if (data.clientSecret && data.publishableKey) {
           return jsonWithCors(
-            { ok: true, clientSecret: data.clientSecret, publishableKey: data.publishableKey, paymentIntentId: data.paymentIntentId },
+            {
+              ok: true,
+              clientSecret: data.clientSecret,
+              publishableKey: data.publishableKey,
+              paymentIntentId: data.paymentIntentId,
+            },
             200,
             origin,
             METHODS,
@@ -118,7 +124,13 @@ const handleCheckoutIntent: PagesFunction<Env> = async ({ request, env }) => {
   // Fail-closed reservation — capture founder intent; no fake payment shown.
   await env.LICENSES.put(
     `reserve:${email}`,
-    JSON.stringify({ email, plan, seats: spec.seats, founderPrice: spec.founder, reservedAt: new Date().toISOString() }),
+    JSON.stringify({
+      email,
+      plan,
+      seats: spec.seats,
+      founderPrice: spec.founder,
+      reservedAt: new Date().toISOString(),
+    }),
   );
   return jsonWithCors({ ok: true, mode: "reserved" }, 200, origin, METHODS);
 };

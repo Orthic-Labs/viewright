@@ -56,9 +56,9 @@ describe("legalAcceptanceCurrent", () => {
   });
 
   it("is false when the acceptance version is stale", () => {
-    expect(legalAcceptanceCurrent(settingsWith({ legalAcceptanceVersion: "viewright-2020-01-01-v1" }))).toBe(
-      false,
-    );
+    expect(
+      legalAcceptanceCurrent(settingsWith({ legalAcceptanceVersion: "viewright-2020-01-01-v1" })),
+    ).toBe(false);
   });
 
   it("is false when the material hash does not match (a material document changed)", () => {

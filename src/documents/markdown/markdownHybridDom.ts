@@ -5,8 +5,13 @@ import type { TextNodeMapping } from "../searchUtils";
 import { getVisibleTextNodes } from "../searchUtils";
 import { markdownToPmDoc } from "./markdownHybridMarkdown";
 
-export function selectBlockFromLeftEdge(root: HTMLElement, event: MouseEvent, gutterRoot: HTMLElement = root): boolean {
-  if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
+export function selectBlockFromLeftEdge(
+  root: HTMLElement,
+  event: MouseEvent,
+  gutterRoot: HTMLElement = root,
+): boolean {
+  if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+    return false;
   const target = event.target as HTMLElement | null;
   if (!target || target.closest("a,button,input,select,textarea,[role='button']")) return false;
   const selector = "[data-vr-protected-block],p,h1,h2,h3,h4,h5,h6,blockquote,li,pre";
@@ -34,7 +39,10 @@ export function replaceWholeDocumentWithMarkdown(view: EditorView, source: strin
   view.dispatch(transaction.setSelection(TextSelection.atEnd(transaction.doc)).scrollIntoView());
 }
 
-export function searchMappingsFor(root: HTMLElement): { text: string; mappings: TextNodeMapping[] } {
+export function searchMappingsFor(root: HTMLElement): {
+  text: string;
+  mappings: TextNodeMapping[];
+} {
   const visible = getVisibleTextNodes(root);
   let text = "";
   const mappings: TextNodeMapping[] = [];

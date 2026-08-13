@@ -63,7 +63,10 @@ export function HtmlDocumentSource({
           className="w-1.5 shrink-0 cursor-col-resize bg-line transition-colors hover:bg-copper/60"
         />
       )}
-      <div className={`flex min-w-0 flex-col bg-panel ${sourceFullscreen ? "flex-1" : "shrink-0"}`} style={sourceFullscreen ? undefined : { width: drawerWidth }}>
+      <div
+        className={`flex min-w-0 flex-col bg-panel ${sourceFullscreen ? "flex-1" : "shrink-0"}`}
+        style={sourceFullscreen ? undefined : { width: drawerWidth }}
+      >
         <div className="min-h-0 flex-1">
           {subLoaded ? (
             <TextEditor
@@ -126,7 +129,9 @@ export function HtmlDocumentSource({
               }}
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-xs text-muted-2">Loading source…</div>
+            <div className="flex h-full items-center justify-center text-xs text-muted-2">
+              Loading source…
+            </div>
           )}
         </div>
       </div>

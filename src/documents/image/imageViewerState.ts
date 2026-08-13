@@ -26,7 +26,9 @@ export function normalizeRotation(rotation: number): number {
 
 export function displaySizeForRotation(size: ImageSize, rotation: number): ImageSize {
   const normalized = normalizeRotation(rotation);
-  return normalized === 90 || normalized === 270 ? { width: size.height, height: size.width } : size;
+  return normalized === 90 || normalized === 270
+    ? { width: size.height, height: size.width }
+    : size;
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -49,7 +51,11 @@ export function fitZoom(viewport: ImageSize, image: ImageSize, rotation: number)
   return clampZoom(Math.min(1, fit));
 }
 
-export function clampOffset(transform: ImageTransform, viewport: ImageSize, image: ImageSize): ImageTransform {
+export function clampOffset(
+  transform: ImageTransform,
+  viewport: ImageSize,
+  image: ImageSize,
+): ImageTransform {
   const display = displaySizeForRotation(image, transform.rotation);
   const boundX = Math.max(0, (display.width * transform.zoom - viewport.width) / 2);
   const boundY = Math.max(0, (display.height * transform.zoom - viewport.height) / 2);
@@ -76,7 +82,11 @@ export function zoomAtPoint(
   return clampOffset({ ...transform, zoom, offsetX, offsetY, mode: "free" }, viewport, image);
 }
 
-export function fitTransform(transform: ImageTransform, viewport: ImageSize, image: ImageSize): ImageTransform {
+export function fitTransform(
+  transform: ImageTransform,
+  viewport: ImageSize,
+  image: ImageSize,
+): ImageTransform {
   return {
     ...transform,
     zoom: fitZoom(viewport, image, transform.rotation),
@@ -86,16 +96,34 @@ export function fitTransform(transform: ImageTransform, viewport: ImageSize, ima
   };
 }
 
-export function actualSizeTransform(transform: ImageTransform, viewport: ImageSize, image: ImageSize): ImageTransform {
-  return clampOffset({ ...transform, zoom: 1, offsetX: 0, offsetY: 0, mode: "actual" }, viewport, image);
+export function actualSizeTransform(
+  transform: ImageTransform,
+  viewport: ImageSize,
+  image: ImageSize,
+): ImageTransform {
+  return clampOffset(
+    { ...transform, zoom: 1, offsetX: 0, offsetY: 0, mode: "actual" },
+    viewport,
+    image,
+  );
 }
 
-export function rotateTransform(transform: ImageTransform, delta: number, viewport: ImageSize, image: ImageSize): ImageTransform {
+export function rotateTransform(
+  transform: ImageTransform,
+  delta: number,
+  viewport: ImageSize,
+  image: ImageSize,
+): ImageTransform {
   const next = { ...transform, rotation: normalizeRotation(transform.rotation + delta) };
-  return next.mode === "fit" ? fitTransform(next, viewport, image) : clampOffset(next, viewport, image);
+  return next.mode === "fit"
+    ? fitTransform(next, viewport, image)
+    : clampOffset(next, viewport, image);
 }
 
 export function canPan(transform: ImageTransform, viewport: ImageSize, image: ImageSize): boolean {
   const display = displaySizeForRotation(image, transform.rotation);
-  return display.width * transform.zoom > viewport.width + 1 || display.height * transform.zoom > viewport.height + 1;
+  return (
+    display.width * transform.zoom > viewport.width + 1 ||
+    display.height * transform.zoom > viewport.height + 1
+  );
 }

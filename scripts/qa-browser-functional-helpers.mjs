@@ -91,9 +91,7 @@ export function connect(wsUrl) {
         send(method, params = {}) {
           const callId = ++id;
           ws.send(JSON.stringify({ id: callId, method, params }));
-          return new Promise((resolve, reject) =>
-            pending.set(callId, { resolve, reject, method }),
-          );
+          return new Promise((resolve, reject) => pending.set(callId, { resolve, reject, method }));
         },
         close() {
           ws.terminate();

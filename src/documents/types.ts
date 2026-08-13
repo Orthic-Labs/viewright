@@ -12,11 +12,10 @@ export type DocFormat =
   | "unknown";
 
 // Shared across formats. md/mdx use preview+source; html uses `interactive` (scripts + in-page nav,
-// default) + `preview` (Safe) + `visual` (editable Visual mode) — its source is an in-place drawer,
-// not a mode. Legacy persisted values (`split`, `edit` from removed modes) are coerced by
-// normalizeViewMode() on read, so they never reach this type. md/html also override the restored mode
-// on open; other formats ignore view entirely.
-export type ViewMode = "preview" | "source" | "interactive" | "visual";
+// default) + `preview` (Safe) — its source is an in-place drawer, not a mode. Legacy persisted
+// `visual` degrades to interactive via normalizeViewMode(), so it never reaches this type.
+// md/html also override the restored mode on open; other formats ignore view entirely.
+export type ViewMode = "preview" | "source" | "interactive";
 
 /** Coerce a persisted/raw view string to a valid ViewMode (legacy `split`→source, `edit`→preview),
  *  returning undefined for anything unrecognized so the open path falls back to the format default. */
@@ -25,8 +24,9 @@ export function normalizeViewMode(raw: string | null | undefined): ViewMode | un
     case "preview":
     case "source":
     case "interactive":
-    case "visual":
       return raw;
+    case "visual":
+      return "interactive";
     case "split":
       return "source";
     case "edit":

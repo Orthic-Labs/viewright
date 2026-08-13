@@ -46,12 +46,24 @@ const build = spawnSync(process.execPath, [resolve("node_modules/vite/bin/vite.j
 });
 if (build.status !== 0) fail(`Vite QA build failed with exit code ${build.status ?? 1}.`);
 
-const vite = spawn(process.execPath, [resolve("node_modules/vite/bin/vite.js"), "preview", "--host", "127.0.0.1", "--port", String(appPort), "--strictPort"], {
-  cwd: ROOT,
-  env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
-  stdio: ["ignore", "pipe", "pipe"],
-  windowsHide: true,
-});
+const vite = spawn(
+  process.execPath,
+  [
+    resolve("node_modules/vite/bin/vite.js"),
+    "preview",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    String(appPort),
+    "--strictPort",
+  ],
+  {
+    cwd: ROOT,
+    env: { ...process.env, VITE_VIEWRIGHT_BROWSER_QA: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  },
+);
 const viteOut = [];
 const viteErr = [];
 vite.stdout.on("data", (chunk) => viteOut.push(chunk));
@@ -116,7 +128,11 @@ try {
         "continue from first-run license",
         `([...document.querySelectorAll('button')].find((button) => button.textContent?.includes('Agree & continue')))?.click()`,
       );
-      await waitFor(cdp, "app mounted after license", "!!document.querySelector('[data-vr-content-plane]')");
+      await waitFor(
+        cdp,
+        "app mounted after license",
+        "!!document.querySelector('[data-vr-content-plane]')",
+      );
     }
 
     const routeChecks = [
@@ -128,8 +144,16 @@ try {
     const routeResults = [];
     for (const [doc, expectedTitle, shotName] of routeChecks) {
       await cdp.send("Page.navigate", { url: `http://127.0.0.1:${appPort}/?qa=1&doc=${doc}` });
-      await waitFor(cdp, `${doc} app mounted`, "document.querySelector('[data-vr-content-plane]') && document.querySelectorAll('button').length > 5");
-      await waitFor(cdp, `${doc} tab opened`, `document.body.innerText.includes(${JSON.stringify(expectedTitle)})`);
+      await waitFor(
+        cdp,
+        `${doc} app mounted`,
+        "document.querySelector('[data-vr-content-plane]') && document.querySelectorAll('button').length > 5",
+      );
+      await waitFor(
+        cdp,
+        `${doc} tab opened`,
+        `document.body.innerText.includes(${JSON.stringify(expectedTitle)})`,
+      );
       const frame = await evaluateJson(
         cdp,
         `${doc} frame`,
@@ -144,10 +168,16 @@ try {
         })()`,
       );
       // The curved corner is a painted ::before overlay, not a border-radius clip.
-      if (!frame.planeClass.includes("overflow-hidden") || !frame.cornerBackground.includes("radial-gradient")) {
-        throw new Error(`${doc} route lost the curved content frame: class=${frame.planeClass} background=${frame.cornerBackground}`);
+      if (
+        !frame.planeClass.includes("overflow-hidden") ||
+        !frame.cornerBackground.includes("radial-gradient")
+      ) {
+        throw new Error(
+          `${doc} route lost the curved content frame: class=${frame.planeClass} background=${frame.cornerBackground}`,
+        );
       }
-      if (frame.bootVisible) throw new Error(`${doc} route still shows boot screen after app readiness.`);
+      if (frame.bootVisible)
+        throw new Error(`${doc} route still shows boot screen after app readiness.`);
       if (doc === "md") {
         await waitFor(
           cdp,
@@ -171,8 +201,14 @@ try {
             };
           })()`,
         );
-        if (mdVisual.text !== "Source editor QA" || mdVisual.color === "rgba(0, 0, 0, 0)" || mdVisual.display === "none") {
-          throw new Error(`Markdown Hybrid prose is not visibly styled: ${JSON.stringify(mdVisual)}`);
+        if (
+          mdVisual.text !== "Source editor QA" ||
+          mdVisual.color === "rgba(0, 0, 0, 0)" ||
+          mdVisual.display === "none"
+        ) {
+          throw new Error(
+            `Markdown Hybrid prose is not visibly styled: ${JSON.stringify(mdVisual)}`,
+          );
         }
         await waitForAnimationFrames(cdp, "md editor painted before selection");
         const backspaceBefore = await evaluateJson(
@@ -199,7 +235,8 @@ try {
             };
           })()`,
         );
-        if (!backspaceBefore.ok) throw new Error(`Markdown Backspace setup failed: ${JSON.stringify(backspaceBefore)}`);
+        if (!backspaceBefore.ok)
+          throw new Error(`Markdown Backspace setup failed: ${JSON.stringify(backspaceBefore)}`);
         await mouseClick(cdp, backspaceBefore.x, backspaceBefore.y);
         await waitForAnimationFrames(cdp, "md ProseMirror selection synchronized");
         for (let count = 0; count < 8; count += 1) {
@@ -228,17 +265,25 @@ try {
           })()`,
         );
         if (!backspaceAfter.focused || !backspaceAfter.sameBlock || !backspaceAfter.mutated) {
-          throw new Error(`Markdown Backspace lost caret: ${JSON.stringify({ backspaceBefore, backspaceAfter })}`);
+          throw new Error(
+            `Markdown Backspace lost caret: ${JSON.stringify({ backspaceBefore, backspaceAfter })}`,
+          );
         }
         const backspaceSourceNeedle = backspaceBefore.text;
-        await waitFor(cdp, "md toolbar visible", `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`);
+        await waitFor(
+          cdp,
+          "md toolbar visible",
+          `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`,
+        );
         const initialWorkspace = await evaluateJson(
           cdp,
           "md workspace initial state",
           `({ toolbar: !!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]'), inspector: !!document.querySelector('[aria-label="Markdown inspector"]') })`,
         );
         if (!initialWorkspace.toolbar || initialWorkspace.inspector) {
-          throw new Error(`Markdown workspace did not start docked and closed: ${JSON.stringify(initialWorkspace)}`);
+          throw new Error(
+            `Markdown workspace did not start docked and closed: ${JSON.stringify(initialWorkspace)}`,
+          );
         }
         const planeWidthBefore = await evaluateJson(
           cdp,
@@ -253,8 +298,16 @@ try {
             };
           })()`,
         );
-        await evaluate(cdp, "open markdown outline", `document.querySelector('button[aria-label="Outline"]')?.click()`);
-        await waitFor(cdp, "md outline inspector visible", `!!document.querySelector('[aria-label="Markdown inspector"] [aria-label="Document outline"]')`);
+        await evaluate(
+          cdp,
+          "open markdown outline",
+          `document.querySelector('button[aria-label="Outline"]')?.click()`,
+        );
+        await waitFor(
+          cdp,
+          "md outline inspector visible",
+          `!!document.querySelector('[aria-label="Markdown inspector"] [aria-label="Document outline"]')`,
+        );
         const inspectorLayout = await evaluateJson(
           cdp,
           "md inspector layout",
@@ -272,7 +325,11 @@ try {
             };
           })()`,
         );
-        console.log(JSON.stringify({ markdownInspectorLayout: { before: planeWidthBefore, after: inspectorLayout } }));
+        console.log(
+          JSON.stringify({
+            markdownInspectorLayout: { before: planeWidthBefore, after: inspectorLayout },
+          }),
+        );
         if (
           inspectorLayout.scrollX !== 0 ||
           inspectorLayout.scrollWidth > inspectorLayout.innerWidth ||
@@ -286,19 +343,39 @@ try {
           );
         }
         await screenshot(cdp, OUT_DIR, "viewright-functional-md-outline.png");
-        await evaluate(cdp, "close markdown inspector", `document.querySelector('button[aria-label="Close Markdown inspector"]')?.click()`);
-        await waitFor(cdp, "md inspector closed", `!document.querySelector('[aria-label="Markdown inspector"]')`);
+        await evaluate(
+          cdp,
+          "close markdown inspector",
+          `document.querySelector('button[aria-label="Close Markdown inspector"]')?.click()`,
+        );
+        await waitFor(
+          cdp,
+          "md inspector closed",
+          `!document.querySelector('[aria-label="Markdown inspector"]')`,
+        );
         await evaluate(
           cdp,
           "open markdown source",
           `([...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'source'))?.click()`,
         );
         await waitFor(cdp, "md source editor visible", `!!document.querySelector('.cm-editor')`);
-        const sourceAfterBackspace = await evaluateJson(cdp, "md source after backspace", `document.querySelector('.cm-content')?.textContent ?? ''`);
+        const sourceAfterBackspace = await evaluateJson(
+          cdp,
+          "md source after backspace",
+          `document.querySelector('.cm-content')?.textContent ?? ''`,
+        );
         if (sourceAfterBackspace.includes(backspaceSourceNeedle)) {
-          throw new Error(`Markdown Backspace changed DOM but not source: ${JSON.stringify({ backspaceSourceNeedle, sourceAfterBackspace })}`);
+          throw new Error(
+            `Markdown Backspace changed DOM but not source: ${JSON.stringify({ backspaceSourceNeedle, sourceAfterBackspace })}`,
+          );
         }
-        if (await evaluate(cdp, "md preview toolbar hidden in source", `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`)) {
+        if (
+          await evaluate(
+            cdp,
+            "md preview toolbar hidden in source",
+            `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`,
+          )
+        ) {
           throw new Error("Markdown preview toolbar remained visible in Source mode.");
         }
         await screenshot(cdp, OUT_DIR, "viewright-functional-md-source.png");
@@ -307,38 +384,102 @@ try {
           "restore markdown preview",
           `([...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'preview'))?.click()`,
         );
-        await waitFor(cdp, "md toolbar restored", `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`);
+        await waitFor(
+          cdp,
+          "md toolbar restored",
+          `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`,
+        );
       }
-      routeResults.push({ doc, expectedTitle, screenshot: await screenshot(cdp, OUT_DIR, shotName) });
+      routeResults.push({
+        doc,
+        expectedTitle,
+        screenshot: await screenshot(cdp, OUT_DIR, shotName),
+      });
     }
 
     await cdp.send("Page.navigate", { url: appUrl });
-    await waitFor(cdp, "md app mounted for close-X", "document.querySelector('[data-vr-content-plane]') && document.querySelectorAll('button').length > 5");
-    await waitFor(cdp, "oversized markdown fixture", "document.body.innerText.includes('Very wide protected table') && document.body.innerText.includes('oversizedCodeFixture')");
+    await waitFor(
+      cdp,
+      "md app mounted for close-X",
+      "document.querySelector('[data-vr-content-plane]') && document.querySelectorAll('button').length > 5",
+    );
+    await waitFor(
+      cdp,
+      "oversized markdown fixture",
+      "document.body.innerText.includes('Very wide protected table') && document.body.innerText.includes('oversizedCodeFixture')",
+    );
     const sourcePath = "D:\\ViewRight QA\\source-notes.md";
     const mermaidPath = "D:\\ViewRight QA\\wide-mermaid.md";
     await key(cdp, "o", "KeyO", 79, 2);
-    await waitFor(cdp, "mermaid file-backed tab opened", `document.querySelectorAll('[data-vr-tab-path]').length >= 2 && document.body.innerText.includes('Media Console Mermaid QA')`);
-    await evaluate(cdp, "warm mermaid pane", "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+    await waitFor(
+      cdp,
+      "mermaid file-backed tab opened",
+      `document.querySelectorAll('[data-vr-tab-path]').length >= 2 && document.body.innerText.includes('Media Console Mermaid QA')`,
+    );
+    await evaluate(
+      cdp,
+      "warm mermaid pane",
+      "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+    );
     await sleep(500);
-    await evaluate(cdp, "warm source tab", `([...document.querySelectorAll('[data-vr-tab-path]')].find((tab) => tab.dataset.vrTabPath === ${JSON.stringify(sourcePath)}))?.click()`);
-    await waitFor(cdp, "source tab active", `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(sourcePath)} && document.body.innerText.includes('Outer scroll fixture 72')`);
-    const overflowOwner = await evaluateJson(cdp, "real markdown workspace overflow", `(() => {
+    await evaluate(
+      cdp,
+      "warm source tab",
+      `([...document.querySelectorAll('[data-vr-tab-path]')].find((tab) => tab.dataset.vrTabPath === ${JSON.stringify(sourcePath)}))?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "source tab active",
+      `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(sourcePath)} && document.body.innerText.includes('Outer scroll fixture 72')`,
+    );
+    const overflowOwner = await evaluateJson(
+      cdp,
+      "real markdown workspace overflow",
+      `(() => {
       const owner = document.querySelector('[data-document-scroll]');
       const rail = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
       owner.scrollTop = Math.min(500, owner.scrollHeight - owner.clientHeight);
       owner.dispatchEvent(new Event('scroll'));
       return { scrollTop: owner.scrollTop, scrollHeight: owner.scrollHeight, clientHeight: owner.clientHeight, railVisible: !!rail && getComputedStyle(rail).visibility === 'visible' };
-    })()`);
-    if (overflowOwner.scrollHeight <= overflowOwner.clientHeight || overflowOwner.scrollTop <= 0 || !overflowOwner.railVisible) throw new Error(`Real Markdown outer-scroll proof failed: ${JSON.stringify(overflowOwner)}`);
-    await evaluate(cdp, "restore outer scroll position", "document.querySelector('[data-document-scroll]').scrollTop = 500");
-    await evaluate(cdp, "complete mermaid warm-up", `([...document.querySelectorAll('[data-vr-tab-path]')].find((tab) => tab.dataset.vrTabPath === ${JSON.stringify(mermaidPath)}))?.click()`);
-    await waitFor(cdp, "mermaid warm-up active", `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(mermaidPath)}`);
+    })()`,
+    );
+    if (
+      overflowOwner.scrollHeight <= overflowOwner.clientHeight ||
+      overflowOwner.scrollTop <= 0 ||
+      !overflowOwner.railVisible
+    )
+      throw new Error(`Real Markdown outer-scroll proof failed: ${JSON.stringify(overflowOwner)}`);
+    await evaluate(
+      cdp,
+      "restore outer scroll position",
+      "document.querySelector('[data-document-scroll]').scrollTop = 500",
+    );
+    await evaluate(
+      cdp,
+      "complete mermaid warm-up",
+      `([...document.querySelectorAll('[data-vr-tab-path]')].find((tab) => tab.dataset.vrTabPath === ${JSON.stringify(mermaidPath)}))?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "mermaid warm-up active",
+      `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(mermaidPath)}`,
+    );
     await sleep(500);
-    await evaluate(cdp, "complete source warm-up", `([...document.querySelectorAll('[data-vr-tab-path]')].find((tab) => tab.dataset.vrTabPath === ${JSON.stringify(sourcePath)}))?.click()`);
-    await waitFor(cdp, "source warm-up active", `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(sourcePath)}`);
+    await evaluate(
+      cdp,
+      "complete source warm-up",
+      `([...document.querySelectorAll('[data-vr-tab-path]')].find((tab) => tab.dataset.vrTabPath === ${JSON.stringify(sourcePath)}))?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "source warm-up active",
+      `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(sourcePath)}`,
+    );
     await sleep(500);
-    const overflowGeometry = await evaluateJson(cdp, "markdown overflow rail geometry", `(() => {
+    const overflowGeometry = await evaluateJson(
+      cdp,
+      "markdown overflow rail geometry",
+      `(() => {
       const workspace = document.querySelector('[data-vr-content-plane]');
       const owner = document.querySelector('[data-document-scroll]');
       const rail = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
@@ -346,18 +487,40 @@ try {
       const ownerRect = owner?.getBoundingClientRect();
       const railRect = rail?.getBoundingClientRect();
       return { workspaceRight: workspaceRect?.right, ownerRight: ownerRect?.right, scrollbarLeft: owner && ownerRect ? ownerRect.left + owner.clientWidth : undefined, railRight: railRect?.right, scrollHeight: owner?.scrollHeight, clientHeight: owner?.clientHeight };
-    })()`);
-    if (!overflowGeometry.workspaceRight || !overflowGeometry.ownerRight || !overflowGeometry.scrollbarLeft || !overflowGeometry.railRight || overflowGeometry.scrollHeight <= overflowGeometry.clientHeight || Math.abs(overflowGeometry.ownerRight - overflowGeometry.workspaceRight) > 1 || overflowGeometry.railRight >= overflowGeometry.scrollbarLeft) {
-      throw new Error(`Markdown overflow rail geometry failed: ${JSON.stringify(overflowGeometry)}`);
+    })()`,
+    );
+    if (
+      !overflowGeometry.workspaceRight ||
+      !overflowGeometry.ownerRight ||
+      !overflowGeometry.scrollbarLeft ||
+      !overflowGeometry.railRight ||
+      overflowGeometry.scrollHeight <= overflowGeometry.clientHeight ||
+      Math.abs(overflowGeometry.ownerRight - overflowGeometry.workspaceRight) > 1 ||
+      overflowGeometry.railRight >= overflowGeometry.scrollbarLeft
+    ) {
+      throw new Error(
+        `Markdown overflow rail geometry failed: ${JSON.stringify(overflowGeometry)}`,
+      );
     }
-    const overflowScreenshot = await screenshot(cdp, OUT_DIR, "viewright-functional-md-overflow-rail.png");
+    const overflowScreenshot = await screenshot(
+      cdp,
+      OUT_DIR,
+      "viewright-functional-md-overflow-rail.png",
+    );
     const tabPerf = [];
     for (let i = 0; i < 5; i++) {
       const target = i % 2 === 0 ? mermaidPath : sourcePath;
       const text = i % 2 === 0 ? "Media Console Mermaid QA" : "Outer scroll fixture 72";
-      const warm = await evaluate(cdp, `warm target ${i + 1}`, `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve([...document.querySelectorAll('[data-vr-document-path]')].some((pane) => pane.dataset.vrDocumentPath === ${JSON.stringify(target)} && pane.dataset.vrPaneState === 'warm')))))`);
+      const warm = await evaluate(
+        cdp,
+        `warm target ${i + 1}`,
+        `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve([...document.querySelectorAll('[data-vr-document-path]')].some((pane) => pane.dataset.vrDocumentPath === ${JSON.stringify(target)} && pane.dataset.vrPaneState === 'warm')))))`,
+      );
       if (!warm) throw new Error(`Warm target ${i + 1} was not prelayout-ready.`);
-      const result = await evaluate(cdp, `warm tab switch ${i + 1}`, `new Promise((resolve, reject) => {
+      const result = await evaluate(
+        cdp,
+        `warm tab switch ${i + 1}`,
+        `new Promise((resolve, reject) => {
         const start = performance.now(); const tab = [...document.querySelectorAll('[data-vr-tab-path]')].find((node) => node.dataset.vrTabPath === ${JSON.stringify(target)});
         if (!(tab instanceof HTMLElement)) return reject(new Error('missing target tab'));
         tab.click();
@@ -367,49 +530,90 @@ try {
           const editor = document.querySelector('[aria-label="Markdown Hybrid editor"]'); void pane.getBoundingClientRect(); void editor?.getBoundingClientRect();
           requestAnimationFrame(() => requestAnimationFrame(() => resolve({ elapsed: performance.now() - start, geometry: { path: pane.dataset.vrDocumentPath, pane: pane.getBoundingClientRect().toJSON(), editor: editor?.getBoundingClientRect().toJSON(), scrollTop: pane.scrollTop } })));
         }; requestAnimationFrame(ready);
-      })`);
+      })`,
+      );
       const { elapsed, geometry } = result;
-      if (elapsed > 250) throw new Error(`Warm tab switch ${i + 1} exceeded 250ms: ${elapsed.toFixed(1)}ms.`);
-      if (!geometry.pane || geometry.path !== target) throw new Error(`Warm tab switch ${i + 1} geometry missing: ${JSON.stringify(geometry)}`);
+      if (elapsed > 250)
+        throw new Error(`Warm tab switch ${i + 1} exceeded 250ms: ${elapsed.toFixed(1)}ms.`);
+      if (!geometry.pane || geometry.path !== target)
+        throw new Error(`Warm tab switch ${i + 1} geometry missing: ${JSON.stringify(geometry)}`);
       tabPerf.push({ target, elapsed, geometry });
     }
     const sourceSamples = tabPerf.filter((sample) => sample.target === sourcePath);
     const mermaidSamples = tabPerf.filter((sample) => sample.target === mermaidPath);
     if (sourceSamples.some((sample) => sample.geometry.scrollTop !== 500)) {
-      throw new Error(`Warm source tab lost outer scroll position: ${JSON.stringify(sourceSamples)}`);
+      throw new Error(
+        `Warm source tab lost outer scroll position: ${JSON.stringify(sourceSamples)}`,
+      );
     }
     if (mermaidSamples.some((sample) => sample.geometry.scrollTop !== 0)) {
-      throw new Error(`Warm mermaid tab changed its independent scroll position: ${JSON.stringify(mermaidSamples)}`);
+      throw new Error(
+        `Warm mermaid tab changed its independent scroll position: ${JSON.stringify(mermaidSamples)}`,
+      );
     }
     const resizePerf = [];
     for (const width of [700, 1600, 700]) {
-      await evaluate(cdp, `resize ${width} promise`, `(() => { window.__vrQaResize = new Promise((resolve) => {
+      await evaluate(
+        cdp,
+        `resize ${width} promise`,
+        `(() => { window.__vrQaResize = new Promise((resolve) => {
         const start = performance.now(); const ready = () => { if (innerWidth !== ${width}) return; removeEventListener('resize', ready); visualViewport?.removeEventListener('resize', ready); const pane = document.querySelector('#vr-main-content'); const editor = pane?.querySelector('[aria-label="Markdown Hybrid editor"]'); void pane?.getBoundingClientRect(); void editor?.getBoundingClientRect(); requestAnimationFrame(() => requestAnimationFrame(() => resolve({ elapsed: performance.now() - start, pane: pane?.getBoundingClientRect().toJSON(), editor: editor?.getBoundingClientRect().toJSON() }))); }; addEventListener('resize', ready); visualViewport?.addEventListener('resize', ready);
-      }); return true; })()`);
-      await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+      }); return true; })()`,
+      );
+      await cdp.send("Emulation.setDeviceMetricsOverride", {
+        width,
+        height: HEIGHT,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
       const resize = await evaluate(cdp, `resize ${width}`, "window.__vrQaResize");
       const { elapsed } = resize;
-      const layout = await evaluateJson(cdp, `resize ${width} protected layout`, `(() => {
+      const layout = await evaluateJson(
+        cdp,
+        `resize ${width} protected layout`,
+        `(() => {
         const pane = document.querySelector('#vr-main-content');
         const editor = pane?.querySelector('[aria-label="Markdown Hybrid editor"]');
         const blocks = [...(pane?.querySelectorAll('.vr-pm-protected-block') ?? [])];
         const editorRect = editor?.getBoundingClientRect();
         return { editor: editorRect?.toJSON(), blocks: blocks.map((block) => ({ rect: block.getBoundingClientRect().toJSON(), overflowX: getComputedStyle(block).overflowX, scrollWidth: block.scrollWidth, clientWidth: block.clientWidth })) };
-      })()`);
-      if (elapsed > 250) throw new Error(`Resize ${width} exceeded 250ms: ${elapsed.toFixed(1)}ms.`);
-      if (!layout.editor || layout.editor.width > 1536 || layout.blocks.some((block) => block.rect.left < layout.editor.left || block.rect.right > layout.editor.right || block.overflowX !== "auto")) {
-        throw new Error(`Resize ${width} lost protected-block rail bounds or local overflow: ${JSON.stringify(layout)}`);
+      })()`,
+      );
+      if (elapsed > 250)
+        throw new Error(`Resize ${width} exceeded 250ms: ${elapsed.toFixed(1)}ms.`);
+      if (
+        !layout.editor ||
+        layout.editor.width > 1536 ||
+        layout.blocks.some(
+          (block) =>
+            block.rect.left < layout.editor.left ||
+            block.rect.right > layout.editor.right ||
+            block.overflowX !== "auto",
+        )
+      ) {
+        throw new Error(
+          `Resize ${width} lost protected-block rail bounds or local overflow: ${JSON.stringify(layout)}`,
+        );
       }
-      if (resizePerf.length && resizePerf.at(-1).layout.editor.width === layout.editor.width) throw new Error(`Resize ${width} did not change editor geometry.`);
+      if (resizePerf.length && resizePerf.at(-1).layout.editor.width === layout.editor.width)
+        throw new Error(`Resize ${width} did not change editor geometry.`);
       resizePerf.push({ width, elapsed, layout });
     }
     for (let i = 0; i < 4; i++) {
       await key(cdp, "n", "KeyN", 78, 2);
       await sleep(350);
     }
-    await waitFor(cdp, "five tabs created", "document.querySelectorAll('[data-vr-tab-path]').length >= 5");
+    await waitFor(
+      cdp,
+      "five tabs created",
+      "document.querySelectorAll('[data-vr-tab-path]').length >= 5",
+    );
     await key(cdp, "e", "KeyE", 69, 2);
-    await waitFor(cdp, "sidebar collapsed", "!!(document.querySelector('aside.w-10') || document.querySelector('[title=\"Show sidebar\"]'))");
+    await waitFor(
+      cdp,
+      "sidebar collapsed",
+      "!!(document.querySelector('aside.w-10') || document.querySelector('[title=\"Show sidebar\"]'))",
+    );
     await sleep(500);
 
     const beforeClose = await evaluateJson(
@@ -428,8 +632,13 @@ try {
         return { ok: true, label: el.getAttribute("aria-label") || el.getAttribute("title") || null };
       })()`,
     );
-    if (!focusRoute.ok) throw new Error(`Collapsed close-X focus setup failed: ${JSON.stringify(focusRoute)}`);
-    await waitFor(cdp, "focus close-X appears", "!!document.querySelector('.vr-collapsed-tab-close')");
+    if (!focusRoute.ok)
+      throw new Error(`Collapsed close-X focus setup failed: ${JSON.stringify(focusRoute)}`);
+    await waitFor(
+      cdp,
+      "focus close-X appears",
+      "!!document.querySelector('.vr-collapsed-tab-close')",
+    );
     await key(cdp, "Tab", "Tab", 9);
     const focusCloseState = await evaluateJson(
       cdp,
@@ -445,7 +654,9 @@ try {
       })()`,
     );
     if (!focusCloseState.closeFocused) {
-      throw new Error(`Collapsed close-X did not receive keyboard focus: ${JSON.stringify(focusCloseState)}`);
+      throw new Error(
+        `Collapsed close-X did not receive keyboard focus: ${JSON.stringify(focusCloseState)}`,
+      );
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-focus.png");
     await key(cdp, "Tab", "Tab", 9, 8);
@@ -462,7 +673,9 @@ try {
       })()`,
     );
     if (!focusReturnState.returnedToTab) {
-      throw new Error(`Collapsed close-X Shift+Tab did not return focus to the tab: ${JSON.stringify(focusReturnState)}`);
+      throw new Error(
+        `Collapsed close-X Shift+Tab did not return focus to the tab: ${JSON.stringify(focusReturnState)}`,
+      );
     }
 
     const target = await evaluateJson(
@@ -482,8 +695,14 @@ try {
       "active path after inactive close",
       `(() => ({ activePath: document.querySelector('[data-vr-tab-path].vr-collapsed-tab-fuse')?.dataset.vrTabPath || null }))()`,
     );
-    if (afterFirst.count !== beforeClose.count - 1 || afterFirst.closeLabel || afterFirstActive.activePath !== beforeClose.activePath) {
-      throw new Error(`Collapsed inactive close did not leave the active document alone: ${JSON.stringify({ beforeClose, afterFirst, afterFirstActive })}`);
+    if (
+      afterFirst.count !== beforeClose.count - 1 ||
+      afterFirst.closeLabel ||
+      afterFirstActive.activePath !== beforeClose.activePath
+    ) {
+      throw new Error(
+        `Collapsed inactive close did not leave the active document alone: ${JSON.stringify({ beforeClose, afterFirst, afterFirstActive })}`,
+      );
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-after-first.png");
     const target2 = await evaluateJson(
@@ -492,13 +711,19 @@ try {
       `(() => { const tabs = [...document.querySelectorAll('[data-vr-tab-path]')]; const el = tabs[1]; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
     );
     await mouseMove(cdp, target2.x, target2.y);
-    await waitFor(cdp, "second close-X appears after fresh hover", "!!document.querySelector('.vr-collapsed-tab-close')");
+    await waitFor(
+      cdp,
+      "second close-X appears after fresh hover",
+      "!!document.querySelector('.vr-collapsed-tab-close')",
+    );
     const close2 = await collapsedCloseRect(cdp, "close-X second rect");
     await mouseClick(cdp, close2.x, close2.y);
     await sleep(800);
     const afterSecond = await collapsedTabState(cdp, "close-X after second");
     if (afterSecond.count !== beforeClose.count - 2 || afterSecond.closeLabel) {
-      throw new Error(`Collapsed close-X second fresh hover did not close the next inactive tab cleanly: ${JSON.stringify({ beforeClose, afterFirst, afterSecond })}`);
+      throw new Error(
+        `Collapsed close-X second fresh hover did not close the next inactive tab cleanly: ${JSON.stringify({ beforeClose, afterFirst, afterSecond })}`,
+      );
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-after-second.png");
 
@@ -513,14 +738,20 @@ try {
       })()`,
     );
     await mouseMove(cdp, activeTarget.x, activeTarget.y);
-    await waitFor(cdp, "active tab close-X appears", "!!document.querySelector('.vr-collapsed-tab-close')");
+    await waitFor(
+      cdp,
+      "active tab close-X appears",
+      "!!document.querySelector('.vr-collapsed-tab-close')",
+    );
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-active-before.png");
     const activeClose = await collapsedCloseRect(cdp, "active close-X rect");
     await mouseClick(cdp, activeClose.x, activeClose.y);
     await sleep(800);
     const afterActive = await collapsedTabState(cdp, "close-X after active tab");
     if (afterActive.count !== afterSecond.count - 1 || afterActive.closeLabel) {
-      throw new Error(`Collapsed close-X did not close the active tab: ${JSON.stringify({ afterSecond, activeTarget, afterActive })}`);
+      throw new Error(
+        `Collapsed close-X did not close the active tab: ${JSON.stringify({ afterSecond, activeTarget, afterActive })}`,
+      );
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-close-x-active-after.png");
 

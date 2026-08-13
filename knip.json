@@ -38,10 +38,7 @@
     "tailwindcss",
     "xml-js"
   ],
-  "ignoreBinaries": [
-    "powershell",
-    "taskkill"
-  ],
+  "ignoreBinaries": ["powershell", "taskkill"],
   "ignoreIssues": {
     "functions/**/*.ts": ["exports"]
   },

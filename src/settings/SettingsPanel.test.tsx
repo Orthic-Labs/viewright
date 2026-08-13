@@ -25,7 +25,9 @@ const nativeLicense = vi.hoisted(() => ({
   refresh: vi.fn(async () => {}),
 }));
 
-const packageVersion = (JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8")) as { version: string }).version;
+const packageVersion = (
+  JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8")) as { version: string }
+).version;
 
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: updaterCheck }));
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: updaterRelaunch }));
@@ -338,7 +340,9 @@ describe("SettingsPanel editor settings", () => {
     expect(updateLicense.compareDocumentPosition(desktopLicense)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(screen.getAllByText(new RegExp(`^ViewRight ${packageVersion.replaceAll(".", "\\.")}$`))).toHaveLength(1);
+    expect(
+      screen.getAllByText(new RegExp(`^ViewRight ${packageVersion.replaceAll(".", "\\.")}$`)),
+    ).toHaveLength(1);
     expect(document.querySelector("[data-update-license]")).toHaveClass("mt-auto");
     expect(screen.getByRole("link", { name: "hello@viewright.cc" })).toHaveAttribute(
       "href",

@@ -2,6 +2,8 @@ import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
+import { BlockDraftProvider } from "../../app/BlockDraftContext";
+import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import type { SearchProvider } from "../types";
 import type { HtmlDocument } from "./HtmlDocument";
 import type { HtmlPageBuffer } from "./sessionTypes";
@@ -21,7 +23,7 @@ export const makeProps = (overrides: Overrides = {}) => ({
   onChange: noop,
   registerSearchProvider: noop,
   pageBuffers: {} as Record<string, HtmlPageBuffer>,
-  applyNonce: 0,
+  applyNonce: 0 as number | undefined,
   dirtyPagePaths: [] as string[],
   onEnsurePage: noop,
   onPageChange: noop,
@@ -33,7 +35,11 @@ export const makeProps = (overrides: Overrides = {}) => ({
 });
 
 export const renderWithSettings = (children: ReactNode) =>
-  render(<SettingsProvider>{children}</SettingsProvider>);
+  render(
+    <SettingsProvider>
+      <BlockDraftProvider registry={createBlockDraftRegistry()}>{children}</BlockDraftProvider>
+    </SettingsProvider>,
+  );
 
 export const toggleSource = () => window.dispatchEvent(new Event("viewright:html-toggle-source"));
 

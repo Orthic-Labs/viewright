@@ -28,7 +28,9 @@ function parseStateEvidence(text) {
     /Current root installer:\s+`([^`]+)`, SHA-256\s*\r?\n\s*`([A-Fa-f0-9]{64})`, size `([\d,]+)` bytes,[\s\S]*?Authenticode `([^`]+)`\./,
   );
   if (!match) {
-    fail("state.md is missing the current root installer path/hash/size/Authenticode evidence block");
+    fail(
+      "state.md is missing the current root installer path/hash/size/Authenticode evidence block",
+    );
   }
   return {
     artifactPath: match[1],
@@ -74,7 +76,9 @@ if (!existsSync(artifactPath)) fail(`installer does not exist: ${artifactPath}`)
 const stat = statSync(artifactPath);
 const actualHash = sha256(artifactPath);
 if (actualHash !== evidence.expectedHash) {
-  fail(`SHA-256 mismatch for ${artifactPath}: state.md=${evidence.expectedHash}, actual=${actualHash}`);
+  fail(
+    `SHA-256 mismatch for ${artifactPath}: state.md=${evidence.expectedHash}, actual=${actualHash}`,
+  );
 }
 if (stat.size !== evidence.expectedSize) {
   fail(`size mismatch for ${artifactPath}: state.md=${evidence.expectedSize}, actual=${stat.size}`);

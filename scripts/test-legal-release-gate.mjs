@@ -61,7 +61,10 @@ function fixture({ licenseFile } = {}) {
       material,
     })),
   };
-  writeFileSync(path.join(legalDir, "legal-manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  writeFileSync(
+    path.join(legalDir, "legal-manifest.json"),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
   writeFileSync(
     path.join(tauriDir, "tauri.conf.json"),
     JSON.stringify({ bundle: licenseFile ? { licenseFile } : {} }),
@@ -83,7 +86,10 @@ test("accepts a complete hash-bound ViewRight fixture snapshot with no installer
 test("rejects changed legal bytes", () => {
   const { root, legal } = fixture();
   writeFileSync(path.join(root, "legal", "EULA.md"), "changed after approval\n");
-  assert.throws(() => assertLegalReleaseContract(root, legal, "viewright", "win"), /EULA\.md.*sha-?256/i);
+  assert.throws(
+    () => assertLegalReleaseContract(root, legal, "viewright", "win"),
+    /EULA\.md.*sha-?256/i,
+  );
 });
 
 test("rejects ANY installer license clickthrough — even one pointing at the exact snapshot EULA — because the in-app gate is the sole assent surface", () => {
@@ -100,18 +106,32 @@ test("rejects unresolved release placeholders", () => {
   writeFileSync(path.join(root, "legal", "EULA.md"), text);
   manifest.documents.find((document) => document.role === "eula").sha256 = digest(text);
   writeFileSync(path.join(root, "legal", "legal-manifest.json"), JSON.stringify(manifest));
-  assert.throws(() => assertLegalReleaseContract(root, legal, "viewright", "win"), /placeholder|release blocker/i);
+  assert.throws(
+    () => assertLegalReleaseContract(root, legal, "viewright", "win"),
+    /placeholder|release blocker/i,
+  );
 });
 
 test("ViewRight's own release config carries no installer EULA clickthrough on either platform", async () => {
-  const tauriConf = JSON.parse(await readFile(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
-  assert.equal("licenseFile" in tauriConf.bundle, false, "Windows NSIS must not show a license page");
-  const macBuildScript = await readFile(new URL("../scripts/build-mac-notarized.sh", import.meta.url), "utf8");
+  const tauriConf = JSON.parse(
+    await readFile(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"),
+  );
+  assert.equal(
+    "licenseFile" in tauriConf.bundle,
+    false,
+    "Windows NSIS must not show a license page",
+  );
+  const macBuildScript = await readFile(
+    new URL("../scripts/build-mac-notarized.sh", import.meta.url),
+    "utf8",
+  );
   assert.doesNotMatch(macBuildScript, /--eula/i, "the macOS DMG must not carry an SLA resource");
 });
 
 test("the real ViewRight legal snapshot passes the installed release-gate contract (in-app-gate-only architecture)", async () => {
-  const configModule = await import(pathToFileURL(path.join(APP_ROOT, "right-release.config.mjs")).href);
+  const configModule = await import(
+    pathToFileURL(path.join(APP_ROOT, "right-release.config.mjs")).href
+  );
   const config = configModule.default;
   assert.ok(config.legal, "right-release.config.mjs must declare a legal block");
   const result = assertLegalReleaseContract(APP_ROOT, config.legal, config.app, "win");

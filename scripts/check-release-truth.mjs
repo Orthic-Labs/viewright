@@ -27,7 +27,8 @@ function forbidIncludes(path, text) {
 
 function requireLfOnly(path) {
   const raw = readFileSync(join(ROOT, path));
-  if (raw.includes(Buffer.from("\r\n"))) failures.push(`${path} must be LF-only for bash on Windows`);
+  if (raw.includes(Buffer.from("\r\n")))
+    failures.push(`${path} must be LF-only for bash on Windows`);
 }
 
 const packageJson = json("package.json");
@@ -36,7 +37,9 @@ const version = packageJson.version;
 
 if (!VERSION_RE.test(version)) failures.push(`package.json version is not semver-like: ${version}`);
 if (tauriConfig.version !== version) {
-  failures.push(`src-tauri/tauri.conf.json version ${tauriConfig.version} must equal package.json version ${version}`);
+  failures.push(
+    `src-tauri/tauri.conf.json version ${tauriConfig.version} must equal package.json version ${version}`,
+  );
 }
 
 if (packageJson.pnpm !== undefined) {
@@ -55,7 +58,8 @@ requireIncludes("src/state/updateLicense.ts", "FALLBACK_APP_VERSION");
 
 const expectedWindows = `ViewRight_${version}_x64-setup.exe`;
 const expectedMac = `ViewRight_${version}_universal.dmg`;
-const releaseConfig = (await import(new URL("../right-release.config.mjs", import.meta.url))).default;
+const releaseConfig = (await import(new URL("../right-release.config.mjs", import.meta.url)))
+  .default;
 const buildInputIncludes = new Set(releaseConfig.buildInputs?.include ?? []);
 const buildInputExcludes = new Set(releaseConfig.buildInputs?.exclude ?? []);
 for (const input of [
@@ -93,9 +97,13 @@ for (const excluded of [
   "*.dmg",
   "*.exe",
 ]) {
-  if (!buildInputExcludes.has(excluded)) failures.push(`buildInputs.exclude must contain ${excluded}`);
+  if (!buildInputExcludes.has(excluded))
+    failures.push(`buildInputs.exclude must contain ${excluded}`);
 }
-if (buildInputIncludes.has("scripts/**")) failures.push("buildInputs must name production scripts instead of including test and QA scripts wholesale");
+if (buildInputIncludes.has("scripts/**"))
+  failures.push(
+    "buildInputs must name production scripts instead of including test and QA scripts wholesale",
+  );
 if (!JSON.stringify(releaseConfig.targets.win.sign.files).includes(expectedWindows)) {
   failures.push(`right-release Windows sign target must resolve to ${expectedWindows}`);
 }
@@ -123,10 +131,15 @@ for (const [script, command] of Object.entries({
     failures.push(`${script} must enter the canonical RightKit release pipeline`);
   }
 }
-if (packageJson.scripts?.["rightkit:package:win"] !== "pnpm run release:truth && node scripts/build-windows-nsis.mjs") {
+if (
+  packageJson.scripts?.["rightkit:package:win"] !==
+  "pnpm run release:truth && node scripts/build-windows-nsis.mjs"
+) {
   failures.push("rightkit:package:win must remain the Windows config hook");
 }
-if (packageJson.scripts?.["rightkit:package:mac"] !== "bash scripts/build-mac-notarized.sh --notarize") {
+if (
+  packageJson.scripts?.["rightkit:package:mac"] !== "bash scripts/build-mac-notarized.sh --notarize"
+) {
   failures.push("rightkit:package:mac must remain the macOS config hook");
 }
 if (packageJson.scripts?.["build:linux"] !== undefined) {

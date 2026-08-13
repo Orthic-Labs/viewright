@@ -32,9 +32,15 @@ export class ErrorBoundary extends Component<Props, State> {
     const label = this.props.label ?? "ViewRight";
     return (
       <div className="flex h-full min-h-0 items-center justify-center bg-ink p-6">
-        <div role="alert" className="max-w-md rounded border border-line bg-panel-2 p-5 text-sm text-muted shadow-xl">
+        <div
+          role="alert"
+          className="max-w-md rounded border border-line bg-panel-2 p-5 text-sm text-muted shadow-xl"
+        >
           <p className="mb-1 font-serif text-lg font-semibold text-paper">{label} crashed</p>
-          <p className="mb-4">This view hit a rendering error. Reload this view, or close and reopen the document if the file is malformed.</p>
+          <p className="mb-4">
+            This view hit a rendering error. Reload this view, or close and reopen the document if
+            the file is malformed.
+          </p>
           <button
             type="button"
             aria-label={`Reload ${label}`}

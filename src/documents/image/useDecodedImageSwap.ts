@@ -7,7 +7,11 @@ interface UseDecodedImageSwapArgs {
   onDecodedSwap: (src: string, size: ImageSize) => void;
 }
 
-export function useDecodedImageSwap({ displaySrc, shownSrc, onDecodedSwap }: UseDecodedImageSwapArgs) {
+export function useDecodedImageSwap({
+  displaySrc,
+  shownSrc,
+  onDecodedSwap,
+}: UseDecodedImageSwapArgs) {
   useEffect(() => {
     if (!displaySrc || displaySrc === shownSrc) return;
     let alive = true;
@@ -15,7 +19,10 @@ export function useDecodedImageSwap({ displaySrc, shownSrc, onDecodedSwap }: Use
     pre.src = displaySrc;
     const swap = () => {
       if (!alive) return;
-      onDecodedSwap(displaySrc, { width: Math.max(1, pre.naturalWidth || 1), height: Math.max(1, pre.naturalHeight || 1) });
+      onDecodedSwap(displaySrc, {
+        width: Math.max(1, pre.naturalWidth || 1),
+        height: Math.max(1, pre.naturalHeight || 1),
+      });
     };
     if (pre.decode) pre.decode().then(swap).catch(swap);
     else {

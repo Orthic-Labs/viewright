@@ -15,6 +15,8 @@ import type { SearchProvider } from "../types";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { SettingsProvider } from "../../settings/settings";
 import { MarkdownCoreProvider, useMarkdownCoreContext } from "./MarkdownCoreProvider";
+import { BlockDraftProvider } from "../../app/BlockDraftContext";
+import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import {
   MarkdownSplitPane,
@@ -46,22 +48,24 @@ describe("MarkdownSplitPane", () => {
     });
     const view = render(
       <SettingsProvider>
-        <MarkdownCoreProvider
-          documentId="/tmp/printable.md"
-          initialText="# Printable"
-          onChange={vi.fn()}
-        >
-          <MarkdownSplitPane
-            text="# Printable"
-            documentPath="/tmp/printable.md"
-            showSource={false}
-            active
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <MarkdownCoreProvider
+            documentId="/tmp/printable.md"
+            initialText="# Printable"
             onChange={vi.fn()}
-            onSave={vi.fn()}
-            registerSearchProvider={vi.fn()}
-            registerMarkdownExport={registerMarkdownExport}
-          />
-        </MarkdownCoreProvider>
+          >
+            <MarkdownSplitPane
+              text="# Printable"
+              documentPath="/tmp/printable.md"
+              showSource={false}
+              active
+              onChange={vi.fn()}
+              onSave={vi.fn()}
+              registerSearchProvider={vi.fn()}
+              registerMarkdownExport={registerMarkdownExport}
+            />
+          </MarkdownCoreProvider>
+        </BlockDraftProvider>
       </SettingsProvider>,
     );
     await screen.findByRole("heading", { name: "Printable" });
@@ -110,21 +114,23 @@ describe("MarkdownSplitPane", () => {
     };
     const { container } = render(
       <SettingsProvider>
-        <MarkdownCoreProvider
-          documentId="/notes/core.md"
-          initialText={"# Before\r\n"}
-          onChange={onChange}
-        >
-          <CoreProbe />
-          <MarkdownSplitPane
-            text={"# Before\r\n"}
-            showSource
-            active
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <MarkdownCoreProvider
+            documentId="/notes/core.md"
+            initialText={"# Before\r\n"}
             onChange={onChange}
-            onSave={vi.fn()}
-            registerSearchProvider={vi.fn()}
-          />
-        </MarkdownCoreProvider>
+          >
+            <CoreProbe />
+            <MarkdownSplitPane
+              text={"# Before\r\n"}
+              showSource
+              active
+              onChange={onChange}
+              onSave={vi.fn()}
+              registerSearchProvider={vi.fn()}
+            />
+          </MarkdownCoreProvider>
+        </BlockDraftProvider>
       </SettingsProvider>,
     );
 
@@ -323,17 +329,23 @@ describe("MarkdownSplitPane", () => {
   it("keeps the hybrid editor mounted across a preview/source toggle (no remount)", async () => {
     const ui = (showSource: boolean) => (
       <SettingsProvider>
-        <MarkdownCoreProvider documentId="/notes/toggle.md" initialText="# Title" onChange={vi.fn()}>
-          <MarkdownSplitPane
-            text="# Title"
-            documentPath="/notes/toggle.md"
-            showSource={showSource}
-            active
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <MarkdownCoreProvider
+            documentId="/notes/toggle.md"
+            initialText="# Title"
             onChange={vi.fn()}
-            onSave={vi.fn()}
-            registerSearchProvider={vi.fn()}
-          />
-        </MarkdownCoreProvider>
+          >
+            <MarkdownSplitPane
+              text="# Title"
+              documentPath="/notes/toggle.md"
+              showSource={showSource}
+              active
+              onChange={vi.fn()}
+              onSave={vi.fn()}
+              registerSearchProvider={vi.fn()}
+            />
+          </MarkdownCoreProvider>
+        </BlockDraftProvider>
       </SettingsProvider>
     );
     const { rerender } = render(ui(false));
@@ -350,23 +362,32 @@ describe("MarkdownSplitPane", () => {
     expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBe(editorBefore);
   });
 
-  it("opens source when a protected preview block asks for its source line", async () => {
+  it("opens a local editor when a protected preview block is double-clicked", async () => {
     const onChangeView = vi.fn();
     render(
       <SettingsProvider>
-        <MarkdownSplitPane
-          text={"Intro\n\n```text\nprotected block\n```\n"}
-          showSource={false}
-          onChange={vi.fn()}
-          onSave={vi.fn()}
-          registerSearchProvider={vi.fn()}
-          onChangeView={onChangeView}
-        />
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <MarkdownCoreProvider
+            documentId="/tmp/protected.md"
+            initialText={"Intro\n\n```text\nprotected block\n```\n"}
+            onChange={vi.fn()}
+          >
+            <MarkdownSplitPane
+              text={"Intro\n\n```text\nprotected block\n```\n"}
+              showSource={false}
+              onChange={vi.fn()}
+              onSave={vi.fn()}
+              registerSearchProvider={vi.fn()}
+              onChangeView={onChangeView}
+            />
+          </MarkdownCoreProvider>
+        </BlockDraftProvider>
       </SettingsProvider>,
     );
 
     fireEvent.doubleClick(await screen.findByText("protected block"));
 
-    expect(onChangeView).toHaveBeenCalledWith("source");
+    expect(await screen.findByTestId("markdown-code-editor")).toBeInTheDocument();
+    expect(onChangeView).not.toHaveBeenCalled();
   });
 });

@@ -14,7 +14,12 @@ function Harness({ copyContents = null }: { copyContents?: (() => void) | null }
     <div>
       <div data-vr-content-plane>
         <div data-testid="preview">rendered markdown text</div>
-        <div className="cm-content" data-testid="editor" contentEditable suppressContentEditableWarning>
+        <div
+          className="cm-content"
+          data-testid="editor"
+          contentEditable
+          suppressContentEditableWarning
+        >
           source text
         </div>
         {/* An HTML preview iframe — its own menu (native View source / Inspect) must stay authoritative. */}

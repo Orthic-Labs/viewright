@@ -22,7 +22,13 @@ function listItems(node: List): string[] {
 /** Comparison: two consecutive `heading + bullet list` pairs (e.g. Pros / Cons). */
 export const comparisonDetector: Detector = (nodes, index, hint): DetectorHit | null => {
   const [h1, l1, h2, l2] = [nodes[index], nodes[index + 1], nodes[index + 2], nodes[index + 3]];
-  if (h1?.type !== "heading" || l1?.type !== "list" || h2?.type !== "heading" || l2?.type !== "list") return null;
+  if (
+    h1?.type !== "heading" ||
+    l1?.type !== "list" ||
+    h2?.type !== "heading" ||
+    l2?.type !== "list"
+  )
+    return null;
   if ((l1 as List).ordered || (l2 as List).ordered) return null;
 
   const leftTitle = nodeText(h1 as Heading).trim();
@@ -34,7 +40,8 @@ export const comparisonDetector: Detector = (nodes, index, hint): DetectorHit | 
   };
   if (data.left.items.length === 0 || data.right.items.length === 0) return null;
 
-  if (hint === "comparison") return { kind: "comparison", confidence: 1, consumed: 4, data, forced: true };
+  if (hint === "comparison")
+    return { kind: "comparison", confidence: 1, consumed: 4, data, forced: true };
 
   const proCon = POSITIVE.test(leftTitle) && NEGATIVE.test(rightTitle);
   if (proCon) data.tone = "pro-con";

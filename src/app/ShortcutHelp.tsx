@@ -82,7 +82,10 @@ function Keys({ combo, mac }: { combo: string; mac: boolean }) {
   return (
     <span className="flex shrink-0 items-center gap-1">
       {keys.map((key, i) => (
-        <kbd key={i} className="rounded border border-line bg-ink/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-paper">
+        <kbd
+          key={i}
+          className="rounded border border-line bg-ink/60 px-1.5 py-0.5 font-mono text-[10px] leading-none text-paper"
+        >
           {key}
         </kbd>
       ))}
@@ -106,8 +109,19 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   return (
-    <div ref={dialogRef} className="no-print fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 p-4" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
-      <button type="button" aria-label="Close keyboard shortcuts" className="absolute inset-0 cursor-default" onClick={onClose} />
+    <div
+      ref={dialogRef}
+      className="no-print fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Keyboard shortcuts"
+    >
+      <button
+        type="button"
+        aria-label="Close keyboard shortcuts"
+        className="absolute inset-0 cursor-default"
+        onClick={onClose}
+      />
       <div className="vr-pop relative max-h-full w-full max-w-2xl overflow-auto rounded-xl border border-line bg-panel p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-serif text-lg font-semibold text-paper">Keyboard shortcuts</h2>
@@ -124,10 +138,15 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
         <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
           {GROUPS.map((group) => (
             <section key={group.title}>
-              <h3 className="mb-2 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">{group.title}</h3>
+              <h3 className="mb-2 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">
+                {group.title}
+              </h3>
               <ul className="space-y-1.5">
                 {group.items.map(([combo, label]) => (
-                  <li key={combo} className="flex items-center justify-between gap-3 text-sm text-paper/85">
+                  <li
+                    key={combo}
+                    className="flex items-center justify-between gap-3 text-sm text-paper/85"
+                  >
                     <span className="min-w-0 truncate">{label}</span>
                     <Keys combo={combo} mac={mac} />
                   </li>

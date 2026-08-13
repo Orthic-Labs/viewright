@@ -106,7 +106,9 @@ describe("MDX import grant tracking + revocation (V-D)", () => {
       result.current.docs.trackMdxGrant(ENTRY, IMPORTED_A);
       result.current.docs.trackMdxGrant(ENTRY, IMPORTED_B);
     });
-    expect(result.current.tabs.mdxGrantsRef.current[ENTRY]).toEqual(new Set([IMPORTED_A, IMPORTED_B]));
+    expect(result.current.tabs.mdxGrantsRef.current[ENTRY]).toEqual(
+      new Set([IMPORTED_A, IMPORTED_B]),
+    );
 
     revokePath.mockClear();
     await act(async () => {

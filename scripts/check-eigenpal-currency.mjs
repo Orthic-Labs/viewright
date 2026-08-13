@@ -40,7 +40,8 @@ function cmpSemver(a, b) {
   const pa = parse(a);
   const pb = parse(b);
   for (let i = 0; i < 3; i++) {
-    if ((pa.nums[i] || 0) !== (pb.nums[i] || 0)) return (pa.nums[i] || 0) < (pb.nums[i] || 0) ? -1 : 1;
+    if ((pa.nums[i] || 0) !== (pb.nums[i] || 0))
+      return (pa.nums[i] || 0) < (pb.nums[i] || 0) ? -1 : 1;
   }
   if (pa.pre === pb.pre) return 0;
   if (!pa.pre) return 1; // release > prerelease
@@ -85,17 +86,23 @@ for (const pkg of TRACKED) {
 if (asJson) {
   console.log(JSON.stringify({ behind: anyBehind, networkError, packages: report }, null, 2));
 } else if (networkError && report.length === 0) {
-  console.warn(`eigenpal-currency: could not reach npm registry (${networkError}). Skipping check.`);
+  console.warn(
+    `eigenpal-currency: could not reach npm registry (${networkError}). Skipping check.`,
+  );
 } else {
   console.log("EigenPal vendored-vs-latest:");
   for (const r of report) {
     const flag = r.behind ? "  ⚠ BEHIND" : "  up to date";
-    console.log(`  ${r.pkg.padEnd(34)} vendored ${r.vendored.padEnd(10)} latest ${r.latest.padEnd(10)}${flag}`);
+    console.log(
+      `  ${r.pkg.padEnd(34)} vendored ${r.vendored.padEnd(10)} latest ${r.latest.padEnd(10)}${flag}`,
+    );
   }
   if (networkError) console.warn(`  (note: some packages skipped — ${networkError})`);
   if (anyBehind) {
     console.log("");
-    console.log("→ A newer EigenPal is published. Review core's changelog, then adopt the matched set:");
+    console.log(
+      "→ A newer EigenPal is published. Review core's changelog, then adopt the matched set:",
+    );
     console.log("    node scripts/re-vendor-eigenpal.mjs <version>        # dry-run plan");
     console.log("    node scripts/re-vendor-eigenpal.mjs <version> --apply");
     console.log("  Then: pnpm install && pnpm test, and eyeball a real Word doc before shipping.");

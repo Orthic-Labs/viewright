@@ -19,13 +19,28 @@ vi.mock("./mdxCompiler", () => ({
   compileMdx: vi.fn(async (source: string) => {
     // If the source contains a sentinel, return a compile error of that kind. Otherwise success.
     if (source.startsWith("__COMPILE_ERROR__bare-import__")) {
-      return { ok: false, error: { kind: "bare-import", message: "MDX cannot import \"react\" — bare package imports are not allowed." } };
+      return {
+        ok: false,
+        error: {
+          kind: "bare-import",
+          message: 'MDX cannot import "react" — bare package imports are not allowed.',
+        },
+      };
     }
     if (source.startsWith("__COMPILE_ERROR__escapes-root__")) {
-      return { ok: false, error: { kind: "escapes-root", message: "MDX import \"../etc/passwd\" is outside the opened file's folder." } };
+      return {
+        ok: false,
+        error: {
+          kind: "escapes-root",
+          message: 'MDX import "../etc/passwd" is outside the opened file\'s folder.',
+        },
+      };
     }
     if (source.startsWith("__COMPILE_ERROR__syntax__")) {
-      return { ok: false, error: { kind: "syntax", message: "Unexpected token", line: 3, column: 7 } };
+      return {
+        ok: false,
+        error: { kind: "syntax", message: "Unexpected token", line: 3, column: 7 },
+      };
     }
     return {
       ok: true,
@@ -77,7 +92,9 @@ describe("MdxPreviewFrame", () => {
       </SettingsProvider>,
     );
     await waitFor(() => expect(compileMdx).toHaveBeenCalled());
-    const passedCtx = vi.mocked(compileMdx).mock.calls.at(-1)?.[1] as { onGrant?: (p: string) => void };
+    const passedCtx = vi.mocked(compileMdx).mock.calls.at(-1)?.[1] as {
+      onGrant?: (p: string) => void;
+    };
     expect(typeof passedCtx.onGrant).toBe("function");
     passedCtx.onGrant?.("/site/Chart.jsx");
     expect(onImportGranted).toHaveBeenCalledWith("/site/notes.mdx", "/site/Chart.jsx");
@@ -86,18 +103,28 @@ describe("MdxPreviewFrame", () => {
   it("omits onGrant from the compile context when onImportGranted is not provided", async () => {
     render(
       <SettingsProvider>
-        <MdxPreviewFrame source="ok" documentPath="/site/notes.mdx" registerSearchProvider={vi.fn()} />
+        <MdxPreviewFrame
+          source="ok"
+          documentPath="/site/notes.mdx"
+          registerSearchProvider={vi.fn()}
+        />
       </SettingsProvider>,
     );
     await waitFor(() => expect(compileMdx).toHaveBeenCalled());
-    const passedCtx = vi.mocked(compileMdx).mock.calls.at(-1)?.[1] as { onGrant?: (p: string) => void };
+    const passedCtx = vi.mocked(compileMdx).mock.calls.at(-1)?.[1] as {
+      onGrant?: (p: string) => void;
+    };
     expect(passedCtx.onGrant).toBeUndefined();
   });
 
   it("renders the iframe in an opaque-origin sandbox (allow-scripts, never allow-same-origin)", async () => {
     render(
       <SettingsProvider>
-        <MdxPreviewFrame source="ok" documentPath="/site/notes.mdx" registerSearchProvider={vi.fn()} />
+        <MdxPreviewFrame
+          source="ok"
+          documentPath="/site/notes.mdx"
+          registerSearchProvider={vi.fn()}
+        />
       </SettingsProvider>,
     );
     const iframe = (await screen.findByTitle("MDX preview")) as HTMLIFrameElement;
@@ -110,23 +137,28 @@ describe("MdxPreviewFrame", () => {
   it("routes app Print into the active sandboxed document", async () => {
     render(
       <SettingsProvider>
-        <MdxPreviewFrame source="ok" documentPath="/site/notes.mdx" registerSearchProvider={vi.fn()} />
+        <MdxPreviewFrame
+          source="ok"
+          documentPath="/site/notes.mdx"
+          registerSearchProvider={vi.fn()}
+        />
       </SettingsProvider>,
     );
     const iframe = (await screen.findByTitle("MDX preview")) as HTMLIFrameElement;
     const postMessage = vi.spyOn(iframe.contentWindow!, "postMessage");
 
     expect(window.dispatchEvent(new Event("viewright:print", { cancelable: true }))).toBe(false);
-    expect(postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ type: MDX_PRINT }),
-      "*",
-    );
+    expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: MDX_PRINT }), "*");
   });
 
   it("srcdoc has a strict no-network CSP for the MDX iframe", async () => {
     render(
       <SettingsProvider>
-        <MdxPreviewFrame source="ok" documentPath="/site/notes.mdx" registerSearchProvider={vi.fn()} />
+        <MdxPreviewFrame
+          source="ok"
+          documentPath="/site/notes.mdx"
+          registerSearchProvider={vi.fn()}
+        />
       </SettingsProvider>,
     );
     const iframe = (await screen.findByTitle("MDX preview")) as HTMLIFrameElement;
@@ -148,8 +180,12 @@ describe("MdxPreviewFrame", () => {
         />
       </SettingsProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("vr-mdx-error-card") ||
-      document.querySelector("[data-vr-mdx-error-card]")).toBeTruthy());
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("vr-mdx-error-card") ||
+          document.querySelector("[data-vr-mdx-error-card]"),
+      ).toBeTruthy(),
+    );
     // The error card is in the PARENT document, not the iframe.
     const card = document.querySelector("[data-vr-mdx-error-card]");
     expect(card).toBeInTheDocument();
@@ -167,7 +203,9 @@ describe("MdxPreviewFrame", () => {
         />
       </SettingsProvider>,
     );
-    await waitFor(() => expect(document.querySelector("[data-vr-mdx-error-card]")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(document.querySelector("[data-vr-mdx-error-card]")).toBeInTheDocument(),
+    );
     const card = document.querySelector("[data-vr-mdx-error-card]");
     expect(card?.textContent).toContain("Import escapes the file's folder");
   });
@@ -182,7 +220,9 @@ describe("MdxPreviewFrame", () => {
         />
       </SettingsProvider>,
     );
-    await waitFor(() => expect(document.querySelector("[data-vr-mdx-error-card]")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(document.querySelector("[data-vr-mdx-error-card]")).toBeInTheDocument(),
+    );
     const card = document.querySelector("[data-vr-mdx-error-card]");
     expect(card?.textContent).toContain("MDX syntax error");
     expect(card?.textContent).toMatch(/line 3/);
@@ -194,7 +234,11 @@ describe("MdxPreviewFrame", () => {
     // iframe mounts at all — the protocol guards are the actual rejection mechanism.
     render(
       <SettingsProvider>
-        <MdxPreviewFrame source="ok" documentPath="/site/notes.mdx" registerSearchProvider={vi.fn()} />
+        <MdxPreviewFrame
+          source="ok"
+          documentPath="/site/notes.mdx"
+          registerSearchProvider={vi.fn()}
+        />
       </SettingsProvider>,
     );
     await waitFor(() => expect(screen.getByTitle("MDX preview")).toBeInTheDocument());

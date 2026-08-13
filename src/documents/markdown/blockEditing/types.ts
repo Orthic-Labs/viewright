@@ -56,6 +56,7 @@ export interface BlockDraft {
  */
 export type BlockKind =
   | "code"
+  | "mermaid"
   | "math"
   | "inline-math"
   | "inline-code"
@@ -69,7 +70,8 @@ export type BlockKind =
   | "faq"
   | "stepper"
   | "comparison"
-  | "richTable";
+  | "richTable"
+  | "raw";
 
 /**
  * Direct vs. indirect editor. Direct editors swap the inline

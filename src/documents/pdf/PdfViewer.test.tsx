@@ -56,7 +56,10 @@ describe("PdfViewer", () => {
     render(<PdfViewer url="viewright-stream://localhost/pdf-token" />);
 
     await waitFor(() => expect(getDocument).toHaveBeenCalled());
-    expect(fetch).toHaveBeenCalledWith("viewright-stream://localhost/pdf-token", expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(fetch).toHaveBeenCalledWith(
+      "viewright-stream://localhost/pdf-token",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(getDocument).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.any(Uint8Array),
@@ -75,7 +78,11 @@ describe("PdfViewer", () => {
     const slots = new Map<number, HTMLElement>();
     const reads = new Map<number, ReturnType<typeof vi.fn>>();
     for (let page = 1; page <= 50; page += 1) {
-      const getBoundingClientRect = vi.fn(() => ({ top: page * 100, bottom: page * 100 + 90, height: 90 }));
+      const getBoundingClientRect = vi.fn(() => ({
+        top: page * 100,
+        bottom: page * 100 + 90,
+        height: 90,
+      }));
       reads.set(page, getBoundingClientRect);
       slots.set(page, { getBoundingClientRect } as unknown as HTMLElement);
     }
@@ -105,7 +112,9 @@ describe("PdfViewer", () => {
       destroy: vi.fn(),
       onPassword: null,
     });
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      {} as CanvasRenderingContext2D,
+    );
     vi.stubGlobal(
       "IntersectionObserver",
       vi.fn(function (this: unknown, cb: ObserverCallback) {
@@ -118,8 +127,9 @@ describe("PdfViewer", () => {
 
     render(<PdfViewer url="viewright-stream://localhost/rotated-pdf" />);
 
-    await waitFor(() => expect(getViewport).toHaveBeenCalledWith(expect.objectContaining({ rotation: 180 })));
+    await waitFor(() =>
+      expect(getViewport).toHaveBeenCalledWith(expect.objectContaining({ rotation: 180 })),
+    );
     expect(renderPage).toHaveBeenCalled();
   });
-
 });

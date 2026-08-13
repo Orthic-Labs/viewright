@@ -103,12 +103,24 @@ export function MarkdownTableControls({ view, context, onCommand }: MarkdownTabl
 }
 
 function TableControlButton({ label, testId, disabled = false, onClick }: TableControlButtonProps) {
+  const disabledReason = disabled
+    ? label.includes("row") && label.includes("Delete")
+      ? "Cannot delete row: table has minimum rows"
+      : label.includes("column") && label.includes("Delete")
+        ? "Cannot delete column: table has minimum columns"
+        : label.includes("Insert") && label.includes("row")
+          ? "Cannot add row: maximum rows reached"
+          : label.includes("Insert") && label.includes("column")
+            ? "Cannot add column: maximum columns reached"
+            : "Unavailable for current selection"
+    : undefined;
   return (
     <button
       type="button"
       data-testid={testId}
       aria-label={label}
-      title={label}
+      title={disabledReason ?? label}
+      aria-disabled={disabled}
       disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}

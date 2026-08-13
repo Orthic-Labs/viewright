@@ -86,8 +86,22 @@ export function ImageViewerToolbar({
       <div className="flex min-h-11 items-center justify-center overflow-x-auto py-1 pl-5 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex items-center gap-1">
           <Group>
-            <TBtn active={fitActive} disabled={disabled} onRun={onFit} title="Fit to window" label="fit" width={36} />
-            <TBtn active={actualActive} disabled={disabled} onRun={onActual} title="Actual size" label="100%" width={44} />
+            <TBtn
+              active={fitActive}
+              disabled={disabled}
+              onRun={onFit}
+              title="Fit to window"
+              label="fit"
+              width={36}
+            />
+            <TBtn
+              active={actualActive}
+              disabled={disabled}
+              onRun={onActual}
+              title="Actual size"
+              label="100%"
+              width={44}
+            />
           </Group>
           <Sep />
           <Group>
@@ -97,29 +111,105 @@ export function ImageViewerToolbar({
           </Group>
           <Sep />
           <Group>
-            <TBtn active={tool === "crop"} disabled={disabled} onRun={() => onTool(tool === "crop" ? "view" : "crop")} title="Crop" label="crop" width={44} />
-            <TBtn active={tool === "adjust"} disabled={disabled} onRun={() => onTool(tool === "adjust" ? "view" : "adjust")} title="Adjust" label="adjust" width={54} />
-            <TBtn active={tool === "text"} disabled={disabled} onRun={() => onTool(tool === "text" ? "view" : "text")} title="Add text" label="text" width={42} />
-            <TBtn active={tool === "resize"} disabled={disabled} onRun={() => onTool(tool === "resize" ? "view" : "resize")} title="Export size" label="size" width={42} />
+            <TBtn
+              active={tool === "crop"}
+              disabled={disabled}
+              onRun={() => onTool(tool === "crop" ? "view" : "crop")}
+              title="Crop"
+              label="crop"
+              width={44}
+            />
+            <TBtn
+              active={tool === "adjust"}
+              disabled={disabled}
+              onRun={() => onTool(tool === "adjust" ? "view" : "adjust")}
+              title="Adjust"
+              label="adjust"
+              width={54}
+            />
+            <TBtn
+              active={tool === "text"}
+              disabled={disabled}
+              onRun={() => onTool(tool === "text" ? "view" : "text")}
+              title="Add text"
+              label="text"
+              width={42}
+            />
+            <TBtn
+              active={tool === "resize"}
+              disabled={disabled}
+              onRun={() => onTool(tool === "resize" ? "view" : "resize")}
+              title="Export size"
+              label="size"
+              width={42}
+            />
           </Group>
           <Sep />
           <Group>
             <TBtn disabled={disabled} onRun={onRotateLeft} title="Rotate left" label="↺" />
             <TBtn disabled={disabled} onRun={onRotateRight} title="Rotate right" label="↻" />
-            <TBtn active={flippedX} disabled={disabled} onRun={onFlipX} title="Flip horizontal" label="H↔" width={34} />
-            <TBtn active={flippedY} disabled={disabled} onRun={onFlipY} title="Flip vertical" label="V↕" width={34} />
+            <TBtn
+              active={flippedX}
+              disabled={disabled}
+              onRun={onFlipX}
+              title="Flip horizontal"
+              label="H↔"
+              width={34}
+            />
+            <TBtn
+              active={flippedY}
+              disabled={disabled}
+              onRun={onFlipY}
+              title="Flip vertical"
+              label="V↕"
+              width={34}
+            />
           </Group>
           <Sep />
           <Group>
-            <TBtn disabled={disabled || !canUndo} onRun={onUndo} title="Undo last edit" label="undo" width={46} />
-            <TBtn disabled={disabled || !canRedo} onRun={onRedo} title="Redo edit" label="redo" width={42} />
-            <TBtn active={edited} disabled={disabled} onRun={onReset} title="Reset edits and view" label="reset" width={48} />
+            <TBtn
+              disabled={disabled || !canUndo}
+              onRun={onUndo}
+              title="Undo last edit"
+              label="undo"
+              width={46}
+            />
+            <TBtn
+              disabled={disabled || !canRedo}
+              onRun={onRedo}
+              title="Redo edit"
+              label="redo"
+              width={42}
+            />
+            <TBtn
+              active={edited}
+              disabled={disabled}
+              onRun={onReset}
+              title="Reset edits and view"
+              label="reset"
+              width={48}
+            />
           </Group>
         </div>
       </div>
-      {tool === "crop" && <CropPanel ratio={cropRatio} onRatio={onCropRatio} onApply={onCropApply} onCancel={onCropCancel} onClear={onCropClear} />}
+      {tool === "crop" && (
+        <CropPanel
+          ratio={cropRatio}
+          onRatio={onCropRatio}
+          onApply={onCropApply}
+          onCancel={onCropCancel}
+          onClear={onCropClear}
+        />
+      )}
       {tool === "adjust" && <AdjustPanel adjustments={adjustments} onChange={onAdjustment} />}
-      {tool === "text" && <TextPanel selected={selectedText} onAdd={onAddText} onPatch={onTextPatch} onDelete={onTextDelete} />}
+      {tool === "text" && (
+        <TextPanel
+          selected={selectedText}
+          onAdd={onAddText}
+          onPatch={onTextPatch}
+          onDelete={onTextDelete}
+        />
+      )}
       {tool === "resize" && <ResizePanel resize={resize} onChange={onResize} />}
     </div>
   );
@@ -133,7 +223,15 @@ function zoomPresetValue(label: string): string {
 
 const ZOOM_PRESETS = ["25", "50", "75", "100", "125", "150", "200", "400"];
 
-function ZoomSelect({ disabled, zoomLabel, onZoomPreset }: { disabled: boolean; zoomLabel: string; onZoomPreset: (zoom: number) => void }) {
+function ZoomSelect({
+  disabled,
+  zoomLabel,
+  onZoomPreset,
+}: {
+  disabled: boolean;
+  zoomLabel: string;
+  onZoomPreset: (zoom: number) => void;
+}) {
   const value = zoomPresetValue(zoomLabel);
   return (
     <select

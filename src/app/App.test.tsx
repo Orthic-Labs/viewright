@@ -664,10 +664,15 @@ describe("App shell workflows", () => {
     h.files.set(first, "First");
     h.files.set(active, "Active");
     let releaseBackground!: (path: string) => void;
-    vi.mocked(loadSession).mockResolvedValueOnce([[firstToken, false], [activeToken, true]]);
+    vi.mocked(loadSession).mockResolvedValueOnce([
+      [firstToken, false],
+      [activeToken, true],
+    ]);
     vi.mocked(grantKnownFileToken).mockImplementation((path) =>
       path === firstToken
-        ? new Promise((resolve) => { releaseBackground = () => resolve(first); })
+        ? new Promise((resolve) => {
+            releaseBackground = () => resolve(first);
+          })
         : Promise.resolve(active),
     );
 
@@ -676,8 +681,13 @@ describe("App shell workflows", () => {
     expect(releaseBackground).toBeDefined();
 
     releaseBackground(first);
-    await waitFor(() => expect([...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")]
-      .map((tab) => tab.dataset.vrTabPath)).toEqual([first, active]));
+    await waitFor(() =>
+      expect(
+        [...document.querySelectorAll<HTMLElement>("[data-vr-tab-path]")].map(
+          (tab) => tab.dataset.vrTabPath,
+        ),
+      ).toEqual([first, active]),
+    );
   });
 
   // Companion to the test above: when the previous session's active tab was an UNTITLED

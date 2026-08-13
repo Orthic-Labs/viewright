@@ -2,8 +2,8 @@ const PRINTABLE_PAGE_CONTENT = ".layout-page-content, .layout-page-header, .layo
 const PRINTABLE_MARKUP = "img, svg, canvas, table, hr";
 
 function hasPrintableContent(page: Element): boolean {
-  return Array.from(page.querySelectorAll(PRINTABLE_PAGE_CONTENT)).some((area) =>
-    area.textContent?.trim() || area.querySelector(PRINTABLE_MARKUP),
+  return Array.from(page.querySelectorAll(PRINTABLE_PAGE_CONTENT)).some(
+    (area) => area.textContent?.trim() || area.querySelector(PRINTABLE_MARKUP),
   );
 }
 

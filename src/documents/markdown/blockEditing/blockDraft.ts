@@ -135,6 +135,7 @@ export function shouldCommitDraft(draft: BlockDraft): boolean {
 export function blockEditorKind(kind: BlockKind): BlockEditorKind {
   switch (kind) {
     case "code":
+    case "mermaid":
     case "math":
     case "inline-math":
     case "inline-code":
@@ -150,6 +151,7 @@ export function blockEditorKind(kind: BlockKind): BlockEditorKind {
     case "stepper":
     case "comparison":
     case "richTable":
+    case "raw":
       return "indirect";
   }
 }

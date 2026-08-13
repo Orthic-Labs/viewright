@@ -25,7 +25,7 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 | MDX | yes | yes | sandboxed preview plus source editing; rendered MDX hybrid editing is deferred |
 | TXT | yes | yes | plain CodeMirror editing, Notepad-style |
 | Code-like text | yes | yes | JSON, YAML, XML, TOML, INI, logs, CSV/TSV, CSS, JS/TS, shell, SQL, Python, Rust, Go, and related text formats |
-| HTML | yes | yes | interactive preview, safe preview, eligible-body Visual editing, source drawer |
+| HTML | yes | yes | interactive preview, safe preview, Safe scoped block editing, source drawer |
 | DOCX | yes | yes | experimental real-world fidelity; save writes DOCX bytes |
 | Images | yes | yes | crop, rotate, flip, adjust, resize, text overlay, export |
 | PDF | yes | no | read-only; annotations and form editing are not built |
@@ -95,14 +95,10 @@ Built:
 
 - interactive sandboxed preview with scripts allowed
 - safe scriptless preview
-- Visual editing for eligible HTML bodies, entered in place by Safe-mode double-click or typed
-  Interactive edit target
-- mixed Visual documents keep unsupported/unsafe content as inert raw islands; double-click opens a
-  scoped source editor, with stale-revision checks, reparse validation, and one source patch
-- Visual parse, paste, and attribute paths use explicit sanitization for elements, attributes, URL
-  protocols, and dangerous content; scripts never execute in Visual mode
-- Visual text/attribute edits patch exact source ranges where possible; structural edits serialize the
-  smallest supported enclosing node, preserving untouched HTML bytes
+- Safe scoped block editing for eligible HTML bodies, entered in place by Safe-mode double-click (exact source-range + checksum validation, geometry-anchored overlay); Interactive double-click offers Switch to Safe or Source only and never claims exact target
+- mixed Safe documents keep unsupported/unsafe content as inert raw islands; ambiguous or runtime-only content shows Edit in Source
+- Safe parse, paste, and attribute paths use explicit sanitization for elements, attributes, URL protocols, and dangerous content; scripts never execute in the block editor
+- Safe block Done patches exactly one source range, records one history entry, and advances one rendered revision (one preview + ≤1 iframe load); Cancel writes nothing; saving same rendered revision does not reload
 - source drawer with live editing
 - relative local links and assets through the broker
 - linked local sub-page navigation under the entry folder

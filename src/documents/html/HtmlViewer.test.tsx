@@ -15,12 +15,22 @@ afterEach(() => cleanup());
 
 describe("HtmlViewer find bridge", () => {
   it("publishes a contrast-safe page surface for an active HTML tab", async () => {
-    const { container } = render(<div data-vr-pane-state="active"><HtmlViewer content="<style>body{background:#111}</style><p>Dark</p>" /></div>);
+    const { container } = render(
+      <div data-vr-pane-state="active">
+        <HtmlViewer content="<style>body{background:#111}</style><p>Dark</p>" />
+      </div>,
+    );
     const iframe = container.querySelector("iframe")!;
-    Object.defineProperty(iframe, "contentDocument", { value: document.implementation.createHTMLDocument() });
+    Object.defineProperty(iframe, "contentDocument", {
+      value: document.implementation.createHTMLDocument(),
+    });
     iframe.contentDocument!.body.style.backgroundColor = "rgb(17, 17, 17)";
     iframe.dispatchEvent(new Event("load"));
-    await vi.waitFor(() => expect(document.documentElement.style.getPropertyValue("--active-html-surface")).toBe("rgb(17, 17, 17)"));
+    await vi.waitFor(() =>
+      expect(document.documentElement.style.getPropertyValue("--active-html-surface")).toBe(
+        "rgb(17, 17, 17)",
+      ),
+    );
     expect(document.documentElement.style.getPropertyValue("--active-html-text")).toBe("#ffffff");
   });
 
@@ -116,14 +126,27 @@ describe("HtmlViewer find bridge", () => {
 
   it("registers a read-only HTML preview search provider", async () => {
     const registerSearchProvider = vi.fn();
-    render(<HtmlViewer content="<p>Alpha beta.</p>" registerSearchProvider={registerSearchProvider} />);
+    render(
+      <HtmlViewer content="<p>Alpha beta.</p>" registerSearchProvider={registerSearchProvider} />,
+    );
 
-    await waitFor(() => expect(registerSearchProvider).toHaveBeenCalledWith(expect.objectContaining({ kind: "html-preview", canReplace: false })));
+    await waitFor(() =>
+      expect(registerSearchProvider).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "html-preview", canReplace: false }),
+      ),
+    );
   });
 
   it("keeps safe-mode relative navigation inside the original site root", async () => {
     const onOpenPath = vi.fn();
-    render(<HtmlViewer content="<p>Subpage</p>" docPath="D:/site/pages/current.html" rootPath="D:/site/index.html" onOpenPath={onOpenPath} />);
+    render(
+      <HtmlViewer
+        content="<p>Subpage</p>"
+        docPath="D:/site/pages/current.html"
+        rootPath="D:/site/index.html"
+        onOpenPath={onOpenPath}
+      />,
+    );
 
     const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
     await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
@@ -133,15 +156,28 @@ describe("HtmlViewer find bridge", () => {
     doc.body.innerHTML = `<a href="../other.html">Other</a>`;
 
     act(() => {
-      doc.querySelector("a")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      doc
+        .querySelector("a")
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     });
 
-    await waitFor(() => expect(bridge.grantRelativeFile).toHaveBeenCalledWith("D:/site/pages/current.html", "../other.html", "D:/site/index.html"));
+    await waitFor(() =>
+      expect(bridge.grantRelativeFile).toHaveBeenCalledWith(
+        "D:/site/pages/current.html",
+        "../other.html",
+        "D:/site/index.html",
+      ),
+    );
     expect(onOpenPath).toHaveBeenCalledWith("D:/site/other.html");
   });
 
   it("opens safe-mode http links as ViewRight web tabs", async () => {
-    render(<HtmlViewer content="<a href='https://example.com/docs'>Docs</a>" docPath="D:/site/current.html" />);
+    render(
+      <HtmlViewer
+        content="<a href='https://example.com/docs'>Docs</a>"
+        docPath="D:/site/current.html"
+      />,
+    );
 
     const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
     await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
@@ -152,7 +188,9 @@ describe("HtmlViewer find bridge", () => {
     window.addEventListener("viewright:open-url-tab", on);
 
     act(() => {
-      doc.querySelector("a")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      doc
+        .querySelector("a")
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     });
 
     await waitFor(() => expect(opened).toEqual(["https://example.com/docs"]));
@@ -162,7 +200,13 @@ describe("HtmlViewer find bridge", () => {
 
   it("reports clicked text for safe-mode source inspect", async () => {
     const onInspectTarget = vi.fn();
-    render(<HtmlViewer content="<main><h1 id='hero'>Driver</h1></main>" inspectActive onInspectTarget={onInspectTarget} />);
+    render(
+      <HtmlViewer
+        content="<main><h1 id='hero'>Driver</h1></main>"
+        inspectActive
+        onInspectTarget={onInspectTarget}
+      />,
+    );
 
     const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
     await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
@@ -170,15 +214,21 @@ describe("HtmlViewer find bridge", () => {
     doc.body.innerHTML = `<main><h1 id="hero">Driver</h1></main>`;
 
     act(() => {
-      doc.querySelector("h1")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      doc
+        .querySelector("h1")
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     });
 
-    expect(onInspectTarget).toHaveBeenCalledWith(expect.objectContaining({ text: "Driver", tagName: "h1", id: "hero" }));
+    expect(onInspectTarget).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Driver", tagName: "h1", id: "hero" }),
+    );
   });
 
   it("opens a Chrome-style inspect menu on right-clicked rendered text", async () => {
     const onInspectMenu = vi.fn();
-    render(<HtmlViewer content="<main><h1 id='hero'>Driver</h1></main>" onInspectMenu={onInspectMenu} />);
+    render(
+      <HtmlViewer content="<main><h1 id='hero'>Driver</h1></main>" onInspectMenu={onInspectMenu} />,
+    );
 
     const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
     await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
@@ -186,32 +236,62 @@ describe("HtmlViewer find bridge", () => {
     doc.body.innerHTML = `<main><h1 id="hero">Driver</h1></main>`;
 
     act(() => {
-      doc.querySelector("h1")?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }));
+      doc.querySelector("h1")?.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 20,
+          clientY: 30,
+        }),
+      );
     });
 
-    expect(onInspectMenu).toHaveBeenCalledWith(expect.objectContaining({ text: "Driver", tagName: "h1", id: "hero" }), expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }));
+    expect(onInspectMenu).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Driver", tagName: "h1", id: "hero" }),
+      expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
+    );
   });
 
   it("inspects the text under the pointer even when other rendered text is selected", async () => {
     const onInspectMenu = vi.fn();
-    render(<HtmlViewer content="<main><p id='selected'>Selected copy text</p><h1 id='hero'>Driver</h1></main>" onInspectMenu={onInspectMenu} />);
+    render(
+      <HtmlViewer
+        content="<main><p id='selected'>Selected copy text</p><h1 id='hero'>Driver</h1></main>"
+        onInspectMenu={onInspectMenu}
+      />,
+    );
 
     const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
     await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
     const doc = iframe.contentDocument!;
     doc.body.innerHTML = `<main><p id="selected">Selected copy text</p><h1 id="hero">Driver</h1></main>`;
-    Object.defineProperty(doc, "elementFromPoint", { configurable: true, value: vi.fn(() => doc.getElementById("hero")) });
+    Object.defineProperty(doc, "elementFromPoint", {
+      configurable: true,
+      value: vi.fn(() => doc.getElementById("hero")),
+    });
     const selectionRange = doc.createRange();
     selectionRange.selectNodeContents(doc.getElementById("selected")!);
     iframe.contentWindow?.getSelection()?.removeAllRanges();
     iframe.contentWindow?.getSelection()?.addRange(selectionRange);
 
     act(() => {
-      doc.querySelector("h1")?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }));
+      doc.querySelector("h1")?.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 20,
+          clientY: 30,
+        }),
+      );
     });
 
     expect(onInspectMenu).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "Driver", selectedText: "Selected copy text", tagName: "h1", id: "hero" }),
+      expect.objectContaining({
+        text: "Driver",
+        selectedText: "Selected copy text",
+        tagName: "h1",
+        id: "hero",
+      }),
       expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
     );
   });

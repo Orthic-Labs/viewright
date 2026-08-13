@@ -160,8 +160,9 @@ export function bridgeScript(sessionId: string): string {
     }
   }, true);
 
-  // A typed, session-scoped entry point for Visual mode. The parent still validates event.source
-  // and sessionId; the Interactive DOM is never mutated and no HTML/CSS crosses into the editor.
+  // Interactive double-click never claims exact block identity: its DOM is untrusted (scripts can
+  // forge messages). The parent validates and shows only Switch to Safe or Source. The DOM is never
+  // mutated and no HTML crosses into the block editor directly.
   document.addEventListener("dblclick", (event) => {
     const target = inspectTextFromPoint(event);
     if (!target) return;

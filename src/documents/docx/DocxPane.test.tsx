@@ -8,7 +8,9 @@ describe("detectBlankDocxRender", () => {
     const root = document.createElement("div");
     root.innerHTML = '<div class="layout-page"></div>';
 
-    expect(detectBlankDocxRender(root, "Visible in the DOCX package")).toBe("Visible in the DOCX package");
+    expect(detectBlankDocxRender(root, "Visible in the DOCX package")).toBe(
+      "Visible in the DOCX package",
+    );
   });
 
   it("does not show a fallback when the renderer produced page text", () => {

@@ -456,47 +456,30 @@ export function MarkdownSplitPane({
 
   return (
     <div ref={containerRef} className="flex h-full min-h-0 min-w-0 bg-ink">
-      {/* Hybrid render is ALWAYS mounted unless source is fullscreen; Source remains the full-fidelity escape hatch. */}
-      {!(drawer && sourceFullscreen) && (
-        <section className="min-h-0 min-w-0 flex-1">
-          {/* resolvedCore is fixed for a mounted tab, and chromeHidden only hides the panel's own
+      {/* Hybrid render is ALWAYS mounted; fullscreen source hides it via CSS
+          so the ProseMirror view stays mounted and pointer-movement caching
+          remains free. The section's parent chain never changes shape. */}
+      <section
+        className={drawer && sourceFullscreen ? "hidden" : "min-h-0 min-w-0 flex-1"}
+        aria-hidden={drawer && sourceFullscreen ? true : undefined}
+      >
+        {/* resolvedCore is fixed for a mounted tab, and chromeHidden only hides the panel's own
               chrome — the editor's parent chain never changes shape, so toggling the source drawer
               can NEVER remount the hybrid editor (the DocumentRouter md invariant, one level down). */}
-          {resolvedCore ? (
-            <MarkdownWorkspacePanel
-              core={resolvedCore}
-              caretOffset={caretOffset}
-              documentPath={documentPath}
-              safeHtml={settings.markdownSafeHtml}
-              onJumpToRange={openSourceAtRange}
-              getInsertAt={getInsertAt}
-              selection={selectionRangeRef.current}
-              getEditorView={() => hybridEditorRef.current}
-              onInsertImage={() => setImageDialogRequest((request) => request + 1)}
-              chromeHidden={drawer}
-              captureSelection={captureHybridSelection}
-            >
-              <MarkdownEditor
-                text={renderedText}
-                onChange={handleHybridChange}
-                onSave={onSave}
-                documentPath={documentPath}
-                onOpenPath={onOpenPath}
-                onSourceJump={openSourceAtLine}
-                onCaretOffsetChange={setCaretOffset}
-                onSelectionRangeChange={(selection) => {
-                  selectionRangeRef.current = selection;
-                }}
-                onEditorReady={(view) => {
-                  hybridEditorRef.current = view;
-                }}
-                registerSearchProvider={registerHybridProvider}
-                core={resolvedCore}
-                mappedHeadings={mappedHeadings}
-                requestImageDialog={imageDialogRequest}
-              />
-            </MarkdownWorkspacePanel>
-          ) : (
+        {resolvedCore ? (
+          <MarkdownWorkspacePanel
+            core={resolvedCore}
+            caretOffset={caretOffset}
+            documentPath={documentPath}
+            safeHtml={settings.markdownSafeHtml}
+            onJumpToRange={openSourceAtRange}
+            getInsertAt={getInsertAt}
+            selection={selectionRangeRef.current}
+            getEditorView={() => hybridEditorRef.current}
+            onInsertImage={() => setImageDialogRequest((request) => request + 1)}
+            chromeHidden={drawer}
+            captureSelection={captureHybridSelection}
+          >
             <MarkdownEditor
               text={renderedText}
               onChange={handleHybridChange}
@@ -513,10 +496,30 @@ export function MarkdownSplitPane({
               }}
               registerSearchProvider={registerHybridProvider}
               core={resolvedCore}
+              mappedHeadings={mappedHeadings}
+              requestImageDialog={imageDialogRequest}
             />
-          )}
-        </section>
-      )}
+          </MarkdownWorkspacePanel>
+        ) : (
+          <MarkdownEditor
+            text={renderedText}
+            onChange={handleHybridChange}
+            onSave={onSave}
+            documentPath={documentPath}
+            onOpenPath={onOpenPath}
+            onSourceJump={openSourceAtLine}
+            onCaretOffsetChange={setCaretOffset}
+            onSelectionRangeChange={(selection) => {
+              selectionRangeRef.current = selection;
+            }}
+            onEditorReady={(view) => {
+              hybridEditorRef.current = view;
+            }}
+            registerSearchProvider={registerHybridProvider}
+            core={resolvedCore}
+          />
+        )}
+      </section>
 
       {drawer && !sourceFullscreen && (
         <div

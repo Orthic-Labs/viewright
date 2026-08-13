@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { RootContent } from "mdast";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
 import { buildBlocks } from "../../detectors";
@@ -7,10 +7,12 @@ import type { FaqData } from "../../detectors/faq";
 import type { StepperData } from "../../detectors/stepper";
 import type { ComparisonData } from "../../detectors/comparison";
 import type { RichTableData } from "../../detectors/richTable";
+import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
 
 interface SemanticEditorProps {
   core: MarkdownDocumentCore;
   range: { from: number; to: number };
+  onClose?: () => void;
 }
 
 type BlockModel<T> = T | null;
@@ -34,17 +36,34 @@ function useBlockModel<T>(
   }, [core, range.from, range.to, kind]);
 }
 
-function applyEdit(
-  core: MarkdownDocumentCore,
-  range: { from: number; to: number },
-  insert: string,
-): void {
-  core.applyCommand({
-    edits: [{ from: range.from, to: range.to, insert, inheritMode: "preserve" }],
-    origin: "block-editor",
-    label: "BlockEdit",
-    isolateHistory: true,
-    timestampMs: Math.round(performance.now()),
+type SemanticDraft = ReturnType<typeof useMarkdownBlockDraft>;
+
+function DraftActions({ draft, onClose }: { draft: SemanticDraft; onClose?: () => void }) {
+  const done = async () => {
+    const result = await draft.done();
+    if (result.outcome === "done") onClose?.();
+  };
+  const discard = async () => {
+    const result = await draft.discard();
+    if (result.outcome === "discarded" || result.outcome === "missing") onClose?.();
+  };
+  return (
+    <div className="flex justify-end gap-2">
+      <button type="button" onClick={() => void discard()}>
+        Cancel
+      </button>
+      <button type="button" onClick={() => void done()}>
+        Done
+      </button>
+    </div>
+  );
+}
+
+function discardOnEscape(event: KeyboardEvent, draft: SemanticDraft, onClose?: () => void) {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  void draft.discard().then((result) => {
+    if (result.outcome === "discarded" || result.outcome === "missing") onClose?.();
   });
 }
 
@@ -59,7 +78,7 @@ function textFromRootContent(nodes: RootContent[]): string {
     .join("\n");
 }
 
-export function MarkdownFaqEditor({ core, range }: SemanticEditorProps): ReactNode {
+export function MarkdownFaqEditor({ core, range, onClose }: SemanticEditorProps): ReactNode {
   const initial = useBlockModel<FaqData>(core, range, "faq");
   const [items, setItems] = useState<{ question: string; answer: string }[]>(
     () =>
@@ -68,12 +87,11 @@ export function MarkdownFaqEditor({ core, range }: SemanticEditorProps): ReactNo
         answer: textFromRootContent(item.answer),
       })) ?? [],
   );
+  const draft = useMarkdownBlockDraft(core, "faq", range);
 
   const commit = (next: { question: string; answer: string }[]) => {
     setItems(next);
-    applyEdit(
-      core,
-      range,
+    draft.update(
       serializeFaq({
         items: next.map((item) => ({
           question: item.question,
@@ -84,7 +102,11 @@ export function MarkdownFaqEditor({ core, range }: SemanticEditorProps): ReactNo
   };
 
   return (
-    <div data-testid="markdown-faq-editor" className="space-y-2">
+    <div
+      data-testid="markdown-faq-editor"
+      className="space-y-2"
+      onKeyDown={(event) => discardOnEscape(event, draft, onClose)}
+    >
       {items.map((item, i) => (
         <div key={i} className="rounded border border-line p-2">
           <input
@@ -107,23 +129,29 @@ export function MarkdownFaqEditor({ core, range }: SemanticEditorProps): ReactNo
           />
         </div>
       ))}
+      <DraftActions draft={draft} onClose={onClose} />
     </div>
   );
 }
 
-export function MarkdownStepperEditor({ core, range }: SemanticEditorProps): ReactNode {
+export function MarkdownStepperEditor({ core, range, onClose }: SemanticEditorProps): ReactNode {
   const initial = useBlockModel<StepperData>(core, range, "stepper");
   const [title, setTitle] = useState(initial?.title ?? "");
   const [steps, setSteps] = useState(initial?.steps ?? []);
+  const draft = useMarkdownBlockDraft(core, "stepper", range);
 
   const commit = (nextTitle: string, nextSteps: string[]) => {
     setTitle(nextTitle);
     setSteps(nextSteps);
-    applyEdit(core, range, serializeStepper({ title: nextTitle || null, steps: nextSteps }));
+    draft.update(serializeStepper({ title: nextTitle || null, steps: nextSteps }));
   };
 
   return (
-    <div data-testid="markdown-stepper-editor" className="space-y-2">
+    <div
+      data-testid="markdown-stepper-editor"
+      className="space-y-2"
+      onKeyDown={(event) => discardOnEscape(event, draft, onClose)}
+    >
       <input
         type="text"
         value={title}
@@ -146,16 +174,18 @@ export function MarkdownStepperEditor({ core, range }: SemanticEditorProps): Rea
           className="w-full bg-transparent"
         />
       ))}
+      <DraftActions draft={draft} onClose={onClose} />
     </div>
   );
 }
 
-export function MarkdownComparisonEditor({ core, range }: SemanticEditorProps): ReactNode {
+export function MarkdownComparisonEditor({ core, range, onClose }: SemanticEditorProps): ReactNode {
   const initial = useBlockModel<ComparisonData>(core, range, "comparison");
   const [leftTitle, setLeftTitle] = useState(initial?.left.title ?? "");
   const [rightTitle, setRightTitle] = useState(initial?.right.title ?? "");
   const [leftItems, setLeftItems] = useState(initial?.left.items ?? []);
   const [rightItems, setRightItems] = useState(initial?.right.items ?? []);
+  const draft = useMarkdownBlockDraft(core, "comparison", range);
 
   const commit = (next: {
     leftTitle: string;
@@ -167,9 +197,7 @@ export function MarkdownComparisonEditor({ core, range }: SemanticEditorProps): 
     setRightTitle(next.rightTitle);
     setLeftItems(next.leftItems);
     setRightItems(next.rightItems);
-    applyEdit(
-      core,
-      range,
+    draft.update(
       serializeComparison({
         left: { title: next.leftTitle, items: next.leftItems },
         right: { title: next.rightTitle, items: next.rightItems },
@@ -179,7 +207,11 @@ export function MarkdownComparisonEditor({ core, range }: SemanticEditorProps): 
   };
 
   return (
-    <div data-testid="markdown-comparison-editor" className="grid grid-cols-2 gap-2">
+    <div
+      data-testid="markdown-comparison-editor"
+      className="grid grid-cols-2 gap-2"
+      onKeyDown={(event) => discardOnEscape(event, draft, onClose)}
+    >
       <div>
         <input
           type="text"
@@ -204,6 +236,7 @@ export function MarkdownComparisonEditor({ core, range }: SemanticEditorProps): 
           />
         ))}
       </div>
+      <DraftActions draft={draft} onClose={onClose} />
       <div>
         <input
           type="text"
@@ -232,17 +265,16 @@ export function MarkdownComparisonEditor({ core, range }: SemanticEditorProps): 
   );
 }
 
-export function MarkdownRichTableEditor({ core, range }: SemanticEditorProps): ReactNode {
+export function MarkdownRichTableEditor({ core, range, onClose }: SemanticEditorProps): ReactNode {
   const initial = useBlockModel<RichTableData>(core, range, "richTable");
   const [headers, setHeaders] = useState(initial?.headers ?? []);
   const [rows, setRows] = useState(initial?.rows ?? []);
+  const draft = useMarkdownBlockDraft(core, "richTable", range);
 
   const commit = (nextHeaders: string[], nextRows: string[][]) => {
     setHeaders(nextHeaders);
     setRows(nextRows);
-    applyEdit(
-      core,
-      range,
+    draft.update(
       serializeRichTable({
         headers: nextHeaders,
         rows: nextRows,
@@ -253,7 +285,10 @@ export function MarkdownRichTableEditor({ core, range }: SemanticEditorProps): R
   };
 
   return (
-    <div data-testid="markdown-rich-table-editor">
+    <div
+      data-testid="markdown-rich-table-editor"
+      onKeyDown={(event) => discardOnEscape(event, draft, onClose)}
+    >
       <table className="w-full border-collapse">
         <thead>
           <tr>
@@ -298,6 +333,7 @@ export function MarkdownRichTableEditor({ core, range }: SemanticEditorProps): R
           ))}
         </tbody>
       </table>
+      <DraftActions draft={draft} onClose={onClose} />
     </div>
   );
 }

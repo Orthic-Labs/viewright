@@ -67,31 +67,24 @@ describe("mdxProtocol guards", () => {
       ),
     ).toBe(true);
     expect(
-      isMdxCompileError(
-        { type: MDX_COMPILE_ERROR, sessionId: SID, kind: 1, message: "oops" },
-        SID,
-      ),
+      isMdxCompileError({ type: MDX_COMPILE_ERROR, sessionId: SID, kind: 1, message: "oops" }, SID),
     ).toBe(false);
   });
 
   it("isMdxRuntimeError requires message string", () => {
     expect(
-      isMdxRuntimeError(
-        { type: MDX_RUNTIME_ERROR, sessionId: SID, message: "nope" },
-        SID,
-      ),
+      isMdxRuntimeError({ type: MDX_RUNTIME_ERROR, sessionId: SID, message: "nope" }, SID),
     ).toBe(true);
     expect(
-      isMdxRuntimeError(
-        { type: MDX_RUNTIME_ERROR, sessionId: "x", message: "nope" },
-        SID,
-      ),
+      isMdxRuntimeError({ type: MDX_RUNTIME_ERROR, sessionId: "x", message: "nope" }, SID),
     ).toBe(false);
   });
 
   it("isMdxHeightMessage requires number height", () => {
     expect(isMdxHeightMessage({ type: MDX_HEIGHT, sessionId: SID, height: 100 }, SID)).toBe(true);
-    expect(isMdxHeightMessage({ type: MDX_HEIGHT, sessionId: SID, height: "100" }, SID)).toBe(false);
+    expect(isMdxHeightMessage({ type: MDX_HEIGHT, sessionId: SID, height: "100" }, SID)).toBe(
+      false,
+    );
   });
 
   it("isMdxFindOpen accepts just type+sessionId", () => {
@@ -101,6 +94,8 @@ describe("mdxProtocol guards", () => {
 
   it("type guards ignore unrelated message types", () => {
     expect(isMdxLinkMessage({ type: MDX_COMPILED, sessionId: SID, code: "x" }, SID)).toBe(false);
-    expect(isMdxFindResult({ type: MDX_FIND, sessionId: SID, requestId: 1, query: "x" }, SID)).toBe(false);
+    expect(isMdxFindResult({ type: MDX_FIND, sessionId: SID, requestId: 1, query: "x" }, SID)).toBe(
+      false,
+    );
   });
 });

@@ -2,7 +2,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import {
   connect,
   evaluate,
@@ -81,37 +80,6 @@ const browser = spawn(
 );
 browser.unref?.();
 
-function mouseEvent(cdp, type, x, y, clickCount = 1) {
-  return cdp.send("Input.dispatchMouseEvent", {
-    type,
-    x,
-    y,
-    button: "left",
-    buttons: type === "mousePressed" ? 1 : 0,
-    clickCount,
-  });
-}
-
-async function doubleClick(cdp, rect) {
-  if (
-    !rect ||
-    !Number.isFinite(rect.left) ||
-    !Number.isFinite(rect.top) ||
-    rect.width <= 0 ||
-    rect.height <= 0
-  ) {
-    throw new Error(`Cannot double-click preview with invalid rect: ${JSON.stringify(rect)}`);
-  }
-  const x = rect.left + rect.width / 2;
-  const y = rect.top + Math.min(120, Math.max(24, rect.height / 3));
-  await mouseEvent(cdp, "mouseMoved", x, y);
-  await mouseEvent(cdp, "mousePressed", x, y, 1);
-  await mouseEvent(cdp, "mouseReleased", x, y, 1);
-  await sleep(60);
-  await mouseEvent(cdp, "mousePressed", x, y, 2);
-  await mouseEvent(cdp, "mouseReleased", x, y, 2);
-}
-
 async function typeText(cdp, text) {
   await cdp.send("Input.insertText", { text });
 }
@@ -172,32 +140,6 @@ async function dispatchPreviewDoubleClick(cdp) {
   return true;
 }
 
-async function enterVisualFromPreview(cdp, title) {
-  await waitForPreviewReady(cdp, title, { bridge: title === "Interactive HTML preview" });
-  const rect = await evaluateJson(
-    cdp,
-    `${title} iframe rect`,
-    `document.querySelector(${JSON.stringify(`iframe[title="${title}"]`)})?.getBoundingClientRect().toJSON()`,
-  );
-  await doubleClick(cdp, rect);
-  try {
-    await waitFor(
-      cdp,
-      `${title} coordinate double-click`,
-      `!!document.querySelector('[data-testid="html-visual-editor"]')`,
-      2_000,
-    );
-  } catch {
-    if (!(await dispatchPreviewDoubleClick(cdp)))
-      throw new Error(`No child frame available for ${title} double-click fallback`);
-  }
-  await waitFor(
-    cdp,
-    `${title} Visual entry`,
-    `!!document.querySelector('[data-testid="html-visual-editor"]')`,
-  );
-}
-
 async function setSource(cdp) {
   await evaluate(cdp, "focus HTML source editor", "document.querySelector('.cm-content')?.focus()");
   await key(cdp, "a", "KeyA", 65, 2);
@@ -207,39 +149,6 @@ async function setSource(cdp) {
     "HTML QA source inserted",
     `document.querySelector('.cm-content')?.textContent.includes("H3 Visual Entry")`,
   );
-}
-
-async function selectText(cdp, selector, text) {
-  const bounds = await evaluateJson(
-    cdp,
-    `locate ${text}`,
-    `(() => {
-    const root = document.querySelector(${JSON.stringify(selector)});
-    if (!root) return { ok: false, reason: "missing target" };
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let node; while ((node = walker.nextNode())) { const i = node.data.indexOf(${JSON.stringify(text)}); if (i >= 0) {
-      (root.closest('[contenteditable="true"]') ?? root).focus();
-      const range = document.createRange(); range.setStart(node, i); range.setEnd(node, i + ${JSON.stringify(text)}.length);
-      const rect = range.getBoundingClientRect();
-      return { ok: rect.width > 0 && rect.height > 0, left: rect.left + 1, right: rect.right - 1, y: rect.top + rect.height / 2 };
-    }} return { ok: false, reason: "missing text" };
-  })()`,
-  );
-  if (!bounds.ok) return bounds;
-  await mouseEvent(cdp, "mouseMoved", bounds.left, bounds.y);
-  await mouseEvent(cdp, "mousePressed", bounds.left, bounds.y);
-  await sleep(40);
-  await cdp.send("Input.dispatchMouseEvent", {
-    type: "mouseMoved",
-    x: bounds.right,
-    y: bounds.y,
-    button: "left",
-    buttons: 1,
-  });
-  await sleep(40);
-  await mouseEvent(cdp, "mouseReleased", bounds.right, bounds.y);
-  await waitForAnimationFrames(cdp, `${text} selection synchronized`);
-  return { ok: true };
 }
 
 let cdp;
@@ -279,14 +188,12 @@ try {
     "interactive HTML preview",
     `!!document.querySelector('iframe[title="Interactive HTML preview"]')`,
   );
+  await waitForPreviewReady(cdp, "Interactive HTML preview", { bridge: true });
   const evidence = {
     appUrl,
     sourceInjected: false,
-    interactiveEntry: false,
-    rawIsland: {},
-    textLink: {},
-    clipboard: {},
-    safeMode: {},
+    interactiveRefusal: false,
+    safeBlock: {},
     screenshots: [],
   };
   evidence.screenshots.push(
@@ -311,172 +218,67 @@ try {
     "interactive preview after source edit",
     `!!document.querySelector('iframe[title="Interactive HTML preview"]') && !document.querySelector('.cm-editor')`,
   );
-  await enterVisualFromPreview(cdp, "Interactive HTML preview");
-  evidence.interactiveEntry = true;
-  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-visual-entered.png"));
-
+  await dispatchPreviewDoubleClick(cdp);
   await waitFor(
     cdp,
-    "raw island placeholder",
-    `!!document.querySelector('.html-visual-editor [data-vr-raw-island]')`,
+    "Interactive refusal",
+    `!!document.querySelector('[role="dialog"][aria-label="Interactive HTML editing"]')`,
   );
-  const rawIslandRect = await evaluateJson(
+  evidence.interactiveRefusal = true;
+  await evaluate(
     cdp,
-    "raw island rect",
-    `document.querySelector('.html-visual-editor [data-vr-raw-island]')?.getBoundingClientRect().toJSON()`,
+    "switch to Safe",
+    `document.querySelector('[role="dialog"] button:last-child')?.click()`,
   );
-  if (!rawIslandRect || rawIslandRect.width <= 0 || rawIslandRect.height <= 0)
-    throw new Error(`Invalid raw island rect: ${JSON.stringify(rawIslandRect)}`);
-  const rawIslandX = rawIslandRect.left + rawIslandRect.width / 2;
-  const rawIslandY = rawIslandRect.top + rawIslandRect.height / 2;
-  await mouseEvent(cdp, "mouseMoved", rawIslandX, rawIslandY);
-  await mouseEvent(cdp, "mousePressed", rawIslandX, rawIslandY, 1);
-  await mouseEvent(cdp, "mouseReleased", rawIslandX, rawIslandY, 1);
-  await sleep(60);
-  await mouseEvent(cdp, "mousePressed", rawIslandX, rawIslandY, 2);
-  await mouseEvent(cdp, "mouseReleased", rawIslandX, rawIslandY, 2);
+  await waitFor(cdp, "Safe preview", `!!document.querySelector('iframe[title="HTML preview"]')`);
+  await waitForPreviewReady(cdp, "HTML preview", {});
+  await dispatchPreviewDoubleClick(cdp);
   await waitFor(
     cdp,
-    "raw island editor",
-    `!!document.querySelector('[data-vr-raw-island] textarea')`,
+    "Safe block editor",
+    `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
   );
   await evaluate(
     cdp,
-    "focus raw island editor",
-    `document.querySelector('[data-vr-raw-island] textarea')?.focus()`,
+    "focus Safe block",
+    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.focus()`,
   );
   await key(cdp, "a", "KeyA", 65, 2);
-  await cdp.send("Input.insertText", {
-    text: '<my-widget data-state="updated">Updated island</my-widget>',
-  });
+  await typeText(cdp, "Cancelled Safe body");
   await evaluate(
     cdp,
-    "apply raw island",
-    `([...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Apply'))?.click()`,
+    "cancel Safe block",
+    `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
   );
+  evidence.safeBlock = await evaluateJson(
+    cdp,
+    "Safe Cancel result",
+    `({ editorGoneAfterCancel: !document.querySelector('[data-testid="html-safe-block-editor"]'), visualAbsent: !document.querySelector('[data-testid="html-visual-editor"]'), cancelDidNotRefresh: !(document.querySelector('iframe[title="HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Cancelled Safe body') })`,
+  );
+  await dispatchPreviewDoubleClick(cdp);
   await waitFor(
     cdp,
-    "raw island applied",
-    `!document.querySelector('[data-vr-raw-island] textarea')`,
+    "Safe block editor reopened",
+    `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
   );
-  evidence.rawIsland = await evaluateJson(
-    cdp,
-    "raw island result",
-    `({ placeholder: !!document.querySelector('.html-visual-editor [data-vr-raw-island]'), text: document.querySelector('.html-visual-editor')?.textContent?.includes('Locked: locked my-widget') })`,
-  );
-
-  const textSelection = await selectText(
-    cdp,
-    ".html-visual-editor .ProseMirror",
-    "Editable body text",
-  );
-  if (!textSelection.ok) throw new Error(`Text selection failed: ${JSON.stringify(textSelection)}`);
-  await typeText(cdp, "Edited body text");
-  await waitFor(
-    cdp,
-    "plain text visual edit",
-    `document.querySelector('.html-visual-editor .ProseMirror')?.textContent.includes('Edited body text')`,
-  );
-  const linkSelection = await selectText(
-    cdp,
-    ".html-visual-editor .ProseMirror a",
-    "original link label",
-  );
-  if (!linkSelection.ok) throw new Error(`Link selection failed: ${JSON.stringify(linkSelection)}`);
-  await typeText(cdp, "Edited link label");
-  await waitFor(
-    cdp,
-    "link visual edit",
-    `document.querySelector('.html-visual-editor .ProseMirror a')?.textContent === 'Edited link label'`,
-  );
-  evidence.textLink = await evaluateJson(
-    cdp,
-    "visual text/link result",
-    `({ body: document.querySelector('.html-visual-editor .ProseMirror')?.textContent?.includes('Edited body text'), link: document.querySelector('.html-visual-editor .ProseMirror a')?.textContent, href: document.querySelector('.html-visual-editor .ProseMirror a')?.getAttribute('href') })`,
-  );
-
-  const safePaste = await evaluateJson(
-    cdp,
-    "safe image clipboard paste",
-    `(() => { const pm = document.querySelector('.html-visual-editor .ProseMirror'); if (!pm) return { ok: false, reason: 'missing editor' }; pm.focus(); const dt = new DataTransfer(); dt.setData('text/html', '<img alt="pasted safe" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=">'); const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }); pm.dispatchEvent(event); return { ok: true, defaultPrevented: event.defaultPrevented }; })()`,
-  );
-  await waitFor(
-    cdp,
-    "safe image paste inserted",
-    `!!document.querySelector('.html-visual-editor .ProseMirror img[alt="pasted safe"]')`,
-  );
-  const beforeUnsafe = await evaluate(
-    cdp,
-    "unsafe clipboard baseline",
-    `document.querySelector('.html-visual-editor .ProseMirror')?.textContent ?? ''`,
-  );
-  const unsafePaste = await evaluateJson(
-    cdp,
-    "unsafe clipboard paste",
-    `(() => { const pm = document.querySelector('.html-visual-editor .ProseMirror'); const dt = new DataTransfer(); dt.setData('text/html', '<script>alert(1)</script><iframe src="javascript:alert(2)"></iframe>'); const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }); pm?.dispatchEvent(event); return { defaultPrevented: event.defaultPrevented, text: pm?.textContent ?? '', scripts: pm?.querySelectorAll('script,iframe').length ?? 0 }; })()`,
-  );
-  await sleep(150);
-  evidence.clipboard = { safePaste, unsafePaste, unchangedText: beforeUnsafe === unsafePaste.text };
-  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-visual-edited.png"));
-
   await evaluate(
     cdp,
-    "open source for fidelity",
-    `document.querySelector('button[aria-label="Toggle source"]')?.click()`,
+    "focus reopened Safe block",
+    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.focus()`,
   );
-  await waitFor(cdp, "source fidelity editor", "!!document.querySelector('.cm-editor')");
-  const sourceText = await evaluate(
-    cdp,
-    "read source fidelity",
-    "document.querySelector('.cm-content')?.textContent ?? ''",
-  );
-  evidence.textLink.source = {
-    body: sourceText.includes("Edited body text"),
-    link: sourceText.includes("Edited link label"),
-    href: sourceText.includes("https://example.com/untouched"),
-    raw: sourceText.includes('data-state="updated"'),
-    safeImage: sourceText.includes('alt="pasted safe"'),
-  };
-  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-source-fidelity.png"));
+  await key(cdp, "a", "KeyA", 65, 2);
+  await typeText(cdp, "Committed Safe body");
   await evaluate(
     cdp,
-    "close source before safe mode",
-    `document.querySelector('button[aria-label="Toggle source"]')?.click()`,
+    "commit Safe block",
+    `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Done'))?.click()`,
   );
   await waitFor(
     cdp,
-    "visual restored",
-    `!!document.querySelector('[data-testid="html-visual-editor"]')`,
+    "Safe Done applied",
+    `!document.querySelector('[data-testid="html-safe-block-editor"]') && (document.querySelector('iframe[title="HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Safe body')`,
   );
-
-  await evaluate(
-    cdp,
-    "exit visual to Safe",
-    `document.querySelector('button[role="switch"][aria-label*="Scripts on"]')?.click()`,
-  );
-  await waitFor(
-    cdp,
-    "Safe preview after Visual exit",
-    `!!document.querySelector('iframe[title="HTML preview"]') && !document.querySelector('[data-testid="html-visual-editor"]')`,
-  );
-  evidence.safeMode.exit = true;
-  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-safe-after-exit.png"));
-  await enterVisualFromPreview(cdp, "HTML preview");
-  evidence.safeMode.doubleClickEntry = true;
-  await evaluate(
-    cdp,
-    "exit Visual to Interactive",
-    `document.querySelector('button[role="switch"][aria-label*="Scripts off"]')?.click()`,
-  );
-  await waitFor(
-    cdp,
-    "Interactive after Visual exit",
-    `!!document.querySelector('iframe[title="Interactive HTML preview"]') && !document.querySelector('[data-testid="html-visual-editor"]')`,
-  );
-  evidence.safeMode.interactiveExit = true;
-  evidence.screenshots.push(
-    await screenshot(cdp, outDir, "viewright-h3-html-interactive-after-exit.png"),
-  );
+  evidence.safeBlock.doneApplied = true;
   console.log(JSON.stringify({ status: "ok", ...evidence }, null, 2));
 } finally {
   cdp?.close();

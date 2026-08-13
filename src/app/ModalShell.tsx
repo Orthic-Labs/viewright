@@ -37,7 +37,12 @@ export function ModalShell({
     closeTimer.current = window.setTimeout(onClose, 80);
   }, [closing, onClose]);
 
-  useEffect(() => () => { if (closeTimer.current != null) window.clearTimeout(closeTimer.current); }, []);
+  useEffect(
+    () => () => {
+      if (closeTimer.current != null) window.clearTimeout(closeTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

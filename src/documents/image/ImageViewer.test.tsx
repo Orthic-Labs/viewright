@@ -34,7 +34,9 @@ vi.mock("./ImageViewerToolbar", () => ({
 }));
 
 vi.mock("./ImageViewerStage", () => ({
-  ImageViewerStage: ({ edit }: { edit: { text: unknown[] } }) => <div data-testid="stage" data-text-count={edit.text.length} />,
+  ImageViewerStage: ({ edit }: { edit: { text: unknown[] } }) => (
+    <div data-testid="stage" data-text-count={edit.text.length} />
+  ),
 }));
 
 const imageDoc: LoadedDocument = {
@@ -55,18 +57,24 @@ describe("ImageViewer text keyboard deletion", () => {
     render(<ImageViewer doc={imageDoc} onChange={vi.fn()} registerSave={vi.fn()} />);
 
     fireEvent.click(screen.getByRole("button", { name: "text" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"),
+    );
 
     fireEvent.keyDown(window, { key: "Delete" });
 
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "0"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "0"),
+    );
   });
 
   it("lets Delete edit focused toolbar text instead of removing the selected layer", async () => {
     render(<ImageViewer doc={imageDoc} onChange={vi.fn()} registerSave={vi.fn()} />);
 
     fireEvent.click(screen.getByRole("button", { name: "text" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"),
+    );
 
     fireEvent.keyDown(screen.getByLabelText("Toolbar text input"), { key: "Delete" });
 
@@ -77,19 +85,33 @@ describe("ImageViewer text keyboard deletion", () => {
     render(<ImageViewer doc={imageDoc} onChange={vi.fn()} registerSave={vi.fn()} />);
 
     fireEvent.click(screen.getByRole("button", { name: "text" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "text" }));
 
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"),
+    );
   });
 
   it("ignores global Delete and Arrow keys while mounted inactive", async () => {
     const onOpenSibling = vi.fn();
-    render(<ImageViewer doc={imageDoc} active={false} onChange={vi.fn()} registerSave={vi.fn()} onOpenSibling={onOpenSibling} />);
+    render(
+      <ImageViewer
+        doc={imageDoc}
+        active={false}
+        onChange={vi.fn()}
+        registerSave={vi.fn()}
+        onOpenSibling={onOpenSibling}
+      />,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "text" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"),
+    );
     await waitFor(() => expect(bridge.listSiblingImages).toHaveBeenCalled());
 
     fireEvent.keyDown(window, { key: "Delete" });
@@ -99,4 +121,3 @@ describe("ImageViewer text keyboard deletion", () => {
     expect(onOpenSibling).not.toHaveBeenCalled();
   });
 });
-

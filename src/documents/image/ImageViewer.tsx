@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type SyntheticEvent,
+  type WheelEvent as ReactWheelEvent,
+} from "react";
 import type { LoadedDocument } from "../types";
 import type { ImageSaveFunction } from "./imageSave";
 import { defaultCrop } from "./cropMath";
@@ -50,7 +60,13 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
   const exportSrc = doc.content || displaySrc;
   const [shownSrc, setShownSrc] = useState(displaySrc);
   const frameRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
   const textSeqRef = useRef(0);
   const [viewport, setViewport] = useState<ImageSize>({ width: 0, height: 0 });
   const [imageSize, setImageSize] = useState<ImageSize | null>(null);
@@ -66,18 +82,25 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
   const undoStackRef = useRef<NativeImageEdit[]>([]);
   const redoStackRef = useRef<NativeImageEdit[]>([]);
   const edited = hasNativeImageEdits(edit);
-  const displaySize = useMemo(() => (imageSize ? cropSourceSize(imageSize, edit.crop) : null), [edit.crop, imageSize]);
+  const displaySize = useMemo(
+    () => (imageSize ? cropSourceSize(imageSize, edit.crop) : null),
+    [edit.crop, imageSize],
+  );
   const stageSize = tool === "crop" && imageSize ? imageSize : displaySize;
-  const selectedLayer = useMemo(() => edit.text.find((layer) => layer.id === selectedText) ?? null, [edit.text, selectedText]);
+  const selectedLayer = useMemo(
+    () => edit.text.find((layer) => layer.id === selectedText) ?? null,
+    [edit.text, selectedText],
+  );
   const ready = stageSize !== null && viewport.width > 0 && viewport.height > 0;
   const panning = stageSize && ready && tool === "view" ? canPan(view, viewport, stageSize) : false;
-  const { siblingIndex, siblingTotal, canPrev, canNext, goSibling, pageFromHorizontalWheel } = useImageSiblingPaging({
-    active,
-    currentPath: doc.path,
-    tool,
-    panning: !!panning,
-    onOpenSibling,
-  });
+  const { siblingIndex, siblingTotal, canPrev, canNext, goSibling, pageFromHorizontalWheel } =
+    useImageSiblingPaging({
+      active,
+      currentPath: doc.path,
+      tool,
+      panning: !!panning,
+      onOpenSibling,
+    });
 
   const resetForDecodedImage = useCallback((nextSrc: string, nextSize: ImageSize) => {
     undoStackRef.current = [];
@@ -106,7 +129,11 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
 
   useEffect(() => {
     if (!stageSize || !ready) return;
-    setView((current) => (current.mode === "fit" ? fitTransform(current, viewport, stageSize) : clampOffset(current, viewport, stageSize)));
+    setView((current) =>
+      current.mode === "fit"
+        ? fitTransform(current, viewport, stageSize)
+        : clampOffset(current, viewport, stageSize),
+    );
   }, [ready, stageSize, viewport]);
 
   useEffect(() => {
@@ -176,14 +203,26 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     [stageSize, viewport],
   );
 
-  const fit = useCallback(() => withReadyState((current, v, image) => fitTransform(current, v, image)), [withReadyState]);
-  const actual = useCallback(() => withReadyState((current, v, image) => actualSizeTransform(current, v, image)), [withReadyState]);
+  const fit = useCallback(
+    () => withReadyState((current, v, image) => fitTransform(current, v, image)),
+    [withReadyState],
+  );
+  const actual = useCallback(
+    () => withReadyState((current, v, image) => actualSizeTransform(current, v, image)),
+    [withReadyState],
+  );
   const zoomAtCenter = useCallback(
-    (factor: number) => withReadyState((current, v, image) => zoomAtPoint(current, v, image, current.zoom * factor, { x: v.width / 2, y: v.height / 2 })),
+    (factor: number) =>
+      withReadyState((current, v, image) =>
+        zoomAtPoint(current, v, image, current.zoom * factor, { x: v.width / 2, y: v.height / 2 }),
+      ),
     [withReadyState],
   );
   const zoomToPercent = useCallback(
-    (percent: number) => withReadyState((current, v, image) => zoomAtPoint(current, v, image, percent / 100, { x: v.width / 2, y: v.height / 2 })),
+    (percent: number) =>
+      withReadyState((current, v, image) =>
+        zoomAtPoint(current, v, image, percent / 100, { x: v.width / 2, y: v.height / 2 }),
+      ),
     [withReadyState],
   );
   const reset = useCallback(() => {
@@ -236,11 +275,24 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     const visible = displaySize ?? imageSize;
     const width = visible ? Math.min(360, Math.max(160, Math.round(visible.width * 0.42))) : 240;
     const offset = Math.min(edit.text.length, 6) * 0.035;
-    const centerX = imageSize && edit.crop ? (edit.crop.x + edit.crop.width / 2) / imageSize.width : 0.5;
-    const centerY = imageSize && edit.crop ? (edit.crop.y + edit.crop.height / 2) / imageSize.height : 0.5;
+    const centerX =
+      imageSize && edit.crop ? (edit.crop.x + edit.crop.width / 2) / imageSize.width : 0.5;
+    const centerY =
+      imageSize && edit.crop ? (edit.crop.y + edit.crop.height / 2) / imageSize.height : 0.5;
     const x = Math.min(0.85, centerX + offset);
     const y = Math.min(0.85, centerY + offset);
-    const layer: TextLayer = { id, text: "Text", fontFamily: DEFAULT_IMAGE_FONT_ID, x, y, width, size: 56, color: "#ffffff", bold: true, angle: 0 };
+    const layer: TextLayer = {
+      id,
+      text: "Text",
+      fontFamily: DEFAULT_IMAGE_FONT_ID,
+      x,
+      y,
+      width,
+      size: 56,
+      color: "#ffffff",
+      bold: true,
+      angle: 0,
+    };
     mutateEdit((current) => ({ ...current, text: [...current.text, layer] }));
     setSelectedText(id);
   };
@@ -279,14 +331,25 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     setTool("view");
   };
 
-  const patchSelectedText = useCallback((patch: Partial<TextLayer>) => {
-    if (!selectedText) return;
-    mutateEdit((current) => ({ ...current, text: current.text.map((layer) => (layer.id === selectedText ? { ...layer, ...patch } : layer)) }));
-  }, [mutateEdit, selectedText]);
+  const patchSelectedText = useCallback(
+    (patch: Partial<TextLayer>) => {
+      if (!selectedText) return;
+      mutateEdit((current) => ({
+        ...current,
+        text: current.text.map((layer) =>
+          layer.id === selectedText ? { ...layer, ...patch } : layer,
+        ),
+      }));
+    },
+    [mutateEdit, selectedText],
+  );
 
   const deleteSelectedText = useCallback(() => {
     if (!selectedText) return;
-    mutateEdit((current) => ({ ...current, text: current.text.filter((layer) => layer.id !== selectedText) }));
+    mutateEdit((current) => ({
+      ...current,
+      text: current.text.filter((layer) => layer.id !== selectedText),
+    }));
     setSelectedText(null);
   }, [mutateEdit, selectedText]);
 
@@ -309,7 +372,11 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     // A horizontal gesture (trackpad swipe, or Shift+wheel) pages to a sibling image — but only when
     // the picture isn't zoomed past fit, where horizontal scroll should pan the image instead.
     const horizontalDelta =
-      event.deltaX !== 0 && Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0;
+      event.deltaX !== 0 && Math.abs(event.deltaX) > Math.abs(event.deltaY)
+        ? event.deltaX
+        : event.shiftKey
+          ? event.deltaY
+          : 0;
     if (pageFromHorizontalWheel(horizontalDelta)) {
       event.preventDefault();
       return;
@@ -326,7 +393,13 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     frameRef.current?.focus();
     if (!stageSize || !panning || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: view.offsetX, originY: view.offsetY };
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: view.offsetX,
+      originY: view.offsetY,
+    };
     setDragging(true);
   };
 
@@ -334,7 +407,16 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     const drag = dragRef.current;
     if (!drag || !stageSize || viewport.width <= 0 || viewport.height <= 0) return;
     setView((current) =>
-      clampOffset({ ...current, offsetX: drag.originX + event.clientX - drag.startX, offsetY: drag.originY + event.clientY - drag.startY, mode: "free" }, viewport, stageSize),
+      clampOffset(
+        {
+          ...current,
+          offsetX: drag.originX + event.clientX - drag.startX,
+          offsetY: drag.originY + event.clientY - drag.startY,
+          mode: "free",
+        },
+        viewport,
+        stageSize,
+      ),
     );
   };
 
@@ -342,19 +424,50 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     if (dragRef.current?.pointerId === event.pointerId) {
       dragRef.current = null;
       setDragging(false);
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+      if (event.currentTarget.hasPointerCapture(event.pointerId))
+        event.currentTarget.releasePointerCapture(event.pointerId);
     }
   };
 
-  const panBy = (dx: number, dy: number) => withReadyState((current, v, image) => clampOffset({ ...current, offsetX: current.offsetX + dx, offsetY: current.offsetY + dy, mode: "free" }, v, image));
-  const patchTextLayer = (id: string, patch: Partial<TextLayer>) => mutateEdit((current) => ({ ...current, text: current.text.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer)) }));
-  const flipX = useCallback(() => mutateEdit((current) => ({ ...current, flipX: !current.flipX })), [mutateEdit]);
-  const flipY = useCallback(() => mutateEdit((current) => ({ ...current, flipY: !current.flipY })), [mutateEdit]);
-  const updateAdjustment = useCallback((key: keyof ImageAdjustments, value: number) => mutateEdit((current) => ({ ...current, adjustments: { ...current.adjustments, [key]: value } })), [mutateEdit]);
-  const updateResize = useCallback((resize: ExportResize) => mutateEdit((current) => ({ ...current, resize })), [mutateEdit]);
+  const panBy = (dx: number, dy: number) =>
+    withReadyState((current, v, image) =>
+      clampOffset(
+        { ...current, offsetX: current.offsetX + dx, offsetY: current.offsetY + dy, mode: "free" },
+        v,
+        image,
+      ),
+    );
+  const patchTextLayer = (id: string, patch: Partial<TextLayer>) =>
+    mutateEdit((current) => ({
+      ...current,
+      text: current.text.map((layer) => (layer.id === id ? { ...layer, ...patch } : layer)),
+    }));
+  const flipX = useCallback(
+    () => mutateEdit((current) => ({ ...current, flipX: !current.flipX })),
+    [mutateEdit],
+  );
+  const flipY = useCallback(
+    () => mutateEdit((current) => ({ ...current, flipY: !current.flipY })),
+    [mutateEdit],
+  );
+  const updateAdjustment = useCallback(
+    (key: keyof ImageAdjustments, value: number) =>
+      mutateEdit((current) => ({
+        ...current,
+        adjustments: { ...current.adjustments, [key]: value },
+      })),
+    [mutateEdit],
+  );
+  const updateResize = useCallback(
+    (resize: ExportResize) => mutateEdit((current) => ({ ...current, resize })),
+    [mutateEdit],
+  );
   const imageLoad = (event: SyntheticEvent<HTMLImageElement>) => {
     const img = event.currentTarget;
-    const next = { width: Math.max(1, img.naturalWidth || img.width || 1), height: Math.max(1, img.naturalHeight || img.height || 1) };
+    const next = {
+      width: Math.max(1, img.naturalWidth || img.width || 1),
+      height: Math.max(1, img.naturalHeight || img.height || 1),
+    };
     setImageSize((current) => {
       if (current?.width === next.width && current.height === next.height) return current;
       setView(initialImageTransform());
@@ -362,7 +475,12 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     });
   };
 
-  if (!displaySrc) return <div className="flex h-full items-center justify-center text-sm text-muted-2">No image data.</div>;
+  if (!displaySrc)
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-muted-2">
+        No image data.
+      </div>
+    );
 
   return (
     <ImageViewerShell

@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 
 const ctx = { documentPath: "/site/notes.mdx", rootPath: "/site/notes.mdx" };
 
-function bridgeStubs(overrides: Partial<{ grantRelativeFile: (a: string, b: string, c: string) => Promise<string | null>; readRelativeScript: (a: string, b: string, c: string) => Promise<string | null> }> = {}) {
+function bridgeStubs(
+  overrides: Partial<{
+    grantRelativeFile: (a: string, b: string, c: string) => Promise<string | null>;
+    readRelativeScript: (a: string, b: string, c: string) => Promise<string | null>;
+  }> = {},
+) {
   return {
     grantRelativeFile: overrides.grantRelativeFile ?? vi.fn(async () => null),
     readRelativeScript: overrides.readRelativeScript ?? vi.fn(async () => null),
@@ -61,8 +66,16 @@ describe("mdxResolver", () => {
       const { resolveImport: r } = await importFresh(b);
       const res = await r(`./comp.${ext}`, ctx);
       expect(res.kind).toBe("source");
-      expect(b.grantRelativeFile).toHaveBeenCalledWith("/site/notes.mdx", `./comp.${ext}`, "/site/notes.mdx");
-      expect(b.readRelativeScript).toHaveBeenCalledWith("/site/notes.mdx", `./comp.${ext}`, "/site/notes.mdx");
+      expect(b.grantRelativeFile).toHaveBeenCalledWith(
+        "/site/notes.mdx",
+        `./comp.${ext}`,
+        "/site/notes.mdx",
+      );
+      expect(b.readRelativeScript).toHaveBeenCalledWith(
+        "/site/notes.mdx",
+        `./comp.${ext}`,
+        "/site/notes.mdx",
+      );
     }
   });
 
@@ -104,7 +117,10 @@ describe("mdxResolver", () => {
 // `import { ... } from "../../state/tauriBridge"` in the resolver file because it's a module-level
 // binding, so we use a tiny indirection: the resolver imports the bridge, and we monkey-patch
 // the bridge's exports by setting vi's `vi.mock` BEFORE each import. This helper isolates that.
-async function importFresh(bridgeStubs: { grantRelativeFile: ReturnType<typeof vi.fn>; readRelativeScript: ReturnType<typeof vi.fn> }) {
+async function importFresh(bridgeStubs: {
+  grantRelativeFile: ReturnType<typeof vi.fn>;
+  readRelativeScript: ReturnType<typeof vi.fn>;
+}) {
   vi.resetModules();
   vi.doMock("../../state/tauriBridge", () => ({
     grantRelativeFile: bridgeStubs.grantRelativeFile,
@@ -112,4 +128,3 @@ async function importFresh(bridgeStubs: { grantRelativeFile: ReturnType<typeof v
   }));
   return await import("./mdxResolver");
 }
-

@@ -18,15 +18,36 @@ export function MenuSeparator() {
   return <div className="my-1 h-px bg-line" />;
 }
 
-export function MenuItem({ onClick, children, compact = false }: { onClick: () => void; children: React.ReactNode; compact?: boolean }) {
+export function MenuItem({
+  onClick,
+  children,
+  compact = false,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+  compact?: boolean;
+}) {
   return (
-    <button type="button" role="menuitem" onClick={onClick} className={compact ? compactMenuItemClass : menuItemClass}>
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className={compact ? compactMenuItemClass : menuItemClass}
+    >
       {children}
     </button>
   );
 }
 
-export function Popover({ onClose, className, children }: { onClose: () => void; className: string; children: React.ReactNode }) {
+export function Popover({
+  onClose,
+  className,
+  children,
+}: {
+  onClose: () => void;
+  className: string;
+  children: React.ReactNode;
+}) {
   const [closing, setClosing] = useState(false);
   const t = useRef<number | null>(null);
   const close = () => {
@@ -34,16 +55,34 @@ export function Popover({ onClose, className, children }: { onClose: () => void;
     setClosing(true);
     t.current = window.setTimeout(onClose, 80);
   };
-  useEffect(() => () => { if (t.current != null) window.clearTimeout(t.current); }, []);
+  useEffect(
+    () => () => {
+      if (t.current != null) window.clearTimeout(t.current);
+    },
+    [],
+  );
   return (
     <>
       <div className="no-print fixed inset-0 z-30" onClick={close} />
-      <div role="menu" className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}>{children}</div>
+      <div
+        role="menu"
+        className={`vr-pop vr-pop-menu-tr${closing ? " vr-pop-exit" : ""} no-print absolute z-40 overflow-hidden rounded-lg border border-line bg-panel-2 py-1 shadow-2xl ${className}`}
+      >
+        {children}
+      </div>
     </>
   );
 }
 
-export function PopItem({ onClick, title, children }: { onClick: () => void; title?: string; children: React.ReactNode }) {
+export function PopItem({
+  onClick,
+  title,
+  children,
+}: {
+  onClick: () => void;
+  title?: string;
+  children: React.ReactNode;
+}) {
   return (
     <button type="button" role="menuitem" onClick={onClick} title={title} className={menuItemClass}>
       {children}
@@ -63,7 +102,8 @@ export function HeaderBtn({
   children: React.ReactNode;
 }) {
   return (
-    <button type="button"
+    <button
+      type="button"
       onClick={onClick}
       title={title}
       aria-label={title}
@@ -92,7 +132,8 @@ export function RailBtn({
   shellControl?: string;
 }) {
   return (
-    <button type="button"
+    <button
+      type="button"
       onClick={onClick}
       title={title}
       aria-label={title}

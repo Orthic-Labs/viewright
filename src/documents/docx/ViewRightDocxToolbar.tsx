@@ -9,27 +9,67 @@ const halfToPt = (hp: number) => hp / 2;
 const ptToHalf = (pt: number) => pt * 2;
 import { TBtn, Sep, Group, Dropdown, Item, ColorGrid } from "../toolbarPrimitives";
 import {
-  IconUndo, IconRedo, IconAlignLeft, IconAlignCenter, IconAlignRight, IconAlignJustify,
-  IconBullet, IconNumbered, IconIndent, IconOutdent, IconHighlight, IconImage, IconLink, IconOutline,
+  IconUndo,
+  IconRedo,
+  IconAlignLeft,
+  IconAlignCenter,
+  IconAlignRight,
+  IconAlignJustify,
+  IconBullet,
+  IconNumbered,
+  IconIndent,
+  IconOutdent,
+  IconHighlight,
+  IconImage,
+  IconLink,
+  IconOutline,
 } from "./toolbarIcons";
 
 // Curated font set (Word-common). Applied via the format bridge; no eigenpal UI.
 const FONTS = [
-  "Calibri", "Cambria", "Arial", "Helvetica", "Times New Roman", "Georgia",
-  "Garamond", "Verdana", "Tahoma", "Trebuchet MS", "Courier New", "Consolas",
+  "Calibri",
+  "Cambria",
+  "Arial",
+  "Helvetica",
+  "Times New Roman",
+  "Georgia",
+  "Garamond",
+  "Verdana",
+  "Tahoma",
+  "Trebuchet MS",
+  "Courier New",
+  "Consolas",
 ];
 const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
 
 // RRGGBB (no #). Compact Word-like text palette + a highlight set.
 const TEXT_COLORS = [
-  { name: "Black", hex: "000000" }, { name: "Dk Gray", hex: "434343" }, { name: "Gray", hex: "666666" }, { name: "Lt Gray", hex: "999999" },
-  { name: "White", hex: "FFFFFF" }, { name: "Red", hex: "E5484D" }, { name: "Orange", hex: "E8833A" }, { name: "Yellow", hex: "E5A300" },
-  { name: "Green", hex: "2E9C68" }, { name: "Teal", hex: "1F9C9C" }, { name: "Blue", hex: "2F6FEB" }, { name: "Indigo", hex: "5B53D6" },
-  { name: "Purple", hex: "8B5CF6" }, { name: "Magenta", hex: "C2398A" }, { name: "Copper", hex: "C46A3D" }, { name: "Sienna", hex: "A5552B" },
+  { name: "Black", hex: "000000" },
+  { name: "Dk Gray", hex: "434343" },
+  { name: "Gray", hex: "666666" },
+  { name: "Lt Gray", hex: "999999" },
+  { name: "White", hex: "FFFFFF" },
+  { name: "Red", hex: "E5484D" },
+  { name: "Orange", hex: "E8833A" },
+  { name: "Yellow", hex: "E5A300" },
+  { name: "Green", hex: "2E9C68" },
+  { name: "Teal", hex: "1F9C9C" },
+  { name: "Blue", hex: "2F6FEB" },
+  { name: "Indigo", hex: "5B53D6" },
+  { name: "Purple", hex: "8B5CF6" },
+  { name: "Magenta", hex: "C2398A" },
+  { name: "Copper", hex: "C46A3D" },
+  { name: "Sienna", hex: "A5552B" },
 ];
 const HIGHLIGHTS = [
-  { name: "Yellow", hex: "FFFF00" }, { name: "Green", hex: "00FF00" }, { name: "Cyan", hex: "00FFFF" }, { name: "Magenta", hex: "FF00FF" },
-  { name: "Blue", hex: "00B0F0" }, { name: "Red", hex: "FF0000" }, { name: "Gray", hex: "BFBFBF" }, { name: "Lime", hex: "C4F000" },
+  { name: "Yellow", hex: "FFFF00" },
+  { name: "Green", hex: "00FF00" },
+  { name: "Cyan", hex: "00FFFF" },
+  { name: "Magenta", hex: "FF00FF" },
+  { name: "Blue", hex: "00B0F0" },
+  { name: "Red", hex: "FF0000" },
+  { name: "Gray", hex: "BFBFBF" },
+  { name: "Lime", hex: "C4F000" },
 ];
 
 interface Props {
@@ -55,26 +95,54 @@ export function ViewRightDocxToolbar({ context, outlineOpen, onToggleOutline }: 
       {/* Outline (headings) panel toggle — docked, like the PDF outline. */}
       {onToggleOutline && (
         <>
-          <TBtn label={<IconOutline />} title="Outline" active={!!outlineOpen} onRun={onToggleOutline} />
+          <TBtn
+            label={<IconOutline />}
+            title="Outline"
+            active={!!outlineOpen}
+            onRun={onToggleOutline}
+          />
           <Sep />
         </>
       )}
 
       {/* History (Save lives in the File menu) */}
       <Group>
-        <TBtn label={<IconUndo />} title={`Undo (${formatShortcut("Ctrl+Z")})`} onRun={cmd.undo} disabled={!context.canUndo} />
-        <TBtn label={<IconRedo />} title={`Redo (${formatShortcut("Ctrl+Y")})`} onRun={cmd.redo} disabled={!context.canRedo} />
+        <TBtn
+          label={<IconUndo />}
+          title={`Undo (${formatShortcut("Ctrl+Z")})`}
+          onRun={cmd.undo}
+          disabled={!context.canUndo}
+        />
+        <TBtn
+          label={<IconRedo />}
+          title={`Redo (${formatShortcut("Ctrl+Y")})`}
+          onRun={cmd.redo}
+          disabled={!context.canRedo}
+        />
       </Group>
       <Sep />
 
       {/* Paragraph style */}
-      <Dropdown label={currentStyle?.name ?? currentStyle?.styleId ?? "Normal"} title="Paragraph style" minWidth={108} panelWidth={180} disabled={disabled}>
+      <Dropdown
+        label={currentStyle?.name ?? currentStyle?.styleId ?? "Normal"}
+        title="Paragraph style"
+        minWidth={108}
+        panelWidth={180}
+        disabled={disabled}
+      >
         {(close) =>
           paragraphStyles.length === 0 ? (
             <div className="px-3 py-1 text-[11px] text-muted-2">No styles</div>
           ) : (
             paragraphStyles.map((s) => (
-              <Item key={s.styleId} active={s.styleId === f.styleId} onRun={() => { cmd.fmt({ type: "applyStyle", value: s.styleId })(); close(); }}>
+              <Item
+                key={s.styleId}
+                active={s.styleId === f.styleId}
+                onRun={() => {
+                  cmd.fmt({ type: "applyStyle", value: s.styleId })();
+                  close();
+                }}
+              >
                 {s.name ?? s.styleId}
               </Item>
             ))
@@ -84,19 +152,46 @@ export function ViewRightDocxToolbar({ context, outlineOpen, onToggleOutline }: 
       <Sep />
 
       {/* Font family + size */}
-      <Dropdown label={f.fontFamily ?? "Font"} title="Font family" minWidth={104} panelWidth={150} disabled={disabled}>
+      <Dropdown
+        label={f.fontFamily ?? "Font"}
+        title="Font family"
+        minWidth={104}
+        panelWidth={150}
+        disabled={disabled}
+      >
         {(close) =>
           FONTS.map((name) => (
-            <Item key={name} active={f.fontFamily === name} onRun={() => { cmd.fmt({ type: "fontFamily", value: name })(); close(); }} style={{ fontFamily: name }}>
+            <Item
+              key={name}
+              active={f.fontFamily === name}
+              onRun={() => {
+                cmd.fmt({ type: "fontFamily", value: name })();
+                close();
+              }}
+              style={{ fontFamily: name }}
+            >
               {name}
             </Item>
           ))
         }
       </Dropdown>
-      <Dropdown label={sizePt ? String(sizePt) : "Size"} title="Font size" minWidth={56} panelWidth={64} disabled={disabled}>
+      <Dropdown
+        label={sizePt ? String(sizePt) : "Size"}
+        title="Font size"
+        minWidth={56}
+        panelWidth={64}
+        disabled={disabled}
+      >
         {(close) =>
           SIZES.map((pt) => (
-            <Item key={pt} active={sizePt === pt} onRun={() => { cmd.fmt({ type: "fontSize", value: ptToHalf(pt) })(); close(); }}>
+            <Item
+              key={pt}
+              active={sizePt === pt}
+              onRun={() => {
+                cmd.fmt({ type: "fontSize", value: ptToHalf(pt) })();
+                close();
+              }}
+            >
               {pt}
             </Item>
           ))
@@ -106,57 +201,225 @@ export function ViewRightDocxToolbar({ context, outlineOpen, onToggleOutline }: 
 
       {/* Character marks */}
       <Group>
-        <TBtn label="B" title={`Bold (${formatShortcut("Ctrl+B")})`} bold active={!!f.bold} onRun={cmd.fmt("bold")} disabled={disabled} />
-        <TBtn label="I" title={`Italic (${formatShortcut("Ctrl+I")})`} italic active={!!f.italic} onRun={cmd.fmt("italic")} disabled={disabled} />
-        <TBtn label="U" title={`Underline (${formatShortcut("Ctrl+U")})`} underline active={!!f.underline} onRun={cmd.fmt("underline")} disabled={disabled} />
-        <TBtn label="S" title="Strikethrough" strike active={!!f.strike} onRun={cmd.fmt("strikethrough")} disabled={disabled} />
-        <TBtn label="x²" title="Superscript" active={!!f.superscript} onRun={cmd.fmt("superscript")} disabled={disabled} />
-        <TBtn label="x₂" title="Subscript" active={!!f.subscript} onRun={cmd.fmt("subscript")} disabled={disabled} />
+        <TBtn
+          label="B"
+          title={`Bold (${formatShortcut("Ctrl+B")})`}
+          bold
+          active={!!f.bold}
+          onRun={cmd.fmt("bold")}
+          disabled={disabled}
+        />
+        <TBtn
+          label="I"
+          title={`Italic (${formatShortcut("Ctrl+I")})`}
+          italic
+          active={!!f.italic}
+          onRun={cmd.fmt("italic")}
+          disabled={disabled}
+        />
+        <TBtn
+          label="U"
+          title={`Underline (${formatShortcut("Ctrl+U")})`}
+          underline
+          active={!!f.underline}
+          onRun={cmd.fmt("underline")}
+          disabled={disabled}
+        />
+        <TBtn
+          label="S"
+          title="Strikethrough"
+          strike
+          active={!!f.strike}
+          onRun={cmd.fmt("strikethrough")}
+          disabled={disabled}
+        />
+        <TBtn
+          label="x²"
+          title="Superscript"
+          active={!!f.superscript}
+          onRun={cmd.fmt("superscript")}
+          disabled={disabled}
+        />
+        <TBtn
+          label="x₂"
+          title="Subscript"
+          active={!!f.subscript}
+          onRun={cmd.fmt("subscript")}
+          disabled={disabled}
+        />
       </Group>
       <Sep />
 
       {/* Colors */}
       <Group>
         <Dropdown label="A" title="Text color" minWidth={40} panelWidth={188} disabled={disabled}>
-          {(close) => <ColorGrid colors={TEXT_COLORS} onPick={(hex) => { cmd.fmt({ type: "textColor", value: { rgb: hex } })(); close(); }} onClear={() => { cmd.fmt("clearFormatting")(); close(); }} clearLabel="Clear formatting" />}
+          {(close) => (
+            <ColorGrid
+              colors={TEXT_COLORS}
+              onPick={(hex) => {
+                cmd.fmt({ type: "textColor", value: { rgb: hex } })();
+                close();
+              }}
+              onClear={() => {
+                cmd.fmt("clearFormatting")();
+                close();
+              }}
+              clearLabel="Clear formatting"
+            />
+          )}
         </Dropdown>
-        <Dropdown label={<IconHighlight />} title="Highlight" minWidth={40} panelWidth={188} disabled={disabled}>
-          {(close) => <ColorGrid colors={HIGHLIGHTS} onPick={(hex) => { cmd.fmt({ type: "highlightColor", value: hex })(); close(); }} onClear={() => { cmd.fmt({ type: "highlightColor", value: "none" })(); close(); }} clearLabel="No highlight" />}
+        <Dropdown
+          label={<IconHighlight />}
+          title="Highlight"
+          minWidth={40}
+          panelWidth={188}
+          disabled={disabled}
+        >
+          {(close) => (
+            <ColorGrid
+              colors={HIGHLIGHTS}
+              onPick={(hex) => {
+                cmd.fmt({ type: "highlightColor", value: hex })();
+                close();
+              }}
+              onClear={() => {
+                cmd.fmt({ type: "highlightColor", value: "none" })();
+                close();
+              }}
+              clearLabel="No highlight"
+            />
+          )}
         </Dropdown>
       </Group>
       <Sep />
 
       {/* Alignment */}
       <Group>
-        <TBtn label={<IconAlignLeft />} title="Align left" active={!align || align === "left"} onRun={cmd.fmt({ type: "alignment", value: "left" })} disabled={disabled} />
-        <TBtn label={<IconAlignCenter />} title="Align center" active={align === "center"} onRun={cmd.fmt({ type: "alignment", value: "center" })} disabled={disabled} />
-        <TBtn label={<IconAlignRight />} title="Align right" active={align === "right"} onRun={cmd.fmt({ type: "alignment", value: "right" })} disabled={disabled} />
-        <TBtn label={<IconAlignJustify />} title="Justify" active={align === "both"} onRun={cmd.fmt({ type: "alignment", value: "both" })} disabled={disabled} />
+        <TBtn
+          label={<IconAlignLeft />}
+          title="Align left"
+          active={!align || align === "left"}
+          onRun={cmd.fmt({ type: "alignment", value: "left" })}
+          disabled={disabled}
+        />
+        <TBtn
+          label={<IconAlignCenter />}
+          title="Align center"
+          active={align === "center"}
+          onRun={cmd.fmt({ type: "alignment", value: "center" })}
+          disabled={disabled}
+        />
+        <TBtn
+          label={<IconAlignRight />}
+          title="Align right"
+          active={align === "right"}
+          onRun={cmd.fmt({ type: "alignment", value: "right" })}
+          disabled={disabled}
+        />
+        <TBtn
+          label={<IconAlignJustify />}
+          title="Justify"
+          active={align === "both"}
+          onRun={cmd.fmt({ type: "alignment", value: "both" })}
+          disabled={disabled}
+        />
       </Group>
       <Sep />
 
       {/* Lists + indent */}
       <Group>
-        <TBtn label={<IconBullet />} title="Bulleted list" active={list === "bullet"} onRun={cmd.fmt("bulletList")} disabled={disabled} />
-        <TBtn label={<IconNumbered />} title="Numbered list" active={list === "numbered"} onRun={cmd.fmt("numberedList")} disabled={disabled} />
-        <TBtn label={<IconIndent />} title="Increase indent" onRun={cmd.fmt("indent")} disabled={disabled} />
-        <TBtn label={<IconOutdent />} title="Decrease indent" onRun={cmd.fmt("outdent")} disabled={disabled} />
+        <TBtn
+          label={<IconBullet />}
+          title="Bulleted list"
+          active={list === "bullet"}
+          onRun={cmd.fmt("bulletList")}
+          disabled={disabled}
+        />
+        <TBtn
+          label={<IconNumbered />}
+          title="Numbered list"
+          active={list === "numbered"}
+          onRun={cmd.fmt("numberedList")}
+          disabled={disabled}
+        />
+        <TBtn
+          label={<IconIndent />}
+          title="Increase indent"
+          onRun={cmd.fmt("indent")}
+          disabled={disabled}
+        />
+        <TBtn
+          label={<IconOutdent />}
+          title="Decrease indent"
+          onRun={cmd.fmt("outdent")}
+          disabled={disabled}
+        />
       </Group>
       <Sep />
 
       {/* Insert */}
       <Group>
-        <Dropdown label="Table" title="Insert table" minWidth={56} panelWidth={196} disabled={disabled}>
-          {(close) => <TableGridPicker onPick={(r, c) => { cmd.insertTable(r, c)(); close(); }} />}
+        <Dropdown
+          label="Table"
+          title="Insert table"
+          minWidth={56}
+          panelWidth={196}
+          disabled={disabled}
+        >
+          {(close) => (
+            <TableGridPicker
+              onPick={(r, c) => {
+                cmd.insertTable(r, c)();
+                close();
+              }}
+            />
+          )}
         </Dropdown>
-        <TBtn label={<IconImage />} title="Insert image" onRun={cmd.insertImage} disabled={disabled} />
-        <TBtn label={<IconLink />} title="Insert link" onRun={cmd.fmt("insertLink")} disabled={disabled} />
-        <Dropdown label="More" title="Insert more" minWidth={56} panelWidth={160} disabled={disabled}>
+        <TBtn
+          label={<IconImage />}
+          title="Insert image"
+          onRun={cmd.insertImage}
+          disabled={disabled}
+        />
+        <TBtn
+          label={<IconLink />}
+          title="Insert link"
+          onRun={cmd.fmt("insertLink")}
+          disabled={disabled}
+        />
+        <Dropdown
+          label="More"
+          title="Insert more"
+          minWidth={56}
+          panelWidth={160}
+          disabled={disabled}
+        >
           {(close) => (
             <>
-              <Item onRun={() => { cmd.insertPageBreak(); close(); }}>Page break</Item>
-              <Item onRun={() => { cmd.insertTOC(); close(); }}>Table of contents</Item>
-              <Item onRun={() => { cmd.pageSetup(); close(); }}>Page setup…</Item>
+              <Item
+                onRun={() => {
+                  cmd.insertPageBreak();
+                  close();
+                }}
+              >
+                Page break
+              </Item>
+              <Item
+                onRun={() => {
+                  cmd.insertTOC();
+                  close();
+                }}
+              >
+                Table of contents
+              </Item>
+              <Item
+                onRun={() => {
+                  cmd.pageSetup();
+                  close();
+                }}
+              >
+                Page setup…
+              </Item>
             </>
           )}
         </Dropdown>
@@ -166,7 +429,15 @@ export function ViewRightDocxToolbar({ context, outlineOpen, onToggleOutline }: 
       <Sep />
       <div className="flex flex-shrink-0 items-center gap-1">
         <TBtn label="−" title="Zoom out" onRun={cmd.zoomOut} />
-        <button type="button" title="Reset zoom" onMouseDown={(e) => { e.preventDefault(); cmd.resetZoom(); }} className="w-12 text-center font-mono tabular-nums text-muted-2 hover:text-paper">
+        <button
+          type="button"
+          title="Reset zoom"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            cmd.resetZoom();
+          }}
+          className="w-12 text-center font-mono tabular-nums text-muted-2 hover:text-paper"
+        >
           {Math.round(context.zoom * 100)}%
         </button>
         <TBtn label="+" title="Zoom in" onRun={cmd.zoomIn} />
@@ -195,8 +466,22 @@ export function TableGridPicker({ onPick }: { onPick: (rows: number, cols: numbe
 
   return (
     <div className="px-2 py-1.5">
-      <div className="mb-1 text-center text-[11px] text-muted">{hover.r > 0 ? <span className="font-mono">{hover.r} × {hover.c}</span> : "Insert table"}</div>
-      <div role="group" aria-label="Table size" className="grid gap-0.5" style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }} onMouseLeave={() => setHover({ r: 0, c: 0 })}>
+      <div className="mb-1 text-center text-[11px] text-muted">
+        {hover.r > 0 ? (
+          <span className="font-mono">
+            {hover.r} × {hover.c}
+          </span>
+        ) : (
+          "Insert table"
+        )}
+      </div>
+      <div
+        role="group"
+        aria-label="Table size"
+        className="grid gap-0.5"
+        style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }}
+        onMouseLeave={() => setHover({ r: 0, c: 0 })}
+      >
         {Array.from({ length: ROWS * COLS }).map((_, i) => {
           const r = Math.floor(i / COLS) + 1;
           const c = (i % COLS) + 1;
@@ -204,13 +489,21 @@ export function TableGridPicker({ onPick }: { onPick: (rows: number, cols: numbe
           return (
             <button
               key={i}
-              ref={(cell) => { cells.current[i] = cell; }}
+              ref={(cell) => {
+                cells.current[i] = cell;
+              }}
               type="button"
               aria-label={`Insert ${r} ${r === 1 ? "row" : "rows"} by ${c} ${c === 1 ? "column" : "columns"}`}
               tabIndex={active.r === r && active.c === c ? 0 : -1}
-              onFocus={() => { setActive({ r, c }); setHover({ r, c }); }}
+              onFocus={() => {
+                setActive({ r, c });
+                setHover({ r, c });
+              }}
               onMouseEnter={() => setHover({ r, c })}
-              onClick={(e) => { e.stopPropagation(); onPick(r, c); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onPick(r, c);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();

@@ -6,6 +6,8 @@ import { undo } from "prosemirror-history";
 import type { EditorView } from "prosemirror-view";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
+import { BlockDraftProvider } from "../../app/BlockDraftContext";
+import { createBlockDraftRegistry } from "../../app/blockDrafts";
 
 afterEach(() => cleanup());
 
@@ -174,19 +176,23 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(screen.queryByText("[toc]")).not.toBeInTheDocument();
   });
 
-  it("reports a protected block's source line on double-click", async () => {
+  it("opens a protected block editor on double-click", async () => {
     const onSourceJump = vi.fn();
+    const source = "Intro\n\n```text\nprotected block\n```\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/tmp/example.md",
+      initialLogicalSource: source,
+    });
     render(
-      <MarkdownEditor
-        text={"Intro\n\n```text\nprotected block\n```\n"}
-        onChange={vi.fn()}
-        onSourceJump={onSourceJump}
-      />,
+      <BlockDraftProvider registry={createBlockDraftRegistry()}>
+        <MarkdownEditor text={source} onChange={vi.fn()} onSourceJump={onSourceJump} core={core} />
+      </BlockDraftProvider>,
     );
 
     fireEvent.doubleClick(await screen.findByText("protected block"));
 
-    expect(onSourceJump).toHaveBeenCalledWith(3);
+    expect(await screen.findByTestId("markdown-code-editor")).toBeInTheDocument();
+    expect(onSourceJump).not.toHaveBeenCalled();
   });
 
   it("offers a keyboard-reachable Source action for protected blocks", async () => {
@@ -197,7 +203,9 @@ describe("MarkdownEditor Phase 1B proof", () => {
       initialLogicalSource: source,
     });
     render(
-      <MarkdownEditor text={source} onChange={vi.fn()} onSourceJump={onSourceJump} core={core} />,
+      <BlockDraftProvider registry={createBlockDraftRegistry()}>
+        <MarkdownEditor text={source} onChange={vi.fn()} onSourceJump={onSourceJump} core={core} />
+      </BlockDraftProvider>,
     );
 
     fireEvent.click(await screen.findByRole("button", { name: "Source" }));

@@ -16,9 +16,16 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderMarkdown(source: string, linkContext?: { documentPath?: string; onOpenPath?: (path: string) => void }) {
+function renderMarkdown(
+  source: string,
+  linkContext?: { documentPath?: string; onOpenPath?: (path: string) => void },
+) {
   const tree = parseToTree(source);
-  render(<MarkdownLinkContext.Provider value={linkContext ?? null}>{renderNodes(tree.children)}</MarkdownLinkContext.Provider>);
+  render(
+    <MarkdownLinkContext.Provider value={linkContext ?? null}>
+      {renderNodes(tree.children)}
+    </MarkdownLinkContext.Provider>,
+  );
 }
 
 describe("renderNodes", () => {
@@ -39,7 +46,9 @@ describe("renderNodes", () => {
 
   it("sizes headings relative to the reading font so preview zoom scales them", () => {
     renderMarkdown("# Title\n\nBody");
-    expect(screen.getByRole("heading", { level: 1, name: /title/i })).toHaveStyle({ fontSize: "1.5em" });
+    expect(screen.getByRole("heading", { level: 1, name: /title/i })).toHaveStyle({
+      fontSize: "1.5em",
+    });
   });
 
   it("renders a Markdown image, including a self-contained base64 data URI (paste-to-embed path)", () => {
@@ -59,8 +68,13 @@ describe("renderNodes", () => {
 
     renderMarkdown("![diagram](./image.svg)", { documentPath: "D:/notes/current.md" });
 
-    await waitFor(() => expect(readRelativeAsset).toHaveBeenCalledWith("D:/notes/current.md", "./image.svg"));
-    expect(screen.getByAltText("diagram")).toHaveAttribute("src", "data:image/svg+xml;base64,PHN2Zy8+");
+    await waitFor(() =>
+      expect(readRelativeAsset).toHaveBeenCalledWith("D:/notes/current.md", "./image.svg"),
+    );
+    expect(screen.getByAltText("diagram")).toHaveAttribute(
+      "src",
+      "data:image/svg+xml;base64,PHN2Zy8+",
+    );
   });
 
   it("resolves relative markdown links through the broker before opening a tab", async () => {
@@ -70,7 +84,9 @@ describe("renderNodes", () => {
     renderMarkdown("[next](./next.md)", { documentPath: "D:/notes/current.md", onOpenPath });
     fireEvent.click(screen.getByRole("link", { name: "next" }), { ctrlKey: true });
 
-    await waitFor(() => expect(grantRelativeFile).toHaveBeenCalledWith("D:/notes/current.md", "./next.md"));
+    await waitFor(() =>
+      expect(grantRelativeFile).toHaveBeenCalledWith("D:/notes/current.md", "./next.md"),
+    );
     expect(onOpenPath).toHaveBeenCalledWith("D:/notes/next.md");
     expect(openExternal).not.toHaveBeenCalled();
   });
@@ -88,4 +104,3 @@ describe("renderNodes", () => {
     expect(openExternal).not.toHaveBeenCalled();
   });
 });
-

@@ -1,9 +1,4 @@
-import {
-  useCallback,
-  type Dispatch,
-  type MutableRefObject,
-  type SetStateAction,
-} from "react";
+import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { foldAll, unfoldAll } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { formatMarkdownTables } from "../markdown/markdownTools";
@@ -62,17 +57,20 @@ export function useTextEditorCommands({
     [edit],
   );
 
-  const openLink = useCallback((prefix: SourceLinkPrefix) => {
-    const view = viewRef.current;
-    if (!view || readOnlyRef.current) return;
-    const sel = view.state.selection.main;
-    setLinkState({
-      start: sel.from,
-      end: sel.to,
-      text: view.state.sliceDoc(sel.from, sel.to),
-      prefix,
-    });
-  }, [readOnlyRef, setLinkState, viewRef]);
+  const openLink = useCallback(
+    (prefix: SourceLinkPrefix) => {
+      const view = viewRef.current;
+      if (!view || readOnlyRef.current) return;
+      const sel = view.state.selection.main;
+      setLinkState({
+        start: sel.from,
+        end: sel.to,
+        text: view.state.sliceDoc(sel.from, sel.to),
+        prefix,
+      });
+    },
+    [readOnlyRef, setLinkState, viewRef],
+  );
 
   const formatFromEditor = useCallback(() => {
     const view = viewRef.current;
@@ -115,16 +113,19 @@ export function useTextEditorCommands({
     setSourceFolded((value) => !value);
   }, [setSourceFolded, sourceFolded, viewRef]);
 
-  const goToLine = useCallback((lineNumber: number) => {
-    const view = viewRef.current;
-    if (!view) return;
-    const line = view.state.doc.line(Math.max(1, Math.min(lineNumber, view.state.doc.lines)));
-    view.focus();
-    view.dispatch({
-      selection: { anchor: line.from },
-      effects: EditorView.scrollIntoView(line.from, { y: "center" }),
-    });
-  }, [viewRef]);
+  const goToLine = useCallback(
+    (lineNumber: number) => {
+      const view = viewRef.current;
+      if (!view) return;
+      const line = view.state.doc.line(Math.max(1, Math.min(lineNumber, view.state.doc.lines)));
+      view.focus();
+      view.dispatch({
+        selection: { anchor: line.from },
+        effects: EditorView.scrollIntoView(line.from, { y: "center" }),
+      });
+    },
+    [viewRef],
+  );
 
   const insertLinkFromDialog = (state: SourceLinkState | null, label: string, url: string) => {
     const view = viewRef.current;

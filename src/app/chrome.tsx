@@ -8,7 +8,12 @@ import { getRecentUrls } from "../state/recentUrls";
 import { formatShortcut } from "../platform";
 
 function looksLikeLocalPath(input: string) {
-  return /^file:\/\//i.test(input) || /^[a-z]:[\\/]/i.test(input) || /^\\\\/.test(input) || /^\/[^/]/.test(input);
+  return (
+    /^file:\/\//i.test(input) ||
+    /^[a-z]:[\\/]/i.test(input) ||
+    /^\\\\/.test(input) ||
+    /^\/[^/]/.test(input)
+  );
 }
 import { ModalShell } from "./ModalShell";
 
@@ -16,46 +21,169 @@ import { ModalShell } from "./ModalShell";
 // state. Pure leaf components — no app state, no file semantics. Extracted from App.tsx so the
 // shell composition stays readable.
 
-export function QuitConfirm({ dirtyNames, onQuit, onCancel }: { dirtyNames: string[]; onQuit: () => void; onCancel: () => void }) {
+export function QuitConfirm({
+  dirtyNames,
+  onQuit,
+  onQuitWithoutSaving,
+  onSaveAll,
+  onCancel,
+}: {
+  dirtyNames: string[];
+  onQuit: () => void;
+  onQuitWithoutSaving?: () => void;
+  onSaveAll?: () => void;
+  onCancel: () => void;
+}) {
   return (
-    <ModalShell label="Unsaved changes" onClose={onCancel} width={440} role="alertdialog">
+    <ModalShell label="Unsaved changes" onClose={onCancel} width={480} role="alertdialog">
       <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved changes</p>
       <p className="mb-5 text-sm text-muted">
-        You have file-backed or Word documents with unsaved changes that will be lost if you quit. (Untitled text drafts are kept and restored automatically.) Quit anyway?
+        You have file-backed or Word documents with unsaved changes that will be lost if you quit.
+        (Untitled text drafts are kept and restored automatically.)
       </p>
       {dirtyNames.length > 0 && (
         <ul className="mb-5 max-h-40 overflow-y-auto rounded border border-line bg-ink/20 px-3 py-2 font-mono text-xs text-paper">
-          {dirtyNames.map((name) => <li key={name} className="truncate py-0.5">{name}</li>)}
+          {dirtyNames.map((name) => (
+            <li key={name} className="truncate py-0.5">
+              {name}
+            </li>
+          ))}
         </ul>
       )}
       <div className="flex justify-end gap-2 font-sans text-xs">
-        <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
+        >
           Cancel
         </button>
-        <button type="button" onClick={onQuit} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
+        <button
+          type="button"
+          onClick={onQuitWithoutSaving ?? onQuit}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
+        >
           Quit without saving
+        </button>
+        {onSaveAll ? (
+          <button
+            type="button"
+            onClick={onSaveAll}
+            className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
+          >
+            Save All
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onQuit}
+            className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
+          >
+            Quit
+          </button>
+        )}
+      </div>
+    </ModalShell>
+  );
+}
+
+export function CloseConfirm({
+  title,
+  onSave,
+  onDontSave,
+  onCancel,
+}: {
+  title: string;
+  onSave: () => void;
+  onDontSave: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <ModalShell label="Save changes?" onClose={onCancel} width={420} role="alertdialog">
+      <p className="mb-1 font-serif text-lg font-semibold text-paper">Save changes?</p>
+      <p className="mb-5 text-sm text-muted">“{title}” has unsaved changes. Save before closing?</p>
+      <div className="flex justify-end gap-2 font-sans text-xs">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onDontSave}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
+        >
+          Don't save
+        </button>
+        <button
+          type="button"
+          onClick={onSave}
+          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
+        >
+          Save
         </button>
       </div>
     </ModalShell>
   );
 }
 
-export function CloseConfirm({ title, onSave, onDontSave, onCancel }: { title: string; onSave: () => void; onDontSave: () => void; onCancel: () => void }) {
+export function CloseAllConfirm({
+  dirtyNames,
+  onSaveAll,
+  onDontSave,
+  onCancel,
+}: {
+  dirtyNames: string[];
+  onSaveAll: () => void;
+  onDontSave: () => void;
+  onCancel: () => void;
+}) {
+  const n = dirtyNames.length;
   return (
-    <ModalShell label="Save changes?" onClose={onCancel} width={420} role="alertdialog">
-      <p className="mb-1 font-serif text-lg font-semibold text-paper">Save changes?</p>
-      <p className="mb-5 text-sm text-muted">
-        “{title}” has unsaved changes. Save before closing?
+    <ModalShell
+      label="Save changes before closing?"
+      onClose={onCancel}
+      width={480}
+      role="alertdialog"
+    >
+      <p className="mb-1 font-serif text-lg font-semibold text-paper">
+        Save changes before closing?
       </p>
+      <p className="mb-3 text-sm text-muted">
+        {n} document{n === 1 ? "" : "s"} {n === 1 ? "has" : "have"} unsaved changes — choose what to
+        save before closing all tabs.
+      </p>
+      <ul className="mb-5 max-h-40 overflow-auto rounded border border-line bg-ink/40 px-3 py-2 font-mono text-xs text-muted-2">
+        {dirtyNames.map((name) => (
+          <li key={name} className="truncate">
+            {name}
+            <span className="text-copper-hi"> *</span>
+          </li>
+        ))}
+      </ul>
       <div className="flex justify-end gap-2 font-sans text-xs">
-        <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
+        >
           Cancel
         </button>
-        <button type="button" onClick={onDontSave} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
-          Don't save
+        <button
+          type="button"
+          onClick={onDontSave}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
+        >
+          Don't Save
         </button>
-        <button type="button" onClick={onSave} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
-          Save
+        <button
+          type="button"
+          onClick={onSaveAll}
+          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
+        >
+          Save All
         </button>
       </div>
     </ModalShell>
@@ -88,8 +216,14 @@ export function HtmlCloseConfirm({
   const closing = mode === "close";
   const n = dirtyNames.length;
   return (
-    <ModalShell label={closing ? "Save changes before closing?" : "Unsaved pages"} onClose={onCancel} width={480}>
-      <p className="mb-1 font-serif text-lg font-semibold text-paper">{closing ? "Save changes before closing?" : "Unsaved pages"}</p>
+    <ModalShell
+      label={closing ? "Save changes before closing?" : "Unsaved pages"}
+      onClose={onCancel}
+      width={480}
+    >
+      <p className="mb-1 font-serif text-lg font-semibold text-paper">
+        {closing ? "Save changes before closing?" : "Unsaved pages"}
+      </p>
       <p className="mb-3 text-sm text-muted">
         “{title}” has {n} unsaved {n === 1 ? "page" : "pages"}
         {closing ? " — choose what to save before closing this tab." : "."}
@@ -103,17 +237,86 @@ export function HtmlCloseConfirm({
         ))}
       </ul>
       <div className="flex justify-end gap-2 font-sans text-xs">
-        <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
+        >
           Cancel
         </button>
-        <button type="button" onClick={onDiscardAll} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
+        <button
+          type="button"
+          onClick={onDiscardAll}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
+        >
           Discard all
         </button>
-        <button type="button" onClick={onSaveCurrent} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi" title={`Save ${activeName}`}>
+        <button
+          type="button"
+          onClick={onSaveCurrent}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-copper hover:text-copper-hi"
+          title={`Save ${activeName}`}
+        >
           Save current
         </button>
-        <button type="button" onClick={onSaveAll} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
+        <button
+          type="button"
+          onClick={onSaveAll}
+          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
+        >
           Save all
+        </button>
+      </div>
+    </ModalShell>
+  );
+}
+
+export function BlockDraftViewConfirm({
+  onDone,
+  onDiscard,
+  onStay,
+  error,
+}: {
+  onDone: () => void;
+  onDiscard: () => void;
+  onStay: () => void;
+  error?: string | null;
+}) {
+  return (
+    <ModalShell label="Unsaved block edit" onClose={onStay} width={460} role="alertdialog">
+      <p className="mb-1 font-serif text-lg font-semibold text-paper">Unsaved block edit</p>
+      <p className="mb-3 text-sm text-muted">
+        You have an open block edit with unsaved changes. Save this block before leaving the view?
+      </p>
+      {error && (
+        <p
+          role="alert"
+          className="mb-3 rounded border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-red-300"
+        >
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2 font-sans text-xs">
+        <button
+          type="button"
+          onClick={onStay}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
+        >
+          Stay
+        </button>
+        <button
+          type="button"
+          onClick={onDiscard}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
+        >
+          Discard
+        </button>
+        <button
+          type="button"
+          onClick={onDone}
+          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
+        >
+          Done
         </button>
       </div>
     </ModalShell>
@@ -122,19 +325,35 @@ export function HtmlCloseConfirm({
 
 // The watched file changed on disk while the user had unsaved edits. Offer an explicit choice
 // instead of silently clobbering either side.
-export function ConflictReload({ name, onReload, onKeep }: { name: string; onReload: () => void; onKeep: () => void }) {
+export function ConflictReload({
+  name,
+  onReload,
+  onKeep,
+}: {
+  name: string;
+  onReload: () => void;
+  onKeep: () => void;
+}) {
   return (
     <ModalShell label="File changed on disk" onClose={onKeep} width={460} role="alertdialog">
       <p className="mb-1 font-serif text-lg font-semibold text-paper">File changed on disk</p>
       <p className="mb-5 text-sm text-muted">
-        “{name}” changed outside ViewRight while you have unsaved edits. Reload from disk to discard your
-        edits, or keep your version and ignore the on-disk change.
+        “{name}” changed outside ViewRight while you have unsaved edits. Reload from disk to discard
+        your edits, or keep your version and ignore the on-disk change.
       </p>
       <div className="flex justify-end gap-2 font-sans text-xs">
-        <button type="button" onClick={onKeep} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button
+          type="button"
+          onClick={onKeep}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
+        >
           Keep my changes
         </button>
-        <button type="button" onClick={onReload} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper">
+        <button
+          type="button"
+          onClick={onReload}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:border-danger/60 hover:text-paper"
+        >
           Reload from disk
         </button>
       </div>
@@ -142,7 +361,13 @@ export function ConflictReload({ name, onReload, onKeep }: { name: string; onRel
   );
 }
 
-export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) => void; onCancel: () => void }) {
+export function OpenUrlDialog({
+  onOpen,
+  onCancel,
+}: {
+  onOpen: (input: string) => void;
+  onCancel: () => void;
+}) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const recent = getRecentUrls();
@@ -158,53 +383,63 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
   return (
     <ModalShell label="Open URL" onClose={onCancel} width={460}>
       <p className="mb-1 font-serif text-lg font-semibold text-paper">Open URL</p>
-      <p className="mb-4 text-sm text-muted">Open a localhost preview, web URL, or local file in a ViewRight tab.</p>
+      <p className="mb-4 text-sm text-muted">
+        Open a localhost preview, web URL, or local file in a ViewRight tab.
+      </p>
       <input
-          value={value}
-          aria-invalid={!!error}
-          aria-describedby={error ? "open-url-error" : undefined}
-          onChange={(e) => {
-            setValue(e.target.value);
-            if (error) setError("");
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") submit();
-            if (e.key === "Escape") onCancel();
-          }}
-          className={`vr-focus w-full rounded border bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper ${error ? "border-danger/70" : "border-line"}`}
-          placeholder="e.g. localhost:5173 or D:\Docs\file.md"
-        />
-        {error && (
-          <p id="open-url-error" className="mt-2 font-sans text-xs text-danger">
-            {error}
-          </p>
-        )}
-        {recent.length > 0 && (
-          <div className="mt-4">
-            <p className="mb-1.5 font-sans text-xs uppercase tracking-wide text-muted-2">Recent</p>
-            <div className="flex flex-col gap-1">
-              {recent.map((url) => (
-                <button
-                  key={url}
-                  type="button"
-                  onClick={() => onOpen(url)}
-                  title={url}
-                  className="vr-press vr-focus truncate rounded border border-line px-3 py-1 text-left font-mono text-xs text-muted hover:border-copper hover:text-paper"
-                >
-                  {url}
-                </button>
-              ))}
-            </div>
+        value={value}
+        aria-invalid={!!error}
+        aria-describedby={error ? "open-url-error" : undefined}
+        onChange={(e) => {
+          setValue(e.target.value);
+          if (error) setError("");
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") submit();
+          if (e.key === "Escape") onCancel();
+        }}
+        className={`vr-focus w-full rounded border bg-ink px-3 py-2 font-mono text-sm text-paper focus:border-copper ${error ? "border-danger/70" : "border-line"}`}
+        placeholder="e.g. localhost:5173 or D:\Docs\file.md"
+      />
+      {error && (
+        <p id="open-url-error" className="mt-2 font-sans text-xs text-danger">
+          {error}
+        </p>
+      )}
+      {recent.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-1.5 font-sans text-xs uppercase tracking-wide text-muted-2">Recent</p>
+          <div className="flex flex-col gap-1">
+            {recent.map((url) => (
+              <button
+                key={url}
+                type="button"
+                onClick={() => onOpen(url)}
+                title={url}
+                className="vr-press vr-focus truncate rounded border border-line px-3 py-1 text-left font-mono text-xs text-muted hover:border-copper hover:text-paper"
+              >
+                {url}
+              </button>
+            ))}
           </div>
-        )}
-        <div className="mt-5 flex justify-end gap-2 font-sans text-xs">
-          <button type="button" onClick={onCancel} className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
-            Cancel
-          </button>
-          <button type="button" onClick={submit} className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30">
-            Open
-          </button>
         </div>
+      )}
+      <div className="mt-5 flex justify-end gap-2 font-sans text-xs">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="vr-press vr-focus rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={submit}
+          className="vr-press vr-focus rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30"
+        >
+          Open
+        </button>
+      </div>
     </ModalShell>
   );
 }
@@ -212,22 +447,24 @@ export function OpenUrlDialog({ onOpen, onCancel }: { onOpen: (input: string) =>
 export function AppErrorNotice({ message, onClose }: { message: string; onClose: () => void }) {
   return (
     <ModalShell label="Couldn’t open that" onClose={onClose} width={560} align="top">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-copper/40 font-sans text-sm text-copper-hi">!</div>
-          <div className="min-w-0 flex-1">
-            <p className="font-serif text-lg font-semibold text-paper">Couldn’t open that</p>
-            <p className="mt-1 text-sm text-muted">{message}</p>
-          </div>
-          <button
-            type="button"
-            aria-label="Close error"
-            title="Close error"
-            onClick={onClose}
-            className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-sans text-sm text-muted hover:bg-ink/40 hover:text-paper"
-          >
-            ×
-          </button>
+      <div className="flex items-start gap-3">
+        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-copper/40 font-sans text-sm text-copper-hi">
+          !
         </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-serif text-lg font-semibold text-paper">Couldn’t open that</p>
+          <p className="mt-1 text-sm text-muted">{message}</p>
+        </div>
+        <button
+          type="button"
+          aria-label="Close error"
+          title="Close error"
+          onClick={onClose}
+          className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-sans text-sm text-muted hover:bg-ink/40 hover:text-paper"
+        >
+          ×
+        </button>
+      </div>
     </ModalShell>
   );
 }
@@ -236,18 +473,73 @@ export function AppErrorNotice({ message, onClose }: { message: string; onClose:
  *  "a viewer for many formats" without leaning on a logo we don't have yet. Decorative (aria-hidden). */
 function DocStackMark() {
   return (
-    <svg viewBox="0 0 96 96" width="84" height="84" fill="none" aria-hidden="true" className="text-copper">
-      <rect x="20" y="22" width="46" height="58" rx="6" className="fill-paper/5 stroke-line" strokeWidth="2" transform="rotate(-8 43 51)" />
-      <rect x="28" y="18" width="46" height="58" rx="6" className="fill-paper/5 stroke-line" strokeWidth="2" transform="rotate(5 51 47)" />
-      <rect x="26" y="16" width="44" height="60" rx="6" className="fill-copper/15 stroke-copper/60" strokeWidth="2" />
-      <path d="M34 34h28M34 44h28M34 54h20" className="stroke-copper" strokeWidth="2.5" strokeLinecap="round" />
+    <svg
+      viewBox="0 0 96 96"
+      width="84"
+      height="84"
+      fill="none"
+      aria-hidden="true"
+      className="text-copper"
+    >
+      <rect
+        x="20"
+        y="22"
+        width="46"
+        height="58"
+        rx="6"
+        className="fill-paper/5 stroke-line"
+        strokeWidth="2"
+        transform="rotate(-8 43 51)"
+      />
+      <rect
+        x="28"
+        y="18"
+        width="46"
+        height="58"
+        rx="6"
+        className="fill-paper/5 stroke-line"
+        strokeWidth="2"
+        transform="rotate(5 51 47)"
+      />
+      <rect
+        x="26"
+        y="16"
+        width="44"
+        height="60"
+        rx="6"
+        className="fill-copper/15 stroke-copper/60"
+        strokeWidth="2"
+      />
+      <path
+        d="M34 34h28M34 44h28M34 54h20"
+        className="stroke-copper"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
-function EmptyTile({ icon, label, hint, onClick, primary, ariaLabel, title }: { icon: ReactNode; label: string; hint: string; onClick: () => void; primary?: boolean; ariaLabel: string; title: string }) {
+function EmptyTile({
+  icon,
+  label,
+  hint,
+  onClick,
+  primary,
+  ariaLabel,
+  title,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint: string;
+  onClick: () => void;
+  primary?: boolean;
+  ariaLabel: string;
+  title: string;
+}) {
   return (
-    <button type="button"
+    <button
+      type="button"
       onClick={onClick}
       aria-label={ariaLabel}
       title={title}
@@ -257,12 +549,20 @@ function EmptyTile({ icon, label, hint, onClick, primary, ariaLabel, title }: { 
           : "border-line hover:border-copper/50 hover:bg-paper/5"
       }`}
     >
-      <span className={`flex size-9 shrink-0 items-center justify-center rounded-md ${primary ? "bg-copper/25 text-copper-hi" : "bg-paper/5 text-muted group-hover:text-copper-hi"}`}>
+      <span
+        className={`flex size-9 shrink-0 items-center justify-center rounded-md ${primary ? "bg-copper/25 text-copper-hi" : "bg-paper/5 text-muted group-hover:text-copper-hi"}`}
+      >
         {icon}
       </span>
       <span className="min-w-0">
-        <span className={`block truncate font-sans text-sm ${primary ? "text-copper-hi" : "text-paper/90"}`}>{label}</span>
-        <span className="block truncate font-mono text-[10px] uppercase tracking-wide text-muted-2">{hint}</span>
+        <span
+          className={`block truncate font-sans text-sm ${primary ? "text-copper-hi" : "text-paper/90"}`}
+        >
+          {label}
+        </span>
+        <span className="block truncate font-mono text-[10px] uppercase tracking-wide text-muted-2">
+          {hint}
+        </span>
       </span>
     </button>
   );
@@ -270,13 +570,31 @@ function EmptyTile({ icon, label, hint, onClick, primary, ariaLabel, title }: { 
 
 const EMPTY_ICON_SIZE = 16;
 
-export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, recents, onOpenRecent }: { onNew: () => void; onOpenDialog: () => void; onOpenUrl: () => void; onOpenClipboard: () => void; recents?: import("../state/library").FileEntry[]; onOpenRecent?: (entry: import("../state/library").FileEntry) => void }) {
+export function EmptyState({
+  onNew,
+  onOpenDialog,
+  onOpenUrl,
+  onOpenClipboard,
+  recents,
+  onOpenRecent,
+}: {
+  onNew: () => void;
+  onOpenDialog: () => void;
+  onOpenUrl: () => void;
+  onOpenClipboard: () => void;
+  recents?: import("../state/library").FileEntry[];
+  onOpenRecent?: (entry: import("../state/library").FileEntry) => void;
+}) {
   return (
     <div className="flex h-full w-[342px] max-w-[calc(100vw-3rem)] min-w-0 flex-col items-center justify-center gap-6 px-4 text-center text-muted sm:w-full sm:max-w-full sm:px-6">
       <DocStackMark />
       <div className="w-full min-w-0 max-w-md space-y-1.5">
-        <p className="text-balance font-serif text-2xl text-paper/90 sm:text-3xl">Open a document to read.</p>
-        <p className="font-sans text-xs text-muted">Local files stay local. Pick a document, start a draft, or open a URL preview.</p>
+        <p className="text-balance font-serif text-2xl text-paper/90 sm:text-3xl">
+          Open a document to read.
+        </p>
+        <p className="font-sans text-xs text-muted">
+          Local files stay local. Pick a document, start a draft, or open a URL preview.
+        </p>
       </div>
       <div className="grid w-full max-w-[300px] grid-cols-1 gap-2 sm:max-w-md sm:grid-cols-2">
         <EmptyTile
@@ -316,7 +634,10 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
       <div className="flex w-full min-w-0 max-w-sm flex-col items-center gap-2">
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           {["md", "txt", "pdf", "html", "docx", "images"].map((f) => (
-            <span key={f} className="rounded border border-line px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-2">
+            <span
+              key={f}
+              className="rounded border border-line px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-2"
+            >
               {f}
             </span>
           ))}
@@ -325,10 +646,13 @@ export function EmptyState({ onNew, onOpenDialog, onOpenUrl, onOpenClipboard, re
       </div>
       {recents && recents.length > 0 && onOpenRecent && (
         <div className="w-full max-w-[300px] sm:max-w-md">
-          <p className="mb-1.5 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</p>
+          <p className="mb-1.5 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">
+            Recent
+          </p>
           <div className="flex flex-col gap-1">
             {recents.slice(0, 5).map((r) => (
-              <button type="button"
+              <button
+                type="button"
                 key={r.token}
                 onClick={() => onOpenRecent(r)}
                 className="vr-press vr-focus truncate rounded border border-line px-3 py-1.5 text-left font-mono text-xs text-muted hover:border-copper/50 hover:text-paper"

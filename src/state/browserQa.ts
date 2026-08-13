@@ -8,7 +8,13 @@ const QA_LINK_PDF =
 
 const qaDocs: Record<
   string,
-  { path: string; content: string; assetUrl?: string; lastView?: LoadedDocument["lastView"]; viewMeta?: ViewMeta }
+  {
+    path: string;
+    content: string;
+    assetUrl?: string;
+    lastView?: LoadedDocument["lastView"];
+    viewMeta?: ViewMeta;
+  }
 > = {
   md: {
     path: "D:\\ViewRight QA\\source-notes.md",

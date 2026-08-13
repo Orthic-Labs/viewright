@@ -40,7 +40,11 @@ if (!versionArg) {
 }
 
 function runFile(cmd, args, opts = {}) {
-  return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...opts });
+  return execFileSync(cmd, args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+    ...opts,
+  });
 }
 
 function npm(args, opts = {}) {
@@ -92,7 +96,9 @@ try {
     // Defensive: the published tarball MUST contain prebuilt dist/. If a future release ever
     // publishes source-only, fail loudly rather than vendoring an unusable tree.
     if (!existsSync(join(extractDir, "dist"))) {
-      throw new Error(`${spec} tarball has no dist/ — published source-only? Aborting before touching vendor/.`);
+      throw new Error(
+        `${spec} tarball has no dist/ — published source-only? Aborting before touching vendor/.`,
+      );
     }
 
     if (pkg === "react") {
@@ -119,6 +125,10 @@ try {
 console.log(`\nDone. All ${PACKAGES.length} packages re-vendored at ${version}.`);
 console.log("Next (human-gated):");
 console.log("  1. pnpm install          # relink the file: deps, refresh the lockfile");
-console.log("  2. pnpm test             # guard tests catch dropped props / un-deduped ProseMirror");
-console.log("  3. review vendor/docx-editor/packages/core/CHANGELOG.md for parser/serializer changes");
+console.log(
+  "  2. pnpm test             # guard tests catch dropped props / un-deduped ProseMirror",
+);
+console.log(
+  "  3. review vendor/docx-editor/packages/core/CHANGELOG.md for parser/serializer changes",
+);
 console.log("  4. open a real Word doc in the app and verify round-trip + find before shipping");

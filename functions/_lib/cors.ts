@@ -29,7 +29,8 @@ export function corsHeaders(origin: string | null, methods: string): Record<stri
   return {
     "Access-Control-Allow-Origin": allowOrigin(origin),
     "Access-Control-Allow-Methods": methods,
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-ViewRight-App, X-ViewRight-Device",
+    "Access-Control-Allow-Headers":
+      "Content-Type, Authorization, X-ViewRight-App, X-ViewRight-Device",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };

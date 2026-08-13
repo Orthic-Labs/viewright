@@ -4,8 +4,19 @@ import type { SearchOptions, SearchProvider, SearchResult } from "./types";
 /** The in-frame find protocol (one set of postMessage senders per preview kind). */
 export interface PreviewFindProtocol {
   clear: (iframe: HTMLIFrameElement | null, sessionId: string) => void;
-  query: (iframe: HTMLIFrameElement | null, sessionId: string, requestId: number, query: string, options: SearchOptions) => void;
-  step: (iframe: HTMLIFrameElement | null, sessionId: string, requestId: number, delta: number) => void;
+  query: (
+    iframe: HTMLIFrameElement | null,
+    sessionId: string,
+    requestId: number,
+    query: string,
+    options: SearchOptions,
+  ) => void;
+  step: (
+    iframe: HTMLIFrameElement | null,
+    sessionId: string,
+    requestId: number,
+    delta: number,
+  ) => void;
 }
 
 interface PreviewFindDeps {
@@ -25,7 +36,14 @@ interface PreviewFindDeps {
  * — settles the FindBar's promise; stragglers time out at 1500 ms. `useHtmlPreviewFind` and
  * `useMdxPreviewFind` are thin wrappers that supply the per-kind protocol + activation condition.
  */
-export function usePreviewFind({ iframeRef, sessionId, enabled, kind, protocol, registerSearchProvider }: PreviewFindDeps) {
+export function usePreviewFind({
+  iframeRef,
+  sessionId,
+  enabled,
+  kind,
+  protocol,
+  registerSearchProvider,
+}: PreviewFindDeps) {
   const findReqRef = useRef(0);
   const findPendingRef = useRef<Map<number, (r: SearchResult) => void>>(new Map());
 
@@ -75,7 +93,16 @@ export function usePreviewFind({ iframeRef, sessionId, enabled, kind, protocol, 
     };
     // protocol + iframeRef are stable (module-level senders / a ref); re-arm only on the activation inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, sessionId, kind, registerSearchProvider, protocol.step, protocol.query, protocol.clear, iframeRef.current]);
+  }, [
+    enabled,
+    sessionId,
+    kind,
+    registerSearchProvider,
+    protocol.step,
+    protocol.query,
+    protocol.clear,
+    iframeRef.current,
+  ]);
 
   return { resolveFindResult };
 }

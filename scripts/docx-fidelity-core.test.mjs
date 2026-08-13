@@ -12,7 +12,12 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { buildDocxPackage, escapeXmlText } from "./lib/docx-package-builder.mjs";
-import { extractTextRuns, fidelityScore, groundTruthText, roundTripText } from "./lib/docx-fidelity-core.mjs";
+import {
+  extractTextRuns,
+  fidelityScore,
+  groundTruthText,
+  roundTripText,
+} from "./lib/docx-fidelity-core.mjs";
 import { buildFixtureFiles, FIXTURES } from "./lib/docx-corpus-fixtures.mjs";
 
 function paragraphXml(text) {
@@ -104,7 +109,10 @@ describe("corpus fixture generation (used by the gate)", () => {
 
     for (const file of files) {
       const truth = await groundTruthText(file.buffer);
-      expect(truth.length, `fixture "${file.name}" should have non-empty ground-truth text`).toBeGreaterThan(0);
+      expect(
+        truth.length,
+        `fixture "${file.name}" should have non-empty ground-truth text`,
+      ).toBeGreaterThan(0);
     }
   });
 });

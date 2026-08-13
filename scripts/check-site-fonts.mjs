@@ -37,7 +37,9 @@ for (const ref of refs) {
 if (problems.length) {
   console.error(`Site font guard failed (${problems.length}):`);
   for (const p of problems) console.error(`  - ${p}`);
-  console.error("Add the missing woff2 to site/assets/fonts/ or fix the fonts.css url() before deploying.");
+  console.error(
+    "Add the missing woff2 to site/assets/fonts/ or fix the fonts.css url() before deploying.",
+  );
   process.exit(1);
 }
 

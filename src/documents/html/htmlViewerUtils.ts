@@ -8,7 +8,11 @@ function normalizedInspectText(value: string | null | undefined): string {
   return (value ?? "").replace(/\s+/g, " ").trim();
 }
 
-export function inspectTargetFromClick(doc: Document, win: Window | null, event: MouseEvent): HtmlInspectTarget | null {
+export function inspectTargetFromClick(
+  doc: Document,
+  win: Window | null,
+  event: MouseEvent,
+): HtmlInspectTarget | null {
   const selectedText = normalizedInspectText(win?.getSelection?.()?.toString()).slice(0, 180);
   let targetElement: Element | null = null;
   try {
@@ -19,10 +23,9 @@ export function inspectTargetFromClick(doc: Document, win: Window | null, event:
   targetElement = targetElement ?? (event.target instanceof Element ? event.target : null);
   let node: Node | null = null;
   try {
-    const range = (doc as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }).caretRangeFromPoint?.(
-      event.clientX,
-      event.clientY,
-    );
+    const range = (
+      doc as Document & { caretRangeFromPoint?: (x: number, y: number) => Range | null }
+    ).caretRangeFromPoint?.(event.clientX, event.clientY);
     node = range?.startContainer ?? null;
   } catch (_) {
     node = null;
@@ -30,7 +33,8 @@ export function inspectTargetFromClick(doc: Document, win: Window | null, event:
   if (node && targetElement && !targetElement.contains(node)) node = null;
   if (!node || node.nodeType !== Node.TEXT_NODE) {
     const root = targetElement ?? doc.body;
-    const filter = (win as (Window & { NodeFilter?: typeof NodeFilter }) | null)?.NodeFilter ?? NodeFilter;
+    const filter =
+      (win as (Window & { NodeFilter?: typeof NodeFilter }) | null)?.NodeFilter ?? NodeFilter;
     const walker = doc.createTreeWalker(root, filter.SHOW_TEXT, {
       acceptNode(n) {
         return normalizedInspectText(n.nodeValue) ? filter.FILTER_ACCEPT : filter.FILTER_REJECT;

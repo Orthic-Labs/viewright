@@ -26,7 +26,11 @@ function useHarness() {
   const tabs = useDocumentTabs();
   const [openDocs, setOpenDocsState] = useState<LoadedDocument[]>([]);
   const setOpenDocs: typeof tabs.setOpenDocs = (updater) => {
-    setOpenDocsState((prev) => (typeof updater === "function" ? (updater as (p: LoadedDocument[]) => LoadedDocument[])(prev) : updater));
+    setOpenDocsState((prev) =>
+      typeof updater === "function"
+        ? (updater as (p: LoadedDocument[]) => LoadedDocument[])(prev)
+        : updater,
+    );
   };
   const openDocsRef = useRef<LoadedDocument[]>(openDocs);
   openDocsRef.current = openDocs;

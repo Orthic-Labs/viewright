@@ -14,11 +14,15 @@ export function Outline({ headings }: { headings: OutlineHeading[] }) {
 
   useEffect(() => {
     if (!open) return;
-    const els = headings.map((h) => document.getElementById(h.id)).filter((e): e is HTMLElement => !!e);
+    const els = headings
+      .map((h) => document.getElementById(h.id))
+      .filter((e): e is HTMLElement => !!e);
     if (els.length === 0) return;
     const obs = new IntersectionObserver(
       (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible[0]) setActive(visible[0].target.id);
       },
       { rootMargin: "0px 0px -70% 0px" },
@@ -50,8 +54,12 @@ export function Outline({ headings }: { headings: OutlineHeading[] }) {
   // Sticky inside the document scroll area (not viewport-fixed) so it sits just below the header
   // regardless of its height. Keep it on the left so it behaves like the PDF/DOCX navigation affordance.
   return (
-    <div ref={shellRef} className="no-print sticky top-0 z-20 mr-auto flex w-fit flex-col items-start pl-4 pt-2">
-      <button type="button"
+    <div
+      ref={shellRef}
+      className="no-print sticky top-0 z-20 mr-auto flex w-fit flex-col items-start pl-4 pt-2"
+    >
+      <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
         title="Outline"
         className="rounded border border-line bg-panel px-2 py-1 font-mono text-[10px] text-muted hover:border-copper hover:text-copper-hi"

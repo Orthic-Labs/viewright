@@ -18,7 +18,12 @@ function renderEditor(text: string) {
   });
   render(
     <SettingsProvider>
-      <TextEditor text={text} onChange={() => {}} onSave={() => {}} registerSearchProvider={register} />
+      <TextEditor
+        text={text}
+        onChange={() => {}}
+        onSave={() => {}}
+        registerSearchProvider={register}
+      />
     </SettingsProvider>,
   );
   return { getProvider: () => provider };

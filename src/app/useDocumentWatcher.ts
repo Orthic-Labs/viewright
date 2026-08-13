@@ -1,10 +1,19 @@
-import { useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import {
+  useCallback,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from "react";
 import { isUntitled, type LoadedDocument } from "../documents/types";
 import { isWebTabKey } from "../documents/web/webUrl";
 import { fileFingerprint, readDocument, revokePath } from "../state/tauriBridge";
 import type { DocumentTabs } from "./useDocumentTabs";
 import { clearDraft, clearFileDraft } from "./documentDrafts";
 import { toast } from "../state/toastBus";
+import { resolveDocumentDrafts } from "./draftResolution";
+import type { BlockDraftRegistry } from "./blockDrafts";
 
 const CLOSED_STACK_MAX = 10;
 
@@ -59,6 +68,12 @@ interface DocumentWatcherDeps {
   docxSaver: MutableRefObject<(() => Promise<ArrayBuffer | null>) | null>;
   onDocxSaveAs: (doc: LoadedDocument, buffer?: ArrayBuffer) => Promise<string | null>;
   withTabKey: <T extends LoadedDocument>(doc: T, existingKey?: string) => T;
+  /** Block-draft registry for draft-aware close/save/reload. Optional so this hook's signature stays
+   *  backward-compatible with callers that haven't threaded it through yet. */
+  blockDrafts?: BlockDraftRegistry;
+  /** HTML Save All for close-all sequential handling. When provided, html tabs use this instead of
+   *  the generic text save path so sub-page buffers are persisted as well. */
+  saveHtmlAll?: (entryPath: string) => Promise<boolean>;
   /** useViewState's teardown (see useViewState.ts) — deletes a closed path's views/viewsRef/
    *  viewMetaRef entries. Optional so this hook's signature stays backward-compatible with callers
    *  that haven't threaded it through yet; when absent, view-state pruning on close is simply
@@ -106,6 +121,8 @@ export function useDocumentWatcher({
   docxSaver,
   onDocxSaveAs,
   withTabKey,
+  blockDrafts,
+  saveHtmlAll,
   dropViewState,
 }: DocumentWatcherDeps) {
   // Recently-closed file/web tabs for Ctrl+Shift+T reopen (most-recent last). Bounded; evicting an
@@ -192,8 +209,24 @@ export function useDocumentWatcher({
         delete n[path];
         return n;
       });
+      // Teardown discards any live block drafts for this document so nothing can commit after close.
+      if (blockDrafts) {
+        for (const d of blockDrafts.snapshotAll(path)) blockDrafts.discard(d.identity);
+      }
     },
-    [writeEdits, setDocxDirty, clearImageDirty, htmlPagesRef, writeHtmlPages, setHtmlActivePage, setHtmlApplyNonce, mdxGrantsRef, fingerprints, dropViewState],
+    [
+      writeEdits,
+      setDocxDirty,
+      clearImageDirty,
+      htmlPagesRef,
+      writeHtmlPages,
+      setHtmlActivePage,
+      setHtmlApplyNonce,
+      mdxGrantsRef,
+      fingerprints,
+      dropViewState,
+      blockDrafts,
+    ],
   );
 
   const doClose = useCallback(
@@ -243,25 +276,139 @@ export function useDocumentWatcher({
     [openDocs, isDirty, doClose, activePath, setActivePath, setHtmlConfirm, setConfirmClose],
   );
 
-  // Close every open tab in one shot. A tab "needs prompting" only if it has unsaved edits AND its
-  // format can be saved. Everything else is torn down and removed in
-  // a single functional setOpenDocs (a doClose loop would stale-close only one tab — the very bug this
-  // fixes). Any prompting tabs stay open and the first one raises its unsaved-changes dialog; resolve
-  // it and Close all again clears the next. No silent data loss, no stacked dialogs.
+  // Close All: one operation per spec. Snapshot ordered affected paths. If any dirty
+  // (isDirty includes modified block drafts via blockDrafts.snapshotModified), open
+  // the bulk chooser instead of auto-saving. Dialog state lives here so a direct
+  // consumer of this hook gets the same pending.md contract; useDocuments owns a
+  // richer variant that also handles docx/image Save As. The generic variant here
+  // covers the watcher-level Save (=Done then persist) / Don't Save (=discard) /
+  // Cancel (=stay) contract and processes the queue sequentially.
+  const [confirmCloseAll, setConfirmCloseAll] = useState<{
+    orderedPaths: string[];
+    affectedPaths: string[];
+  } | null>(null);
+  const closeAllInProgress = useRef(false);
   const closeAll = useCallback(() => {
-    const docs = [...openDocs];
-    const needsPrompt = docs.filter((d) => isDirty(d));
-    const closeNow = docs.filter((d) => !needsPrompt.includes(d));
-    const closeNowPaths = new Set(closeNow.map((d) => d.path));
-    for (const d of closeNow) teardownDoc(d.path, d);
-    setOpenDocs((prev) => prev.filter((d) => !closeNowPaths.has(d.path)));
-    if (needsPrompt.length) {
-      setActivePath(needsPrompt[0].path);
-      requestClose(needsPrompt[0].path);
-    } else {
+    if (closeAllInProgress.current) return;
+    if (confirmCloseAll) return;
+    const ordered = [...openDocs].sort((a, b) => a.path.localeCompare(b.path));
+    if (ordered.length === 0) return;
+    const affected = ordered.filter((d) => isDirty(d));
+    if (affected.length === 0) {
+      for (const doc of ordered) teardownDoc(doc.path, doc);
+      const orderedSet = new Set(ordered.map((d) => d.path));
+      setOpenDocs((prev) => prev.filter((d) => !orderedSet.has(d.path)));
       setActivePath(null);
+      return;
     }
-  }, [openDocs, isDirty, teardownDoc, setOpenDocs, setActivePath, requestClose]);
+    setConfirmCloseAll({
+      orderedPaths: ordered.map((d) => d.path),
+      affectedPaths: affected.map((d) => d.path),
+    });
+  }, [openDocs, isDirty, teardownDoc, setOpenDocs, setActivePath, confirmCloseAll]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: openDocsRef is stable ref, isDirty is derived check needed for closure
+  const confirmCloseAllSaveAll = useCallback(async () => {
+    const snapshot = confirmCloseAll;
+    if (!snapshot) return;
+    if (closeAllInProgress.current) return;
+    closeAllInProgress.current = true;
+    setConfirmCloseAll(null);
+    try {
+      const { orderedPaths, affectedPaths } = snapshot;
+      for (const path of affectedPaths) {
+        const doc =
+          openDocsRef.current.find((d) => d.path === path) ?? openDocs.find((d) => d.path === path);
+        if (!doc) continue;
+        if (blockDrafts) {
+          const outcome = await resolveDocumentDrafts(blockDrafts, path, "close-all", "done");
+          if (outcome !== "resolved") {
+            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
+            return;
+          }
+        }
+        if (doc.format === "html" && saveHtmlAll) {
+          const ok = await saveHtmlAll(doc.path);
+          if (!ok) {
+            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
+            return;
+          }
+        } else {
+          const saved = await onSave(doc);
+          if (!saved) {
+            toast(`Close All cancelled — could not save ${doc.displayName}`, "error");
+            return;
+          }
+        }
+        teardownDoc(path, doc);
+        setOpenDocs((prev) => prev.filter((d) => d.path !== path));
+      }
+      const cleanPaths = orderedPaths.filter((p) => !affectedPaths.includes(p));
+      for (const p of cleanPaths) {
+        const doc =
+          openDocsRef.current.find((d) => d.path === p) ?? openDocs.find((d) => d.path === p);
+        if (doc) teardownDoc(p, doc);
+      }
+      if (cleanPaths.length > 0) {
+        const cleanSet = new Set(cleanPaths);
+        setOpenDocs((prev) => prev.filter((d) => !cleanSet.has(d.path)));
+      }
+      setActivePath(null);
+    } finally {
+      closeAllInProgress.current = false;
+    }
+  }, [
+    confirmCloseAll,
+    openDocs,
+    isDirty,
+    teardownDoc,
+    setOpenDocs,
+    setActivePath,
+    blockDrafts,
+    onSave,
+    saveHtmlAll,
+  ]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: stable ref
+  const confirmCloseAllDontSave = useCallback(async () => {
+    const snapshot = confirmCloseAll;
+    if (!snapshot) return;
+    if (closeAllInProgress.current) return;
+    closeAllInProgress.current = true;
+    setConfirmCloseAll(null);
+    try {
+      const { orderedPaths, affectedPaths } = snapshot;
+      if (blockDrafts) {
+        for (const path of affectedPaths) {
+          if (blockDrafts.snapshotModified(path).length > 0) {
+            await resolveDocumentDrafts(blockDrafts, path, "close-all", "discard");
+          }
+        }
+      }
+      for (const p of orderedPaths) {
+        const doc =
+          openDocsRef.current.find((d) => d.path === p) ?? openDocs.find((d) => d.path === p);
+        if (doc) teardownDoc(p, doc);
+      }
+      const orderedSet = new Set(orderedPaths);
+      setOpenDocs((prev) => prev.filter((d) => !orderedSet.has(d.path)));
+      setActivePath(null);
+    } finally {
+      closeAllInProgress.current = false;
+    }
+  }, [
+    confirmCloseAll,
+    blockDrafts,
+    openDocs,
+    openDocsRef,
+    teardownDoc,
+    setOpenDocs,
+    setActivePath,
+  ]);
+
+  const confirmCloseAllCancel = useCallback(() => {
+    setConfirmCloseAll(null);
+  }, []);
 
   // Close dialog: Save → persist then close; Don't Save → discard + close; Cancel → keep open.
   const confirmSave = useCallback(async () => {
@@ -271,6 +418,12 @@ export function useDocumentWatcher({
     if (!doc) {
       setConfirmClose(null);
       return;
+    }
+    // Save means "Done then persist": resolve this document's block drafts first; a stale/failed
+    // draft leaves the dialog + editor open with the draft error visible.
+    if (blockDrafts) {
+      const outcome = await resolveDocumentDrafts(blockDrafts, path, "close", "done");
+      if (outcome !== "resolved") return;
     }
     if (doc.format === "docx") {
       if (isUntitled(doc.path)) {
@@ -296,12 +449,25 @@ export function useDocumentWatcher({
     const saved = await onSave(doc); // resulting path, or null if the save dialog was cancelled
     if (saved) doClose(saved);
     setConfirmClose(null);
-  }, [confirmClose, openDocs, onSave, onDocxSave, doClose, setConfirmClose, docxSaver, onDocxSaveAs]);
+  }, [
+    confirmClose,
+    openDocs,
+    onSave,
+    onDocxSave,
+    doClose,
+    setConfirmClose,
+    docxSaver,
+    onDocxSaveAs,
+    blockDrafts,
+  ]);
 
   const confirmDontSave = useCallback(() => {
+    // Don't Save discards the document's block drafts before the tab closes.
+    if (blockDrafts && confirmClose)
+      void resolveDocumentDrafts(blockDrafts, confirmClose, "close", "discard");
     if (confirmClose) doClose(confirmClose);
     setConfirmClose(null);
-  }, [confirmClose, doClose, setConfirmClose]);
+  }, [confirmClose, doClose, setConfirmClose, blockDrafts]);
 
   const applyReload = useCallback(
     (path: string) => {
@@ -309,7 +475,9 @@ export function useDocumentWatcher({
       void readDocument(path)
         .then((loaded) => {
           if (loaded.fingerprint) fingerprints.current.set(path, loaded.fingerprint);
-          setOpenDocs((prev) => prev.map((d) => (d.path === path ? withTabKey(loaded, d.tabKey) : d)));
+          setOpenDocs((prev) =>
+            prev.map((d) => (d.path === path ? withTabKey(loaded, d.tabKey) : d)),
+          );
           // Drop any cached edits for this path so the editor shows the on-disk content (clean).
           writeEdits((e) => {
             if (!(path in e)) return e;
@@ -317,12 +485,21 @@ export function useDocumentWatcher({
             delete n[path];
             return n;
           });
+          // Mark any open block draft for this document/page stale — external content must never be
+          // overwritten by a Done that started from older bytes.
+          if (blockDrafts)
+            for (const draft of blockDrafts.snapshotModified())
+              if (draft.identity.documentPath === path || draft.identity.pagePath === path)
+                blockDrafts.markStale(
+                  draft.identity,
+                  "Source changed on disk while this block was open.",
+                );
         })
         .catch(() => {
           toast("Couldn't reload the changed file on disk", "info");
         });
     },
-    [writeEdits, setOpenDocs, fingerprints, withTabKey],
+    [writeEdits, setOpenDocs, fingerprints, withTabKey, blockDrafts],
   );
 
   const reload = useCallback(
@@ -333,9 +510,30 @@ export function useDocumentWatcher({
       const applyReloadForPath = (p: string) => {
         const doc = openDocs.find((d) => d.path === p);
         if (doc) {
+          // External change while a block draft is open must keep draft text, mark stale,
+          // and block Done — even when the document is already dirty. Do that before
+          // deciding between conflict reload vs clean apply.
+          if (blockDrafts) {
+            for (const draft of blockDrafts.snapshotModified())
+              if (draft.identity.documentPath === p || draft.identity.pagePath === p)
+                blockDrafts.markStale(
+                  draft.identity,
+                  "Source changed on disk while this block was open.",
+                );
+          }
           if (isDirty(doc)) setConflict(p);
           else applyReload(p);
         } else {
+          // Sub-page path: also mark any draft for that page stale before the session decides
+          // between conflict vs silent refresh (reloadHtmlSubpage handles the buffer but not drafts).
+          if (blockDrafts) {
+            for (const draft of blockDrafts.snapshotModified())
+              if (draft.identity.pagePath === p)
+                blockDrafts.markStale(
+                  draft.identity,
+                  "Source changed on disk while this block was open.",
+                );
+          }
           reloadHtmlSubpage(p);
         }
       };
@@ -344,23 +542,38 @@ export function useDocumentWatcher({
       // the change was ours — suppress even if the watcher echo arrived after the selfSaved TTL.
       const prev = fingerprints.current.get(path);
       if (!options.force && prev) {
-        void fileFingerprint(path).then((cur) => {
-          if (cur && cur.mtimeMs === prev.mtimeMs && cur.size === prev.size) return;
-          applyReloadForPath(path);
-        }).catch(() => applyReloadForPath(path));
+        void fileFingerprint(path)
+          .then((cur) => {
+            if (cur && cur.mtimeMs === prev.mtimeMs && cur.size === prev.size) return;
+            applyReloadForPath(path);
+          })
+          .catch(() => applyReloadForPath(path));
         return;
       }
       applyReloadForPath(path);
     },
-    [openDocs, isDirty, applyReload, reloadHtmlSubpage, selfSaved, fingerprints, setConflict],
+    [
+      openDocs,
+      isDirty,
+      applyReload,
+      reloadHtmlSubpage,
+      selfSaved,
+      fingerprints,
+      setConflict,
+      blockDrafts,
+    ],
   );
-
   return {
     teardownDoc,
     doClose,
     reopenLastClosed,
     requestClose,
     closeAll,
+    confirmCloseAll,
+    setConfirmCloseAll,
+    confirmCloseAllSaveAll,
+    confirmCloseAllDontSave,
+    confirmCloseAllCancel,
     confirmSave,
     confirmDontSave,
     applyReload,

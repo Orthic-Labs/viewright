@@ -48,13 +48,34 @@ export async function buildDocxPackage(spec) {
   const headerNames = Object.keys(headers);
   const footerNames = Object.keys(footers);
 
-  zip.file("[Content_Types].xml", buildContentTypes({ headerNames, footerNames, hasComments: !!commentsXml, hasNumbering: !!numberingXml, hasTheme: !!themeXml, media }));
+  zip.file(
+    "[Content_Types].xml",
+    buildContentTypes({
+      headerNames,
+      footerNames,
+      hasComments: !!commentsXml,
+      hasNumbering: !!numberingXml,
+      hasTheme: !!themeXml,
+      media,
+    }),
+  );
   zip.file("_rels/.rels", PACKAGE_RELS);
   zip.file(
     "word/_rels/document.xml.rels",
-    buildDocumentRels({ headerNames, footerNames, hasComments: !!commentsXml, hasNumbering: !!numberingXml, hasTheme: !!themeXml, hyperlinkRels, imageRels }),
+    buildDocumentRels({
+      headerNames,
+      footerNames,
+      hasComments: !!commentsXml,
+      hasNumbering: !!numberingXml,
+      hasTheme: !!themeXml,
+      hyperlinkRels,
+      imageRels,
+    }),
   );
-  zip.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ${NAMESPACES}>\n<w:body>${documentXml}</w:body>\n</w:document>`);
+  zip.file(
+    "word/document.xml",
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ${NAMESPACES}>\n<w:body>${documentXml}</w:body>\n</w:document>`,
+  );
   zip.file("word/styles.xml", stylesXml);
   zip.file("docProps/core.xml", coreProps());
   zip.file("docProps/app.xml", APP_PROPS);
@@ -62,8 +83,16 @@ export async function buildDocxPackage(spec) {
   if (themeXml) zip.file("word/theme/theme1.xml", themeXml);
   if (numberingXml) zip.file("word/numbering.xml", numberingXml);
   if (commentsXml) zip.file("word/comments.xml", commentsXml);
-  for (const name of headerNames) zip.file(`word/${name}`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${headers[name]}`);
-  for (const name of footerNames) zip.file(`word/${name}`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${footers[name]}`);
+  for (const name of headerNames)
+    zip.file(
+      `word/${name}`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${headers[name]}`,
+    );
+  for (const name of footerNames)
+    zip.file(
+      `word/${name}`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n${footers[name]}`,
+    );
   for (const item of media) zip.file(`word/media/${item.name}`, item.bytes);
 
   return zip.generateAsync({ type: "arraybuffer" });
@@ -112,25 +141,49 @@ function coreProps() {
 </cp:coreProperties>`;
 }
 
-function buildContentTypes({ headerNames, footerNames, hasComments, hasNumbering, hasTheme, media }) {
+function buildContentTypes({
+  headerNames,
+  footerNames,
+  hasComments,
+  hasNumbering,
+  hasTheme,
+  media,
+}) {
   const overrides = [
     `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>`,
     `<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>`,
     `<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>`,
     `<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>`,
   ];
-  if (hasTheme) overrides.push(`<Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>`);
-  if (hasNumbering) overrides.push(`<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>`);
-  if (hasComments) overrides.push(`<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>`);
-  for (const name of headerNames) overrides.push(`<Override PartName="/word/${name}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>`);
-  for (const name of footerNames) overrides.push(`<Override PartName="/word/${name}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>`);
+  if (hasTheme)
+    overrides.push(
+      `<Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>`,
+    );
+  if (hasNumbering)
+    overrides.push(
+      `<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>`,
+    );
+  if (hasComments)
+    overrides.push(
+      `<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>`,
+    );
+  for (const name of headerNames)
+    overrides.push(
+      `<Override PartName="/word/${name}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>`,
+    );
+  for (const name of footerNames)
+    overrides.push(
+      `<Override PartName="/word/${name}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>`,
+    );
 
   const defaultExts = new Set(["rels", "xml"]);
   for (const item of media) defaultExts.add(item.contentType.ext);
   const defaults = [...defaultExts].map((ext) => {
-    if (ext === "rels") return `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`;
+    if (ext === "rels")
+      return `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`;
     if (ext === "xml") return `<Default Extension="xml" ContentType="application/xml"/>`;
-    const mime = media.find((m) => m.contentType.ext === ext)?.contentType.mime ?? "application/octet-stream";
+    const mime =
+      media.find((m) => m.contentType.ext === ext)?.contentType.mime ?? "application/octet-stream";
     return `<Default Extension="${ext}" ContentType="${mime}"/>`;
   });
 
@@ -141,19 +194,43 @@ function buildContentTypes({ headerNames, footerNames, hasComments, hasNumbering
 </Types>`;
 }
 
-function buildDocumentRels({ headerNames, footerNames, hasComments, hasNumbering, hasTheme, hyperlinkRels, imageRels }) {
+function buildDocumentRels({
+  headerNames,
+  footerNames,
+  hasComments,
+  hasNumbering,
+  hasTheme,
+  hyperlinkRels,
+  imageRels,
+}) {
   let n = 1;
   const rels = [`<Relationship Id="rId${n++}" Type="${DOC_REL_NS}/styles" Target="styles.xml"/>`];
-  if (hasTheme) rels.push(`<Relationship Id="rId${n++}" Type="${DOC_REL_NS}/theme" Target="theme/theme1.xml"/>`);
-  if (hasNumbering) rels.push(`<Relationship Id="rId${n++}" Type="${DOC_REL_NS}/numbering" Target="numbering.xml"/>`);
-  if (hasComments) rels.push(`<Relationship Id="rId${n++}" Type="${DOC_REL_NS}/comments" Target="comments.xml"/>`);
-  for (const name of headerNames) rels.push(`<Relationship Id="${headerRelId(name)}" Type="${DOC_REL_NS}/header" Target="${name}"/>`);
-  for (const name of footerNames) rels.push(`<Relationship Id="${footerRelId(name)}" Type="${DOC_REL_NS}/footer" Target="${name}"/>`);
+  if (hasTheme)
+    rels.push(
+      `<Relationship Id="rId${n++}" Type="${DOC_REL_NS}/theme" Target="theme/theme1.xml"/>`,
+    );
+  if (hasNumbering)
+    rels.push(
+      `<Relationship Id="rId${n++}" Type="${DOC_REL_NS}/numbering" Target="numbering.xml"/>`,
+    );
+  if (hasComments)
+    rels.push(`<Relationship Id="rId${n++}" Type="${DOC_REL_NS}/comments" Target="comments.xml"/>`);
+  for (const name of headerNames)
+    rels.push(
+      `<Relationship Id="${headerRelId(name)}" Type="${DOC_REL_NS}/header" Target="${name}"/>`,
+    );
+  for (const name of footerNames)
+    rels.push(
+      `<Relationship Id="${footerRelId(name)}" Type="${DOC_REL_NS}/footer" Target="${name}"/>`,
+    );
   for (const rel of hyperlinkRels) {
     const mode = rel.external === false ? "" : ' TargetMode="External"';
-    rels.push(`<Relationship Id="${rel.id}" Type="${DOC_REL_NS}/hyperlink" Target="${rel.target}"${mode}/>`);
+    rels.push(
+      `<Relationship Id="${rel.id}" Type="${DOC_REL_NS}/hyperlink" Target="${rel.target}"${mode}/>`,
+    );
   }
-  for (const rel of imageRels) rels.push(`<Relationship Id="${rel.id}" Type="${DOC_REL_NS}/image" Target="${rel.target}"/>`);
+  for (const rel of imageRels)
+    rels.push(`<Relationship Id="${rel.id}" Type="${DOC_REL_NS}/image" Target="${rel.target}"/>`);
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="${PKG_REL_NS}">
@@ -171,5 +248,10 @@ export function footerRelId(name) {
 
 /** Escapes XML special characters in run text. */
 export function escapeXmlText(text) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
 }

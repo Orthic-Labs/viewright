@@ -3,7 +3,7 @@ import { markdownToPmDoc, pmDocToMarkdown } from "./markdownHybridMarkdown";
 
 describe("hybrid Markdown images", () => {
   it("keeps mdast image paragraphs editable instead of routing them to raw_block", () => {
-    const source = "before ![alt text](images/pic.png \"Title\") after";
+    const source = 'before ![alt text](images/pic.png "Title") after';
     const doc = markdownToPmDoc(source);
     const paragraph = doc.child(0)!;
 

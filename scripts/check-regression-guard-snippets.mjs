@@ -66,13 +66,13 @@ export const requiredFileSnippets = [
       "isLoopbackOrigin",
       "Access-Control-Allow-Headers",
       "Content-Type, Authorization, X-ViewRight-App, X-ViewRight-Device",
-      "Vary: \"Origin\"",
+      'Vary: "Origin"',
     ],
   },
   {
     file: "functions/_lib/rateLimit.ts",
     snippets: [
-      "crypto.subtle.digest(\"SHA-256\"",
+      'crypto.subtle.digest("SHA-256"',
       "rate:${bucket}:${await hashSubject(subject)}",
       "expirationTtl",
       "Cloudflare KV has no atomic increment",
@@ -91,7 +91,7 @@ export const requiredFileSnippets = [
       "rate_limited",
       "SELLRIGHT_INTENT_URL",
       "SELLRIGHT_API_KEY",
-      "mode: \"reserved\"",
+      'mode: "reserved"',
     ],
   },
   {
@@ -112,10 +112,7 @@ export const requiredFileSnippets = [
   },
   {
     file: "scripts/qa-functional.mjs",
-    snippets: [
-      "resolveSharedQaScript",
-      "qa-functional.mjs",
-    ],
+    snippets: ["resolveSharedQaScript", "qa-functional.mjs"],
   },
   {
     file: "scripts/qa-shared.mjs",
@@ -158,7 +155,7 @@ export const requiredFileSnippets = [
       "Vite exited before screenshot capture",
       "Vite exited during screenshot capture",
       "foreach ($browser in $browsers)",
-      "$attemptProfileDir = \"$profileDir-$attempt\"",
+      '$attemptProfileDir = "$profileDir-$attempt"',
       "Headless browser screenshot failed after trying",
       "Remove-Item -LiteralPath $profileDir -Recurse",
       "Remove-Item -LiteralPath $attemptProfileDir -Recurse",
@@ -251,10 +248,7 @@ export const requiredFileSnippets = [
   },
   {
     file: "src/documents/txt/sourceTheme.ts",
-    snippets: [
-      '"&.cm-focused"',
-      'outline: "none"',
-    ],
+    snippets: ['"&.cm-focused"', 'outline: "none"'],
   },
   {
     file: "src/documents/html/htmlInteractive.ts",
@@ -294,13 +288,14 @@ export const forbiddenFileSnippets = [
   },
   {
     file: "src/documents/txt/sourceTheme.ts",
-    snippets: [
-      'boxShadow: "inset 0 0 0 2px',
-      "inset 0 0 0 2px color-mix(in srgb, var(--copper)",
-    ],
+    snippets: ['boxShadow: "inset 0 0 0 2px', "inset 0 0 0 2px color-mix(in srgb, var(--copper)"],
   },
   {
     file: "src/app/Sidebar.tsx",
-    snippets: ["reanchorCollapsedCloseAt", "scheduleCollapsedCloseReanchor", "nextCollapsedCloseTarget"],
+    snippets: [
+      "reanchorCollapsedCloseAt",
+      "scheduleCollapsedCloseReanchor",
+      "nextCollapsedCloseTarget",
+    ],
   },
 ];

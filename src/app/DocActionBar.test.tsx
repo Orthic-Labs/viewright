@@ -30,7 +30,12 @@ function makeStore(initial: Record<string, string>) {
 afterEach(() => cleanup());
 
 describe("DocumentBottomBar live edit subscription", () => {
-  const doc = { path: "/t/a.md", displayName: "a", format: "md", content: "one two" } as LoadedDocument;
+  const doc = {
+    path: "/t/a.md",
+    displayName: "a",
+    format: "md",
+    content: "one two",
+  } as LoadedDocument;
 
   it("recomputes word count + dirty from the live store value, not a prop", () => {
     const store = makeStore({ "/t/a.md": "one two" });
@@ -64,7 +69,12 @@ describe("DocumentBottomBar live edit subscription", () => {
 // covered by the browser QA screenshots.
 describe("DocumentBottomBar narrow-width layout", () => {
   it("clips each group and sheds the decorative stats before the actions", () => {
-    const doc = { path: "/n.md", displayName: "n.md", format: "md", content: "hi there" } as LoadedDocument;
+    const doc = {
+      path: "/n.md",
+      displayName: "n.md",
+      format: "md",
+      content: "hi there",
+    } as LoadedDocument;
     const store = makeStore({ [doc.path]: "hi there" });
     const { container } = render(
       <DocumentBottomBar
@@ -116,7 +126,12 @@ describe("DocumentBottomBar copy-contents button", () => {
   it("shows a copy button on markdown that writes the live document text", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
-    const doc = { path: "/t/a.md", displayName: "a", format: "md", content: "# Hi\n\nbody" } as LoadedDocument;
+    const doc = {
+      path: "/t/a.md",
+      displayName: "a",
+      format: "md",
+      content: "# Hi\n\nbody",
+    } as LoadedDocument;
 
     bar(doc, "# Hi\n\nbody");
     const btn = screen.getByTitle("Copy the whole document to the clipboard");
@@ -128,7 +143,12 @@ describe("DocumentBottomBar copy-contents button", () => {
   });
 
   it("does not show the copy button on non-markdown formats", () => {
-    const doc = { path: "/t/a.txt", displayName: "a", format: "txt", content: "plain" } as LoadedDocument;
+    const doc = {
+      path: "/t/a.txt",
+      displayName: "a",
+      format: "txt",
+      content: "plain",
+    } as LoadedDocument;
     bar(doc, "plain");
     expect(screen.queryByTitle("Copy the whole document to the clipboard")).toBeNull();
   });
@@ -136,7 +156,12 @@ describe("DocumentBottomBar copy-contents button", () => {
 
 describe("DocumentBottomBar autosave control", () => {
   it("places an on/off autosave switch immediately before save", () => {
-    const doc = { path: "/t/a.txt", displayName: "a", format: "txt", content: "plain" } as LoadedDocument;
+    const doc = {
+      path: "/t/a.txt",
+      displayName: "a",
+      format: "txt",
+      content: "plain",
+    } as LoadedDocument;
     const store = makeStore({ [doc.path]: doc.content });
     const onToggleAutoSave = vi.fn();
     render(

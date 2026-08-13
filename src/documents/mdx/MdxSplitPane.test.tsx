@@ -56,7 +56,9 @@ describe("MdxSplitPane", () => {
     expect(container.querySelector("iframe[title='MDX preview']")).toBeInTheDocument();
     expect(container.querySelector(".cm-editor")).not.toBeInTheDocument();
     // The active search provider (preview) is registered on mount.
-    expect((calls.filter(Boolean).at(-1) as { kind: string } | undefined)?.kind).toBe("markdown-preview");
+    expect((calls.filter(Boolean).at(-1) as { kind: string } | undefined)?.kind).toBe(
+      "markdown-preview",
+    );
   });
 
   it("opens a source drawer; preview stays mounted; find hands off to the source editor", async () => {
@@ -74,8 +76,14 @@ describe("MdxSplitPane", () => {
     );
 
     // The source editor is lazy (keeps md-open light); allow generous time for the chunk.
-    await waitFor(() => expect(container.querySelector(".cm-editor")).toBeInTheDocument(), { timeout: 8000 });
-    await waitFor(() => expect((calls.filter(Boolean).at(-1) as { kind: string } | undefined)?.kind).toBe("source"), { timeout: 8000 });
+    await waitFor(() => expect(container.querySelector(".cm-editor")).toBeInTheDocument(), {
+      timeout: 8000,
+    });
+    await waitFor(
+      () =>
+        expect((calls.filter(Boolean).at(-1) as { kind: string } | undefined)?.kind).toBe("source"),
+      { timeout: 8000 },
+    );
     // Preview iframe is still mounted while the drawer is open — the split pane contract.
     expect(container.querySelector("iframe[title='MDX preview']")).toBeInTheDocument();
   });
@@ -83,10 +91,18 @@ describe("MdxSplitPane", () => {
   it("preview slot iframe is opaque-origin sandboxed (allow-scripts, never allow-same-origin)", () => {
     const { container } = render(
       <SettingsProvider>
-        <MdxSplitPane text="# Title" showSource={false} onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} />
+        <MdxSplitPane
+          text="# Title"
+          showSource={false}
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+        />
       </SettingsProvider>,
     );
-    const iframe = container.querySelector("iframe[title='MDX preview']") as HTMLIFrameElement | null;
+    const iframe = container.querySelector(
+      "iframe[title='MDX preview']",
+    ) as HTMLIFrameElement | null;
     expect(iframe).toBeInTheDocument();
     const sandbox = iframe?.getAttribute("sandbox") ?? "";
     expect(sandbox).toBe("allow-scripts");

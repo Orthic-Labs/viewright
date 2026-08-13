@@ -41,7 +41,8 @@ export function documentMenuItems(opts: {
   items.push({ id: "copy", label: "Copy", disabled: !opts.hasSelection });
   if (opts.editable) items.push({ id: "paste", label: "Paste", disabled: false });
   items.push({ id: "selectAll", label: "Select all", disabled: false, separatorBefore: true });
-  if (opts.canCopyContents) items.push({ id: "copyContents", label: "Copy contents", disabled: false });
+  if (opts.canCopyContents)
+    items.push({ id: "copyContents", label: "Copy contents", disabled: false });
   return items;
 }
 

@@ -12,7 +12,9 @@ describe("findLiteralMatches options", () => {
   it("matchCase only matches exact case", () => {
     // lowercase "cat": standalone "cat", s(cat)tered, con(cat)enate = 3
     expect(findLiteralMatches(text, "cat", { matchCase: true }).length).toBe(3);
-    expect(findLiteralMatches(text, "CAT", { matchCase: true }).map((m) => text.slice(m.start, m.end))).toEqual(["CAT"]);
+    expect(
+      findLiteralMatches(text, "CAT", { matchCase: true }).map((m) => text.slice(m.start, m.end)),
+    ).toEqual(["CAT"]);
   });
 
   it("wholeWord requires non-word boundaries on both sides", () => {

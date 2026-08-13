@@ -6,12 +6,16 @@ import { patchTauriBundleTypeForNsis } from "../scripts/patch-tauri-bundle-type.
 
 describe("Windows signing wiring", () => {
   it("keeps Azure signing out of the Tauri bundle step and routes build:exe through right-release", () => {
-    const packageJson = JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8")) as {
+    const packageJson = JSON.parse(
+      readFileSync(resolve(process.cwd(), "package.json"), "utf8"),
+    ) as {
       version: string;
       scripts: Record<string, string>;
     };
     const releaseConfig = readFileSync(resolve(process.cwd(), "right-release.config.mjs"), "utf8");
-    const config = JSON.parse(readFileSync(resolve(process.cwd(), "src-tauri", "tauri.conf.json"), "utf8")) as {
+    const config = JSON.parse(
+      readFileSync(resolve(process.cwd(), "src-tauri", "tauri.conf.json"), "utf8"),
+    ) as {
       bundle: { windows: { signCommand?: string; nsis?: { installerIcon?: string } } };
     };
 
@@ -25,11 +29,18 @@ describe("Windows signing wiring", () => {
     expect(releaseConfig).toContain('cmd: "pnpm"');
     expect(releaseConfig).toContain('args: ["run", "rightkit:package:win", "--bundle-only"]');
     expect(releaseConfig).toContain("const version = packageJson.version");
-    expect(releaseConfig).toContain("`src-tauri/target/release/bundle/nsis/ViewRight_${version}_x64-setup.exe`");
+    expect(releaseConfig).toContain(
+      "`src-tauri/target/release/bundle/nsis/ViewRight_${version}_x64-setup.exe`",
+    );
     expect(releaseConfig).not.toContain(`ViewRight_${packageJson.version}_x64-setup.exe"`);
-    expect(releaseConfig).toContain('postSign: { cmd: "node", args: ["scripts/copy-installer.mjs"] }');
+    expect(releaseConfig).toContain(
+      'postSign: { cmd: "node", args: ["scripts/copy-installer.mjs"] }',
+    );
 
-    const wrapper = readFileSync(resolve(process.cwd(), "scripts", "build-windows-nsis.mjs"), "utf8");
+    const wrapper = readFileSync(
+      resolve(process.cwd(), "scripts", "build-windows-nsis.mjs"),
+      "utf8",
+    );
     expect(wrapper).toContain("VIEWRIGHT_TAURI_BUILD_TIMEOUT_MS");
     expect(wrapper).toContain("VIEWRIGHT_TAURI_POST_ARTIFACT_TIMEOUT_MS");
     expect(wrapper).toContain("TAURI_SIGNING_PRIVATE_KEY");
@@ -75,7 +86,9 @@ describe("Windows signing wiring", () => {
     expect(hooks).not.toContain("SendMessage $R1 0x0010");
     expect(hooks).not.toContain("KillProcess");
     expect(hooks).not.toContain("taskkill");
-    expect(hooks).toMatch(/Function ViewRightResumeAfterSetup[\s\S]*Exec '"\$INSTDIR\\viewright\.exe"'/);
+    expect(hooks).toMatch(
+      /Function ViewRightResumeAfterSetup[\s\S]*Exec '"\$INSTDIR\\viewright\.exe"'/,
+    );
     expect(hooks).toMatch(/viewright_setup_cancel_[\s\S]*Exec '"\$INSTDIR\\viewright\.exe"'/);
     expect(hooks.match(/Exec '"\$INSTDIR\\viewright\.exe"'/g)).toHaveLength(3);
   });

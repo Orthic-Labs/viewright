@@ -64,3 +64,45 @@ export function listProtectedBlocks(): readonly ProtectedBlockRegistration[] {
 export function clearProtectedBlocks(): void {
   registry.clear();
 }
+
+// Register common protected kinds used by ProtectedBlockHost routing.
+// This ensures Mermaid and other kinds are discoverable via the shared
+// block-kind registry without requiring adapters to pre-register.
+registerProtectedBlock({
+  kind: "code",
+  displayName: "Code block",
+  isDirect: true,
+  sourceSyntax: { kind: "fence", language: "code" },
+});
+registerProtectedBlock({
+  kind: "mermaid",
+  displayName: "Mermaid diagram",
+  isDirect: true,
+  sourceSyntax: { kind: "fence", language: "mermaid" },
+});
+registerProtectedBlock({
+  kind: "math",
+  displayName: "Math block",
+  isDirect: true,
+  sourceSyntax: { kind: "dollar", displayMode: true },
+});
+registerProtectedBlock({
+  kind: "table",
+  displayName: "Table (protected)",
+  isDirect: false,
+  sourceSyntax: { kind: "fence", language: "table" },
+});
+registerProtectedBlock({
+  kind: "raw",
+  displayName: "Raw block",
+  isDirect: false,
+  sourceSyntax: { kind: "fence", language: "raw" },
+});
+for (const semanticKind of ["faq", "stepper", "comparison", "richTable"] as const) {
+  registerProtectedBlock({
+    kind: semanticKind,
+    displayName: semanticKind[0].toUpperCase() + semanticKind.slice(1),
+    isDirect: false,
+    sourceSyntax: { kind: "semantic", semanticKind },
+  });
+}

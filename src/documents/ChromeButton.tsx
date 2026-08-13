@@ -21,14 +21,17 @@ export function ChromeButton({
   children: ReactNode;
 }) {
   return (
-    <button type="button"
+    <button
+      type="button"
       aria-label={ariaLabel}
       aria-pressed={active}
       title={title ?? ariaLabel}
       disabled={disabled}
       onClick={onClick}
       className={`vr-press vr-focus flex h-8 shrink-0 items-center justify-center rounded-lg border px-2 py-1 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:text-muted ${
-        active ? "border-copper/60 bg-copper/20 text-copper-hi" : "border-line text-muted hover:border-copper hover:text-copper-hi"
+        active
+          ? "border-copper/60 bg-copper/20 text-copper-hi"
+          : "border-line text-muted hover:border-copper hover:text-copper-hi"
       } ${className ?? ""}`}
     >
       {children}

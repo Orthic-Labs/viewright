@@ -3,10 +3,16 @@ import { describe, expect, it } from "vitest";
 import { markdownToPmJson, type PmMarkdownNode } from "./pmMarkdownSerialize";
 
 const corpus = [
-  ["protected fixture", new URL("./fixtures/hybrid-roundtrip/protected-syntax.md", import.meta.url)],
+  [
+    "protected fixture",
+    new URL("./fixtures/hybrid-roundtrip/protected-syntax.md", import.meta.url),
+  ],
   ["architecture doc", new URL("../../../docs/ARCHITECTURE.md", import.meta.url)],
   ["features doc", new URL("../../../docs/FEATURES.md", import.meta.url)],
-  ["plan doc", new URL("../../../docs/plans/2026-06-26-prosemirror-three-phase-editor.md", import.meta.url)],
+  [
+    "plan doc",
+    new URL("../../../docs/plans/2026-06-26-prosemirror-three-phase-editor.md", import.meta.url),
+  ],
 ] as const;
 
 function collectProtected(nodes: PmMarkdownNode[]): PmMarkdownNode[] {
@@ -37,7 +43,9 @@ describe("Markdown Hybrid Phase 1A corpus", () => {
     expect(pm.source).toBe(source);
   });
 
-  it.each(corpus)("keeps protected source slices for %s inside the original source", (_name, url) => {
+  it.each(
+    corpus,
+  )("keeps protected source slices for %s inside the original source", (_name, url) => {
     const source = readFileSync(url, "utf8");
     const pm = markdownToPmJson(source);
     for (const node of collectProtected(pm.children)) {

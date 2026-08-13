@@ -29,9 +29,19 @@ export function PdfThumbnails({
   const visibleRef = useRef<Set<number>>(new Set());
   const [viewportHeight, setViewportHeight] = useState(600);
   const [scrollTop, setScrollTop] = useState(0);
-  const windowed = thumbnailWindow({ numPages, scrollTop, viewportHeight, itemHeight: THUMB_ITEM_HEIGHT, overscan: THUMB_OVERSCAN });
+  const windowed = thumbnailWindow({
+    numPages,
+    scrollTop,
+    viewportHeight,
+    itemHeight: THUMB_ITEM_HEIGHT,
+    overscan: THUMB_OVERSCAN,
+  });
   const pages = useMemo(
-    () => Array.from({ length: Math.max(0, windowed.end - windowed.start + 1) }, (_, index) => windowed.start + index),
+    () =>
+      Array.from(
+        { length: Math.max(0, windowed.end - windowed.start + 1) },
+        (_, index) => windowed.start + index,
+      ),
     [windowed.end, windowed.start],
   );
 
@@ -77,7 +87,13 @@ export function PdfThumbnails({
         // silently produces a blank canvas. A distinct intent gets its own intentState entry instead
         // of a second parsed document, which the print path uses for the same underlying collision
         // (documentPrinting.ts printPdfBytes).
-        await page.render({ canvas, canvasContext: ctx, viewport: vp, intent: "print", transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
+        await page.render({
+          canvas,
+          canvasContext: ctx,
+          viewport: vp,
+          intent: "print",
+          transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
+        }).promise;
         // Only discard on a genuine slot swap (this numbered DOM slot got reused for a different
         // page — real virtualization reuse), NOT on `!visibleRef.current.has(n)`. That extra check
         // used to race: `rotation` settles one commit after `pdf` (usePdfDocumentLoader sets them in
@@ -141,7 +157,8 @@ export function PdfThumbnails({
     const top = (current - 1) * THUMB_ITEM_HEIGHT;
     const bottom = top + THUMB_ITEM_HEIGHT;
     if (top < root.scrollTop) root.scrollTop = top;
-    else if (bottom > root.scrollTop + root.clientHeight) root.scrollTop = bottom - root.clientHeight;
+    else if (bottom > root.scrollTop + root.clientHeight)
+      root.scrollTop = bottom - root.clientHeight;
   }, [current]);
 
   return (
@@ -152,7 +169,8 @@ export function PdfThumbnails({
     >
       {windowed.before > 0 && <div aria-hidden="true" style={{ height: windowed.before }} />}
       {pages.map((n) => (
-        <button type="button"
+        <button
+          type="button"
           key={n}
           onClick={() => onSelect(n)}
           className="flex w-full flex-col items-center gap-1 py-1.5"
@@ -174,7 +192,9 @@ export function PdfThumbnails({
             className={`flex items-center justify-center overflow-hidden border bg-white ${n === current ? "border-copper" : "border-line"}`}
             style={{ width: THUMB_W, minHeight: Math.round(THUMB_W * 1.3) }}
           />
-          <span className={`font-mono ${n === current ? "text-copper-hi" : "text-muted-2"}`}>{n}</span>
+          <span className={`font-mono ${n === current ? "text-copper-hi" : "text-muted-2"}`}>
+            {n}
+          </span>
         </button>
       ))}
       {windowed.after > 0 && <div aria-hidden="true" style={{ height: windowed.after }} />}

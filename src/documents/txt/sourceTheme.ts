@@ -109,9 +109,7 @@ export function viewRightTheme(language: SourceLanguage, useReadingFont: boolean
           : "color-mix(in srgb, var(--panel) 72%, var(--ink) 28%)",
       color: "color-mix(in srgb, var(--muted) 82%, var(--paper) 18%)",
       borderRight:
-        language === "plain"
-          ? "0px"
-          : "1px solid color-mix(in srgb, var(--line) 78%, transparent)",
+        language === "plain" ? "0px" : "1px solid color-mix(in srgb, var(--line) 78%, transparent)",
       flexShrink: "0",
       fontSize: "11px",
     },

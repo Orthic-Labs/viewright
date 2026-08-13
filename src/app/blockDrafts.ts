@@ -92,7 +92,9 @@ export interface BlockDraftRegistry {
   update(input: BlockDraftUpdateInput): BlockDraftSnapshot | null;
   markStale(identity: BlockDraftIdentity, reason?: string): BlockDraftSnapshot | null;
   get(identity: BlockDraftIdentity): BlockDraftSnapshot | null;
+  hasModifiedDraft(identity: BlockDraftIdentity): boolean;
   snapshotModified(documentPath?: string): BlockDraftSnapshot[];
+  snapshotAll(documentPath?: string): BlockDraftSnapshot[];
   resolve(
     identity: BlockDraftIdentity,
     intent: BlockDraftIntent,
@@ -380,6 +382,10 @@ export function createBlockDraftRegistry(
       const draft = getDraft(identity);
       return draft ? snapshotOf(draft) : null;
     },
+    hasModifiedDraft(identity) {
+      const draft = getDraft(identity);
+      return !!draft && draft.status !== "clean" && draft.currentText !== draft.originalText;
+    },
     snapshotModified(documentPath) {
       return [...drafts.values()]
         .filter(
@@ -389,6 +395,18 @@ export function createBlockDraftRegistry(
               draft.status === "committing") &&
             draft.currentText !== draft.originalText &&
             (documentPath === undefined || draft.identity.documentPath === documentPath),
+        )
+        .sort(
+          (a, b) =>
+            key(a.identity).localeCompare(key(b.identity)) ||
+            a.blockKind.localeCompare(b.blockKind),
+        )
+        .map(snapshotOf);
+    },
+    snapshotAll(documentPath) {
+      return [...drafts.values()]
+        .filter(
+          (draft) => documentPath === undefined || draft.identity.documentPath === documentPath,
         )
         .sort(
           (a, b) =>

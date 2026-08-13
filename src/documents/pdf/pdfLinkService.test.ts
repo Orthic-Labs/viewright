@@ -37,7 +37,12 @@ describe("createPdfLinkService", () => {
 
   it("blocks non-http(s)/mailto schemes from a malicious document", () => {
     const svc = createPdfLinkService(makeActions());
-    for (const url of ["javascript:alert(1)", "file:///etc/passwd", "vbscript:x", "data:text/html,x"]) {
+    for (const url of [
+      "javascript:alert(1)",
+      "file:///etc/passwd",
+      "vbscript:x",
+      "data:text/html,x",
+    ]) {
       const link = document.createElement("a");
       svc.addLinkAttributes(link, url);
       link.dispatchEvent(new MouseEvent("click", { cancelable: true }));

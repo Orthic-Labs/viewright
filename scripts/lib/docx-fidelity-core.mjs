@@ -87,12 +87,22 @@ export async function roundTripText(buffer) {
       const doc2 = await parseDocx(repacked, { preloadFonts: false });
       roundTrippedText = getBodyText(doc2.package.document);
     } catch (repackError) {
-      return { parsedText, roundTrippedText: "", warnings, error: `repack/reparse failed: ${describeError(repackError)}` };
+      return {
+        parsedText,
+        roundTrippedText: "",
+        warnings,
+        error: `repack/reparse failed: ${describeError(repackError)}`,
+      };
     }
 
     return { parsedText, roundTrippedText, warnings };
   } catch (parseError) {
-    return { parsedText: "", roundTrippedText: "", warnings: [], error: `parse failed: ${describeError(parseError)}` };
+    return {
+      parsedText: "",
+      roundTrippedText: "",
+      warnings: [],
+      error: `parse failed: ${describeError(parseError)}`,
+    };
   }
 }
 

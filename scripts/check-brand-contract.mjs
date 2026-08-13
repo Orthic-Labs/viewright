@@ -61,7 +61,7 @@ function decodePng(data, label) {
   let bitDepth;
   let colorType;
   const idat = [];
-  for (let offset = 8; offset + 12 <= data.length;) {
+  for (let offset = 8; offset + 12 <= data.length; ) {
     const length = data.readUInt32BE(offset);
     const type = data.subarray(offset + 4, offset + 8).toString("ascii");
     const payload = data.subarray(offset + 8, offset + 8 + length);
@@ -97,13 +97,19 @@ function decodePng(data, label) {
       const up = y > 0 ? pixels[rowOffset + x - bytesPerRow] : 0;
       const upperLeft = y > 0 && x >= channels ? pixels[rowOffset + x - bytesPerRow - channels] : 0;
       const reconstructed =
-        filter === 0 ? value :
-        filter === 1 ? value + left :
-        filter === 2 ? value + up :
-        filter === 3 ? value + Math.floor((left + up) / 2) :
-        filter === 4 ? value + paeth(left, up, upperLeft) :
-        Number.NaN;
-      if (!Number.isFinite(reconstructed)) throw new Error(`${label} uses unsupported PNG filter ${filter}`);
+        filter === 0
+          ? value
+          : filter === 1
+            ? value + left
+            : filter === 2
+              ? value + up
+              : filter === 3
+                ? value + Math.floor((left + up) / 2)
+                : filter === 4
+                  ? value + paeth(left, up, upperLeft)
+                  : Number.NaN;
+      if (!Number.isFinite(reconstructed))
+        throw new Error(`${label} uses unsupported PNG filter ${filter}`);
       pixels[rowOffset + x] = reconstructed & 0xff;
     }
     inputOffset += bytesPerRow;
@@ -142,7 +148,12 @@ function rgb(hex) {
 function hasRgb(decoded, expected) {
   const [r, g, b] = expected;
   for (let offset = 0; offset < decoded.pixels.length; offset += decoded.channels) {
-    if (decoded.pixels[offset] === r && decoded.pixels[offset + 1] === g && decoded.pixels[offset + 2] === b) return true;
+    if (
+      decoded.pixels[offset] === r &&
+      decoded.pixels[offset + 1] === g &&
+      decoded.pixels[offset + 2] === b
+    )
+      return true;
   }
   return false;
 }
@@ -155,9 +166,11 @@ function assertPngColor(relativePath, expectedHex, forbiddenHexes = []) {
   }
   try {
     const decoded = decodePng(readFileSync(fullPath), relativePath);
-    if (!hasRgb(decoded, rgb(expectedHex))) failures.push(`${relativePath} does not contain ${expectedHex}`);
+    if (!hasRgb(decoded, rgb(expectedHex)))
+      failures.push(`${relativePath} does not contain ${expectedHex}`);
     for (const forbidden of forbiddenHexes) {
-      if (hasRgb(decoded, rgb(forbidden))) failures.push(`${relativePath} still contains retired ${forbidden}`);
+      if (hasRgb(decoded, rgb(forbidden)))
+        failures.push(`${relativePath} still contains retired ${forbidden}`);
     }
   } catch (error) {
     failures.push(error instanceof Error ? error.message : String(error));
@@ -167,9 +180,10 @@ function assertPngColor(relativePath, expectedHex, forbiddenHexes = []) {
 function readTiffFrames(data, label) {
   const byteOrder = data.subarray(0, 2).toString("ascii");
   const littleEndian = byteOrder === "II";
-  if (!littleEndian && byteOrder !== "MM") throw new Error(`${label} has an invalid TIFF byte order`);
-  const uint16 = (offset) => littleEndian ? data.readUInt16LE(offset) : data.readUInt16BE(offset);
-  const uint32 = (offset) => littleEndian ? data.readUInt32LE(offset) : data.readUInt32BE(offset);
+  if (!littleEndian && byteOrder !== "MM")
+    throw new Error(`${label} has an invalid TIFF byte order`);
+  const uint16 = (offset) => (littleEndian ? data.readUInt16LE(offset) : data.readUInt16BE(offset));
+  const uint32 = (offset) => (littleEndian ? data.readUInt32LE(offset) : data.readUInt32BE(offset));
   if (uint16(2) !== 42) throw new Error(`${label} is not a TIFF`);
 
   const valueAt = (entryOffset, type, count) => {
@@ -221,10 +235,14 @@ function assertDmgBackgroundTiff(relativePath) {
       const frame = frames[index];
       const size = expected[index];
       if (frame.width !== size.width || frame.height !== size.height) {
-        failures.push(`${relativePath} frame ${index + 1} must be ${size.width}x${size.height}; found ${frame.width}x${frame.height}`);
+        failures.push(
+          `${relativePath} frame ${index + 1} must be ${size.width}x${size.height}; found ${frame.width}x${frame.height}`,
+        );
       }
       if (frame.dpiWidth !== 72 || frame.dpiHeight !== 72 || frame.resolutionUnit !== 2) {
-        failures.push(`${relativePath} frame ${index + 1} must be 72 DPI in inches; found ${frame.dpiWidth}x${frame.dpiHeight}, unit ${frame.resolutionUnit}`);
+        failures.push(
+          `${relativePath} frame ${index + 1} must be 72 DPI in inches; found ${frame.dpiWidth}x${frame.dpiHeight}, unit ${frame.resolutionUnit}`,
+        );
       }
     }
   } catch (error) {
@@ -237,7 +255,9 @@ function assertContainerColor(relativePath, expectedHex, extractor) {
   try {
     const png = extractor(readFileSync(fullPath), relativePath);
     if (!hasRgb(decodePng(png, relativePath), rgb(expectedHex))) {
-      failures.push(`${relativePath} does not contain ${expectedHex} in its largest/first PNG frame`);
+      failures.push(
+        `${relativePath} does not contain ${expectedHex} in its largest/first PNG frame`,
+      );
     }
   } catch (error) {
     failures.push(error instanceof Error ? error.message : String(error));
@@ -252,7 +272,11 @@ assertDmgBackgroundTiff("src-tauri/dmg/background.tiff");
 
 for (const stem of ["markdown", "text", "pdf", "docx", "html", "image"]) {
   assertContainerColor(`src-tauri/icons/filetypes/viewright-${stem}.ico`, DARK_ACCENT, pngFromIco);
-  assertContainerColor(`src-tauri/icons/filetypes/viewright-${stem}.icns`, DARK_ACCENT, firstPngFromIcns);
+  assertContainerColor(
+    `src-tauri/icons/filetypes/viewright-${stem}.icns`,
+    DARK_ACCENT,
+    firstPngFromIcns,
+  );
 }
 
 if (failures.length > 0) {
@@ -261,4 +285,6 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`ViewRight brand contract passed (${DARK_ACCENT} dark/logo, ${LIGHT_ACCENT} light, app + file-type + DMG assets aligned).`);
+console.log(
+  `ViewRight brand contract passed (${DARK_ACCENT} dark/logo, ${LIGHT_ACCENT} light, app + file-type + DMG assets aligned).`,
+);

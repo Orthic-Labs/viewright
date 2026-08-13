@@ -6,9 +6,17 @@
 import type { RefObject } from "react";
 import type { SearchProvider } from "../types";
 import { usePreviewFind } from "../usePreviewFind";
-import { postInteractiveFindClear, postInteractiveFindQuery, postInteractiveFindStep } from "./htmlInteractiveProtocol";
+import {
+  postInteractiveFindClear,
+  postInteractiveFindQuery,
+  postInteractiveFindStep,
+} from "./htmlInteractiveProtocol";
 
-const HTML_FIND_PROTOCOL = { clear: postInteractiveFindClear, query: postInteractiveFindQuery, step: postInteractiveFindStep };
+const HTML_FIND_PROTOCOL = {
+  clear: postInteractiveFindClear,
+  query: postInteractiveFindQuery,
+  step: postInteractiveFindStep,
+};
 
 interface HtmlPreviewFindDeps {
   iframeRef: RefObject<HTMLIFrameElement | null>;
@@ -19,7 +27,14 @@ interface HtmlPreviewFindDeps {
   registerSearchProvider: (provider: SearchProvider | null) => void;
 }
 
-export function useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, error, registerSearchProvider }: HtmlPreviewFindDeps) {
+export function useHtmlPreviewFind({
+  iframeRef,
+  sessionId,
+  mode,
+  drawerOpen,
+  error,
+  registerSearchProvider,
+}: HtmlPreviewFindDeps) {
   return usePreviewFind({
     iframeRef,
     sessionId,

@@ -14,12 +14,15 @@ const schema = new Schema({
 });
 
 const strong = schema.marks.strong.create();
-const para = (...inline: ReturnType<typeof schema.text>[]) => schema.node("paragraph", null, inline);
+const para = (...inline: ReturnType<typeof schema.text>[]) =>
+  schema.node("paragraph", null, inline);
 
 describe("scanDocxMatches", () => {
   it("matches across split/marked runs within a block, with exact PM positions", () => {
     // "Hello " | "wor"(strong) | "ld"  →  block text "Hello world"
-    const doc = schema.node("doc", null, [para(schema.text("Hello "), schema.text("wor", [strong]), schema.text("ld"))]);
+    const doc = schema.node("doc", null, [
+      para(schema.text("Hello "), schema.text("wor", [strong]), schema.text("ld")),
+    ]);
     const m = scanDocxMatches(doc, "world", { matchCase: false, wholeWord: false });
     expect(m).toEqual([{ from: 7, to: 12 }]);
   });
@@ -31,13 +34,19 @@ describe("scanDocxMatches", () => {
   });
 
   it("finds every occurrence and respects match-case", () => {
-    const doc = schema.node("doc", null, [para(schema.text("cat Cat CAT")), para(schema.text("category"))]);
+    const doc = schema.node("doc", null, [
+      para(schema.text("cat Cat CAT")),
+      para(schema.text("category")),
+    ]);
     expect(scanDocxMatches(doc, "cat", { matchCase: false, wholeWord: false }).length).toBe(4); // cat,Cat,CAT,cat(egory)
     expect(scanDocxMatches(doc, "cat", { matchCase: true, wholeWord: false }).length).toBe(2); // cat, cat(egory)
   });
 
   it("respects whole-word", () => {
-    const doc = schema.node("doc", null, [para(schema.text("cat Cat CAT")), para(schema.text("category"))]);
+    const doc = schema.node("doc", null, [
+      para(schema.text("cat Cat CAT")),
+      para(schema.text("category")),
+    ]);
     // standalone cat/Cat/CAT = 3; "category" excluded
     expect(scanDocxMatches(doc, "cat", { matchCase: false, wholeWord: true }).length).toBe(3);
   });

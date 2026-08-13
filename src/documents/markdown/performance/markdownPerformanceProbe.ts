@@ -86,3 +86,7 @@ export function assertMarkdownPerformanceBudget(result: MarkdownPerformanceProbe
     );
   }
 }
+
+// Re-export performance event counters so tests importing from the
+// probe module can also access the event-count counters.
+export * from "./perfEventCounters";

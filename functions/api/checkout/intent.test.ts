@@ -114,12 +114,17 @@ describe("checkout intent endpoint", () => {
 
   it("falls closed to a reservation when SellRight returns an unusable intent", async () => {
     const kv = new FakeKv();
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
 
     const response = await checkoutIntent(
       pagesContext(
         { email: "buyer@example.com", plan: "personal" },
-        { LICENSES: kv, SELLRIGHT_INTENT_URL: "https://rightapps.example/sellright/viewright/intent" },
+        {
+          LICENSES: kv,
+          SELLRIGHT_INTENT_URL: "https://rightapps.example/sellright/viewright/intent",
+        },
       ),
     );
 
@@ -145,7 +150,10 @@ describe("checkout intent endpoint", () => {
       last = await checkoutIntent(
         pagesContext(
           { email: "buyer@example.com", plan: "personal" },
-          { LICENSES: kv, SELLRIGHT_INTENT_URL: "https://rightapps.example/sellright/viewright/intent" },
+          {
+            LICENSES: kv,
+            SELLRIGHT_INTENT_URL: "https://rightapps.example/sellright/viewright/intent",
+          },
           { "CF-Connecting-IP": "203.0.113.9" },
         ),
       );
@@ -163,7 +171,10 @@ describe("checkout intent endpoint", () => {
     const response = await checkoutIntent(
       pagesContext(
         { email: "buyer@example.com", plan: "enterprise" },
-        { LICENSES: kv, SELLRIGHT_INTENT_URL: "https://rightapps.example/sellright/viewright/intent" },
+        {
+          LICENSES: kv,
+          SELLRIGHT_INTENT_URL: "https://rightapps.example/sellright/viewright/intent",
+        },
       ),
     );
 

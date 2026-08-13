@@ -56,7 +56,8 @@ export function legalAcceptanceCurrent(settings: Settings): boolean {
   return (
     settings.legalAcceptanceVersion === REQUIRED_LEGAL_ACCEPTANCE_VERSION &&
     acceptedAtIsCanonicalUtc(settings.legalAcceptedAt) &&
-    (settings.legalEligibilityBasis === "individual" || settings.legalEligibilityBasis === "enterprise") &&
+    (settings.legalEligibilityBasis === "individual" ||
+      settings.legalEligibilityBasis === "enterprise") &&
     settings.legalMaterialSha256 === LEGAL_MATERIAL_SHA256
   );
 }

@@ -1,6 +1,11 @@
 import { corsHeaders } from "./cors";
 
-export function jsonWithCors(body: unknown, status: number, origin: string | null, methods: string): Response {
+export function jsonWithCors(
+  body: unknown,
+  status: number,
+  origin: string | null,
+  methods: string,
+): Response {
   return Response.json(body, {
     status,
     headers: corsHeaders(origin, methods),

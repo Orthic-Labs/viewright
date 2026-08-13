@@ -14,7 +14,9 @@ describe("interactive HTML CSP", () => {
   it("allows the sandboxed srcdoc bridge to execute in packaged WebView2", () => {
     const configPath = resolve(process.cwd(), "src-tauri", "tauri.conf.json");
     const config = JSON.parse(readFileSync(configPath, "utf8")) as {
-      app: { security: { csp: string; devCsp: string; dangerousDisableAssetCspModification: string[] } };
+      app: {
+        security: { csp: string; devCsp: string; dangerousDisableAssetCspModification: string[] };
+      };
     };
 
     expect(config.app.security.dangerousDisableAssetCspModification).toContain("script-src");

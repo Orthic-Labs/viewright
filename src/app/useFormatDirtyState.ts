@@ -53,23 +53,32 @@ export function useFormatDirtyState({
     [onDirty, setDocxDirty],
   );
 
-  const onImageChange = useCallback((path: string) => {
-    writeImageDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
-    onDirty?.(path);
-  }, [onDirty, writeImageDirty]);
+  const onImageChange = useCallback(
+    (path: string) => {
+      writeImageDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
+      onDirty?.(path);
+    },
+    [onDirty, writeImageDirty],
+  );
 
-  const clearImageDirty = useCallback((path: string) => {
-    writeImageDirty((s) => {
-      if (!s.has(path)) return s;
-      const n = new Set(s);
-      n.delete(path);
-      return n;
-    });
-  }, [writeImageDirty]);
+  const clearImageDirty = useCallback(
+    (path: string) => {
+      writeImageDirty((s) => {
+        if (!s.has(path)) return s;
+        const n = new Set(s);
+        n.delete(path);
+        return n;
+      });
+    },
+    [writeImageDirty],
+  );
 
-  const restoreImageDirty = useCallback((path: string) => {
-    writeImageDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
-  }, [writeImageDirty]);
+  const restoreImageDirty = useCallback(
+    (path: string) => {
+      writeImageDirty((s) => (s.has(path) ? s : new Set(s).add(path)));
+    },
+    [writeImageDirty],
+  );
 
   const writeImagePayload = useCallback(
     async (path: string, payload: ImageSavePayload) => {

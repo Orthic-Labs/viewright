@@ -27,21 +27,24 @@ export function useSourceSearch({
     activeIndex: -1,
   });
 
-  const dispatchSearchHighlights = useCallback((matches: TextMatch[], activeIndex: number) => {
-    const view = viewRef.current;
-    if (!view) return;
-    const active = activeIndex >= 0 ? matches[activeIndex] : null;
-    const selection = active
-      ? { anchor: active.start, head: active.end }
-      : view.state.selection.main.empty
-        ? undefined
-        : { anchor: view.state.selection.main.head };
-    view.dispatch({
-      effects: setSearchHighlights.of({ matches, activeIndex }),
-      selection,
-    });
-    if (active) scrollPosIntoView(view, active.start);
-  }, [viewRef]);
+  const dispatchSearchHighlights = useCallback(
+    (matches: TextMatch[], activeIndex: number) => {
+      const view = viewRef.current;
+      if (!view) return;
+      const active = activeIndex >= 0 ? matches[activeIndex] : null;
+      const selection = active
+        ? { anchor: active.start, head: active.end }
+        : view.state.selection.main.empty
+          ? undefined
+          : { anchor: view.state.selection.main.head };
+      view.dispatch({
+        effects: setSearchHighlights.of({ matches, activeIndex }),
+        selection,
+      });
+      if (active) scrollPosIntoView(view, active.start);
+    },
+    [viewRef],
+  );
 
   const clearSearch = useCallback(() => {
     searchRef.current = {

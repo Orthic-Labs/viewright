@@ -40,7 +40,10 @@ export function useAppLifecycle({
         // The shared updater adapter returns only eligible signed manifests here: public patches
         // for everyone and feature updates for Pro. Ineligible Pro nudges stay in Settings.
         const tier = update.tier === "patch" ? "patch" : "update";
-        toast(`ViewRight ${update.version} ${tier} is ready. Open Settings > Updates to install.`, "info");
+        toast(
+          `ViewRight ${update.version} ${tier} is ready. Open Settings > Updates to install.`,
+          "info",
+        );
       })
       .catch(() => {
         // Background update checks are advisory; Settings still permits a manual retry.
@@ -62,7 +65,8 @@ export function useAppLifecycle({
       const detail = (e as CustomEvent<string | { url: string; background?: boolean }>).detail;
       // Detail is a bare url (normal click → foreground) or { url, background } (new-tab gesture).
       if (typeof detail === "string" && detail) openUrlInTab(detail);
-      else if (detail && typeof detail === "object" && detail.url) openUrlInTab(detail.url, !!detail.background);
+      else if (detail && typeof detail === "object" && detail.url)
+        openUrlInTab(detail.url, !!detail.background);
     };
     window.addEventListener("viewright:open-url-tab", onWindowOpen);
 

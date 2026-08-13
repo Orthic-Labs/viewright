@@ -6,7 +6,12 @@ import { describe, expect, it } from "vitest";
 import type { LoadedDocument, SearchProvider, ViewMode } from "../documents/types";
 import { useSearchController } from "./useSearchController";
 
-const htmlDoc: LoadedDocument = { path: "D:/site/index.html", displayName: "index.html", format: "html", content: "<h1>Hi</h1>" };
+const htmlDoc: LoadedDocument = {
+  path: "D:/site/index.html",
+  displayName: "index.html",
+  format: "html",
+  content: "<h1>Hi</h1>",
+};
 
 const sourceProvider: SearchProvider = {
   kind: "source",
@@ -19,8 +24,18 @@ const sourceProvider: SearchProvider = {
   close: () => {},
 };
 
-function Harness({ provider, view = "interactive" }: { provider: SearchProvider | null; view?: ViewMode }) {
-  const { registerSearchProvider, viewerPlacesFind } = useSearchController(htmlDoc.path, htmlDoc, view);
+function Harness({
+  provider,
+  view = "interactive",
+}: {
+  provider: SearchProvider | null;
+  view?: ViewMode;
+}) {
+  const { registerSearchProvider, viewerPlacesFind } = useSearchController(
+    htmlDoc.path,
+    htmlDoc,
+    view,
+  );
   useEffect(() => {
     // Providers are now path-scoped (keep-alive): register the active doc's provider by its path.
     registerSearchProvider(htmlDoc.path, provider);
@@ -38,9 +53,12 @@ describe("useSearchController placement", () => {
   // Keep-alive: several panes are mounted, each registering its OWN path's provider. The LIVE provider
   // must follow the ACTIVE tab on switch (no remount) — this is the regression risk keep-alive adds.
   it("the live provider follows the active path across switches (path-scoped registration)", () => {
-    const { result, rerender } = renderHook(({ p }) => useSearchController(p, htmlDoc, "interactive"), {
-      initialProps: { p: "A" },
-    });
+    const { result, rerender } = renderHook(
+      ({ p }) => useSearchController(p, htmlDoc, "interactive"),
+      {
+        initialProps: { p: "A" },
+      },
+    );
     act(() => {
       result.current.registerSearchProvider("A", sourceProvider); // tab A has a source provider
       result.current.registerSearchProvider("B", null); // tab B has none

@@ -93,10 +93,14 @@ try {
 }
 
 if (!response.ok) {
-  fail(`RightApps license mint failed: ${response.status} ${typeof body === "string" ? body : JSON.stringify(body)}`);
+  fail(
+    `RightApps license mint failed: ${response.status} ${typeof body === "string" ? body : JSON.stringify(body)}`,
+  );
 }
 
-console.log(`\nMinted ${body.licenseKey} - give this key to the buyer; they enter it in Settings > Updates.`);
+console.log(
+  `\nMinted ${body.licenseKey} - give this key to the buyer; they enter it in Settings > Updates.`,
+);
 console.log(JSON.stringify(body, null, 2));
 
 function parsePositiveInt(value, name) {

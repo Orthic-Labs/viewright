@@ -10,8 +10,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsProvider, useSettings } from "../../settings/settings";
+import { BlockDraftProvider } from "../../app/BlockDraftContext";
+import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import { viewportForPreviewWidth } from "../previewViewport";
 import type { SearchProvider } from "../types";
+import { normalizeViewMode } from "../types";
 import { HtmlDocument } from "./HtmlDocument";
 import { makeProps, renderWithSettings, toggleSource } from "./HtmlDocument.test-utils";
 import { INTERACTIVE_HTML_EDIT_VISUAL, INTERACTIVE_HTML_PRINT } from "./htmlInteractiveProtocol";
@@ -138,7 +141,9 @@ describe("HtmlDocument modes", () => {
 
     render(
       <SettingsProvider>
-        <ThemeHarness />
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <ThemeHarness />
+        </BlockDraftProvider>
       </SettingsProvider>,
     );
     const before = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
@@ -177,15 +182,16 @@ describe("HtmlDocument modes", () => {
     expect(srcDoc).not.toContain("https:");
   });
 
-  it("enters Visual mode from one Safe double-click without opening Source", async () => {
+  it("keeps Safe preview mounted; full-document Visual mode is absent", async () => {
     renderHtml({ view: "preview", text: "<p>Visual target</p>" });
     const iframe = await screen.findByTitle("HTML preview");
     fireEvent.doubleClick(iframe);
-    expect(await screen.findByTestId("html-visual-editor")).toBeInTheDocument();
+    expect(iframe).toBeInTheDocument();
+    expect(screen.queryByTestId("html-visual-editor")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("preserves Interactive mapped target through Visual entry", async () => {
+  it("Interactive edit hints offer Safe or Source without opening a target editor", async () => {
     renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
@@ -203,29 +209,17 @@ describe("HtmlDocument modes", () => {
         },
       }),
     );
-    const editor = await screen.findByTestId("html-visual-editor");
-    expect(editor).toHaveAttribute("data-html-visual-target", "Interactive target");
+    expect(
+      await screen.findByRole("dialog", { name: "Interactive HTML editing" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Switch to Safe" })).toBeInTheDocument();
+    expect(screen.queryByTestId("html-visual-editor")).toBeNull();
   });
 
-  it("clears forced Visual when Scripts switches from Safe to Interactive", async () => {
-    function Harness() {
-      const [view, setView] = useState<"preview" | "interactive">("preview");
-      return (
-        <>
-          <button type="button" onClick={() => setView("interactive")}>
-            interactive
-          </button>
-          <HtmlDocument {...makeProps({ view, text: "<p>Visual target</p>" })} />
-        </>
-      );
-    }
-    renderWithSettings(<Harness />);
-    const safe = await screen.findByTitle("HTML preview");
-    fireEvent.doubleClick(safe);
-    await screen.findByTestId("html-visual-editor");
-    fireEvent.click(screen.getByRole("button", { name: "interactive" }));
+  it("normalizes legacy visual state to Interactive", async () => {
+    expect(normalizeViewMode("visual")).toBe("interactive");
+    renderHtml({ view: "interactive" });
     expect(await screen.findByTitle("Interactive HTML preview")).toBeInTheDocument();
-    expect(screen.queryByTestId("html-visual-editor")).toBeNull();
   });
 
   it("routes HTML interactive select-all into the iframe instead of the app chrome", async () => {
@@ -371,7 +365,11 @@ describe("HtmlDocument source drawer", () => {
 
     view.rerender(
       <SettingsProvider>
-        <HtmlDocument {...makeProps({ view: "interactive", text: refreshed, onReloadFromDisk })} />
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <HtmlDocument
+            {...makeProps({ view: "interactive", text: refreshed, onReloadFromDisk })}
+          />
+        </BlockDraftProvider>
       </SettingsProvider>,
     );
     fireEvent.click(screen.getAllByRole("button", { name: "Reload preview" })[0]);
@@ -425,9 +423,11 @@ describe("HtmlDocument live preview (no save needed)", () => {
     const [text, setText] = useState("<h1>Hi</h1>");
     return (
       <SettingsProvider>
-        <HtmlDocument
-          {...makeProps({ text, onChange: setText, onSavePage, registerSearchProvider })}
-        />
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <HtmlDocument
+            {...makeProps({ text, onChange: setText, onSavePage, registerSearchProvider })}
+          />
+        </BlockDraftProvider>
       </SettingsProvider>
     );
   }

@@ -89,13 +89,21 @@ describe("MarkdownView keyboard selection", () => {
     const onPreviewLineChange = vi.fn();
     renderView(
       <div data-document-scroll>
-        <MarkdownView source={"# Alpha\n\nParagraph body"} registerSearchProvider={vi.fn()} onPreviewLineChange={onPreviewLineChange} />
+        <MarkdownView
+          source={"# Alpha\n\nParagraph body"}
+          registerSearchProvider={vi.fn()}
+          onPreviewLineChange={onPreviewLineChange}
+        />
       </div>,
     );
     const scroller = screen.getByRole("article").closest("[data-document-scroll]") as HTMLElement;
     Object.defineProperty(scroller, "getBoundingClientRect", { value: () => ({ top: 0 }) });
-    for (const [index, block] of [...document.querySelectorAll<HTMLElement>("[data-md-line]")].entries()) {
-      Object.defineProperty(block, "getBoundingClientRect", { value: () => ({ top: index * 40, bottom: index * 40 + 24 }) });
+    for (const [index, block] of [
+      ...document.querySelectorAll<HTMLElement>("[data-md-line]"),
+    ].entries()) {
+      Object.defineProperty(block, "getBoundingClientRect", {
+        value: () => ({ top: index * 40, bottom: index * 40 + 24 }),
+      });
     }
     fireEvent.scroll(scroller);
     await waitFor(() => expect(onPreviewLineChange).toHaveBeenCalled());

@@ -16,14 +16,12 @@ export function HtmlDocumentEdit({
   onCopyValue,
   onOpenLinkNewTab,
   onViewSource,
-  onEditVisual,
 }: {
   inspectMenu: { target: HtmlInspectTarget; x: number; y: number };
   onClose: () => void;
   onCopyValue: (value: string) => void;
   onOpenLinkNewTab: (href: string) => void;
   onViewSource: () => void;
-  onEditVisual?: () => void;
 }) {
   const position = floatingPanelStyle({
     x: inspectMenu.x,
@@ -56,15 +54,6 @@ export function HtmlDocumentEdit({
         >
           Copy
         </button>
-        {onEditVisual && (
-          <button
-            type="button"
-            className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper"
-            onClick={onEditVisual}
-          >
-            Edit visually
-          </button>
-        )}
         {inspectMenu.target.href && (
           <>
             <button

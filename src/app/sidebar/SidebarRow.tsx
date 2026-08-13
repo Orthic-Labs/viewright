@@ -5,7 +5,12 @@
 // Memoized so a tab switch (activePath change re-renders the whole sidebar) only re-renders the two
 // rows whose `active` actually flipped — not all N. Requires every prop to be referentially stable:
 // the callbacks are useCallback'd in the parent and take the path/doc as an argument (not pre-bound).
-import { memo, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import {
+  memo,
+  type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import type { LoadedDocument } from "../../documents/types";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import { StarIcon } from "./SidebarIcons";
@@ -63,11 +68,19 @@ function RowImpl({
           : "mr-2 rounded-xl text-paper/80 hover:bg-panel-2"
       } ${dragging ? "scale-[0.99] opacity-55" : ""} ${dropTarget ? "shadow-[inset_0_2px_0_var(--copper)] bg-copper/10" : ""}`}
     >
-      {active && !dragging && !dropTarget && <span data-vr-active-marker className="absolute left-1.5 top-2 bottom-2 w-0.5 rounded-full bg-copper" />}
-      {dropTarget && (
-        <span className={`pointer-events-none absolute left-3 right-3 h-0.5 rounded-full bg-copper ${dropPosition === "after" ? "bottom-0" : "top-0"}`} />
+      {active && !dragging && !dropTarget && (
+        <span
+          data-vr-active-marker
+          className="absolute left-1.5 top-2 bottom-2 w-0.5 rounded-full bg-copper"
+        />
       )}
-      <button type="button"
+      {dropTarget && (
+        <span
+          className={`pointer-events-none absolute left-3 right-3 h-0.5 rounded-full bg-copper ${dropPosition === "after" ? "bottom-0" : "top-0"}`}
+        />
+      )}
+      <button
+        type="button"
         onAuxClick={(e) => {
           if (e.button === 1) {
             e.preventDefault();
@@ -84,19 +97,23 @@ function RowImpl({
       </button>
       <span className="flex shrink-0 items-center gap-0.5">
         {doc.format !== "web" && (
-          <button type="button"
+          <button
+            type="button"
             onClick={() => onTogglePin(doc.path)}
             data-vr-tab-action
             title={pinned ? "Unpin" : "Pin"}
             aria-label={pinned ? `Unpin ${title}` : `Pin ${title}`}
             className={`vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded ${
-              pinned ? "text-paper" : "text-muted-2 opacity-80 hover:bg-ink/40 group-hover:opacity-100"
+              pinned
+                ? "text-paper"
+                : "text-muted-2 opacity-80 hover:bg-ink/40 group-hover:opacity-100"
             }`}
           >
             <StarIcon filled={pinned} />
           </button>
         )}
-        <button type="button"
+        <button
+          type="button"
           onClick={() => onClose(doc.path)}
           data-vr-tab-action
           title="Close"

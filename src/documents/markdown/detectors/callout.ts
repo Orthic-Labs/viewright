@@ -35,7 +35,10 @@ export const calloutDetector: Detector = (nodes, index): DetectorHit | null => {
   const remainder = restLines.join("\n").trim();
   if (remainder) {
     // Body text that shared the marker paragraph — re-emit as a plain paragraph.
-    body.unshift({ type: "paragraph", children: [{ type: "text", value: remainder }] } as unknown as RootContent);
+    body.unshift({
+      type: "paragraph",
+      children: [{ type: "text", value: remainder }],
+    } as unknown as RootContent);
   }
 
   const data: CalloutData = { type, title: inlineTitle, body };

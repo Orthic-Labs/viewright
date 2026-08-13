@@ -70,22 +70,43 @@ describe("useCommandPalette", () => {
   });
 
   it("offers Copy document contents only for text-like docs", () => {
-    const { rerender } = render(<Harness active={{ path: "/tmp/notes.md", displayName: "notes.md", format: "md", content: "# hi" }} />);
+    const { rerender } = render(
+      <Harness
+        active={{ path: "/tmp/notes.md", displayName: "notes.md", format: "md", content: "# hi" }}
+      />,
+    );
     expect(screen.getByText("Copy document contents")).toBeInTheDocument();
     rerender(<Harness />);
     expect(screen.queryByText("Copy document contents")).not.toBeInTheDocument();
   });
 
   it("offers Markdown export commands only for md/mdx", () => {
-    const { rerender } = render(<Harness active={{ path: "/tmp/notes.md", displayName: "notes.md", format: "md", content: "# hi" }} />);
+    const { rerender } = render(
+      <Harness
+        active={{ path: "/tmp/notes.md", displayName: "notes.md", format: "md", content: "# hi" }}
+      />,
+    );
     expect(screen.getByText("Export as HTML…")).toBeInTheDocument();
     expect(screen.getByText("Export as plain text…")).toBeInTheDocument();
-    rerender(<Harness active={{ path: "/tmp/a.txt", displayName: "a.txt", format: "txt", content: "x" }} />);
+    rerender(
+      <Harness
+        active={{ path: "/tmp/a.txt", displayName: "a.txt", format: "txt", content: "x" }}
+      />,
+    );
     expect(screen.queryByText("Export as HTML…")).not.toBeInTheDocument();
   });
 
   it("exposes DOCX Save As and Print", () => {
-    render(<Harness active={{ path: "/tmp/report.docx", displayName: "report.docx", format: "docx", content: "" }} />);
+    render(
+      <Harness
+        active={{
+          path: "/tmp/report.docx",
+          displayName: "report.docx",
+          format: "docx",
+          content: "",
+        }}
+      />,
+    );
     expect(screen.getByText("Save As…")).toBeInTheDocument();
     expect(screen.getByText("Print")).toBeInTheDocument();
   });

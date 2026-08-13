@@ -124,9 +124,17 @@ export function SidebarExpandedPanel({
         </HeaderBtn>
       </div>
 
-      <div data-vr-sidebar-documents-list className="mt-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-        <div data-vr-sidebar-documents-header className="flex items-center justify-between px-4 py-1">
-          <div className="font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">Documents</div>
+      <div
+        data-vr-sidebar-documents-list
+        className="mt-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+      >
+        <div
+          data-vr-sidebar-documents-header
+          className="flex items-center justify-between px-4 py-1"
+        >
+          <div className="font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">
+            Documents
+          </div>
           <div className="-mr-1 flex items-center gap-1">
             {sorted.length >= 2 && onSearchAll && (
               <HeaderBtn title="Search contents of open documents" onClick={onSearchAll}>
@@ -140,8 +148,25 @@ export function SidebarExpandedPanel({
               <ClockIcon />
             </HeaderBtn>
           </div>
-          {plusOpen && <NewOpenMenu className="right-3 top-[4.25rem] w-44" onClose={() => setPlusOpen(() => false)} onNew={onNew} onOpenDialog={onOpenDialog} onOpenUrl={onOpenUrl} onOpenClipboard={onOpenClipboard} />}
-          {recentsOpen && <RecentsMenu className="right-3 top-[4.25rem] w-56" onClose={() => setRecentsOpen(() => false)} recents={recents} onOpenRecent={onOpenRecent} onClearRecents={onClearRecents} />}
+          {plusOpen && (
+            <NewOpenMenu
+              className="right-3 top-[4.25rem] w-44"
+              onClose={() => setPlusOpen(() => false)}
+              onNew={onNew}
+              onOpenDialog={onOpenDialog}
+              onOpenUrl={onOpenUrl}
+              onOpenClipboard={onOpenClipboard}
+            />
+          )}
+          {recentsOpen && (
+            <RecentsMenu
+              className="right-3 top-[4.25rem] w-56"
+              onClose={() => setRecentsOpen(() => false)}
+              recents={recents}
+              onOpenRecent={onOpenRecent}
+              onClearRecents={onClearRecents}
+            />
+          )}
         </div>
         {sorted.length > 4 && (
           <div className="relative px-3 pb-1.5">
@@ -182,7 +207,12 @@ export function SidebarExpandedPanel({
                 title={title}
                 titleNode={
                   active && d.path.startsWith("untitled:") ? (
-                    <LiveTitle doc={d} compute={titleFor} subscribeEdits={subscribeEdits} getEditSnapshot={getEditSnapshot} />
+                    <LiveTitle
+                      doc={d}
+                      compute={titleFor}
+                      subscribeEdits={subscribeEdits}
+                      getEditSnapshot={getEditSnapshot}
+                    />
                   ) : (
                     title
                   )
@@ -206,32 +236,39 @@ export function SidebarExpandedPanel({
 
       {/* Footer — wordmark on the left, settings + appearance as icon buttons on the right. */}
       <div className="relative flex items-center justify-between border-t border-line px-3 py-2">
-        <span data-vr-sidebar-footer-brand className="min-w-0 truncate px-1 [font-family:var(--font-wordmark)] text-xl leading-none tracking-[0.01em] text-paper">
+        <span
+          data-vr-sidebar-footer-brand
+          className="min-w-0 truncate px-1 [font-family:var(--font-wordmark)] text-xl leading-none tracking-[0.01em] text-paper"
+        >
           View<span className="text-copper">Right</span>
         </span>
         <div className="flex items-center gap-1">
-        <button type="button"
-          onClick={onOpenSettings}
-          title="Settings"
-          aria-label="Settings"
-          data-vr-tooltip="Settings"
-          data-vr-tooltip-side="top"
-          className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
-        >
-          <Gear size={14} weight="regular" />
-        </button>
-        <button type="button"
-          onClick={() => setAppearanceOpen((o) => !o)}
-          title="Appearance"
-          aria-label="Appearance"
-          data-vr-tooltip="Appearance"
-          data-vr-tooltip-side="top"
-          className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
-        >
-          <Palette size={14} weight="regular" />
-        </button>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title="Settings"
+            aria-label="Settings"
+            data-vr-tooltip="Settings"
+            data-vr-tooltip-side="top"
+            className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
+          >
+            <Gear size={14} weight="regular" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setAppearanceOpen((o) => !o)}
+            title="Appearance"
+            aria-label="Appearance"
+            data-vr-tooltip="Appearance"
+            data-vr-tooltip-side="top"
+            className="vr-icon-tooltip vr-press vr-focus flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-ink/40 hover:text-paper"
+          >
+            <Palette size={14} weight="regular" />
+          </button>
         </div>
-        {appearanceOpen && <AppearanceMenu onClose={() => setAppearanceOpen(() => false)} onMore={onOpenSettings} />}
+        {appearanceOpen && (
+          <AppearanceMenu onClose={() => setAppearanceOpen(() => false)} onMore={onOpenSettings} />
+        )}
       </div>
       <div
         role="separator"

@@ -7,15 +7,9 @@ Last updated: 2026-08-13
 - Current source implements toolbar-height + 12px Markdown content inset, rendered select-all, URL-first
   link insert/edit/remove with local references, transactional image URL/local/paste/drop flows with
   alt/title editing, structural GFM tables, and Markdown source-range/history performance paths.
-- Current HTML source implements in-place Visual editing, Safe-mode double-click entry, typed Interactive
-  Visual entry, inert raw islands with scoped double-click source editing, explicit sanitization, and
-  source-range patching that preserves untouched HTML bytes.
-- Verification passed: 178 files / 1,250 frontend tests, Markdown M5 10k/50k/250k fixtures,
-  HTML Visual/security suites, native-drop coordination, typecheck, lint, production build,
-  regression guards, 127 Rust tests/check/clippy, and production dependency audit.
-- Packaged Windows native clipboard/drop & WebView2 acceptance remains pending; current source-level
-  drop routing suppresses duplicate native `open-file` events while preserving non-image drops;
-  hidden QA enters Visual mode & edits raw islands, while packaged prose-input acceptance remains open.
+- Current HTML source implements Safe scoped block editing (exact source-range + checksum validation, geometry-anchored overlay kept behind Safe preview), Interactive double-click offers Switch to Safe or Source only, inert raw islands with scoped block editor, explicit sanitization, and one-patch-per-Done with one history entry and one rendered-revision preview update.
+- Verification pending: shared block-draft contract, Markdown protected-block routing, HTML Safe block-target resolution, lifecycle wiring, performance event-count table, browser/package QA, and docs still in progress per pending.md.
+- Packaged Windows native clipboard/drop & WebView2 acceptance remains pending; current source-level drop routing suppresses duplicate native `open-file` events while preserving non-image drops; hidden QA now exercises Safe scoped block editing, while packaged Safe/Interactive acceptance remains open.
 
 ## Windows 0.1.65 signed installer (2026-08-11)
 

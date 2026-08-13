@@ -1,4 +1,11 @@
-﻿import { baseName, formatFromPath, type DocFormat, type LoadedDocument, type ViewMode, type ViewMeta } from "../documents/types";
+﻿import {
+  baseName,
+  formatFromPath,
+  type DocFormat,
+  type LoadedDocument,
+  type ViewMode,
+  type ViewMeta,
+} from "../documents/types";
 import { inTauri, isBrowserQaMode } from "./tauriBridge";
 
 export interface FileEntry {
@@ -34,7 +41,11 @@ export async function listRecent(): Promise<FileEntry[]> {
   if (isBrowserQaMode()) {
     return [
       { token: "D:\\ViewRight QA\\source-notes.md", displayName: "source-notes.md", format: "md" },
-      { token: "D:\\ViewRight QA\\local-preview.html", displayName: "local-preview.html", format: "html" },
+      {
+        token: "D:\\ViewRight QA\\local-preview.html",
+        displayName: "local-preview.html",
+        format: "html",
+      },
       { token: "D:\\ViewRight QA\\scratch.txt", displayName: "scratch.txt", format: "txt" },
     ];
   }
@@ -73,9 +84,16 @@ export async function recordRecent(doc: LoadedDocument): Promise<void> {
   });
 }
 
-export async function saveViewState(path: string, lastView: ViewMode, viewMeta?: ViewMeta): Promise<void> {
+export async function saveViewState(
+  path: string,
+  lastView: ViewMode,
+  viewMeta?: ViewMeta,
+): Promise<void> {
   if (isBrowserQaMode()) return;
   if (!inTauri()) return;
-  await invoke("save_view_state", { path, lastView, viewMeta: viewMeta ? JSON.stringify(viewMeta) : null });
+  await invoke("save_view_state", {
+    path,
+    lastView,
+    viewMeta: viewMeta ? JSON.stringify(viewMeta) : null,
+  });
 }
-

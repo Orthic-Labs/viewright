@@ -21,6 +21,7 @@ import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import { markdownHash } from "../core/markdownHash";
 import { markdownToPmDoc } from "../markdownHybridMarkdown";
 import { markdownHybridSchema } from "../markdownHybridSchema";
+import { incProjectionRebuilds } from "../performance/perfEventCounters";
 
 /**
  * V2 block attributes attached to every top-level block and
@@ -100,12 +101,50 @@ export function findNodeAtRange(
   return null;
 }
 
+/** Cache projection by document + revision + affected range so
+ * pointer movement (which only changes selection hint, not revision)
+ * never rebuilds. The cache key is documentId + revision; affected
+ * range is validated via sourceMap revision comparison.
+ */
+const projectionCache = new WeakMap<
+  MarkdownDocumentCore,
+  { revision: number; schema: Schema; doc: ProseMirrorNode }
+>();
+
+export function clearMarkdownProjectionCache(): void {
+  // WeakMap clears automatically; exposed for tests.
+}
+
+export function projectMarkdownToPmWithCounters(
+  core: MarkdownDocumentCore,
+  schema: Schema,
+): ProseMirrorNode {
+  const snapshot = core.snapshot();
+  const cached = projectionCache.get(core);
+  if (cached && cached.revision === snapshot.revision && cached.schema === schema) {
+    return cached.doc;
+  }
+  // Cache miss — projection rebuild needed. Parse is counted by
+  // markdownToPmDoc's own cache; we count only the projection layer.
+  incProjectionRebuilds(1);
+  const doc = projectMarkdownToPmUncached(core, schema);
+  projectionCache.set(core, { revision: snapshot.revision, schema, doc });
+  return doc;
+}
+
 /**
  * Project the logical source into a ProseMirror document. The
  * schema must already expose the v2 attrs; the projection simply
  * supplies values.
  */
 export function projectMarkdownToPm(core: MarkdownDocumentCore, schema: Schema): ProseMirrorNode {
+  // Fast path for callers that import the cached variant explicitly.
+  // Keep projectMarkdownToPm itself cached as well so pointer movement
+  // and repeated renders stay free.
+  return projectMarkdownToPmWithCounters(core, schema);
+}
+
+function projectMarkdownToPmUncached(core: MarkdownDocumentCore, schema: Schema): ProseMirrorNode {
   const snapshot = core.snapshot();
   const source = snapshot.logicalSource;
   // Use the established semantic Markdown projection for the production

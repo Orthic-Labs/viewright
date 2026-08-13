@@ -54,8 +54,11 @@ function listUnix() {
 function listWindows() {
   const out = execFileSync(
     "powershell",
-    ["-NoProfile", "-Command",
-      "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress"],
+    [
+      "-NoProfile",
+      "-Command",
+      "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress",
+    ],
     { encoding: "utf8" },
   );
   const rows = JSON.parse(out);
@@ -71,7 +74,9 @@ function listWindows() {
 // the lock-holding parent is invisible to us.
 function cwdOf(pid) {
   if (isWindows) return "";
-  const res = spawnSync("lsof", ["-a", "-d", "cwd", "-p", String(pid), "-Fn"], { encoding: "utf8" });
+  const res = spawnSync("lsof", ["-a", "-d", "cwd", "-p", String(pid), "-Fn"], {
+    encoding: "utf8",
+  });
   const line = (res.stdout ?? "").split("\n").find((l) => l.startsWith("n"));
   return line ? line.slice(1) : "";
 }
@@ -104,13 +109,19 @@ for (const p of orphans) {
     // Already exited between listing and kill.
   }
 }
-log(orphans.length ? `reaped ${orphans.length} orphaned build process(es).` : "no orphaned build processes for this repo.");
+log(
+  orphans.length
+    ? `reaped ${orphans.length} orphaned build process(es).`
+    : "no orphaned build processes for this repo.",
+);
 
 // ------------------------------------------------- 2. yield to a live build
 
 function lockHolders() {
   if (isWindows) return [];
-  const locks = targetDirs.map((dir) => path.join(dir, ".cargo-lock")).filter((f) => fs.existsSync(f));
+  const locks = targetDirs
+    .map((dir) => path.join(dir, ".cargo-lock"))
+    .filter((f) => fs.existsSync(f));
   if (locks.length === 0) return [];
   const res = spawnSync("lsof", ["-t", ...locks], { encoding: "utf8" });
   return (res.stdout ?? "")
@@ -127,9 +138,12 @@ function liveForeignBuild() {
 
 const first = liveForeignBuild();
 if (first.busy) {
-  for (const p of first.live.slice(0, 5)) log(`live foreign build: pid ${p.pid} :: ${p.command.slice(0, 120)}`);
+  for (const p of first.live.slice(0, 5))
+    log(`live foreign build: pid ${p.pid} :: ${p.command.slice(0, 120)}`);
   if (first.holders.length) log(`target-dir lock held by pid(s): ${first.holders.join(", ")}`);
-  log(`another session is building this repo. Waiting up to ${WAIT_SECS}s rather than starting a second compile.`);
+  log(
+    `another session is building this repo. Waiting up to ${WAIT_SECS}s rather than starting a second compile.`,
+  );
 
   const deadline = Date.now() + WAIT_SECS * 1000;
   let clear = false;
@@ -145,7 +159,9 @@ if (first.busy) {
       break;
     }
     const remaining = Math.round((deadline - Date.now()) / 1000);
-    log(`still busy (${now.live.length} proc, ${now.holders.length} lock holder) — ${remaining}s left`);
+    log(
+      `still busy (${now.live.length} proc, ${now.holders.length} lock holder) — ${remaining}s left`,
+    );
   }
 
   if (!clear) {
@@ -180,7 +196,11 @@ if (process.env.RIGHT_RELEASE_CACHE_OWNER === "rightkit-v2") {
   const failed = [["--installed"], ["--maxsize", `${MAX_GB}GB`]]
     .map((args) => spawnSync("cargo", ["sweep", ...args, projectDir], { stdio: "inherit" }).status)
     .filter((status) => status !== 0).length;
-  log(failed ? `prune finished with ${failed} cargo-sweep failure(s) — build continues.` : `prune complete (cap ${MAX_GB}GB).`);
+  log(
+    failed
+      ? `prune finished with ${failed} cargo-sweep failure(s) — build continues.`
+      : `prune complete (cap ${MAX_GB}GB).`,
+  );
 
   // Registry extractions are pure cache: cargo re-expands them from the .crate
   // files it keeps alongside. Only worth the re-extraction cost when the disk is
@@ -188,7 +208,9 @@ if (process.env.RIGHT_RELEASE_CACHE_OWNER === "rightkit-v2") {
   const freeGb = freeSpaceGb();
   const src = path.join(os.homedir(), ".cargo", "registry", "src");
   if (freeGb !== null && freeGb < FREE_FLOOR_GB && fs.existsSync(src)) {
-    log(`free space ${freeGb}GB < ${FREE_FLOOR_GB}GB floor — clearing ~/.cargo/registry/src (cargo re-extracts on demand).`);
+    log(
+      `free space ${freeGb}GB < ${FREE_FLOOR_GB}GB floor — clearing ~/.cargo/registry/src (cargo re-extracts on demand).`,
+    );
     fs.rmSync(src, { recursive: true, force: true });
   }
 }

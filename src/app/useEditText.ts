@@ -10,6 +10,9 @@ export function useEditText(
   getEditSnapshot: (path: string) => string | undefined,
   path: string,
 ): string | undefined {
-  const subscribe = useCallback((cb: () => void) => subscribeEdits(path, cb), [subscribeEdits, path]);
+  const subscribe = useCallback(
+    (cb: () => void) => subscribeEdits(path, cb),
+    [subscribeEdits, path],
+  );
   return useSyncExternalStore(subscribe, () => getEditSnapshot(path));
 }

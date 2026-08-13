@@ -1,4 +1,9 @@
-import type { LoadedDocument, SearchOptions, SearchProvider, SearchResult } from "../documents/types";
+import type {
+  LoadedDocument,
+  SearchOptions,
+  SearchProvider,
+  SearchResult,
+} from "../documents/types";
 
 interface CrossDocMatch {
   path: string;
@@ -85,7 +90,7 @@ export function buildCrossDocProvider(
 
   const step = async (dir: 1 | -1): Promise<SearchResult> => {
     if (matches.length === 0) return { count: 0, activeIndex: -1 };
-    globalActive = ((globalActive + dir) % matches.length + matches.length) % matches.length;
+    globalActive = (((globalActive + dir) % matches.length) + matches.length) % matches.length;
     await navigateTo(globalActive);
     return { count: matches.length, activeIndex: globalActive };
   };

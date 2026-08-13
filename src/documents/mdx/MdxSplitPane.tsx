@@ -37,7 +37,20 @@ interface Props {
   onImportGranted?: (entryPath: string, grantedPath: string) => void;
 }
 
-export function MdxSplitPane({ text, documentPath, subscribeEdits, getEditSnapshot, showSource, onChange, onSave, registerSearchProvider, findBar, onOpenPath, onImportGranted, active = true }: Props) {
+export function MdxSplitPane({
+  text,
+  documentPath,
+  subscribeEdits,
+  getEditSnapshot,
+  showSource,
+  onChange,
+  onSave,
+  registerSearchProvider,
+  findBar,
+  onOpenPath,
+  onImportGranted,
+  active = true,
+}: Props) {
   const liveText = useEditText(
     subscribeEdits ?? noopSubscribeEdits,
     getEditSnapshot ?? noopEditSnapshot,
@@ -53,13 +66,17 @@ export function MdxSplitPane({ text, documentPath, subscribeEdits, getEditSnapsh
   useEffect(() => {
     if (liveText !== undefined && liveText !== localText) setLocalText(liveText);
   }, [liveText, localText]);
-  const handleChange = useCallback((next: string) => {
-    setLocalText(next);
-    onChange(next);
-  }, [onChange]);
+  const handleChange = useCallback(
+    (next: string) => {
+      setLocalText(next);
+      onChange(next);
+    },
+    [onChange],
+  );
   const renderedText = localText;
   const containerRef = useRef<HTMLDivElement>(null);
-  const { sourceWidth, setSourceWidth, sourceFullscreen, drawerProps } = useMarkdownSourceDrawer(renderedText);
+  const { sourceWidth, setSourceWidth, sourceFullscreen, drawerProps } =
+    useMarkdownSourceDrawer(renderedText);
 
   // The active surface owns find: the source editor while the drawer is open, else the MDX
   // preview. publish() exposes whichever is active so neither child's register/unregister can
@@ -69,11 +86,27 @@ export function MdxSplitPane({ text, documentPath, subscribeEdits, getEditSnapsh
   const showSourceRef = useRef(showSource);
   showSourceRef.current = showSource;
   const publish = useCallback(() => {
-    registerSearchProvider(showSourceRef.current ? sourceProviderRef.current : previewProviderRef.current);
+    registerSearchProvider(
+      showSourceRef.current ? sourceProviderRef.current : previewProviderRef.current,
+    );
   }, [registerSearchProvider]);
-  const registerPreviewProvider = useCallback((p: SearchProvider | null) => { previewProviderRef.current = p; publish(); }, [publish]);
-  const registerSourceProvider = useCallback((p: SearchProvider | null) => { sourceProviderRef.current = p; publish(); }, [publish]);
-  useEffect(() => { publish(); }, [publish]);
+  const registerPreviewProvider = useCallback(
+    (p: SearchProvider | null) => {
+      previewProviderRef.current = p;
+      publish();
+    },
+    [publish],
+  );
+  const registerSourceProvider = useCallback(
+    (p: SearchProvider | null) => {
+      sourceProviderRef.current = p;
+      publish();
+    },
+    [publish],
+  );
+  useEffect(() => {
+    publish();
+  }, [publish]);
   useEffect(() => () => registerSearchProvider(null), [registerSearchProvider]);
 
   const startResize = useSplitResize(containerRef, setSourceWidth);

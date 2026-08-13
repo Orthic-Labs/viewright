@@ -16,7 +16,9 @@ export function appColorScheme(): "dark" | "light" {
  *  Shared by the interactive (HtmlDocument) and Safe (HtmlViewer) preview panes. */
 export function previewBootHtml(): string {
   const ink =
-    typeof window === "undefined" ? "#f7f4ee" : getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#f7f4ee";
+    typeof window === "undefined"
+      ? "#f7f4ee"
+      : getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#f7f4ee";
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;min-height:100vh;background:${ink}"></body></html>`;
 }
 
@@ -27,7 +29,8 @@ export function isLocalRelative(url: string | null | undefined): boolean {
   const u = url.trim();
   if (!u) return false;
   if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return false; // has a scheme
-  if (u.startsWith("//") || u.startsWith("/") || u.startsWith("#") || u.startsWith("?")) return false;
+  if (u.startsWith("//") || u.startsWith("/") || u.startsWith("#") || u.startsWith("?"))
+    return false;
   return true;
 }
 
@@ -87,7 +90,13 @@ function brokenImageDataUri(src: string, alt: string | null): string {
 
 // Rewrite `url(...)` references inside a CSS string to inlined `data:` URIs. `baseDir` is the CSS
 // file's own directory (so its relative urls resolve correctly against the document folder).
-async function inlineCssUrls(css: string, baseDir: string, docPath: string, budget: Budget, rootPath?: string): Promise<string> {
+async function inlineCssUrls(
+  css: string,
+  baseDir: string,
+  docPath: string,
+  budget: Budget,
+  rootPath?: string,
+): Promise<string> {
   const urlRe = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
   const seen = new Map<string, string>(); // raw ref → data URI (dedupe repeated refs)
   // Phase 1 (sync): decide, in document order, which unique refs are within the remaining shared
@@ -125,7 +134,11 @@ async function inlineCssUrls(css: string, baseDir: string, docPath: string, budg
  *
  * Returns the raw HTML unchanged when there is no docPath (browser/dev) or nothing to inline.
  */
-export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPath?: string): Promise<string> {
+export async function buildPreviewHtml(
+  rawHtml: string,
+  docPath?: string,
+  rootPath?: string,
+): Promise<string> {
   if (!docPath || typeof DOMParser === "undefined") return rawHtml;
   const budget: Budget = { n: 0 };
   const doc = new DOMParser().parseFromString(rawHtml, "text/html");
@@ -187,7 +200,10 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPa
     }
     budget.n += jobs.length;
     const fetched = await Promise.all(
-      jobs.map(async (job) => ({ ...job, asset: await readRelativeAsset(docPath, job.href, rootPath) })),
+      jobs.map(async (job) => ({
+        ...job,
+        asset: await readRelativeAsset(docPath, job.href, rootPath),
+      })),
     );
     for (const { el, href, asset } of fetched) {
       if (!asset) {
@@ -211,4 +227,3 @@ export async function buildPreviewHtml(rawHtml: string, docPath?: string, rootPa
 
   return `<!doctype html>${doc.documentElement.outerHTML}`;
 }
-

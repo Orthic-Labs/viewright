@@ -1,4 +1,9 @@
-import { canvasToArrayBuffer, mimeForOutputExtension, type ImageSaveExtension, type ImageSavePayload } from "./imageSave";
+import {
+  canvasToArrayBuffer,
+  mimeForOutputExtension,
+  type ImageSaveExtension,
+  type ImageSavePayload,
+} from "./imageSave";
 import { fontCssForImageText } from "./imageFonts";
 
 export const MAX_EXPORT_CANVAS_PIXELS = 50_000_000;
@@ -83,7 +88,14 @@ export function hasAdjustmentEdits(adjustments: ImageAdjustments): boolean {
 }
 
 export function hasNativeImageEdits(edit: NativeImageEdit): boolean {
-  return !!edit.crop || normalizeEditRotation(edit.rotation) !== 0 || edit.flipX || edit.flipY || hasAdjustmentEdits(edit.adjustments) || edit.text.some((t) => t.text.trim());
+  return (
+    !!edit.crop ||
+    normalizeEditRotation(edit.rotation) !== 0 ||
+    edit.flipX ||
+    edit.flipY ||
+    hasAdjustmentEdits(edit.adjustments) ||
+    edit.text.some((t) => t.text.trim())
+  );
 }
 
 /** Structural equality for edit history; avoids serializing every text layer on each pointer move. */
@@ -102,15 +114,38 @@ export function sameNativeImageEdit(a: NativeImageEdit, b: NativeImageEdit): boo
 }
 
 function sameCrop(a: CropRect | null, b: CropRect | null): boolean {
-  return a === b || (!!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
+  return (
+    a === b ||
+    (!!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height)
+  );
 }
 
 function sameAdjustments(a: ImageAdjustments, b: ImageAdjustments): boolean {
-  return a.brightness === b.brightness && a.contrast === b.contrast && a.saturation === b.saturation && a.hue === b.hue && a.grayscale === b.grayscale && a.sepia === b.sepia && a.blur === b.blur;
+  return (
+    a.brightness === b.brightness &&
+    a.contrast === b.contrast &&
+    a.saturation === b.saturation &&
+    a.hue === b.hue &&
+    a.grayscale === b.grayscale &&
+    a.sepia === b.sepia &&
+    a.blur === b.blur
+  );
 }
 
 function sameTextLayer(a: TextLayer, b: TextLayer | undefined): boolean {
-  return !!b && a.id === b.id && a.text === b.text && a.fontFamily === b.fontFamily && a.x === b.x && a.y === b.y && a.width === b.width && a.size === b.size && a.color === b.color && a.bold === b.bold && a.angle === b.angle;
+  return (
+    !!b &&
+    a.id === b.id &&
+    a.text === b.text &&
+    a.fontFamily === b.fontFamily &&
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.size === b.size &&
+    a.color === b.color &&
+    a.bold === b.bold &&
+    a.angle === b.angle
+  );
 }
 
 export function cssFilterForAdjustments(adjustments: ImageAdjustments): string {
@@ -126,11 +161,17 @@ export function cssFilterForAdjustments(adjustments: ImageAdjustments): string {
   return parts.join(" ");
 }
 
-export function cropSourceSize(image: { width: number; height: number }, crop: CropRect | null): { width: number; height: number } {
+export function cropSourceSize(
+  image: { width: number; height: number },
+  crop: CropRect | null,
+): { width: number; height: number } {
   return crop ? { width: Math.max(1, crop.width), height: Math.max(1, crop.height) } : image;
 }
 
-export function outputScaleForResize(source: { width: number; height: number }, resize: ExportResize): number {
+export function outputScaleForResize(
+  source: { width: number; height: number },
+  resize: ExportResize,
+): number {
   if (source.width <= 0 || source.height <= 0) return 1;
   if (resize.mode === "percent") return clampScale(resize.value / 100);
   if (resize.mode === "width") return clampScale(resize.value / source.width);
@@ -138,7 +179,10 @@ export function outputScaleForResize(source: { width: number; height: number }, 
   return 1;
 }
 
-export function exportDimensionsFor(source: { width: number; height: number }, resize: ExportResize): { width: number; height: number } {
+export function exportDimensionsFor(
+  source: { width: number; height: number },
+  resize: ExportResize,
+): { width: number; height: number } {
   const scale = outputScaleForResize(source, resize);
   return {
     width: Math.max(1, Math.round(source.width * scale)),
@@ -173,9 +217,15 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function rotatedCanvasSize(width: number, height: number, rotation: number): { width: number; height: number } {
+function rotatedCanvasSize(
+  width: number,
+  height: number,
+  rotation: number,
+): { width: number; height: number } {
   const normalized = normalizeEditRotation(rotation);
-  return normalized === 90 || normalized === 270 ? { width: height, height: width } : { width, height };
+  return normalized === 90 || normalized === 270
+    ? { width: height, height: width }
+    : { width, height };
 }
 
 export async function exportNativeImageEdit(
@@ -184,8 +234,16 @@ export async function exportNativeImageEdit(
   outputExt: ImageSaveExtension,
 ): Promise<ImageSavePayload> {
   const image = await loadImage(source);
-  const crop = edit.crop ?? { x: 0, y: 0, width: image.naturalWidth || image.width, height: image.naturalHeight || image.height };
-  const cropped = cropSourceSize({ width: image.naturalWidth || image.width, height: image.naturalHeight || image.height }, crop);
+  const crop = edit.crop ?? {
+    x: 0,
+    y: 0,
+    width: image.naturalWidth || image.width,
+    height: image.naturalHeight || image.height,
+  };
+  const cropped = cropSourceSize(
+    { width: image.naturalWidth || image.width, height: image.naturalHeight || image.height },
+    crop,
+  );
   const rotated = rotatedCanvasSize(cropped.width, cropped.height, edit.rotation);
   const output = exportDimensionsFor(rotated, edit.resize);
   validateExportCanvasSize(output);
@@ -202,7 +260,17 @@ export async function exportNativeImageEdit(
   ctx.translate(output.width / 2, output.height / 2);
   ctx.rotate((normalizeEditRotation(edit.rotation) * Math.PI) / 180);
   ctx.scale(edit.flipX ? -scale : scale, edit.flipY ? -scale : scale);
-  ctx.drawImage(image, crop.x, crop.y, crop.width, crop.height, -crop.width / 2, -crop.height / 2, crop.width, crop.height);
+  ctx.drawImage(
+    image,
+    crop.x,
+    crop.y,
+    crop.width,
+    crop.height,
+    -crop.width / 2,
+    -crop.height / 2,
+    crop.width,
+    crop.height,
+  );
   for (const layer of edit.text) {
     const text = layer.text.trim();
     if (!text) continue;
@@ -212,7 +280,12 @@ export async function exportNativeImageEdit(
     ctx.filter = "none";
     const fontSize = Math.max(8, layer.size);
     const font = fontCssForImageText(layer.fontFamily, fontSize, layer.bold);
-    const lines = wrapText(ctx, text, Math.max(fontSize, layer.width || fontSize * text.length), font);
+    const lines = wrapText(
+      ctx,
+      text,
+      Math.max(fontSize, layer.width || fontSize * text.length),
+      font,
+    );
     ctx.translate(sourceX, sourceY);
     ctx.rotate(((layer.angle || 0) * Math.PI) / 180);
     ctx.fillStyle = layer.color;
@@ -242,11 +315,20 @@ async function ensureTextFontsReady(text: TextLayer[]): Promise<void> {
   await Promise.all(
     text
       .filter((layer) => layer.text.trim())
-      .map((layer) => fonts.load(fontCssForImageText(layer.fontFamily, layer.size, layer.bold)).catch(() => undefined)),
+      .map((layer) =>
+        fonts
+          .load(fontCssForImageText(layer.fontFamily, layer.size, layer.bold))
+          .catch(() => undefined),
+      ),
   );
 }
 
-function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, font: string): string[] {
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  font: string,
+): string[] {
   ctx.font = font;
   const words = text.split(/\s+/);
   const lines: string[] = [];

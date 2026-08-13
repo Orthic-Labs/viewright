@@ -1,10 +1,10 @@
-import { Schema, Node as PmNode } from "prosemirror-model";
+import { Schema, type Node as PmNode } from "prosemirror-model";
 import { projectHtmlForVisual, sanitizeHtmlForVisual } from "./htmlVisualSanitize";
 import { buildHtmlShellInfo } from "./sourceMap";
 
 /**
- * ProseMirror schema for H1 Visual eligible body.
- * Mirrors the H1 allowlist: article/section/div, h1-6, p, span, br, hr,
+ * ProseMirror schema for Safe block editing.
+ * Mirrors the HTML allowlist: article/section/div, h1-6, p, span, br, hr,
  * strong/em/b/i/s/u/code/pre, a/img, ul/ol/li, blockquote, table etc.
  * Shell (html/head/body/title/meta/link/head style/script) is never projected.
  * All nodes store sourceFrom/sourceTo for precise patching (when available).

@@ -102,7 +102,10 @@ export function PreviewChrome({
           {dirty && <span className="text-copper-hi"> *</span>}
         </button>
         {copied && (
-          <span aria-live="polite" className="shrink-0 px-2 text-[11px] font-semibold text-emerald-400">
+          <span
+            aria-live="polite"
+            className="shrink-0 px-2 text-[11px] font-semibold text-emerald-400"
+          >
             Copied
           </span>
         )}
@@ -124,7 +127,12 @@ export function PreviewChrome({
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <ViewportSwitch value={viewport} onChange={onViewport} />
-        <ChromeButton ariaLabel={trailing.ariaLabel} active={trailing.active} onClick={trailing.onClick} className="px-2.5">
+        <ChromeButton
+          ariaLabel={trailing.ariaLabel}
+          active={trailing.active}
+          onClick={trailing.onClick}
+          className="px-2.5"
+        >
           {trailing.label}
         </ChromeButton>
       </div>

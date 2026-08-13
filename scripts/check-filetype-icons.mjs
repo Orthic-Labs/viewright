@@ -59,26 +59,40 @@ function verifyIco(path) {
 
 function verifyIcns(path) {
   const data = readFileSync(path);
-  return data.length >= 8 && data.subarray(0, 4).toString("ascii") === "icns" && data.readUInt32BE(4) === data.length;
+  return (
+    data.length >= 8 &&
+    data.subarray(0, 4).toString("ascii") === "icns" &&
+    data.readUInt32BE(4) === data.length
+  );
 }
 
-const plistBlocks = [...plist.matchAll(/<dict>\s*<key>CFBundleTypeExtensions<\/key>[\s\S]*?<\/dict>/g)].map(
-  (match) => match[0],
-);
-const plistUtiBlocks = [...plist.matchAll(/<dict>\s*<key>LSItemContentTypes<\/key>[\s\S]*?<\/dict>/g)].map(
-  (match) => match[0],
-);
+const plistBlocks = [
+  ...plist.matchAll(/<dict>\s*<key>CFBundleTypeExtensions<\/key>[\s\S]*?<\/dict>/g),
+].map((match) => match[0]);
+const plistUtiBlocks = [
+  ...plist.matchAll(/<dict>\s*<key>LSItemContentTypes<\/key>[\s\S]*?<\/dict>/g),
+].map((match) => match[0]);
 
 if (associations.length !== iconByAssociation.size) {
-  failures.push(`expected ${iconByAssociation.size} file-association groups, found ${associations.length}`);
+  failures.push(
+    `expected ${iconByAssociation.size} file-association groups, found ${associations.length}`,
+  );
 }
 
 for (const [generatorKey, [sidebarKey, color]] of sidebarColorByGeneratorKey) {
   const escapedColor = color.replace("#", "\\#");
-  const sidebarPattern = new RegExp(`${sidebarKey}:\\s*\\{[^}]*color:\\s*["']${escapedColor}["']`, "i");
-  const generatorPattern = new RegExp(`DocumentIcon\\(["']${generatorKey}["'][^\\n]*["']${escapedColor}["']`, "i");
-  if (!sidebarPattern.test(sidebarIcons)) failures.push(`sidebar color drifted for ${sidebarKey}: expected ${color}`);
-  if (!generatorPattern.test(iconGenerator)) failures.push(`OS icon color drifted for ${generatorKey}: expected ${color}`);
+  const sidebarPattern = new RegExp(
+    `${sidebarKey}:\\s*\\{[^}]*color:\\s*["']${escapedColor}["']`,
+    "i",
+  );
+  const generatorPattern = new RegExp(
+    `DocumentIcon\\(["']${generatorKey}["'][^\\n]*["']${escapedColor}["']`,
+    "i",
+  );
+  if (!sidebarPattern.test(sidebarIcons))
+    failures.push(`sidebar color drifted for ${sidebarKey}: expected ${color}`);
+  if (!generatorPattern.test(iconGenerator))
+    failures.push(`OS icon color drifted for ${generatorKey}: expected ${color}`);
 }
 
 for (const association of associations) {
@@ -88,8 +102,12 @@ for (const association of associations) {
     continue;
   }
 
-  const plistBlock = plistBlocks.find((block) => stringValue(block, "CFBundleTypeName") === association.name);
-  const plistUtiBlock = plistUtiBlocks.find((block) => stringValue(block, "CFBundleTypeName") === association.name);
+  const plistBlock = plistBlocks.find(
+    (block) => stringValue(block, "CFBundleTypeName") === association.name,
+  );
+  const plistUtiBlock = plistUtiBlocks.find(
+    (block) => stringValue(block, "CFBundleTypeName") === association.name,
+  );
   if (!plistBlock) {
     failures.push(`Info.plist is missing document type: ${association.name}`);
   } else {
@@ -109,7 +127,9 @@ for (const association of associations) {
   } else if (!plistUtiBlock) {
     failures.push(`Info.plist is missing UTI document type: ${association.name}`);
   } else {
-    if (!sameValues(valuesFromArray(plistUtiBlock, "LSItemContentTypes"), association.contentTypes)) {
+    if (
+      !sameValues(valuesFromArray(plistUtiBlock, "LSItemContentTypes"), association.contentTypes)
+    ) {
       failures.push(`Info.plist content types drifted for ${association.name}`);
     }
     if (stringValue(plistUtiBlock, "CFBundleTypeRole") !== association.role) {
@@ -143,10 +163,14 @@ for (const association of associations) {
 }
 
 if (plistBlocks.length !== associations.length) {
-  failures.push(`expected ${associations.length} Info.plist document types, found ${plistBlocks.length}`);
+  failures.push(
+    `expected ${associations.length} Info.plist document types, found ${plistBlocks.length}`,
+  );
 }
 if (plistUtiBlocks.length !== associations.length) {
-  failures.push(`expected ${associations.length} Info.plist UTI document types, found ${plistUtiBlocks.length}`);
+  failures.push(
+    `expected ${associations.length} Info.plist UTI document types, found ${plistUtiBlocks.length}`,
+  );
 }
 
 if (

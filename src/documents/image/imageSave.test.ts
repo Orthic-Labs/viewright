@@ -36,8 +36,14 @@ describe("image save helpers", () => {
   });
 
   it("adds an image extension when the save target has none", () => {
-    expect(ensureImageOutputPath("D:/Pictures/photo-edited", "png")).toBe("D:/Pictures/photo-edited.png");
-    expect(ensureImageOutputPath("D:/Pictures/photo-edited", "jpeg")).toBe("D:/Pictures/photo-edited.jpg");
-    expect(ensureImageOutputPath("D:/Pictures/photo-edited.webp", "png")).toBe("D:/Pictures/photo-edited.webp");
+    expect(ensureImageOutputPath("D:/Pictures/photo-edited", "png")).toBe(
+      "D:/Pictures/photo-edited.png",
+    );
+    expect(ensureImageOutputPath("D:/Pictures/photo-edited", "jpeg")).toBe(
+      "D:/Pictures/photo-edited.jpg",
+    );
+    expect(ensureImageOutputPath("D:/Pictures/photo-edited.webp", "png")).toBe(
+      "D:/Pictures/photo-edited.webp",
+    );
   });
 });

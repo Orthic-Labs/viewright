@@ -79,11 +79,15 @@ describe("TextEditor CodeMirror source surface", () => {
 
   it("uses the reading font variable for plain TXT but keeps Markdown source mono", () => {
     const plain = renderTextEditor({ language: "plain" });
-    expect(plain.container.querySelector(".cm-scroller")).toHaveStyle({ fontFamily: "var(--doc-font)" });
+    expect(plain.container.querySelector(".cm-scroller")).toHaveStyle({
+      fontFamily: "var(--doc-font)",
+    });
     plain.unmount();
 
     const source = renderTextEditor({ markdownToolbar: true });
-    expect(source.container.querySelector(".cm-scroller")).toHaveStyle({ fontFamily: "var(--font-mono)" });
+    expect(source.container.querySelector(".cm-scroller")).toHaveStyle({
+      fontFamily: "var(--font-mono)",
+    });
   });
 
   it("renders a subtle source gutter for Markdown source", () => {
@@ -108,7 +112,12 @@ describe("TextEditor CodeMirror source surface", () => {
     const secondRegister = vi.fn();
     const { container, rerender } = render(
       <SettingsProvider>
-        <TextEditor text="alpha" onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={firstRegister} />
+        <TextEditor
+          text="alpha"
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={firstRegister}
+        />
       </SettingsProvider>,
     );
     const editor = container.querySelector(".cm-editor");
@@ -116,7 +125,12 @@ describe("TextEditor CodeMirror source surface", () => {
 
     rerender(
       <SettingsProvider>
-        <TextEditor text="alpha" onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={secondRegister} />
+        <TextEditor
+          text="alpha"
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={secondRegister}
+        />
       </SettingsProvider>,
     );
 
@@ -128,7 +142,12 @@ describe("TextEditor CodeMirror source surface", () => {
   it("reconfigures read-only mode without recreating the EditorView", () => {
     const { container, rerender } = render(
       <SettingsProvider>
-        <TextEditor text="alpha" onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} />
+        <TextEditor
+          text="alpha"
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+        />
       </SettingsProvider>,
     );
     const editor = container.querySelector(".cm-editor");
@@ -136,7 +155,13 @@ describe("TextEditor CodeMirror source surface", () => {
 
     rerender(
       <SettingsProvider>
-        <TextEditor text="alpha" readOnly onChange={vi.fn()} onSave={vi.fn()} registerSearchProvider={vi.fn()} />
+        <TextEditor
+          text="alpha"
+          readOnly
+          onChange={vi.fn()}
+          onSave={vi.fn()}
+          registerSearchProvider={vi.fn()}
+        />
       </SettingsProvider>,
     );
 

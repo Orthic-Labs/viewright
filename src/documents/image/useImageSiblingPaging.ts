@@ -15,7 +15,13 @@ interface UseImageSiblingPagingArgs {
   onOpenSibling?: (currentPath: string, targetPath: string) => void;
 }
 
-export function useImageSiblingPaging({ active, currentPath, tool, panning, onOpenSibling }: UseImageSiblingPagingArgs) {
+export function useImageSiblingPaging({
+  active,
+  currentPath,
+  tool,
+  panning,
+  onOpenSibling,
+}: UseImageSiblingPagingArgs) {
   const [siblings, setSiblings] = useState<string[]>([]);
   const navAccumRef = useRef(0);
   const navCooldownRef = useRef(false);
@@ -89,4 +95,3 @@ export function useImageSiblingPaging({ active, currentPath, tool, panning, onOp
     pageFromHorizontalWheel,
   };
 }
-

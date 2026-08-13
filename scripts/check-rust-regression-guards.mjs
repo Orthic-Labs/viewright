@@ -32,9 +32,7 @@ const output = execFileSync(
   { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
 );
 
-const collectedTests = output
-  .split(/\r?\n/)
-  .filter((line) => line.trimEnd().endsWith(": test"));
+const collectedTests = output.split(/\r?\n/).filter((line) => line.trimEnd().endsWith(": test"));
 
 if (collectedTests.length < MIN_RUST_TESTS) {
   failures.push(
@@ -46,14 +44,13 @@ for (const file of walkRust(RUST_SRC)) {
   const text = readFileSync(file, "utf8");
   const match = text.match(IGNORED_TEST_RE);
   if (match) {
-    failures.push(`${relative(process.cwd(), file)} contains disabled Rust test marker: ${match[0]}`);
+    failures.push(
+      `${relative(process.cwd(), file)} contains disabled Rust test marker: ${match[0]}`,
+    );
   }
 }
 
-const printPreviewSource = readFileSync(
-  join(RUST_SRC, "commands", "print_preview.rs"),
-  "utf8",
-);
+const printPreviewSource = readFileSync(join(RUST_SRC, "commands", "print_preview.rs"), "utf8");
 for (const required of [
   ".decorations(true)",
   ".skip_taskbar(true)",
@@ -68,8 +65,8 @@ for (const required of [
   }
 }
 if (
-  printPreviewSource.includes(".maximized(true)")
-  || printPreviewSource.includes(".decorations(false)")
+  printPreviewSource.includes(".maximized(true)") ||
+  printPreviewSource.includes(".decorations(false)")
 ) {
   failures.push(
     "Windows print preview must be a centered decorated modal instead of a maximized or pane overlay",
@@ -82,4 +79,6 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log(`rust regression guard passed (${collectedTests.length} collected Rust tests, no #[ignore] markers).`);
+console.log(
+  `rust regression guard passed (${collectedTests.length} collected Rust tests, no #[ignore] markers).`,
+);

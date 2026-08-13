@@ -37,8 +37,15 @@ const port = arg("--port", "browser");
 const timeoutMs = Number.parseInt(arg("--timeout-ms", "60000"), 10);
 const selfTestMode = arg("--self-test-mode");
 
-if ((!selfTestMode && (!browser || !url || !profile)) || !out || !Number.isFinite(width) || !Number.isFinite(height)) {
-  fail("Usage: qa-browser-shot.mjs --browser <path> --url <url> --out <png> --profile <dir> --width <px> --height <px>");
+if (
+  (!selfTestMode && (!browser || !url || !profile)) ||
+  !out ||
+  !Number.isFinite(width) ||
+  !Number.isFinite(height)
+) {
+  fail(
+    "Usage: qa-browser-shot.mjs --browser <path> --url <url> --out <png> --profile <dir> --width <px> --height <px>",
+  );
 }
 
 mkdirSync(logDir, { recursive: true });
@@ -89,7 +96,10 @@ if (selfTestMode) {
     windowsHide: true,
   });
 
-  writeFileSync(browserOut, [`browser=${browser}`, `args=${browserArgs.join(" ")}`, result.stdout ?? ""].join("\n"));
+  writeFileSync(
+    browserOut,
+    [`browser=${browser}`, `args=${browserArgs.join(" ")}`, result.stdout ?? ""].join("\n"),
+  );
   writeFileSync(browserErr, result.stderr ?? "");
 }
 
@@ -114,10 +124,14 @@ if (shotFile.mtimeMs < shotStartedAt || shotFile.size <= 1024) {
   fail("Headless browser did not create a fresh, non-empty screenshot.");
 }
 
-const assertResult = spawnSync(process.execPath, [join(import.meta.dirname, "qa-assert-png.mjs"), out, String(width), String(height)], {
-  encoding: "utf8",
-  windowsHide: true,
-});
+const assertResult = spawnSync(
+  process.execPath,
+  [join(import.meta.dirname, "qa-assert-png.mjs"), out, String(width), String(height)],
+  {
+    encoding: "utf8",
+    windowsHide: true,
+  },
+);
 if (assertResult.status !== 0) {
   if (assertResult.stderr) process.stderr.write(assertResult.stderr);
   if (assertResult.stdout) process.stdout.write(assertResult.stdout);

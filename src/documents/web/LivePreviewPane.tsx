@@ -17,7 +17,12 @@ interface Props {
  */
 export function LivePreviewPane({ doc }: Props) {
   if (!doc.web) {
-    return <PreviewMessage title="Preview unavailable" body="This tab is missing its web session metadata." />;
+    return (
+      <PreviewMessage
+        title="Preview unavailable"
+        body="This tab is missing its web session metadata."
+      />
+    );
   }
   return <LiveUrlPreview web={doc.web} />;
 }
@@ -62,14 +67,24 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
         viewport={viewport}
         onViewport={setViewport}
         onReload={() => setReloadKey((n) => n + 1)}
-        trailing={{ label: "devtools", ariaLabel: "Open DevTools", onClick: () => void openDevtools() }}
+        trailing={{
+          label: "devtools",
+          ariaLabel: "Open DevTools",
+          onClick: () => void openDevtools(),
+        }}
       />
       {blockedOwnOrigin ? (
-        <PreviewMessage title="ViewRight cannot frame itself" body="Open a different localhost app or port." />
+        <PreviewMessage
+          title="ViewRight cannot frame itself"
+          body="Open a different localhost app or port."
+        />
       ) : width ? (
         // Browser-style device frame: constrain the preview width, centered on a backdrop.
         <div className="flex min-h-0 flex-1 justify-center overflow-auto bg-ink/50 p-4">
-          <div className="h-full overflow-hidden rounded-md border border-line bg-white shadow-2xl" style={{ width, maxWidth: "100%" }}>
+          <div
+            className="h-full overflow-hidden rounded-md border border-line bg-white shadow-2xl"
+            style={{ width, maxWidth: "100%" }}
+          >
             {frame}
           </div>
         </div>
@@ -79,4 +94,3 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
     </div>
   );
 }
-

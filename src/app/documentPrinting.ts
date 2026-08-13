@@ -164,7 +164,9 @@ async function printHost(fill: (host: HTMLDivElement) => void | Promise<void>): 
     // Let the mounted content actually paint before the native print pipeline captures the page —
     // otherwise a just-set image src (even a decoded one) or freshly-attached-to-DOM markup can be
     // snapshotted mid-layout and print blank.
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
     const previewOpened = await openPrintPreviewWindow({
       html: host.innerHTML,
       shadowHtml: host.shadowRoot?.innerHTML ?? null,
@@ -311,8 +313,16 @@ export async function printPdfBytes(bytes: ArrayBuffer | Uint8Array): Promise<bo
       canvas.height = viewport.height;
       const ctx = canvas.getContext("2d");
       if (!ctx) continue;
-      await withTimeout(page.render({ canvas, canvasContext: ctx, viewport }).promise, 30_000, `pdf.js render(page ${i}) timed out`);
-      pageImages.push({ src: canvas.toDataURL("image/png"), width: viewport.width / 2, height: viewport.height / 2 });
+      await withTimeout(
+        page.render({ canvas, canvasContext: ctx, viewport }).promise,
+        30_000,
+        `pdf.js render(page ${i}) timed out`,
+      );
+      pageImages.push({
+        src: canvas.toDataURL("image/png"),
+        width: viewport.width / 2,
+        height: viewport.height / 2,
+      });
       page.cleanup();
     }
     if (pageImages.length === 0) return false;
@@ -329,7 +339,8 @@ export async function printPdfBytes(bytes: ArrayBuffer | Uint8Array): Promise<bo
         // WKWebView rounds a full-sheet replaced element just beyond its fragment boundary, even
         // when its PDF aspect ratio exactly matches @page. A half-percent inset leaves enough
         // physical headroom to keep every raster page in its printable fragment.
-        img.style.cssText = "box-sizing:border-box;display:block;width:99.5%;height:auto;margin:0 auto;break-inside:avoid;page-break-inside:avoid;";
+        img.style.cssText =
+          "box-sizing:border-box;display:block;width:99.5%;height:auto;margin:0 auto;break-inside:avoid;page-break-inside:avoid;";
         host.appendChild(img);
         img.src = src;
         try {

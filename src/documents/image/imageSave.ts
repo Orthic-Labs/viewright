@@ -7,9 +7,21 @@ export interface ImageSavePayload {
   dataUrl?: string;
 }
 
-export type ImageSaveFunction = (outputExt?: ImageSaveExtension) => Promise<ImageSavePayload | null>;
+export type ImageSaveFunction = (
+  outputExt?: ImageSaveExtension,
+) => Promise<ImageSavePayload | null>;
 
-const BROWSER_IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ico", "avif"]);
+const BROWSER_IMAGE_EXTS = new Set([
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+  "gif",
+  "bmp",
+  "svg",
+  "ico",
+  "avif",
+]);
 const EDITABLE_OUTPUTS: Record<string, ImageSaveExtension> = {
   png: "png",
   jpg: "jpeg",
@@ -55,7 +67,7 @@ export function mimeForOutputExtension(ext: ImageSaveExtension): string {
 
 export function defaultImageSaveName(path: string): string {
   const output = editableImageOutputForPath(path);
-  const ext = output === "jpeg" ? extOf(path) || "jpg" : output ?? "png";
+  const ext = output === "jpeg" ? extOf(path) || "jpg" : (output ?? "png");
   return `${stemOf(path)}-edited.${ext}`;
 }
 
@@ -65,9 +77,17 @@ export function ensureImageOutputPath(path: string, outputExt: ImageSaveExtensio
   return `${path}.${ext}`;
 }
 
-export async function canvasToArrayBuffer(canvas: HTMLCanvasElement, mime: string, quality = 0.92): Promise<ArrayBuffer> {
+export async function canvasToArrayBuffer(
+  canvas: HTMLCanvasElement,
+  mime: string,
+  quality = 0.92,
+): Promise<ArrayBuffer> {
   const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("could not export image canvas"))), mime, quality);
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("could not export image canvas"))),
+      mime,
+      quality,
+    );
   });
   return blob.arrayBuffer();
 }

@@ -14,5 +14,7 @@ export function resolveSharedQaScript(name) {
     const candidate = join(root, "scripts", name);
     if (existsSync(candidate)) return candidate;
   }
-  throw new Error(`Unable to find shared QA skill script ${name}. Set VIEWRIGHT_QA_SKILL_DIR to the qa skill root.`);
+  throw new Error(
+    `Unable to find shared QA skill script ${name}. Set VIEWRIGHT_QA_SKILL_DIR to the qa skill root.`,
+  );
 }

@@ -43,7 +43,11 @@ interface Props {
 }
 
 function isCompactSidebar() {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 640px)").matches;
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(max-width: 640px)").matches
+  );
 }
 
 type PointerTabDrag = {
@@ -75,7 +79,6 @@ function initialSidebarWidth() {
   return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, stored));
 }
 
-
 // Memoized: App re-renders on every keystroke (edits state), but the sidebar's inputs
 // (openDocs/activePath/pinnedPaths/recents/titleFor + stable callbacks) don't change on a keystroke,
 // so it must skip that re-render instead of re-running its sort/filter + reconciling every tab row.
@@ -95,13 +98,20 @@ function SidebarImpl(props: Props) {
     getEditSnapshot = () => undefined,
   } = props;
   const pointerDrag = useRef<PointerTabDrag | null>(null);
-  const widthDrag = useRef<{ pointerId: number; startX: number; startWidth: number; lastWidth?: number } | null>(null);
+  const widthDrag = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    lastWidth?: number;
+  } | null>(null);
   const suppressClickPath = useRef<string | null>(null);
   const [tabDragVisual, setTabDragVisual] = useState<TabDragVisual>(null);
   const [recentsOpen, setRecentsOpen] = useState(false);
   const [plusOpen, setPlusOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [docMenu, setDocMenu] = useState<{ doc: LoadedDocument; x: number; y: number } | null>(null);
+  const [docMenu, setDocMenu] = useState<{ doc: LoadedDocument; x: number; y: number } | null>(
+    null,
+  );
   const [filter, setFilter] = useState("");
   const [sidebarWidth, setSidebarWidth] = useState(initialSidebarWidth);
   // Manual open/close only — no hover auto-expand.
@@ -135,9 +145,17 @@ function SidebarImpl(props: Props) {
     void setWindowCollapsed(collapsed);
   }, [collapsed, onCollapsedChange]);
 
-  const sorted = [...openDocs].sort((a, b) => Number(pinnedPaths.has(b.path)) - Number(pinnedPaths.has(a.path)));
+  const sorted = [...openDocs].sort(
+    (a, b) => Number(pinnedPaths.has(b.path)) - Number(pinnedPaths.has(a.path)),
+  );
   const filterText = filter.trim().toLowerCase();
-  const visibleDocs = filterText ? sorted.filter((d) => titleFor(d).toLowerCase().includes(filterText) || d.path.toLowerCase().includes(filterText)) : sorted;
+  const visibleDocs = filterText
+    ? sorted.filter(
+        (d) =>
+          titleFor(d).toLowerCase().includes(filterText) ||
+          d.path.toLowerCase().includes(filterText),
+      )
+    : sorted;
   const openLocalPaths = sorted.filter(isLocalFileDoc).map((d) => d.path);
   const {
     collapsedClose,
@@ -164,16 +182,30 @@ function SidebarImpl(props: Props) {
     if ((event.target as HTMLElement | null)?.closest("[data-vr-tab-action]")) return;
     const element = event.currentTarget as HTMLElement;
     element.setPointerCapture?.(event.pointerId);
-    pointerDrag.current = { element, path, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
+    pointerDrag.current = {
+      element,
+      path,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    };
   }, []);
-  const pointerTabTarget = useCallback((event: PointerEvent, fromPath: string) => {
-    const target = document.elementsFromPoint(event.clientX, event.clientY).find((el) => el instanceof HTMLElement && el.dataset.vrTabPath) as HTMLElement | undefined;
-    const to = target?.dataset.vrTabPath ?? null;
-    if (!target || !to || to === fromPath || pinnedPaths.has(to) !== pinnedPaths.has(fromPath)) return null;
-    const rect = target.getBoundingClientRect();
-    const position: "before" | "after" = event.clientY > rect.top + rect.height / 2 ? "after" : "before";
-    return { path: to, position };
-  }, [pinnedPaths]);
+  const pointerTabTarget = useCallback(
+    (event: PointerEvent, fromPath: string) => {
+      const target = document
+        .elementsFromPoint(event.clientX, event.clientY)
+        .find((el) => el instanceof HTMLElement && el.dataset.vrTabPath) as HTMLElement | undefined;
+      const to = target?.dataset.vrTabPath ?? null;
+      if (!target || !to || to === fromPath || pinnedPaths.has(to) !== pinnedPaths.has(fromPath))
+        return null;
+      const rect = target.getBoundingClientRect();
+      const position: "before" | "after" =
+        event.clientY > rect.top + rect.height / 2 ? "after" : "before";
+      return { path: to, position };
+    },
+    [pinnedPaths],
+  );
   const consumeSuppressedClick = useCallback((path: string, event: MouseEvent) => {
     if (suppressClickPath.current !== path) return false;
     event.preventDefault();
@@ -191,9 +223,17 @@ function SidebarImpl(props: Props) {
         drag.moved = true;
         document.body.style.userSelect = "none";
         const target = pointerTabTarget(event, drag.path);
-        const nextVisual: NonNullable<TabDragVisual> = { fromPath: drag.path, toPath: target?.path ?? null, position: target?.position ?? "before" };
+        const nextVisual: NonNullable<TabDragVisual> = {
+          fromPath: drag.path,
+          toPath: target?.path ?? null,
+          position: target?.position ?? "before",
+        };
         setTabDragVisual((current) =>
-          current?.fromPath === nextVisual.fromPath && current.toPath === nextVisual.toPath && current.position === nextVisual.position ? current : nextVisual,
+          current?.fromPath === nextVisual.fromPath &&
+          current.toPath === nextVisual.toPath &&
+          current.position === nextVisual.position
+            ? current
+            : nextVisual,
         );
         event.preventDefault();
       }
@@ -250,7 +290,11 @@ function SidebarImpl(props: Props) {
   const startWidthResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    widthDrag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: sidebarWidth };
+    widthDrag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: sidebarWidth,
+    };
     document.body.style.cursor = "col-resize";
     document.body.style.userSelect = "none";
   };
@@ -272,7 +316,8 @@ function SidebarImpl(props: Props) {
       const drag = widthDrag.current;
       if (!drag || event.pointerId !== drag.pointerId) return;
       widthDrag.current = null;
-      if (drag.lastWidth !== undefined) localStorage.setItem("vr.sidebar.width", String(Math.round(drag.lastWidth)));
+      if (drag.lastWidth !== undefined)
+        localStorage.setItem("vr.sidebar.width", String(Math.round(drag.lastWidth)));
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
     };

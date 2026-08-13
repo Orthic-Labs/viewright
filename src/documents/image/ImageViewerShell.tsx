@@ -1,8 +1,23 @@
-import { useMemo, type PointerEvent as ReactPointerEvent, type RefObject, type SyntheticEvent, type WheelEvent as ReactWheelEvent } from "react";
+import {
+  useMemo,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  type SyntheticEvent,
+  type WheelEvent as ReactWheelEvent,
+} from "react";
 import type { ImageSize, ImageTransform } from "./imageViewerState";
 import { ImageViewerStage } from "./ImageViewerStage";
-import { ImageViewerToolbar, type ImageTool, type ImageViewerToolbarProps } from "./ImageViewerToolbar";
-import { cssFilterForAdjustments, type CropRect, type NativeImageEdit, type TextLayer } from "./nativeImageEdit";
+import {
+  ImageViewerToolbar,
+  type ImageTool,
+  type ImageViewerToolbarProps,
+} from "./ImageViewerToolbar";
+import {
+  cssFilterForAdjustments,
+  type CropRect,
+  type NativeImageEdit,
+  type TextLayer,
+} from "./nativeImageEdit";
 
 type ToolbarHandlers = Pick<
   ImageViewerToolbarProps,
@@ -123,7 +138,8 @@ export function ImageViewerShell({
 }: ImageViewerShellProps) {
   const filter = cssFilterForAdjustments(edit.adjustments);
   const stageTransform = useMemo(
-    () => `rotate(${edit.rotation}deg) scale(${view.zoom}) scaleX(${edit.flipX ? -1 : 1}) scaleY(${edit.flipY ? -1 : 1})`,
+    () =>
+      `rotate(${edit.rotation}deg) scale(${view.zoom}) scaleX(${edit.flipX ? -1 : 1}) scaleY(${edit.flipY ? -1 : 1})`,
     [edit.flipX, edit.flipY, edit.rotation, view.zoom],
   );
 

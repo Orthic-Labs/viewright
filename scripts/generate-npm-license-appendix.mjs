@@ -32,14 +32,19 @@ const groups = JSON.parse(result.stdout);
 const packages = Object.entries(groups)
   .flatMap(([license, entries]) => entries.map((entry) => ({ ...entry, license })))
   .filter((entry) => !entry.name.startsWith("@rightkit/"))
-  .sort((a, b) => `${a.name}@${a.versions.join(",")}`.localeCompare(`${b.name}@${b.versions.join(",")}`));
+  .sort((a, b) =>
+    `${a.name}@${a.versions.join(",")}`.localeCompare(`${b.name}@${b.versions.join(",")}`),
+  );
 
-const escapeHtml = (value) => String(value)
-  .replaceAll("&", "&amp;")
-  .replaceAll("<", "&lt;")
-  .replaceAll(">", "&gt;")
-  .replaceAll('"', "&quot;");
-const lockHash = createHash("sha256").update(readFileSync(path.join(root, "pnpm-lock.yaml"))).digest("hex");
+const escapeHtml = (value) =>
+  String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const lockHash = createHash("sha256")
+  .update(readFileSync(path.join(root, "pnpm-lock.yaml")))
+  .digest("hex");
 
 let fallbackCount = 0;
 const sections = packages.map((entry) => {
@@ -49,7 +54,12 @@ const sections = packages.map((entry) => {
     .sort();
   let texts;
   if (files.length) {
-    texts = files.map((name) => `<h3>${escapeHtml(name)}</h3><pre>${escapeHtml(readFileSync(path.join(packageRoot, name), "utf8"))}</pre>`).join("\n");
+    texts = files
+      .map(
+        (name) =>
+          `<h3>${escapeHtml(name)}</h3><pre>${escapeHtml(readFileSync(path.join(packageRoot, name), "utf8"))}</pre>`,
+      )
+      .join("\n");
   } else {
     // The installed package ships no LICENSE/COPYING/NOTICE file of its own. Fall back to the
     // generic published text for its declared SPDX license rather than failing the whole build —
@@ -73,4 +83,6 @@ const html = `<!doctype html>
 ${sections.join("\n")}
 </body></html>\n`;
 writeFileSync(path.join(root, "legal", "THIRD_PARTY_NPM_LICENSES.html"), html);
-console.log(`wrote ${packages.length} package notices (${fallbackCount} used an SPDX fallback text)`);
+console.log(
+  `wrote ${packages.length} package notices (${fallbackCount} used an SPDX fallback text)`,
+);

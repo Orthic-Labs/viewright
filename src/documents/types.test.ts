@@ -3,7 +3,17 @@ import { displayTitle, formatFromPath, isUnsupportedBinary, safeFileStem } from 
 
 describe("document type detection", () => {
   it("recognizes common standalone image formats as image documents", () => {
-    for (const name of ["photo.png", "portrait.JPG", "scan.jpeg", "cover.webp", "diagram.svg", "icon.ico", "bitmap.bmp", "animation.gif", "image.avif"]) {
+    for (const name of [
+      "photo.png",
+      "portrait.JPG",
+      "scan.jpeg",
+      "cover.webp",
+      "diagram.svg",
+      "icon.ico",
+      "bitmap.bmp",
+      "animation.gif",
+      "image.avif",
+    ]) {
       expect(formatFromPath(name)).toBe("image");
       expect(isUnsupportedBinary(name)).toBe(false);
     }

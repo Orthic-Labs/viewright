@@ -59,9 +59,12 @@ describe("buildPreviewHtml", () => {
   });
 
   it("shows an explicit placeholder for missing local images", async () => {
-    const html = await buildPreviewHtml(`<html><body><img src="assets/app-store.svg" alt="Download on the App Store"></body></html>`, "D:\\site\\index.html");
+    const html = await buildPreviewHtml(
+      `<html><body><img src="assets/app-store.svg" alt="Download on the App Store"></body></html>`,
+      "D:\\site\\index.html",
+    );
 
-    expect(html).toContain("data-vr-missing-src=\"assets/app-store.svg\"");
+    expect(html).toContain('data-vr-missing-src="assets/app-store.svg"');
     expect(html).toContain("data:image/svg+xml");
     expect(html).toContain("Image%20not%20found");
   });
@@ -72,9 +75,11 @@ describe("buildPreviewHtml", () => {
       base64: "UklGRg==",
     });
 
-    const html = await buildPreviewHtml(`<html><body><audio controls src="clip.wav"></audio></body></html>`, "D:\\site\\index.html");
+    const html = await buildPreviewHtml(
+      `<html><body><audio controls src="clip.wav"></audio></body></html>`,
+      "D:\\site\\index.html",
+    );
 
     expect(html).toContain('src="data:audio/wav;base64,UklGRg=="');
   });
 });
-

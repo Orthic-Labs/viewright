@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveViewState } from "../state/library";
 import { isUntitled, type LoadedDocument, type ViewMeta, type ViewMode } from "../documents/types";
+import { resolveDocumentDrafts } from "./draftResolution";
+import type { BlockDraftRegistry } from "./blockDrafts";
 
 /**
  * Per-format view state: preview/source mode per doc, plus the persisted visible location
@@ -8,7 +10,11 @@ import { isUntitled, type LoadedDocument, type ViewMeta, type ViewMode } from ".
  * viewer). Persisted per file (debounced) so reopening restores where you were. Returns the state
  * setter + refs so the document-IO flows can seed view state when a file opens/saves.
  */
-export function useViewState(activePath: string | null, openDocs: LoadedDocument[]) {
+export function useViewState(
+  activePath: string | null,
+  openDocs: LoadedDocument[],
+  blockDrafts?: BlockDraftRegistry,
+) {
   const [views, setViews] = useState<Record<string, ViewMode>>({});
   // contentScrollRef is the outer scroll container for the non-PDF viewers (PDF scrolls internally
   // and reports page/zoom/fit through onPdfViewState).
@@ -39,15 +45,77 @@ export function useViewState(activePath: string | null, openDocs: LoadedDocument
     return () => cancelAnimationFrame(raf);
   }, [activePath, openDocs]);
 
-  const onChangeView = useCallback(
+  const [pendingViewChange, setPendingViewChange] = useState<{
+    next: ViewMode;
+    drafts: ReturnType<BlockDraftRegistry["snapshotModified"]>;
+  } | null>(null);
+
+  const applyView = useCallback(
     async (next: ViewMode) => {
       if (!activePath) return;
       setViews((v) => ({ ...v, [activePath]: next }));
       viewsRef.current[activePath] = next;
-      if (!isUntitled(activePath)) await saveViewState(activePath, next, viewMetaRef.current[activePath]);
+      if (!isUntitled(activePath))
+        await saveViewState(activePath, next, viewMetaRef.current[activePath]);
     },
     [activePath],
   );
+
+  const requestViewChange = useCallback(
+    async (next: ViewMode): Promise<void> => {
+      if (!activePath) return;
+      if (blockDrafts) {
+        const modified = blockDrafts.snapshotModified(activePath);
+        if (modified.length > 0) {
+          // Modified draft: offer Done / Discard / Stay instead of silently discarding.
+          setPendingViewChange({ next, drafts: modified });
+          return;
+        }
+        // Clean draft (not in snapshotModified but exists): close silently per contract.
+        // snapshotAll returns all drafts for this document (clean only at this point, since
+        // modified/stale/committing are already handled above).
+        const allForDoc = blockDrafts.snapshotAll(activePath);
+        if (allForDoc.length > 0) {
+          for (const d of allForDoc) blockDrafts.discard(d.identity);
+        }
+      }
+      await applyView(next);
+    },
+    [activePath, applyView, blockDrafts],
+  );
+
+  // Back-compat alias: existing callers use onChangeView; new code should use requestViewChange.
+  const onChangeView: (next: ViewMode) => Promise<void> = requestViewChange;
+
+  const confirmViewChange = useCallback(
+    async (decision: "done" | "discard" | "stay") => {
+      if (!pendingViewChange || !activePath || !blockDrafts) {
+        setPendingViewChange(null);
+        return;
+      }
+      if (decision === "stay") {
+        setPendingViewChange(null);
+        return;
+      }
+      const outcome = await resolveDocumentDrafts(blockDrafts, activePath, "view-change", decision);
+      if (outcome !== "resolved") {
+        // failed/cancelled: keep dialog open with fresh draft snapshot so error/reason stays visible
+        if (blockDrafts) {
+          setPendingViewChange({
+            next: pendingViewChange.next,
+            drafts: blockDrafts.snapshotModified(activePath),
+          });
+        }
+        return;
+      }
+      const next = pendingViewChange.next;
+      setPendingViewChange(null);
+      await applyView(next);
+    },
+    [activePath, applyView, blockDrafts, pendingViewChange],
+  );
+
+  const cancelViewChange = useCallback(() => setPendingViewChange(null), []);
 
   // Capture the non-PDF scroll position for the active doc (PDF reports its own page/zoom/fit).
   const onContentScroll = useCallback(() => {
@@ -55,7 +123,10 @@ export function useViewState(activePath: string | null, openDocs: LoadedDocument
     if (!el || !activePath || isUntitled(activePath)) return;
     const doc = openDocs.find((d) => d.path === activePath);
     if (!doc || doc.format === "pdf" || doc.format === "web") return;
-    viewMetaRef.current[activePath] = { ...(viewMetaRef.current[activePath] ?? {}), scroll: el.scrollTop };
+    viewMetaRef.current[activePath] = {
+      ...(viewMetaRef.current[activePath] ?? {}),
+      scroll: el.scrollTop,
+    };
     persistViewMeta(activePath);
   }, [activePath, openDocs, persistViewMeta]);
 
@@ -85,5 +156,20 @@ export function useViewState(activePath: string | null, openDocs: LoadedDocument
     delete viewMetaRef.current[path];
   }, []);
 
-  return { views, setViews, viewsRef, viewMetaRef, persistViewMeta, contentScrollRef, onChangeView, onContentScroll, onPdfViewState, dropViewState };
+  return {
+    views,
+    setViews,
+    viewsRef,
+    viewMetaRef,
+    persistViewMeta,
+    contentScrollRef,
+    onChangeView,
+    requestViewChange,
+    confirmViewChange,
+    cancelViewChange,
+    pendingViewChange,
+    onContentScroll,
+    onPdfViewState,
+    dropViewState,
+  };
 }

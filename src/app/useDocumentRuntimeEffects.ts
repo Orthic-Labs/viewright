@@ -11,6 +11,7 @@ import { toast } from "../state/toastBus";
 import { readDraft } from "./documentDrafts";
 import { scheduleAfterPaint } from "./deferredMount";
 import { listenForNativeDrops } from "./dropCoordination";
+import type { BlockDraftRegistry } from "./blockDrafts";
 
 /** Route native open-file events after the Markdown canvas has had a chance to consume image drops. */
 export function handleOpenFileEvent(path: string, open: (path: string) => Promise<unknown>): void {
@@ -37,6 +38,8 @@ interface RuntimeEffectsDeps {
   prepareSetupRecovery: () => Promise<void>;
   restoreSetupRecovery: () => Promise<string | null>;
   restoreSession: boolean;
+  // Block-draft registry: quit guard counts open drafts as unsaved work.
+  blockDrafts?: BlockDraftRegistry;
   // Drives the launch-time "Restoring session…" indicator in the active-pane slot. The launch
   // effect sets it false in a `finally` so a thrown restore error still clears the indicator.
   setRestoringSession: Dispatch<SetStateAction<boolean>>;
@@ -59,6 +62,7 @@ export function useDocumentRuntimeEffects({
   prepareSetupRecovery,
   restoreSetupRecovery,
   restoreSession,
+  blockDrafts,
   setRestoringSession,
 }: RuntimeEffectsDeps) {
   // Persist the open-tab session (all tabs incl. untitled, + active) so it restores on next launch.
@@ -320,7 +324,9 @@ export function useDocumentRuntimeEffects({
         .onCloseRequested((event) => {
           // txt (both untitled and file-backed) persists edits to localStorage and restores them on
           // next launch (Notepad-style) — no data loss, so no prompt needed for any txt format.
-          if (openDocs.some((d) => isDirty(d) && d.format !== "txt")) {
+          const dirtyDocs = openDocs.some((d) => isDirty(d) && d.format !== "txt");
+          const openDrafts = blockDrafts ? blockDrafts.snapshotModified().length > 0 : false;
+          if (dirtyDocs || openDrafts) {
             event.preventDefault();
             setConfirmQuit(true);
           }
@@ -339,5 +345,5 @@ export function useDocumentRuntimeEffects({
       disposed = true;
       unlisten?.();
     };
-  }, [openDocs, isDirty, setConfirmQuit]);
+  }, [openDocs, isDirty, setConfirmQuit, blockDrafts]);
 }

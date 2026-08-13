@@ -43,17 +43,33 @@ export function PdfViewerBody({
     <div className="relative flex min-h-0 flex-1">
       {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
       {panel && (
-        <aside className={`no-print shrink-0 overflow-hidden border-r border-line bg-panel ${panel === "outline" ? "w-64" : "w-44"}`}>
+        <aside
+          className={`no-print shrink-0 overflow-hidden border-r border-line bg-panel ${panel === "outline" ? "w-64" : "w-44"}`}
+        >
           {panel === "outline" && outline && outline.length > 0 && (
             <div className="h-full overflow-auto py-2 text-xs">
               <PdfOutline nodes={outline} onSelect={onSelectDestination} />
             </div>
           )}
-          {panel === "thumbs" && pdfDoc && <PdfThumbnails pdf={pdfDoc} numPages={numPages} current={current} rotation={rotation} onSelect={onSelectPage} />}
+          {panel === "thumbs" && pdfDoc && (
+            <PdfThumbnails
+              pdf={pdfDoc}
+              numPages={numPages}
+              current={current}
+              rotation={rotation}
+              onSelect={onSelectPage}
+            />
+          )}
         </aside>
       )}
 
-      <div ref={scrollRef} role="region" aria-label="PDF pages" onWheel={onWheel} className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none">
+      <div
+        ref={scrollRef}
+        role="region"
+        aria-label="PDF pages"
+        onWheel={onWheel}
+        className="min-h-0 flex-1 overflow-auto bg-ink/40 outline-none"
+      >
         <div className="flex flex-col items-center gap-4 py-6">
           {base &&
             Array.from({ length: numPages }, (_, i) => i + 1).map((n) => {

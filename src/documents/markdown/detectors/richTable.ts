@@ -39,7 +39,8 @@ export const richTableDetector: Detector = (nodes, index, hint): DetectorHit | n
   const align = (table.align ?? []).map((a) => a ?? null);
   const data: RichTableData = { headers, rows, numericColumns, align };
 
-  if (hint === "richTable") return { kind: "richTable", confidence: 1, consumed: 1, data, forced: true };
+  if (hint === "richTable")
+    return { kind: "richTable", confidence: 1, consumed: 1, data, forced: true };
 
   // A table with numeric columns benefits from sort/bars; a tiny 1-row table barely does.
   const hasNumeric = numericColumns.some(Boolean);

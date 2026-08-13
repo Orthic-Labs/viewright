@@ -80,4 +80,3 @@ describe("useHtmlNavigation · handleHref link routing", () => {
     expect(opened).toEqual([]); // html in-place navigation doesn't call onOpenPath
   });
 });
-

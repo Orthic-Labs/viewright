@@ -7,7 +7,11 @@ import type { SearchProvider } from "../types";
 import { usePreviewFind } from "../usePreviewFind";
 import { postMdxFindClear, postMdxFindQuery, postMdxFindStep } from "./mdxProtocol";
 
-const MDX_FIND_PROTOCOL = { clear: postMdxFindClear, query: postMdxFindQuery, step: postMdxFindStep };
+const MDX_FIND_PROTOCOL = {
+  clear: postMdxFindClear,
+  query: postMdxFindQuery,
+  step: postMdxFindStep,
+};
 
 interface MdxPreviewFindDeps {
   iframeRef: RefObject<HTMLIFrameElement | null>;
@@ -17,7 +21,19 @@ interface MdxPreviewFindDeps {
   registerSearchProvider: (provider: SearchProvider | null) => void;
 }
 
-export function useMdxPreviewFind({ iframeRef, sessionId, ready, registerSearchProvider }: MdxPreviewFindDeps) {
+export function useMdxPreviewFind({
+  iframeRef,
+  sessionId,
+  ready,
+  registerSearchProvider,
+}: MdxPreviewFindDeps) {
   // mdx is structurally a markdown preview, so it reuses the FindBar's existing "markdown-preview" branch.
-  return usePreviewFind({ iframeRef, sessionId, enabled: ready, kind: "markdown-preview", protocol: MDX_FIND_PROTOCOL, registerSearchProvider });
+  return usePreviewFind({
+    iframeRef,
+    sessionId,
+    enabled: ready,
+    kind: "markdown-preview",
+    protocol: MDX_FIND_PROTOCOL,
+    registerSearchProvider,
+  });
 }

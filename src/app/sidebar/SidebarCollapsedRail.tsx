@@ -82,7 +82,9 @@ export function SidebarCollapsedRail({
   closeCollapsedTab: (path: string, reason: string) => void;
   docMenu: { doc: LoadedDocument; x: number; y: number } | null;
   handleCollapsedCloseKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
-  handleCollapsedTabKeyDown: (path: string) => (event: React.KeyboardEvent<HTMLButtonElement>) => void;
+  handleCollapsedTabKeyDown: (
+    path: string,
+  ) => (event: React.KeyboardEvent<HTMLButtonElement>) => void;
   hideCollapsedClose: (reason: string) => void;
   hideCollapsedCloseOnBlur: (path: string) => (event: React.FocusEvent<HTMLDivElement>) => void;
   hideCollapsedCloseSoon: () => void;
@@ -111,7 +113,11 @@ export function SidebarCollapsedRail({
   setOpen: (open: boolean) => void;
   setPlusOpen: (updater: (open: boolean) => boolean) => void;
   setRecentsOpen: (updater: (open: boolean) => boolean) => void;
-  showCollapsedCloseFor: (path: string, element: HTMLElement, reason: "pointerenter" | "focus") => void;
+  showCollapsedCloseFor: (
+    path: string,
+    element: HTMLElement,
+    reason: "pointerenter" | "focus",
+  ) => void;
   sorted: LoadedDocument[];
   tabDragVisual: TabDragVisual;
   titleFor: (doc: LoadedDocument) => string;
@@ -120,100 +126,142 @@ export function SidebarCollapsedRail({
   // the Windows titlebar menu row without introducing a divider sliver at the rounded content corner.
   return (
     <>
-      <aside ref={collapsedRailRef} data-vr-sidebar="collapsed" data-tauri-drag-region className="no-print vr-chrome relative z-40 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3 transition-[width] duration-200 ease-out">
-      <RailBtn title={compact ? "Sidebar compact" : "Show sidebar"} onClick={() => setOpen(true)} shellControl="sidebar-toggle" className="mt-0.5">
-        <PanelIcon />
-      </RailBtn>
-      <RailBtn title="New or open document" onClick={() => setPlusOpen((o) => !o)}>
-        <PlusIcon />
-      </RailBtn>
-      <RailBtn title="Recent documents" onClick={() => setRecentsOpen((o) => !o)}>
-        <ClockIcon />
-      </RailBtn>
-
-      {plusOpen && <NewOpenMenu className="left-10 top-11 w-44" onClose={() => setPlusOpen(() => false)} onNew={onNew} onOpenDialog={onOpenDialog} onOpenUrl={onOpenUrl} onOpenClipboard={onOpenClipboard} />}
-      {recentsOpen && <RecentsMenu className="left-10 top-20 w-56" onClose={() => setRecentsOpen(() => false)} recents={recents} onOpenRecent={onOpenRecent} onClearRecents={onClearRecents} />}
-
-      {/* Open documents (tabs) BELOW the action group. Active tabs fuse into the reader surface. */}
-      <div
-        data-vr-collapsed-sidebar-documents-list
-        className="mt-1 flex min-h-0 flex-1 flex-col items-stretch gap-1 self-stretch overflow-y-auto overflow-x-hidden"
-        onScroll={() => hideCollapsedClose("scroll")}
+      <aside
+        ref={collapsedRailRef}
+        data-vr-sidebar="collapsed"
+        data-tauri-drag-region
+        className="no-print vr-chrome relative z-40 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3 transition-[width] duration-200 ease-out"
       >
-        {sorted.map((d) => {
-          const active = d.path === activePath;
-          return (
-            <div
-              key={d.path}
-              ref={setCollapsedTabRowRef(d.path)}
-              data-vr-collapsed-tab-row-path={d.path}
-              className="group relative h-8 w-full overflow-visible"
-              onPointerEnter={(event) => showCollapsedCloseFor(d.path, event.currentTarget, "pointerenter")}
-              onPointerLeave={hideCollapsedCloseSoon}
-              onFocus={(event) => showCollapsedCloseFor(d.path, event.currentTarget, "focus")}
-              onBlur={hideCollapsedCloseOnBlur(d.path)}
-            >
-              <button type="button"
-                ref={setCollapsedTabButtonRef(d.path)}
-                data-vr-tab-path={d.path}
-                data-vr-tab-dragging={tabDragVisual?.fromPath === d.path ? "true" : undefined}
-                data-vr-tab-drop-target={tabDragVisual?.toPath === d.path ? "true" : undefined}
-                data-vr-tab-drop-position={tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined}
-                onKeyDown={handleCollapsedTabKeyDown(d.path)}
-                onClick={(event) => {
-                  if (consumeSuppressedClick(d.path, event)) return;
-                  logEvent("sidebar:collapsed-tab:activate", collapsedCloseDetail(d.path, "click"));
-                  onActivate(d.path);
-                }}
-                onPointerDown={(e) => beginPointerTabDrag(d.path, e)}
-                onAuxClick={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault();
-                    onClose(d.path);
-                  }
-                }}
-                onContextMenu={(e) => openDocumentMenu(d, e)}
-                // Collapsed tabs have no visible text; the next structural sidebar render refreshes the
-                // tooltip/label. The expanded tab title below subscribes at text-node level while typing.
-                title={titleFor(d)}
-                aria-label={titleFor(d)}
-                className={`relative flex h-8 items-center justify-center transition-[opacity,transform,box-shadow,background-color,color] ${
-                  active
-                    ? "vr-collapsed-tab-fuse z-10 w-full rounded-l-lg rounded-r-none bg-[var(--reader-surface)] text-[var(--reader-text)]"
-                    : "mx-auto w-8 rounded-md text-muted hover:bg-panel-2 hover:text-paper"
-                } ${tabDragVisual?.fromPath === d.path ? "scale-95 opacity-55" : ""} ${tabDragVisual?.toPath === d.path ? "ring-2 ring-copper/80 ring-offset-2 ring-offset-panel" : ""}`}
-              >
-                {active && tabDragVisual?.toPath !== d.path && tabDragVisual?.fromPath !== d.path && (
-                  <span data-vr-active-marker className="absolute left-1 top-1.5 h-5 w-0.5 rounded-full bg-copper" />
-                )}
-                {tabDragVisual?.toPath === d.path && (
-                  <span className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`} />
-                )}
-                <FileTypeIcon format={d.format} path={d.path} size={18} />
-              </button>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-auto">
-        <RailBtn title="Settings" onClick={onOpenSettings}>
-          <Gear size={14} weight="regular" />
+        <RailBtn
+          title={compact ? "Sidebar compact" : "Show sidebar"}
+          onClick={() => setOpen(true)}
+          shellControl="sidebar-toggle"
+          className="mt-0.5"
+        >
+          <PanelIcon />
         </RailBtn>
-      </div>
-      {docMenu && (
-        <DocumentMenu
-          menu={docMenu}
-          openLocalPaths={openLocalPaths}
-          pinned={pinnedPaths.has(docMenu.doc.path)}
-          onClose={() => setDocMenu(null)}
-          onActivate={onActivate}
-          onCloseDoc={onClose}
-          onCloseAll={onCloseAll}
-          onTogglePin={onTogglePin}
-          titleFor={titleFor}
-        />
-      )}
+        <RailBtn title="New or open document" onClick={() => setPlusOpen((o) => !o)}>
+          <PlusIcon />
+        </RailBtn>
+        <RailBtn title="Recent documents" onClick={() => setRecentsOpen((o) => !o)}>
+          <ClockIcon />
+        </RailBtn>
+
+        {plusOpen && (
+          <NewOpenMenu
+            className="left-10 top-11 w-44"
+            onClose={() => setPlusOpen(() => false)}
+            onNew={onNew}
+            onOpenDialog={onOpenDialog}
+            onOpenUrl={onOpenUrl}
+            onOpenClipboard={onOpenClipboard}
+          />
+        )}
+        {recentsOpen && (
+          <RecentsMenu
+            className="left-10 top-20 w-56"
+            onClose={() => setRecentsOpen(() => false)}
+            recents={recents}
+            onOpenRecent={onOpenRecent}
+            onClearRecents={onClearRecents}
+          />
+        )}
+
+        {/* Open documents (tabs) BELOW the action group. Active tabs fuse into the reader surface. */}
+        <div
+          data-vr-collapsed-sidebar-documents-list
+          className="mt-1 flex min-h-0 flex-1 flex-col items-stretch gap-1 self-stretch overflow-y-auto overflow-x-hidden"
+          onScroll={() => hideCollapsedClose("scroll")}
+        >
+          {sorted.map((d) => {
+            const active = d.path === activePath;
+            return (
+              <div
+                key={d.path}
+                ref={setCollapsedTabRowRef(d.path)}
+                data-vr-collapsed-tab-row-path={d.path}
+                className="group relative h-8 w-full overflow-visible"
+                onPointerEnter={(event) =>
+                  showCollapsedCloseFor(d.path, event.currentTarget, "pointerenter")
+                }
+                onPointerLeave={hideCollapsedCloseSoon}
+                onFocus={(event) => showCollapsedCloseFor(d.path, event.currentTarget, "focus")}
+                onBlur={hideCollapsedCloseOnBlur(d.path)}
+              >
+                <button
+                  type="button"
+                  ref={setCollapsedTabButtonRef(d.path)}
+                  data-vr-tab-path={d.path}
+                  data-vr-tab-dragging={tabDragVisual?.fromPath === d.path ? "true" : undefined}
+                  data-vr-tab-drop-target={tabDragVisual?.toPath === d.path ? "true" : undefined}
+                  data-vr-tab-drop-position={
+                    tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined
+                  }
+                  onKeyDown={handleCollapsedTabKeyDown(d.path)}
+                  onClick={(event) => {
+                    if (consumeSuppressedClick(d.path, event)) return;
+                    logEvent(
+                      "sidebar:collapsed-tab:activate",
+                      collapsedCloseDetail(d.path, "click"),
+                    );
+                    onActivate(d.path);
+                  }}
+                  onPointerDown={(e) => beginPointerTabDrag(d.path, e)}
+                  onAuxClick={(e) => {
+                    if (e.button === 1) {
+                      e.preventDefault();
+                      onClose(d.path);
+                    }
+                  }}
+                  onContextMenu={(e) => openDocumentMenu(d, e)}
+                  // Collapsed tabs have no visible text; the next structural sidebar render refreshes the
+                  // tooltip/label. The expanded tab title below subscribes at text-node level while typing.
+                  title={titleFor(d)}
+                  aria-label={titleFor(d)}
+                  className={`relative flex h-8 items-center justify-center transition-[opacity,transform,box-shadow,background-color,color] ${
+                    active
+                      ? "vr-collapsed-tab-fuse z-10 w-full rounded-l-lg rounded-r-none bg-[var(--reader-surface)] text-[var(--reader-text)]"
+                      : "mx-auto w-8 rounded-md text-muted hover:bg-panel-2 hover:text-paper"
+                  } ${tabDragVisual?.fromPath === d.path ? "scale-95 opacity-55" : ""} ${tabDragVisual?.toPath === d.path ? "ring-2 ring-copper/80 ring-offset-2 ring-offset-panel" : ""}`}
+                >
+                  {active &&
+                    tabDragVisual?.toPath !== d.path &&
+                    tabDragVisual?.fromPath !== d.path && (
+                      <span
+                        data-vr-active-marker
+                        className="absolute left-1 top-1.5 h-5 w-0.5 rounded-full bg-copper"
+                      />
+                    )}
+                  {tabDragVisual?.toPath === d.path && (
+                    <span
+                      className={`absolute left-1 right-1 h-0.5 rounded-full bg-copper ${tabDragVisual.position === "after" ? "-bottom-1" : "-top-1"}`}
+                    />
+                  )}
+                  <FileTypeIcon format={d.format} path={d.path} size={18} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-auto">
+          <RailBtn title="Settings" onClick={onOpenSettings}>
+            <Gear size={14} weight="regular" />
+          </RailBtn>
+        </div>
+        {docMenu && (
+          <DocumentMenu
+            menu={docMenu}
+            openLocalPaths={openLocalPaths}
+            pinned={pinnedPaths.has(docMenu.doc.path)}
+            onClose={() => setDocMenu(null)}
+            onActivate={onActivate}
+            onCloseDoc={onClose}
+            onCloseAll={onCloseAll}
+            onTogglePin={onTogglePin}
+            titleFor={titleFor}
+          />
+        )}
       </aside>
       {collapsedClose &&
         typeof document !== "undefined" &&

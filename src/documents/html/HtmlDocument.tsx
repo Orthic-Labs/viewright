@@ -45,8 +45,16 @@ import { HtmlDocumentView } from "./HtmlDocumentView";
 import { HtmlDocumentSource } from "./HtmlDocumentSource";
 import { HtmlDocumentEdit } from "./HtmlDocumentEdit";
 import { scheduleAfterPaint } from "../../app/deferredMount";
-import { HtmlVisualEditor } from "./HtmlVisualEditor";
-import { getVisualEligibility } from "./htmlVisualEligibility";
+import { HtmlSafeBlockEditor } from "./HtmlSafeBlockEditor";
+import { resolveSafeBlockTarget, sourceChecksum, type HtmlSafeBlockTarget } from "./sourceMap";
+import { useOptionalBlockDrafts } from "../../app/BlockDraftContext";
+import { createBlockDraftRegistry } from "../../app/blockDrafts";
+import {
+  incHistoryEntries,
+  incIframeLoads,
+  incPreviewGenerations,
+  incSourceWrites,
+} from "../markdown/performance/perfEventCounters";
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -69,6 +77,8 @@ interface Props {
    *  Flipped between interactive (scripts ON) and preview/Safe (scripts OFF) by the scripts switch in
    *  the action bar above — HtmlDocument only READS it (drives `mode`); it doesn't own the toggle. */
   view: ViewMode;
+  /** App-owned async view gate; HTML asks for Safe but never mutates shared view state itself. */
+  onRequestViewChange?: (view: "preview") => void | Promise<void>;
   /** Live, editable source of the ENTRY doc (owned by App via the shared edits buffer). */
   text: string;
   onChange: (text: string) => void;
@@ -84,8 +94,8 @@ interface Props {
   // ── HTML site session (sub-page buffers live at App level; see useDocumentTabs) ──
   /** Editable buffers for navigated (non-entry) pages in this session, keyed by absolute path. */
   pageBuffers: Record<string, HtmlPageBuffer>;
-  /** Bumped by App on save/apply/discard — the signal to rebuild the preview from the current buffer. */
-  applyNonce: number;
+  /** @deprecated — preview now reloads solely on renderedRevision (sourceChecksum) changes. Kept for backward compat; ignored. */
+  applyNonce?: number;
   /** Absolute paths of every dirty page in this session (entry + subs) — drives the page dirty marker. */
   dirtyPagePaths: string[];
   /** Seed a sub-page buffer from disk on first visit (no-op for the entry / already-loaded page). */
@@ -125,6 +135,7 @@ interface Props {
 export function HtmlDocument({
   entryPath,
   view,
+  onRequestViewChange,
   text,
   onChange,
   registerSearchProvider,
@@ -133,7 +144,7 @@ export function HtmlDocument({
   onOpenPath,
   active = true,
   pageBuffers,
-  applyNonce,
+  applyNonce = 0,
   dirtyPagePaths,
   onEnsurePage,
   onPageChange,
@@ -144,6 +155,16 @@ export function HtmlDocument({
   initialPreviewScrollY,
   onPreviewScroll,
 }: Props) {
+  const optionalDrafts = useOptionalBlockDrafts();
+  const fallbackDrafts = useRef(createBlockDraftRegistry()).current;
+  const blockDrafts = optionalDrafts ?? fallbackDrafts;
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const { settings } = useSettings();
   // Changes when the palette changes; theme CSS is hot-applied into the iframe without rebuilding it.
   const themeKey = `${settings.themeId}:${settings.bodyThemeId ?? ""}:${settings.primaryAccentId ?? ""}:${settings.customPrimary ?? ""}`;
@@ -165,10 +186,31 @@ export function HtmlDocument({
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(initialSourceDrawerOpen);
-  // The content the preview currently renders. Updated only on navigation, save/apply (applyNonce),
+  // The content the preview currently renders. Updated only on navigation,
   // a sub-page's disk load completing, and Reload — NOT on every keystroke, so the running page keeps
-  // its state while you edit. Live CSS still hot-applies between these via the bridge (Interactive).
+  // its state while you edit. Ownership is renderedRevision (sourceChecksum): preview reloads only when
+  // checksum !== renderedRevisionRef, not on save/apply nonce bumps. Live CSS hot-applies via bridge.
   const [applied, setApplied] = useState("");
+  // Identity of the revision the preview currently renders. Sole owner of reload decisions.
+  const renderedRevisionRef = useRef<string | null>(null);
+  // Page-scoped inverse history for block Done (one entry per splice). Cleared/rebased on external
+  // full-source replacement or explicit full-source save. Also drives Ctrl/Cmd+Z undo.
+  const blockHistoryRef = useRef<
+    Array<{
+      pagePath: string;
+      range: { start: number; end: number };
+      inverseText: string;
+      text: string;
+    }>
+  >([]);
+  const redoHistoryRef = useRef<
+    Array<{
+      pagePath: string;
+      range: { start: number; end: number };
+      inverseText: string;
+      text: string;
+    }>
+  >([]);
   // The first snapshot is committed in an effect. Keep the builder dormant until that effect has run:
   // otherwise React runs the builder once with the empty boot value and again with the real document.
   const [initialAppliedReady, setInitialAppliedReady] = useState(false);
@@ -280,31 +322,10 @@ export function HtmlDocument({
     window.addEventListener("pointercancel", onUp);
   }, []);
 
-  const [forceVisual, setForceVisual] = useState(false);
-  const [visualTarget, setVisualTarget] = useState<HtmlInspectTarget | undefined>();
-  const lastViewPropRef = useRef(view);
-  // A forced Visual entry is local to current view prop. Clear it when Scripts switches mode.
-  useEffect(() => {
-    const changed = lastViewPropRef.current !== view;
-    if (view === "visual" || (changed && (view === "preview" || view === "interactive"))) {
-      setForceVisual(false);
-      setVisualTarget(undefined);
-    }
-    lastViewPropRef.current = view;
-  }, [view]);
-  const computedMode: ViewMode = forceVisual
-    ? "visual"
-    : view === "visual"
-      ? "visual"
-      : view === "preview"
-        ? "preview"
-        : "interactive";
-  const mode = computedMode as "interactive" | "preview" | "visual";
-  const isVisual = mode === "visual";
-  // Visual revision: increments on each successful Visual patch; discarded/reparsed after each transaction.
-  const [visualRevision, setVisualRevision] = useState(0);
-  const visualRevisionRef = useRef(visualRevision);
-  visualRevisionRef.current = visualRevision;
+  // Legacy persisted visual values degrade to Interactive; scoped block editing lives only in Safe.
+  const mode = (view === "preview" ? "preview" : "interactive") as "interactive" | "preview";
+  const [safeTarget, setSafeTarget] = useState<HtmlSafeBlockTarget | null>(null);
+  const [interactiveChoice, setInteractiveChoice] = useState(false);
 
   useEffect(() => {
     if (!active || mode !== "interactive" || drawerOpen || error) return;
@@ -350,7 +371,7 @@ export function HtmlDocument({
   const { resolveFindResult } = useHtmlPreviewFind({
     iframeRef,
     sessionId,
-    mode: mode === "visual" ? "preview" : mode,
+    mode,
     drawerOpen,
     error,
     registerSearchProvider,
@@ -381,36 +402,231 @@ export function HtmlDocument({
   const activeBuffer = onEntry ? text : (pageBuffers[activePath]?.edited ?? "");
   const activeBufferRef = useRef(activeBuffer);
   activeBufferRef.current = activeBuffer;
-  const eligibility = useMemo(() => getVisualEligibility(activeBuffer), [activeBuffer]);
-  // When active page or external source changes (applyNonce), bump visual revision context so stale checks reset.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: deps are triggers, body uses updater form
-  useEffect(() => {
-    setVisualRevision((v) => v + 1);
-  }, [activePath, applyNonce, activeBuffer]);
-  const handleEnterVisual = useCallback(
-    (target?: HtmlInspectTarget) => {
-      if (!eligibility.eligible) {
-        toast(
-          eligibility.reason ?? "Visual mode unavailable for this document — open Source",
-          "error",
-        );
-        setDrawerOpen(true);
+  const handleSafeBlockTarget = useCallback(
+    (target: HtmlSafeBlockTarget) => {
+      if (mode !== "preview" || target.pagePath !== activePath) return;
+      const match = resolveSafeBlockTarget(activeBufferRef.current, target);
+      if (!match) {
+        toast("This content can only be edited in Source", "error");
         return;
       }
-      setVisualTarget(target);
-      setForceVisual(true);
-      window.dispatchEvent(new CustomEvent("viewright:html-enter-visual", { detail: activePath }));
+      const identity = { documentPath: entryPath, pagePath: activePath };
+      if (blockDrafts.get(identity)) {
+        setSafeTarget(target);
+        return;
+      }
+      const started = blockDrafts.begin({
+        identity,
+        blockKind: `html:${match.tagName}`,
+        originalRevision: sourceChecksum(activeBufferRef.current),
+        sourceRange: match.range,
+        sourceChecksum: match.checksum,
+        originalText: activeBufferRef.current.slice(match.innerRange.start, match.innerRange.end),
+        discard: () => {},
+        commit: (snapshot) => {
+          if (!mountedRef.current)
+            return { ok: false, kind: "stale", reason: "Document closed before block commit." };
+          const current = activeBufferRef.current;
+          const range = snapshot.sourceRange;
+          if (
+            !range ||
+            snapshot.originalRevision !== sourceChecksum(current) ||
+            sourceChecksum(current.slice(range.start, range.end)) !== snapshot.sourceChecksum
+          )
+            return {
+              ok: false,
+              kind: "stale",
+              reason: "Source changed while this block was open.",
+            };
+          const currentMatch = resolveSafeBlockTarget(current, target);
+          if (!currentMatch || currentMatch.checksum !== snapshot.sourceChecksum)
+            return {
+              ok: false,
+              kind: "stale",
+              reason: "Block no longer maps uniquely to Safe preview.",
+            };
+          const nextSource =
+            current.slice(0, currentMatch.innerRange.start) +
+            snapshot.currentText +
+            current.slice(currentMatch.innerRange.end);
+          // Record inverse for page-scoped undo (one entry per Done). Preserve exact previous inner.
+          const inverseText = current.slice(
+            currentMatch.innerRange.start,
+            currentMatch.innerRange.end,
+          );
+          blockHistoryRef.current.push({
+            pagePath: activePath,
+            range: { ...currentMatch.innerRange },
+            inverseText,
+            text: snapshot.currentText,
+          });
+          // Keep only last 50 per page to bound memory.
+          if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
+          // New committed edit invalidates redo stack
+          redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
+          if (onEntry) onChange(nextSource);
+          else onPageChange(entryPath, activePath, nextSource);
+          // Mark the committed revision as already-rendered BEFORE setApplied so a later save of the
+          // same bytes is a no-op instead of a reload (renderedRevision is sole owner).
+          renderedRevisionRef.current = sourceChecksum(nextSource);
+          setApplied(nextSource);
+          incSourceWrites(1);
+          incHistoryEntries(1);
+          incPreviewGenerations(1);
+          incIframeLoads(1);
+          return { ok: true };
+        },
+      });
+      if (started.ok) setSafeTarget(target);
     },
-    [eligibility, activePath],
+    [activePath, blockDrafts, entryPath, mode, onChange, onEntry, onPageChange],
   );
 
-  const handleEnterVisualFromBridge = useCallback(
-    (target?: HtmlInspectTarget) => {
-      if (!eligibility.eligible) return;
-      handleEnterVisual(target);
-    },
-    [eligibility.eligible, handleEnterVisual],
-  );
+  useEffect(() => {
+    if (!safeTarget) return;
+    const identity = { documentPath: entryPath, pagePath: activePath };
+    const draft = blockDrafts.get(identity);
+    if (draft && draft.originalRevision !== sourceChecksum(activeBuffer)) {
+      blockDrafts.markStale(identity, "Source changed while this block was open.");
+      // Source changed while block editor was open — prior inverse patches are no longer valid
+      if (blockHistoryRef.current.some((e) => e.pagePath === activePath)) {
+        blockHistoryRef.current = blockHistoryRef.current.filter((e) => e.pagePath !== activePath);
+      }
+      if (redoHistoryRef.current.some((e) => e.pagePath === activePath)) {
+        redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
+      }
+    }
+  }, [activeBuffer, activePath, blockDrafts, entryPath, safeTarget]);
+
+  // History/undo handler for block Done — pops last entry, splices inverseText, updates renderedRevision and preview
+  const undoLastBlock = useCallback((): boolean => {
+    const history = blockHistoryRef.current;
+    let idx = -1;
+    for (let i = history.length - 1; i >= 0; i--)
+      if (history[i].pagePath === activePath) {
+        idx = i;
+        break;
+      }
+    if (idx === -1) return false;
+    const entry = history[idx];
+    const current = activeBufferRef.current;
+    const start = entry.range.start;
+    const end = start + entry.text.length;
+    if (current.slice(start, end) !== entry.text) {
+      // Stale — entry no longer applies to current source
+      blockHistoryRef.current = history.filter((_, i) => i !== idx);
+      return false;
+    }
+    const nextSource = current.slice(0, start) + entry.inverseText + current.slice(end);
+    const nextHistory = [...history];
+    nextHistory.splice(idx, 1);
+    blockHistoryRef.current = nextHistory;
+    redoHistoryRef.current.push(entry);
+    if (redoHistoryRef.current.length > 50) redoHistoryRef.current.shift();
+    if (onEntry) onChange(nextSource);
+    else onPageChange(entryPath, activePath, nextSource);
+    renderedRevisionRef.current = sourceChecksum(nextSource);
+    setApplied(nextSource);
+    incSourceWrites(1);
+    incPreviewGenerations(1);
+    incIframeLoads(1);
+    setSafeTarget(null);
+    return true;
+  }, [activePath, entryPath, onChange, onEntry, onPageChange]);
+
+  const redoLastBlock = useCallback((): boolean => {
+    const history = redoHistoryRef.current;
+    let idx = -1;
+    for (let i = history.length - 1; i >= 0; i--)
+      if (history[i].pagePath === activePath) {
+        idx = i;
+        break;
+      }
+    if (idx === -1) return false;
+    const entry = history[idx];
+    const current = activeBufferRef.current;
+    const start = entry.range.start;
+    const end = start + entry.inverseText.length;
+    if (current.slice(start, end) !== entry.inverseText) {
+      redoHistoryRef.current = history.filter((_, i) => i !== idx);
+      return false;
+    }
+    const nextSource = current.slice(0, start) + entry.text + current.slice(end);
+    const nextRedo = [...history];
+    nextRedo.splice(idx, 1);
+    redoHistoryRef.current = nextRedo;
+    blockHistoryRef.current.push(entry);
+    if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
+    if (onEntry) onChange(nextSource);
+    else onPageChange(entryPath, activePath, nextSource);
+    renderedRevisionRef.current = sourceChecksum(nextSource);
+    setApplied(nextSource);
+    incSourceWrites(1);
+    incPreviewGenerations(1);
+    incIframeLoads(1);
+    return true;
+  }, [activePath, entryPath, onChange, onEntry, onPageChange]);
+
+  // Wire undo/redo to global viewright:undo/redo events and Ctrl/Cmd+Z/Y when this doc is active
+  useEffect(() => {
+    if (!active) return;
+    const onUndoEvent = (e: Event) => {
+      // If a block draft is open, let its local ProseMirror history handle Mod+z
+      if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
+      if (undoLastBlock()) {
+        // Mark as handled so other listeners don't double-handle
+        (e as Event & { defaultPrevented?: boolean }).preventDefault?.();
+      }
+    };
+    const onRedoEvent = (e: Event) => {
+      if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
+      if (redoLastBlock()) {
+        (e as Event & { defaultPrevented?: boolean }).preventDefault?.();
+      }
+    };
+    window.addEventListener("viewright:undo", onUndoEvent);
+    window.addEventListener("viewright:redo", onRedoEvent);
+    return () => {
+      window.removeEventListener("viewright:undo", onUndoEvent);
+      window.removeEventListener("viewright:redo", onRedoEvent);
+    };
+  }, [active, blockDrafts, entryPath, activePath, undoLastBlock, redoLastBlock]);
+
+  useEffect(() => {
+    if (!active) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey) return;
+      const isMod = event.ctrlKey || event.metaKey;
+      if (!isMod) return;
+      const key = event.key.toLowerCase();
+      // Ctrl/Cmd+Z — undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y — redo
+      if (key === "z" && !event.shiftKey) {
+        // If a block draft is open, its ProseMirror history owns undo
+        if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
+        // Don't hijack when focus is inside an input/textarea/contenteditable that's not our preview
+        const target = event.target as HTMLElement | null;
+        if (target?.closest?.("input, textarea, [contenteditable='true']")) {
+          // Still allow undo when target is inside our Safe block editor? That's handled above (draft exists)
+          // For other editors (source drawer), let CodeMirror handle
+          return;
+        }
+        if (undoLastBlock()) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      } else if ((key === "z" && event.shiftKey) || key === "y") {
+        if (blockDrafts.get({ documentPath: entryPath, pagePath: activePath })) return;
+        const target = event.target as HTMLElement | null;
+        if (target?.closest?.("input, textarea, [contenteditable='true']")) return;
+        if (redoLastBlock()) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [active, blockDrafts, entryPath, activePath, undoLastBlock, redoLastBlock]);
 
   const pageBuffersRef = useRef(pageBuffers);
   pageBuffersRef.current = pageBuffers;
@@ -489,15 +705,78 @@ export function HtmlDocument({
   }, [activePath, onEntry, entryPath, onEnsurePage, onSetActivePage]);
 
   // Snapshot the active page's current buffer into `applied` when (and only when) the preview should
-  // reload. Reading the latest buffer here is intentional — between key changes the buffer can move
-  // freely without disturbing the rendered preview.
+  // reload. Ownership is renderedRevision (sourceChecksum): preview reloads only when checksum
+  // differs from renderedRevisionRef. applyNonce is deprecated and ignored. Navigation, sub-page
+  // load, external replacement, and explicit full-source changes are detected via activePath/
+  // subLoaded/activeBuffer changes. Live typing while drawerOpen is handled by the debounced
+  // live-preview effect; this effect is gated to avoid double counting.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: applyNonce deprecated, intentionally not depended on
   useEffect(() => {
-    // Keep the preview snapshot coupled to navigation/load/apply state, never live editor changes.
-    const reloadKey = `${activePath}|${onEntry ? "entry" : subLoaded ? "loaded" : "loading"}|${applyNonce}`;
-    if (!reloadKey) return;
-    setApplied(activeBufferRef.current);
+    const next = activeBufferRef.current;
+    const checksum = sourceChecksum(next);
+    // External full-source replacement invalidates prior inverse patches — clear even while
+    // drawer is open (stale draft handling also clears, but this covers the no-draft case).
+    // Do not clear on every live keystroke: only when the new checksum diverges from the
+    // last rendered revision AND the buffer change is not just debounced live typing.
+    // Live typing while drawerOpen is handled by the debounced effect; we gate preview
+    // update below but still clear history if this is a genuine external replacement.
+    // Heuristic: if drawerOpen and checksum differs, treat as external only if history exists
+    // and the new source does not contain the last committed text at its recorded range.
+    if (checksum !== renderedRevisionRef.current) {
+      const hasHistory = blockHistoryRef.current.some((e) => e.pagePath === activePath);
+      const hasRedo = redoHistoryRef.current.some((e) => e.pagePath === activePath);
+      if (hasHistory || hasRedo) {
+        // If drawer is open, only clear if the change looks external (not live typing that
+        // still contains the last edits). Check if last history entry's text is still present.
+        let shouldClear = true;
+        if (drawerOpen && hasHistory) {
+          const last = [...blockHistoryRef.current]
+            .reverse()
+            .find((e) => e.pagePath === activePath);
+          if (last) {
+            const expected = last.text;
+            const start = last.range.start;
+            // If current buffer still contains the last committed text at expected position, this
+            // is likely just live typing after a Done, not an external replacement — keep history.
+            if (next.slice(start, start + expected.length) === expected) shouldClear = false;
+          }
+        }
+        if (shouldClear) {
+          if (hasHistory) {
+            blockHistoryRef.current = blockHistoryRef.current.filter(
+              (e) => e.pagePath !== activePath,
+            );
+          }
+          if (hasRedo) {
+            redoHistoryRef.current = redoHistoryRef.current.filter(
+              (e) => e.pagePath !== activePath,
+            );
+          }
+        }
+      }
+    }
+    // Live editing while drawer is open is handled by the debounced live-preview effect;
+    // do not snapshot here while drawer is open.
+    if (drawerOpen) return;
+    if (checksum === renderedRevisionRef.current) return;
+    renderedRevisionRef.current = checksum;
+    setApplied(next);
+    // Only count a preview generation when the applied snapshot actually
+    // advances to a new rendered revision (not on initial mount where
+    // the boot html is still empty). The block-commit path already
+    // counted its generation explicitly via incPreviewGenerations above,
+    // so skip double-counting when that path just set the same checksum.
+    if (next !== "") {
+      // This path is for navigation / external / discard. Block commit already bumped for its
+      // revision and set renderedRevisionRef synchronously, so this effect's early-return above
+      // prevents double counting. Any checksum advance reaching here is a legitimate generation.
+      incPreviewGenerations(1);
+      incIframeLoads(1);
+    }
     setInitialAppliedReady(true);
-  }, [activePath, onEntry, subLoaded, applyNonce]);
+    // Keep applyNonce referenced to avoid unused-variable lint while deprecated
+    void applyNonce;
+  }, [activePath, onEntry, subLoaded, activeBuffer, drawerOpen]);
 
   // Build the sandboxed interactive srcDoc from the APPLIED snapshot (not the live buffer).
   const prevActivePathRef = useRef<string | null>(null);
@@ -518,6 +797,7 @@ export function HtmlDocument({
     const isNowInThisDoc = inThisDoc(activePath);
     if (prevActivePath !== null && wasInThisDoc !== isNowInThisDoc) return;
     let cancelled = false;
+    const appliedAtBuild = applied;
     // Diagnostic: an iframe (re)build = scripts re-run + scroll reset (the "reload"). Logged so a tab
     // switch that triggers one is visible in Settings → Diagnostics (it should NOT fire on switch).
     logEvent("html:build", `${activePath} nonce=${nonce}`);
@@ -532,10 +812,13 @@ export function HtmlDocument({
     )
       .then((built) => {
         if (cancelled) return;
+        // Stale async renders cannot replace newer revision: if applied changed while this
+        // async build was in flight, discard the result.
+        if (appliedAtBuild !== applied) return;
         setSrcDoc(built);
       })
       .catch((e) => {
-        if (!cancelled) setError(errorMessage(e));
+        if (!cancelled && appliedAtBuild === applied) setError(errorMessage(e));
       });
     return () => {
       cancelled = true;
@@ -571,15 +854,12 @@ export function HtmlDocument({
   // Live preview: rebuild from the live buffer shortly after typing stops, so HTML/structure edits
   // appear WITHOUT pressing Save (Save still persists to disk). In Interactive a CSS-only edit is
   // skipped here — the bridge hot-applies it with no reload. Scroll is preserved via scrollYRef.
-  // Visual mode never triggers an Interactive iframe rebuild per keystroke — Visual patches go
-  // directly via htmlSourcePatch; Interactive refresh occurs only on explicit mode return/apply.
   useEffect(() => {
-    if (isVisual) return;
     if (!drawerOpen || activeBuffer === applied) return;
     if (mode === "interactive" && structuralPart(activeBuffer) === structuralPart(applied)) return;
     const id = window.setTimeout(() => setApplied(activeBuffer), 250);
     return () => window.clearTimeout(id);
-  }, [activeBuffer, applied, drawerOpen, isVisual, mode]);
+  }, [activeBuffer, applied, drawerOpen, mode]);
 
   // Interactive-preview postMessage bridge + native context-menu Tauri event listeners (View source /
   // Open link in new tab / Open link externally). See HtmlDocumentBridge.tsx.
@@ -596,7 +876,8 @@ export function HtmlDocument({
     scrollYRef,
     setPreviewZoomHud,
     previewZoomTimer,
-    onEnterVisual: handleEnterVisualFromBridge,
+    // Interactive content is untrusted: its public message may offer choices, never a target.
+    onEnterVisual: () => setInteractiveChoice(true),
   });
 
   useEffect(() => {
@@ -643,7 +924,10 @@ export function HtmlDocument({
     reloadPendingRef.current = true;
     // The watcher may already have loaded newer disk bytes into the active buffer without rebuilding
     // this long-lived preview. Snapshot those bytes now, then force a fresh disk read as the authority.
+    renderedRevisionRef.current = sourceChecksum(activeBufferRef.current);
     setApplied(activeBufferRef.current);
+    incPreviewGenerations(1);
+    incIframeLoads(1);
     onReloadFromDisk(activePath, { force: true }); // re-read disk (async; prompts if the page has unsaved edits)
     setNonce((n) => n + 1); // immediate re-run of the CURRENT content (covers the unchanged-bytes case)
     // Clear the flag if the disk read didn't change anything, so a later edit isn't treated as a reload.
@@ -664,7 +948,10 @@ export function HtmlDocument({
   useEffect(() => {
     if (!reloadPendingRef.current) return;
     reloadPendingRef.current = false;
+    renderedRevisionRef.current = sourceChecksum(activeBuffer);
     setApplied(activeBuffer);
+    incPreviewGenerations(1);
+    incIframeLoads(1);
     setNonce((n) => n + 1);
   }, [activeBuffer]);
 
@@ -702,18 +989,6 @@ export function HtmlDocument({
     onSavePage(entryPath, activePath);
   }, [onSavePage, entryPath, activePath]);
 
-  // visualActive used to guard iframe rebuild: Visual never posts to Interactive iframe
-  void (isVisual && !drawerOpen);
-  const onVisualChange = useCallback(
-    (nextSource: string, _nextRevision: number) => {
-      onActiveSourceChange(nextSource);
-      setVisualRevision((v) => v + 1);
-    },
-    [onActiveSourceChange],
-  );
-
-  // When visual is active, any visual transaction already reparses canonical source via HtmlVisualEditor's patch.
-  // Ensure we don't rebuild interactive iframe while visual is active (no per-keystroke iframe rebuild)
   const activeName = activePath.split(/[\\/]/).pop() ?? activePath;
   const effectiveViewport = viewportMode === "auto" ? autoViewport : viewportMode;
 
@@ -742,63 +1017,45 @@ export function HtmlDocument({
       <div ref={splitRef} data-html-preview-split className="flex min-h-0 flex-1">
         {!sourceFullscreen && (
           <>
-            {isVisual ? (
-              eligibility.eligible ? (
-                <HtmlVisualEditor
-                  source={activeBuffer}
-                  revision={visualRevisionRef.current}
-                  docPath={activePath}
-                  initialTarget={visualTarget}
-                  onOpenLink={(href) => {
-                    void handleHref(href);
-                  }}
-                  onChange={onVisualChange}
-                  onEligibilityChange={() => {}}
-                />
-              ) : (
-                <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-                  <div className="max-w-md rounded border border-line bg-panel p-4">
-                    <div className="text-sm font-semibold text-paper">Visual mode unavailable</div>
-                    <div className="mt-2 text-xs text-muted">
-                      {eligibility.reason ??
-                        "This document contains unsupported HTML and can only be edited in Source."}
-                    </div>
-                    <button
-                      type="button"
-                      className="vr-press mt-3 rounded bg-copper px-3 py-1 text-xs text-white"
-                      onClick={() => setDrawerOpen(true)}
-                    >
-                      Open Source
-                    </button>
-                  </div>
-                </div>
-              )
-            ) : (
-              <HtmlDocumentView
-                mode={mode as "interactive" | "preview"}
-                error={error}
-                nonce={nonce}
-                srcDoc={srcDoc}
-                iframeRef={iframeRef}
-                activePath={activePath}
-                entryPath={entryPath}
-                applied={applied}
-                themeKey={themeKey}
-                drawerOpen={drawerOpen}
-                registerSearchProvider={registerSearchProvider}
-                onInspectTarget={handleInspectTarget}
-                onInspectMenu={openInspectMenu}
-                onRequestFind={onRequestFind}
-                navigate={navigate}
-                onOpenPath={onOpenPath}
-                viewportWidth={viewportWidth}
-                previewZoomHud={previewZoomHud}
-                swapping={swapping}
-                onBackToTop={scrollInteractivePreviewToTop}
-                onEnterVisual={handleEnterVisual}
-                visualEligible={eligibility.eligible}
-              />
-            )}
+            <HtmlDocumentView
+              mode={mode as "interactive" | "preview"}
+              error={error}
+              nonce={nonce}
+              srcDoc={srcDoc}
+              iframeRef={iframeRef}
+              activePath={activePath}
+              entryPath={entryPath}
+              applied={applied}
+              themeKey={themeKey}
+              drawerOpen={drawerOpen}
+              registerSearchProvider={registerSearchProvider}
+              onInspectTarget={handleInspectTarget}
+              onInspectMenu={openInspectMenu}
+              onRequestFind={onRequestFind}
+              navigate={navigate}
+              onOpenPath={onOpenPath}
+              viewportWidth={viewportWidth}
+              previewZoomHud={previewZoomHud}
+              swapping={swapping}
+              onBackToTop={scrollInteractivePreviewToTop}
+              onSafeBlockTarget={handleSafeBlockTarget}
+              overlay={
+                safeTarget
+                  ? (() => {
+                      const identity = { documentPath: entryPath, pagePath: activePath };
+                      const snapshot = blockDrafts.get(identity);
+                      return snapshot ? (
+                        <HtmlSafeBlockEditor
+                          identity={identity}
+                          snapshot={snapshot}
+                          geometry={safeTarget.geometry}
+                          onClose={() => setSafeTarget(null)}
+                        />
+                      ) : null;
+                    })()
+                  : null
+              }
+            />
           </>
         )}
 
@@ -836,15 +1093,41 @@ export function HtmlDocument({
             void handleHref(href, true);
           }}
           onViewSource={inspectFromMenu}
-          onEditVisual={
-            eligibility.eligible
-              ? () => {
-                  setInspectMenu(null);
-                  handleEnterVisual();
-                }
-              : undefined
-          }
         />
+      )}
+
+      {interactiveChoice && (
+        <div
+          role="dialog"
+          aria-label="Interactive HTML editing"
+          className="absolute inset-x-0 top-14 z-40 mx-auto w-fit rounded border border-line bg-panel p-3 shadow-2xl"
+        >
+          <p className="text-xs text-muted">
+            Interactive content cannot identify an editable block.
+          </p>
+          <div className="mt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              className="vr-press rounded border border-line px-2 py-1 text-xs"
+              onClick={() => {
+                setInteractiveChoice(false);
+                setDrawerOpen(true);
+              }}
+            >
+              Edit in Source
+            </button>
+            <button
+              type="button"
+              className="vr-press rounded bg-copper px-2 py-1 text-xs text-white"
+              onClick={() => {
+                setInteractiveChoice(false);
+                void onRequestViewChange?.("preview");
+              }}
+            >
+              Switch to Safe
+            </button>
+          </div>
+        </div>
       )}
 
       {blocked && (

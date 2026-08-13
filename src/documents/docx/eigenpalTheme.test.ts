@@ -40,7 +40,10 @@ describe("eigenpal fork CSS var coverage", () => {
     );
     expect(referenced.size).toBeGreaterThan(10); // sanity: fork really does use the palette
     const missing = [...referenced].filter((v) => !defined.has(v));
-    expect(missing, `fork references --doc-* vars DocxPane does not define: ${missing.join(", ")}`).toEqual([]);
+    expect(
+      missing,
+      `fork references --doc-* vars DocxPane does not define: ${missing.join(", ")}`,
+    ).toEqual([]);
   });
 
   it("defines every shadcn var the fork consumes as hsl(var(--x))", () => {
@@ -49,6 +52,9 @@ describe("eigenpal fork CSS var coverage", () => {
     );
     expect(referenced.size).toBeGreaterThan(0);
     const missing = [...referenced].filter((v) => !defined.has(v));
-    expect(missing, `fork consumes hsl(var(--x)) DocxPane does not define: ${missing.join(", ")}`).toEqual([]);
+    expect(
+      missing,
+      `fork consumes hsl(var(--x)) DocxPane does not define: ${missing.join(", ")}`,
+    ).toEqual([]);
   });
 });

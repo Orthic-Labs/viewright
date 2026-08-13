@@ -12,10 +12,12 @@ function source(markup: string): HTMLElement {
 
 describe("docxPrintMarkup", () => {
   it("removes Eigenpal's empty trailing layout page", () => {
-    const markup = docxPrintMarkup(source(`
+    const markup = docxPrintMarkup(
+      source(`
       <div class="layout-page"><div class="layout-page-content"><p>Release notes</p></div></div>
       <div class="layout-page"><div class="layout-page-content"></div></div>
-    `));
+    `),
+    );
     const printed = document.createElement("div");
     printed.innerHTML = markup;
 
@@ -24,11 +26,13 @@ describe("docxPrintMarkup", () => {
   });
 
   it("keeps empty pages between printable pages", () => {
-    const markup = docxPrintMarkup(source(`
+    const markup = docxPrintMarkup(
+      source(`
       <div class="layout-page"><div class="layout-page-content">One</div></div>
       <div class="layout-page"><div class="layout-page-content"></div></div>
       <div class="layout-page"><div class="layout-page-content">Three</div></div>
-    `));
+    `),
+    );
     const printed = document.createElement("div");
     printed.innerHTML = markup;
     const pages = printed.querySelectorAll<HTMLElement>(".layout-page");

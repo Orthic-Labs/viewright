@@ -327,7 +327,10 @@ describe("Sidebar", () => {
 
   it("clears the open-document filename filter", () => {
     const docs = Array.from({ length: 5 }, (_, index) => ({
-      path: `/${index}.md`, displayName: `Document ${index}`, format: "md", content: "",
+      path: `/${index}.md`,
+      displayName: `Document ${index}`,
+      format: "md",
+      content: "",
     })) as LoadedDocument[];
     renderSidebar({ openDocs: docs, activePath: docs[0].path });
 
@@ -371,9 +374,7 @@ describe("Sidebar", () => {
     // inherit from Storage.prototype (getPrototypeOf(localStorage) !== Storage.prototype), so a
     // prototype spy can never observe the call. Pick the owner instead of guessing the platform.
     const setItem = vi.spyOn(
-      Object.hasOwn(window.localStorage, "setItem")
-        ? window.localStorage
-        : Storage.prototype,
+      Object.hasOwn(window.localStorage, "setItem") ? window.localStorage : Storage.prototype,
       "setItem",
     );
 

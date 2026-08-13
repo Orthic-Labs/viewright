@@ -1,7 +1,7 @@
 export interface TextNodeMapping {
   node: Text;
   start: number; // offset in flat text
-  end: number;   // offset in flat text
+  end: number; // offset in flat text
 }
 
 export interface TextMatch {
@@ -13,7 +13,12 @@ const SEARCH_HIGHLIGHT_STYLE_ID = "viewright-search-highlight-styles";
 type HighlightValue = object;
 type HighlightCtor = new (...ranges: Range[]) => HighlightValue;
 type HighlightRegistryWindow = Window & {
-  CSS?: { highlights?: { delete: (name: string) => void; set: (name: string, highlight: HighlightValue) => void } };
+  CSS?: {
+    highlights?: {
+      delete: (name: string) => void;
+      set: (name: string, highlight: HighlightValue) => void;
+    };
+  };
   Highlight?: HighlightCtor;
 };
 
@@ -108,7 +113,10 @@ export function getVisibleTextNodes(root: Node, win: Window = window): TextNodeM
   return mappings;
 }
 
-export function mapOffsetToDOM(mappings: TextNodeMapping[], offset: number): { node: Text; offset: number } {
+export function mapOffsetToDOM(
+  mappings: TextNodeMapping[],
+  offset: number,
+): { node: Text; offset: number } {
   for (const m of mappings) {
     if (offset >= m.start && offset <= m.end) {
       return { node: m.node, offset: offset - m.start };
@@ -192,7 +200,8 @@ export function applySpanHighlights(
   if (!matches.length) return;
   const mappings = precomputedMappings ?? getVisibleTextNodes(root, win);
   const groups = matches.map(() => [] as HTMLElement[]);
-  for (let i = matches.length - 1; i >= 0; i--) groups[i] = wrapMatchSpans(mappings, matches[i], win);
+  for (let i = matches.length - 1; i >= 0; i--)
+    groups[i] = wrapMatchSpans(mappings, matches[i], win);
   groups.forEach((group, i) => {
     const cls = i === activeIndex ? `${FIND_SPAN_CLASS} ${FIND_SPAN_ACTIVE}` : FIND_SPAN_CLASS;
     group.forEach((span) => {

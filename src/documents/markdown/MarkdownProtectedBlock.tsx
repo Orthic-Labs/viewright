@@ -19,12 +19,15 @@ import {
 import { ProtectedBlockHost } from "./blockEditing/ProtectedBlockHost";
 import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import type { BlockKind } from "./blockEditing/types";
+import { BlockDraftProvider } from "../../app/BlockDraftContext";
+import type { BlockDraftRegistry } from "../../app/blockDrafts";
 
 export interface ProtectedRenderContext {
   documentPath?: string;
   onOpenPath?: (path: string) => void;
   onSourceJump?: (line: number) => void;
   sourceHeadings: OutlineHeading[];
+  registry?: BlockDraftRegistry;
 }
 
 interface RenderedProtectedMarkdownBlockProps {
@@ -60,27 +63,57 @@ function RenderedProtectedMarkdownBlock({
   }, [showRawSource, source]);
 
   const [editing, setEditing] = useState<{ index: number; kind: BlockKind } | null>(null);
+  const outerKind = protectedKindForSource(source) ?? (showRawSource || !rendered ? "raw" : null);
+  const [editingOuter, setEditingOuter] = useState(false);
   const openOuterSource = () => {
     if (!core) return;
     const fullSource = core.snapshot().logicalSource;
     renderContext.onSourceJump?.(fullSource.slice(0, sourceOffset).split(/\r\n|\r|\n/).length);
   };
 
+  if (editingOuter && core && outerKind) {
+    return (
+      <ProtectedBlockHost
+        core={core}
+        kind={outerKind}
+        range={{ from: sourceOffset, to: sourceOffset + source.length }}
+        onClose={() => setEditingOuter(false)}
+      />
+    );
+  }
+
   if (showRawSource || !rendered) {
     return (
-      <div className="relative">
+      <div
+        className="relative"
+        onDoubleClick={(event) => {
+          if (!core || (event.target as HTMLElement).closest("a,button,input,select,textarea"))
+            return;
+          event.preventDefault();
+          setEditingOuter(true);
+        }}
+      >
         <pre data-vr-raw-block={mdastType}>
           <code>{source}</code>
         </pre>
         {core && (
-          <button
-            type="button"
-            onClick={openOuterSource}
-            className="absolute right-0 top-0 text-xs text-muted hover:text-paper"
-            title="Open block in source"
-          >
-            Source
-          </button>
+          <div className="absolute right-0 top-0 flex gap-2 text-xs">
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setEditingOuter(true)}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={openOuterSource}
+              title="Open block in source"
+            >
+              Source
+            </button>
+          </div>
         )}
       </div>
     );
@@ -93,7 +126,19 @@ function RenderedProtectedMarkdownBlock({
           <BibliographyContext.Provider value={new Map()}>
             <MarkdownLinkContext.Provider value={renderContext.documentPath ? renderContext : null}>
               <MarkdownInteractionContext.Provider value={onTaskToggle ? { onTaskToggle } : null}>
-                <div className="vr-pm-protected-markdown">
+                <div
+                  className="vr-pm-protected-markdown"
+                  onDoubleClick={(event) => {
+                    if (
+                      !outerKind ||
+                      !core ||
+                      (event.target as HTMLElement).closest("a,button,input,select,textarea")
+                    )
+                      return;
+                    event.preventDefault();
+                    setEditingOuter(true);
+                  }}
+                >
                   {rendered.blocks.map((block, blockIndex) =>
                     block.kind === "plain" ? (
                       <div key={blockIndex} className="relative">
@@ -103,6 +148,7 @@ function RenderedProtectedMarkdownBlock({
                         {core && (
                           <button
                             type="button"
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={openOuterSource}
                             className="absolute right-0 top-0 text-xs text-muted hover:text-paper"
                             title="Open block in source"
@@ -116,7 +162,7 @@ function RenderedProtectedMarkdownBlock({
                         {editing?.index === blockIndex && core ? (
                           <ProtectedBlockHost
                             core={core}
-                            kind={block.hit.kind as BlockKind}
+                            kind={semanticBlockKind(block.hit.kind)}
                             range={{
                               from:
                                 sourceOffset +
@@ -127,6 +173,7 @@ function RenderedProtectedMarkdownBlock({
                                 (block as Block & { position: { start: number; end: number } })
                                   .position.end,
                             }}
+                            onClose={() => setEditing(null)}
                           />
                         ) : (
                           <SemanticBlock block={block} />
@@ -135,6 +182,7 @@ function RenderedProtectedMarkdownBlock({
                           <div className="absolute right-0 top-0 flex gap-2 text-xs">
                             <button
                               type="button"
+                              onMouseDown={(e) => e.preventDefault()}
                               onClick={() => {
                                 const offset = (block as Block & { position: { start: number } })
                                   .position.start;
@@ -151,11 +199,15 @@ function RenderedProtectedMarkdownBlock({
                             </button>
                             <button
                               type="button"
+                              onMouseDown={(e) => e.preventDefault()}
                               onClick={() =>
                                 setEditing(
                                   editing?.index === blockIndex
                                     ? null
-                                    : { index: blockIndex, kind: block.hit.kind as BlockKind },
+                                    : {
+                                        index: blockIndex,
+                                        kind: semanticBlockKind(block.hit.kind),
+                                      },
                                 )
                               }
                               className="text-muted hover:text-paper"
@@ -194,8 +246,7 @@ export class RenderedRawBlockView implements NodeView {
     this.dom = document.createElement("div");
     this.dom.className = "vr-pm-protected-block";
     this.dom.contentEditable = "false";
-    this.dom.title = "Double-click to edit this block in source";
-    this.dom.addEventListener("dblclick", this.openSource);
+    this.dom.title = "Double-click to edit this block";
     this.root = createRoot(this.dom);
     this.render(node);
   }
@@ -216,7 +267,6 @@ export class RenderedRawBlockView implements NodeView {
   }
 
   destroy() {
-    this.dom.removeEventListener("dblclick", this.openSource);
     this.root.unmount();
   }
 
@@ -234,7 +284,7 @@ export class RenderedRawBlockView implements NodeView {
         : this.core
           ? findSourceOffset(this.core, rawSource)
           : 0;
-    this.root.render(
+    const child = (
       <RenderedProtectedMarkdownBlock
         source={rawSource}
         mdastType={mdastType}
@@ -242,7 +292,11 @@ export class RenderedRawBlockView implements NodeView {
         onTaskToggle={this.toggleTask}
         core={this.core}
         sourceOffset={sourceOffset}
-      />,
+      />
+    );
+    const registry = this.renderContextRef.current.registry;
+    this.root.render(
+      registry ? <BlockDraftProvider registry={registry}>{child}</BlockDraftProvider> : child,
     );
   }
 
@@ -259,16 +313,39 @@ export class RenderedRawBlockView implements NodeView {
       }),
     );
   };
+}
 
-  private openSource = (event: MouseEvent) => {
-    const target = event.target as HTMLElement | null;
-    if (target?.closest("a,button,input,select,textarea,[role='button']")) return;
-    const line = Number(this.node.attrs.sourceLine ?? 1);
-    if (!Number.isFinite(line) || line <= 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    this.renderContextRef.current.onSourceJump?.(line);
-  };
+function protectedKindForSource(source: string): BlockKind | null {
+  if (/^```mermaid(?:\s|$)/i.test(source)) return "mermaid";
+  if (/^```/.test(source)) return "code";
+  if (/^\$\$[\s\S]*\$\$\s*$/.test(source)) return "math";
+  if (isProbablyMarkdownTable(source)) return "table";
+  return null;
+}
+
+function isProbablyMarkdownTable(source: string): boolean {
+  // Detect pipe tables that fell back to raw_block. Supported GFM tables are
+  // rendered as PM table nodes, not raw_block, so this only matches fallback
+  // raw/unsupported/fidelity-sensitive tables that should edit via draft.
+  const lines = source.trim().split(/\r\n|\r|\n/);
+  if (lines.length < 2) return false;
+  const hasPipe = lines.some((line) => line.includes("|"));
+  if (!hasPipe) return false;
+  // Look for separator row like | --- | :---: | ---: |
+  const separator = /^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/;
+  return lines.some((line) => separator.test(line));
+}
+
+function semanticBlockKind(kind: string): BlockKind {
+  switch (kind) {
+    case "faq":
+    case "stepper":
+    case "comparison":
+    case "richTable":
+      return kind;
+    default:
+      return "raw";
+  }
 }
 
 function toggleTaskItemSource(source: string, item: ListItem, checked: boolean) {
@@ -300,7 +377,7 @@ function findSourceOffset(core: MarkdownDocumentCore, rawSource: string): number
   // Fallback: if source-map lookup misses (e.g., raw_block not yet
   // reconciled), search for nth occurrence. Prefer last occurrence if
   // multiple matches to avoid always pinning to first.
-  let idx = snap.logicalSource.indexOf(rawSource);
+  const idx = snap.logicalSource.indexOf(rawSource);
   if (idx < 0) return 0;
   let last = idx;
   let next = snap.logicalSource.indexOf(rawSource, idx + 1);

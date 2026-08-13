@@ -73,7 +73,9 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
         if (normalized) {
           // newTab → background (don't switch); a normal click opens + switches as before.
           window.dispatchEvent(
-            new CustomEvent("viewright:open-url-tab", { detail: newTab ? { url: normalized, background: true } : normalized }),
+            new CustomEvent("viewright:open-url-tab", {
+              detail: newTab ? { url: normalized, background: true } : normalized,
+            }),
           );
           return;
         }
@@ -90,7 +92,10 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
         handleResolvedPath(href, resolved, newTab);
         return;
       }
-      setBlocked({ href, reason: "ViewRight could not resolve that linked local file inside this site folder." });
+      setBlocked({
+        href,
+        reason: "ViewRight could not resolve that linked local file inside this site folder.",
+      });
     },
     [activePath, entryPath, handleResolvedPath],
   );
@@ -127,5 +132,17 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
   const canGoBack = historyIndex > 0;
   const canGoForward = historyIndex < history.length - 1;
 
-  return { activePath, pendingFragment, blocked, setBlocked, navigate, handleHref, goHistory, locateBlocked, copyBlocked, canGoBack, canGoForward };
+  return {
+    activePath,
+    pendingFragment,
+    blocked,
+    setBlocked,
+    navigate,
+    handleHref,
+    goHistory,
+    locateBlocked,
+    copyBlocked,
+    canGoBack,
+    canGoForward,
+  };
 }

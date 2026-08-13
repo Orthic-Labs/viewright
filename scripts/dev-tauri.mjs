@@ -31,7 +31,11 @@ function findFreePort() {
     let cursor = startPort;
     const tryNext = () => {
       if (cursor >= startPort + portRange) {
-        reject(new Error(`No free loopback port found from ${startPort} to ${startPort + portRange - 1}.`));
+        reject(
+          new Error(
+            `No free loopback port found from ${startPort} to ${startPort + portRange - 1}.`,
+          ),
+        );
         return;
       }
       const port = cursor++;

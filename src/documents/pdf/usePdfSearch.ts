@@ -93,7 +93,10 @@ export function usePdfSearch({
             try {
               const page = await pdf.getPage(n);
               const tc = await page.getTextContent();
-              pageTextRef.current.set(n, tc.items.map((it) => ("str" in it ? it.str : "")).join(" "));
+              pageTextRef.current.set(
+                n,
+                tc.items.map((it) => ("str" in it ? it.str : "")).join(" "),
+              );
             } catch {
               pageTextRef.current.set(n, "");
             }
@@ -196,7 +199,8 @@ export function usePdfSearch({
       if (!layer) return;
       layer.querySelectorAll<HTMLElement>("span").forEach((span) => {
         if (q) highlightSpan(span, q, opts);
-        else if (span.childElementCount > 0) span.replaceChildren(document.createTextNode(span.textContent ?? ""));
+        else if (span.childElementCount > 0)
+          span.replaceChildren(document.createTextNode(span.textContent ?? ""));
       });
     });
   }, [committedQuery, opts, slotRefs]);

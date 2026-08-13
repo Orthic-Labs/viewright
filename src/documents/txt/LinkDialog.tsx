@@ -47,7 +47,12 @@ export function LinkDialog({
   return (
     <ModalShell label="Link" onClose={onCancel} width={420} autoFocus={false}>
       <p className="mb-4 font-serif text-lg font-semibold text-paper">Link</p>
-      <label htmlFor="vr-link-text" className="mb-1 block text-[11px] uppercase tracking-[0.15em] text-muted-2">Display text</label>
+      <label
+        htmlFor="vr-link-text"
+        className="mb-1 block text-[11px] uppercase tracking-[0.15em] text-muted-2"
+      >
+        Display text
+      </label>
       <input
         id="vr-link-text"
         ref={textRef}
@@ -57,7 +62,12 @@ export function LinkDialog({
         placeholder="Text to show"
         className="mb-4 w-full rounded border border-line bg-ink px-3 py-1.5 text-sm text-paper outline-none focus:border-copper"
       />
-      <label htmlFor="vr-link-url" className="mb-1 block text-[11px] uppercase tracking-[0.15em] text-muted-2">Address</label>
+      <label
+        htmlFor="vr-link-url"
+        className="mb-1 block text-[11px] uppercase tracking-[0.15em] text-muted-2"
+      >
+        Address
+      </label>
       <input
         id="vr-link-url"
         ref={urlRef}
@@ -69,15 +79,28 @@ export function LinkDialog({
       />
       <div className="flex items-center gap-2 text-xs">
         {onRemove && (
-          <button type="button" onClick={onRemove} className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper">
+          <button
+            type="button"
+            onClick={onRemove}
+            className="rounded border border-line px-3 py-1.5 text-muted hover:border-red-500/60 hover:text-paper"
+          >
             Remove link
           </button>
         )}
         <div className="flex-1" />
-        <button type="button" onClick={onCancel} className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded border border-line px-3 py-1.5 text-muted hover:text-paper"
+        >
           Cancel
         </button>
-        <button type="button" onClick={submit} disabled={!url.trim()} className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30 disabled:opacity-40">
+        <button
+          type="button"
+          onClick={submit}
+          disabled={!url.trim()}
+          className="rounded bg-copper/20 px-3 py-1.5 text-copper-hi hover:bg-copper/30 disabled:opacity-40"
+        >
           {onRemove ? "Update" : "Insert"}
         </button>
       </div>

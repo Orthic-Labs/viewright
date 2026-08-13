@@ -1,6 +1,11 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { listSystemFonts } from "../../state/tauriBridge";
-import { cssFontFamilyForImageText, DEFAULT_IMAGE_FONT_ID, isViewRightImageFontId, VIEWRIGHT_IMAGE_FONTS } from "./imageFonts";
+import {
+  cssFontFamilyForImageText,
+  DEFAULT_IMAGE_FONT_ID,
+  isViewRightImageFontId,
+  VIEWRIGHT_IMAGE_FONTS,
+} from "./imageFonts";
 import type { ExportResize, ImageAdjustments, TextLayer } from "./nativeImageEdit";
 import { TBtn } from "../toolbarPrimitives";
 
@@ -49,21 +54,76 @@ export function CropPanel({
   );
 }
 
-export function AdjustPanel({ adjustments, onChange }: { adjustments: ImageAdjustments; onChange: (key: keyof ImageAdjustments, value: number) => void }) {
+export function AdjustPanel({
+  adjustments,
+  onChange,
+}: {
+  adjustments: ImageAdjustments;
+  onChange: (key: keyof ImageAdjustments, value: number) => void;
+}) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-line bg-panel px-3 py-2">
-      <Slider label="brightness" value={adjustments.brightness} min={0} max={200} onChange={(v) => onChange("brightness", v)} />
-      <Slider label="contrast" value={adjustments.contrast} min={0} max={200} onChange={(v) => onChange("contrast", v)} />
-      <Slider label="saturation" value={adjustments.saturation} min={0} max={200} onChange={(v) => onChange("saturation", v)} />
-      <Slider label="hue" value={adjustments.hue} min={-180} max={180} onChange={(v) => onChange("hue", v)} />
-      <Slider label="gray" value={adjustments.grayscale} min={0} max={100} onChange={(v) => onChange("grayscale", v)} />
-      <Slider label="sepia" value={adjustments.sepia} min={0} max={100} onChange={(v) => onChange("sepia", v)} />
-      <Slider label="blur" value={adjustments.blur} min={0} max={8} step={0.25} onChange={(v) => onChange("blur", v)} />
+      <Slider
+        label="brightness"
+        value={adjustments.brightness}
+        min={0}
+        max={200}
+        onChange={(v) => onChange("brightness", v)}
+      />
+      <Slider
+        label="contrast"
+        value={adjustments.contrast}
+        min={0}
+        max={200}
+        onChange={(v) => onChange("contrast", v)}
+      />
+      <Slider
+        label="saturation"
+        value={adjustments.saturation}
+        min={0}
+        max={200}
+        onChange={(v) => onChange("saturation", v)}
+      />
+      <Slider
+        label="hue"
+        value={adjustments.hue}
+        min={-180}
+        max={180}
+        onChange={(v) => onChange("hue", v)}
+      />
+      <Slider
+        label="gray"
+        value={adjustments.grayscale}
+        min={0}
+        max={100}
+        onChange={(v) => onChange("grayscale", v)}
+      />
+      <Slider
+        label="sepia"
+        value={adjustments.sepia}
+        min={0}
+        max={100}
+        onChange={(v) => onChange("sepia", v)}
+      />
+      <Slider
+        label="blur"
+        value={adjustments.blur}
+        min={0}
+        max={8}
+        step={0.25}
+        onChange={(v) => onChange("blur", v)}
+      />
     </div>
   );
 }
 
-export function ResizePanel({ resize, onChange }: { resize: ExportResize; onChange: (resize: ExportResize) => void }) {
+export function ResizePanel({
+  resize,
+  onChange,
+}: {
+  resize: ExportResize;
+  onChange: (resize: ExportResize) => void;
+}) {
   const value = resize.mode === "original" ? "" : String(resize.value);
   return (
     <div className="flex items-center justify-center gap-2 border-t border-line bg-panel px-3 py-2">
@@ -71,7 +131,9 @@ export function ResizePanel({ resize, onChange }: { resize: ExportResize; onChan
         value={resize.mode}
         onChange={(e) => {
           const mode = e.target.value as ExportResize["mode"];
-          onChange(mode === "original" ? { mode } : { mode, value: mode === "percent" ? 100 : 1200 });
+          onChange(
+            mode === "original" ? { mode } : { mode, value: mode === "percent" ? 100 : 1200 },
+          );
         }}
         className="vr-focus h-7 border border-line bg-ink px-2 text-paper outline-none focus:border-copper"
       >
@@ -112,7 +174,10 @@ export function TextPanel({
   const viewRightFontValue = isViewRightImageFontId(selectedFont) ? selectedFont : "";
   const systemFontValue = selected && !isViewRightImageFontId(selectedFont) ? selectedFont : "";
   const systemFontOptions = useMemo(() => {
-    if (systemFontValue && !systemFonts.some((font) => font.toLocaleLowerCase() === systemFontValue.toLocaleLowerCase())) {
+    if (
+      systemFontValue &&
+      !systemFonts.some((font) => font.toLocaleLowerCase() === systemFontValue.toLocaleLowerCase())
+    ) {
       return [systemFontValue, ...systemFonts];
     }
     return systemFonts;
@@ -180,7 +245,10 @@ export function TextPanel({
           ))}
         </select>
       </label>
-      <label className="vr-focus flex h-7 items-center gap-2 border border-line bg-ink px-2 text-muted hover:border-copper/60 hover:text-paper" title="Text color">
+      <label
+        className="vr-focus flex h-7 items-center gap-2 border border-line bg-ink px-2 text-muted hover:border-copper/60 hover:text-paper"
+        title="Text color"
+      >
         <span className="text-[11px] leading-none" aria-hidden="true">
           color
         </span>
@@ -210,7 +278,14 @@ export function TextPanel({
         className="vr-focus h-7 w-16 border border-line bg-ink px-2 text-paper outline-none focus:border-copper disabled:opacity-40"
         title="Text size"
       />
-      <TBtn active={!!selected?.bold} disabled={!selected} onRun={() => onPatch({ bold: !selected?.bold })} title="Bold" label="B" bold />
+      <TBtn
+        active={!!selected?.bold}
+        disabled={!selected}
+        onRun={() => onPatch({ bold: !selected?.bold })}
+        title="Bold"
+        label="B"
+        bold
+      />
       <TBtn disabled={!selected} onRun={onDelete} title="Delete text" label="delete" width={54} />
     </div>
   );
@@ -222,13 +297,34 @@ function systemFontLabel(state: FontLoadState, count: number): string {
   return count > 0 ? "System fonts" : "System";
 }
 
-function Slider({ label, value, min, max, step = 1, onChange }: { label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void }) {
+function Slider({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (v: number) => void;
+}) {
   return (
     <label className="flex items-center gap-2">
       <span className="w-20 text-right text-muted-2">{label}</span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-28 accent-copper" />
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-28 accent-copper"
+      />
       <span className="w-9 text-right text-muted-2">{Math.round(value)}</span>
     </label>
   );
 }
-

@@ -6,11 +6,7 @@
 // the iframe's) so the user can read + find + click into them.
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import {
-  compileMdx,
-  type CompiledMdxModule,
-  type MdxErrorKind,
-} from "./mdxCompiler";
+import { compileMdx, type CompiledMdxModule, type MdxErrorKind } from "./mdxCompiler";
 import { mdxBridgeScript } from "./mdxBridgeScript";
 import {
   isMdxCompileError,
@@ -113,14 +109,26 @@ function buildIframeSrcDoc(sessionId: string): string {
 </html>`;
 }
 
-export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSearchProvider, onError, onImportGranted, active = true, printPreview = true }: Props) {
+export function MdxPreviewFrame({
+  source,
+  documentPath,
+  onOpenPath,
+  registerSearchProvider,
+  onError,
+  onImportGranted,
+  active = true,
+  printPreview = true,
+}: Props) {
   const sessionId = useMemo(() => safeRandomUUID(), []);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [compileState, setCompileState] = useState<
     | { phase: "idle" }
     | { phase: "compiling" }
     | { phase: "ok" }
-    | { phase: "error"; error: { kind: MdxErrorKind; message: string; line?: number; column?: number } }
+    | {
+        phase: "error";
+        error: { kind: MdxErrorKind; message: string; line?: number; column?: number };
+      }
   >({ phase: "idle" });
   const [runtimeError, setRuntimeError] = useState<{ name?: string; message: string } | null>(null);
   const [compiledBundle, setCompiledBundle] = useState<{
@@ -162,7 +170,9 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
     compileMdx(debouncedSource, {
       documentPath,
       rootPath: documentPath,
-      onGrant: onImportGranted ? (grantedPath) => onImportGranted(documentPath, grantedPath) : undefined,
+      onGrant: onImportGranted
+        ? (grantedPath) => onImportGranted(documentPath, grantedPath)
+        : undefined,
     })
       .then((res) => {
         if (cancelled) return;
@@ -189,12 +199,7 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
 
   useEffect(() => {
     if (!frameLoaded || compileState.phase !== "ok" || !compiledBundle) return;
-    postMdxCompiled(
-      iframeRef.current,
-      sessionId,
-      compiledBundle.entryId,
-      compiledBundle.modules,
-    );
+    postMdxCompiled(iframeRef.current, sessionId, compiledBundle.entryId, compiledBundle.modules);
   }, [compiledBundle, compileState.phase, frameLoaded, sessionId]);
 
   // ── Inbound messages: links, find results, runtime errors, height, find-open. Guarded on
@@ -223,7 +228,15 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
         return;
       }
       if (isMdxCompileError(data, sessionId)) {
-        setCompileState({ phase: "error", error: { kind: data.kind as MdxErrorKind, message: data.message, line: data.line, column: data.column } });
+        setCompileState({
+          phase: "error",
+          error: {
+            kind: data.kind as MdxErrorKind,
+            message: data.message,
+            line: data.line,
+            column: data.column,
+          },
+        });
         return;
       }
       if (isMdxHeightMessage(data, sessionId)) {
@@ -283,7 +296,13 @@ export function MdxPreviewFrame({ source, documentPath, onOpenPath, registerSear
   );
 }
 
-function MdxErrorCard({ error, documentPath }: { error: { kind: MdxErrorKind; message: string; line?: number; column?: number }; documentPath: string }) {
+function MdxErrorCard({
+  error,
+  documentPath,
+}: {
+  error: { kind: MdxErrorKind; message: string; line?: number; column?: number };
+  documentPath: string;
+}) {
   return (
     <div
       className="absolute inset-0 z-10 m-4 max-h-fit rounded-lg border border-copper/60 bg-panel/95 p-4 font-mono text-sm shadow-xl"
@@ -305,13 +324,16 @@ function MdxErrorCard({ error, documentPath }: { error: { kind: MdxErrorKind; me
         </div>
       )}
       <div className="mt-3 text-xs text-muted-2">
-        {error.kind === "bare-import" && "Hint: import relative files only — like ./Chart.jsx or ../shared/Footer.tsx."}
-        {error.kind === "remote-import" && "Hint: MDX cannot import remote URLs in the document viewer. Use HTML for that."}
+        {error.kind === "bare-import" &&
+          "Hint: import relative files only — like ./Chart.jsx or ../shared/Footer.tsx."}
+        {error.kind === "remote-import" &&
+          "Hint: MDX cannot import remote URLs in the document viewer. Use HTML for that."}
         {error.kind === "absolute-path" && "Hint: use a relative path like ./component.jsx."}
         {error.kind === "escapes-root" && "Hint: the import must stay inside this file's folder."}
         {error.kind === "unreadable" && "Hint: check the file exists and is readable."}
         {error.kind === "too-large" && "Hint: split the import into smaller files."}
-        {error.kind === "syntax" && "Hint: check the MDX syntax — JSX expressions must be balanced."}
+        {error.kind === "syntax" &&
+          "Hint: check the MDX syntax — JSX expressions must be balanced."}
         {error.kind === "bad-extension" && "Hint: import only .mdx .md .js .jsx .ts .tsx files."}
         {error.kind === "internal" && "Hint: try reloading the document."}
       </div>

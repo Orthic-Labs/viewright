@@ -72,7 +72,10 @@ export function useSearchController(
   // Open even if the provider is still racing into place (HTML Safe render registers on iframe load;
   // Interactive registers a postMessage-driven preview provider; DOCX registers when its editor view
   // is ready). When the HTML source drawer is open it registers a "source" provider instead.
-  const canOpenFind = !!searchProvider || (active?.format === "html" && (view === "preview" || view === "interactive")) || active?.format === "docx";
+  const canOpenFind =
+    !!searchProvider ||
+    (active?.format === "html" && (view === "preview" || view === "interactive")) ||
+    active?.format === "docx";
   const canCrossDoc = !!openDocs && openDocs.length >= 2;
 
   const findBarEl: ReactNode =
@@ -92,5 +95,16 @@ export function useSearchController(
       />
     ) : null;
 
-  return { searchProvider, registerSearchProvider, openFind, openFindAll, findBarEl, viewerPlacesFind, canOpenFind, findOpen: findBarOpen, scope, setScope };
+  return {
+    searchProvider,
+    registerSearchProvider,
+    openFind,
+    openFindAll,
+    findBarEl,
+    viewerPlacesFind,
+    canOpenFind,
+    findOpen: findBarOpen,
+    scope,
+    setScope,
+  };
 }

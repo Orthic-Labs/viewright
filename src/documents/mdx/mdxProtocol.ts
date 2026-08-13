@@ -26,7 +26,12 @@ export const MDX_PRINT_CONTENT = "viewright:mdx-print-content"; // iframe → pa
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────
 
-function postMdx(iframe: HTMLIFrameElement | null, type: string, sessionId: string, payload: Record<string, unknown> = {}): void {
+function postMdx(
+  iframe: HTMLIFrameElement | null,
+  type: string,
+  sessionId: string,
+  payload: Record<string, unknown> = {},
+): void {
   // The sandboxed preview has an opaque origin, so parent-to-frame postMessage must use "*".
   iframe?.contentWindow?.postMessage({ type, sessionId, ...payload }, "*"); // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration
 }
@@ -50,11 +55,21 @@ export function postMdxFindQuery(
   query: string,
   options: SearchOptions,
 ): void {
-  postMdx(iframe, MDX_FIND, sessionId, { requestId, query, matchCase: options.matchCase, wholeWord: options.wholeWord });
+  postMdx(iframe, MDX_FIND, sessionId, {
+    requestId,
+    query,
+    matchCase: options.matchCase,
+    wholeWord: options.wholeWord,
+  });
 }
 
 /** Step the active match (`delta` +1 next / -1 prev), wrapping. */
-export function postMdxFindStep(iframe: HTMLIFrameElement | null, sessionId: string, requestId: number, delta: number): void {
+export function postMdxFindStep(
+  iframe: HTMLIFrameElement | null,
+  sessionId: string,
+  requestId: number,
+  delta: number,
+): void {
   postMdx(iframe, MDX_FIND_STEP, sessionId, { requestId, delta });
 }
 
@@ -91,7 +106,14 @@ export function isMdxLinkMessage(
 export function isMdxCompileError(
   data: unknown,
   sessionId: string,
-): data is { type: typeof MDX_COMPILE_ERROR; sessionId: string; kind: string; message: string; line?: number; column?: number } {
+): data is {
+  type: typeof MDX_COMPILE_ERROR;
+  sessionId: string;
+  kind: string;
+  message: string;
+  line?: number;
+  column?: number;
+} {
   if (!isObject(data)) return false;
   const msg = data as { type?: unknown; sessionId?: unknown; kind?: unknown; message?: unknown };
   return (
@@ -105,10 +127,18 @@ export function isMdxCompileError(
 export function isMdxRuntimeError(
   data: unknown,
   sessionId: string,
-): data is { type: typeof MDX_RUNTIME_ERROR; sessionId: string; name?: string; message: string; stack?: string } {
+): data is {
+  type: typeof MDX_RUNTIME_ERROR;
+  sessionId: string;
+  name?: string;
+  message: string;
+  stack?: string;
+} {
   if (!isObject(data)) return false;
   const msg = data as { type?: unknown; sessionId?: unknown; message?: unknown };
-  return msg.type === MDX_RUNTIME_ERROR && msg.sessionId === sessionId && typeof msg.message === "string";
+  return (
+    msg.type === MDX_RUNTIME_ERROR && msg.sessionId === sessionId && typeof msg.message === "string"
+  );
 }
 
 export function isMdxHeightMessage(
@@ -129,9 +159,21 @@ export function isMdxFindOpen(data: unknown, sessionId: string): boolean {
 export function isMdxFindResult(
   data: unknown,
   sessionId: string,
-): data is { type: typeof MDX_FIND_RESULT; sessionId: string; requestId: number; count: number; activeIndex: number } {
+): data is {
+  type: typeof MDX_FIND_RESULT;
+  sessionId: string;
+  requestId: number;
+  count: number;
+  activeIndex: number;
+} {
   if (!isObject(data)) return false;
-  const msg = data as { type?: unknown; sessionId?: unknown; requestId?: unknown; count?: unknown; activeIndex?: unknown };
+  const msg = data as {
+    type?: unknown;
+    sessionId?: unknown;
+    requestId?: unknown;
+    count?: unknown;
+    activeIndex?: unknown;
+  };
   return (
     msg.type === MDX_FIND_RESULT &&
     msg.sessionId === sessionId &&
@@ -148,5 +190,7 @@ export function isMdxPrintContent(
 ): data is { type: typeof MDX_PRINT_CONTENT; sessionId: string; html: string } {
   if (!isObject(data)) return false;
   const msg = data as { type?: unknown; sessionId?: unknown; html?: unknown };
-  return msg.type === MDX_PRINT_CONTENT && msg.sessionId === sessionId && typeof msg.html === "string";
+  return (
+    msg.type === MDX_PRINT_CONTENT && msg.sessionId === sessionId && typeof msg.html === "string"
+  );
 }

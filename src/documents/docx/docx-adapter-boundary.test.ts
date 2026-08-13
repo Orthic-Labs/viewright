@@ -8,7 +8,9 @@ function readProjectFile(path: string): string {
 
 describe("DOCX adapter boundary", () => {
   it("does not ship Eigenpal's toolbar through the active editor adapter", () => {
-    const source = readProjectFile("vendor/docx-editor/packages/react/src/components/DocxEditor.tsx");
+    const source = readProjectFile(
+      "vendor/docx-editor/packages/react/src/components/DocxEditor.tsx",
+    );
     const compiled = readProjectFile("node_modules/@eigenpal/docx-editor-react/dist/index.mjs");
 
     expect(source).not.toContain("DocxEditorToolbar");

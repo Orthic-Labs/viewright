@@ -18,7 +18,9 @@ describe("buildMarkdownLink (link/image dialog)", () => {
 
   it("falls back to a sensible label when display text is empty", () => {
     expect(buildMarkdownLink("[", "", "https://x.com")).toBe("[link](https://x.com)");
-    expect(buildMarkdownLink("![", "", "https://x.com/i.png")).toBe("![image](https://x.com/i.png)");
+    expect(buildMarkdownLink("![", "", "https://x.com/i.png")).toBe(
+      "![image](https://x.com/i.png)",
+    );
   });
 });
 

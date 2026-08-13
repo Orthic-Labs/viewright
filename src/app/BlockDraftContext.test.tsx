@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { render, renderHook } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { BlockDraftProvider, useBlockDrafts } from "./BlockDraftContext";
+import { BlockDraftProvider, useBlockDrafts, useOptionalBlockDrafts } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
 import { useDocuments } from "./useDocuments";
 
@@ -85,6 +85,11 @@ describe("BlockDraftProvider", () => {
     expect(() => renderHook(() => useBlockDrafts())).toThrow(
       "useBlockDrafts must be used within BlockDraftProvider",
     );
+  });
+
+  it("lets optional consumers render outside provider", () => {
+    const { result } = renderHook(() => useOptionalBlockDrafts());
+    expect(result.current).toBeNull();
   });
 
   it("returns the supplied registry instance", () => {

@@ -176,12 +176,18 @@ describe("documentPrinting", () => {
 
   describe("printIsolatedHtmlMarkup", () => {
     it("keeps document styles inside a shadow print tree while preserving exact colors", async () => {
-      const printed = await printIsolatedHtmlMarkup("<style>.app-shell { color: red; }</style><p>hello</p>");
+      const printed = await printIsolatedHtmlMarkup(
+        "<style>.app-shell { color: red; }</style><p>hello</p>",
+      );
       expect(printed).toBe(true);
       const host = document.body.querySelector("[data-vr-print-host]") as HTMLDivElement | null;
       expect(host?.shadowRoot?.textContent).toContain("hello");
-      expect(host?.shadowRoot?.querySelector("style")?.textContent).toContain("print-color-adjust: exact");
-      expect(host?.shadowRoot?.querySelector("style")?.textContent).toContain("overflow: visible !important");
+      expect(host?.shadowRoot?.querySelector("style")?.textContent).toContain(
+        "print-color-adjust: exact",
+      );
+      expect(host?.shadowRoot?.querySelector("style")?.textContent).toContain(
+        "overflow: visible !important",
+      );
       expect(host?.querySelector("style")?.textContent).toContain("@page { margin: 0; }");
       expect(host?.shadowRoot?.querySelectorAll("style")).toHaveLength(2);
     });
@@ -193,14 +199,18 @@ describe("documentPrinting", () => {
       const printed = await printImageDataUrl("data:image/png;base64,AAAA");
       expect(printed).toBe(true);
       expect(printCurrentWebview).toHaveBeenCalledTimes(1);
-      const img = document.body.querySelector("[data-vr-print-host] img") as HTMLImageElement | null;
+      const img = document.body.querySelector(
+        "[data-vr-print-host] img",
+      ) as HTMLImageElement | null;
       expect(img).not.toBeNull();
       expect(img?.src).toBe("data:image/png;base64,AAAA");
       decodeSpy.mockRestore();
     });
 
     it("falls back to onload/onerror when decode() is unsupported", async () => {
-      const decodeSpy = vi.spyOn(HTMLImageElement.prototype, "decode").mockRejectedValue(new Error("no decode"));
+      const decodeSpy = vi
+        .spyOn(HTMLImageElement.prototype, "decode")
+        .mockRejectedValue(new Error("no decode"));
       const printPromise = printImageDataUrl("data:image/png;base64,AAAA");
       await flushMicrotasks();
       const img = document.body.querySelector("[data-vr-print-host] img") as HTMLImageElement;
@@ -235,7 +245,9 @@ describe("documentPrinting", () => {
       vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
         (() => ({}) as unknown as CanvasRenderingContext2D) as never,
       );
-      vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/png;base64,PAGE");
+      vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
+        "data:image/png;base64,PAGE",
+      );
       vi.spyOn(HTMLImageElement.prototype, "decode").mockResolvedValue(undefined);
     }
 
@@ -258,10 +270,26 @@ describe("documentPrinting", () => {
       const pageSize = document.body.querySelector("[data-vr-print-host] > style");
       expect(pageSize?.textContent).toContain("@page { size: 50pt 100pt; margin: 0; }");
       expect(document.body.querySelectorAll("[data-vr-print-host] > div")).toHaveLength(0);
-      expect(Array.from(imgs).every((img) => (img as HTMLElement).style.cssText.includes("width: 99.5%"))).toBe(true);
-      expect(Array.from(imgs).every((img) => (img as HTMLElement).style.cssText.includes("margin: 0px auto"))).toBe(true);
-      expect(Array.from(imgs).every((img) => (img as HTMLElement).style.cssText.includes("page-break-inside: avoid"))).toBe(true);
-      expect(Array.from(imgs).every((img) => !(img as HTMLElement).style.cssText.includes("page-break-after"))).toBe(true);
+      expect(
+        Array.from(imgs).every((img) =>
+          (img as HTMLElement).style.cssText.includes("width: 99.5%"),
+        ),
+      ).toBe(true);
+      expect(
+        Array.from(imgs).every((img) =>
+          (img as HTMLElement).style.cssText.includes("margin: 0px auto"),
+        ),
+      ).toBe(true);
+      expect(
+        Array.from(imgs).every((img) =>
+          (img as HTMLElement).style.cssText.includes("page-break-inside: avoid"),
+        ),
+      ).toBe(true);
+      expect(
+        Array.from(imgs).every(
+          (img) => !(img as HTMLElement).style.cssText.includes("page-break-after"),
+        ),
+      ).toBe(true);
       expect(destroy).toHaveBeenCalledTimes(1);
     });
 
@@ -285,14 +313,22 @@ describe("documentPrinting", () => {
       vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
         (() => ({}) as unknown as CanvasRenderingContext2D) as never,
       );
-      vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/png;base64,PAGE");
+      vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
+        "data:image/png;base64,PAGE",
+      );
       vi.spyOn(HTMLImageElement.prototype, "decode").mockResolvedValue(undefined);
 
       // The isolated document pdf.js loads from those bytes — deliberately NOT the viewer's own proxy.
       getDocument.mockReturnValue({
         promise: Promise.resolve({
           numPages: 2,
-          getPage: vi.fn(() => Promise.resolve({ getViewport: () => ({ width: 10, height: 20 }), render: () => ({ promise: Promise.resolve() }), cleanup: vi.fn() })),
+          getPage: vi.fn(() =>
+            Promise.resolve({
+              getViewport: () => ({ width: 10, height: 20 }),
+              render: () => ({ promise: Promise.resolve() }),
+              cleanup: vi.fn(),
+            }),
+          ),
         }),
         destroy: vi.fn(),
       });

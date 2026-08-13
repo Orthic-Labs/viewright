@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { collectMarkdownHeadings, collectSourceMapHeadings, formatMarkdownTables, insertTableTemplate, mermaidBlock } from "./markdownTools";
+import {
+  collectMarkdownHeadings,
+  collectSourceMapHeadings,
+  formatMarkdownTables,
+  insertTableTemplate,
+  mermaidBlock,
+} from "./markdownTools";
 import { createInitialMarkdownSourceMap } from "./core/buildMarkdownSourceMap";
 import { MarkdownNodeIdFactory } from "./core/MarkdownNodeIdFactory";
 
@@ -21,11 +27,17 @@ describe("markdownTools", () => {
   });
 
   it("inserts and formats pipe tables", () => {
-    expect(insertTableTemplate(2, 2)).toBe("| Column 1 | Column 2 |\n| --- | --- |\n| Cell | Cell |\n");
-    expect(formatMarkdownTables("| A | Long header |\n|---|---:|\n| x | 10 |")).toBe("| A   | Long header |\n| --- | ----------: |\n| x   | 10          |");
+    expect(insertTableTemplate(2, 2)).toBe(
+      "| Column 1 | Column 2 |\n| --- | --- |\n| Cell | Cell |\n",
+    );
+    expect(formatMarkdownTables("| A | Long header |\n|---|---:|\n| x | 10 |")).toBe(
+      "| A   | Long header |\n| --- | ----------: |\n| x   | 10          |",
+    );
   });
 
   it("wraps Mermaid templates in a mermaid fence", () => {
-    expect(mermaidBlock("flowchart TD\n  A --> B")).toBe("```mermaid\nflowchart TD\n  A --> B\n```\n");
+    expect(mermaidBlock("flowchart TD\n  A --> B")).toBe(
+      "```mermaid\nflowchart TD\n  A --> B\n```\n",
+    );
   });
 });

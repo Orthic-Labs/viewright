@@ -99,7 +99,7 @@ The command palette, menus, sidebar, and settings are shell features. Format pan
 |---|---|---|
 | TXT and code-like text | source editor | CodeMirror 6 |
 | Markdown/MDX | rendered hybrid editor plus source | `MarkdownDocumentCore`, ProseMirror projection, unified/remark, CodeMirror |
-| HTML | interactive preview, safe preview, Visual editor, source drawer | sandboxed iframe, sanitized ProseMirror projection, DOMPurify, CodeMirror |
+| HTML | interactive preview, safe preview, Safe scoped block editor, source drawer | sandboxed iframe, sanitized ProseMirror projection, DOMPurify, CodeMirror |
 | loopback URL | dev preview | sandboxed iframe plus device-width chrome |
 | PDF | read-only viewer | pdf.js plus decoder WASM served at `/pdfjs/` |
 | DOCX | editable document surface | vendored Eigenpal DOCX editor and ProseMirror |
@@ -190,7 +190,7 @@ Platform adapters:
 - macOS signed/notarized local builds are working, but broader native release validation is still pending.
 - Regex find and filesystem-wide search are not built.
 - Public benchmark numbers are Windows-only until the same methodology is run elsewhere.
-- Packaged Windows native clipboard/drop & WebView2 Visual-editor acceptance is pending; source-level
+- Packaged Windows native clipboard/drop & WebView2 Safe scoped block-editor acceptance is pending; source-level
   tests cover current routing, sanitization, source patching, and editor behavior.
 
 ---

@@ -46,7 +46,6 @@ import { markdownHybridSchema } from "./markdownHybridSchema";
 import { getMarkdownTableContext, markdownTablePlugins } from "./tables/markdownTableCommands";
 import { MarkdownTableControls } from "./tables/MarkdownTableControls";
 import type { MarkdownTableContext } from "./tables/markdownTableCommands";
-import { MarkdownInsertMenu } from "./insert/MarkdownInsertMenu";
 import {
   decodeBase64Bytes,
   NativeMarkdownAssetClient,
@@ -66,6 +65,7 @@ import {
 } from "./assets/markdownImage";
 import { MarkdownImageDialog } from "./commands/MarkdownImageDialog";
 import { registerMarkdownDropTarget, type NativeDropPayload } from "../../app/dropCoordination";
+import { useOptionalBlockDrafts } from "../../app/BlockDraftContext";
 import {
   replaceWholeDocumentWithMarkdown,
   searchMappingsFor,
@@ -150,6 +150,8 @@ export function MarkdownEditor({
   core,
   mappedHeadings,
 }: Props) {
+  // Core-backed Markdown is always mounted under App's canonical provider.
+  const blockDrafts = useOptionalBlockDrafts();
   const sourceHeadings = useMemo(() => {
     if (!core) return outlineHeadingsFor(text);
     const collected =
@@ -178,6 +180,7 @@ export function MarkdownEditor({
     onOpenPath,
     onSourceJump,
     sourceHeadings,
+    registry: blockDrafts ?? undefined,
   });
   const searchStateRef = useRef<{ query: string; options: SearchOptions; activeIndex: number }>({
     query: "",
@@ -185,7 +188,6 @@ export function MarkdownEditor({
     activeIndex: -1,
   });
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
-  const [insertMenuOpen, setInsertMenuOpen] = useState(false);
   const [tableContext, setTableContext] = useState<MarkdownTableContext | null>(null);
   const imageSelectionRef = useRef<{ from: number; to: number } | undefined>(undefined);
   const seenImageDialogRequestRef = useRef(requestImageDialog ?? 0);
@@ -196,7 +198,13 @@ export function MarkdownEditor({
     onSelectionRangeChangeRef.current = onSelectionRangeChange;
     onEditorReadyRef.current = onEditorReady;
     onSaveAsSuccessRef.current = onSaveAsSuccess;
-    renderContextRef.current = { documentPath, onOpenPath, onSourceJump, sourceHeadings };
+    renderContextRef.current = {
+      documentPath,
+      onOpenPath,
+      onSourceJump,
+      sourceHeadings,
+      registry: blockDrafts ?? undefined,
+    };
   }, [
     onCaretOffsetChange,
     onSelectionRangeChange,
@@ -207,6 +215,7 @@ export function MarkdownEditor({
     onOpenPath,
     onSourceJump,
     sourceHeadings,
+    blockDrafts,
   ]);
 
   const emitChange = useCallback((doc: ProseMirrorNode) => {
@@ -268,8 +277,11 @@ export function MarkdownEditor({
       selectionHint?: { anchor: number; head: number } | null,
     ) => {
       projectionRevisionRef.current = documentCore.state.revision;
+      const preservedSelection = captureTopLevelSelection(view.state);
+      const freshDoc = projectMarkdownToPm(documentCore, markdownHybridSchema);
+      const mergedDoc = mergeDocsPreservingIdentities(view.state.doc, freshDoc);
       view.updateState(
-        createStateFromCore(documentCore, captureTopLevelSelection(view.state), selectionHint),
+        createStateFromMergedDoc(mergedDoc, documentCore, preservedSelection, selectionHint),
       );
       setTableContext(getTableContext(view));
       queueMicrotask(refreshFind);
@@ -850,56 +862,6 @@ export function MarkdownEditor({
         context={tableContext}
         onCommand={() => setTableContext(getTableContext(viewRef.current))}
       />
-      {/* M3: Image command toolbar - Choose/Paste/Drop/URL + Alt/title */}
-      {core && (
-        <div className="flex items-center justify-end gap-2 border-b border-line bg-panel px-2 py-1">
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={insertMenuOpen}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                viewRef.current?.focus();
-              }}
-              onClick={() => setInsertMenuOpen((open) => !open)}
-              className="rounded border border-line bg-panel-2 px-2.5 py-1 text-xs font-medium text-paper hover:bg-ink"
-            >
-              Insert
-            </button>
-            {insertMenuOpen && (
-              <div className="absolute right-0 top-full z-20 mt-1 w-72 rounded border border-line bg-panel shadow-lg">
-                <MarkdownInsertMenu
-                  core={core}
-                  insertAt={
-                    viewRef.current
-                      ? pmSelectionToLogicalRange(
-                          viewRef.current.state.doc,
-                          viewRef.current.state.selection,
-                          core.snapshot(),
-                        ).head
-                      : 0
-                  }
-                  getEditorView={() => viewRef.current}
-                  onClose={() => setInsertMenuOpen(false)}
-                />
-              </div>
-            )}
-          </div>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              // Preserve selection + focus context per shared command contract
-              e.preventDefault();
-              viewRef.current?.focus();
-            }}
-            onClick={openImageDialog}
-            title="Insert image (Choose, Paste, Drop, or URL)"
-            className="rounded border border-line bg-panel-2 px-2.5 py-1 text-xs font-medium text-paper hover:bg-ink"
-          >
-            Image
-          </button>
-        </div>
-      )}
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
       {imageDialogOpen && core && (
         <MarkdownImageDialog
@@ -945,25 +907,72 @@ function captureTopLevelSelection(state: EditorState): TextblockSelection | TopL
   return { kind: "top-level", index, relativeHead: state.selection.head - blockStart };
 }
 
-function createStateFromCore(
+/**
+ * Merge a freshly projected doc with the previous view doc, reusing
+ * node identities where the v2 source-map attests the block is unchanged.
+ * This guarantees at most one projection rebuild per Done while preserving
+ * ProseMirror node objects for unaffected blocks, so decorations and
+ * NodeViews survive. The projection cache already limits rebuilds to
+ * revision changes; the merge limits churn to the affected block(s).
+ */
+function mergeDocsPreservingIdentities(
+  oldDoc: ProseMirrorNode,
+  freshDoc: ProseMirrorNode,
+): ProseMirrorNode {
+  if (oldDoc.eq(freshDoc)) return oldDoc;
+  const oldById = new Map<string, ProseMirrorNode>();
+  oldDoc.forEach((node) => {
+    const id = String(node.attrs.blockId ?? "");
+    if (id) oldById.set(id, node);
+  });
+  const newChildren: ProseMirrorNode[] = [];
+  let allReused = true;
+  freshDoc.forEach((node) => {
+    const id = String(node.attrs.blockId ?? "");
+    const sig = String(node.attrs.rawSignature ?? "");
+    const old = id ? oldById.get(id) : null;
+    if (
+      old &&
+      String(old.attrs.rawSignature ?? "") === sig &&
+      old.type === node.type &&
+      old.eq(node)
+    ) {
+      newChildren.push(old);
+    } else {
+      newChildren.push(node);
+      allReused = false;
+    }
+  });
+  if (
+    allReused &&
+    newChildren.length === oldDoc.childCount &&
+    newChildren.every((c, i) => c === oldDoc.child(i)) &&
+    String(oldDoc.attrs.trailing ?? "") === String(freshDoc.attrs.trailing ?? "")
+  ) {
+    return oldDoc;
+  }
+  return freshDoc.type.create(freshDoc.attrs, newChildren, freshDoc.marks);
+}
+
+function selectionForDoc(
+  doc: ProseMirrorNode,
   core: MarkdownDocumentCore,
   preservedSelection?: TextblockSelection | TopLevelSelection,
   selectionHint?: { anchor: number; head: number } | null,
-): EditorState {
-  const doc = projectMarkdownToPm(core, markdownHybridSchema);
-  let selection: Selection | undefined;
+): Selection | undefined {
   if (selectionHint) {
-    const anchor = logicalSourceToPmPosition(doc, selectionHint.anchor, core.snapshot());
-    const head = logicalSourceToPmPosition(doc, selectionHint.head, core.snapshot());
-    selection =
-      anchor === 0 && head >= doc.content.size
-        ? new AllSelection(doc)
-        : TextSelection.between(
-            doc.resolve(Math.max(0, Math.min(anchor, doc.content.size))),
-            doc.resolve(Math.max(0, Math.min(head, doc.content.size))),
-          );
-  } else if (preservedSelection?.kind === "textblock") {
-    let node = doc;
+    const snap = core.snapshot();
+    const anchor = logicalSourceToPmPosition(doc, selectionHint.anchor, snap);
+    const head = logicalSourceToPmPosition(doc, selectionHint.head, snap);
+    return anchor === 0 && head >= doc.content.size
+      ? new AllSelection(doc)
+      : TextSelection.between(
+          doc.resolve(Math.max(0, Math.min(anchor, doc.content.size))),
+          doc.resolve(Math.max(0, Math.min(head, doc.content.size))),
+        );
+  }
+  if (preservedSelection?.kind === "textblock") {
+    let node: ProseMirrorNode = doc;
     let contentStart = 0;
     for (const requestedIndex of preservedSelection.childPath) {
       if (!node.childCount) break;
@@ -973,11 +982,12 @@ function createStateFromCore(
       node = node.child(index);
       contentStart += 1;
     }
-    selection = TextSelection.near(
+    return TextSelection.near(
       doc.resolve(contentStart + Math.min(preservedSelection.offset, node.content.size)),
       -1,
     );
-  } else if (preservedSelection && doc.childCount > 0) {
+  }
+  if (preservedSelection && doc.childCount > 0) {
     const index = Math.min(preservedSelection.index, doc.childCount - 1);
     let blockStart = 0;
     for (let current = 0; current < index; current++) blockStart += doc.child(current).nodeSize;
@@ -985,8 +995,18 @@ function createStateFromCore(
     const head =
       blockStart +
       Math.min(Math.max(preservedSelection.relativeHead, 1), Math.max(block.nodeSize - 1, 1));
-    selection = TextSelection.near(doc.resolve(head), -1);
+    return TextSelection.near(doc.resolve(head), -1);
   }
+  return undefined;
+}
+
+function createStateFromMergedDoc(
+  doc: ProseMirrorNode,
+  core: MarkdownDocumentCore,
+  preservedSelection?: TextblockSelection | TopLevelSelection,
+  selectionHint?: { anchor: number; head: number } | null,
+): EditorState {
+  const selection = selectionForDoc(doc, core, preservedSelection, selectionHint);
   return EditorState.create({
     doc,
     selection,
@@ -1001,6 +1021,15 @@ function createStateFromCore(
       ...markdownTablePlugins(),
     ],
   });
+}
+
+function createStateFromCore(
+  core: MarkdownDocumentCore,
+  preservedSelection?: TextblockSelection | TopLevelSelection,
+  selectionHint?: { anchor: number; head: number } | null,
+): EditorState {
+  const doc = projectMarkdownToPm(core, markdownHybridSchema);
+  return createStateFromMergedDoc(doc, core, preservedSelection, selectionHint);
 }
 
 function getTableContext(view: EditorView | null): MarkdownTableContext | null {

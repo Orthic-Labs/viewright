@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { render, fireEvent, cleanup } from "@testing-library/react";
+import { render, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { afterEach } from "vitest";
 import { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
 import { MarkdownMathBlockEditor } from "./MarkdownMathBlockEditor";
+import { BlockDraftProvider } from "../../../../app/BlockDraftContext";
+import { createBlockDraftRegistry } from "../../../../app/blockDrafts";
+const editor = (core: MarkdownDocumentCore, source = SOURCE) => (
+  <BlockDraftProvider registry={createBlockDraftRegistry()}>
+    <MarkdownMathBlockEditor core={core} range={{ from: 0, to: source.length }} />
+  </BlockDraftProvider>
+);
 
 afterEach(() => cleanup());
 
@@ -15,23 +22,21 @@ describe("MarkdownMathBlockEditor", () => {
       documentId: "t",
       initialLogicalSource: SOURCE,
     });
-    const { container } = render(
-      <MarkdownMathBlockEditor core={core} range={{ from: 0, to: SOURCE.length }} />,
-    );
+    const { container } = render(editor(core));
     expect(container.querySelector('[data-testid="markdown-math-editor"]')).toBeTruthy();
   });
 
-  it("updates the math value", () => {
+  it("updates the math value only on Done", async () => {
     const core = MarkdownDocumentCore.create({
       documentId: "t",
       initialLogicalSource: SOURCE,
     });
-    const { container } = render(
-      <MarkdownMathBlockEditor core={core} range={{ from: 0, to: SOURCE.length }} />,
-    );
+    const { container } = render(editor(core));
     const value = container.querySelector('[data-testid="md-math-value"]') as HTMLTextAreaElement;
     fireEvent.change(value, { target: { value: "x^2" } });
-    expect(core.snapshot().logicalSource).toContain("$x^2$");
+    expect(core.snapshot().logicalSource).toBe(SOURCE);
+    fireEvent.click(container.querySelector('[data-testid="md-math-done"]')!);
+    await waitFor(() => expect(core.snapshot().logicalSource).toContain("$x^2$"));
   });
 
   it("returns an error for invalid math", () => {
@@ -39,9 +44,7 @@ describe("MarkdownMathBlockEditor", () => {
       documentId: "t",
       initialLogicalSource: "hello",
     });
-    const { container } = render(
-      <MarkdownMathBlockEditor core={core} range={{ from: 0, to: 5 }} />,
-    );
+    const { container } = render(editor(core, "hello"));
     expect(container.querySelector('[data-testid="markdown-math-editor-invalid"]')).toBeTruthy();
   });
 });

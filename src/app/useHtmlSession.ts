@@ -3,6 +3,8 @@ import { fileFingerprint, readDocument, writeDocument } from "../state/tauriBrid
 import { errorMessage } from "../state/errors";
 import { baseName, type LoadedDocument } from "../documents/types";
 import type { DocumentTabs } from "./useDocumentTabs";
+import type { BlockDraftRegistry } from "./blockDrafts";
+import { incDiskWrites } from "../documents/markdown/performance/perfEventCounters";
 
 /** The page-aware close/save chooser target: which session, and whether saving should also close it. */
 export type HtmlConfirmState = { entryPath: string; mode: "save" | "close" } | null;
@@ -12,7 +14,14 @@ export type HtmlConflictState = { entryPath: string; pagePath: string } | null;
 /** Shared tab/edit state this hook reads through (owned by useDocumentTabs, threaded via useDocuments). */
 type TabsForHtml = Pick<
   DocumentTabs,
-  "openDocs" | "editsRef" | "writeEdits" | "htmlPagesRef" | "writeHtmlPages" | "htmlActivePage" | "setHtmlActivePage" | "setHtmlApplyNonce"
+  | "openDocs"
+  | "editsRef"
+  | "writeEdits"
+  | "htmlPagesRef"
+  | "writeHtmlPages"
+  | "htmlActivePage"
+  | "setHtmlActivePage"
+  | "setHtmlApplyNonce"
 >;
 
 interface HtmlSessionDeps extends TabsForHtml {
@@ -24,11 +33,15 @@ interface HtmlSessionDeps extends TabsForHtml {
   setHtmlConflict: Dispatch<SetStateAction<HtmlConflictState>>;
   // Core document callbacks the session leans on: the entry page saves through the shared text path,
   // a successful close routes through doClose, and our own writes are suppressed from the watcher echo.
-  onSave: (doc: LoadedDocument, options?: { silent?: boolean }) => Promise<string | null>;
+  onSave: (
+    doc: LoadedDocument,
+    options?: { silent?: boolean; resolveDrafts?: boolean },
+  ) => Promise<string | null>;
   doClose: (path: string) => void;
   markSelfSaved: (path: string) => void;
   setError: Dispatch<SetStateAction<string | null>>;
   onDirty?: (entryPath: string) => void;
+  blockDrafts?: BlockDraftRegistry;
 }
 
 /**
@@ -58,14 +71,16 @@ export function useHtmlSession({
   markSelfSaved,
   setError,
   onDirty,
+  blockDrafts,
 }: HtmlSessionDeps) {
   // The entry page reuses the shared text path (edits + onSave); these handle the navigated SUB-pages,
   // whose editable buffers live in htmlPages (App level — only the active doc is mounted).
 
-  // Bump the per-session apply counter so the mounted HtmlDocument rebuilds its preview from the
-  // current buffer. This is the reload-on-save signal; live edits between bumps never reload.
+  // @deprecated — renderedRevision (sourceChecksum) is now sole owner of preview reload.
+  // Kept for backward compat; HtmlDocument ignores this. New code relies on checksum diff.
   const bumpHtmlApply = useCallback(
-    (entryPath: string) => setHtmlApplyNonce((n) => ({ ...n, [entryPath]: (n[entryPath] ?? 0) + 1 })),
+    (entryPath: string) =>
+      setHtmlApplyNonce((n) => ({ ...n, [entryPath]: (n[entryPath] ?? 0) + 1 })),
     [setHtmlApplyNonce],
   );
 
@@ -100,7 +115,12 @@ export function useHtmlSession({
           ...p,
           [entryPath]: {
             ...(p[entryPath] ?? {}),
-            [pagePath]: { original: d.content, edited: d.content, encoding: d.encoding ?? "UTF-8", fingerprint: d.fingerprint },
+            [pagePath]: {
+              original: d.content,
+              edited: d.content,
+              encoding: d.encoding ?? "UTF-8",
+              fingerprint: d.fingerprint,
+            },
           },
         }));
       } catch (e) {
@@ -116,11 +136,14 @@ export function useHtmlSession({
   // save/close/discard path (which reads the ref, not this state) is never stale.
   const setHtmlPageEdited = useCallback(
     (entryPath: string, pagePath: string, edited: string) => {
-      writeHtmlPages((p) => {
-        const buf = p[entryPath]?.[pagePath];
-        if (!buf || buf.edited === edited) return p;
-        return { ...p, [entryPath]: { ...p[entryPath], [pagePath]: { ...buf, edited } } };
-      }, { immediate: false });
+      writeHtmlPages(
+        (p) => {
+          const buf = p[entryPath]?.[pagePath];
+          if (!buf || buf.edited === edited) return p;
+          return { ...p, [entryPath]: { ...p[entryPath], [pagePath]: { ...buf, edited } } };
+        },
+        { immediate: false },
+      );
       onDirty?.(entryPath);
     },
     [onDirty, writeHtmlPages],
@@ -148,7 +171,10 @@ export function useHtmlSession({
         writeHtmlPages((p) => {
           const buf = p[entryPath]?.[pagePath];
           if (!buf) return p;
-          return { ...p, [entryPath]: { ...p[entryPath], [pagePath]: { ...buf, edited: buf.original } } };
+          return {
+            ...p,
+            [entryPath]: { ...p[entryPath], [pagePath]: { ...buf, edited: buf.original } },
+          };
         });
       }
       bumpHtmlApply(entryPath);
@@ -161,55 +187,123 @@ export function useHtmlSession({
   // edit (defense-in-depth alongside the background watcher) — on a mismatch it raises the conflict
   // dialog instead of writing. Returns true only when the page was actually written.
   const saveHtmlPage = useCallback(
-    async (entryPath: string, pagePath: string, options: { silent?: boolean } = {}): Promise<boolean> => {
+    async (
+      entryPath: string,
+      pagePath: string,
+      options: { silent?: boolean } = {},
+    ): Promise<boolean> => {
+      // A manual page save resolves that page's block draft first (Done → commit → write). Autosave
+      // (silent) never commits a draft. A stale/failed draft blocks the write.
+      if (!options.silent && blockDrafts) {
+        const draft = blockDrafts.get({ documentPath: entryPath, pagePath });
+        if (draft) {
+          const result = await blockDrafts.resolve(draft.identity, "manual-save", "done");
+          if (result.outcome === "failed" || result.outcome === "cancelled") return false;
+        }
+      }
       if (pagePath === entryPath) {
         const doc = openDocs.find((d) => d.path === entryPath);
         if (!doc) return false;
-        const saved = await onSave(doc, options);
-        bumpHtmlApply(entryPath);
+        // Page-specific draft already resolved above; prevent onSave's generic draft resolution
+        // from double-committing other page drafts when this is Save Current.
+        const saved = await onSave(doc, { ...options, resolveDrafts: false } as typeof options & {
+          resolveDrafts: boolean;
+        });
+        if (!options.silent) bumpHtmlApply(entryPath);
         return saved !== null;
       }
       const buf = htmlPagesRef.current[entryPath]?.[pagePath];
       if (!buf) return false;
       if (buf.edited === buf.original) return true; // already clean — nothing to write
       const cur = await fileFingerprint(pagePath);
-      if (buf.fingerprint && cur && (cur.mtimeMs !== buf.fingerprint.mtimeMs || cur.size !== buf.fingerprint.size)) {
+      if (
+        buf.fingerprint &&
+        cur &&
+        (cur.mtimeMs !== buf.fingerprint.mtimeMs || cur.size !== buf.fingerprint.size)
+      ) {
         setHtmlConflict({ entryPath, pagePath });
         return false;
       }
       try {
         const written = await writeDocument(pagePath, buf.edited, buf.encoding);
+        incDiskWrites(1);
         markSelfSaved(pagePath);
         const fp = await fileFingerprint(pagePath);
         writeHtmlPages((p) => {
           const cur2 = p[entryPath]?.[pagePath];
           if (!cur2) return p;
-          return { ...p, [entryPath]: { ...p[entryPath], [pagePath]: { ...cur2, original: cur2.edited, encoding: written, fingerprint: fp ?? cur2.fingerprint } } };
+          return {
+            ...p,
+            [entryPath]: {
+              ...p[entryPath],
+              [pagePath]: {
+                ...cur2,
+                original: cur2.edited,
+                encoding: written,
+                fingerprint: fp ?? cur2.fingerprint,
+              },
+            },
+          };
         });
-        bumpHtmlApply(entryPath);
+        if (!options.silent) bumpHtmlApply(entryPath);
         return true;
       } catch (e) {
         setError(errorMessage(e));
         return false;
       }
     },
-    [openDocs, onSave, htmlPagesRef, writeHtmlPages, markSelfSaved, bumpHtmlApply, setHtmlConflict, setError],
+    [
+      openDocs,
+      onSave,
+      htmlPagesRef,
+      writeHtmlPages,
+      markSelfSaved,
+      bumpHtmlApply,
+      setHtmlConflict,
+      setError,
+      blockDrafts,
+    ],
   );
 
   // Save every dirty page in the session, stopping (returning false) on the first that can't write
   // (e.g. a conflict) so the caller doesn't then close the tab over unsaved work.
   const saveAllHtmlPages = useCallback(
     async (entryPath: string, options: { silent?: boolean } = {}): Promise<boolean> => {
-      for (const p of htmlDirtyPages(entryPath)) {
+      const canonicalDirty = htmlDirtyPages(entryPath);
+      // Manual save must also persist pages that have an open modified draft even if the
+      // canonical buffer hasn't changed yet (draft holds the edit). Autosave (silent) intentionally
+      // skips drafts — it saves canonical dirty content only and never commits a draft.
+      let pages = canonicalDirty;
+      if (!options.silent && blockDrafts) {
+        const draftPaths = new Set(
+          blockDrafts.snapshotModified(entryPath).map((d) => d.identity.pagePath),
+        );
+        const already = new Set(canonicalDirty.map((p) => p.path));
+        for (const pagePath of draftPaths) {
+          if (!already.has(pagePath)) {
+            pages = [
+              ...pages,
+              { path: pagePath, name: baseName(pagePath), isEntry: pagePath === entryPath },
+            ];
+          }
+        }
+      }
+      for (const p of pages) {
         if (!(await saveHtmlPage(entryPath, p.path, options))) return false;
       }
       return true;
     },
-    [htmlDirtyPages, saveHtmlPage],
+    [htmlDirtyPages, saveHtmlPage, blockDrafts],
   );
 
   const discardAllHtmlPages = useCallback(
     (entryPath: string) => {
+      // Discard any open block drafts for this session first — Don't Save means discard edit, not keep.
+      if (blockDrafts) {
+        for (const draft of blockDrafts.snapshotModified(entryPath)) {
+          void blockDrafts.resolve(draft.identity, "close", "discard");
+        }
+      }
       writeEdits((e) => {
         if (!(entryPath in e)) return e;
         const n = { ...e };
@@ -220,18 +314,36 @@ export function useHtmlSession({
         const session = p[entryPath];
         if (!session) return p;
         const next: typeof session = {};
-        for (const k of Object.keys(session)) next[k] = { ...session[k], edited: session[k].original };
+        for (const k of Object.keys(session))
+          next[k] = { ...session[k], edited: session[k].original };
         return { ...p, [entryPath]: next };
       });
       bumpHtmlApply(entryPath);
     },
-    [writeEdits, writeHtmlPages, bumpHtmlApply],
+    [writeEdits, writeHtmlPages, bumpHtmlApply, blockDrafts],
   );
 
   // Ctrl+S on an HTML tab: one dirty page saves directly; several open the page-aware chooser.
   const onHtmlSaveShortcut = useCallback(
     (entryPath: string) => {
-      const dirty = htmlDirtyPages(entryPath);
+      const canonical = htmlDirtyPages(entryPath);
+      // Include draft pages so Ctrl/Cmd+S inside a valid draft resolves once then saves once
+      // even when the canonical buffer is still clean (draft holds the edit).
+      let dirty = canonical;
+      if (blockDrafts) {
+        const draftPaths = new Set(
+          blockDrafts.snapshotModified(entryPath).map((d) => d.identity.pagePath),
+        );
+        const already = new Set(canonical.map((p) => p.path));
+        for (const pagePath of draftPaths) {
+          if (!already.has(pagePath)) {
+            dirty = [
+              ...dirty,
+              { path: pagePath, name: baseName(pagePath), isEntry: pagePath === entryPath },
+            ];
+          }
+        }
+      }
       if (dirty.length === 0) return;
       if (dirty.length === 1) {
         void saveHtmlPage(entryPath, dirty[0].path);
@@ -239,7 +351,7 @@ export function useHtmlSession({
       }
       setHtmlConfirm({ entryPath, mode: "save" });
     },
-    [htmlDirtyPages, saveHtmlPage, setHtmlConfirm],
+    [htmlDirtyPages, saveHtmlPage, setHtmlConfirm, blockDrafts],
   );
 
   // Close/save chooser actions. In "close" mode each save path also closes the tab — but only once
@@ -283,7 +395,12 @@ export function useHtmlSession({
         ...p,
         [c.entryPath]: {
           ...(p[c.entryPath] ?? {}),
-          [c.pagePath]: { original: d.content, edited: d.content, encoding: d.encoding ?? "UTF-8", fingerprint: d.fingerprint },
+          [c.pagePath]: {
+            original: d.content,
+            edited: d.content,
+            encoding: d.encoding ?? "UTF-8",
+            fingerprint: d.fingerprint,
+          },
         },
       }));
       bumpHtmlApply(c.entryPath);
@@ -310,7 +427,18 @@ export function useHtmlSession({
             .then((d) => {
               writeHtmlPages((p) => {
                 if (!p[entryPath]?.[path]) return p; // closed / navigated away meanwhile
-                return { ...p, [entryPath]: { ...p[entryPath], [path]: { original: d.content, edited: d.content, encoding: d.encoding ?? "UTF-8", fingerprint: d.fingerprint } } };
+                return {
+                  ...p,
+                  [entryPath]: {
+                    ...p[entryPath],
+                    [path]: {
+                      original: d.content,
+                      edited: d.content,
+                      encoding: d.encoding ?? "UTF-8",
+                      fingerprint: d.fingerprint,
+                    },
+                  },
+                };
               });
               bumpHtmlApply(entryPath);
             })

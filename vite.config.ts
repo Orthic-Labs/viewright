@@ -14,7 +14,13 @@ const packageJson = JSON.parse(
 // it bundles (`jbig2-CNFLgX9F.wasm`), so pdf.js's request for `/assets/jbig2.wasm` 404s and scanned
 // pages paint blank. Serve them verbatim at a stable `/pdfjs/` path in both dev and build instead.
 const PDFJS_WASM_DIR = fileURLToPath(new URL("./node_modules/pdfjs-dist/wasm/", import.meta.url));
-const PDFJS_WASM_FILES = ["jbig2.wasm", "openjpeg.wasm", "qcms_bg.wasm", "jbig2_nowasm_fallback.js", "openjpeg_nowasm_fallback.js"];
+const PDFJS_WASM_FILES = [
+  "jbig2.wasm",
+  "openjpeg.wasm",
+  "qcms_bg.wasm",
+  "jbig2_nowasm_fallback.js",
+  "openjpeg_nowasm_fallback.js",
+];
 const BROWSER_STREAM_SHIM = fileURLToPath(new URL("./src/shims/nodeStream.ts", import.meta.url));
 
 function pdfjsWasmAssets(): Plugin {
@@ -24,13 +30,20 @@ function pdfjsWasmAssets(): Plugin {
       server.middlewares.use((req, res, next) => {
         const match = req.url?.match(/^\/pdfjs\/([\w.]+)$/);
         if (!match || !PDFJS_WASM_FILES.includes(match[1])) return next();
-        res.setHeader("Content-Type", match[1].endsWith(".wasm") ? "application/wasm" : "text/javascript");
+        res.setHeader(
+          "Content-Type",
+          match[1].endsWith(".wasm") ? "application/wasm" : "text/javascript",
+        );
         res.end(readFileSync(PDFJS_WASM_DIR + match[1]));
       });
     },
     generateBundle() {
       for (const file of PDFJS_WASM_FILES) {
-        this.emitFile({ type: "asset", fileName: `pdfjs/${file}`, source: readFileSync(PDFJS_WASM_DIR + file) });
+        this.emitFile({
+          type: "asset",
+          fileName: `pdfjs/${file}`,
+          source: readFileSync(PDFJS_WASM_DIR + file),
+        });
       }
     },
   };
@@ -91,7 +104,12 @@ function packageChunk(id: string): string | undefined {
   if (!normalizedId.includes("node_modules")) return undefined;
 
   // App shell essentials. Keep React and Tauri IPC separate from document-format payloads.
-  if (normalizedId.includes("/react/") || normalizedId.includes("/react-dom/") || normalizedId.includes("/scheduler/")) return "vendor-react";
+  if (
+    normalizedId.includes("/react/") ||
+    normalizedId.includes("/react-dom/") ||
+    normalizedId.includes("/scheduler/")
+  )
+    return "vendor-react";
   if (normalizedId.includes("/@tauri-apps/")) return "vendor-tauri";
 
   // Format-specific islands. These are loaded only when their corresponding viewer opens.
@@ -99,10 +117,12 @@ function packageChunk(id: string): string | undefined {
   if (normalizedId.includes("/@eigenpal/docx-editor-core/")) return "format-docx-eigenpal-core";
   if (normalizedId.includes("/@eigenpal/docx-editor-i18n/")) return "format-docx-eigenpal-i18n";
   if (normalizedId.includes("/@eigenpal/docx-editor-agents/")) return "format-docx-eigenpal-agents";
-  if (normalizedId.includes("/docxtemplater/") || normalizedId.includes("/pizzip/")) return "format-docx-template";
+  if (normalizedId.includes("/docxtemplater/") || normalizedId.includes("/pizzip/"))
+    return "format-docx-template";
   if (normalizedId.includes("/prosemirror-")) return "format-docx-prosemirror";
   if (normalizedId.includes("/pdfjs-dist/")) return "format-pdf";
-  if (normalizedId.includes("/fabric/") || normalizedId.includes("/react-image-crop/")) return "format-image";
+  if (normalizedId.includes("/fabric/") || normalizedId.includes("/react-image-crop/"))
+    return "format-image";
 
   // Markdown preview stack. Do not force Shiki/Mermaid into one manual chunk: both libraries use
   // their own dynamic imports for languages/diagram modules, and grouping them regresses into giant
@@ -151,22 +171,40 @@ export default defineConfig({
       stream: BROWSER_STREAM_SHIM,
     },
   },
-  optimizeDeps: browserQaMode ? {
-    include: ["react", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime", "unified > extend", "remark-parse", "remark-gfm", "remark-frontmatter", "remark-math", "remark-smartypants", "github-slugger"],
-    exclude: optimizeDepsExclude,
-    noDiscovery: true,
-  } : {
-    // Pre-bundle every per-format dependency at startup. Otherwise Vite discovers them the
-    // first time a format is opened (docx→eigenpal, pdf→pdfjs-dist, image→fabric/crop, md→mermaid/katex/shiki, txt→
-    // marked/turndown), re-optimizes mid-session, and force-reloads the page — the "stuck on
-    // loading then restarts" bug. Dev-only (the built app has no dev server), but fixes dogfooding.
-    include: optimizeDepsInclude,
-    // Unused sibling packages in the vendored fork; excluding them stops Vite's dep scanner
-    // from failing to resolve their entry points.
-    exclude: optimizeDepsExclude,
-  },
+  optimizeDeps: browserQaMode
+    ? {
+        include: [
+          "react",
+          "react-dom/client",
+          "react/jsx-runtime",
+          "react/jsx-dev-runtime",
+          "unified > extend",
+          "remark-parse",
+          "remark-gfm",
+          "remark-frontmatter",
+          "remark-math",
+          "remark-smartypants",
+          "github-slugger",
+        ],
+        exclude: optimizeDepsExclude,
+        noDiscovery: true,
+      }
+    : {
+        // Pre-bundle every per-format dependency at startup. Otherwise Vite discovers them the
+        // first time a format is opened (docx→eigenpal, pdf→pdfjs-dist, image→fabric/crop, md→mermaid/katex/shiki, txt→
+        // marked/turndown), re-optimizes mid-session, and force-reloads the page — the "stuck on
+        // loading then restarts" bug. Dev-only (the built app has no dev server), but fixes dogfooding.
+        include: optimizeDepsInclude,
+        // Unused sibling packages in the vendored fork; excluding them stops Vite's dep scanner
+        // from failing to resolve their entry points.
+        exclude: optimizeDepsExclude,
+      },
   test: {
-    include: ["src/**/*.{test,spec}.{ts,tsx}", "functions/**/*.{test,spec}.{ts,tsx}", "scripts/**/*.{test,spec}.mjs"],
+    include: [
+      "src/**/*.{test,spec}.{ts,tsx}",
+      "functions/**/*.{test,spec}.{ts,tsx}",
+      "scripts/**/*.{test,spec}.mjs",
+    ],
     // The vendored @eigenpal fork (vendor/) ships its own Bun-based tests (`bun:test`) — they must
     // not be collected by ViewRight's vitest run, or every one fails on the unknown import.
     exclude: [...configDefaults.exclude, "vendor/**", ".cache/**", "artifacts/**", "dist/**"],

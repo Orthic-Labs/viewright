@@ -10,7 +10,15 @@ function winArg(args, name, fallback) {
 }
 
 function assertWindowsShotArgs(args) {
-  const allowedValueArgs = new Set(["--route", "--url", "--out", "--width", "--height", "--port", "--qa-env"]);
+  const allowedValueArgs = new Set([
+    "--route",
+    "--url",
+    "--out",
+    "--width",
+    "--height",
+    "--port",
+    "--qa-env",
+  ]);
   const allowedFlagArgs = new Set([]);
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
@@ -21,7 +29,9 @@ function assertWindowsShotArgs(args) {
     }
     if (allowedFlagArgs.has(arg)) continue;
     if (arg === "--start") {
-      throw new Error("Windows qa:shot does not support --start; use --url with an already-running app instead.");
+      throw new Error(
+        "Windows qa:shot does not support --start; use --url with an already-running app instead.",
+      );
     }
     throw new Error(`Unsupported Windows qa:shot argument: ${arg}`);
   }

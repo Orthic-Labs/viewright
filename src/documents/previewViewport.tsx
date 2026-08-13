@@ -19,10 +19,20 @@ export function viewportForPreviewWidth(width: number): Viewport {
 }
 
 /** Desktop / tablet / phone toggle for a preview pane. */
-export function ViewportSwitch({ value, onChange }: { value: Viewport; onChange: (v: Viewport) => void }) {
+export function ViewportSwitch({
+  value,
+  onChange,
+}: {
+  value: Viewport;
+  onChange: (v: Viewport) => void;
+}) {
   return (
     <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Preview viewport">
-      <ViewportButton label="Desktop" active={value === "desktop"} onClick={() => onChange("desktop")}>
+      <ViewportButton
+        label="Desktop"
+        active={value === "desktop"}
+        onClick={() => onChange("desktop")}
+      >
         <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden>
           <rect x="1.5" y="2.5" width="13" height="9" rx="1" fill="none" stroke="currentColor" />
           <path d="M6 14h4M8 11.5V14" stroke="currentColor" />
@@ -44,15 +54,28 @@ export function ViewportSwitch({ value, onChange }: { value: Viewport; onChange:
   );
 }
 
-function ViewportButton({ label, active, onClick, children }: { label: string; active: boolean; onClick: () => void; children: ReactNode }) {
+function ViewportButton({
+  label,
+  active,
+  onClick,
+  children,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
-    <button type="button"
+    <button
+      type="button"
       aria-label={label}
       aria-pressed={active}
       title={label}
       onClick={onClick}
       className={`vr-press vr-focus flex items-center rounded border px-1.5 py-1 ${
-        active ? "border-copper/60 bg-copper/20 text-copper-hi" : "border-line text-muted hover:border-copper hover:text-copper-hi"
+        active
+          ? "border-copper/60 bg-copper/20 text-copper-hi"
+          : "border-line text-muted hover:border-copper hover:text-copper-hi"
       }`}
     >
       {children}

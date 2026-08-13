@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type WheelEvent as ReactWheelEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type WheelEvent as ReactWheelEvent,
+} from "react";
 import { DocxEditor, type DocxEditorRef, type DocxHostToolbarContext } from "./eigenpalReact";
 import "@eigenpal/docx-editor-react/styles.css";
 import { resolveAccentColors, resolveTheme, useSettings } from "../../settings/settings";
@@ -35,7 +43,16 @@ interface Props {
 
 /** Editable DOCX pane (round-trip via Eigenpal's Apache-2.0 engine, client-side).
  *  ViewRight owns the visible toolbar; Eigenpal owns the DOCX engine/canvas. */
-export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, registerMenu, registerSearchProvider, findBar }: Props) {
+export function DocxPane({
+  url,
+  initialBase64,
+  onSave,
+  onChange,
+  registerSave,
+  registerMenu,
+  registerSearchProvider,
+  findBar,
+}: Props) {
   const ref = useRef<DocxEditorRef>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
   const [buffer, setBuffer] = useState<ArrayBuffer | null>(null);
@@ -110,7 +127,10 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
     if (!ctx) return;
     event.preventDefault();
     event.stopPropagation();
-    const next = Math.min(2, Math.max(0.5, Number((ctx.zoom + (event.deltaY < 0 ? 0.1 : -0.1)).toFixed(2))));
+    const next = Math.min(
+      2,
+      Math.max(0.5, Number((ctx.zoom + (event.deltaY < 0 ? 0.1 : -0.1)).toFixed(2))),
+    );
     if (next !== ctx.zoom) ctx.setZoom(next);
   }, []);
 
@@ -118,8 +138,14 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
   // and register a "docx" SearchProvider — so DOCX find/replace runs through the shared FindBar.
   // The vendor's own Ctrl+F dialog is disabled (disableFindReplaceShortcuts) so there's one surface.
   const onEditorViewReady = useCallback(
-    (view: Parameters<NonNullable<React.ComponentProps<typeof DocxEditor>["onEditorViewReady"]>>[0]) => {
-      const controller = createDocxFindController(view, (pos) => ref.current?.scrollToPosition(pos));
+    (
+      view: Parameters<
+        NonNullable<React.ComponentProps<typeof DocxEditor>["onEditorViewReady"]>
+      >[0],
+    ) => {
+      const controller = createDocxFindController(view, (pos) =>
+        ref.current?.scrollToPosition(pos),
+      );
       findControllerRef.current = controller;
       registerSearchProvider?.({
         kind: "docx",
@@ -149,11 +175,14 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
     },
     [registerSearchProvider],
   );
-  useEffect(() => () => {
-    if (fallbackTimerRef.current != null) window.clearTimeout(fallbackTimerRef.current);
-    findControllerRef.current?.clear();
-    registerSearchProvider?.(null);
-  }, [registerSearchProvider]);
+  useEffect(
+    () => () => {
+      if (fallbackTimerRef.current != null) window.clearTimeout(fallbackTimerRef.current);
+      findControllerRef.current?.clear();
+      registerSearchProvider?.(null);
+    },
+    [registerSearchProvider],
+  );
 
   const epThemeCss = useMemo(() => {
     const theme = resolveTheme(settings);
@@ -168,7 +197,9 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
         setLoadError(null);
       } catch (error) {
         setBuffer(null);
-        setLoadError(`could not load Word document (${error instanceof Error ? error.message : String(error)})`);
+        setLoadError(
+          `could not load Word document (${error instanceof Error ? error.message : String(error)})`,
+        );
       }
       setTextFallback(null);
       return;
@@ -210,20 +241,31 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
       if (out instanceof ArrayBuffer) return out;
       // Slice to the view's own range — a pooled/sub-view Uint8Array's .buffer can be larger than
       // the document bytes, which would otherwise write garbage past the end of the file.
-      if (out instanceof Uint8Array) return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
+      if (out instanceof Uint8Array)
+        return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
       return null;
     });
     return () => registerSave(null);
   }, [registerSave]);
 
   if (!url && !initialBase64) {
-    return <div className="flex h-full items-center justify-center text-sm text-muted-2">Open via the desktop app.</div>;
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-muted-2">
+        Open via the desktop app.
+      </div>
+    );
   }
   if (loadError) {
-    return <div className="flex h-full items-center justify-center px-6 text-center text-sm text-copper-hi">DOCX error: {loadError}</div>;
+    return (
+      <div className="flex h-full items-center justify-center px-6 text-center text-sm text-copper-hi">
+        DOCX error: {loadError}
+      </div>
+    );
   }
   if (!buffer) {
-    return <div className="flex h-full items-center justify-center text-sm text-muted-2">Loading…</div>;
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-muted-2">Loading…</div>
+    );
   }
 
   return (
@@ -244,7 +286,13 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
             onEditorViewReady={onEditorViewReady}
             renderToolbar={(context) => {
               ctxRef.current = context;
-              return <ViewRightDocxToolbar context={context} outlineOpen={outlineOpen} onToggleOutline={() => setOutlineOpen((o) => !o)} />;
+              return (
+                <ViewRightDocxToolbar
+                  context={context}
+                  outlineOpen={outlineOpen}
+                  onToggleOutline={() => setOutlineOpen((o) => !o)}
+                />
+              );
             }}
           />
         </div>
@@ -257,10 +305,12 @@ export function DocxPane({ url, initialBase64, onSave, onChange, registerSave, r
 function DocxTextFallback({ text }: { text: string }) {
   return (
     <div className="absolute left-6 top-24 z-30 max-h-72 w-[min(720px,calc(100%-3rem))] overflow-auto rounded border border-copper/35 bg-panel-2/95 p-4 shadow-xl">
-      <div className="mb-2 text-[11px] uppercase tracking-wide text-copper-hi">DOCX text fallback</div>
+      <div className="mb-2 text-[11px] uppercase tracking-wide text-copper-hi">
+        DOCX text fallback
+      </div>
       <p className="mb-3 max-w-2xl text-xs leading-5 text-muted">
-        ViewRight could read text from this DOCX, but the editable page renderer produced a blank page.
-        Showing extracted text read-only so the document is not mistaken for empty.
+        ViewRight could read text from this DOCX, but the editable page renderer produced a blank
+        page. Showing extracted text read-only so the document is not mistaken for empty.
       </p>
       <pre className="whitespace-pre-wrap font-sans text-sm leading-6 text-paper">{text}</pre>
     </div>

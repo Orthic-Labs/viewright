@@ -3,10 +3,7 @@
   "repo": "viewright",
   "generatedAt": "gen:eeecae2d6bb83190",
   "entrypoint": ".agent/",
-  "humanDocs": [
-    "docs/product.md",
-    "docs/architecture.md"
-  ],
+  "humanDocs": ["docs/product.md", "docs/architecture.md"],
   "artifacts": {
     "map": ".agent/map.json",
     "claims": ".agent/claims.json",
@@ -28,13 +25,7 @@
     "toolVersions": {
       "blueprint": "blueprint-static"
     },
-    "providerCapabilities": [
-      "graph",
-      "flows",
-      "docTruth",
-      "mermaid",
-      "ContextCandidateSet"
-    ],
+    "providerCapabilities": ["graph", "flows", "docTruth", "mermaid", "ContextCandidateSet"],
     "supportedEdgeTypes": [],
     "supportedLanguages": [],
     "fileCount": 1851,
@@ -165,13 +156,7 @@
       ],
       "maxFileBytes": 2097152
     },
-    "outputs": [
-      "graph",
-      "flows",
-      "docTruth",
-      "mermaid",
-      "ContextCandidateSet"
-    ]
+    "outputs": ["graph", "flows", "docTruth", "mermaid", "ContextCandidateSet"]
   },
   "stats": {
     "files": 1851,
@@ -183,8 +168,6 @@
     "graphEdges": 2596
   },
   "docs": "docs_conflict",
-  "docsConflict": [
-    "docs/architecture.md"
-  ],
+  "docsConflict": ["docs/architecture.md"],
   "sourceSignature": "eeecae2d6bb831903e1ac20284171fc43064e671"
 }

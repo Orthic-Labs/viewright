@@ -13,7 +13,11 @@ import { appColorScheme, buildPreviewHtml, isLocalRelative, previewBootHtml } fr
 import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { grantRelativeFile, openExternal } from "../../state/tauriBridge";
 import { BackToTopButton } from "../BackToTopButton";
-import type { HtmlInspectTarget } from "./sourceMap";
+import {
+  safeBlockTargetFromElement,
+  type HtmlInspectTarget,
+  type HtmlSafeBlockTarget,
+} from "./sourceMap";
 import { scrollBehaviorForMotion } from "../../state/motion";
 import { applyHtmlThemeStyle, htmlThemeStyleHtml } from "./htmlTheme";
 import { clampPreviewZoom, inspectTargetFromClick } from "./htmlViewerUtils";
@@ -43,7 +47,7 @@ export function HtmlViewer({
   inspectActive = false,
   onInspectTarget,
   onInspectMenu,
-  onEnterVisual,
+  onSafeBlockTarget,
 }: {
   content: string;
   docPath?: string;
@@ -60,7 +64,7 @@ export function HtmlViewer({
   inspectActive?: boolean;
   onInspectTarget?: (target: HtmlInspectTarget) => void;
   onInspectMenu?: (target: HtmlInspectTarget, point: { x: number; y: number }) => void;
-  onEnterVisual?: (target?: HtmlInspectTarget) => void;
+  onSafeBlockTarget?: (target: HtmlSafeBlockTarget) => void;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const docRef = useRef<Document | null>(null);
@@ -78,8 +82,8 @@ export function HtmlViewer({
   onInspectTargetRef.current = onInspectTarget;
   const onInspectMenuRef = useRef(onInspectMenu);
   onInspectMenuRef.current = onInspectMenu;
-  const onEnterVisualRef = useRef(onEnterVisual);
-  onEnterVisualRef.current = onEnterVisual;
+  const onSafeBlockTargetRef = useRef(onSafeBlockTarget);
+  onSafeBlockTargetRef.current = onSafeBlockTarget;
   const inspectActiveRef = useRef(inspectActive);
   inspectActiveRef.current = inspectActive;
   const docPathRef = useRef(docPath);
@@ -137,11 +141,14 @@ export function HtmlViewer({
   // find-highlight + scrollbar styles are injected. Async because inlining reads sibling files over
   // IPC; empty until the first build completes (a brief blank, fine).
   const [srcDoc, setSrcDoc] = useState(() => previewBootHtml());
+  // Stale async renders must not replace newer revision: track build generation.
+  const buildIdRef = useRef(0);
   useEffect(() => {
+    const buildId = ++buildIdRef.current;
     let cancelled = false;
     void (async () => {
       const inlined = await buildPreviewHtml(content, docPath, rootPath);
-      if (cancelled) return;
+      if (cancelled || buildId !== buildIdRef.current) return;
       // Strict CSP: no network of any kind, inline styles + local/data assets only. Injected at the START
       // of <head> so it governs everything that follows.
       const viewport = `<meta name="viewport" content="width=device-width, initial-scale=1">`;
@@ -249,6 +256,24 @@ export function HtmlViewer({
     let attachedWin: Window | null = null;
     let raf = 0;
     let attempts = 0;
+    let selectedElement: Element | null = null;
+    const publishSelectedTarget = () => {
+      if (!selectedElement?.isConnected || !onSafeBlockTargetRef.current) return;
+      const target = safeBlockTargetFromElement(
+        selectedElement,
+        docPathRef.current ?? "",
+        selectedElement.getBoundingClientRect(),
+      );
+      if (!target) return;
+      const frameRect = iframe.getBoundingClientRect();
+      target.geometry.left += frameRect.left;
+      target.geometry.top += frameRect.top;
+      onSafeBlockTargetRef.current(target);
+    };
+    const resizeObserver =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(() => publishSelectedTarget());
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
@@ -330,16 +355,15 @@ export function HtmlViewer({
       onInspectMenuRef.current?.(target, { x: rect.left + e.clientX, y: rect.top + e.clientY });
     };
     const onDblClick = (e: MouseEvent) => {
-      // Double-click eligible content in Safe mode enters Visual mode focused at clicked source location.
-      // This is distinct from inspect; one gesture must never trigger both. We route dblclick to visual.
-      const target = docRef.current
-        ? inspectTargetFromClick(docRef.current, winRef.current, e)
-        : null;
-      if (onEnterVisualRef.current) {
-        e.preventDefault();
-        e.stopPropagation();
-        onEnterVisualRef.current(target ?? undefined);
-      }
+      const doc = docRef.current;
+      const element = (e.target as Element | null)?.closest?.("*");
+      if (!doc || !element || !onSafeBlockTargetRef.current) return;
+      selectedElement = element;
+      resizeObserver?.disconnect();
+      resizeObserver?.observe(element);
+      e.preventDefault();
+      e.stopPropagation();
+      publishSelectedTarget();
     };
     const detach = () => {
       attachedDoc?.removeEventListener("keydown", onKey, true);
@@ -349,6 +373,10 @@ export function HtmlViewer({
       attachedDoc?.removeEventListener("dblclick", onDblClick, true);
       attachedWin?.removeEventListener("keydown", onKey, true);
       attachedWin?.removeEventListener("wheel", onWheel, true);
+      attachedWin?.removeEventListener("scroll", publishSelectedTarget, true);
+      window.removeEventListener("resize", publishSelectedTarget);
+      resizeObserver?.disconnect();
+      selectedElement = null;
       attachedDoc = null;
       attachedWin = null;
     };
@@ -367,6 +395,8 @@ export function HtmlViewer({
         doc.addEventListener("dblclick", onDblClick, true);
         win?.addEventListener("keydown", onKey, true);
         win?.addEventListener("wheel", onWheel, { capture: true, passive: false });
+        win?.addEventListener("scroll", publishSelectedTarget, true);
+        window.addEventListener("resize", publishSelectedTarget);
         attachedDoc = doc;
         attachedWin = win;
       }

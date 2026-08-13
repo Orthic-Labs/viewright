@@ -48,15 +48,20 @@ describe("Toolbar", () => {
 
   it("renders supplied document mode controls beside the window controls", () => {
     setPlatform("Win32");
-    render(<Toolbar doc={htmlDoc} title="local-preview.html" modeSlot={<button type="button">scripts</button>} />);
+    render(
+      <Toolbar
+        doc={htmlDoc}
+        title="local-preview.html"
+        modeSlot={<button type="button">scripts</button>}
+      />,
+    );
 
     expect(screen.getByRole("button", { name: "scripts" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
-      "scripts",
-      "Minimize",
-      "Maximize",
-      "Close",
-    ]);
+    expect(
+      screen
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label") ?? button.textContent),
+    ).toEqual(["scripts", "Minimize", "Maximize", "Close"]);
   });
 
   it("does not show the app name in the titlebar when no document is open", () => {
@@ -66,14 +71,26 @@ describe("Toolbar", () => {
 
   it("renders document menus in the non-Mac titlebar", () => {
     setPlatform("Win32");
-    render(<Toolbar doc={htmlDoc} title="local-preview.html" menuSlot={<button type="button">File</button>} />);
+    render(
+      <Toolbar
+        doc={htmlDoc}
+        title="local-preview.html"
+        menuSlot={<button type="button">File</button>}
+      />,
+    );
 
     expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
   });
 
   it("renders document menus in the macOS titlebar too", () => {
     setPlatform("MacIntel");
-    const { container } = render(<Toolbar doc={htmlDoc} title="local-preview.html" menuSlot={<button type="button">File</button>} />);
+    const { container } = render(
+      <Toolbar
+        doc={htmlDoc}
+        title="local-preview.html"
+        menuSlot={<button type="button">File</button>}
+      />,
+    );
 
     expect(screen.getByRole("button", { name: "File" })).toBeInTheDocument();
     expect(container.querySelector("header > div")).toHaveClass("pl-3");
@@ -81,7 +98,14 @@ describe("Toolbar", () => {
 
   it("pads macOS document menus only when the sidebar is collapsed", () => {
     setPlatform("MacIntel");
-    const { container } = render(<Toolbar doc={htmlDoc} title="local-preview.html" menuSlot={<button type="button">File</button>} sidebarCollapsed />);
+    const { container } = render(
+      <Toolbar
+        doc={htmlDoc}
+        title="local-preview.html"
+        menuSlot={<button type="button">File</button>}
+        sidebarCollapsed
+      />,
+    );
 
     // Clears the collapsed-sidebar inset traffic lights without pushing the menu deep into the titlebar.
     expect(container.querySelector("header > div")).toHaveClass("pl-24");
@@ -103,7 +127,9 @@ describe("Toolbar", () => {
     const { container } = render(<Toolbar doc={htmlDoc} title="local-preview.html" />);
 
     expect(container.querySelector("header")).toHaveClass("justify-between");
-    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Minimize", "Maximize", "Close"]);
+    expect(
+      screen.getAllByRole("button").map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Minimize", "Maximize", "Close"]);
   });
 
   it("dispatches Windows controls to their matching native window actions", async () => {

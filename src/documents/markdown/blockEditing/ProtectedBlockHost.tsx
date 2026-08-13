@@ -12,6 +12,7 @@ import { MarkdownTableEditor } from "./table/MarkdownTableEditor";
 import { MarkdownCodeBlockEditor } from "./code/MarkdownCodeBlockEditor";
 import { MarkdownMathBlockEditor } from "./math/MarkdownMathBlockEditor";
 import { MarkdownMermaidEditor } from "./mermaid/MarkdownMermaidEditor";
+import { MarkdownRawBlockEditor } from "./raw/MarkdownRawBlockEditor";
 import {
   MarkdownFaqEditor,
   MarkdownStepperEditor,
@@ -25,6 +26,7 @@ export interface ProtectedBlockHostProps {
   readonly core: MarkdownDocumentCore;
   readonly kind: BlockKind;
   readonly range: { from: number; to: number };
+  readonly onClose?: () => void;
 }
 
 /**
@@ -32,22 +34,31 @@ export interface ProtectedBlockHostProps {
  * for kinds that have no dedicated editor; the PM NodeView then
  * falls back to the default source-text rendering.
  */
-export function ProtectedBlockHost({ core, kind, range }: ProtectedBlockHostProps): ReactNode {
+export function ProtectedBlockHost({
+  core,
+  kind,
+  range,
+  onClose,
+}: ProtectedBlockHostProps): ReactNode {
   switch (kind) {
     case "table":
-      return <MarkdownTableEditor core={core} range={range} />;
+      return <MarkdownTableEditor core={core} range={range} onClose={onClose} />;
     case "code":
-      return <MarkdownCodeBlockEditor core={core} range={range} />;
+      return <MarkdownCodeBlockEditor core={core} range={range} onClose={onClose} />;
     case "math":
-      return <MarkdownMathBlockEditor core={core} range={range} />;
+      return <MarkdownMathBlockEditor core={core} range={range} onClose={onClose} />;
+    case "mermaid":
+      return <MarkdownMermaidEditor core={core} range={range} onClose={onClose} />;
     case "faq":
-      return <MarkdownFaqEditor core={core} range={range} />;
+      return <MarkdownFaqEditor core={core} range={range} onClose={onClose} />;
     case "stepper":
-      return <MarkdownStepperEditor core={core} range={range} />;
+      return <MarkdownStepperEditor core={core} range={range} onClose={onClose} />;
     case "comparison":
-      return <MarkdownComparisonEditor core={core} range={range} />;
+      return <MarkdownComparisonEditor core={core} range={range} onClose={onClose} />;
     case "richTable":
-      return <MarkdownRichTableEditor core={core} range={range} />;
+      return <MarkdownRichTableEditor core={core} range={range} onClose={onClose} />;
+    case "raw":
+      return <MarkdownRawBlockEditor core={core} range={range} onClose={onClose} />;
     case "footnote-def":
     case "footnote-ref":
       // Footnote definitions/refs render inline; no dedicated

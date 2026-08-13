@@ -54,11 +54,17 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     const text = await upstream.text();
     return new Response(text, {
       status: 200,
-      headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders(origin, METHODS) },
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        ...corsHeaders(origin, METHODS),
+      },
     });
   }
-  if (upstream.status === 401) return jsonWithCors({ error: "license not recognized" }, 401, origin, METHODS);
-  if (upstream.status === 403) return jsonWithCors({ error: "update window expired" }, 403, origin, METHODS);
+  if (upstream.status === 401)
+    return jsonWithCors({ error: "license not recognized" }, 401, origin, METHODS);
+  if (upstream.status === 403)
+    return jsonWithCors({ error: "update window expired" }, 403, origin, METHODS);
   // 404 (no release published yet) or anything else -> no update.
   return noContentWithCors(origin, METHODS);
 };

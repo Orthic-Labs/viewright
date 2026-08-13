@@ -27,7 +27,10 @@ export function htmlThemeStyleHtml(): string {
   return `<style data-vr-theme-style>${htmlThemeStyleCss()}</style>`;
 }
 
-export function applyHtmlThemeStyle(doc: Document | null | undefined, css = htmlThemeStyleCss()): void {
+export function applyHtmlThemeStyle(
+  doc: Document | null | undefined,
+  css = htmlThemeStyleCss(),
+): void {
   if (!doc?.head) return;
   let style = doc.head.querySelector<HTMLStyleElement>("style[data-vr-theme-style]");
   if (!style) {

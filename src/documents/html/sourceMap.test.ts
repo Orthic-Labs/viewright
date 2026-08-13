@@ -1,5 +1,11 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { findSourceRange, parseAndMapSource } from "./sourceMap";
+import {
+  findSourceRange,
+  parseAndMapSource,
+  resolveSafeBlockTarget,
+  safeBlockTargetFromElement,
+} from "./sourceMap";
 
 describe("HTML source inspect map", () => {
   it("locates clicked rendered text inside the matching source tag", () => {
@@ -8,7 +14,10 @@ describe("HTML source inspect map", () => {
 
     const range = findSourceRange(ranges, { text: "Driver", tagName: "h1" });
 
-    expect(range).toEqual({ start: source.indexOf("Driver"), end: source.indexOf("Driver") + "Driver".length });
+    expect(range).toEqual({
+      start: source.indexOf("Driver"),
+      end: source.indexOf("Driver") + "Driver".length,
+    });
   });
 
   it("uses element id context when the same text appears more than once", () => {
@@ -22,7 +31,8 @@ describe("HTML source inspect map", () => {
   });
 
   it("ignores selected page text when mapping an inspect target", () => {
-    const source = "<main><h1>Driver</h1><p>Selected page text that should only be copied.</p></main>";
+    const source =
+      "<main><h1>Driver</h1><p>Selected page text that should only be copied.</p></main>";
     const ranges = parseAndMapSource(source);
 
     const range = findSourceRange(ranges, {
@@ -35,8 +45,35 @@ describe("HTML source inspect map", () => {
   });
 
   it("skips text inside scripts and styles", () => {
-    const ranges = parseAndMapSource(`<style>.x{content:"Driver"}</style><p>Driver</p><script>Driver</script>`);
+    const ranges = parseAndMapSource(
+      `<style>.x{content:"Driver"}</style><p>Driver</p><script>Driver</script>`,
+    );
 
     expect(ranges.map((range) => range.normalizedText)).toEqual(["Driver"]);
+  });
+
+  it("maps duplicate Safe-preview text through structure, never text guessing", () => {
+    const source = "<body><p>Duplicate</p><p>Duplicate</p></body>";
+    document.body.innerHTML = source;
+    const second = document.body.querySelectorAll("p")[1]!;
+    const target = safeBlockTargetFromElement(
+      second,
+      "D:\\site\\index.html",
+      second.getBoundingClientRect(),
+    )!;
+    const match = resolveSafeBlockTarget(source, target);
+    expect(source.slice(match!.range.start, match!.range.end)).toBe("<p>Duplicate</p>");
+    expect(match!.range.start).toBe(source.lastIndexOf("<p>Duplicate</p>"));
+  });
+
+  it("refuses source-only Safe targets", () => {
+    const source = "<body><script>same</script><p>same</p></body>";
+    document.body.innerHTML = source;
+    const target = safeBlockTargetFromElement(
+      document.body.querySelector("script")!,
+      "D:\\site\\index.html",
+      new DOMRect(),
+    )!;
+    expect(resolveSafeBlockTarget(source, target)).toBeNull();
   });
 });

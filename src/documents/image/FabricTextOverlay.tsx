@@ -15,7 +15,14 @@ interface Props {
 
 type TextboxWithId = Textbox & { viewRightId?: string };
 
-export function FabricTextOverlay({ text, selectedId, imageSize, interactive, onSelect, onChange }: Props) {
+export function FabricTextOverlay({
+  text,
+  selectedId,
+  imageSize,
+  interactive,
+  onSelect,
+  onChange,
+}: Props) {
   const hostEl = useRef<HTMLDivElement | null>(null);
   const canvasEl = useRef<HTMLCanvasElement | null>(null);
   const fabricCanvas = useRef<Canvas | null>(null);
@@ -92,7 +99,10 @@ export function FabricTextOverlay({ text, selectedId, imageSize, interactive, on
         setTextboxEditingContainer(object, canvas.wrapperEl ?? hostEl.current);
         objects.delete(layer.id);
       } else {
-        const textbox = new Textbox(layer.text || "Text", layerToObject(layer, imageSize, interactive)) as TextboxWithId;
+        const textbox = new Textbox(
+          layer.text || "Text",
+          layerToObject(layer, imageSize, interactive),
+        ) as TextboxWithId;
         textbox.viewRightId = layer.id;
         setTextboxEditingContainer(textbox, canvas.wrapperEl ?? hostEl.current);
         canvas.add(textbox);
@@ -116,7 +126,9 @@ export function FabricTextOverlay({ text, selectedId, imageSize, interactive, on
       canvas.requestRenderAll();
       return;
     }
-    const object = canvas.getObjects().find((candidate) => (candidate as TextboxWithId).viewRightId === selectedId);
+    const object = canvas
+      .getObjects()
+      .find((candidate) => (candidate as TextboxWithId).viewRightId === selectedId);
     if (object && canvas.getActiveObject() !== object) {
       canvas.setActiveObject(object);
       canvas.requestRenderAll();
@@ -138,8 +150,13 @@ export function FabricTextOverlay({ text, selectedId, imageSize, interactive, on
   );
 }
 
-function setTextboxEditingContainer(object: TextboxWithId, container: HTMLElement | null | undefined) {
-  if (container) (object as TextboxWithId & { hiddenTextareaContainer?: HTMLElement }).hiddenTextareaContainer = container;
+function setTextboxEditingContainer(
+  object: TextboxWithId,
+  container: HTMLElement | null | undefined,
+) {
+  if (container)
+    (object as TextboxWithId & { hiddenTextareaContainer?: HTMLElement }).hiddenTextareaContainer =
+      container;
 }
 
 function layerToObject(layer: TextLayer, image: ImageSize, interactive: boolean) {

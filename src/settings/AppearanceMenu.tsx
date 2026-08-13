@@ -15,15 +15,15 @@ export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMor
           {BASE_THEME_IDS.map((id) => {
             const t = themeById(id);
             return (
-            <Dot
-              key={t.id}
-              active={settings.themeId === t.id}
-              onClick={() => update({ themeId: t.id })}
-              ink={t.tokens.ink}
-              primary={t.tokens.primary}
-              paper={t.tokens.paper}
-              title={t.name}
-            />
+              <Dot
+                key={t.id}
+                active={settings.themeId === t.id}
+                onClick={() => update({ themeId: t.id })}
+                ink={t.tokens.ink}
+                primary={t.tokens.primary}
+                paper={t.tokens.paper}
+                title={t.name}
+              />
             );
           })}
         </div>
@@ -31,13 +31,16 @@ export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMor
         <Label>Font</Label>
         <div className="mb-3 flex flex-wrap gap-1">
           {BUNDLED_FONTS.map((f) => (
-            <button type="button"
+            <button
+              type="button"
               key={f.id}
               onClick={() => update({ fontFamily: f.id })}
               title={f.name}
               style={{ fontFamily: f.stack }}
               className={`rounded border px-2 py-0.5 text-xs ${
-                settings.fontFamily === f.id ? "border-copper text-copper-hi" : "border-line text-muted hover:text-paper"
+                settings.fontFamily === f.id
+                  ? "border-copper text-copper-hi"
+                  : "border-line text-muted hover:text-paper"
               }`}
             >
               {f.name.split(" ")[0]}
@@ -45,7 +48,8 @@ export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMor
           ))}
         </div>
 
-        <button type="button"
+        <button
+          type="button"
           onClick={() => {
             onMore();
             onClose();
@@ -60,7 +64,11 @@ export function AppearanceMenu({ onClose, onMore }: { onClose: () => void; onMor
 }
 
 function Label({ children }: { children: React.ReactNode }) {
-  return <div className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">{children}</div>;
+  return (
+    <div className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-2">
+      {children}
+    </div>
+  );
 }
 
 function Dot({
@@ -83,7 +91,8 @@ function Dot({
   // Each theme swatch is a 3-wedge pie of its ink / primary / paper, so dark themes with
   // near-black backgrounds stay distinguishable. Auto is a clean two-tone (paper/ink) pie.
   return (
-    <button type="button"
+    <button
+      type="button"
       onClick={onClick}
       title={title}
       aria-label={title}

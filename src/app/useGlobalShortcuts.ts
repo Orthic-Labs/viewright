@@ -169,7 +169,8 @@ export function useGlobalShortcuts({
       // the raw WebView2 devtools, the only inspect available there.
       if (e.key === "F12" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
-        if (latest.active?.format === "html") window.dispatchEvent(new Event("viewright:html-toggle-source"));
+        if (latest.active?.format === "html")
+          window.dispatchEvent(new Event("viewright:html-toggle-source"));
         else void openDevtools();
         return;
       }
@@ -192,7 +193,10 @@ export function useGlobalShortcuts({
         // If the bar is open, let it own the step; otherwise open it.
         if (e.key === "F3" && !e.altKey) {
           e.preventDefault();
-          if (latest.findOpen) window.dispatchEvent(new CustomEvent("viewright:find-step", { detail: { dir: e.shiftKey ? -1 : 1 } }));
+          if (latest.findOpen)
+            window.dispatchEvent(
+              new CustomEvent("viewright:find-step", { detail: { dir: e.shiftKey ? -1 : 1 } }),
+            );
           else if (latest.canOpenFind ?? !!latest.searchProvider) latest.openFind(false);
           return;
         }

@@ -65,7 +65,11 @@ export async function resolveImport(spec: string, ctx: ResolverContext): Promise
   // Remote URL specifier (http:, https:, data:, file:, etc.). The MDX iframe's CSP blocks fetch
   // anyway, but reject it at the resolver too so the user sees the reason.
   if (/^[a-z][a-z0-9+.-]*:/i.test(spec)) {
-    return { kind: "error", code: "remote-import", message: `MDX cannot import "${spec}" — remote imports are not allowed.` };
+    return {
+      kind: "error",
+      code: "remote-import",
+      message: `MDX cannot import "${spec}" — remote imports are not allowed.`,
+    };
   }
   // Bare / npm package specifiers — no leading "./" or "/" or "..". MDX's intended `import "react"`
   // is rejected here; if a user wants that they need a real bundler, not the document viewer.
@@ -78,7 +82,11 @@ export async function resolveImport(spec: string, ctx: ResolverContext): Promise
   }
   // Absolute filesystem paths. The user can use relative paths only.
   if (spec.startsWith("/")) {
-    return { kind: "error", code: "absolute-path", message: `MDX cannot import "${spec}" — absolute paths are not allowed.` };
+    return {
+      kind: "error",
+      code: "absolute-path",
+      message: `MDX cannot import "${spec}" — absolute paths are not allowed.`,
+    };
   }
 
   const candidate = joinRel("", spec);
@@ -113,13 +121,20 @@ export async function resolveImport(spec: string, ctx: ResolverContext): Promise
     return { kind: "error", code: "unreadable", message: `MDX could not read "${spec}".` };
   }
   if (text.length > MAX_FILE_BYTES) {
-    return { kind: "error", code: "too-large", message: `MDX import "${spec}" exceeds the 2 MB cap.` };
+    return {
+      kind: "error",
+      code: "too-large",
+      message: `MDX import "${spec}" exceeds the 2 MB cap.`,
+    };
   }
   return { kind: "source", content: text, path: granted };
 }
 
 /** Build a wire-friendly VFile-compatible "source" payload the `@mdx-js/mdx` resolver expects. */
-export function resolveImportToVFileSource(spec: string, ctx: ResolverContext): Promise<string | { errors: Array<{ message: string; code?: string }> }> {
+export function resolveImportToVFileSource(
+  spec: string,
+  ctx: ResolverContext,
+): Promise<string | { errors: Array<{ message: string; code?: string }> }> {
   return resolveImport(spec, ctx).then((res) => {
     if (res.kind === "source") return res.content;
     const err = new Error(res.message) as Error & { code?: string; line?: number; column?: number };
@@ -127,4 +142,3 @@ export function resolveImportToVFileSource(spec: string, ctx: ResolverContext): 
     return { errors: [{ message: res.message, code: res.code }] };
   });
 }
-

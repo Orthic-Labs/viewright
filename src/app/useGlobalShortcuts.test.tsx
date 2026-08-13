@@ -202,7 +202,12 @@ describe("useGlobalShortcuts", () => {
   });
 
   it("Ctrl+R re-reads other disk docs from disk (reloadActiveFromDisk)", () => {
-    const md: LoadedDocument = { path: "/test/notes.md", displayName: "notes.md", format: "md", content: "x" };
+    const md: LoadedDocument = {
+      path: "/test/notes.md",
+      displayName: "notes.md",
+      format: "md",
+      content: "x",
+    };
     const handlers = makeHandlers({ active: md });
     render(<Harness handlers={handlers} />);
     pressCancelable({ key: "r", ctrlKey: true });
@@ -219,7 +224,11 @@ describe("useGlobalShortcuts", () => {
     const input = document.createElement("input");
     document.body.appendChild(input);
     input.focus();
-    act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "v", ctrlKey: true, shiftKey: true, bubbles: true })));
+    act(() =>
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "v", ctrlKey: true, shiftKey: true, bubbles: true }),
+      ),
+    );
     expect(handlers.openFromClipboard).toHaveBeenCalledTimes(1); // unchanged
     input.remove();
   });
@@ -235,7 +244,9 @@ describe("useGlobalShortcuts", () => {
     const input = document.createElement("input");
     document.body.appendChild(input);
     input.focus();
-    act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true })));
+    act(() =>
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true })),
+    );
     expect(handlers.openFromClipboard).toHaveBeenCalledTimes(1); // unchanged
     input.remove();
   });

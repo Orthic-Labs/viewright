@@ -49,11 +49,23 @@ describe("useHtmlSession — sub-page dirty tracking + discard", () => {
   afterEach(() => vi.useRealTimers());
 
   function seed(result: { current: ReturnType<typeof useHarness> }) {
-    const entryDoc: LoadedDocument = { path: ENTRY, displayName: "index.html", format: "html", content: "<h1>home</h1>" };
+    const entryDoc: LoadedDocument = {
+      path: ENTRY,
+      displayName: "index.html",
+      format: "html",
+      content: "<h1>home</h1>",
+    };
     act(() => {
       result.current.tabs.setOpenDocs([entryDoc]);
       result.current.tabs.writeHtmlPages(() => ({
-        [ENTRY]: { [SUB]: { original: "<h1>page2</h1>", edited: "<h1>page2</h1>", encoding: "UTF-8", fingerprint: null } },
+        [ENTRY]: {
+          [SUB]: {
+            original: "<h1>page2</h1>",
+            edited: "<h1>page2</h1>",
+            encoding: "UTF-8",
+            fingerprint: null,
+          },
+        },
       }));
     });
   }
@@ -98,8 +110,10 @@ describe("useHtmlSession — sub-page dirty tracking + discard", () => {
       result.current.tabs.writeEdits((e) => ({ ...e, [ENTRY]: "<h1>edited</h1>" }));
       result.current.session.setHtmlPageEdited(ENTRY, SUB, "<h1>also edited</h1>");
     });
-    const paths = result.current.session.htmlDirtyPages(ENTRY).map((p) => p.path).sort();
+    const paths = result.current.session
+      .htmlDirtyPages(ENTRY)
+      .map((p) => p.path)
+      .sort();
     expect(paths).toEqual([ENTRY, SUB].sort());
   });
 });
-

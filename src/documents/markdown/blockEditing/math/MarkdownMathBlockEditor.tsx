@@ -15,11 +15,12 @@ import {
   type MarkdownMathModel,
 } from "../../editors/mathModel";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
-import type { MarkdownTextEdit } from "../../core/types";
+import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
 
 export interface MarkdownMathBlockEditorProps {
   readonly core: MarkdownDocumentCore;
   readonly range: { from: number; to: number };
+  readonly onClose?: () => void;
 }
 
 /**
@@ -28,13 +29,26 @@ export interface MarkdownMathBlockEditorProps {
  * `validateMarkdown.ts` (Packet 05) and can be plugged in via the
  * `onValidate` callback.
  */
-export function MarkdownMathBlockEditor({ core, range }: MarkdownMathBlockEditorProps): ReactNode {
+export function MarkdownMathBlockEditor({
+  core,
+  range,
+  onClose,
+}: MarkdownMathBlockEditorProps): ReactNode {
   const initial = useMemo(() => {
     const snap = core.snapshot();
     return parseMarkdownMath(snap.logicalSource, range.from, range.to);
   }, [core, range.from, range.to]);
 
   const [model, setModel] = useState<MarkdownMathModel | null>(initial);
+  const draft = useMarkdownBlockDraft(core, "math", range);
+  const discard = async () => {
+    const result = await draft.discard();
+    if (result.outcome === "discarded" || result.outcome === "missing") onClose?.();
+  };
+  const done = async () => {
+    const result = await draft.done();
+    if (result.outcome === "done") onClose?.();
+  };
 
   if (!model) {
     return <div data-testid="markdown-math-editor-invalid">Not a valid math block.</div>;
@@ -42,19 +56,7 @@ export function MarkdownMathBlockEditor({ core, range }: MarkdownMathBlockEditor
 
   const commit = (next: MarkdownMathModel): void => {
     const serialized = stringifyMarkdownMath(next);
-    const edit: MarkdownTextEdit = {
-      from: range.from,
-      to: range.to,
-      insert: serialized,
-      inheritMode: "preserve",
-    };
-    core.applyCommand({
-      edits: [edit],
-      origin: "block-editor",
-      label: "Format",
-      isolateHistory: true,
-      timestampMs: Math.round(performance.now()),
-    });
+    draft.update(serialized);
     setModel(next);
   };
 
@@ -67,10 +69,22 @@ export function MarkdownMathBlockEditor({ core, range }: MarkdownMathBlockEditor
       <textarea
         value={model.value}
         onChange={(e) => onValueChange(e.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            void discard();
+          }
+        }}
         spellCheck={false}
         data-testid="md-math-value"
       />
       <p className="md-math-mode">{model.mode}</p>
+      <button type="button" onClick={() => void done()} data-testid="md-math-done">
+        Done
+      </button>
+      <button type="button" onClick={() => void discard()} data-testid="md-math-cancel">
+        Cancel
+      </button>
     </div>
   );
 }

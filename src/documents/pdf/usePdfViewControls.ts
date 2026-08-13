@@ -1,4 +1,11 @@
-import { useCallback, useEffect, type Dispatch, type MutableRefObject, type SetStateAction, type WheelEvent as ReactWheelEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+  type WheelEvent as ReactWheelEvent,
+} from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { ZOOM_MAX, ZOOM_MIN } from "./pdfShared";
 
@@ -43,7 +50,9 @@ export function usePdfViewControls({
         const explicit = typeof dest === "string" ? await pdf.getDestination(dest) : dest;
         const ref = Array.isArray(explicit) ? explicit[0] : null;
         if (!ref) return;
-        const pageIndex = await pdf.getPageIndex(ref as Parameters<PDFDocumentProxy["getPageIndex"]>[0]);
+        const pageIndex = await pdf.getPageIndex(
+          ref as Parameters<PDFDocumentProxy["getPageIndex"]>[0],
+        );
         goToPage(pageIndex + 1);
       } catch {
         /* malformed destination - ignore */
@@ -82,7 +91,10 @@ export function usePdfViewControls({
       setScaleDraft(String(Math.round(scale * 100)));
       return;
     }
-    const clamped = Math.max(Math.round(ZOOM_MIN * 100), Math.min(Math.round(ZOOM_MAX * 100), parsed));
+    const clamped = Math.max(
+      Math.round(ZOOM_MIN * 100),
+      Math.min(Math.round(ZOOM_MAX * 100), parsed),
+    );
     setFitMode(null);
     setScale(clamped / 100);
     setScaleDraft(String(clamped));
@@ -98,7 +110,10 @@ export function usePdfViewControls({
     [zoom],
   );
 
-  const rotate = useCallback((delta: number) => setRotation((r) => (((r + delta) % 360) + 360) % 360), [setRotation]);
+  const rotate = useCallback(
+    (delta: number) => setRotation((r) => (((r + delta) % 360) + 360) % 360),
+    [setRotation],
+  );
 
   useEffect(() => {
     if (!active) return;
@@ -107,7 +122,10 @@ export function usePdfViewControls({
       const target = event.target as HTMLElement | null;
       const isTypingTarget =
         !!target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable || target.closest("[contenteditable='true']"));
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable ||
+          target.closest("[contenteditable='true']"));
       if (isTypingTarget) return;
       if (event.key === "Home" && el && document.activeElement === el) {
         goToPage(1);

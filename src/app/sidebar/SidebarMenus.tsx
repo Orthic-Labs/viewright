@@ -49,13 +49,19 @@ export function RecentsMenu({
 }) {
   return (
     <Popover onClose={onClose} className={className}>
-      <div className="px-3 py-1 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">Recent</div>
+      <div className="px-3 py-1 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">
+        Recent
+      </div>
       {recents.length === 0 ? (
         <div className="px-3 py-1 font-sans text-xs text-muted-2">Nothing yet.</div>
       ) : (
         <>
           {recents.slice(0, 12).map((r) => (
-            <PopItem key={r.token} title={r.displayName} onClick={pop(() => onOpenRecent(r), onClose)}>
+            <PopItem
+              key={r.token}
+              title={r.displayName}
+              onClick={pop(() => onOpenRecent(r), onClose)}
+            >
               <span className="mr-2 shrink-0">
                 <FileTypeIcon format={r.format} path={r.token} size={18} />
               </span>

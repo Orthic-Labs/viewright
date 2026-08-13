@@ -43,7 +43,9 @@ function useHarness() {
   const [error, setError] = useState<string | null>(null);
   const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
   const refreshLibrary = vi.fn(async () => {});
-  const imageSaver = useRef<((output: never) => Promise<{ buffer: ArrayBuffer } | null>) | null>(null);
+  const imageSaver = useRef<((output: never) => Promise<{ buffer: ArrayBuffer } | null>) | null>(
+    null,
+  );
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
   const clearImageDirty = vi.fn();
   const writeImagePayload = vi.fn(async () => {});
@@ -102,10 +104,7 @@ describe("useDocumentSaver", () => {
     const { result } = renderHook(() => useHarness());
     const doc = result.current.openDocs[0];
     await act(async () => {
-      await Promise.all([
-        result.current.saver.onSaveAs(doc),
-        result.current.saver.onSaveAs(doc),
-      ]);
+      await Promise.all([result.current.saver.onSaveAs(doc), result.current.saver.onSaveAs(doc)]);
     });
     expect(saveFileDialog).toHaveBeenCalledTimes(1);
     expect(writeDocument).toHaveBeenCalledTimes(1);

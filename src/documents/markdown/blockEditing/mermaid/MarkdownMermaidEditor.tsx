@@ -14,11 +14,12 @@ import {
   type MarkdownMermaidModel,
 } from "../../editors/mermaidModel";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
-import type { MarkdownTextEdit } from "../../core/types";
+import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
 
 export interface MarkdownMermaidEditorProps {
   readonly core: MarkdownDocumentCore;
   readonly range: { from: number; to: number };
+  readonly onClose?: () => void;
 }
 
 /**
@@ -26,13 +27,26 @@ export interface MarkdownMermaidEditorProps {
  * `validateMermaid` validator in `validateMarkdown.ts` (Packet 05)
  * but the editor commits optimistically and re-renders on failure.
  */
-export function MarkdownMermaidEditor({ core, range }: MarkdownMermaidEditorProps): ReactNode {
+export function MarkdownMermaidEditor({
+  core,
+  range,
+  onClose,
+}: MarkdownMermaidEditorProps): ReactNode {
   const initial = useMemo(() => {
     const snap = core.snapshot();
     return parseMarkdownMermaid(snap.logicalSource, range.from, range.to);
   }, [core, range.from, range.to]);
 
   const [model, setModel] = useState<MarkdownMermaidModel | null>(initial);
+  const draft = useMarkdownBlockDraft(core, "mermaid", range);
+  const discard = async () => {
+    const result = await draft.discard();
+    if (result.outcome === "discarded" || result.outcome === "missing") onClose?.();
+  };
+  const done = async () => {
+    const result = await draft.done();
+    if (result.outcome === "done") onClose?.();
+  };
 
   if (!model) {
     return <div data-testid="markdown-mermaid-editor-invalid">Not a valid mermaid block.</div>;
@@ -40,19 +54,7 @@ export function MarkdownMermaidEditor({ core, range }: MarkdownMermaidEditorProp
 
   const commit = (next: MarkdownMermaidModel): void => {
     const serialized = stringifyMarkdownMermaid(next);
-    const edit: MarkdownTextEdit = {
-      from: range.from,
-      to: range.to,
-      insert: serialized,
-      inheritMode: "preserve",
-    };
-    core.applyCommand({
-      edits: [edit],
-      origin: "block-editor",
-      label: "Format",
-      isolateHistory: true,
-      timestampMs: Math.round(performance.now()),
-    });
+    draft.update(serialized);
     setModel(next);
   };
 
@@ -65,9 +67,21 @@ export function MarkdownMermaidEditor({ core, range }: MarkdownMermaidEditorProp
       <textarea
         value={model.content}
         onChange={(e) => onContentChange(e.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            void discard();
+          }
+        }}
         spellCheck={false}
         data-testid="md-mermaid-content"
       />
+      <button type="button" onClick={() => void done()} data-testid="md-mermaid-done">
+        Done
+      </button>
+      <button type="button" onClick={() => void discard()} data-testid="md-mermaid-cancel">
+        Cancel
+      </button>
     </div>
   );
 }

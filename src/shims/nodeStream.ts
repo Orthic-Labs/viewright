@@ -25,7 +25,10 @@ Stream.prototype.emit = function emit(this: StreamLike, eventName: string, ...ar
   return listeners.length > 0;
 };
 
-Stream.prototype.removeAllListeners = function removeAllListeners(this: StreamLike, eventName?: string) {
+Stream.prototype.removeAllListeners = function removeAllListeners(
+  this: StreamLike,
+  eventName?: string,
+) {
   if (!this.__listeners) return this;
   if (eventName) {
     delete this.__listeners[eventName];

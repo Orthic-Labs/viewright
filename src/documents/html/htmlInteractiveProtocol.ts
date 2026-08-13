@@ -39,8 +39,8 @@ export const INTERACTIVE_HTML_PRINT = "viewright:interactive-html-print";
 // parent lets the app print it in-flow (see documentPrinting.ts printHtmlMarkup), where it can paginate
 // naturally across as many pages as the content needs.
 export const INTERACTIVE_HTML_PRINT_CONTENT = "viewright:interactive-html-print-content";
-// H1: Visual entry from Interactive — one typed, session-scoped message without broadening iframe authority.
-// Interactive DOM itself remains untouched; the parent switches view to Visual on receipt.
+// Interactive double-click hint: session-scoped, untrusted. Parent must validate and offer
+// Switch to Safe or Source; it never mutates source or history from this hint.
 export const INTERACTIVE_HTML_EDIT_VISUAL = "viewright:interactive-html-edit-visual";
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────────────────

@@ -11,7 +11,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildFixtureFiles, findWechatSource, copyWechatFixture } from "./lib/docx-corpus-fixtures.mjs";
+import {
+  buildFixtureFiles,
+  findWechatSource,
+  copyWechatFixture,
+} from "./lib/docx-corpus-fixtures.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CORPUS_DIR = join(REPO_ROOT, "dogfood-fixtures", "docx", "corpus");
@@ -34,11 +38,16 @@ async function main() {
   }
 
   if (!findWechatSource()) {
-    console.log("NOTE: real-wechat-docx-copy.docx not found in the repo (searched dogfood-fixtures/ and repo root) — not included in the corpus. See state.md 2026-06-12 for the original dogfood evidence.");
+    console.log(
+      "NOTE: real-wechat-docx-copy.docx not found in the repo (searched dogfood-fixtures/ and repo root) — not included in the corpus. See state.md 2026-06-12 for the original dogfood evidence.",
+    );
   }
 
   console.log(`Generated ${results.length} corpus file(s) in ${CORPUS_DIR}:`);
-  for (const r of results) console.log(`  ${r.name}.docx${r.bytes ? ` (${r.bytes} bytes)` : ""}${r.note ? ` — ${r.note}` : ""}`);
+  for (const r of results)
+    console.log(
+      `  ${r.name}.docx${r.bytes ? ` (${r.bytes} bytes)` : ""}${r.note ? ` — ${r.note}` : ""}`,
+    );
 }
 
 main().catch((error) => {

@@ -26,7 +26,12 @@ function mockProvider(kind: string, matches: number): SearchProvider {
 }
 
 function doc(path: string, displayName?: string): LoadedDocument {
-  return { path, displayName: displayName ?? path.split(/[\\/]/).pop() ?? path, format: "txt", content: "" };
+  return {
+    path,
+    displayName: displayName ?? path.split(/[\\/]/).pop() ?? path,
+    format: "txt",
+    content: "",
+  };
 }
 
 describe("buildCrossDocProvider", () => {
@@ -142,7 +147,9 @@ describe("buildCrossDocProvider", () => {
       canReplace: false,
       supportsMatchCase: true,
       supportsWholeWord: true,
-      find: () => { throw new Error("broken"); },
+      find: () => {
+        throw new Error("broken");
+      },
       next: async () => ({ count: 0, activeIndex: -1 }),
       prev: async () => ({ count: 0, activeIndex: -1 }),
       close: () => {},

@@ -1,4 +1,5 @@
 import * as parse5 from "parse5";
+import { incParseCount } from "../markdown/performance/perfEventCounters";
 
 export interface SourceRange {
   start: number;
@@ -13,6 +14,263 @@ export interface HtmlInspectTarget {
   classNames?: string[];
   href?: string;
   src?: string;
+}
+
+/** A Safe-preview click hint.  It is only ever resolved against current source in the parent. */
+export interface HtmlSafeBlockTarget extends HtmlInspectTarget {
+  pagePath: string;
+  childPath: number[];
+  fingerprint: string;
+  geometry: { left: number; top: number; width: number; height: number };
+}
+
+export interface HtmlSafeBlockMatch {
+  tagName: string;
+  range: SourceRange;
+  innerRange: SourceRange;
+  checksum: string;
+}
+
+interface SafeParseNode {
+  tagName?: string;
+  childNodes?: SafeParseNode[];
+  parentNode?: SafeParseNode | null;
+  sourceCodeLocation?: Parse5Location;
+  attrs?: Array<{ name: string; value: string }>;
+}
+
+const SAFE_BLOCK_TAGS = new Set([
+  "p",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "li",
+  "blockquote",
+  "pre",
+  "code",
+  "figure",
+  "figcaption",
+  "table",
+  "td",
+  "th",
+  "div",
+  "section",
+  "article",
+]);
+const SOURCE_ONLY_TAGS = new Set([
+  "script",
+  "style",
+  "template",
+  "iframe",
+  "canvas",
+  "svg",
+  "form",
+  "input",
+  "select",
+  "textarea",
+  "button",
+  "video",
+  "audio",
+  "source",
+  "track",
+  "object",
+  "embed",
+]);
+const SAFE_BLOCK_SELECTOR =
+  "p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,code,figure,figcaption,table,td,th,div,section,article";
+
+export function sourceChecksum(value: string): string {
+  // Stable, non-cryptographic identity used only to detect a stale local source range.
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+  return (hash >>> 0).toString(36);
+}
+
+// Cache parsed HTML trees by source checksum so pointer movement
+// and repeated target resolution don't re-parse the same revision.
+let htmlTreeCache: { checksum: string; tree: unknown } | null = null;
+let taggedRangeCache: { checksum: string; ranges: TaggedRange[] } | null = null;
+
+function getCachedTree(source: string): unknown | null {
+  const checksum = sourceChecksum(source);
+  if (htmlTreeCache && htmlTreeCache.checksum === checksum) return htmlTreeCache.tree;
+  return null;
+}
+
+function setCachedTree(source: string, tree: unknown): void {
+  htmlTreeCache = { checksum: sourceChecksum(source), tree };
+}
+
+export function clearHtmlSourceMapCache(): void {
+  htmlTreeCache = null;
+  taggedRangeCache = null;
+}
+
+function elementPathFromBody(node: Element): number[] {
+  const path: number[] = [];
+  let current: Element | null = node;
+  while (current && current.parentElement && current.parentElement !== current.ownerDocument.body) {
+    const parent: Element = current.parentElement;
+    path.unshift(Array.prototype.indexOf.call(parent.children, current));
+    current = parent;
+  }
+  if (current && current.parentElement === current.ownerDocument.body)
+    path.unshift(Array.prototype.indexOf.call(current.ownerDocument.body.children, current));
+  return path;
+}
+
+export function safeBlockTargetFromElement(
+  element: Element,
+  pagePath: string,
+  _geometry: DOMRect,
+): HtmlSafeBlockTarget | null {
+  const blocked = element.closest([...SOURCE_ONLY_TAGS].join(","));
+  const target = blocked ?? element.closest(SAFE_BLOCK_SELECTOR) ?? element.closest("*");
+  if (!target) return null;
+  const tagName = target.tagName.toLowerCase();
+  const geometry = target.getBoundingClientRect();
+  // Geometry must be finite; zero-area or off-screen runtime hits still produce a target
+  // so the parent can show "Edit in Source" instead of silently ignoring.
+  if (
+    !Number.isFinite(geometry.left) ||
+    !Number.isFinite(geometry.top) ||
+    !Number.isFinite(geometry.width) ||
+    !Number.isFinite(geometry.height)
+  )
+    return {
+      pagePath,
+      childPath: elementPathFromBody(target),
+      fingerprint: `${tagName}|${target.id}|${target.className}|${(target.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180)}`,
+      geometry: { left: 0, top: 0, width: 0, height: 0 },
+      text: (target.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180),
+      tagName,
+      id: target.id || undefined,
+      classNames: Array.from(target.classList),
+    };
+  return {
+    pagePath,
+    childPath: elementPathFromBody(target),
+    fingerprint: `${tagName}|${target.id}|${target.className}|${(target.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180)}`,
+    geometry: {
+      left: geometry.left,
+      top: geometry.top,
+      width: geometry.width,
+      height: geometry.height,
+    },
+    text: (target.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180),
+    tagName,
+    id: target.id || undefined,
+    classNames: Array.from(target.classList),
+  };
+}
+
+function hasLockedDescendant(node: SafeParseNode): boolean {
+  const children = node.childNodes ?? [];
+  for (const child of children) {
+    const tag = String(child.tagName ?? "").toLowerCase();
+    if (!tag) {
+      if (hasLockedDescendant(child)) return true;
+      continue;
+    }
+    if (SOURCE_ONLY_TAGS.has(tag) || tag.includes("-")) return true;
+    if (hasLockedDescendant(child)) return true;
+  }
+  return false;
+}
+
+/** Resolve a DOM child path through parse5.  Any unsupported or non-locatable target is source-only. */
+export function resolveSafeBlockTarget(
+  source: string,
+  target: HtmlSafeBlockTarget,
+): HtmlSafeBlockMatch | null {
+  // Geometry must be finite; runtime/off-screen hits are not editable.
+  if (
+    !target.geometry ||
+    !Number.isFinite(target.geometry.left) ||
+    !Number.isFinite(target.geometry.top) ||
+    !Number.isFinite(target.geometry.width) ||
+    !Number.isFinite(target.geometry.height)
+  )
+    return null;
+  // Cross-page mismatch is ambiguous by definition.
+  if (!target.pagePath || !Array.isArray(target.childPath)) return null;
+  let doc: SafeParseNode;
+  try {
+    doc = parseHtmlTree(source) as SafeParseNode;
+  } catch {
+    return null;
+  }
+  const findSafeChild = (parent: SafeParseNode, tag: string) =>
+    parent.childNodes?.find((child) => child.tagName?.toLowerCase() === tag) ?? null;
+  const html = findSafeChild(doc, "html");
+  let node = html ? findSafeChild(html, "body") : null;
+  if (!node) return null;
+  for (const index of target.childPath) {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+    const elements: SafeParseNode[] = ((node.childNodes ?? []) as SafeParseNode[]).filter(
+      (child) => !!child.tagName,
+    );
+    node = elements[index] ?? null;
+    if (!node) return null;
+  }
+  const initialTag = String(node.tagName ?? "").toLowerCase();
+  if (SOURCE_ONLY_TAGS.has(initialTag) || initialTag.includes("-")) return null;
+  const ancestors: SafeParseNode[] = [];
+  for (
+    let current: SafeParseNode | null = node;
+    current?.tagName;
+    current = current.parentNode ?? null
+  )
+    ancestors.push(current);
+  const eligible = ancestors.find((candidate) => {
+    const tag = String(candidate.tagName).toLowerCase();
+    return SAFE_BLOCK_TAGS.has(tag) && !SOURCE_ONLY_TAGS.has(tag) && !tag.includes("-");
+  });
+  if (!eligible) return null;
+  const tagName = String(eligible.tagName).toLowerCase();
+  // Conservative div/section/article editing is allowed only when the complete child structure
+  // can be round-tripped (no locked/script/media/custom descendants).
+  if (
+    (tagName === "div" || tagName === "section" || tagName === "article") &&
+    hasLockedDescendant(eligible)
+  )
+    return null;
+  const loc: Parse5Location | undefined = eligible.sourceCodeLocation;
+  const range = locToRange(loc);
+  const startTag = locToRange(loc?.startTag);
+  const endTag = locToRange(loc?.endTag);
+  if (!range || !startTag || !endTag || endTag.start < startTag.end) return null;
+  const expected = `${tagName}|${eligible.attrs?.find((attribute) => attribute.name === "id")?.value ?? ""}|${eligible.attrs?.find((attribute) => attribute.name === "class")?.value ?? ""}`;
+  if (!target.fingerprint.startsWith(expected)) return null;
+  const innerRange = { start: startTag.end, end: endTag.start };
+  const outerChecksum = sourceChecksum(source.slice(range.start, range.end));
+  const innerSlice = source.slice(innerRange.start, innerRange.end);
+  // Fingerprint text (last segment after 3 pipes) must appear inside the resolved inner range
+  // when present; otherwise a script-mutated or runtime-created DOM text would be accepted.
+  const fingerprintText = target.fingerprint.split("|").slice(3).join("|").trim();
+  if (fingerprintText) {
+    // Strip tags for text comparison so inline markup (e.g., <a>) doesn't break the check.
+    const plainInner = innerSlice
+      .replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 500);
+    const normalizedFingerprint = fingerprintText.replace(/\s+/g, " ").trim().slice(0, 180);
+    if (normalizedFingerprint && !plainInner.includes(normalizedFingerprint.slice(0, 30))) {
+      const decodedInner = decodeHtmlEntities(plainInner).toLowerCase();
+      const decodedPrint = decodeHtmlEntities(normalizedFingerprint).toLowerCase();
+      if (!decodedInner.includes(decodedPrint.slice(0, 30).toLowerCase())) return null;
+    }
+  }
+  return {
+    tagName,
+    range,
+    innerRange,
+    checksum: outerChecksum,
+  };
 }
 
 export interface TaggedRange extends SourceRange {
@@ -85,8 +343,12 @@ function locToRange(loc: Parse5Location | undefined | null): SourceRange | null 
  * This is the direct parse5 foundation for all source maps — never regex.
  */
 export function parseHtmlTree(source: string): any {
-  // sourceCodeLocationInfo must be true to get byte-precise offsets.
-  return parse5.parse(source, { sourceCodeLocationInfo: true } as any);
+  const cached = getCachedTree(source);
+  if (cached) return cached;
+  incParseCount(1);
+  const tree = parse5.parse(source, { sourceCodeLocationInfo: true } as any);
+  setCachedTree(source, tree);
+  return tree;
 }
 
 export function parseHtmlFragmentForBody(bodyInnerHtml: string): any {
@@ -96,6 +358,8 @@ export function parseHtmlFragmentForBody(bodyInnerHtml: string): any {
 // ── TaggedRange inspect map (parse5-backed, replaces regex) ─────────────────
 
 export function parseAndMapSource(source: string): TaggedRange[] {
+  const checksum = sourceChecksum(source);
+  if (taggedRangeCache && taggedRangeCache.checksum === checksum) return taggedRangeCache.ranges;
   // Use parse5's precise offsets instead of regex tokenization.
   // Falls back to empty on parse failure (malformed -> source-only fallback upstream).
   let doc: any;
@@ -162,6 +426,7 @@ export function parseAndMapSource(source: string): TaggedRange[] {
   };
   // Document node may contain "#documentType" + html element.
   walk(doc, []);
+  taggedRangeCache = { checksum, ranges };
   return ranges;
 }
 

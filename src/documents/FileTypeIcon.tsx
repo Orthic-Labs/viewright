@@ -35,18 +35,27 @@ const DOTFILE_LABELS: Record<string, string> = {
 };
 
 function badgeLabelFor(format: DocFormat, path?: string): string {
-  if (!path || format === "web" || path.startsWith("untitled:")) return STYLE[format]?.label ?? STYLE.txt.label;
+  if (!path || format === "web" || path.startsWith("untitled:"))
+    return STYLE[format]?.label ?? STYLE.txt.label;
   const name = path.split(/[\\/]/).pop()?.toLowerCase() ?? "";
   const dotfile = DOTFILE_LABELS[name];
   if (dotfile) return dotfile;
   const extensionless = EXTENSIONLESS_LABELS[name];
   if (extensionless) return extensionless;
-  const ext = name.includes(".") ? name.split(".").pop() ?? "" : "";
+  const ext = name.includes(".") ? (name.split(".").pop() ?? "") : "";
   if (!ext) return STYLE[format]?.label ?? STYLE.txt.label;
   return (EXTENSION_LABEL_ALIASES[ext] ?? ext.toUpperCase()).slice(0, 4);
 }
 
-export function FileTypeIcon({ format, path, size = 18 }: { format: DocFormat; path?: string; size?: number }) {
+export function FileTypeIcon({
+  format,
+  path,
+  size = 18,
+}: {
+  format: DocFormat;
+  path?: string;
+  size?: number;
+}) {
   const s = STYLE[format] ?? STYLE.txt;
   const label = badgeLabelFor(format, path);
   const letters = label.split("");
