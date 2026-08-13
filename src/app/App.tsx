@@ -47,6 +47,7 @@ import type { HtmlSessionPages } from "../documents/html/sessionTypes";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
 import { formatShortcut } from "../platform";
 import { printHtmlMarkup } from "./documentPrinting";
+import { BlockDraftProvider } from "./BlockDraftContext";
 
 // Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
 // literal on every miss would defeat the cache's identity check for a session with no sub-pages.
@@ -942,39 +943,41 @@ export function App() {
               React keeps their state (DOM, iframe, scroll), and WebView2 doesn't discard srcdoc
               iframes the way it can on display:none transitions. Only the active pane owns the
               shared scroll ref + wheel/scroll handlers. */}
-          <DocumentRouterTable
-            mountedDocs={mountedDocs}
-            activePath={activePath}
-            renderedPaths={renderedPaths}
-            views={views}
-            contentScrollRef={contentScrollRef}
-            onContentScroll={onContentScroll}
-            onDocumentWheel={onDocumentWheel}
-            subscribeEdits={subscribeEdits}
-            getEditSnapshot={getEditSnapshot}
-            onTxtChange={onTxtChange}
-            onSave={onSave}
-            onDocxSaveAs={onDocxSaveAs}
-            onDocxSave={onDocxSave}
-            onDocxChange={onDocxChange}
-            docxSaver={docxSaver}
-            imageSaver={imageSaver}
-            docxSaversRef={docxSaversRef}
-            imageSaversRef={imageSaversRef}
-            setDocxMenu={setDocxMenu}
-            setPdfPrint={registerPdfPrint}
-            setMarkdownExport={registerMarkdownExport}
-            onImageChange={onImageChange}
-            openImageSibling={openImageSibling}
-            registerSearchProviderFor={registerSearchProviderFor}
-            onPdfViewState={onPdfViewState}
-            findBarEl={findBarEl}
-            onChangeView={onChangeView}
-            openFind={openFind}
-            onOpenPath={onOpenPathForRouter}
-            trackMdxGrant={docs.trackMdxGrant}
-            htmlPropsFor={htmlPropsFor}
-          />
+          <BlockDraftProvider registry={docs.blockDrafts}>
+            <DocumentRouterTable
+              mountedDocs={mountedDocs}
+              activePath={activePath}
+              renderedPaths={renderedPaths}
+              views={views}
+              contentScrollRef={contentScrollRef}
+              onContentScroll={onContentScroll}
+              onDocumentWheel={onDocumentWheel}
+              subscribeEdits={subscribeEdits}
+              getEditSnapshot={getEditSnapshot}
+              onTxtChange={onTxtChange}
+              onSave={onSave}
+              onDocxSaveAs={onDocxSaveAs}
+              onDocxSave={onDocxSave}
+              onDocxChange={onDocxChange}
+              docxSaver={docxSaver}
+              imageSaver={imageSaver}
+              docxSaversRef={docxSaversRef}
+              imageSaversRef={imageSaversRef}
+              setDocxMenu={setDocxMenu}
+              setPdfPrint={registerPdfPrint}
+              setMarkdownExport={registerMarkdownExport}
+              onImageChange={onImageChange}
+              openImageSibling={openImageSibling}
+              registerSearchProviderFor={registerSearchProviderFor}
+              onPdfViewState={onPdfViewState}
+              findBarEl={findBarEl}
+              onChangeView={onChangeView}
+              openFind={openFind}
+              onOpenPath={onOpenPathForRouter}
+              trackMdxGrant={docs.trackMdxGrant}
+              htmlPropsFor={htmlPropsFor}
+            />
+          </BlockDraftProvider>
         </div>
         {active && !distractionFree && (
           <DocumentBottomBar

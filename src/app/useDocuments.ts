@@ -31,6 +31,7 @@ import {
   loadSetupRecoverySnapshot,
   saveSetupRecoverySnapshot,
 } from "./setupRecovery";
+import { createBlockDraftRegistry } from "./blockDrafts";
 
 const AUTO_SAVE_DELAY_MS = 1000;
 
@@ -59,6 +60,7 @@ interface LibraryDeps {
  * open-docs/activation-order mirrors, and the dialog state the HTML session drives).
  */
 export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
+  const [blockDrafts] = useState(() => createBlockDraftRegistry());
   const { settings } = useSettings();
   const { openDocs, setOpenDocs, activePath, setActivePath, editsRef, writeEdits, writeEditsLive, docxDirtyRef, setDocxDirty, imageDirtyRef, setImageDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce, mdxGrantsRef, trackMdxGrant } = deps.tabs;
   const { setViews, viewsRef, viewMetaRef } = deps.viewState;
@@ -584,6 +586,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   );
 
   return {
+    blockDrafts,
     activate,
     open,
     openLiveUrl,
