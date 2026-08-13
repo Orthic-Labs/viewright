@@ -84,12 +84,20 @@ export type BlockDraftUpdateInput = Readonly<{
 
 export interface BlockDraftRegistry {
   begin(input: BlockDraftBeginInput): BlockDraftBeginResult;
-  update(identity: BlockDraftIdentity, currentText: string, selectionBookmark?: BlockDraftSelectionBookmark): BlockDraftSnapshot | null;
+  update(
+    identity: BlockDraftIdentity,
+    currentText: string,
+    selectionBookmark?: BlockDraftSelectionBookmark,
+  ): BlockDraftSnapshot | null;
   update(input: BlockDraftUpdateInput): BlockDraftSnapshot | null;
   markStale(identity: BlockDraftIdentity, reason?: string): BlockDraftSnapshot | null;
   get(identity: BlockDraftIdentity): BlockDraftSnapshot | null;
   snapshotModified(documentPath?: string): BlockDraftSnapshot[];
-  resolve(identity: BlockDraftIdentity, intent: BlockDraftIntent, decision: BlockDraftDecision): Promise<BlockDraftResolveResult>;
+  resolve(
+    identity: BlockDraftIdentity,
+    intent: BlockDraftIntent,
+    decision: BlockDraftDecision,
+  ): Promise<BlockDraftResolveResult>;
   discard(identity: BlockDraftIdentity): boolean;
   subscribe(listener: () => void): () => void;
 }
@@ -118,7 +126,8 @@ function clone<T>(value: T): T {
   if (value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map((item) => clone(item)) as T;
   const output: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value as Record<string, unknown>)) output[key] = clone(item);
+  for (const [key, item] of Object.entries(value as Record<string, unknown>))
+    output[key] = clone(item);
   return output as T;
 }
 
@@ -141,8 +150,14 @@ function equal(a: unknown, b: unknown): boolean {
   }
   const aKeys = Object.keys(a as object);
   const bKeys = Object.keys(b as object);
-  return aKeys.length === bKeys.length && aKeys.every((key) =>
-    Object.prototype.hasOwnProperty.call(b, key) && equal((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
+  const bKeySet = new Set(bKeys);
+  return (
+    aKeys.length === bKeys.length &&
+    aKeys.every(
+      (key) =>
+        bKeySet.has(key) &&
+        equal((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
+    )
   );
 }
 
@@ -173,11 +188,14 @@ function errorReason(error: unknown): string {
 function normalizeCommitResult(value: BlockDraftCommitResult | undefined): BlockDraftCommitResult {
   if (value === undefined) return { ok: true };
   if (value.ok === true) return value;
-  if (value.ok === false && (value.kind === "error" || value.kind === "stale") && value.reason) return value;
+  if (value.ok === false && (value.kind === "error" || value.kind === "stale") && value.reason)
+    return value;
   return { ok: false, kind: "error", reason: "Block draft commit failed." };
 }
 
-export function createBlockDraftRegistry(defaultController?: BlockDraftController): BlockDraftRegistry {
+export function createBlockDraftRegistry(
+  defaultController?: BlockDraftController,
+): BlockDraftRegistry {
   const drafts = new Map<string, MutableDraft>();
   const inFlight = new Map<string, Promise<BlockDraftResolveResult>>();
   const listeners = new Set<() => void>();
@@ -190,7 +208,7 @@ export function createBlockDraftRegistry(defaultController?: BlockDraftControlle
 
   const discard = (identity: BlockDraftIdentity): boolean => {
     const draft = getDraft(identity);
-    if (!draft) return false;
+    if (!draft || draft.status === "committing") return false;
     const snapshot = snapshotOf(draft);
     drafts.delete(key(identity));
     inFlight.delete(key(identity));
@@ -213,13 +231,28 @@ export function createBlockDraftRegistry(defaultController?: BlockDraftControlle
 
     const draft = drafts.get(draftKey);
     if (!draft) return Promise.resolve({ outcome: "missing" });
-    if (decision === "stay") return Promise.resolve({ outcome: "cancelled", snapshot: snapshotOf(draft) });
+    if (decision === "stay")
+      return Promise.resolve({ outcome: "cancelled", snapshot: snapshotOf(draft) });
     if (decision === "discard") {
+      if (draft.status === "committing") {
+        return Promise.resolve({
+          outcome: "failed",
+          snapshot: snapshotOf(draft),
+          reason: "Block draft is already committing.",
+        });
+      }
       discard(identity);
       return Promise.resolve({ outcome: "discarded" });
     }
     if (draft.status === "committing") {
-      return existing ?? Promise.resolve({ outcome: "failed", snapshot: snapshotOf(draft), reason: "Block draft is already committing." });
+      return (
+        existing ??
+        Promise.resolve({
+          outcome: "failed",
+          snapshot: snapshotOf(draft),
+          reason: "Block draft is already committing.",
+        })
+      );
     }
 
     const wasStale = draft.status === "stale";
@@ -249,7 +282,8 @@ export function createBlockDraftRegistry(defaultController?: BlockDraftControlle
       })
       .catch((error): BlockDraftResolveResult => {
         const reason = errorReason(error);
-        if (!drafts.has(draftKey)) return { outcome: "failed", snapshot: snapshotOf(draft), reason };
+        if (!drafts.has(draftKey))
+          return { outcome: "failed", snapshot: snapshotOf(draft), reason };
         draft.status = wasStale ? "stale" : "modified";
         draft.reason = reason;
         draft.error = reason;
@@ -269,8 +303,16 @@ export function createBlockDraftRegistry(defaultController?: BlockDraftControlle
       const existing = drafts.get(draftKey);
       if (existing) return { ok: false, status: "conflict", snapshot: snapshotOf(existing) };
       const controller = input.controller;
-      const commit = input.commit ?? controller?.commit ?? defaultController?.commit ?? (() => missingController("commit"));
-      const discardCallback = input.discard ?? controller?.discard ?? defaultController?.discard ?? (() => missingController("discard"));
+      const commit =
+        input.commit ??
+        controller?.commit ??
+        defaultController?.commit ??
+        (() => missingController("commit"));
+      const discardCallback =
+        input.discard ??
+        controller?.discard ??
+        defaultController?.discard ??
+        (() => missingController("discard"));
       const draft: MutableDraft = {
         identity: immutable(input.identity),
         blockKind: input.blockKind,
@@ -279,7 +321,8 @@ export function createBlockDraftRegistry(defaultController?: BlockDraftControlle
         sourceChecksum: input.sourceChecksum,
         originalText: input.originalText,
         currentText: input.originalText,
-        selectionBookmark: input.selectionBookmark === undefined ? undefined : clone(input.selectionBookmark),
+        selectionBookmark:
+          input.selectionBookmark === undefined ? undefined : clone(input.selectionBookmark),
         status: "clean",
         commit,
         discard: discardCallback,
@@ -288,29 +331,44 @@ export function createBlockDraftRegistry(defaultController?: BlockDraftControlle
       notify();
       return { ok: true, status: "started", snapshot: snapshotOf(draft) };
     },
-    update(identityOrInput: BlockDraftIdentity | BlockDraftUpdateInput, currentText?: string, selectionBookmark?: BlockDraftSelectionBookmark) {
-      const input = "currentText" in identityOrInput
-        ? identityOrInput
-        : { identity: identityOrInput, currentText: currentText as string, selectionBookmark };
+    update(
+      identityOrInput: BlockDraftIdentity | BlockDraftUpdateInput,
+      currentText?: string,
+      selectionBookmark?: BlockDraftSelectionBookmark,
+    ) {
+      const input =
+        "currentText" in identityOrInput
+          ? identityOrInput
+          : { identity: identityOrInput, currentText: currentText as string, selectionBookmark };
       const draft = getDraft(input.identity);
       if (!draft || draft.status === "committing") return draft ? snapshotOf(draft) : null;
-      const nextStatus: BlockDraftStatus = input.currentText === draft.originalText ? "clean" : "modified";
-      const changed = draft.currentText !== input.currentText
-        || draft.status !== nextStatus
-        || !equal(draft.selectionBookmark, input.selectionBookmark);
+      const staysStale = draft.status === "stale";
+      const nextStatus: BlockDraftStatus = staysStale
+        ? "stale"
+        : input.currentText === draft.originalText
+          ? "clean"
+          : "modified";
+      const changed =
+        draft.currentText !== input.currentText ||
+        draft.status !== nextStatus ||
+        !equal(draft.selectionBookmark, input.selectionBookmark);
       if (!changed) return snapshotOf(draft);
       draft.currentText = input.currentText;
-      draft.selectionBookmark = input.selectionBookmark === undefined ? undefined : clone(input.selectionBookmark);
+      draft.selectionBookmark =
+        input.selectionBookmark === undefined ? undefined : clone(input.selectionBookmark);
       draft.status = nextStatus;
-      draft.reason = undefined;
-      draft.error = undefined;
+      if (!staysStale) {
+        draft.reason = undefined;
+        draft.error = undefined;
+      }
       notify();
       return snapshotOf(draft);
     },
     markStale(identity, reason) {
       const draft = getDraft(identity);
       if (!draft) return null;
-      const changed = draft.status !== "stale" || draft.reason !== reason || draft.error !== undefined;
+      const changed =
+        draft.status !== "stale" || draft.reason !== reason || draft.error !== undefined;
       if (!changed) return snapshotOf(draft);
       draft.status = "stale";
       draft.reason = reason;
@@ -324,12 +382,19 @@ export function createBlockDraftRegistry(defaultController?: BlockDraftControlle
     },
     snapshotModified(documentPath) {
       return [...drafts.values()]
-        .filter((draft) =>
-          (draft.status === "modified" || draft.status === "stale")
-          && draft.currentText !== draft.originalText
-          && (documentPath === undefined || draft.identity.documentPath === documentPath),
+        .filter(
+          (draft) =>
+            (draft.status === "modified" ||
+              draft.status === "stale" ||
+              draft.status === "committing") &&
+            draft.currentText !== draft.originalText &&
+            (documentPath === undefined || draft.identity.documentPath === documentPath),
         )
-        .sort((a, b) => key(a.identity).localeCompare(key(b.identity)) || a.blockKind.localeCompare(b.blockKind))
+        .sort(
+          (a, b) =>
+            key(a.identity).localeCompare(key(b.identity)) ||
+            a.blockKind.localeCompare(b.blockKind),
+        )
         .map(snapshotOf);
     },
     resolve,

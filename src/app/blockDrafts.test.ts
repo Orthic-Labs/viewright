@@ -6,7 +6,10 @@ import {
   type BlockDraftSnapshot,
 } from "./blockDrafts";
 
-const identity = (documentPath: string, pagePath = documentPath): BlockDraftIdentity => ({ documentPath, pagePath });
+const identity = (documentPath: string, pagePath = documentPath): BlockDraftIdentity => ({
+  documentPath,
+  pagePath,
+});
 
 function begin(
   registry: ReturnType<typeof createBlockDraftRegistry>,
@@ -50,7 +53,7 @@ describe("block draft registry", () => {
     expect(Object.isFrozen(result.snapshot.selectionBookmark)).toBe(true);
     expect(() => {
       (result.snapshot as { currentText: string }).currentText = "mutated";
-      ((result.snapshot.selectionBookmark as { anchor: number }).anchor) = 99;
+      (result.snapshot.selectionBookmark as { anchor: number }).anchor = 99;
     }).toThrow();
     expect(registry.get(identity("doc.md"))?.currentText).toBe("hello");
     expect(registry.get(identity("doc.md"))).not.toBe(result.snapshot);
@@ -75,8 +78,28 @@ describe("block draft registry", () => {
     const registry = createBlockDraftRegistry();
     begin(registry, identity("doc.html", "page.html"));
     registry.update(identity("doc.html", "page.html"), "local edit");
-    const snapshot = registry.markStale(identity("doc.html", "page.html"), "source changed externally");
-    expect(snapshot).toMatchObject({ status: "stale", currentText: "local edit", reason: "source changed externally" });
+    const snapshot = registry.markStale(
+      identity("doc.html", "page.html"),
+      "source changed externally",
+    );
+    expect(snapshot).toMatchObject({
+      status: "stale",
+      currentText: "local edit",
+      reason: "source changed externally",
+    });
+  });
+
+  it("keeps stale status and reason when the user continues editing", () => {
+    const registry = createBlockDraftRegistry();
+    const id = identity("doc.html", "page.html");
+    begin(registry, id, "one");
+    registry.update(id, "two");
+    registry.markStale(id, "source changed externally");
+    expect(registry.update(id, "three")).toMatchObject({
+      status: "stale",
+      currentText: "three",
+      reason: "source changed externally",
+    });
   });
 
   it("commits once on Done and removes the draft only after success", async () => {
@@ -93,40 +116,64 @@ describe("block draft registry", () => {
   it("retains an errored draft after Done failure", async () => {
     const registry = createBlockDraftRegistry();
     begin(registry, identity("doc.md"), "one", {
-      commit: vi.fn(async () => ({ ok: false as const, kind: "error" as const, reason: "validation failed" })),
+      commit: vi.fn(async () => ({
+        ok: false as const,
+        kind: "error" as const,
+        reason: "validation failed",
+      })),
     });
     registry.update(identity("doc.md"), "two");
     const result = await registry.resolve(identity("doc.md"), "close", "done");
     expect(result).toMatchObject({ outcome: "failed", reason: "validation failed" });
-    expect(registry.get(identity("doc.md"))).toMatchObject({ status: "modified", error: "validation failed" });
+    expect(registry.get(identity("doc.md"))).toMatchObject({
+      status: "modified",
+      error: "validation failed",
+    });
   });
 
   it("keeps a stale draft stale when its commit reports a stale failure", async () => {
     const registry = createBlockDraftRegistry();
     begin(registry, identity("doc.html", "page.html"), "one", {
-      commit: vi.fn(async () => ({ ok: false as const, kind: "stale" as const, reason: "revision mismatch" })),
+      commit: vi.fn(async () => ({
+        ok: false as const,
+        kind: "stale" as const,
+        reason: "revision mismatch",
+      })),
     });
     registry.update(identity("doc.html", "page.html"), "two");
     registry.markStale(identity("doc.html", "page.html"), "external revision");
     await registry.resolve(identity("doc.html", "page.html"), "external-change", "done");
-    expect(registry.get(identity("doc.html", "page.html"))).toMatchObject({ status: "stale", reason: "revision mismatch" });
+    expect(registry.get(identity("doc.html", "page.html"))).toMatchObject({
+      status: "stale",
+      reason: "revision mismatch",
+    });
   });
 
   it("keeps a stale draft stale when its commit throws a generic error", async () => {
     const registry = createBlockDraftRegistry();
     begin(registry, identity("doc.html", "page.html"), "one", {
-      commit: vi.fn(async () => { throw new Error("commit unavailable"); }),
+      commit: vi.fn(async () => {
+        throw new Error("commit unavailable");
+      }),
     });
     registry.update(identity("doc.html", "page.html"), "two");
     registry.markStale(identity("doc.html", "page.html"), "external revision");
     await registry.resolve(identity("doc.html", "page.html"), "external-change", "done");
-    expect(registry.get(identity("doc.html", "page.html"))).toMatchObject({ status: "stale", error: "commit unavailable" });
+    expect(registry.get(identity("doc.html", "page.html"))).toMatchObject({
+      status: "stale",
+      error: "commit unavailable",
+    });
   });
 
   it("deduplicates concurrent Done calls", async () => {
     const registry = createBlockDraftRegistry();
     let finish!: (value: { ok: true }) => void;
-    const commit = vi.fn(() => new Promise<{ ok: true }>((resolve) => { finish = resolve; }));
+    const commit = vi.fn(
+      () =>
+        new Promise<{ ok: true }>((resolve) => {
+          finish = resolve;
+        }),
+    );
     begin(registry, identity("doc.md"), "one", { commit });
     const first = registry.resolve(identity("doc.md"), "manual-save", "done");
     const second = registry.resolve(identity("doc.md"), "manual-save", "done");
@@ -137,6 +184,40 @@ describe("block draft registry", () => {
     expect(commit).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a modified committing draft visible and refuses discard until commit settles", async () => {
+    const registry = createBlockDraftRegistry();
+    const id = identity("doc.md");
+    let finish!: (value: { ok: true }) => void;
+    const commit = vi.fn(
+      () =>
+        new Promise<{ ok: true }>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const discard = vi.fn();
+    begin(registry, id, "one", { commit, discard });
+    registry.update(id, "two");
+
+    const pending = registry.resolve(id, "manual-save", "done");
+    await Promise.resolve();
+    expect(registry.snapshotModified()).toHaveLength(1);
+    expect(registry.snapshotModified()[0]).toMatchObject({
+      status: "committing",
+      currentText: "two",
+    });
+    expect(registry.discard(id)).toBe(false);
+    await expect(registry.resolve(id, "close", "discard")).resolves.toMatchObject({
+      outcome: "failed",
+      reason: "Block draft is already committing.",
+    });
+    expect(discard).not.toHaveBeenCalled();
+
+    finish({ ok: true });
+    await expect(pending).resolves.toEqual({ outcome: "done" });
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(registry.get(id)).toBeNull();
+  });
+
   it("invokes discard once and removes the draft", async () => {
     const registry = createBlockDraftRegistry();
     const discard = vi.fn();
@@ -144,7 +225,9 @@ describe("block draft registry", () => {
     expect(registry.discard(identity("doc.md"))).toBe(true);
     expect(discard).toHaveBeenCalledTimes(1);
     expect(registry.discard(identity("doc.md"))).toBe(false);
-    await expect(registry.resolve(identity("doc.md"), "close", "discard")).resolves.toEqual({ outcome: "missing" });
+    await expect(registry.resolve(identity("doc.md"), "close", "discard")).resolves.toEqual({
+      outcome: "missing",
+    });
   });
 
   it("leaves state unchanged and invokes no callbacks for Stay", async () => {
@@ -156,7 +239,9 @@ describe("block draft registry", () => {
     const before = registry.get(identity("doc.md"));
     const notifications = vi.fn();
     registry.subscribe(notifications);
-    await expect(registry.resolve(identity("doc.md"), "view-change", "stay")).resolves.toMatchObject({ outcome: "cancelled" });
+    await expect(
+      registry.resolve(identity("doc.md"), "view-change", "stay"),
+    ).resolves.toMatchObject({ outcome: "cancelled" });
     expect(registry.get(identity("doc.md"))).toEqual(before);
     expect(notifications).not.toHaveBeenCalled();
     expect(commit).not.toHaveBeenCalled();
@@ -177,7 +262,10 @@ describe("block draft registry", () => {
       identity("a.html", "z.html"),
       identity("z.md"),
     ]);
-    expect(registry.snapshotModified("a.html").map((draft) => draft.identity.pagePath)).toEqual(["a.html", "z.html"]);
+    expect(registry.snapshotModified("a.html").map((draft) => draft.identity.pagePath)).toEqual([
+      "a.html",
+      "z.html",
+    ]);
   });
 
   it("notifies subscribers only for real state changes", () => {
