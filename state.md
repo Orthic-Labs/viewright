@@ -15,19 +15,21 @@ Last updated: 2026-08-14
 - Shared block drafts, Markdown protected-block routing, HTML Safe block targeting, lifecycle resolution, & performance counters are implemented in current working source.
 - Mounted-tab resources now keep active + one recent ordinary tab live, protect draft/dirty/saving tabs, defer cold remounts, cancel inactive work, bound Markdown/HTML caches, & restore lightweight tab state. A 50-tab mixed stress test holds ordinary live-router plateau at two.
 - Expanded sidebar keeps active-tab star + close actions visible while inactive-tab actions appear on hover or keyboard focus.
-- Verification passes: independent Oracle audit, TypeScript, 188 test files / 1,334 tests, regression guards, diff check, & signed Windows production build. Packaged browser acceptance remains open.
-- Packaged Windows native clipboard/drop & WebView2 acceptance remains pending; current source-level drop routing suppresses duplicate native `open-file` events while preserving non-image drops; hidden QA now exercises Safe scoped block editing, while packaged Safe/Interactive acceptance remains open.
+- Verification passes: independent Oracle audit, TypeScript, 188 test files / 1,337 tests, regression guards, diff check, signed Windows production build, & installed WebView2 Markdown/HTML inline-edit acceptance.
+- Packaged Windows native clipboard/drop acceptance remains pending; current source-level drop routing suppresses duplicate native `open-file` events while preserving non-image drops. Installed WebView2 acceptance now proves Markdown structural headings plus Interactive HTML styled inline editing/commit.
 
-## Windows 0.1.73 signed dogfood installer (2026-08-14)
+## Windows 0.1.74 signed dogfood installer (2026-08-14)
 
-- Completed Markdown/HTML scoped editing, block-draft lifecycle resolution, mounted-tab resource management, bounded caches, resource counters, 20/50-tab stress coverage, & expanded-sidebar hover actions.
-- Independent Oracle audit passed after fixing inactive Safe HTML work & replacing mocked resource stress proof with actual Markdown/HTML editors.
-- Frontend suite passed 188 files / 1,334 tests; TypeScript, release doctor, legal release contracts, raw EXE signing, installer payload verification, updater signing, & hardening scan passed.
-- Source commits: `553d6b55` (editing/resource implementation) & `58fd704f` (0.1.73 release sync); local only.
-- Current root installer: `D:\Claude\viewright\ViewRight_0.1.73_x64-setup.exe`, SHA-256
-  `65E378D34CCC9CABE7E02FFAB4B0F20699F64BBBF9E701A5A7BA7605CAC89B9D`, size `9,135,056` bytes,
+- Restored rendered Markdown structural toolbar operations, left-aligned toolbar placement, & true styled inline HTML block editing in Safe + Interactive without full-page mode changes or refusal dialogs for editable blocks.
+- Frontend suite passed 188 files / 1,337 tests; TypeScript, release doctor, raw EXE signing, installer payload verification, updater signing, hardening scan, & installed native QA passed.
+- Source commits: `83336cb9` (rendered inline editing fixes) & `d81ff44a` (0.1.74 release sync); local only.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.74_x64-setup.exe`, SHA-256
+  `585973BBBA0FFDDFC6059667887175276A9F22D21969915C1EDE85788A1DCBEA`, size `9,134,496` bytes,
   Authenticode `Valid` with RFC3161 timestamp.
-- RightKit seal: `viewright-0.1.73-58fd704f`; build only, not uploaded or published.
+- Silent install exited 0. Installed binary reports product/file version `0.1.74`, SHA-256
+  `F221670EC95B2FA6E1553F652847155EA85BA1E0C87BFCFB93965F521A46197E`, & Authenticode `Valid`.
+- Installed WebView2 QA proved left toolbar alignment, paragraph-to-H1 structural conversion, Interactive HTML double-click inline entry, rendered typography inheritance, Done application, & editor exit. Runtime log sample: 243 info, 0 warnings/errors, p95 71 ms, max 153 ms.
+- RightKit seal: `viewright-0.1.74-d81ff44a`; build only, not uploaded or published.
 
 ## Windows 0.1.65 signed installer (2026-08-11)
 
