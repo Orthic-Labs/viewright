@@ -17,12 +17,26 @@ export interface HtmlInspectTarget {
   src?: string;
 }
 
+export interface HtmlInlineStyle {
+  fontFamily?: string;
+  fontSize?: string;
+  fontWeight?: string;
+  fontStyle?: string;
+  lineHeight?: string;
+  letterSpacing?: string;
+  color?: string;
+  backgroundColor?: string;
+  textAlign?: string;
+  padding?: string;
+}
+
 /** A Safe-preview click hint.  It is only ever resolved against current source in the parent. */
 export interface HtmlSafeBlockTarget extends HtmlInspectTarget {
   pagePath: string;
   childPath: number[];
   fingerprint: string;
   geometry: { left: number; top: number; width: number; height: number };
+  style?: HtmlInlineStyle;
 }
 
 export interface HtmlSafeBlockMatch {
@@ -80,8 +94,35 @@ const SOURCE_ONLY_TAGS = new Set([
   "object",
   "embed",
 ]);
-const SAFE_BLOCK_SELECTOR =
+export const HTML_INLINE_EDITABLE_SELECTOR =
   "p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,code,figure,figcaption,table,td,th,div,section,article";
+
+export function htmlBlockFingerprint(element: Element): string {
+  const tag = element.tagName.toLowerCase();
+  return `${tag}|${element.id}|${element.className}|${(element.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180)}`;
+}
+
+export function htmlElementPathFromBody(node: Element): number[] {
+  return elementPathFromBody(node);
+}
+
+function inlineStyleFromElement(element: Element): HtmlInlineStyle | undefined {
+  const win = element.ownerDocument.defaultView;
+  if (!win) return undefined;
+  const style = win.getComputedStyle(element);
+  return {
+    fontFamily: style.fontFamily,
+    fontSize: style.fontSize,
+    fontWeight: style.fontWeight,
+    fontStyle: style.fontStyle,
+    lineHeight: style.lineHeight,
+    letterSpacing: style.letterSpacing,
+    color: style.color,
+    backgroundColor: style.backgroundColor,
+    textAlign: style.textAlign,
+    padding: style.padding,
+  };
+}
 
 export function sourceChecksum(value: string): string {
   // Stable, non-cryptographic identity used only to detect a stale local source range.
@@ -128,7 +169,7 @@ export function safeBlockTargetFromElement(
   _geometry: DOMRect,
 ): HtmlSafeBlockTarget | null {
   const blocked = element.closest([...SOURCE_ONLY_TAGS].join(","));
-  const target = blocked ?? element.closest(SAFE_BLOCK_SELECTOR) ?? element.closest("*");
+  const target = blocked ?? element.closest(HTML_INLINE_EDITABLE_SELECTOR) ?? element.closest("*");
   if (!target) return null;
   const tagName = target.tagName.toLowerCase();
   const geometry = target.getBoundingClientRect();
@@ -143,17 +184,18 @@ export function safeBlockTargetFromElement(
     return {
       pagePath,
       childPath: elementPathFromBody(target),
-      fingerprint: `${tagName}|${target.id}|${target.className}|${(target.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180)}`,
+      fingerprint: htmlBlockFingerprint(target),
       geometry: { left: 0, top: 0, width: 0, height: 0 },
       text: (target.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180),
       tagName,
       id: target.id || undefined,
       classNames: Array.from(target.classList),
+      style: inlineStyleFromElement(target),
     };
   return {
     pagePath,
     childPath: elementPathFromBody(target),
-    fingerprint: `${tagName}|${target.id}|${target.className}|${(target.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180)}`,
+    fingerprint: htmlBlockFingerprint(target),
     geometry: {
       left: geometry.left,
       top: geometry.top,
@@ -164,6 +206,7 @@ export function safeBlockTargetFromElement(
     tagName,
     id: target.id || undefined,
     classNames: Array.from(target.classList),
+    style: inlineStyleFromElement(target),
   };
 }
 

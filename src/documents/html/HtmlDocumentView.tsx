@@ -87,7 +87,7 @@ export function HtmlDocumentView({
   previewZoomHud: string | null;
   swapping: boolean;
   onBackToTop: () => void;
-  onSafeBlockTarget?: (target: HtmlSafeBlockTarget) => void;
+  onSafeBlockTarget?: (target: HtmlSafeBlockTarget, intent?: "open" | "geometry") => void;
   overlay?: ReactNode;
   active: boolean;
 }) {

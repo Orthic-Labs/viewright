@@ -6,6 +6,8 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { setBlockType } from "prosemirror-commands";
+import { TextSelection } from "prosemirror-state";
 import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
 import { ListBullets } from "@phosphor-icons/react/dist/icons/ListBullets";
 import { LinkSimple } from "@phosphor-icons/react/dist/icons/LinkSimple";
@@ -254,6 +256,37 @@ export function MarkdownWorkspacePanel({
     });
     getEditorView?.()?.focus();
   };
+  const applyHeading = (level: 1 | 2 | 3) => {
+    captureSelection?.();
+    if (activeDraft) return;
+    const view = getEditorView?.();
+    const heading = view?.state.schema.nodes.heading;
+    if (!view || !heading) return;
+    // Browser DOM selection can advance one pointer task before ProseMirror's selection state.
+    // Toolbar mousedown preserves that DOM range, so reconcile it before changing block type.
+    const domSelection = window.getSelection();
+    const anchorNode = domSelection?.anchorNode;
+    if (anchorNode && view.dom.contains(anchorNode)) {
+      try {
+        const position = view.posAtDOM(anchorNode, domSelection?.anchorOffset ?? 0);
+        if (position >= 0 && position <= view.state.doc.content.size) {
+          const selection = TextSelection.near(view.state.doc.resolve(position));
+          if (!selection.eq(view.state.selection))
+            view.dispatch(view.state.tr.setSelection(selection));
+        }
+      } catch {
+        // A detached DOM range falls back to ProseMirror's last owned selection.
+      }
+    }
+    const current = view.state.selection.$from.parent;
+    const attrs = {
+      ...current.attrs,
+      level,
+      rawSource: "",
+      rawText: current.textContent,
+    };
+    if (setBlockType(heading, attrs)(view.state, view.dispatch, view)) view.focus();
+  };
   const applyBlockInsert = (insert: string) => {
     captureSelection?.();
     const disabled = getBlockInsertDisabledReason();
@@ -286,13 +319,16 @@ export function MarkdownWorkspacePanel({
             ref={toolbarRef}
             role="toolbar"
             aria-label="Markdown tools"
-            className={`no-print vr-chrome pointer-events-auto absolute right-3 top-3 z-20 flex flex-row flex-wrap items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg backdrop-blur-sm transition-opacity focus-within:opacity-100 hover:opacity-100 ${
+            className={`no-print vr-chrome pointer-events-auto absolute left-8 top-3 z-20 flex max-w-[calc(100%-2.75rem)] flex-row flex-wrap items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg backdrop-blur-sm transition-opacity focus-within:opacity-100 hover:opacity-100 ${
               activeSurface ? "opacity-100" : "opacity-70"
             }`}
           >
             {/* Global formatting toolbar — single owner per pending.md; survives focus via captureSelection */}
             {(() => {
               const lineReason = getLinePrefixDisabledReason();
+              const headingReason = activeDraft
+                ? "Finish block edit before changing block type"
+                : null;
               const inlineReason = getInlineWrapDisabledReason();
               const blockReason = getBlockInsertDisabledReason();
               return (
@@ -301,36 +337,36 @@ export function MarkdownWorkspacePanel({
                     <button
                       type="button"
                       aria-label="Heading 1"
-                      title={lineReason ?? "Heading 1"}
-                      aria-disabled={!!lineReason}
-                      disabled={!!lineReason}
-                      className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${lineReason ? "opacity-40" : ""}`}
+                      title={headingReason ?? "Heading 1"}
+                      aria-disabled={!!headingReason}
+                      disabled={!!headingReason}
+                      className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${headingReason ? "opacity-40" : ""}`}
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => applyLinePrefix("# ")}
+                      onClick={() => applyHeading(1)}
                     >
                       H1
                     </button>
                     <button
                       type="button"
                       aria-label="Heading 2"
-                      title={lineReason ?? "Heading 2"}
-                      aria-disabled={!!lineReason}
-                      disabled={!!lineReason}
-                      className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${lineReason ? "opacity-40" : ""}`}
+                      title={headingReason ?? "Heading 2"}
+                      aria-disabled={!!headingReason}
+                      disabled={!!headingReason}
+                      className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${headingReason ? "opacity-40" : ""}`}
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => applyLinePrefix("## ")}
+                      onClick={() => applyHeading(2)}
                     >
                       H2
                     </button>
                     <button
                       type="button"
                       aria-label="Heading 3"
-                      title={lineReason ?? "Heading 3"}
-                      aria-disabled={!!lineReason}
-                      disabled={!!lineReason}
-                      className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${lineReason ? "opacity-40" : ""}`}
+                      title={headingReason ?? "Heading 3"}
+                      aria-disabled={!!headingReason}
+                      disabled={!!headingReason}
+                      className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${headingReason ? "opacity-40" : ""}`}
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => applyLinePrefix("### ")}
+                      onClick={() => applyHeading(3)}
                     >
                       H3
                     </button>

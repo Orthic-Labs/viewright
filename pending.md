@@ -13,7 +13,8 @@ ViewRight stays view-first:
 - Markdown prose remains inline-editable.
 - Mermaid, tables, code, math, + other protected blocks edit in place.
 - Markdown has one working toolbar, including image + link actions.
-- HTML Safe preview remains visible. Double-clicking eligible content opens an editor over that block.
+- HTML rendered preview remains visible. Double-clicking eligible content in Safe or Interactive
+  opens an editor over that block.
 - Done applies once + returns to rendered content. Cancel/Escape exits without change.
 - Click, selection, typing, toolbar use, + Cancel never refresh whole document.
 - HTML Done may refresh preview once so committed source becomes rendered truth.
@@ -68,13 +69,14 @@ These are ownership + lifecycle failures, not missing polish. Do not preserve th
 - Use local block drafts. Canonical source changes only on Done or explicit immediate Markdown
   commands outside a block draft.
 - Keep one active block draft per document page.
-- Keep Safe preview mounted behind each HTML block editor.
+- Keep current rendered preview mounted behind each HTML block editor.
 - Use one source patch + one history entry per Done.
 - Use one preview update per committed HTML revision, not per disk save.
-- Permit block-local HTML editing only in Safe preview, where authored scripts do not run.
-- Interactive double-click offers Switch to Safe or Source; it never claims exact target identity.
+- Permit block-local HTML editing in Safe + Interactive for source-backed eligible blocks.
+- In Interactive, stamp source identity before authored scripts run, accept only trusted user
+  double-clicks, + treat runtime payload as an untrusted locator that parent must revalidate.
 - Treat every iframe message as an edit-entry hint. It never mutates source or disk.
-- Validate exact Safe-preview source identity again on HTML Done.
+- Validate exact current source identity again on HTML open + Done.
 - Do not add private MessagePort protocols, leases, acknowledgements, retries, transaction
   coordinators, or direct runtime-DOM mutation.
 
@@ -248,11 +250,11 @@ from keystroke handlers. Done alone calls core source-range command.
 
 ## HTML repair
 
-Block-local editing is a Safe-preview feature. Interactive remains available for running authored
-scripts, but its runtime cannot provide authentic clicked-node identity: authored scripts can forge
-public bridge messages. Interactive double-click therefore offers Switch to Safe or Source. Switch
-to Safe keeps same document, removes script execution through existing Safe pipeline, + asks user to
-double-click target there; no Interactive hint is reused as edit authority.
+Block-local editing works in Safe + Interactive. Interactive authored scripts can forge DOM state or
+public bridge messages, so source identity is stamped before scripts execute, entry requires a real
+user double-click, + parent treats every payload as an untrusted locator. Parent parses current
+canonical source + opens only when path, fingerprint, range, + checksum resolve exactly. No runtime
+DOM or bridge payload becomes edit authority.
 
 ### Remove full-document Visual mode
 
@@ -262,7 +264,7 @@ double-click target there; no Interactive hint is reused as edit authority.
 - Dismantle `HtmlVisualEditor` as a full-page surface. Extract only reusable schema, toolbar,
   parsing, serialization, raw-island, image, link, + table pieces into scoped block editor.
 
-### Resolve exact clicked block in Safe preview
+### Resolve exact clicked block in rendered preview
 
 Double-click message may contain:
 
@@ -271,9 +273,9 @@ Double-click message may contain:
 - tag/id/class/text fingerprint;
 - clicked geometry for overlay placement.
 
-Parent accepts target hints only from current Safe iframe after user double-click, parses current
-canonical source, + resolves exactly one eligible source node. Open editor only when structural
-identity maps uniquely to current source range + checksum.
+Parent accepts target hints only from current iframe + session after user double-click, parses
+current canonical source, + resolves exactly one eligible source node. Open editor only when
+structural identity maps uniquely to current source range + checksum.
 
 Resolve nearest supported ancestor rather than arbitrary text node. Initial eligible targets are
 paragraphs, headings, list items, blockquotes, pre/code blocks, figures/captions, + tables/cells.
@@ -284,12 +286,12 @@ unknown custom elements remain Source-only.
 Duplicate text, runtime-created DOM, script-mutated DOM, cross-page mismatch, unsupported elements,
 or ambiguous mapping must not guess. Show “Edit in Source” instead.
 
-No iframe message can change source, disk, history, or preview generation. Interactive iframe
-messages can request Switch to Safe or Source only.
+No iframe message can change source, disk, history, or preview generation. Interactive messages may
+request editor entry only; parent source resolution + app-owned Done controls every mutation.
 
 ### Scoped editor
 
-- Keep Safe iframe mounted + visible.
+- Keep current rendered iframe mounted + visible.
 - Position app-owned editor over clicked block using reported geometry.
 - Resize/reposition via existing viewport/iframe geometry plus one observer while open.
 - Edit only selected block's source representation.
@@ -389,8 +391,8 @@ remounts. Add deterministic 20–50 mixed Markdown/HTML tab stress coverage prov
 ### 4. Replace HTML Visual mode
 
 - Remove persisted/user-facing Visual mode.
-- Limit exact target bridge to Safe preview + add Interactive Switch to Safe/Source behavior.
-- Strengthen Safe bridge target payload + unique source resolution.
+- Add exact-target entry to Safe + Interactive with source-stamped identity + parent validation.
+- Strengthen target payload + unique current-source resolution.
 - Add block overlay using extracted editor pieces.
 - Implement one-splice Done + zero-change Cancel.
 
@@ -476,16 +478,16 @@ Do not modify unrelated formats, licensing, pricing, brand, or release surfaces.
 ### HTML
 
 - No full-page Visual mode remains in UI or persisted behavior.
-- Safe preview remains visible during block edit.
+- Current rendered preview remains visible during block edit.
 - Double-click edits exact clicked eligible block, including when duplicate text exists.
 - Ambiguous/runtime-only content refuses local edit + offers Source.
-- Interactive double-click offers Switch to Safe or Source; it never opens target editor directly.
+- Interactive double-click opens exact eligible source-backed block inline without mode switch.
 - Typing then Cancel/Escape leaves source, history, disk, + iframe untouched.
 - Done produces one source patch, one history step, + one preview refresh.
 - Save/autosave of same rendered revision produces no second iframe refresh.
 - Undo restores exact pre-Done source + refreshes preview once.
-- Packaged Safe build passes exact-target, CSP/sandbox, + lifecycle tests. Packaged Interactive build
-  proves no block editor opens from runtime hint + Switch to Safe/Source works.
+- Packaged Safe + Interactive builds pass exact-target, CSP/sandbox, Cancel/Done, + lifecycle tests.
+  Interactive runtime-created, forged, stale, or ambiguous targets remain Source-only.
 
 ### Full lifecycle
 

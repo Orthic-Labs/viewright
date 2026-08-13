@@ -32,6 +32,29 @@ const HEIGHT = 900;
 mkdirSync(OUT_DIR, { recursive: true });
 mkdirSync(LOG_DIR, { recursive: true });
 
+async function navigateQa(cdp, url) {
+  let settled = false;
+  const navigation = cdp.send("Page.navigate", { url }).finally(() => {
+    settled = true;
+  });
+  // Markdown interaction intentionally dirties its fixture. Accept only this QA browser's native
+  // unsaved-work prompt so subsequent format routes remain reachable.
+  for (let attempt = 0; attempt < 20 && !settled; attempt += 1) {
+    await sleep(50);
+    try {
+      await cdp.send("Page.handleJavaScriptDialog", { accept: true });
+    } catch {
+      // No dialog on clean routes.
+    }
+  }
+  return Promise.race([
+    navigation,
+    sleep(10_000).then(() => {
+      throw new Error(`Timed out navigating browser QA to ${url}`);
+    }),
+  ]);
+}
+
 const appPort = getFreePort();
 const debugPort = getFreePort();
 const profileDir = resolve(`.cache/qa-cdp-profile-${debugPort}`);
@@ -102,7 +125,7 @@ try {
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
 
-    await cdp.send("Page.navigate", { url: appUrl });
+    await navigateQa(cdp, appUrl);
     await waitFor(
       cdp,
       "app or first-run license mounted",
@@ -143,7 +166,7 @@ try {
     ];
     const routeResults = [];
     for (const [doc, expectedTitle, shotName] of routeChecks) {
-      await cdp.send("Page.navigate", { url: `http://127.0.0.1:${appPort}/?qa=1&doc=${doc}` });
+      await navigateQa(cdp, `http://127.0.0.1:${appPort}/?qa=1&doc=${doc}`);
       await waitFor(
         cdp,
         `${doc} app mounted`,
@@ -210,6 +233,56 @@ try {
             `Markdown Hybrid prose is not visibly styled: ${JSON.stringify(mdVisual)}`,
           );
         }
+        const headingTarget = await evaluateJson(
+          cdp,
+          "md heading transform target",
+          `(() => {
+            const editor = document.querySelector('[aria-label="Markdown Hybrid editor"]');
+            const paragraph = [...(editor?.querySelectorAll('p') ?? [])].find((node) => node.textContent?.includes('This markdown file exists only in browser QA mode.'));
+            const rect = paragraph?.getBoundingClientRect();
+            const toolbar = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
+            const toolbarRect = toolbar?.getBoundingClientRect();
+            const toolbarParentRect = toolbar?.parentElement?.getBoundingClientRect();
+            return {
+              x: rect ? rect.left + Math.min(40, rect.width / 2) : 0,
+              y: rect ? rect.top + Math.max(1, rect.height / 2) : 0,
+              toolbarAligned: !!toolbarParentRect && !!toolbarRect && Math.abs(toolbarRect.left - (toolbarParentRect.left + 32)) <= 2,
+            };
+          })()`,
+        );
+        if (!headingTarget.x || !headingTarget.y || !headingTarget.toolbarAligned) {
+          throw new Error(
+            `Markdown toolbar/heading target invalid: ${JSON.stringify(headingTarget)}`,
+          );
+        }
+        await mouseClick(cdp, headingTarget.x, headingTarget.y);
+        await waitFor(
+          cdp,
+          "md paragraph selection",
+          `(() => {
+            const paragraph = [...document.querySelectorAll('[aria-label="Markdown Hybrid editor"] p')].find((node) => node.textContent?.includes('This markdown file exists only in browser QA mode.'));
+            return !!paragraph && !!getSelection()?.anchorNode && paragraph.contains(getSelection().anchorNode);
+          })()`,
+        );
+        const headingButton = await evaluateJson(
+          cdp,
+          "md H1 button bounds",
+          `document.querySelector('button[aria-label="Heading 1"]')?.getBoundingClientRect().toJSON()`,
+        );
+        await mouseClick(
+          cdp,
+          headingButton.left + headingButton.width / 2,
+          headingButton.top + headingButton.height / 2,
+        );
+        await waitFor(
+          cdp,
+          "md H1 structural transaction",
+          `(() => {
+            const editor = document.querySelector('[aria-label="Markdown Hybrid editor"]');
+            const heading = [...(editor?.querySelectorAll('h1') ?? [])].find((node) => node.textContent?.includes('This markdown file exists only in browser QA mode.'));
+            return !!heading && !editor?.textContent.includes('# This markdown file exists only in browser QA mode.');
+          })()`,
+        );
         await waitForAnimationFrames(cdp, "md editor painted before selection");
         const backspaceBefore = await evaluateJson(
           cdp,
@@ -370,6 +443,11 @@ try {
           );
         }
         if (
+          !sourceAfterBackspace.includes("# This markdown file exists only in browser QA mode.")
+        ) {
+          throw new Error(`Markdown H1 changed rendering but not source: ${sourceAfterBackspace}`);
+        }
+        if (
           await evaluate(
             cdp,
             "md preview toolbar hidden in source",
@@ -397,7 +475,7 @@ try {
       });
     }
 
-    await cdp.send("Page.navigate", { url: appUrl });
+    await navigateQa(cdp, appUrl);
     await waitFor(
       cdp,
       "md app mounted for close-X",

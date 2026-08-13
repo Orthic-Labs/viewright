@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { EditorState, Plugin, PluginKey } from "prosemirror-state";
 import { toggleMark } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
@@ -11,6 +11,7 @@ import { htmlVisualSchema, parseHtmlToPm } from "./htmlPmParse";
 import { serializePmToHtmlFragment } from "./htmlPmSerialize";
 import { sanitizeHtmlForVisual, sanitizeHtmlPasteFragment } from "./htmlVisualSanitize";
 import { trackHtmlObserver, trackHtmlProseMirror } from "./htmlResourceLifecycle";
+import type { HtmlInlineStyle } from "./sourceMap";
 
 function wrapped(tag: string, inner: string): string {
   const clean = sanitizeHtmlForVisual(inner);
@@ -32,11 +33,13 @@ export function HtmlSafeBlockEditor({
   identity,
   snapshot,
   geometry,
+  visualStyle,
   onClose,
 }: {
   identity: BlockDraftIdentity;
   snapshot: BlockDraftSnapshot;
   geometry: { left: number; top: number; width: number; height: number };
+  visualStyle?: HtmlInlineStyle;
   onClose: () => void;
 }) {
   const drafts = useBlockDrafts();
@@ -133,24 +136,38 @@ export function HtmlSafeBlockEditor({
     if (view && type) toggleMark(type)(view.state, view.dispatch, view);
   };
 
+  const editorStyle: CSSProperties = {
+    fontFamily: visualStyle?.fontFamily,
+    fontSize: visualStyle?.fontSize,
+    fontWeight: visualStyle?.fontWeight,
+    fontStyle: visualStyle?.fontStyle,
+    lineHeight: visualStyle?.lineHeight,
+    letterSpacing: visualStyle?.letterSpacing,
+    color: visualStyle?.color,
+    backgroundColor: visualStyle?.backgroundColor,
+    textAlign: visualStyle?.textAlign as CSSProperties["textAlign"],
+    padding: visualStyle?.padding,
+  };
+
   // Click elsewhere must NOT silently commit: no document-level click handler commits.
   // Only Done commits; Cancel/Escape discard; focus loss is ignored.
   return (
     <section
-      ref={wrapperRef as unknown as React.RefObject<HTMLDivElement>}
-      className="fixed z-30 rounded border border-copper bg-panel p-2 shadow-2xl"
+      ref={wrapperRef as unknown as RefObject<HTMLDivElement>}
+      className="fixed z-30 rounded-sm border border-copper bg-transparent shadow-[0_0_0_2px_rgba(184,112,72,0.22)]"
       data-testid="html-safe-block-editor"
-      role="dialog"
-      aria-label="Edit Safe HTML block"
-      aria-modal="true"
+      aria-label="Inline HTML editor"
       style={{
         left: Math.max(
           8,
-          Math.min(window.innerWidth - Math.max(300, liveGeometry.width) - 8, liveGeometry.left),
+          Math.min(window.innerWidth - Math.max(120, liveGeometry.width) - 8, liveGeometry.left),
         ),
-        top: Math.max(8, Math.min(window.innerHeight - 160 - 8, liveGeometry.top)),
-        width: Math.max(300, liveGeometry.width),
-        minHeight: Math.max(160, liveGeometry.height),
+        top: Math.max(
+          8,
+          Math.min(window.innerHeight - Math.max(32, liveGeometry.height) - 8, liveGeometry.top),
+        ),
+        width: Math.max(120, liveGeometry.width),
+        minHeight: Math.max(32, liveGeometry.height),
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -161,9 +178,11 @@ export function HtmlSafeBlockEditor({
       onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="mb-2 flex items-center justify-between text-xs text-muted">
-        <span>Editing Safe HTML block</span>
-        <div className="flex gap-1">
+      <div
+        className={`absolute left-0 z-10 flex min-w-max items-center gap-1 rounded border border-line bg-panel-2 p-1 text-xs text-muted shadow-xl ${liveGeometry.top < 52 ? "top-[calc(100%+6px)]" : "bottom-[calc(100%+6px)]"}`}
+      >
+        <span className="px-1">HTML</span>
+        <div className="flex gap-1 border-l border-line pl-1">
           <button
             type="button"
             aria-label="Bold"
@@ -183,12 +202,6 @@ export function HtmlSafeBlockEditor({
             I
           </button>
         </div>
-      </div>
-      <div
-        ref={host}
-        className="min-h-24 rounded border border-line bg-ink p-2 text-sm text-paper [&_.ProseMirror]:min-h-20 [&_.ProseMirror]:outline-none"
-      />
-      <div className="mt-2 flex justify-end gap-2">
         <button
           type="button"
           className="vr-press rounded border border-line px-2 py-1 text-xs"
@@ -204,8 +217,16 @@ export function HtmlSafeBlockEditor({
           Done
         </button>
       </div>
+      <div
+        ref={host}
+        className="min-h-[inherit] [&_.ProseMirror]:min-h-[inherit] [&_.ProseMirror]:outline-none [&_.ProseMirror>*:first-child]:mt-0 [&_.ProseMirror>*:last-child]:mb-0"
+        style={editorStyle}
+      />
       {error && (
-        <p role="alert" className="mt-1 text-xs text-red-300">
+        <p
+          role="alert"
+          className="absolute left-0 top-full mt-1 rounded bg-panel px-2 py-1 text-xs text-red-300 shadow-xl"
+        >
           {error}
         </p>
       )}

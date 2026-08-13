@@ -14,6 +14,12 @@ Interactive HTML uses an opaque-origin `srcdoc` iframe:
 - Child-to-parent bridge messages must use `postMessage(..., "*")`. The iframe has an opaque
   origin, so a pinned app origin can silently break the bridge. The parent-side guard is
   `event.source` plus the per-preview `sessionId`.
+- Interactive inline-edit entry stamps structural source identity before authored scripts run.
+  Bridge entry requires `event.isTrusted`; parent treats path/fingerprint/geometry/style as untrusted,
+  reparses current canonical source, + requires exact range/checksum agreement before opening its
+  app-owned editor. No iframe message mutates source, history, disk, or preview. Done revalidates
+  current source again. Runtime-created, script-moved, forged, stale, or ambiguous targets refuse
+  inline editing.
 - The Tauri app CSP must keep `'unsafe-inline'` in production and dev `script-src`.
 - **The Tauri app CSP `script-src` AND `connect-src` must allow `http:` and `https:` (browser
   parity — INTENTIONAL, 2026-06-06).** A sandboxed `srcdoc` iframe INHERITS the embedder (app)
@@ -58,7 +64,7 @@ Required guardrails:
   keeps `'unsafe-inline'` AND that `script-src`/`connect-src` allow `http:`/`https:`, plus the
   `dangerousDisableAssetCspModification` requirement.
 - `src/documents/html/htmlInteractive.test.ts` asserts the interactive meta CSP allows remote
-  scripts/network and keeps remote CDN `<script src>` tags.
+  scripts/network, keeps remote CDN `<script src>` tags, + requires mapped edit payloads.
 - `src/documents/html/HtmlDocument.test.tsx` asserts the opaque-origin sandbox invariant
   (`allow-scripts`, never `allow-same-origin`) — the actual security wall.
 - Before landing any CSP, sandbox, `srcdoc`/`blob`, or bridge-origin change, run packaged

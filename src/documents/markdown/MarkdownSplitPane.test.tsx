@@ -362,6 +362,81 @@ describe("MarkdownSplitPane", () => {
     expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBe(editorBefore);
   });
 
+  it("turns a rendered paragraph into H1 instead of inserting a visible #", async () => {
+    const onChange = vi.fn();
+    render(
+      <SettingsProvider>
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <MarkdownCoreProvider
+            documentId="/tmp/heading.md"
+            initialText="Plain title"
+            onChange={onChange}
+          >
+            <MarkdownSplitPane
+              text="Plain title"
+              documentPath="/tmp/heading.md"
+              showSource={false}
+              active
+              onChange={onChange}
+              onSave={vi.fn()}
+              registerSearchProvider={vi.fn()}
+            />
+          </MarkdownCoreProvider>
+        </BlockDraftProvider>
+      </SettingsProvider>,
+    );
+
+    await screen.findByText("Plain title");
+    fireEvent.click(screen.getByRole("button", { name: "Heading 1" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Plain title" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("# Plain title")).toBeNull();
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith("# Plain title"));
+  });
+
+  it("uses preserved DOM selection when pointer selection is newer than ProseMirror state", async () => {
+    const onChange = vi.fn();
+    render(
+      <SettingsProvider>
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <MarkdownCoreProvider
+            documentId="/tmp/dom-heading.md"
+            initialText={"First paragraph\n\nSecond paragraph"}
+            onChange={onChange}
+          >
+            <MarkdownSplitPane
+              text={"First paragraph\n\nSecond paragraph"}
+              documentPath="/tmp/dom-heading.md"
+              showSource={false}
+              active
+              onChange={onChange}
+              onSave={vi.fn()}
+              registerSearchProvider={vi.fn()}
+            />
+          </MarkdownCoreProvider>
+        </BlockDraftProvider>
+      </SettingsProvider>,
+    );
+
+    const second = await screen.findByText("Second paragraph");
+    const range = document.createRange();
+    range.setStart(second.firstChild!, 3);
+    range.collapse(true);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+    fireEvent.click(screen.getByRole("button", { name: "Heading 1" }));
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Second paragraph" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("First paragraph").tagName).toBe("P");
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith("First paragraph\n\n# Second paragraph"),
+    );
+  });
+
   it("opens a local editor when a protected preview block is double-clicked", async () => {
     const onChangeView = vi.fn();
     render(

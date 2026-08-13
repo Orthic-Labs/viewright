@@ -4,10 +4,14 @@ Last updated: 2026-08-14
 
 ## Markdown + HTML editor implementation status (2026-08-14)
 
-- Current source implements toolbar-height + 12px Markdown content inset, rendered select-all, URL-first
+- Current source implements a reading-column-left-aligned toolbar, toolbar-height + 12px Markdown content inset, rendered select-all, URL-first
   link insert/edit/remove with local references, transactional image URL/local/paste/drop flows with
   alt/title editing, structural GFM tables, and Markdown source-range/history performance paths.
-- Current HTML source implements Safe scoped block editing (exact source-range + checksum validation, geometry-anchored overlay kept behind Safe preview), Interactive double-click offers Switch to Safe or Source only, inert raw islands with scoped block editor, explicit sanitization, and one-patch-per-Done with one history entry and one rendered-revision preview update.
+- Current HTML source implements scoped block editing in Safe + Interactive (pre-script source identity,
+  trusted-user entry, exact current-source range + checksum validation, typography-preserving
+  geometry overlay kept over rendered preview), inert raw islands, explicit sanitization, +
+  one-patch-per-Done with one history entry + one rendered-revision preview update. Markdown H1/H2/H3
+  use structural ProseMirror transactions instead of inserting visible marker text.
 - Shared block drafts, Markdown protected-block routing, HTML Safe block targeting, lifecycle resolution, & performance counters are implemented in current working source.
 - Mounted-tab resources now keep active + one recent ordinary tab live, protect draft/dirty/saving tabs, defer cold remounts, cancel inactive work, bound Markdown/HTML caches, & restore lightweight tab state. A 50-tab mixed stress test holds ordinary live-router plateau at two.
 - Expanded sidebar keeps active-tab star + close actions visible while inactive-tab actions appear on hover or keyboard focus.

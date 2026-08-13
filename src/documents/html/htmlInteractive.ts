@@ -2,6 +2,11 @@
 import { buildPreviewHtml, isLocalRelative, joinRel } from "./htmlInline";
 import { bridgeScript } from "./htmlBridgeScript";
 import { htmlThemeStyleHtml } from "./htmlTheme";
+import {
+  HTML_INLINE_EDITABLE_SELECTOR,
+  htmlBlockFingerprint,
+  htmlElementPathFromBody,
+} from "./sourceMap";
 
 function isClassicScript(type: string | null): boolean {
   const t = (type ?? "").trim().toLowerCase();
@@ -66,6 +71,13 @@ export async function buildInteractivePreviewHtml(
   if (typeof DOMParser === "undefined") return inlinedAssets;
   const doc = new DOMParser().parseFromString(inlinedAssets, "text/html");
 
+  // Preserve source-backed identity before page scripts run. Runtime DOM remains untrusted: these
+  // hints only let parent resolve current source through parse5 + checksum before an editor opens.
+  for (const element of Array.from(doc.body.querySelectorAll(HTML_INLINE_EDITABLE_SELECTOR))) {
+    element.setAttribute("data-vr-edit-path", htmlElementPathFromBody(element).join("."));
+    element.setAttribute("data-vr-edit-fingerprint", htmlBlockFingerprint(element));
+  }
+
   for (const meta of Array.from(doc.querySelectorAll("meta[http-equiv]"))) {
     if ((meta.getAttribute("http-equiv") || "").trim().toLowerCase() === "refresh") meta.remove();
   }
@@ -119,7 +131,7 @@ export async function buildInteractivePreviewHtml(
 
   const bridge = doc.createElement("script");
   bridge.setAttribute("data-vr-link-bridge", "");
-  bridge.textContent = bridgeScript(sessionId);
+  bridge.textContent = bridgeScript(sessionId, docPath);
   doc.body.appendChild(bridge);
 
   // Cross-page anchor (e.g. `formats/#txt`): the parent can't scroll into an opaque-origin iframe, so

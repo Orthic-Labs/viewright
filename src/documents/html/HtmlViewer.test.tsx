@@ -297,6 +297,28 @@ describe("HtmlViewer find bridge", () => {
     );
   });
 
+  it("labels user double-clicks as open intents so observer geometry cannot reopen editors", async () => {
+    const onSafeBlockTarget = vi.fn();
+    render(
+      <HtmlViewer
+        content="<p>Editable block</p>"
+        docPath="D:\\site\\index.html"
+        onSafeBlockTarget={onSafeBlockTarget}
+      />,
+    );
+
+    const iframe = screen.getByTitle("HTML preview") as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.contentDocument?.body).toBeTruthy());
+    iframe.contentDocument!.body.innerHTML = "<p>Editable block</p>";
+    const paragraph = iframe.contentDocument!.querySelector("p")!;
+    act(() => paragraph.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+
+    expect(onSafeBlockTarget).toHaveBeenCalledWith(
+      expect.objectContaining({ tagName: "p" }),
+      "open",
+    );
+  });
+
   it("inspects the text under the pointer even when other rendered text is selected", async () => {
     const onInspectMenu = vi.fn();
     render(

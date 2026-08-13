@@ -143,7 +143,6 @@ interface Props {
 export function HtmlDocument({
   entryPath,
   view,
-  onRequestViewChange,
   text,
   onChange,
   registerSearchProvider,
@@ -336,10 +335,9 @@ export function HtmlDocument({
     window.addEventListener("pointercancel", onUp);
   }, []);
 
-  // Legacy persisted visual values degrade to Interactive; scoped block editing lives only in Safe.
+  // Legacy persisted visual values degrade to Interactive; both rendered modes use scoped editing.
   const mode = (view === "preview" ? "preview" : "interactive") as "interactive" | "preview";
   const [safeTarget, setSafeTarget] = useState<HtmlSafeBlockTarget | null>(null);
-  const [interactiveChoice, setInteractiveChoice] = useState(false);
 
   useEffect(() => {
     if (!active || mode !== "interactive" || drawerOpen || error) return;
@@ -443,8 +441,8 @@ export function HtmlDocument({
     [entryPath],
   );
   const handleSafeBlockTarget = useCallback(
-    (target: HtmlSafeBlockTarget) => {
-      if (mode !== "preview" || target.pagePath !== activePath) return;
+    (target: HtmlSafeBlockTarget, intent: "open" | "geometry" = "open") => {
+      if (target.pagePath !== activePath) return;
       const match = resolveSafeBlockTarget(activeBufferRef.current, target);
       if (!match) {
         toast("This content can only be edited in Source", "error");
@@ -455,6 +453,9 @@ export function HtmlDocument({
         setSafeTarget(target);
         return;
       }
+      // Resize/scroll observers may publish one last geometry update while Done/Cancel removes its
+      // draft. Geometry can reposition an existing editor, but must never open a fresh one.
+      if (intent === "geometry") return;
       const started = blockDrafts.begin({
         identity,
         blockKind: `html:${match.tagName}`,
@@ -519,7 +520,7 @@ export function HtmlDocument({
       });
       if (started.ok) setSafeTarget(target);
     },
-    [activePath, blockDrafts, entryPath, mode, onChange, onEntry, onPageChange],
+    [activePath, blockDrafts, entryPath, onChange, onEntry, onPageChange],
   );
 
   useEffect(() => {
@@ -933,8 +934,7 @@ export function HtmlDocument({
     scrollYRef,
     setPreviewZoomHud,
     previewZoomTimer,
-    // Interactive content is untrusted: its public message may offer choices, never a target.
-    onEnterVisual: () => setInteractiveChoice(true),
+    onEnterVisual: handleSafeBlockTarget,
   });
 
   useEffect(() => {
@@ -1106,6 +1106,7 @@ export function HtmlDocument({
                           identity={identity}
                           snapshot={snapshot}
                           geometry={safeTarget.geometry}
+                          visualStyle={safeTarget.style}
                           onClose={() => setSafeTarget(null)}
                         />
                       ) : null;
@@ -1152,40 +1153,6 @@ export function HtmlDocument({
           }}
           onViewSource={inspectFromMenu}
         />
-      )}
-
-      {interactiveChoice && (
-        <div
-          role="dialog"
-          aria-label="Interactive HTML editing"
-          className="absolute inset-x-0 top-14 z-40 mx-auto w-fit rounded border border-line bg-panel p-3 shadow-2xl"
-        >
-          <p className="text-xs text-muted">
-            Interactive content cannot identify an editable block.
-          </p>
-          <div className="mt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              className="vr-press rounded border border-line px-2 py-1 text-xs"
-              onClick={() => {
-                setInteractiveChoice(false);
-                setDrawerOpen(true);
-              }}
-            >
-              Edit in Source
-            </button>
-            <button
-              type="button"
-              className="vr-press rounded bg-copper px-2 py-1 text-xs text-white"
-              onClick={() => {
-                setInteractiveChoice(false);
-                void onRequestViewChange?.("preview");
-              }}
-            >
-              Switch to Safe
-            </button>
-          </div>
-        </div>
       )}
 
       {blocked && (

@@ -289,7 +289,11 @@ describe("interactive find bridge", () => {
     );
     expect(html).toContain(INTERACTIVE_HTML_EDIT_VISUAL);
     expect(html).toContain("dblclick");
-    expect(html).toContain("inspectTextFromPoint");
+    expect(html).toContain("event.isTrusted");
+    expect(html).toContain("fingerprint: currentBlockFingerprint(hit)");
+    expect(html).toContain('.replace(/\\s+/g, " ")');
+    expect(html).toContain('data-vr-edit-path="0"');
+    expect(html).toContain('data-vr-edit-fingerprint="p|target||Edit me"');
   });
 
   it("routes macOS/WebKit context menus through the in-app inspect menu", async () => {
@@ -376,21 +380,19 @@ describe("isInteractiveZoomMessage", () => {
 
 describe("isInteractiveEditVisual", () => {
   it("requires session-scoped mapped target data", () => {
-    expect(
-      isInteractiveEditVisual(
-        { type: INTERACTIVE_HTML_EDIT_VISUAL, sessionId: "a", text: "Edit me", tagName: "p" },
-        "a",
-      ),
-    ).toBe(true);
-    expect(
-      isInteractiveEditVisual(
-        { type: INTERACTIVE_HTML_EDIT_VISUAL, sessionId: "b", text: "Edit me" },
-        "a",
-      ),
-    ).toBe(false);
-    expect(
-      isInteractiveEditVisual({ type: INTERACTIVE_HTML_EDIT_VISUAL, sessionId: "a" }, "a"),
-    ).toBe(false);
+    const target = {
+      type: INTERACTIVE_HTML_EDIT_VISUAL,
+      sessionId: "a",
+      text: "Edit me",
+      tagName: "p",
+      pagePath: "D:\\site\\index.html",
+      childPath: [0],
+      fingerprint: "p|||Edit me",
+      geometry: { left: 1, top: 2, width: 100, height: 20 },
+    };
+    expect(isInteractiveEditVisual(target, "a")).toBe(true);
+    expect(isInteractiveEditVisual({ ...target, sessionId: "b" }, "a")).toBe(false);
+    expect(isInteractiveEditVisual({ ...target, childPath: [] }, "a")).toBe(false);
   });
 });
 

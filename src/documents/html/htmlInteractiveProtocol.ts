@@ -1,4 +1,5 @@
 import type { SearchOptions } from "../types";
+import type { HtmlSafeBlockTarget } from "./sourceMap";
 
 // The postMessage wire protocol between the app (parent) and the sandboxed interactive HTML preview
 // (an opaque-origin iframe). The parent can't read the frame's DOM, so link clicks, scroll position,
@@ -39,8 +40,8 @@ export const INTERACTIVE_HTML_PRINT = "viewright:interactive-html-print";
 // parent lets the app print it in-flow (see documentPrinting.ts printHtmlMarkup), where it can paginate
 // naturally across as many pages as the content needs.
 export const INTERACTIVE_HTML_PRINT_CONTENT = "viewright:interactive-html-print-content";
-// Interactive double-click hint: session-scoped, untrusted. Parent must validate and offer
-// Switch to Safe or Source; it never mutates source or history from this hint.
+// Interactive double-click hint: session-scoped & untrusted. Parent resolves stamped identity
+// against current source before opening an app-owned editor; this message never mutates source.
 export const INTERACTIVE_HTML_EDIT_VISUAL = "viewright:interactive-html-edit-visual";
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────────────────
@@ -309,18 +310,29 @@ export function isInteractivePrintContent(
 export function isInteractiveEditVisual(
   data: unknown,
   sessionId: string,
-): data is {
+): data is HtmlSafeBlockTarget & {
   type: typeof INTERACTIVE_HTML_EDIT_VISUAL;
   sessionId: string;
-  text: string;
-  selectedText?: string;
-  tagName?: string;
-  id?: string;
-  classNames?: string[];
-  href?: string;
-  src?: string;
 } {
   if (!isObject(data)) return false;
   if (data.type !== INTERACTIVE_HTML_EDIT_VISUAL || data.sessionId !== sessionId) return false;
-  return isInspectPayload(data, sessionId);
+  const geometry = data.geometry;
+  return (
+    isInspectPayload(data, sessionId) &&
+    typeof data.pagePath === "string" &&
+    Array.isArray(data.childPath) &&
+    data.childPath.length > 0 &&
+    data.childPath.every((value) => Number.isInteger(value) && Number(value) >= 0) &&
+    typeof data.fingerprint === "string" &&
+    data.fingerprint.length > 0 &&
+    isObject(geometry) &&
+    [geometry.left, geometry.top, geometry.width, geometry.height].every(
+      (value) => typeof value === "number" && Number.isFinite(value),
+    ) &&
+    (data.style === undefined ||
+      (isObject(data.style) &&
+        Object.values(data.style).every(
+          (value) => value === undefined || typeof value === "string",
+        )))
+  );
 }

@@ -73,7 +73,7 @@ export function HtmlViewer({
   inspectActive?: boolean;
   onInspectTarget?: (target: HtmlInspectTarget) => void;
   onInspectMenu?: (target: HtmlInspectTarget, point: { x: number; y: number }) => void;
-  onSafeBlockTarget?: (target: HtmlSafeBlockTarget) => void;
+  onSafeBlockTarget?: (target: HtmlSafeBlockTarget, intent?: "open" | "geometry") => void;
   /** Keeps geometry updates scoped to one currently-open app-owned block editor. */
   safeBlockActive?: boolean;
   /** Inactive keep-alive panes retain rendered DOM but cancel pending asset/srcDoc work. */
@@ -311,7 +311,7 @@ export function HtmlViewer({
       const frameRect = iframe.getBoundingClientRect();
       target.geometry.left += frameRect.left;
       target.geometry.top += frameRect.top;
-      onSafeBlockTargetRef.current(target);
+      onSafeBlockTargetRef.current(target, fromDoubleClick === true ? "open" : "geometry");
     };
     const resizeObserver =
       typeof ResizeObserver === "undefined"

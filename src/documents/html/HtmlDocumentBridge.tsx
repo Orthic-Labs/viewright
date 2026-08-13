@@ -20,7 +20,7 @@ import {
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
-import type { HtmlInspectTarget } from "./sourceMap";
+import type { HtmlInspectTarget, HtmlSafeBlockTarget } from "./sourceMap";
 import type { SearchResult } from "../types";
 import { HTML_SURFACE_MESSAGE, publishHtmlSurface } from "./htmlBridgeScript";
 
@@ -59,7 +59,7 @@ export function useHtmlDocumentBridge({
   scrollYRef: MutableRefObject<number>;
   setPreviewZoomHud: (value: string | null) => void;
   previewZoomTimer: MutableRefObject<number | null>;
-  onEnterVisual?: (target?: HtmlInspectTarget) => void;
+  onEnterVisual?: (target: HtmlSafeBlockTarget) => void;
 }) {
   // Bridge: trust only messages from THIS iframe (event.source) carrying THIS session id. Handles
   // link clicks (open/navigate) and scroll reports (to restore scroll across a live rebuild).
@@ -128,7 +128,15 @@ export function useHtmlDocumentBridge({
         return;
       }
       if (isInteractiveEditVisual(event.data, sessionId)) {
-        onEnterVisual?.(event.data);
+        const rect = iframeRef.current?.getBoundingClientRect();
+        onEnterVisual?.({
+          ...event.data,
+          geometry: {
+            ...event.data.geometry,
+            left: (rect?.left ?? 0) + event.data.geometry.left,
+            top: (rect?.top ?? 0) + event.data.geometry.top,
+          },
+        });
         return;
       }
       // The frame replied to postInteractivePrint with its own serialized document — print THAT in-flow

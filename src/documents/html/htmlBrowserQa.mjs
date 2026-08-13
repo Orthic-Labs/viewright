@@ -135,14 +135,25 @@ async function dispatchPreviewDoubleClick(cdp, title) {
   await doubleClick(cdp, iframe.left + Math.min(100, iframe.width / 2), iframe.top + 50);
 }
 
-async function openInteractiveRefusal(cdp) {
+async function openInlineEditor(cdp, title) {
+  await evaluate(
+    cdp,
+    "capture HTML inline edit bridge evidence",
+    `(() => {
+      if (window.__vrQaEditCaptureInstalled) return;
+      window.__vrQaEditCaptureInstalled = true;
+      window.addEventListener('message', (event) => {
+        if (event.data?.type === 'viewright:interactive-html-edit-visual') window.__vrQaEditMessage = event.data;
+      });
+    })()`,
+  );
   for (let attempt = 0; attempt < 3; attempt++) {
-    await dispatchPreviewDoubleClick(cdp, "Interactive HTML preview");
+    await dispatchPreviewDoubleClick(cdp, title);
     try {
       await waitFor(
         cdp,
-        `Interactive refusal attempt ${attempt + 1}`,
-        `!!document.querySelector('[role="dialog"][aria-label="Interactive HTML editing"]')`,
+        `${title} inline editor attempt ${attempt + 1}`,
+        `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
         2_000,
       );
       return;
@@ -150,8 +161,15 @@ async function openInteractiveRefusal(cdp) {
       await sleep(300);
     }
   }
-  await screenshot(cdp, outDir, "viewright-h3-html-interactive-refusal-failed.png");
-  throw new Error("Interactive refusal did not appear after three native double-click attempts");
+  await screenshot(cdp, outDir, "viewright-h3-html-inline-failed.png");
+  const message = await evaluateJson(
+    cdp,
+    "failed HTML inline bridge evidence",
+    "window.__vrQaEditMessage ?? null",
+  );
+  throw new Error(
+    `${title} inline editor did not appear after three native double-click attempts: ${JSON.stringify(message)}`,
+  );
 }
 
 async function setSource(cdp) {
@@ -206,7 +224,7 @@ try {
   const evidence = {
     appUrl,
     sourceInjected: false,
-    interactiveRefusal: false,
+    interactiveBlock: {},
     safeBlock: {},
     screenshots: [],
   };
@@ -239,21 +257,58 @@ try {
   await waitForPreviewReady(cdp, "Interactive HTML preview", { bridge: true });
   // `srcdoc` changes before Chromium commits its opaque child document.
   await sleep(1_500);
-  await openInteractiveRefusal(cdp);
-  evidence.interactiveRefusal = true;
+  await openInlineEditor(cdp, "Interactive HTML preview");
+  evidence.screenshots.push(
+    await screenshot(cdp, outDir, "viewright-h3-html-interactive-inline-editor.png"),
+  );
+  await evaluate(
+    cdp,
+    "focus Interactive block",
+    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.focus()`,
+  );
+  await key(cdp, "a", "KeyA", 65, 2);
+  await typeText(cdp, "Cancelled Interactive body");
+  await evaluate(
+    cdp,
+    "cancel Interactive block",
+    `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "Interactive Cancel leaves rendered source untouched",
+    `!document.querySelector('[data-testid="html-safe-block-editor"]') && !(document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Cancelled Interactive body')`,
+  );
+  await openInlineEditor(cdp, "Interactive HTML preview");
+  await evaluate(
+    cdp,
+    "focus reopened Interactive block",
+    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.focus()`,
+  );
+  await key(cdp, "a", "KeyA", 65, 2);
+  await typeText(cdp, "Committed Interactive body");
+  await evaluate(
+    cdp,
+    "commit Interactive block",
+    `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Done'))?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "Interactive Done source applied",
+    `(document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Interactive body') && !document.querySelector('[data-testid="html-safe-block-editor"]')`,
+  );
+  evidence.interactiveBlock = {
+    cancelPreservedSource: true,
+    doneApplied: true,
+    refusalAbsent: true,
+  };
   await evaluate(
     cdp,
     "switch to Safe",
-    `document.querySelector('[role="dialog"] button:last-child')?.click()`,
+    `document.querySelector('button[role="switch"][aria-label*="Switch to Safe"]')?.click()`,
   );
   await waitFor(cdp, "Safe preview", `!!document.querySelector('iframe[title="HTML preview"]')`);
   await waitForPreviewReady(cdp, "HTML preview", {});
-  await dispatchPreviewDoubleClick(cdp, "HTML preview");
-  await waitFor(
-    cdp,
-    "Safe block editor",
-    `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
-  );
+  await openInlineEditor(cdp, "HTML preview");
   await evaluate(
     cdp,
     "focus Safe block",
@@ -281,12 +336,7 @@ try {
     "Safe Cancel result",
     `({ editorGoneAfterCancel: !document.querySelector('[data-testid="html-safe-block-editor"]'), visualAbsent: !document.querySelector('[data-testid="html-visual-editor"]'), cancelDidNotRefresh: !(document.querySelector('iframe[title="HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Cancelled Safe body') })`,
   );
-  await dispatchPreviewDoubleClick(cdp, "HTML preview");
-  await waitFor(
-    cdp,
-    "Safe block editor reopened",
-    `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
-  );
+  await openInlineEditor(cdp, "HTML preview");
   await evaluate(
     cdp,
     "focus reopened Safe block",
@@ -309,11 +359,20 @@ try {
     "Safe Done source applied",
     `(document.querySelector('iframe[title="HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Safe body')`,
   );
-  await waitFor(
-    cdp,
-    "Safe block editor closed after Done",
-    `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
-  );
+  try {
+    await waitFor(
+      cdp,
+      "Safe block editor closed after Done",
+      `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
+    );
+  } catch (error) {
+    const state = await evaluateJson(
+      cdp,
+      "Safe Done editor state",
+      `({ text: document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.textContent ?? null, alert: document.querySelector('[data-testid="html-safe-block-editor"] [role="alert"]')?.textContent ?? null })`,
+    );
+    throw new Error(`${error.message}: ${JSON.stringify(state)}`);
+  }
   evidence.safeBlock.doneApplied = true;
   console.log(JSON.stringify({ status: "ok", ...evidence }, null, 2));
 } finally {

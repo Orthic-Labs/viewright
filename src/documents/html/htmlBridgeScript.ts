@@ -46,10 +46,11 @@ export function publishHtmlSurface(iframe: HTMLIFrameElement, value: string): bo
 }
 
 // Injected into the opaque-origin interactive preview iframe; protocol constants are interpolated.
-export function bridgeScript(sessionId: string): string {
+export function bridgeScript(sessionId: string, pagePath = ""): string {
   return `
 (() => {
   const sessionId = ${JSON.stringify(sessionId)};
+  const pagePath = ${JSON.stringify(pagePath)};
   // In packaged WebView2, the app's visible origin and the postMessage target origin can diverge
   // enough that a pinned target silently drops child→parent messages. Keep delivery reliable and
   // trust the parent-side event.source + sessionId guards for containment.
@@ -160,15 +161,60 @@ export function bridgeScript(sessionId: string): string {
     }
   }, true);
 
-  // Interactive double-click never claims exact block identity: its DOM is untrusted (scripts can
-  // forge messages). The parent validates and shows only Switch to Safe or Source. The DOM is never
-  // mutated and no HTML crosses into the block editor directly.
+  function inlineStyle(element) {
+    try {
+      const style = getComputedStyle(element);
+      return {
+        fontFamily: style.fontFamily,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        fontStyle: style.fontStyle,
+        lineHeight: style.lineHeight,
+        letterSpacing: style.letterSpacing,
+        color: style.color,
+        backgroundColor: style.backgroundColor,
+        textAlign: style.textAlign,
+        padding: style.padding,
+      };
+    } catch (_) { return undefined; }
+  }
+
+  function currentBlockFingerprint(element) {
+    const text = String(element.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 180);
+    return [
+      String(element.tagName || "").toLowerCase(),
+      String(element.id || ""),
+      String(element.className || ""),
+      text,
+    ].join("|");
+  }
+
+  // Only a real user double-click can request editing. Source identity was stamped before scripts
+  // ran; parent still treats every field as untrusted and resolves it against current source.
   document.addEventListener("dblclick", (event) => {
-    const target = inspectTextFromPoint(event);
-    if (!target) return;
+    if (!event.isTrusted) return;
+    const hit = event.target && event.target.closest ? event.target.closest("[data-vr-edit-path]") : null;
+    const inspect = inspectTextFromPoint(event);
+    if (!hit || !inspect) return;
+    const childPath = String(hit.getAttribute("data-vr-edit-path") || "")
+      .split(".")
+      .filter(Boolean)
+      .map(Number);
+    if (!childPath.length || childPath.some((value) => !Number.isInteger(value) || value < 0)) return;
+    const rect = hit.getBoundingClientRect();
     event.preventDefault();
     event.stopPropagation();
-    parent.postMessage(Object.assign({ type: editVisualType, sessionId }, target), parentTarget);
+    parent.postMessage(Object.assign({
+      type: editVisualType,
+      sessionId,
+      pagePath,
+      childPath,
+      // Recompute from the rendered node. If page scripts changed it after identity stamping,
+      // the parent cannot resolve this fingerprint against current source and refuses the edit.
+      fingerprint: currentBlockFingerprint(hit),
+      geometry: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      style: inlineStyle(hit),
+    }, inspect), parentTarget);
   }, true);
 
   // Ctrl/Cmd+click or middle-click opens through the parent instead of navigating this preview.
@@ -440,7 +486,12 @@ export function bridgeScript(sessionId: string): string {
       // here would paginate against that fixed viewport, not the document's full height. Send the
       // rendered markup back to the parent, which prints it in-flow (documentPrinting.ts).
       try {
-        parent.postMessage({ type: printContentType, sessionId, html: document.documentElement.outerHTML }, parentTarget);
+        const printable = document.documentElement.cloneNode(true);
+        printable.querySelectorAll("[data-vr-edit-path],[data-vr-edit-fingerprint]").forEach((node) => {
+          node.removeAttribute("data-vr-edit-path");
+          node.removeAttribute("data-vr-edit-fingerprint");
+        });
+        parent.postMessage({ type: printContentType, sessionId, html: printable.outerHTML }, parentTarget);
       } catch (_) {}
     }
   });

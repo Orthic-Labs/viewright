@@ -237,7 +237,7 @@ describe("HtmlDocument modes", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("Interactive edit hints offer Safe or Source without opening a target editor", async () => {
+  it("opens a source-validated inline editor from an Interactive double-click hint", async () => {
     renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
@@ -252,14 +252,18 @@ describe("HtmlDocument modes", () => {
           sessionId,
           text: "Interactive target",
           tagName: "p",
+          pagePath: "D:\\site\\index.html",
+          childPath: [0],
+          fingerprint: "p|||Interactive target",
+          geometry: { left: 10, top: 20, width: 240, height: 36 },
+          style: { fontSize: "28px", color: "rgb(240, 240, 240)" },
         },
       }),
     );
-    expect(
-      await screen.findByRole("dialog", { name: "Interactive HTML editing" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Switch to Safe" })).toBeInTheDocument();
-    expect(screen.queryByTestId("html-visual-editor")).toBeNull();
+    const editor = await screen.findByLabelText("Inline HTML editor");
+    expect(editor).toBeInTheDocument();
+    expect(editor).toHaveStyle({ left: "10px", top: "20px", width: "240px" });
+    expect(screen.queryByText("Interactive content cannot identify an editable block.")).toBeNull();
   });
 
   it("normalizes legacy visual state to Interactive", async () => {
