@@ -1,12 +1,22 @@
 import { formatEntryForExtension } from "./documentFormats";
 
-export type DocFormat = "md" | "mdx" | "txt" | "pdf" | "html" | "docx" | "image" | "web" | "unknown";
+export type DocFormat =
+  | "md"
+  | "mdx"
+  | "txt"
+  | "pdf"
+  | "html"
+  | "docx"
+  | "image"
+  | "web"
+  | "unknown";
 
 // Shared across formats. md/mdx use preview+source; html uses `interactive` (scripts + in-page nav,
-// default) + `preview` (Safe) — its source is an in-place drawer, not a mode. Legacy persisted values
-// (`split`, `edit` from removed modes) are coerced by normalizeViewMode() on read, so they never reach
-// this type. md/html also override the restored mode on open; other formats ignore view entirely.
-export type ViewMode = "preview" | "source" | "interactive";
+// default) + `preview` (Safe) + `visual` (editable Visual mode) — its source is an in-place drawer,
+// not a mode. Legacy persisted values (`split`, `edit` from removed modes) are coerced by
+// normalizeViewMode() on read, so they never reach this type. md/html also override the restored mode
+// on open; other formats ignore view entirely.
+export type ViewMode = "preview" | "source" | "interactive" | "visual";
 
 /** Coerce a persisted/raw view string to a valid ViewMode (legacy `split`→source, `edit`→preview),
  *  returning undefined for anything unrecognized so the open path falls back to the format default. */
@@ -15,6 +25,7 @@ export function normalizeViewMode(raw: string | null | undefined): ViewMode | un
     case "preview":
     case "source":
     case "interactive":
+    case "visual":
       return raw;
     case "split":
       return "source";
@@ -117,9 +128,28 @@ export function untitledTitle(text: string): string {
 
 // Windows reserved device names — illegal as a base file name (with or without an extension).
 const WINDOWS_RESERVED_NAMES = new Set([
-  "CON", "PRN", "AUX", "NUL",
-  "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-  "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+  "CON",
+  "PRN",
+  "AUX",
+  "NUL",
+  "COM1",
+  "COM2",
+  "COM3",
+  "COM4",
+  "COM5",
+  "COM6",
+  "COM7",
+  "COM8",
+  "COM9",
+  "LPT1",
+  "LPT2",
+  "LPT3",
+  "LPT4",
+  "LPT5",
+  "LPT6",
+  "LPT7",
+  "LPT8",
+  "LPT9",
 ]);
 
 /**
@@ -135,7 +165,7 @@ export function safeFileStem(title: string): string | null {
   for (const ch of title) {
     const code = ch.codePointAt(0) ?? 0;
     if (code < 0x20) continue; // control characters
-    if ("\\/:*?\"<>|".includes(ch)) continue; // path separators + Windows-illegal characters
+    if ('\\/:*?"<>|'.includes(ch)) continue; // path separators + Windows-illegal characters
     s += ch;
   }
   s = s.replace(/\s+/g, " ").replace(/^[.\s]+|[.\s]+$/g, "");
@@ -146,10 +176,33 @@ export function safeFileStem(title: string): string | null {
 }
 
 const BINARY_EXTS = new Set([
-  "doc", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "rtf", "pages",
-  "zip", "rar", "7z", "tar", "gz", "exe", "dll", "bin",
-  "tif", "tiff",
-  "mp3", "wav", "flac", "mp4", "mov", "avi", "mkv", "webm",
+  "doc",
+  "xls",
+  "xlsx",
+  "ppt",
+  "pptx",
+  "odt",
+  "ods",
+  "rtf",
+  "pages",
+  "zip",
+  "rar",
+  "7z",
+  "tar",
+  "gz",
+  "exe",
+  "dll",
+  "bin",
+  "tif",
+  "tiff",
+  "mp3",
+  "wav",
+  "flac",
+  "mp4",
+  "mov",
+  "avi",
+  "mkv",
+  "webm",
 ]);
 
 /** True for known binary formats ViewRight can't open as text/pdf/html yet. */

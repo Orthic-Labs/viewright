@@ -9,8 +9,14 @@ import {
   isInteractiveContextTarget,
   isInteractiveZoomMessage,
   isInteractivePrintContent,
+  isInteractiveEditVisual,
 } from "./htmlInteractiveProtocol";
-import { onContextOpenLinkExternal, onContextOpenLinkTab, onContextViewSource, openExternal } from "../../state/tauriBridge";
+import {
+  onContextOpenLinkExternal,
+  onContextOpenLinkTab,
+  onContextViewSource,
+  openExternal,
+} from "../../state/tauriBridge";
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
@@ -39,6 +45,7 @@ export function useHtmlDocumentBridge({
   scrollYRef,
   setPreviewZoomHud,
   previewZoomTimer,
+  onEnterVisual,
 }: {
   iframeRef: RefObject<HTMLIFrameElement | null>;
   sessionId: string;
@@ -52,6 +59,7 @@ export function useHtmlDocumentBridge({
   scrollYRef: MutableRefObject<number>;
   setPreviewZoomHud: (value: string | null) => void;
   previewZoomTimer: MutableRefObject<number | null>;
+  onEnterVisual?: (target?: HtmlInspectTarget) => void;
 }) {
   // Bridge: trust only messages from THIS iframe (event.source) carrying THIS session id. Handles
   // link clicks (open/navigate) and scroll reports (to restore scroll across a live rebuild).
@@ -59,7 +67,13 @@ export function useHtmlDocumentBridge({
     const onMessage = (event: MessageEvent) => {
       const frame = iframeRef.current?.contentWindow;
       if (!frame || event.source !== frame) return;
-      const data = event.data as { type?: unknown; sessionId?: unknown; y?: unknown; body?: unknown; root?: unknown };
+      const data = event.data as {
+        type?: unknown;
+        sessionId?: unknown;
+        y?: unknown;
+        body?: unknown;
+        root?: unknown;
+      };
       if (data?.type === HTML_SURFACE_MESSAGE && data.sessionId === sessionId) {
         const iframe = iframeRef.current;
         if (iframe && typeof data.body === "string" && typeof data.root === "string") {
@@ -67,7 +81,12 @@ export function useHtmlDocumentBridge({
         }
         return;
       }
-      if (data && data.type === INTERACTIVE_HTML_SCROLL && data.sessionId === sessionId && typeof data.y === "number") {
+      if (
+        data &&
+        data.type === INTERACTIVE_HTML_SCROLL &&
+        data.sessionId === sessionId &&
+        typeof data.y === "number"
+      ) {
         scrollYRef.current = data.y;
         onPreviewScrollRef.current?.(data.y); // persist to App's durable per-tab store (Phase 1)
         return;
@@ -85,12 +104,18 @@ export function useHtmlDocumentBridge({
       }
       // A find result from the frame — hand it to the preview-find hook to settle its pending promise.
       if (isInteractiveFindResult(event.data, sessionId)) {
-        resolveFindResult(event.data.requestId, { count: event.data.count, activeIndex: event.data.activeIndex });
+        resolveFindResult(event.data.requestId, {
+          count: event.data.count,
+          activeIndex: event.data.activeIndex,
+        });
         return;
       }
       if (isInteractiveInspectMenu(event.data, sessionId)) {
         const rect = iframeRef.current?.getBoundingClientRect();
-        openInspectMenu(event.data, { x: (rect?.left ?? 0) + event.data.x, y: (rect?.top ?? 0) + event.data.y });
+        openInspectMenu(event.data, {
+          x: (rect?.left ?? 0) + event.data.x,
+          y: (rect?.top ?? 0) + event.data.y,
+        });
         return;
       }
       if (isInteractiveInspectTarget(event.data, sessionId)) {
@@ -100,6 +125,10 @@ export function useHtmlDocumentBridge({
       if (isInteractiveContextTarget(event.data, sessionId)) {
         // Native menu is open; just remember the target so "View source" (grafted) can reveal it.
         lastContextTargetRef.current = event.data;
+        return;
+      }
+      if (isInteractiveEditVisual(event.data, sessionId)) {
+        onEnterVisual?.(event.data);
         return;
       }
       // The frame replied to postInteractivePrint with its own serialized document — print THAT in-flow
@@ -117,11 +146,15 @@ export function useHtmlDocumentBridge({
     };
     window.addEventListener("message", onMessage);
     const pane = iframeRef.current?.closest("[data-vr-pane-state]");
-    const observer = pane ? new MutationObserver(() => {
-      const iframe = iframeRef.current;
-      if (iframe?.dataset.vrHtmlSurface) publishHtmlSurface(iframe, iframe.dataset.vrHtmlSurface);
-    }) : null;
-    if (pane && observer) observer.observe(pane, { attributes: true, attributeFilter: ["data-vr-pane-state"] });
+    const observer = pane
+      ? new MutationObserver(() => {
+          const iframe = iframeRef.current;
+          if (iframe?.dataset.vrHtmlSurface)
+            publishHtmlSurface(iframe, iframe.dataset.vrHtmlSurface);
+        })
+      : null;
+    if (pane && observer)
+      observer.observe(pane, { attributes: true, attributeFilter: ["data-vr-pane-state"] });
     return () => {
       window.removeEventListener("message", onMessage);
       observer?.disconnect();
@@ -133,6 +166,7 @@ export function useHtmlDocumentBridge({
     resolveFindResult,
     handleInspectTarget,
     openInspectMenu,
+    onEnterVisual,
     iframeRef,
     lastContextTargetRef,
     onPreviewScrollRef,

@@ -14,7 +14,7 @@ import { viewportForPreviewWidth } from "../previewViewport";
 import type { SearchProvider } from "../types";
 import { HtmlDocument } from "./HtmlDocument";
 import { makeProps, renderWithSettings, toggleSource } from "./HtmlDocument.test-utils";
-import { INTERACTIVE_HTML_PRINT } from "./htmlInteractiveProtocol";
+import { INTERACTIVE_HTML_EDIT_VISUAL, INTERACTIVE_HTML_PRINT } from "./htmlInteractiveProtocol";
 
 const { parseAndMapSourceSpy } = vi.hoisted(() => ({ parseAndMapSourceSpy: vi.fn() }));
 
@@ -62,21 +62,49 @@ describe("HtmlDocument modes", () => {
       const split = document.querySelector("[data-html-preview-split]") as HTMLElement;
       const setWidth = (width: number) => {
         split.getBoundingClientRect = () =>
-          ({ width, height: 600, top: 0, right: width, bottom: 600, left: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+          ({
+            width,
+            height: 600,
+            top: 0,
+            right: width,
+            bottom: 600,
+            left: 0,
+            x: 0,
+            y: 0,
+            toJSON: () => ({}),
+          }) as DOMRect;
         resizeCallback?.([], {} as ResizeObserver);
       };
 
       setWidth(1000);
-      await waitFor(() => expect(screen.getByRole("button", { name: "Desktop" })).toHaveAttribute("aria-pressed", "true"));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Desktop" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        ),
+      );
 
       setWidth(700);
-      await waitFor(() => expect(screen.getByRole("button", { name: "Tablet" })).toHaveAttribute("aria-pressed", "true"));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Tablet" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        ),
+      );
 
       setWidth(390);
-      await waitFor(() => expect(screen.getByRole("button", { name: "Mobile" })).toHaveAttribute("aria-pressed", "true"));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Mobile" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        ),
+      );
 
       setWidth(0);
-      expect(screen.getByRole("button", { name: "Mobile" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Mobile" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
     } finally {
       window.ResizeObserver = originalResizeObserver;
     }
@@ -137,7 +165,9 @@ describe("HtmlDocument modes", () => {
   it("Safe preview keeps a no-network CSP in its srcdoc", async () => {
     renderHtml({ view: "preview" });
     const iframe = (await screen.findByTitle("HTML preview")) as HTMLIFrameElement;
-    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("Content-Security-Policy"));
+    await waitFor(() =>
+      expect(iframe.getAttribute("srcdoc") ?? "").toContain("Content-Security-Policy"),
+    );
     const srcDoc = iframe.getAttribute("srcdoc") ?? "";
     expect(srcDoc).toContain("img-src data: blob:");
     expect(srcDoc).toContain("media-src data: blob:");
@@ -145,6 +175,57 @@ describe("HtmlDocument modes", () => {
     expect(srcDoc).toContain("font-src data:");
     expect(srcDoc).not.toContain("http:");
     expect(srcDoc).not.toContain("https:");
+  });
+
+  it("enters Visual mode from one Safe double-click without opening Source", async () => {
+    renderHtml({ view: "preview", text: "<p>Visual target</p>" });
+    const iframe = await screen.findByTitle("HTML preview");
+    fireEvent.doubleClick(iframe);
+    expect(await screen.findByTestId("html-visual-editor")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("preserves Interactive mapped target through Visual entry", async () => {
+    renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "Interactive target",
+          tagName: "p",
+        },
+      }),
+    );
+    const editor = await screen.findByTestId("html-visual-editor");
+    expect(editor).toHaveAttribute("data-html-visual-target", "Interactive target");
+  });
+
+  it("clears forced Visual when Scripts switches from Safe to Interactive", async () => {
+    function Harness() {
+      const [view, setView] = useState<"preview" | "interactive">("preview");
+      return (
+        <>
+          <button type="button" onClick={() => setView("interactive")}>
+            interactive
+          </button>
+          <HtmlDocument {...makeProps({ view, text: "<p>Visual target</p>" })} />
+        </>
+      );
+    }
+    renderWithSettings(<Harness />);
+    const safe = await screen.findByTitle("HTML preview");
+    fireEvent.doubleClick(safe);
+    await screen.findByTestId("html-visual-editor");
+    fireEvent.click(screen.getByRole("button", { name: "interactive" }));
+    expect(await screen.findByTitle("Interactive HTML preview")).toBeInTheDocument();
+    expect(screen.queryByTestId("html-visual-editor")).toBeNull();
   });
 
   it("routes HTML interactive select-all into the iframe instead of the app chrome", async () => {
@@ -281,7 +362,11 @@ describe("HtmlDocument source drawer", () => {
     const onReloadFromDisk = vi.fn();
     const view = renderHtml({ view: "interactive", text: initial, onReloadFromDisk });
     await waitFor(() =>
-      expect((screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement).getAttribute("srcdoc") ?? "").toContain("before-refresh"),
+      expect(
+        (screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement).getAttribute(
+          "srcdoc",
+        ) ?? "",
+      ).toContain("before-refresh"),
     );
 
     view.rerender(
@@ -292,7 +377,11 @@ describe("HtmlDocument source drawer", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Reload preview" })[0]);
 
     await waitFor(() =>
-      expect((screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement).getAttribute("srcdoc") ?? "").toContain("after-hard-refresh"),
+      expect(
+        (screen.getByTitle("Interactive HTML preview") as HTMLIFrameElement).getAttribute(
+          "srcdoc",
+        ) ?? "",
+      ).toContain("after-hard-refresh"),
     );
   });
 
@@ -326,11 +415,19 @@ describe("HtmlDocument source drawer", () => {
 describe("HtmlDocument live preview (no save needed)", () => {
   // Mirrors App's entry round-trip: a keystroke calls onChange, App updates the shared text buffer,
   // and it flows straight back as the `text` prop. This is what makes the preview update live.
-  function LiveEntryHarness({ onSavePage, registerSearchProvider }: { onSavePage: () => void; registerSearchProvider: (provider: SearchProvider | null) => void }) {
+  function LiveEntryHarness({
+    onSavePage,
+    registerSearchProvider,
+  }: {
+    onSavePage: () => void;
+    registerSearchProvider: (provider: SearchProvider | null) => void;
+  }) {
     const [text, setText] = useState("<h1>Hi</h1>");
     return (
       <SettingsProvider>
-        <HtmlDocument {...makeProps({ text, onChange: setText, onSavePage, registerSearchProvider })} />
+        <HtmlDocument
+          {...makeProps({ text, onChange: setText, onSavePage, registerSearchProvider })}
+        />
       </SettingsProvider>
     );
   }

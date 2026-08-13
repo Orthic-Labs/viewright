@@ -18,6 +18,7 @@ import {
   INTERACTIVE_HTML_SCROLL_TO_INSPECT,
   INTERACTIVE_HTML_PRINT,
   INTERACTIVE_HTML_PRINT_CONTENT,
+  INTERACTIVE_HTML_EDIT_VISUAL,
 } from "./htmlInteractiveProtocol";
 
 export const HTML_SURFACE_MESSAGE = "viewright:interactive-html-surface";
@@ -72,6 +73,7 @@ export function bridgeScript(sessionId: string): string {
   const scrollToInspectType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL_TO_INSPECT)};
   const printType = ${JSON.stringify(INTERACTIVE_HTML_PRINT)};
   const printContentType = ${JSON.stringify(INTERACTIVE_HTML_PRINT_CONTENT)};
+  const editVisualType = ${JSON.stringify(INTERACTIVE_HTML_EDIT_VISUAL)};
   const surfaceType = ${JSON.stringify(HTML_SURFACE_MESSAGE)};
   let lastSurface = "";
   const reportSurface = () => {
@@ -156,6 +158,16 @@ export function bridgeScript(sessionId: string): string {
       event.preventDefault();
       parent.postMessage(Object.assign({ type: inspectMenuType, sessionId, x: event.clientX, y: event.clientY }, target), parentTarget);
     }
+  }, true);
+
+  // A typed, session-scoped entry point for Visual mode. The parent still validates event.source
+  // and sessionId; the Interactive DOM is never mutated and no HTML/CSS crosses into the editor.
+  document.addEventListener("dblclick", (event) => {
+    const target = inspectTextFromPoint(event);
+    if (!target) return;
+    event.preventDefault();
+    event.stopPropagation();
+    parent.postMessage(Object.assign({ type: editVisualType, sessionId }, target), parentTarget);
   }, true);
 
   // Ctrl/Cmd+click or middle-click opens through the parent instead of navigating this preview.

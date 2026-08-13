@@ -1,8 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import type { EditorView } from "@codemirror/view";
 import type { SearchProvider, ViewMode } from "../types";
 import { buildInteractivePreviewHtml, extractInlineStyleCss } from "./htmlInteractive";
-import { postInteractivePrint, postLiveCss, postInteractiveThemeCss, postInteractiveScrollTop, postInteractiveSelectAll, postScrollToInspect } from "./htmlInteractiveProtocol";
+import {
+  postInteractivePrint,
+  postLiveCss,
+  postInteractiveThemeCss,
+  postInteractiveScrollTop,
+  postInteractiveSelectAll,
+  postScrollToInspect,
+} from "./htmlInteractiveProtocol";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { previewBootHtml } from "./htmlInline";
@@ -17,7 +32,12 @@ import { PreviewChrome } from "../PreviewChrome";
 import { type Viewport, viewportForPreviewWidth, viewportWidthPx } from "../previewViewport";
 import { useHtmlNavigation } from "./useHtmlNavigation";
 import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
-import { findSourceRange, parseAndMapSource, type HtmlInspectTarget, type SourceRange } from "./sourceMap";
+import {
+  findSourceRange,
+  parseAndMapSource,
+  type HtmlInspectTarget,
+  type SourceRange,
+} from "./sourceMap";
 import { rightDrawerWidth } from "../splitResizeMath";
 import { htmlThemeStyleCss } from "./htmlTheme";
 import { useHtmlDocumentBridge } from "./HtmlDocumentBridge";
@@ -25,6 +45,8 @@ import { HtmlDocumentView } from "./HtmlDocumentView";
 import { HtmlDocumentSource } from "./HtmlDocumentSource";
 import { HtmlDocumentEdit } from "./HtmlDocumentEdit";
 import { scheduleAfterPaint } from "../../app/deferredMount";
+import { HtmlVisualEditor } from "./HtmlVisualEditor";
+import { getVisualEligibility } from "./htmlVisualEligibility";
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -126,7 +148,10 @@ export function HtmlDocument({
   // Changes when the palette changes; theme CSS is hot-applied into the iframe without rebuilding it.
   const themeKey = `${settings.themeId}:${settings.bodyThemeId ?? ""}:${settings.primaryAccentId ?? ""}:${settings.customPrimary ?? ""}`;
   const sessionId = useMemo(
-    () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`),
+    () =>
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     [],
   );
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -173,11 +198,26 @@ export function HtmlDocument({
   const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
   const sourceEditorRef = useRef<EditorView | null>(null);
   const pendingInspectRangeRef = useRef<SourceRange | null>(null);
-  const [inspectMenu, setInspectMenu] = useState<{ target: HtmlInspectTarget; x: number; y: number } | null>(null);
+  const [inspectMenu, setInspectMenu] = useState<{
+    target: HtmlInspectTarget;
+    x: number;
+    y: number;
+  } | null>(null);
 
   // In-tab navigation/history, local-link resolution, and the blocked-link prompt.
-  const { activePath, pendingFragment, blocked, setBlocked, navigate, handleHref, goHistory, locateBlocked, copyBlocked, canGoBack, canGoForward } =
-    useHtmlNavigation({ entryPath, onOpenPath, scrollYRef });
+  const {
+    activePath,
+    pendingFragment,
+    blocked,
+    setBlocked,
+    navigate,
+    handleHref,
+    goHistory,
+    locateBlocked,
+    copyBlocked,
+    canGoBack,
+    canGoForward,
+  } = useHtmlNavigation({ entryPath, onOpenPath, scrollYRef });
 
   const revealSourceRange = useCallback((range: SourceRange): boolean => {
     const view = sourceEditorRef.current;
@@ -240,7 +280,31 @@ export function HtmlDocument({
     window.addEventListener("pointercancel", onUp);
   }, []);
 
-  const mode: "interactive" | "preview" = view === "preview" ? "preview" : "interactive";
+  const [forceVisual, setForceVisual] = useState(false);
+  const [visualTarget, setVisualTarget] = useState<HtmlInspectTarget | undefined>();
+  const lastViewPropRef = useRef(view);
+  // A forced Visual entry is local to current view prop. Clear it when Scripts switches mode.
+  useEffect(() => {
+    const changed = lastViewPropRef.current !== view;
+    if (view === "visual" || (changed && (view === "preview" || view === "interactive"))) {
+      setForceVisual(false);
+      setVisualTarget(undefined);
+    }
+    lastViewPropRef.current = view;
+  }, [view]);
+  const computedMode: ViewMode = forceVisual
+    ? "visual"
+    : view === "visual"
+      ? "visual"
+      : view === "preview"
+        ? "preview"
+        : "interactive";
+  const mode = computedMode as "interactive" | "preview" | "visual";
+  const isVisual = mode === "visual";
+  // Visual revision: increments on each successful Visual patch; discarded/reparsed after each transaction.
+  const [visualRevision, setVisualRevision] = useState(0);
+  const visualRevisionRef = useRef(visualRevision);
+  visualRevisionRef.current = visualRevision;
 
   useEffect(() => {
     if (!active || mode !== "interactive" || drawerOpen || error) return;
@@ -283,7 +347,14 @@ export function HtmlDocument({
 
   // Find in the rendered interactive preview (drawer closed): registers an html-preview provider that
   // drives the in-frame find engine; resolveFindResult settles each async postMessage round-trip.
-  const { resolveFindResult } = useHtmlPreviewFind({ iframeRef, sessionId, mode, drawerOpen, error, registerSearchProvider });
+  const { resolveFindResult } = useHtmlPreviewFind({
+    iframeRef,
+    sessionId,
+    mode: mode === "visual" ? "preview" : mode,
+    drawerOpen,
+    error,
+    registerSearchProvider,
+  });
 
   useEffect(
     () => () => {
@@ -307,9 +378,40 @@ export function HtmlDocument({
 
   const onEntry = activePath === entryPath;
   // Live, editable source for the active page: the entry's shared text, else its sub-page buffer.
-  const activeBuffer = onEntry ? text : pageBuffers[activePath]?.edited ?? "";
+  const activeBuffer = onEntry ? text : (pageBuffers[activePath]?.edited ?? "");
   const activeBufferRef = useRef(activeBuffer);
   activeBufferRef.current = activeBuffer;
+  const eligibility = useMemo(() => getVisualEligibility(activeBuffer), [activeBuffer]);
+  // When active page or external source changes (applyNonce), bump visual revision context so stale checks reset.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: deps are triggers, body uses updater form
+  useEffect(() => {
+    setVisualRevision((v) => v + 1);
+  }, [activePath, applyNonce, activeBuffer]);
+  const handleEnterVisual = useCallback(
+    (target?: HtmlInspectTarget) => {
+      if (!eligibility.eligible) {
+        toast(
+          eligibility.reason ?? "Visual mode unavailable for this document — open Source",
+          "error",
+        );
+        setDrawerOpen(true);
+        return;
+      }
+      setVisualTarget(target);
+      setForceVisual(true);
+      window.dispatchEvent(new CustomEvent("viewright:html-enter-visual", { detail: activePath }));
+    },
+    [eligibility, activePath],
+  );
+
+  const handleEnterVisualFromBridge = useCallback(
+    (target?: HtmlInspectTarget) => {
+      if (!eligibility.eligible) return;
+      handleEnterVisual(target);
+    },
+    [eligibility.eligible, handleEnterVisual],
+  );
+
   const pageBuffersRef = useRef(pageBuffers);
   pageBuffersRef.current = pageBuffers;
   const activeDirty = dirtyPagePaths.includes(activePath);
@@ -335,7 +437,9 @@ export function HtmlDocument({
         let cancelSecond: (() => void) | null = null;
         const cancelFirst = scheduleAfterPaint(() => {
           postScrollToInspect(iframeRef.current, sessionId);
-          cancelSecond = scheduleAfterPaint(() => postScrollToInspect(iframeRef.current, sessionId));
+          cancelSecond = scheduleAfterPaint(() =>
+            postScrollToInspect(iframeRef.current, sessionId),
+          );
         });
         inspectScrollCancelRef.current = () => {
           cancelFirst();
@@ -354,13 +458,16 @@ export function HtmlDocument({
     [activeBuffer, revealSourceRange, mode, sessionId],
   );
 
-  const openInspectMenu = useCallback((target: HtmlInspectTarget, point: { x: number; y: number }) => {
-    setInspectMenu({
-      target,
-      x: Math.max(8, Math.min(window.innerWidth - 140, point.x)),
-      y: Math.max(8, Math.min(window.innerHeight - 64, point.y)),
-    });
-  }, []);
+  const openInspectMenu = useCallback(
+    (target: HtmlInspectTarget, point: { x: number; y: number }) => {
+      setInspectMenu({
+        target,
+        x: Math.max(8, Math.min(window.innerWidth - 140, point.x)),
+        y: Math.max(8, Math.min(window.innerHeight - 64, point.y)),
+      });
+    },
+    [],
+  );
 
   const inspectFromMenu = useCallback(() => {
     const target = inspectMenu?.target;
@@ -405,7 +512,8 @@ export function HtmlDocument({
     // and resetting scroll on every switch. Within-doc navigation (prev and new both in this
     // entry or its sub-pages) is a real rebuild and still fires.
     // "In this doc" = activePath is the entry, OR a known sub-page (in pageBuffers).
-    const inThisDoc = (p: string | null) => p !== null && (p === entryPath || p in pageBuffersRef.current);
+    const inThisDoc = (p: string | null) =>
+      p !== null && (p === entryPath || p in pageBuffersRef.current);
     const wasInThisDoc = inThisDoc(prevActivePath);
     const isNowInThisDoc = inThisDoc(activePath);
     if (prevActivePath !== null && wasInThisDoc !== isNowInThisDoc) return;
@@ -414,7 +522,14 @@ export function HtmlDocument({
     // switch that triggers one is visible in Settings → Diagnostics (it should NOT fire on switch).
     logEvent("html:build", `${activePath} nonce=${nonce}`);
     setError(null);
-    void buildInteractivePreviewHtml(applied, activePath, sessionId, entryPath, pendingFragment ?? undefined, scrollYRef.current)
+    void buildInteractivePreviewHtml(
+      applied,
+      activePath,
+      sessionId,
+      entryPath,
+      pendingFragment ?? undefined,
+      scrollYRef.current,
+    )
       .then((built) => {
         if (cancelled) return;
         setSrcDoc(built);
@@ -425,7 +540,16 @@ export function HtmlDocument({
     return () => {
       cancelled = true;
     };
-  }, [mode, initialAppliedReady, applied, activePath, sessionId, entryPath, nonce, pendingFragment]);
+  }, [
+    mode,
+    initialAppliedReady,
+    applied,
+    activePath,
+    sessionId,
+    entryPath,
+    nonce,
+    pendingFragment,
+  ]);
 
   useEffect(() => {
     if (mode !== "interactive") return;
@@ -447,12 +571,15 @@ export function HtmlDocument({
   // Live preview: rebuild from the live buffer shortly after typing stops, so HTML/structure edits
   // appear WITHOUT pressing Save (Save still persists to disk). In Interactive a CSS-only edit is
   // skipped here — the bridge hot-applies it with no reload. Scroll is preserved via scrollYRef.
+  // Visual mode never triggers an Interactive iframe rebuild per keystroke — Visual patches go
+  // directly via htmlSourcePatch; Interactive refresh occurs only on explicit mode return/apply.
   useEffect(() => {
+    if (isVisual) return;
     if (!drawerOpen || activeBuffer === applied) return;
     if (mode === "interactive" && structuralPart(activeBuffer) === structuralPart(applied)) return;
     const id = window.setTimeout(() => setApplied(activeBuffer), 250);
     return () => window.clearTimeout(id);
-  }, [activeBuffer, applied, drawerOpen, mode]);
+  }, [activeBuffer, applied, drawerOpen, isVisual, mode]);
 
   // Interactive-preview postMessage bridge + native context-menu Tauri event listeners (View source /
   // Open link in new tab / Open link externally). See HtmlDocumentBridge.tsx.
@@ -469,6 +596,7 @@ export function HtmlDocument({
     scrollYRef,
     setPreviewZoomHud,
     previewZoomTimer,
+    onEnterVisual: handleEnterVisualFromBridge,
   });
 
   useEffect(() => {
@@ -542,7 +670,14 @@ export function HtmlDocument({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "a") return;
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.shiftKey ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.key.toLowerCase() !== "a"
+      )
+        return;
       const target = event.target as HTMLElement | null;
       if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
       if (!selectInteractivePreview()) return;
@@ -567,6 +702,18 @@ export function HtmlDocument({
     onSavePage(entryPath, activePath);
   }, [onSavePage, entryPath, activePath]);
 
+  // visualActive used to guard iframe rebuild: Visual never posts to Interactive iframe
+  void (isVisual && !drawerOpen);
+  const onVisualChange = useCallback(
+    (nextSource: string, _nextRevision: number) => {
+      onActiveSourceChange(nextSource);
+      setVisualRevision((v) => v + 1);
+    },
+    [onActiveSourceChange],
+  );
+
+  // When visual is active, any visual transaction already reparses canonical source via HtmlVisualEditor's patch.
+  // Ensure we don't rebuild interactive iframe while visual is active (no per-keystroke iframe rebuild)
   const activeName = activePath.split(/[\\/]/).pop() ?? activePath;
   const effectiveViewport = viewportMode === "auto" ? autoViewport : viewportMode;
 
@@ -584,33 +731,75 @@ export function HtmlDocument({
         onForward={() => goHistory(1)}
         onViewport={(next) => setViewportMode(next === "desktop" ? "auto" : next)}
         onReload={doReload}
-        trailing={{ label: "source", ariaLabel: "Toggle source", active: drawerOpen, onClick: () => setDrawerOpen((o) => !o) }}
+        trailing={{
+          label: "source",
+          ariaLabel: "Toggle source",
+          active: drawerOpen,
+          onClick: () => setDrawerOpen((o) => !o),
+        }}
       />
 
       <div ref={splitRef} data-html-preview-split className="flex min-h-0 flex-1">
         {!sourceFullscreen && (
-          <HtmlDocumentView
-            mode={mode}
-            error={error}
-            nonce={nonce}
-            srcDoc={srcDoc}
-            iframeRef={iframeRef}
-            activePath={activePath}
-            entryPath={entryPath}
-            applied={applied}
-            themeKey={themeKey}
-            drawerOpen={drawerOpen}
-            registerSearchProvider={registerSearchProvider}
-            onInspectTarget={handleInspectTarget}
-            onInspectMenu={openInspectMenu}
-            onRequestFind={onRequestFind}
-            navigate={navigate}
-            onOpenPath={onOpenPath}
-            viewportWidth={viewportWidth}
-            previewZoomHud={previewZoomHud}
-            swapping={swapping}
-            onBackToTop={scrollInteractivePreviewToTop}
-          />
+          <>
+            {isVisual ? (
+              eligibility.eligible ? (
+                <HtmlVisualEditor
+                  source={activeBuffer}
+                  revision={visualRevisionRef.current}
+                  docPath={activePath}
+                  initialTarget={visualTarget}
+                  onOpenLink={(href) => {
+                    void handleHref(href);
+                  }}
+                  onChange={onVisualChange}
+                  onEligibilityChange={() => {}}
+                />
+              ) : (
+                <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+                  <div className="max-w-md rounded border border-line bg-panel p-4">
+                    <div className="text-sm font-semibold text-paper">Visual mode unavailable</div>
+                    <div className="mt-2 text-xs text-muted">
+                      {eligibility.reason ??
+                        "This document contains unsupported HTML and can only be edited in Source."}
+                    </div>
+                    <button
+                      type="button"
+                      className="vr-press mt-3 rounded bg-copper px-3 py-1 text-xs text-white"
+                      onClick={() => setDrawerOpen(true)}
+                    >
+                      Open Source
+                    </button>
+                  </div>
+                </div>
+              )
+            ) : (
+              <HtmlDocumentView
+                mode={mode as "interactive" | "preview"}
+                error={error}
+                nonce={nonce}
+                srcDoc={srcDoc}
+                iframeRef={iframeRef}
+                activePath={activePath}
+                entryPath={entryPath}
+                applied={applied}
+                themeKey={themeKey}
+                drawerOpen={drawerOpen}
+                registerSearchProvider={registerSearchProvider}
+                onInspectTarget={handleInspectTarget}
+                onInspectMenu={openInspectMenu}
+                onRequestFind={onRequestFind}
+                navigate={navigate}
+                onOpenPath={onOpenPath}
+                viewportWidth={viewportWidth}
+                previewZoomHud={previewZoomHud}
+                swapping={swapping}
+                onBackToTop={scrollInteractivePreviewToTop}
+                onEnterVisual={handleEnterVisual}
+                visualEligible={eligibility.eligible}
+              />
+            )}
+          </>
         )}
 
         {drawerOpen && (
@@ -647,11 +836,25 @@ export function HtmlDocument({
             void handleHref(href, true);
           }}
           onViewSource={inspectFromMenu}
+          onEditVisual={
+            eligibility.eligible
+              ? () => {
+                  setInspectMenu(null);
+                  handleEnterVisual();
+                }
+              : undefined
+          }
         />
       )}
 
       {blocked && (
-        <BlockedLinkPrompt href={blocked.href} reason={blocked.reason} onLocate={() => void locateBlocked()} onCopy={() => void copyBlocked()} onDismiss={() => setBlocked(null)} />
+        <BlockedLinkPrompt
+          href={blocked.href}
+          reason={blocked.reason}
+          onLocate={() => void locateBlocked()}
+          onCopy={() => void copyBlocked()}
+          onDismiss={() => setBlocked(null)}
+        />
       )}
     </div>
   );

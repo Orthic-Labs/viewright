@@ -16,12 +16,14 @@ export function HtmlDocumentEdit({
   onCopyValue,
   onOpenLinkNewTab,
   onViewSource,
+  onEditVisual,
 }: {
   inspectMenu: { target: HtmlInspectTarget; x: number; y: number };
   onClose: () => void;
   onCopyValue: (value: string) => void;
   onOpenLinkNewTab: (href: string) => void;
   onViewSource: () => void;
+  onEditVisual?: () => void;
 }) {
   const position = floatingPanelStyle({
     x: inspectMenu.x,
@@ -33,7 +35,12 @@ export function HtmlDocumentEdit({
   });
   return (
     <>
-      <button type="button" aria-label="Close HTML context menu" className="no-print fixed inset-0 z-[79] cursor-default bg-transparent" onClick={onClose} />
+      <button
+        type="button"
+        aria-label="Close HTML context menu"
+        className="no-print fixed inset-0 z-[79] cursor-default bg-transparent"
+        onClick={onClose}
+      />
       <div
         role="menu"
         aria-label="HTML actions"
@@ -49,6 +56,15 @@ export function HtmlDocumentEdit({
         >
           Copy
         </button>
+        {onEditVisual && (
+          <button
+            type="button"
+            className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper"
+            onClick={onEditVisual}
+          >
+            Edit visually
+          </button>
+        )}
         {inspectMenu.target.href && (
           <>
             <button
@@ -83,7 +99,11 @@ export function HtmlDocumentEdit({
             editable, save-to-file source drawer. "Open DevTools" opens the Chromium inspector.
             (Interactive mode uses WebView2's native menu instead — native Inspect + a grafted
             "View source" item; see context_menu.rs.) */}
-        <button type="button" className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper" onClick={onViewSource}>
+        <button
+          type="button"
+          className="vr-press vr-focus block w-full rounded px-2.5 py-1 text-left text-muted hover:bg-panel-2 hover:text-paper"
+          onClick={onViewSource}
+        >
           View source
         </button>
         <button

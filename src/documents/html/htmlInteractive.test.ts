@@ -1,9 +1,6 @@
 ﻿// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  buildInteractivePreviewHtml,
-  extractInlineStyleCss,
-} from "./htmlInteractive";
+import { buildInteractivePreviewHtml, extractInlineStyleCss } from "./htmlInteractive";
 import {
   isInteractiveFindOpen,
   isInteractiveFindResult,
@@ -18,11 +15,15 @@ import {
   INTERACTIVE_HTML_PRINT,
   INTERACTIVE_HTML_ZOOM,
   isInteractiveZoomMessage,
+  INTERACTIVE_HTML_EDIT_VISUAL,
+  isInteractiveEditVisual,
 } from "./htmlInteractiveProtocol";
 
 const bridge = vi.hoisted(() => ({
   readRelativeAsset: vi.fn(async () => null),
-  readRelativeScript: vi.fn(async (_docPath: string, rel: string) => (rel === "app.js" || rel === "../assets/app.js" ? "window.appReady = true;" : null)),
+  readRelativeScript: vi.fn(async (_docPath: string, rel: string) =>
+    rel === "app.js" || rel === "../assets/app.js" ? "window.appReady = true;" : null,
+  ),
 }));
 
 vi.mock("../../state/tauriBridge", () => bridge);
@@ -40,7 +41,11 @@ describe("buildInteractivePreviewHtml", () => {
       "D:\\site\\index.html",
     );
 
-    expect(bridge.readRelativeScript).toHaveBeenCalledWith("D:\\site\\index.html", "app.js", "D:\\site\\index.html");
+    expect(bridge.readRelativeScript).toHaveBeenCalledWith(
+      "D:\\site\\index.html",
+      "app.js",
+      "D:\\site\\index.html",
+    );
     expect(html).toContain("window.appReady = true;");
     expect(html).toContain("window.inlineReady = true;");
     expect(html).toContain(`onclick="window.clicked = true"`);
@@ -100,13 +105,22 @@ describe("buildInteractivePreviewHtml", () => {
       "D:\\site\\index.html",
     );
 
-    expect(bridge.readRelativeScript).toHaveBeenCalledWith("D:\\site\\local-first\\index.html", "../assets/app.js", "D:\\site\\index.html");
+    expect(bridge.readRelativeScript).toHaveBeenCalledWith(
+      "D:\\site\\local-first\\index.html",
+      "../assets/app.js",
+      "D:\\site\\index.html",
+    );
     expect(html).toContain("window.appReady = true;");
     expect(html).not.toContain("data-vr-blocked-script");
   });
 
   it("injects a browser-parity CSP (remote resources allowed) and the session-scoped link bridge", async () => {
-    const html = await buildInteractivePreviewHtml(`<a href="contact.html">Contact</a>`, "D:\\site\\index.html", "session-2", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      `<a href="contact.html">Contact</a>`,
+      "D:\\site\\index.html",
+      "session-2",
+      "D:\\site\\index.html",
+    );
 
     expect(html).toContain(`default-src 'none'`);
     expect(html).toContain(`form-action 'none'`);
@@ -136,7 +150,12 @@ describe("buildInteractivePreviewHtml", () => {
   });
 
   it("injects a responsive viewport meta tag so constrained device frames use mobile layout", async () => {
-    const html = await buildInteractivePreviewHtml("<h1>Mobile</h1>", "D:\\site\\index.html", "session-mobile", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      "<h1>Mobile</h1>",
+      "D:\\site\\index.html",
+      "session-mobile",
+      "D:\\site\\index.html",
+    );
 
     expect(html).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1">/);
   });
@@ -168,16 +187,38 @@ describe("buildInteractivePreviewHtml", () => {
 
 describe("isInteractiveHtmlLinkMessage", () => {
   it("accepts only matching session ids and expected message shape", () => {
-    expect(isInteractiveHtmlLinkMessage({ type: "viewright:interactive-html-link", sessionId: "a", href: "next.html" }, "a")).toBe(true);
-    expect(isInteractiveHtmlLinkMessage({ type: "viewright:interactive-html-link", sessionId: "b", href: "next.html" }, "a")).toBe(false);
-    expect(isInteractiveHtmlLinkMessage({ type: "x", sessionId: "a", href: "next.html" }, "a")).toBe(false);
-    expect(isInteractiveHtmlLinkMessage({ type: "viewright:interactive-html-link", sessionId: "a" }, "a")).toBe(false);
+    expect(
+      isInteractiveHtmlLinkMessage(
+        { type: "viewright:interactive-html-link", sessionId: "a", href: "next.html" },
+        "a",
+      ),
+    ).toBe(true);
+    expect(
+      isInteractiveHtmlLinkMessage(
+        { type: "viewright:interactive-html-link", sessionId: "b", href: "next.html" },
+        "a",
+      ),
+    ).toBe(false);
+    expect(
+      isInteractiveHtmlLinkMessage({ type: "x", sessionId: "a", href: "next.html" }, "a"),
+    ).toBe(false);
+    expect(
+      isInteractiveHtmlLinkMessage(
+        { type: "viewright:interactive-html-link", sessionId: "a" },
+        "a",
+      ),
+    ).toBe(false);
   });
 });
 
 describe("interactive find bridge", () => {
   it("embeds the in-frame find engine, the Ctrl+F interceptor, and themed highlight styles", async () => {
-    const html = await buildInteractivePreviewHtml("<p>find me</p>", "D:\\site\\index.html", "session-f", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      "<p>find me</p>",
+      "D:\\site\\index.html",
+      "session-f",
+      "D:\\site\\index.html",
+    );
     // Ctrl+F is intercepted in-frame → asks the app to open its FindBar (suppresses WebView2 native find).
     expect(html).toContain(INTERACTIVE_HTML_FIND_OPEN);
     expect(html).toContain("preventDefault");
@@ -191,36 +232,73 @@ describe("interactive find bridge", () => {
   });
 
   it("embeds select-all handling inside the sandboxed frame", async () => {
-    const html = await buildInteractivePreviewHtml("<p>select me</p>", "D:\\site\\index.html", "session-select", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      "<p>select me</p>",
+      "D:\\site\\index.html",
+      "session-select",
+      "D:\\site\\index.html",
+    );
     expect(html).toContain(INTERACTIVE_HTML_SELECT_ALL);
     expect(html).toContain("selectWholeDocument");
     expect(html).toContain("selectNodeContents");
   });
 
   it("embeds Ctrl+wheel page zoom inside the sandboxed frame", async () => {
-    const html = await buildInteractivePreviewHtml("<p>zoom me</p>", "D:\\site\\index.html", "session-zoom", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      "<p>zoom me</p>",
+      "D:\\site\\index.html",
+      "session-zoom",
+      "D:\\site\\index.html",
+    );
     expect(html).toContain(INTERACTIVE_HTML_ZOOM);
     expect(html).toContain("document.documentElement.style.zoom");
     expect(html).toContain("passive: false");
   });
 
   it("embeds a window.open guard in the sandboxed frame", async () => {
-    const html = await buildInteractivePreviewHtml("<p>open</p>", "D:\\site\\index.html", "session-open", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      "<p>open</p>",
+      "D:\\site\\index.html",
+      "session-open",
+      "D:\\site\\index.html",
+    );
     expect(html).toContain("window.open");
     expect(html).toContain("open.apply");
     expect(html).toContain("parent.postMessage");
   });
 
   it("keeps child-to-parent bridge posts deliverable from packaged WebView2", async () => {
-    const html = await buildInteractivePreviewHtml(`<a href="next.html">Next</a>`, "D:\\site\\index.html", "session-origin", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      `<a href="next.html">Next</a>`,
+      "D:\\site\\index.html",
+      "session-origin",
+      "D:\\site\\index.html",
+    );
     expect(html).toContain('const parentTarget = "*"');
     expect(html).toContain("parent.postMessage({ type: linkType, sessionId, href }, parentTarget)");
     expect(html).not.toContain("window.location.origin");
     expect(html).not.toContain("const parentOrigin");
   });
 
+  it("emits typed Visual-entry messages from Interactive double-clicks", async () => {
+    const html = await buildInteractivePreviewHtml(
+      `<p id="target">Edit me</p>`,
+      "D:\\site\\index.html",
+      "session-visual",
+      "D:\\site\\index.html",
+    );
+    expect(html).toContain(INTERACTIVE_HTML_EDIT_VISUAL);
+    expect(html).toContain("dblclick");
+    expect(html).toContain("inspectTextFromPoint");
+  });
+
   it("routes macOS/WebKit context menus through the in-app inspect menu", async () => {
-    const html = await buildInteractivePreviewHtml(`<a href="next.html">Next</a>`, "D:\\site\\index.html", "session-mac-menu", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      `<a href="next.html">Next</a>`,
+      "D:\\site\\index.html",
+      "session-mac-menu",
+      "D:\\site\\index.html",
+    );
     expect(html).toContain("const isMac");
     expect(html).toContain("Mac|iPhone|iPad|iPod");
     expect(html).toContain("contextmenu");
@@ -232,22 +310,87 @@ describe("interactive find bridge", () => {
 
 describe("isInteractiveFindOpen / isInteractiveFindResult", () => {
   it("validate session id and message shape", () => {
-    expect(isInteractiveFindOpen({ type: INTERACTIVE_HTML_FIND_OPEN, sessionId: "a" }, "a")).toBe(true);
-    expect(isInteractiveFindOpen({ type: INTERACTIVE_HTML_FIND_OPEN, sessionId: "b" }, "a")).toBe(false);
+    expect(isInteractiveFindOpen({ type: INTERACTIVE_HTML_FIND_OPEN, sessionId: "a" }, "a")).toBe(
+      true,
+    );
+    expect(isInteractiveFindOpen({ type: INTERACTIVE_HTML_FIND_OPEN, sessionId: "b" }, "a")).toBe(
+      false,
+    );
     expect(isInteractiveFindOpen({ type: "x", sessionId: "a" }, "a")).toBe(false);
 
-    expect(isInteractiveFindResult({ type: INTERACTIVE_HTML_FIND_RESULT, sessionId: "a", requestId: 1, count: 3, activeIndex: 0 }, "a")).toBe(true);
-    expect(isInteractiveFindResult({ type: INTERACTIVE_HTML_FIND_RESULT, sessionId: "b", requestId: 1, count: 3, activeIndex: 0 }, "a")).toBe(false);
-    expect(isInteractiveFindResult({ type: INTERACTIVE_HTML_FIND_RESULT, sessionId: "a", requestId: 1, count: 3 }, "a")).toBe(false);
-    expect(isInteractiveFindResult({ type: "x", sessionId: "a", requestId: 1, count: 3, activeIndex: 0 }, "a")).toBe(false);
+    expect(
+      isInteractiveFindResult(
+        {
+          type: INTERACTIVE_HTML_FIND_RESULT,
+          sessionId: "a",
+          requestId: 1,
+          count: 3,
+          activeIndex: 0,
+        },
+        "a",
+      ),
+    ).toBe(true);
+    expect(
+      isInteractiveFindResult(
+        {
+          type: INTERACTIVE_HTML_FIND_RESULT,
+          sessionId: "b",
+          requestId: 1,
+          count: 3,
+          activeIndex: 0,
+        },
+        "a",
+      ),
+    ).toBe(false);
+    expect(
+      isInteractiveFindResult(
+        { type: INTERACTIVE_HTML_FIND_RESULT, sessionId: "a", requestId: 1, count: 3 },
+        "a",
+      ),
+    ).toBe(false);
+    expect(
+      isInteractiveFindResult(
+        { type: "x", sessionId: "a", requestId: 1, count: 3, activeIndex: 0 },
+        "a",
+      ),
+    ).toBe(false);
   });
 });
 
 describe("isInteractiveZoomMessage", () => {
   it("validates session id and numeric percent", () => {
-    expect(isInteractiveZoomMessage({ type: INTERACTIVE_HTML_ZOOM, sessionId: "a", percent: 110 }, "a")).toBe(true);
-    expect(isInteractiveZoomMessage({ type: INTERACTIVE_HTML_ZOOM, sessionId: "b", percent: 110 }, "a")).toBe(false);
-    expect(isInteractiveZoomMessage({ type: INTERACTIVE_HTML_ZOOM, sessionId: "a", percent: "110" }, "a")).toBe(false);
+    expect(
+      isInteractiveZoomMessage({ type: INTERACTIVE_HTML_ZOOM, sessionId: "a", percent: 110 }, "a"),
+    ).toBe(true);
+    expect(
+      isInteractiveZoomMessage({ type: INTERACTIVE_HTML_ZOOM, sessionId: "b", percent: 110 }, "a"),
+    ).toBe(false);
+    expect(
+      isInteractiveZoomMessage(
+        { type: INTERACTIVE_HTML_ZOOM, sessionId: "a", percent: "110" },
+        "a",
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("isInteractiveEditVisual", () => {
+  it("requires session-scoped mapped target data", () => {
+    expect(
+      isInteractiveEditVisual(
+        { type: INTERACTIVE_HTML_EDIT_VISUAL, sessionId: "a", text: "Edit me", tagName: "p" },
+        "a",
+      ),
+    ).toBe(true);
+    expect(
+      isInteractiveEditVisual(
+        { type: INTERACTIVE_HTML_EDIT_VISUAL, sessionId: "b", text: "Edit me" },
+        "a",
+      ),
+    ).toBe(false);
+    expect(
+      isInteractiveEditVisual({ type: INTERACTIVE_HTML_EDIT_VISUAL, sessionId: "a" }, "a"),
+    ).toBe(false);
   });
 });
 
@@ -267,25 +410,47 @@ describe("extractInlineStyleCss", () => {
 
 describe("live CSS bridge", () => {
   it("embeds the session-scoped apply-css listener in the interactive document", async () => {
-    const html = await buildInteractivePreviewHtml("<p>x</p>", "D:\\site\\index.html", "session-3", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      "<p>x</p>",
+      "D:\\site\\index.html",
+      "session-3",
+      "D:\\site\\index.html",
+    );
     expect(html).toContain(INTERACTIVE_HTML_APPLY_CSS);
     expect(html).toContain("__vr_live_css__");
     expect(html).toContain("session-3");
   });
 
   it("embeds the scroll reporter (used to preserve scroll across a live rebuild)", async () => {
-    const html = await buildInteractivePreviewHtml("<p>x</p>", "D:\\site\\index.html", "session-4", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      "<p>x</p>",
+      "D:\\site\\index.html",
+      "session-4",
+      "D:\\site\\index.html",
+    );
     expect(html).toContain(INTERACTIVE_HTML_SCROLL);
   });
 
   it("embeds a parent command for scrolling the sandboxed frame back to top", async () => {
-    const html = await buildInteractivePreviewHtml("<p>x</p>", "D:\\site\\index.html", "session-top", "D:\\site\\index.html");
+    const html = await buildInteractivePreviewHtml(
+      "<p>x</p>",
+      "D:\\site\\index.html",
+      "session-top",
+      "D:\\site\\index.html",
+    );
     expect(html).toContain(INTERACTIVE_HTML_SCROLL_TOP);
     expect(html).toContain("window.scrollTo({ top: 0");
   });
 
   it("injects a scroll-restore when given a scrollY (and not a fragment)", async () => {
-    const html = await buildInteractivePreviewHtml("<p>x</p>", "D:\\site\\index.html", "session-5", "D:\\site\\index.html", undefined, 320);
+    const html = await buildInteractivePreviewHtml(
+      "<p>x</p>",
+      "D:\\site\\index.html",
+      "session-5",
+      "D:\\site\\index.html",
+      undefined,
+      320,
+    );
     // Stabilize-then-restore (clamped `y`), not a bare literal scrollTo — the target appears as `t=320`.
     expect(html).toContain("data-vr-scroll-y");
     expect(html).toContain("t=320");

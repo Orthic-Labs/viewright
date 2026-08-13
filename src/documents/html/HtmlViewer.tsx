@@ -1,7 +1,14 @@
 ﻿import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
-import { applySpanHighlights, clearSpanHighlights, findLiteralMatches, getVisibleTextNodes, type TextMatch, type TextNodeMapping } from "../searchUtils";
+import {
+  applySpanHighlights,
+  clearSpanHighlights,
+  findLiteralMatches,
+  getVisibleTextNodes,
+  type TextMatch,
+  type TextNodeMapping,
+} from "../searchUtils";
 import { appColorScheme, buildPreviewHtml, isLocalRelative, previewBootHtml } from "./htmlInline";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { grantRelativeFile, openExternal } from "../../state/tauriBridge";
@@ -36,6 +43,7 @@ export function HtmlViewer({
   inspectActive = false,
   onInspectTarget,
   onInspectMenu,
+  onEnterVisual,
 }: {
   content: string;
   docPath?: string;
@@ -52,6 +60,7 @@ export function HtmlViewer({
   inspectActive?: boolean;
   onInspectTarget?: (target: HtmlInspectTarget) => void;
   onInspectMenu?: (target: HtmlInspectTarget, point: { x: number; y: number }) => void;
+  onEnterVisual?: (target?: HtmlInspectTarget) => void;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const docRef = useRef<Document | null>(null);
@@ -69,6 +78,8 @@ export function HtmlViewer({
   onInspectTargetRef.current = onInspectTarget;
   const onInspectMenuRef = useRef(onInspectMenu);
   onInspectMenuRef.current = onInspectMenu;
+  const onEnterVisualRef = useRef(onEnterVisual);
+  onEnterVisualRef.current = onEnterVisual;
   const inspectActiveRef = useRef(inspectActive);
   inspectActiveRef.current = inspectActive;
   const docPathRef = useRef(docPath);
@@ -142,7 +153,9 @@ export function HtmlViewer({
       });
       const hasViewport = /<meta\s+[^>]*name=["']viewport["'][^>]*>/i.test(clean);
       const inject = `${csp}${hasViewport ? "" : viewport}${htmlThemeStyleHtml()}`;
-      setSrcDoc(clean.includes("<head>") ? clean.replace("<head>", `<head>${inject}`) : inject + clean);
+      setSrcDoc(
+        clean.includes("<head>") ? clean.replace("<head>", `<head>${inject}`) : inject + clean,
+      );
     })();
     return () => {
       cancelled = true;
@@ -276,7 +289,9 @@ export function HtmlViewer({
         const normalized = normalizeLivePreviewUrl(href);
         if (normalized) {
           window.dispatchEvent(
-            new CustomEvent("viewright:open-url-tab", { detail: newTab ? { url: normalized, background: true } : normalized }),
+            new CustomEvent("viewright:open-url-tab", {
+              detail: newTab ? { url: normalized, background: true } : normalized,
+            }),
           );
         } else {
           void openExternal(href);
@@ -287,7 +302,9 @@ export function HtmlViewer({
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0) return;
       if (inspectActiveRef.current) {
-        const target = docRef.current ? inspectTargetFromClick(docRef.current, winRef.current, e) : null;
+        const target = docRef.current
+          ? inspectTargetFromClick(docRef.current, winRef.current, e)
+          : null;
         if (target) {
           e.preventDefault();
           e.stopPropagation();
@@ -303,18 +320,33 @@ export function HtmlViewer({
       routeAnchor(e);
     };
     const onContextMenu = (e: MouseEvent) => {
-      const target = docRef.current ? inspectTargetFromClick(docRef.current, winRef.current, e) : null;
+      const target = docRef.current
+        ? inspectTargetFromClick(docRef.current, winRef.current, e)
+        : null;
       if (!target) return;
       e.preventDefault();
       e.stopPropagation();
       const rect = iframe.getBoundingClientRect();
       onInspectMenuRef.current?.(target, { x: rect.left + e.clientX, y: rect.top + e.clientY });
     };
+    const onDblClick = (e: MouseEvent) => {
+      // Double-click eligible content in Safe mode enters Visual mode focused at clicked source location.
+      // This is distinct from inspect; one gesture must never trigger both. We route dblclick to visual.
+      const target = docRef.current
+        ? inspectTargetFromClick(docRef.current, winRef.current, e)
+        : null;
+      if (onEnterVisualRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        onEnterVisualRef.current(target ?? undefined);
+      }
+    };
     const detach = () => {
       attachedDoc?.removeEventListener("keydown", onKey, true);
       attachedDoc?.removeEventListener("click", onClick, true);
       attachedDoc?.removeEventListener("auxclick", onAuxClick, true);
       attachedDoc?.removeEventListener("contextmenu", onContextMenu, true);
+      attachedDoc?.removeEventListener("dblclick", onDblClick, true);
       attachedWin?.removeEventListener("keydown", onKey, true);
       attachedWin?.removeEventListener("wheel", onWheel, true);
       attachedDoc = null;
@@ -332,14 +364,20 @@ export function HtmlViewer({
         doc.addEventListener("click", onClick, true);
         doc.addEventListener("auxclick", onAuxClick, true);
         doc.addEventListener("contextmenu", onContextMenu, true);
+        doc.addEventListener("dblclick", onDblClick, true);
         win?.addEventListener("keydown", onKey, true);
         win?.addEventListener("wheel", onWheel, { capture: true, passive: false });
         attachedDoc = doc;
         attachedWin = win;
       }
-      if (doc.documentElement) doc.documentElement.style.cursor = inspectActiveRef.current ? "crosshair" : "";
+      if (doc.documentElement)
+        doc.documentElement.style.cursor = inspectActiveRef.current ? "crosshair" : "";
       const bodyColor = win?.getComputedStyle(doc.body).backgroundColor ?? "";
-      publishHtmlSurface(iframe, bodyColor) || publishHtmlSurface(iframe, win?.getComputedStyle(doc.documentElement).backgroundColor ?? "");
+      publishHtmlSurface(iframe, bodyColor) ||
+        publishHtmlSurface(
+          iframe,
+          win?.getComputedStyle(doc.documentElement).backgroundColor ?? "",
+        );
       applySafeZoom(doc);
       if (queryRef.current) runFind(queryRef.current, optionsRef.current);
     };
@@ -353,7 +391,8 @@ export function HtmlViewer({
     iframe.addEventListener("load", setup);
     const pane = iframe.closest("[data-vr-pane-state]");
     const observer = pane ? new MutationObserver(setup) : null;
-    if (pane && observer) observer.observe(pane, { attributes: true, attributeFilter: ["data-vr-pane-state"] });
+    if (pane && observer)
+      observer.observe(pane, { attributes: true, attributeFilter: ["data-vr-pane-state"] });
     setup(); // first-mount race: srcDoc may already have loaded before any load listener exists.
     raf = window.requestAnimationFrame(watchDocumentSwap);
     return () => {
@@ -365,7 +404,8 @@ export function HtmlViewer({
   }, [runFind, applySafeZoom, adjustSafeZoom]);
 
   useEffect(() => {
-    if (docRef.current?.documentElement) docRef.current.documentElement.style.cursor = inspectActive ? "crosshair" : "";
+    if (docRef.current?.documentElement)
+      docRef.current.documentElement.style.cursor = inspectActive ? "crosshair" : "";
   }, [inspectActive]);
 
   return (

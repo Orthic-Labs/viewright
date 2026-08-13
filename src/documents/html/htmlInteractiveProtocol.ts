@@ -39,17 +39,29 @@ export const INTERACTIVE_HTML_PRINT = "viewright:interactive-html-print";
 // parent lets the app print it in-flow (see documentPrinting.ts printHtmlMarkup), where it can paginate
 // naturally across as many pages as the content needs.
 export const INTERACTIVE_HTML_PRINT_CONTENT = "viewright:interactive-html-print-content";
+// H1: Visual entry from Interactive — one typed, session-scoped message without broadening iframe authority.
+// Interactive DOM itself remains untouched; the parent switches view to Visual on receipt.
+export const INTERACTIVE_HTML_EDIT_VISUAL = "viewright:interactive-html-edit-visual";
 
 // ── Senders (parent → iframe) ─────────────────────────────────────────────────────────────────
 
-function postInteractive(iframe: HTMLIFrameElement | null, type: string, sessionId: string, payload: Record<string, unknown> = {}): void {
+function postInteractive(
+  iframe: HTMLIFrameElement | null,
+  type: string,
+  sessionId: string,
+  payload: Record<string, unknown> = {},
+): void {
   // The sandboxed preview has an opaque origin, so parent-to-frame postMessage must use "*".
   iframe?.contentWindow?.postMessage({ type, sessionId, ...payload }, "*"); // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration
 }
 
 /** Push edited inline CSS into the running interactive iframe; the in-frame bridge swaps a live
  *  `<style>` with no reload. No-op if the iframe isn't mounted/loaded yet. */
-export function postLiveCss(iframe: HTMLIFrameElement | null, sessionId: string, css: string): void {
+export function postLiveCss(
+  iframe: HTMLIFrameElement | null,
+  sessionId: string,
+  css: string,
+): void {
   postInteractive(iframe, INTERACTIVE_HTML_APPLY_CSS, sessionId, { css });
 }
 
@@ -71,26 +83,45 @@ export function postInteractiveFindQuery(
   query: string,
   options: SearchOptions,
 ): void {
-  postInteractive(iframe, INTERACTIVE_HTML_FIND, sessionId, { requestId, query, matchCase: options.matchCase, wholeWord: options.wholeWord });
+  postInteractive(iframe, INTERACTIVE_HTML_FIND, sessionId, {
+    requestId,
+    query,
+    matchCase: options.matchCase,
+    wholeWord: options.wholeWord,
+  });
 }
 
 /** Move the active match in the sandboxed preview (delta +1 next / -1 prev), wrapping. */
-export function postInteractiveFindStep(iframe: HTMLIFrameElement | null, sessionId: string, requestId: number, delta: number): void {
+export function postInteractiveFindStep(
+  iframe: HTMLIFrameElement | null,
+  sessionId: string,
+  requestId: number,
+  delta: number,
+): void {
   postInteractive(iframe, INTERACTIVE_HTML_FIND_STEP, sessionId, { requestId, delta });
 }
 
 /** Clear all find highlights in the sandboxed preview (fire-and-forget). */
-export function postInteractiveFindClear(iframe: HTMLIFrameElement | null, sessionId: string): void {
+export function postInteractiveFindClear(
+  iframe: HTMLIFrameElement | null,
+  sessionId: string,
+): void {
   postInteractive(iframe, INTERACTIVE_HTML_FIND_CLEAR, sessionId);
 }
 
 /** Select only the sandboxed preview document, not ViewRight's surrounding chrome. */
-export function postInteractiveSelectAll(iframe: HTMLIFrameElement | null, sessionId: string): void {
+export function postInteractiveSelectAll(
+  iframe: HTMLIFrameElement | null,
+  sessionId: string,
+): void {
   postInteractive(iframe, INTERACTIVE_HTML_SELECT_ALL, sessionId);
 }
 
 /** Scroll the sandboxed preview document back to the top. */
-export function postInteractiveScrollTop(iframe: HTMLIFrameElement | null, sessionId: string): void {
+export function postInteractiveScrollTop(
+  iframe: HTMLIFrameElement | null,
+  sessionId: string,
+): void {
   postInteractive(iframe, INTERACTIVE_HTML_SCROLL_TOP, sessionId);
 }
 
@@ -118,16 +149,30 @@ function isInspectPayload(msg: Record<string, unknown>, sessionId: string): bool
     (msg.selectedText === undefined || typeof msg.selectedText === "string") &&
     (msg.tagName === undefined || typeof msg.tagName === "string") &&
     (msg.id === undefined || typeof msg.id === "string") &&
-    (msg.classNames === undefined || (Array.isArray(msg.classNames) && msg.classNames.every((value) => typeof value === "string"))) &&
+    (msg.classNames === undefined ||
+      (Array.isArray(msg.classNames) &&
+        msg.classNames.every((value) => typeof value === "string"))) &&
     (msg.href === undefined || typeof msg.href === "string") &&
     (msg.src === undefined || typeof msg.src === "string")
   );
 }
 
-export function isInteractiveHtmlLinkMessage(data: unknown, sessionId: string): data is { type: typeof INTERACTIVE_HTML_LINK_MESSAGE; sessionId: string; href: string; newTab?: boolean } {
+export function isInteractiveHtmlLinkMessage(
+  data: unknown,
+  sessionId: string,
+): data is {
+  type: typeof INTERACTIVE_HTML_LINK_MESSAGE;
+  sessionId: string;
+  href: string;
+  newTab?: boolean;
+} {
   if (!isObject(data)) return false;
   const msg = data as { type?: unknown; sessionId?: unknown; href?: unknown };
-  return msg.type === INTERACTIVE_HTML_LINK_MESSAGE && msg.sessionId === sessionId && typeof msg.href === "string";
+  return (
+    msg.type === INTERACTIVE_HTML_LINK_MESSAGE &&
+    msg.sessionId === sessionId &&
+    typeof msg.href === "string"
+  );
 }
 
 /** The in-frame Ctrl+F asking the app to open its FindBar for this session. */
@@ -144,16 +189,32 @@ export function isInteractiveZoomMessage(
 ): data is { type: typeof INTERACTIVE_HTML_ZOOM; sessionId: string; percent: number } {
   if (!isObject(data)) return false;
   const msg = data as { type?: unknown; sessionId?: unknown; percent?: unknown };
-  return msg.type === INTERACTIVE_HTML_ZOOM && msg.sessionId === sessionId && typeof msg.percent === "number";
+  return (
+    msg.type === INTERACTIVE_HTML_ZOOM &&
+    msg.sessionId === sessionId &&
+    typeof msg.percent === "number"
+  );
 }
 
 /** A find result from the sandboxed preview, correlated to a request by `requestId`. */
 export function isInteractiveFindResult(
   data: unknown,
   sessionId: string,
-): data is { type: typeof INTERACTIVE_HTML_FIND_RESULT; sessionId: string; requestId: number; count: number; activeIndex: number } {
+): data is {
+  type: typeof INTERACTIVE_HTML_FIND_RESULT;
+  sessionId: string;
+  requestId: number;
+  count: number;
+  activeIndex: number;
+} {
   if (!isObject(data)) return false;
-  const msg = data as { type?: unknown; sessionId?: unknown; requestId?: unknown; count?: unknown; activeIndex?: unknown };
+  const msg = data as {
+    type?: unknown;
+    sessionId?: unknown;
+    requestId?: unknown;
+    count?: unknown;
+    activeIndex?: unknown;
+  };
   return (
     msg.type === INTERACTIVE_HTML_FIND_RESULT &&
     msg.sessionId === sessionId &&
@@ -166,23 +227,69 @@ export function isInteractiveFindResult(
 export function isInteractiveInspectTarget(
   data: unknown,
   sessionId: string,
-): data is { type: typeof INTERACTIVE_HTML_INSPECT_TARGET; sessionId: string; text: string; selectedText?: string; tagName?: string; id?: string; classNames?: string[]; href?: string; src?: string } {
-  return isObject(data) && data.type === INTERACTIVE_HTML_INSPECT_TARGET && isInspectPayload(data, sessionId);
+): data is {
+  type: typeof INTERACTIVE_HTML_INSPECT_TARGET;
+  sessionId: string;
+  text: string;
+  selectedText?: string;
+  tagName?: string;
+  id?: string;
+  classNames?: string[];
+  href?: string;
+  src?: string;
+} {
+  return (
+    isObject(data) &&
+    data.type === INTERACTIVE_HTML_INSPECT_TARGET &&
+    isInspectPayload(data, sessionId)
+  );
 }
 
 /** The bridge's record of the element under the last right-click (native menu was NOT suppressed). */
 export function isInteractiveContextTarget(
   data: unknown,
   sessionId: string,
-): data is { type: typeof INTERACTIVE_HTML_CONTEXT_TARGET; sessionId: string; text: string; selectedText?: string; tagName?: string; id?: string; classNames?: string[]; href?: string; src?: string } {
-  return isObject(data) && data.type === INTERACTIVE_HTML_CONTEXT_TARGET && isInspectPayload(data, sessionId);
+): data is {
+  type: typeof INTERACTIVE_HTML_CONTEXT_TARGET;
+  sessionId: string;
+  text: string;
+  selectedText?: string;
+  tagName?: string;
+  id?: string;
+  classNames?: string[];
+  href?: string;
+  src?: string;
+} {
+  return (
+    isObject(data) &&
+    data.type === INTERACTIVE_HTML_CONTEXT_TARGET &&
+    isInspectPayload(data, sessionId)
+  );
 }
 
 export function isInteractiveInspectMenu(
   data: unknown,
   sessionId: string,
-): data is { type: typeof INTERACTIVE_HTML_INSPECT_MENU; sessionId: string; text: string; selectedText?: string; tagName?: string; id?: string; classNames?: string[]; href?: string; src?: string; x: number; y: number } {
-  return isObject(data) && data.type === INTERACTIVE_HTML_INSPECT_MENU && isInspectPayload(data, sessionId) && typeof data.x === "number" && typeof data.y === "number";
+): data is {
+  type: typeof INTERACTIVE_HTML_INSPECT_MENU;
+  sessionId: string;
+  text: string;
+  selectedText?: string;
+  tagName?: string;
+  id?: string;
+  classNames?: string[];
+  href?: string;
+  src?: string;
+  x: number;
+  y: number;
+} {
+  return (
+    isObject(data) &&
+    data.type === INTERACTIVE_HTML_INSPECT_MENU &&
+    isInspectPayload(data, sessionId) &&
+    typeof data.x === "number" &&
+    typeof data.y === "number"
+  );
 }
 
 /** The frame's serialized document, sent in reply to postInteractivePrint. */
@@ -192,5 +299,28 @@ export function isInteractivePrintContent(
 ): data is { type: typeof INTERACTIVE_HTML_PRINT_CONTENT; sessionId: string; html: string } {
   if (!isObject(data)) return false;
   const msg = data as { type?: unknown; sessionId?: unknown; html?: unknown };
-  return msg.type === INTERACTIVE_HTML_PRINT_CONTENT && msg.sessionId === sessionId && typeof msg.html === "string";
+  return (
+    msg.type === INTERACTIVE_HTML_PRINT_CONTENT &&
+    msg.sessionId === sessionId &&
+    typeof msg.html === "string"
+  );
+}
+
+export function isInteractiveEditVisual(
+  data: unknown,
+  sessionId: string,
+): data is {
+  type: typeof INTERACTIVE_HTML_EDIT_VISUAL;
+  sessionId: string;
+  text: string;
+  selectedText?: string;
+  tagName?: string;
+  id?: string;
+  classNames?: string[];
+  href?: string;
+  src?: string;
+} {
+  if (!isObject(data)) return false;
+  if (data.type !== INTERACTIVE_HTML_EDIT_VISUAL || data.sessionId !== sessionId) return false;
+  return isInspectPayload(data, sessionId);
 }
