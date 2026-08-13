@@ -18,7 +18,12 @@
       "!**/qwik",
       "!**/release-artifacts",
       "!**/src/styles/index.css",
-      "!**/vendor"
+      "!**/vendor",
+      "!**/.muse",
+      "!**/.codex-tmp",
+      "!**/.tmp*",
+      "!**/postman",
+      "!**/.postman"
     ]
   },
   "formatter": {
@@ -34,7 +39,13 @@
       "trailingCommas": "all"
     }
   },
-  "assist": { "actions": { "source": { "organizeImports": "off" } } },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "off"
+      }
+    }
+  },
   "overrides": [
     {
       "includes": ["**/*.test.ts", "**/*.test.tsx"],

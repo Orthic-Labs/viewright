@@ -3,19 +3,36 @@
 // This does not replace Vitest; it catches accidental deletion, `.only`, or `.skip`
 // before a green-but-weakened suite can be mistaken for proof.
 
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { extname, join, relative } from "node:path";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { minimalPng } from "./png-fixture.mjs";
-import { expectedScripts, markerDetectorSelfTests, requiredGuards } from "./check-regression-guard-cases.mjs";
-import { forbiddenFileSnippets, requiredFileSnippets, requiredVitestConfigSnippets } from "./check-regression-guard-snippets.mjs";
+import {
+  expectedScripts,
+  markerDetectorSelfTests,
+  requiredGuards,
+} from "./check-regression-guard-cases.mjs";
+import {
+  forbiddenFileSnippets,
+  requiredFileSnippets,
+  requiredVitestConfigSnippets,
+} from "./check-regression-guard-snippets.mjs";
 
 const ROOT = process.cwd();
 const TEST_ROOTS = ["src", "functions", "scripts"];
 const TEST_EXTS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs"]);
 const TEST_FILE_RE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
-const COLLECTED_TEST_RE = /^(?:src|functions)[\\/].*\.(?:test|spec)\.(?:ts|tsx)$|^scripts[\\/].*\.(?:test|spec)\.mjs$/;
+const COLLECTED_TEST_RE =
+  /^(?:src|functions)[\\/].*\.(?:test|spec)\.(?:ts|tsx)$|^scripts[\\/].*\.(?:test|spec)\.mjs$/;
 const MIN_COLLECTED_TEST_FILES = 65;
 const MIN_COLLECTED_TEST_CASES = 395;
 const IGNORED_DIRS = new Set([
@@ -27,6 +44,10 @@ const IGNORED_DIRS = new Set([
   ".gstack",
   ".right-release",
   "artifacts",
+  ".codex-tmp",
+  ".muse",
+  ".codex",
+  ".tmp",
   "dist",
   "node_modules",
   "release-artifacts",
@@ -147,11 +168,19 @@ if (collectedTestFiles.length < MIN_COLLECTED_TEST_FILES) {
 
 let collectedTestCases = 0;
 try {
-  const output = execFileSync(process.execPath, [join(ROOT, "node_modules/vitest/vitest.mjs"), "list", "--json"], {
-    cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const rawOutput = execFileSync(
+    process.execPath,
+    [join(ROOT, "node_modules/vitest/vitest.mjs"), "list", "--json"],
+    {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 10 * 1024 * 1024,
+    },
+  );
+  // Vitest may emit ExperimentalWarning lines to stdout in some Node configurations; strip non-JSON prefix
+  const jsonStart = rawOutput.indexOf("[");
+  const output = jsonStart >= 0 ? rawOutput.slice(jsonStart) : rawOutput;
   const listedTests = JSON.parse(output);
   if (!Array.isArray(listedTests)) {
     failures.push("vitest list --json did not return a test array");
@@ -173,7 +202,8 @@ for (const root of TEST_ROOTS) {
     if (!TEST_FILE_RE.test(file)) continue;
     const text = readFileSync(file, "utf8");
     const match = disabledOrFocusedMarker(text);
-    if (match) failures.push(`${relative(ROOT, file)} contains disabled/focused test marker: ${match}`);
+    if (match)
+      failures.push(`${relative(ROOT, file)} contains disabled/focused test marker: ${match}`);
   }
 }
 
@@ -247,12 +277,17 @@ for (const permission of ["updater:default", "process:allow-restart", "http:defa
 const qaShotWrapper = readFileSync(join(ROOT, "scripts/qa-shot.mjs"), "utf8");
 const qaShotArgsIndex = qaShotWrapper.indexOf("const args = process.argv.slice(2);");
 const qaShotWindowsDispatchIndex = qaShotWrapper.indexOf('if (process.platform === "win32"');
-const qaShotSharedLookupIndex = qaShotWrapper.indexOf('const shared = resolveSharedQaScript("qa-shot.mjs");');
+const qaShotSharedLookupIndex = qaShotWrapper.indexOf(
+  'const shared = resolveSharedQaScript("qa-shot.mjs");',
+);
 if (
   qaShotArgsIndex < 0 ||
   qaShotWindowsDispatchIndex < 0 ||
   qaShotSharedLookupIndex < 0 ||
-  !(qaShotArgsIndex < qaShotWindowsDispatchIndex && qaShotWindowsDispatchIndex < qaShotSharedLookupIndex)
+  !(
+    qaShotArgsIndex < qaShotWindowsDispatchIndex &&
+    qaShotWindowsDispatchIndex < qaShotSharedLookupIndex
+  )
 ) {
   failures.push(
     "scripts/qa-shot.mjs must dispatch Windows screenshot capture before resolving the shared QA skill path",
@@ -306,7 +341,9 @@ try {
   const useDocuments = readFileSync(join(ROOT, "src/app/useDocuments.ts"), "utf8");
   const liveCalls = (useDocuments.match(/writeEditsLive\(path, text\)/g) ?? []).length;
   if (liveCalls !== 1) {
-    failures.push(`expected exactly one writeEditsLive(path, text) keystroke call in useDocuments.ts; found ${liveCalls}`);
+    failures.push(
+      `expected exactly one writeEditsLive(path, text) keystroke call in useDocuments.ts; found ${liveCalls}`,
+    );
   }
 }
 

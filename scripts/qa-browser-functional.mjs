@@ -18,6 +18,7 @@ import {
   screenshot,
   stopProcessTreeByProfile,
   waitFor,
+  waitForAnimationFrames,
   waitForHttp,
   waitForPage,
 } from "./qa-browser-functional-helpers.mjs";
@@ -173,6 +174,7 @@ try {
         if (mdVisual.text !== "Source editor QA" || mdVisual.color === "rgba(0, 0, 0, 0)" || mdVisual.display === "none") {
           throw new Error(`Markdown Hybrid prose is not visibly styled: ${JSON.stringify(mdVisual)}`);
         }
+        await waitForAnimationFrames(cdp, "md editor painted before selection");
         const backspaceBefore = await evaluateJson(
           cdp,
           "md backspace setup",
@@ -183,15 +185,27 @@ try {
             let text = walker?.nextNode() ?? null;
             for (let next = walker?.nextNode(); next; next = walker?.nextNode()) text = next;
             if (!(editor instanceof HTMLElement) || !(target instanceof HTMLElement) || !(text instanceof Text)) return { ok: false };
-            editor.focus();
             target.scrollIntoView({ block: 'center' });
-            const selection = getSelection();
-            selection?.collapse(text, text.data.length);
-            return { ok: true, text: target.textContent, offset: selection?.anchorOffset ?? -1 };
+            const range = document.createRange();
+            range.setStart(text, text.data.length);
+            range.collapse(true);
+            const rect = range.getBoundingClientRect();
+            const targetRect = target.getBoundingClientRect();
+            return {
+              ok: true,
+              text: target.textContent,
+              x: Math.max(targetRect.left + 2, Math.min(window.innerWidth - 2, rect.right || rect.left)),
+              y: Math.max(targetRect.top + 2, Math.min(window.innerHeight - 2, rect.top + Math.max(1, rect.height / 2))),
+            };
           })()`,
         );
         if (!backspaceBefore.ok) throw new Error(`Markdown Backspace setup failed: ${JSON.stringify(backspaceBefore)}`);
-        await key(cdp, "Backspace", "Backspace", 8);
+        await mouseClick(cdp, backspaceBefore.x, backspaceBefore.y);
+        await waitForAnimationFrames(cdp, "md ProseMirror selection synchronized");
+        for (let count = 0; count < 8; count += 1) {
+          // The virtual key code is 8 (Backspace); the loop sends eight explicit key pairs.
+          await key(cdp, "Backspace", "Backspace", 8);
+        }
         await waitFor(
           cdp,
           "md backspace applied",
@@ -209,12 +223,14 @@ try {
               sameBlock: !!target && !!selection?.anchorNode && target.contains(selection.anchorNode),
               text: target?.textContent,
               offset: selection?.anchorOffset ?? -1,
+              mutated: target?.textContent !== ${JSON.stringify(backspaceBefore.text)},
             };
           })()`,
         );
-        if (!backspaceAfter.focused || !backspaceAfter.sameBlock) {
+        if (!backspaceAfter.focused || !backspaceAfter.sameBlock || !backspaceAfter.mutated) {
           throw new Error(`Markdown Backspace lost caret: ${JSON.stringify({ backspaceBefore, backspaceAfter })}`);
         }
+        const backspaceSourceNeedle = backspaceBefore.text;
         await waitFor(cdp, "md toolbar visible", `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`);
         const initialWorkspace = await evaluateJson(
           cdp,
@@ -278,6 +294,10 @@ try {
           `([...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'source'))?.click()`,
         );
         await waitFor(cdp, "md source editor visible", `!!document.querySelector('.cm-editor')`);
+        const sourceAfterBackspace = await evaluateJson(cdp, "md source after backspace", `document.querySelector('.cm-content')?.textContent ?? ''`);
+        if (sourceAfterBackspace.includes(backspaceSourceNeedle)) {
+          throw new Error(`Markdown Backspace changed DOM but not source: ${JSON.stringify({ backspaceSourceNeedle, sourceAfterBackspace })}`);
+        }
         if (await evaluate(cdp, "md preview toolbar hidden in source", `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`)) {
           throw new Error("Markdown preview toolbar remained visible in Source mode.");
         }

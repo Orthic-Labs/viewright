@@ -131,6 +131,22 @@ export async function waitFor(cdp, label, expression, timeoutMs = 45_000) {
   throw new Error(`Timed out waiting for ${label}`);
 }
 
+export async function waitForAnimationFrames(cdp, label, frameCount = 2) {
+  await evaluate(
+    cdp,
+    label,
+    `new Promise((resolve) => {
+      let remaining = ${Math.max(1, Math.floor(frameCount))};
+      const next = () => {
+        remaining -= 1;
+        if (remaining <= 0) resolve(true);
+        else requestAnimationFrame(next);
+      };
+      requestAnimationFrame(next);
+    })`,
+  );
+}
+
 export async function key(cdp, keyName, code, virtualKey, modifiers = 0) {
   await cdp.send("Input.dispatchKeyEvent", {
     type: "keyDown",
