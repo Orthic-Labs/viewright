@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => tauri);
 import {
   validateMarkdownAsset,
   sanitizeAssetHint,
@@ -8,9 +10,37 @@ import {
   decodeBase64Bytes,
   decodedBase64ByteLength,
   validateBase64AssetSize,
+  NativeMarkdownAssetClient,
 } from "./markdownAsset";
 
 const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+describe("NativeMarkdownAssetClient", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("wraps native command payloads under req", async () => {
+    tauri.invoke.mockResolvedValue({});
+    const client = new NativeMarkdownAssetClient();
+    const request = {
+      payloadBase64: "iVBORw0KGgo=",
+      hintName: "image.png",
+      mimeKind: "png" as const,
+      documentPath: "D:\\docs\\sample.md",
+    };
+
+    await client.save(request);
+    await client.commit("commit-token");
+    await client.rollback("rollback-token");
+
+    expect(tauri.invoke).toHaveBeenNthCalledWith(1, "save_markdown_asset", { req: request });
+    expect(tauri.invoke).toHaveBeenNthCalledWith(2, "commit_markdown_asset", {
+      req: { rollbackToken: "commit-token" },
+    });
+    expect(tauri.invoke).toHaveBeenNthCalledWith(3, "rollback_markdown_asset", {
+      req: { rollbackToken: "rollback-token" },
+    });
+  });
+});
 
 describe("validateMarkdownAsset", () => {
   it("accepts a small PNG", () => {

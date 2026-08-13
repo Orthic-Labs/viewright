@@ -54,15 +54,15 @@ export class NativeMarkdownAssetClient implements MarkdownAssetClient {
     assetsFolder?: string;
   }): Promise<SavedMarkdownAsset> {
     const { invoke } = await import("@tauri-apps/api/core");
-    return invoke<SavedMarkdownAsset>("save_markdown_asset", request);
+    return invoke<SavedMarkdownAsset>("save_markdown_asset", { req: request });
   }
   async commit(rollbackToken: string): Promise<boolean> {
     const { invoke } = await import("@tauri-apps/api/core");
-    return invoke<boolean>("commit_markdown_asset", { rollbackToken });
+    return invoke<boolean>("commit_markdown_asset", { req: { rollbackToken } });
   }
   async rollback(rollbackToken: string): Promise<boolean> {
     const { invoke } = await import("@tauri-apps/api/core");
-    return invoke<boolean>("rollback_markdown_asset", { rollbackToken });
+    return invoke<boolean>("rollback_markdown_asset", { req: { rollbackToken } });
   }
 }
 
