@@ -15,6 +15,7 @@ import {
 } from "../../editors/mermaidModel";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
 import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
+import { MarkdownBlockDraftStatus } from "../MarkdownBlockDraftStatus";
 
 export interface MarkdownMermaidEditorProps {
   readonly core: MarkdownDocumentCore;
@@ -64,6 +65,7 @@ export function MarkdownMermaidEditor({
 
   return (
     <div data-testid="markdown-mermaid-editor">
+      <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
       <textarea
         value={model.content}
         onChange={(e) => onContentChange(e.target.value)}

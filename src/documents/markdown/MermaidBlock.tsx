@@ -1,6 +1,11 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
 import { MarkdownRenderTrackerContext } from "./export/MarkdownRenderTracker";
+import { acquireMarkdownResource, createMarkdownWork } from "./markdownResourceLifecycle";
+import {
+  isMarkdownDocumentActive,
+  subscribeMarkdownDocumentActivity,
+} from "./markdownDocumentActivity";
 
 // Lazy-load mermaid; render with strict security (no script/HTML injection from diagram source).
 let mermaidPromise: Promise<typeof import("mermaid").default> | null = null;
@@ -54,17 +59,23 @@ function useMermaidTheme(): MermaidTheme {
       setTheme((current) => (current.key === next.key ? current : next));
     };
     const observer = new MutationObserver(refresh);
+    const release = acquireMarkdownResource("observer");
     observer.observe(root, { attributes: true, attributeFilter: ["data-theme", "style"] });
     refresh();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      release();
+    };
   }, []);
 
   return theme;
 }
 
-function renderMermaid(code: string, theme: MermaidTheme) {
+function renderMermaid(code: string, theme: MermaidTheme, isCancelled: () => boolean) {
   const task = mermaidRenderQueue.then(async () => {
+    if (isCancelled()) throw new Error("Mermaid render cancelled.");
     const mermaid = await getMermaid();
+    if (isCancelled()) throw new Error("Mermaid render cancelled.");
     // Mermaid configuration is global. Keep initialize + render in one queue so concurrently mounted
     // diagrams cannot borrow another tab's theme between those two calls.
     mermaid.initialize({
@@ -95,6 +106,7 @@ function renderMermaid(code: string, theme: MermaidTheme) {
       },
       themeCSS: `.label text, .nodeLabel, .edgeLabel { color: ${theme.text}; fill: ${theme.text}; } .edgePath .path { stroke: ${theme.accent}; }`,
     });
+    if (isCancelled()) throw new Error("Mermaid render cancelled.");
     return mermaid.render(`mmd-${counter++}`, code);
   });
   mermaidRenderQueue = task.then(
@@ -172,41 +184,60 @@ function fitMermaidSvg(svg: SVGSVGElement) {
 }
 
 /** ```mermaid fenced blocks → rendered diagram. SVG is sanitized before injection. */
-export function MermaidBlock({ code }: { code: string }) {
+export function MermaidBlock({ code, documentPath }: { code: string; documentPath?: string }) {
   const tracker = useContext(MarkdownRenderTrackerContext);
   const [svg, setSvg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const theme = useMermaidTheme();
+  const [active, setActive] = useState(() => isMarkdownDocumentActive(documentPath));
+  const completedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
+    const sync = () => setActive(isMarkdownDocumentActive(documentPath));
+    sync();
+    return subscribeMarkdownDocumentActivity(documentPath, sync);
+  }, [documentPath]);
+
+  useEffect(() => acquireMarkdownResource("mermaid"), []);
+
+  useEffect(() => {
+    if (!active) return;
+    const renderKey = `${code}\u0000${theme.key}`;
+    if (completedKeyRef.current === renderKey) return;
     const finish = tracker?.begin("Mermaid");
-    let cancelled = false;
+    const work = createMarkdownWork();
     setSvg(null);
     setErr(null);
-    renderMermaid(code, theme)
+    renderMermaid(code, theme, work.isCancelled)
       .then(({ svg }) => {
         // Keep the <style> block Mermaid injects (node fills, stroke, label colors) — without it
         // the SVG profile strips it and every node renders as a solid black box. Safe: the SVG is
         // our own mermaid output rendered with securityLevel:"strict" (no diagram-sourced HTML/JS).
-        if (!cancelled) {
+        if (!work.isCancelled()) {
           const clean = DOMPurify.sanitize(svg, {
             ADD_TAGS: ["style"],
             USE_PROFILES: { svg: true, svgFilters: true },
           });
           setSvg(clean);
+          completedKeyRef.current = renderKey;
         }
       })
       .catch((e) => {
-        tracker?.fail("Mermaid", e);
-        if (!cancelled) setErr(String(e?.message ?? e));
+        if (!work.isCancelled()) {
+          tracker?.fail("Mermaid", e);
+          setErr(String(e?.message ?? e));
+        }
       })
-      .finally(() => finish?.());
+      .finally(() => {
+        work.complete();
+        finish?.();
+      });
     return () => {
-      cancelled = true;
+      work.cancel();
       finish?.();
     };
-  }, [code, theme, tracker]);
+  }, [active, code, theme, tracker]);
 
   // Mermaid can emit bounds that are too tight for its own labels/markers. After the sanitized SVG
   // is in the DOM, re-measure the rendered content and give the SVG a natural pixel box inside the

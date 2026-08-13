@@ -8,6 +8,7 @@ import type { StepperData } from "../../detectors/stepper";
 import type { ComparisonData } from "../../detectors/comparison";
 import type { RichTableData } from "../../detectors/richTable";
 import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
+import { MarkdownBlockDraftStatus } from "../MarkdownBlockDraftStatus";
 
 interface SemanticEditorProps {
   core: MarkdownDocumentCore;
@@ -48,14 +49,17 @@ function DraftActions({ draft, onClose }: { draft: SemanticDraft; onClose?: () =
     if (result.outcome === "discarded" || result.outcome === "missing") onClose?.();
   };
   return (
-    <div className="flex justify-end gap-2">
-      <button type="button" onClick={() => void discard()}>
-        Cancel
-      </button>
-      <button type="button" onClick={() => void done()}>
-        Done
-      </button>
-    </div>
+    <>
+      <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={() => void discard()}>
+          Cancel
+        </button>
+        <button type="button" onClick={() => void done()}>
+          Done
+        </button>
+      </div>
+    </>
   );
 }
 

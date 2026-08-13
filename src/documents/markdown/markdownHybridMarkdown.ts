@@ -13,12 +13,10 @@ import { incParseCount } from "./performance/perfEventCounters";
 
 type Mdastish = Root | RootContent;
 
-/** Cached parse: markdownToPmDoc is pure by source, so cache by
- * source string to avoid reparsing on selection/pointer movement.
- * The cache is bounded to the last source to keep memory stable.
- */
-let cachedPmSource: string | null = null;
-let cachedPmDoc: ReturnType<typeof markdownToPmDocUncached> | null = null;
+/** Bounded LRU projection cache. Mounted renderers share recent source projections without
+ * retaining every cold tab's full document tree. */
+const pmDocCache = new Map<string, ReturnType<typeof markdownToPmDocUncached>>();
+const PM_DOC_CACHE_MAX = 4;
 
 function markdownToPmDocUncached(source: string) {
   let tree: Root;
@@ -63,17 +61,28 @@ function markdownToPmDocUncached(source: string) {
 }
 
 export function markdownToPmDoc(source: string) {
-  if (cachedPmSource === source && cachedPmDoc) return cachedPmDoc;
+  const cached = pmDocCache.get(source);
+  if (cached) {
+    pmDocCache.delete(source);
+    pmDocCache.set(source, cached);
+    return cached;
+  }
   incParseCount(1);
   const doc = markdownToPmDocUncached(source);
-  cachedPmSource = source;
-  cachedPmDoc = doc;
+  pmDocCache.set(source, doc);
+  if (pmDocCache.size > PM_DOC_CACHE_MAX) {
+    const oldest = pmDocCache.keys().next().value;
+    if (oldest !== undefined) pmDocCache.delete(oldest);
+  }
   return doc;
 }
 
 export function clearMarkdownToPmDocCache(): void {
-  cachedPmSource = null;
-  cachedPmDoc = null;
+  pmDocCache.clear();
+}
+
+export function getMarkdownPmDocCacheEntryCount(): number {
+  return pmDocCache.size;
 }
 
 function rawDocFromSource(source: string, reason: string) {

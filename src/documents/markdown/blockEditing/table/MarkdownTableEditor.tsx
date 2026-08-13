@@ -21,6 +21,7 @@ import {
 } from "../../editors/tableModel";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
 import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
+import { MarkdownBlockDraftStatus } from "../MarkdownBlockDraftStatus";
 
 export interface MarkdownTableEditorProps {
   readonly core: MarkdownDocumentCore;
@@ -119,6 +120,7 @@ export function MarkdownTableEditor({ core, range, onClose }: MarkdownTableEdito
         }
       }}
     >
+      <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
       <table>
         <thead>
           <tr>

@@ -2,6 +2,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   connect,
   evaluate,
@@ -80,6 +81,26 @@ const browser = spawn(
 );
 browser.unref?.();
 
+function mouseEvent(cdp, type, x, y, clickCount = 1) {
+  return cdp.send("Input.dispatchMouseEvent", {
+    type,
+    x,
+    y,
+    button: "left",
+    buttons: type === "mousePressed" ? 1 : 0,
+    clickCount,
+  });
+}
+
+async function doubleClick(cdp, x, y) {
+  await mouseEvent(cdp, "mouseMoved", x, y);
+  await mouseEvent(cdp, "mousePressed", x, y, 1);
+  await mouseEvent(cdp, "mouseReleased", x, y, 1);
+  await sleep(60);
+  await mouseEvent(cdp, "mousePressed", x, y, 2);
+  await mouseEvent(cdp, "mouseReleased", x, y, 2);
+}
+
 async function typeText(cdp, text) {
   await cdp.send("Input.insertText", { text });
 }
@@ -100,44 +121,37 @@ async function waitForPreviewReady(cdp, title, { bridge = false }) {
       );
     })()`,
   );
-  await waitFor(
-    cdp,
-    `${title} child document payload/geometry`,
-    `(() => {
-      const iframe = document.querySelector(${JSON.stringify(`iframe[title="${title}"]`)});
-      const rect = iframe?.getBoundingClientRect();
-      const srcdoc = iframe?.getAttribute("srcdoc") ?? "";
-      return Boolean(srcdoc.includes("<body") && rect?.width > 0 && rect?.height > 0);
-    })()`,
-  );
   await waitForAnimationFrames(cdp, `${title} child document painted`);
 }
 
-async function dispatchPreviewDoubleClick(cdp) {
-  const tree = await cdp.send("Page.getFrameTree");
-  const child = tree.frameTree?.childFrames?.[0]?.frame;
-  if (!child) {
-    return Boolean(
-      await evaluate(
+async function dispatchPreviewDoubleClick(cdp, title) {
+  const iframe = await evaluateJson(
+    cdp,
+    "HTML preview iframe bounds",
+    `document.querySelector(${JSON.stringify(`iframe[title="${title}"]`)})?.getBoundingClientRect().toJSON()`,
+  );
+  if (!iframe || iframe.width <= 0 || iframe.height <= 0)
+    throw new Error(`Cannot double-click HTML preview: ${JSON.stringify(iframe)}`);
+  await doubleClick(cdp, iframe.left + Math.min(100, iframe.width / 2), iframe.top + 50);
+}
+
+async function openInteractiveRefusal(cdp) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await dispatchPreviewDoubleClick(cdp, "Interactive HTML preview");
+    try {
+      await waitFor(
         cdp,
-        "parent iframe double-click fallback",
-        `(() => {
-      const iframe = document.querySelector('iframe[title="Interactive HTML preview"], iframe[title="HTML preview"]');
-      return iframe?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })) ?? false;
-    })()`,
-      ),
-    );
+        `Interactive refusal attempt ${attempt + 1}`,
+        `!!document.querySelector('[role="dialog"][aria-label="Interactive HTML editing"]')`,
+        2_000,
+      );
+      return;
+    } catch {
+      await sleep(300);
+    }
   }
-  const world = await cdp.send("Page.createIsolatedWorld", {
-    frameId: child.id,
-    worldName: "viewright-html-qa",
-  });
-  await cdp.send("Runtime.evaluate", {
-    contextId: world.executionContextId,
-    awaitPromise: true,
-    expression: `(() => { const el = document.querySelector('h1, p, body'); if (!el) return false; const r = el.getBoundingClientRect(); return el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: r.left + Math.max(1, r.width / 2), clientY: r.top + Math.max(1, Math.min(60, r.height / 2)) })); })()`,
-  });
-  return true;
+  await screenshot(cdp, outDir, "viewright-h3-html-interactive-refusal-failed.png");
+  throw new Error("Interactive refusal did not appear after three native double-click attempts");
 }
 
 async function setSource(cdp) {
@@ -216,14 +230,16 @@ try {
   await waitFor(
     cdp,
     "interactive preview after source edit",
-    `!!document.querySelector('iframe[title="Interactive HTML preview"]') && !document.querySelector('.cm-editor')`,
+    `(() => {
+      const iframe = document.querySelector('iframe[title="Interactive HTML preview"]');
+      return !document.querySelector('.cm-editor') &&
+        (iframe?.getAttribute('srcdoc') ?? '').includes('H3 Visual Entry');
+    })()`,
   );
-  await dispatchPreviewDoubleClick(cdp);
-  await waitFor(
-    cdp,
-    "Interactive refusal",
-    `!!document.querySelector('[role="dialog"][aria-label="Interactive HTML editing"]')`,
-  );
+  await waitForPreviewReady(cdp, "Interactive HTML preview", { bridge: true });
+  // `srcdoc` changes before Chromium commits its opaque child document.
+  await sleep(1_500);
+  await openInteractiveRefusal(cdp);
   evidence.interactiveRefusal = true;
   await evaluate(
     cdp,
@@ -232,7 +248,7 @@ try {
   );
   await waitFor(cdp, "Safe preview", `!!document.querySelector('iframe[title="HTML preview"]')`);
   await waitForPreviewReady(cdp, "HTML preview", {});
-  await dispatchPreviewDoubleClick(cdp);
+  await dispatchPreviewDoubleClick(cdp, "HTML preview");
   await waitFor(
     cdp,
     "Safe block editor",
@@ -245,17 +261,27 @@ try {
   );
   await key(cdp, "a", "KeyA", 65, 2);
   await typeText(cdp, "Cancelled Safe body");
+  await waitFor(
+    cdp,
+    "Safe Cancel draft updated",
+    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.textContent.includes("Cancelled Safe body")`,
+  );
   await evaluate(
     cdp,
     "cancel Safe block",
     `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "Safe block editor closed after Cancel",
+    `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
   );
   evidence.safeBlock = await evaluateJson(
     cdp,
     "Safe Cancel result",
     `({ editorGoneAfterCancel: !document.querySelector('[data-testid="html-safe-block-editor"]'), visualAbsent: !document.querySelector('[data-testid="html-visual-editor"]'), cancelDidNotRefresh: !(document.querySelector('iframe[title="HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Cancelled Safe body') })`,
   );
-  await dispatchPreviewDoubleClick(cdp);
+  await dispatchPreviewDoubleClick(cdp, "HTML preview");
   await waitFor(
     cdp,
     "Safe block editor reopened",
@@ -268,6 +294,11 @@ try {
   );
   await key(cdp, "a", "KeyA", 65, 2);
   await typeText(cdp, "Committed Safe body");
+  await waitFor(
+    cdp,
+    "Safe block draft updated",
+    `document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.textContent.includes("Committed Safe body")`,
+  );
   await evaluate(
     cdp,
     "commit Safe block",
@@ -275,8 +306,13 @@ try {
   );
   await waitFor(
     cdp,
-    "Safe Done applied",
-    `!document.querySelector('[data-testid="html-safe-block-editor"]') && (document.querySelector('iframe[title="HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Safe body')`,
+    "Safe Done source applied",
+    `(document.querySelector('iframe[title="HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Safe body')`,
+  );
+  await waitFor(
+    cdp,
+    "Safe block editor closed after Done",
+    `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
   );
   evidence.safeBlock.doneApplied = true;
   console.log(JSON.stringify({ status: "ok", ...evidence }, null, 2));
@@ -285,5 +321,12 @@ try {
   if (!browser.killed) browser.kill("SIGKILL");
   if (!vite.killed) vite.kill("SIGKILL");
   stopProcessTreeByProfile(profileDir);
-  rmSync(profileDir, { recursive: true, force: true });
+  // Chromium can retain its profile lock briefly after forced shutdown on Windows.
+  await sleep(1_000);
+  try {
+    rmSync(profileDir, { recursive: true, force: true, maxRetries: 15, retryDelay: 250 });
+  } catch (error) {
+    // This is test-runner residue, never an HTML acceptance failure; each run gets its own profile.
+    console.warn(`Could not remove browser QA profile: ${error.code ?? error}`);
+  }
 }

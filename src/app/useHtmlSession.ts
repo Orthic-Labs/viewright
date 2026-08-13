@@ -41,6 +41,7 @@ interface HtmlSessionDeps extends TabsForHtml {
   markSelfSaved: (path: string) => void;
   setError: Dispatch<SetStateAction<string | null>>;
   onDirty?: (entryPath: string) => void;
+  onSaveActivity?: (entryPath: string, delta: 1 | -1) => void;
   blockDrafts?: BlockDraftRegistry;
 }
 
@@ -71,6 +72,7 @@ export function useHtmlSession({
   markSelfSaved,
   setError,
   onDirty,
+  onSaveActivity,
   blockDrafts,
 }: HtmlSessionDeps) {
   // The entry page reuses the shared text path (edits + onSave); these handle the navigated SUB-pages,
@@ -215,16 +217,17 @@ export function useHtmlSession({
       const buf = htmlPagesRef.current[entryPath]?.[pagePath];
       if (!buf) return false;
       if (buf.edited === buf.original) return true; // already clean — nothing to write
-      const cur = await fileFingerprint(pagePath);
-      if (
-        buf.fingerprint &&
-        cur &&
-        (cur.mtimeMs !== buf.fingerprint.mtimeMs || cur.size !== buf.fingerprint.size)
-      ) {
-        setHtmlConflict({ entryPath, pagePath });
-        return false;
-      }
+      onSaveActivity?.(entryPath, 1);
       try {
+        const cur = await fileFingerprint(pagePath);
+        if (
+          buf.fingerprint &&
+          cur &&
+          (cur.mtimeMs !== buf.fingerprint.mtimeMs || cur.size !== buf.fingerprint.size)
+        ) {
+          setHtmlConflict({ entryPath, pagePath });
+          return false;
+        }
         const written = await writeDocument(pagePath, buf.edited, buf.encoding);
         incDiskWrites(1);
         markSelfSaved(pagePath);
@@ -250,6 +253,8 @@ export function useHtmlSession({
       } catch (e) {
         setError(errorMessage(e));
         return false;
+      } finally {
+        onSaveActivity?.(entryPath, -1);
       }
     },
     [
@@ -262,6 +267,7 @@ export function useHtmlSession({
       setHtmlConflict,
       setError,
       blockDrafts,
+      onSaveActivity,
     ],
   );
 

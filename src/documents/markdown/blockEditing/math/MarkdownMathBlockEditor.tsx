@@ -16,6 +16,7 @@ import {
 } from "../../editors/mathModel";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
 import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
+import { MarkdownBlockDraftStatus } from "../MarkdownBlockDraftStatus";
 
 export interface MarkdownMathBlockEditorProps {
   readonly core: MarkdownDocumentCore;
@@ -66,6 +67,7 @@ export function MarkdownMathBlockEditor({
 
   return (
     <div data-testid="markdown-math-editor">
+      <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
       <textarea
         value={model.value}
         onChange={(e) => onValueChange(e.target.value)}

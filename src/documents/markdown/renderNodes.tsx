@@ -245,7 +245,7 @@ const RenderNode = memo(function RenderNode({ node }: { node: RootContent }): Re
     case "code": {
       const diagram = mermaidCodeFor(node.lang ?? null, node.value);
       return diagram ? (
-        <MermaidBlock code={diagram} />
+        <MermaidBlock code={diagram} documentPath={markdownLinks?.documentPath} />
       ) : (
         <CodeBlock code={node.value} lang={node.lang ?? null} />
       );

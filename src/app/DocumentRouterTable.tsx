@@ -43,6 +43,7 @@ function LiveDocumentRouter({ doc, getEditSnapshot, ...props }: LiveDocumentRout
 function DocumentRouterTableImpl({
   mountedDocs,
   activePath,
+  livePaths,
   renderedPaths,
   views,
   contentScrollRef,
@@ -75,6 +76,8 @@ function DocumentRouterTableImpl({
 }: {
   mountedDocs: LoadedDocument[];
   activePath: string | null;
+  /** Paths currently allowed to own a heavy DocumentRouter tree. */
+  livePaths: ReadonlySet<string>;
   renderedPaths: Set<string>;
   views: Record<string, ViewMode>;
   contentScrollRef: RefObject<HTMLDivElement | null>;
@@ -146,6 +149,7 @@ function DocumentRouterTableImpl({
         // placeholder first (App.tsx's deferred-mount rAF×2 effect), then the viewer mounts on the
         // following frame. Keeps the tab-selection render from blocking on EditorView construction.
         const hasRendered = renderedPaths.has(doc.path);
+        const isLive = hasRendered && livePaths.has(doc.path);
         // Keep only the immediately previous pane paint-warm. Warming every rendered document makes
         // each resize reflow every open Markdown/HTML tree & blocks window IPC for seconds.
         const isPaintWarm = !resizeActive && doc.path === previousActivePath;
@@ -161,6 +165,7 @@ function DocumentRouterTableImpl({
             inert={isActive ? undefined : true}
             data-vr-document-path={doc.path}
             data-vr-pane-state={isActive ? "active" : isPaintWarm ? "warm" : "cold"}
+            data-vr-router-state={isLive ? "live" : hasRendered ? "shell" : "deferred"}
             id={isActive ? "vr-main-content" : undefined}
             tabIndex={isActive ? -1 : undefined}
             ref={isActive ? contentScrollRef : undefined}
@@ -194,7 +199,7 @@ function DocumentRouterTableImpl({
             }
             className="absolute inset-0 overflow-auto outline-none"
           >
-            {!hasRendered ? null : (
+            {isLive ? (
               <>
                 {dTextLike && doc.lossy ? (
                   <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-sans text-xs text-muted">
@@ -257,7 +262,7 @@ function DocumentRouterTableImpl({
                   html={doc.format === "html" ? htmlPropsFor(doc.path) : undefined}
                 />
               </>
-            )}
+            ) : null}
           </div>
         );
       })}

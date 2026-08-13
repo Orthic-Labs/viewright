@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -51,6 +52,7 @@ import type { BlockDraftIntent } from "./blockDrafts";
 import { resolveAllDrafts, resolveDocumentDrafts } from "./draftResolution";
 
 const AUTO_SAVE_DELAY_MS = 1000;
+const EMPTY_PENDING_SAVE_PATHS: ReadonlySet<string> = new Set();
 
 // Re-exported so the existing unit test (useDocuments.pickNextActive.test.ts) keeps importing this
 // module without a signature change; the implementation now lives in useDocumentWatcher.ts.
@@ -200,7 +202,7 @@ export function useDocuments(deps: {
     imageSaver,
     docxSaversRef,
     imageSaversRef,
-    onDocxSave,
+    onDocxSave: persistDocx,
     onDocxChange,
     onImageChange,
     clearImageDirty,
@@ -396,14 +398,66 @@ export function useDocuments(deps: {
     fingerprints,
     refreshLibrary,
     imageSaver,
+    imageSaversRef,
     docxSaver,
+    docxSaversRef,
     clearImageDirty,
     writeImagePayload,
     releaseReplacedBackingPath,
     withTabKey,
     blockDrafts,
   });
-  const { onSave, onSaveAs, onDocxSaveAs, markSelfSaved, refreshFingerprint, selfSaved } = saver;
+  const {
+    onSave,
+    onSaveAs,
+    onDocxSaveAs,
+    markSelfSaved,
+    refreshFingerprint,
+    selfSaved,
+    pendingSavePaths: saverPendingSavePaths = EMPTY_PENDING_SAVE_PATHS,
+  } = saver;
+  const pendingDocxSaveCounts = useRef<Map<string, number>>(new Map());
+  const [pendingDocxSavePaths, setPendingDocxSavePaths] = useState<Set<string>>(() => new Set());
+  const pendingHtmlSaveCounts = useRef<Map<string, number>>(new Map());
+  const [pendingHtmlSavePaths, setPendingHtmlSavePaths] = useState<Set<string>>(() => new Set());
+  const onHtmlSaveActivity = useCallback((entryPath: string, delta: 1 | -1) => {
+    const nextCount = Math.max(0, (pendingHtmlSaveCounts.current.get(entryPath) ?? 0) + delta);
+    if (nextCount > 0) pendingHtmlSaveCounts.current.set(entryPath, nextCount);
+    else pendingHtmlSaveCounts.current.delete(entryPath);
+    setPendingHtmlSavePaths((prev) => {
+      if (nextCount > 0 === prev.has(entryPath)) return prev;
+      const next = new Set(prev);
+      if (nextCount > 0) next.add(entryPath);
+      else next.delete(entryPath);
+      return next;
+    });
+  }, []);
+  const onDocxSave = useCallback(
+    async (path: string, buffer: ArrayBuffer) => {
+      pendingDocxSaveCounts.current.set(path, (pendingDocxSaveCounts.current.get(path) ?? 0) + 1);
+      setPendingDocxSavePaths((prev) => (prev.has(path) ? prev : new Set(prev).add(path)));
+      try {
+        await persistDocx(path, buffer);
+      } finally {
+        const remaining = (pendingDocxSaveCounts.current.get(path) ?? 1) - 1;
+        if (remaining > 0) pendingDocxSaveCounts.current.set(path, remaining);
+        else {
+          pendingDocxSaveCounts.current.delete(path);
+          setPendingDocxSavePaths((prev) => {
+            if (!prev.has(path)) return prev;
+            const next = new Set(prev);
+            next.delete(path);
+            return next;
+          });
+        }
+      }
+    },
+    [persistDocx],
+  );
+  const pendingSavePaths = useMemo(
+    () => new Set([...saverPendingSavePaths, ...pendingDocxSavePaths, ...pendingHtmlSavePaths]),
+    [saverPendingSavePaths, pendingDocxSavePaths, pendingHtmlSavePaths],
+  );
   saverHandlesRef.current.markSelfSaved = markSelfSaved;
   saverHandlesRef.current.refreshFingerprint = refreshFingerprint;
 
@@ -517,6 +571,7 @@ export function useDocuments(deps: {
     markSelfSaved,
     setError,
     onDirty: queueAutoSave,
+    onSaveActivity: onHtmlSaveActivity,
     blockDrafts,
   });
   const { reloadHtmlSubpage } = htmlSession;
@@ -639,6 +694,7 @@ export function useDocuments(deps: {
     onSave,
     onDocxSave,
     docxSaver,
+    docxSaversRef,
     onDocxSaveAs,
     withTabKey,
     blockDrafts,
@@ -726,7 +782,7 @@ export function useDocuments(deps: {
             setOpenDocs((prev) => prev.filter((d) => d.path !== path && d.path !== savedPath));
             continue;
           }
-          const ab = await docxSaver.current?.();
+          const ab = await (docxSaversRef.current.get(path) ?? docxSaver.current)?.();
           if (ab) {
             await onDocxSave(path, ab);
           } else {
@@ -787,6 +843,7 @@ export function useDocuments(deps: {
     htmlSession,
     onSaveFlushed,
     docxSaver,
+    docxSaversRef,
     onDocxSave,
     onDocxSaveAs,
     teardownDoc,
@@ -898,6 +955,18 @@ export function useDocuments(deps: {
           toast(`Quit cancelled — could not save ${doc.displayName}`, "error");
           return;
         }
+      } else if (doc.format === "docx") {
+        const buffer = await (docxSaversRef.current.get(doc.path) ?? docxSaver.current)?.();
+        let saved: string | null = null;
+        if (isUntitled(doc.path)) saved = await onDocxSaveAs(doc, buffer ?? undefined);
+        else if (buffer) {
+          await onDocxSave(doc.path, buffer);
+          saved = doc.path;
+        }
+        if (!saved) {
+          toast(`Quit cancelled — could not save ${doc.displayName}`, "error");
+          return;
+        }
       } else {
         const saved = await onSaveFlushed(doc);
         if (!saved) {
@@ -907,7 +976,16 @@ export function useDocuments(deps: {
       }
     }
     await quitNow();
-  }, [htmlSession.saveAllHtmlPages, isDirty, onSaveFlushed, quitNow]);
+  }, [
+    htmlSession.saveAllHtmlPages,
+    isDirty,
+    onSaveFlushed,
+    quitNow,
+    docxSaversRef,
+    docxSaver,
+    onDocxSaveAs,
+    onDocxSave,
+  ]);
 
   // Quit without saving: discard every open block draft, then quit (whole-document edits are
   // dropped by the existing dirty-state semantics).
@@ -995,6 +1073,7 @@ export function useDocuments(deps: {
     hasModifiedDraft,
     snapshotModified,
     snapshotAll: (path?: string) => blockDrafts.snapshotAll(path),
+    pendingSavePaths,
     titleFor,
     error,
     openingPath,

@@ -59,6 +59,21 @@ describe("block draft registry", () => {
     expect(registry.get(identity("doc.md"))).not.toBe(result.snapshot);
   });
 
+  it("reports clean draft presence separately from unsaved-work status", () => {
+    const registry = createBlockDraftRegistry();
+    const presence = vi.fn();
+    registry.subscribePresence(presence);
+    begin(registry, identity("doc.md"));
+    expect(registry.hasDraft("doc.md")).toBe(true);
+    expect(registry.snapshotModified("doc.md")).toHaveLength(0);
+    expect(presence).toHaveBeenCalledTimes(1);
+    registry.update(identity("doc.md"), "edited");
+    expect(presence).toHaveBeenCalledTimes(1);
+    registry.discard(identity("doc.md"));
+    expect(registry.hasDraft("doc.md")).toBe(false);
+    expect(presence).toHaveBeenCalledTimes(2);
+  });
+
   it("reports duplicate identity as an explicit conflict without resolving the first draft", () => {
     const registry = createBlockDraftRegistry();
     begin(registry, identity("doc.md"));

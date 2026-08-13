@@ -10,6 +10,7 @@ import type { BlockDraftIdentity, BlockDraftSnapshot } from "../../app/blockDraf
 import { htmlVisualSchema, parseHtmlToPm } from "./htmlPmParse";
 import { serializePmToHtmlFragment } from "./htmlPmSerialize";
 import { sanitizeHtmlForVisual, sanitizeHtmlPasteFragment } from "./htmlVisualSanitize";
+import { trackHtmlObserver, trackHtmlProseMirror } from "./htmlResourceLifecycle";
 
 function wrapped(tag: string, inner: string): string {
   const clean = sanitizeHtmlForVisual(inner);
@@ -60,8 +61,12 @@ export function HtmlSafeBlockEditor({
       // Trigger re-render to re-clamp within viewport; geometry prop already covers iframe shifts.
       setLiveGeometry((prev) => ({ ...prev }));
     });
+    trackHtmlObserver(1);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      trackHtmlObserver(-1);
+    };
   }, []);
 
   useEffect(() => {
@@ -101,11 +106,13 @@ export function HtmlSafeBlockEditor({
         if (transaction.docChanged) drafts.update(identity, innerFromDoc(tag, next.doc));
       },
     });
+    trackHtmlProseMirror(1);
     viewRef.current = view;
     view.focus();
     return () => {
       view.destroy();
       viewRef.current = null;
+      trackHtmlProseMirror(-1);
     };
   }, [drafts, identity, snapshot.currentText, snapshot.originalRevision, tag]);
 

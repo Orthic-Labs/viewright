@@ -18,6 +18,17 @@ import { normalizeViewMode } from "../types";
 import { HtmlDocument } from "./HtmlDocument";
 import { makeProps, renderWithSettings, toggleSource } from "./HtmlDocument.test-utils";
 import { INTERACTIVE_HTML_EDIT_VISUAL, INTERACTIVE_HTML_PRINT } from "./htmlInteractiveProtocol";
+import { getHtmlResourceCounters, resetHtmlResourceCounters } from "./htmlResourceLifecycle";
+
+const { buildInteractivePreviewHtmlSpy } = vi.hoisted(() => ({
+  buildInteractivePreviewHtmlSpy: vi.fn(),
+}));
+
+vi.mock("./htmlInteractive", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./htmlInteractive")>();
+  buildInteractivePreviewHtmlSpy.mockImplementation(actual.buildInteractivePreviewHtml);
+  return { ...actual, buildInteractivePreviewHtml: buildInteractivePreviewHtmlSpy };
+});
 
 const { parseAndMapSourceSpy } = vi.hoisted(() => ({ parseAndMapSourceSpy: vi.fn() }));
 
@@ -32,6 +43,41 @@ const renderHtml = (overrides = {}) =>
   renderWithSettings(<HtmlDocument {...makeProps(overrides)} />);
 
 describe("HtmlDocument modes", () => {
+  it("releases Interactive iframe & split observer on cold unmount", async () => {
+    const previous = globalThis.ResizeObserver;
+    class TestResizeObserver {
+      observe() {}
+      disconnect() {}
+    }
+    globalThis.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserver;
+    resetHtmlResourceCounters();
+    const { unmount } = renderHtml({ view: "interactive" });
+    await screen.findByTitle("Interactive HTML preview");
+    expect(getHtmlResourceCounters()).toMatchObject({ liveIframes: 1, liveObservers: 1 });
+    unmount();
+    expect(getHtmlResourceCounters()).toMatchObject({ liveIframes: 0, liveObservers: 0 });
+    globalThis.ResizeObserver = previous;
+  });
+
+  it("cancels pending Interactive srcDoc work when its warm tab deactivates", async () => {
+    resetHtmlResourceCounters();
+    let resolveBuild: ((value: string) => void) | undefined;
+    buildInteractivePreviewHtmlSpy.mockImplementationOnce(
+      () => new Promise<string>((resolve) => (resolveBuild = resolve)),
+    );
+    const mounted = renderHtml({ view: "interactive" });
+    await waitFor(() => expect(buildInteractivePreviewHtmlSpy).toHaveBeenCalled());
+    mounted.rerender(
+      <SettingsProvider>
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <HtmlDocument {...makeProps({ view: "interactive", active: false })} />
+        </BlockDraftProvider>
+      </SettingsProvider>,
+    );
+    resolveBuild?.("<html><body>late</body></html>");
+    await waitFor(() => expect(getHtmlResourceCounters().cancelledBuilds).toBe(1));
+  });
+
   it("defers source-map parsing until an inspect action needs it", async () => {
     renderHtml({ view: "interactive" });
 

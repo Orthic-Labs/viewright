@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HtmlViewer } from "./HtmlViewer";
+import { getHtmlResourceCounters, resetHtmlResourceCounters } from "./htmlResourceLifecycle";
 
 const bridge = vi.hoisted(() => ({
   grantRelativeFile: vi.fn(async () => "D:/site/other.html"),
@@ -14,6 +15,50 @@ vi.mock("../../state/tauriBridge", () => bridge);
 afterEach(() => cleanup());
 
 describe("HtmlViewer find bridge", () => {
+  it("releases iframe resources on cold unmount", () => {
+    resetHtmlResourceCounters();
+    const mounted = render(<HtmlViewer content="<p>cold mount</p>" />);
+    expect(getHtmlResourceCounters().liveIframes).toBe(1);
+    mounted.unmount();
+    expect(getHtmlResourceCounters()).toMatchObject({ liveIframes: 0, liveObservers: 0 });
+  });
+
+  it("cancels pending Safe asset work when its warm tab deactivates", async () => {
+    resetHtmlResourceCounters();
+    let resolveAsset: ((value: null) => void) | undefined;
+    bridge.readRelativeAsset.mockImplementationOnce(
+      () => new Promise<null>((resolve) => (resolveAsset = resolve)),
+    );
+    const mounted = render(
+      <HtmlViewer active content='<img src="pending.png">' docPath="D:/site/index.html" />,
+    );
+    await waitFor(() => expect(bridge.readRelativeAsset).toHaveBeenCalled());
+    mounted.rerender(
+      <HtmlViewer active={false} content='<img src="pending.png">' docPath="D:/site/index.html" />,
+    );
+    resolveAsset?.(null);
+    await waitFor(() => expect(getHtmlResourceCounters().cancelledBuilds).toBe(1));
+  });
+
+  it("does not start Safe asset work while inactive and resumes on activation", async () => {
+    const callsBefore = bridge.readRelativeAsset.mock.calls.length;
+    const mounted = render(
+      <HtmlViewer
+        active={false}
+        content='<img src="inactive.png">'
+        docPath="D:/site/inactive.html"
+      />,
+    );
+
+    await act(async () => Promise.resolve());
+    expect(bridge.readRelativeAsset.mock.calls.length).toBe(callsBefore);
+
+    mounted.rerender(
+      <HtmlViewer active content='<img src="inactive.png">' docPath="D:/site/inactive.html" />,
+    );
+    await waitFor(() => expect(bridge.readRelativeAsset.mock.calls.length).toBe(callsBefore + 1));
+  });
+
   it("publishes a contrast-safe page surface for an active HTML tab", async () => {
     const { container } = render(
       <div data-vr-pane-state="active">

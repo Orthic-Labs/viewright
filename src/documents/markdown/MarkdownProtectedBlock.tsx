@@ -200,20 +200,22 @@ function RenderedProtectedMarkdownBlock({
                             <button
                               type="button"
                               onMouseDown={(e) => e.preventDefault()}
-                              onClick={() =>
-                                setEditing(
-                                  editing?.index === blockIndex
-                                    ? null
-                                    : {
-                                        index: blockIndex,
-                                        kind: semanticBlockKind(block.hit.kind),
-                                      },
-                                )
+                              onClick={() => {
+                                if (editing?.index !== blockIndex)
+                                  setEditing({
+                                    index: blockIndex,
+                                    kind: semanticBlockKind(block.hit.kind),
+                                  });
+                              }}
+                              disabled={editing?.index === blockIndex}
+                              className="text-muted hover:text-paper disabled:cursor-default disabled:opacity-60"
+                              title={
+                                editing?.index === blockIndex
+                                  ? "Use editor Done or Cancel"
+                                  : "Edit block"
                               }
-                              className="text-muted hover:text-paper"
-                              title={editing?.index === blockIndex ? "Stop editing" : "Edit block"}
                             >
-                              {editing?.index === blockIndex ? "Done" : "Edit"}
+                              {editing?.index === blockIndex ? "Editing" : "Edit"}
                             </button>
                           </div>
                         )}

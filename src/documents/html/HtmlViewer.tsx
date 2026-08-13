@@ -10,6 +10,12 @@ import {
   type TextNodeMapping,
 } from "../searchUtils";
 import { appColorScheme, buildPreviewHtml, isLocalRelative, previewBootHtml } from "./htmlInline";
+import {
+  htmlSrcDocCache,
+  trackCancelledHtmlBuild,
+  trackHtmlIframe,
+  trackHtmlObserver,
+} from "./htmlResourceLifecycle";
 import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { grantRelativeFile, openExternal } from "../../state/tauriBridge";
 import { BackToTopButton } from "../BackToTopButton";
@@ -18,6 +24,7 @@ import {
   type HtmlInspectTarget,
   type HtmlSafeBlockTarget,
 } from "./sourceMap";
+import { sourceChecksum } from "./sourceMap";
 import { scrollBehaviorForMotion } from "../../state/motion";
 import { applyHtmlThemeStyle, htmlThemeStyleHtml } from "./htmlTheme";
 import { clampPreviewZoom, inspectTargetFromClick } from "./htmlViewerUtils";
@@ -48,6 +55,8 @@ export function HtmlViewer({
   onInspectTarget,
   onInspectMenu,
   onSafeBlockTarget,
+  safeBlockActive = false,
+  active = true,
 }: {
   content: string;
   docPath?: string;
@@ -65,10 +74,17 @@ export function HtmlViewer({
   onInspectTarget?: (target: HtmlInspectTarget) => void;
   onInspectMenu?: (target: HtmlInspectTarget, point: { x: number; y: number }) => void;
   onSafeBlockTarget?: (target: HtmlSafeBlockTarget) => void;
+  /** Keeps geometry updates scoped to one currently-open app-owned block editor. */
+  safeBlockActive?: boolean;
+  /** Inactive keep-alive panes retain rendered DOM but cancel pending asset/srcDoc work. */
+  active?: boolean;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const docRef = useRef<Document | null>(null);
   const winRef = useRef<Window | null>(null);
+  const selectedElementRef = useRef<Element | null>(null);
+  const safeBlockActiveRef = useRef(safeBlockActive);
+  safeBlockActiveRef.current = safeBlockActive;
   const matchesRef = useRef<TextMatch[]>([]);
   const activeRef = useRef(-1);
   const queryRef = useRef("");
@@ -131,10 +147,11 @@ export function HtmlViewer({
   }, []);
 
   useEffect(() => {
+    if (!active) return;
     return () => {
       if (zoomHudTimerRef.current !== null) window.clearTimeout(zoomHudTimerRef.current);
     };
-  }, []);
+  }, [active]);
 
   // The iframe srcDoc, built asynchronously: local assets (stylesheets/images/fonts) are inlined
   // from the document's folder, THEN the whole thing is DOMPurify-sanitized and a strict CSP +
@@ -145,10 +162,20 @@ export function HtmlViewer({
   const buildIdRef = useRef(0);
   useEffect(() => {
     const buildId = ++buildIdRef.current;
+    if (!active) return;
     let cancelled = false;
     void (async () => {
+      const cacheKey = `${docPath ?? ""}\u0000${rootPath ?? ""}\u0000${sourceChecksum(content)}`;
+      const cached = htmlSrcDocCache.get(cacheKey);
+      if (cached) {
+        if (!cancelled && buildId === buildIdRef.current) setSrcDoc(cached);
+        return;
+      }
       const inlined = await buildPreviewHtml(content, docPath, rootPath);
-      if (cancelled || buildId !== buildIdRef.current) return;
+      if (cancelled || buildId !== buildIdRef.current) {
+        trackCancelledHtmlBuild();
+        return;
+      }
       // Strict CSP: no network of any kind, inline styles + local/data assets only. Injected at the START
       // of <head> so it governs everything that follows.
       const viewport = `<meta name="viewport" content="width=device-width, initial-scale=1">`;
@@ -160,14 +187,17 @@ export function HtmlViewer({
       });
       const hasViewport = /<meta\s+[^>]*name=["']viewport["'][^>]*>/i.test(clean);
       const inject = `${csp}${hasViewport ? "" : viewport}${htmlThemeStyleHtml()}`;
-      setSrcDoc(
-        clean.includes("<head>") ? clean.replace("<head>", `<head>${inject}`) : inject + clean,
-      );
+      const next = clean.includes("<head>")
+        ? clean.replace("<head>", `<head>${inject}`)
+        : inject + clean;
+      htmlSrcDocCache.set(cacheKey, next);
+      setSrcDoc(next);
     })();
     return () => {
       cancelled = true;
+      buildIdRef.current += 1;
     };
-  }, [content, docPath, rootPath]);
+  }, [active, content, docPath, rootPath]);
 
   useEffect(() => {
     const iframe = iframeRef.current;
@@ -241,6 +271,18 @@ export function HtmlViewer({
     };
   }, [registerSearchProvider, runFind, applyMatches]);
 
+  // A Safe block commit reloads this iframe. Do not let geometry observers republish its prior
+  // clicked element during that handoff & reopen an editor that Done just closed.
+  const contentRevision = sourceChecksum(content);
+  useLayoutEffect(() => {
+    void contentRevision;
+    selectedElementRef.current = null;
+  }, [contentRevision]);
+
+  useEffect(() => {
+    if (!safeBlockActive) selectedElementRef.current = null;
+  }, [safeBlockActive]);
+
   // Capture the iframe's document/window once its srcDoc has loaded, attach an in-iframe Ctrl/Cmd+F
   // interceptor (once the iframe is same-origin + focusable, that keystroke fires in the iframe's
   // document, not the parent window — so we catch it here, open the app FindBar, and suppress
@@ -256,8 +298,9 @@ export function HtmlViewer({
     let attachedWin: Window | null = null;
     let raf = 0;
     let attempts = 0;
-    let selectedElement: Element | null = null;
-    const publishSelectedTarget = () => {
+    const publishSelectedTarget = (fromDoubleClick?: boolean | Event) => {
+      if (fromDoubleClick !== true && !safeBlockActiveRef.current) return;
+      const selectedElement = selectedElementRef.current;
       if (!selectedElement?.isConnected || !onSafeBlockTargetRef.current) return;
       const target = safeBlockTargetFromElement(
         selectedElement,
@@ -274,6 +317,7 @@ export function HtmlViewer({
       typeof ResizeObserver === "undefined"
         ? null
         : new ResizeObserver(() => publishSelectedTarget());
+    if (resizeObserver) trackHtmlObserver(1);
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
@@ -358,12 +402,12 @@ export function HtmlViewer({
       const doc = docRef.current;
       const element = (e.target as Element | null)?.closest?.("*");
       if (!doc || !element || !onSafeBlockTargetRef.current) return;
-      selectedElement = element;
+      selectedElementRef.current = element;
       resizeObserver?.disconnect();
       resizeObserver?.observe(element);
       e.preventDefault();
       e.stopPropagation();
-      publishSelectedTarget();
+      publishSelectedTarget(true);
     };
     const detach = () => {
       attachedDoc?.removeEventListener("keydown", onKey, true);
@@ -376,7 +420,7 @@ export function HtmlViewer({
       attachedWin?.removeEventListener("scroll", publishSelectedTarget, true);
       window.removeEventListener("resize", publishSelectedTarget);
       resizeObserver?.disconnect();
-      selectedElement = null;
+      selectedElementRef.current = null;
       attachedDoc = null;
       attachedWin = null;
     };
@@ -421,6 +465,7 @@ export function HtmlViewer({
     iframe.addEventListener("load", setup);
     const pane = iframe.closest("[data-vr-pane-state]");
     const observer = pane ? new MutationObserver(setup) : null;
+    if (observer) trackHtmlObserver(1);
     if (pane && observer)
       observer.observe(pane, { attributes: true, attributeFilter: ["data-vr-pane-state"] });
     setup(); // first-mount race: srcDoc may already have loaded before any load listener exists.
@@ -429,9 +474,16 @@ export function HtmlViewer({
       if (raf) window.cancelAnimationFrame(raf);
       iframe.removeEventListener("load", setup);
       observer?.disconnect();
+      if (observer) trackHtmlObserver(-1);
+      if (resizeObserver) trackHtmlObserver(-1);
       detach();
     };
   }, [runFind, applySafeZoom, adjustSafeZoom]);
+
+  useEffect(() => {
+    trackHtmlIframe(1);
+    return () => trackHtmlIframe(-1);
+  }, []);
 
   useEffect(() => {
     if (docRef.current?.documentElement)

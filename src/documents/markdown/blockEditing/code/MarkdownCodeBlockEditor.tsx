@@ -17,6 +17,7 @@ import {
 } from "../../editors/codeBlockModel";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
 import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
+import { MarkdownBlockDraftStatus } from "../MarkdownBlockDraftStatus";
 
 export interface MarkdownCodeBlockEditorProps {
   readonly core: MarkdownDocumentCore;
@@ -86,6 +87,7 @@ export function MarkdownCodeBlockEditor({
 
   return (
     <div data-testid="markdown-code-editor">
+      <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
       <label>
         Language
         <input

@@ -1,13 +1,26 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
+  clearHtmlSourceMapCache,
   findSourceRange,
   parseAndMapSource,
   resolveSafeBlockTarget,
   safeBlockTargetFromElement,
+  sourceChecksum,
 } from "./sourceMap";
+import { htmlSourceMapCache } from "./htmlResourceLifecycle";
 
 describe("HTML source inspect map", () => {
+  it("does not reuse a tree when a checksum key belongs to different source", () => {
+    const source = "<p>actual</p>";
+    clearHtmlSourceMapCache();
+    htmlSourceMapCache.set(sourceChecksum(source), {
+      source: "<p>wrong</p>",
+      tree: { childNodes: [] },
+    });
+    expect(parseAndMapSource(source).map((range) => range.text)).toContain("actual");
+  });
+
   it("locates clicked rendered text inside the matching source tag", () => {
     const source = "<main><h1>Driver</h1><p>Driver details</p></main>";
     const ranges = parseAndMapSource(source);

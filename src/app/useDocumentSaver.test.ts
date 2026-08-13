@@ -3,6 +3,7 @@ import { renderHook, act } from "@testing-library/react";
 import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedDocument, ViewMode } from "../documents/types";
+import type { ImageSaveFunction } from "../documents/image/imageSave";
 import { useDocumentSaver } from "./useDocumentSaver";
 import { saveFileDialog, writeDocument } from "../state/tauriBridge";
 
@@ -46,7 +47,9 @@ function useHarness() {
   const imageSaver = useRef<((output: never) => Promise<{ buffer: ArrayBuffer } | null>) | null>(
     null,
   );
+  const imageSaversRef = useRef<Map<string, ImageSaveFunction>>(new Map());
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
+  const docxSaversRef = useRef<Map<string, () => Promise<ArrayBuffer | null>>>(new Map());
   const clearImageDirty = vi.fn();
   const writeImagePayload = vi.fn(async () => {});
   const releaseReplacedBackingPath = vi.fn();
@@ -66,14 +69,16 @@ function useHarness() {
     fingerprints,
     refreshLibrary,
     imageSaver,
+    imageSaversRef,
     docxSaver,
+    docxSaversRef,
     clearImageDirty,
     writeImagePayload,
     releaseReplacedBackingPath,
     withTabKey,
   });
 
-  return { saver, openDocs, activePath, views, error };
+  return { saver, openDocs, activePath, views, error, imageSaversRef, docxSaversRef };
 }
 
 describe("useDocumentSaver", () => {
@@ -122,5 +127,29 @@ describe("useDocumentSaver", () => {
     });
     expect(result.current.saver.selfSaved.current.has(FILE)).toBe(false);
     vi.useRealTimers();
+  });
+
+  it("saves a background image through its path-owned exporter", async () => {
+    const { result } = renderHook(() => useHarness());
+    const image = {
+      path: "D:\\docs\\background.png",
+      displayName: "background.png",
+      format: "image" as const,
+      content: "",
+    };
+    const exportImage = vi.fn(async () => ({
+      buffer: new Uint8Array([1, 2, 3]).buffer,
+      extension: "png" as const,
+      mime: "image/png",
+    }));
+    result.current.imageSaversRef.current.set(image.path, exportImage);
+
+    let saved: string | null = null;
+    await act(async () => {
+      saved = await result.current.saver.onSave(image);
+    });
+
+    expect(exportImage).toHaveBeenCalledWith("png");
+    expect(saved).toBe(image.path);
   });
 });

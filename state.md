@@ -1,14 +1,17 @@
 # ViewRight State
 
-Last updated: 2026-08-13
+Last updated: 2026-08-14
 
-## Markdown + HTML editor implementation status (2026-08-13)
+## Markdown + HTML editor implementation status (2026-08-14)
 
 - Current source implements toolbar-height + 12px Markdown content inset, rendered select-all, URL-first
   link insert/edit/remove with local references, transactional image URL/local/paste/drop flows with
   alt/title editing, structural GFM tables, and Markdown source-range/history performance paths.
 - Current HTML source implements Safe scoped block editing (exact source-range + checksum validation, geometry-anchored overlay kept behind Safe preview), Interactive double-click offers Switch to Safe or Source only, inert raw islands with scoped block editor, explicit sanitization, and one-patch-per-Done with one history entry and one rendered-revision preview update.
-- Verification pending: shared block-draft contract, Markdown protected-block routing, HTML Safe block-target resolution, lifecycle wiring, performance event-count table, browser/package QA, and docs still in progress per pending.md.
+- Shared block drafts, Markdown protected-block routing, HTML Safe block targeting, lifecycle resolution, & performance counters are implemented in current working source.
+- Mounted-tab resources now keep active + one recent ordinary tab live, protect draft/dirty/saving tabs, defer cold remounts, cancel inactive work, bound Markdown/HTML caches, & restore lightweight tab state. A 50-tab mixed stress test holds ordinary live-router plateau at two.
+- Expanded sidebar keeps active-tab star + close actions visible while inactive-tab actions appear on hover or keyboard focus.
+- Non-build verification passes: TypeScript, 187 test files / 1,331 tests, regression guards, & diff check. Production build, broad verification, & packaged browser acceptance remain intentionally unrun pending explicit build approval.
 - Packaged Windows native clipboard/drop & WebView2 acceptance remains pending; current source-level drop routing suppresses duplicate native `open-file` events while preserving non-image drops; hidden QA now exercises Safe scoped block editing, while packaged Safe/Interactive acceptance remains open.
 
 ## Windows 0.1.65 signed installer (2026-08-11)

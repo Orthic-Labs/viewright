@@ -1,5 +1,7 @@
 export const requiredVitestConfigSnippets = [
-  'include: ["src/**/*.{test,spec}.{ts,tsx}", "functions/**/*.{test,spec}.{ts,tsx}", "scripts/**/*.{test,spec}.mjs"]',
+  '"src/**/*.{test,spec}.{ts,tsx}"',
+  '"functions/**/*.{test,spec}.{ts,tsx}"',
+  '"scripts/**/*.{test,spec}.mjs"',
   '"vendor/**"',
   '"dist/**"',
 ];

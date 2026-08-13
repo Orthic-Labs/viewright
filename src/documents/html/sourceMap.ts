@@ -1,5 +1,6 @@
 import * as parse5 from "parse5";
 import { incParseCount } from "../markdown/performance/perfEventCounters";
+import { htmlSourceMapCache } from "./htmlResourceLifecycle";
 
 export interface SourceRange {
   start: number;
@@ -91,21 +92,20 @@ export function sourceChecksum(value: string): string {
 
 // Cache parsed HTML trees by source checksum so pointer movement
 // and repeated target resolution don't re-parse the same revision.
-let htmlTreeCache: { checksum: string; tree: unknown } | null = null;
-let taggedRangeCache: { checksum: string; ranges: TaggedRange[] } | null = null;
+let taggedRangeCache: { checksum: string; source: string; ranges: TaggedRange[] } | null = null;
 
 function getCachedTree(source: string): unknown | null {
   const checksum = sourceChecksum(source);
-  if (htmlTreeCache && htmlTreeCache.checksum === checksum) return htmlTreeCache.tree;
-  return null;
+  const cached = htmlSourceMapCache.get(checksum);
+  return cached?.source === source ? cached.tree : null;
 }
 
 function setCachedTree(source: string, tree: unknown): void {
-  htmlTreeCache = { checksum: sourceChecksum(source), tree };
+  htmlSourceMapCache.set(sourceChecksum(source), { source, tree });
 }
 
 export function clearHtmlSourceMapCache(): void {
-  htmlTreeCache = null;
+  htmlSourceMapCache.clear();
   taggedRangeCache = null;
 }
 
@@ -359,7 +359,12 @@ export function parseHtmlFragmentForBody(bodyInnerHtml: string): any {
 
 export function parseAndMapSource(source: string): TaggedRange[] {
   const checksum = sourceChecksum(source);
-  if (taggedRangeCache && taggedRangeCache.checksum === checksum) return taggedRangeCache.ranges;
+  if (
+    taggedRangeCache &&
+    taggedRangeCache.checksum === checksum &&
+    taggedRangeCache.source === source
+  )
+    return taggedRangeCache.ranges;
   // Use parse5's precise offsets instead of regex tokenization.
   // Falls back to empty on parse failure (malformed -> source-only fallback upstream).
   let doc: any;
@@ -426,7 +431,7 @@ export function parseAndMapSource(source: string): TaggedRange[] {
   };
   // Document node may contain "#documentType" + html element.
   walk(doc, []);
-  taggedRangeCache = { checksum, ranges };
+  taggedRangeCache = { checksum, source, ranges };
   return ranges;
 }
 

@@ -106,13 +106,19 @@ export function findNodeAtRange(
  * never rebuilds. The cache key is documentId + revision; affected
  * range is validated via sourceMap revision comparison.
  */
-const projectionCache = new WeakMap<
+let projectionCache = new WeakMap<
   MarkdownDocumentCore,
   { revision: number; schema: Schema; doc: ProseMirrorNode }
 >();
+let projectionCacheEntries = 0;
 
 export function clearMarkdownProjectionCache(): void {
-  // WeakMap clears automatically; exposed for tests.
+  projectionCache = new WeakMap();
+  projectionCacheEntries = 0;
+}
+
+export function getMarkdownProjectionCacheEntryCount(): number {
+  return projectionCacheEntries;
 }
 
 export function projectMarkdownToPmWithCounters(
@@ -128,6 +134,7 @@ export function projectMarkdownToPmWithCounters(
   // markdownToPmDoc's own cache; we count only the projection layer.
   incProjectionRebuilds(1);
   const doc = projectMarkdownToPmUncached(core, schema);
+  if (!cached) projectionCacheEntries++;
   projectionCache.set(core, { revision: snapshot.revision, schema, doc });
   return doc;
 }

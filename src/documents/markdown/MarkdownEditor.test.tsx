@@ -3,11 +3,17 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { undo } from "prosemirror-history";
+import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
+import {
+  getMarkdownColdTabState,
+  getMarkdownResourceCounters,
+  resetMarkdownResourceLifecycleForTests,
+} from "./markdownResourceLifecycle";
 
 afterEach(() => cleanup());
 
@@ -36,6 +42,35 @@ function textNodeEnd(view: EditorView, text: string) {
 }
 
 describe("MarkdownEditor Phase 1B proof", () => {
+  it("releases a cold-tab EditorView & restores its Markdown selection state on remount", async () => {
+    resetMarkdownResourceLifecycleForTests();
+    const source = "# Title\n\nBody\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/cold.md",
+      initialLogicalSource: source,
+    });
+    let view: EditorView | null = null;
+    const ui = () => (
+      <MarkdownEditor
+        text={source}
+        onChange={vi.fn()}
+        core={core}
+        documentPath="/notes/cold.md"
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />
+    );
+    const first = render(ui());
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    view?.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(2))));
+    first.unmount();
+    expect(getMarkdownResourceCounters().mountedProseMirror).toBe(0);
+    expect(getMarkdownColdTabState("/notes/cold.md")?.selection).toBeDefined();
+    render(ui());
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    expect(getMarkdownResourceCounters()).toMatchObject({ mountedProseMirror: 1, remounts: 1 });
+  });
   it("mounts a real ProseMirror editor and emits edited Markdown text", async () => {
     const onChange = vi.fn();
     let view: EditorView | null = null;

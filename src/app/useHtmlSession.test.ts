@@ -18,7 +18,7 @@ vi.mock("../state/tauriBridge", () => ({
 const ENTRY = "D:\\site\\index.html";
 const SUB = "D:\\site\\page2.html";
 
-function useHarness() {
+function useHarness(onSaveActivity?: (entryPath: string, delta: 1 | -1) => void) {
   const tabs = useDocumentTabs();
   const [htmlConfirm, setHtmlConfirm] = useState<HtmlConfirmState>(null);
   const [htmlConflict, setHtmlConflict] = useState<HtmlConflictState>(null);
@@ -40,6 +40,7 @@ function useHarness() {
     doClose: vi.fn(),
     markSelfSaved: vi.fn(),
     setError,
+    onSaveActivity,
   });
   return { tabs, session };
 }
@@ -115,5 +116,19 @@ describe("useHtmlSession — sub-page dirty tracking + discard", () => {
       .map((p) => p.path)
       .sort();
     expect(paths).toEqual([ENTRY, SUB].sort());
+  });
+
+  it("protects the entry tab while a sub-page save is pending", async () => {
+    const onSaveActivity = vi.fn();
+    const { result } = renderHook(() => useHarness(onSaveActivity));
+    seed(result);
+    act(() => result.current.session.setHtmlPageEdited(ENTRY, SUB, "<h1>changed</h1>"));
+
+    await act(() => result.current.session.saveHtmlPage(ENTRY, SUB));
+
+    expect(onSaveActivity.mock.calls).toEqual([
+      [ENTRY, 1],
+      [ENTRY, -1],
+    ]);
   });
 });

@@ -50,6 +50,7 @@ import { formatShortcut } from "../platform";
 import { printHtmlMarkup } from "./documentPrinting";
 import { BlockDraftProvider } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
+import { liveDocumentPaths } from "./tabMountPolicy";
 
 // Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
 // literal on every miss would defeat the cache's identity check for a session with no sub-pages.
@@ -133,6 +134,7 @@ export function App() {
     imageSaversRef,
     onEditImageExternal,
     isDirty,
+    pendingSavePaths,
     titleFor,
     error,
     openingPath,
@@ -241,6 +243,22 @@ export function App() {
   const previewScrollStore = useRef<Map<string, number>>(new Map());
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
+  const previousActiveRef = useRef(activePath);
+  const [previousActivePath, setPreviousActivePath] = useState<string | null>(null);
+  const [draftPresencePaths, setDraftPresencePaths] = useState<Set<string>>(() => new Set());
+  useLayoutEffect(() => {
+    if (previousActiveRef.current === activePath) return;
+    setPreviousActivePath(previousActiveRef.current);
+    previousActiveRef.current = activePath;
+  }, [activePath]);
+  useEffect(() => {
+    const syncDraftPresence = () =>
+      setDraftPresencePaths(
+        new Set(blockDrafts.snapshotAll().map((draft) => draft.identity.documentPath)),
+      );
+    syncDraftPresence();
+    return blockDrafts.subscribePresence(syncDraftPresence);
+  }, [blockDrafts]);
   const quitDirtyDocs = openDocs.filter((doc) => isDirty(doc));
   const view = active ? (views[active.path] ?? "preview") : "preview";
   const {
@@ -297,6 +315,12 @@ export function App() {
           for (const p of closedPaths) next.delete(p);
           return next;
         });
+        setLivePaths((prevLive) => {
+          if (!closedPaths.some((p) => prevLive.has(p))) return prevLive;
+          const next = new Set(prevLive);
+          for (const p of closedPaths) next.delete(p);
+          return next;
+        });
       }
       prevOpenDocsRef.current = openDocs;
     }
@@ -324,9 +348,28 @@ export function App() {
             .then(() => toast("Document contents copied", "success"))
             .catch(() => toast("Couldn't copy to clipboard", "error"))
       : null;
-  // Keep-alive: EVERY open tab stays MOUNTED (hidden when inactive) so switching never reloads
-  // it — scroll, scroll-state, and a live HTML iframe are all preserved.
+  // Every open tab keeps a lightweight shell. Only active + most-recent ordinary panes stay live;
+  // drafts, dirty editors, and saves add a path to the live set until they are safe to evict.
   const mountedDocs = openDocs;
+  const protectedPaths = useMemo(
+    () =>
+      new Set(
+        openDocs
+          .filter((doc) => {
+            // Switching tabs is the re-render boundary for ref-backed text edits. Read the just-
+            // departed active document here before after-paint reconciliation can evict its router.
+            const dirty = isDirty(doc);
+            if (doc.path === activePath && dirty) return true;
+            return draftPresencePaths.has(doc.path) || dirty || pendingSavePaths.has(doc.path);
+          })
+          .map((doc) => doc.path),
+      ),
+    [activePath, draftPresencePaths, isDirty, openDocs, pendingSavePaths],
+  );
+  const desiredLivePaths = useMemo(
+    () => liveDocumentPaths({ activePath, previousActivePath, protectedPaths }),
+    [activePath, previousActivePath, protectedPaths],
+  );
   // Lazy first render: a restored/background tab renders its heavy viewer only once it's first
   // ACTIVATED, then stays mounted (keep-alive) so every later switch is instant. This keeps launch
   // fast — session-restore mounts placeholders for all tabs but only the active one parses up front,
@@ -336,6 +379,24 @@ export function App() {
   // that actually mounts the viewer. That race left the freshly-activated pane blank (and on dark
   // themes, fully black) until some unrelated re-render happened to fire.
   const [renderedPaths, setRenderedPaths] = useState<Set<string>>(() => new Set());
+  const [livePaths, setLivePaths] = useState<Set<string>>(() => new Set());
+  // Reconcile only after the tab-click shell has painted. This leaves the prior pane warm during a
+  // cold activation, then mounts the selected router + evicts unprotected older routers together.
+  useEffect(() => {
+    const target = desiredLivePaths;
+    return scheduleAfterPaint(() => {
+      setRenderedPaths((prev) => {
+        const next = new Set([...prev].filter((path) => target.has(path)));
+        if (activePath) next.add(activePath);
+        if (next.size === prev.size && [...next].every((path) => prev.has(path))) return prev;
+        return next;
+      });
+      setLivePaths((prev) => {
+        if (prev.size === target.size && [...prev].every((path) => target.has(path))) return prev;
+        return new Set(target);
+      });
+    });
+  }, [activePath, desiredLivePaths]);
   // Post-paint marker — independent of the deferred-mount effect below. The marker effect's
   // deps are [activePath] only so the cleanup-then-rerun pattern in the deferred-mount effect
   // (which cancels its own rAFs when renderedPaths updates) does not also cancel this log.
@@ -347,12 +408,6 @@ export function App() {
       logEvent("pane:placeholder:paint", `path=${activePath}`);
     });
   }, [activePath]);
-  useEffect(() => {
-    if (!activePath || renderedPaths.has(activePath)) return;
-    return scheduleAfterPaint(() => {
-      setRenderedPaths((prev) => (prev.has(activePath) ? prev : new Set(prev).add(activePath)));
-    });
-  }, [activePath, renderedPaths]);
   // Restore an already-mounted DOCX/image tab's registered saver before paint. Clearing both
   // refs loses warm viewers because their registration effect correctly does not remount.
   useLayoutEffect(() => {
@@ -965,6 +1020,7 @@ export function App() {
             <DocumentRouterTable
               mountedDocs={mountedDocs}
               activePath={activePath}
+              livePaths={livePaths}
               renderedPaths={renderedPaths}
               views={views}
               contentScrollRef={contentScrollRef}

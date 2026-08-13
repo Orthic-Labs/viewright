@@ -30,6 +30,7 @@ import { renderMarkdownExport } from "./export/renderMarkdownExport";
 import type { MarkdownExportApi } from "./export/markdownExportTypes";
 import { useSettings } from "../../settings/settings";
 import { postPmSelectionToCore } from "./projection/pmSelectionBridge";
+import { publishMarkdownDocumentActivity } from "./markdownDocumentActivity";
 
 // Source editor (CodeMirror) is lazy so md OPEN stays light — only the preview loads. DocumentRouter
 // prefetches this chunk when a md doc opens, so by the time the drawer is opened it's already warm
@@ -405,6 +406,11 @@ export function MarkdownSplitPane({
   const startResize = useSplitResize(containerRef, setSourceWidth);
 
   const drawer = showSource;
+
+  useEffect(() => {
+    publishMarkdownDocumentActivity(documentPath, active ?? true);
+    return () => publishMarkdownDocumentActivity(documentPath, false);
+  }, [active, documentPath]);
 
   useEffect(() => {
     if (!active || !resolvedCore) return;

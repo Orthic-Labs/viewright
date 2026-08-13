@@ -95,7 +95,14 @@ function RowImpl({
         </span>
         <span className="truncate">{titleNode ?? title}</span>
       </button>
-      <span className="flex shrink-0 items-center gap-0.5">
+      <span
+        data-vr-expanded-tab-actions
+        className={`flex shrink-0 items-center gap-0.5 transition-opacity ${
+          active
+            ? "opacity-100"
+            : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+        }`}
+      >
         {doc.format !== "web" && (
           <button
             type="button"
@@ -104,9 +111,7 @@ function RowImpl({
             title={pinned ? "Unpin" : "Pin"}
             aria-label={pinned ? `Unpin ${title}` : `Pin ${title}`}
             className={`vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded ${
-              pinned
-                ? "text-paper"
-                : "text-muted-2 opacity-80 hover:bg-ink/40 group-hover:opacity-100"
+              pinned ? "text-paper" : "text-muted-2 hover:bg-ink/40"
             }`}
           >
             <StarIcon filled={pinned} />
@@ -118,7 +123,7 @@ function RowImpl({
           data-vr-tab-action
           title="Close"
           aria-label={`Close ${title}`}
-          className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-sans text-base text-muted-2 opacity-80 hover:bg-ink/40 hover:text-paper group-hover:opacity-100"
+          className="vr-press vr-focus flex h-8 w-8 shrink-0 items-center justify-center rounded font-sans text-base text-muted-2 hover:bg-ink/40 hover:text-paper"
         >
           &#x2715;
         </button>

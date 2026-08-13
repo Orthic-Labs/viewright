@@ -1,9 +1,17 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import mermaid from "mermaid";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MermaidBlock } from "./MermaidBlock";
+import {
+  getMarkdownResourceCounters,
+  resetMarkdownResourceLifecycleForTests,
+} from "./markdownResourceLifecycle";
+import {
+  publishMarkdownDocumentActivity,
+  resetMarkdownDocumentActivityForTests,
+} from "./markdownDocumentActivity";
 
 vi.mock("mermaid", () => ({
   default: {
@@ -16,10 +24,18 @@ describe("MermaidBlock", () => {
   let originalGetBBox: typeof SVGElement.prototype.getBBox | undefined;
 
   beforeEach(() => {
+    resetMarkdownResourceLifecycleForTests();
+    resetMarkdownDocumentActivityForTests();
+    vi.mocked(mermaid.initialize).mockClear();
+    vi.mocked(mermaid.render).mockClear();
+    vi.mocked(mermaid.render).mockResolvedValue({
+      svg: '<svg viewBox="0 0 100 40"><text>ok</text></svg>',
+    });
     originalGetBBox = SVGElement.prototype.getBBox;
   });
 
   afterEach(() => {
+    cleanup();
     if (originalGetBBox) {
       SVGElement.prototype.getBBox = originalGetBBox;
     } else {
@@ -44,6 +60,47 @@ describe("MermaidBlock", () => {
         flowchart: expect.objectContaining({ htmlLabels: false, padding: 18, useMaxWidth: false }),
       }),
     );
+  });
+
+  it("releases Mermaid & theme-observer resources when a cold tab unmounts", async () => {
+    let resolveRender: (value: { svg: string }) => void = () => {};
+    vi.mocked(mermaid.render).mockImplementationOnce(
+      () =>
+        new Promise<{ svg: string }>((resolve) => {
+          resolveRender = resolve;
+        }),
+    );
+    const mounted = render(<MermaidBlock code="flowchart TD\nA --> B" />);
+    await waitFor(() => expect(mermaid.render).toHaveBeenCalled());
+    expect(getMarkdownResourceCounters()).toMatchObject({
+      mountedMermaid: 1,
+      activeObservers: 1,
+    });
+    mounted.unmount();
+    expect(getMarkdownResourceCounters()).toMatchObject({
+      mountedMermaid: 0,
+      activeObservers: 0,
+      cancelledWork: 1,
+    });
+    resolveRender({ svg: '<svg viewBox="0 0 100 40"><text>late</text></svg>' });
+  });
+
+  it("cancels a pending render when its warm tab becomes inactive & restarts on activation", async () => {
+    let resolveFirst: (value: { svg: string }) => void = () => {};
+    vi.mocked(mermaid.render).mockImplementationOnce(
+      () =>
+        new Promise<{ svg: string }>((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+    publishMarkdownDocumentActivity("/notes/warm.md", true);
+    render(<MermaidBlock code="flowchart TD\nA --> B" documentPath="/notes/warm.md" />);
+    await waitFor(() => expect(mermaid.render).toHaveBeenCalledTimes(1));
+    publishMarkdownDocumentActivity("/notes/warm.md", false);
+    await waitFor(() => expect(getMarkdownResourceCounters().cancelledWork).toBe(1));
+    resolveFirst({ svg: '<svg viewBox="0 0 100 40"><text>stale</text></svg>' });
+    publishMarkdownDocumentActivity("/notes/warm.md", true);
+    await waitFor(() => expect(mermaid.render).toHaveBeenCalledTimes(2));
   });
 
   it("keeps wide diagrams at natural measured size inside the scrollable wrapper", async () => {

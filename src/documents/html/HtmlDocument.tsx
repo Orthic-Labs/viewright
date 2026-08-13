@@ -47,6 +47,14 @@ import { HtmlDocumentEdit } from "./HtmlDocumentEdit";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import { HtmlSafeBlockEditor } from "./HtmlSafeBlockEditor";
 import { resolveSafeBlockTarget, sourceChecksum, type HtmlSafeBlockTarget } from "./sourceMap";
+import {
+  htmlColdStateCache,
+  htmlSrcDocCache,
+  trackCancelledHtmlBuild,
+  trackHtmlDocumentMount,
+  trackHtmlObserver,
+  trackHtmlUnmount,
+} from "./htmlResourceLifecycle";
 import { useOptionalBlockDrafts } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import {
@@ -161,10 +169,12 @@ export function HtmlDocument({
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
+    trackHtmlDocumentMount(entryPath);
     return () => {
       mountedRef.current = false;
+      trackHtmlUnmount();
     };
-  }, []);
+  }, [entryPath]);
   const { settings } = useSettings();
   // Changes when the palette changes; theme CSS is hot-applied into the iframe without rebuilding it.
   const themeKey = `${settings.themeId}:${settings.bodyThemeId ?? ""}:${settings.primaryAccentId ?? ""}:${settings.customPrimary ?? ""}`;
@@ -291,8 +301,12 @@ export function HtmlDocument({
       return () => window.removeEventListener("resize", update);
     }
     const observer = new ResizeObserver(update);
+    trackHtmlObserver(1);
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      trackHtmlObserver(-1);
+    };
   }, []);
 
   // Drag the splitter to resize the source drawer (its width is measured from the row's right edge).
@@ -402,6 +416,32 @@ export function HtmlDocument({
   const activeBuffer = onEntry ? text : (pageBuffers[activePath]?.edited ?? "");
   const activeBufferRef = useRef(activeBuffer);
   activeBufferRef.current = activeBuffer;
+  // Cold tabs destroy their iframe/editor work. Preserve only coherent rendered bytes + revision so
+  // remount can avoid a boot blank; source/page/scroll/drafts remain owned by existing app stores.
+  const coldRestoredRef = useRef(false);
+  const coldStateRef = useRef({ activePath, applied });
+  coldStateRef.current = { activePath, applied };
+  useEffect(() => {
+    if (coldRestoredRef.current) return;
+    coldRestoredRef.current = true;
+    const cached = htmlColdStateCache.get(`${entryPath}\u0000${activePath}`);
+    if (!cached || cached.renderedRevision !== sourceChecksum(activeBuffer)) return;
+    renderedRevisionRef.current = cached.renderedRevision;
+    setApplied(cached.applied);
+    setInitialAppliedReady(true);
+  }, [activeBuffer, activePath, entryPath]);
+  useEffect(
+    () => () => {
+      const { activePath: currentPath, applied: currentApplied } = coldStateRef.current;
+      const revision = renderedRevisionRef.current;
+      if (revision && currentApplied)
+        htmlColdStateCache.set(`${entryPath}\u0000${currentPath}`, {
+          applied: currentApplied,
+          renderedRevision: revision,
+        });
+    },
+    [entryPath],
+  );
   const handleSafeBlockTarget = useCallback(
     (target: HtmlSafeBlockTarget) => {
       if (mode !== "preview" || target.pagePath !== activePath) return;
@@ -486,7 +526,11 @@ export function HtmlDocument({
     if (!safeTarget) return;
     const identity = { documentPath: entryPath, pagePath: activePath };
     const draft = blockDrafts.get(identity);
-    if (draft && draft.originalRevision !== sourceChecksum(activeBuffer)) {
+    if (
+      draft &&
+      draft.status !== "committing" &&
+      draft.originalRevision !== sourceChecksum(activeBuffer)
+    ) {
       blockDrafts.markStale(identity, "Source changed while this block was open.");
       // Source changed while block editor was open — prior inverse patches are no longer valid
       if (blockHistoryRef.current.some((e) => e.pagePath === activePath)) {
@@ -781,7 +825,7 @@ export function HtmlDocument({
   // Build the sandboxed interactive srcDoc from the APPLIED snapshot (not the live buffer).
   const prevActivePathRef = useRef<string | null>(null);
   useEffect(() => {
-    if (mode !== "interactive" || !initialAppliedReady) return;
+    if (!active || mode !== "interactive" || !initialAppliedReady) return;
     const prevActivePath = prevActivePathRef.current;
     prevActivePathRef.current = activePath;
     // Tab switches change activePath without changing what the iframe should display. Skip those
@@ -798,6 +842,13 @@ export function HtmlDocument({
     if (prevActivePath !== null && wasInThisDoc !== isNowInThisDoc) return;
     let cancelled = false;
     const appliedAtBuild = applied;
+    // Interactive srcDoc embeds this instance's session id, so never reuse its bytes across mounts.
+    const cacheKey = `${entryPath}\u0000${activePath}\u0000${sessionId}\u0000${nonce}\u0000${sourceChecksum(applied)}`;
+    const cached = htmlSrcDocCache.get(cacheKey);
+    if (cached) {
+      setSrcDoc(cached);
+      return;
+    }
     // Diagnostic: an iframe (re)build = scripts re-run + scroll reset (the "reload"). Logged so a tab
     // switch that triggers one is visible in Settings → Diagnostics (it should NOT fire on switch).
     logEvent("html:build", `${activePath} nonce=${nonce}`);
@@ -811,20 +862,26 @@ export function HtmlDocument({
       scrollYRef.current,
     )
       .then((built) => {
-        if (cancelled) return;
+        if (cancelled || !mountedRef.current) {
+          trackCancelledHtmlBuild();
+          return;
+        }
         // Stale async renders cannot replace newer revision: if applied changed while this
         // async build was in flight, discard the result.
         if (appliedAtBuild !== applied) return;
+        htmlSrcDocCache.set(cacheKey, built);
         setSrcDoc(built);
       })
       .catch((e) => {
-        if (!cancelled && appliedAtBuild === applied) setError(errorMessage(e));
+        if (!cancelled && mountedRef.current && appliedAtBuild === applied)
+          setError(errorMessage(e));
       });
     return () => {
       cancelled = true;
     };
   }, [
     mode,
+    active,
     initialAppliedReady,
     applied,
     activePath,
@@ -1055,6 +1112,7 @@ export function HtmlDocument({
                     })()
                   : null
               }
+              active={active}
             />
           </>
         )}

@@ -339,6 +339,29 @@ Use existing large-document fixtures. Keep existing measured budgets where stabl
 assertions above instead of invented timing thresholds. Cache parsing/decoration work by source
 revision + affected range. Pointer movement must not rebuild document projection.
 
+## Mounted-tab resource contract
+
+Keep active tab + one most-recent inactive tab fully live. Older inactive tabs retain only
+lightweight restoration state; destroy their heavy ProseMirror surfaces, HTML iframes, Mermaid
+instances, observers, + format-owned async work.
+
+Never evict a tab with any active block draft, unsaved editor-owned state, or pending save. Protected
+tabs may temporarily exceed warm limit. After activation, restore an evicted tab lazily outside tab
+click render, preserving scroll, selection, draft, view mode, page path, + rendered revision.
+
+Use bounded revision-keyed LRU caches for parsed Markdown projections, HTML source maps, + generated
+`srcDoc`. Cancel or ignore stale parsing, iframe generation, asset loading, + observer callbacks when
+tab deactivates or is evicted. Cache results may accelerate restoration but never own canonical source.
+
+Expose test counters for mounted ProseMirror instances, live iframes, observers, cache entries, +
+remounts. Add deterministic 20–50 mixed Markdown/HTML tab stress coverage proving:
+
+- live heavy surfaces plateau at warm limit plus explicitly protected tabs;
+- tab activation stays outside synchronous heavy mount work;
+- evicted tabs restore correct lightweight state;
+- stale work cannot publish after deactivation or eviction;
+- caches stay within declared entry limits across repeated switching.
+
 ## Implementation sequence
 
 ### 1. Freeze wrong behavior with replacement tests
@@ -378,12 +401,21 @@ revision + affected range. Pointer movement must not rebuild document projection
 - Add page-scoped inverse patch for HTML block Done.
 - Cancel stale async work on page/document teardown.
 
-### 6. Prove complete lifecycle
+### 6. Bound mounted-tab resources
+
+- Add warm-tab policy + protected-tab retention at document-router ownership boundary.
+- Defer cold-tab remount until after activation paint.
+- Preserve lightweight restoration state outside evicted component trees.
+- Bound Markdown projection, HTML source-map, + generated-`srcDoc` caches.
+- Instrument actual editor/iframe/observer lifecycles + add mixed-tab stress coverage.
+
+### 7. Prove complete lifecycle
 
 - Run focused Markdown + HTML tests.
 - Run browser QA for actual double-click/edit/Done/Cancel/keyboard behavior.
 - Run performance fixtures + event-count assertions.
-- Run `pnpm typecheck`, `pnpm test`, `pnpm build`, then `pnpm verify`.
+- Run `pnpm typecheck` + `pnpm test`. Run `pnpm build` + broad `pnpm verify` only after explicit
+  production-build approval.
 - Test packaged Safe + Interactive HTML because iframe/script behavior differs from unit DOM.
 
 ## Expected implementation surfaces
@@ -416,6 +448,10 @@ Likely modifications, subject to current ownership:
 - `src/app/chrome.tsx`
 - `src/app/App.tsx`
 - `src/app/useHtmlSession.ts`
+- `src/app/DocumentRouterTable.tsx`
+- `src/app/sidebar/SidebarRow.tsx`
+- `src/app/Sidebar.test.tsx`
+- mounted-tab policy, restoration-state, resource-counter, + stress-test modules
 - `src/documents/types.ts`
 - document close/quit/save integration owning current unsaved-work prompts
 - focused Markdown/HTML/browser/performance tests
@@ -461,6 +497,13 @@ Do not modify unrelated formats, licensing, pricing, brand, or release surfaces.
 - Close-all + quit Save All resolve every affected document/page in one sequential operation.
 - External/source revision conflict cannot overwrite newer content.
 - Unmount cancels observers + async work without late commit.
+- Active + most-recent tabs remain live; older unprotected tabs release heavy resources.
+- Tabs with active drafts, unsaved editor state, or pending saves remain live.
+- Cold-tab activation defers remount + restores scroll, selection, page, view, draft, + rendered
+  revision state.
+- Mixed-tab stress counters plateau at configured bounds without stale-work publication.
+- Expanded sidebar keeps star + close visible for active tab; inactive-tab actions stay hidden until
+  row hover or keyboard focus.
 
 ## Definition of done
 

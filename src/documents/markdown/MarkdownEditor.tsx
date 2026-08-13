@@ -71,6 +71,12 @@ import {
   searchMappingsFor,
   selectBlockFromLeftEdge,
 } from "./markdownHybridDom";
+import {
+  acquireMarkdownResource,
+  createMarkdownWork,
+  getMarkdownColdTabState,
+  rememberMarkdownColdTabState,
+} from "./markdownResourceLifecycle";
 
 interface Props {
   text: string;
@@ -628,11 +634,17 @@ export function MarkdownEditor({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    const resourceKey = documentPath ?? core?.state.documentId;
+    const priorState = getMarkdownColdTabState(resourceKey);
+    let restoreWork: ReturnType<typeof createMarkdownWork> | null = null;
+    const releaseView = acquireMarkdownResource("prosemirror", resourceKey);
     // Cold-mount instrumentation. Naming follows the cold-mount-cost plan
     // (docs/plans/2026-07-10-viewright-cold-mount-architecture.md): parse vs EditorView split.
     const mountStart = performance.now();
     performance.mark("md:parse:start");
-    const viewState = core ? createStateFromCore(core) : createState(latestTextRef.current);
+    const viewState = core
+      ? createStateFromCore(core, undefined, priorState?.selection)
+      : createState(latestTextRef.current);
     performance.mark("md:editorView:start");
     const view = new EditorView(host, {
       state: viewState,
@@ -772,6 +784,17 @@ export function MarkdownEditor({
       },
     });
     viewRef.current = view;
+    const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
+    if (scrollHost && priorState) {
+      restoreWork = createMarkdownWork();
+      requestAnimationFrame(() => {
+        if (!restoreWork?.isCancelled()) {
+          scrollHost.scrollTop = priorState.scrollTop;
+          scrollHost.scrollLeft = priorState.scrollLeft;
+          restoreWork?.complete();
+        }
+      });
+    }
     setTableContext(getTableContext(view));
     const unsubscribeCore = core?.subscribe(MarkdownSurfaceId.ProseMirror, (summary) => {
       projectionRevisionRef.current = summary.revision;
@@ -795,6 +818,24 @@ export function MarkdownEditor({
       logEvent("viewer:content:paint", `format=md; path=${documentPath ?? "<anon>"}`);
     });
     return () => {
+      let snapshot: ReturnType<MarkdownDocumentCore["snapshot"]> | undefined;
+      try {
+        snapshot = core?.snapshot();
+      } catch {
+        // Parent teardown can dispose the core before this mounted surface cleans up.
+      }
+      const selection =
+        core && snapshot && viewRef.current === view
+          ? pmSelectionToLogicalRange(view.state.doc, view.state.selection, snapshot)
+          : null;
+      rememberMarkdownColdTabState(resourceKey, {
+        scrollTop: scrollHost?.scrollTop ?? 0,
+        scrollLeft: scrollHost?.scrollLeft ?? 0,
+        selection: selection ? { anchor: selection.anchor, head: selection.head } : undefined,
+        renderedRevision: snapshot?.revision,
+      });
+      restoreWork?.cancel();
+      releaseView();
       cancelContentPaint();
       unsubscribeCore?.();
       if (viewRef.current === view) viewRef.current = null;

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
 import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
+import { MarkdownBlockDraftStatus } from "../MarkdownBlockDraftStatus";
 
 export function MarkdownRawBlockEditor({
   core,
@@ -29,6 +30,7 @@ export function MarkdownRawBlockEditor({
 
   return (
     <div data-testid="markdown-raw-block-editor">
+      <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
       <textarea
         aria-label="Protected Markdown source"
         value={text}

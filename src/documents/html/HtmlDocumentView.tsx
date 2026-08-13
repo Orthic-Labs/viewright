@@ -1,10 +1,39 @@
-import type { ReactNode, RefObject } from "react";
+import { useEffect, type ReactNode, type RefObject } from "react";
 import { HtmlViewer } from "./HtmlViewer";
 import { BackToTopButton } from "../BackToTopButton";
 import { appColorScheme } from "./htmlInline";
 import { PreviewMessage } from "../PreviewMessage";
 import { formatFromPath, type SearchProvider } from "../types";
 import type { HtmlInspectTarget, HtmlSafeBlockTarget } from "./sourceMap";
+import { trackHtmlIframe } from "./htmlResourceLifecycle";
+
+function InteractiveHtmlFrame({
+  nonce,
+  iframeRef,
+  srcDoc,
+}: {
+  nonce: number;
+  iframeRef: RefObject<HTMLIFrameElement | null>;
+  srcDoc: string;
+}) {
+  useEffect(() => {
+    trackHtmlIframe(1);
+    return () => trackHtmlIframe(-1);
+  }, []);
+  return (
+    <iframe
+      // Keyed by `nonce` so Reload (which bumps it) REMOUNTS the iframe — guarantees a real re-run
+      // even when the rebuilt srcDoc bytes are identical (setting the same srcDoc wouldn't reload).
+      key={`interactive:${nonce}`}
+      ref={iframeRef}
+      title="Interactive HTML preview"
+      sandbox="allow-scripts"
+      srcDoc={srcDoc}
+      className="h-full w-full border-0"
+      style={{ colorScheme: appColorScheme(), background: "var(--ink)" }}
+    />
+  );
+}
 
 /**
  * The rendered preview surface: switches between the opaque-origin interactive iframe (scripts ON)
@@ -36,6 +65,7 @@ export function HtmlDocumentView({
   onBackToTop,
   onSafeBlockTarget,
   overlay,
+  active,
 }: {
   mode: "interactive" | "preview";
   error: string | null;
@@ -59,22 +89,11 @@ export function HtmlDocumentView({
   onBackToTop: () => void;
   onSafeBlockTarget?: (target: HtmlSafeBlockTarget) => void;
   overlay?: ReactNode;
+  active: boolean;
 }) {
   const previewBody =
     mode === "interactive" ? (
-      <iframe
-        // Keyed by `nonce` so Reload (which bumps it) REMOUNTS the iframe — guarantees a real re-run
-        // even when the rebuilt srcDoc bytes are identical (setting the same srcDoc wouldn't reload).
-        key={`interactive:${nonce}`}
-        ref={iframeRef}
-        title="Interactive HTML preview"
-        sandbox="allow-scripts"
-        srcDoc={srcDoc}
-        className="h-full w-full border-0"
-        // colorScheme + ink background kill the white flash when this iframe mounts on a mode switch:
-        // a fresh iframe's empty document canvas is white under the default light scheme.
-        style={{ colorScheme: appColorScheme(), background: "var(--ink)" }}
-      />
+      <InteractiveHtmlFrame nonce={nonce} iframeRef={iframeRef} srcDoc={srcDoc} />
     ) : (
       <HtmlViewer
         key={`${activePath}:${nonce}`}
@@ -91,6 +110,8 @@ export function HtmlDocumentView({
           formatFromPath(p) === "html" && !opts?.background ? navigate(p) : onOpenPath?.(p, opts)
         }
         onSafeBlockTarget={onSafeBlockTarget}
+        safeBlockActive={Boolean(overlay)}
+        active={active}
       />
     );
 

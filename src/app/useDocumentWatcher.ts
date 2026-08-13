@@ -66,6 +66,7 @@ interface DocumentWatcherDeps {
   onSave: (doc: LoadedDocument) => Promise<string | null>;
   onDocxSave: (path: string, buffer: ArrayBuffer) => Promise<void>;
   docxSaver: MutableRefObject<(() => Promise<ArrayBuffer | null>) | null>;
+  docxSaversRef?: MutableRefObject<Map<string, () => Promise<ArrayBuffer | null>>>;
   onDocxSaveAs: (doc: LoadedDocument, buffer?: ArrayBuffer) => Promise<string | null>;
   withTabKey: <T extends LoadedDocument>(doc: T, existingKey?: string) => T;
   /** Block-draft registry for draft-aware close/save/reload. Optional so this hook's signature stays
@@ -119,6 +120,7 @@ export function useDocumentWatcher({
   onSave,
   onDocxSave,
   docxSaver,
+  docxSaversRef,
   onDocxSaveAs,
   withTabKey,
   blockDrafts,
@@ -369,7 +371,6 @@ export function useDocumentWatcher({
     saveHtmlAll,
   ]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: stable ref
   const confirmCloseAllDontSave = useCallback(async () => {
     const snapshot = confirmCloseAll;
     if (!snapshot) return;
@@ -432,7 +433,7 @@ export function useDocumentWatcher({
         setConfirmClose(null);
         return;
       }
-      const ab = await docxSaver.current?.();
+      const ab = await (docxSaversRef?.current.get(path) ?? docxSaver.current)?.();
       if (ab) {
         await onDocxSave(path, ab);
         doClose(path);
@@ -457,14 +458,15 @@ export function useDocumentWatcher({
     doClose,
     setConfirmClose,
     docxSaver,
+    docxSaversRef,
     onDocxSaveAs,
     blockDrafts,
   ]);
 
-  const confirmDontSave = useCallback(() => {
+  const confirmDontSave = useCallback(async () => {
     // Don't Save discards the document's block drafts before the tab closes.
     if (blockDrafts && confirmClose)
-      void resolveDocumentDrafts(blockDrafts, confirmClose, "close", "discard");
+      await resolveDocumentDrafts(blockDrafts, confirmClose, "close", "discard");
     if (confirmClose) doClose(confirmClose);
     setConfirmClose(null);
   }, [confirmClose, doClose, setConfirmClose, blockDrafts]);

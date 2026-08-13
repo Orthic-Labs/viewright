@@ -49,6 +49,7 @@ function useHarness() {
   const onSave = vi.fn(async () => null);
   const onDocxSave = vi.fn(async () => {});
   const docxSaver = useRef<(() => Promise<ArrayBuffer | null>) | null>(null);
+  const docxSaversRef = useRef<Map<string, () => Promise<ArrayBuffer | null>>>(new Map());
   const onDocxSaveAs = vi.fn(async () => null);
   const withTabKey = <T extends LoadedDocument>(doc: T, existingKey?: string): T => ({
     ...doc,
@@ -84,6 +85,7 @@ function useHarness() {
     onSave,
     onDocxSave,
     docxSaver,
+    docxSaversRef,
     onDocxSaveAs,
     withTabKey,
   });

@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import "../documents/html/HtmlDocument.bridge-mock";
+import { cleanup, render, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BlockDraftProvider } from "./BlockDraftContext";
+import { createBlockDraftRegistry } from "./blockDrafts";
+import { liveDocumentPaths } from "./tabMountPolicy";
+import { SettingsProvider } from "../settings/settings";
+import { HtmlDocument } from "../documents/html/HtmlDocument";
+import {
+  clearHtmlResourceCaches,
+  getHtmlResourceCacheCounters,
+  getHtmlResourceCounters,
+  resetHtmlResourceCounters,
+} from "../documents/html/htmlResourceLifecycle";
+import { MarkdownEditor } from "../documents/markdown/MarkdownEditor";
+import {
+  getMarkdownResourceCounters,
+  resetMarkdownResourceLifecycleForTests,
+} from "../documents/markdown/markdownResourceLifecycle";
+
+vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
+vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
+
+afterEach(() => cleanup());
+
+const stressDocs = Array.from({ length: 20 }, (_, index) => ({
+  path: `D:/stress/${index}.${index % 2 === 0 ? "md" : "html"}`,
+  content:
+    index % 2 === 0
+      ? `# Markdown ${index}\n\nBody ${index}\n`
+      : `<html><body><h1>HTML ${index}</h1><p>Body ${index}</p></body></html>`,
+  format: (index % 2 === 0 ? "md" : "html") as "md" | "html",
+}));
+
+const noop = () => {};
+
+function ResourceHarness({
+  activePath,
+  livePaths,
+}: {
+  activePath: string;
+  livePaths: ReadonlySet<string>;
+}) {
+  return (
+    <SettingsProvider>
+      <BlockDraftProvider registry={createBlockDraftRegistry()}>
+        {stressDocs
+          .filter((doc) => livePaths.has(doc.path))
+          .map((doc) =>
+            doc.format === "md" ? (
+              <MarkdownEditor
+                key={doc.path}
+                text={doc.content}
+                documentPath={doc.path}
+                onChange={noop}
+              />
+            ) : (
+              <HtmlDocument
+                key={doc.path}
+                entryPath={doc.path}
+                view="preview"
+                text={doc.content}
+                active={doc.path === activePath}
+                onChange={noop}
+                registerSearchProvider={noop}
+                pageBuffers={{}}
+                dirtyPagePaths={[]}
+                onEnsurePage={noop}
+                onPageChange={noop}
+                onSetActivePage={noop}
+                onSavePage={noop}
+                onDiscardPage={noop}
+                onReloadFromDisk={noop}
+                initialPreviewScrollY={0}
+                onPreviewScroll={noop}
+              />
+            ),
+          )}
+      </BlockDraftProvider>
+    </SettingsProvider>
+  );
+}
+
+describe("mounted tab real-resource stress", () => {
+  it("bounds actual Markdown and HTML resources across 20 mixed tabs", async () => {
+    resetMarkdownResourceLifecycleForTests();
+    resetHtmlResourceCounters();
+    clearHtmlResourceCaches();
+
+    let active = stressDocs[0].path;
+    let previous: string | null = null;
+    const mounted = render(<ResourceHarness activePath={active} livePaths={new Set([active])} />);
+
+    for (const doc of [...stressDocs.slice(1), stressDocs[0], stressDocs[1]]) {
+      previous = active;
+      active = doc.path;
+      const livePaths = liveDocumentPaths({
+        activePath: active,
+        previousActivePath: previous,
+        protectedPaths: new Set(),
+      });
+      mounted.rerender(<ResourceHarness activePath={active} livePaths={livePaths} />);
+
+      await waitFor(() => {
+        const markdown = getMarkdownResourceCounters();
+        const html = getHtmlResourceCounters();
+        expect(markdown.mountedProseMirror + html.liveIframes).toBe(livePaths.size);
+        expect(markdown.mountedProseMirror + html.liveIframes).toBeLessThanOrEqual(2);
+        expect(markdown.activeObservers).toBeLessThanOrEqual(markdown.mountedProseMirror * 2);
+        expect(html.liveObservers).toBeLessThanOrEqual(html.liveIframes * 2);
+      });
+
+      expect(getHtmlResourceCacheCounters().srcDocs).toBeLessThanOrEqual(8);
+    }
+
+    expect(getMarkdownResourceCounters().remounts).toBeGreaterThan(0);
+    expect(getHtmlResourceCounters().remounts).toBeGreaterThan(0);
+  });
+});

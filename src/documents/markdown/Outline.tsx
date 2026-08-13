@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { acquireMarkdownResource } from "./markdownResourceLifecycle";
 
 export interface OutlineHeading {
   depth: number;
@@ -27,8 +28,12 @@ export function Outline({ headings }: { headings: OutlineHeading[] }) {
       },
       { rootMargin: "0px 0px -70% 0px" },
     );
+    const release = acquireMarkdownResource("observer");
     els.forEach((el) => obs.observe(el));
-    return () => obs.disconnect();
+    return () => {
+      obs.disconnect();
+      release();
+    };
   }, [open, headings]);
 
   useEffect(() => {

@@ -778,6 +778,33 @@ describe("Sidebar", () => {
     expect(row).toHaveClass("bg-[var(--reader-surface)]");
   });
 
+  it("shows expanded star and close actions on the active tab and only on hover or focus for inactive tabs", () => {
+    const docs = [
+      { path: "/one.md", displayName: "one", format: "md", content: "" },
+      { path: "/two.md", displayName: "two", format: "md", content: "" },
+    ] as LoadedDocument[];
+
+    renderSidebar({ openDocs: docs, activePath: "/one.md" });
+
+    const activeActions = screen
+      .getByTitle("/one.md")
+      .closest("[data-vr-tab-path]")!
+      .querySelector("[data-vr-expanded-tab-actions]")!;
+    const inactiveActions = screen
+      .getByTitle("/two.md")
+      .closest("[data-vr-tab-path]")!
+      .querySelector("[data-vr-expanded-tab-actions]")!;
+
+    expect(activeActions).toHaveClass("opacity-100");
+    expect(activeActions).not.toHaveClass("opacity-0");
+    expect(inactiveActions).toHaveClass("opacity-0");
+    expect(inactiveActions).toHaveClass("pointer-events-none");
+    expect(inactiveActions).toHaveClass("group-hover:opacity-100");
+    expect(inactiveActions).toHaveClass("group-hover:pointer-events-auto");
+    expect(inactiveActions).toHaveClass("group-focus-within:opacity-100");
+    expect(inactiveActions).toHaveClass("group-focus-within:pointer-events-auto");
+  });
+
   it("does not expose tab rows as native draggable elements", () => {
     const docs = [
       { path: "/one.md", displayName: "one", format: "md", content: "" },

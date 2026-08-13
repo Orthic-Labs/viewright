@@ -92,6 +92,8 @@ export interface BlockDraftRegistry {
   update(input: BlockDraftUpdateInput): BlockDraftSnapshot | null;
   markStale(identity: BlockDraftIdentity, reason?: string): BlockDraftSnapshot | null;
   get(identity: BlockDraftIdentity): BlockDraftSnapshot | null;
+  /** True for every open draft, including a clean draft whose editor must remain mounted. */
+  hasDraft(documentPath: string): boolean;
   hasModifiedDraft(identity: BlockDraftIdentity): boolean;
   snapshotModified(documentPath?: string): BlockDraftSnapshot[];
   snapshotAll(documentPath?: string): BlockDraftSnapshot[];
@@ -102,6 +104,8 @@ export interface BlockDraftRegistry {
   ): Promise<BlockDraftResolveResult>;
   discard(identity: BlockDraftIdentity): boolean;
   subscribe(listener: () => void): () => void;
+  /** Fires only when a document gains or loses a draft; typing stays local to its editor. */
+  subscribePresence(listener: () => void): () => void;
 }
 
 type MutableDraft = {
@@ -201,9 +205,13 @@ export function createBlockDraftRegistry(
   const drafts = new Map<string, MutableDraft>();
   const inFlight = new Map<string, Promise<BlockDraftResolveResult>>();
   const listeners = new Set<() => void>();
+  const presenceListeners = new Set<() => void>();
 
   const notify = () => {
     for (const listener of listeners) listener();
+  };
+  const notifyPresence = () => {
+    for (const listener of presenceListeners) listener();
   };
 
   const getDraft = (identity: BlockDraftIdentity) => drafts.get(key(identity));
@@ -218,6 +226,7 @@ export function createBlockDraftRegistry(
       draft.discard(snapshot);
     } finally {
       notify();
+      notifyPresence();
     }
     return true;
   };
@@ -274,6 +283,7 @@ export function createBlockDraftRegistry(
         if (result.ok) {
           drafts.delete(draftKey);
           notify();
+          notifyPresence();
           return { outcome: "done" };
         }
         draft.status = result.kind === "stale" || wasStale ? "stale" : "modified";
@@ -331,6 +341,7 @@ export function createBlockDraftRegistry(
       };
       drafts.set(draftKey, draft);
       notify();
+      notifyPresence();
       return { ok: true, status: "started", snapshot: snapshotOf(draft) };
     },
     update(
@@ -382,6 +393,11 @@ export function createBlockDraftRegistry(
       const draft = getDraft(identity);
       return draft ? snapshotOf(draft) : null;
     },
+    hasDraft(documentPath) {
+      for (const draft of drafts.values())
+        if (draft.identity.documentPath === documentPath) return true;
+      return false;
+    },
     hasModifiedDraft(identity) {
       const draft = getDraft(identity);
       return !!draft && draft.status !== "clean" && draft.currentText !== draft.originalText;
@@ -420,6 +436,10 @@ export function createBlockDraftRegistry(
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    subscribePresence(listener) {
+      presenceListeners.add(listener);
+      return () => presenceListeners.delete(listener);
     },
   };
 }

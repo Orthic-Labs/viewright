@@ -22,6 +22,7 @@ import { MarkdownPropertiesPanel } from "./MarkdownPropertiesPanel";
 import { useMarkdownOutline } from "./useMarkdownOutline";
 import type { OutlineNode } from "./markdownOutline";
 import { MarkdownLinkPanel } from "../references/MarkdownLinkPanel";
+import { acquireMarkdownResource } from "../markdownResourceLifecycle";
 
 type WorkspaceSurface = "issues" | "properties" | "outline" | "insert" | "links";
 
@@ -73,8 +74,12 @@ export function MarkdownWorkspacePanel({
       return () => window.removeEventListener("resize", measure);
     }
     const ro = new ResizeObserver(measure);
+    const release = acquireMarkdownResource("observer");
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      release();
+    };
   }, [chromeHidden, activeSurface]);
   const { analysis } = useMarkdownAnalysis({
     core: activeSurface === "issues" ? core : undefined,

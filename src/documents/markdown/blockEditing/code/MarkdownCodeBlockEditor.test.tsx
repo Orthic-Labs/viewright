@@ -58,6 +58,31 @@ describe("MarkdownCodeBlockEditor", () => {
     expect(core.snapshot().logicalSource).toBe(SOURCE);
   });
 
+  it("keeps a stale draft open with a useful error", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "t",
+      initialLogicalSource: SOURCE,
+    });
+    const { container } = render(editor(core));
+    const content = container.querySelector(
+      '[data-testid="md-code-content"]',
+    ) as HTMLTextAreaElement;
+    fireEvent.change(content, { target: { value: "let local = true;" } });
+    core.applyCommand({
+      edits: [{ from: 0, to: 0, insert: "<!-- external -->\n", inheritMode: "preserve" }],
+      origin: "external",
+      label: "External",
+      isolateHistory: true,
+    });
+    fireEvent.click(container.querySelector('[data-testid="md-code-done"]')!);
+    await waitFor(() =>
+      expect(
+        container.querySelector('[data-testid="markdown-block-draft-status"]')?.textContent,
+      ).toContain("Block changed outside this editor."),
+    );
+    expect(container.querySelector('[data-testid="markdown-code-editor"]')).toBeTruthy();
+  });
+
   it("returns an error message for invalid input", () => {
     const core = MarkdownDocumentCore.create({
       documentId: "t",

@@ -109,4 +109,12 @@ export function parseMarkdown(source: string): Block[] {
   return buildBlocks(tree.children);
 }
 
+export function getMarkdownParseCacheEntryCount(): number {
+  return treeCache.size;
+}
+
+export function clearMarkdownParseCache(): void {
+  treeCache.clear();
+}
+
 export type { Block };

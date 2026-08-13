@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 import { renderHook, act, cleanup } from "@testing-library/react";
 import { useRef, useState } from "react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { createBlockDraftRegistry, type BlockDraftIdentity } from "./blockDrafts";
 import { resolveDocumentDrafts, resolveAllDrafts } from "./draftResolution";
 import { useViewState } from "./useViewState";
@@ -11,7 +11,7 @@ import { useDocumentWatcher } from "./useDocumentWatcher";
 import { useDocumentTabs } from "./useDocumentTabs";
 import { useHtmlSession } from "./useHtmlSession";
 import type { LoadedDocument, ViewMode } from "../documents/types";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { QuitConfirm, CloseConfirm } from "./chrome";
 
 const md = (path: string): LoadedDocument => ({
@@ -147,14 +147,16 @@ describe("lifecycle routes — shared block-draft contract", () => {
         const writeEdits = vi.fn();
         const [, setDocxDirty] = useState<Set<string>>(new Set());
         const setDocxDirtyFn = vi.fn((u: unknown) => setDocxDirty(u as never));
-        const [openDocs, setOpenDocs] = useState<LoadedDocument[]>([md(id.documentPath)]);
-        const [activePath, setActivePath] = useState<string | null>(id.documentPath);
-        const [views, setViews] = useState<Record<string, ViewMode>>({});
+        const [, setOpenDocs] = useState<LoadedDocument[]>([md(id.documentPath)]);
+        const [, setActivePath] = useState<string | null>(id.documentPath);
+        const [, setViews] = useState<Record<string, ViewMode>>({});
         const [, setError] = useState<string | null>(null);
         const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
         const refreshLibrary = vi.fn(async () => {});
         const imageSaver = useRef(null);
+        const imageSaversRef = useRef(new Map());
         const docxSaver = useRef(null);
+        const docxSaversRef = useRef(new Map());
         const clearImageDirty = vi.fn();
         const writeImagePayload = vi.fn(async () => {});
         const releaseReplacedBackingPath = vi.fn();
@@ -173,14 +175,16 @@ describe("lifecycle routes — shared block-draft contract", () => {
           fingerprints,
           refreshLibrary,
           imageSaver,
+          imageSaversRef,
           docxSaver,
+          docxSaversRef,
           clearImageDirty,
           writeImagePayload,
           releaseReplacedBackingPath,
           withTabKey,
           blockDrafts: registry,
         });
-        return { saver, openDocs, activePath, views, editsRef, setOpenDocs };
+        return { saver };
       });
 
       vi.mocked(writeDocument).mockClear();
@@ -220,14 +224,16 @@ describe("lifecycle routes — shared block-draft contract", () => {
         const writeEdits = vi.fn();
         const [, setDocxDirty] = useState<Set<string>>(new Set());
         const setDocxDirtyFn = vi.fn((u: unknown) => setDocxDirty(u as never));
-        const [openDocs, setOpenDocs] = useState<LoadedDocument[]>([md(id.documentPath)]);
-        const [activePath, setActivePath] = useState<string | null>(id.documentPath);
-        const [views, setViews] = useState<Record<string, ViewMode>>({});
+        const [, setOpenDocs] = useState<LoadedDocument[]>([md(id.documentPath)]);
+        const [, setActivePath] = useState<string | null>(id.documentPath);
+        const [, setViews] = useState<Record<string, ViewMode>>({});
         const [, setError] = useState<string | null>(null);
         const fingerprints = useRef<Map<string, { mtimeMs: number; size: number }>>(new Map());
         const refreshLibrary = vi.fn(async () => {});
         const imageSaver = useRef(null);
+        const imageSaversRef = useRef(new Map());
         const docxSaver = useRef(null);
+        const docxSaversRef = useRef(new Map());
         const clearImageDirty = vi.fn();
         const writeImagePayload = vi.fn(async () => {});
         const releaseReplacedBackingPath = vi.fn();
@@ -246,7 +252,9 @@ describe("lifecycle routes — shared block-draft contract", () => {
           fingerprints,
           refreshLibrary,
           imageSaver,
+          imageSaversRef,
           docxSaver,
+          docxSaversRef,
           clearImageDirty,
           writeImagePayload,
           releaseReplacedBackingPath,
@@ -271,7 +279,6 @@ describe("lifecycle routes — shared block-draft contract", () => {
       expect(saved).toBe(id.documentPath);
 
       // HTML autosave (silent) must also skip drafts
-      const tabs = renderHook(() => useDocumentTabs()).result.current;
       const htmlId = { documentPath: "D:\\site\\index.html", pagePath: "D:\\site\\page.html" };
       const htmlRegistry = createBlockDraftRegistry();
       const htmlCommit = vi.fn(async () => ({ ok: true as const }));
@@ -660,35 +667,8 @@ describe("lifecycle routes — shared block-draft contract", () => {
     });
 
     it("close-all snapshots ordered paths, resolves each sequentially, stops on failure, prevents re-entry", async () => {
-      const registry = createBlockDraftRegistry();
       const paths = ["D:\\docs\\b.md", "D:\\docs\\a.md", "D:\\docs\\c.md"].sort();
-      const order: string[] = [];
-      for (const p of paths) {
-        const id = { documentPath: p, pagePath: p };
-        beginModifiedDraft(registry, id, "orig", "edited", {
-          commit: vi.fn(async () => {
-            order.push(p);
-            return { ok: true as const };
-          }),
-        });
-      }
-      // Verify snapshotModified is ordered by identity key (path)
-      expect(registry.snapshotModified().map((d) => d.identity.documentPath)).toEqual(paths);
-
-      // Simulate close-all sequential resolution via draftResolution
-      const resolved: string[] = [];
-      const spyResolve = vi.spyOn(registry, "resolve");
-      spyResolve.mockImplementation(async (identity, intent, decision) => {
-        resolved.push(identity.documentPath);
-        // call real logic but track
-        const res = await (createBlockDraftRegistry as unknown as never);
-        // simpler: just call original but we already pushed
-        // For test, we delegate to original via manual
-        return { outcome: "done" } as never;
-      });
-
-      // Instead test the real closeAll via useDocuments or useDocumentWatcher
-      // Use the helper resolveAllDrafts which does sequential ordered resolve
+      // resolveAllDrafts performs close-all's ordered, sequential draft resolution.
       const fresh = createBlockDraftRegistry();
       const seq: string[] = [];
       for (const p of paths) {
@@ -771,7 +751,6 @@ describe("lifecycle routes — shared block-draft contract", () => {
         .sort();
       expect(ordered).toEqual(paths);
       for (const p of ordered) {
-        const id = { documentPath: p, pagePath: p };
         // In real quitSaveAll, for non-html it calls onSaveFlushed which resolves then writes.
         // Here we simulate resolveDocumentDrafts + save
         const res = await resolveDocumentDrafts(registry, p, "quit", "done");
@@ -1042,7 +1021,6 @@ describe("lifecycle routes — shared block-draft contract", () => {
       registry.update({ documentPath: entry, pagePath: page }, "edited");
 
       // Simulate useHtmlSession saveHtmlPage non-silent path
-      const draft = registry.get({ documentPath: entry, pagePath: entry });
       // Entry page not drafted, so no resolve for entry — but our page is drafted
       const pageDraft = registry.get({ documentPath: entry, pagePath: page });
       expect(pageDraft).not.toBeNull();
