@@ -33,6 +33,10 @@ export function MarkdownWorkspacePanel({
   safeHtml,
   chromeHidden = false,
   children,
+  captureSelection,
+  selection,
+  onInsertImage,
+  getEditorView,
 }: {
   core: MarkdownDocumentCore;
   onJumpToRange: (range: { from: number; to: number }) => void;
@@ -45,9 +49,32 @@ export function MarkdownWorkspacePanel({
    *  remounts on a preview/source toggle. `surface` survives, restoring the inspector on return. */
   chromeHidden?: boolean;
   children: ReactNode;
+  captureSelection?: () => void;
+  selection?: { anchor: number; head: number };
+  onInsertImage?: () => void;
+  getEditorView?: () => import("prosemirror-view").EditorView | null;
 }): ReactNode {
   const [surface, setSurface] = useState<WorkspaceSurface | null>(null);
   const activeSurface = chromeHidden ? null : surface;
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const [toolbarHeight, setToolbarHeight] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: activeSurface triggers re-measure when surface changes while chrome visible
+  useEffect(() => {
+    const el = toolbarRef.current;
+    if (!el || chromeHidden) {
+      setToolbarHeight(0);
+      return;
+    }
+    const measure = () => setToolbarHeight(el.getBoundingClientRect().height);
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [chromeHidden, activeSurface]);
   const { analysis } = useMarkdownAnalysis({
     core: activeSurface === "issues" ? core : undefined,
     documentPath,
@@ -85,90 +112,129 @@ export function MarkdownWorkspacePanel({
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [activeSurface]);
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent): void => {
+      if (
+        event.defaultPrevented ||
+        event.key.toLowerCase() !== "k" ||
+        !(event.metaKey || event.ctrlKey)
+      )
+        return;
+      if (event.altKey || event.shiftKey || activeSurface === "links") return;
+      const target = event.target as HTMLElement | null;
+      if (target instanceof HTMLElement && target.matches("input,textarea,select")) return;
+      event.preventDefault();
+      captureSelection?.();
+      setSurface("links");
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [activeSurface, captureSelection]);
 
+  const contentInset = chromeHidden || toolbarHeight === 0 ? 0 : toolbarHeight + 12;
+  const inspectorTop = chromeHidden || toolbarHeight === 0 ? 64 : toolbarHeight + 24;
   return (
     <div className="relative min-h-full min-w-0">
       <div className="sticky top-0 z-20 h-0 w-full">
-      {!chromeHidden && (
-        <div
-          role="toolbar"
-          aria-label="Markdown tools"
-          className={`no-print vr-chrome pointer-events-auto absolute right-3 top-3 z-20 flex flex-row items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg backdrop-blur-sm transition-opacity focus-within:opacity-100 hover:opacity-100 ${
-            activeSurface ? "opacity-100" : "opacity-70"
-          }`}
-        >
-          <ToolButton
-            item="insert"
-            active={surface === "insert"}
-            onSelect={selectSurface}
-            buttonRef={(el) => {
-              toolButtonRefs.current.insert = el;
-            }}
-          />
-          {(["issues", "outline", "properties", "links"] as const).map((item) => (
+        {!chromeHidden && (
+          <div
+            ref={toolbarRef}
+            role="toolbar"
+            aria-label="Markdown tools"
+            className={`no-print vr-chrome pointer-events-auto absolute right-3 top-3 z-20 flex flex-row items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg backdrop-blur-sm transition-opacity focus-within:opacity-100 hover:opacity-100 ${
+              activeSurface ? "opacity-100" : "opacity-70"
+            }`}
+          >
             <ToolButton
-              key={item}
-              item={item}
-              active={surface === item}
+              item="insert"
+              active={surface === "insert"}
               onSelect={selectSurface}
               buttonRef={(el) => {
-                toolButtonRefs.current[item] = el;
+                toolButtonRefs.current.insert = el;
               }}
+              captureSelection={captureSelection}
             />
-          ))}
-        </div>
-      )}
-
-      {activeSurface && (
-        <aside
-          aria-label="Markdown inspector"
-          className="vr-chrome pointer-events-auto absolute right-3 top-16 z-20 flex max-h-[calc(100vh-10rem)] w-80 max-w-[calc(100%-1.5rem)] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel/95 text-muted shadow-xl backdrop-blur-sm"
-        >
-          <header className="flex h-11 shrink-0 items-center justify-between border-b border-line px-4">
-            <div className="flex items-center gap-2 font-sans text-xs font-semibold text-paper">
-              <ToolIcon item={activeSurface} size={16} />
-              <span className="capitalize">{activeSurface}</span>
-            </div>
-            <button
-              type="button"
-              aria-label="Close Markdown inspector"
-              title="Close Markdown inspector"
-              onClick={closeSurface}
-              className="vr-press vr-focus grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-ink hover:text-paper"
-            >
-              <X size={14} weight="regular" aria-hidden />
-            </button>
-          </header>
-          <div
-            className={`min-h-0 flex-1 overflow-y-auto text-xs ${activeSurface === "insert" ? "p-0" : "p-3"}`}
-          >
-            {activeSurface === "issues" && (
-              <MarkdownIssuesPanel analysis={analysis} core={core} onJumpToRange={onJumpToRange} />
-            )}
-            {activeSurface === "properties" && <MarkdownPropertiesPanel core={core} />}
-            {activeSurface === "outline" && (
-              <MarkdownOutlineTree
-                nodes={nodes}
-                activeNodeId={activeNodeId}
-                onJump={onJumpToRange}
+            {(["issues", "outline", "properties", "links"] as const).map((item) => (
+              <ToolButton
+                key={item}
+                item={item}
+                active={surface === item}
+                onSelect={selectSurface}
+                buttonRef={(el) => {
+                  toolButtonRefs.current[item] = el;
+                }}
+                captureSelection={captureSelection}
               />
-            )}
-            {activeSurface === "insert" && (
-              <MarkdownInsertMenu core={core} insertAt={getInsertAt()} />
-            )}
-            {activeSurface === "links" && (
-              <MarkdownLinkPanel
-                core={core}
-                documentPath={documentPath}
-                getInsertAt={getInsertAt}
-              />
-            )}
+            ))}
           </div>
-        </aside>
-      )}
+        )}
+
+        {activeSurface && (
+          <aside
+            aria-label="Markdown inspector"
+            style={{ top: inspectorTop }}
+            className="vr-chrome pointer-events-auto absolute right-3 top-16 z-20 flex max-h-[calc(100vh-10rem)] w-80 max-w-[calc(100%-1.5rem)] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel/95 text-muted shadow-xl backdrop-blur-sm"
+          >
+            <header className="flex h-11 shrink-0 items-center justify-between border-b border-line px-4">
+              <div className="flex items-center gap-2 font-sans text-xs font-semibold text-paper">
+                <ToolIcon item={activeSurface} size={16} />
+                <span className="capitalize">{activeSurface}</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Markdown inspector"
+                title="Close Markdown inspector"
+                onClick={closeSurface}
+                className="vr-press vr-focus grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-ink hover:text-paper"
+              >
+                <X size={14} weight="regular" aria-hidden />
+              </button>
+            </header>
+            <div
+              className={`min-h-0 flex-1 overflow-y-auto text-xs ${activeSurface === "insert" ? "p-0" : "p-3"}`}
+            >
+              {activeSurface === "issues" && (
+                <MarkdownIssuesPanel
+                  analysis={analysis}
+                  core={core}
+                  onJumpToRange={onJumpToRange}
+                />
+              )}
+              {activeSurface === "properties" && <MarkdownPropertiesPanel core={core} />}
+              {activeSurface === "outline" && (
+                <MarkdownOutlineTree
+                  nodes={nodes}
+                  activeNodeId={activeNodeId}
+                  onJump={onJumpToRange}
+                />
+              )}
+              {activeSurface === "insert" && (
+                <MarkdownInsertMenu
+                  core={core}
+                  insertAt={getInsertAt()}
+                  onInsertImage={onInsertImage}
+                  getEditorView={getEditorView}
+                />
+              )}
+              {activeSurface === "links" && (
+                <MarkdownLinkPanel
+                  core={core}
+                  documentPath={documentPath}
+                  getInsertAt={getInsertAt}
+                  selection={selection}
+                />
+              )}
+            </div>
+          </aside>
+        )}
       </div>
 
-      <div className="min-h-full min-w-0">{children}</div>
+      <div
+        className="min-h-full min-w-0"
+        style={contentInset ? { paddingTop: contentInset } : undefined}
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -178,16 +244,22 @@ function ToolButton({
   active,
   onSelect,
   buttonRef,
+  captureSelection,
 }: {
   item: WorkspaceSurface;
   active: boolean;
   onSelect: (item: WorkspaceSurface) => void;
   buttonRef: (el: HTMLButtonElement | null) => void;
+  captureSelection?: () => void;
 }): ReactNode {
   const label = item[0].toUpperCase() + item.slice(1);
   return (
     <button
       ref={buttonRef}
+      onPointerDown={(event) => {
+        event.preventDefault();
+        captureSelection?.();
+      }}
       type="button"
       aria-label={label}
       aria-pressed={active}

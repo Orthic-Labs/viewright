@@ -12,19 +12,24 @@ import { useEditText } from "../../app/useEditText";
 import { FullscreenIcon } from "../FullscreenIcon";
 import { useSplitResize } from "../useSplitResize";
 import type { EditorView } from "@codemirror/view";
+import type { EditorView as ProseMirrorEditorView } from "prosemirror-view";
 import type { SearchProvider, ViewMode } from "../types";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { MarkdownEditor } from "./MarkdownEditor";
-import { collectMarkdownHeadings, collectSourceMapHeadings, type MarkdownHeading } from "./markdownTools";
+import {
+  collectMarkdownHeadings,
+  collectSourceMapHeadings,
+  type MarkdownHeading,
+} from "./markdownTools";
 import { Dropdown, Item, Sep, TBtn } from "../toolbarPrimitives";
 import { useMarkdownCoreSubscription } from "./core/useMarkdownCoreSubscription";
 import { useMarkdownCoreOptional } from "./MarkdownCoreProvider";
-import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import { MarkdownWorkspacePanel } from "./properties/MarkdownWorkspacePanel";
 import { renderMarkdownExport } from "./export/renderMarkdownExport";
 import type { MarkdownExportApi } from "./export/markdownExportTypes";
 import { useSettings } from "../../settings/settings";
+import { postPmSelectionToCore } from "./projection/pmSelectionBridge";
 
 // Source editor (CodeMirror) is lazy so md OPEN stays light — only the preview loads. DocumentRouter
 // prefetches this chunk when a md doc opens, so by the time the drawer is opened it's already warm
@@ -89,6 +94,7 @@ export function MarkdownSourceDrawer({
   onViewStateChange,
   onEditorReady,
   externalHistory = false,
+  markdownCore,
   restoreTitle,
   expandTitle,
   className = `relative flex min-h-0 min-w-0 flex-col bg-panel ${sourceFullscreen ? "-ml-px flex-1" : "shrink-0 border-l border-line"}`,
@@ -111,6 +117,7 @@ export function MarkdownSourceDrawer({
   onViewStateChange: (state: SourceEditorViewState) => void;
   onEditorReady: (view: EditorView | null) => void;
   externalHistory?: boolean;
+  markdownCore?: import("./core/MarkdownDocumentCore").MarkdownDocumentCore;
   restoreTitle?: string;
   expandTitle?: string;
   className?: string;
@@ -151,6 +158,7 @@ export function MarkdownSourceDrawer({
             sourceFocusMode={sourceFocusMode}
             sourceTypewriterMode={sourceTypewriterMode}
             externalHistory={externalHistory}
+            markdownCore={markdownCore}
           />
         </Suspense>
       </div>
@@ -170,7 +178,10 @@ export function useMarkdownSourceDrawer(
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
   const [sourceFocusMode, setSourceFocusMode] = useState(false);
   const [sourceTypewriterMode, setSourceTypewriterMode] = useState(false);
-  const headings = useMemo(() => mappedHeadings ?? collectMarkdownHeadings(text), [mappedHeadings, text]);
+  const headings = useMemo(
+    () => mappedHeadings ?? collectMarkdownHeadings(text),
+    [mappedHeadings, text],
+  );
 
   const jumpSourceToLine = useCallback((lineNumber: number) => {
     const view = sourceEditorRef.current;
@@ -252,6 +263,10 @@ export function MarkdownSplitPane({
     if (liveText !== undefined || previousPropTextRef.current !== text) setLegacyText(next);
     previousPropTextRef.current = text;
   }, [liveText, resolvedCore, text]);
+  // Legacy fallback for non-core mode. In core mode the hot path is
+  // direct: CodeMirror feeds update.changes and ProseMirror feeds
+  // local block patches without whole-string LCS. This callback is
+  // retained only for external reconciliation (bounded diff).
   const commitSurfaceChange = useCallback(
     (next: string, origin: "source" | "hybrid") => {
       if (!resolvedCore) {
@@ -261,10 +276,16 @@ export function MarkdownSplitPane({
       }
       const current = resolvedCore.snapshot();
       if (current.logicalSource === next) return;
-      const edits = MarkdownDocumentCore.diff(current.logicalSource, next).map((edit) => ({
-        ...edit,
-        inheritMode: "inherit" as const,
-      }));
+      // Complete-source callbacks are reconciliation-only. Keep this path
+      // bounded and deterministic; local core surfaces feed native ranges.
+      const edits: readonly import("./core/types").MarkdownTextEdit[] = [
+        {
+          from: 0,
+          to: current.logicalSource.length,
+          insert: next,
+          inheritMode: "preserve" as const,
+        },
+      ];
       resolvedCore.applyCommand({
         edits,
         expectedRevision: current.revision,
@@ -284,10 +305,29 @@ export function MarkdownSplitPane({
     [commitSurfaceChange],
   );
   const renderedText = coreSnapshot?.logicalSource ?? legacyText;
-  const mappedHeadings = useMemo(() => coreSnapshot
-    ? collectSourceMapHeadings(coreSnapshot.logicalSource, coreSnapshot.sourceMap)
-    : undefined, [coreSnapshot]);
+  const mappedHeadings = useMemo(
+    () =>
+      coreSnapshot
+        ? collectSourceMapHeadings(coreSnapshot.logicalSource, coreSnapshot.sourceMap)
+        : undefined,
+    [coreSnapshot],
+  );
   const [caretOffset, setCaretOffset] = useState(0);
+  const [imageDialogRequest, setImageDialogRequest] = useState(0);
+  const hybridEditorRef = useRef<ProseMirrorEditorView | null>(null);
+  const selectionRangeRef = useRef({ anchor: 0, head: 0 });
+  const captureHybridSelection = useCallback(() => {
+    const view = hybridEditorRef.current;
+    if (!view || !resolvedCore) return;
+    const snapshot = resolvedCore.snapshot();
+    const hint = postPmSelectionToCore(
+      resolvedCore,
+      view.state.doc,
+      view.state.selection,
+      snapshot,
+    );
+    if (hint) selectionRangeRef.current = { anchor: hint.anchor, head: hint.head };
+  }, [resolvedCore]);
 
   useEffect(() => {
     if (!active || !resolvedCore || !registerMarkdownExport) return;
@@ -407,7 +447,11 @@ export function MarkdownSplitPane({
   );
 
   const getInsertAt = useCallback(() => {
-    return sourceEditorRef.current?.state.selection.main.from ?? caretOffset;
+    return (
+      sourceEditorRef.current?.state.selection.main.head ??
+      selectionRangeRef.current.head ??
+      caretOffset
+    );
   }, [caretOffset, sourceEditorRef]);
 
   return (
@@ -426,7 +470,11 @@ export function MarkdownSplitPane({
               safeHtml={settings.markdownSafeHtml}
               onJumpToRange={openSourceAtRange}
               getInsertAt={getInsertAt}
+              selection={selectionRangeRef.current}
+              getEditorView={() => hybridEditorRef.current}
+              onInsertImage={() => setImageDialogRequest((request) => request + 1)}
               chromeHidden={drawer}
+              captureSelection={captureHybridSelection}
             >
               <MarkdownEditor
                 text={renderedText}
@@ -436,9 +484,16 @@ export function MarkdownSplitPane({
                 onOpenPath={onOpenPath}
                 onSourceJump={openSourceAtLine}
                 onCaretOffsetChange={setCaretOffset}
+                onSelectionRangeChange={(selection) => {
+                  selectionRangeRef.current = selection;
+                }}
+                onEditorReady={(view) => {
+                  hybridEditorRef.current = view;
+                }}
                 registerSearchProvider={registerHybridProvider}
                 core={resolvedCore}
                 mappedHeadings={mappedHeadings}
+                requestImageDialog={imageDialogRequest}
               />
             </MarkdownWorkspacePanel>
           ) : (
@@ -450,6 +505,12 @@ export function MarkdownSplitPane({
               onOpenPath={onOpenPath}
               onSourceJump={openSourceAtLine}
               onCaretOffsetChange={setCaretOffset}
+              onSelectionRangeChange={(selection) => {
+                selectionRangeRef.current = selection;
+              }}
+              onEditorReady={(view) => {
+                hybridEditorRef.current = view;
+              }}
               registerSearchProvider={registerHybridProvider}
               core={resolvedCore}
             />
@@ -479,6 +540,7 @@ export function MarkdownSplitPane({
           registerSourceProvider={registerSourceProvider}
           findBar={findBar}
           {...drawerProps}
+          markdownCore={resolvedCore ?? undefined}
         />
       )}
     </div>

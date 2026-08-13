@@ -190,7 +190,13 @@ export class MarkdownTextBuffer {
     // document. We iterate the forward edits in *reverse* order so
     // earlier inverses land before later ones, then translate each
     // inverse to post-command coordinates.
-    const inversePost = computeInverseEdits(sorted, forwardRaw, this.logicalSource);
+    const inversePost = computeInverseEdits(
+      sorted,
+      forwardRaw,
+      this.logicalSource,
+      this.lineEndings,
+      offsets,
+    );
 
     // Build the change-map from forward edits via CodeMirror ChangeSet.
     const cs = ChangeSet.of(
@@ -210,6 +216,28 @@ export class MarkdownTextBuffer {
       inverse: inversePost,
       changeMap,
     };
+  }
+
+  /**
+   * Applies an already-resolved set of edits and returns the change
+   * map for the transformation. Used by history undo/redo to preserve
+   * node identities without re-diffing.
+   */
+  applyResolvedWithChangeMap(edits: readonly MarkdownResolvedTextEdit[]): MarkdownApplyResult {
+    const cs = ChangeSet.of(
+      edits.map((edit) => ({ from: edit.from, to: edit.to, insert: edit.insert })),
+      this.logicalSource.length,
+    );
+    const changeMap = new MarkdownChangeMap(cs);
+    // Reuse applyResolved for the buffer itself to keep line-ending
+    // vector handling single-sourced.
+    const buffer = this.applyResolved(edits);
+    // Derive inverse in the same way `apply()` does, but expressed
+    // against the *new* buffer so callers don't need to recompute.
+    // For replay we only need forward; inverse is empty but kept for
+    // shape compatibility.
+    const inverse: readonly MarkdownResolvedTextEdit[] = [];
+    return { buffer, forward: edits, inverse, changeMap };
   }
 
   /**
@@ -267,6 +295,33 @@ export class MarkdownTextBuffer {
       preferredLineEnding: this.preferredLineEnding,
       hasBom: nextLogical.startsWith(BOM),
     });
+  }
+
+  /**
+   * Replays a history group's resolved edits sequentially, composing
+   * their ChangeSets so the resulting changeMap maps the original
+   * buffer's positions to the final buffer's positions. Returns the
+   * final buffer and the composed change map without ever invoking
+   * the LCS differ.
+   */
+  replayResolvedGroups(groups: readonly (readonly MarkdownResolvedTextEdit[])[]): {
+    buffer: MarkdownTextBuffer;
+    changeMap: MarkdownChangeMap;
+  } {
+    let cursor: MarkdownTextBuffer = this;
+    let composed: import("@codemirror/state").ChangeSet | null = null;
+    for (const edits of groups) {
+      if (edits.length === 0) continue;
+      const step = cursor.applyResolvedWithChangeMap(edits);
+      const cs = (step.changeMap as MarkdownChangeMap).codeMirror;
+      composed = composed ? (composed as import("@codemirror/state").ChangeSet).compose(cs) : cs;
+      cursor = step.buffer;
+    }
+    if (!composed) {
+      const cs = ChangeSet.empty(this.logicalSource.length);
+      return { buffer: cursor, changeMap: new MarkdownChangeMap(cs) };
+    }
+    return { buffer: cursor, changeMap: new MarkdownChangeMap(composed) };
   }
 
   /**
@@ -392,6 +447,8 @@ function computeInverseEdits(
   forward: readonly MarkdownTextEdit[],
   resolved: readonly MarkdownResolvedTextEdit[],
   originalLogical: string,
+  originalLineEndings?: readonly MarkdownLineEnding[],
+  originalOffsets?: readonly number[],
 ): MarkdownResolvedTextEdit[] {
   const newPositions: number[] = [];
   let runningDelta = 0;
@@ -406,7 +463,10 @@ function computeInverseEdits(
     const newFrom = newPositions[i];
     const newTo = newFrom + edit.insert.length;
     const removedText = originalLogical.slice(edit.from, edit.to);
-    const removedEndings = sliceEndingsForRangeSimple(originalLogical, edit.from, edit.to);
+    const removedEndings =
+      originalLineEndings && originalOffsets
+        ? sliceEndingsForRange(originalLineEndings, originalOffsets, edit.from, edit.to)
+        : sliceEndingsForRangeSimple(originalLogical, edit.from, edit.to);
     inverses.push({
       from: newFrom,
       to: newTo,

@@ -50,6 +50,7 @@ interface Props extends TextEditorProps {
   sourceFocusMode?: boolean;
   sourceTypewriterMode?: boolean;
   active?: boolean;
+  markdownCore?: import("../markdown/core/MarkdownDocumentCore").MarkdownDocumentCore;
 }
 
 export function TextEditor({
@@ -72,8 +73,10 @@ export function TextEditor({
   sourceTypewriterMode = false,
   externalHistory = false,
   active = false,
+  markdownCore: explicitMarkdownCore,
 }: Props) {
-  const markdownCore = useMarkdownCoreOptional();
+  const optionalMarkdownCore = useMarkdownCoreOptional();
+  const markdownCore = explicitMarkdownCore ?? optionalMarkdownCore;
   const coreHistory = language === "markdown" ? markdownCore : null;
   const { settings } = useSettings();
   const hostRef = useRef<HTMLDivElement>(null);

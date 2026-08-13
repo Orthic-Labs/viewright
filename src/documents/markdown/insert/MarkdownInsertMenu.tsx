@@ -7,7 +7,7 @@
  * through `core.applyCommand`.
  */
 
-import type { ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Code } from "@phosphor-icons/react/dist/icons/Code";
 import { FlowArrow } from "@phosphor-icons/react/dist/icons/FlowArrow";
 import { Function as FunctionIcon } from "@phosphor-icons/react/dist/icons/Function";
@@ -20,6 +20,7 @@ import type { Icon } from "@phosphor-icons/react";
 import { MARKDOWN_INSERT_TEMPLATES, type MarkdownInsertTemplate } from "./markdownInsertTemplates";
 import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import type { MarkdownTextEdit } from "../core/types";
+import { insertMarkdownTable } from "../tables/markdownTableCommands";
 
 const INSERT_GROUPS = [
   { label: "Content", kinds: ["table", "task-list", "image"] },
@@ -43,6 +44,8 @@ export interface MarkdownInsertMenuProps {
   readonly insertAt: number;
   readonly onAfterInsert?: (newCaret: number) => void;
   readonly onClose?: () => void;
+  readonly onInsertImage?: () => void;
+  readonly getEditorView?: () => import("prosemirror-view").EditorView | null;
 }
 
 /**
@@ -54,8 +57,47 @@ export function MarkdownInsertMenu({
   insertAt,
   onAfterInsert,
   onClose,
+  onInsertImage,
+  getEditorView,
 }: MarkdownInsertMenuProps): ReactNode {
+  const [tablePickerOpen, setTablePickerOpen] = useState(false);
+
+  const insertTable = (rows: number, columns: number): void => {
+    const view = getEditorView?.();
+    if (
+      view &&
+      insertMarkdownTable(rows, columns)(view.state, (transaction) => view.dispatch(transaction))
+    ) {
+      setTablePickerOpen(false);
+      onClose?.();
+      return;
+    }
+    // Keep the menu useful in source-only hosts that have not supplied an EditorView yet.
+    const template = MARKDOWN_INSERT_TEMPLATES.find((item) => item.kind === "table");
+    if (!template) return;
+    core.applyCommand({
+      edits: [{ from: insertAt, to: insertAt, insert: template.snippet, inheritMode: "preserve" }],
+      expectedRevision: core.snapshot().revision,
+      origin: "block-editor",
+      label: "Format",
+      isolateHistory: true,
+      timestampMs: Math.round(performance.now()),
+    });
+    onAfterInsert?.(insertAt + template.cursorOffset);
+    setTablePickerOpen(false);
+    onClose?.();
+  };
+
   const onSelect = (template: MarkdownInsertTemplate): void => {
+    if (template.kind === "image" && onInsertImage) {
+      onInsertImage();
+      onClose?.();
+      return;
+    }
+    if (template.kind === "table") {
+      setTablePickerOpen((open) => !open);
+      return;
+    }
     const edit: MarkdownTextEdit = {
       from: insertAt,
       to: insertAt,
@@ -91,31 +133,150 @@ export function MarkdownInsertMenu({
               const meta = INSERT_META[kind];
               const MetaIcon = meta.icon;
               return (
-                <button
-                  type="button"
-                  key={template.kind}
-                  role="menuitem"
-                  onClick={() => onSelect(template)}
-                  data-testid={`md-insert-${template.kind}`}
-                  className="vr-press vr-focus group flex w-full items-center gap-3 rounded-md border border-transparent px-2 py-2 text-left hover:border-line hover:bg-ink/60"
-                >
-                  <span className="grid h-8 w-9 shrink-0 place-items-center rounded border border-line bg-panel-2 text-muted group-hover:border-copper/60 group-hover:text-paper">
-                    <MetaIcon size={16} weight="regular" aria-hidden />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-sans text-xs font-semibold text-paper">
-                      {template.label}
+                <div key={template.kind}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-expanded={template.kind === "table" ? tablePickerOpen : undefined}
+                    onClick={() => onSelect(template)}
+                    data-testid={`md-insert-${template.kind}`}
+                    className="vr-press vr-focus group flex w-full items-center gap-3 rounded-md border border-transparent px-2 py-2 text-left hover:border-line hover:bg-ink/60"
+                  >
+                    <span className="grid h-8 w-9 shrink-0 place-items-center rounded border border-line bg-panel-2 text-muted group-hover:border-copper/60 group-hover:text-paper">
+                      <MetaIcon size={16} weight="regular" aria-hidden />
                     </span>
-                    <span className="mt-0.5 block font-sans text-[11px] text-muted-2">
-                      {meta.description}
+                    <span className="min-w-0">
+                      <span className="block font-sans text-xs font-semibold text-paper">
+                        {template.label}
+                      </span>
+                      <span className="mt-0.5 block font-sans text-[11px] text-muted-2">
+                        {meta.description}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  {template.kind === "table" && tablePickerOpen && (
+                    <MarkdownTablePicker
+                      onSelect={insertTable}
+                      onEscape={() => setTablePickerOpen(false)}
+                    />
+                  )}
+                </div>
               );
             })}
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+const TABLE_PICKER_ROWS = 8;
+const TABLE_PICKER_COLUMNS = 8;
+
+interface MarkdownTablePickerProps {
+  readonly onSelect: (rows: number, columns: number) => void;
+  readonly onEscape: () => void;
+}
+
+function MarkdownTablePicker({ onSelect, onEscape }: MarkdownTablePickerProps) {
+  const [rows, setRows] = useState(2);
+  const [columns, setColumns] = useState(2);
+
+  const setDimensions = (nextRows: number, nextColumns: number) => {
+    setRows(Math.max(2, Math.min(TABLE_PICKER_ROWS, nextRows)));
+    setColumns(Math.max(1, Math.min(TABLE_PICKER_COLUMNS, nextColumns)));
+  };
+
+  const onGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onEscape();
+      return;
+    }
+    let nextRows = rows;
+    let nextColumns = columns;
+    if (event.key === "ArrowRight") nextColumns++;
+    if (event.key === "ArrowLeft") nextColumns--;
+    if (event.key === "ArrowDown") nextRows++;
+    if (event.key === "ArrowUp") nextRows--;
+    if (event.key === "Home") {
+      nextRows = 2;
+      nextColumns = 1;
+    }
+    if (event.key === "End") {
+      nextRows = TABLE_PICKER_ROWS;
+      nextColumns = TABLE_PICKER_COLUMNS;
+    }
+    if (nextRows !== rows || nextColumns !== columns) {
+      event.preventDefault();
+      setDimensions(nextRows, nextColumns);
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onSelect(rows, columns);
+    }
+  };
+
+  return (
+    <div
+      data-testid="md-table-picker"
+      role="group"
+      aria-label="Choose table dimensions"
+      className="ml-11 mt-1 rounded border border-line bg-panel-2 p-2"
+    >
+      <div className="mb-1 flex items-center justify-between gap-3 font-sans text-[10px] text-muted-2">
+        <span aria-live="polite">
+          {columns} columns × {rows} rows
+        </span>
+        <span>Arrow keys · Enter</span>
+      </div>
+      <div
+        role="grid"
+        aria-label="Table dimensions"
+        aria-rowcount={TABLE_PICKER_ROWS}
+        aria-colcount={TABLE_PICKER_COLUMNS}
+        onKeyDown={onGridKeyDown}
+        className="grid w-fit gap-0.5"
+      >
+        {Array.from({ length: TABLE_PICKER_ROWS }, (_, rowIndex) => {
+          const row = rowIndex + 2;
+          return (
+            <div
+              key={`row-${row}`}
+              role="row"
+              tabIndex={-1}
+              aria-rowindex={rowIndex + 1}
+              className="grid gap-0.5"
+              style={{
+                gridTemplateColumns: `repeat(${TABLE_PICKER_COLUMNS}, minmax(1.15rem, 1fr))`,
+              }}
+            >
+              {Array.from({ length: TABLE_PICKER_COLUMNS }, (_, columnIndex) => {
+                const column = columnIndex + 1;
+                const active = row <= rows && column <= columns;
+                const selected = row === rows && column === columns;
+                return (
+                  <button
+                    type="button"
+                    key={`${row}-${column}`}
+                    role="gridcell"
+                    aria-selected={selected}
+                    aria-colindex={column}
+                    tabIndex={selected ? 0 : -1}
+                    aria-label={`${row} rows by ${column} columns`}
+                    data-testid={`md-table-cell-${row}-${column}`}
+                    onMouseEnter={() => setDimensions(row, column)}
+                    onFocus={() => setDimensions(row, column)}
+                    onClick={() => onSelect(row, column)}
+                    className={`h-5 w-5 rounded-sm border ${active ? "border-copper/70 bg-copper/40" : "border-line bg-ink/50"} vr-focus`}
+                  />
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

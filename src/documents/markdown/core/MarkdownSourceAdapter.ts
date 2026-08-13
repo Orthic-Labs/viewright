@@ -131,20 +131,54 @@ export function bindMarkdownSourceAdapter(options: MarkdownSourceAdapterOptions)
   };
 }
 
+export let markdownSourceAdapterFallbackCount = 0;
+
 /**
  * Compute the edit list transforming `previous` into `next`. Always
- * returns at least one edit.
+ * returns at least one edit. Guarded so LCS is never allocated when
+ * either side exceeds MAX_LOGICAL_DIFF_CHARS.
  */
 function computeDiff(previous: string, next: string): readonly MarkdownTextEdit[] {
+  const MAX = 16 * 1024;
+  // Never allocate LCS table for large inputs — hard guard.
+  if (previous.length > MAX || next.length > MAX) {
+    markdownSourceAdapterFallbackCount++;
+    console.warn("MarkdownSourceAdapter: large doc guard fallback", {
+      oldLen: previous.length,
+      newLen: next.length,
+    });
+    return [{ from: 0, to: previous.length, insert: next, inheritMode: "preserve" }];
+  }
   const budgetStart = performance.now();
   if (willUseLcsBranch(previous, next)) {
     return diffLogicalMarkdown(previous, next);
   }
   const elapsed = performance.now() - budgetStart;
   if (elapsed > DIFF_BUDGET_MS) {
+    markdownSourceAdapterFallbackCount++;
+    console.warn("MarkdownSourceAdapter: budget fallback", { elapsed });
     return [{ from: 0, to: previous.length, insert: next, inheritMode: "preserve" }];
   }
   return diffLogicalMarkdown(previous, next);
+}
+
+/** Verify that the adapter's guard never allocates LCS for large docs. */
+export function verifyMarkdownSourceAdapterGuard(): boolean {
+  const large = "a".repeat(17 * 1024);
+  const small = "b";
+  // Both directions should trigger the guard.
+  const edits1 = computeDiff(large, small);
+  const edits2 = computeDiff(small, large);
+  // Large-large should also guard.
+  const edits3 = computeDiff(large, large + "x");
+  // All should be single whole-doc edits, not LCS-derived multi-edits.
+  return (
+    edits1.length === 1 &&
+    edits1[0]?.from === 0 &&
+    edits1[0]?.to === large.length &&
+    edits2.length === 1 &&
+    edits3.length === 1
+  );
 }
 
 /**

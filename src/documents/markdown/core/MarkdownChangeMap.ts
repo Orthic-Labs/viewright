@@ -82,7 +82,7 @@ export class MarkdownChangeMap implements MarkdownChangeMapSummary {
     } else {
       this.inner = changeSetOrOldLength;
       this.oldLength = this.inner.length;
-      this.newLength = this.inner.length;
+      this.newLength = this.inner.newLength;
       const collected: RangeChange[] = [];
       this.inner.iterChanges((fromA, toA, fromB, toB) => {
         collected.push({ fromA, toA, fromB, toB });

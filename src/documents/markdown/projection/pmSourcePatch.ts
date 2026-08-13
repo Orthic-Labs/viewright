@@ -18,7 +18,13 @@
 
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { MarkdownTextEdit } from "../core/types";
-import { pmListToMarkdown } from "../markdownHybridMarkdown";
+import {
+  canPreservePmRaw,
+  pmBlockToMarkdown,
+  pmListToMarkdown,
+  pmTableToMarkdown,
+} from "../markdownHybridMarkdown";
+import { computeMarkdownTableSourcePatch } from "../tables/markdownTableSourcePatch";
 
 /**
  * Range fields attached to a PM block per the v2 schema.
@@ -58,6 +64,10 @@ export function computePmSourcePatch(
   prefix: string,
   serialize: (node: ProseMirrorNode) => string,
 ): MarkdownTextEdit | null {
+  if (node.type.name === "table") {
+    const tablePatch = computeMarkdownTableSourcePatch(node, serialize(node));
+    return tablePatch ? { ...tablePatch, inheritMode: "preserve" } : null;
+  }
   const range = readPmBlockRangeAttrs(node);
   if (!range) return null;
   const before = String(node.attrs.rawSource ?? "");
@@ -66,8 +76,12 @@ export function computePmSourcePatch(
     let start = 0;
     while (start < before.length && before[start] === after[start]) start++;
     let end = 0;
-    while (end < before.length - start && end < after.length - start &&
-      before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+    while (
+      end < before.length - start &&
+      end < after.length - start &&
+      before[before.length - 1 - end] === after[after.length - 1 - end]
+    )
+      end++;
     return {
       from: range.sourceFrom + start,
       to: range.sourceTo - end,
@@ -91,18 +105,13 @@ export function computePmSourcePatch(
 export function serializeBlockToMarkdown(node: ProseMirrorNode): string {
   const name = node.type.name;
   if (name === "raw_block") return String(node.attrs.rawSource ?? "");
-  const text = node.textContent;
+  if (name === "table") return pmTableToMarkdown(node);
   const raw = String(node.attrs.rawSource ?? "");
-  if (text === raw) return raw;
-  if (name === "heading") {
-    const level = Math.min(Math.max(Number(node.attrs.level ?? 1), 1), 6);
-    return `${"#".repeat(level)} ${text}`;
+  if (raw && canPreservePmRaw(node)) {
+    return raw;
   }
-  if (name === "blockquote") {
-    return text
-      .split("\n")
-      .map((line) => (line ? `> ${line}` : ">"))
-      .join("\n");
+  if (name === "heading" || name === "blockquote" || name === "paragraph") {
+    return pmBlockToMarkdown(node, false);
   }
   if (name === "bullet_list") {
     return pmListToMarkdown(node);
@@ -110,5 +119,5 @@ export function serializeBlockToMarkdown(node: ProseMirrorNode): string {
   if (name === "ordered_list") {
     return pmListToMarkdown(node);
   }
-  return text;
+  return node.textContent;
 }

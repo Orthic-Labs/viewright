@@ -69,6 +69,13 @@ export function MarkdownTableEditor({ core, range }: MarkdownTableEditorProps): 
   };
 
   const onCellChange = (rowIdx: number, colIdx: number, value: string): void => {
+    if (rowIdx < 0) {
+      const header: TableRow = {
+        cells: model.header.cells.map((cell, index) => (index === colIdx ? { text: value } : cell)),
+      };
+      commit({ ...model, header });
+      return;
+    }
     const rows: TableRow[] = model.rows.map((r: TableRow, i: number) => {
       if (i !== rowIdx) return r;
       const cells: TableCell[] = r.cells.map((c: TableCell, j: number) =>
@@ -89,6 +96,7 @@ export function MarkdownTableEditor({ core, range }: MarkdownTableEditorProps): 
   };
 
   const onDeleteRow = (rowIdx: number): void => {
+    if (model.rows.length <= 1) return;
     commit(deleteRow(model, rowIdx));
   };
 
@@ -98,6 +106,7 @@ export function MarkdownTableEditor({ core, range }: MarkdownTableEditorProps): 
   };
 
   const onDeleteColumn = (colIdx: number): void => {
+    if (model.header.cells.length <= 1) return;
     commit(deleteColumn(model, colIdx));
   };
 

@@ -16,8 +16,9 @@ mod watcher;
 
 use path_broker::PathBroker;
 use persistence::Db;
+use serde::Serialize;
 use std::path::PathBuf;
-use tauri::{DragDropEvent, Emitter, Manager, WebviewEvent, WindowEvent};
+use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
 use watcher::WatcherState;
 
 #[cfg(all(not(debug_assertions), feature = "qa-native"))]
@@ -217,11 +218,10 @@ pub fn run() {
         })
         // Tauri v2 delivers OS file drops for a config-created WebviewWindow as a WindowEvent (NOT a
         // WebviewEvent) — registering only on_webview_event meant drops never reached the handler.
-        // Handle BOTH; emitting "open-file" twice is harmless because the frontend open() is idempotent
-        // by path (it replaces an already-open tab rather than duplicating it).
+        // The frontend native-drop coordinator claims supported images before routing remaining paths.
         .on_window_event(|window, event| {
             match event {
-                WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), drag),
+                WindowEvent::DragDrop(drag) => handle_drag_drop(window.app_handle(), window, drag),
                 WindowEvent::Resized(_) => {
                     #[cfg(target_os = "macos")]
                     {
@@ -249,11 +249,6 @@ pub fn run() {
                     }
                 }
                 _ => {}
-            }
-        })
-        .on_webview_event(|webview, event| {
-            if let WebviewEvent::DragDrop(drag) = event {
-                handle_drag_drop(webview.app_handle(), drag);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -336,17 +331,47 @@ fn grant_dropped_file_paths(broker: &PathBroker, paths: &[PathBuf]) -> Vec<Strin
         .collect()
 }
 
-// Shared OS drag-drop handler — called from BOTH on_window_event and on_webview_event so the drop is
-// caught whichever way Tauri delivers it on this platform. `drop-debug` (devtools) + stderr logging
-// stay until drag-drop is confirmed fixed in a shipped build.
-fn handle_drag_drop(app: &tauri::AppHandle, drag: &DragDropEvent) {
+#[derive(Clone, Debug, Serialize)]
+struct NativeDropPosition {
+    x: f64,
+    y: f64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct NativeDropPayload {
+    paths: Vec<String>,
+    position: NativeDropPosition,
+}
+
+fn brokered_native_drop_payload(
+    broker: &PathBroker,
+    paths: &[PathBuf],
+    position: PhysicalPosition<f64>,
+    scale_factor: f64,
+) -> NativeDropPayload {
+    let scale_factor = if scale_factor.is_finite() && scale_factor > 0.0 {
+        scale_factor
+    } else {
+        1.0
+    };
+    NativeDropPayload {
+        paths: grant_dropped_file_paths(broker, paths),
+        position: NativeDropPosition {
+            x: position.x / scale_factor,
+            y: position.y / scale_factor,
+        },
+    }
+}
+
+// `drop-debug` (devtools) + stderr logging stay until native-drop is confirmed fixed in a shipped build.
+fn handle_drag_drop(app: &tauri::AppHandle, window: &Window, drag: &DragDropEvent) {
     match drag {
         DragDropEvent::Enter { paths, .. } => {
             #[cfg(debug_assertions)]
             eprintln!("[viewright][dragdrop] enter: {} path(s)", paths.len());
             let _ = app.emit("drop-debug", format!("enter: {} path(s)", paths.len()));
         }
-        DragDropEvent::Drop { paths, .. } => {
+        DragDropEvent::Drop { paths, position } => {
             // NOTE: full paths are NOT printed in release builds to avoid PII in logs.
             #[cfg(debug_assertions)]
             eprintln!(
@@ -357,9 +382,9 @@ fn handle_drag_drop(app: &tauri::AppHandle, drag: &DragDropEvent) {
             eprintln!("[viewright][dragdrop] DROP: {} path(s)", paths.len());
             let _ = app.emit("drop-debug", format!("DROP: {} path(s)", paths.len()));
             if let Some(broker) = app.try_state::<PathBroker>() {
-                for path in grant_dropped_file_paths(&broker, paths) {
-                    let _ = app.emit("open-file", path);
-                }
+                let scale_factor = window.scale_factor().unwrap_or(1.0);
+                let payload = brokered_native_drop_payload(&broker, paths, *position, scale_factor);
+                let _ = app.emit("native-drop", payload);
             }
         }
         DragDropEvent::Leave => {
@@ -428,6 +453,83 @@ mod tests {
         assert!(broker
             .require_existing_file(second.to_str().unwrap())
             .is_ok());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn native_drop_payload_preserves_brokered_order_and_position() {
+        let dir =
+            std::env::temp_dir().join(format!("viewright-native-drop-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = dir.join("first.png");
+        let second = dir.join("second.md");
+        std::fs::write(&first, [1_u8, 2, 3]).unwrap();
+        std::fs::write(&second, "# second").unwrap();
+
+        let broker = PathBroker::default();
+        let payload = brokered_native_drop_payload(
+            &broker,
+            &[first.clone(), second.clone()],
+            PhysicalPosition::new(42.0, 84.0),
+            1.0,
+        );
+
+        assert_eq!(
+            payload.paths,
+            vec![first.to_string_lossy(), second.to_string_lossy()]
+        );
+        assert_eq!(payload.position.x, 42.0);
+        assert_eq!(payload.position.y, 84.0);
+        assert!(serde_json::to_value(&payload).unwrap()["paths"].is_array());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn native_drop_payload_converts_physical_position_to_logical_at_scale_two() {
+        let dir = std::env::temp_dir().join(format!(
+            "viewright-native-drop-scale-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("image.png");
+        std::fs::write(&path, [1_u8, 2, 3]).unwrap();
+
+        let broker = PathBroker::default();
+        let payload = brokered_native_drop_payload(
+            &broker,
+            std::slice::from_ref(&path),
+            PhysicalPosition::new(400.0, 200.0),
+            2.0,
+        );
+
+        assert_eq!(payload.position.x, 200.0);
+        assert_eq!(payload.position.y, 100.0);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn native_drop_payload_uses_physical_position_when_scale_is_invalid() {
+        let dir = std::env::temp_dir().join(format!(
+            "viewright-native-drop-invalid-scale-test-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("image.png");
+        std::fs::write(&path, [1_u8, 2, 3]).unwrap();
+
+        let broker = PathBroker::default();
+        let payload = brokered_native_drop_payload(
+            &broker,
+            std::slice::from_ref(&path),
+            PhysicalPosition::new(400.0, 200.0),
+            0.0,
+        );
+
+        assert_eq!(payload.position.x, 400.0);
+        assert_eq!(payload.position.y, 200.0);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

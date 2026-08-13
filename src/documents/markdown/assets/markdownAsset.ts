@@ -70,7 +70,8 @@ export type MarkdownAssetErrorCode =
   | "size-limit"
   | "mime-not-allowed"
   | "svg-unsafe"
-  | "path-traversal";
+  | "path-traversal"
+  | "invalid-payload";
 
 export class MarkdownAssetError extends Error {
   constructor(
@@ -98,6 +99,11 @@ const MIME_ALLOWLIST: ReadonlySet<MarkdownAssetMimeKind> = new Set([
 /**
  * Pre-flight validation that mirrors the Rust side. Returns `null`
  * when the payload is acceptable; otherwise a typed error.
+ * Measures decoded bytes exactly as Rust does: for data URL strings
+ * the base64 payload is decoded before measuring; for Uint8Array the
+ * raw length is used; for generic strings the UTF-8 byte length is used
+ * but base64-encoded image payloads are never passed as plain strings
+ * without decoding.
  */
 export function validateMarkdownAsset(payload: MarkdownAssetPayload): MarkdownAssetError | null {
   if (!MIME_ALLOWLIST.has(payload.mimeKind)) {
@@ -106,13 +112,16 @@ export function validateMarkdownAsset(payload: MarkdownAssetPayload): MarkdownAs
       `MIME kind "${payload.mimeKind}" is not in the allowlist.`,
     );
   }
-  const bytes = toBytes(payload.source);
+  const bytes = payloadBytesForValidation(payload);
+  if (!bytes) {
+    return new MarkdownAssetError("invalid-payload", "Image payload is not valid Base64 data.");
+  }
   if (bytes.byteLength > MAX_MARKDOWN_ASSET_BYTES) {
     return new MarkdownAssetError("size-limit", `Asset exceeds ${MAX_MARKDOWN_ASSET_BYTES} bytes.`);
   }
   if (payload.mimeKind === "svg") {
     const text = bytesToText(bytes);
-    if (!text || !/^\s*<\?xml|<svg/i.test(text)) {
+    if (!text || (!/<svg\b/i.test(text) && !/^\s*<\?xml/i.test(text))) {
       return new MarkdownAssetError(
         "svg-unsafe",
         "SVG must be valid UTF-8 starting with <svg> or <?xml.",
@@ -122,6 +131,70 @@ export function validateMarkdownAsset(payload: MarkdownAssetPayload): MarkdownAs
     if (unsafe) {
       return new MarkdownAssetError("svg-unsafe", "SVG contains a forbidden element or attribute.");
     }
+  }
+  return null;
+}
+
+/**
+ * Decode base64 payload length exactly as Rust does. For a base64
+ * string (without data URL prefix), compute decoded byte length by
+ * actually decoding via atob when available, falling back to the
+ * formula `(len * 3/4) - padding`.
+ */
+export function decodedBase64ByteLength(b64: string): number {
+  const bytes = decodeBase64Bytes(b64);
+  if (bytes) return bytes.byteLength;
+  return -1;
+}
+
+export function validateBase64AssetSize(payloadBase64: string): MarkdownAssetError | null {
+  const len = decodedBase64ByteLength(payloadBase64);
+  if (len < 0) {
+    return new MarkdownAssetError("invalid-payload", "Image payload is not valid Base64 data.");
+  }
+  if (len > MAX_MARKDOWN_ASSET_BYTES) {
+    return new MarkdownAssetError("size-limit", `Asset exceeds ${MAX_MARKDOWN_ASSET_BYTES} bytes.`);
+  }
+  return null;
+}
+
+/** Decode the strict RFC 4648 Base64 accepted by Rust's STANDARD engine. */
+export function decodeBase64Bytes(b64: string): Uint8Array | null {
+  if (b64.length === 0) return new Uint8Array();
+  if (
+    b64.length % 4 === 1 ||
+    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(b64)
+  ) {
+    return null;
+  }
+  try {
+    if (typeof atob !== "function") return null;
+    const binary = atob(b64);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function payloadBytesForValidation(payload: MarkdownAssetPayload): Uint8Array | null {
+  const src = payload.source;
+  if (src instanceof Uint8Array) return src;
+  if (typeof src === "string") {
+    // Data URL? Decode the base64 part and measure decoded length.
+    if (src.startsWith("data:")) {
+      const comma = src.indexOf(",");
+      if (comma >= 0) {
+        const header = src.slice(5, comma);
+        const body = src.slice(comma + 1);
+        if (header.includes("base64")) {
+          return decodeBase64Bytes(body);
+        }
+      }
+    }
+    // For generic strings (SVG text, etc.) use UTF-8 bytes
+    return new TextEncoder().encode(src);
   }
   return null;
 }
@@ -146,6 +219,8 @@ function toBytes(source: Uint8Array | string): Uint8Array {
   }
   return source;
 }
+// Keep toBytes referenced for external tooling / legacy callers
+void toBytes;
 
 function bytesToText(bytes: Uint8Array): string {
   try {

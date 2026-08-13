@@ -108,6 +108,13 @@ describe("MarkdownChangeMap — position mapping", () => {
     expect(summary.changes[0]).toEqual({ fromA: 1, toA: 3, fromB: 1, toB: 4 });
     expect(summary.changes[1]).toEqual({ fromA: 6, toA: 6, fromB: 7, toB: 8 });
   });
+
+  it("reports the mapped new length after replacement", () => {
+    const map = makeMap(10, [{ from: 4, to: 6, insert: "abcd" }]);
+    expect(map.oldLength).toBe(10);
+    expect(map.newLength).toBe(12);
+    expect(map.summary.newLength).toBe(12);
+  });
 });
 
 function mulberry32(seed: number): () => number {

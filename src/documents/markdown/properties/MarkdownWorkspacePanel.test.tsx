@@ -123,4 +123,29 @@ describe("MarkdownWorkspacePanel", () => {
     const escapeEvent = fireEvent.keyDown(document, { key: "Escape" });
     expect(escapeEvent).toBe(true); // not preventDefault()'d — free to reach other handlers
   });
+
+  it("opens link inspector from closed toolbar with Ctrl+K", () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "workspace-link-shortcut",
+      initialLogicalSource: "Selected text",
+    });
+    const captureSelection = vi.fn();
+    render(
+      <MarkdownWorkspacePanel
+        core={core}
+        caretOffset={0}
+        safeHtml={false}
+        onJumpToRange={vi.fn()}
+        getInsertAt={() => 0}
+        captureSelection={captureSelection}
+      >
+        <div data-testid="markdown-canvas" />
+      </MarkdownWorkspacePanel>,
+    );
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+
+    expect(screen.getByRole("dialog", { name: "Add link" })).toBeInTheDocument();
+    expect(captureSelection).toHaveBeenCalledTimes(1);
+  });
 });

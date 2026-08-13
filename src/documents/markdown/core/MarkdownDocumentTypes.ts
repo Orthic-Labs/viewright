@@ -119,6 +119,8 @@ export interface MarkdownCommitSummary {
   }[];
   /** Forward edits as resolved by the buffer (for diagnostics). */
   readonly forwardEdits: readonly MarkdownTextEdit[];
+  /** Selection captured before this commit, when a surface posted one. */
+  readonly selectionHint?: MarkdownSelectionHint | null;
 }
 
 /**

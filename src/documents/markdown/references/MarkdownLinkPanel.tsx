@@ -6,94 +6,144 @@ import {
   type FolderIndexClient,
   type MarkdownIndexedFile,
 } from "./folderIndex";
-import { buildLinkPickerEntries } from "./linkPicker";
+import { MarkdownLinkPopover, type MarkdownLinkChoice } from "./MarkdownLinkPopover";
+import {
+  applyMarkdownLinkCommand,
+  headingFragment,
+  relativeMarkdownLinkPath,
+  resolveMarkdownLinkModel,
+  type MarkdownLinkSelectionInput,
+  type MarkdownProtectedRange,
+} from "./markdownLink";
 
+export interface MarkdownLinkPanelProps {
+  readonly core: MarkdownDocumentCore;
+  readonly documentPath?: string;
+  readonly getInsertAt: () => number;
+  readonly client?: FolderIndexClient;
+  readonly selection?: MarkdownLinkSelectionInput;
+  readonly protectedRanges?: readonly MarkdownProtectedRange[];
+  readonly onOpenSource?: () => void;
+  readonly onClose?: () => void;
+}
+
+/** URL-first link controls; local files and headings are secondary pickers. */
 export function MarkdownLinkPanel({
   core,
   documentPath,
   getInsertAt,
   client,
-}: {
-  core: MarkdownDocumentCore;
-  documentPath?: string;
-  getInsertAt: () => number;
-  client?: FolderIndexClient;
-}): ReactNode {
+  selection: suppliedSelection,
+  protectedRanges,
+  onOpenSource,
+  onClose,
+}: MarkdownLinkPanelProps): ReactNode {
   const cache = useRef<FolderIndexCache | null>(null);
   if (!cache.current) cache.current = new FolderIndexCache(client ?? new NativeFolderIndexClient());
   const [files, setFiles] = useState<readonly MarkdownIndexedFile[]>([]);
-  const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [folderError, setFolderError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const snapshot = core.snapshot();
-  const entries = useMemo(
+  const selection = suppliedSelection ?? { anchor: getInsertAt(), head: getInsertAt() };
+  const model = useMemo(
     () =>
-      buildLinkPickerEntries({
-        kind: "link",
-        query,
-        folderFiles: files,
-        sessionFiles: [],
-        currentDocumentPath: documentPath ?? null,
-        headings: snapshot.sourceMap.nodes.filter((node) => node.kind === "heading"),
+      resolveMarkdownLinkModel({
+        source: snapshot.logicalSource,
+        selection,
+        links: snapshot.sourceMap.nodes.filter((node) => node.kind === "link"),
+        protectedRanges,
       }),
-    [documentPath, files, query, snapshot],
+    [protectedRanges, selection, snapshot.logicalSource, snapshot.sourceMap.nodes],
+  );
+  const headings = useMemo<readonly MarkdownLinkChoice[]>(
+    () =>
+      snapshot.sourceMap.nodes.flatMap((node) => {
+        const fragment = headingFragment(node.headingId);
+        return fragment
+          ? [
+              {
+                key: node.id,
+                label: node.semanticKey.split("\0").slice(1).join("\0") || node.semanticKey,
+                value: fragment,
+                detail: fragment,
+              },
+            ]
+          : [];
+      }),
+    [snapshot.sourceMap.nodes],
+  );
+  const localFiles = useMemo<readonly MarkdownLinkChoice[]>(
+    () =>
+      files.flatMap((file) => {
+        const value = relativeMarkdownLinkPath(documentPath, file.absolutePath, file.relativePath);
+        return value
+          ? [
+              {
+                key: file.absolutePath,
+                label: file.title ?? file.relativePath,
+                value,
+                detail: value,
+              },
+            ]
+          : [];
+      }),
+    [documentPath, files],
   );
 
   const indexFolder = async () => {
     const folderCache = cache.current;
-    if (!documentPath || !folderCache) return;
+    if (!documentPath || !folderCache || loading) return;
     setLoading(true);
-    setError(null);
+    setFolderError(null);
     try {
-      // The click is the explicit user action authorizing this bounded native folder walk.
       setFiles(await folderCache.fetch(documentPath, true, true));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setFolderError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setLoading(false);
     }
   };
 
-  const insert = (label: string, path: string) => {
-    const at = getInsertAt();
-    core.applyCommand({
-      edits: [
-        {
-          from: at,
-          to: at,
-          insert: `[${label.replace(/\]/g, "\\]")}](${path})`,
-          inheritMode: "preserve",
-        },
-      ],
-      expectedRevision: core.snapshot().revision,
-      origin: "block-editor",
-      label: "Format",
-      isolateHistory: true,
-    });
-  };
-
   return (
     <div className="space-y-2" data-testid="markdown-link-panel">
-      <button type="button" disabled={!documentPath || loading} onClick={() => void indexFolder()}>
-        {loading ? "Indexing…" : "Choose from folder"}
-      </button>
-      {files.length > 0 && (
-        <input
-          aria-label="Filter Markdown links"
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
+      <MarkdownLinkPopover
+        model={model}
+        localFiles={localFiles}
+        headings={headings}
+        localFileDisabledReason={
+          documentPath ? undefined : "Choose local files after saving this document to a folder."
+        }
+        onRequestLocalFiles={() => void indexFolder()}
+        onApply={(draft) => {
+          const result = applyMarkdownLinkCommand(core, model, draft);
+          if (!result.ok) return result.error;
+          onClose?.();
+          return null;
+        }}
+        onRemove={
+          model.mode === "edit"
+            ? () => {
+                const result = applyMarkdownLinkCommand(
+                  core,
+                  model,
+                  { text: "", address: "", title: "" },
+                  true,
+                );
+                if (!result.ok) return result.error;
+                onClose?.();
+                return null;
+              }
+            : undefined
+        }
+        onOpenSource={onOpenSource}
+        onCancel={onClose}
+      />
+      {loading && <p className="px-3 text-[11px] text-muted-2">Indexing local files…</p>}
+      {folderError && (
+        <p role="alert" className="px-3 text-[11px] text-red-300">
+          {folderError}
+        </p>
       )}
-      {error && <p role="alert">{error}</p>}
-      <ul>
-        {entries.map((entry) => (
-          <li key={entry.key}>
-            <button type="button" onClick={() => insert(entry.displayTitle, entry.insertText)}>
-              {entry.displayTitle}
-            </button>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

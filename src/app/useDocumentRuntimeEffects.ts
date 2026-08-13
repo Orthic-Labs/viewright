@@ -1,10 +1,21 @@
 ﻿import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { docTitle, isUntitled, type LoadedDocument, type ViewMode } from "../documents/types";
-import { getInitialOpenPaths, inTauri, onAppEvent, grantKnownFileToken } from "../state/tauriBridge";
+import {
+  getInitialOpenPaths,
+  inTauri,
+  onAppEvent,
+  grantKnownFileToken,
+} from "../state/tauriBridge";
 import { clearSession, loadSession, saveSession } from "../state/tauriBridge";
 import { toast } from "../state/toastBus";
 import { readDraft } from "./documentDrafts";
 import { scheduleAfterPaint } from "./deferredMount";
+import { listenForNativeDrops } from "./dropCoordination";
+
+/** Route native open-file events after the Markdown canvas has had a chance to consume image drops. */
+export function handleOpenFileEvent(path: string, open: (path: string) => Promise<unknown>): void {
+  void open(path);
+}
 
 interface RuntimeEffectsDeps {
   openDocs: LoadedDocument[];
@@ -16,7 +27,10 @@ interface RuntimeEffectsDeps {
   writeEdits: (updater: (prev: Record<string, string>) => Record<string, string>) => void;
   setViews: Dispatch<SetStateAction<Record<string, ViewMode>>>;
   activate: (path: string) => Promise<void>;
-  open: (path: string, opts?: { background?: boolean; deferLibraryRefresh?: boolean }) => Promise<void>;
+  open: (
+    path: string,
+    opts?: { background?: boolean; deferLibraryRefresh?: boolean },
+  ) => Promise<void>;
   reload: (path: string) => void;
   isDirty: (doc: LoadedDocument) => boolean;
   setConfirmQuit: Dispatch<SetStateAction<boolean>>;
@@ -74,6 +88,7 @@ export function useDocumentRuntimeEffects({
   useEffect(() => {
     let disposed = false;
     let unOpenFile: (() => void) | undefined;
+    let unNativeDrop: (() => void) | undefined;
     setRestoringSession(true);
     (async () => {
       try {
@@ -81,12 +96,17 @@ export function useDocumentRuntimeEffects({
         // ready and drains paths queued by argv/macOS RunEvent::Opened. Once it returns, Rust may
         // emit future paths immediately, so installing this listener afterward would leave a small
         // but real startup window where Finder/second-instance opens disappear.
-        const un = await onAppEvent("open-file", (path) => void open(path));
+        const [un, unNative] = await Promise.all([
+          onAppEvent("open-file", (path) => handleOpenFileEvent(path, open)),
+          listenForNativeDrops(open),
+        ]);
         if (disposed) {
           un();
+          unNative();
           return;
         }
         unOpenFile = un;
+        unNativeDrop = unNative;
         // Independent IPC round-trips — fan them out instead of paying two sequential awaits.
         const [initialOpenPaths] = await Promise.all([getInitialOpenPaths(), refreshLibrary()]);
 
@@ -109,7 +129,11 @@ export function useDocumentRuntimeEffects({
 
         for (const path of paths) {
           const draft = readDraft(path) ?? "";
-          setOpenDocs((prev) => (prev.some((x) => x.path === path) ? prev : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }]));
+          setOpenDocs((prev) =>
+            prev.some((x) => x.path === path)
+              ? prev
+              : [...prev, { path, displayName: docTitle(path), format: "txt", content: "" }],
+          );
           writeEdits((e) => ({ ...e, [path]: draft }));
           setViews((v) => ({ ...v, [path]: "preview" }));
           const n = Number.parseInt(path.split(":")[1] ?? "0", 10);
@@ -128,7 +152,9 @@ export function useDocumentRuntimeEffects({
         // the launch effect defers it; the "Restoring session…" indicator covers the wait
         // because `openDocs.length > 0` (the untitled loop above populated at least one row).
         const savedUntitledActive =
-          savedActive && isUntitled(savedActive) && paths.includes(savedActive) ? savedActive : null;
+          savedActive && isUntitled(savedActive) && paths.includes(savedActive)
+            ? savedActive
+            : null;
         const fallbackUntitled = savedUntitledActive ? null : paths[0];
         if (savedUntitledActive) await activate(savedUntitledActive);
 
@@ -177,7 +203,8 @@ export function useDocumentRuntimeEffects({
             // remark…), so restoring a big mixed session fully concurrently turns cold start into an
             // I/O + chunk-download burst. Four at a time keeps the pipeline busy without the stampede.
             const RESTORE_CONCURRENCY = 4;
-            const results: PromiseSettledResult<{ active: boolean; restored: string | null }>[] = [];
+            const results: PromiseSettledResult<{ active: boolean; restored: string | null }>[] =
+              [];
             for (let i = 0; i < backgroundEntries.length; i += RESTORE_CONCURRENCY) {
               results.push(
                 ...(await Promise.allSettled(
@@ -198,9 +225,14 @@ export function useDocumentRuntimeEffects({
             setOpenDocs((prev) => {
               const restored = prev.filter((doc) => restoredOrder.has(doc.path));
               const other = prev.filter((doc) => !restoredOrder.has(doc.path));
-              return [...other, ...restored.sort((a, b) =>
-                (restoredOrder.get(a.path) ?? session.length) - (restoredOrder.get(b.path) ?? session.length),
-              )];
+              return [
+                ...other,
+                ...restored.sort(
+                  (a, b) =>
+                    (restoredOrder.get(a.path) ?? session.length) -
+                    (restoredOrder.get(b.path) ?? session.length),
+                ),
+              ];
             });
           } catch {
             /* session load failed — non-fatal */
@@ -243,9 +275,22 @@ export function useDocumentRuntimeEffects({
     return () => {
       disposed = true;
       unOpenFile?.();
+      unNativeDrop?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activate, open, restoreSession, restoreSetupRecovery, writeEdits, untitledSeq, setViews, setOpenDocs, refreshLibrary, hydrated, setRestoringSession]);
+  }, [
+    activate,
+    open,
+    restoreSession,
+    restoreSetupRecovery,
+    writeEdits,
+    untitledSeq,
+    setViews,
+    setOpenDocs,
+    refreshLibrary,
+    hydrated,
+    setRestoringSession,
+  ]);
 
   // OS / drag-drop / watcher events.
   useEffect(() => {
@@ -282,9 +327,12 @@ export function useDocumentRuntimeEffects({
         })
         .then((u) => {
           if (disposed) {
-            try { u(); } catch { /* Tauri dev bridge may already have removed this listener. */ }
-          }
-          else unlisten = u;
+            try {
+              u();
+            } catch {
+              /* Tauri dev bridge may already have removed this listener. */
+            }
+          } else unlisten = u;
         });
     });
     return () => {

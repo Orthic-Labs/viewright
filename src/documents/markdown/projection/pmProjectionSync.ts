@@ -37,6 +37,14 @@ export function applyCoreCommitToPm(core: MarkdownDocumentCore, schema: Schema):
  * the supplied `fallback` (typically a `markdownToPmDoc` rebuild +
  * full-source replace).
  */
+/** Fallback counters for observability. */
+export let pmFallbackCount = 0;
+export let pmLocalPatchCount = 0;
+export function resetPmProjectionCounters(): void {
+  pmFallbackCount = 0;
+  pmLocalPatchCount = 0;
+}
+
 export function commitPmTransactionToCore(
   core: MarkdownDocumentCore,
   before: ProseMirrorNode,
@@ -47,26 +55,57 @@ export function commitPmTransactionToCore(
     coalesceKey?: string;
     timestampMs?: number;
     expectedRevision?: number;
-    fallbackSource?: string;
+    fallbackSource?: string | (() => string);
     isolateHistory?: boolean;
   },
 ): MarkdownCommitSummary {
   let edits: readonly MarkdownTextEdit[] = collectEditsFromBlocks(before, after);
   const currentSource = core.snapshot().logicalSource;
+  // Validate local edits against fallback only when fallback is cheap
+  // to compute. For typing hot path, fallback is not supplied.
+  const fallbackString =
+    typeof transactionMeta.fallbackSource === "function"
+      ? undefined
+      : transactionMeta.fallbackSource;
   if (
     edits.length > 0 &&
-    transactionMeta.fallbackSource !== undefined &&
-    applyLogicalEdits(currentSource, edits) !== transactionMeta.fallbackSource
+    fallbackString !== undefined &&
+    applyLogicalEdits(currentSource, edits) !== fallbackString
   ) {
-    edits = MarkdownDocumentCore.diff(currentSource, transactionMeta.fallbackSource);
+    pmFallbackCount++;
+    console.warn("pmProjectionSync: local patch mismatch, falling back", {
+      edits: edits.length,
+    });
+    edits = boundedDiff(currentSource, fallbackString);
   }
   if (edits.length === 0) {
-    if (transactionMeta.fallbackSource !== undefined) {
+    if (fallbackString !== undefined) {
+      pmFallbackCount++;
+      const toDiff =
+        typeof transactionMeta.fallbackSource === "function"
+          ? (transactionMeta.fallbackSource as () => string)()
+          : fallbackString;
+      if (toDiff !== undefined) {
+        return core.applyCommand({
+          edits: boundedDiff(core.snapshot().logicalSource, toDiff),
+          origin: transactionMeta.origin,
+          label: transactionMeta.label,
+          coalesceKey: transactionMeta.coalesceKey,
+          isolateHistory: transactionMeta.isolateHistory,
+          timestampMs: transactionMeta.timestampMs,
+          expectedRevision: transactionMeta.expectedRevision,
+        });
+      }
+    } else if (typeof transactionMeta.fallbackSource === "function") {
+      // Lazily compute fallback only when we need it (structural change).
+      pmFallbackCount++;
+      const toDiff = (transactionMeta.fallbackSource as () => string)();
+      console.warn("pmProjectionSync: structural fallback (lazy)", {
+        beforeBlocks: collectBlockCount(before),
+        afterBlocks: collectBlockCount(after),
+      });
       return core.applyCommand({
-        edits: MarkdownDocumentCore.diff(
-          core.snapshot().logicalSource,
-          transactionMeta.fallbackSource,
-        ),
+        edits: boundedDiff(core.snapshot().logicalSource, toDiff),
         origin: transactionMeta.origin,
         label: transactionMeta.label,
         coalesceKey: transactionMeta.coalesceKey,
@@ -82,6 +121,7 @@ export function commitPmTransactionToCore(
       expectedRevision: transactionMeta.expectedRevision,
     });
   }
+  pmLocalPatchCount++;
   return core.applyCommand({
     edits,
     origin: transactionMeta.origin,
@@ -93,10 +133,25 @@ export function commitPmTransactionToCore(
   });
 }
 
-function applyLogicalEdits(
-  source: string,
-  edits: readonly MarkdownTextEdit[],
-): string | null {
+function boundedDiff(oldSource: string, newSource: string): readonly MarkdownTextEdit[] {
+  const MAX = 16 * 1024;
+  if (oldSource.length > MAX || newSource.length > MAX) {
+    console.warn("pmProjectionSync: large doc bounded fallback", {
+      oldLen: oldSource.length,
+      newLen: newSource.length,
+    });
+    return [{ from: 0, to: oldSource.length, insert: newSource, inheritMode: "preserve" }];
+  }
+  return MarkdownDocumentCore.diff(oldSource, newSource);
+}
+
+function collectBlockCount(doc: ProseMirrorNode): number {
+  let n = 0;
+  doc.forEach(() => n++);
+  return n;
+}
+
+function applyLogicalEdits(source: string, edits: readonly MarkdownTextEdit[]): string | null {
   const sorted = edits
     .map((edit, index) => ({ edit, index }))
     .sort((a, b) => a.edit.from - b.edit.from || a.edit.to - b.edit.to || a.index - b.index);
@@ -121,20 +176,130 @@ function collectEditsFromBlocks(
   const afterBlocks: ProseMirrorNode[] = [];
   before.forEach((node) => beforeBlocks.push(node));
   after.forEach((node) => afterBlocks.push(node));
-  // A top-level structural edit has no stable one-to-one block range.
-  // Returning no local edits makes the caller use its full-source fallback.
-  if (beforeBlocks.length !== afterBlocks.length) return [];
-  const max = Math.max(beforeBlocks.length, afterBlocks.length);
-  for (let i = 0; i < max; i++) {
-    const a = beforeBlocks[i];
-    const b = afterBlocks[i];
-    if (!a || !b) continue;
-    if (a.eq(b)) continue;
-    const range = readPmBlockRangeAttrs(a);
-    if (!range) continue;
-    const prefix = String(b.attrs.prefix ?? "");
-    const edit = computePmSourcePatch(b, prefix, serializeBlockToMarkdown);
-    if (edit) out.push(edit);
+  // Handle text insertion/Enter/split/join without whole-doc fallback.
+  // Single-block growth/shrink (typing) and one-to-two / two-to-one
+  // block changes (split/join) are expressed as local source edits.
+  if (beforeBlocks.length === afterBlocks.length) {
+    for (let i = 0; i < beforeBlocks.length; i++) {
+      const a = beforeBlocks[i];
+      const b = afterBlocks[i];
+      if (!a || !b) continue;
+      if (a.eq(b)) continue;
+      const range = readPmBlockRangeAttrs(a);
+      if (!range) continue;
+      const prefix = String(b.attrs.prefix ?? "");
+      const edit = computePmSourcePatch(b, prefix, serializeBlockToMarkdown);
+      if (edit) out.push(edit);
+    }
+    return out;
   }
+  // Count delta
+  const delta = afterBlocks.length - beforeBlocks.length;
+  // Single block added/removed (Enter split or backspace join) or
+  // one block split into two / two merged into one. In all cases we
+  // can patch the affected contiguous range without serializing the
+  // whole doc.
+  if (Math.abs(delta) === 1) {
+    // Find first differing index.
+    let firstDiff = -1;
+    const min = Math.min(beforeBlocks.length, afterBlocks.length);
+    for (let i = 0; i < min; i++) {
+      if (!beforeBlocks[i].eq(afterBlocks[i])) {
+        firstDiff = i;
+        break;
+      }
+    }
+    if (firstDiff === -1) {
+      // Insertion or deletion at end.
+      if (delta === 1) {
+        const newBlock = afterBlocks[afterBlocks.length - 1];
+        // The new block's prefix is its separator from prior block.
+        const prefix = String(newBlock.attrs.prefix ?? "\n\n");
+        const edit = computePmSourcePatch(newBlock, prefix, serializeBlockToMarkdown);
+        if (edit) out.push(edit);
+        return out;
+      } else {
+        // Deletion at end — remove trailing block plus its prefix.
+        const removed = beforeBlocks[beforeBlocks.length - 1];
+        const range = readPmBlockRangeAttrs(removed);
+        if (range) {
+          out.push({
+            from: range.prefixFrom,
+            to: range.sourceTo,
+            insert: "",
+            inheritMode: "preserve",
+          });
+          return out;
+        }
+      }
+      return out;
+    }
+    // Handle split: 1 old block -> 2 new blocks
+    if (delta === 1 && beforeBlocks.length + 1 === afterBlocks.length) {
+      const oldBlock = beforeBlocks[firstDiff];
+      const newA = afterBlocks[firstDiff];
+      const newB = afterBlocks[firstDiff + 1];
+      const rangeA = readPmBlockRangeAttrs(oldBlock);
+      if (rangeA) {
+        // Patch the original range to cover both new blocks.
+        const serA = serializeBlockToMarkdown(newA);
+        const serB = serializeBlockToMarkdown(newB);
+        const prefixA = String(newA.attrs.prefix ?? "");
+        // The separator between newA and newB is newB's prefix.
+        const sep = String(newB.attrs.prefix ?? "\n\n");
+        out.push({
+          from: rangeA.prefixFrom,
+          to: rangeA.sourceTo,
+          insert: prefixA + serA + sep + serB,
+          inheritMode: "preserve",
+        });
+        return out;
+      }
+    }
+    // Handle join: 2 old blocks -> 1 new block
+    if (delta === -1 && beforeBlocks.length === afterBlocks.length + 1) {
+      const oldA = beforeBlocks[firstDiff];
+      const oldB = beforeBlocks[firstDiff + 1];
+      const newBlock = afterBlocks[firstDiff];
+      const rangeA = readPmBlockRangeAttrs(oldA);
+      const rangeB = readPmBlockRangeAttrs(oldB);
+      if (rangeA && rangeB) {
+        const prefix = String(newBlock.attrs.prefix ?? "");
+        const ser = serializeBlockToMarkdown(newBlock);
+        out.push({
+          from: rangeA.prefixFrom,
+          to: rangeB.sourceTo,
+          insert: prefix + ser,
+          inheritMode: "preserve",
+        });
+        return out;
+      }
+    }
+    // Generic single-block addition/removal in middle: treat as local.
+    if (delta === 1) {
+      const newBlock = afterBlocks[firstDiff];
+      const prefix = String(newBlock.attrs.prefix ?? "\n\n");
+      const edit = computePmSourcePatch(newBlock, prefix, serializeBlockToMarkdown);
+      if (edit) out.push(edit);
+      // Also check if following blocks shifted due to offset; but for typing
+      // Enter the dominant cost is the split itself, which we already handled.
+      return out;
+    }
+    if (delta === -1) {
+      const removed = beforeBlocks[firstDiff];
+      const range = readPmBlockRangeAttrs(removed);
+      if (range) {
+        out.push({
+          from: range.prefixFrom,
+          to: range.sourceTo,
+          insert: "",
+          inheritMode: "preserve",
+        });
+        return out;
+      }
+    }
+  }
+  // Multi-block structural changes (e.g., paste of many blocks)
+  // fall back to bounded diff via the caller.
   return out;
 }

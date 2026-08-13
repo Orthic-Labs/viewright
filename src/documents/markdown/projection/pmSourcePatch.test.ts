@@ -6,6 +6,7 @@ import {
   serializeBlockToMarkdown,
 } from "./pmSourcePatch";
 import { markdownToPmDoc } from "../markdownHybridMarkdown";
+import { markdownHybridSchema } from "../markdownHybridSchema";
 
 const schema = new Schema({
   nodes: {
@@ -113,7 +114,9 @@ describe("pmSourcePatch — computePmSourcePatch", () => {
   it("emits only the changed suffix for ordinary typing", () => {
     const node = makeParagraph("hello!", 5, 10, 2, 5, "hello");
     expect(computePmSourcePatch(node, "\n\n", serializeBlockToMarkdown)).toMatchObject({
-      from: 10, to: 10, insert: "!",
+      from: 10,
+      to: 10,
+      insert: "!",
     });
   });
 
@@ -168,6 +171,28 @@ describe("pmSourcePatch — serializeBlockToMarkdown", () => {
       schema.text("stable"),
     );
     expect(serializeBlockToMarkdown(node)).toBe("stable");
+  });
+
+  it("requires marks to match before preserving rawSource", () => {
+    const attrs = {
+      rawSource: "**stable**",
+      rawText: "stable",
+      sourceFrom: 0,
+      sourceTo: 10,
+      prefixFrom: 0,
+      prefixTo: 0,
+    };
+    const marked = markdownHybridSchema.nodes.paragraph.create(
+      attrs,
+      markdownHybridSchema.text("stable", [markdownHybridSchema.marks.strong.create()]),
+    );
+    const unmarked = markdownHybridSchema.nodes.paragraph.create(
+      attrs,
+      markdownHybridSchema.text("stable"),
+    );
+
+    expect(serializeBlockToMarkdown(marked)).toBe("**stable**");
+    expect(serializeBlockToMarkdown(unmarked)).toBe("stable");
   });
 
   it("preserves all list-item paragraphs during serialization", () => {

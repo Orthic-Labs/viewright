@@ -120,6 +120,9 @@ importers:
       mermaid:
         specifier: ^11.16.1
         version: 11.16.1
+      parse5:
+        specifier: 8.0.1
+        version: 8.0.1
       pdfjs-dist:
         specifier: ^6.2.108
         version: 6.2.108

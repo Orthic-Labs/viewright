@@ -5,6 +5,9 @@ import {
   generateAssetFileName,
   MAX_MARKDOWN_ASSET_BYTES,
   MarkdownAssetError,
+  decodeBase64Bytes,
+  decodedBase64ByteLength,
+  validateBase64AssetSize,
 } from "./markdownAsset";
 
 const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -67,6 +70,24 @@ describe("validateMarkdownAsset", () => {
       mimeKind: "svg",
     });
     expect(err).toBeNull();
+  });
+
+  it("measures decoded data-URL bytes instead of encoded text", () => {
+    const payload = btoa("tiny");
+    expect(decodedBase64ByteLength(payload)).toBe(4);
+    expect(
+      validateMarkdownAsset({
+        source: `data:image/png;base64,${payload}`,
+        hintName: "x.png",
+        mimeKind: "png",
+      }),
+    ).toBeNull();
+  });
+
+  it("rejects malformed Base64 instead of treating it as zero bytes", () => {
+    expect(decodeBase64Bytes("not base64!")).toBeNull();
+    expect(decodedBase64ByteLength("not base64!")).toBe(-1);
+    expect(validateBase64AssetSize("not base64!")?.code).toBe("invalid-payload");
   });
 });
 

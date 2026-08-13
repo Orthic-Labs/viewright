@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import { MarkdownLinkPanel } from "./MarkdownLinkPanel";
 
+afterEach(cleanup);
+
 describe("MarkdownLinkPanel", () => {
-  it("indexes only after an explicit click & inserts through the core", async () => {
+  it("opens URL-first controls & indexes local files only after an explicit click", async () => {
     const index = vi.fn(async (_path: string, _recursive: boolean, consent: true) => {
       expect(consent).toBe(true);
       return [
@@ -31,8 +33,28 @@ describe("MarkdownLinkPanel", () => {
       />,
     );
     expect(index).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Choose from folder" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Chapter" }));
-    await waitFor(() => expect(core.snapshot().logicalSource).toContain("[Chapter](chapter.md)"));
+    fireEvent.click(screen.getByRole("button", { name: "Choose local file" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Chapter/ }));
+    expect(screen.getByRole("textbox", { name: "Address" })).toHaveValue("chapter.md");
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    await waitFor(() =>
+      expect(core.snapshot().logicalSource).toContain("[chapter.md](chapter.md)"),
+    );
+  });
+
+  it("applies a URL to selected text without a document path", () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "untitled",
+      initialLogicalSource: "Read this",
+    });
+    render(
+      <MarkdownLinkPanel core={core} selection={{ anchor: 0, head: 4 }} getInsertAt={() => 0} />,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Address" }), {
+      target: { value: "https://example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(core.snapshot().logicalSource).toBe("[Read](https://example.com) this");
+    expect(screen.getByRole("button", { name: "Choose local file" })).toBeDisabled();
   });
 });

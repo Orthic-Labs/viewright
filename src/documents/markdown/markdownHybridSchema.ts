@@ -1,4 +1,5 @@
 import { type NodeSpec, Schema } from "prosemirror-model";
+import { markdownTableNodeSpecs } from "./tables/markdownTableSchema";
 
 export const markdownHybridSchema = new Schema({
   nodes: {
@@ -68,6 +69,10 @@ export const markdownHybridSchema = new Schema({
       content: "inline*",
       toDOM: () => ["dd", 0],
     },
+    table: markdownTableNodeSpecs.table,
+    table_row: markdownTableNodeSpecs.table_row,
+    table_cell: markdownTableNodeSpecs.table_cell,
+    table_header: markdownTableNodeSpecs.table_header,
     raw_block: {
       group: "block",
       atom: true,
@@ -118,6 +123,32 @@ export const markdownHybridSchema = new Schema({
       },
       toDOM(node) {
         return ["span", { "data-vr-citation": node.attrs.key }, `[${node.attrs.key}]`];
+      },
+    },
+    image: {
+      group: "inline",
+      inline: true,
+      atom: true,
+      selectable: true,
+      draggable: true,
+      attrs: {
+        src: { default: "" },
+        alt: { default: "" },
+        title: { default: null },
+        rawSource: { default: "" },
+        sourceFrom: { default: -1 },
+        sourceTo: { default: -1 },
+        prefixFrom: { default: -1 },
+        prefixTo: { default: -1 },
+      },
+      toDOM(node: any) {
+        const attrs: Record<string, string> = {
+          src: String(node.attrs.src ?? ""),
+          alt: String(node.attrs.alt ?? ""),
+        };
+        const title = node.attrs.title as string | null;
+        if (title) attrs.title = String(title);
+        return ["img", attrs];
       },
     },
   },

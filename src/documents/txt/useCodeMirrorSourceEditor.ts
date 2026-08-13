@@ -14,11 +14,12 @@ import type { SearchProvider } from "../types";
 import type { TextMatch } from "../searchUtils";
 import type { SourceLanguage } from "./sourceFormatting";
 import type { SourceEditorViewState, SourceLinkPrefix } from "./sourceEditorTypes";
-import { MarkdownDocumentCore } from "../markdown/core/MarkdownDocumentCore";
+import type { MarkdownDocumentCore } from "../markdown/core/MarkdownDocumentCore";
 import { MarkdownSurfaceId } from "../markdown/core/MarkdownDocumentTypes";
 import { NativeMarkdownAssetClient, validateMarkdownAsset } from "../markdown/assets/markdownAsset";
 import { DEFAULT_MARKDOWN_ASSET_SETTINGS } from "../markdown/assets/markdownAssetSettings";
 import { smartPaste } from "../markdown/assets/smartPaste";
+import { bytesToBase64 } from "../base64";
 import {
   completionExtension,
   contentAttributesExtension,
@@ -183,41 +184,104 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       imagePasteExtension(args.language, args.markdownCore ? handleSmartPaste : undefined),
       ...markdownCoreCompletionExtension(args.language === "markdown" ? args.markdownCore : null),
       EditorView.updateListener.of((update) => {
+        const core = args.markdownCore;
+        if (update.selectionSet && core && args.language === "markdown") {
+          const selection = update.state.selection.main;
+          core.postSelectionHint({
+            surface: "source",
+            nodeId: null,
+            anchor: selection.anchor,
+            head: selection.head,
+            assoc: selection.head >= selection.anchor ? -1 : 1,
+          });
+        }
         if (update.selectionSet && args.sourceTypewriterMode) {
           const head = update.state.selection.main.head;
           update.view.dispatch({ effects: EditorView.scrollIntoView(head, { y: "center" }) });
         }
         if (!update.docChanged) return;
+        // Feed CodeMirror's change set directly to the core to avoid
+        // the whole-string LCS diff on every keystroke. This keeps the
+        // hot path O(edits) instead of O(n*m) for large documents.
         const next = update.state.doc.toString();
         args.textRef.current = next;
         if (args.suppressChangeRef.current || applyingFromCore) return;
-        const core = args.markdownCore;
         if (!core) {
           args.onChangeRef.current(next);
           return;
         }
         const snapshot = core.snapshot();
         if (snapshot.logicalSource === next) return;
+        // Prefer the incremental change set; fall back to whole-doc diff
+        // only for external reconciliation where the guard applies.
+        const edits: import("../markdown/core/types").MarkdownTextEdit[] = [];
+        let hasChanges = false;
         try {
-          core.applyCommand({
-            edits: MarkdownDocumentCore.diff(snapshot.logicalSource, next).map((edit) => ({
-              ...edit,
-              inheritMode: "inherit" as const,
-            })),
-            expectedRevision: snapshot.revision,
-            origin: "source",
-            label: "Typing",
-            coalesceKey: "source:typing",
-          });
+          update.changes.iterChanges(
+            (
+              fromA: number,
+              toA: number,
+              _fromB: number,
+              _toB: number,
+              inserted: import("@codemirror/state").Text,
+            ) => {
+              hasChanges = true;
+              edits.push({
+                from: fromA,
+                to: toA,
+                insert: inserted.toString(),
+                inheritMode: "inherit" as const,
+              });
+            },
+          );
         } catch {
-          applyingFromCore = true;
+          // If iterating fails, fall back to bounded diff (external path).
+          hasChanges = false;
+        }
+        if (hasChanges) {
           try {
-            const current = core.snapshot().logicalSource;
-            view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: current } });
-            args.textRef.current = current;
-          } finally {
-            applyingFromCore = false;
+            core.applyCommand({
+              edits,
+              expectedRevision: snapshot.revision,
+              origin: "source",
+              label: "Typing",
+              coalesceKey: "source:typing",
+            });
+            return;
+          } catch {
+            // fall through to recovery — stale revision or validation
           }
+        } else {
+          // CodeMirror normally yields at least one range for docChanged. If
+          // it does not, keep source typing incremental without invoking LCS.
+          try {
+            core.applyCommand({
+              edits: [
+                {
+                  from: 0,
+                  to: snapshot.logicalSource.length,
+                  insert: next,
+                  inheritMode: "preserve" as const,
+                },
+              ],
+              expectedRevision: snapshot.revision,
+              origin: "source",
+              label: "Typing",
+              coalesceKey: "source:typing",
+            });
+            return;
+          } catch {
+            // fall through to recovery — stale revision or validation
+          }
+        }
+        // Recovery: resync editor from core.
+        applyingFromCore = true;
+        try {
+          const current = core.snapshot().logicalSource;
+          view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: current } });
+          args.textRef.current = current;
+        } finally {
+          applyingFromCore = false;
         }
       }),
       keymapCompartment.of(
@@ -248,17 +312,27 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       parent: host,
     });
     args.viewRef.current = view;
-    const unsubscribeCore = args.markdownCore?.subscribe(MarkdownSurfaceId.CodeMirrorSource, () => {
-      const next = args.markdownCore?.snapshot().logicalSource;
-      if (next === undefined || view.state.doc.toString() === next) return;
-      applyingFromCore = true;
-      try {
-        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
-        args.textRef.current = next;
-      } finally {
-        applyingFromCore = false;
-      }
-    });
+    const unsubscribeCore = args.markdownCore?.subscribe(
+      MarkdownSurfaceId.CodeMirrorSource,
+      (summary: import("../markdown/core/MarkdownDocumentTypes").MarkdownCommitSummary) => {
+        const next = args.markdownCore?.snapshot().logicalSource;
+        if (next !== undefined && view.state.doc.toString() !== next) {
+          applyingFromCore = true;
+          try {
+            view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
+            args.textRef.current = next;
+          } finally {
+            applyingFromCore = false;
+          }
+        }
+        const hint = summary.selectionHint;
+        if (hint?.surface === "prosemirror") {
+          const anchor = Math.max(0, Math.min(hint.anchor, view.state.doc.length));
+          const head = Math.max(0, Math.min(hint.head, view.state.doc.length));
+          view.dispatch({ selection: { anchor, head } });
+        }
+      },
+    );
     args.onEditorReadyRef.current?.(view);
     if (args.autoFocus && !args.readOnlyRef.current) {
       requestAnimationFrame(() => {
@@ -454,15 +528,6 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
     if (args.searchRef.current.query)
       args.runFind(args.searchRef.current.query, args.searchRef.current.options);
   }, [args.runFind, args.searchRef, args.suppressChangeRef, args.text, args.textRef, args.viewRef]);
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (let start = 0; start < bytes.length; start += 0x8000) {
-    const chunk = bytes.subarray(start, start + 0x8000);
-    for (const byte of chunk) binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
 }
 
 function assetPayloadBase64(source: Uint8Array | string): string {

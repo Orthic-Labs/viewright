@@ -1,5 +1,5 @@
 import type { Mark, Node as ProseMirrorNode } from "prosemirror-model";
-import type { Heading, ListItem, PhrasingContent, Root, RootContent, Text } from "mdast";
+import type { Heading, ListItem, PhrasingContent, Root, RootContent, Table, Text } from "mdast";
 import { parseToTree } from "./parseMarkdown";
 import { sourceSliceForPosition } from "./pmMarkdownSerialize";
 import { buildHeadingSlugs } from "./headingSlugs";
@@ -7,6 +7,8 @@ import { nodeText } from "./detectors/nodeText";
 import { calloutDetector } from "./detectors/callout";
 import type { OutlineHeading } from "./Outline";
 import { markdownHybridSchema } from "./markdownHybridSchema";
+import { parseGfmTable } from "./tables/markdownTableParser";
+import { serializeGfmTable } from "./tables/markdownTableSerializer";
 
 type Mdastish = Root | RootContent;
 
@@ -168,6 +170,11 @@ function mdastBlockToPm(source: string, node: RootContent, prefix: string): Pros
   if ((node.type as string) === "bibliography") {
     return rawBlock(prefix, "[bibliography]", "bibliography", node.position?.start.line);
   }
+  if (node.type === "table") {
+    const pmTable = mdastTableToPm(node as Table, prefix, rawSource);
+    if (pmTable) return pmTable;
+    return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
+  }
   return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
 }
 
@@ -184,6 +191,32 @@ function listItemToPm(source: string, item: ListItem): ProseMirrorNode | null {
     { rawText: mdastText(item as RootContent) },
     children,
   );
+}
+
+function mdastTableToPm(node: Table, prefix: string, rawSource: string): ProseMirrorNode | null {
+  const parsed = parseGfmTable(node, {
+    schema: markdownHybridSchema,
+    source: { prefix, rawSource },
+    parseInline: (children) => {
+      const content: ProseMirrorNode[] = [];
+      for (const child of children) {
+        const type = (child as { type?: string }).type;
+        if (type === "html") {
+          const value = (child as unknown as { value?: string }).value ?? "";
+          if (/^<\s*br\s*\/?\s*>$/i.test(value.trim())) {
+            content.push(markdownHybridSchema.text("\n"));
+            continue;
+          }
+          return null;
+        }
+        const childContent = inlineContentFromMdast(child as PhrasingContent, []);
+        if (childContent === null) return null;
+        content.push(...childContent);
+      }
+      return content;
+    },
+  });
+  return parsed.kind === "editable" ? parsed.node : null;
 }
 
 function rawBlock(prefix: string, rawSource: string, mdastType: string, sourceLine = 1) {
@@ -236,6 +269,15 @@ function inlineContentFromMdast(
         title: node.title ?? null,
       }),
     );
+  }
+  if (node.type === "image") {
+    return [
+      markdownHybridSchema.nodes.image.create({
+        src: node.url,
+        alt: node.alt ?? "",
+        title: node.title ?? null,
+      }),
+    ];
   }
   if ((node as { type?: string }).type === "wikiLink") {
     const wiki = node as unknown as { target: string; hash?: string; display?: string | null };
@@ -295,42 +337,53 @@ export function pmDocToMarkdown(doc: ProseMirrorNode) {
   return markdown + (doc.attrs.trailing ?? "");
 }
 
-function pmBlockToMarkdown(node: ProseMirrorNode) {
+export function pmBlockToMarkdown(node: ProseMirrorNode, preserveRaw = true) {
   if (node.type.name === "raw_block") return node.attrs.rawSource ?? "";
-  if (node.textContent === node.attrs.rawText) {
+  if (node.type.name === "table") return pmTableToMarkdown(node);
+  if (preserveRaw && canPreservePmRaw(node)) {
     return node.attrs.rawSource;
   }
   const inline = pmInlineToMarkdown(node);
   if (node.type.name === "heading") return `${"#".repeat(node.attrs.level)} ${inline}`;
-  if (node.type.name === "blockquote") return pmBlockquoteToMarkdown(node);
+  if (node.type.name === "blockquote") return pmBlockquoteToMarkdown(node, preserveRaw);
   if (node.type.name === "bullet_list" || node.type.name === "ordered_list")
-    return pmListToMarkdown(node);
+    return pmListToMarkdown(node, preserveRaw);
   if (node.type.name === "description_list") return pmDescriptionListToMarkdown(node);
   return inline;
 }
 
-function pmBlockquoteToMarkdown(node: ProseMirrorNode) {
-  const markdown = childBlocksToMarkdown(node).split("\n");
+/** Preserve source spelling only while PM content, marks, & attrs serialize identically. */
+export function canPreservePmRaw(node: ProseMirrorNode): boolean {
+  const rawSource = String(node.attrs.rawSource ?? "");
+  if (!rawSource || node.textContent !== String(node.attrs.rawText ?? "")) return false;
+  const serialized = pmBlockToMarkdown(node, false);
+  return (
+    serialized === rawSource || normalizeSoftWraps(serialized) === normalizeSoftWraps(rawSource)
+  );
+}
+
+function pmBlockquoteToMarkdown(node: ProseMirrorNode, preserveRaw = true) {
+  const markdown = childBlocksToMarkdown(node, preserveRaw).split("\n");
   return markdown.map((line) => (line ? `> ${line}` : ">")).join("\n");
 }
 
-export function pmListToMarkdown(node: ProseMirrorNode) {
+export function pmListToMarkdown(node: ProseMirrorNode, preserveRaw = true) {
   const ordered = node.type.name === "ordered_list";
   let index = Number(node.attrs.start ?? 1);
   const lines: string[] = [];
   node.forEach((item) => {
     const marker = ordered ? `${index++}. ` : "- ";
-    const itemLines = childBlocksToMarkdown(item).split("\n");
+    const itemLines = childBlocksToMarkdown(item, preserveRaw).split("\n");
     lines.push(marker + (itemLines[0] ?? ""));
     for (const line of itemLines.slice(1)) lines.push(`  ${line}`);
   });
   return lines.join("\n");
 }
 
-function childBlocksToMarkdown(node: ProseMirrorNode) {
+function childBlocksToMarkdown(node: ProseMirrorNode, preserveRaw = true) {
   const blocks: string[] = [];
   node.forEach((child) => {
-    blocks.push(pmBlockToMarkdown(child));
+    blocks.push(pmBlockToMarkdown(child, preserveRaw));
   });
   return blocks.join("\n");
 }
@@ -368,6 +421,10 @@ function pmInlineToMarkdown(node: ProseMirrorNode) {
       markdown += locator ? `[@${key} ${locator}]` : `[@${key}]`;
       return;
     }
+    if (child.type.name === "image") {
+      markdown += imageNodeToMarkdown(child);
+      return;
+    }
     if (!child.isText) {
       markdown += child.textContent;
       return;
@@ -375,6 +432,66 @@ function pmInlineToMarkdown(node: ProseMirrorNode) {
     markdown += textWithMarksToMarkdown(child.text ?? "", child.marks);
   });
   return markdown;
+}
+
+export function imageNodeToMarkdown(node: ProseMirrorNode): string {
+  const { src, alt, title, rawSource, sourceFrom } = node.attrs as {
+    src: string;
+    alt: string;
+    title: string | null;
+    rawSource: string;
+    sourceFrom: number;
+  };
+  if (rawSource && typeof sourceFrom === "number" && sourceFrom >= 0) {
+    try {
+      const parsed = parseImageRawSource(rawSource);
+      if (
+        parsed &&
+        parsed.alt === (alt ?? "") &&
+        parsed.url === (src ?? "") &&
+        (parsed.title ?? null) === (title ?? null)
+      ) {
+        return rawSource;
+      }
+    } catch {}
+  }
+  const escapedAlt = escapeImageAlt(alt ?? "");
+  const escapedUrl = escapeImageUrl(src ?? "");
+  const titlePart = title ? ` "${escapeImageTitle(title)}"` : "";
+  return `![${escapedAlt}](${escapedUrl}${titlePart})`;
+}
+
+function parseImageRawSource(
+  raw: string,
+): { alt: string; url: string; title: string | null } | null {
+  const m = raw.match(/^!\[([^\]]*)\]\(\s*([^\s\)]+)(?:\s+"([^"]*)")?\s*\)$/);
+  if (!m) return null;
+  return { alt: m[1] ?? "", url: m[2] ?? "", title: m[3] ?? null };
+}
+
+function escapeImageAlt(alt: string): string {
+  return alt.replace(/\\/g, "\\\\").replace(/\[/g, "\\[").replace(/\]/g, "\\]");
+}
+
+function escapeImageUrl(url: string): string {
+  return url
+    .replace(/\\/g, "\\\\")
+    .replace(/ /g, "%20")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)");
+}
+
+function escapeImageTitle(title: string): string {
+  return title.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, " ");
+}
+
+export function altFromFileName(fileName: string): string {
+  const base = fileName.replace(/\.[^.]+$/, "");
+  return base.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export function pmTableToMarkdown(node: ProseMirrorNode): string {
+  return serializeGfmTable(node);
 }
 
 function wikiLinkToMarkdown(node: ProseMirrorNode): string {

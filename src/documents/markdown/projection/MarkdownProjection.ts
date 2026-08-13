@@ -19,6 +19,8 @@ import { parseToTree } from "../parseMarkdown";
 import type { MarkdownSourceMap, MarkdownSourceNode } from "../core/MarkdownSourceMap";
 import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import { markdownHash } from "../core/markdownHash";
+import { markdownToPmDoc } from "../markdownHybridMarkdown";
+import { markdownHybridSchema } from "../markdownHybridSchema";
 
 /**
  * V2 block attributes attached to every top-level block and
@@ -106,6 +108,24 @@ export function findNodeAtRange(
 export function projectMarkdownToPm(core: MarkdownDocumentCore, schema: Schema): ProseMirrorNode {
   const snapshot = core.snapshot();
   const source = snapshot.logicalSource;
+  // Use the established semantic Markdown projection for the production
+  // schema, then add source ranges. The older fallback-only implementation
+  // made every block a raw atom, which forced all edits through serialization.
+  if (schema === markdownHybridSchema) {
+    const projected = markdownToPmDoc(source);
+    const children: ProseMirrorNode[] = [];
+    let priorEnd = 0;
+    projected.forEach((node) => {
+      const start = priorEnd + String(node.attrs.prefix ?? "").length;
+      const end = start + String(node.attrs.rawSource ?? "").length;
+      const range = { from: start, to: end };
+      const prefixRange = { from: priorEnd, to: start };
+      const v2 = buildMarkdownBlockV2Attrs(source, snapshot.sourceMap, range, prefixRange, core);
+      children.push(node.type.create({ ...node.attrs, ...v2 }, node.content));
+      priorEnd = end;
+    });
+    return schema.nodes.doc.create({ ...projected.attrs }, children);
+  }
   const tree = (() => {
     try {
       return parseToTree(source);

@@ -45,6 +45,29 @@ describe("MarkdownTableEditor", () => {
     expect(after.split("\n")[0]!.split("|").length).toBe(5); // | + A + | + B + | + "" + |
   });
 
+  it("edits header cells in source-grid fallback", () => {
+    const { core, range } = setup();
+    const { container } = render(<MarkdownTableEditor core={core} range={range} />);
+    const header = container.querySelector("thead input");
+    expect(header).toBeTruthy();
+    fireEvent.change(header!, { target: { value: "Updated" } });
+    expect(core.snapshot().logicalSource).toContain("| Updated | B |");
+  });
+
+  it("keeps minimum one body row and one column", () => {
+    const source = "| A |\n| --- |\n| 1 |\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "minimum",
+      initialLogicalSource: source,
+    });
+    const { getByTestId } = render(
+      <MarkdownTableEditor core={core} range={{ from: 0, to: source.length }} />,
+    );
+    fireEvent.click(getByTestId("md-table-del-row-0"));
+    fireEvent.click(getByTestId("md-table-del-col-0"));
+    expect(core.snapshot().logicalSource).toBe(source);
+  });
+
   it("returns an error message for invalid input", () => {
     const core = MarkdownDocumentCore.create({
       documentId: "t",
