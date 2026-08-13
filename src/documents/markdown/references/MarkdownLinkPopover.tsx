@@ -63,6 +63,11 @@ export function MarkdownLinkPopover({
   }, [model, modelKey]);
 
   useEffect(() => {
+    if (model.mode === "protected") return;
+    addressRef.current?.focus();
+  }, [model.mode, modelKey]);
+
+  useEffect(() => {
     const handleShortcut = (event: globalThis.KeyboardEvent) => {
       if (!(event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey))) return;
       if (event.altKey || event.shiftKey || event.defaultPrevented) return;

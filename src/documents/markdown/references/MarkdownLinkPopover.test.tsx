@@ -18,6 +18,7 @@ describe("MarkdownLinkPopover", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(screen.getByRole("heading", { name: "Add link" })).toBeInTheDocument();
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Address" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Address" }), {
       target: { value: "https://example.com" },
     });
