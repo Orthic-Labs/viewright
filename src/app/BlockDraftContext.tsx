@@ -3,7 +3,13 @@ import type { BlockDraftRegistry } from "./blockDrafts";
 
 const BlockDraftContext = createContext<BlockDraftRegistry | null>(null);
 
-export function BlockDraftProvider({ registry, children }: { registry: BlockDraftRegistry; children: ReactNode }) {
+export function BlockDraftProvider({
+  registry,
+  children,
+}: {
+  registry: BlockDraftRegistry;
+  children: ReactNode;
+}) {
   return <BlockDraftContext.Provider value={registry}>{children}</BlockDraftContext.Provider>;
 }
 

@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from "react";
 import {
   displayTitle,
   docTitle,
@@ -12,7 +20,14 @@ import { isWebDocument, isWebTabKey } from "../documents/web/webUrl";
 import { editImageExternal, printCurrentWebview, revokePath } from "../state/tauriBridge";
 import type { DocumentTabs } from "./useDocumentTabs";
 import { bufferToBase64, createBlankDocxBuffer } from "../documents/docx/blankDocx";
-import { clearDraft, clearFileDraft, flushDraft, flushDrafts, writeDraftDebounced, writeFileDraftDebounced } from "./documentDrafts";
+import {
+  clearDraft,
+  clearFileDraft,
+  flushDraft,
+  flushDrafts,
+  writeDraftDebounced,
+  writeFileDraftDebounced,
+} from "./documentDrafts";
 import { printPdf } from "./documentPrinting";
 import { errorMessage } from "../state/errors";
 import { useDocumentRuntimeEffects } from "./useDocumentRuntimeEffects";
@@ -59,10 +74,33 @@ interface LibraryDeps {
  * pieces together and owns the state/refs genuinely shared across all three (fingerprints, the
  * open-docs/activation-order mirrors, and the dialog state the HTML session drives).
  */
-export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDeps; library: LibraryDeps }) {
+export function useDocuments(deps: {
+  tabs: DocumentTabs;
+  viewState: ViewStateDeps;
+  library: LibraryDeps;
+}) {
   const [blockDrafts] = useState(() => createBlockDraftRegistry());
   const { settings } = useSettings();
-  const { openDocs, setOpenDocs, activePath, setActivePath, editsRef, writeEdits, writeEditsLive, docxDirtyRef, setDocxDirty, imageDirtyRef, setImageDirty, htmlPagesRef, writeHtmlPages, htmlActivePage, setHtmlActivePage, setHtmlApplyNonce, mdxGrantsRef, trackMdxGrant } = deps.tabs;
+  const {
+    openDocs,
+    setOpenDocs,
+    activePath,
+    setActivePath,
+    editsRef,
+    writeEdits,
+    writeEditsLive,
+    docxDirtyRef,
+    setDocxDirty,
+    imageDirtyRef,
+    setImageDirty,
+    htmlPagesRef,
+    writeHtmlPages,
+    htmlActivePage,
+    setHtmlActivePage,
+    setHtmlApplyNonce,
+    mdxGrantsRef,
+    trackMdxGrant,
+  } = deps.tabs;
   const { setViews, viewsRef, viewMetaRef } = deps.viewState;
   const { refreshLibrary, syncPinned } = deps.library;
 
@@ -131,14 +169,34 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   // constructed BEFORE useDocumentSaver (the saver takes writeImagePayload as a dep). Break the cycle
   // with a stable ref indirection: the ref is populated once the saver exists, and these thin
   // forwarding callbacks never change identity, so downstream memoization is unaffected.
-  const saverHandlesRef = useRef<{ markSelfSaved: (path: string) => void; refreshFingerprint: (path: string) => void }>({
+  const saverHandlesRef = useRef<{
+    markSelfSaved: (path: string) => void;
+    refreshFingerprint: (path: string) => void;
+  }>({
     markSelfSaved: () => {},
     refreshFingerprint: () => {},
   });
-  const markSelfSavedForward = useCallback((path: string) => saverHandlesRef.current.markSelfSaved(path), []);
-  const refreshFingerprintForward = useCallback((path: string) => saverHandlesRef.current.refreshFingerprint(path), []);
+  const markSelfSavedForward = useCallback(
+    (path: string) => saverHandlesRef.current.markSelfSaved(path),
+    [],
+  );
+  const refreshFingerprintForward = useCallback(
+    (path: string) => saverHandlesRef.current.refreshFingerprint(path),
+    [],
+  );
 
-  const { docxSaver, imageSaver, docxSaversRef, imageSaversRef, onDocxSave, onDocxChange, onImageChange, clearImageDirty, restoreImageDirty, writeImagePayload } = useFormatDirtyState({
+  const {
+    docxSaver,
+    imageSaver,
+    docxSaversRef,
+    imageSaversRef,
+    onDocxSave,
+    onDocxChange,
+    onImageChange,
+    clearImageDirty,
+    restoreImageDirty,
+    writeImagePayload,
+  } = useFormatDirtyState({
     setError,
     setDocxDirty,
     setImageDirty,
@@ -160,7 +218,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         if (entryDirty) return true;
         // An HTML tab is also dirty if any navigated sub-page in its session has unsaved edits.
         const session = htmlPagesRef.current[doc.path];
-        if (session) for (const p in session) if (session[p].edited !== session[p].original) return true;
+        if (session)
+          for (const p in session) if (session[p].edited !== session[p].original) return true;
         return false;
       }
       return entryDirty;
@@ -199,10 +258,12 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       const restored = snapshot.documents.map((entry) => {
         const document = { ...entry.document } as LoadedDocument;
         if (entry.document.format === "docx") {
-          if (!entry.binary?.base64) throw new Error(`Recovery data is missing for ${entry.document.displayName}.`);
+          if (!entry.binary?.base64)
+            throw new Error(`Recovery data is missing for ${entry.document.displayName}.`);
           document.content = entry.binary.base64;
         } else if (entry.document.format === "image") {
-          if (!entry.binary?.base64 || !entry.binary.mime) throw new Error(`Recovery data is missing for ${entry.document.displayName}.`);
+          if (!entry.binary?.base64 || !entry.binary.mime)
+            throw new Error(`Recovery data is missing for ${entry.document.displayName}.`);
           document.content = `data:${entry.binary.mime};base64,${entry.binary.base64}`;
         }
         return { entry, document };
@@ -214,7 +275,7 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
           const existing = next.find((candidate) => candidate.path === document.path);
           const recovered = withTabKey(document, existing?.tabKey);
           next = existing
-            ? next.map((candidate) => candidate.path === document.path ? recovered : candidate)
+            ? next.map((candidate) => (candidate.path === document.path ? recovered : candidate))
             : [...next, recovered];
         }
         return next;
@@ -243,7 +304,8 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
       });
       setDocxDirty((prev) => {
         const next = new Set(prev);
-        for (const { document } of restored) if (document.format === "docx") next.add(document.path);
+        for (const { document } of restored)
+          if (document.format === "docx") next.add(document.path);
         return next;
       });
       for (const { document } of restored) {
@@ -251,16 +313,28 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
         if (document.fingerprint) fingerprints.current.set(document.path, document.fingerprint);
       }
       const restoredPaths = new Set(restored.map(({ document }) => document.path));
-      const active = snapshot.activePath && restoredPaths.has(snapshot.activePath)
-        ? snapshot.activePath
-        : activePathRef.current ? null : restored[0]?.document.path ?? null;
+      const active =
+        snapshot.activePath && restoredPaths.has(snapshot.activePath)
+          ? snapshot.activePath
+          : activePathRef.current
+            ? null
+            : (restored[0]?.document.path ?? null);
       await clearSetupRecoverySnapshot();
       return active;
     } catch (e) {
       setError(`Setup recovery could not be restored: ${errorMessage(e)}`);
       return null;
     }
-  }, [restoreImageDirty, setDocxDirty, setOpenDocs, setViews, viewsRef, withTabKey, writeEdits, writeHtmlPages]);
+  }, [
+    restoreImageDirty,
+    setDocxDirty,
+    setOpenDocs,
+    setViews,
+    viewsRef,
+    withTabKey,
+    writeEdits,
+    writeHtmlPages,
+  ]);
 
   const loader = useDocumentLoader({
     openDocs,
@@ -323,22 +397,35 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     [onSaveAs],
   );
 
-  const newDocument = useCallback((format: "txt" | "md" | "docx" = "txt") => {
-    const path = `untitled:${untitledSeq.current++}`;
-    const content = format === "docx" ? bufferToBase64(createBlankDocxBuffer()) : "";
-    const doc: LoadedDocument = withTabKey({ path, displayName: docTitle(path), format, content });
-    setOpenDocs((prev) => [...prev, doc]);
-    if (format !== "docx") writeEdits((e) => ({ ...e, [path]: "" }));
-    setViews((v) => ({ ...v, [path]: "preview" }));
-    setActivePath(path);
-  }, [writeEdits, setOpenDocs, setViews, setActivePath, withTabKey]);
+  const newDocument = useCallback(
+    (format: "txt" | "md" | "docx" = "txt") => {
+      const path = `untitled:${untitledSeq.current++}`;
+      const content = format === "docx" ? bufferToBase64(createBlankDocxBuffer()) : "";
+      const doc: LoadedDocument = withTabKey({
+        path,
+        displayName: docTitle(path),
+        format,
+        content,
+      });
+      setOpenDocs((prev) => [...prev, doc]);
+      if (format !== "docx") writeEdits((e) => ({ ...e, [path]: "" }));
+      setViews((v) => ({ ...v, [path]: "preview" }));
+      setActivePath(path);
+    },
+    [writeEdits, setOpenDocs, setViews, setActivePath, withTabKey],
+  );
 
   // Duplicate a document's text into a new, never-saved draft (Word-style "make a copy") — leaves the
   // original untouched on disk; the copy is a scratch buffer the user can edit and Save As later.
   const duplicateAsDraft = useCallback(
     (text: string, toastMsg = "Duplicated as a draft") => {
       const path = `untitled:${untitledSeq.current++}`;
-      const doc: LoadedDocument = withTabKey({ path, displayName: docTitle(path), format: "txt", content: "" });
+      const doc: LoadedDocument = withTabKey({
+        path,
+        displayName: docTitle(path),
+        format: "txt",
+        content: "",
+      });
       setOpenDocs((prev) => [...prev, doc]);
       writeEdits((e) => ({ ...e, [path]: text }));
       setViews((v) => ({ ...v, [path]: "preview" }));
@@ -516,7 +603,16 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
     withTabKey,
     dropViewState: deps.viewState.dropViewState,
   });
-  const { doClose, reopenLastClosed, requestClose, closeAll, confirmSave, confirmDontSave, applyReload, reload } = watcher;
+  const {
+    doClose,
+    reopenLastClosed,
+    requestClose,
+    closeAll,
+    confirmSave,
+    confirmDontSave,
+    applyReload,
+    reload,
+  } = watcher;
   doCloseRef.current = doClose;
 
   const onEditImageExternal = useCallback((doc: LoadedDocument | null) => {
@@ -581,7 +677,12 @@ export function useDocuments(deps: { tabs: DocumentTabs; viewState: ViewStateDep
   // the titlebar get LIVE untitled titles by subscribing to this doc's edit slice (LiveTitle/useEditText),
   // which re-renders just that label and re-invokes titleFor with the fresh ref value.
   const titleFor = useCallback(
-    (doc: LoadedDocument) => (isWebDocument(doc) ? doc.displayName : isUntitled(doc.path) ? untitledTitle(editsRef.current[doc.path] ?? "") : displayTitle(doc.path)),
+    (doc: LoadedDocument) =>
+      isWebDocument(doc)
+        ? doc.displayName
+        : isUntitled(doc.path)
+          ? untitledTitle(editsRef.current[doc.path] ?? "")
+          : displayTitle(doc.path),
     [editsRef],
   );
 

@@ -82,22 +82,34 @@ function Probe() {
 
 describe("BlockDraftProvider", () => {
   it("throws when the hook is used without a provider", () => {
-    expect(() => renderHook(() => useBlockDrafts())).toThrow("useBlockDrafts must be used within BlockDraftProvider");
+    expect(() => renderHook(() => useBlockDrafts())).toThrow(
+      "useBlockDrafts must be used within BlockDraftProvider",
+    );
   });
 
   it("returns the supplied registry instance", () => {
     const registry = createBlockDraftRegistry();
     const { result } = renderHook(() => useBlockDrafts(), {
-      wrapper: ({ children }) => <BlockDraftProvider registry={registry}>{children}</BlockDraftProvider>,
+      wrapper: ({ children }) => (
+        <BlockDraftProvider registry={registry}>{children}</BlockDraftProvider>
+      ),
     });
     expect(result.current).toBe(registry);
   });
 
   it("keeps the supplied registry identity across provider rerenders", () => {
     const registry = createBlockDraftRegistry();
-    const { rerender } = render(<BlockDraftProvider registry={registry}><Probe /></BlockDraftProvider>);
+    const { rerender } = render(
+      <BlockDraftProvider registry={registry}>
+        <Probe />
+      </BlockDraftProvider>,
+    );
     expect(document.querySelector("[data-testid=registry]")).toHaveTextContent(String(registry));
-    rerender(<BlockDraftProvider registry={registry}><Probe /></BlockDraftProvider>);
+    rerender(
+      <BlockDraftProvider registry={registry}>
+        <Probe />
+      </BlockDraftProvider>,
+    );
     expect(document.querySelector("[data-testid=registry]")).toHaveTextContent(String(registry));
   });
 
