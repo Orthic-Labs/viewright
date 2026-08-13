@@ -1,6 +1,6 @@
 # ViewRight Features
 
-Updated: 2026-07-10
+Updated: 2026-08-13
 
 ViewRight is a local-first cross-platform (Windows, macOS, and Linux) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps.
 
@@ -25,7 +25,7 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 | MDX | yes | yes | sandboxed preview plus source editing; rendered MDX hybrid editing is deferred |
 | TXT | yes | yes | plain CodeMirror editing, Notepad-style |
 | Code-like text | yes | yes | JSON, YAML, XML, TOML, INI, logs, CSV/TSV, CSS, JS/TS, shell, SQL, Python, Rust, Go, and related text formats |
-| HTML | yes | yes | interactive preview, safe preview, source drawer |
+| HTML | yes | yes | interactive preview, safe preview, eligible-body Visual editing, source drawer |
 | DOCX | yes | yes | experimental real-world fidelity; save writes DOCX bytes |
 | Images | yes | yes | crop, rotate, flip, adjust, resize, text overlay, export |
 | PDF | yes | no | read-only; annotations and form editing are not built |
@@ -38,6 +38,16 @@ Markdown is the product wedge.
 Built:
 
 - preview/source toggle
+- source-authoritative rendered editing through `MarkdownDocumentCore` with measured toolbar inset;
+  rendered content begins below visible Markdown chrome at toolbar height + 12px
+- rendered Ctrl/Cmd+A selects the complete Markdown document; toolbar and popover inputs retain their
+  own native selection behavior
+- URL-first link popover for insert, edit, remove, title, safe URL validation, local-file references,
+  and heading fragments
+- structural GFM tables in rendered editing with row/column controls, keyboard cell navigation,
+  alignment, undo, and source-grid fallback for unsupported tables
+- image insertion from local picker, URL, pasted bitmap/copied file, and rendered-canvas drop;
+  transactional local assets, alt/title editing, multi-image order, and non-image open-file fallback
 - GitHub-style tables, task lists, heading anchors, and slug de-dupe
 - YAML frontmatter
 - smart typography
@@ -54,6 +64,11 @@ Built:
 - sandboxed MDX preview with live component rendering; MDX editing remains source-owned for now
 - export commands for HTML and plain text
 - rendered-editor Enter/paste round-trips preserve Markdown paragraph breaks
+- focused M5 performance corpus passes for 10k, 50k, and 250k-character fixtures; enforced p95 ceilings
+  are 32ms input/local patch, 50ms undo/redo, 100ms 500-word paste, and 150ms source/render switch;
+  normal typing, undo, and redo avoid whole-document LCS
+
+Source-level image/drop tests pass. Packaged Windows native clipboard/drop acceptance remains pending.
 
 Detector rule: high-confidence structures render as designed components; low-confidence structures fall back to ordinary Markdown.
 
@@ -80,6 +95,14 @@ Built:
 
 - interactive sandboxed preview with scripts allowed
 - safe scriptless preview
+- Visual editing for eligible HTML bodies, entered in place by Safe-mode double-click or typed
+  Interactive edit target
+- mixed Visual documents keep unsupported/unsafe content as inert raw islands; double-click opens a
+  scoped source editor, with stale-revision checks, reparse validation, and one source patch
+- Visual parse, paste, and attribute paths use explicit sanitization for elements, attributes, URL
+  protocols, and dangerous content; scripts never execute in Visual mode
+- Visual text/attribute edits patch exact source ranges where possible; structural edits serialize the
+  smallest supported enclosing node, preserving untouched HTML bytes
 - source drawer with live editing
 - relative local links and assets through the broker
 - linked local sub-page navigation under the entry folder
