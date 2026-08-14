@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "artifact_name": "019ffa6a-b980-7bd1-90cc-12033782cb27-viewright-0.1.83.md",
+  "artifact_path": "D:\\Claude\\viewright\\tasks\\handoffs\\2026-08-15\\019ffa6a-b980-7bd1-90cc-12033782cb27-viewright-0.1.83.md",
+  "sha256": "0db089fe9830b04e53ac58ae5d6a8289a31a2dd369ad2defcc84dbe071c239fb",
+  "validated_at": "2026-08-14T20:15:40.009555+00:00",
+  "validator": "legion/lib/handoff/validate-handoff.py"
+}
