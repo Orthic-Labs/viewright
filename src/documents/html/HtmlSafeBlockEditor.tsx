@@ -13,6 +13,21 @@ import { sanitizeHtmlForVisual, sanitizeHtmlPasteFragment } from "./htmlVisualSa
 import { trackHtmlObserver, trackHtmlProseMirror } from "./htmlResourceLifecycle";
 import type { HtmlInlineStyle } from "./sourceMap";
 
+const OPAQUE_EDITOR_FALLBACK_BG = "var(--panel)";
+
+// getComputedStyle().backgroundColor almost never comes back undefined/"" — an element with no
+// author background still reports "rgba(0, 0, 0, 0)" (fully transparent), which is truthy as a
+// string. Treat that (and "transparent", and any alpha-0 rgba()/hsla()) as absent so the editor
+// never renders see-through over the original block text (ghost text).
+export function resolveOpaqueEditorBackground(captured: string | undefined): string {
+  if (!captured) return OPAQUE_EDITOR_FALLBACK_BG;
+  const value = captured.trim().toLowerCase();
+  if (value === "" || value === "transparent") return OPAQUE_EDITOR_FALLBACK_BG;
+  const alphaMatch = value.match(/^(?:rgba|hsla)\([^)]*,\s*([\d.]+)\s*\)$/);
+  if (alphaMatch && Number.parseFloat(alphaMatch[1]) === 0) return OPAQUE_EDITOR_FALLBACK_BG;
+  return captured;
+}
+
 function wrapped(tag: string, inner: string): string {
   const clean = sanitizeHtmlForVisual(inner);
   if (tag === "li") return `<ul><li>${clean}</li></ul>`;
@@ -154,10 +169,15 @@ export function HtmlSafeBlockEditor({
   return (
     <section
       ref={wrapperRef as unknown as RefObject<HTMLDivElement>}
-      className="fixed z-30 rounded-sm border border-copper bg-transparent shadow-[0_0_0_2px_rgba(184,112,72,0.22)]"
+      className="fixed z-30 rounded-sm border border-copper shadow-[0_0_0_2px_rgba(184,112,72,0.22)]"
       data-testid="html-safe-block-editor"
+      role="dialog"
+      aria-modal="true"
       aria-label="Inline HTML editor"
       style={{
+        // Opaque so the edited block fully occludes the original rendered text underneath (Interactive
+        // mode has no parent->iframe hide message; occluding the overlay is the smallest correct fix).
+        backgroundColor: resolveOpaqueEditorBackground(visualStyle?.backgroundColor),
         left: Math.max(
           8,
           Math.min(window.innerWidth - Math.max(120, liveGeometry.width) - 8, liveGeometry.left),

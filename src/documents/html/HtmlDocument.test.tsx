@@ -260,10 +260,100 @@ describe("HtmlDocument modes", () => {
         },
       }),
     );
-    const editor = await screen.findByLabelText("Inline HTML editor");
+    const editor = await screen.findByRole("dialog", { name: "Inline HTML editor" });
     expect(editor).toBeInTheDocument();
+    expect(editor).toHaveAttribute("aria-modal", "true");
     expect(editor).toHaveStyle({ left: "10px", top: "20px", width: "240px" });
     expect(screen.queryByText("Interactive content cannot identify an editable block.")).toBeNull();
+  });
+
+  it("gives the inline editor an opaque background so it occludes the original block text", async () => {
+    renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "Interactive target",
+          tagName: "p",
+          pagePath: "D:\\site\\index.html",
+          childPath: [0],
+          fingerprint: "p|||Interactive target",
+          geometry: { left: 10, top: 20, width: 240, height: 36 },
+          style: {
+            fontSize: "28px",
+            color: "rgb(240, 240, 240)",
+            backgroundColor: "rgb(20, 20, 20)",
+          },
+        },
+      }),
+    );
+    const editor = await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    expect(editor).toHaveStyle({ backgroundColor: "rgb(20, 20, 20)" });
+  });
+
+  it("falls back to the opaque theme background when the captured colour is fully transparent", async () => {
+    renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "Interactive target",
+          tagName: "p",
+          pagePath: "D:\\site\\index.html",
+          childPath: [0],
+          fingerprint: "p|||Interactive target",
+          geometry: { left: 10, top: 20, width: 240, height: 36 },
+          // getComputedStyle() returns this for a <p> with no author background — the ghost-text case.
+          style: {
+            fontSize: "28px",
+            color: "rgb(240, 240, 240)",
+            backgroundColor: "rgba(0, 0, 0, 0)",
+          },
+        },
+      }),
+    );
+    const editor = await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    expect(editor).toHaveStyle({ backgroundColor: "var(--panel)" });
+  });
+
+  it("falls back to the opaque theme background when no visualStyle is captured", async () => {
+    renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "Interactive target",
+          tagName: "p",
+          pagePath: "D:\\site\\index.html",
+          childPath: [0],
+          fingerprint: "p|||Interactive target",
+          geometry: { left: 10, top: 20, width: 240, height: 36 },
+        },
+      }),
+    );
+    const editor = await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    expect(editor).toHaveStyle({ backgroundColor: "var(--panel)" });
   });
 
   it("normalizes legacy visual state to Interactive", async () => {

@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
-import { HtmlSafeBlockEditor } from "./HtmlSafeBlockEditor";
+import { HtmlSafeBlockEditor, resolveOpaqueEditorBackground } from "./HtmlSafeBlockEditor";
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 
@@ -83,5 +83,31 @@ describe("HtmlSafeBlockEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await vi.waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
     expect(commit.mock.calls[0]?.[0].currentText).not.toContain("script");
+  });
+});
+
+describe("resolveOpaqueEditorBackground", () => {
+  it("keeps a genuinely opaque captured colour", () => {
+    expect(resolveOpaqueEditorBackground("rgb(20, 20, 20)")).toBe("rgb(20, 20, 20)");
+  });
+
+  it("falls back to the theme token for a fully transparent rgba (typical no-author-background case)", () => {
+    expect(resolveOpaqueEditorBackground("rgba(0, 0, 0, 0)")).toBe("var(--panel)");
+  });
+
+  it("falls back to the theme token when visualStyle/backgroundColor is undefined", () => {
+    expect(resolveOpaqueEditorBackground(undefined)).toBe("var(--panel)");
+  });
+
+  it("falls back to the theme token for the transparent keyword", () => {
+    expect(resolveOpaqueEditorBackground("transparent")).toBe("var(--panel)");
+  });
+
+  it("falls back to the theme token for alpha-0 hsla", () => {
+    expect(resolveOpaqueEditorBackground("hsla(0, 0%, 0%, 0)")).toBe("var(--panel)");
+  });
+
+  it("keeps a partially-transparent captured colour (non-zero alpha)", () => {
+    expect(resolveOpaqueEditorBackground("rgba(20, 20, 20, 0.5)")).toBe("rgba(20, 20, 20, 0.5)");
   });
 });

@@ -268,7 +268,6 @@ function DocumentRouterImpl({
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
             onRequestFind={onRequestFind}
-            onRequestViewChange={onChangeView ? () => onChangeView("preview") : undefined}
             onOpenPath={onOpenPath}
             active={active}
             pageBuffers={html.pageBuffers}

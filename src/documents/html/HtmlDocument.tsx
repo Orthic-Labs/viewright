@@ -85,8 +85,6 @@ interface Props {
    *  Flipped between interactive (scripts ON) and preview/Safe (scripts OFF) by the scripts switch in
    *  the action bar above — HtmlDocument only READS it (drives `mode`); it doesn't own the toggle. */
   view: ViewMode;
-  /** App-owned async view gate; HTML asks for Safe but never mutates shared view state itself. */
-  onRequestViewChange?: (view: "preview") => void | Promise<void>;
   /** Live, editable source of the ENTRY doc (owned by App via the shared edits buffer). */
   text: string;
   onChange: (text: string) => void;
@@ -1073,49 +1071,47 @@ export function HtmlDocument({
 
       <div ref={splitRef} data-html-preview-split className="flex min-h-0 flex-1">
         {!sourceFullscreen && (
-          <>
-            <HtmlDocumentView
-              mode={mode as "interactive" | "preview"}
-              error={error}
-              nonce={nonce}
-              srcDoc={srcDoc}
-              iframeRef={iframeRef}
-              activePath={activePath}
-              entryPath={entryPath}
-              applied={applied}
-              themeKey={themeKey}
-              drawerOpen={drawerOpen}
-              registerSearchProvider={registerSearchProvider}
-              onInspectTarget={handleInspectTarget}
-              onInspectMenu={openInspectMenu}
-              onRequestFind={onRequestFind}
-              navigate={navigate}
-              onOpenPath={onOpenPath}
-              viewportWidth={viewportWidth}
-              previewZoomHud={previewZoomHud}
-              swapping={swapping}
-              onBackToTop={scrollInteractivePreviewToTop}
-              onSafeBlockTarget={handleSafeBlockTarget}
-              overlay={
-                safeTarget
-                  ? (() => {
-                      const identity = { documentPath: entryPath, pagePath: activePath };
-                      const snapshot = blockDrafts.get(identity);
-                      return snapshot ? (
-                        <HtmlSafeBlockEditor
-                          identity={identity}
-                          snapshot={snapshot}
-                          geometry={safeTarget.geometry}
-                          visualStyle={safeTarget.style}
-                          onClose={() => setSafeTarget(null)}
-                        />
-                      ) : null;
-                    })()
-                  : null
-              }
-              active={active}
-            />
-          </>
+          <HtmlDocumentView
+            mode={mode as "interactive" | "preview"}
+            error={error}
+            nonce={nonce}
+            srcDoc={srcDoc}
+            iframeRef={iframeRef}
+            activePath={activePath}
+            entryPath={entryPath}
+            applied={applied}
+            themeKey={themeKey}
+            drawerOpen={drawerOpen}
+            registerSearchProvider={registerSearchProvider}
+            onInspectTarget={handleInspectTarget}
+            onInspectMenu={openInspectMenu}
+            onRequestFind={onRequestFind}
+            navigate={navigate}
+            onOpenPath={onOpenPath}
+            viewportWidth={viewportWidth}
+            previewZoomHud={previewZoomHud}
+            swapping={swapping}
+            onBackToTop={scrollInteractivePreviewToTop}
+            onSafeBlockTarget={handleSafeBlockTarget}
+            overlay={
+              safeTarget
+                ? (() => {
+                    const identity = { documentPath: entryPath, pagePath: activePath };
+                    const snapshot = blockDrafts.get(identity);
+                    return snapshot ? (
+                      <HtmlSafeBlockEditor
+                        identity={identity}
+                        snapshot={snapshot}
+                        geometry={safeTarget.geometry}
+                        visualStyle={safeTarget.style}
+                        onClose={() => setSafeTarget(null)}
+                      />
+                    ) : null;
+                  })()
+                : null
+            }
+            active={active}
+          />
         )}
 
         {drawerOpen && (

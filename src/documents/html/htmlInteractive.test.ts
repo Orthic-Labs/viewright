@@ -293,7 +293,7 @@ describe("interactive find bridge", () => {
     expect(html).toContain("fingerprint: currentBlockFingerprint(hit)");
     expect(html).toContain('.replace(/\\s+/g, " ")');
     expect(html).toContain('data-vr-edit-path="0"');
-    expect(html).toContain('data-vr-edit-fingerprint="p|target||Edit me"');
+    expect(html).not.toContain("data-vr-edit-fingerprint");
   });
 
   it("routes macOS/WebKit context menus through the in-app inspect menu", async () => {

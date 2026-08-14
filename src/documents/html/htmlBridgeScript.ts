@@ -487,9 +487,8 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
       // rendered markup back to the parent, which prints it in-flow (documentPrinting.ts).
       try {
         const printable = document.documentElement.cloneNode(true);
-        printable.querySelectorAll("[data-vr-edit-path],[data-vr-edit-fingerprint]").forEach((node) => {
+        printable.querySelectorAll("[data-vr-edit-path]").forEach((node) => {
           node.removeAttribute("data-vr-edit-path");
-          node.removeAttribute("data-vr-edit-fingerprint");
         });
         parent.postMessage({ type: printContentType, sessionId, html: printable.outerHTML }, parentTarget);
       } catch (_) {}

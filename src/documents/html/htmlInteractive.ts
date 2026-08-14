@@ -2,11 +2,7 @@
 import { buildPreviewHtml, isLocalRelative, joinRel } from "./htmlInline";
 import { bridgeScript } from "./htmlBridgeScript";
 import { htmlThemeStyleHtml } from "./htmlTheme";
-import {
-  HTML_INLINE_EDITABLE_SELECTOR,
-  htmlBlockFingerprint,
-  htmlElementPathFromBody,
-} from "./sourceMap";
+import { HTML_INLINE_EDITABLE_SELECTOR, htmlElementPathFromBody } from "./sourceMap";
 
 function isClassicScript(type: string | null): boolean {
   const t = (type ?? "").trim().toLowerCase();
@@ -75,7 +71,6 @@ export async function buildInteractivePreviewHtml(
   // hints only let parent resolve current source through parse5 + checksum before an editor opens.
   for (const element of Array.from(doc.body.querySelectorAll(HTML_INLINE_EDITABLE_SELECTOR))) {
     element.setAttribute("data-vr-edit-path", htmlElementPathFromBody(element).join("."));
-    element.setAttribute("data-vr-edit-fingerprint", htmlBlockFingerprint(element));
   }
 
   for (const meta of Array.from(doc.querySelectorAll("meta[http-equiv]"))) {
