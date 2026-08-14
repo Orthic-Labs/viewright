@@ -2,7 +2,7 @@
 
 Last updated: 2026-08-14
 
-## Markdown live-editor candidate (2026-08-14)
+## Windows 0.1.76 signed Markdown live-editor dogfood installer (2026-08-14)
 
 - Markdown now opens as one live rendered editor. One Source action opens editable raw Markdown over
   the same `MarkdownDocumentCore` and history, then returns without remounting the live surface.
@@ -11,8 +11,19 @@ Last updated: 2026-08-14
   accessible error behavior while preserving original source.
 - Concurrent block drafts use range-scoped identities, so editing one protected block cannot update or
   commit another. Cached code warnings now survive cold remounts.
-- Focused verification passes: Biome, TypeScript, 10 files / 80 tests, and hidden production browser QA
-  covering rendered tables, Mermaid Edit/Done/Cancel/Source, shared undo, tab switching, and scroll restore.
+- Verification passes: Biome, TypeScript, 190 files / 1,358 tests, production build, Rust
+  fmt/check/test/clippy, DOCX fidelity, dependency audit, and hidden production browser QA covering
+  rendered tables, Mermaid Edit/Done/Cancel/Source, shared undo, tab switching, and scroll restore.
+- Source commits: `ab72e6e1` (Markdown live-editor integration) and `9574a681` (0.1.76 release sync).
+- Installer: `D:\Claude\viewright\ViewRight_0.1.76_x64-setup.exe`, SHA-256
+  `BFB5545B912952B0E4E24BE66BDA33CE723339C3011A8FE12DBA450C5924F5AC`, size `9,136,464`
+  bytes, Authenticode `Valid` with RFC3161 timestamp. Silent install exited 0.
+- Installed binary reports product/file version `0.1.76`, SHA-256
+  `0B8A889DF65846EF96F0986994B28E632A375195F0FE47F58C0115A4E6ED96AB`, and Authenticode `Valid`.
+- Installed WebView2 QA proved one live surface, editable source escape hatch, styled/aligned table,
+  Mermaid Edit/Done rendering, math/code/raw rendering, and 58 runtime events with 0 warnings/errors.
+  Screenshot: `.gstack/qa-reports/screenshots/viewright-installed-0.1.76-markdown-live.png`.
+- RightKit seal: `viewright-0.1.76-9574a681`; build only, not uploaded or published.
 
 ## Markdown + HTML editor implementation status (2026-08-14)
 
