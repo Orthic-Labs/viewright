@@ -5,7 +5,15 @@
  * mutation paths: every change continues through the revisioned core bus.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+  type UIEventHandler,
+} from "react";
 import { setBlockType } from "prosemirror-commands";
 import { TextSelection } from "prosemirror-state";
 import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
@@ -41,6 +49,8 @@ export function MarkdownWorkspacePanel({
   selection,
   onInsertImage,
   getEditorView,
+  scrollContainerRef,
+  onScroll,
 }: {
   core: MarkdownDocumentCore;
   onJumpToRange: (range: { from: number; to: number }) => void;
@@ -57,6 +67,8 @@ export function MarkdownWorkspacePanel({
   selection?: { anchor: number; head: number };
   onInsertImage?: () => void;
   getEditorView?: () => import("prosemirror-view").EditorView | null;
+  scrollContainerRef?: RefObject<HTMLDivElement | null>;
+  onScroll?: UIEventHandler<HTMLDivElement>;
 }): ReactNode {
   const [surface, setSurface] = useState<WorkspaceSurface | null>(null);
   const activeSurface = chromeHidden ? null : surface;
@@ -311,9 +323,12 @@ export function MarkdownWorkspacePanel({
     getEditorView?.()?.focus();
   };
   return (
-    <div className="relative min-h-full min-w-0">
+    <div className="relative flex h-full min-h-0 min-w-0 flex-col">
       {!chromeHidden && (
-        <div className="no-print sticky top-0 z-20 w-full bg-ink px-8 pt-3">
+        <div
+          data-vr-markdown-hero
+          className="no-print relative z-20 w-full shrink-0 bg-ink px-8 pt-3"
+        >
           <div
             ref={toolbarRef}
             role="toolbar"
@@ -624,7 +639,14 @@ export function MarkdownWorkspacePanel({
         </div>
       )}
 
-      <div className="min-h-full min-w-0">{children}</div>
+      <div
+        ref={scrollContainerRef}
+        data-document-scroll=""
+        onScroll={onScroll}
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
+      >
+        {children}
+      </div>
     </div>
   );
 }

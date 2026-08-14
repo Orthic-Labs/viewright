@@ -6,7 +6,8 @@ import type { BlockDraftRegistry } from "./blockDrafts";
 
 /**
  * Per-format view state: preview/source mode per doc, plus the persisted visible location
- * (text/markdown/html scroll via the outer scroll container; PDF page/zoom/fit reported by the
+ * (text/html scroll via the document pane, Markdown via its editor scroller; PDF page/zoom/fit
+ * reported by the
  * viewer). Persisted per file (debounced) so reopening restores where you were. Returns the state
  * setter + refs so the document-IO flows can seed view state when a file opens/saves.
  */
@@ -16,8 +17,8 @@ export function useViewState(
   blockDrafts?: BlockDraftRegistry,
 ) {
   const [views, setViews] = useState<Record<string, ViewMode>>({});
-  // contentScrollRef is the outer scroll container for the non-PDF viewers (PDF scrolls internally
-  // and reports page/zoom/fit through onPdfViewState).
+  // Points at the active non-PDF viewer's actual scroller. Markdown owns an inner scroller so its
+  // fixed editing hero never overlaps content; other formats use the document pane itself.
   const contentScrollRef = useRef<HTMLDivElement>(null);
   const viewMetaRef = useRef<Record<string, ViewMeta>>({});
   const viewsRef = useRef<Record<string, ViewMode>>({});
@@ -31,7 +32,7 @@ export function useViewState(
     }, 400);
   }, []);
 
-  // Restore the saved scroll position for the active non-PDF doc once its content is in the DOM.
+  // Restore the saved scroll position for the active non-PDF doc once its scroller is in the DOM.
   // Best-effort for tall async-rendered content (e.g. Markdown); PDF restores page/zoom internally.
   useEffect(() => {
     const el = contentScrollRef.current;

@@ -156,6 +156,7 @@ function DocumentRouterTableImpl({
       {mountedDocs.map((doc) => {
         const isActive = doc.path === activePath;
         const dView = views[doc.path] ?? "preview";
+        const markdownOwnsScroll = doc.format === "md";
         const dTextLike = canReplace(doc.format);
         // Background/restored tabs stay as lightweight shells. Active bypasses deferred bookkeeping:
         // its router mounts in this same commit, so first visit and cold revisit never paint an empty
@@ -183,10 +184,10 @@ function DocumentRouterTableImpl({
             data-vr-router-state={isLive ? "live" : hasRendered ? "shell" : "deferred"}
             id={isActive ? "vr-main-content" : undefined}
             tabIndex={isActive ? -1 : undefined}
-            ref={isActive ? contentScrollRef : undefined}
-            onScroll={isActive ? onContentScroll : undefined}
+            ref={isActive && !markdownOwnsScroll ? contentScrollRef : undefined}
+            onScroll={isActive && !markdownOwnsScroll ? onContentScroll : undefined}
             onWheelCapture={isActive ? onDocumentWheel : undefined}
-            {...(isActive ? { "data-document-scroll": "" } : {})}
+            {...(isActive && !markdownOwnsScroll ? { "data-document-scroll": "" } : {})}
             style={
               isActive
                 ? {
@@ -212,7 +213,7 @@ function DocumentRouterTableImpl({
                       pointerEvents: "none",
                     }
             }
-            className="absolute inset-0 overflow-auto outline-none"
+            className={`absolute inset-0 outline-none ${markdownOwnsScroll ? "overflow-hidden" : "overflow-auto"}`}
           >
             {isLive ? (
               <>
@@ -264,6 +265,8 @@ function DocumentRouterTableImpl({
                   onDocxToolbar={isActive ? setDocxMenu : inactiveDocxToolbar}
                   registerPdfPrint={isActive ? setPdfPrint : inactivePdfPrint}
                   registerMarkdownExport={isActive ? setMarkdownExport : inactiveMarkdownExport}
+                  markdownScrollRef={isActive && markdownOwnsScroll ? contentScrollRef : undefined}
+                  onMarkdownScroll={isActive && markdownOwnsScroll ? onContentScroll : undefined}
                   onImageChange={() => onImageChange(doc.path)}
                   onOpenImageSibling={openImageSibling}
                   registerSearchProvider={registerSearchProviderFor(doc.path)}

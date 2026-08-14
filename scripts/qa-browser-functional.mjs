@@ -882,8 +882,8 @@ try {
         const ready = () => {
           const pane = document.querySelector('#vr-main-content');
           if (pane?.dataset.vrDocumentPath !== ${JSON.stringify(target)} || !document.body.innerText.includes(${JSON.stringify(text)})) return requestAnimationFrame(ready);
-          const editor = document.querySelector('[aria-label="Markdown Hybrid editor"]'); void pane.getBoundingClientRect(); void editor?.getBoundingClientRect();
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve({ elapsed: performance.now() - start, geometry: { path: pane.dataset.vrDocumentPath, pane: pane.getBoundingClientRect().toJSON(), editor: editor?.getBoundingClientRect().toJSON(), scrollTop: pane.scrollTop } })));
+          const editor = document.querySelector('[aria-label="Markdown Hybrid editor"]'); const scrollOwner = pane.querySelector('[data-document-scroll]'); void pane.getBoundingClientRect(); void editor?.getBoundingClientRect();
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve({ elapsed: performance.now() - start, geometry: { path: pane.dataset.vrDocumentPath, pane: pane.getBoundingClientRect().toJSON(), editor: editor?.getBoundingClientRect().toJSON(), scrollTop: scrollOwner?.scrollTop } })));
         }; requestAnimationFrame(ready);
       })`,
       );
@@ -898,7 +898,7 @@ try {
     const mermaidSamples = tabPerf.filter((sample) => sample.target === mermaidPath);
     if (sourceSamples.some((sample) => sample.geometry.scrollTop !== 500)) {
       throw new Error(
-        `Warm source tab lost outer scroll position: ${JSON.stringify(sourceSamples)}`,
+        `Warm source tab lost editor scroll position: ${JSON.stringify(sourceSamples)}`,
       );
     }
     if (mermaidSamples.some((sample) => sample.geometry.scrollTop !== 0)) {
@@ -970,6 +970,37 @@ try {
       "!!(document.querySelector('aside.w-10') || document.querySelector('[title=\"Show sidebar\"]'))",
     );
     await sleep(500);
+
+    const collapsedSearchTriggered = await evaluateJson(
+      cdp,
+      "collapsed search trigger",
+      `(() => {
+        const trigger = document.querySelector('button[aria-label="Search contents of open documents"]');
+        if (!(trigger instanceof HTMLButtonElement)) return {
+          triggered: false,
+          tabs: document.querySelectorAll('[data-vr-tab-path]').length,
+          controls: [...document.querySelectorAll('[data-vr-sidebar="collapsed"] button')].map((button) => button.getAttribute('aria-label')),
+        };
+        trigger.click();
+        return { triggered: true };
+      })()`,
+    );
+    if (!collapsedSearchTriggered.triggered) {
+      throw new Error(
+        `Collapsed search trigger was unavailable: ${JSON.stringify(collapsedSearchTriggered)}`,
+      );
+    }
+    await waitFor(
+      cdp,
+      "collapsed search opened & focused",
+      `(() => { const input = document.querySelector('input[aria-label="Find text"]'); return input instanceof HTMLInputElement && document.activeElement === input; })()`,
+    );
+    await key(cdp, "Escape", "Escape", 27);
+    await waitFor(
+      cdp,
+      "collapsed search closed",
+      "!document.querySelector('input[aria-label=\"Find text\"]')",
+    );
 
     const beforeClose = await evaluateJson(
       cdp,
@@ -1117,6 +1148,7 @@ try {
           routes: routeResults,
           panePerformance: { tabPerf, resizePerf, overflowGeometry, overflowScreenshot },
           collapsedClose: {
+            collapsedSearch: collapsedSearchTriggered,
             beforeClose,
             focusRoute,
             focusCloseState,

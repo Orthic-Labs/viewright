@@ -125,8 +125,8 @@ export function SidebarExpandedPanel({
       </div>
 
       <div
-        data-vr-sidebar-documents-list
-        className="mt-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto [direction:rtl] [&>*]:[direction:ltr]"
+        data-vr-sidebar-documents-shell
+        className="mt-1 flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <div
           data-vr-sidebar-documents-header
@@ -192,46 +192,53 @@ export function SidebarExpandedPanel({
             )}
           </div>
         )}
-        {sorted.length === 0 ? (
-          <div className="px-4 py-1 font-sans text-xs text-muted-2">No documents open.</div>
-        ) : visibleDocs.length === 0 ? (
-          <div className="px-4 py-1 font-sans text-xs text-muted-2">No matches.</div>
-        ) : (
-          visibleDocs.map((d) => {
-            const active = d.path === activePath;
-            const title = titleFor(d);
-            return (
-              <Row
-                key={d.path}
-                doc={d}
-                title={title}
-                titleNode={
-                  active && d.path.startsWith("untitled:") ? (
-                    <LiveTitle
-                      doc={d}
-                      compute={titleFor}
-                      subscribeEdits={subscribeEdits}
-                      getEditSnapshot={getEditSnapshot}
-                    />
-                  ) : (
-                    title
-                  )
-                }
-                active={active}
-                pinned={pinnedPaths.has(d.path)}
-                onActivate={onActivate}
-                onClose={onClose}
-                onTogglePin={onTogglePin}
-                onPointerDragStart={onReorderTabsBeginDrag}
-                onConsumeSuppressedClick={consumeSuppressedClick}
-                dragging={tabDragVisual?.fromPath === d.path}
-                dropTarget={tabDragVisual?.toPath === d.path}
-                dropPosition={tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined}
-                onContextMenu={openDocumentMenu}
-              />
-            );
-          })
-        )}
+        <div
+          data-vr-sidebar-documents-list
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [direction:rtl] [&>*]:[direction:ltr]"
+        >
+          {sorted.length === 0 ? (
+            <div className="px-4 py-1 font-sans text-xs text-muted-2">No documents open.</div>
+          ) : visibleDocs.length === 0 ? (
+            <div className="px-4 py-1 font-sans text-xs text-muted-2">No matches.</div>
+          ) : (
+            visibleDocs.map((d) => {
+              const active = d.path === activePath;
+              const title = titleFor(d);
+              return (
+                <Row
+                  key={d.path}
+                  doc={d}
+                  title={title}
+                  titleNode={
+                    active && d.path.startsWith("untitled:") ? (
+                      <LiveTitle
+                        doc={d}
+                        compute={titleFor}
+                        subscribeEdits={subscribeEdits}
+                        getEditSnapshot={getEditSnapshot}
+                      />
+                    ) : (
+                      title
+                    )
+                  }
+                  active={active}
+                  pinned={pinnedPaths.has(d.path)}
+                  onActivate={onActivate}
+                  onClose={onClose}
+                  onTogglePin={onTogglePin}
+                  onPointerDragStart={onReorderTabsBeginDrag}
+                  onConsumeSuppressedClick={consumeSuppressedClick}
+                  dragging={tabDragVisual?.fromPath === d.path}
+                  dropTarget={tabDragVisual?.toPath === d.path}
+                  dropPosition={
+                    tabDragVisual?.toPath === d.path ? tabDragVisual.position : undefined
+                  }
+                  onContextMenu={openDocumentMenu}
+                />
+              );
+            })
+          )}
+        </div>
       </div>
 
       {/* Footer — wordmark on the left, settings + appearance as icon buttons on the right. */}

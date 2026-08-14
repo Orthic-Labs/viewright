@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
+  type UIEventHandler,
 } from "react";
 import { useEditText } from "../../app/useEditText";
 import { FullscreenIcon } from "../FullscreenIcon";
@@ -79,6 +81,8 @@ interface Props {
   onChangeView?: (view: ViewMode) => void;
   active?: boolean;
   registerMarkdownExport?: (api: MarkdownExportApi | null) => void;
+  scrollContainerRef?: RefObject<HTMLDivElement | null>;
+  onScroll?: UIEventHandler<HTMLDivElement>;
   /**
    * Optional: Markdown document core to wire edits through. When
    * supplied, the source editor applies edits via the core instead
@@ -268,6 +272,8 @@ export function MarkdownSplitPane({
   onChangeView,
   active = false,
   registerMarkdownExport,
+  scrollContainerRef,
+  onScroll,
   markdownCore,
 }: Props) {
   const { settings } = useSettings();
@@ -502,6 +508,8 @@ export function MarkdownSplitPane({
             onInsertImage={() => setImageDialogRequest((request) => request + 1)}
             chromeHidden={drawer}
             captureSelection={captureHybridSelection}
+            scrollContainerRef={scrollContainerRef}
+            onScroll={onScroll}
           >
             <MarkdownEditor
               text={renderedText}

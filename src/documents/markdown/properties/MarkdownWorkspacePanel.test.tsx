@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import * as markdownAnalysis from "../analysis/analyzeMarkdown";
@@ -11,13 +12,15 @@ afterEach(() => {
 });
 
 describe("MarkdownWorkspacePanel", () => {
-  it("uses a bounded toolbar inside an opaque sticky guard", () => {
+  it("keeps a bounded toolbar in a fixed hero above document scrolling", () => {
     const analyze = vi.spyOn(markdownAnalysis, "analyzeMarkdown");
     const core = MarkdownDocumentCore.create({
       documentId: "workspace",
       initialLogicalSource: "---\ntitle: Test\n---\n\n# One\n\n###### Six\n",
     });
     const jump = vi.fn();
+    const scrollContainerRef = createRef<HTMLDivElement>();
+    const onScroll = vi.fn();
     render(
       <MarkdownWorkspacePanel
         core={core}
@@ -25,6 +28,8 @@ describe("MarkdownWorkspacePanel", () => {
         safeHtml={false}
         onJumpToRange={jump}
         getInsertAt={() => 0}
+        scrollContainerRef={scrollContainerRef}
+        onScroll={onScroll}
       >
         <div data-testid="markdown-canvas" />
       </MarkdownWorkspacePanel>,
@@ -32,11 +37,14 @@ describe("MarkdownWorkspacePanel", () => {
 
     expect(screen.getByRole("toolbar", { name: "Markdown tools" })).toBeInTheDocument();
     expect(screen.getByTestId("markdown-canvas")).toBeInTheDocument();
-    expect(screen.getByTestId("markdown-canvas").parentElement).not.toHaveClass(
+    expect(screen.getByTestId("markdown-canvas").parentElement).toHaveClass(
+      "min-h-0",
+      "flex-1",
       "overflow-y-auto",
-      "overflow-auto",
-      "pr-14",
     );
+    expect(scrollContainerRef.current).toBe(screen.getByTestId("markdown-canvas").parentElement);
+    fireEvent.scroll(scrollContainerRef.current!);
+    expect(onScroll).toHaveBeenCalledTimes(1);
     expect(
       screen.queryByRole("complementary", { name: "Markdown inspector" }),
     ).not.toBeInTheDocument();
@@ -45,7 +53,9 @@ describe("MarkdownWorkspacePanel", () => {
     const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
     expect(toolbar).toHaveClass("flex-row", "w-fit", "max-w-full", "bg-panel-2/90");
     expect(toolbar).not.toHaveClass("backdrop-blur-sm");
-    expect(toolbar.parentElement).toHaveClass("sticky", "top-0", "bg-ink", "px-8");
+    expect(toolbar.parentElement).toHaveAttribute("data-vr-markdown-hero");
+    expect(toolbar.parentElement).toHaveClass("shrink-0", "bg-ink", "px-8");
+    expect(toolbar.parentElement).not.toHaveClass("sticky", "top-0");
     expect(toolbar.parentElement).not.toHaveClass("h-0");
     fireEvent.click(within(toolbar).getByRole("button", { name: "Issues" }));
     expect(analyze).toHaveBeenCalled();

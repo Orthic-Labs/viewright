@@ -1,4 +1,12 @@
-import { lazy, memo, Suspense, useEffect, type ReactNode } from "react";
+import {
+  lazy,
+  memo,
+  Suspense,
+  useEffect,
+  type ReactNode,
+  type RefObject,
+  type UIEventHandler,
+} from "react";
 import { ErrorBoundary } from "../app/ErrorBoundary";
 import type { LoadedDocument, ViewMode, ViewMeta, SearchProvider } from "./types";
 import type { DocxMenuApi } from "./docx/menuApi";
@@ -96,6 +104,9 @@ interface Props {
   registerPdfPrint?: (fn: (() => Promise<boolean>) | null) => void;
   /** Register canonical rendered Markdown export for app-level print, export, & clipboard commands. */
   registerMarkdownExport?: (api: MarkdownExportApi | null) => void;
+  /** Markdown live view owns its scroll below fixed authoring chrome. */
+  markdownScrollRef?: RefObject<HTMLDivElement | null>;
+  onMarkdownScroll?: UIEventHandler<HTMLDivElement>;
   /** Shared FindBar element, placed by the PDF viewer inside its page area (below its toolbar). */
   findBar?: ReactNode;
   /** Shell-level preview/source toggle. */
@@ -147,6 +158,8 @@ function DocumentRouterImpl({
   onPdfViewState,
   registerPdfPrint,
   registerMarkdownExport,
+  markdownScrollRef,
+  onMarkdownScroll,
   findBar,
   onChangeView,
   onRequestFind,
@@ -331,6 +344,8 @@ function DocumentRouterImpl({
               onChangeView={onChangeView}
               active={active}
               registerMarkdownExport={registerMarkdownExport}
+              scrollContainerRef={markdownScrollRef}
+              onScroll={onMarkdownScroll}
             />
           </MarkdownCoreProvider>
         </ViewerShell>

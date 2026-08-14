@@ -295,6 +295,21 @@ describe("Sidebar", () => {
     expect(onSearchAll).toHaveBeenCalledTimes(1);
   });
 
+  it("offers content search directly from the collapsed rail", () => {
+    localStorage.setItem("vr.sidebar.pinned", "0");
+    const onSearchAll = vi.fn();
+    renderSidebar({
+      openDocs: [oneDoc, twoDoc],
+      activePath: oneDoc.path,
+      onSearchAll,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Search contents of open documents" }));
+
+    expect(onSearchAll).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Show sidebar" })).toBeInTheDocument();
+  });
+
   it("uses native titles without duplicate custom tooltips on header buttons", () => {
     render(
       <Sidebar
@@ -364,6 +379,24 @@ describe("Sidebar", () => {
     expect(container.querySelector("[data-vr-sidebar-documents-list]")).not.toHaveClass(
       "overflow-auto",
     );
+  });
+
+  it("keeps expanded search chrome outside the scrolling tab list", () => {
+    const docs = Array.from({ length: 6 }, (_, index) => ({
+      path: `/${index}.md`,
+      displayName: `Document ${index}`,
+      format: "md",
+      content: "",
+    })) as LoadedDocument[];
+    const { container } = renderSidebar({ openDocs: docs, activePath: docs[0].path });
+
+    const shell = container.querySelector("[data-vr-sidebar-documents-shell]")!;
+    const list = container.querySelector("[data-vr-sidebar-documents-list]")!;
+    const filter = screen.getByRole("textbox", { name: "Filter open documents" });
+    expect(shell).toHaveClass("overflow-hidden", "flex-col");
+    expect(shell).toContainElement(filter);
+    expect(list).not.toContainElement(filter);
+    expect(list).toHaveClass("overflow-y-auto");
   });
 
   it("uses a default expanded width, persists resized width, and collapses when dragged to the rail", () => {
