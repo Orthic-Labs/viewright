@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { baseKeymap } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
@@ -635,8 +635,9 @@ export function MarkdownEditor({
     [core],
   );
 
+  // Build EditorView before browser paint so a newly activated Markdown tab never exposes an empty host.
   // biome-ignore lint/correctness/useExhaustiveDependencies: hostRef and insertImagesFromFiles are stable refs, core is sufficient
-  useEffect(() => {
+  useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     const resourceKey = documentPath ?? core?.state.documentId;

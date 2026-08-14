@@ -318,7 +318,7 @@ export function MarkdownWorkspacePanel({
             ref={toolbarRef}
             role="toolbar"
             aria-label="Markdown tools"
-            className={`vr-chrome pointer-events-auto relative z-20 flex max-w-full flex-row flex-wrap items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg transition-opacity focus-within:opacity-100 hover:opacity-100 ${
+            className={`vr-chrome pointer-events-auto relative z-20 flex w-fit max-w-full flex-row flex-wrap items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg transition-opacity focus-within:opacity-100 hover:opacity-100 ${
               activeSurface ? "opacity-100" : "opacity-70"
             }`}
           >

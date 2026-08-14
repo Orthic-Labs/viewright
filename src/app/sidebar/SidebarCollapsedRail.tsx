@@ -170,7 +170,7 @@ export function SidebarCollapsedRail({
         {/* Open documents (tabs) BELOW the action group. Active tabs fuse into the reader surface. */}
         <div
           data-vr-collapsed-sidebar-documents-list
-          className="mt-1 flex min-h-0 flex-1 flex-col items-stretch gap-1 self-stretch overflow-y-auto overflow-x-hidden"
+          className="mt-1 flex min-h-0 flex-1 flex-col items-stretch gap-1 self-stretch overflow-y-auto overflow-x-hidden [direction:rtl] [&>*]:[direction:ltr]"
           onScroll={() => hideCollapsedClose("scroll")}
         >
           {sorted.map((d) => {
@@ -229,7 +229,7 @@ export function SidebarCollapsedRail({
                     tabDragVisual?.fromPath !== d.path && (
                       <span
                         data-vr-active-marker
-                        className="absolute left-1 top-1.5 h-5 w-0.5 rounded-full bg-copper"
+                        className="absolute left-3 top-1.5 h-5 w-0.5 rounded-full bg-copper"
                       />
                     )}
                   {tabDragVisual?.toPath === d.path && (

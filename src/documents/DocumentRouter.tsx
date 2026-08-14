@@ -314,27 +314,25 @@ function DocumentRouterImpl({
       // component swap, so opening source no longer remounts/refreshes the preview, like HTML's drawer).
       return (
         <ViewerShell doc={doc}>
-          <Suspense fallback={null}>
-            <MarkdownCoreProvider documentId={doc.path} initialText={text} onChange={onChange}>
-              <MarkdownSplitPane
-                key={doc.path}
-                text={text}
-                documentPath={doc.path}
-                subscribeEdits={subscribeEdits}
-                getEditSnapshot={getEditSnapshot}
-                showSource={view === "source"}
-                devMode={devMode}
-                onChange={onChange}
-                onSave={onSave}
-                registerSearchProvider={registerSearchProvider}
-                findBar={findBar}
-                onOpenPath={onOpenPath}
-                onChangeView={onChangeView}
-                active={active}
-                registerMarkdownExport={registerMarkdownExport}
-              />
-            </MarkdownCoreProvider>
-          </Suspense>
+          <MarkdownCoreProvider documentId={doc.path} initialText={text} onChange={onChange}>
+            <MarkdownSplitPane
+              key={doc.path}
+              text={text}
+              documentPath={doc.path}
+              subscribeEdits={subscribeEdits}
+              getEditSnapshot={getEditSnapshot}
+              showSource={view === "source"}
+              devMode={devMode}
+              onChange={onChange}
+              onSave={onSave}
+              registerSearchProvider={registerSearchProvider}
+              findBar={findBar}
+              onOpenPath={onOpenPath}
+              onChangeView={onChangeView}
+              active={active}
+              registerMarkdownExport={registerMarkdownExport}
+            />
+          </MarkdownCoreProvider>
         </ViewerShell>
       );
   }

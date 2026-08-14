@@ -250,6 +250,7 @@ try {
               x: rect ? rect.left + Math.min(40, rect.width / 2) : 0,
               y: rect ? rect.top + Math.max(1, rect.height / 2) : 0,
               toolbarAligned: !!toolbarParentRect && !!toolbarRect && Math.abs(toolbarRect.left - (toolbarParentRect.left + 32)) <= 2,
+              toolbarContentSized: !!toolbarParentRect && !!toolbarRect && toolbarRect.width < toolbarParentRect.width - 16,
               toolbarGap: toolbarRect && firstBlockRect ? firstBlockRect.top - toolbarRect.bottom : null,
               guardContainsToolbar: !!toolbarRect && !!toolbarParentRect && toolbarParentRect.bottom >= toolbarRect.bottom,
               guardBackground,
@@ -260,6 +261,7 @@ try {
           !headingTarget.x ||
           !headingTarget.y ||
           !headingTarget.toolbarAligned ||
+          !headingTarget.toolbarContentSized ||
           headingTarget.toolbarGap < 18 ||
           headingTarget.toolbarGap > 30 ||
           !headingTarget.guardContainsToolbar ||

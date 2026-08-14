@@ -43,7 +43,7 @@ describe("MarkdownWorkspacePanel", () => {
     expect(analyze).not.toHaveBeenCalled();
 
     const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
-    expect(toolbar).toHaveClass("flex-row", "bg-panel-2/90");
+    expect(toolbar).toHaveClass("flex-row", "w-fit", "max-w-full", "bg-panel-2/90");
     expect(toolbar).not.toHaveClass("backdrop-blur-sm");
     expect(toolbar.parentElement).toHaveClass("sticky", "top-0", "bg-ink", "px-8");
     expect(toolbar.parentElement).not.toHaveClass("h-0");

@@ -126,7 +126,7 @@ export function SidebarExpandedPanel({
 
       <div
         data-vr-sidebar-documents-list
-        className="mt-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
+        className="mt-1 min-h-0 flex-1 overflow-x-hidden overflow-y-auto [direction:rtl] [&>*]:[direction:ltr]"
       >
         <div
           data-vr-sidebar-documents-header

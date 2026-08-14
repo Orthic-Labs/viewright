@@ -358,6 +358,8 @@ describe("Sidebar", () => {
     expect(container.querySelector("[data-vr-sidebar-documents-list]")).toHaveClass(
       "overflow-x-hidden",
       "overflow-y-auto",
+      "[direction:rtl]",
+      "[&>*]:[direction:ltr]",
     );
     expect(container.querySelector("[data-vr-sidebar-documents-list]")).not.toHaveClass(
       "overflow-auto",
@@ -446,7 +448,13 @@ describe("Sidebar", () => {
     expect(close).toHaveClass("left-[18px]");
     expect(closeZone).toHaveClass("fixed");
     expect(closeZone).toHaveClass("z-[90]");
-    expect(collapsedList).toHaveClass("overflow-x-hidden", "overflow-y-auto");
+    expect(collapsedList).toHaveClass(
+      "overflow-x-hidden",
+      "overflow-y-auto",
+      "[direction:rtl]",
+      "[&>*]:[direction:ltr]",
+    );
+    expect(container.querySelector("[data-vr-active-marker]")).toHaveClass("left-3");
     expect(collapsedList.contains(close)).toBe(false);
     fireEvent.pointerLeave(tab.parentElement!);
     fireEvent.pointerEnter(closeZone);
