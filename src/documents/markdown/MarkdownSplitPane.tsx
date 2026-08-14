@@ -10,7 +10,6 @@ import {
 } from "react";
 import { useEditText } from "../../app/useEditText";
 import { FullscreenIcon } from "../FullscreenIcon";
-import { useSplitResize } from "../useSplitResize";
 import type { EditorView } from "@codemirror/view";
 import type { EditorView as ProseMirrorEditorView } from "prosemirror-view";
 import type { SearchProvider, ViewMode } from "../types";
@@ -111,6 +110,7 @@ export function MarkdownSourceDrawer({
   markdownCore,
   restoreTitle,
   expandTitle,
+  showFullscreenToggle = true,
   className = `relative flex min-h-0 min-w-0 flex-col bg-panel ${sourceFullscreen ? "-ml-px flex-1" : "shrink-0 border-l border-line"}`,
 }: {
   text: string;
@@ -134,6 +134,7 @@ export function MarkdownSourceDrawer({
   markdownCore?: import("./core/MarkdownDocumentCore").MarkdownDocumentCore;
   restoreTitle?: string;
   expandTitle?: string;
+  showFullscreenToggle?: boolean;
   className?: string;
 }) {
   return (
@@ -163,6 +164,7 @@ export function MarkdownSourceDrawer({
                 onToggleFullscreen={onToggleFullscreen}
                 restoreTitle={restoreTitle}
                 expandTitle={expandTitle}
+                showFullscreenToggle={showFullscreenToggle}
               />
             }
             initialViewState={initialViewState}
@@ -380,16 +382,8 @@ export function MarkdownSplitPane({
     registerMarkdownExport(api);
     return () => registerMarkdownExport(null);
   }, [active, documentPath, registerMarkdownExport, resolvedCore, settings.markdownSafeHtml]);
-  const containerRef = useRef<HTMLDivElement>(null);
   const pendingSourceRangeRef = useRef<MarkdownSourceRange | null>(null);
-  const {
-    sourceWidth,
-    setSourceWidth,
-    sourceFullscreen,
-    sourceEditorRef,
-    jumpSourceToRange,
-    drawerProps,
-  } = useMarkdownSourceDrawer(
+  const { sourceEditorRef, jumpSourceToRange, drawerProps } = useMarkdownSourceDrawer(
     renderedText,
     (view, _jumpLine, jumpRange) => {
       if (view && pendingSourceRangeRef.current) {
@@ -430,8 +424,6 @@ export function MarkdownSplitPane({
     publish();
   }, [publish]); // re-expose the active surface when the drawer toggles
   useEffect(() => () => registerSearchProvider(null), [registerSearchProvider]);
-
-  const startResize = useSplitResize(containerRef, setSourceWidth);
 
   const drawer = showSource;
 
@@ -486,13 +478,13 @@ export function MarkdownSplitPane({
   }, [caretOffset, sourceEditorRef]);
 
   return (
-    <div ref={containerRef} className="flex h-full min-h-0 min-w-0 bg-ink">
-      {/* Hybrid render is ALWAYS mounted; fullscreen source hides it via CSS
+    <div className="flex h-full min-h-0 min-w-0 bg-ink">
+      {/* Hybrid render is ALWAYS mounted; source hides it via CSS
           so the ProseMirror view stays mounted and pointer-movement caching
           remains free. The section's parent chain never changes shape. */}
       <section
-        className={drawer && sourceFullscreen ? "hidden" : "min-h-0 min-w-0 flex-1"}
-        aria-hidden={drawer && sourceFullscreen ? true : undefined}
+        className={drawer ? "hidden" : "min-h-0 min-w-0 flex-1"}
+        aria-hidden={drawer ? true : undefined}
       >
         {/* resolvedCore is fixed for a mounted tab, and chromeHidden only hides the panel's own
               chrome — the editor's parent chain never changes shape, so toggling the source drawer
@@ -552,19 +544,6 @@ export function MarkdownSplitPane({
         )}
       </section>
 
-      {drawer && !sourceFullscreen && (
-        <div
-          onPointerDown={startResize}
-          role="separator"
-          tabIndex={0}
-          aria-orientation="vertical"
-          aria-valuemin={30}
-          aria-valuenow={sourceWidth}
-          aria-label="Resize markdown source drawer"
-          className="w-1.5 shrink-0 cursor-col-resize bg-line transition-colors hover:bg-copper/60"
-        />
-      )}
-
       {drawer && (
         <MarkdownSourceDrawer
           text={renderedText}
@@ -574,6 +553,8 @@ export function MarkdownSplitPane({
           registerSourceProvider={registerSourceProvider}
           findBar={findBar}
           {...drawerProps}
+          sourceFullscreen
+          showFullscreenToggle={false}
           markdownCore={resolvedCore ?? undefined}
         />
       )}
@@ -592,6 +573,7 @@ export function MarkdownSourceActions({
   onToggleFullscreen,
   restoreTitle = "Restore markdown split",
   expandTitle = "Expand markdown source",
+  showFullscreenToggle = true,
 }: {
   headings: ReturnType<typeof collectMarkdownHeadings>;
   focusMode: boolean;
@@ -603,6 +585,7 @@ export function MarkdownSourceActions({
   onToggleFullscreen: () => void;
   restoreTitle?: string;
   expandTitle?: string;
+  showFullscreenToggle?: boolean;
 }) {
   return (
     <>
@@ -640,11 +623,13 @@ export function MarkdownSourceActions({
         onRun={onToggleTypewriter}
         width={42}
       />
-      <TBtn
-        label={<FullscreenIcon restore={sourceFullscreen} />}
-        title={sourceFullscreen ? restoreTitle : expandTitle}
-        onRun={onToggleFullscreen}
-      />
+      {showFullscreenToggle && (
+        <TBtn
+          label={<FullscreenIcon restore={sourceFullscreen} />}
+          title={sourceFullscreen ? restoreTitle : expandTitle}
+          onRun={onToggleFullscreen}
+        />
+      )}
     </>
   );
 }

@@ -470,6 +470,12 @@ body {
   caret-color: var(--copper);
 }
 
+/* Toolbar owns its height in normal flow; remove only the first block's authoring margin so the
+   toolbar-to-document gap is half the previous inset without changing spacing inside the document. */
+.vr-pm-markdown-doc > :first-child {
+  margin-top: 0;
+}
+
 .vr-pm-markdown-doc h1,
 .vr-pm-markdown-doc h2,
 .vr-pm-markdown-doc h3,

@@ -366,28 +366,23 @@ export function App() {
       ),
     [activePath, draftPresencePaths, isDirty, openDocs, pendingSavePaths],
   );
+  // Background tabs keep lightweight shells. Active mounts synchronously in DocumentRouterTable;
+  // these sets only record visited paths & reconcile active/MRU/protected ownership after paint.
+  const [renderedPaths, setRenderedPaths] = useState<Set<string>>(() => new Set());
+  const [livePaths, setLivePaths] = useState<Set<string>>(() => new Set());
   const desiredLivePaths = useMemo(
     () => liveDocumentPaths({ activePath, previousActivePath, protectedPaths }),
     [activePath, previousActivePath, protectedPaths],
   );
-  // Lazy first render: a restored/background tab renders its heavy viewer only once it's first
-  // ACTIVATED, then stays mounted (keep-alive) so every later switch is instant. This keeps launch
-  // fast — session-restore mounts placeholders for all tabs but only the active one parses up front,
-  // not all N — and a never-viewed tab whose file changes on disk doesn't re-parse either.
-  // Must be state-backed: a useRef mutation doesn't schedule a render, so the [activePath] effect
-  // that adds the path here would run AFTER the empty pane committed and never trigger the re-render
-  // that actually mounts the viewer. That race left the freshly-activated pane blank (and on dark
-  // themes, fully black) until some unrelated re-render happened to fire.
-  const [renderedPaths, setRenderedPaths] = useState<Set<string>>(() => new Set());
-  const [livePaths, setLivePaths] = useState<Set<string>>(() => new Set());
-  // Reconcile only after the tab-click shell has painted. This leaves the prior pane warm during a
-  // cold activation, then mounts the selected router + evicts unprotected older routers together.
+  // Active routers bypass this deferred state below, so a tab click mounts its viewer in the same
+  // commit and never paints an empty shell. Reconciliation remains deferred so eviction/cleanup
+  // cannot compete with activation work on the click frame.
   useEffect(() => {
     const target = desiredLivePaths;
     return scheduleAfterPaint(() => {
       setRenderedPaths((prev) => {
-        const next = new Set([...prev].filter((path) => target.has(path)));
-        if (activePath) next.add(activePath);
+        const next = new Set(prev);
+        for (const path of target) next.add(path);
         if (next.size === prev.size && [...next].every((path) => prev.has(path))) return prev;
         return next;
       });
@@ -396,12 +391,11 @@ export function App() {
         return new Set(target);
       });
     });
-  }, [activePath, desiredLivePaths]);
-  // Post-paint marker — independent of the deferred-mount effect below. The marker effect's
+  }, [desiredLivePaths]);
+  // Post-paint marker — independent of resource reconciliation above. The marker effect's
   // deps are [activePath] only so the cleanup-then-rerun pattern in the deferred-mount effect
   // (which cancels its own rAFs when renderedPaths updates) does not also cancel this log.
-  // Fires for both cold (placeholder visible) and warm (already-mounted) clicks as a
-  // "pane became active" marker — useful for measuring click→pane paint in either case.
+  // Fires for both cold & warm clicks as a "pane became active" latency marker.
   useEffect(() => {
     if (!activePath) return;
     return scheduleAfterPaint(() => {

@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 describe("MarkdownWorkspacePanel", () => {
-  it("uses a docked toolbar with a closed-by-default inspector", () => {
+  it("uses a bounded toolbar inside an opaque sticky guard", () => {
     const analyze = vi.spyOn(markdownAnalysis, "analyzeMarkdown");
     const core = MarkdownDocumentCore.create({
       documentId: "workspace",
@@ -43,8 +43,10 @@ describe("MarkdownWorkspacePanel", () => {
     expect(analyze).not.toHaveBeenCalled();
 
     const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
-    expect(toolbar).toHaveClass("left-8", "flex-row");
-    expect(toolbar.parentElement).toHaveClass("sticky", "top-0", "h-0");
+    expect(toolbar).toHaveClass("flex-row", "bg-panel-2/90");
+    expect(toolbar).not.toHaveClass("backdrop-blur-sm");
+    expect(toolbar.parentElement).toHaveClass("sticky", "top-0", "bg-ink", "px-8");
+    expect(toolbar.parentElement).not.toHaveClass("h-0");
     fireEvent.click(within(toolbar).getByRole("button", { name: "Issues" }));
     expect(analyze).toHaveBeenCalled();
     fireEvent.click(within(toolbar).getByRole("button", { name: "Outline" }));

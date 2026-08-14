@@ -2,6 +2,7 @@ import {
   memo,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ComponentProps,
@@ -30,7 +31,14 @@ type LiveDocumentRouterProps = Omit<ComponentProps<typeof DocumentRouter>, "text
 // External writes still bump App once, so this snapshot re-syncs reload/save/restore paths without
 // subscribing the active editor shell to every keypress.
 function LiveDocumentRouter({ doc, getEditSnapshot, ...props }: LiveDocumentRouterProps) {
-  return <DocumentRouter {...props} doc={doc} text={getEditSnapshot(doc.path) ?? doc.content} />;
+  // Local keystrokes already live inside each editor + edit store. Freeze this input until disk/doc
+  // identity changes; otherwise unrelated shell bookkeeping can feed a newer snapshot back through
+  // DocumentRouter and repaint a heavy viewer mid-edit. Cold remounts still read latest snapshot.
+  const routerText = useMemo(
+    () => getEditSnapshot(doc.path) ?? doc.content,
+    [doc, getEditSnapshot],
+  );
+  return <DocumentRouter {...props} doc={doc} text={routerText} />;
 }
 
 // T2-3: memoized so an App re-render unrelated to the open-tab set (zoomHud toggle, sidebar collapse,
@@ -137,22 +145,29 @@ function DocumentRouterTableImpl({
     };
   }, []);
 
+  // During the activation render, the ref still points at the pane that was active in the previous
+  // commit. Keep that router live synchronously so a fast switch cannot unmount it before App's
+  // after-paint MRU bookkeeping catches up.
+  const transitionPreviousPath =
+    activePathRef.current !== activePath ? activePathRef.current : previousActivePath;
+
   return (
     <>
       {mountedDocs.map((doc) => {
         const isActive = doc.path === activePath;
         const dView = views[doc.path] ?? "preview";
         const dTextLike = canReplace(doc.format);
-        // Render the viewer once the tab has been activated at least once; until then the pane is an
-        // empty (hidden) keep-alive slot. Avoids parsing every restored tab on launch.
-        // `isActive` is intentionally NOT in this gate: a cold activation paints the pane
-        // placeholder first (App.tsx's deferred-mount rAF×2 effect), then the viewer mounts on the
-        // following frame. Keeps the tab-selection render from blocking on EditorView construction.
-        const hasRendered = renderedPaths.has(doc.path);
-        const isLive = hasRendered && livePaths.has(doc.path);
+        // Background/restored tabs stay as lightweight shells. Active bypasses deferred bookkeeping:
+        // its router mounts in this same commit, so first visit and cold revisit never paint an empty
+        // shell. App defers only eviction/cleanup after activation has settled.
+        const hasRendered = isActive || renderedPaths.has(doc.path);
+        const isLive =
+          isActive ||
+          doc.path === transitionPreviousPath ||
+          (hasRendered && livePaths.has(doc.path));
         // Keep only the immediately previous pane paint-warm. Warming every rendered document makes
         // each resize reflow every open Markdown/HTML tree & blocks window IPC for seconds.
-        const isPaintWarm = !resizeActive && doc.path === previousActivePath;
+        const isPaintWarm = !resizeActive && doc.path === transitionPreviousPath;
         return (
           <div
             key={doc.tabKey ?? doc.path}

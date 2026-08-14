@@ -101,9 +101,12 @@ describe("MarkdownSplitPane", () => {
       editor?.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: "# After" } });
     });
 
-    await waitFor(() => expect(screen.getByRole("heading", { name: "After" })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(container.querySelector(".vr-pm-markdown-doc h1")?.textContent).toBe("After"),
+    );
     expect(onChange).toHaveBeenCalledWith("# After");
-    expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Markdown Hybrid editor" })).toBeNull();
+    expect(container.querySelector('[aria-label="Markdown Hybrid editor"]')).toBeInTheDocument();
   }, 10_000);
 
   it("shares source fallback edits & undo with the live editor core", async () => {
@@ -146,13 +149,17 @@ describe("MarkdownSplitPane", () => {
       editor?.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: "# After\n" } });
     });
 
-    await screen.findByRole("heading", { name: "After" });
+    await waitFor(() =>
+      expect(container.querySelector(".vr-pm-markdown-doc h1")?.textContent).toBe("After"),
+    );
     expect(onChange.mock.calls).toEqual([["# After\r\n"]]);
 
     act(() => {
       window.dispatchEvent(new Event("viewright:undo"));
     });
-    await screen.findByRole("heading", { name: "Before" });
+    await waitFor(() =>
+      expect(container.querySelector(".vr-pm-markdown-doc h1")?.textContent).toBe("Before"),
+    );
     expect(onChange).toHaveBeenLastCalledWith("# Before\r\n");
   }, 10_000);
 
@@ -164,7 +171,7 @@ describe("MarkdownSplitPane", () => {
       return () => listeners.delete(callback);
     };
 
-    render(
+    const { container } = render(
       <SettingsProvider>
         <MarkdownSplitPane
           text={liveText}
@@ -179,13 +186,17 @@ describe("MarkdownSplitPane", () => {
       </SettingsProvider>,
     );
 
-    await screen.findByRole("heading", { name: "Before" });
+    await waitFor(() =>
+      expect(container.querySelector(".vr-pm-markdown-doc h1")?.textContent).toBe("Before"),
+    );
     act(() => {
       liveText = "# After";
       for (const listener of listeners) listener();
     });
 
-    await waitFor(() => expect(screen.getByRole("heading", { name: "After" })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(container.querySelector(".vr-pm-markdown-doc h1")?.textContent).toBe("After"),
+    );
   });
 
   it("does not parse headings again when a mounted tab rerenders with unchanged text", () => {
@@ -268,7 +279,7 @@ describe("MarkdownSplitPane", () => {
     await waitFor(() => expect(calls.filter(Boolean).at(-1)?.kind).toBe("markdown-preview"));
   });
 
-  it("opens a source drawer (preview stays mounted) and hands find to the source editor", async () => {
+  it("opens full-window source while the live editor stays mounted and hands find to source", async () => {
     const calls: (SearchProvider | null)[] = [];
     const { container } = render(
       <SettingsProvider>
@@ -290,10 +301,14 @@ describe("MarkdownSplitPane", () => {
     await waitFor(() => expect(calls.filter(Boolean).at(-1)?.kind).toBe("source"), {
       timeout: 8000,
     });
-    expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Markdown Hybrid editor" })).toBeNull();
+    const liveEditor = container.querySelector('[aria-label="Markdown Hybrid editor"]');
+    expect(liveEditor).toBeInTheDocument();
+    expect(liveEditor?.closest("section")).toHaveClass("hidden");
+    expect(screen.queryByRole("separator", { name: "Resize markdown source drawer" })).toBeNull();
   });
 
-  it("can toggle the markdown source drawer between split and fullscreen", async () => {
+  it("uses full-window Markdown source with no split or fullscreen control", async () => {
     const { container } = render(
       <SettingsProvider>
         <MarkdownSplitPane
@@ -306,20 +321,16 @@ describe("MarkdownSplitPane", () => {
       </SettingsProvider>,
     );
 
-    expect(
-      await screen.findByRole("textbox", { name: "Markdown Hybrid editor" }, { timeout: 8000 }),
-    ).toBeInTheDocument();
-    fireEvent.mouseDown(
-      await screen.findByRole("button", { name: "Expand markdown source" }, { timeout: 8000 }),
-    );
-    expect(
-      screen.queryByRole("textbox", { name: "Markdown Hybrid editor" }),
-    ).not.toBeInTheDocument();
+    await waitFor(() => expect(container.querySelector(".cm-editor")).toBeInTheDocument(), {
+      timeout: 8000,
+    });
+    expect(screen.queryByRole("textbox", { name: "Markdown Hybrid editor" })).toBeNull();
+    expect(screen.queryByRole("separator", { name: "Resize markdown source drawer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Expand markdown source" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Restore markdown split" })).toBeNull();
     const fullscreenSource = container.querySelector("section.flex-1");
     expect(fullscreenSource).toHaveClass("-ml-px");
     expect(fullscreenSource).not.toHaveClass("border-l");
-    fireEvent.mouseDown(screen.getByRole("button", { name: "Restore markdown split" }));
-    expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBeInTheDocument();
   });
 
   it("shows source aids for outline, focus, and typewriter mode", async () => {
@@ -369,14 +380,15 @@ describe("MarkdownSplitPane", () => {
         </BlockDraftProvider>
       </SettingsProvider>
     );
-    const { rerender } = render(ui(false));
+    const { container, rerender } = render(ui(false));
     const editorBefore = await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
     expect(screen.getByRole("toolbar", { name: "Markdown tools" })).toBeInTheDocument();
 
     rerender(ui(true));
     expect(screen.queryByRole("toolbar", { name: "Markdown tools" })).not.toBeInTheDocument();
     // Same DOM node — the ProseMirror view survived the toggle instead of being rebuilt.
-    expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBe(editorBefore);
+    expect(screen.queryByRole("textbox", { name: "Markdown Hybrid editor" })).toBeNull();
+    expect(container.querySelector('[aria-label="Markdown Hybrid editor"]')).toBe(editorBefore);
 
     rerender(ui(false));
     expect(screen.getByRole("toolbar", { name: "Markdown tools" })).toBeInTheDocument();

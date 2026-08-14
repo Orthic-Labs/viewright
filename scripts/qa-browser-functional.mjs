@@ -242,17 +242,62 @@ try {
             const rect = paragraph?.getBoundingClientRect();
             const toolbar = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
             const toolbarRect = toolbar?.getBoundingClientRect();
-            const toolbarParentRect = toolbar?.parentElement?.getBoundingClientRect();
+            const toolbarGuard = toolbar?.parentElement;
+            const toolbarParentRect = toolbarGuard?.getBoundingClientRect();
+            const firstBlockRect = editor?.firstElementChild?.getBoundingClientRect();
+            const guardBackground = toolbarGuard ? getComputedStyle(toolbarGuard).backgroundColor : '';
             return {
               x: rect ? rect.left + Math.min(40, rect.width / 2) : 0,
               y: rect ? rect.top + Math.max(1, rect.height / 2) : 0,
               toolbarAligned: !!toolbarParentRect && !!toolbarRect && Math.abs(toolbarRect.left - (toolbarParentRect.left + 32)) <= 2,
+              toolbarGap: toolbarRect && firstBlockRect ? firstBlockRect.top - toolbarRect.bottom : null,
+              guardContainsToolbar: !!toolbarRect && !!toolbarParentRect && toolbarParentRect.bottom >= toolbarRect.bottom,
+              guardBackground,
             };
           })()`,
         );
-        if (!headingTarget.x || !headingTarget.y || !headingTarget.toolbarAligned) {
+        if (
+          !headingTarget.x ||
+          !headingTarget.y ||
+          !headingTarget.toolbarAligned ||
+          headingTarget.toolbarGap < 18 ||
+          headingTarget.toolbarGap > 30 ||
+          !headingTarget.guardContainsToolbar ||
+          !headingTarget.guardBackground ||
+          headingTarget.guardBackground === "rgba(0, 0, 0, 0)"
+        ) {
           throw new Error(
             `Markdown toolbar/heading target invalid: ${JSON.stringify(headingTarget)}`,
+          );
+        }
+        const toolbarScrollGuard = await evaluateJson(
+          cdp,
+          "md toolbar scroll guard",
+          `(() => {
+            const pane = document.querySelector('#vr-main-content');
+            const toolbar = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
+            const guard = toolbar?.parentElement;
+            if (!(pane instanceof HTMLElement) || !(guard instanceof HTMLElement)) return { ok: false };
+            pane.scrollTop = 120;
+            const paneRect = pane.getBoundingClientRect();
+            const guardRect = guard.getBoundingClientRect();
+            const hit = document.elementFromPoint(guardRect.left + 4, guardRect.bottom - 2);
+            const result = {
+              ok: true,
+              stickyTopDelta: Math.abs(guardRect.top - paneRect.top),
+              guardOwnsScrolledPixel: hit === guard || guard.contains(hit),
+            };
+            pane.scrollTop = 0;
+            return result;
+          })()`,
+        );
+        if (
+          !toolbarScrollGuard.ok ||
+          toolbarScrollGuard.stickyTopDelta > 2 ||
+          !toolbarScrollGuard.guardOwnsScrolledPixel
+        ) {
+          throw new Error(
+            `Markdown toolbar scroll guard failed: ${JSON.stringify(toolbarScrollGuard)}`,
           );
         }
         await mouseClick(cdp, headingTarget.x, headingTarget.y);
@@ -432,6 +477,38 @@ try {
           `([...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'source'))?.click()`,
         );
         await waitFor(cdp, "md source editor visible", `!!document.querySelector('.cm-editor')`);
+        const sourceLayout = await evaluateJson(
+          cdp,
+          "md source full-window layout",
+          `(() => {
+            const sourceEditor = document.querySelector('.cm-editor');
+            const sourceSection = sourceEditor?.closest('section');
+            const surface = sourceSection?.parentElement;
+            const liveEditor = surface?.querySelector('[aria-label="Markdown Hybrid editor"]');
+            const liveSection = liveEditor?.closest('section');
+            const sourceRect = sourceSection?.getBoundingClientRect();
+            const surfaceRect = surface?.getBoundingClientRect();
+            return {
+              sourceWidthDelta: sourceRect && surfaceRect ? Math.abs(sourceRect.width - surfaceRect.width) : null,
+              sourceLeftDelta: sourceRect && surfaceRect ? Math.abs(sourceRect.left - surfaceRect.left) : null,
+              liveHidden: !!liveSection?.classList.contains('hidden') && liveSection.getAttribute('aria-hidden') === 'true',
+              hasResizeSeparator: !!surface?.querySelector('[role="separator"][aria-label="Resize markdown source drawer"]'),
+              hasFullscreenToggle: !!surface?.querySelector('button[title="Expand markdown source"], button[title="Restore markdown split"]'),
+            };
+          })()`,
+        );
+        if (
+          sourceLayout.sourceWidthDelta === null ||
+          sourceLayout.sourceWidthDelta > 2 ||
+          sourceLayout.sourceLeftDelta > 2 ||
+          !sourceLayout.liveHidden ||
+          sourceLayout.hasResizeSeparator ||
+          sourceLayout.hasFullscreenToggle
+        ) {
+          throw new Error(
+            `Markdown source did not replace full document surface: ${JSON.stringify(sourceLayout)}`,
+          );
+        }
         const sourceAfterBackspace = await evaluateJson(
           cdp,
           "md source after backspace",

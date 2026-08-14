@@ -39,8 +39,8 @@ Built:
 
 - one live rendered editor by default; one Source action opens editable raw Markdown over the same
   core and history, then returns without remounting the live surface
-- source-authoritative rendered editing through `MarkdownDocumentCore` with measured toolbar inset;
-  rendered content begins below visible Markdown chrome at toolbar height + 12px
+- source-authoritative rendered editing through `MarkdownDocumentCore`; bounded Markdown chrome sits
+  inside a theme-aware sticky guard, never overlays scrolled prose, & leaves a 24px first-block gap
 - rendered Ctrl/Cmd+A selects the complete Markdown document; toolbar and popover inputs retain their
   own native selection behavior
 - URL-first link popover for insert, edit, remove, title, safe URL validation, local-file references,
@@ -175,7 +175,7 @@ Built:
 - multi-document sidebar
 - pinned tabs
 - recents
-- keep-alive open tabs
+- immediate active-tab mounting with bounded active + recent viewer resources
 - session restore across relaunches
 - unsaved draft restore
 - close-tab confirmation

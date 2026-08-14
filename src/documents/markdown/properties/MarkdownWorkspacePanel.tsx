@@ -139,7 +139,6 @@ export function MarkdownWorkspacePanel({
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [activeSurface, captureSelection]);
 
-  const contentInset = chromeHidden || toolbarHeight === 0 ? 0 : toolbarHeight + 12;
   const inspectorTop = chromeHidden || toolbarHeight === 0 ? 64 : toolbarHeight + 24;
   const blockDrafts = useOptionalBlockDrafts();
   const [draftTick, setDraftTick] = useState(0);
@@ -313,13 +312,13 @@ export function MarkdownWorkspacePanel({
   };
   return (
     <div className="relative min-h-full min-w-0">
-      <div className="sticky top-0 z-20 h-0 w-full">
-        {!chromeHidden && (
+      {!chromeHidden && (
+        <div className="no-print sticky top-0 z-20 w-full bg-ink px-8 pt-3">
           <div
             ref={toolbarRef}
             role="toolbar"
             aria-label="Markdown tools"
-            className={`no-print vr-chrome pointer-events-auto absolute left-8 top-3 z-20 flex max-w-[calc(100%-2.75rem)] flex-row flex-wrap items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg backdrop-blur-sm transition-opacity focus-within:opacity-100 hover:opacity-100 ${
+            className={`vr-chrome pointer-events-auto relative z-20 flex max-w-full flex-row flex-wrap items-center gap-1 rounded-xl border border-line bg-panel-2/90 p-1 text-muted shadow-lg transition-opacity focus-within:opacity-100 hover:opacity-100 ${
               activeSurface ? "opacity-100" : "opacity-70"
             }`}
           >
@@ -564,74 +563,68 @@ export function MarkdownWorkspacePanel({
               />
             ))}
           </div>
-        )}
-
-        {activeSurface && (
-          <aside
-            aria-label="Markdown inspector"
-            style={{ top: inspectorTop }}
-            className="vr-chrome pointer-events-auto absolute right-3 top-16 z-20 flex max-h-[calc(100vh-10rem)] w-80 max-w-[calc(100%-1.5rem)] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel/95 text-muted shadow-xl backdrop-blur-sm"
-          >
-            <header className="flex h-11 shrink-0 items-center justify-between border-b border-line px-4">
-              <div className="flex items-center gap-2 font-sans text-xs font-semibold text-paper">
-                <ToolIcon item={activeSurface} size={16} />
-                <span className="capitalize">{activeSurface}</span>
-              </div>
-              <button
-                type="button"
-                aria-label="Close Markdown inspector"
-                title="Close Markdown inspector"
-                onClick={closeSurface}
-                className="vr-press vr-focus grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-ink hover:text-paper"
-              >
-                <X size={14} weight="regular" aria-hidden />
-              </button>
-            </header>
-            <div
-              className={`min-h-0 flex-1 overflow-y-auto text-xs ${activeSurface === "insert" ? "p-0" : "p-3"}`}
+          {activeSurface && (
+            <aside
+              aria-label="Markdown inspector"
+              style={{ top: inspectorTop }}
+              className="vr-chrome pointer-events-auto absolute right-3 top-16 z-20 flex max-h-[calc(100vh-10rem)] w-80 max-w-[calc(100%-1.5rem)] min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-panel/95 text-muted shadow-xl backdrop-blur-sm"
             >
-              {activeSurface === "issues" && (
-                <MarkdownIssuesPanel
-                  analysis={analysis}
-                  core={core}
-                  onJumpToRange={onJumpToRange}
-                />
-              )}
-              {activeSurface === "properties" && <MarkdownPropertiesPanel core={core} />}
-              {activeSurface === "outline" && (
-                <MarkdownOutlineTree
-                  nodes={nodes}
-                  activeNodeId={activeNodeId}
-                  onJump={onJumpToRange}
-                />
-              )}
-              {activeSurface === "insert" && (
-                <MarkdownInsertMenu
-                  core={core}
-                  insertAt={getInsertAt()}
-                  onInsertImage={onInsertImage}
-                  getEditorView={getEditorView}
-                />
-              )}
-              {activeSurface === "links" && (
-                <MarkdownLinkPanel
-                  core={core}
-                  documentPath={documentPath}
-                  getInsertAt={getInsertAt}
-                  selection={selection}
-                />
-              )}
-            </div>
-          </aside>
-        )}
-      </div>
+              <header className="flex h-11 shrink-0 items-center justify-between border-b border-line px-4">
+                <div className="flex items-center gap-2 font-sans text-xs font-semibold text-paper">
+                  <ToolIcon item={activeSurface} size={16} />
+                  <span className="capitalize">{activeSurface}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close Markdown inspector"
+                  title="Close Markdown inspector"
+                  onClick={closeSurface}
+                  className="vr-press vr-focus grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-ink hover:text-paper"
+                >
+                  <X size={14} weight="regular" aria-hidden />
+                </button>
+              </header>
+              <div
+                className={`min-h-0 flex-1 overflow-y-auto text-xs ${activeSurface === "insert" ? "p-0" : "p-3"}`}
+              >
+                {activeSurface === "issues" && (
+                  <MarkdownIssuesPanel
+                    analysis={analysis}
+                    core={core}
+                    onJumpToRange={onJumpToRange}
+                  />
+                )}
+                {activeSurface === "properties" && <MarkdownPropertiesPanel core={core} />}
+                {activeSurface === "outline" && (
+                  <MarkdownOutlineTree
+                    nodes={nodes}
+                    activeNodeId={activeNodeId}
+                    onJump={onJumpToRange}
+                  />
+                )}
+                {activeSurface === "insert" && (
+                  <MarkdownInsertMenu
+                    core={core}
+                    insertAt={getInsertAt()}
+                    onInsertImage={onInsertImage}
+                    getEditorView={getEditorView}
+                  />
+                )}
+                {activeSurface === "links" && (
+                  <MarkdownLinkPanel
+                    core={core}
+                    documentPath={documentPath}
+                    getInsertAt={getInsertAt}
+                    selection={selection}
+                  />
+                )}
+              </div>
+            </aside>
+          )}
+        </div>
+      )}
 
-      <div
-        className="min-h-full min-w-0"
-        style={contentInset ? { paddingTop: contentInset } : undefined}
-      >
-        {children}
-      </div>
+      <div className="min-h-full min-w-0">{children}</div>
     </div>
   );
 }

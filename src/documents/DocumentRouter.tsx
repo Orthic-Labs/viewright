@@ -340,9 +340,8 @@ function DocumentRouterImpl({
   }
 }
 
-// Every open tab stays MOUNTED for keep-alive (see App.tsx), and a keystroke in the ACTIVE doc bumps
-// app-level `edits` state, re-rendering App. Without this memo that re-render cascades into EVERY
-// mounted pane on every key — with many tabs open the main thread can't keep up and drops keystrokes.
+// Active + MRU + protected tabs may stay mounted (see App.tsx). Without this memo, shell updates
+// cascade into every live pane; with many tabs open that can make the main thread drop keystrokes.
 // Format-aware: PDF, Image, HTML, and DOCX viewers consume active ownership for side effects
 // (shortcut/scroll state, save state, active print ownership, or the global DOCX toolbar). Web can
 // stay isolated from an active-only wrapper change. Find placement is viewer-owned, so it is compared too.

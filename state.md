@@ -36,9 +36,14 @@ Last updated: 2026-08-14
   one-patch-per-Done with one history entry + one rendered-revision preview update. Markdown H1/H2/H3
   use structural ProseMirror transactions instead of inserting visible marker text.
 - Shared block drafts, Markdown protected-block routing, HTML Safe block targeting, lifecycle resolution, & performance counters are implemented in current working source.
-- Mounted-tab resources now keep active + one recent ordinary tab live, protect draft/dirty/saving tabs, defer cold remounts, cancel inactive work, bound Markdown/HTML caches, & restore lightweight tab state. A 50-tab mixed stress test holds ordinary live-router plateau at two.
+- Mounted-tab resources now mount the selected router in the tab-click commit, never paint an empty
+  active shell, then keep only active + recent ordinary routers live. Older inactive tabs hibernate;
+  draft/dirty/saving protection, bounded Markdown/HTML caches, & per-tab view/scroll state remain intact.
+  A 50-tab mixed stress test holds ordinary live-router plateau at two.
 - Expanded sidebar keeps active-tab star + close actions visible while inactive-tab actions appear on hover or keyboard focus.
-- Verification passes: independent Oracle audit, TypeScript, 188 test files / 1,337 tests, regression guards, diff check, signed Windows production build, & installed WebView2 Markdown/HTML inline-edit acceptance.
+- Current-source verification passes: TypeScript, Biome, 190 test files / 1,358 tests, regression
+  guards, production build, Rust fmt/check/test/clippy, DOCX fidelity, dependency audit, & hidden
+  production browser QA. Prior signed Windows WebView2 Markdown/HTML inline-edit acceptance remains valid.
 - Packaged Windows native clipboard/drop acceptance remains pending; current source-level drop routing suppresses duplicate native `open-file` events while preserving non-image drops. Installed WebView2 acceptance now proves Markdown structural headings plus Interactive HTML styled inline editing/commit.
 
 ## Windows 0.1.75 signed dogfood installer (2026-08-14)

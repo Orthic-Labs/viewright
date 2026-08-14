@@ -193,103 +193,114 @@ type MockRouterProps = {
 };
 
 vi.mock("../documents/DocumentRouter", async () => {
-  const { useEffect, useLayoutEffect } = await import("react");
+  const { memo, useEffect, useLayoutEffect } = await import("react");
   return {
-    DocumentRouter: ({
-      doc,
-      active,
-      text,
-      view,
-      onChange,
-      onSave,
-      onDocxSave,
-      onDocxChange,
-      onPdfViewState,
-      onImageChange,
-      registerImageSave,
-      registerDocxSave,
-      registerMarkdownExport,
-    }: MockRouterProps) => {
-      // Runs every render of this pane → render counter (distinct from the mount effect below).
-      h.routerRenders.set(doc.path, (h.routerRenders.get(doc.path) ?? 0) + 1);
-      // Count mounts per path (effect runs once per real mount — keep-alive keeps it at 1).
-      useEffect(() => {
-        h.mounts.set(doc.path, (h.mounts.get(doc.path) ?? 0) + 1);
-      }, [doc.path]);
-      useLayoutEffect(() => {
-        if (doc.format !== "image") return;
-        registerImageSave(async (ext = "png") => ({
-          buffer: new Uint8Array(ext === "jpg" || ext === "jpeg" ? [9, 8, 7] : [1, 2, 3]).buffer,
-          extension: ext,
-          mime: ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "image/png",
-        }));
-        return () => registerImageSave(null);
-      }, [doc.format, registerImageSave]);
-      useEffect(() => {
-        if (doc.format !== "docx") return;
-        registerDocxSave(async () => {
-          h.docxSaverCalls += 1;
-          return new Uint8Array([5, 4, 3, 2]).buffer;
-        });
-        return () => registerDocxSave(null);
-      }, [doc.format, registerDocxSave]);
-      useLayoutEffect(() => {
-        if (doc.format !== "md" || !registerMarkdownExport) return;
-        registerMarkdownExport({
-          documentPath: doc.path,
-          getRevision: () => 0,
-          createSnapshot: async () => ({
-            htmlFragment: "<h1>printable</h1>",
-            htmlDocument: "<!doctype html><h1>printable</h1>",
-            plainText: "printable",
-            warnings: [],
-          }),
-        });
-        return () => registerMarkdownExport(null);
-      }, [doc.format, doc.path, registerMarkdownExport]);
-      // Inactive warm panes stay MOUNTED but render nothing visible — so tests still see a single
-      // active set of testids while the component (and its mount count) persists.
-      if (active === false) return null;
-      return (
-        <div>
-          <div data-testid="active-format">{doc.format}</div>
-          <div data-testid="active-view">{view}</div>
-          <div data-testid="live-router-text">{text}</div>
-          <textarea data-testid="editor" value={text} onChange={(e) => onChange(e.target.value)} />
-          <button type="button" data-testid="router-save" onClick={onSave}>
-            save
-          </button>
-          {doc.format === "image" && (
-            <button type="button" data-testid="image-edit" onClick={onImageChange}>
-              edit image
+    DocumentRouter: memo(
+      ({
+        doc,
+        active,
+        text,
+        view,
+        onChange,
+        onSave,
+        onDocxSave,
+        onDocxChange,
+        onPdfViewState,
+        onImageChange,
+        registerImageSave,
+        registerDocxSave,
+        registerMarkdownExport,
+      }: MockRouterProps) => {
+        // Runs every render of this pane → render counter (distinct from the mount effect below).
+        h.routerRenders.set(doc.path, (h.routerRenders.get(doc.path) ?? 0) + 1);
+        // Count mounts per path (effect runs once per real mount — keep-alive keeps it at 1).
+        useEffect(() => {
+          h.mounts.set(doc.path, (h.mounts.get(doc.path) ?? 0) + 1);
+        }, [doc.path]);
+        useLayoutEffect(() => {
+          if (doc.format !== "image") return;
+          registerImageSave(async (ext = "png") => ({
+            buffer: new Uint8Array(ext === "jpg" || ext === "jpeg" ? [9, 8, 7] : [1, 2, 3]).buffer,
+            extension: ext,
+            mime: ext === "jpg" || ext === "jpeg" ? "image/jpeg" : "image/png",
+          }));
+          return () => registerImageSave(null);
+        }, [doc.format, registerImageSave]);
+        useEffect(() => {
+          if (doc.format !== "docx") return;
+          registerDocxSave(async () => {
+            h.docxSaverCalls += 1;
+            return new Uint8Array([5, 4, 3, 2]).buffer;
+          });
+          return () => registerDocxSave(null);
+        }, [doc.format, registerDocxSave]);
+        useLayoutEffect(() => {
+          if (doc.format !== "md" || !registerMarkdownExport) return;
+          registerMarkdownExport({
+            documentPath: doc.path,
+            getRevision: () => 0,
+            createSnapshot: async () => ({
+              htmlFragment: "<h1>printable</h1>",
+              htmlDocument: "<!doctype html><h1>printable</h1>",
+              plainText: "printable",
+              warnings: [],
+            }),
+          });
+          return () => registerMarkdownExport(null);
+        }, [doc.format, doc.path, registerMarkdownExport]);
+        // Inactive warm panes stay MOUNTED but render nothing visible — so tests still see a single
+        // active set of testids while the component (and its mount count) persists.
+        if (active === false) return null;
+        return (
+          <div>
+            <div data-testid="active-format">{doc.format}</div>
+            <div data-testid="active-view">{view}</div>
+            <div data-testid="live-router-text">{text}</div>
+            <textarea
+              data-testid="editor"
+              value={text}
+              onChange={(e) => onChange(e.target.value)}
+            />
+            <button type="button" data-testid="router-save" onClick={onSave}>
+              save
             </button>
-          )}
-          {doc.format === "pdf" && (
-            <button
-              type="button"
-              data-testid="pdf-view-state"
-              onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}
-            >
-              pdf state
-            </button>
-          )}
-          {doc.format === "docx" && (
-            <>
+            {doc.format === "image" && (
+              <button type="button" data-testid="image-edit" onClick={onImageChange}>
+                edit image
+              </button>
+            )}
+            {doc.format === "pdf" && (
               <button
                 type="button"
-                data-testid="docx-direct-save"
-                onClick={() => onDocxSave(new Uint8Array([8, 6, 7, 5]).buffer)}
+                data-testid="pdf-view-state"
+                onClick={() => onPdfViewState?.({ page: 4, scale: 1.62, fit: "width" })}
               >
-                docx direct save
+                pdf state
               </button>
-              <button type="button" data-testid="docx-edit" onClick={onDocxChange}>
-                edit docx
-              </button>
-            </>
-          )}
-        </div>
-      );
-    },
+            )}
+            {doc.format === "docx" && (
+              <>
+                <button
+                  type="button"
+                  data-testid="docx-direct-save"
+                  onClick={() => onDocxSave(new Uint8Array([8, 6, 7, 5]).buffer)}
+                >
+                  docx direct save
+                </button>
+                <button type="button" data-testid="docx-edit" onClick={onDocxChange}>
+                  edit docx
+                </button>
+              </>
+            )}
+          </div>
+        );
+      },
+      (previous, next) =>
+        previous.doc === next.doc &&
+        previous.active === next.active &&
+        previous.text === next.text &&
+        previous.view === next.view,
+    ),
   };
 });
 
@@ -639,17 +650,9 @@ describe("App shell workflows", () => {
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("md"));
     expect(screen.getByTestId("live-router-text")).toHaveTextContent("File A content");
 
-    // Critically: NO `pane:placeholder:paint` should ever fire for an `untitled:` path.
-    // The fallback untitled must not be activated up front. Diagnostics are written to
-    // localStorage by `logEvent`; we read them back and assert.
-    const log: Array<{ msg: string; detail?: string }> = JSON.parse(
-      localStorage.getItem("vr.diagnostics") ?? "[]",
-    );
-    const placeholderPaints = log
-      .filter((e) => e.msg === "pane:placeholder:paint")
-      .map((e) => e.detail ?? "");
-    expect(placeholderPaints).not.toContain(expect.stringMatching(/untitled:/));
-    expect(placeholderPaints).toContain(`path=${fileA}`);
+    const activePane = document.querySelector<HTMLElement>("[data-vr-pane-state='active']");
+    expect(activePane).toHaveAttribute("data-vr-document-path", fileA);
+    expect(activePane).toHaveAttribute("data-vr-router-state", "live");
 
     // The restore indicator must have been visible at some point (gates on
     // `!active && restoringSession && openDocs.length > 0`) and must be cleared now.
@@ -678,7 +681,7 @@ describe("App shell workflows", () => {
 
     renderApp();
     await waitFor(() => expect(screen.getByTestId("live-router-text")).toHaveTextContent("Active"));
-    expect(releaseBackground).toBeDefined();
+    await waitFor(() => expect(releaseBackground).toBeDefined());
 
     releaseBackground(first);
     await waitFor(() =>
@@ -703,13 +706,9 @@ describe("App shell workflows", () => {
     renderApp();
 
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("txt"));
-    const log: Array<{ msg: string; detail?: string }> = JSON.parse(
-      localStorage.getItem("vr.diagnostics") ?? "[]",
-    );
-    const placeholderPaints = log
-      .filter((e) => e.msg === "pane:placeholder:paint")
-      .map((e) => e.detail ?? "");
-    expect(placeholderPaints).toContain("path=untitled:7");
+    const activePane = document.querySelector<HTMLElement>("[data-vr-pane-state='active']");
+    expect(activePane).toHaveAttribute("data-vr-document-path", "untitled:7");
+    expect(activePane).toHaveAttribute("data-vr-router-state", "live");
   });
 
   // Regression: the saved-active untitled test above only checked that the tab restored and the

@@ -266,25 +266,24 @@ describe("DocumentRouterTable", () => {
     );
   });
 
-  it("commits a cold tab shell before deferred reconciliation mounts its router", () => {
+  it("mounts a cold active router in the tab-selection commit without an empty shell", () => {
     mounts.clear();
     const coldLive = new Set(["/one.md", "/two.md"]);
     const { container, rerender } = render(
       <DocumentRouterTable {...(props("/two.md", "md", coldLive) as never)} />,
     );
-    rerender(<DocumentRouterTable {...(props("/three.md", "md", coldLive) as never)} />);
-    const panes = [...container.querySelectorAll(".absolute")];
-    expect(panes[2]).toHaveAttribute("data-vr-router-state", "shell");
-    expect(container.querySelector('[data-testid="/three.md"]')).toBeNull();
-    expect(container.querySelector('[data-testid="/two.md"]')).not.toBeNull();
-
     rerender(
       <DocumentRouterTable
-        {...(props("/three.md", "md", new Set(["/two.md", "/three.md"])) as never)}
+        {...({
+          ...props("/three.md", "md", coldLive),
+          renderedPaths: new Set(["/one.md", "/two.md"]),
+        } as never)}
       />,
     );
+    const panes = [...container.querySelectorAll(".absolute")];
     expect(panes[2]).toHaveAttribute("data-vr-router-state", "live");
     expect(container.querySelector('[data-testid="/three.md"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="/two.md"]')).not.toBeNull();
   });
 
   it("retains protected paths beyond ordinary active plus MRU limit", () => {
