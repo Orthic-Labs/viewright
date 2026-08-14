@@ -18,6 +18,19 @@ Last updated: 2026-08-14
 - Verification passes: independent Oracle audit, TypeScript, 188 test files / 1,337 tests, regression guards, diff check, signed Windows production build, & installed WebView2 Markdown/HTML inline-edit acceptance.
 - Packaged Windows native clipboard/drop acceptance remains pending; current source-level drop routing suppresses duplicate native `open-file` events while preserving non-image drops. Installed WebView2 acceptance now proves Markdown structural headings plus Interactive HTML styled inline editing/commit.
 
+## Windows 0.1.75 signed dogfood installer (2026-08-14)
+
+- Restored inline-editor dialog semantics, made transparent computed block backgrounds resolve to opaque app panel colour, removed obsolete edit-fingerprint DOM stamping, & removed dead HTML view-change prop wiring.
+- Biome, TypeScript, full HTML suite (10 files / 116 tests), release doctor, raw EXE + installer signing verification, updater signing, hardening, silent install, & installed WebView2 QA passed.
+- Source commits: `e7bedcf8` (HTML overlay corrections) & `5bad6a74` (0.1.75 release sync), pushed to `origin/main`.
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.75_x64-setup.exe`, SHA-256
+  `61CD2A14F9137A9F7CEEC4DBE0EC474637EF2DA415BE3B6161A76DA164A79AB8`, size `9,133,896` bytes,
+  Authenticode `Valid` with RFC3161 timestamp.
+- Installed binary reports product/file version `0.1.75`, SHA-256
+  `7AAE66B84DCB20202C3922B452A3B8C64F2BB7126E37BDF5F86EB409139AF42C`, & Authenticode `Valid`.
+- Installed QA proved `role="dialog"`, `aria-modal="true"`, opaque `rgb(17, 19, 24)` overlay background, rendered-style preservation, structural Markdown H1, & HTML Done application. Runtime sample: 67 info events, 0 warnings/errors, max 152 ms.
+- RightKit seal: `viewright-0.1.75-5bad6a74`; build only, not uploaded or published.
+
 ## Windows 0.1.74 signed dogfood installer (2026-08-14)
 
 - Restored rendered Markdown structural toolbar operations, left-aligned toolbar placement, & true styled inline HTML block editing in Safe + Interactive without full-page mode changes or refusal dialogs for editable blocks.
