@@ -1,6 +1,29 @@
 # ViewRight State
 
-Last updated: 2026-08-14
+Last updated: 2026-08-15
+
+## Windows 0.1.83 signed document-toolbar Find/Replace installer (2026-08-15)
+
+- Find/Replace now lives in one flat, in-flow row inside each searchable Markdown, MDX, TXT/source,
+  HTML, PDF, & DOCX toolbar. Visible `Find` triggers remain available without covering document content.
+- Repaired MDX iframe runtime regex escaping discovered during installed QA; rendered MDX preview now
+  loads, searches, highlights, & reports match counts. Parse regression coverage prevents recurrence.
+- Verification passes: Biome, TypeScript, 193 files / 1,366 tests, 27 JS regression guards,
+  127 Rust tests plus fmt/check/clippy, production build, DOCX fidelity, dependency audit, hidden browser QA,
+  release doctor, updater signing, & hardening scan.
+- Source commits: `02b8f8bf` (toolbar Find/Replace integration + 0.1.83 sync) & `ca1def63`
+  (MDX runtime repair + parse guard).
+- Installer: `D:\Claude\viewright\ViewRight_0.1.83_x64-setup.exe`, SHA-256
+  `7526C3D94B9B2F9835C423697FD28D00F8B5F159F3B0C3E9D02639680256F258`, size `9,138,088`
+  bytes, Authenticode `Valid` with RFC3161 timestamp. Silent install exited 0.
+- Installed binary reports product/file version `0.1.83`, SHA-256
+  `A2958AF30DE1C400BE49C05CF34F9F6D959950AAEA5192EDB1F651EE9E38DB34`, & Authenticode `Valid`.
+- Installed WebView2 QA passed Markdown, rendered MDX, TXT, HTML, PDF, & DOCX search with exactly one
+  static toolbar-owned row, matching text, clear content geometry, Markdown/TXT Replace controls, &
+  zero console warnings, errors, exceptions, or log errors. Screenshots:
+  `.gstack/qa-reports/screenshots/viewright-installed-0.1.83-mdx-find.png` &
+  `.gstack/qa-reports/screenshots/viewright-installed-0.1.83-docx-find.png`.
+- RightKit seal: `viewright-0.1.83-ca1def63`; build only, not uploaded or published.
 
 ## Windows 0.1.76 signed Markdown live-editor dogfood installer (2026-08-14)
 
