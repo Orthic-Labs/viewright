@@ -197,7 +197,7 @@ Built:
 
 Built:
 
-- shared Find bar across Markdown, source, HTML, PDF, and DOCX
+- shared toolbar Find/Replace row across Markdown, MDX, TXT/source, HTML, PDF, and DOCX
 - match-case and whole-word toggles
 - F3 and Shift+F3 navigation
 - replace and replace-all in rendered Markdown, editable source, and DOCX surfaces

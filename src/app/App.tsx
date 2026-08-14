@@ -267,10 +267,9 @@ export function App() {
     openFind,
     openFindAll,
     findBarEl,
-    viewerPlacesFind,
     canOpenFind,
     findOpen,
-  } = useSearchController(activePath, active, view, openDocs, activate);
+  } = useSearchController(activePath, active, openDocs, activate);
   // Per-path, STABLE binding of the controller's `registerSearchProvider`. Each doc pane is rendered
   // inside a `.map` below, so an inline `(p) => registerSearchProvider(doc.path, p)` would be a fresh
   // function every render — and viewers (MarkdownView/MarkdownSplitPane, HTML, PDF) list their register
@@ -944,22 +943,11 @@ export function App() {
             modeSlot={modeSlot}
           />
         )}
-        {/* Content region. Scroll-owning viewers (PDF, DOCX, source editors) place the FindBar
-            inside their own page area via the `findBar` prop. Markdown preview has no internal
-            scroll, so its find renders here at the content-region top-right (stays put on scroll). */}
+        {/* Search-capable viewers place one shared FindBar in their toolbar. */}
         <div
           data-vr-content-plane
           className="relative min-h-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
         >
-          {/* Active-tab overlays live at the region level (above the per-tab scroll panes). HTML renders
-              its own nav chrome, so the find bar clears it; Markdown preview has none, so top-3. */}
-          {!viewerPlacesFind && findBarEl && (
-            <div
-              className={`absolute right-3 z-40 ${active?.format === "html" ? "top-[3.25rem]" : "top-3"}`}
-            >
-              {findBarEl}
-            </div>
-          )}
           {zoomHud && (
             <div className="pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
               {zoomHud}

@@ -1,11 +1,10 @@
-import type { MutableRefObject, ReactNode, RefObject, WheelEventHandler } from "react";
+import type { MutableRefObject, RefObject, WheelEventHandler } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { OutlineNode, Size } from "./pdfShared";
 import { PdfOutline } from "./PdfOutline";
 import { PdfThumbnails } from "./PdfThumbnails";
 
 export function PdfViewerBody({
-  findBar,
   panel,
   outline,
   pdfDoc,
@@ -22,7 +21,6 @@ export function PdfViewerBody({
   onSelectPage,
   onWheel,
 }: {
-  findBar?: ReactNode;
   panel: null | "outline" | "thumbs";
   outline: OutlineNode[] | null;
   pdfDoc: PDFDocumentProxy | null;
@@ -41,7 +39,6 @@ export function PdfViewerBody({
 }) {
   return (
     <div className="relative flex min-h-0 flex-1">
-      {findBar && <div className="absolute right-3 top-3 z-40">{findBar}</div>}
       {panel && (
         <aside
           className={`no-print shrink-0 overflow-hidden border-r border-line bg-panel ${panel === "outline" ? "w-64" : "w-44"}`}

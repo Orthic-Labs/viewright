@@ -39,6 +39,7 @@ interface Props {
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   /** Shared FindBar element, floated top-right inside the DOCX page area (below the toolbar). */
   findBar?: ReactNode;
+  onRequestFind?: () => void;
 }
 
 /** Editable DOCX pane (round-trip via Eigenpal's Apache-2.0 engine, client-side).
@@ -52,6 +53,7 @@ export function DocxPane({
   registerMenu,
   registerSearchProvider,
   findBar,
+  onRequestFind,
 }: Props) {
   const ref = useRef<DocxEditorRef>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
@@ -270,8 +272,6 @@ export function DocxPane({
 
   return (
     <div className="relative h-full w-full">
-      {/* Shared FindBar floats top-right of the pane (DOCX is scroll-owning, like PDF). */}
-      {findBar && <div className="absolute right-3 top-14 z-40">{findBar}</div>}
       <div className="vr-docx h-full w-full overflow-auto" onWheel={onWheelZoom}>
         <style>{epThemeCss}</style>
         <div ref={paneRef} className="h-full w-full">
@@ -291,6 +291,8 @@ export function DocxPane({
                   context={context}
                   outlineOpen={outlineOpen}
                   onToggleOutline={() => setOutlineOpen((o) => !o)}
+                  findBar={findBar}
+                  onRequestFind={onRequestFind}
                 />
               );
             }}

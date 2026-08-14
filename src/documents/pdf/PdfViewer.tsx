@@ -62,6 +62,7 @@ export function PdfViewer({
   registerPrint,
   registerSearchProvider,
   findBar,
+  onRequestFind,
 }: {
   url?: string;
   active?: boolean;
@@ -71,8 +72,9 @@ export function PdfViewer({
    *  documentPrinting.ts printPdfDocument. */
   registerPrint?: (fn: (() => Promise<boolean>) | null) => void;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
-  /** Shared FindBar element (or null), rendered floating top-right of the page area. */
+  /** Shared FindBar element placed by the PDF toolbar. */
   findBar?: ReactNode;
+  onRequestFind?: () => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const restoredRef = useRef(false); // applied initialView page once per document
@@ -537,10 +539,11 @@ export function PdfViewer({
         onCommitScaleDraft={commitScaleDraft}
         onSetFit={setFitMode}
         onRotate={rotate}
+        findBar={findBar}
+        onRequestFind={onRequestFind}
       />
 
       <PdfViewerBody
-        findBar={findBar}
         panel={panel}
         outline={outline}
         pdfDoc={pdfDoc}

@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import { describe, expect, it } from "vitest";
-import type { LoadedDocument, SearchProvider, ViewMode } from "../documents/types";
+import type { LoadedDocument, SearchProvider } from "../documents/types";
 import { useSearchController } from "./useSearchController";
 
 const htmlDoc: LoadedDocument = {
@@ -24,52 +24,45 @@ const sourceProvider: SearchProvider = {
   close: () => {},
 };
 
-function Harness({
-  provider,
-  view = "interactive",
-}: {
-  provider: SearchProvider | null;
-  view?: ViewMode;
-}) {
-  const { registerSearchProvider, viewerPlacesFind } = useSearchController(
+function Harness({ provider }: { provider: SearchProvider | null }) {
+  const { registerSearchProvider, openFind, findBarEl } = useSearchController(
     htmlDoc.path,
     htmlDoc,
-    view,
   );
   useEffect(() => {
     // Providers are now path-scoped (keep-alive): register the active doc's provider by its path.
     registerSearchProvider(htmlDoc.path, provider);
-  }, [provider, registerSearchProvider]);
-  return <div>{viewerPlacesFind ? "viewer" : "app"}</div>;
+    openFind(false);
+  }, [provider, registerSearchProvider, openFind]);
+  return <>{findBarEl}</>;
 }
 
-describe("useSearchController placement", () => {
-  it("lets the HTML source drawer place the FindBar when its source provider is current", async () => {
+describe("useSearchController", () => {
+  it("creates one toolbar-owned FindBar for the current provider", async () => {
     render(<Harness provider={sourceProvider} />);
 
-    expect(await screen.findByText("viewer")).toBeInTheDocument();
+    expect(
+      (await screen.findByLabelText("Find text")).closest("[data-vr-find-placement]"),
+    ).toHaveAttribute("data-vr-find-placement", "toolbar");
   });
 
   // Keep-alive: several panes are mounted, each registering its OWN path's provider. The LIVE provider
   // must follow the ACTIVE tab on switch (no remount) — this is the regression risk keep-alive adds.
   it("the live provider follows the active path across switches (path-scoped registration)", () => {
-    const { result, rerender } = renderHook(
-      ({ p }) => useSearchController(p, htmlDoc, "interactive"),
-      {
-        initialProps: { p: "A" },
-      },
-    );
+    const { result, rerender } = renderHook(({ p }) => useSearchController(p, htmlDoc), {
+      initialProps: { p: "A" },
+    });
     act(() => {
       result.current.registerSearchProvider("A", sourceProvider); // tab A has a source provider
       result.current.registerSearchProvider("B", null); // tab B has none
     });
-    expect(result.current.viewerPlacesFind).toBe(true); // A active → its source provider drives placement
+    expect(result.current.searchProvider).toBe(sourceProvider);
 
     rerender({ p: "B" });
-    expect(result.current.viewerPlacesFind).toBe(false); // B active (no provider) → App places the bar
+    expect(result.current.searchProvider).toBeNull();
 
     rerender({ p: "A" });
-    expect(result.current.viewerPlacesFind).toBe(true); // back to A's provider WITHOUT re-registering
+    expect(result.current.searchProvider).toBe(sourceProvider);
   });
 
   it("opens content search in all-tabs scope from the sidebar action", () => {
@@ -78,9 +71,7 @@ describe("useSearchController placement", () => {
       { ...htmlDoc, path: "B", displayName: "B" },
     ];
     const activate = async () => {};
-    const { result } = renderHook(() =>
-      useSearchController("A", docs[0], "interactive", docs, activate),
-    );
+    const { result } = renderHook(() => useSearchController("A", docs[0], docs, activate));
     act(() => {
       result.current.registerSearchProvider("A", sourceProvider);
       result.current.registerSearchProvider("B", sourceProvider);

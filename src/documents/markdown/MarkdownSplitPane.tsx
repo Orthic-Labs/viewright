@@ -77,6 +77,7 @@ interface Props {
   onSave: () => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
   findBar?: ReactNode;
+  onRequestFind?: () => void;
   onOpenPath?: (path: string) => void;
   onChangeView?: (view: ViewMode) => void;
   active?: boolean;
@@ -98,6 +99,7 @@ export function MarkdownSourceDrawer({
   onSave,
   registerSourceProvider,
   findBar,
+  onRequestFind,
   headings,
   sourceFocusMode,
   sourceTypewriterMode,
@@ -122,6 +124,7 @@ export function MarkdownSourceDrawer({
   onSave: () => void;
   registerSourceProvider: (provider: SearchProvider | null) => void;
   findBar?: ReactNode;
+  onRequestFind?: () => void;
   headings: ReturnType<typeof collectMarkdownHeadings>;
   sourceFocusMode: boolean;
   sourceTypewriterMode: boolean;
@@ -156,6 +159,7 @@ export function MarkdownSourceDrawer({
             onSave={onSave}
             registerSearchProvider={registerSourceProvider}
             findBar={findBar}
+            onRequestFind={onRequestFind}
             sourceToolbarActions={
               <MarkdownSourceActions
                 headings={headings}
@@ -265,6 +269,7 @@ export function MarkdownSplitPane({
   onSave,
   registerSearchProvider,
   findBar,
+  onRequestFind,
   documentPath,
   subscribeEdits,
   getEditSnapshot,
@@ -510,6 +515,8 @@ export function MarkdownSplitPane({
             captureSelection={captureHybridSelection}
             scrollContainerRef={scrollContainerRef}
             onScroll={onScroll}
+            findBar={findBar}
+            onRequestFind={onRequestFind}
           >
             <MarkdownEditor
               text={renderedText}
@@ -560,6 +567,7 @@ export function MarkdownSplitPane({
           onSave={onSave}
           registerSourceProvider={registerSourceProvider}
           findBar={findBar}
+          onRequestFind={onRequestFind}
           {...drawerProps}
           sourceFullscreen
           showFullscreenToggle={false}

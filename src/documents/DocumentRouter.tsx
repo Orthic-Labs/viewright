@@ -107,7 +107,7 @@ interface Props {
   /** Markdown live view owns its scroll below fixed authoring chrome. */
   markdownScrollRef?: RefObject<HTMLDivElement | null>;
   onMarkdownScroll?: UIEventHandler<HTMLDivElement>;
-  /** Shared FindBar element, placed by the PDF viewer inside its page area (below its toolbar). */
+  /** Shared FindBar element, placed by each searchable document toolbar. */
   findBar?: ReactNode;
   /** Shell-level preview/source toggle. */
   onChangeView?: (view: ViewMode) => void;
@@ -218,6 +218,7 @@ function DocumentRouterImpl({
             registerPrint={registerPdfPrint}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            onRequestFind={onRequestFind}
           />
         </ViewerShell>
       );
@@ -234,6 +235,7 @@ function DocumentRouterImpl({
             registerMenu={onDocxToolbar}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            onRequestFind={onRequestFind}
           />
         </ViewerShell>
       );
@@ -264,6 +266,7 @@ function DocumentRouterImpl({
             onSave={onSave}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            onRequestFind={onRequestFind}
             active={active}
           />
         </ViewerShell>
@@ -316,6 +319,7 @@ function DocumentRouterImpl({
             onSave={onSave}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            onRequestFind={onRequestFind}
             onOpenPath={onOpenPath}
             onImportGranted={onMdxImportGranted}
             active={active}
@@ -340,6 +344,7 @@ function DocumentRouterImpl({
               onSave={onSave}
               registerSearchProvider={registerSearchProvider}
               findBar={findBar}
+              onRequestFind={onRequestFind}
               onOpenPath={onOpenPath}
               onChangeView={onChangeView}
               active={active}

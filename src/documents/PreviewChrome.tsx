@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { CaretLeft } from "@phosphor-icons/react/dist/icons/CaretLeft";
 import { CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
 import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise";
 import { ViewportSwitch, type Viewport } from "./previewViewport";
 import { ChromeButton } from "./ChromeButton";
+import { DocumentFindButton, DocumentToolbarFindRow } from "./DocumentToolbarFind";
 
 export type { Viewport };
 
@@ -45,6 +46,8 @@ export function PreviewChrome({
   onBack,
   onForward,
   trailing,
+  findBar,
+  onRequestFind,
 }: {
   /** The path (file) or URL shown in the address bar; click to copy. */
   address: string;
@@ -59,6 +62,8 @@ export function PreviewChrome({
   onBack?: () => void;
   onForward?: () => void;
   trailing: ChromeTrailing;
+  findBar?: ReactNode;
+  onRequestFind?: () => void;
 }) {
   const hasNav = !!onBack && !!onForward;
   const navBack = onBack ?? (() => {});
@@ -77,65 +82,69 @@ export function PreviewChrome({
       });
   };
   return (
-    <div className="no-print vr-chrome vr-document-toolbar flex min-w-0 shrink-0 items-center gap-2 overflow-x-auto border-b border-line bg-panel-2 py-1.5 pl-5 pr-3 text-xs">
-      {hasNav && (
-        <>
-          <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={navBack}>
-            <ChevronLeft />
-          </ChromeButton>
-          <ChromeButton ariaLabel="Forward" disabled={!canGoForward} onClick={navForward}>
-            <ChevronRight />
-          </ChromeButton>
-        </>
-      )}
-
-      {/* Address bar: click to copy; reload pinned at the right edge, browser-style. Capped width so it
-          doesn't crowd the trailing controls. */}
-      <div className="hidden min-w-0 max-w-[54rem] flex-1 items-center rounded border border-line bg-ink/50 md:flex">
-        <button
-          type="button"
-          onClick={copyAddress}
-          title={`${address}\n(click to copy)`}
-          className="vr-focus min-w-0 flex-1 truncate px-3 py-1 text-left font-mono text-muted hover:text-paper"
-        >
-          {address}
-          {dirty && <span className="text-copper-hi"> *</span>}
-        </button>
-        {copied && (
-          <span
-            aria-live="polite"
-            className="shrink-0 px-2 text-[11px] font-semibold text-emerald-400"
-          >
-            Copied
-          </span>
+    <div className="no-print vr-chrome vr-document-toolbar flex min-w-0 shrink-0 flex-col border-b border-line bg-panel-2 text-xs">
+      <div className="flex min-w-0 items-center gap-2 overflow-x-auto py-1.5 pl-5 pr-3">
+        {hasNav && (
+          <>
+            <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={navBack}>
+              <ChevronLeft />
+            </ChromeButton>
+            <ChromeButton ariaLabel="Forward" disabled={!canGoForward} onClick={navForward}>
+              <ChevronRight />
+            </ChromeButton>
+          </>
         )}
-        <button
-          type="button"
-          onClick={onReload}
-          aria-label="Reload preview"
-          title="Reload preview"
-          className="vr-press vr-focus shrink-0 border-l border-line px-2 py-1 text-muted hover:text-copper-hi"
-        >
+
+        {/* Address bar: click to copy; reload pinned at the right edge, browser-style. Capped width so it
+          doesn't crowd the trailing controls. */}
+        <div className="hidden min-w-0 max-w-[54rem] flex-1 items-center rounded border border-line bg-ink/50 md:flex">
+          <button
+            type="button"
+            onClick={copyAddress}
+            title={`${address}\n(click to copy)`}
+            className="vr-focus min-w-0 flex-1 truncate px-3 py-1 text-left font-mono text-muted hover:text-paper"
+          >
+            {address}
+            {dirty && <span className="text-copper-hi"> *</span>}
+          </button>
+          {copied && (
+            <span
+              aria-live="polite"
+              className="shrink-0 px-2 text-[11px] font-semibold text-emerald-400"
+            >
+              Copied
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onReload}
+            aria-label="Reload preview"
+            title="Reload preview"
+            className="vr-press vr-focus shrink-0 border-l border-line px-2 py-1 text-muted hover:text-copper-hi"
+          >
+            <ReloadIcon />
+          </button>
+        </div>
+
+        {/* Narrow widths hide the address bar — keep reload reachable. */}
+        <ChromeButton ariaLabel="Reload preview" onClick={onReload} className="md:hidden">
           <ReloadIcon />
-        </button>
-      </div>
-
-      {/* Narrow widths hide the address bar — keep reload reachable. */}
-      <ChromeButton ariaLabel="Reload preview" onClick={onReload} className="md:hidden">
-        <ReloadIcon />
-      </ChromeButton>
-
-      <div className="ml-auto flex shrink-0 items-center gap-2">
-        <ViewportSwitch value={viewport} onChange={onViewport} />
-        <ChromeButton
-          ariaLabel={trailing.ariaLabel}
-          active={trailing.active}
-          onClick={trailing.onClick}
-          className="px-2.5"
-        >
-          {trailing.label}
         </ChromeButton>
+
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <ViewportSwitch value={viewport} onChange={onViewport} />
+          <DocumentFindButton onRequestFind={onRequestFind} active={!!findBar} />
+          <ChromeButton
+            ariaLabel={trailing.ariaLabel}
+            active={trailing.active}
+            onClick={trailing.onClick}
+            className="px-2.5"
+          >
+            {trailing.label}
+          </ChromeButton>
+        </div>
       </div>
+      <DocumentToolbarFindRow findBar={findBar} />
     </div>
   );
 }

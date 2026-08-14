@@ -51,12 +51,15 @@ describe("MarkdownWorkspacePanel", () => {
     expect(analyze).not.toHaveBeenCalled();
 
     const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
-    expect(toolbar).toHaveClass("flex-row", "w-fit", "max-w-full", "bg-panel-2/90");
-    expect(toolbar).not.toHaveClass("backdrop-blur-sm");
-    expect(toolbar.parentElement).toHaveAttribute("data-vr-markdown-hero");
-    expect(toolbar.parentElement).toHaveClass("shrink-0", "bg-ink", "px-8");
-    expect(toolbar.parentElement).not.toHaveClass("sticky", "top-0");
-    expect(toolbar.parentElement).not.toHaveClass("h-0");
+    const toolbarShell = toolbar.parentElement!;
+    const hero = toolbarShell.parentElement!;
+    expect(toolbar).toHaveClass("flex-row", "flex-wrap");
+    expect(toolbarShell).toHaveClass("w-fit", "max-w-full", "bg-panel-2/90");
+    expect(toolbarShell).not.toHaveClass("backdrop-blur-sm");
+    expect(hero).toHaveAttribute("data-vr-markdown-hero");
+    expect(hero).toHaveClass("shrink-0", "bg-ink", "px-8");
+    expect(hero).not.toHaveClass("sticky", "top-0");
+    expect(hero).not.toHaveClass("h-0");
     fireEvent.click(within(toolbar).getByRole("button", { name: "Issues" }));
     expect(analyze).toHaveBeenCalled();
     fireEvent.click(within(toolbar).getByRole("button", { name: "Outline" }));

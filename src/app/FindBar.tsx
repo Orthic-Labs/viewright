@@ -10,6 +10,7 @@ interface FindBarProps {
   scope?: "current" | "all";
   onScopeChange?: (scope: "current" | "all") => void;
   canCrossDoc?: boolean;
+  placement?: "floating" | "toolbar";
 }
 
 const EMPTY: SearchResult = { count: 0, activeIndex: -1 };
@@ -40,6 +41,7 @@ export function FindBar({
   scope = "current",
   onScopeChange,
   canCrossDoc = false,
+  placement = "floating",
 }: FindBarProps) {
   const [query, setQuery] = useState("");
   const [replaceText, setReplaceText] = useState("");
@@ -163,7 +165,14 @@ export function FindBar({
     }`;
 
   return (
-    <div className="no-print flex w-fit max-w-full flex-col gap-1 rounded-lg border border-line bg-panel p-1 font-sans text-[11px] shadow-xl select-none">
+    <div
+      data-vr-find-placement={placement}
+      className={`no-print flex max-w-full flex-col gap-1 font-sans text-[11px] select-none ${
+        placement === "toolbar"
+          ? "w-full min-w-0"
+          : "w-fit rounded-lg border border-line bg-panel p-1 shadow-xl"
+      }`}
+    >
       <div className="flex max-w-full items-center gap-1 overflow-x-auto">
         {canReplace && (
           <button

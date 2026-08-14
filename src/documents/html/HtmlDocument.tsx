@@ -1061,6 +1061,8 @@ export function HtmlDocument({
         onForward={() => goHistory(1)}
         onViewport={(next) => setViewportMode(next === "desktop" ? "auto" : next)}
         onReload={doReload}
+        findBar={drawerOpen ? undefined : findBar}
+        onRequestFind={onRequestFind}
         trailing={{
           label: "source",
           ariaLabel: "Toggle source",
@@ -1130,6 +1132,7 @@ export function HtmlDocument({
             onDiscardPage={() => onDiscardPage(entryPath, activePath)}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            onRequestFind={onRequestFind}
             sourceViewStateRef={sourceViewStateRef}
             sourceEditorRef={sourceEditorRef}
             pendingInspectRangeRef={pendingInspectRangeRef}

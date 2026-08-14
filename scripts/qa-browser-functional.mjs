@@ -201,6 +201,72 @@ try {
       }
       if (frame.bootVisible)
         throw new Error(`${doc} route still shows boot screen after app readiness.`);
+      if (doc === "image") {
+        const findTriggers = await evaluateJson(
+          cdp,
+          `${doc} find trigger count`,
+          `document.querySelectorAll('button[aria-label="Find or replace"]').length`,
+        );
+        if (findTriggers !== 0)
+          throw new Error(`Image toolbar exposed unsupported Find: ${findTriggers} triggers.`);
+      } else {
+        await waitFor(
+          cdp,
+          `${doc} toolbar Find trigger`,
+          `document.querySelectorAll('button[aria-label="Find or replace"]').length >= 1`,
+        );
+        await evaluate(
+          cdp,
+          `${doc} open toolbar find`,
+          `document.querySelector('button[aria-label="Find or replace"]')?.click()`,
+        );
+        await waitFor(
+          cdp,
+          `${doc} toolbar find row`,
+          `!!document.querySelector('[data-vr-toolbar-find] [data-vr-find-placement="toolbar"] input[aria-label="Find text"]')`,
+        );
+        const findLayout = await evaluateJson(
+          cdp,
+          `${doc} toolbar find layout`,
+          `(() => {
+            const row = document.querySelector('[data-vr-toolbar-find]');
+            const toolbar = row?.closest('.vr-document-toolbar');
+            const plane = document.querySelector('[data-vr-content-plane]');
+            const rowRect = row?.getBoundingClientRect();
+            const toolbarRect = toolbar?.getBoundingClientRect();
+            const planeRect = plane?.getBoundingClientRect();
+            return {
+              toolbarOwned: !!toolbar,
+              placement: row?.querySelector('[data-vr-find-placement]')?.getAttribute('data-vr-find-placement'),
+              insidePlane: !!rowRect && !!planeRect && rowRect.left >= planeRect.left && rowRect.right <= planeRect.right && rowRect.top >= planeRect.top,
+              clearsToolbar: !!rowRect && !!toolbarRect && rowRect.bottom <= toolbarRect.bottom + 1,
+              width: rowRect?.width ?? 0,
+              height: rowRect?.height ?? 0,
+            };
+          })()`,
+        );
+        if (
+          !findLayout.toolbarOwned ||
+          findLayout.placement !== "toolbar" ||
+          !findLayout.insidePlane ||
+          !findLayout.clearsToolbar ||
+          findLayout.width < 200 ||
+          findLayout.height < 30
+        ) {
+          throw new Error(`${doc} toolbar Find layout invalid: ${JSON.stringify(findLayout)}`);
+        }
+        await screenshot(cdp, OUT_DIR, `viewright-functional-${doc}-find.png`);
+        await evaluate(
+          cdp,
+          `${doc} close toolbar find`,
+          `document.querySelector('button[aria-label="Close find"]')?.click()`,
+        );
+        await waitFor(
+          cdp,
+          `${doc} toolbar find closed`,
+          `!document.querySelector('[data-vr-toolbar-find]')`,
+        );
+      }
       if (doc === "md") {
         await waitFor(
           cdp,
@@ -242,17 +308,19 @@ try {
             const rect = paragraph?.getBoundingClientRect();
             const toolbar = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
             const toolbarRect = toolbar?.getBoundingClientRect();
-            const toolbarGuard = toolbar?.parentElement;
-            const toolbarParentRect = toolbarGuard?.getBoundingClientRect();
+            const toolbarShell = toolbar?.parentElement;
+            const toolbarHero = toolbarShell?.parentElement;
+            const toolbarShellRect = toolbarShell?.getBoundingClientRect();
+            const toolbarHeroRect = toolbarHero?.getBoundingClientRect();
             const firstBlockRect = editor?.firstElementChild?.getBoundingClientRect();
-            const guardBackground = toolbarGuard ? getComputedStyle(toolbarGuard).backgroundColor : '';
+            const guardBackground = toolbarHero ? getComputedStyle(toolbarHero).backgroundColor : '';
             return {
               x: rect ? rect.left + Math.min(40, rect.width / 2) : 0,
               y: rect ? rect.top + Math.max(1, rect.height / 2) : 0,
-              toolbarAligned: !!toolbarParentRect && !!toolbarRect && Math.abs(toolbarRect.left - (toolbarParentRect.left + 32)) <= 2,
-              toolbarContentSized: !!toolbarParentRect && !!toolbarRect && toolbarRect.width < toolbarParentRect.width - 16,
-              toolbarGap: toolbarRect && firstBlockRect ? firstBlockRect.top - toolbarRect.bottom : null,
-              guardContainsToolbar: !!toolbarRect && !!toolbarParentRect && toolbarParentRect.bottom >= toolbarRect.bottom,
+              toolbarAligned: !!toolbarHeroRect && !!toolbarShellRect && Math.abs(toolbarShellRect.left - (toolbarHeroRect.left + 32)) <= 2,
+              toolbarContentSized: !!toolbarHeroRect && !!toolbarShellRect && toolbarShellRect.width < toolbarHeroRect.width - 16,
+              toolbarGap: toolbarShellRect && firstBlockRect ? firstBlockRect.top - toolbarShellRect.bottom : null,
+              guardContainsToolbar: !!toolbarShellRect && !!toolbarHeroRect && toolbarHeroRect.bottom >= toolbarShellRect.bottom,
               guardBackground,
             };
           })()`,
@@ -278,7 +346,7 @@ try {
           `(() => {
             const pane = document.querySelector('#vr-main-content');
             const toolbar = document.querySelector('[role="toolbar"][aria-label="Markdown tools"]');
-            const guard = toolbar?.parentElement;
+            const guard = toolbar?.parentElement?.parentElement;
             if (!(pane instanceof HTMLElement) || !(guard instanceof HTMLElement)) return { ok: false };
             pane.scrollTop = 120;
             const paneRect = pane.getBoundingClientRect();

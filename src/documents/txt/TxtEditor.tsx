@@ -15,6 +15,7 @@ export {
 } from "./sourceFormatting";
 import { viewRightTheme } from "./sourceTheme";
 import { SourceEditorToolbar } from "./SourceEditorToolbar";
+import { DocumentFindButton, DocumentToolbarFindRow } from "../DocumentToolbarFind";
 import { useSourceSearch } from "./useSourceSearch";
 import { useTextEditorCommands } from "./useTextEditorCommands";
 import { useCodeMirrorSourceEditor } from "./useCodeMirrorSourceEditor";
@@ -38,8 +39,9 @@ interface Props extends TextEditorProps {
   /** Source language profile. Markdown gets toolbar-aware shortcuts; HTML gets HTML parsing; plain is for TXT. */
   language?: SourceLanguage;
   registerSearchProvider: (provider: SearchProvider | null) => void;
-  /** Shared FindBar element (or null), floated top-right inside the editor area. */
+  /** Shared FindBar element placed in source toolbar chrome. */
   findBar?: ReactNode;
+  onRequestFind?: () => void;
   /** Optional right-side controls rendered in the source toolbar. */
   sourceToolbarActions?: ReactNode;
   initialViewState?: SourceEditorViewState | null;
@@ -63,6 +65,7 @@ export function TextEditor({
   language = markdownToolbar ? "markdown" : "plain",
   registerSearchProvider,
   findBar,
+  onRequestFind,
   sourceToolbarActions,
   initialViewState = null,
   onViewStateChange,
@@ -233,35 +236,37 @@ export function TextEditor({
         />
       )}
       <div className="flex h-full min-w-0 flex-col overflow-hidden">
-        {language !== "plain" && (
-          <SourceEditorToolbar
-            folded={sourceFolded}
-            showInvisibles={showInvisibles}
-            actions={sourceToolbarActions}
-            onFormat={formatFromEditor}
-            onToggleFold={toggleFoldAll}
-            onGoToLine={() => setGoLineOpen(true)}
-            onToggleInvisibles={() => setShowInvisibles((value) => !value)}
-          />
-        )}
-        {/* Plain txt has no in-editor toolbar row — its spell-check + word-wrap toggles live in the
-            app's View menu (DocActionBar), the same place md/html expose word wrap. md/html keep the
-            SourceEditorToolbar / MarkdownSourceToolbar. */}
-        {markdownToolbar && (
-          <MarkdownSourceToolbar
-            setHeading={setHeading}
-            wrapInline={wrapInline}
-            linePrefix={linePrefix}
-            openLink={openLink}
-            insertBlock={insertBlock}
-            formatTables={formatTablesFromEditor}
-          />
-        )}
-        {findBar && (
-          <div className="no-print flex shrink-0 justify-end border-b border-line bg-panel px-2 py-1">
-            {findBar}
-          </div>
-        )}
+        <div className="no-print vr-document-toolbar flex shrink-0 flex-col">
+          {language !== "plain" && (
+            <SourceEditorToolbar
+              folded={sourceFolded}
+              showInvisibles={showInvisibles}
+              actions={sourceToolbarActions}
+              findActive={!!findBar}
+              onRequestFind={onRequestFind}
+              onFormat={formatFromEditor}
+              onToggleFold={toggleFoldAll}
+              onGoToLine={() => setGoLineOpen(true)}
+              onToggleInvisibles={() => setShowInvisibles((value) => !value)}
+            />
+          )}
+          {language === "plain" && (
+            <div className="vr-chrome flex min-h-9 shrink-0 items-center justify-end border-b border-line bg-panel-2 px-2 py-1 text-muted">
+              <DocumentFindButton onRequestFind={onRequestFind} active={!!findBar} />
+            </div>
+          )}
+          {markdownToolbar && (
+            <MarkdownSourceToolbar
+              setHeading={setHeading}
+              wrapInline={wrapInline}
+              linePrefix={linePrefix}
+              openLink={openLink}
+              insertBlock={insertBlock}
+              formatTables={formatTablesFromEditor}
+            />
+          )}
+          <DocumentToolbarFindRow findBar={findBar} />
+        </div>
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           {goLineOpen && (
             <form

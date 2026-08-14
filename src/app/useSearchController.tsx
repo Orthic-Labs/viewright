@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FindBar } from "./FindBar";
-import type { LoadedDocument, SearchProvider, ViewMode } from "../documents/types";
+import type { LoadedDocument, SearchProvider } from "../documents/types";
 import { buildCrossDocProvider } from "./useCrossDocSearch";
 
 export type SearchScope = "current" | "all";
@@ -9,13 +9,11 @@ export type SearchScope = "current" | "all";
  * Shared find/replace controller. With keep-alive, several viewers can be mounted at once, so search
  * providers are registered PATH-SCOPED (each viewer registers its own path's provider on mount /
  * null on unmount); the LIVE provider that Find uses is the active tab's, re-selected on tab switch
- * (NOT on remount). Also owns find-bar open/replace state and the single FindBar element, and decides
- * whether the active viewer places the bar itself (scroll-owning) vs App rendering it at the top.
+ * (NOT on remount). Also owns find-bar open/replace state and the single toolbar FindBar element.
  */
 export function useSearchController(
   activePath: string | null,
   active: LoadedDocument | null,
-  view: ViewMode,
   openDocs?: LoadedDocument[],
   activate?: (path: string) => Promise<void>,
 ) {
@@ -52,36 +50,27 @@ export function useSearchController(
     }
   }, [activePath, scope, openDocs, activate]);
 
-  const openFind = (replace: boolean) => {
+  const openFind = useCallback((replace: boolean) => {
     setReplaceMode(replace);
     setFindBarOpen(true);
-  };
-  const openFindAll = () => {
+  }, []);
+  const openFindAll = useCallback(() => {
     setScope("all");
     setReplaceMode(false);
     setFindBarOpen(true);
-  };
+  }, []);
 
-  const viewerPlacesFind =
-    !!active &&
-    (active.format === "pdf" ||
-      active.format === "txt" ||
-      active.format === "docx" ||
-      view === "source" ||
-      (active.format === "html" && searchProvider?.kind === "source"));
   // Open even if the provider is still racing into place (HTML Safe render registers on iframe load;
   // Interactive registers a postMessage-driven preview provider; DOCX registers when its editor view
   // is ready). When the HTML source drawer is open it registers a "source" provider instead.
-  const canOpenFind =
-    !!searchProvider ||
-    (active?.format === "html" && (view === "preview" || view === "interactive")) ||
-    active?.format === "docx";
+  const canOpenFind = !!searchProvider || active?.format === "html" || active?.format === "docx";
   const canCrossDoc = !!openDocs && openDocs.length >= 2;
 
   const findBarEl: ReactNode =
     active && findBarOpen && searchProvider ? (
       <FindBar
         provider={searchProvider}
+        placement="toolbar"
         initialReplaceMode={replaceMode}
         scope={scope}
         onScopeChange={setScope}
@@ -101,7 +90,6 @@ export function useSearchController(
     openFind,
     openFindAll,
     findBarEl,
-    viewerPlacesFind,
     canOpenFind,
     findOpen: findBarOpen,
     scope,
