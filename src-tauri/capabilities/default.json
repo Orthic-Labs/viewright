@@ -23,7 +23,7 @@
     "process:allow-restart",
     {
       "identifier": "http:default",
-      "allow": [{ "url": "https://viewright.cc/*" }]
+      "allow": [{ "url": "https://viewright.cc/*" }, { "url": "https://api.spoares.com/*" }]
     }
   ]
 }

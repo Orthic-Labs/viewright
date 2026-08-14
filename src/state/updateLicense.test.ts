@@ -8,6 +8,10 @@ const nativeBridge = vi.hoisted(() => ({
   refresh: vi.fn(async () => {}),
 }));
 
+const nativeHttp = vi.hoisted(() => ({
+  fetch: vi.fn((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init)),
+}));
+
 // Mock secure-storage bridge so the module loads without Tauri
 vi.mock("./tauriBridge", () => ({
   deleteSecureUpdateLicense: vi.fn(async () => false),
@@ -28,6 +32,9 @@ vi.mock("@tauri-apps/plugin-updater", () => ({
 }));
 vi.mock("@tauri-apps/plugin-process", () => ({
   relaunch: vi.fn(async () => {}),
+}));
+vi.mock("@tauri-apps/plugin-http", () => ({
+  fetch: nativeHttp.fetch,
 }));
 
 import {
@@ -54,6 +61,7 @@ beforeEach(() => {
   nativeBridge.inTauri.mockReset().mockReturnValue(true);
   nativeBridge.lifecycle.mockReset().mockResolvedValue({ kind: "active_lifetime", isPro: true });
   nativeBridge.refresh.mockReset().mockResolvedValue(undefined);
+  nativeHttp.fetch.mockClear();
 });
 afterEach(() => localStorage.removeItem(UPDATE_CHECK_CACHE_KEY));
 
@@ -530,6 +538,7 @@ describe("shared update host contract", () => {
       "https://api.spoares.com/v1/apps/viewright/releases/status.json?platform=windows",
       expect.anything(),
     );
+    expect(nativeHttp.fetch).toHaveBeenCalledOnce();
     expect(setLatestVersion).toHaveBeenCalledWith("2.0.0");
     expect(setState).toHaveBeenCalledWith("license-required");
   });

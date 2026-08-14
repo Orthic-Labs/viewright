@@ -13,6 +13,7 @@ import {
   type StoredLicense as SdkLicense,
   type LicenseStorage,
 } from "@rightkit/license";
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import {
   createAutoUpdateClient,
   fetchReleaseStatus,
@@ -468,9 +469,13 @@ function releaseStatusUrl(): string {
   return `${RELEASE_STATUS_URL}?platform=${platform}`;
 }
 
+function fetchCurrentReleaseStatus() {
+  return fetchReleaseStatus(releaseStatusUrl(), inTauri() ? tauriFetch : fetch);
+}
+
 async function latestProUpdateVersion(): Promise<string | null> {
   try {
-    const status = await fetchReleaseStatus(releaseStatusUrl());
+    const status = await fetchCurrentReleaseStatus();
     return status.updateVersion && isNewerVersion(status.updateVersion, APP_VERSION)
       ? status.updateVersion
       : null;
@@ -581,7 +586,7 @@ async function checkPublicReleaseFallback(
   setLatestTier?: (tier: UpdateTier | null) => void,
 ): Promise<UpdateState> {
   try {
-    const status = await fetchReleaseStatus(releaseStatusUrl());
+    const status = await fetchCurrentReleaseStatus();
     const version = status.patchVersion?.trim() ?? "";
     if (!version || !isNewerVersion(version, APP_VERSION)) {
       if (status.updateVersion && isNewerVersion(status.updateVersion, APP_VERSION)) {
