@@ -235,7 +235,7 @@
 
   function resolveModuleId(spec, parentId) {
     if (typeof spec !== "string") throw new Error("MDX import specifier must be a string.");
-    if (/^https:\\/\\/viewright\\.invalid\\//i.test(spec)) return spec;
+    if (/^https:\/\/viewright\.invalid\//i.test(spec)) return spec;
     if (/^[a-z][a-z0-9+.-]*:/i.test(spec)) {
       throw new Error("Blocked external module import: " + spec);
     }
@@ -326,7 +326,7 @@
   let nodeIndex = [];
   let active = -1;
 
-  const isWordChar = (ch) => !!ch && /[\\p{L}\\p{N}_]/u.test(ch);
+  const isWordChar = (ch) => !!ch && /[\p{L}\p{N}_]/u.test(ch);
 
   function buildIndex() {
     nodeIndex = [];
