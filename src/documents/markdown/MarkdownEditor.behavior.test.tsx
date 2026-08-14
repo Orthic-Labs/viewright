@@ -142,10 +142,11 @@ describe("MarkdownEditor behavior", () => {
 
   it("registers find for the rendered Hybrid surface", async () => {
     let provider: SearchProvider | null = null;
+    const onChange = vi.fn();
     render(
       <MarkdownEditor
-        text={"Alpha beta alpha\n\nAlphabet soup\n"}
-        onChange={vi.fn()}
+        text={"Alpha **beta alpha**\n\nAlphabet soup\n"}
+        onChange={onChange}
         registerSearchProvider={(next) => {
           provider = next;
         }}
@@ -162,7 +163,12 @@ describe("MarkdownEditor behavior", () => {
       count: 2,
       activeIndex: 0,
     });
+    expect(provider?.canReplace).toBe(true);
     expect(provider?.next()).toEqual({ count: 2, activeIndex: 1 });
+    expect(provider?.replace?.("omega")).toEqual({ count: 1, activeIndex: 0 });
+    expect(onChange).toHaveBeenLastCalledWith("Alpha **beta omega**\n\nAlphabet soup\n");
+    expect(provider?.replaceAll?.("Gamma")).toEqual({ count: 0, activeIndex: -1 });
+    expect(onChange).toHaveBeenLastCalledWith("Gamma **beta omega**\n\nAlphabet soup\n");
     provider?.close();
   });
 

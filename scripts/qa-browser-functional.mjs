@@ -954,6 +954,77 @@ try {
         throw new Error(`Resize ${width} did not change editor geometry.`);
       resizePerf.push({ width, elapsed, layout });
     }
+    await key(cdp, "f", "KeyF", 70, 2);
+    await waitFor(
+      cdp,
+      "Markdown Find focused",
+      `document.activeElement?.getAttribute('aria-label') === 'Find text'`,
+    );
+    await evaluate(
+      cdp,
+      "enter Markdown Find query",
+      `(() => { const input = document.querySelector('input[aria-label="Find text"]'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; setter?.call(input, 'Media'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`,
+    );
+    await waitFor(
+      cdp,
+      "Markdown Find matched rendered text",
+      `!document.querySelector('button[aria-label="Next match"]')?.disabled`,
+    );
+    await evaluate(
+      cdp,
+      "close Markdown Find",
+      `document.querySelector('button[aria-label="Close find"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Markdown Find closed",
+      `!document.querySelector('input[aria-label="Find text"]')`,
+    );
+    await key(cdp, "h", "KeyH", 72, 2);
+    await waitFor(
+      cdp,
+      "Markdown Replace focused",
+      `document.activeElement?.getAttribute('aria-label') === 'Find text' && !!document.querySelector('input[aria-label="Replace with"]')`,
+    );
+    await evaluate(
+      cdp,
+      "enter Markdown Replace values",
+      `(() => {
+        const set = (label, value) => { const input = document.querySelector('input[aria-label="' + label + '"]'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; setter?.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); };
+        set('Find text', 'Media'); set('Replace with', 'Studio'); return true;
+      })()`,
+    );
+    await waitFor(
+      cdp,
+      "Markdown Replace matched rendered text",
+      `!document.querySelector('button[title="Replace current match"]')?.disabled`,
+    );
+    await evaluate(
+      cdp,
+      "replace rendered Markdown match",
+      `document.querySelector('button[title="Replace current match"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Markdown rendered replacement applied",
+      `document.querySelector('[data-vr-pane-state="active"] [aria-label="Markdown Hybrid editor"]')?.textContent?.includes('Studio Console Mermaid QA')`,
+    );
+    await evaluate(
+      cdp,
+      "close Markdown Replace",
+      `document.querySelector('button[aria-label="Close find"]')?.click()`,
+    );
+    await evaluate(
+      cdp,
+      "focus Markdown editor after Replace",
+      `document.querySelector('[data-vr-pane-state="active"] [aria-label="Markdown Hybrid editor"]')?.focus()`,
+    );
+    await key(cdp, "z", "KeyZ", 90, 2);
+    await waitFor(
+      cdp,
+      "Markdown replacement undo restored source",
+      `document.querySelector('[data-vr-pane-state="active"] [aria-label="Markdown Hybrid editor"]')?.textContent?.includes('Media Console Mermaid QA')`,
+    );
     for (let i = 0; i < 4; i++) {
       await key(cdp, "n", "KeyN", 78, 2);
       await sleep(350);
@@ -970,37 +1041,6 @@ try {
       "!!(document.querySelector('aside.w-10') || document.querySelector('[title=\"Show sidebar\"]'))",
     );
     await sleep(500);
-
-    const collapsedSearchTriggered = await evaluateJson(
-      cdp,
-      "collapsed search trigger",
-      `(() => {
-        const trigger = document.querySelector('button[aria-label="Search contents of open documents"]');
-        if (!(trigger instanceof HTMLButtonElement)) return {
-          triggered: false,
-          tabs: document.querySelectorAll('[data-vr-tab-path]').length,
-          controls: [...document.querySelectorAll('[data-vr-sidebar="collapsed"] button')].map((button) => button.getAttribute('aria-label')),
-        };
-        trigger.click();
-        return { triggered: true };
-      })()`,
-    );
-    if (!collapsedSearchTriggered.triggered) {
-      throw new Error(
-        `Collapsed search trigger was unavailable: ${JSON.stringify(collapsedSearchTriggered)}`,
-      );
-    }
-    await waitFor(
-      cdp,
-      "collapsed search opened & focused",
-      `(() => { const input = document.querySelector('input[aria-label="Find text"]'); return input instanceof HTMLInputElement && document.activeElement === input; })()`,
-    );
-    await key(cdp, "Escape", "Escape", 27);
-    await waitFor(
-      cdp,
-      "collapsed search closed",
-      "!document.querySelector('input[aria-label=\"Find text\"]')",
-    );
 
     const beforeClose = await evaluateJson(
       cdp,
@@ -1148,7 +1188,6 @@ try {
           routes: routeResults,
           panePerformance: { tabPerf, resizePerf, overflowGeometry, overflowScreenshot },
           collapsedClose: {
-            collapsedSearch: collapsedSearchTriggered,
             beforeClose,
             focusRoute,
             focusCloseState,

@@ -295,18 +295,17 @@ describe("Sidebar", () => {
     expect(onSearchAll).toHaveBeenCalledTimes(1);
   });
 
-  it("offers content search directly from the collapsed rail", () => {
+  it("keeps cross-document search out of collapsed rail", () => {
     localStorage.setItem("vr.sidebar.pinned", "0");
-    const onSearchAll = vi.fn();
     renderSidebar({
       openDocs: [oneDoc, twoDoc],
       activePath: oneDoc.path,
-      onSearchAll,
+      onSearchAll: vi.fn(),
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Search contents of open documents" }));
-
-    expect(onSearchAll).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole("button", { name: "Search contents of open documents" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show sidebar" })).toBeInTheDocument();
   });
 

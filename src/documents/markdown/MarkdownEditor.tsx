@@ -13,6 +13,7 @@ import {
 } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import type { SearchOptions, SearchProvider, SearchResult } from "../types";
+import type { TextMatch, TextNodeMapping } from "../searchUtils";
 import {
   applyHighlights,
   clearHighlights,
@@ -104,6 +105,27 @@ interface Props {
 }
 
 const EMPTY_SEARCH: SearchResult = { count: 0, activeIndex: -1 };
+const FIND_REPLACE_META = "viewright:markdown-find-replace";
+
+function editablePmRangeForMatch(
+  view: EditorView,
+  mappings: TextNodeMapping[],
+  match: TextMatch,
+): { from: number; to: number } | null {
+  try {
+    const start = mapOffsetToDOM(mappings, match.start);
+    const end = mapOffsetToDOM(mappings, match.end);
+    const from = view.posAtDOM(start.node, start.offset, -1);
+    const to = view.posAtDOM(end.node, end.offset, 1);
+    if (from >= to) return null;
+    const $from = view.state.doc.resolve(from);
+    const $to = view.state.doc.resolve(to);
+    if (!$from.sameParent($to) || !$from.parent.isTextblock) return null;
+    return { from, to };
+  } catch {
+    return null;
+  }
+}
 
 function isBlankDoc(doc: ProseMirrorNode) {
   return (
@@ -272,6 +294,46 @@ export function MarkdownEditor({
       const state = searchStateRef.current;
       if (!state.query || state.activeIndex < 0) return EMPTY_SEARCH;
       return runFind(state.query, state.options, state.activeIndex + direction);
+    },
+    [runFind],
+  );
+
+  const replaceFindMatch = useCallback(
+    (replacement: string): SearchResult => {
+      const view = viewRef.current;
+      const state = searchStateRef.current;
+      if (!view || !state.query || state.activeIndex < 0) return EMPTY_SEARCH;
+      const { text: flatText, mappings } = searchMappingsFor(view.dom);
+      const matches = findLiteralMatches(flatText, state.query, state.options);
+      const match = matches[state.activeIndex];
+      const range = match ? editablePmRangeForMatch(view, mappings, match) : null;
+      if (!range) return runFind(state.query, state.options, state.activeIndex + 1);
+      view.dispatch(
+        view.state.tr
+          .insertText(replacement, range.from, range.to)
+          .setMeta(FIND_REPLACE_META, { label: "Replace" }),
+      );
+      return runFind(state.query, state.options, state.activeIndex);
+    },
+    [runFind],
+  );
+
+  const replaceAllFindMatches = useCallback(
+    (replacement: string): SearchResult => {
+      const view = viewRef.current;
+      const state = searchStateRef.current;
+      if (!view || !state.query) return EMPTY_SEARCH;
+      const { text: flatText, mappings } = searchMappingsFor(view.dom);
+      const ranges = findLiteralMatches(flatText, state.query, state.options)
+        .map((match) => editablePmRangeForMatch(view, mappings, match))
+        .filter((range): range is { from: number; to: number } => range !== null)
+        .sort((left, right) => right.from - left.from);
+      if (!ranges.length) return runFind(state.query, state.options, 0);
+      let transaction = view.state.tr;
+      for (const range of ranges)
+        transaction = transaction.insertText(replacement, range.from, range.to);
+      view.dispatch(transaction.setMeta(FIND_REPLACE_META, { label: "Replace" }));
+      return runFind(state.query, state.options, 0);
     },
     [runFind],
   );
@@ -774,10 +836,14 @@ export function MarkdownEditor({
             emitChange(nextState.doc);
           } else {
             try {
+              const findReplace = transaction.getMeta(FIND_REPLACE_META) as
+                | { label: "Replace" }
+                | undefined;
               commitHybridProjection(before, nextState.doc, {
                 origin: "hybrid",
-                label: "Typing",
-                coalesceKey: "hybrid:typing",
+                label: findReplace?.label ?? "Typing",
+                coalesceKey: findReplace ? undefined : "hybrid:typing",
+                isolateHistory: !!findReplace,
                 expectedRevision: projectionRevisionRef.current,
                 fallbackSource: () => pmDocToMarkdown(nextState.doc),
               });
@@ -868,12 +934,14 @@ export function MarkdownEditor({
     if (!registerSearchProvider) return;
     const provider: SearchProvider = {
       kind: "markdown-preview",
-      canReplace: false,
+      canReplace: true,
       supportsMatchCase: true,
       supportsWholeWord: true,
       find: runFind,
       next: () => stepFind(1),
       prev: () => stepFind(-1),
+      replace: replaceFindMatch,
+      replaceAll: replaceAllFindMatches,
       seek: (matchIndex) => {
         const state = searchStateRef.current;
         if (state.query) runFind(state.query, state.options, matchIndex);
@@ -892,7 +960,7 @@ export function MarkdownEditor({
       provider.close();
       registerSearchProvider(null);
     };
-  }, [registerSearchProvider, runFind, stepFind]);
+  }, [registerSearchProvider, replaceAllFindMatches, replaceFindMatch, runFind, stepFind]);
 
   useEffect(() => {
     const view = viewRef.current;

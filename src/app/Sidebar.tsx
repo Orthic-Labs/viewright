@@ -367,7 +367,6 @@ function SidebarImpl(props: Props) {
         onOpenRecent={props.onOpenRecent}
         onClearRecents={onClearRecents}
         onOpenSettings={props.onOpenSettings}
-        onSearchAll={props.onSearchAll}
         onOpenUrl={props.onOpenUrl}
         onTogglePin={props.onTogglePin}
         openDocumentMenu={openDocumentMenu}

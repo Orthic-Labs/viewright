@@ -200,7 +200,7 @@ Built:
 - shared Find bar across Markdown, source, HTML, PDF, and DOCX
 - match-case and whole-word toggles
 - F3 and Shift+F3 navigation
-- replace in editable source and DOCX surfaces
+- replace and replace-all in rendered Markdown, editable source, and DOCX surfaces
 - cross-document search across open mounted tabs
 - expanded-sidebar content-search action opens Find directly in all-tabs scope; the sidebar filter
   remains a filename/path filter

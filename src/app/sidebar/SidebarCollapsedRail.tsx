@@ -8,7 +8,6 @@ import type { MouseEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObjec
 import type { LoadedDocument } from "../../documents/types";
 import type { FileEntry } from "../../state/library";
 import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
-import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import { FileTypeIcon } from "../../documents/FileTypeIcon";
 import { ClockIcon, PanelIcon, PlusIcon } from "./SidebarIcons";
 import { RailBtn } from "./SidebarPrimitives";
@@ -51,7 +50,6 @@ export function SidebarCollapsedRail({
   onOpenRecent,
   onClearRecents,
   onOpenSettings,
-  onSearchAll,
   onOpenUrl,
   onTogglePin,
   openDocumentMenu,
@@ -101,7 +99,6 @@ export function SidebarCollapsedRail({
   onOpenRecent: (entry: FileEntry) => void;
   onClearRecents: () => void;
   onOpenSettings: () => void;
-  onSearchAll?: () => void;
   onOpenUrl: () => void;
   onTogglePin: (path: string) => void;
   openDocumentMenu: (doc: LoadedDocument, event: MouseEvent) => void;
@@ -149,11 +146,6 @@ export function SidebarCollapsedRail({
         <RailBtn title="Recent documents" onClick={() => setRecentsOpen((o) => !o)}>
           <ClockIcon />
         </RailBtn>
-        {sorted.length >= 2 && onSearchAll && (
-          <RailBtn title="Search contents of open documents" onClick={onSearchAll}>
-            <MagnifyingGlass size={14} weight="regular" />
-          </RailBtn>
-        )}
 
         {plusOpen && (
           <NewOpenMenu
