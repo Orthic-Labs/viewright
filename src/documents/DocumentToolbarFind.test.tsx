@@ -2,35 +2,49 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DocumentFindButton, DocumentToolbarFindRow } from "./DocumentToolbarFind";
+import { DocumentToolbarSearch } from "./DocumentToolbarFind";
 
 describe("document toolbar find", () => {
-  it("exposes one accessible toolbar trigger with active state", () => {
+  it("exposes separate accessible Find and Replace triggers", () => {
     const onRequestFind = vi.fn();
-    render(<DocumentFindButton onRequestFind={onRequestFind} active />);
+    const onRequestReplace = vi.fn();
+    render(
+      <DocumentToolbarSearch
+        onRequestFind={onRequestFind}
+        onRequestReplace={onRequestReplace}
+        activeMode="find"
+      />,
+    );
 
-    const trigger = screen.getByRole("button", { name: "Find or replace" });
-    expect(trigger).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(trigger);
+    const find = screen.getByRole("button", { name: "Find" });
+    const replace = screen.getByRole("button", { name: "Replace" });
+    expect(find).toHaveAttribute("aria-pressed", "true");
+    expect(replace).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(find);
+    fireEvent.click(replace);
     expect(onRequestFind).toHaveBeenCalledTimes(1);
+    expect(onRequestReplace).toHaveBeenCalledTimes(1);
   });
 
-  it("owns open FindBar content in a flat toolbar row", () => {
+  it("owns open FindBar content beside toolbar mode buttons", () => {
     const { container } = render(
-      <DocumentToolbarFindRow findBar={<div data-testid="find-bar" />} />,
+      <DocumentToolbarSearch
+        findBar={<div data-testid="find-bar" />}
+        activeMode="find"
+        onRequestFind={() => {}}
+      />,
     );
 
     expect(screen.getByTestId("find-bar")).toBeInTheDocument();
-    expect(container.querySelector("[data-vr-toolbar-find]")).toHaveClass("border-t", "bg-panel-2");
+    expect(container.querySelector("[data-vr-toolbar-search]")).toHaveAttribute(
+      "data-vr-search-open",
+      "true",
+    );
+    expect(container.querySelector("[data-vr-toolbar-find]")).toBeInTheDocument();
   });
 
   it("renders no row or trigger without toolbar ownership", () => {
-    const { container } = render(
-      <>
-        <DocumentFindButton />
-        <DocumentToolbarFindRow />
-      </>,
-    );
+    const { container } = render(<DocumentToolbarSearch />);
 
     expect(container).toBeEmptyDOMElement();
   });

@@ -62,7 +62,9 @@ export function PdfViewer({
   registerPrint,
   registerSearchProvider,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
 }: {
   url?: string;
   active?: boolean;
@@ -74,7 +76,9 @@ export function PdfViewer({
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   /** Shared FindBar element placed by the PDF toolbar. */
   findBar?: ReactNode;
+  findMode?: "find" | "replace";
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const restoredRef = useRef(false); // applied initialView page once per document
@@ -540,7 +544,9 @@ export function PdfViewer({
         onSetFit={setFitMode}
         onRotate={rotate}
         findBar={findBar}
+        findMode={findMode}
         onRequestFind={onRequestFind}
+        onRequestReplace={onRequestReplace}
       />
 
       <PdfViewerBody

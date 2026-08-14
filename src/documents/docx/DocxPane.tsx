@@ -39,7 +39,9 @@ interface Props {
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   /** Shared FindBar element, floated top-right inside the DOCX page area (below the toolbar). */
   findBar?: ReactNode;
+  findMode?: "find" | "replace";
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
 }
 
 /** Editable DOCX pane (round-trip via Eigenpal's Apache-2.0 engine, client-side).
@@ -53,7 +55,9 @@ export function DocxPane({
   registerMenu,
   registerSearchProvider,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
 }: Props) {
   const ref = useRef<DocxEditorRef>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
@@ -292,7 +296,9 @@ export function DocxPane({
                   outlineOpen={outlineOpen}
                   onToggleOutline={() => setOutlineOpen((o) => !o)}
                   findBar={findBar}
+                  findMode={findMode}
                   onRequestFind={onRequestFind}
+                  onRequestReplace={onRequestReplace}
                 />
               );
             }}

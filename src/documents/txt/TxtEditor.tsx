@@ -15,7 +15,7 @@ export {
 } from "./sourceFormatting";
 import { viewRightTheme } from "./sourceTheme";
 import { SourceEditorToolbar } from "./SourceEditorToolbar";
-import { DocumentFindButton, DocumentToolbarFindRow } from "../DocumentToolbarFind";
+import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
 import { useSourceSearch } from "./useSourceSearch";
 import { useTextEditorCommands } from "./useTextEditorCommands";
 import { useCodeMirrorSourceEditor } from "./useCodeMirrorSourceEditor";
@@ -41,7 +41,9 @@ interface Props extends TextEditorProps {
   registerSearchProvider: (provider: SearchProvider | null) => void;
   /** Shared FindBar element placed in source toolbar chrome. */
   findBar?: ReactNode;
+  findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
   /** Optional right-side controls rendered in the source toolbar. */
   sourceToolbarActions?: ReactNode;
   initialViewState?: SourceEditorViewState | null;
@@ -65,7 +67,9 @@ export function TextEditor({
   language = markdownToolbar ? "markdown" : "plain",
   registerSearchProvider,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
   sourceToolbarActions,
   initialViewState = null,
   onViewStateChange,
@@ -237,24 +241,30 @@ export function TextEditor({
       )}
       <div className="flex h-full min-w-0 flex-col overflow-hidden">
         <div className="no-print vr-document-toolbar flex shrink-0 flex-col">
-          {language !== "plain" && (
-            <SourceEditorToolbar
-              folded={sourceFolded}
-              showInvisibles={showInvisibles}
-              actions={sourceToolbarActions}
-              findActive={!!findBar}
+          <div className="vr-document-toolbar-search-layout">
+            {language !== "plain" && (
+              <div className="vr-document-toolbar-main min-w-0">
+                <SourceEditorToolbar
+                  folded={sourceFolded}
+                  showInvisibles={showInvisibles}
+                  actions={sourceToolbarActions}
+                  onFormat={formatFromEditor}
+                  onToggleFold={toggleFoldAll}
+                  onGoToLine={() => setGoLineOpen(true)}
+                  onToggleInvisibles={() => setShowInvisibles((value) => !value)}
+                />
+              </div>
+            )}
+            {language === "plain" && (
+              <div className="vr-chrome vr-document-toolbar-main min-h-9 border-b border-line bg-panel-2" />
+            )}
+            <DocumentToolbarSearch
+              findBar={findBar}
+              activeMode={findMode}
               onRequestFind={onRequestFind}
-              onFormat={formatFromEditor}
-              onToggleFold={toggleFoldAll}
-              onGoToLine={() => setGoLineOpen(true)}
-              onToggleInvisibles={() => setShowInvisibles((value) => !value)}
+              onRequestReplace={onRequestReplace}
             />
-          )}
-          {language === "plain" && (
-            <div className="vr-chrome flex min-h-9 shrink-0 items-center justify-end border-b border-line bg-panel-2 px-2 py-1 text-muted">
-              <DocumentFindButton onRequestFind={onRequestFind} active={!!findBar} />
-            </div>
-          )}
+          </div>
           {markdownToolbar && (
             <MarkdownSourceToolbar
               setHeading={setHeading}
@@ -265,7 +275,6 @@ export function TextEditor({
               formatTables={formatTablesFromEditor}
             />
           )}
-          <DocumentToolbarFindRow findBar={findBar} />
         </div>
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           {goLineOpen && (

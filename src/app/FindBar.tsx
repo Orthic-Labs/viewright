@@ -77,7 +77,7 @@ export function FindBar({
   }, []);
 
   useEffect(() => {
-    if (initialReplaceMode && provider?.canReplace) setShowReplace(true);
+    setShowReplace(initialReplaceMode && !!provider?.canReplace);
   }, [initialReplaceMode, provider]);
 
   useEffect(() => {
@@ -174,22 +174,6 @@ export function FindBar({
       }`}
     >
       <div className="flex max-w-full items-center gap-1 overflow-x-auto">
-        {canReplace && (
-          <button
-            type="button"
-            onClick={() => setShowReplace(!showReplace)}
-            aria-label={showReplace ? "Hide replace field" : "Show replace field"}
-            aria-pressed={showReplace}
-            className={`vr-press vr-focus flex h-6 w-6 shrink-0 items-center justify-center rounded border border-line text-[10px] hover:text-paper ${
-              showReplace
-                ? "bg-copper/20 text-copper-hi border-copper/35"
-                : "text-muted hover:bg-panel-2"
-            }`}
-            title={showReplace ? "Hide replace field" : "Show replace field"}
-          >
-            {showReplace ? "▼" : "▶"}
-          </button>
-        )}
         <input
           ref={queryInputRef}
           type="text"
@@ -285,7 +269,7 @@ export function FindBar({
         </button>
       </div>
       {showReplace && canReplace && (
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto pl-7">
+        <div className="flex max-w-full items-center gap-1 overflow-x-auto">
           <input
             ref={replaceInputRef}
             type="text"

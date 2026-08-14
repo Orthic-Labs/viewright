@@ -3,7 +3,7 @@ import { Plus } from "@phosphor-icons/react/dist/icons/Plus";
 import { ArrowCounterClockwise } from "@phosphor-icons/react/dist/icons/ArrowCounterClockwise";
 import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise";
 import type { ReactNode } from "react";
-import { DocumentFindButton, DocumentToolbarFindRow } from "../DocumentToolbarFind";
+import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
 
 // Presentational PDF toolbar: panel toggles (thumbnails/outline), page box, zoom, fit, rotate.
 // All state lives in PdfViewer; this is props-in / callbacks-out.
@@ -25,7 +25,9 @@ export function PdfToolbar({
   onSetFit,
   onRotate,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
 }: {
   panel: null | "outline" | "thumbs";
   hasOutline: boolean;
@@ -44,11 +46,13 @@ export function PdfToolbar({
   onSetFit: (mode: "width" | "page") => void;
   onRotate: (delta: number) => void;
   findBar?: ReactNode;
+  findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
 }) {
   return (
-    <div className="no-print vr-chrome vr-document-toolbar flex shrink-0 flex-col border-b border-line bg-panel-2 text-xs text-muted">
-      <div className="flex min-w-0 items-center justify-between gap-2 overflow-x-auto py-1.5 pl-5 pr-4">
+    <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout shrink-0 border-b border-line bg-panel-2 text-xs text-muted">
+      <div className="vr-document-toolbar-main flex min-w-0 items-center justify-between gap-2 overflow-x-auto py-1.5 pl-5 pr-4">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -160,11 +164,14 @@ export function PdfToolbar({
           >
             <ArrowClockwise size={14} weight="regular" aria-hidden />
           </button>
-          <span className="mx-1 text-muted-2">|</span>
-          <DocumentFindButton onRequestFind={onRequestFind} active={!!findBar} />
         </div>
       </div>
-      <DocumentToolbarFindRow findBar={findBar} />
+      <DocumentToolbarSearch
+        findBar={findBar}
+        activeMode={findMode}
+        onRequestFind={onRequestFind}
+        onRequestReplace={onRequestReplace}
+      />
     </div>
   );
 }

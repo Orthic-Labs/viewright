@@ -57,6 +57,17 @@ const Loading = () => (
   </div>
 );
 
+export const MarkdownTextFallback = ({ text }: { text: string }) => (
+  <div data-vr-markdown-first-paint="" className="h-full overflow-auto bg-ink px-8 py-6">
+    <pre
+      className="mx-auto min-h-full max-w-[72ch] whitespace-pre-wrap rounded-lg px-8 py-7 font-serif text-[length:var(--doc-size)] leading-[var(--doc-leading)]"
+      style={{ background: "var(--reader-surface)", color: "var(--doc-fg)" }}
+    >
+      {text}
+    </pre>
+  </div>
+);
+
 function ViewerShell({ doc, children }: { doc: LoadedDocument; children: ReactNode }) {
   return (
     <ErrorBoundary
@@ -109,10 +120,12 @@ interface Props {
   onMarkdownScroll?: UIEventHandler<HTMLDivElement>;
   /** Shared FindBar element, placed by each searchable document toolbar. */
   findBar?: ReactNode;
+  findMode?: "find" | "replace";
   /** Shell-level preview/source toggle. */
   onChangeView?: (view: ViewMode) => void;
   /** Open the shared find UI — used by the HTML preview to intercept Ctrl+F inside its iframe. */
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
   /** Open a brokered absolute path as a tab — used for HTML internal relative-link navigation.
    *  `background` (new-tab gesture) adds the tab without switching to it. */
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
@@ -161,8 +174,10 @@ function DocumentRouterImpl({
   markdownScrollRef,
   onMarkdownScroll,
   findBar,
+  findMode,
   onChangeView,
   onRequestFind,
+  onRequestReplace,
   onOpenPath,
   onMdxImportGranted,
   html,
@@ -174,6 +189,7 @@ function DocumentRouterImpl({
   useEffect(() => {
     if (doc.format === "md") {
       void import("./markdown/MarkdownSplitPane");
+      void import("./markdown/MarkdownCoreProvider");
       void import("./txt/TxtEditor");
     } else if (doc.format === "mdx") {
       // MDX preview is a separate subtree (sandboxed iframe). The compile path lives in mdxCompiler
@@ -218,7 +234,9 @@ function DocumentRouterImpl({
             registerPrint={registerPdfPrint}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            findMode={findMode}
             onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
           />
         </ViewerShell>
       );
@@ -235,7 +253,9 @@ function DocumentRouterImpl({
             registerMenu={onDocxToolbar}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            findMode={findMode}
             onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
           />
         </ViewerShell>
       );
@@ -266,7 +286,9 @@ function DocumentRouterImpl({
             onSave={onSave}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            findMode={findMode}
             onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
             active={active}
           />
         </ViewerShell>
@@ -283,7 +305,9 @@ function DocumentRouterImpl({
             onChange={onChange}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            findMode={findMode}
             onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
             onOpenPath={onOpenPath}
             active={active}
             pageBuffers={html.pageBuffers}
@@ -319,7 +343,9 @@ function DocumentRouterImpl({
             onSave={onSave}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            findMode={findMode}
             onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
             onOpenPath={onOpenPath}
             onImportGranted={onMdxImportGranted}
             active={active}
@@ -331,28 +357,32 @@ function DocumentRouterImpl({
       // component swap, so opening source no longer remounts/refreshes the preview, like HTML's drawer).
       return (
         <ViewerShell doc={doc}>
-          <MarkdownCoreProvider documentId={doc.path} initialText={text} onChange={onChange}>
-            <MarkdownSplitPane
-              key={doc.path}
-              text={text}
-              documentPath={doc.path}
-              subscribeEdits={subscribeEdits}
-              getEditSnapshot={getEditSnapshot}
-              showSource={view === "source"}
-              devMode={devMode}
-              onChange={onChange}
-              onSave={onSave}
-              registerSearchProvider={registerSearchProvider}
-              findBar={findBar}
-              onRequestFind={onRequestFind}
-              onOpenPath={onOpenPath}
-              onChangeView={onChangeView}
-              active={active}
-              registerMarkdownExport={registerMarkdownExport}
-              scrollContainerRef={markdownScrollRef}
-              onScroll={onMarkdownScroll}
-            />
-          </MarkdownCoreProvider>
+          <Suspense fallback={<MarkdownTextFallback text={text} />}>
+            <MarkdownCoreProvider documentId={doc.path} initialText={text} onChange={onChange}>
+              <MarkdownSplitPane
+                key={doc.path}
+                text={text}
+                documentPath={doc.path}
+                subscribeEdits={subscribeEdits}
+                getEditSnapshot={getEditSnapshot}
+                showSource={view === "source"}
+                devMode={devMode}
+                onChange={onChange}
+                onSave={onSave}
+                registerSearchProvider={registerSearchProvider}
+                findBar={findBar}
+                findMode={findMode}
+                onRequestFind={onRequestFind}
+                onRequestReplace={onRequestReplace}
+                onOpenPath={onOpenPath}
+                onChangeView={onChangeView}
+                active={active}
+                registerMarkdownExport={registerMarkdownExport}
+                scrollContainerRef={markdownScrollRef}
+                onScroll={onMarkdownScroll}
+              />
+            </MarkdownCoreProvider>
+          </Suspense>
         </ViewerShell>
       );
   }
@@ -397,7 +427,10 @@ function htmlPropsEqual(prev: Props["html"], next: Props["html"]): boolean {
   return true;
 }
 
-type MemoProps = Pick<Props, "doc" | "active" | "view" | "text" | "findBar" | "html">;
+type MemoProps = Pick<
+  Props,
+  "doc" | "active" | "view" | "text" | "findBar" | "findMode" | "onRequestReplace" | "html"
+>;
 
 export function documentRouterPropsEqual(prev: MemoProps, next: MemoProps) {
   if ((formatUsesActive(prev.doc) || formatUsesActive(next.doc)) && prev.active !== next.active) {
@@ -413,6 +446,8 @@ export function documentRouterPropsEqual(prev: MemoProps, next: MemoProps) {
     prev.doc === next.doc &&
     prev.view === next.view &&
     prev.text === next.text &&
+    prev.findMode === next.findMode &&
+    !!prev.onRequestReplace === !!next.onRequestReplace &&
     (!(formatUsesFindBar(prev.doc) || formatUsesFindBar(next.doc)) || prev.findBar === next.findBar)
   );
 }

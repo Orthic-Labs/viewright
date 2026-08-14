@@ -15,7 +15,7 @@ import { useSplitResize } from "../useSplitResize";
 import type { SearchProvider } from "../types";
 import { MarkdownSourceDrawer, useMarkdownSourceDrawer } from "../markdown/MarkdownSplitPane";
 import { MdxPreviewFrame } from "./MdxPreviewFrame";
-import { DocumentFindButton, DocumentToolbarFindRow } from "../DocumentToolbarFind";
+import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
 
 const noopSubscribeEdits = (_path: string, _cb: () => void) => () => {};
 const noopEditSnapshot = (_path: string) => undefined;
@@ -32,7 +32,9 @@ interface Props {
   onSave: () => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
   findBar?: ReactNode;
+  findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
   /** Reports every grant minted for this document's compile-time imports + in-preview link clicks,
    *  so the owning tab can revoke them on close. */
@@ -49,7 +51,9 @@ export function MdxSplitPane({
   onSave,
   registerSearchProvider,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
   onOpenPath,
   onImportGranted,
   active = true,
@@ -121,15 +125,18 @@ export function MdxSplitPane({
       {/* Preview is ALWAYS mounted (never remounts when the source drawer opens/closes). */}
       {!(drawer && sourceFullscreen) && (
         <section className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="no-print vr-chrome vr-document-toolbar flex shrink-0 flex-col border-b border-line bg-panel-2 text-muted">
+          <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout shrink-0 border-b border-line bg-panel-2 text-muted">
             <div
               role="toolbar"
               aria-label="MDX tools"
-              className="flex min-h-9 items-center justify-end px-3 py-1"
-            >
-              <DocumentFindButton onRequestFind={onRequestFind} active={!drawer && !!findBar} />
-            </div>
-            <DocumentToolbarFindRow findBar={drawer ? undefined : findBar} />
+              className="vr-document-toolbar-main min-h-9 min-w-0"
+            />
+            <DocumentToolbarSearch
+              findBar={drawer ? undefined : findBar}
+              activeMode={drawer ? undefined : findMode}
+              onRequestFind={onRequestFind}
+              onRequestReplace={undefined}
+            />
           </div>
           <div data-document-scroll className="min-h-0 flex-1 overflow-auto">
             <MdxPreviewFrame
@@ -165,7 +172,9 @@ export function MdxSplitPane({
           onSave={onSave}
           registerSourceProvider={registerSourceProvider}
           findBar={findBar}
+          findMode={findMode}
           onRequestFind={onRequestFind}
+          onRequestReplace={onRequestReplace}
           {...drawerProps}
           restoreTitle="Restore MDX split"
           expandTitle="Expand MDX source"

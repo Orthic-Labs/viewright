@@ -205,7 +205,7 @@ try {
         const findTriggers = await evaluateJson(
           cdp,
           `${doc} find trigger count`,
-          `document.querySelectorAll('button[aria-label="Find or replace"]').length`,
+          `document.querySelectorAll('button[aria-label="Find"], button[aria-label="Replace"]').length`,
         );
         if (findTriggers !== 0)
           throw new Error(`Image toolbar exposed unsupported Find: ${findTriggers} triggers.`);
@@ -213,12 +213,21 @@ try {
         await waitFor(
           cdp,
           `${doc} toolbar Find trigger`,
-          `document.querySelectorAll('button[aria-label="Find or replace"]').length >= 1`,
+          `document.querySelectorAll('button[aria-label="Find"]').length >= 1`,
         );
+        const replaceTriggerCount = await evaluateJson(
+          cdp,
+          `${doc} Replace trigger count`,
+          `document.querySelectorAll('button[aria-label="Replace"]').length`,
+        );
+        const expectsReplace = doc === "md" || doc === "txt";
+        if ((expectsReplace && replaceTriggerCount < 1) || (!expectsReplace && replaceTriggerCount !== 0)) {
+          throw new Error(`${doc} Replace trigger mismatch: ${replaceTriggerCount}.`);
+        }
         await evaluate(
           cdp,
           `${doc} open toolbar find`,
-          `document.querySelector('button[aria-label="Find or replace"]')?.click()`,
+          `document.querySelector('button[aria-label="Find"]')?.click()`,
         );
         await waitFor(
           cdp,
@@ -235,11 +244,13 @@ try {
             const rowRect = row?.getBoundingClientRect();
             const toolbarRect = toolbar?.getBoundingClientRect();
             const planeRect = plane?.getBoundingClientRect();
+            const mainRect = toolbar?.querySelector('.vr-document-toolbar-main')?.getBoundingClientRect();
             return {
               toolbarOwned: !!toolbar,
               placement: row?.querySelector('[data-vr-find-placement]')?.getAttribute('data-vr-find-placement'),
               insidePlane: !!rowRect && !!planeRect && rowRect.left >= planeRect.left && rowRect.right <= planeRect.right && rowRect.top >= planeRect.top,
               clearsToolbar: !!rowRect && !!toolbarRect && rowRect.bottom <= toolbarRect.bottom + 1,
+              stacked: !!rowRect && !!mainRect && rowRect.top >= mainRect.bottom - 1,
               width: rowRect?.width ?? 0,
               height: rowRect?.height ?? 0,
             };
@@ -250,16 +261,52 @@ try {
           findLayout.placement !== "toolbar" ||
           !findLayout.insidePlane ||
           !findLayout.clearsToolbar ||
+          !findLayout.stacked ||
           findLayout.width < 200 ||
-          findLayout.height < 30
+          findLayout.height < 20
         ) {
           throw new Error(`${doc} toolbar Find layout invalid: ${JSON.stringify(findLayout)}`);
         }
         await screenshot(cdp, OUT_DIR, `viewright-functional-${doc}-find.png`);
+        if (doc === "md") {
+          await cdp.send("Emulation.setDeviceMetricsOverride", {
+            width: 1500,
+            height: HEIGHT,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await waitForAnimationFrames(cdp, 2);
+          const wideFindLayout = await evaluateJson(
+            cdp,
+            "Markdown wide inline Find layout",
+            `(() => {
+              const row = document.querySelector('[data-vr-toolbar-find]');
+              const dock = document.querySelector('[data-vr-toolbar-search]');
+              const trigger = dock?.querySelector('button[aria-label="Find"]');
+              const rowRect = row?.getBoundingClientRect();
+              const triggerRect = trigger?.getBoundingClientRect();
+              return {
+                inline: !!rowRect && !!triggerRect && Math.abs(rowRect.top - triggerRect.top) < 4,
+                opensRight: !!rowRect && !!triggerRect && rowRect.left >= triggerRect.right - 1,
+              };
+            })()`,
+          );
+          if (!wideFindLayout.inline || !wideFindLayout.opensRight) {
+            throw new Error(`Markdown wide Find did not open right: ${JSON.stringify(wideFindLayout)}`);
+          }
+          await screenshot(cdp, OUT_DIR, "viewright-functional-md-find-wide.png");
+          await cdp.send("Emulation.setDeviceMetricsOverride", {
+            width: WIDTH,
+            height: HEIGHT,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await waitForAnimationFrames(cdp, 2);
+        }
         await evaluate(
           cdp,
-          `${doc} close toolbar find`,
-          `document.querySelector('button[aria-label="Close find"]')?.click()`,
+          `${doc} toggle toolbar find closed`,
+          `document.querySelector('button[aria-label="Find"]')?.click()`,
         );
         await waitFor(
           cdp,

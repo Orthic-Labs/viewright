@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import type { DocxHostToolbarContext } from "./eigenpalReact";
 import { useDocxCommandBridge } from "./useDocxCommandBridge";
 import { formatShortcut } from "../../platform";
-import { DocumentFindButton, DocumentToolbarFindRow } from "../DocumentToolbarFind";
+import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolbarFind";
 
 // OOXML font size is in half-points (22 = 11pt). Inlined so we don't take a direct
 // dependency on @eigenpal/docx-editor-core (it's a transitive dep, not hoisted).
@@ -79,7 +79,9 @@ interface Props {
   outlineOpen?: boolean;
   onToggleOutline?: () => void;
   findBar?: ReactNode;
+  findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
 }
 
 export function ViewRightDocxToolbar({
@@ -87,7 +89,9 @@ export function ViewRightDocxToolbar({
   outlineOpen,
   onToggleOutline,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
 }: Props) {
   const cmd = useDocxCommandBridge(context);
   const f = context.selectionFormatting;
@@ -100,8 +104,8 @@ export function ViewRightDocxToolbar({
   const currentStyle = paragraphStyles.find((s) => s.styleId === f.styleId);
 
   return (
-    <div className="no-print vr-chrome vr-document-toolbar flex flex-shrink-0 flex-col border-b border-line bg-panel-2 text-[11px] text-muted">
-      <div className="flex h-11 flex-nowrap items-center gap-1 overflow-x-auto py-1 pl-5 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout flex-shrink-0 border-b border-line bg-panel-2 text-[11px] text-muted">
+      <div className="vr-document-toolbar-main flex h-11 flex-nowrap items-center gap-1 overflow-x-auto py-1 pl-5 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {/* Outline (headings) panel toggle — docked, like the PDF outline. */}
         {onToggleOutline && (
           <>
@@ -452,10 +456,13 @@ export function ViewRightDocxToolbar({
           </button>
           <TBtn label="+" title="Zoom in" onRun={cmd.zoomIn} />
         </div>
-        <Sep />
-        <DocumentFindButton onRequestFind={onRequestFind} active={!!findBar} />
       </div>
-      <DocumentToolbarFindRow findBar={findBar} />
+      <DocumentToolbarSearch
+        findBar={findBar}
+        activeMode={findMode}
+        onRequestFind={onRequestFind}
+        onRequestReplace={onRequestReplace}
+      />
     </div>
   );
 }

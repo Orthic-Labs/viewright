@@ -77,7 +77,9 @@ interface Props {
   onSave: () => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
   findBar?: ReactNode;
+  findMode?: "find" | "replace";
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
   onOpenPath?: (path: string) => void;
   onChangeView?: (view: ViewMode) => void;
   active?: boolean;
@@ -99,7 +101,9 @@ export function MarkdownSourceDrawer({
   onSave,
   registerSourceProvider,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
   headings,
   sourceFocusMode,
   sourceTypewriterMode,
@@ -124,7 +128,9 @@ export function MarkdownSourceDrawer({
   onSave: () => void;
   registerSourceProvider: (provider: SearchProvider | null) => void;
   findBar?: ReactNode;
+  findMode?: "find" | "replace";
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
   headings: ReturnType<typeof collectMarkdownHeadings>;
   sourceFocusMode: boolean;
   sourceTypewriterMode: boolean;
@@ -159,7 +165,9 @@ export function MarkdownSourceDrawer({
             onSave={onSave}
             registerSearchProvider={registerSourceProvider}
             findBar={findBar}
+            findMode={findMode}
             onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
             sourceToolbarActions={
               <MarkdownSourceActions
                 headings={headings}
@@ -269,7 +277,9 @@ export function MarkdownSplitPane({
   onSave,
   registerSearchProvider,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
   documentPath,
   subscribeEdits,
   getEditSnapshot,
@@ -516,7 +526,9 @@ export function MarkdownSplitPane({
             scrollContainerRef={scrollContainerRef}
             onScroll={onScroll}
             findBar={findBar}
+            findMode={findMode}
             onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
           >
             <MarkdownEditor
               text={renderedText}
@@ -567,7 +579,9 @@ export function MarkdownSplitPane({
           onSave={onSave}
           registerSourceProvider={registerSourceProvider}
           findBar={findBar}
+          findMode={findMode}
           onRequestFind={onRequestFind}
+          onRequestReplace={onRequestReplace}
           {...drawerProps}
           sourceFullscreen
           showFullscreenToggle={false}

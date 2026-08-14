@@ -90,7 +90,9 @@ interface Props {
   onChange: (text: string) => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
   findBar?: ReactNode;
+  findMode?: "find" | "replace";
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
   /** Open a linked doc as its own ViewRight tab. `background` (new-tab gesture) adds it without
    *  switching away from the current document. */
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
@@ -145,7 +147,9 @@ export function HtmlDocument({
   onChange,
   registerSearchProvider,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
   onOpenPath,
   active = true,
   pageBuffers,
@@ -1062,7 +1066,9 @@ export function HtmlDocument({
         onViewport={(next) => setViewportMode(next === "desktop" ? "auto" : next)}
         onReload={doReload}
         findBar={drawerOpen ? undefined : findBar}
+        findMode={drawerOpen ? undefined : findMode}
         onRequestFind={onRequestFind}
+        onRequestReplace={drawerOpen ? undefined : onRequestReplace}
         trailing={{
           label: "source",
           ariaLabel: "Toggle source",
@@ -1132,7 +1138,9 @@ export function HtmlDocument({
             onDiscardPage={() => onDiscardPage(entryPath, activePath)}
             registerSearchProvider={registerSearchProvider}
             findBar={findBar}
+            findMode={findMode}
             onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
             sourceViewStateRef={sourceViewStateRef}
             sourceEditorRef={sourceEditorRef}
             pendingInspectRangeRef={pendingInspectRangeRef}

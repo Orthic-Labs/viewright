@@ -81,4 +81,20 @@ describe("useSearchController", () => {
     expect(result.current.scope).toBe("all");
     expect(result.current.findOpen).toBe(true);
   });
+
+  it("toggles matching toolbar mode closed and switches between Find and Replace", () => {
+    const { result } = renderHook(() => useSearchController(htmlDoc.path, htmlDoc));
+    act(() => result.current.registerSearchProvider(htmlDoc.path, sourceProvider));
+
+    act(() => result.current.toggleFind(false));
+    expect(result.current.findOpen).toBe(true);
+    expect(result.current.findMode).toBe("find");
+
+    act(() => result.current.toggleFind(true));
+    expect(result.current.findOpen).toBe(true);
+    expect(result.current.findMode).toBe("replace");
+
+    act(() => result.current.toggleFind(true));
+    expect(result.current.findOpen).toBe(false);
+  });
 });

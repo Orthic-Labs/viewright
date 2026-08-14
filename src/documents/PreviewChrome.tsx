@@ -4,7 +4,7 @@ import { CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
 import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise";
 import { ViewportSwitch, type Viewport } from "./previewViewport";
 import { ChromeButton } from "./ChromeButton";
-import { DocumentFindButton, DocumentToolbarFindRow } from "./DocumentToolbarFind";
+import { DocumentToolbarSearch, type DocumentSearchMode } from "./DocumentToolbarFind";
 
 export type { Viewport };
 
@@ -47,7 +47,9 @@ export function PreviewChrome({
   onForward,
   trailing,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
 }: {
   /** The path (file) or URL shown in the address bar; click to copy. */
   address: string;
@@ -63,7 +65,9 @@ export function PreviewChrome({
   onForward?: () => void;
   trailing: ChromeTrailing;
   findBar?: ReactNode;
+  findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
 }) {
   const hasNav = !!onBack && !!onForward;
   const navBack = onBack ?? (() => {});
@@ -82,8 +86,8 @@ export function PreviewChrome({
       });
   };
   return (
-    <div className="no-print vr-chrome vr-document-toolbar flex min-w-0 shrink-0 flex-col border-b border-line bg-panel-2 text-xs">
-      <div className="flex min-w-0 items-center gap-2 overflow-x-auto py-1.5 pl-5 pr-3">
+    <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout min-w-0 shrink-0 border-b border-line bg-panel-2 text-xs">
+      <div className="vr-document-toolbar-main flex min-w-0 items-center gap-2 overflow-x-auto py-1.5 pl-5 pr-3">
         {hasNav && (
           <>
             <ChromeButton ariaLabel="Back" disabled={!canGoBack} onClick={navBack}>
@@ -133,7 +137,6 @@ export function PreviewChrome({
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <ViewportSwitch value={viewport} onChange={onViewport} />
-          <DocumentFindButton onRequestFind={onRequestFind} active={!!findBar} />
           <ChromeButton
             ariaLabel={trailing.ariaLabel}
             active={trailing.active}
@@ -144,7 +147,12 @@ export function PreviewChrome({
           </ChromeButton>
         </div>
       </div>
-      <DocumentToolbarFindRow findBar={findBar} />
+      <DocumentToolbarSearch
+        findBar={findBar}
+        activeMode={findMode}
+        onRequestFind={onRequestFind}
+        onRequestReplace={onRequestReplace}
+      />
     </div>
   );
 }

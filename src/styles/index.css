@@ -795,6 +795,46 @@ body {
   border-radius: 2px;
 }
 
+/* Document search stays beside toolbar controls while horizontal room exists. Only constrained
+   windows move open controls below, preserving document height on normal desktop layouts. */
+.vr-document-toolbar-search-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+
+.vr-document-toolbar-main {
+  min-width: 0;
+}
+
+.vr-document-toolbar-search {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  background: var(--panel-2);
+}
+
+.vr-document-toolbar-search [data-vr-toolbar-find] {
+  width: min(34rem, 44vw);
+  margin-left: 0.25rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--line);
+}
+
+@media (max-width: 64rem) {
+  .vr-document-toolbar-search[data-vr-search-open="true"] {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+  }
+
+  .vr-document-toolbar-search[data-vr-search-open="true"] [data-vr-toolbar-find] {
+    width: auto;
+    flex: 1 1 auto;
+  }
+}
+
 /* Image cropper — keep the focused crop tool visually inside ViewRight's shell. */
 .vr-image-crop .ReactCrop__crop-selection {
   border-color: var(--copper-hi);

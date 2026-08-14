@@ -1,12 +1,9 @@
 import type { ReactNode } from "react";
-import { DocumentFindButton } from "../DocumentToolbarFind";
 
 export function SourceEditorToolbar({
   folded,
   showInvisibles,
   actions,
-  findActive,
-  onRequestFind,
   onFormat,
   onToggleFold,
   onGoToLine,
@@ -15,8 +12,6 @@ export function SourceEditorToolbar({
   folded: boolean;
   showInvisibles: boolean;
   actions?: ReactNode;
-  findActive?: boolean;
-  onRequestFind?: () => void;
   onFormat: () => void;
   onToggleFold: () => void;
   onGoToLine: () => void;
@@ -64,7 +59,6 @@ export function SourceEditorToolbar({
       >
         marks
       </button>
-      <DocumentFindButton onRequestFind={onRequestFind} active={findActive} />
       {actions && (
         <>
           <div className="min-w-2 flex-1" />

@@ -76,8 +76,10 @@ function DocumentRouterTableImpl({
   registerSearchProviderFor,
   onPdfViewState,
   findBarEl,
+  findMode,
+  canReplaceSearch,
   onChangeView,
-  openFind,
+  toggleFind,
   onOpenPath,
   trackMdxGrant,
   htmlPropsFor,
@@ -110,8 +112,10 @@ function DocumentRouterTableImpl({
   registerSearchProviderFor: (path: string) => (provider: SearchProvider | null) => void;
   onPdfViewState: (m: ViewMeta) => void;
   findBarEl: React.ReactNode;
+  findMode?: "find" | "replace";
+  canReplaceSearch: boolean;
   onChangeView: (view: ViewMode) => void;
-  openFind: (fromShortcut: boolean) => void;
+  toggleFind: (replace: boolean) => void;
   onOpenPath: (path: string, opts?: { background?: boolean }) => void;
   trackMdxGrant: (entryPath: string, grantedPath: string) => void;
   htmlPropsFor: (entryPath: string) => ComponentProps<typeof DocumentRouter>["html"] | undefined;
@@ -273,8 +277,12 @@ function DocumentRouterTableImpl({
                   pdfInitialView={doc.viewMeta}
                   onPdfViewState={isActive ? onPdfViewState : inactivePdfViewState}
                   findBar={isActive ? findBarEl : undefined}
+                  findMode={isActive ? findMode : undefined}
                   onChangeView={onChangeView}
-                  onRequestFind={() => openFind(false)}
+                  onRequestFind={() => toggleFind(false)}
+                  onRequestReplace={
+                    isActive && canReplaceSearch ? () => toggleFind(true) : undefined
+                  }
                   onOpenPath={(p, opts) => void onOpenPath(p, opts)}
                   onMdxImportGranted={trackMdxGrant}
                   html={doc.format === "html" ? htmlPropsFor(doc.path) : undefined}

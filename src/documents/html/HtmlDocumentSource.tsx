@@ -25,7 +25,9 @@ export function HtmlDocumentSource({
   onDiscardPage,
   registerSearchProvider,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
   sourceViewStateRef,
   sourceEditorRef,
   pendingInspectRangeRef,
@@ -45,7 +47,9 @@ export function HtmlDocumentSource({
   onDiscardPage: () => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
   findBar?: ReactNode;
+  findMode?: "find" | "replace";
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
   sourceViewStateRef: RefObject<Record<string, SourceEditorViewState>>;
   sourceEditorRef: RefObject<EditorView | null>;
   pendingInspectRangeRef: RefObject<SourceRange | null>;
@@ -80,7 +84,9 @@ export function HtmlDocumentSource({
               onSave={onActiveSave}
               registerSearchProvider={registerSearchProvider}
               findBar={findBar}
+              findMode={findMode}
               onRequestFind={onRequestFind}
+              onRequestReplace={onRequestReplace}
               sourceToolbarActions={
                 <>
                   <button

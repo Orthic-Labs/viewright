@@ -134,6 +134,7 @@ export function useDocumentLoader({
             break;
           case "md":
             void import("../documents/markdown/MarkdownSplitPane").catch(() => {});
+            void import("../documents/markdown/MarkdownCoreProvider").catch(() => {});
             void import("../documents/txt/TxtEditor").catch(() => {});
             break;
           case "mdx":

@@ -18,8 +18,7 @@ export function useSearchController(
   activate?: (path: string) => Promise<void>,
 ) {
   const [searchProvider, setSearchProvider] = useState<SearchProvider | null>(null);
-  const [findBarOpen, setFindBarOpen] = useState(false);
-  const [replaceMode, setReplaceMode] = useState(false);
+  const [findState, setFindState] = useState({ open: false, replace: false });
   const [scope, setScope] = useState<SearchScope>("current");
   const providers = useRef<Map<string, SearchProvider>>(new Map());
   const activePathRef = useRef(activePath);
@@ -51,13 +50,11 @@ export function useSearchController(
   }, [activePath, scope, openDocs, activate]);
 
   const openFind = useCallback((replace: boolean) => {
-    setReplaceMode(replace);
-    setFindBarOpen(true);
+    setFindState({ open: true, replace });
   }, []);
   const openFindAll = useCallback(() => {
     setScope("all");
-    setReplaceMode(false);
-    setFindBarOpen(true);
+    setFindState({ open: true, replace: false });
   }, []);
 
   // Open even if the provider is still racing into place (HTML Safe render registers on iframe load;
@@ -65,22 +62,33 @@ export function useSearchController(
   // is ready). When the HTML source drawer is open it registers a "source" provider instead.
   const canOpenFind = !!searchProvider || active?.format === "html" || active?.format === "docx";
   const canCrossDoc = !!openDocs && openDocs.length >= 2;
+  const closeFind = useCallback(() => {
+    setFindState((current) => ({ ...current, open: false }));
+    crossDocRef.current?.close();
+    crossDocRef.current = null;
+    searchProvider?.close();
+  }, [searchProvider]);
+  const toggleFind = useCallback(
+    (replace: boolean) => {
+      if (findState.open && findState.replace === replace) {
+        closeFind();
+        return;
+      }
+      setFindState({ open: true, replace });
+    },
+    [closeFind, findState],
+  );
 
   const findBarEl: ReactNode =
-    active && findBarOpen && searchProvider ? (
+    active && findState.open && searchProvider ? (
       <FindBar
         provider={searchProvider}
         placement="toolbar"
-        initialReplaceMode={replaceMode}
+        initialReplaceMode={findState.replace}
         scope={scope}
         onScopeChange={setScope}
         canCrossDoc={canCrossDoc}
-        onClose={() => {
-          setFindBarOpen(false);
-          crossDocRef.current?.close();
-          crossDocRef.current = null;
-          searchProvider?.close();
-        }}
+        onClose={closeFind}
       />
     ) : null;
 
@@ -88,10 +96,16 @@ export function useSearchController(
     searchProvider,
     registerSearchProvider,
     openFind,
+    toggleFind,
     openFindAll,
     findBarEl,
     canOpenFind,
-    findOpen: findBarOpen,
+    findOpen: findState.open,
+    findMode: findState.open
+      ? findState.replace
+        ? ("replace" as const)
+        : ("find" as const)
+      : undefined,
     scope,
     setScope,
   };

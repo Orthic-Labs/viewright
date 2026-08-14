@@ -265,10 +265,12 @@ export function App() {
     searchProvider,
     registerSearchProvider,
     openFind,
+    toggleFind,
     openFindAll,
     findBarEl,
     canOpenFind,
     findOpen,
+    findMode,
   } = useSearchController(activePath, active, openDocs, activate);
   // Per-path, STABLE binding of the controller's `registerSearchProvider`. Each doc pane is rendered
   // inside a `.map` below, so an inline `(p) => registerSearchProvider(doc.path, p)` would be a fresh
@@ -1027,8 +1029,10 @@ export function App() {
               registerSearchProviderFor={registerSearchProviderFor}
               onPdfViewState={onPdfViewState}
               findBarEl={findBarEl}
+              findMode={findMode}
+              canReplaceSearch={!!searchProvider?.canReplace}
               onChangeView={onChangeView}
-              openFind={openFind}
+              toggleFind={toggleFind}
               onOpenPath={onOpenPathForRouter}
               trackMdxGrant={docs.trackMdxGrant}
               htmlPropsFor={htmlPropsFor}

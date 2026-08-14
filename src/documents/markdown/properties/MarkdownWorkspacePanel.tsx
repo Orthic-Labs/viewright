@@ -33,7 +33,10 @@ import { useMarkdownOutline } from "./useMarkdownOutline";
 import type { OutlineNode } from "./markdownOutline";
 import { MarkdownLinkPanel } from "../references/MarkdownLinkPanel";
 import { acquireMarkdownResource } from "../markdownResourceLifecycle";
-import { DocumentFindButton, DocumentToolbarFindRow } from "../../DocumentToolbarFind";
+import {
+  DocumentToolbarSearch,
+  type DocumentSearchMode,
+} from "../../DocumentToolbarFind";
 
 type WorkspaceSurface = "issues" | "properties" | "outline" | "insert" | "links";
 
@@ -53,7 +56,9 @@ export function MarkdownWorkspacePanel({
   scrollContainerRef,
   onScroll,
   findBar,
+  findMode,
   onRequestFind,
+  onRequestReplace,
 }: {
   core: MarkdownDocumentCore;
   onJumpToRange: (range: { from: number; to: number }) => void;
@@ -73,7 +78,9 @@ export function MarkdownWorkspacePanel({
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
   onScroll?: UIEventHandler<HTMLDivElement>;
   findBar?: ReactNode;
+  findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
+  onRequestReplace?: () => void;
 }): ReactNode {
   const [surface, setSurface] = useState<WorkspaceSurface | null>(null);
   const activeSurface = chromeHidden ? null : surface;
@@ -336,14 +343,14 @@ export function MarkdownWorkspacePanel({
         >
           <div
             ref={toolbarRef}
-            className={`vr-chrome vr-document-toolbar pointer-events-auto relative z-20 flex w-fit max-w-full flex-col overflow-hidden rounded-xl border border-line bg-panel-2/90 text-muted shadow-lg transition-opacity focus-within:opacity-100 hover:opacity-100 ${
+            className={`vr-chrome vr-document-toolbar vr-document-toolbar-search-layout pointer-events-auto relative z-20 w-fit max-w-full overflow-hidden rounded-xl border border-line bg-panel-2/90 text-muted shadow-lg transition-opacity focus-within:opacity-100 hover:opacity-100 ${
               activeSurface ? "opacity-100" : "opacity-70"
             }`}
           >
             <div
               role="toolbar"
               aria-label="Markdown tools"
-              className="flex flex-row flex-wrap items-center gap-1 p-1"
+              className="vr-document-toolbar-main flex min-w-0 flex-row flex-wrap items-center gap-1 p-1"
             >
               {/* Global formatting toolbar — single owner per pending.md; survives focus via captureSelection */}
               {(() => {
@@ -585,9 +592,13 @@ export function MarkdownWorkspacePanel({
                   captureSelection={captureSelection}
                 />
               ))}
-              <DocumentFindButton onRequestFind={onRequestFind} active={!!findBar} />
             </div>
-            <DocumentToolbarFindRow findBar={findBar} />
+            <DocumentToolbarSearch
+              findBar={findBar}
+              activeMode={findMode}
+              onRequestFind={onRequestFind}
+              onRequestReplace={onRequestReplace}
+            />
           </div>
           {activeSurface && (
             <aside
