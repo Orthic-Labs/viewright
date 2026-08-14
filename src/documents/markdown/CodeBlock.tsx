@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import DOMPurify from "dompurify";
 import type { BundledLanguage, HighlighterGeneric } from "shiki/bundle/web";
 import { MarkdownRenderTrackerContext } from "./export/MarkdownRenderTracker";
+import "./ProtectedBlock.css";
 
 type WebHighlighter = HighlighterGeneric<BundledLanguage, "github-dark" | "github-light">;
 
@@ -31,11 +32,16 @@ async function ensureLang(hl: WebHighlighter, lang: string): Promise<boolean> {
 // remounted preview (e.g. toggling Markdown Preview <-> Source) re-renders every code block plain
 // then flashes to highlighted. Seeded into initial state so a cached block renders highlighted on the
 // first paint — no flash. Bounded LRU.
-const HIGHLIGHT_CACHE = new Map<string, string>();
+interface HighlightCacheEntry {
+  readonly html: string;
+  readonly notice: string | null;
+}
+
+const HIGHLIGHT_CACHE = new Map<string, HighlightCacheEntry>();
 const HIGHLIGHT_CACHE_MAX = 64;
 const highlightKey = (code: string, lang: string | null) => `${lang ?? "text"}::${code}`;
-function rememberHighlight(key: string, html: string) {
-  HIGHLIGHT_CACHE.set(key, html);
+function rememberHighlight(key: string, entry: HighlightCacheEntry) {
+  HIGHLIGHT_CACHE.set(key, entry);
   if (HIGHLIGHT_CACHE.size > HIGHLIGHT_CACHE_MAX) {
     const oldest = HIGHLIGHT_CACHE.keys().next().value;
     if (oldest !== undefined) HIGHLIGHT_CACHE.delete(oldest);
@@ -45,7 +51,10 @@ function rememberHighlight(key: string, html: string) {
 export function CodeBlock({ code, lang }: { code: string; lang: string | null }) {
   const tracker = useContext(MarkdownRenderTrackerContext);
   const [html, setHtml] = useState<string | null>(
-    () => HIGHLIGHT_CACHE.get(highlightKey(code, lang)) ?? null,
+    () => HIGHLIGHT_CACHE.get(highlightKey(code, lang))?.html ?? null,
+  );
+  const [highlightNotice, setHighlightNotice] = useState<string | null>(
+    () => HIGHLIGHT_CACHE.get(highlightKey(code, lang))?.notice ?? null,
   );
   const [copied, setCopied] = useState(false);
 
@@ -53,15 +62,19 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
     const key = highlightKey(code, lang);
     const cached = HIGHLIGHT_CACHE.get(key);
     if (cached) {
-      setHtml(cached); // already highlighted — render synchronously, no re-highlight flash
+      setHtml(cached.html); // already highlighted — render synchronously, no re-highlight flash
+      setHighlightNotice(cached.notice);
       return;
     }
     const finish = tracker?.begin(`Shiki: ${lang || "text"}`);
     let cancelled = false;
+    setHtml(null);
+    setHighlightNotice(null);
     (async () => {
       try {
         const hl = await getHighlighter();
-        const language = lang && (await ensureLang(hl, lang)) ? lang : "text";
+        const languageAvailable = Boolean(lang && (await ensureLang(hl, lang)));
+        const language = languageAvailable && lang ? lang : "text";
         const out = hl.codeToHtml(code, {
           lang: language,
           themes: { light: "github-light", dark: "github-dark" },
@@ -71,11 +84,21 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
         // here could execute. Shiki escapes code text, but we still sanitize before rendering.
         // Verified: DOMPurify preserves Shiki's --shiki-light/--shiki-dark CSS vars + classes.
         const sanitized = DOMPurify.sanitize(out);
-        rememberHighlight(key, sanitized);
-        if (!cancelled) setHtml(sanitized);
+        const notice =
+          lang && !languageAvailable
+            ? `Syntax highlighting is unavailable for “${lang}”; showing plain text.`
+            : null;
+        rememberHighlight(key, { html: sanitized, notice });
+        if (!cancelled) {
+          setHtml(sanitized);
+          setHighlightNotice(notice);
+        }
       } catch (error) {
         tracker?.fail(`Shiki: ${lang || "text"}`, error);
-        if (!cancelled) setHtml(null);
+        if (!cancelled) {
+          setHtml(null);
+          setHighlightNotice("Syntax highlighting could not render; showing source text.");
+        }
       } finally {
         finish?.();
       }
@@ -111,6 +134,11 @@ export function CodeBlock({ code, lang }: { code: string; lang: string | null })
           {copied ? "copied" : "copy"}
         </button>
       </div>
+      {highlightNotice && (
+        <p role="status" className="vr-protected-render-alert px-3 pb-1">
+          {highlightNotice}
+        </p>
+      )}
       {html ? (
         // biome-ignore lint/security/noDangerouslySetInnerHtml: Shiki returns escaped token markup for code highlighting.
         <div className="shiki-host overflow-auto" dangerouslySetInnerHTML={{ __html: html }} />

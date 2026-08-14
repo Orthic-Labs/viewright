@@ -30,6 +30,7 @@ export function MarkdownRawBlockEditor({
 
   return (
     <div data-testid="markdown-raw-block-editor">
+      <h3 className="vr-protected-editor-title">Edit protected source</h3>
       <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
       <textarea
         aria-label="Protected Markdown source"
@@ -43,14 +44,25 @@ export function MarkdownRawBlockEditor({
             event.preventDefault();
             void discard();
           }
+          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+            event.preventDefault();
+            void done();
+          }
         }}
+        className="vr-protected-editor-textarea"
       />
-      <button type="button" onClick={() => void done()}>
-        Done
-      </button>
-      <button type="button" onClick={() => void discard()}>
-        Cancel
-      </button>
+      <div className="vr-protected-editor-actions">
+        <button type="button" onClick={() => void discard()} className="vr-protected-editor-button">
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => void done()}
+          className="vr-protected-editor-button vr-protected-editor-button--primary"
+        >
+          Done
+        </button>
+      </div>
     </div>
   );
 }

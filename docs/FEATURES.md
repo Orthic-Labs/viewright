@@ -1,6 +1,6 @@
 # ViewRight Features
 
-Updated: 2026-08-13
+Updated: 2026-08-14
 
 ViewRight is a local-first cross-platform (Windows, macOS, and Linux) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps.
 
@@ -21,7 +21,7 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 
 | Format | View | Edit | Notes |
 |---|---:|---:|---|
-| Markdown | yes | yes | hybrid rendered editing plus source editing |
+| Markdown | yes | yes | single live rendered editor plus editable raw-source fallback |
 | MDX | yes | yes | sandboxed preview plus source editing; rendered MDX hybrid editing is deferred |
 | TXT | yes | yes | plain CodeMirror editing, Notepad-style |
 | Code-like text | yes | yes | JSON, YAML, XML, TOML, INI, logs, CSV/TSV, CSS, JS/TS, shell, SQL, Python, Rust, Go, and related text formats |
@@ -37,7 +37,8 @@ Markdown is the product wedge.
 
 Built:
 
-- preview/source toggle
+- one live rendered editor by default; one Source action opens editable raw Markdown over the same
+  core and history, then returns without remounting the live surface
 - source-authoritative rendered editing through `MarkdownDocumentCore` with measured toolbar inset;
   rendered content begins below visible Markdown chrome at toolbar height + 12px
 - rendered Ctrl/Cmd+A selects the complete Markdown document; toolbar and popover inputs retain their
@@ -45,7 +46,8 @@ Built:
 - URL-first link popover for insert, edit, remove, title, safe URL validation, local-file references,
   and heading fragments
 - structural GFM tables in rendered editing with row/column controls, keyboard cell navigation,
-  alignment, undo, and source-grid fallback for unsupported tables
+  scroll-contained wide tables, alignment that survives column changes, undo, and exact-range
+  source fallback for unsupported tables
 - image insertion from local picker, URL, pasted bitmap/copied file, and rendered-canvas drop;
   transactional local assets, alt/title editing, multi-image order, and non-image open-file fallback
 - GitHub-style tables, task lists, heading anchors, and slug de-dupe
@@ -56,6 +58,8 @@ Built:
 - Shiki code highlighting
 - KaTeX math
 - Mermaid diagrams
+- shared protected frames for code, math, Mermaid, raw, and semantic blocks with Edit/Source actions,
+  Done/Cancel keyboard controls, exact-range source selection, and rendered errors that preserve source
 - semantic block detectors for callouts, step lists, comparisons, FAQ sections, and rich tables
   (rendered in the hybrid editor as protected blocks, so a GFM callout shows as an admonition
   rather than a blockquote containing a literal `[!NOTE]` marker)

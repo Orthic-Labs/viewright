@@ -2,6 +2,18 @@
 
 Last updated: 2026-08-14
 
+## Markdown live-editor candidate (2026-08-14)
+
+- Markdown now opens as one live rendered editor. One Source action opens editable raw Markdown over
+  the same `MarkdownDocumentCore` and history, then returns without remounting the live surface.
+- Structural tables are scroll-contained, keep alignment through column changes, and expose exact-range
+  Source fallback. Code, math, Mermaid, raw, and semantic blocks share Edit/Source, Done/Cancel, and
+  accessible error behavior while preserving original source.
+- Concurrent block drafts use range-scoped identities, so editing one protected block cannot update or
+  commit another. Cached code warnings now survive cold remounts.
+- Focused verification passes: Biome, TypeScript, 10 files / 80 tests, and hidden production browser QA
+  covering rendered tables, Mermaid Edit/Done/Cancel/Source, shared undo, tab switching, and scroll restore.
+
 ## Markdown + HTML editor implementation status (2026-08-14)
 
 - Current source implements a reading-column-left-aligned toolbar, toolbar-height + 12px Markdown content inset, rendered select-all, URL-first

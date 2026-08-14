@@ -17,6 +17,7 @@ import type { SearchProvider, ViewMode } from "../types";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { MarkdownEditor } from "./MarkdownEditor";
+import type { MarkdownSourceRange } from "./MarkdownProtectedBlock";
 import {
   collectMarkdownHeadings,
   collectSourceMapHeadings,
@@ -47,6 +48,18 @@ export function selectAndScrollSourceLine(view: EditorView, lineNumber: number) 
     userEvent: "select.pointer",
   });
   scrollPosIntoView(view, line.from);
+  view.focus();
+}
+
+export function selectAndScrollSourceRange(view: EditorView, range: MarkdownSourceRange) {
+  const from = Math.max(0, Math.min(range.from, view.state.doc.length));
+  const to = Math.max(from, Math.min(range.to, view.state.doc.length));
+  view.dispatch({
+    selection: { anchor: from, head: to },
+    scrollIntoView: true,
+    userEvent: "select.pointer",
+  });
+  scrollPosIntoView(view, from);
   view.focus();
 }
 
@@ -169,7 +182,11 @@ export function MarkdownSourceDrawer({
 
 export function useMarkdownSourceDrawer(
   text: string,
-  onEditorReady?: (view: EditorView | null, jumpSourceToLine: (lineNumber: number) => void) => void,
+  onEditorReady?: (
+    view: EditorView | null,
+    jumpSourceToLine: (lineNumber: number) => void,
+    jumpSourceToRange: (range: MarkdownSourceRange) => void,
+  ) => void,
   onCaretOffsetChange?: (offset: number) => void,
   mappedHeadings?: MarkdownHeading[],
 ) {
@@ -192,6 +209,16 @@ export function useMarkdownSourceDrawer(
     window.setTimeout(() => selectAndScrollSourceLine(view, lineNumber), 80);
     window.setTimeout(() => selectAndScrollSourceLine(view, lineNumber), 250);
   }, []);
+  const jumpSourceToRange = useCallback((range: MarkdownSourceRange) => {
+    const jump = () => {
+      const view = sourceEditorRef.current;
+      if (view) selectAndScrollSourceRange(view, range);
+    };
+    jump();
+    requestAnimationFrame(jump);
+    window.setTimeout(jump, 80);
+    window.setTimeout(jump, 250);
+  }, []);
 
   const drawerProps = {
     headings,
@@ -210,7 +237,7 @@ export function useMarkdownSourceDrawer(
     },
     onEditorReady: (view: EditorView | null) => {
       sourceEditorRef.current = view;
-      onEditorReady?.(view, jumpSourceToLine);
+      onEditorReady?.(view, jumpSourceToLine, jumpSourceToRange);
     },
   };
 
@@ -220,6 +247,7 @@ export function useMarkdownSourceDrawer(
     sourceFullscreen,
     sourceEditorRef,
     jumpSourceToLine,
+    jumpSourceToRange,
     drawerProps,
   };
 }
@@ -353,21 +381,21 @@ export function MarkdownSplitPane({
     return () => registerMarkdownExport(null);
   }, [active, documentPath, registerMarkdownExport, resolvedCore, settings.markdownSafeHtml]);
   const containerRef = useRef<HTMLDivElement>(null);
-  const pendingSourceLineRef = useRef<number | null>(null);
+  const pendingSourceRangeRef = useRef<MarkdownSourceRange | null>(null);
   const {
     sourceWidth,
     setSourceWidth,
     sourceFullscreen,
     sourceEditorRef,
-    jumpSourceToLine,
+    jumpSourceToRange,
     drawerProps,
   } = useMarkdownSourceDrawer(
     renderedText,
-    (view, jumpLine) => {
-      if (view && pendingSourceLineRef.current != null) {
-        const line = pendingSourceLineRef.current;
-        pendingSourceLineRef.current = null;
-        jumpLine(line);
+    (view, _jumpLine, jumpRange) => {
+      if (view && pendingSourceRangeRef.current) {
+        const range = pendingSourceRangeRef.current;
+        pendingSourceRangeRef.current = null;
+        jumpRange(range);
       }
     },
     setCaretOffset,
@@ -424,32 +452,29 @@ export function MarkdownSplitPane({
     };
   }, [active, resolvedCore]);
 
-  const openSourceAtLine = useCallback(
-    (lineNumber: number) => {
-      pendingSourceLineRef.current = lineNumber;
+  useEffect(() => {
+    if (!drawer || !sourceEditorRef.current) return;
+    if (pendingSourceRangeRef.current) {
+      const range = pendingSourceRangeRef.current;
+      pendingSourceRangeRef.current = null;
+      jumpSourceToRange(range);
+      return;
+    }
+  }, [drawer, jumpSourceToRange, sourceEditorRef.current]);
+
+  const openSourceAtRange = useCallback(
+    (range: { from: number; to: number }) => {
+      const from = Math.max(0, Math.min(range.from, renderedText.length));
+      const to = Math.max(from, Math.min(range.to, renderedText.length));
+      pendingSourceRangeRef.current = { from, to };
       if (!showSourceRef.current) {
         onChangeView?.("source");
         return;
       }
-      jumpSourceToLine(lineNumber);
-      pendingSourceLineRef.current = null;
+      jumpSourceToRange({ from, to });
+      pendingSourceRangeRef.current = null;
     },
-    [jumpSourceToLine, onChangeView],
-  );
-
-  useEffect(() => {
-    if (!drawer || pendingSourceLineRef.current == null || !sourceEditorRef.current) return;
-    const line = pendingSourceLineRef.current;
-    pendingSourceLineRef.current = null;
-    jumpSourceToLine(line);
-  }, [drawer, jumpSourceToLine, sourceEditorRef.current]);
-
-  const openSourceAtRange = useCallback(
-    (range: { from: number; to: number }) => {
-      const before = renderedText.slice(0, range.from);
-      openSourceAtLine(before.split(/\r\n|\r|\n/).length);
-    },
-    [openSourceAtLine, renderedText],
+    [jumpSourceToRange, onChangeView, renderedText],
   );
 
   const getInsertAt = useCallback(() => {
@@ -492,7 +517,7 @@ export function MarkdownSplitPane({
               onSave={onSave}
               documentPath={documentPath}
               onOpenPath={onOpenPath}
-              onSourceJump={openSourceAtLine}
+              onSourceJump={openSourceAtRange}
               onCaretOffsetChange={setCaretOffset}
               onSelectionRangeChange={(selection) => {
                 selectionRangeRef.current = selection;
@@ -513,7 +538,7 @@ export function MarkdownSplitPane({
             onSave={onSave}
             documentPath={documentPath}
             onOpenPath={onOpenPath}
-            onSourceJump={openSourceAtLine}
+            onSourceJump={openSourceAtRange}
             onCaretOffsetChange={setCaretOffset}
             onSelectionRangeChange={(selection) => {
               selectionRangeRef.current = selection;

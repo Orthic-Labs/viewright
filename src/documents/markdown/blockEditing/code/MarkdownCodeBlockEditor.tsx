@@ -87,8 +87,9 @@ export function MarkdownCodeBlockEditor({
 
   return (
     <div data-testid="markdown-code-editor">
+      <h3 className="vr-protected-editor-title">Edit code block</h3>
       <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
-      <label>
+      <label className="vr-protected-editor-field">
         Language
         <input
           type="text"
@@ -96,6 +97,7 @@ export function MarkdownCodeBlockEditor({
           list="md-code-languages"
           onChange={(e) => onLanguageChange(e.target.value)}
           data-testid="md-code-language"
+          className="vr-protected-editor-input"
         />
         <datalist id="md-code-languages">
           {SUGGESTED_LANGUAGES.map((lang) => (
@@ -111,16 +113,34 @@ export function MarkdownCodeBlockEditor({
             event.preventDefault();
             void discard();
           }
+          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+            event.preventDefault();
+            void done();
+          }
         }}
         spellCheck={false}
         data-testid="md-code-content"
+        aria-label="Code block source"
+        className="vr-protected-editor-textarea"
       />
-      <button type="button" onClick={() => void done()} data-testid="md-code-done">
-        Done
-      </button>
-      <button type="button" onClick={() => void discard()} data-testid="md-code-cancel">
-        Cancel
-      </button>
+      <div className="vr-protected-editor-actions">
+        <button
+          type="button"
+          onClick={() => void discard()}
+          data-testid="md-code-cancel"
+          className="vr-protected-editor-button"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => void done()}
+          data-testid="md-code-done"
+          className="vr-protected-editor-button vr-protected-editor-button--primary"
+        >
+          Done
+        </button>
+      </div>
     </div>
   );
 }

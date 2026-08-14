@@ -1,4 +1,4 @@
-import { useMemo, useState, type MutableRefObject } from "react";
+import { useMemo, useState, type MouseEvent, type MutableRefObject, type ReactNode } from "react";
 import { createRoot, type Root as ReactRoot } from "react-dom/client";
 import type { Node as ProseMirrorNode } from "prosemirror-model";
 import type { EditorView, NodeView } from "prosemirror-view";
@@ -21,13 +21,19 @@ import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import type { BlockKind } from "./blockEditing/types";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import type { BlockDraftRegistry } from "../../app/blockDrafts";
+import "./ProtectedBlock.css";
 
 export interface ProtectedRenderContext {
   documentPath?: string;
   onOpenPath?: (path: string) => void;
-  onSourceJump?: (line: number) => void;
+  onSourceJump?: (range: MarkdownSourceRange) => void;
   sourceHeadings: OutlineHeading[];
   registry?: BlockDraftRegistry;
+}
+
+export interface MarkdownSourceRange {
+  readonly from: number;
+  readonly to: number;
 }
 
 interface RenderedProtectedMarkdownBlockProps {
@@ -36,7 +42,74 @@ interface RenderedProtectedMarkdownBlockProps {
   renderContext: ProtectedRenderContext;
   onTaskToggle?: (item: ListItem, checked: boolean) => void;
   core: MarkdownDocumentCore | null;
-  sourceOffset: number;
+  sourceRange: MarkdownSourceRange;
+}
+
+function canStartBlockEdit(event: MouseEvent<HTMLElement>): boolean {
+  return !(event.target as HTMLElement).closest("a,button,input,select,textarea,label");
+}
+
+function ProtectedBlockActions({
+  kind,
+  onEdit,
+  onSource,
+}: {
+  kind: BlockKind;
+  onEdit: () => void;
+  onSource?: () => void;
+}) {
+  return (
+    <div className="vr-protected-block-actions" role="toolbar" aria-label={`${kind} block actions`}>
+      {onSource && (
+        <button
+          type="button"
+          className="vr-protected-block-action"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onSource}
+          title="Open exact block range in source"
+        >
+          Source
+        </button>
+      )}
+      <button
+        type="button"
+        className="vr-protected-block-action"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onEdit}
+        title={`Edit ${kind} block`}
+      >
+        Edit
+      </button>
+    </div>
+  );
+}
+
+function ProtectedBlockFrame({
+  kind,
+  children,
+  onEdit,
+  onSource,
+}: {
+  kind: BlockKind;
+  children: ReactNode;
+  onEdit?: () => void;
+  onSource?: () => void;
+}) {
+  return (
+    <section
+      className="vr-protected-block-frame"
+      data-vr-protected-preview={kind}
+      onDoubleClick={(event) => {
+        if (!onEdit) return;
+        if (!canStartBlockEdit(event)) return;
+        event.preventDefault();
+        onEdit();
+      }}
+    >
+      <div className="vr-protected-block-frame__body">{children}</div>
+      {onEdit && <ProtectedBlockActions kind={kind} onEdit={onEdit} onSource={onSource} />}
+    </section>
+  );
 }
 
 function RenderedProtectedMarkdownBlock({
@@ -45,7 +118,7 @@ function RenderedProtectedMarkdownBlock({
   renderContext,
   onTaskToggle,
   core,
-  sourceOffset,
+  sourceRange,
 }: RenderedProtectedMarkdownBlockProps) {
   const showRawSource = mdastType === "html";
   const rendered = useMemo(() => {
@@ -67,8 +140,7 @@ function RenderedProtectedMarkdownBlock({
   const [editingOuter, setEditingOuter] = useState(false);
   const openOuterSource = () => {
     if (!core) return;
-    const fullSource = core.snapshot().logicalSource;
-    renderContext.onSourceJump?.(fullSource.slice(0, sourceOffset).split(/\r\n|\r|\n/).length);
+    renderContext.onSourceJump?.(sourceRange);
   };
 
   if (editingOuter && core && outerKind) {
@@ -76,7 +148,7 @@ function RenderedProtectedMarkdownBlock({
       <ProtectedBlockHost
         core={core}
         kind={outerKind}
-        range={{ from: sourceOffset, to: sourceOffset + source.length }}
+        range={sourceRange}
         onClose={() => setEditingOuter(false)}
       />
     );
@@ -84,40 +156,77 @@ function RenderedProtectedMarkdownBlock({
 
   if (showRawSource || !rendered) {
     return (
-      <div
-        className="relative"
-        onDoubleClick={(event) => {
-          if (!core || (event.target as HTMLElement).closest("a,button,input,select,textarea"))
-            return;
-          event.preventDefault();
-          setEditingOuter(true);
-        }}
+      <ProtectedBlockFrame
+        kind={outerKind ?? "raw"}
+        onEdit={core ? () => setEditingOuter(true) : undefined}
+        onSource={core ? openOuterSource : undefined}
       >
         <pre data-vr-raw-block={mdastType}>
           <code>{source}</code>
         </pre>
-        {core && (
-          <div className="absolute right-0 top-0 flex gap-2 text-xs">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setEditingOuter(true)}
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={openOuterSource}
-              title="Open block in source"
-            >
-              Source
-            </button>
-          </div>
-        )}
-      </div>
+      </ProtectedBlockFrame>
     );
   }
+
+  const renderedPreview = (
+    <div className="vr-pm-protected-markdown">
+      {rendered.blocks.map((block, blockIndex) =>
+        block.kind === "plain" ? (
+          <div key={blockIndex}>
+            {block.nodes.map((node, nodeIndex) => (
+              <div key={nodeIndex}>{renderNodes([node])}</div>
+            ))}
+          </div>
+        ) : (
+          <ProtectedBlockFrame
+            key={blockIndex}
+            kind={semanticBlockKind(block.hit.kind)}
+            onEdit={
+              core
+                ? () => {
+                    if (editing?.index !== blockIndex)
+                      setEditing({ index: blockIndex, kind: semanticBlockKind(block.hit.kind) });
+                  }
+                : undefined
+            }
+            onSource={
+              core
+                ? () => {
+                    const position = (
+                      block as Block & {
+                        position: { start: number; end: number };
+                      }
+                    ).position;
+                    renderContext.onSourceJump?.({
+                      from: sourceRange.from + position.start,
+                      to: sourceRange.from + position.end,
+                    });
+                  }
+                : undefined
+            }
+          >
+            {editing?.index === blockIndex && core ? (
+              <ProtectedBlockHost
+                core={core}
+                kind={semanticBlockKind(block.hit.kind)}
+                range={{
+                  from:
+                    sourceRange.from +
+                    (block as Block & { position: { start: number; end: number } }).position.start,
+                  to:
+                    sourceRange.from +
+                    (block as Block & { position: { start: number; end: number } }).position.end,
+                }}
+                onClose={() => setEditing(null)}
+              />
+            ) : (
+              <SemanticBlock block={block} />
+            )}
+          </ProtectedBlockFrame>
+        ),
+      )}
+    </div>
+  );
 
   return (
     <FootnotesContext.Provider value={rendered.footnotes}>
@@ -126,103 +235,17 @@ function RenderedProtectedMarkdownBlock({
           <BibliographyContext.Provider value={new Map()}>
             <MarkdownLinkContext.Provider value={renderContext.documentPath ? renderContext : null}>
               <MarkdownInteractionContext.Provider value={onTaskToggle ? { onTaskToggle } : null}>
-                <div
-                  className="vr-pm-protected-markdown"
-                  onDoubleClick={(event) => {
-                    if (
-                      !outerKind ||
-                      !core ||
-                      (event.target as HTMLElement).closest("a,button,input,select,textarea")
-                    )
-                      return;
-                    event.preventDefault();
-                    setEditingOuter(true);
-                  }}
-                >
-                  {rendered.blocks.map((block, blockIndex) =>
-                    block.kind === "plain" ? (
-                      <div key={blockIndex} className="relative">
-                        {block.nodes.map((node, nodeIndex) => (
-                          <div key={nodeIndex}>{renderNodes([node])}</div>
-                        ))}
-                        {core && (
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={openOuterSource}
-                            className="absolute right-0 top-0 text-xs text-muted hover:text-paper"
-                            title="Open block in source"
-                          >
-                            Source
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <div key={blockIndex} className="relative">
-                        {editing?.index === blockIndex && core ? (
-                          <ProtectedBlockHost
-                            core={core}
-                            kind={semanticBlockKind(block.hit.kind)}
-                            range={{
-                              from:
-                                sourceOffset +
-                                (block as Block & { position: { start: number; end: number } })
-                                  .position.start,
-                              to:
-                                sourceOffset +
-                                (block as Block & { position: { start: number; end: number } })
-                                  .position.end,
-                            }}
-                            onClose={() => setEditing(null)}
-                          />
-                        ) : (
-                          <SemanticBlock block={block} />
-                        )}
-                        {core && (
-                          <div className="absolute right-0 top-0 flex gap-2 text-xs">
-                            <button
-                              type="button"
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => {
-                                const offset = (block as Block & { position: { start: number } })
-                                  .position.start;
-                                const fullSource = core.snapshot().logicalSource;
-                                renderContext.onSourceJump?.(
-                                  fullSource.slice(0, sourceOffset + offset).split(/\r\n|\r|\n/)
-                                    .length,
-                                );
-                              }}
-                              className="text-muted hover:text-paper"
-                              title="Open block in source"
-                            >
-                              Source
-                            </button>
-                            <button
-                              type="button"
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => {
-                                if (editing?.index !== blockIndex)
-                                  setEditing({
-                                    index: blockIndex,
-                                    kind: semanticBlockKind(block.hit.kind),
-                                  });
-                              }}
-                              disabled={editing?.index === blockIndex}
-                              className="text-muted hover:text-paper disabled:cursor-default disabled:opacity-60"
-                              title={
-                                editing?.index === blockIndex
-                                  ? "Use editor Done or Cancel"
-                                  : "Edit block"
-                              }
-                            >
-                              {editing?.index === blockIndex ? "Editing" : "Edit"}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ),
-                  )}
-                </div>
+                {outerKind && core ? (
+                  <ProtectedBlockFrame
+                    kind={outerKind}
+                    onEdit={() => setEditingOuter(true)}
+                    onSource={openOuterSource}
+                  >
+                    {renderedPreview}
+                  </ProtectedBlockFrame>
+                ) : (
+                  renderedPreview
+                )}
               </MarkdownInteractionContext.Provider>
             </MarkdownLinkContext.Provider>
           </BibliographyContext.Provider>
@@ -286,6 +309,14 @@ export class RenderedRawBlockView implements NodeView {
         : this.core
           ? findSourceOffset(this.core, rawSource)
           : 0;
+    const explicitTo = Number(node.attrs.sourceTo ?? -1);
+    const sourceRange = {
+      from: sourceOffset,
+      to:
+        this.core && Number.isFinite(explicitTo) && explicitTo >= sourceOffset
+          ? explicitTo
+          : sourceOffset + rawSource.length,
+    };
     const child = (
       <RenderedProtectedMarkdownBlock
         source={rawSource}
@@ -293,7 +324,7 @@ export class RenderedRawBlockView implements NodeView {
         renderContext={this.renderContextRef.current}
         onTaskToggle={this.toggleTask}
         core={this.core}
-        sourceOffset={sourceOffset}
+        sourceRange={sourceRange}
       />
     );
     const registry = this.renderContextRef.current.registry;

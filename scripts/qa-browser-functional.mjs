@@ -450,17 +450,17 @@ try {
         if (
           await evaluate(
             cdp,
-            "md preview toolbar hidden in source",
+            "md live toolbar hidden in source fallback",
             `!!document.querySelector('[role="toolbar"][aria-label="Markdown tools"]')`,
           )
         ) {
-          throw new Error("Markdown preview toolbar remained visible in Source mode.");
+          throw new Error("Markdown live toolbar remained visible in raw Source fallback.");
         }
         await screenshot(cdp, OUT_DIR, "viewright-functional-md-source.png");
         await evaluate(
           cdp,
-          "restore markdown preview",
-          `([...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'preview'))?.click()`,
+          "return to live markdown editor",
+          `document.querySelector('button[aria-label="Return to live Markdown editor"]')?.click()`,
         );
         await waitFor(
           cdp,
@@ -481,13 +481,21 @@ try {
       "md app mounted for close-X",
       "document.querySelector('[data-vr-content-plane]') && document.querySelectorAll('button').length > 5",
     );
-    await waitFor(
-      cdp,
-      "oversized markdown fixture",
-      "document.body.innerText.includes('Very wide protected table') && document.body.innerText.includes('oversizedCodeFixture')",
-    );
     const sourcePath = "D:\\ViewRight QA\\source-notes.md";
     const mermaidPath = "D:\\ViewRight QA\\wide-mermaid.md";
+    await waitFor(
+      cdp,
+      "source fixture active",
+      `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(sourcePath)}`,
+    );
+    await waitFor(
+      cdp,
+      "oversized markdown fixture rendered",
+      `(() => {
+        const editor = document.querySelector('#vr-main-content [aria-label="Markdown Hybrid editor"]');
+        return !!editor?.querySelector('[data-vr-markdown-table="true"]') && editor.textContent.includes('oversizedCodeFixture');
+      })()`,
+    );
     await key(cdp, "o", "KeyO", 79, 2);
     await waitFor(
       cdp,
@@ -510,6 +518,45 @@ try {
       "source tab active",
       `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(sourcePath)} && document.body.innerText.includes('Outer scroll fixture 72')`,
     );
+    await waitFor(
+      cdp,
+      "structural markdown table rendered",
+      `!!document.querySelector('#vr-main-content [data-vr-markdown-table="true"] table')`,
+    );
+    const tableGeometry = await evaluateJson(
+      cdp,
+      "structural markdown table geometry",
+      `(() => {
+        const editor = document.querySelector('#vr-main-content [aria-label="Markdown Hybrid editor"]');
+        const frame = editor?.querySelector('[data-vr-markdown-table="true"]');
+        const table = frame?.querySelector('table');
+        const header = table?.querySelector('th');
+        const cell = table?.querySelector('td');
+        const editorRect = editor?.getBoundingClientRect();
+        const frameRect = frame?.getBoundingClientRect();
+        const headerStyle = header ? getComputedStyle(header) : null;
+        const cellStyle = cell ? getComputedStyle(cell) : null;
+        return {
+          frameClientWidth: frame?.clientWidth ?? 0,
+          frameScrollWidth: frame?.scrollWidth ?? 0,
+          contained: !!editorRect && !!frameRect && frameRect.left >= editorRect.left - 1 && frameRect.right <= editorRect.right + 1,
+          headerBackground: headerStyle?.backgroundColor ?? '',
+          cellPaddingLeft: Number.parseFloat(cellStyle?.paddingLeft ?? '0'),
+          cellBorderRight: cellStyle?.borderRightStyle ?? 'none',
+          alignment: header?.getAttribute('data-vr-table-align') ?? '',
+        };
+      })()`,
+    );
+    if (
+      !tableGeometry.contained ||
+      tableGeometry.frameScrollWidth <= tableGeometry.frameClientWidth ||
+      tableGeometry.headerBackground === "rgba(0, 0, 0, 0)" ||
+      tableGeometry.cellPaddingLeft <= 0 ||
+      tableGeometry.cellBorderRight === "none" ||
+      tableGeometry.alignment !== "left"
+    ) {
+      throw new Error(`Markdown structural table styling failed: ${JSON.stringify(tableGeometry)}`);
+    }
     const overflowOwner = await evaluateJson(
       cdp,
       "real markdown workspace overflow",
@@ -541,6 +588,157 @@ try {
       cdp,
       "mermaid warm-up active",
       `document.querySelector('#vr-main-content')?.dataset.vrDocumentPath === ${JSON.stringify(mermaidPath)}`,
+    );
+    await waitFor(
+      cdp,
+      "mermaid protected preview rendered",
+      `!!document.querySelector('#vr-main-content [data-vr-protected-preview="mermaid"] svg')`,
+    );
+    const mermaidGeometry = await evaluateJson(
+      cdp,
+      "mermaid protected preview geometry",
+      `(() => {
+        const editor = document.querySelector('#vr-main-content [aria-label="Markdown Hybrid editor"]');
+        const frame = editor?.querySelector('[data-vr-protected-preview="mermaid"]');
+        const actions = frame?.querySelector('[role="toolbar"][aria-label="mermaid block actions"]');
+        const buttons = [...(actions?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim());
+        const editorRect = editor?.getBoundingClientRect();
+        const frameRect = frame?.getBoundingClientRect();
+        return {
+          contained: !!editorRect && !!frameRect && frameRect.left >= editorRect.left - 1 && frameRect.right <= editorRect.right + 1,
+          hasSvg: !!frame?.querySelector('svg'),
+          buttons,
+        };
+      })()`,
+    );
+    if (
+      !mermaidGeometry.contained ||
+      !mermaidGeometry.hasSvg ||
+      !mermaidGeometry.buttons.includes("Edit") ||
+      !mermaidGeometry.buttons.includes("Source")
+    ) {
+      throw new Error(`Mermaid protected preview failed: ${JSON.stringify(mermaidGeometry)}`);
+    }
+    await evaluate(
+      cdp,
+      "open Mermaid protected editor",
+      `document.querySelector('[data-vr-protected-preview="mermaid"] button[title^="Edit"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Mermaid protected editor visible",
+      `!!document.querySelector('[data-testid="md-mermaid-content"]')`,
+    );
+    await evaluate(
+      cdp,
+      "change Mermaid protected draft",
+      `(() => {
+        const field = document.querySelector('[data-testid="md-mermaid-content"]');
+        if (!(field instanceof HTMLTextAreaElement)) return false;
+        const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+        setValue?.call(field, field.value + '\\n  qaBrowserEdit["QA browser edit"]');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      })()`,
+    );
+    await evaluate(
+      cdp,
+      "commit Mermaid protected draft",
+      `document.querySelector('[data-testid="md-mermaid-done"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Mermaid protected preview restored after Done",
+      `!document.querySelector('[data-testid="md-mermaid-content"]') && !!document.querySelector('[data-vr-protected-preview="mermaid"] svg')`,
+    );
+    await evaluate(
+      cdp,
+      "reopen Mermaid protected editor for Cancel",
+      `document.querySelector('[data-vr-protected-preview="mermaid"] button[title^="Edit"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Mermaid editor reopened",
+      `!!document.querySelector('[data-testid="md-mermaid-content"]')`,
+    );
+    const preservedMermaidDraft = await evaluateJson(
+      cdp,
+      "Mermaid Done draft persisted locally",
+      `document.querySelector('[data-testid="md-mermaid-content"]')?.value ?? ''`,
+    );
+    if (!preservedMermaidDraft.includes("qaBrowserEdit")) {
+      throw new Error("Mermaid Done did not preserve its edited draft.");
+    }
+    await evaluate(
+      cdp,
+      "change Mermaid draft before Cancel",
+      `(() => {
+        const field = document.querySelector('[data-testid="md-mermaid-content"]');
+        if (!(field instanceof HTMLTextAreaElement)) return false;
+        const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+        setValue?.call(field, field.value + '\\n  qaBrowserCancel["discard me"]');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      })()`,
+    );
+    await evaluate(
+      cdp,
+      "cancel Mermaid protected draft",
+      `document.querySelector('[data-testid="md-mermaid-cancel"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Mermaid protected preview restored after Cancel",
+      `!document.querySelector('[data-testid="md-mermaid-content"]') && !!document.querySelector('[data-vr-protected-preview="mermaid"] svg')`,
+    );
+    await evaluate(
+      cdp,
+      "open Mermaid exact Source fallback",
+      `document.querySelector('[data-vr-protected-preview="mermaid"] button[title="Open exact block range in source"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Mermaid exact Source fallback",
+      `(() => {
+        const source = document.querySelector('.cm-content')?.textContent ?? '';
+        return document.querySelector('button[aria-label="Return to live Markdown editor"]')
+          && source.includes('qaBrowserEdit');
+      })()`,
+    );
+    await evaluate(
+      cdp,
+      "return from Mermaid Source fallback",
+      `document.querySelector('button[aria-label="Return to live Markdown editor"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Mermaid live editor restored",
+      `!!document.querySelector('[data-vr-protected-preview="mermaid"] svg')`,
+    );
+    await screenshot(cdp, OUT_DIR, "viewright-functional-md-mermaid.png");
+    await evaluate(
+      cdp,
+      "undo Mermaid protected edit through shared history",
+      `window.dispatchEvent(new Event('viewright:undo'))`,
+    );
+    await waitFor(
+      cdp,
+      "Mermaid protected edit undone",
+      `(() => {
+        document.querySelector('[data-vr-protected-preview="mermaid"] button[title^="Edit"]')?.click();
+        const field = document.querySelector('[data-testid="md-mermaid-content"]');
+        return field instanceof HTMLTextAreaElement && !field.value.includes('qaBrowserEdit');
+      })()`,
+    );
+    await evaluate(
+      cdp,
+      "close Mermaid editor after undo proof",
+      `document.querySelector('[data-testid="md-mermaid-cancel"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Mermaid preview restored after undo proof",
+      `!document.querySelector('[data-testid="md-mermaid-content"]') && !!document.querySelector('[data-vr-protected-preview="mermaid"] svg')`,
     );
     await sleep(500);
     await evaluate(

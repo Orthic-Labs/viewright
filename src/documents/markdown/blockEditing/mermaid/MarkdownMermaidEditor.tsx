@@ -65,6 +65,7 @@ export function MarkdownMermaidEditor({
 
   return (
     <div data-testid="markdown-mermaid-editor">
+      <h3 className="vr-protected-editor-title">Edit Mermaid diagram</h3>
       <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
       <textarea
         value={model.content}
@@ -74,16 +75,34 @@ export function MarkdownMermaidEditor({
             event.preventDefault();
             void discard();
           }
+          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+            event.preventDefault();
+            void done();
+          }
         }}
         spellCheck={false}
         data-testid="md-mermaid-content"
+        aria-label="Mermaid diagram source"
+        className="vr-protected-editor-textarea"
       />
-      <button type="button" onClick={() => void done()} data-testid="md-mermaid-done">
-        Done
-      </button>
-      <button type="button" onClick={() => void discard()} data-testid="md-mermaid-cancel">
-        Cancel
-      </button>
+      <div className="vr-protected-editor-actions">
+        <button
+          type="button"
+          onClick={() => void discard()}
+          data-testid="md-mermaid-cancel"
+          className="vr-protected-editor-button"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => void done()}
+          data-testid="md-mermaid-done"
+          className="vr-protected-editor-button vr-protected-editor-button--primary"
+        >
+          Done
+        </button>
+      </div>
     </div>
   );
 }

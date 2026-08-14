@@ -58,6 +58,50 @@ describe("MarkdownCodeBlockEditor", () => {
     expect(core.snapshot().logicalSource).toBe(SOURCE);
   });
 
+  it("commits once with Ctrl+Enter", async () => {
+    const core = MarkdownDocumentCore.create({ documentId: "t", initialLogicalSource: SOURCE });
+    const { container } = render(editor(core));
+    const content = container.querySelector(
+      '[data-testid="md-code-content"]',
+    ) as HTMLTextAreaElement;
+    fireEvent.change(content, { target: { value: "const committed = true;" } });
+    fireEvent.keyDown(content, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(core.snapshot().logicalSource).toContain("const committed = true;"));
+  });
+
+  it("keeps two block drafts isolated by their source ranges", async () => {
+    const first = "```ts\nconst first = true;\n```\n";
+    const second = "```ts\nconst second = true;\n```\n";
+    const source = `${first}\n${second}`;
+    const core = MarkdownDocumentCore.create({
+      documentId: "two-blocks",
+      initialLogicalSource: source,
+    });
+    const registry = createBlockDraftRegistry();
+    const { container } = render(
+      <BlockDraftProvider registry={registry}>
+        <MarkdownCodeBlockEditor core={core} range={{ from: 0, to: first.length }} />
+        <MarkdownCodeBlockEditor
+          core={core}
+          range={{ from: first.length + 1, to: source.length }}
+        />
+      </BlockDraftProvider>,
+    );
+
+    const editors = container.querySelectorAll<HTMLTextAreaElement>(
+      '[data-testid="md-code-content"]',
+    );
+    expect(editors).toHaveLength(2);
+    fireEvent.change(editors[1]!, { target: { value: "const second = 'changed';" } });
+    fireEvent.click(container.querySelectorAll('[data-testid="md-code-done"]')[1]!);
+
+    await waitFor(() =>
+      expect(core.snapshot().logicalSource).toContain("const second = 'changed';"),
+    );
+    expect(core.snapshot().logicalSource).toContain("const first = true;");
+    expect(registry.snapshotAll("two-blocks")).toHaveLength(1);
+  });
+
   it("keeps a stale draft open with a useful error", async () => {
     const core = MarkdownDocumentCore.create({
       documentId: "t",

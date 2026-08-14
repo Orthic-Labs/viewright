@@ -67,6 +67,7 @@ export function MarkdownMathBlockEditor({
 
   return (
     <div data-testid="markdown-math-editor">
+      <h3 className="vr-protected-editor-title">Edit math block</h3>
       <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
       <textarea
         value={model.value}
@@ -76,17 +77,35 @@ export function MarkdownMathBlockEditor({
             event.preventDefault();
             void discard();
           }
+          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+            event.preventDefault();
+            void done();
+          }
         }}
         spellCheck={false}
         data-testid="md-math-value"
+        aria-label="Math source"
+        className="vr-protected-editor-textarea"
       />
-      <p className="md-math-mode">{model.mode}</p>
-      <button type="button" onClick={() => void done()} data-testid="md-math-done">
-        Done
-      </button>
-      <button type="button" onClick={() => void discard()} data-testid="md-math-cancel">
-        Cancel
-      </button>
+      <p className="md-math-mode text-xs text-muted">{model.mode} math · Ctrl/⌘+Enter to apply</p>
+      <div className="vr-protected-editor-actions">
+        <button
+          type="button"
+          onClick={() => void discard()}
+          data-testid="md-math-cancel"
+          className="vr-protected-editor-button"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => void done()}
+          data-testid="md-math-done"
+          className="vr-protected-editor-button vr-protected-editor-button--primary"
+        >
+          Done
+        </button>
+      </div>
     </div>
   );
 }

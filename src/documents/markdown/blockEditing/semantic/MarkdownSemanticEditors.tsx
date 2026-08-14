@@ -51,11 +51,15 @@ function DraftActions({ draft, onClose }: { draft: SemanticDraft; onClose?: () =
   return (
     <>
       <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => void discard()}>
+      <div className="vr-protected-editor-actions">
+        <button type="button" className="vr-protected-editor-button" onClick={() => void discard()}>
           Cancel
         </button>
-        <button type="button" onClick={() => void done()}>
+        <button
+          type="button"
+          className="vr-protected-editor-button vr-protected-editor-button--primary"
+          onClick={() => void done()}
+        >
           Done
         </button>
       </div>
@@ -64,6 +68,13 @@ function DraftActions({ draft, onClose }: { draft: SemanticDraft; onClose?: () =
 }
 
 function discardOnEscape(event: KeyboardEvent, draft: SemanticDraft, onClose?: () => void) {
+  if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+    event.preventDefault();
+    void draft.done().then((result) => {
+      if (result.outcome === "done") onClose?.();
+    });
+    return;
+  }
   if (event.key !== "Escape") return;
   event.preventDefault();
   void draft.discard().then((result) => {
@@ -120,7 +131,7 @@ export function MarkdownFaqEditor({ core, range, onClose }: SemanticEditorProps)
             onChange={(e) =>
               commit(items.map((it, j) => (j === i ? { ...it, question: e.target.value } : it)))
             }
-            className="mb-1 w-full bg-transparent"
+            className="vr-protected-editor-input mb-1 w-full"
           />
           <textarea
             value={item.answer}
@@ -129,7 +140,7 @@ export function MarkdownFaqEditor({ core, range, onClose }: SemanticEditorProps)
               commit(items.map((it, j) => (j === i ? { ...it, answer: e.target.value } : it)))
             }
             rows={3}
-            className="w-full bg-transparent"
+            className="vr-protected-editor-textarea w-full"
           />
         </div>
       ))}
@@ -161,7 +172,7 @@ export function MarkdownStepperEditor({ core, range, onClose }: SemanticEditorPr
         value={title}
         placeholder="Title"
         onChange={(e) => commit(e.target.value, steps)}
-        className="w-full bg-transparent font-semibold"
+        className="vr-protected-editor-input w-full font-semibold"
       />
       {steps.map((step, i) => (
         <input
@@ -175,7 +186,7 @@ export function MarkdownStepperEditor({ core, range, onClose }: SemanticEditorPr
               steps.map((s, j) => (j === i ? e.target.value : s)),
             )
           }
-          className="w-full bg-transparent"
+          className="vr-protected-editor-input w-full"
         />
       ))}
       <DraftActions draft={draft} onClose={onClose} />
@@ -221,7 +232,7 @@ export function MarkdownComparisonEditor({ core, range, onClose }: SemanticEdito
           type="text"
           value={leftTitle}
           onChange={(e) => commit({ leftTitle: e.target.value, rightTitle, leftItems, rightItems })}
-          className="w-full bg-transparent font-semibold"
+          className="vr-protected-editor-input w-full font-semibold"
         />
         {leftItems.map((item, i) => (
           <input
@@ -236,7 +247,7 @@ export function MarkdownComparisonEditor({ core, range, onClose }: SemanticEdito
                 rightItems,
               })
             }
-            className="w-full bg-transparent"
+            className="vr-protected-editor-input w-full"
           />
         ))}
       </div>
@@ -246,7 +257,7 @@ export function MarkdownComparisonEditor({ core, range, onClose }: SemanticEdito
           type="text"
           value={rightTitle}
           onChange={(e) => commit({ leftTitle, rightTitle: e.target.value, leftItems, rightItems })}
-          className="w-full bg-transparent font-semibold"
+          className="vr-protected-editor-input w-full font-semibold"
         />
         {rightItems.map((item, i) => (
           <input
@@ -261,7 +272,7 @@ export function MarkdownComparisonEditor({ core, range, onClose }: SemanticEdito
                 rightItems: rightItems.map((it, j) => (j === i ? e.target.value : it)),
               })
             }
-            className="w-full bg-transparent"
+            className="vr-protected-editor-input w-full"
           />
         ))}
       </div>
@@ -307,7 +318,7 @@ export function MarkdownRichTableEditor({ core, range, onClose }: SemanticEditor
                       rows,
                     )
                   }
-                  className="w-full bg-transparent"
+                  className="vr-protected-editor-input w-full"
                 />
               </th>
             ))}
@@ -329,7 +340,7 @@ export function MarkdownRichTableEditor({ core, range, onClose }: SemanticEditor
                         ),
                       )
                     }
-                    className="w-full bg-transparent"
+                    className="vr-protected-editor-input w-full"
                   />
                 </td>
               ))}

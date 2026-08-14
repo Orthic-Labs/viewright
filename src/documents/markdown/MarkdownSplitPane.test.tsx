@@ -21,6 +21,7 @@ import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import {
   MarkdownSplitPane,
   selectAndScrollSourceLine,
+  selectAndScrollSourceRange,
   useMarkdownSourceDrawer,
 } from "./MarkdownSplitPane";
 import * as parseMarkdown from "./parseMarkdown";
@@ -105,7 +106,7 @@ describe("MarkdownSplitPane", () => {
     expect(screen.getByRole("textbox", { name: "Markdown Hybrid editor" })).toBeInTheDocument();
   }, 10_000);
 
-  it("publishes source edits through one core & undoes them across projections", async () => {
+  it("shares source fallback edits & undo with the live editor core", async () => {
     const onChange = vi.fn();
     let core: MarkdownDocumentCore | null = null;
     const CoreProbe = () => {
@@ -225,6 +226,26 @@ describe("MarkdownSplitPane", () => {
     expect(focus).toHaveBeenCalled();
   });
 
+  it("selects an exact protected-block source range", () => {
+    const dispatch = vi.fn();
+    const focus = vi.fn();
+    const view = {
+      state: { doc: { length: 28 } },
+      dispatch,
+      focus,
+    } as unknown as Parameters<typeof selectAndScrollSourceRange>[0];
+
+    selectAndScrollSourceRange(view, { from: 7, to: 22 });
+
+    expect(dispatch).toHaveBeenCalledWith({
+      selection: { anchor: 7, head: 22 },
+      scrollIntoView: true,
+      userEvent: "select.pointer",
+    });
+    expect(scrollPosIntoView).toHaveBeenCalledWith(view, 7);
+    expect(focus).toHaveBeenCalled();
+  });
+
   it("shows the rendered ProseMirror editor when the drawer is closed", async () => {
     const calls: (SearchProvider | null)[] = [];
     const { container } = render(
@@ -326,7 +347,7 @@ describe("MarkdownSplitPane", () => {
     expect(type).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("keeps the hybrid editor mounted across a preview/source toggle (no remount)", async () => {
+  it("keeps the live editor mounted across a source fallback toggle (no remount)", async () => {
     const ui = (showSource: boolean) => (
       <SettingsProvider>
         <BlockDraftProvider registry={createBlockDraftRegistry()}>

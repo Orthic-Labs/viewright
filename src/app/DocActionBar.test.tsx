@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
-import { DocumentBottomBar } from "./DocActionBar";
+import { DocumentBottomBar, DocumentModeControls } from "./DocActionBar";
 import type { LoadedDocument } from "../documents/types";
 
 // The authoritative behavior test for render isolation: the bar recomputes word-count + dirty from its
@@ -28,6 +28,48 @@ function makeStore(initial: Record<string, string>) {
 }
 
 afterEach(() => cleanup());
+
+describe("DocumentModeControls Markdown source fallback", () => {
+  const markdown = () =>
+    ({ path: "/t/a.md", displayName: "a", format: "md", content: "# Live" }) as LoadedDocument;
+
+  it("uses one accessible source fallback control for the live Markdown editor", () => {
+    const onChangeView = vi.fn();
+    const { rerender } = render(
+      <DocumentModeControls doc={markdown()} view="preview" onChangeView={onChangeView} />,
+    );
+
+    const openSource = screen.getByRole("button", { name: "Open raw Markdown source" });
+    expect(openSource).toHaveTextContent("source");
+    expect(openSource).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("button", { name: "preview" })).toBeNull();
+    openSource.click();
+    expect(onChangeView).toHaveBeenCalledWith("source");
+
+    rerender(<DocumentModeControls doc={markdown()} view="source" onChangeView={onChangeView} />);
+    const returnToEditor = screen.getByRole("button", { name: "Return to live Markdown editor" });
+    expect(returnToEditor).toHaveTextContent("editor");
+    expect(returnToEditor).toHaveAttribute("aria-pressed", "true");
+    returnToEditor.click();
+    expect(onChangeView).toHaveBeenLastCalledWith("preview");
+  });
+
+  it("leaves MDX preview/source controls unchanged", () => {
+    const onChangeView = vi.fn();
+    render(
+      <DocumentModeControls
+        doc={{ path: "/t/a.mdx", displayName: "a", format: "mdx", content: "# MDX" }}
+        view="preview"
+        onChangeView={onChangeView}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "preview" })).toBeInTheDocument();
+    const switcher = screen.getByRole("switch", { name: /View — currently preview/ });
+    switcher.click();
+    expect(onChangeView).toHaveBeenCalledWith("source");
+  });
+});
 
 describe("DocumentBottomBar live edit subscription", () => {
   const doc = {

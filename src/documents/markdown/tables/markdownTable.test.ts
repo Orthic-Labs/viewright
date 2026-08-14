@@ -119,6 +119,8 @@ describe("Markdown GFM table foundation", () => {
     expect(result.kind).toBe("editable");
     if (result.kind !== "editable") return;
     expect(result.node.attrs.align).toEqual(["left", "right"]);
+    expect(result.node.firstChild?.child(0)?.attrs.align).toBe("left");
+    expect(result.node.firstChild?.child(1)?.attrs.align).toBe("right");
     expect(serializeGfmTable(result.node)).toContain("A\\|B");
     expect(serializeGfmTable(result.node)).toContain("**bold**");
     expect(serializeGfmTable(result.node)).toContain("| :--- | ---: |");
@@ -263,6 +265,42 @@ describe("Markdown GFM table foundation", () => {
     let tr = state.tr;
     expect(setMarkdownTableAlignment("center")(state, (next) => (tr = next))).toBe(true);
     expect(tr.doc.firstChild?.attrs.align).toEqual(["center", null]);
+    expect(tr.doc.firstChild?.firstChild?.firstChild?.attrs.align).toBe("center");
+    expect(tr.doc.firstChild?.firstChild?.child(1)?.attrs.align).toBeNull();
+  });
+
+  it("keeps alignment vectors correct across column insertion, deletion & round-trip", () => {
+    const table = createMarkdownTable(schema, 2, 2, ["left", "right"])!;
+    const state = EditorState.create({ schema, doc: schema.nodes.doc.create(null, [table]) });
+    let insertTr = state.tr;
+    expect(markdownTableAddColumnAfter(state, (tr) => (insertTr = tr))).toBe(true);
+    const expanded = insertTr.doc.firstChild;
+    if (!expanded) throw new Error("expanded table missing");
+    expect(expanded?.attrs.align).toEqual(["left", null, "right"]);
+    expect(expanded?.firstChild?.child(1)?.attrs.align).toBeNull();
+    const expandedMarkdown = serializeGfmTable(expanded);
+    expect(expandedMarkdown).toContain("| :--- | --- | ---: |");
+    const expandedRoundTrip = parseGfmTable(tableFrom(expandedMarkdown), { schema, parseInline });
+    expect(expandedRoundTrip.kind).toBe("editable");
+    if (expandedRoundTrip.kind !== "editable") return;
+    expect(expandedRoundTrip.node.attrs.align).toEqual(["left", null, "right"]);
+
+    const deleteState = EditorState.create({
+      schema,
+      doc: insertTr.doc,
+      selection: TextSelection.near(insertTr.doc.resolve(3)),
+    });
+    let deleteTr = deleteState.tr;
+    expect(markdownTableDeleteColumn(deleteState, (tr) => (deleteTr = tr))).toBe(true);
+    const reduced = deleteTr.doc.firstChild;
+    if (!reduced) throw new Error("reduced table missing");
+    expect(reduced?.attrs.align).toEqual([null, "right"]);
+    const reducedMarkdown = serializeGfmTable(reduced);
+    expect(reducedMarkdown).toContain("| --- | ---: |");
+    const reducedRoundTrip = parseGfmTable(tableFrom(reducedMarkdown), { schema, parseInline });
+    expect(reducedRoundTrip.kind).toBe("editable");
+    if (reducedRoundTrip.kind !== "editable") return;
+    expect(reducedRoundTrip.node.attrs.align).toEqual([null, "right"]);
   });
 
   it("exposes legal table controls and enforces table bounds", () => {

@@ -58,7 +58,9 @@ export function createMarkdownTable(
       null,
       Array.from(
         { length: columns },
-        () => cellTypeForRow.createAndFill() ?? cellTypeForRow.create(),
+        (_, columnIndex) =>
+          cellTypeForRow.createAndFill({ align: normalizedAlign[columnIndex] ?? null }) ??
+          cellTypeForRow.create({ align: normalizedAlign[columnIndex] ?? null }),
       ),
     );
   });
@@ -131,6 +133,11 @@ export interface MarkdownTableContext {
   readonly canDeleteColumn: boolean;
 }
 
+export interface MarkdownTableSourceRange {
+  readonly from: number;
+  readonly to: number;
+}
+
 export function getMarkdownTableContext(state: EditorState): MarkdownTableContext | null {
   if (!isInTable(state)) return null;
   const rect = selectedRect(state);
@@ -142,6 +149,16 @@ export function getMarkdownTableContext(state: EditorState): MarkdownTableContex
     canAddColumn: rect.map.width < MARKDOWN_TABLE_MAX_COLUMNS,
     canDeleteColumn: rect.map.width > MARKDOWN_TABLE_MIN_COLUMNS,
   };
+}
+
+/** Exact logical-source span for source reveal; unavailable for unprojected legacy views. */
+export function getMarkdownTableSourceRange(state: EditorState): MarkdownTableSourceRange | null {
+  if (!isInTable(state)) return null;
+  const table = selectedRect(state).table;
+  const from = Number(table.attrs.sourceFrom ?? -1);
+  const to = Number(table.attrs.sourceTo ?? -1);
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from) return null;
+  return { from, to };
 }
 
 function guardedTableCommand(
@@ -162,22 +179,62 @@ export const markdownTableAddRowAfter = guardedTableCommand(
   pmAddRowAfter,
   (context) => context.rows < MARKDOWN_TABLE_MAX_ROWS,
 );
-export const markdownTableAddColumnBefore = guardedTableCommand(
+export const markdownTableAddColumnBefore = guardedColumnCommand(
   pmAddColumnBefore,
   (context) => context.columns < MARKDOWN_TABLE_MAX_COLUMNS,
+  (align, left) => [...align.slice(0, left), null, ...align.slice(left)],
 );
-export const markdownTableAddColumnAfter = guardedTableCommand(
+export const markdownTableAddColumnAfter = guardedColumnCommand(
   pmAddColumnAfter,
   (context) => context.columns < MARKDOWN_TABLE_MAX_COLUMNS,
+  (align, _left, right) => [...align.slice(0, right), null, ...align.slice(right)],
 );
 export const markdownTableDeleteRow = guardedTableCommand(
   pmDeleteRow,
   (context) => context.rows > MARKDOWN_TABLE_MIN_ROWS,
 );
-export const markdownTableDeleteColumn = guardedTableCommand(
+export const markdownTableDeleteColumn = guardedColumnCommand(
   pmDeleteColumn,
   (context) => context.columns > MARKDOWN_TABLE_MIN_COLUMNS,
+  (align, left, right) => [...align.slice(0, left), ...align.slice(right)],
 );
+
+/**
+ * ProseMirror's structural column commands correctly create/remove cells but do
+ * not know Markdown's table-level alignment vector. Keep it in lock-step so a
+ * later serialization or reprojection never shifts a column's meaning.
+ */
+function guardedColumnCommand(
+  command: Command,
+  legal: (context: MarkdownTableContext) => boolean,
+  adjust: (
+    align: readonly MarkdownTableAlignment[],
+    left: number,
+    right: number,
+  ) => MarkdownTableAlignment[],
+): Command {
+  return (state, dispatch) => {
+    const context = getMarkdownTableContext(state);
+    if (!context || !legal(context)) return false;
+    if (!dispatch) return command(state);
+    const rect = selectedRect(state);
+    const priorAlign = normalizeTableAlignment(
+      rect.table.attrs.align as readonly MarkdownTableAlignment[] | null | undefined,
+      rect.map.width,
+    );
+    return command(state, (tr) => {
+      const tablePosition = rect.tableStart - 1;
+      const nextTable = tr.doc.nodeAt(tablePosition);
+      if (nextTable) {
+        tr.setNodeMarkup(tablePosition, undefined, {
+          ...nextTable.attrs,
+          align: adjust(priorAlign, rect.left, rect.right),
+        });
+      }
+      dispatch(tr);
+    });
+  };
+}
 export const markdownTableDelete = pmDeleteTable;
 
 export function setMarkdownTableAlignment(alignment: MarkdownTableAlignment): Command {
@@ -190,10 +247,25 @@ export function setMarkdownTableAlignment(alignment: MarkdownTableAlignment): Co
       rect.map.width,
     );
     for (let column = rect.left; column < rect.right; column++) align[column] = alignment;
-    if (dispatch)
-      dispatch(
-        state.tr.setNodeMarkup(rect.tableStart - 1, undefined, { ...rect.table.attrs, align }),
-      );
+    if (dispatch) {
+      const tr = state.tr.setNodeMarkup(rect.tableStart - 1, undefined, {
+        ...rect.table.attrs,
+        align,
+      });
+      const cellPositions = new Set<number>();
+      for (let row = 0; row < rect.map.height; row++) {
+        for (let column = rect.left; column < rect.right; column++) {
+          const relative = rect.map.map[row * rect.map.width + column];
+          if (typeof relative === "number") cellPositions.add(rect.tableStart + relative);
+        }
+      }
+      for (const position of cellPositions) {
+        const cell = tr.doc.nodeAt(position);
+        if (!cell) continue;
+        tr.setNodeMarkup(position, undefined, { ...cell.attrs, align: alignment });
+      }
+      dispatch(tr);
+    }
     return true;
   };
 }

@@ -24,8 +24,13 @@ export function useMarkdownBlockDraft(
     };
   }, []);
   const identity = useMemo(
-    () => ({ documentPath: core.state.documentId, pagePath: core.state.documentId }),
-    [core],
+    () => ({
+      documentPath: core.state.documentId,
+      // A document can host several protected blocks at once. Keep each draft scoped to its
+      // authoritative source range so opening a second editor cannot update or commit the first.
+      pagePath: `${core.state.documentId}#markdown-block:${range.from}:${range.to}`,
+    }),
+    [core, range.from, range.to],
   );
   const original = useMemo(
     () => core.snapshot().logicalSource.slice(range.from, range.to),

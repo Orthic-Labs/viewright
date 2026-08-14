@@ -542,7 +542,18 @@ function TextMenus({
                   </Item>
                 </>
               )}
-              {viewSwitch && doc.format !== "html" && (
+              {viewSwitch && doc.format === "md" && (
+                <Item
+                  active={view === "source"}
+                  onRun={() => {
+                    onChangeView(view === "source" ? "preview" : "source");
+                    close();
+                  }}
+                >
+                  {view === "source" ? "Return to live editor" : "Raw source"}
+                </Item>
+              )}
+              {viewSwitch && doc.format === "mdx" && (
                 <>
                   <Item
                     active={view === "preview"}
@@ -594,9 +605,8 @@ function TextMenus({
   );
 }
 
-/** Preview/Source (md) or Interactive/Safe (html) toggle, in the action bar next to save/print/close.
- *  One click target: clicking anywhere flips to the other mode (no aiming at the right button), with
- *  the active label highlighted. Returns null for formats with no alternate view (txt/pdf/image/web). */
+/** Markdown keeps one live editor; raw source is its fallback drawer. MDX retains its preview/source
+ *  switch because executable MDX cannot mount in the app's editable React tree. */
 function ViewSwitch({
   format,
   view,
@@ -606,16 +616,28 @@ function ViewSwitch({
   view: ViewMode;
   onChangeView: (v: ViewMode) => void;
 }) {
-  // ViewSwitch handles md/mdx preview↔source only. HTML's interactive/safe is the separate
-  // ScriptsSwitch (below, in this same action bar) — it is NOT in the page URL chrome anymore.
-  const switches: [{ label: string; mode: ViewMode }, { label: string; mode: ViewMode }] | null =
-    format === "md" || format === "mdx"
-      ? [
-          { label: "preview", mode: "preview" },
-          { label: "source", mode: "source" },
-        ]
-      : null;
-  if (!switches) return null;
+  if (format === "md") {
+    const sourceOpen = view === "source";
+    return (
+      <button
+        type="button"
+        aria-pressed={sourceOpen}
+        aria-label={sourceOpen ? "Return to live Markdown editor" : "Open raw Markdown source"}
+        title={sourceOpen ? "Return to live editor" : "Open raw Markdown source"}
+        onClick={() => onChangeView(sourceOpen ? "preview" : "source")}
+        className={`vr-press vr-focus rounded px-1 ${sourceOpen ? "text-copper-hi" : "text-muted-2 hover:text-paper"}`}
+      >
+        {sourceOpen ? "editor" : "source"}
+      </button>
+    );
+  }
+
+  // MDX preview/source remains separate: executable content runs in its sandboxed iframe.
+  if (format !== "mdx") return null;
+  const switches: [{ label: string; mode: ViewMode }, { label: string; mode: ViewMode }] = [
+    { label: "preview", mode: "preview" },
+    { label: "source", mode: "source" },
+  ];
   const [a, b] = switches;
   const activeIsA = view === a.mode;
   return (
@@ -703,8 +725,7 @@ function ScriptsSwitch({
   );
 }
 
-/** Autosave uses the same label / toggle / label language as Preview / Source, keeping its state
- *  actionable rather than looking like passive status text. */
+/** Autosave uses compact actionable controls rather than passive status text. */
 function AutoSaveSwitch({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) {
   return (
     <div

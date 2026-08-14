@@ -41,6 +41,19 @@ function textNodeEnd(view: EditorView, text: string) {
   return found;
 }
 
+function tableTextStart(view: EditorView) {
+  let found = -1;
+  view.state.doc.descendants((node, pos) => {
+    if (node.type.name === "table") {
+      found = pos + 3;
+      return false;
+    }
+    return true;
+  });
+  if (found < 0) throw new Error("table fixture missing from editor document");
+  return found;
+}
+
 describe("MarkdownEditor Phase 1B proof", () => {
   it("releases a cold-tab EditorView & restores its Markdown selection state on remount", async () => {
     resetMarkdownResourceLifecycleForTests();
@@ -197,6 +210,52 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(screen.queryByText("| File | Responsibility |")).not.toBeInTheDocument();
   });
 
+  it("renders a bounded live table, applies alignment in DOM, patches core & reveals exact source", async () => {
+    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/table.md",
+      initialLogicalSource: source,
+    });
+    const onSourceJump = vi.fn();
+    let view: EditorView | null = null;
+    const { container } = render(
+      <MarkdownEditor
+        text={source}
+        core={core}
+        onChange={vi.fn()}
+        onSourceJump={onSourceJump}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    if (!view) throw new Error("editor view missing");
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(tableTextStart(view)))),
+    );
+
+    const toolbar = await screen.findByTestId("markdown-table-controls");
+    expect(toolbar).toHaveTextContent("2×2");
+    const tableFrame = container.querySelector("[data-vr-markdown-table='true']");
+    expect(tableFrame).toHaveClass("vr-pm-table-scroll");
+    expect(tableFrame?.querySelector("table")).toHaveClass("vr-pm-table");
+    expect(tableFrame?.querySelector("th")).toHaveClass("vr-pm-table-header");
+
+    fireEvent.click(screen.getByTestId("md-table-align-right"));
+    await waitFor(() => expect(core.snapshot().logicalSource).toContain("| ---: | --- |"));
+    const alignedFrame = container.querySelector("[data-vr-markdown-table='true']");
+    expect(alignedFrame?.querySelectorAll("[data-vr-table-align='right']")).toHaveLength(2);
+    expect(alignedFrame?.querySelector("[data-vr-table-align='right']")).toHaveStyle({
+      textAlign: "right",
+    });
+
+    fireEvent.click(screen.getByTestId("md-table-source"));
+    expect(onSourceJump).toHaveBeenCalledWith({ from: 7, to: source.length - 1 });
+    expect(core.snapshot().logicalSource).toBe(source.replace("| --- | --- |", "| ---: | --- |"));
+  });
+
   it("renders [toc] as a protected table of contents", async () => {
     render(
       <MarkdownEditor
@@ -244,7 +303,10 @@ describe("MarkdownEditor Phase 1B proof", () => {
     );
 
     fireEvent.click(await screen.findByRole("button", { name: "Source" }));
-    expect(onSourceJump).toHaveBeenCalledWith(3);
+    expect(onSourceJump).toHaveBeenCalledWith({
+      from: source.indexOf("```text"),
+      to: source.length - 1,
+    });
   });
 
   it("keeps raw HTML visible as source-owned text", async () => {

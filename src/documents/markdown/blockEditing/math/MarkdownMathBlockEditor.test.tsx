@@ -39,6 +39,15 @@ describe("MarkdownMathBlockEditor", () => {
     await waitFor(() => expect(core.snapshot().logicalSource).toContain("$x^2$"));
   });
 
+  it("commits once with Ctrl+Enter", async () => {
+    const core = MarkdownDocumentCore.create({ documentId: "t", initialLogicalSource: SOURCE });
+    const { container } = render(editor(core));
+    const value = container.querySelector('[data-testid="md-math-value"]') as HTMLTextAreaElement;
+    fireEvent.change(value, { target: { value: "x^3" } });
+    fireEvent.keyDown(value, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(core.snapshot().logicalSource).toContain("$x^3$"));
+  });
+
   it("returns an error for invalid math", () => {
     const core = MarkdownDocumentCore.create({
       documentId: "t",

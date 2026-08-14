@@ -5,6 +5,7 @@ import DOMPurify from "dompurify";
 // loads with the (already lazy) markdown chunk, so cold launch / non-markdown opens don't pay for it.
 import "katex/dist/katex.min.css";
 import { MarkdownRenderTrackerContext } from "./export/MarkdownRenderTracker";
+import "./ProtectedBlock.css";
 
 // Lazy-load the KaTeX engine only when a document actually contains math.
 let katexPromise: Promise<typeof import("katex").default> | null = null;
@@ -18,10 +19,13 @@ function getKatex() {
 export function MathBlock({ value, display }: { value: string; display: boolean }) {
   const tracker = useContext(MarkdownRenderTrackerContext);
   const [html, setHtml] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const finish = tracker?.begin("KaTeX");
     let cancelled = false;
+    setHtml(null);
+    setError(null);
     getKatex()
       .then((katex) => {
         if (cancelled) return;
@@ -30,13 +34,16 @@ export function MathBlock({ value, display }: { value: string; display: boolean 
         // KaTeX's katex-html visual layer, MathML accessibility layer, SVG, and inline styles.
         setHtml(
           DOMPurify.sanitize(
-            katex.renderToString(value, { displayMode: display, throwOnError: false }),
+            katex.renderToString(value, { displayMode: display, throwOnError: true }),
           ),
         );
       })
       .catch((error) => {
         tracker?.fail("KaTeX", error);
-        setHtml(null);
+        if (!cancelled) {
+          setHtml(null);
+          setError(`Math could not render: ${String(error?.message ?? error)}`);
+        }
       })
       .finally(() => finish?.());
     return () => {
@@ -48,16 +55,23 @@ export function MathBlock({ value, display }: { value: string; display: boolean 
   if (html == null) {
     // Fallback to raw TeX while loading / on error.
     return display ? (
-      <pre
-        data-vr-export-state="loading"
-        className="my-3 overflow-auto font-mono text-sm text-muted"
-      >
-        {value}
-      </pre>
+      <div data-vr-export-state={error ? "error" : "loading"} className="my-3 overflow-auto">
+        {error && (
+          <p role="alert" className="vr-protected-render-alert">
+            {error}
+          </p>
+        )}
+        <pre className="font-mono text-sm text-muted">{value}</pre>
+      </div>
     ) : (
-      <code data-vr-export-state="loading" className="font-mono text-sm text-muted">
-        {value}
-      </code>
+      <span data-vr-export-state={error ? "error" : "loading"}>
+        {error && (
+          <span role="alert" className="vr-protected-render-alert">
+            {error}
+          </span>
+        )}
+        <code className="font-mono text-sm text-muted">{value}</code>
+      </span>
     );
   }
   return display ? (

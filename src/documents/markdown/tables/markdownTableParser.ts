@@ -66,7 +66,9 @@ export function parseGfmTable(
         };
       }
       const type = rowIndex === 0 ? headerType : cellType;
-      cells.push(type.create(null, inline.length ? inline : undefined));
+      cells.push(
+        type.create({ align: align[columnIndex] ?? null }, inline.length ? inline : undefined),
+      );
     }
     pmRows.push(rowType.create(null, cells));
   }

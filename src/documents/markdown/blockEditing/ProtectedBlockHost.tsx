@@ -40,25 +40,35 @@ export function ProtectedBlockHost({
   range,
   onClose,
 }: ProtectedBlockHostProps): ReactNode {
+  let editor: ReactNode;
   switch (kind) {
     case "table":
-      return <MarkdownTableEditor core={core} range={range} onClose={onClose} />;
+      editor = <MarkdownTableEditor core={core} range={range} onClose={onClose} />;
+      break;
     case "code":
-      return <MarkdownCodeBlockEditor core={core} range={range} onClose={onClose} />;
+      editor = <MarkdownCodeBlockEditor core={core} range={range} onClose={onClose} />;
+      break;
     case "math":
-      return <MarkdownMathBlockEditor core={core} range={range} onClose={onClose} />;
+      editor = <MarkdownMathBlockEditor core={core} range={range} onClose={onClose} />;
+      break;
     case "mermaid":
-      return <MarkdownMermaidEditor core={core} range={range} onClose={onClose} />;
+      editor = <MarkdownMermaidEditor core={core} range={range} onClose={onClose} />;
+      break;
     case "faq":
-      return <MarkdownFaqEditor core={core} range={range} onClose={onClose} />;
+      editor = <MarkdownFaqEditor core={core} range={range} onClose={onClose} />;
+      break;
     case "stepper":
-      return <MarkdownStepperEditor core={core} range={range} onClose={onClose} />;
+      editor = <MarkdownStepperEditor core={core} range={range} onClose={onClose} />;
+      break;
     case "comparison":
-      return <MarkdownComparisonEditor core={core} range={range} onClose={onClose} />;
+      editor = <MarkdownComparisonEditor core={core} range={range} onClose={onClose} />;
+      break;
     case "richTable":
-      return <MarkdownRichTableEditor core={core} range={range} onClose={onClose} />;
+      editor = <MarkdownRichTableEditor core={core} range={range} onClose={onClose} />;
+      break;
     case "raw":
-      return <MarkdownRawBlockEditor core={core} range={range} onClose={onClose} />;
+      editor = <MarkdownRawBlockEditor core={core} range={range} onClose={onClose} />;
+      break;
     case "footnote-def":
     case "footnote-ref":
       // Footnote definitions/refs render inline; no dedicated
@@ -67,6 +77,11 @@ export function ProtectedBlockHost({
     default:
       return null;
   }
+  return (
+    <section className="vr-protected-editor-shell" data-vr-protected-editor={kind}>
+      {editor}
+    </section>
+  );
 }
 
 /**
@@ -81,5 +96,5 @@ export function MermaidBlockHost({
   core: MarkdownDocumentCore;
   range: { from: number; to: number };
 }): ReactNode {
-  return <MarkdownMermaidEditor core={core} range={range} />;
+  return <ProtectedBlockHost core={core} kind="mermaid" range={range} />;
 }

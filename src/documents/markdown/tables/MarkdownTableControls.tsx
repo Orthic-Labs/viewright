@@ -2,6 +2,7 @@ import type { EditorView } from "prosemirror-view";
 import type { Command } from "prosemirror-state";
 import {
   getMarkdownTableContext,
+  getMarkdownTableSourceRange,
   markdownTableAddColumnAfter,
   markdownTableAddColumnBefore,
   markdownTableAddRowAfter,
@@ -17,6 +18,7 @@ export interface MarkdownTableControlsProps {
   readonly view: EditorView | null;
   readonly context: MarkdownTableContext | null;
   readonly onCommand?: () => void;
+  readonly onRevealSource?: (range: { from: number; to: number }) => void;
 }
 
 interface TableControlButtonProps {
@@ -27,8 +29,14 @@ interface TableControlButtonProps {
 }
 
 /** Compact contextual commands for ordinary, structurally editable Markdown tables. */
-export function MarkdownTableControls({ view, context, onCommand }: MarkdownTableControlsProps) {
+export function MarkdownTableControls({
+  view,
+  context,
+  onCommand,
+  onRevealSource,
+}: MarkdownTableControlsProps) {
   if (!view || !context) return null;
+  const sourceRange = getMarkdownTableSourceRange(view.state);
 
   const run = (command: Command) => {
     if (!command(view.state, view.dispatch)) return;
@@ -46,6 +54,15 @@ export function MarkdownTableControls({ view, context, onCommand }: MarkdownTabl
       <span className="mr-1 font-sans text-[10px] uppercase tracking-[0.14em] text-muted-2">
         Table {context.rows}×{context.columns}
       </span>
+      <TableControlButton
+        label="Open table source"
+        testId="md-table-source"
+        disabled={!sourceRange || !onRevealSource}
+        onClick={() => {
+          if (sourceRange) onRevealSource?.(sourceRange);
+        }}
+      />
+      <span aria-hidden className="mx-1 h-4 w-px bg-line" />
       <TableControlButton
         label="Insert row above"
         testId="md-table-add-row-before"

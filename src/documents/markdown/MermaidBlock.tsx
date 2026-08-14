@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
 import { MarkdownRenderTrackerContext } from "./export/MarkdownRenderTracker";
+import "./ProtectedBlock.css";
 import { acquireMarkdownResource, createMarkdownWork } from "./markdownResourceLifecycle";
 import {
   isMarkdownDocumentActive,
@@ -256,9 +257,10 @@ export function MermaidBlock({ code, documentPath }: { code: string; documentPat
     return (
       <pre
         data-vr-export-state="error"
-        className="my-4 overflow-auto rounded border border-line bg-panel p-3 font-mono text-xs text-copper-hi"
+        role="alert"
+        className="my-4 overflow-auto rounded border border-line bg-panel p-3 font-mono text-xs text-danger"
       >
-        diagram error: {err}
+        Diagram could not render: {err}
         {"\n\n"}
         {code}
       </pre>

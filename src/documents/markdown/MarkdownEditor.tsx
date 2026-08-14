@@ -21,6 +21,7 @@ import {
 } from "../searchUtils";
 import { logEvent, logPerf } from "../../state/diagnostics";
 import { scheduleAfterPaint } from "../../app/deferredMount";
+import "./markdownLiveEditor.css";
 import {
   markdownToPmDoc,
   normalizeSoftWraps,
@@ -31,7 +32,11 @@ import {
 import { readRelativeAsset } from "../../state/tauriBridge";
 import { bytesToBase64 } from "../base64";
 import { collectSourceMapHeadings, type MappedMarkdownHeading } from "./markdownTools";
-import { RenderedRawBlockView, type ProtectedRenderContext } from "./MarkdownProtectedBlock";
+import {
+  RenderedRawBlockView,
+  type MarkdownSourceRange,
+  type ProtectedRenderContext,
+} from "./MarkdownProtectedBlock";
 import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import { MarkdownSurfaceId } from "./core/MarkdownDocumentTypes";
 import { commitPmTransactionToCore } from "./projection/pmProjectionSync";
@@ -88,7 +93,7 @@ interface Props {
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   documentPath?: string;
   onOpenPath?: (path: string) => void;
-  onSourceJump?: (line: number) => void;
+  onSourceJump?: (range: MarkdownSourceRange) => void;
   onCaretOffsetChange?: (offset: number) => void;
   onSelectionRangeChange?: (selection: { anchor: number; head: number }) => void;
   requestImageDialog?: number;
@@ -902,6 +907,7 @@ export function MarkdownEditor({
         view={viewRef.current}
         context={tableContext}
         onCommand={() => setTableContext(getTableContext(viewRef.current))}
+        onRevealSource={(range) => renderContextRef.current.onSourceJump?.(range)}
       />
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
       {imageDialogOpen && core && (

@@ -43,6 +43,17 @@ describe("MarkdownMermaidEditor", () => {
     await waitFor(() => expect(core.snapshot().logicalSource).toContain("graph LR; B --> C;"));
   });
 
+  it("commits once with Ctrl+Enter", async () => {
+    const core = MarkdownDocumentCore.create({ documentId: "t", initialLogicalSource: SOURCE });
+    const { container } = render(editor(core));
+    const content = container.querySelector(
+      '[data-testid="md-mermaid-content"]',
+    ) as HTMLTextAreaElement;
+    fireEvent.change(content, { target: { value: "graph LR; C --> D;" } });
+    fireEvent.keyDown(content, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(core.snapshot().logicalSource).toContain("graph LR; C --> D;"));
+  });
+
   it("returns an error for non-mermaid input", () => {
     const core = MarkdownDocumentCore.create({
       documentId: "t",
