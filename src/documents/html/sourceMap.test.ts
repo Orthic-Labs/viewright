@@ -79,6 +79,20 @@ describe("HTML source inspect map", () => {
     expect(match!.range.start).toBe(source.lastIndexOf("<p>Duplicate</p>"));
   });
 
+  it("captures the nearest opaque ancestor background for transparent editable blocks", () => {
+    document.body.innerHTML =
+      '<main style="background: rgb(246, 243, 235)"><h1>Readable</h1></main>';
+    const heading = document.body.querySelector("h1")!;
+    const target = safeBlockTargetFromElement(
+      heading,
+      "D:\\site\\index.html",
+      heading.getBoundingClientRect(),
+    )!;
+
+    expect(target.style?.color).toBe("rgb(0, 0, 0)");
+    expect(target.style?.backgroundColor).toBe("rgb(246, 243, 235)");
+  });
+
   it("refuses source-only Safe targets", () => {
     const source = "<body><script>same</script><p>same</p></body>";
     document.body.innerHTML = source;

@@ -110,6 +110,22 @@ function inlineStyleFromElement(element: Element): HtmlInlineStyle | undefined {
   const win = element.ownerDocument.defaultView;
   if (!win) return undefined;
   const style = win.getComputedStyle(element);
+  let backgroundElement: Element | null = element;
+  let backgroundColor = "";
+  while (backgroundElement) {
+    const candidate = win.getComputedStyle(backgroundElement).backgroundColor;
+    const normalized = candidate.trim().toLowerCase();
+    const alpha = normalized.match(/^(?:rgba|hsla)\([^)]*,\s*([\d.]+)\s*\)$/);
+    if (
+      normalized &&
+      normalized !== "transparent" &&
+      !(alpha && Number.parseFloat(alpha[1]) === 0)
+    ) {
+      backgroundColor = candidate;
+      break;
+    }
+    backgroundElement = backgroundElement.parentElement;
+  }
   return {
     fontFamily: style.fontFamily,
     fontSize: style.fontSize,
@@ -118,7 +134,7 @@ function inlineStyleFromElement(element: Element): HtmlInlineStyle | undefined {
     lineHeight: style.lineHeight,
     letterSpacing: style.letterSpacing,
     color: style.color,
-    backgroundColor: style.backgroundColor,
+    backgroundColor,
     textAlign: style.textAlign,
     padding: style.padding,
   };

@@ -229,7 +229,7 @@ export function SidebarCollapsedRail({
                     tabDragVisual?.fromPath !== d.path && (
                       <span
                         data-vr-active-marker
-                        className="absolute left-3 top-1.5 h-5 w-0.5 rounded-full bg-copper"
+                        className="absolute left-1 top-1.5 h-5 w-0.5 rounded-full bg-copper"
                       />
                     )}
                   {tabDragVisual?.toPath === d.path && (

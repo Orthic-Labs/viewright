@@ -454,7 +454,7 @@ describe("Sidebar", () => {
       "[direction:rtl]",
       "[&>*]:[direction:ltr]",
     );
-    expect(container.querySelector("[data-vr-active-marker]")).toHaveClass("left-3");
+    expect(container.querySelector("[data-vr-active-marker]")).toHaveClass("left-1");
     expect(collapsedList.contains(close)).toBe(false);
     fireEvent.pointerLeave(tab.parentElement!);
     fireEvent.pointerEnter(closeZone);

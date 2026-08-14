@@ -164,6 +164,18 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
   function inlineStyle(element) {
     try {
       const style = getComputedStyle(element);
+      let backgroundElement = element;
+      let backgroundColor = "";
+      while (backgroundElement) {
+        const candidate = getComputedStyle(backgroundElement).backgroundColor || "";
+        const normalized = candidate.trim().toLowerCase();
+        const alpha = normalized.match(/^(?:rgba|hsla)\\([^)]*,\\s*([\\d.]+)\\s*\\)$/);
+        if (normalized && normalized !== "transparent" && !(alpha && Number.parseFloat(alpha[1]) === 0)) {
+          backgroundColor = candidate;
+          break;
+        }
+        backgroundElement = backgroundElement.parentElement;
+      }
       return {
         fontFamily: style.fontFamily,
         fontSize: style.fontSize,
@@ -172,7 +184,7 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
         lineHeight: style.lineHeight,
         letterSpacing: style.letterSpacing,
         color: style.color,
-        backgroundColor: style.backgroundColor,
+        backgroundColor,
         textAlign: style.textAlign,
         padding: style.padding,
       };

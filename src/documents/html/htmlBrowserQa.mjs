@@ -258,6 +258,26 @@ try {
   // `srcdoc` changes before Chromium commits its opaque child document.
   await sleep(1_500);
   await openInlineEditor(cdp, "Interactive HTML preview");
+  const interactiveEditorStyle = await evaluateJson(
+    cdp,
+    "Interactive editor inherited surface",
+    `(() => {
+      const editor = document.querySelector('[data-testid="html-safe-block-editor"]');
+      const prose = editor?.querySelector('.ProseMirror');
+      return {
+        backgroundColor: editor ? getComputedStyle(editor).backgroundColor : '',
+        color: prose ? getComputedStyle(prose).color : '',
+      };
+    })()`,
+  );
+  if (
+    interactiveEditorStyle.backgroundColor !== "rgb(250, 247, 239)" ||
+    interactiveEditorStyle.color !== "rgb(143, 77, 46)"
+  ) {
+    throw new Error(
+      `Interactive editor lost author contrast: ${JSON.stringify(interactiveEditorStyle)}`,
+    );
+  }
   evidence.screenshots.push(
     await screenshot(cdp, outDir, "viewright-h3-html-interactive-inline-editor.png"),
   );
@@ -299,6 +319,7 @@ try {
   evidence.interactiveBlock = {
     cancelPreservedSource: true,
     doneApplied: true,
+    editorStyle: interactiveEditorStyle,
     refusalAbsent: true,
   };
   await evaluate(
