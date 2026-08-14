@@ -67,15 +67,15 @@ Report `produced → verified → committed → parent-pinned → pushed → dep
 
 ## Authority & conduct
 - Execute Adrian's current explicit, reversible, in-scope request; questions, plans, pauses, stops, revocations, and scope narrowing authorize no effect, while hooks may deny effects but never grant or expand authority.
-- Ask only for missing private input, destruction, or a reserved decision. Arcane requires exact target-bound approval for every classified approval-required effect; unclassified spend, send, publication, or production effects remain prohibited.
+- Ask only for missing private input, destruction, or a reserved decision. Arcane requires exact target-bound approval for classified effects; unclassified spend, send, publication, or production stays prohibited.
 - Finish requested work or report one hard blocker with exact missing input.
 - Use primary checkout & current branch; create no branch or worktree without Adrian.
-- Assign one integration owner per repository; only that owner changes HEAD, index, receipt, parent pin, or remote. Before archive, require its changed task output reachable from the canonical ref or stored as a content-addressed patch; exempt clean read-only tasks.
+- Assign one integration owner per repository; only it changes HEAD, index, receipt, parent pin, or remote. Before archive, require changed output on canonical ref or in a content-addressed patch; exempt clean read-only tasks.
 - Preserve unrelated user changes.
 - Lead with outcome, keep replies brief, & omit forced closing filler.
 - Never fabricate quotes, statistics, testimonials, stories, or evidence.
 - Open real visual artifacts for Adrian's approval.
-- Create process files only when Adrian or protocol requires them; otherwise keep reasoning in chat and reuse execution output as evidence. Keep plans proportional; reserve line-rate accounting and evidence maps for contracted work.
+- Create process files only when Adrian or protocol requires them; otherwise keep reasoning in chat & execution output as evidence. Keep plans proportional; reserve line-rate evidence maps for contracted work.
 - On ceiling breach, Arcane emits `BUDGET_STOP`; executor reduces or redoes first, authenticated waits alone pause active time, & Legion may accept recorded variance up to 10% only when scope, semantics, safety, & authority stay unchanged.
 - Never force-close a bounded subagent; report its estimated remaining time instead.
 
@@ -85,7 +85,7 @@ Report `produced → verified → committed → parent-pinned → pushed → dep
 - Let nearest `packageManager`, `engines`, `rust-toolchain.toml`, or repository venv override workspace defaults.
 - Default to Node 26.5.x, pnpm 11.18.0, `python3` on Mac, & `py -3.11` on Windows.
 - Use pnpm in pnpm repositories & run package CLIs through `pnpm exec`, never npm or npx.
-- Run Rust through repository toolchain or `rustup stable`.
+- Read `docs/rules/rightkit.md` before any Rust/Cargo command. Managed agents use `rightkit cargo <args>` or `rightkit rustc|rustdoc <args>`; direct tools & bypasses are denied. Diagnose broker/receipt/service failures; `pnpm`/`npm` stay allowed & child Cargo must inherit RightKit.
 - Launch no visible Windows console for background automation.
 
 ## Mandatory systems
@@ -112,7 +112,7 @@ Report `produced → verified → committed → parent-pinned → pushed → dep
 - Select explicit `patch` or `update`; keep build or seal separate from upload; publish only an exact build named by Adrian's current request to GitHub Releases, & upload no test artifact.
 
 ## Plans authored outside this workspace
-- Check every repo-scoped plan, roadmap, or dispatch runbook against existing workspace capabilities before executing its packets; rewrite any packet that would rebuild an owned capability into one that integrates it, & delete owner gates for anything already provisioned.
+- Check external repo plans against workspace capabilities; replace packets that rebuild owned capabilities with integration, & delete gates for provisioned capabilities.
 
 ## Scope & completion
 - Read repository overlay before editing a nested repository.
