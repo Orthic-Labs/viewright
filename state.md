@@ -2,6 +2,27 @@
 
 Last updated: 2026-08-15
 
+## Windows 0.1.84 responsive search toolbar + Markdown first-paint installer (2026-08-15)
+
+- Find + Replace are separate toolbar buttons. Open search stays inline to toolbar's right on wide
+  windows, moves to second row below `64rem`, & clicking active Find/Replace button closes it.
+- Markdown no longer exposes dark outer loading shell while lazy chunks load. Loader now prefetches
+  both Markdown chunks, with readable source text on reader surface as first-paint fallback.
+- Verification passes: focused Biome, TypeScript, 194 files / 1,368 tests, 27 JS regression guards,
+  127 Rust tests plus fmt/check/clippy, production build, DOCX fidelity, dependency audit, hidden browser
+  QA, release doctor, updater signing, hardening scan, & inspected wide/narrow screenshots.
+- Source commits: `6ba0b33e` (search behavior, Markdown first paint, regression QA, 0.1.84 sync) &
+  `7b9a46e6` (hash-bound 0.1.84 legal manifest).
+- Current root installer: `D:\Claude\viewright\ViewRight_0.1.84_x64-setup.exe`, SHA-256
+  `7714A17E781E981BCFEE690F82EE6C3A117EC754C6C9B921FB95E56C57210EC4`, size `9,138,960` bytes,
+  Authenticode `Valid`. RFC3161 timestamp present; silent install exited 0 after closing running 0.1.83.
+- Installed binary reports product/file version `0.1.84`, SHA-256
+  `7A38E32E5B6FEA3F89D484BB36956E6A73B395A7C2E5CF644C0307E8541C766D`, & Authenticode `Valid`.
+- Installed WebView2 QA passed Markdown, rendered MDX, TXT, HTML, searchable PDF, & DOCX. Every format
+  kept open search inline to toolbar's right at 1500px, active-mode click closed it, supported formats
+  exposed Replace, matches resolved, & console warnings/errors/exceptions/log errors stayed zero.
+- RightKit seal: `viewright-0.1.84-7b9a46e6`; build only, not uploaded or published.
+
 ## Windows 0.1.83 signed document-toolbar Find/Replace installer (2026-08-15)
 
 - Find/Replace now lives in one flat, in-flow row inside each searchable Markdown, MDX, TXT/source,
