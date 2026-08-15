@@ -13,9 +13,12 @@ if [[ "${1:-}" == "--notarize" ]]; then NOTARIZE=1; elif [[ -n "${1:-}" ]]; then
 DEFAULT_SIGNING_IDENTITY="Developer ID Application: Adrian D'souza (6KLGD3LLKF)"
 SIGNING_IDENTITY="${APPLE_SIGNING_IDENTITY:-$DEFAULT_SIGNING_IDENTITY}"
 NOTARY_PROFILE="${NOTARY_KEYCHAIN_PROFILE:-apple-dev-notary}"
-APP_BUNDLE_DIR="src-tauri/target/universal-apple-darwin/release/bundle/macos"
+# A managed build owns the target root, so this is never a literal src-tauri/target
+# path: CARGO_TARGET_DIR when a managed build set it, else `cargo metadata`.
+CARGO_TARGET_ROOT="$(node "$(dirname "${BASH_SOURCE[0]}")/lib/target-root.mjs" "$ROOT")"
+APP_BUNDLE_DIR="$CARGO_TARGET_ROOT/universal-apple-darwin/release/bundle/macos"
 APP_PATH="$APP_BUNDLE_DIR/${APP_NAME}.app"
-DMG_DIR="src-tauri/target/universal-apple-darwin/release/bundle/dmg"
+DMG_DIR="$CARGO_TARGET_ROOT/universal-apple-darwin/release/bundle/dmg"
 APP_ZIP="$APP_BUNDLE_DIR/${APP_NAME}.zip"
 BINARY_PATH="$APP_PATH/Contents/MacOS/viewright"
 
@@ -123,9 +126,9 @@ fi
 
 pnpm exec right-release mirror-root-artifact --file "$DMG_PATH" --package-root "$ROOT"
 rm -rf "$APP_PATH" \
-  "src-tauri/target/aarch64-apple-darwin/release/bundle/macos/${APP_NAME}.app" \
-  "src-tauri/target/x86_64-apple-darwin/release/bundle/macos/${APP_NAME}.app" \
-  "src-tauri/target/release/bundle/macos/${APP_NAME}.app"
+  "$CARGO_TARGET_ROOT/aarch64-apple-darwin/release/bundle/macos/${APP_NAME}.app" \
+  "$CARGO_TARGET_ROOT/x86_64-apple-darwin/release/bundle/macos/${APP_NAME}.app" \
+  "$CARGO_TARGET_ROOT/release/bundle/macos/${APP_NAME}.app"
 pnpm exec right-release lsclean "${APP_NAME}.app"
 
 echo "Signed$([[ "$NOTARIZE" -eq 1 ]] && printf ' and notarized') DMG ready: $DMG_PATH"

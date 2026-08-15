@@ -123,12 +123,18 @@ for (const [script, command] of Object.entries({
   "package:win": "right-release build --platform win",
   "build:exe": "right-release build --platform win",
   "build:mac": "right-release build --platform mac",
-  "mac:dmg": "right-release build --platform mac",
-  "mac:dmg:signed": "right-release build --platform mac",
-  "mac:dmg:notarized": "right-release build --platform mac",
 })) {
   if (packageJson.scripts?.[script] !== command) {
     failures.push(`${script} must enter the canonical RightKit release pipeline`);
+  }
+}
+// `mac:dmg`/`mac:dmg:signed`/`mac:dmg:notarized` used to repeat the same
+// `right-release build --platform mac` literal under three names that implied
+// three different signing levels while producing one identical (always
+// notarized) build. They are now thin pointers to the one canonical name.
+for (const script of ["mac:dmg", "mac:dmg:signed", "mac:dmg:notarized"]) {
+  if (packageJson.scripts?.[script] !== "pnpm run build:mac") {
+    failures.push(`${script} must stay a thin pointer to build:mac`);
   }
 }
 if (
