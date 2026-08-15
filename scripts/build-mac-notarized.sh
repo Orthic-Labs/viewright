@@ -44,7 +44,13 @@ rm -rf "$APP_PATH" "$APP_ZIP" "$DMG_DIR"
 # Build the .app AND Tauri's branded DMG. The dmg bundle is what extracts
 # bundle_dmg.sh into $DMG_DIR, which we re-run below against the deep-signed app
 # so the branded background/layout survives re-signing.
-pnpm exec tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+env -u CARGO_HOME \
+  -u CARGO_TARGET_DIR \
+  -u RUSTC_WRAPPER \
+  -u RUSTC_WORKSPACE_WRAPPER \
+  -u SCCACHE_DIR \
+  -u SCCACHE_BASEDIRS \
+  pnpm exec tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
 if [[ ! -d "$APP_PATH" ]]; then
   echo "Expected app bundle was not produced: $APP_PATH" >&2
