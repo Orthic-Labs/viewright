@@ -21,7 +21,9 @@ Last updated: 2026-08-15
 - Installed WebView2 QA passed Markdown, rendered MDX, TXT, HTML, searchable PDF, & DOCX. Every format
   kept open search inline to toolbar's right at 1500px, active-mode click closed it, supported formats
   exposed Replace, matches resolved, & console warnings/errors/exceptions/log errors stayed zero.
-- RightKit seal: `viewright-0.1.84-7b9a46e6`; build only, not uploaded or published.
+- RightKit seal: `viewright-0.1.84-7b9a46e6`; public R2 upload verified at
+  `https://pub-6c73208d46c245a9b4881d5e02f6b618.r2.dev/viewright/installers/windows/0.1.84/ViewRight_0.1.84_x64-setup.exe`.
+  No updater manifest or GitHub Release publication was requested.
 
 ## Windows 0.1.83 signed document-toolbar Find/Replace installer (2026-08-15)
 
