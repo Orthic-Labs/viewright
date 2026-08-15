@@ -1,9 +1,12 @@
 {
   "schemaVersion": 1,
   "repo": "viewright",
-  "generatedAt": "gen:eeecae2d6bb83190",
+  "generatedAt": "gen:23ec0c74ca934c3f",
   "entrypoint": ".agent/",
-  "humanDocs": ["docs/product.md", "docs/architecture.md"],
+  "humanDocs": [
+    "docs/product.md",
+    "docs/architecture.md"
+  ],
   "artifacts": {
     "map": ".agent/map.json",
     "claims": ".agent/claims.json",
@@ -11,25 +14,32 @@
     "index": ".agent/index.json",
     "queue": ".agent/queue.json",
     "flows": ".agent/flows.json",
+    "phase2Plan": ".agent/phase2-plan.json",
     "graph": ".agent/graph/manifest.json"
   },
   "generation": {
     "schemaVersion": 1,
-    "id": "sha256:4b0bb1813fd225da86f8302ffbc5d478309a07bf71503d2b82ff8add6363b59c",
-    "revision": "sha256:4b0bb1813fd225da86f8302ffbc5d478309a07bf71503d2b82ff8add6363b59c",
-    "baseCommit": "cff7181326f54a1de11ea390d82890a828b33a29",
+    "id": "xxh128:8c30aa4b4381d999ef50da67cfd30a23",
+    "revision": "xxh128:8c30aa4b4381d999ef50da67cfd30a23",
+    "baseCommit": "c7b7c6047a07f32bf74754d5bc157ca79011fafe",
     "sourceState": "clean",
-    "indexedAt": "gen:4b0bb1813fd225da",
+    "indexedAt": "gen:8c30aa4b4381d999",
     "stale": false,
     "sourceKind": "blueprint",
     "toolVersions": {
-      "blueprint": "blueprint-static"
+      "blueprint": "blueprint-treesitter"
     },
-    "providerCapabilities": ["graph", "flows", "docTruth", "mermaid", "ContextCandidateSet"],
+    "providerCapabilities": [
+      "graph",
+      "flows",
+      "docTruth",
+      "mermaid",
+      "ContextCandidateSet"
+    ],
     "supportedEdgeTypes": [],
     "supportedLanguages": [],
-    "fileCount": 1851,
-    "contentHash": "sha256:ba6360c049260b69da0024939609ed77be2d4af042ee8e31baff897f4048b6f8",
+    "fileCount": 1859,
+    "contentHash": "xxh128:9d289c6c56560a670f74a5c575cb8b4e",
     "frozen": true
   },
   "capabilities": {
@@ -37,7 +47,31 @@
     "provider": {
       "id": "blueprint-static",
       "version": "repo-local-deterministic-v3",
-      "license": "workspace-owned"
+      "license": "workspace-owned",
+      "precisionTier": "LEXICAL"
+    },
+    "precisionTier": "LEXICAL",
+    "precisionTiers": {
+      "order": [
+        "COMPILER",
+        "AST",
+        "LEXICAL"
+      ],
+      "current": "LEXICAL"
+    },
+    "edgeConfidenceTiers": {
+      "order": [
+        "EXACT_RESOLUTION",
+        "SAME_FILE_LEXICAL",
+        "CROSS_FILE_HEURISTIC",
+        "UNRESOLVED"
+      ],
+      "descriptions": {
+        "EXACT_RESOLUTION": "Deterministic resolution — resolved import path, structural AST relationship, or compiler/indexer-backed (SCIP) symbol reference.",
+        "SAME_FILE_LEXICAL": "Name match bounded to the calling file's own symbol table — not a resolved binding, but the file boundary rules out cross-module collisions.",
+        "CROSS_FILE_HEURISTIC": "Name match that crosses file boundaries via an already-resolved import link, a repo-wide unique-name fallback, or a string-literal-to-filename match.",
+        "UNRESOLVED": "No target could be resolved. Tagged and kept (target=null) — never silently dropped, never promoted."
+      }
     },
     "languageCoverage": {
       "parsedExtensions": [
@@ -156,18 +190,31 @@
       ],
       "maxFileBytes": 2097152
     },
-    "outputs": ["graph", "flows", "docTruth", "mermaid", "ContextCandidateSet"]
+    "outputs": [
+      "graph",
+      "flows",
+      "docTruth",
+      "mermaid",
+      "ContextCandidateSet"
+    ]
   },
   "stats": {
-    "files": 1851,
+    "files": 1859,
     "docs": 72,
-    "claims": 386,
+    "claims": 391,
     "codeRefs": 392,
     "flows": 200,
-    "graphNodes": 5718,
-    "graphEdges": 2596
+    "graphNodes": 5978,
+    "graphEdges": 6732
   },
   "docs": "docs_conflict",
-  "docsConflict": ["docs/architecture.md"],
-  "sourceSignature": "eeecae2d6bb831903e1ac20284171fc43064e671"
+  "docsConflict": [
+    "docs/architecture.md"
+  ],
+  "phase2": {
+    "complete": false,
+    "verify": 77,
+    "synthesize": 2
+  },
+  "sourceSignature": "23ec0c74ca934c3f785780c1ede01835"
 }

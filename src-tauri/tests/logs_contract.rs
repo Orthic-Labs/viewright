@@ -1,16 +1,22 @@
 use rightkit_logs::{EventRecord, JsonlStore, Level};
 use serde_json::json;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn temp_log() -> std::path::PathBuf {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
     let nonce = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_nanos())
         .unwrap_or(0);
-    std::env::temp_dir().join(format!(
-        "viewright-logs-{}-{nonce}.jsonl",
-        std::process::id()
-    ))
+    let path = std::env::temp_dir().join(format!(
+        "viewright-logs-{}-{nonce}-{}.jsonl",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::SeqCst)
+    ));
+    // Erase any stale file left by a previous run that used the same PID/nanoslot.
+    let _ = std::fs::remove_file(&path);
+    path
 }
 
 #[test]

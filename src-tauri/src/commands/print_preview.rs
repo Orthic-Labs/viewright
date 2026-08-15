@@ -21,7 +21,7 @@ pub async fn open_print_preview_window(
     #[cfg(not(target_os = "windows"))]
     {
         let _ = (app, window, payload);
-        return Ok(false);
+        Ok(false)
     }
 
     #[cfg(target_os = "windows")]
