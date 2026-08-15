@@ -83,7 +83,7 @@ export function useSearchController(
     active && findState.open && searchProvider ? (
       <FindBar
         provider={searchProvider}
-        placement="toolbar"
+        placement={active.format === "txt" ? "floating" : "toolbar"}
         initialReplaceMode={findState.replace}
         scope={scope}
         onScopeChange={setScope}

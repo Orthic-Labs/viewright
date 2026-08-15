@@ -167,10 +167,10 @@ export function FindBar({
   return (
     <div
       data-vr-find-placement={placement}
-      className={`no-print flex max-w-full flex-col gap-1 font-sans text-[11px] select-none ${
+      className={`no-print relative max-w-full font-sans text-[11px] select-none ${
         placement === "toolbar"
-          ? "w-full min-w-0"
-          : "w-fit rounded-lg border border-line bg-panel p-1 shadow-xl"
+          ? "w-fit min-w-0"
+          : "flex w-fit flex-col gap-1 rounded-lg border border-line bg-panel p-1 shadow-xl"
       }`}
     >
       <div className="flex max-w-full items-center gap-1 overflow-x-auto">
@@ -257,7 +257,6 @@ export function FindBar({
         >
           <NextIcon />
         </button>
-        <div className="flex-1" />
         <button
           type="button"
           onClick={onClose}
@@ -269,7 +268,14 @@ export function FindBar({
         </button>
       </div>
       {showReplace && canReplace && (
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto">
+        <div
+          data-vr-find-replace-row=""
+          className={`flex max-w-full items-center gap-1 overflow-x-auto ${
+            placement === "toolbar"
+              ? "absolute right-0 top-full z-40 mt-2 w-max rounded-lg border border-line bg-panel p-1 shadow-xl"
+              : ""
+          }`}
+        >
           <input
             ref={replaceInputRef}
             type="text"

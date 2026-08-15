@@ -11,6 +11,7 @@ mod native_license_adapter;
 mod path_broker;
 mod persistence;
 mod setup_recovery;
+mod startup_cache;
 mod traffic_lights;
 mod watcher;
 
@@ -95,6 +96,23 @@ pub fn run() {
             "ViewRight"
         };
         configure_webview2_profile(profile);
+    }
+
+    match startup_cache::ensure_http_cache_dir("app.viewright") {
+        Ok(true) => {
+            eprintln!("ViewRight: repaired application cache directory");
+            logs::record("startup_cache_repaired", rightkit_logs::Level::Warn);
+        }
+        Ok(false) => {}
+        Err(error) => {
+            let message = format!("could not prepare application cache directory ({error})");
+            eprintln!("ViewRight: {message}");
+            logs::record_detail(
+                "startup_cache_repair_failed",
+                rightkit_logs::Level::Error,
+                &message,
+            );
+        }
     }
 
     let pending_open_paths = commands::PendingOpenPaths::from_env();

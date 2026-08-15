@@ -239,10 +239,15 @@ export function TextEditor({
           onCancel={() => setLinkState(null)}
         />
       )}
-      <div className="flex h-full min-w-0 flex-col overflow-hidden">
-        <div className="no-print vr-document-toolbar flex shrink-0 flex-col">
-          <div className="vr-document-toolbar-search-layout">
-            {language !== "plain" && (
+      <div className="relative flex h-full min-w-0 flex-col overflow-hidden">
+        {language === "plain" && findBar && (
+          <div className="no-print absolute right-3 top-3 z-50 max-w-[calc(100%-1.5rem)]">
+            {findBar}
+          </div>
+        )}
+        {language !== "plain" && (
+          <div className="no-print vr-document-toolbar flex shrink-0 flex-col">
+            <div className="vr-document-toolbar-search-layout">
               <div className="vr-document-toolbar-main min-w-0">
                 <SourceEditorToolbar
                   folded={sourceFolded}
@@ -254,28 +259,25 @@ export function TextEditor({
                   onToggleInvisibles={() => setShowInvisibles((value) => !value)}
                 />
               </div>
+              <DocumentToolbarSearch
+                findBar={findBar}
+                activeMode={findMode}
+                onRequestFind={onRequestFind}
+                onRequestReplace={onRequestReplace}
+              />
+            </div>
+            {markdownToolbar && (
+              <MarkdownSourceToolbar
+                setHeading={setHeading}
+                wrapInline={wrapInline}
+                linePrefix={linePrefix}
+                openLink={openLink}
+                insertBlock={insertBlock}
+                formatTables={formatTablesFromEditor}
+              />
             )}
-            {language === "plain" && (
-              <div className="vr-chrome vr-document-toolbar-main min-h-9 border-b border-line bg-panel-2" />
-            )}
-            <DocumentToolbarSearch
-              findBar={findBar}
-              activeMode={findMode}
-              onRequestFind={onRequestFind}
-              onRequestReplace={onRequestReplace}
-            />
           </div>
-          {markdownToolbar && (
-            <MarkdownSourceToolbar
-              setHeading={setHeading}
-              wrapInline={wrapInline}
-              linePrefix={linePrefix}
-              openLink={openLink}
-              insertBlock={insertBlock}
-              formatTables={formatTablesFromEditor}
-            />
-          )}
-        </div>
+        )}
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           {goLineOpen && (
             <form

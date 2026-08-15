@@ -210,59 +210,86 @@ try {
         if (findTriggers !== 0)
           throw new Error(`Image toolbar exposed unsupported Find: ${findTriggers} triggers.`);
       } else {
-        await waitFor(
-          cdp,
-          `${doc} toolbar Find trigger`,
-          `document.querySelectorAll('button[aria-label="Find"]').length >= 1`,
-        );
-        const replaceTriggerCount = await evaluateJson(
-          cdp,
-          `${doc} Replace trigger count`,
-          `document.querySelectorAll('button[aria-label="Replace"]').length`,
-        );
-        const expectsReplace = doc === "md" || doc === "txt";
-        if ((expectsReplace && replaceTriggerCount < 1) || (!expectsReplace && replaceTriggerCount !== 0)) {
-          throw new Error(`${doc} Replace trigger mismatch: ${replaceTriggerCount}.`);
+        if (doc === "txt") {
+          const closedTriggerCount = await evaluateJson(
+            cdp,
+            "txt closed search trigger count",
+            `document.querySelectorAll('button[aria-label="Find"], button[aria-label="Replace"]').length`,
+          );
+          if (closedTriggerCount !== 0) {
+            throw new Error(`TXT exposed empty search chrome: ${closedTriggerCount} triggers.`);
+          }
+          await key(cdp, "f", "KeyF", 70, 2);
+        } else {
+          await waitFor(
+            cdp,
+            `${doc} toolbar Find trigger`,
+            `document.querySelectorAll('button[aria-label="Find"]').length >= 1`,
+          );
+          const replaceTriggerCount = await evaluateJson(
+            cdp,
+            `${doc} Replace trigger count`,
+            `document.querySelectorAll('button[aria-label="Replace"]').length`,
+          );
+          const expectsReplace = doc === "md";
+          if (
+            (expectsReplace && replaceTriggerCount < 1) ||
+            (!expectsReplace && replaceTriggerCount !== 0)
+          ) {
+            throw new Error(`${doc} Replace trigger mismatch: ${replaceTriggerCount}.`);
+          }
+          await evaluate(
+            cdp,
+            `${doc} open toolbar find`,
+            `document.querySelector('button[aria-label="Find"]')?.click()`,
+          );
         }
-        await evaluate(
-          cdp,
-          `${doc} open toolbar find`,
-          `document.querySelector('button[aria-label="Find"]')?.click()`,
-        );
+        const findSelector =
+          doc === "txt"
+            ? '[data-vr-find-placement="floating"] input[aria-label="Find text"]'
+            : '[data-vr-toolbar-find] [data-vr-find-placement="toolbar"] input[aria-label="Find text"]';
         await waitFor(
           cdp,
-          `${doc} toolbar find row`,
-          `!!document.querySelector('[data-vr-toolbar-find] [data-vr-find-placement="toolbar"] input[aria-label="Find text"]')`,
+          `${doc} find controls`,
+          `!!document.querySelector(${JSON.stringify(findSelector)})`,
         );
         const findLayout = await evaluateJson(
           cdp,
           `${doc} toolbar find layout`,
           `(() => {
-            const row = document.querySelector('[data-vr-toolbar-find]');
+            const floating = ${doc === "txt"};
+            const row = floating
+              ? document.querySelector('[data-vr-find-placement="floating"]')
+              : document.querySelector('[data-vr-toolbar-find]');
             const toolbar = row?.closest('.vr-document-toolbar');
             const plane = document.querySelector('[data-vr-content-plane]');
             const rowRect = row?.getBoundingClientRect();
             const toolbarRect = toolbar?.getBoundingClientRect();
             const planeRect = plane?.getBoundingClientRect();
-            const mainRect = toolbar?.querySelector('.vr-document-toolbar-main')?.getBoundingClientRect();
+            const triggerRect = toolbar?.querySelector('button[aria-label="Find"]')?.getBoundingClientRect();
             return {
               toolbarOwned: !!toolbar,
-              placement: row?.querySelector('[data-vr-find-placement]')?.getAttribute('data-vr-find-placement'),
+              placement: floating
+                ? row?.getAttribute('data-vr-find-placement')
+                : row?.querySelector('[data-vr-find-placement]')?.getAttribute('data-vr-find-placement'),
               insidePlane: !!rowRect && !!planeRect && rowRect.left >= planeRect.left && rowRect.right <= planeRect.right && rowRect.top >= planeRect.top,
-              clearsToolbar: !!rowRect && !!toolbarRect && rowRect.bottom <= toolbarRect.bottom + 1,
-              stacked: !!rowRect && !!mainRect && rowRect.top >= mainRect.bottom - 1,
+              clearsToolbar: floating || (!!rowRect && !!toolbarRect && rowRect.bottom <= toolbarRect.bottom + 1),
+              inline: floating || (!!rowRect && !!triggerRect && Math.abs(rowRect.top - triggerRect.top) < 4),
+              opensRight: floating || (!!rowRect && !!triggerRect && rowRect.left >= triggerRect.right - 1),
               width: rowRect?.width ?? 0,
               height: rowRect?.height ?? 0,
             };
           })()`,
         );
         if (
-          !findLayout.toolbarOwned ||
-          findLayout.placement !== "toolbar" ||
+          findLayout.toolbarOwned !== (doc !== "txt") ||
+          findLayout.placement !== (doc === "txt" ? "floating" : "toolbar") ||
           !findLayout.insidePlane ||
           !findLayout.clearsToolbar ||
-          !findLayout.stacked ||
+          !findLayout.inline ||
+          !findLayout.opensRight ||
           findLayout.width < 200 ||
+          findLayout.width > 480 ||
           findLayout.height < 20
         ) {
           throw new Error(`${doc} toolbar Find layout invalid: ${JSON.stringify(findLayout)}`);
@@ -292,7 +319,9 @@ try {
             })()`,
           );
           if (!wideFindLayout.inline || !wideFindLayout.opensRight) {
-            throw new Error(`Markdown wide Find did not open right: ${JSON.stringify(wideFindLayout)}`);
+            throw new Error(
+              `Markdown wide Find did not open right: ${JSON.stringify(wideFindLayout)}`,
+            );
           }
           await screenshot(cdp, OUT_DIR, "viewright-functional-md-find-wide.png");
           await cdp.send("Emulation.setDeviceMetricsOverride", {
@@ -303,15 +332,18 @@ try {
           });
           await waitForAnimationFrames(cdp, 2);
         }
-        await evaluate(
-          cdp,
-          `${doc} toggle toolbar find closed`,
-          `document.querySelector('button[aria-label="Find"]')?.click()`,
-        );
+        if (doc === "txt") await key(cdp, "Escape", "Escape", 27);
+        else {
+          await evaluate(
+            cdp,
+            `${doc} toggle toolbar find closed`,
+            `document.querySelector('button[aria-label="Find"]')?.click()`,
+          );
+        }
         await waitFor(
           cdp,
-          `${doc} toolbar find closed`,
-          `!document.querySelector('[data-vr-toolbar-find]')`,
+          `${doc} find closed`,
+          `!document.querySelector('[data-vr-find-placement]')`,
         );
       }
       if (doc === "md") {

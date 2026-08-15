@@ -13,6 +13,13 @@ const htmlDoc: LoadedDocument = {
   content: "<h1>Hi</h1>",
 };
 
+const txtDoc: LoadedDocument = {
+  path: "D:/notes.txt",
+  displayName: "notes.txt",
+  format: "txt",
+  content: "notes",
+};
+
 const sourceProvider: SearchProvider = {
   kind: "source",
   canReplace: true,
@@ -44,6 +51,16 @@ describe("useSearchController", () => {
     expect(
       (await screen.findByLabelText("Find text")).closest("[data-vr-find-placement]"),
     ).toHaveAttribute("data-vr-find-placement", "toolbar");
+  });
+
+  it("uses a floating FindBar for TXT instead of creating document toolbar chrome", () => {
+    const { result } = renderHook(() => useSearchController(txtDoc.path, txtDoc));
+    act(() => result.current.registerSearchProvider(txtDoc.path, sourceProvider));
+    act(() => result.current.openFind(false));
+
+    const { container } = render(<>{result.current.findBarEl}</>);
+    expect(container.querySelector('[data-vr-find-placement="floating"]')).not.toBeNull();
+    expect(container.querySelector('[data-vr-find-placement="toolbar"]')).toBeNull();
   });
 
   // Keep-alive: several panes are mounted, each registering its OWN path's provider. The LIVE provider

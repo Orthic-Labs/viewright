@@ -33,10 +33,7 @@ import { useMarkdownOutline } from "./useMarkdownOutline";
 import type { OutlineNode } from "./markdownOutline";
 import { MarkdownLinkPanel } from "../references/MarkdownLinkPanel";
 import { acquireMarkdownResource } from "../markdownResourceLifecycle";
-import {
-  DocumentToolbarSearch,
-  type DocumentSearchMode,
-} from "../../DocumentToolbarFind";
+import { DocumentToolbarSearch, type DocumentSearchMode } from "../../DocumentToolbarFind";
 
 type WorkspaceSurface = "issues" | "properties" | "outline" | "insert" | "links";
 
@@ -343,7 +340,7 @@ export function MarkdownWorkspacePanel({
         >
           <div
             ref={toolbarRef}
-            className={`vr-chrome vr-document-toolbar vr-document-toolbar-search-layout pointer-events-auto relative z-20 w-fit max-w-full overflow-hidden rounded-xl border border-line bg-panel-2/90 text-muted shadow-lg transition-opacity focus-within:opacity-100 hover:opacity-100 ${
+            className={`vr-chrome vr-document-toolbar vr-document-toolbar-search-layout pointer-events-auto relative z-20 w-fit max-w-full overflow-visible rounded-xl border border-line bg-panel-2/90 text-muted shadow-lg transition-opacity focus-within:opacity-100 hover:opacity-100 ${
               activeSurface ? "opacity-100" : "opacity-70"
             }`}
           >

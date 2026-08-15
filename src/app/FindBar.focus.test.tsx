@@ -35,4 +35,20 @@ describe("FindBar focus-on-open", () => {
     expect(document.activeElement).toBe(input);
     expect(input.selectionStart).toBe(0);
   });
+
+  it("floats toolbar replacement controls without adding toolbar height", () => {
+    const provider = {
+      ...stubProvider(),
+      canReplace: true,
+      replace: async () => EMPTY,
+      replaceAll: async () => EMPTY,
+    } as SearchProvider;
+    const { container } = render(
+      <FindBar provider={provider} onClose={() => {}} initialReplaceMode placement="toolbar" />,
+    );
+
+    expect(
+      container.querySelector("[data-vr-find-replace-row]")?.classList.contains("absolute"),
+    ).toBe(true);
+  });
 });
