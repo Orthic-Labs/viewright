@@ -212,8 +212,8 @@ importers:
         specifier: 0.3.0
         version: 0.3.0
       '@rightkit/release':
-        specifier: 0.2.56
-        version: 0.2.56
+        specifier: 0.2.61
+        version: 0.2.61
       '@tailwindcss/vite':
         specifier: ^4.3.2
         version: 4.3.2(vite@8.1.4(@types/node@26.1.1)(jiti@2.7.0)(yaml@2.9.0))
@@ -1218,8 +1218,8 @@ packages:
   '@rightkit/logs@0.1.3':
     resolution: {integrity: sha512-fZuOOSxFDVa0kkJwfvBY39q85UltoUMP/KPkGvTtCSmIjhFzk8EGH+iGQqD9x8XLminu1y5Z0V8Rjxxtszaxuw==}
 
-  '@rightkit/release@0.2.56':
-    resolution: {integrity: sha512-Px4erXFRWKAgGSIF31ukczc2gDh2CKDWO4ADfDcCE+NzmGWpEfStoMfLUWAQbAydJMNhoTIMdCb8ljc1Gje1Nw==}
+  '@rightkit/release@0.2.61':
+    resolution: {integrity: sha512-4FBmxHqXMXwzNKYQzV+H+0XGb2grnRH1u+qXonV39CKcs3KblzrK5VKnvQaDZ7gt5Zcv19SyqadRYiy0gdGOrQ==}
     hasBin: true
 
   '@rightkit/tauri@0.1.0':
@@ -1777,6 +1777,7 @@ packages:
   '@xmldom/xmldom@0.9.10':
     resolution: {integrity: sha512-A9gOqLdi6cV4ibazAjcQufGj0B1y/vDqYrcuP6d/6x8P27gRS8643Dj9o1dEKtB6O7fwxb2FgBmJS2mX7gpvdw==}
     engines: {node: '>=14.6'}
+    deprecated: this version has critical issues, please update to the latest version
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -4346,7 +4347,7 @@ snapshots:
 
   '@rightkit/logs@0.1.3': {}
 
-  '@rightkit/release@0.2.56': {}
+  '@rightkit/release@0.2.61': {}
 
   '@rightkit/tauri@0.1.0':
     dependencies:
