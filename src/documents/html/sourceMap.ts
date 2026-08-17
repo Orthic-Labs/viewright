@@ -226,21 +226,7 @@ export function safeBlockTargetFromElement(
   };
 }
 
-function hasLockedDescendant(node: SafeParseNode): boolean {
-  const children = node.childNodes ?? [];
-  for (const child of children) {
-    const tag = String(child.tagName ?? "").toLowerCase();
-    if (!tag) {
-      if (hasLockedDescendant(child)) return true;
-      continue;
-    }
-    if (SOURCE_ONLY_TAGS.has(tag) || tag.includes("-")) return true;
-    if (hasLockedDescendant(child)) return true;
-  }
-  return false;
-}
-
-/** Resolve a DOM child path through parse5.  Any unsupported or non-locatable target is source-only. */
+/** Resolve a DOM child path through the source.  Any unsupported or non-locatable target is source-only. */
 export function resolveSafeBlockTarget(
   source: string,
   target: HtmlSafeBlockTarget,
@@ -290,13 +276,11 @@ export function resolveSafeBlockTarget(
   });
   if (!eligible) return null;
   const tagName = String(eligible.tagName).toLowerCase();
-  // Conservative div/section/article editing is allowed only when the complete child structure
-  // can be round-tripped (no locked/script/media/custom descendants).
-  if (
-    (tagName === "div" || tagName === "section" || tagName === "article") &&
-    hasLockedDescendant(eligible)
-  )
-    return null;
+  // div/section/article containers may hold locked descendants: the visual projection renders
+  // them as inert raw_html_island placeholders and serialization re-emits the island's raw bytes
+  // verbatim, so the container can stay editable AROUND the protected subtree (see
+  // htmlVisualSanitize.projectHtmlForVisual + htmlPmSerialize raw_html_island). The raw bytes are
+  // never editable through the visual surface, only preserved.
   const loc: Parse5Location | undefined = eligible.sourceCodeLocation;
   const range = locToRange(loc);
   const startTag = locToRange(loc?.startTag);

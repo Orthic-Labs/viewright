@@ -12,8 +12,24 @@ import { serializePmToHtmlFragment } from "./htmlPmSerialize";
 import { sanitizeHtmlForVisual, sanitizeHtmlPasteFragment } from "./htmlVisualSanitize";
 import { trackHtmlObserver, trackHtmlProseMirror } from "./htmlResourceLifecycle";
 import type { HtmlInlineStyle } from "./sourceMap";
+import type { StructuralAction, StructuralSurface } from "./htmlOperationPlanner";
 
 const OPAQUE_EDITOR_FALLBACK_BG = "var(--panel)";
+
+const BLOCK_TYPES = [
+  "p",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "div",
+  "section",
+  "article",
+  "blockquote",
+  "pre",
+] as const;
 
 // getComputedStyle().backgroundColor almost never comes back undefined/"" — an element with no
 // author background still reports "rgba(0, 0, 0, 0)" (fully transparent), which is truthy as a
@@ -50,12 +66,15 @@ export function HtmlSafeBlockEditor({
   geometry,
   visualStyle,
   onClose,
+  onStructuralOp,
 }: {
   identity: BlockDraftIdentity;
   snapshot: BlockDraftSnapshot;
   geometry: { left: number; top: number; width: number; height: number };
   visualStyle?: HtmlInlineStyle;
   onClose: () => void;
+  /** Contextual structural actions (table rows/columns, list items). One transaction each. */
+  onStructuralOp?: (surface: StructuralSurface, action: StructuralAction) => void;
 }) {
   const drafts = useBlockDrafts();
   const host = useRef<HTMLDivElement>(null);
@@ -63,7 +82,19 @@ export function HtmlSafeBlockEditor({
   const wrapperRef = useRef<HTMLElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [liveGeometry, setLiveGeometry] = useState(geometry);
-  const tag = snapshot.blockKind.replace(/^html:/, "") || "p";
+  // A structural rename requested from the toolbar is carried on the draft as targetTag; the
+  // editor re-mounts under the new wrapper so the ProseMirror parse matches the committed tag.
+  const tag = (snapshot.targetTag ?? snapshot.blockKind).replace(/^html:/, "") || "p";
+  const targetTagRef = useRef<string | undefined>(snapshot.targetTag);
+  targetTagRef.current = snapshot.targetTag;
+  // List items and table cells have constrained content models — renaming them into arbitrary
+  // block tags would invent structure the parser reinterprets; keep the control inline-only.
+  const renameable = !["li", "td", "th", "tr"].includes(tag);
+  const tableCell = tag === "td" || tag === "th";
+  const listItem = tag === "li";
+  const structural = (action: StructuralAction) => {
+    onStructuralOp?.(tableCell ? "table" : "list", action);
+  };
 
   // Keep overlay positioned by reported geometry; reposition on resize via ResizeObserver
   // while open. Geometry comes from the Safe iframe's ResizeObserver + scroll/resize.
@@ -121,7 +152,12 @@ export function HtmlSafeBlockEditor({
       dispatchTransaction(transaction) {
         const next = view.state.apply(transaction);
         view.updateState(next);
-        if (transaction.docChanged) drafts.update(identity, innerFromDoc(tag, next.doc));
+        if (transaction.docChanged)
+          drafts.update({
+            identity,
+            currentText: innerFromDoc(tag, next.doc),
+            targetTag: targetTagRef.current,
+          });
       },
     });
     trackHtmlProseMirror(1);
@@ -140,10 +176,21 @@ export function HtmlSafeBlockEditor({
   };
   const done = async () => {
     const view = viewRef.current;
-    if (view) drafts.update(identity, innerFromDoc(tag, view.state.doc));
+    if (view)
+      drafts.update({
+        identity,
+        currentText: innerFromDoc(tag, view.state.doc),
+        targetTag: targetTagRef.current,
+      });
     const result = await drafts.resolve(identity, "manual-save", "done");
     if (result.outcome === "done") onClose();
     else if (result.outcome === "failed") setError(result.reason);
+  };
+  const changeBlockType = (nextTag: string) => {
+    const view = viewRef.current;
+    const currentInner = view ? innerFromDoc(tag, view.state.doc) : snapshot.currentText;
+    targetTagRef.current = nextTag;
+    drafts.update({ identity, currentText: currentInner, targetTag: nextTag });
   };
   const mark = (name: "strong" | "em") => {
     const view = viewRef.current;
@@ -202,6 +249,21 @@ export function HtmlSafeBlockEditor({
         className={`absolute left-0 z-10 flex min-w-max items-center gap-1 rounded border border-line bg-panel-2 p-1 text-xs text-muted shadow-xl ${liveGeometry.top < 52 ? "top-[calc(100%+6px)]" : "bottom-[calc(100%+6px)]"}`}
       >
         <span className="px-1">HTML</span>
+        {renameable && (
+          <select
+            aria-label="Block type"
+            value={tag}
+            onChange={(event) => changeBlockType(event.target.value)}
+            onMouseDown={(event) => event.stopPropagation()}
+            className="vr-press rounded border border-line bg-panel-2 px-1 py-1 text-xs"
+          >
+            {BLOCK_TYPES.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="flex gap-1 border-l border-line pl-1">
           <button
             type="button"
@@ -222,6 +284,74 @@ export function HtmlSafeBlockEditor({
             I
           </button>
         </div>
+        {onStructuralOp && tableCell && (
+          <div className="flex gap-1 border-l border-line pl-1">
+            <button
+              type="button"
+              aria-label="Insert table row below"
+              title="Insert row below"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => structural("insertRow")}
+            >
+              Row+
+            </button>
+            <button
+              type="button"
+              aria-label="Delete table row"
+              title="Delete this row"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => structural("deleteRow")}
+            >
+              Row−
+            </button>
+            <button
+              type="button"
+              aria-label="Insert table column"
+              title="Insert column right"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => structural("insertColumn")}
+            >
+              Col+
+            </button>
+            <button
+              type="button"
+              aria-label="Delete table column"
+              title="Delete this column"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => structural("deleteColumn")}
+            >
+              Col−
+            </button>
+          </div>
+        )}
+        {onStructuralOp && listItem && (
+          <div className="flex gap-1 border-l border-line pl-1">
+            <button
+              type="button"
+              aria-label="Insert list item"
+              title="Insert item below"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => structural("insertItem")}
+            >
+              Item+
+            </button>
+            <button
+              type="button"
+              aria-label="Delete list item"
+              title="Delete this item"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => structural("deleteItem")}
+            >
+              Item−
+            </button>
+          </div>
+        )}
         <button
           type="button"
           className="vr-press rounded border border-line px-2 py-1 text-xs"

@@ -20,6 +20,8 @@ export type BlockDraftSnapshot = Readonly<{
   sourceChecksum?: string;
   originalText: string;
   currentText: string;
+  /** Structural rename requested through the editor (e.g. `html:p` -> `html:h2`). */
+  targetTag?: string;
   selectionBookmark?: BlockDraftSelectionBookmark;
   status: BlockDraftStatus;
   reason?: string;
@@ -48,6 +50,7 @@ export type BlockDraftBeginInput = Readonly<{
   sourceRange?: BlockDraftSourceRange;
   sourceChecksum?: string;
   originalText: string;
+  targetTag?: string;
   selectionBookmark?: BlockDraftSelectionBookmark;
   controller?: BlockDraftController;
   commit?: BlockDraftCommit;
@@ -79,6 +82,7 @@ export type BlockDraftResolveResult =
 export type BlockDraftUpdateInput = Readonly<{
   identity: BlockDraftIdentity;
   currentText: string;
+  targetTag?: string;
   selectionBookmark?: BlockDraftSelectionBookmark;
 }>;
 
@@ -116,6 +120,7 @@ type MutableDraft = {
   sourceChecksum?: string;
   originalText: string;
   currentText: string;
+  targetTag?: string;
   selectionBookmark?: BlockDraftSelectionBookmark;
   status: BlockDraftStatus;
   reason?: string;
@@ -180,6 +185,7 @@ function snapshotOf(draft: MutableDraft): BlockDraftSnapshot {
     sourceChecksum: draft.sourceChecksum,
     originalText: draft.originalText,
     currentText: draft.currentText,
+    targetTag: draft.targetTag,
     selectionBookmark: draft.selectionBookmark,
     status: draft.status,
     reason: draft.reason,
@@ -333,6 +339,7 @@ export function createBlockDraftRegistry(
         sourceChecksum: input.sourceChecksum,
         originalText: input.originalText,
         currentText: input.originalText,
+        targetTag: input.targetTag,
         selectionBookmark:
           input.selectionBookmark === undefined ? undefined : clone(input.selectionBookmark),
         status: "clean",
@@ -364,9 +371,11 @@ export function createBlockDraftRegistry(
       const changed =
         draft.currentText !== input.currentText ||
         draft.status !== nextStatus ||
+        draft.targetTag !== input.targetTag ||
         !equal(draft.selectionBookmark, input.selectionBookmark);
       if (!changed) return snapshotOf(draft);
       draft.currentText = input.currentText;
+      draft.targetTag = input.targetTag;
       draft.selectionBookmark =
         input.selectionBookmark === undefined ? undefined : clone(input.selectionBookmark);
       draft.status = nextStatus;

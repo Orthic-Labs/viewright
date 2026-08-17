@@ -69,6 +69,69 @@ describe("HtmlSafeBlockEditor", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("carries a toolbar block-type rename to the draft snapshot", async () => {
+    const commit = vi.fn(() => ({ ok: true }) as const);
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:p",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 11 },
+      sourceChecksum: "c1",
+      originalText: "Hello",
+      commit,
+      discard: () => {},
+    });
+    render(
+      <BlockDraftProvider registry={registry}>
+        <HtmlSafeBlockEditor identity={identity} snapshot={registry.get(identity)!} geometry={geometry} onClose={() => {}} />
+      </BlockDraftProvider>,
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Block type" }), {
+      target: { value: "h2" },
+    });
+    expect(registry.get(identity)?.targetTag).toBe("h2");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await vi.waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
+    expect(commit.mock.calls[0]?.[0].targetTag).toBe("h2");
+  });
+
+  it("renders structural actions for table cells and routes them through the callback", async () => {
+    const onStructuralOp = vi.fn();
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:td",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 16 },
+      sourceChecksum: "c1",
+      originalText: "Data",
+      commit: vi.fn(() => ({ ok: true }) as const),
+      discard: () => {},
+    });
+    render(
+      <BlockDraftProvider registry={registry}>
+        <HtmlSafeBlockEditor
+          identity={identity}
+          snapshot={registry.get(identity)!}
+          geometry={geometry}
+          onClose={() => {}}
+          onStructuralOp={onStructuralOp}
+        />
+      </BlockDraftProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Insert table column" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Insert table column" }));
+    expect(onStructuralOp).toHaveBeenCalledWith("table", "insertColumn");
+    expect(screen.queryByRole("button", { name: "Insert list item" })).toBeNull();
+  });
+
+  it("does not render structural actions for ordinary blocks", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Insert table row below" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Insert list item" })).toBeNull();
+  });
+
   it("uses sanitized ProseMirror content for formatted links and images", async () => {
     const commit = vi.fn(() => ({ ok: true }) as const);
     setup(

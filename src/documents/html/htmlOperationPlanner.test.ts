@@ -1,0 +1,241 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { commitHtmlMutation } from "./htmlMutationEngine";
+import { sourceChecksum } from "./sourceMap";
+import {
+  HtmlOperationError,
+  deleteNodePlan,
+  imageReplacePlan,
+  listDeleteItemPlan,
+  listInsertItemPlan,
+  locateElement,
+  planStructuralOp,
+  removeLinkPlan,
+  renameBlockPlan,
+  resolveListItemContext,
+  resolveTableCellContext,
+  setAttributePlan,
+  setLinkPlan,
+  tableDeleteColumnPlan,
+  tableDeleteRowPlan,
+  tableInsertColumnPlan,
+  tableInsertRowPlan,
+  unwrapPlan,
+  wrapPlan,
+} from "./htmlOperationPlanner";
+
+const SHELL = (body: string): string =>
+  `<!doctype html><html><head><meta charset="utf-8"><title>T</title></head><body>${body}</body></html>`;
+
+const at = (source: string, needle: string) => {
+  const start = source.indexOf(needle);
+  if (start < 0) throw new Error(`"${needle}" not found`);
+  return { start, end: start + needle.length };
+};
+
+const rev = (s: string) => sourceChecksum(s);
+
+function commitPlan(source: string, plan: Parameters<typeof commitHtmlMutation>[1]): string {
+  return commitHtmlMutation(source, plan).source;
+}
+
+function commitMutation(source: string, plan: Parameters<typeof commitHtmlMutation>[1]): string {
+  return commitHtmlMutation(source, plan).source;
+}
+
+describe("renameBlock", () => {
+  it("renames p to h2 preserving attributes, quote style and inner bytes", () => {
+    const source = SHELL(`<p class='hero' data-id="7">Hello <em>world</em></p>`);
+    const target = at(source, `<p class='hero' data-id="7">Hello <em>world</em></p>`);
+    const next = commitPlan(source, renameBlockPlan(source, target, "h2", rev(source)));
+    expect(next).toBe(SHELL(`<h2 class='hero' data-id="7">Hello <em>world</em></h2>`));
+  });
+
+  it("refuses an unsupported tag", () => {
+    const source = SHELL(`<p>x</p>`);
+    expect(() => renameBlockPlan(source, at(source, "<p>x</p>"), "script", rev(source))).toThrowError(
+      HtmlOperationError,
+    );
+  });
+
+  it("rejects when the range does not resolve to an authored element", () => {
+    const source = SHELL(`<p>x</p>`);
+    expect(() => renameBlockPlan(source, { start: 0, end: 5 }, "h2", rev(source))).toThrowError(
+      HtmlOperationError,
+    );
+  });
+});
+
+describe("attribute surgery", () => {
+  it("replaces an existing value preserving quote style", () => {
+    const source = SHELL(`<a href='old' class="k">Link</a>`);
+    const target = at(source, `<a href='old' class="k">Link</a>`);
+    const next = commitPlan(source, setLinkPlan(source, target, "https://new.example", rev(source)));
+    expect(next).toContain(`<a href='https://new.example' class="k">Link</a>`);
+  });
+
+  it("inserts a missing attribute into the start tag", () => {
+    const source = SHELL(`<p title="t">x</p>`);
+    const next = commitPlan(source, setAttributePlan(source, at(source, "<p title=\"t\">x</p>"), "data-k", "v", rev(source)));
+    expect(next).toContain(`<p title="t" data-k="v">x</p>`);
+  });
+
+  it("escapes a value quote against the chosen attribute quote", () => {
+    const source = SHELL(`<p>x</p>`);
+    const next = commitPlan(source, setAttributePlan(source, at(source, "<p>x</p>"), "data-q", 'a"b', rev(source)));
+    expect(next).toContain(`data-q="a&quot;b"`);
+  });
+});
+
+describe("link plans", () => {
+  it("removeLink unwraps the anchor preserving inner markup", () => {
+    const source = SHELL(`<p>See <a href="x"><strong>bold</strong></a> here</p>`);
+    const anchor = at(source, `<a href="x"><strong>bold</strong></a>`);
+    const next = commitPlan(source, removeLinkPlan(source, anchor, rev(source)));
+    expect(next).toBe(SHELL(`<p>See <strong>bold</strong> here</p>`));
+  });
+});
+
+describe("wrap / unwrap / delete", () => {
+  it("wrap inserts two zero-width tags and leaves interior untouched", () => {
+    const source = SHELL(`<p>a</p><p>b</p>`);
+    const first = at(source, "<p>a</p>");
+    const next = commitPlan(source, wrapPlan(source, first, "section", rev(source)));
+    expect(next).toBe(SHELL(`<section><p>a</p></section><p>b</p>`));
+  });
+
+  it("unwrap removes container tags preserving interior", () => {
+    const source = SHELL(`<section><p>a</p></section>`);
+    const section = at(source, "<section><p>a</p></section>");
+    const next = commitPlan(source, unwrapPlan(source, section, rev(source)));
+    expect(next).toBe(SHELL(`<p>a</p>`));
+  });
+
+  it("deleteNode removes exactly the element", () => {
+    const source = SHELL(`<p>a</p><p>b</p>`);
+    const next = commitPlan(source, deleteNodePlan(source, at(source, "<p>a</p>"), rev(source)));
+    expect(next).toBe(SHELL(`<p>b</p>`));
+  });
+});
+
+describe("list operations", () => {
+  const source = SHELL(`<ul><li>one</li><li>two</li></ul>`);
+  const ul = at(source, "<ul><li>one</li><li>two</li></ul>");
+  const second = at(source, "<li>two</li>");
+
+  it("inserts an item after the anchor", () => {
+    const next = commitPlan(source, listInsertItemPlan(source, ul, second, "after", rev(source)));
+    expect(next).toBe(SHELL(`<ul><li>one</li><li>two</li><li></li></ul>`));
+  });
+
+  it("inserts an item before the anchor", () => {
+    const next = commitPlan(source, listInsertItemPlan(source, ul, second, "before", rev(source)));
+    expect(next).toBe(SHELL(`<ul><li>one</li><li></li><li>two</li></ul>`));
+  });
+
+  it("deletes the anchor item only", () => {
+    const next = commitPlan(source, listDeleteItemPlan(source, ul, second, rev(source)));
+    expect(next).toBe(SHELL(`<ul><li>one</li></ul>`));
+  });
+});
+
+describe("table operations", () => {
+  const source = SHELL(`<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>`);
+  const table = at(source, "<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>");
+  const row1 = at(source, "<tr><td>A</td><td>B</td></tr>");
+  const cellA = at(source, "<td>A</td>");
+
+  it("insertRow after the anchor matches the column count", () => {
+    const next = commitPlan(source, tableInsertRowPlan(source, table, row1, "after", rev(source)));
+    expect(next).toBe(
+      SHELL(
+        `<table><tbody><tr><td>A</td><td>B</td></tr><tr><td></td><td></td></tr><tr><td>C</td><td>D</td></tr></tbody></table>`,
+      ),
+    );
+  });
+
+  it("insertColumn adds one cell to every row (multi-patch)", () => {
+    const next = commitPlan(source, tableInsertColumnPlan(source, table, cellA, "after", rev(source)));
+    expect(next).toBe(
+      SHELL(
+        `<table><tbody><tr><td>A</td><td></td><td>B</td></tr><tr><td>C</td><td></td><td>D</td></tr></tbody></table>`,
+      ),
+    );
+  });
+
+  it("deleteColumn removes one cell from every row", () => {
+    const next = commitPlan(source, tableDeleteColumnPlan(source, table, cellA, rev(source)));
+    expect(next).toBe(
+      SHELL(`<table><tbody><tr><td>B</td></tr><tr><td>D</td></tr></tbody></table>`),
+    );
+  });
+
+  it("deleteRow removes the anchor row only", () => {
+    const next = commitPlan(source, tableDeleteRowPlan(source, table, row1, rev(source)));
+    expect(next).toBe(SHELL(`<table><tbody><tr><td>C</td><td>D</td></tr></tbody></table>`));
+  });
+});
+
+describe("structural contexts (Stage 6 properties surface)", () => {
+  const tableSource = SHELL(
+    `<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>`,
+  );
+  const cellA = at(tableSource, "<td>A</td>");
+  const itemSource = SHELL(`<ul><li>one</li><li>two</li></ul>`);
+  const second = at(itemSource, "<li>two</li>");
+
+  it("resolves the table + row that own a cell", () => {
+    const ctx = resolveTableCellContext(tableSource, cellA);
+    expect(ctx).not.toBeNull();
+    expect(ctx?.table.tagName).toBe("table");
+    expect(ctx?.row.tagName).toBe("tr");
+    expect(ctx?.cell.tagName).toBe("td");
+    expect(tableSource.slice(ctx!.table.range.start, ctx!.table.range.end)).toContain("<td>D</td>");
+    expect(ctx?.cell.range).toEqual(cellA);
+  });
+
+  it("resolves the list that owns an item", () => {
+    const ctx = resolveListItemContext(itemSource, second);
+    expect(ctx?.list.tagName).toBe("ul");
+    expect(ctx?.item.range).toEqual(second);
+  });
+
+  it("plans a column insertion from a cell anchor through the context", () => {
+    const plan = planStructuralOp(tableSource, "table", "insertColumn", cellA, rev(tableSource));
+    expect(plan.operation).toBe("tableInsertColumn");
+    expect(plan.patches.length).toBe(2); // one cell per row
+    expect(commitMutation(tableSource, plan)).toContain(
+      "<tr><td>A</td><td></td><td>B</td></tr>",
+    );
+  });
+
+  it("rejects a list action on a table surface", () => {
+    expect(() =>
+      planStructuralOp(tableSource, "table", "insertItem", cellA, rev(tableSource)),
+    ).toThrowError(HtmlOperationError);
+  });
+
+  it("plans an item insertion from a list surface", () => {
+    const plan = planStructuralOp(itemSource, "list", "insertItem", second, rev(itemSource));
+    expect(commitMutation(itemSource, plan)).toBe(
+      SHELL(`<ul><li>one</li><li>two</li><li></li></ul>`),
+    );
+  });
+});
+
+describe("imageReplace + locateElement", () => {
+  it("replaces the src value of an img", () => {
+    const source = SHELL(`<img src="old.png" alt="x">`);
+    const img = at(source, '<img src="old.png" alt="x">');
+    const next = commitPlan(source, imageReplacePlan(source, img, "new.png", rev(source)));
+    expect(next).toContain('<img src="new.png" alt="x">');
+  });
+
+  it("locateElement returns tag, ranges and attr values", () => {
+    const source = SHELL(`<a id="l" href="/x">t</a>`);
+    const el = locateElement(source, at(source, '<a id="l" href="/x">t</a>'));
+    expect(el?.tagName).toBe("a");
+    expect(el?.attrValues.href).toEqual(at(source, "/x"));
+    expect(el?.endTag).toEqual(at(source, "</a>"));
+  });
+});

@@ -67,6 +67,35 @@ import {
   incPreviewGenerations,
   incSourceWrites,
 } from "../markdown/performance/perfEventCounters";
+import {
+  HtmlMutationError,
+  commitHtmlMutation,
+  type HtmlMutationPlan,
+} from "./htmlMutationEngine";
+import {
+  planStructuralOp,
+  renameBlockPlan,
+  type StructuralAction,
+  type StructuralSurface,
+} from "./htmlOperationPlanner";
+
+/** Page-scoped history entry: the exact committed plan plus its exact inverse. */
+interface HtmlBlockHistoryEntry {
+  pagePath: string;
+  /** Forward plan, valid at its committed revision (redo). */
+  plan: HtmlMutationPlan;
+  /** Exact inverse plan, valid at the committed revision (undo). */
+  inversePlan: HtmlMutationPlan;
+}
+
+function planTextStillAtRange(source: string, plan: HtmlMutationPlan): boolean {
+  // Live-typing heuristic: a committed plan's replacement text is still present at its
+  // recorded ranges, so the buffer change is a continuation, not an external replacement.
+  return plan.patches.every((patch) => {
+    const start = patch.range.start;
+    return source.slice(start, start + patch.text.length) === patch.text;
+  });
+}
 
 // Compare two HTML strings ignoring inline <style> contents: a CSS-only edit yields equal results,
 // so the live preview can hot-apply that CSS instead of doing a (script-restarting) full rebuild.
@@ -263,24 +292,10 @@ export function HtmlDocument({
   const [applied, setApplied] = useState("");
   // Identity of the revision the preview currently renders. Sole owner of reload decisions.
   const renderedRevisionRef = useRef<string | null>(null);
-  // Page-scoped inverse history for block Done (one entry per splice). Cleared/rebased on external
-  // full-source replacement or explicit full-source save. Also drives Ctrl/Cmd+Z undo.
-  const blockHistoryRef = useRef<
-    Array<{
-      pagePath: string;
-      range: { start: number; end: number };
-      inverseText: string;
-      text: string;
-    }>
-  >([]);
-  const redoHistoryRef = useRef<
-    Array<{
-      pagePath: string;
-      range: { start: number; end: number };
-      inverseText: string;
-      text: string;
-    }>
-  >([]);
+  // Page-scoped inverse history for block Done (one entry per committed plan). Cleared/rebased on
+  // external full-source replacement or explicit full-source save. Also drives Ctrl/Cmd+Z undo.
+  const blockHistoryRef = useRef<HtmlBlockHistoryEntry[]>([]);
+  const redoHistoryRef = useRef<HtmlBlockHistoryEntry[]>([]);
   // The first snapshot is committed in an effect. Keep the builder dormant until that effect has run:
   // otherwise React runs the builder once with the empty boot value and again with the real document.
   const [initialAppliedReady, setInitialAppliedReady] = useState(false);
@@ -569,16 +584,8 @@ export function HtmlDocument({
             return { ok: false, kind: "stale", reason: "Document closed before block commit." };
           const current = activeBufferRef.current;
           const range = snapshot.sourceRange;
-          if (
-            !range ||
-            snapshot.originalRevision !== sourceChecksum(current) ||
-            sourceChecksum(current.slice(range.start, range.end)) !== snapshot.sourceChecksum
-          )
-            return {
-              ok: false,
-              kind: "stale",
-              reason: "Source changed while this block was open.",
-            };
+          if (!range)
+            return { ok: false, kind: "error", reason: "Block has no source range to commit." };
           const currentMatch = resolveSafeBlockTarget(current, target);
           if (!currentMatch || currentMatch.checksum !== snapshot.sourceChecksum)
             return {
@@ -586,30 +593,66 @@ export function HtmlDocument({
               kind: "stale",
               reason: "Block no longer maps uniquely to Safe preview.",
             };
-          const nextSource =
-            current.slice(0, currentMatch.innerRange.start) +
-            snapshot.currentText +
-            current.slice(currentMatch.innerRange.end);
-          // Record inverse for page-scoped undo (one entry per Done). Preserve exact previous inner.
-          const inverseText = current.slice(
-            currentMatch.innerRange.start,
-            currentMatch.innerRange.end,
-          );
+          // The Bold/Italic Done path is the first user of the transaction engine: express the
+          // whole inner-range replacement (and optional block rename) as one atomic plan and let
+          // commitHtmlMutation own every invariant (revision, exact slices, containment, parse,
+          // structure, shell, inverse).
+          const innerRange = currentMatch.innerRange;
+          const innerPatch = {
+            range: { ...innerRange },
+            expectedText: current.slice(innerRange.start, innerRange.end),
+            text: snapshot.currentText,
+          };
+          const targetTag = snapshot.targetTag
+            ?.replace(/^html:/, "")
+            .trim()
+            .toLowerCase();
+          const renamed = targetTag && targetTag !== currentMatch.tagName;
+          const renamePlan = renamed
+            ? renameBlockPlan(current, currentMatch.range, targetTag, snapshot.originalRevision)
+            : null;
+          const plan: HtmlMutationPlan = {
+            operation: renamed ? "renameBlock" : "replaceText",
+            expectedRevision: snapshot.originalRevision,
+            // A rename owns the whole element; a plain text edit owns the inner range.
+            mutationBoundary: { ...(renamed ? currentMatch.range : innerRange) },
+            impactBoundary: { ...currentMatch.range },
+            patches: renamePlan ? [...renamePlan.patches, innerPatch] : [innerPatch],
+          };
+          let committed: { source: string; inversePlan: HtmlMutationPlan };
+          try {
+            committed = commitHtmlMutation(current, plan);
+          } catch (error) {
+            // A revision or exact-slice mismatch means the source moved under the draft — stale.
+            if (
+              error instanceof HtmlMutationError &&
+              (error.code === "stale-revision" || error.code === "expected-text-mismatch")
+            )
+              return {
+                ok: false,
+                kind: "stale",
+                reason: "Source changed while this block was open.",
+              };
+            return {
+              ok: false,
+              kind: "error",
+              reason: error instanceof Error ? error.message : String(error),
+            };
+          }
           blockHistoryRef.current.push({
             pagePath: activePath,
-            range: { ...currentMatch.innerRange },
-            inverseText,
-            text: snapshot.currentText,
+            plan,
+            inversePlan: committed.inversePlan,
           });
           // Keep only last 50 per page to bound memory.
           if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
           // New committed edit invalidates redo stack
           redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
-          commitSource(nextSource);
+          commitSource(committed.source);
           // Mark the committed revision as already-rendered BEFORE setApplied so a later save of the
           // same bytes is a no-op instead of a reload (renderedRevision is sole owner).
-          renderedRevisionRef.current = sourceChecksum(nextSource);
-          setApplied(nextSource);
+          renderedRevisionRef.current = sourceChecksum(committed.source);
+          setApplied(committed.source);
           incSourceWrites(1);
           incHistoryEntries(1);
           incPreviewGenerations(1);
@@ -620,6 +663,84 @@ export function HtmlDocument({
       if (started.ok) setSafeTarget(target);
     },
     [activePath, blockDrafts, commitSource, entryPath],
+  );
+
+  // Contextual structural operations from the block editor's properties surface (Stage 6). One
+  // transaction per logical operation: the open draft text commits first if it was modified (the
+  // registry commit already routes through the transaction engine), then the structural plan is
+  // resolved against the committed source and applied as its own atomic transaction + history
+  // entry. The rendered locator is re-resolved with its text fingerprint relaxed — the user may
+  // have just edited that text — leaving the child path + tag + class identity as the locator.
+  const runBlockStructuralOp = useCallback(
+    async (surface: StructuralSurface, action: StructuralAction) => {
+      if (!mountedRef.current) return;
+      const identity = { documentPath: entryPath, pagePath: activePath };
+      if (!blockDrafts.get(identity) || !safeTarget) return;
+      if (blockDrafts.hasModifiedDraft(identity)) {
+        const result = await blockDrafts.resolve(identity, "manual-save", "done");
+        if (result.outcome !== "done") return; // commit rejected — source untouched, editor stays
+      } else {
+        blockDrafts.discard(identity);
+      }
+      closeInlineEditor();
+      const current = activeBufferRef.current;
+      const locator: HtmlSafeBlockTarget = {
+        ...safeTarget,
+        // tag|id|class prefix only — the text segment changes with the edit.
+        fingerprint: [
+          safeTarget.tagName ?? "",
+          safeTarget.id ?? "",
+          (safeTarget.classNames ?? []).join(" "),
+        ].join("|"),
+      };
+      const reResolved = resolveSafeBlockTarget(current, locator);
+      if (!reResolved) {
+        toast("The block changed shape; click it again to edit.", "error");
+        return;
+      }
+      let plan: HtmlMutationPlan;
+      try {
+        plan = planStructuralOp(
+          current,
+          surface,
+          action,
+          reResolved.range,
+          sourceChecksum(current),
+        );
+      } catch (error) {
+        toast(errorMessage(error), "error");
+        return;
+      }
+      let committed: { source: string; inversePlan: HtmlMutationPlan };
+      try {
+        committed = commitHtmlMutation(current, plan);
+      } catch (error) {
+        toast(errorMessage(error), "error");
+        return;
+      }
+      blockHistoryRef.current.push({
+        pagePath: activePath,
+        plan,
+        inversePlan: committed.inversePlan,
+      });
+      if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
+      redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
+      commitSource(committed.source);
+      renderedRevisionRef.current = sourceChecksum(committed.source);
+      setApplied(committed.source);
+      incSourceWrites(1);
+      incHistoryEntries(1);
+      incPreviewGenerations(1);
+      incIframeLoads(1);
+    },
+    [
+      activePath,
+      blockDrafts,
+      closeInlineEditor,
+      commitSource,
+      entryPath,
+      safeTarget,
+    ],
   );
 
   useEffect(() => {
@@ -642,7 +763,9 @@ export function HtmlDocument({
     }
   }, [activeBuffer, activePath, blockDrafts, entryPath, safeTarget]);
 
-  // History/undo handler for block Done — pops last entry, splices inverseText, updates renderedRevision and preview
+  // History/undo handler for block Done — applies the exact inverse plan through the transaction
+  // engine (same revision/exact-slice/containment machinery as forward edits). A stale inverse
+  // fails closed and drops the entry instead of guessing.
   const undoLastBlock = useCallback((): boolean => {
     const history = blockHistoryRef.current;
     let idx = -1;
@@ -654,22 +777,26 @@ export function HtmlDocument({
     if (idx === -1) return false;
     const entry = history[idx];
     const current = activeBufferRef.current;
-    const start = entry.range.start;
-    const end = start + entry.text.length;
-    if (current.slice(start, end) !== entry.text) {
-      // Stale — entry no longer applies to current source
+    let undone: { source: string; inversePlan: HtmlMutationPlan };
+    try {
+      undone = commitHtmlMutation(current, entry.inversePlan);
+    } catch {
+      // Stale — the inverse no longer applies to current source.
       blockHistoryRef.current = history.filter((_, i) => i !== idx);
       return false;
     }
-    const nextSource = current.slice(0, start) + entry.inverseText + current.slice(end);
     const nextHistory = [...history];
     nextHistory.splice(idx, 1);
     blockHistoryRef.current = nextHistory;
-    redoHistoryRef.current.push(entry);
+    redoHistoryRef.current.push({
+      pagePath: activePath,
+      plan: undone.inversePlan, // inverse-of-inverse = the forward plan
+      inversePlan: entry.inversePlan,
+    });
     if (redoHistoryRef.current.length > 50) redoHistoryRef.current.shift();
-    commitSource(nextSource);
-    renderedRevisionRef.current = sourceChecksum(nextSource);
-    setApplied(nextSource);
+    commitSource(undone.source);
+    renderedRevisionRef.current = sourceChecksum(undone.source);
+    setApplied(undone.source);
     incSourceWrites(1);
     incPreviewGenerations(1);
     incIframeLoads(1);
@@ -688,21 +815,25 @@ export function HtmlDocument({
     if (idx === -1) return false;
     const entry = history[idx];
     const current = activeBufferRef.current;
-    const start = entry.range.start;
-    const end = start + entry.inverseText.length;
-    if (current.slice(start, end) !== entry.inverseText) {
+    let redone: { source: string; inversePlan: HtmlMutationPlan };
+    try {
+      redone = commitHtmlMutation(current, entry.plan);
+    } catch {
       redoHistoryRef.current = history.filter((_, i) => i !== idx);
       return false;
     }
-    const nextSource = current.slice(0, start) + entry.text + current.slice(end);
     const nextRedo = [...history];
     nextRedo.splice(idx, 1);
     redoHistoryRef.current = nextRedo;
-    blockHistoryRef.current.push(entry);
+    blockHistoryRef.current.push({
+      pagePath: activePath,
+      plan: entry.plan,
+      inversePlan: redone.inversePlan,
+    });
     if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
-    commitSource(nextSource);
-    renderedRevisionRef.current = sourceChecksum(nextSource);
-    setApplied(nextSource);
+    commitSource(redone.source);
+    renderedRevisionRef.current = sourceChecksum(redone.source);
+    setApplied(redone.source);
     incSourceWrites(1);
     incPreviewGenerations(1);
     incIframeLoads(1);
@@ -875,12 +1006,10 @@ export function HtmlDocument({
           const last = [...blockHistoryRef.current]
             .reverse()
             .find((e) => e.pagePath === activePath);
-          if (last) {
-            const expected = last.text;
-            const start = last.range.start;
-            // If current buffer still contains the last committed text at expected position, this
-            // is likely just live typing after a Done, not an external replacement — keep history.
-            if (next.slice(start, start + expected.length) === expected) shouldClear = false;
+          if (last && planTextStillAtRange(next, last.plan)) {
+            // If current buffer still contains the last committed replacement text at its recorded
+            // ranges, this is likely just live typing after a Done, not an external replacement.
+            shouldClear = false;
           }
         }
         if (shouldClear) {
@@ -1220,6 +1349,9 @@ export function HtmlDocument({
                         geometry={safeTarget.geometry}
                         visualStyle={safeTarget.style}
                         onClose={closeInlineEditor}
+                        onStructuralOp={(surface, action) =>
+                          void runBlockStructuralOp(surface, action)
+                        }
                       />
                     ) : null;
                   })()
