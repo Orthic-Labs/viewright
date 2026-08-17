@@ -74,7 +74,7 @@ export function PdfViewer({
    *  documentPrinting.ts printPdfDocument. */
   registerPrint?: (fn: (() => Promise<boolean>) | null) => void;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
-  /** Shared FindBar element placed by the PDF toolbar. */
+  /** Shared FindBar element, floated over content below toolbar triggers. */
   findBar?: ReactNode;
   findMode?: "find" | "replace";
   onRequestFind?: () => void;

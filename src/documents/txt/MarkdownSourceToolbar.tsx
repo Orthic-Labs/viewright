@@ -28,7 +28,7 @@ export function MarkdownSourceToolbar({
   formatTables: () => void;
 }) {
   return (
-    <div className="no-print vr-chrome flex min-h-11 flex-shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel py-1 pl-5 pr-3 text-[11px] text-muted">
+    <>
       <Dropdown label="Heading" title="Paragraph style" minWidth={92} panelWidth={130}>
         {(close) =>
           HEADINGS.map((h) => (
@@ -123,6 +123,6 @@ export function MarkdownSourceToolbar({
           }
         </Dropdown>
       </Group>
-    </div>
+    </>
   );
 }

@@ -54,7 +54,7 @@ describe("MarkdownWorkspacePanel", () => {
     const toolbarShell = toolbar.parentElement!;
     const hero = toolbarShell.parentElement!;
     expect(toolbar).toHaveClass("flex-row", "flex-wrap");
-    expect(toolbarShell).toHaveClass("w-fit", "max-w-full", "bg-panel-2/90");
+    expect(toolbarShell).toHaveClass("w-fit", "max-w-full", "bg-panel-2");
     expect(toolbarShell).not.toHaveClass("backdrop-blur-sm");
     expect(hero).toHaveAttribute("data-vr-markdown-hero");
     expect(hero).toHaveClass("shrink-0", "bg-ink", "px-8");

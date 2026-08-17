@@ -340,9 +340,7 @@ export function MarkdownWorkspacePanel({
         >
           <div
             ref={toolbarRef}
-            className={`vr-chrome vr-document-toolbar vr-document-toolbar-search-layout pointer-events-auto relative z-20 w-fit max-w-full overflow-visible rounded-xl border border-line bg-panel-2/90 text-muted shadow-lg transition-opacity focus-within:opacity-100 hover:opacity-100 ${
-              activeSurface ? "opacity-100" : "opacity-70"
-            }`}
+            className="vr-chrome vr-document-toolbar vr-document-toolbar-search-layout pointer-events-auto relative z-20 w-fit max-w-full overflow-visible rounded-xl border border-line bg-panel-2 text-muted shadow-lg"
           >
             <div
               role="toolbar"
@@ -590,13 +588,13 @@ export function MarkdownWorkspacePanel({
                 />
               ))}
             </div>
-            <DocumentToolbarSearch
-              findBar={findBar}
-              activeMode={findMode}
-              onRequestFind={onRequestFind}
-              onRequestReplace={onRequestReplace}
-            />
           </div>
+          <DocumentToolbarSearch
+            findBar={findBar}
+            activeMode={findMode}
+            onRequestFind={onRequestFind}
+            onRequestReplace={onRequestReplace}
+          />
           {activeSurface && (
             <aside
               aria-label="Markdown inspector"

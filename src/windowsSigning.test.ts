@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { createHash } from "node:crypto";
 import { patchTauriBundleTypeForNsis } from "../scripts/patch-tauri-bundle-type.mjs";
 
 describe("Windows signing wiring", () => {
@@ -60,12 +61,29 @@ describe("Windows signing wiring", () => {
     try {
       const receipt = patchTauriBundleTypeForNsis(executable);
       const after = readFileSync(executable);
-      expect(receipt).toEqual({ offset: 6, changedBytes: 3, size: before.length });
+      const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+      expect(receipt).toEqual({
+        file: executable,
+        bundle: "nsis",
+        offset: 6,
+        changedBytes: 3,
+        alreadyPatched: false,
+        size: before.length,
+        beforeSha256: sha256(before),
+        afterSha256: sha256(after),
+      });
       expect(after.length).toBe(before.length);
       expect(after.subarray(6, 6 + nsis.length)).toEqual(nsis);
       expect([...after].filter((byte, index) => byte !== before[index])).toHaveLength(3);
 
-      expect(() => patchTauriBundleTypeForNsis(executable)).toThrow(/found 0/);
+      expect(patchTauriBundleTypeForNsis(executable)).toMatchObject({
+        file: executable,
+        bundle: "nsis",
+        alreadyPatched: true,
+        offset: 6,
+        changedBytes: 0,
+        size: before.length,
+      });
       writeFileSync(executable, Buffer.concat([unknown, unknown]));
       expect(() => patchTauriBundleTypeForNsis(executable)).toThrow(/found 2/);
     } finally {

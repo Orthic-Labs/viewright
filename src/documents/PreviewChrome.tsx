@@ -86,7 +86,7 @@ export function PreviewChrome({
       });
   };
   return (
-    <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout min-w-0 shrink-0 border-b border-line bg-panel-2 text-xs">
+    <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout relative min-w-0 shrink-0 border-b border-line bg-panel-2 text-xs">
       <div className="vr-document-toolbar-main flex min-w-0 items-center gap-2 overflow-x-auto py-1.5 pl-5 pr-3">
         {hasNav && (
           <>

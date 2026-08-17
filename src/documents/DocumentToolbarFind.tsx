@@ -57,12 +57,15 @@ export function DocumentToolbarSearch({
     <div
       data-vr-toolbar-search=""
       data-vr-search-open={findBar ? "true" : "false"}
-      className="no-print vr-chrome vr-document-toolbar-search"
+      className="no-print vr-chrome vr-document-toolbar-search relative"
     >
       <SearchButton mode="find" active={activeMode === "find"} onClick={onRequestFind} />
       <SearchButton mode="replace" active={activeMode === "replace"} onClick={onRequestReplace} />
       {findBar && (
-        <div data-vr-toolbar-find="" className="min-w-0">
+        <div
+          data-vr-toolbar-find=""
+          className="absolute right-0 top-full z-40 mt-2 min-w-0 max-w-[min(34rem,44vw)]"
+        >
           {findBar}
         </div>
       )}

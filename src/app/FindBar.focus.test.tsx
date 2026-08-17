@@ -36,7 +36,7 @@ describe("FindBar focus-on-open", () => {
     expect(input.selectionStart).toBe(0);
   });
 
-  it("floats toolbar replacement controls without adding toolbar height", () => {
+  it("renders find and replace in one self-contained card", () => {
     const provider = {
       ...stubProvider(),
       canReplace: true,
@@ -47,8 +47,6 @@ describe("FindBar focus-on-open", () => {
       <FindBar provider={provider} onClose={() => {}} initialReplaceMode placement="toolbar" />,
     );
 
-    expect(
-      container.querySelector("[data-vr-find-replace-row]")?.classList.contains("absolute"),
-    ).toBe(true);
+    expect(container.querySelector("[data-vr-find-replace-row]")).not.toBeNull();
   });
 });

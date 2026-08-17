@@ -104,7 +104,7 @@ export function ViewRightDocxToolbar({
   const currentStyle = paragraphStyles.find((s) => s.styleId === f.styleId);
 
   return (
-    <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout flex-shrink-0 border-b border-line bg-panel-2 text-[11px] text-muted">
+    <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout relative flex-shrink-0 border-b border-line bg-panel-2 text-[11px] text-muted">
       <div className="vr-document-toolbar-main flex h-11 flex-nowrap items-center gap-1 overflow-x-auto py-1 pl-5 pr-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {/* Outline (headings) panel toggle — docked, like the PDF outline. */}
         {onToggleOutline && (

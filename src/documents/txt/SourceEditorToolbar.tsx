@@ -4,6 +4,7 @@ export function SourceEditorToolbar({
   folded,
   showInvisibles,
   actions,
+  markdownControls,
   onFormat,
   onToggleFold,
   onGoToLine,
@@ -12,6 +13,8 @@ export function SourceEditorToolbar({
   folded: boolean;
   showInvisibles: boolean;
   actions?: ReactNode;
+  /** Markdown formatting controls (heading, bold, lists, ...), flowed into the same row. */
+  markdownControls?: ReactNode;
   onFormat: () => void;
   onToggleFold: () => void;
   onGoToLine: () => void;
@@ -59,6 +62,12 @@ export function SourceEditorToolbar({
       >
         marks
       </button>
+      {markdownControls && (
+        <>
+          <span className="mx-1 h-5 w-px bg-line" />
+          {markdownControls}
+        </>
+      )}
       {actions && (
         <>
           <div className="min-w-2 flex-1" />

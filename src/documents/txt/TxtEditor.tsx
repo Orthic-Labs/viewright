@@ -240,11 +240,6 @@ export function TextEditor({
         />
       )}
       <div className="relative flex h-full min-w-0 flex-col overflow-hidden">
-        {language === "plain" && findBar && (
-          <div className="no-print absolute right-3 top-3 z-50 max-w-[calc(100%-1.5rem)]">
-            {findBar}
-          </div>
-        )}
         {language !== "plain" && (
           <div className="no-print vr-document-toolbar flex shrink-0 flex-col">
             <div className="vr-document-toolbar-search-layout">
@@ -253,6 +248,18 @@ export function TextEditor({
                   folded={sourceFolded}
                   showInvisibles={showInvisibles}
                   actions={sourceToolbarActions}
+                  markdownControls={
+                    markdownToolbar ? (
+                      <MarkdownSourceToolbar
+                        setHeading={setHeading}
+                        wrapInline={wrapInline}
+                        linePrefix={linePrefix}
+                        openLink={openLink}
+                        insertBlock={insertBlock}
+                        formatTables={formatTablesFromEditor}
+                      />
+                    ) : undefined
+                  }
                   onFormat={formatFromEditor}
                   onToggleFold={toggleFoldAll}
                   onGoToLine={() => setGoLineOpen(true)}
@@ -266,19 +273,14 @@ export function TextEditor({
                 onRequestReplace={onRequestReplace}
               />
             </div>
-            {markdownToolbar && (
-              <MarkdownSourceToolbar
-                setHeading={setHeading}
-                wrapInline={wrapInline}
-                linePrefix={linePrefix}
-                openLink={openLink}
-                insertBlock={insertBlock}
-                formatTables={formatTablesFromEditor}
-              />
-            )}
           </div>
         )}
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+          {language === "plain" && findBar && (
+            <div className="no-print vr-chrome absolute right-3 top-3 z-50 max-w-[calc(100%-1.5rem)]">
+              {findBar}
+            </div>
+          )}
           {goLineOpen && (
             <form
               className="absolute right-3 top-3 z-50 flex items-center gap-2 rounded border border-line bg-panel-2 px-2 py-1 text-[11px] text-muted shadow-xl"

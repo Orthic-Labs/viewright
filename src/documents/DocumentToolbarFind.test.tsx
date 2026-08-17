@@ -26,7 +26,7 @@ describe("document toolbar find", () => {
     expect(onRequestReplace).toHaveBeenCalledTimes(1);
   });
 
-  it("owns open FindBar content beside toolbar mode buttons", () => {
+  it("floats open FindBar content below toolbar mode buttons", () => {
     const { container } = render(
       <DocumentToolbarSearch
         findBar={<div data-testid="find-bar" />}
@@ -40,7 +40,7 @@ describe("document toolbar find", () => {
       "data-vr-search-open",
       "true",
     );
-    expect(container.querySelector("[data-vr-toolbar-find]")).toBeInTheDocument();
+    expect(container.querySelector("[data-vr-toolbar-find]")).toHaveClass("absolute", "top-full");
   });
 
   it("renders no row or trigger without toolbar ownership", () => {
