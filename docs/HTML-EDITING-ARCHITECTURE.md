@@ -1,12 +1,18 @@
 # HTML Editing Architecture — source-range transactions
 
-Status: proposal, 2026-08-18, revision 2. Not yet implemented beyond what "What exists" describes.
+Status: proposal, 2026-08-18, revision 3. Not yet implemented beyond what "What exists" describes.
 Owner: HTML editing surface (`src/documents/html/`).
 
-Revision 2 corrects revision 1 against a reading of current `main`. Revision 1 claimed a schema-level
-raw island did not exist (it does — `raw_html_island`), overstated the patcher's validation and the
-schema's provenance, and missed that the patcher's whole-body fallback contradicts the invariant this
-document introduces. Those are fixed below and the sequencing is reordered accordingly.
+Revision 3 corrects one material error in revision 2: it described `htmlSourcePatch.ts` as the
+current commit path. It is not. `createHtmlPatchForDoc` has **no production caller** — the live Done
+path splices directly in `HtmlDocument.tsx`. Revision 3 therefore makes unifying the mutation
+authority an explicit step, adds source surgery as preferred over reserialisation, and narrows the
+persistence claim. Revision 2 had corrected revision 1's false claim that no schema-level raw island
+existed (`raw_html_island` exists).
+
+**The architecture is a source-range transaction engine. ProseMirror is one editing UI that can
+propose mutations to it.** Keeping that distinction is the point — it is what stops the editor model
+from becoming the architecture again.
 
 ## The problem in one sentence
 
@@ -31,6 +37,26 @@ may change. Ever.
 **Fidelity objective.** Inside the boundary, mutate the smallest source subrange that can represent
 the operation. Unrelated source within the boundary stays untouched whenever practical.
 
+**Source surgery outranks reserialisation.** If an operation can be expressed by changing a narrower
+syntactic range — a tag name, an attribute value, a text node, an insertion point — patch that range
+directly. Fragment serialisation is the *fallback* for structural changes that cannot be expressed as
+narrower surgery, not the default.
+
+This is not theoretical. Turning `<p class="hero" data-id="7" style="margin:0">Hello</p>` into an H2
+should rewrite the two tag names and leave the attributes alone. Today's serialiser emits
+`` `<h${level}>...</h${level}>` `` and would silently produce `<h2>Hello</h2>`, dropping class, data
+and style. Both obey the hard invariant; only the first obeys the fidelity objective. The preference
+order is:
+
+```
+text-node patch
+attribute-value patch
+tag-name patch
+localised insertion / deletion
+small structural-owner patch
+fragment regeneration          ← last resort
+```
+
 The boundary is the *maximum permitted* blast radius, not the intended one. Editing one `<h2>` inside
 a 500-line `<section>` may legally have the section as its boundary; it should still patch only the
 `<h2>`. Keeping these two rules distinct is what stops a future reading from concluding "the table
@@ -47,9 +73,12 @@ Two further consequences:
 
 ## Terminology
 
-These are **source-string offsets**, not byte offsets. parse5's `startOffset`/`endOffset` are
-character indexes into the input, and the splice is JavaScript `slice`. Untouched text remains
-byte-identical on save at the same encoding, but internally the unit is characters. Say "source range".
+These are **source-string offsets** — parse5 documents them as zero-based character indexes, and the
+splice is JavaScript `slice`. Say "source range".
+
+The guarantee this architecture makes is: *untouched source-string content is identical*. Byte-level
+file preservation is a separate persistence-layer concern (encoding detection, BOM, newline handling)
+and is deliberately not claimed here.
 
 ## The model
 
@@ -99,13 +128,14 @@ does *today*, including where it falls short of the contract above.
 |---|---|---|---|
 | Source map | `sourceMap.ts` | parse5 with location info, cached by content checksum (LRU of 8). Separates the locked shell from the editable body. Per-child, per-text-node and attribute-value ranges. Whole-document. | Locations are absent on parser-implied nodes; the map must fail closed for those. |
 | Boundary resolution (primitive) | `sourceMap.ts` `resolveSafeBlockTarget` | Walks up from a clicked node to the nearest eligible ancestor. Revalidates untrusted DOM hints against current source by child-path + tag/id/class fingerprint + text containment, and rejects most stale or runtime-mutated targets. | Knows nothing about operations. Rejects `div`/`section`/`article` outright if they contain a locked descendant (`hasLockedDescendant`) — the conservative policy that keeps raw islands from being used. Matching is heuristic: duplicate identical siblings after a structural shift can still satisfy the same test and must fail closed. |
-| Patcher | `htmlSourcePatch.ts` `createHtmlPatchForDoc` | Tries text-node → attribute → single top-level child, taking the smallest that fits. Optimistic concurrency via `StaleRevisionError`. | **Its final fallback replaces the whole `<body>`.** Fine when the input doc is one wrapped block (today); a direct violation of the invariant if a multi-block doc is ever fed to it. There is no boundary input and no containment assertion. |
-| Post-splice validation | `htmlSourcePatch.ts` `tryApplyHtmlPatchWithRevision` | Re-parses with parse5 in a try/catch. | parse5 is an HTML5 parser: it *repairs* malformed markup rather than rejecting it, so "did not throw" does not mean "did not corrupt intended structure". |
+| **Live commit path** | `HtmlDocument.tsx` (`handleSafeBlockTarget` → `commit`) | **This is what production actually runs.** Revalidates the block, checks `originalRevision` and a checksum of the target slice, then splices `snapshot.currentText` directly into `currentMatch.innerRange`. | Owns its own stale-checking and splice. No boundary abstraction, no shared validation, no history hook — every future operation would have to reimplement these or drift from them. |
+| Patch generation (unused) | `htmlSourcePatch.ts` `createHtmlPatchForDoc` | Tries text-node → attribute → single top-level child, taking the smallest that fits. `StaleRevisionError` for optimistic concurrency. | **Has no production caller** — reusable logic left from the richer Visual architecture, not today's authority. Its final fallback replaces the whole `<body>`, which would violate the invariant the moment a multi-block doc reached it. No boundary input, no containment assertion. |
+| Post-splice validation | `htmlSourcePatch.ts` `tryApplyHtmlPatchWithRevision` | Re-parses with parse5 in a try/catch. Also currently unused by the live path. | parse5 is an HTML5 parser: it *repairs* malformed markup rather than rejecting it, so "did not throw" does not mean "did not corrupt intended structure". |
 | Fragment schema | `htmlPmParse.ts` `htmlVisualSchema` | Headings, paragraphs, lists, blockquote, code, tables, images, links, div/section/article — **and `raw_html_island`**, an atomic block with `raw`, `reason`, `sourceFrom`, `sourceTo`. | Provenance attrs exist on structural nodes but the parser mostly creates them at the default `-1`; only raw islands are populated. Text nodes and marks carry none. Boundary resolution cannot rely on PM provenance yet — it must use the external source map. |
 | Raw-island projection | `htmlVisualSanitize.ts` `projectHtmlForVisual` | Converts locked subtrees (script/style/svg/form/custom elements) into `data-vr-raw-island` placeholders carrying the encoded original HTML and offsets. | Offsets are relative to the string passed in. Today that is a synthesised `wrapped(tag, inner)` fragment, so island `sourceFrom/sourceTo` are **not** document-global and need an explicit base-offset translation. |
 | Raw-island serialisation | `htmlPmSerialize.ts` | `case "raw_html_island": return String(node.attrs.raw)` — emitted verbatim. | Works. |
 | Raw-island editing (overlay) | `HtmlVisualRawIsland.tsx` | Textarea bound to one range; applies only if the current slice still equals what was captured. | Not wired as a NodeView; islands inside a PM doc are display-only today. |
-| Block editor | `HtmlSafeBlockEditor.tsx` | Per-block overlay: Bold, Italic, Cancel, Done. Commits through the block-draft registry into the patcher. | The only surface. |
+| Block editor | `HtmlSafeBlockEditor.tsx` | Per-block overlay: Bold, Italic, Cancel, Done. Updates and resolves the block draft; it does **not** invoke the patcher. The wrapped single-block ProseMirror doc exists only inside this transient editor. | The only surface. |
 
 Markdown already has the full-document version of this pattern (`MarkdownProtectedBlock` as a
 first-class node, incremental source reconciliation) — a useful reference for shape, not a template
@@ -140,11 +170,26 @@ it means: relax the exclusion so a locked descendant becomes an island rather th
 island offsets to document-global via a base offset; prove that editing a sibling leaves the island's
 `raw` unchanged; wire a NodeView if in-place raw editing is wanted.
 
-**2. The patcher is not boundary-constrained.** `createHtmlPatchForDoc` must take an
-`allowedBoundary` and an `operation`, must assert `patch ⊆ allowedBoundary`, and must **reject the
-transaction** rather than fall back to the whole body when it cannot produce a contained patch. The
-whole-body path must be unavailable to ordinary visual transactions. This is load-bearing: without it,
-any multi-block surface silently violates the invariant.
+**2. There is no single mutation authority.** The live path splices inline in `HtmlDocument.tsx`;
+`htmlSourcePatch.ts` holds unused patch-generation logic with a whole-body fallback. Every visual
+operation should instead produce an `HtmlSourcePatch { range, text }` and hand it to one commit
+function that owns the whole contract:
+
+```
+commitHtmlMutation({ expectedRevision, allowedBoundary, patch })
+   ↓
+assert patch ⊆ allowedBoundary     ← reject; never widen
+stale / revision check
+structural validation
+splice
+history
+rerender + remap
+```
+
+The containment assertion must be an assertion, not a preference, and the whole-body fallback must be
+unavailable to ordinary visual transactions. Useful logic from `htmlSourcePatch.ts` converges here;
+the existing direct splice converges here. Without this, each new operation reimplements stale
+checking and validation, or quietly diverges from it.
 
 **3. Boundary resolution does not know about operations.** `resolveMutationBoundary(selection,
 operation)` needs an operation table — text edit → inner range; block-type change → outer range;
@@ -166,20 +211,24 @@ transaction. It is last, because that is where the removed Visual mode died.
 
 Each step ships alone and improves the current product even if the next never happens.
 
-0. **Tighten the contract in code and docs.** Source ranges not byte ranges; hard invariant + fidelity
-   objective; fail closed on unmappable or parser-implied nodes.
-1. **Finish raw-island integration.** Relax the locked-descendant exclusion; base-offset translation;
-   sibling-edit-leaves-island-raw test; NodeView if needed. Immediate benefit: the current block editor
-   works on pages with scripts, SVG and custom elements, which today it refuses.
-2. **Add operation-aware boundaries.** `resolveMutationBoundary(selection, operation)`, surfaced.
-3. **Make the patcher boundary-constrained.** Mandatory `allowedBoundary`; containment assertion; no
-   implicit whole-body fallback; stronger validation.
-4. **Expand the current overlay.** Link, inline code, strikethrough (no boundary change), then block
-   type, lists, table operations, images via the widened boundaries.
-5. **Only then evaluate persistent editing.** A persistent *selection/boundary* surface first — the
-   page stays mounted, any element opens a rich contextual editor, one boundary at a time. A
-   whole-body ProseMirror surface only if it demonstrably adds UX the selection surface cannot. It may
-   never be necessary, and it is the one step with a real resource cost.
+0. **Tighten the contract.** Source-string ranges; hard invariant plus fidelity objective; source
+   surgery preferred over reserialisation; fail closed on unmappable or parser-implied nodes.
+1. **Finish raw-island integration.** The schema node, projection and verbatim serialisation exist.
+   Relax the locked-descendant veto so a locked child becomes an island rather than disqualifying its
+   container; translate island offsets to document-global via an explicit base offset; prove a sibling
+   edit leaves the island's `raw` byte-identical; add a NodeView if in-place raw editing is wanted.
+   Immediate benefit: the current editor works on pages with scripts, SVG and custom elements.
+2. **Add the mutation-boundary resolver.** `resolveMutationBoundary(selection, operation)` with an
+   operation table and a locked-ancestor ceiling. Widening must be visible; for structural widening,
+   confirmed.
+3. **Unify the mutation authority.** One `commitHtmlMutation` as above. Adapt `htmlSourcePatch.ts`'s
+   useful logic, but do not assume it is today's commit path — it is not.
+4. **Rich operations.** Link, inline code, strikethrough (no boundary change), then tag-name changes,
+   lists, tables, images — each expressed as the narrowest source surgery that represents it.
+5. **Persistent selection surface**, if it proves useful: the page stays mounted, any element opens a
+   rich contextual editor, still one boundary at a time.
+6. **Whole-body ProseMirror surface** only if a demonstrated UX requirement cannot be met by 1–5. It
+   may never be necessary, and it is the only step with a real resource cost.
 
 ## Resource posture
 
