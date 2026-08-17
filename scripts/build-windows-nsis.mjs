@@ -7,6 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 // Failsafe: reap orphaned builds, yield to a live foreign build, prune build cache.
 import "./build-guard.mjs";
 import { patchTauriBundleTypeForNsis } from "./patch-tauri-bundle-type.mjs";
+import { cargoTargetRoot, materializeManagedArtifact, rustHostTriple } from "./lib/target-root.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -22,6 +23,7 @@ if (
 }
 const nsisDir = join(root, "src-tauri", "target", "release", "bundle", "nsis");
 const rawExePath = join(root, "src-tauri", "target", "release", "viewright.exe");
+const managedRawExePath = join(cargoTargetRoot(root), rustHostTriple(), "release", "viewright.exe");
 const installerName = `ViewRight_${version}_x64-setup.exe`;
 const installerPath = buildOnly ? rawExePath : join(nsisDir, installerName);
 const rootInstallerPath = join(root, installerName);
@@ -61,23 +63,19 @@ const tauriArgs = [
   ...(buildOnly ? ["build", "--no-bundle"] : ["bundle", "--bundles", "nsis"]),
 ];
 // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true -- Windows requires cmd.exe to launch pnpm.cmd; command & argv are fixed.
-const child = spawn(
-  process.platform === "win32" ? "pnpm.cmd" : "pnpm",
-  tauriArgs,
-  {
-    cwd: root,
-    env: {
-      ...tauriEnv,
-      TAURI_SIGNING_PRIVATE_KEY: bundleOnly ? readFileSync(updaterKeyPath, "utf8") : "",
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-    windowsHide: true,
-    // Node >=20.12 / >=22 refuses to spawn .cmd/.bat shims directly (EINVAL) without a shell.
-    // The signing key stays off the command line — it is passed via env, not argv.
-    shell: process.platform === "win32",
+const child = spawn(process.platform === "win32" ? "pnpm.cmd" : "pnpm", tauriArgs, {
+  cwd: root,
+  env: {
+    ...tauriEnv,
+    TAURI_SIGNING_PRIVATE_KEY: bundleOnly ? readFileSync(updaterKeyPath, "utf8") : "",
+    TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
   },
-);
+  stdio: ["ignore", "pipe", "pipe"],
+  windowsHide: true,
+  // Node >=20.12 / >=22 refuses to spawn .cmd/.bat shims directly (EINVAL) without a shell.
+  // The signing key stays off the command line — it is passed via env, not argv.
+  shell: process.platform === "win32",
+});
 
 console.error(`[build-windows-nsis] running Tauri NSIS build; log: ${logPath}`);
 
@@ -124,20 +122,24 @@ child.on("exit", (code) => {
     printLogTail();
     process.exit(code ?? 1);
   }
+  if (buildOnly) {
+    const materialized = materializeManagedArtifact(managedRawExePath, rawExePath);
+    if (materialized.copied) {
+      console.error(`[build-windows-nsis] materialized managed raw EXE: ${managedRawExePath}`);
+    }
+    const receipt = patchTauriBundleTypeForNsis(rawExePath);
+    console.error(`[build-windows-nsis] prepared NSIS bundle marker: ${JSON.stringify(receipt)}`);
+  }
   if (!existsSync(installerPath)) {
     printLogTail();
     fail(`Tauri exited successfully but did not produce ${installerPath}`);
-  }
-  if (buildOnly) {
-    const receipt = patchTauriBundleTypeForNsis(rawExePath);
-    console.error(`[build-windows-nsis] prepared NSIS bundle marker: ${JSON.stringify(receipt)}`);
   }
   console.error(`[build-windows-nsis] built ${installerPath}`);
 });
 
 function removeStaleOutputs() {
   const files = buildOnly
-    ? [rawExePath]
+    ? [rawExePath, managedRawExePath]
     : [installerPath, `${installerPath}.sig`, rootInstallerPath, `${rootInstallerPath}.sig`];
   for (const file of files) {
     rmSync(file, { force: true });

@@ -46,6 +46,7 @@ export default {
       "legal/**",
       "scripts/build-guard.mjs",
       "scripts/build-windows-nsis.mjs",
+      "scripts/lib/target-root.mjs",
       "scripts/patch-tauri-bundle-type.mjs",
       "scripts/build-mac-notarized.sh",
       "scripts/check-release-truth.mjs",

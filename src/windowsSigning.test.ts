@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { patchTauriBundleTypeForNsis } from "../scripts/patch-tauri-bundle-type.mjs";
+import { materializeManagedArtifact, parseRustHostTriple } from "../scripts/lib/target-root.mjs";
 
 describe("Windows signing wiring", () => {
   it("keeps Azure signing out of the Tauri bundle step and routes build:exe through right-release", () => {
@@ -64,6 +65,33 @@ describe("Windows signing wiring", () => {
     expect(wrapper).toContain('process.platform === "win32" ? "pnpm.cmd" : "pnpm"');
     expect(wrapper).toContain("taskkill");
     expect(wrapper).toContain("patchTauriBundleTypeForNsis(rawExePath)");
+    expect(wrapper).toContain("materializeManagedArtifact(managedRawExePath, rawExePath)");
+    expect(
+      wrapper.indexOf("materializeManagedArtifact(managedRawExePath, rawExePath)"),
+    ).toBeLessThan(wrapper.lastIndexOf("if (!existsSync(installerPath))"));
+    expect(releaseConfig).toContain('"scripts/lib/target-root.mjs"');
+  });
+
+  it("materializes managed target output for Tauri signing and bundling", () => {
+    const directory = mkdtempSync(join(tmpdir(), "viewright-managed-target-"));
+    const source = join(directory, "target", "x86_64-pc-windows-msvc", "release", "viewright.exe");
+    const destination = join(directory, "target", "release", "viewright.exe");
+    mkdirSync(join(directory, "target", "x86_64-pc-windows-msvc", "release"), {
+      recursive: true,
+    });
+    writeFileSync(source, "signed-next");
+    try {
+      expect(parseRustHostTriple("rustc 1.97.1\nhost: x86_64-pc-windows-msvc\n")).toBe(
+        "x86_64-pc-windows-msvc",
+      );
+      expect(materializeManagedArtifact(source, destination)).toMatchObject({ copied: true });
+      expect(readFileSync(destination, "utf8")).toBe("signed-next");
+      writeFileSync(destination, "stale");
+      expect(materializeManagedArtifact(source, destination)).toMatchObject({ copied: true });
+      expect(readFileSync(destination, "utf8")).toBe("signed-next");
+    } finally {
+      rmSync(directory, { force: true, recursive: true });
+    }
   });
 
   it("patches exactly one Tauri bundle marker before Authenticode signing", () => {
