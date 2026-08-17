@@ -35,6 +35,14 @@ const postArtifactTimeoutMs = readDurationEnv(
 );
 const cacheDir = join(root, ".cache");
 const logPath = join(cacheDir, "build-windows-nsis.log");
+const rightkitBrokerVars = [
+  "CARGO_HOME",
+  "CARGO_TARGET_DIR",
+  "RUSTC_WRAPPER",
+  "RUSTC_WORKSPACE_WRAPPER",
+  "SCCACHE_DIR",
+  "SCCACHE_BASEDIRS",
+];
 
 mkdirSync(cacheDir, { recursive: true });
 mkdirSync(nsisDir, { recursive: true });
@@ -45,6 +53,8 @@ if (bundleOnly && !existsSync(updaterKeyPath)) {
 }
 
 const log = createWriteStream(logPath, { flags: "w" });
+const tauriEnv = { ...process.env };
+for (const variable of rightkitBrokerVars) delete tauriEnv[variable];
 // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true -- Windows requires cmd.exe to launch the fixed tauri.cmd shim; neither executable nor argv accept user input.
 const child = spawn(
   process.platform === "win32" ? "tauri.cmd" : "tauri",
@@ -52,7 +62,7 @@ const child = spawn(
   {
     cwd: root,
     env: {
-      ...process.env,
+      ...tauriEnv,
       TAURI_SIGNING_PRIVATE_KEY: bundleOnly ? readFileSync(updaterKeyPath, "utf8") : "",
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "",
     },
