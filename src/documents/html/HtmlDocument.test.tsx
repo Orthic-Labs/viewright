@@ -6,7 +6,7 @@ import "./HtmlDocument.bridge-mock";
 // bare mock is enough.
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsProvider, useSettings } from "../../settings/settings";
@@ -609,5 +609,45 @@ describe("HtmlDocument live preview (no save needed)", () => {
       { timeout: 2000 },
     );
     expect(onSavePage).not.toHaveBeenCalled();
+  });
+});
+
+describe("HtmlDocument interactive preview zoom", () => {
+  const postZoom = (iframe: HTMLIFrameElement, percent: number) => {
+    // The sandboxed frame reports its own zoom and the parent HUD is driven entirely by that
+    // message. The parent only trusts messages whose source IS this iframe and whose session id
+    // matches, so the test has to satisfy both guards rather than just dispatching a bare event.
+    const sessionId = iframe.getAttribute("srcdoc")?.match(/sessionId = "([^"]+)"/)?.[1];
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: "viewright:interactive-html-zoom", sessionId, percent },
+          source: iframe.contentWindow,
+        }),
+      );
+    });
+  };
+
+  it("offers a persistent reset once the preview is zoomed away from 100%", async () => {
+    renderHtml({ view: "interactive" });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+
+    postZoom(iframe, 130);
+
+    const reset = await screen.findByRole("button", { name: "Reset zoom to 100%" });
+    expect(reset.textContent).toContain("130%");
+  });
+
+  it("drops back to a transient read-out at 100%", async () => {
+    renderHtml({ view: "interactive" });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+
+    postZoom(iframe, 130);
+    await screen.findByRole("button", { name: "Reset zoom to 100%" });
+    postZoom(iframe, 100);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Reset zoom to 100%" })).toBeNull(),
+    );
   });
 });

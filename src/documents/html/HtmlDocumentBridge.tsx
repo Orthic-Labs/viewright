@@ -92,9 +92,14 @@ export function useHtmlDocumentBridge({
         return;
       }
       if (isInteractiveZoomMessage(event.data, sessionId)) {
-        setPreviewZoomHud(`${event.data.percent}%`);
+        const percent = event.data.percent;
         if (previewZoomTimer.current != null) window.clearTimeout(previewZoomTimer.current);
-        previewZoomTimer.current = window.setTimeout(() => setPreviewZoomHud(null), 900);
+        // Off 100% the read-out stays put and becomes the reset control; at 100% there is nothing
+        // to reset, so it reverts to the old transient confirmation and fades.
+        setPreviewZoomHud(`${percent}%`);
+        if (percent === 100) {
+          previewZoomTimer.current = window.setTimeout(() => setPreviewZoomHud(null), 900);
+        }
         return;
       }
       // The sandboxed frame's Ctrl+F asks the app to open its FindBar (the frame can't reach it directly).

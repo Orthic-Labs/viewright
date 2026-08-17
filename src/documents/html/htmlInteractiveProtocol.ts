@@ -12,6 +12,7 @@ export const INTERACTIVE_HTML_APPLY_THEME = "viewright:interactive-html-apply-th
 export const INTERACTIVE_HTML_SCROLL = "viewright:interactive-html-scroll";
 export const INTERACTIVE_HTML_SCROLL_TOP = "viewright:interactive-html-scroll-top";
 export const INTERACTIVE_HTML_ZOOM = "viewright:interactive-html-zoom";
+export const INTERACTIVE_HTML_ZOOM_RESET = "viewright:interactive-html-zoom-reset";
 // Find bridge: the sandboxed (opaque-origin) preview runs the actual search + highlighting itself —
 // the parent can't read its DOM — and only the query/step commands and the {count, activeIndex}
 // results travel across postMessage. FIND_OPEN is the in-frame Ctrl+F asking the app to show its FindBar.
@@ -129,6 +130,16 @@ export function postInteractiveScrollTop(
 /** Ask the frame to scroll the most-recently right-clicked element back into view (after View source). */
 export function postScrollToInspect(iframe: HTMLIFrameElement | null, sessionId: string): void {
   postInteractive(iframe, INTERACTIVE_HTML_SCROLL_TO_INSPECT, sessionId);
+}
+
+/** Ask the sandboxed preview to drop its own Ctrl/Cmd+wheel zoom back to 100%. The zoom lives
+ *  inside the frame (an opaque-origin document the parent cannot touch), so resetting it has to be
+ *  a request rather than a direct style write. */
+export function postInteractiveZoomReset(
+  iframe: HTMLIFrameElement | null,
+  sessionId: string,
+): void {
+  postInteractive(iframe, INTERACTIVE_HTML_ZOOM_RESET, sessionId);
 }
 
 /** Ask the frame to serialize and return its own document for printing, rather than printing its

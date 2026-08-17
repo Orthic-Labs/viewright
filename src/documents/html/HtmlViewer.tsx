@@ -116,6 +116,9 @@ export function HtmlViewer({
   const safeZoomRef = useRef(1);
   const zoomHudTimerRef = useRef<number | null>(null);
   const [zoomHud, setZoomHud] = useState<string | null>(null);
+  // Mirrors safeZoomRef into render state. The ref alone drives the iframe, but the reset control
+  // has to survive the HUD's 900ms timeout, so whether we are off 100% must be a rendered value.
+  const [safeZoom, setSafeZoom] = useState(1);
 
   const applySafeZoom = useCallback((doc: Document | null, zoom = safeZoomRef.current) => {
     if (!doc?.documentElement) return;
@@ -135,11 +138,22 @@ export function HtmlViewer({
       const next = clampPreviewZoom(safeZoomRef.current + (deltaY < 0 ? 0.1 : -0.1));
       if (next === safeZoomRef.current) return;
       safeZoomRef.current = next;
+      setSafeZoom(next);
       applySafeZoom(docRef.current, next);
       showZoomHud(next);
     },
     [applySafeZoom, showZoomHud],
   );
+
+  // Ctrl/Cmd+wheel could zoom the preview but nothing offered a way back, so a mis-scrolled page
+  // looked permanently stuck at the wrong size.
+  const resetSafeZoom = useCallback(() => {
+    safeZoomRef.current = 1;
+    setSafeZoom(1);
+    applySafeZoom(docRef.current, 1);
+    setZoomHud(null);
+    if (zoomHudTimerRef.current !== null) window.clearTimeout(zoomHudTimerRef.current);
+  }, [applySafeZoom]);
 
   const scrollSafePreviewToTop = useCallback(() => {
     const win = winRef.current;
@@ -502,8 +516,17 @@ export function HtmlViewer({
 
   return (
     <div className="relative h-full w-full">
-      {zoomHud ? (
-        <div className="pointer-events-none absolute right-4 top-4 z-10 rounded-md border border-line bg-panel/95 px-2.5 py-1 text-xs font-semibold text-muted shadow-sm">
+      {safeZoom !== 1 ? (
+        <button
+          type="button"
+          onClick={resetSafeZoom}
+          aria-label="Reset zoom to 100%"
+          className="no-print absolute right-4 top-4 z-10 rounded-md border border-line bg-panel/95 px-2.5 py-1 text-xs font-semibold text-muted shadow-sm hover:text-fg"
+        >
+          {`${Math.round(safeZoom * 100)}% · Reset`}
+        </button>
+      ) : zoomHud ? (
+        <div className="no-print pointer-events-none absolute right-4 top-4 z-10 rounded-md border border-line bg-panel/95 px-2.5 py-1 text-xs font-semibold text-muted shadow-sm">
           {zoomHud}
         </div>
       ) : null}

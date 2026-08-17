@@ -153,7 +153,17 @@ describe("HtmlViewer find bridge", () => {
     });
 
     await waitFor(() => expect(iframe.contentDocument?.documentElement.style.zoom).toBe("1.1"));
-    expect(screen.getByText("110%")).toBeTruthy();
+    // Off 100% the read-out persists as the reset control instead of fading after 900ms — Ctrl+wheel
+    // could zoom the preview but nothing offered a way back, so a mis-scrolled page looked stuck.
+    const reset = screen.getByRole("button", { name: "Reset zoom to 100%" });
+    expect(reset.textContent).toContain("110%");
+
+    act(() => {
+      reset.click();
+    });
+
+    await waitFor(() => expect(iframe.contentDocument?.documentElement.style.zoom).toBe("1"));
+    expect(screen.queryByRole("button", { name: "Reset zoom to 100%" })).toBeNull();
   });
 
   it("scrolls the safe-mode iframe back to top", async () => {

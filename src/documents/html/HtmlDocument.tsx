@@ -16,6 +16,7 @@ import {
   postInteractiveThemeCss,
   postInteractiveScrollTop,
   postInteractiveSelectAll,
+  postInteractiveZoomReset,
   postScrollToInspect,
 } from "./htmlInteractiveProtocol";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
@@ -433,6 +434,12 @@ export function HtmlDocument({
   const scrollInteractivePreviewToTop = useCallback(() => {
     postInteractiveScrollTop(iframeRef.current, sessionId);
     scrollYRef.current = 0;
+  }, [sessionId]);
+
+  // The frame owns its zoom (opaque origin — the parent cannot restyle it), so reset is a request.
+  // The frame answers with a fresh percent, which is what clears the HUD.
+  const resetInteractivePreviewZoom = useCallback(() => {
+    postInteractiveZoomReset(iframeRef.current, sessionId);
   }, [sessionId]);
 
   const onEntry = activePath === entryPath;
@@ -1127,6 +1134,7 @@ export function HtmlDocument({
             previewZoomHud={previewZoomHud}
             swapping={swapping}
             onBackToTop={scrollInteractivePreviewToTop}
+            onResetPreviewZoom={resetInteractivePreviewZoom}
             onSafeBlockTarget={handleSafeBlockTarget}
             overlay={
               safeTarget

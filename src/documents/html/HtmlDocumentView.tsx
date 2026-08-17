@@ -63,6 +63,7 @@ export function HtmlDocumentView({
   onOpenPath,
   viewportWidth,
   previewZoomHud,
+  onResetPreviewZoom,
   swapping,
   onBackToTop,
   onSafeBlockTarget,
@@ -90,6 +91,8 @@ export function HtmlDocumentView({
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
   viewportWidth: number | null;
   previewZoomHud: string | null;
+  /** Asks the sandboxed frame to drop its own zoom back to 100% — the parent cannot restyle it. */
+  onResetPreviewZoom: () => void;
   swapping: boolean;
   onBackToTop: () => void;
   onSafeBlockTarget?: (target: HtmlSafeBlockTarget, intent?: "open" | "geometry") => void;
@@ -139,11 +142,21 @@ export function HtmlDocumentView({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {previewZoomHud && (
-        <div className="pointer-events-none absolute right-4 top-4 z-30 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
-          {previewZoomHud}
-        </div>
-      )}
+      {previewZoomHud &&
+        (previewZoomHud === "100%" ? (
+          <div className="no-print pointer-events-none absolute right-4 top-4 z-30 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
+            {previewZoomHud}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onResetPreviewZoom}
+            aria-label="Reset zoom to 100%"
+            className="no-print absolute right-4 top-4 z-30 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl hover:text-fg"
+          >
+            {`${previewZoomHud} · Reset`}
+          </button>
+        ))}
       {preview}
       {overlay}
       {swapping && <div className="pointer-events-none absolute inset-0 z-20 bg-ink" aria-hidden />}

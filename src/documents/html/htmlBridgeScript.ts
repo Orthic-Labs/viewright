@@ -5,6 +5,7 @@ import {
   INTERACTIVE_HTML_SCROLL,
   INTERACTIVE_HTML_SCROLL_TOP,
   INTERACTIVE_HTML_ZOOM,
+  INTERACTIVE_HTML_ZOOM_RESET,
   INTERACTIVE_HTML_FIND_OPEN,
   INTERACTIVE_HTML_FIND,
   INTERACTIVE_HTML_FIND_STEP,
@@ -61,6 +62,7 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
   const scrollType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL)};
   const scrollTopType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL_TOP)};
   const zoomType = ${JSON.stringify(INTERACTIVE_HTML_ZOOM)};
+  const zoomResetType = ${JSON.stringify(INTERACTIVE_HTML_ZOOM_RESET)};
   const findOpenType = ${JSON.stringify(INTERACTIVE_HTML_FIND_OPEN)};
   const findType = ${JSON.stringify(INTERACTIVE_HTML_FIND)};
   const stepType = ${JSON.stringify(INTERACTIVE_HTML_FIND_STEP)};
@@ -296,18 +298,27 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
       } else if (k === "a") {
         e.preventDefault();
         selectWholeDocument();
+      } else if (k === "0") {
+        // Focus can sit inside this frame, where the app's own Cmd/Ctrl+0 never arrives.
+        e.preventDefault();
+        setPageZoom(1);
       }
     }
   }, true);
 
   let pageZoom = 1;
-  function applyPageZoom(delta) {
-    pageZoom = Math.max(0.5, Math.min(3, Math.round((pageZoom + (delta > 0 ? 0.1 : -0.1)) * 100) / 100));
+  function setPageZoom(next) {
+    pageZoom = next;
     try {
       document.documentElement.style.zoom = String(pageZoom);
       document.documentElement.style.transformOrigin = "0 0";
     } catch (_) {}
+    // Always report back, including on reset: the parent's HUD is the only thing telling the user
+    // what this frame's zoom actually is, and a stale HUD would offer a reset that already happened.
     parent.postMessage({ type: zoomType, sessionId, percent: Math.round(pageZoom * 100) }, parentTarget);
+  }
+  function applyPageZoom(delta) {
+    setPageZoom(Math.max(0.5, Math.min(3, Math.round((pageZoom + (delta > 0 ? 0.1 : -0.1)) * 100) / 100)));
   }
 
   window.addEventListener("wheel", (e) => {
@@ -483,6 +494,8 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
       active = -1;
     } else if (data.type === selectAllType) {
       selectWholeDocument();
+    } else if (data.type === zoomResetType) {
+      setPageZoom(1);
     } else if (data.type === scrollTopType) {
       try {
         const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
