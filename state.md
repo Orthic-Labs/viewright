@@ -32,27 +32,34 @@ Last updated: 2026-08-17
   to end, per-tab grant/revoke checked for cross-tab leaks, no security or behavioural regression
   found).
 
-## 0.1.87 release attempt blocked in the release toolchain (2026-08-17)
+## 0.1.87 mac installer (2026-08-17)
 
 - Version bumped to 0.1.87 (`ccee9a75`) because 0.1.86 was already sealed from `8ba6563a`, which
-  predates the site-root fix. Source commits: `b0316997` (fix) and `ccee9a75` (version).
-- **No installer was produced.** `right-release build --platform mac` fails before compiling:
-  `Cargo metadata rejected manifest … rightkit managed-agent: managed agent request has conflicting
-  CARGO_HOME`. This is an integration defect between `@rightkit/release@0.2.61` and the RightKit
-  managed-agent broker over CARGO_HOME ownership, not a ViewRight source problem. Recorded here
-  rather than worked around, per the rule against building installer machinery inside a product repo.
-- Two earlier gates were cleared en route and are worth knowing about: `RIGHT_RELEASE_CACHE_ROOT`
-  is exported only by the login profile (a non-login agent shell must use `zsh -lc`), and a legacy
-  real `src-tauri/target` directory — Rust test fixtures, not build output — blocked the target
-  bridge until removed.
-- Login and non-login shells resolve different pnpm store paths, so each flips the other's
-  `node_modules` state and triggers a modules-purge prompt. Run release and verification commands
-  from a login shell for consistency.
-- `legal/THIRD_PARTY_NPM_LICENSES.html` still carries `Build provenance: ViewRight 0.1.86`.
-  Regenerating it invalidates the sha256 binding it in `legal/legal-manifest.json`; resealing that
-  attestation is a deliberate release step and was intentionally left undone. The release gate
-  passes as-is (6/6).
-- Post-fix verification re-run from a login shell: 194 files / 1,380 frontend tests green.
+  predates the site-root fix. Source commits: `b0316997` (fix), `ccee9a75` (version),
+  `3a824500` (`@rightkit/release` 0.2.61 → 0.2.62).
+- The first build attempts failed at the Cargo-contract check with `managed agent request has
+  conflicting CARGO_HOME`. Root cause was a stale pin, not the broker: `@rightkit/release@0.2.61`
+  injected its own temp `CARGO_HOME` into `cargo metadata`, which the managed shim rejects. RightKit
+  fixed this on 2026-08-15 (`078990c66`, shipped as 0.2.62) and every other product already
+  pinned it; ViewRight was the one repo left behind. Adopting 0.2.62 (with the matching
+  `minimumReleaseAgeExclude` entry, per the established first-party pattern) cleared it.
+- Gates cleared en route: `RIGHT_RELEASE_CACHE_ROOT` is exported only by the login profile (agent
+  shells must use `zsh -lc`); a legacy real `src-tauri/target` of Rust test fixtures blocked the
+  target bridge until removed; a stray non-ViewRight `ax_probe.swift` blocked the clean-tree gate
+  and was moved to `/Volumes/D/claude/`.
+- `legal/THIRD_PARTY_NPM_LICENSES.html` still says `Build provenance: ViewRight 0.1.86`.
+  Regenerating it invalidates its sha256 in `legal/legal-manifest.json`; resealing that attestation
+  is a deliberate release step and was left undone. Release gate passes 6/6.
+- Post-fix verification from a login shell: 194 files / 1,380 frontend tests green.
+- Installer built: `/Volumes/D/claude/viewright/ViewRight_0.1.87_universal.dmg`, universal, SHA-256
+  `dcb8c13d11fa2037558ab5a0b9e6f183f312fd3c53fc9711ff635a34f0293846`, size `21,424,618` bytes.
+  App and DMG both notarized and stapled; `stapler validate` passes and `spctl` reports `accepted`,
+  `source=Notarized Developer ID`, `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`.
+  Hardening scan clean. RightKit seal: `viewright-0.1.87-3a824500`.
+- Not done: no upload, no updater manifest, no GitHub Release — build only, as requested.
+- Still unverified on the installed build: the WebView's handling of `viewright-site://`
+  subresources inside the opaque-origin sandboxed iframe. Open the gallery in the installed 0.1.87
+  and confirm images render before publishing.
 
 ## Windows 0.1.84 responsive search toolbar + Markdown first-paint installer (2026-08-15)
 
