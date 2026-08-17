@@ -9,6 +9,7 @@ vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { SettingsProvider, useSettings } from "../../settings/settings";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
@@ -723,5 +724,89 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
 
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("From disk"));
+  });
+});
+
+describe("HtmlDocument find and the source drawer", () => {
+  it("closes find whenever the drawer opens or closes", async () => {
+    // The drawer searches raw source; the preview searches the rendered page. They share one
+    // path-scoped provider slot, so leaving find open across the switch silently retargets the
+    // user's query at completely different text with no visible cue that it happened.
+    const onCloseFind = vi.fn();
+    renderHtml({ view: "interactive", findMode: "find", onCloseFind });
+    await screen.findByTitle("Interactive HTML preview");
+    expect(onCloseFind).not.toHaveBeenCalled();
+
+    act(() => toggleSource());
+    await waitFor(() => expect(onCloseFind).toHaveBeenCalledTimes(1));
+
+    act(() => toggleSource());
+    await waitFor(() => expect(onCloseFind).toHaveBeenCalledTimes(2));
+  });
+
+  it("stays out of the way when find is not open", async () => {
+    const onCloseFind = vi.fn();
+    renderHtml({ view: "interactive", onCloseFind });
+    await screen.findByTitle("Interactive HTML preview");
+
+    act(() => toggleSource());
+    await waitFor(() => expect(!!document.querySelector(".cm-editor")).toBe(true));
+
+    expect(onCloseFind).not.toHaveBeenCalled();
+  });
+});
+
+describe("HtmlDocument live-preview responsiveness", () => {
+  it("rebuilds the preview shortly after typing stops, not a quarter second later", async () => {
+    // A full rebuild reparses the document and re-inlines scripts, so it cannot run per keystroke —
+    // but the old 250ms pause sat far enough past the ~100ms mark where a change still feels caused
+    // by your typing that it read as lag while editing source.
+    const source = readFileSync("src/documents/html/HtmlDocument.tsx", "utf8");
+    const declared = source.match(/const LIVE_PREVIEW_DEBOUNCE_MS = (\d+);/)?.[1];
+
+    expect(Number(declared)).toBeLessThanOrEqual(150);
+    expect(Number(declared)).toBeGreaterThan(0);
+    expect(source).toContain("setApplied(activeBuffer), LIVE_PREVIEW_DEBOUNCE_MS");
+  });
+
+  it("holds the inline editor open until the rebuilt preview commits", async () => {
+    // Closing the overlay the instant Done commits lifts it over the STILL-OLD rendering, so the
+    // pre-edit text flashes back before the edit appears. Done must therefore not remove the editor
+    // synchronously; it waits for a new srcDoc (with a timeout so a failed or superseded build can
+    // never strand it on screen).
+    renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "Interactive target",
+          tagName: "p",
+          pagePath: "D:\\site\\index.html",
+          childPath: [0],
+          fingerprint: "p|||Interactive target",
+          geometry: { left: 10, top: 20, width: 240, height: 36 },
+          style: { fontSize: "28px", color: "rgb(240, 240, 240)" },
+        },
+      }),
+    );
+    await screen.findByRole("dialog", { name: "Inline HTML editor" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    // The overlay must survive the commit frame — this is the whole fix.
+    expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeInTheDocument();
+    // ...and must not linger forever when no new srcDoc arrives (unchanged bytes rebuild to the
+    // same string), which is what the timeout guarantees.
+    await waitFor(
+      () => expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull(),
+      { timeout: 4_000 },
+    );
   });
 });

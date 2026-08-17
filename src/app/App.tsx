@@ -266,6 +266,7 @@ export function App() {
     registerSearchProvider,
     openFind,
     toggleFind,
+    closeFind,
     openFindAll,
     findBarEl,
     canOpenFind,
@@ -1096,6 +1097,7 @@ export function App() {
               canReplaceSearch={!!searchProvider?.canReplace}
               onChangeView={onChangeView}
               toggleFind={toggleFind}
+              closeFind={closeFind}
               onOpenPath={onOpenPathForRouter}
               trackMdxGrant={docs.trackMdxGrant}
               htmlPropsFor={htmlPropsFor}

@@ -73,6 +73,12 @@ function structuralPart(html: string): string {
   return html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "<style></style>");
 }
 
+// How long typing must pause before the preview rebuilds. A full structural rebuild reparses the
+// document and re-inlines scripts, so this cannot fire per keystroke — but 250ms sat far enough past
+// the ~100ms threshold where a change still feels caused by your typing that it read as lag. CSS-only
+// edits never reach here; the bridge hot-applies those with no rebuild at all.
+const LIVE_PREVIEW_DEBOUNCE_MS = 120;
+
 function initialSourceDrawerOpen(): boolean {
   if (typeof window === "undefined") return false;
   return new URLSearchParams(window.location.search).get("source") === "1";
@@ -96,6 +102,9 @@ interface Props {
   findMode?: "find" | "replace";
   onRequestFind?: () => void;
   onRequestReplace?: () => void;
+  /** Close the shared find bar. The drawer and the preview search DIFFERENT surfaces, so an open
+   *  find must not silently survive the switch between them. */
+  onCloseFind?: () => void;
   /** Open a linked doc as its own ViewRight tab. `background` (new-tab gesture) adds it without
    *  switching away from the current document. */
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
@@ -153,6 +162,7 @@ export function HtmlDocument({
   findMode,
   onRequestFind,
   onRequestReplace,
+  onCloseFind,
   onOpenPath,
   active = true,
   pageBuffers,
@@ -222,6 +232,39 @@ export function HtmlDocument({
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(initialSourceDrawerOpen);
+  // Done used to lift the inline editor the instant it committed, but rebuilding the preview is
+  // async — it reparses the document and re-inlines scripts before the new srcDoc commits. So the
+  // overlay disappeared over the STILL-OLD rendering, the pre-edit text flashed back, and only then
+  // did the edit appear. Hold the overlay until the rebuilt srcDoc lands, with a timeout so a failed
+  // or superseded build can never strand it on screen.
+  const srcDocRef = useRef("");
+  const pendingEditorCloseRef = useRef<{ srcDocAtCommit: string; timer: number } | null>(null);
+  const clearPendingEditorClose = useCallback(() => {
+    const pending = pendingEditorCloseRef.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingEditorCloseRef.current = null;
+    setSafeTarget(null);
+  }, []);
+  const closeInlineEditor = useCallback(() => {
+    if (pendingEditorCloseRef.current) return;
+    pendingEditorCloseRef.current = {
+      srcDocAtCommit: srcDocRef.current,
+      timer: window.setTimeout(clearPendingEditorClose, 1_200),
+    };
+  }, [clearPendingEditorClose]);
+
+  // The drawer registers a CodeMirror "source" provider; the preview registers an "html-preview"
+  // one. They search DIFFERENT text through the same path-scoped slot, so leaving find open across
+  // the switch silently retargets the user's query from the source to the rendered page (or the
+  // reverse) with no visible cue. Close it and let them reopen against whichever surface they meant.
+  const findOpen = !!findMode;
+  const prevDrawerOpenRef = useRef(drawerOpen);
+  useEffect(() => {
+    const wasOpen = prevDrawerOpenRef.current;
+    prevDrawerOpenRef.current = drawerOpen;
+    if (wasOpen !== drawerOpen && findOpen) onCloseFind?.();
+  }, [drawerOpen, findOpen, onCloseFind]);
   // The content the preview currently renders. Updated only on navigation,
   // a sub-page's disk load completing, and Reload — NOT on every keystroke, so the running page keeps
   // its state while you edit. Ownership is renderedRevision (sourceChecksum): preview reloads only when
@@ -980,9 +1023,20 @@ export function HtmlDocument({
   useEffect(() => {
     if (!drawerOpen || activeBuffer === applied) return;
     if (mode === "interactive" && structuralPart(activeBuffer) === structuralPart(applied)) return;
-    const id = window.setTimeout(() => setApplied(activeBuffer), 250);
+    const id = window.setTimeout(() => setApplied(activeBuffer), LIVE_PREVIEW_DEBOUNCE_MS);
     return () => window.clearTimeout(id);
   }, [activeBuffer, applied, drawerOpen, mode]);
+
+  useEffect(() => {
+    srcDocRef.current = srcDoc;
+    const pending = pendingEditorCloseRef.current;
+    // Only a DIFFERENT srcDoc proves the rebuild carrying the commit is on screen.
+    if (pending && srcDoc !== pending.srcDocAtCommit) clearPendingEditorClose();
+  }, [srcDoc, clearPendingEditorClose]);
+  useEffect(() => () => {
+    const pending = pendingEditorCloseRef.current;
+    if (pending) window.clearTimeout(pending.timer);
+  }, []);
 
   // Interactive-preview postMessage bridge + native context-menu Tauri event listeners (View source /
   // Open link in new tab / Open link externally). See HtmlDocumentBridge.tsx.
@@ -1174,7 +1228,7 @@ export function HtmlDocument({
                         snapshot={snapshot}
                         geometry={safeTarget.geometry}
                         visualStyle={safeTarget.style}
-                        onClose={() => setSafeTarget(null)}
+                        onClose={closeInlineEditor}
                       />
                     ) : null;
                   })()

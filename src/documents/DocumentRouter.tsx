@@ -125,6 +125,8 @@ interface Props {
   onChangeView?: (view: ViewMode) => void;
   /** Open the shared find UI — used by the HTML preview to intercept Ctrl+F inside its iframe. */
   onRequestFind?: () => void;
+  /** Close the shared find bar — used when a surface that owns its own search goes away. */
+  onCloseFind?: () => void;
   onRequestReplace?: () => void;
   /** Open a brokered absolute path as a tab — used for HTML internal relative-link navigation.
    *  `background` (new-tab gesture) adds the tab without switching to it. */
@@ -177,6 +179,7 @@ function DocumentRouterImpl({
   findMode,
   onChangeView,
   onRequestFind,
+  onCloseFind,
   onRequestReplace,
   onOpenPath,
   onMdxImportGranted,
@@ -308,6 +311,7 @@ function DocumentRouterImpl({
             findMode={findMode}
             onRequestFind={onRequestFind}
             onRequestReplace={onRequestReplace}
+            onCloseFind={onCloseFind}
             onOpenPath={onOpenPath}
             active={active}
             pageBuffers={html.pageBuffers}

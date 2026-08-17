@@ -80,6 +80,7 @@ function DocumentRouterTableImpl({
   canReplaceSearch,
   onChangeView,
   toggleFind,
+  closeFind,
   onOpenPath,
   trackMdxGrant,
   htmlPropsFor,
@@ -116,6 +117,7 @@ function DocumentRouterTableImpl({
   canReplaceSearch: boolean;
   onChangeView: (view: ViewMode) => void;
   toggleFind: (replace: boolean) => void;
+  closeFind: () => void;
   onOpenPath: (path: string, opts?: { background?: boolean }) => void;
   trackMdxGrant: (entryPath: string, grantedPath: string) => void;
   htmlPropsFor: (entryPath: string) => ComponentProps<typeof DocumentRouter>["html"] | undefined;
@@ -279,6 +281,7 @@ function DocumentRouterTableImpl({
                   findBar={isActive ? findBarEl : undefined}
                   findMode={isActive ? findMode : undefined}
                   onChangeView={onChangeView}
+                  onCloseFind={closeFind}
                   onRequestFind={() => toggleFind(false)}
                   onRequestReplace={
                     isActive && canReplaceSearch ? () => toggleFind(true) : undefined

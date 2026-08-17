@@ -105,6 +105,7 @@ export function useSearchController(
     searchProvider,
     registerSearchProvider,
     openFind,
+    closeFind,
     toggleFind,
     openFindAll,
     findBarEl,
