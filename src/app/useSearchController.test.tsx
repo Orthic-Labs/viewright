@@ -115,3 +115,49 @@ describe("useSearchController", () => {
     expect(result.current.findOpen).toBe(false);
   });
 });
+
+describe("find availability before a provider registers", () => {
+  const mdDoc: LoadedDocument = {
+    path: "D:/notes.md",
+    displayName: "notes.md",
+    format: "md",
+    content: "# Notes",
+  };
+  const mdxDoc: LoadedDocument = { ...mdDoc, path: "D:/n.mdx", format: "mdx" };
+
+  it("lets Cmd/Ctrl+F open Find on Markdown before its editor registers a provider", () => {
+    // The bug this pins: Markdown was absent from the early-open allowlist, so Cmd+F did nothing
+    // at all until the ProseMirror view happened to win the race — silently, with no error.
+    const { result } = renderHook(() => useSearchController(mdDoc.path, mdDoc));
+
+    expect(result.current.searchProvider).toBeNull();
+    expect(result.current.canOpenFind).toBe(true);
+  });
+
+  it("covers MDX on the same path", () => {
+    const { result } = renderHook(() => useSearchController(mdxDoc.path, mdxDoc));
+
+    expect(result.current.canOpenFind).toBe(true);
+  });
+
+  it("still opens once a Markdown provider has registered", () => {
+    const { result } = renderHook(() => useSearchController(mdDoc.path, mdDoc));
+
+    act(() => result.current.registerSearchProvider(mdDoc.path, sourceProvider));
+
+    expect(result.current.searchProvider).not.toBeNull();
+    expect(result.current.canOpenFind).toBe(true);
+  });
+
+  it("does not offer early Find for a format with no find surface", () => {
+    const webDoc: LoadedDocument = {
+      path: "D:/page.unknownfmt",
+      displayName: "page",
+      format: "web" as LoadedDocument["format"],
+      content: "",
+    };
+    const { result } = renderHook(() => useSearchController(webDoc.path, webDoc));
+
+    expect(result.current.canOpenFind).toBe(false);
+  });
+});

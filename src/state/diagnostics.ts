@@ -169,6 +169,46 @@ export function isBenignTauriListenerTeardown(reason: unknown): boolean {
   return String(reason ?? "").includes(TAURI_LISTENER_TEARDOWN_RACE);
 }
 
+/** Cap on one serialized rejection reason: a single oversized payload must not evict the whole ring. */
+const MAX_REASON_CHARS = 500;
+
+/**
+ * Render a promise-rejection reason as something a human can act on.
+ *
+ * `String(reason)` collapsed every structured error to "[object Object]" — and a Tauri invoke
+ * rejects with exactly that shape (`ViewRightError` serializes to `{ code, message }`), so the one
+ * class of failure most worth diagnosing was the one class that logged nothing usable.
+ */
+export function describeRejectionReason(reason: unknown): string {
+  if (reason === undefined || reason === null) return "unknown";
+  if (typeof reason === "string") return reason.slice(0, MAX_REASON_CHARS);
+  if (reason instanceof Error) {
+    return `${reason.name}: ${reason.message}`.slice(0, MAX_REASON_CHARS);
+  }
+  if (typeof reason === "object") {
+    const { code, message } = reason as { code?: unknown; message?: unknown };
+    if (typeof code === "string" && typeof message === "string") {
+      return `${code}: ${message}`.slice(0, MAX_REASON_CHARS);
+    }
+    try {
+      const seen = new WeakSet<object>();
+      // Circular structures are real here (DOM events, Tauri payloads); JSON.stringify throws on
+      // them, and a throwing logger would lose the very error it was called to record.
+      const json = JSON.stringify(reason, (_key, value) => {
+        if (typeof value === "object" && value !== null) {
+          if (seen.has(value as object)) return "[circular]";
+          seen.add(value as object);
+        }
+        return value;
+      });
+      if (json && json !== "{}") return json.slice(0, MAX_REASON_CHARS);
+    } catch {
+      /* fall through to the primitive coercion below */
+    }
+  }
+  return String(reason).slice(0, MAX_REASON_CHARS);
+}
+
 export function installDiagnostics() {
   if (installed) return;
   installed = true;
@@ -181,7 +221,7 @@ export function installDiagnostics() {
     push({
       t: new Date().toISOString(),
       kind: "error",
-      msg: e.message || "error",
+      msg: e.message || describeRejectionReason((e as ErrorEvent).error) || "error",
       detail: `${e.filename}:${e.lineno}:${e.colno}`,
     }),
   );
@@ -192,7 +232,7 @@ export function installDiagnostics() {
       push({ t: new Date().toISOString(), kind: "event", msg: "tauri:event-listener-teardown" });
       return;
     }
-    push({ t: new Date().toISOString(), kind: "rejection", msg: String(reason ?? "unknown") });
+    push({ t: new Date().toISOString(), kind: "rejection", msg: describeRejectionReason(reason) });
   });
   // Console helpers to dump / clear the trail after a restart.
   const w = window as unknown as {

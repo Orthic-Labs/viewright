@@ -6,6 +6,7 @@
  */
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -34,6 +35,8 @@ import type { OutlineNode } from "./markdownOutline";
 import { MarkdownLinkPanel } from "../references/MarkdownLinkPanel";
 import { acquireMarkdownResource } from "../markdownResourceLifecycle";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../../DocumentToolbarFind";
+import { BackToTopButton } from "../../BackToTopButton";
+import { scrollBehaviorForMotion } from "../../../state/motion";
 
 type WorkspaceSurface = "issues" | "properties" | "outline" | "insert" | "links";
 
@@ -331,6 +334,24 @@ export function MarkdownWorkspacePanel({
     });
     getEditorView?.()?.focus();
   };
+  // Unlike the HTML/MDX back-to-top pills (always rendered), this one behaves like a web page:
+  // hidden until you are a screenful down. `onScroll` fires every frame while scrolling, so only
+  // commit state when the boolean actually flips — otherwise a long document re-renders the whole
+  // editor on every scroll tick.
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const handleScroll = useCallback<UIEventHandler<HTMLDivElement>>(
+    (event) => {
+      const el = event.currentTarget;
+      const past = el.scrollTop > el.clientHeight;
+      setShowBackToTop((prev) => (prev === past ? prev : past));
+      onScroll?.(event);
+    },
+    [onScroll],
+  );
+  const scrollToTop = useCallback(() => {
+    scrollContainerRef?.current?.scrollTo({ top: 0, behavior: scrollBehaviorForMotion() });
+  }, [scrollContainerRef]);
+
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-col">
       {!chromeHidden && (
@@ -589,8 +610,12 @@ export function MarkdownWorkspacePanel({
               ))}
             </div>
           </div>
+          {/* `beside`, not the default `below`: this overlay's positioned ancestor is the hero, so
+              `top-full` would drop it under the entire toolbar cluster — and further each time the
+              cluster wraps. Adding another toolbar row must never move find. */}
           <DocumentToolbarSearch
             findBar={findBar}
+            align="beside"
             activeMode={findMode}
             onRequestFind={onRequestFind}
             onRequestReplace={onRequestReplace}
@@ -659,11 +684,12 @@ export function MarkdownWorkspacePanel({
       <div
         ref={scrollContainerRef}
         data-document-scroll=""
-        onScroll={onScroll}
+        onScroll={handleScroll}
         className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
       >
         {children}
       </div>
+      {showBackToTop && <BackToTopButton onClick={scrollToTop} />}
     </div>
   );
 }

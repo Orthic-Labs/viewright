@@ -3,6 +3,9 @@ import { FindBar } from "./FindBar";
 import type { LoadedDocument, SearchProvider } from "../documents/types";
 import { buildCrossDocProvider } from "./useCrossDocSearch";
 
+/** Formats whose find surface registers asynchronously, so Find may open before its provider exists. */
+const EARLY_FIND_FORMATS = new Set(["html", "docx", "md", "mdx"]);
+
 export type SearchScope = "current" | "all";
 
 /**
@@ -59,8 +62,14 @@ export function useSearchController(
 
   // Open even if the provider is still racing into place (HTML Safe render registers on iframe load;
   // Interactive registers a postMessage-driven preview provider; DOCX registers when its editor view
-  // is ready). When the HTML source drawer is open it registers a "source" provider instead.
-  const canOpenFind = !!searchProvider || active?.format === "html" || active?.format === "docx";
+  // is ready; Markdown/MDX register once the ProseMirror view mounts). When the HTML source drawer is
+  // open it registers a "source" provider instead.
+  //
+  // Every format that owns a find surface must be listed in EARLY_FIND_FORMATS. Markdown was
+  // missing, so Cmd/Ctrl+F was a silent no-op on a .md tab until its editor happened to win the
+  // race — the failure mode is invisible (no error, nothing opens), which is why it went unnoticed.
+  const canOpenFind =
+    !!searchProvider || (!!active?.format && EARLY_FIND_FORMATS.has(active.format));
   const canCrossDoc = !!openDocs && openDocs.length >= 2;
   const closeFind = useCallback(() => {
     setFindState((current) => ({ ...current, open: false }));

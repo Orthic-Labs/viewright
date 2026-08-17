@@ -1319,7 +1319,7 @@ describe("App shell workflows", () => {
     await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("web"));
   });
 
-  it("zooms text-like documents with Ctrl+wheel and shows a transient percentage", async () => {
+  it("zooms text-like documents with Ctrl+wheel and offers a reset once off 100%", async () => {
     renderApp();
     press("o");
     const editor = await screen.findByTestId("editor");
@@ -1327,8 +1327,39 @@ describe("App shell workflows", () => {
     fireEvent.wheel(editor, { ctrlKey: true, deltaY: -100 });
 
     // Ctrl+wheel zoom is coalesced to one settings update per animation frame, so the percentage
-    // lands on the next frame rather than synchronously with the wheel event.
-    await waitFor(() => expect(screen.getByText("106%")).toBeInTheDocument());
+    // lands on the next frame rather than synchronously with the wheel event. Once off 100% the
+    // read-out stops being transient and becomes the reset control — Cmd/Ctrl+0 always reset zoom,
+    // but nothing advertised it, so a mis-scrolled document looked permanently stuck.
+    const reset = await screen.findByRole("button", { name: "Reset zoom to 100%" });
+    expect(reset).toHaveTextContent("106%");
+
+    fireEvent.click(reset);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Reset zoom to 100%" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("offers no zoom reset on a PDF, whose zoom the wheel handler never touches", async () => {
+    // PDF owns its own zoom toolbar. A stale non-default font size from another tab must not
+    // surface a Reset pill here — it would advertise a control that changes nothing on screen.
+    h.openPath = "/test/form.pdf";
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("pdf"));
+
+    expect(screen.queryByRole("button", { name: "Reset zoom to 100%" })).not.toBeInTheDocument();
+  });
+
+  it("offers no app-level zoom reset on HTML, which zooms its own iframe instead", async () => {
+    // HTML previews scale via the iframe's own style.zoom, not the app font-size setting. A pill
+    // here would report a number the user is not looking at and a Reset that changes nothing.
+    h.openPath = "/test/page.html";
+    renderApp();
+    press("o");
+    await waitFor(() => expect(screen.getByTestId("active-format")).toHaveTextContent("html"));
+
+    expect(screen.queryByRole("button", { name: "Reset zoom to 100%" })).not.toBeInTheDocument();
   });
 
   it("does not mark read-only PDFs dirty when their view state changes", async () => {

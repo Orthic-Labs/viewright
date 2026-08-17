@@ -2,6 +2,8 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { describeRejectionReason } from "./diagnostics";
+
 type DiagnosticsModule = typeof import("./diagnostics");
 
 async function loadDiagnostics(): Promise<DiagnosticsModule> {
@@ -154,5 +156,38 @@ describe("local diagnostics", () => {
     expect(localStorage.getItem("vr.diagnostics")).toBeNull();
     expect(localStorage.getItem("vr.telemetry")).toBeNull();
     expect(localStorage.getItem("rr.telemetry")).toBeNull();
+  });
+});
+
+describe("describeRejectionReason", () => {
+  it("renders a Tauri {code,message} error instead of [object Object]", () => {
+    // The real regression: an invoke rejection is a structured object, and String() flattened every
+    // one of them to "[object Object]", losing the only clue to what failed.
+    expect(describeRejectionReason({ code: "BrokerDenied", message: "path is not authorized" })).toBe(
+      "BrokerDenied: path is not authorized",
+    );
+  });
+
+  it("renders Error name and message", () => {
+    expect(describeRejectionReason(new TypeError("bad input"))).toBe("TypeError: bad input");
+  });
+
+  it("survives a circular object rather than throwing", () => {
+    // A logger that throws destroys the error it was called to record.
+    const circular: Record<string, unknown> = { a: 1 };
+    circular.self = circular;
+    const described = describeRejectionReason(circular);
+    expect(described).toContain("[circular]");
+  });
+
+  it("caps an oversized payload so one rejection cannot flood the ring", () => {
+    const described = describeRejectionReason("x".repeat(5000));
+    expect(described.length).toBeLessThanOrEqual(500);
+  });
+
+  it("passes strings through and reports nullish as unknown", () => {
+    expect(describeRejectionReason("plain failure")).toBe("plain failure");
+    expect(describeRejectionReason(null)).toBe("unknown");
+    expect(describeRejectionReason(undefined)).toBe("unknown");
   });
 });

@@ -322,6 +322,13 @@ export function App() {
           for (const p of closedPaths) next.delete(p);
           return next;
         });
+        // Same reasoning as renderedPaths above: without this the MRU window fills with closed
+        // paths, which both starves live slots from the tabs actually open and lets a reopened
+        // path inherit stale recency it did not earn.
+        setRecentPaths((prevRecent) => {
+          if (!closedPaths.some((p) => prevRecent.includes(p))) return prevRecent;
+          return prevRecent.filter((p) => !closedPaths.includes(p));
+        });
       }
       prevOpenDocsRef.current = openDocs;
     }
@@ -371,9 +378,23 @@ export function App() {
   // these sets only record visited paths & reconcile active/MRU/protected ownership after paint.
   const [renderedPaths, setRenderedPaths] = useState<Set<string>>(() => new Set());
   const [livePaths, setLivePaths] = useState<Set<string>>(() => new Set());
+  // Most-recently-active paths, newest first. Held as state (not a ref) because `desiredLivePaths`
+  // memoizes on it: a ref would mutate without re-running the memo, so a revisited tab would never
+  // re-enter the live set. Updated only when the active tab actually changes, so its identity is
+  // stable across unrelated renders and the after-paint reconciliation below cannot loop.
+  const [recentPaths, setRecentPaths] = useState<readonly string[]>(() =>
+    activePath ? [activePath] : [],
+  );
+  useEffect(() => {
+    if (!activePath) return;
+    setRecentPaths((prev) => {
+      if (prev[0] === activePath) return prev;
+      return [activePath, ...prev.filter((path) => path !== activePath)];
+    });
+  }, [activePath]);
   const desiredLivePaths = useMemo(
-    () => liveDocumentPaths({ activePath, previousActivePath, protectedPaths }),
-    [activePath, previousActivePath, protectedPaths],
+    () => liveDocumentPaths({ activePath, previousActivePath, protectedPaths, recentPaths }),
+    [activePath, previousActivePath, protectedPaths, recentPaths],
   );
   // Active routers bypass this deferred state below, so a tab click mounts its viewer in the same
   // commit and never paints an empty shell. Reconciliation remains deferred so eviction/cleanup
@@ -482,6 +503,34 @@ export function App() {
     if (zoomHudTimer.current != null) window.clearTimeout(zoomHudTimer.current);
     zoomHudTimer.current = window.setTimeout(() => setZoomHud(null), 900);
   }, [update]);
+
+  // Which zoom setting the visible surface is actually using, mirroring the source-vs-reading split
+  // in onDocumentWheel below. The pill must report and reset the SAME setting the wheel changes, or
+  // it would offer to reset a value the user never touched.
+  const zoomSurface = useMemo(() => {
+    const format = active?.format;
+    // Only the formats whose ON-SCREEN size this setting actually governs. PDF owns its own zoom
+    // toolbar; DOCX and images are not font-scaled; and HTML previews zoom via their own iframe
+    // `style.zoom` (HtmlViewer's safe-preview handler and the interactive bridge's pageZoom), which
+    // this setting does not touch. Including any of them would render a pill that reports a number
+    // the user is not looking at and a Reset that visibly does nothing.
+    const zoomable = format === "txt" || format === "md" || format === "mdx";
+    const sourceZoomable = (format === "md" || format === "mdx") && view === "source";
+    return {
+      zoomable,
+      ...(sourceZoomable
+        ? { key: "sourceFontSizePx" as const, base: 12 }
+        : { key: "fontSizePx" as const, base: 16 }),
+    };
+  }, [active?.format, view]);
+  const zoomPercent = Math.round((settings[zoomSurface.key] / zoomSurface.base) * 100);
+  const zoomedAwayFromDefault =
+    zoomSurface.zoomable && settings[zoomSurface.key] !== zoomSurface.base;
+  const zoomPercentLabel = `${zoomPercent}%`;
+  const resetDocumentZoom = useCallback(
+    () => update({ [zoomSurface.key]: zoomSurface.base }),
+    [update, zoomSurface],
+  );
 
   const onDocumentWheel = useCallback(
     (e: ReactWheelEvent<HTMLDivElement>) => {
@@ -950,10 +999,24 @@ export function App() {
           data-vr-content-plane
           className="relative min-h-0 flex-1 overflow-hidden bg-[var(--reader-surface)]"
         >
-          {zoomHud && (
-            <div className="pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
-              {zoomHud}
-            </div>
+          {/* While zoom is off 100% the pill STAYS and becomes the reset control. Cmd/Ctrl+0 has
+              always reset zoom, but nothing advertised it, so a mis-scrolled document looked stuck.
+              At 100% it reverts to the old transient read-out and stops taking pointer events. */}
+          {zoomedAwayFromDefault ? (
+            <button
+              type="button"
+              onClick={resetDocumentZoom}
+              aria-label="Reset zoom to 100%"
+              className="no-print absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl hover:text-fg"
+            >
+              {zoomPercentLabel} · Reset
+            </button>
+          ) : (
+            zoomHud && (
+              <div className="no-print pointer-events-none absolute right-4 top-4 z-50 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-xs text-muted shadow-xl">
+                {zoomHud}
+              </div>
+            )
           )}
           {openingPath && (
             <div

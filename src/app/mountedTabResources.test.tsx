@@ -5,7 +5,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BlockDraftProvider } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
-import { liveDocumentPaths } from "./tabMountPolicy";
+import { LIVE_TAB_LIMIT, liveDocumentPaths } from "./tabMountPolicy";
 import { SettingsProvider } from "../settings/settings";
 import { HtmlDocument } from "../documents/html/HtmlDocument";
 import {
@@ -91,15 +91,18 @@ describe("mounted tab real-resource stress", () => {
 
     let active = stressDocs[0].path;
     let previous: string | null = null;
+    const recentPaths: string[] = [active];
     const mounted = render(<ResourceHarness activePath={active} livePaths={new Set([active])} />);
 
     for (const doc of [...stressDocs.slice(1), stressDocs[0], stressDocs[1]]) {
       previous = active;
       active = doc.path;
+      recentPaths.unshift(active);
       const livePaths = liveDocumentPaths({
         activePath: active,
         previousActivePath: previous,
         protectedPaths: new Set(),
+        recentPaths,
       });
       mounted.rerender(<ResourceHarness activePath={active} livePaths={livePaths} />);
 
@@ -107,7 +110,10 @@ describe("mounted tab real-resource stress", () => {
         const markdown = getMarkdownResourceCounters();
         const html = getHtmlResourceCounters();
         expect(markdown.mountedProseMirror + html.liveIframes).toBe(livePaths.size);
-        expect(markdown.mountedProseMirror + html.liveIframes).toBeLessThanOrEqual(2);
+        // Bound moved from 2 to the MRU window (LIVE_TAB_LIMIT) so revisiting a recent tab no
+        // longer cold-remounts it. The point of this test is unchanged: real ProseMirror and
+        // iframe resources must stay BOUNDED as tabs accumulate, never grow with tab count.
+        expect(markdown.mountedProseMirror + html.liveIframes).toBeLessThanOrEqual(LIVE_TAB_LIMIT);
         expect(markdown.activeObservers).toBeLessThanOrEqual(markdown.mountedProseMirror * 2);
         expect(html.liveObservers).toBeLessThanOrEqual(html.liveIframes * 2);
       });
