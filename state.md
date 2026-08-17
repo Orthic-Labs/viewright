@@ -2,6 +2,36 @@
 
 Last updated: 2026-08-17
 
+## 0.1.88 mac installer — six dogfooding fixes (2026-08-17)
+
+- Source commits: `b0316997` (HTML site-root assets), `8de05415` (tab keep-alive, Markdown find,
+  app-level zoom reset, Markdown back-to-top, rejection diagnostics), `26edf535` (zoom reset for both
+  HTML preview modes), `e186d2fc` (version). All pushed to `origin/main`.
+- Fixes carried: local HTML pages resolve assets across an inferred site root; revisiting a recent tab
+  no longer cold-remounts it (MRU window of 8, protected tabs still unbounded); Cmd/Ctrl+F works on
+  Markdown and its find bar sits beside the toolbar rather than below it; Ctrl/Cmd+wheel zoom has a
+  persistent reset in txt/md/mdx and in both HTML preview modes (the sandboxed frame resets by
+  message, plus in-frame Cmd/Ctrl+0); Markdown gained a threshold-gated back-to-top; unhandled
+  rejections log their cause instead of "[object Object]".
+- Verification: 194 files / 1,401 frontend tests, TypeScript clean, Biome clean, 27 regression guards,
+  legal release gate 6/6. Independent completion validation returned PASS on each change set,
+  including a sandbox trust review of the new `viewright-site` zoom-reset message.
+- Installer: `/Volumes/D/claude/viewright/ViewRight_0.1.88_universal.dmg`, universal, SHA-256
+  `9d725bcb5ecf12c48e9576f22d43f8c61c540c77dc0967623e2f131cd93606fe`, size `21,427,379` bytes.
+  App and DMG both notarized and stapled; `stapler validate` passes and `spctl` reports `accepted`,
+  `source=Notarized Developer ID`, `Developer ID Application: Adrian D'souza (6KLGD3LLKF)`.
+  Hardening scan clean. RightKit seal: `viewright-0.1.88-e186d2fc`.
+- The first build attempt died on `release step stalled: no output or file progress for 10m`. That is
+  a watchdog default, not a build failure: a release-profile arch compile runs ~7-9 minutes silently
+  and the managed target dir sits outside the dirs the watchdog samples for file progress. Rebuilt
+  with `RIGHT_RELEASE_STALL_MS=1800000`. Worth raising permanently if arch compiles stay this long.
+- Not done: no upload, no updater manifest, no GitHub Release — build only, as requested.
+- `legal/THIRD_PARTY_NPM_LICENSES.html` still reports `Build provenance: ViewRight 0.1.86`;
+  regenerating it invalidates its sha256 in `legal/legal-manifest.json`, so resealing that
+  attestation remains a deliberate, still-pending release step.
+- Still unconfirmed on an installed build: the WebView's handling of `viewright-site://` subresources
+  inside the opaque-origin sandboxed iframe. The inlining fallback keeps images working regardless.
+
 ## HTML site-root asset parity (2026-08-17)
 
 - Local HTML previews resolve relative assets across an inferred *site root* (nearest enclosing
