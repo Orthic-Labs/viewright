@@ -60,6 +60,8 @@ describe("Windows signing wiring", () => {
       "for (const variable of rightkitBrokerVars) delete tauriEnv[variable]",
     );
     expect(wrapper).toContain("...tauriEnv");
+    expect(wrapper).toMatch(/const tauriArgs = \[\s*"exec",\s*"tauri"/);
+    expect(wrapper).toContain('process.platform === "win32" ? "pnpm.cmd" : "pnpm"');
     expect(wrapper).toContain("taskkill");
     expect(wrapper).toContain("patchTauriBundleTypeForNsis(rawExePath)");
   });
