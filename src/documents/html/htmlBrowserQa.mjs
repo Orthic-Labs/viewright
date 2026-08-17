@@ -316,9 +316,31 @@ try {
     "Interactive Done source applied",
     `(document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Interactive body') && !document.querySelector('[data-testid="html-safe-block-editor"]')`,
   );
+  // A committed rendered-pane edit must SURVIVE a re-render that still carries the pre-edit prop.
+  // `onChange` writes through a ref without re-rendering App, so the pane's `text` prop stays stale;
+  // the snapshot effect used to read those stale bytes and revert the edit. Toggling the source
+  // drawer re-runs that effect (drawerOpen is one of its dependencies), so open-then-close is the
+  // cheapest faithful reproduction of "edited, clicked away, came back and the edit was gone".
+  await evaluate(
+    cdp,
+    "reopen source drawer after commit",
+    `document.querySelector('button[aria-label="Toggle source"]')?.click()`,
+  );
+  await waitFor(cdp, "source drawer reopened", "!!document.querySelector('.cm-editor')");
+  await evaluate(
+    cdp,
+    "close source drawer after commit",
+    `document.querySelector('button[aria-label="Toggle source"]')?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "committed Interactive edit survives a stale-prop rebuild",
+    `(document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Interactive body')`,
+  );
   evidence.interactiveBlock = {
     cancelPreservedSource: true,
     doneApplied: true,
+    doneSurvivedRebuild: true,
     editorStyle: interactiveEditorStyle,
     refusalAbsent: true,
   };

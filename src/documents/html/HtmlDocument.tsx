@@ -1098,13 +1098,10 @@ export function HtmlDocument({
   }, [selectInteractivePreview]);
 
   // Source-drawer edit/save/discard for the active page (entry vs sub routed by App).
-  const onActiveSourceChange = useCallback(
-    (next: string) => {
-      if (onEntry) onChange(next);
-      else onPageChange(entryPath, activePath, next);
-    },
-    [onEntry, onChange, onPageChange, entryPath, activePath],
-  );
+  // Same ownership problem as a rendered-pane commit: typing here writes through a ref that does not
+  // re-render App, so this pane's `text` prop lags. Route it through the identical path so the drawer
+  // and the rendered pane can never disagree about which bytes are current.
+  const onActiveSourceChange = commitSource;
   // Save the active page through App's session save (handles entry vs sub) so the preview reloads
   // via applyNonce — consistent for the entry, sub-pages, and Ctrl+S.
   const onActiveSave = useCallback(() => {

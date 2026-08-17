@@ -9,32 +9,59 @@ export function fail(message) {
   process.exit(1);
 }
 
+// Ask the OS for a free loopback port: bind port 0, read back what it assigned, release it. This
+// used to shell out to PowerShell for the identical dance, which made every browser-QA harness
+// Windows-only — on macOS it failed at the first line with "Unable to find a free loopback port",
+// so the HTML acceptance run could not be exercised on the machine that builds the mac release.
+// Callers use this at module scope, so it has to stay synchronous; `listen` is async, hence the
+// short child process rather than an inline server.
 export function getFreePort() {
   const result = spawnSync(
-    "powershell",
+    process.execPath,
     [
-      "-NoProfile",
-      "-Command",
-      "$l=[System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Parse('127.0.0.1'),0);$l.Start();$p=([System.Net.IPEndPoint]$l.LocalEndpoint).Port;$l.Stop();$p",
+      "-e",
+      "const s=require('node:net').createServer();s.listen(0,'127.0.0.1',()=>{process.stdout.write(String(s.address().port));s.close();});",
     ],
     { encoding: "utf8", windowsHide: true },
   );
-  if (result.status !== 0) fail(result.stderr || "Unable to find a free loopback port.");
-  return Number.parseInt(result.stdout.trim(), 10);
+  const port = Number.parseInt((result.stdout ?? "").trim(), 10);
+  if (result.status !== 0 || !Number.isInteger(port) || port <= 0) {
+    fail(result.stderr || "Unable to find a free loopback port.");
+  }
+  return port;
 }
 
+
 export function findBrowser() {
-  const candidates =
-    process.platform === "win32"
-      ? [
-          `${process.env.ProgramFiles}\\Google\\Chrome\\Application\\chrome.exe`,
-          `${process.env["ProgramFiles(x86)"]}\\Google\\Chrome\\Application\\chrome.exe`,
-          `${process.env.ProgramFiles}\\Microsoft\\Edge\\Application\\msedge.exe`,
-          `${process.env["ProgramFiles(x86)"]}\\Microsoft\\Edge\\Application\\msedge.exe`,
-        ]
-      : ["google-chrome", "chromium", "microsoft-edge"];
+  if (process.platform === "win32") {
+    const candidates = [
+      `${process.env.ProgramFiles}\\Google\\Chrome\\Application\\chrome.exe`,
+      `${process.env["ProgramFiles(x86)"]}\\Google\\Chrome\\Application\\chrome.exe`,
+      `${process.env.ProgramFiles}\\Microsoft\\Edge\\Application\\msedge.exe`,
+      `${process.env["ProgramFiles(x86)"]}\\Microsoft\\Edge\\Application\\msedge.exe`,
+    ];
+    const found = candidates.find((candidate) => candidate && existsSync(candidate));
+    if (!found) fail("No Chrome/Edge executable found for browser functional QA.");
+    return found;
+  }
+  // macOS keeps the executable inside the .app bundle and nothing is on PATH under the Linux names,
+  // so the previous unconditional "google-chrome" fell straight through to ENOENT at spawn time.
+  if (process.platform === "darwin") {
+    const candidates = [
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+      "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    ];
+    const found = candidates.find((candidate) => existsSync(candidate));
+    if (!found) fail("No Chrome/Edge executable found for browser functional QA.");
+    return found;
+  }
+  // Linux: resolve through PATH so a missing browser fails here with a clear message rather than as
+  // an opaque spawn error later.
+  const candidates = ["google-chrome", "chromium", "chromium-browser", "microsoft-edge"];
   const found = candidates.find(
-    (candidate) => candidate && (process.platform !== "win32" || existsSync(candidate)),
+    (candidate) => spawnSync("which", [candidate], { encoding: "utf8" }).status === 0,
   );
   if (!found) fail("No Chrome/Edge executable found for browser functional QA.");
   return found;
