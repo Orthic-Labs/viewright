@@ -1,3 +1,4 @@
+import { useCloseFindOnSurfaceChange } from "../../app/useCloseFindOnSurfaceChange";
 import {
   lazy,
   Suspense,
@@ -73,6 +74,8 @@ interface Props {
   /** Source drawer open. The preview stays MOUNTED across this toggle (drawer-style, like HTML) — no
    *  remount, so opening source no longer flashes a loading skeleton / re-renders / resets scroll. */
   showSource: boolean;
+  /** Close the shared find bar when the rendered/source surface switches. */
+  onCloseFind?: () => void;
   onChange: (text: string) => void;
   onSave: () => void;
   registerSearchProvider: (provider: SearchProvider | null) => void;
@@ -273,6 +276,7 @@ export function useMarkdownSourceDrawer(
 export function MarkdownSplitPane({
   text,
   showSource,
+  onCloseFind,
   onChange,
   onSave,
   registerSearchProvider,
@@ -420,6 +424,7 @@ export function MarkdownSplitPane({
   // The active surface owns find: Hybrid when rendered, Source while the drawer is open.
   const hybridProviderRef = useRef<SearchProvider | null>(null);
   const sourceProviderRef = useRef<SearchProvider | null>(null);
+  useCloseFindOnSurfaceChange(showSource, !!findMode, onCloseFind);
   const showSourceRef = useRef(showSource);
   showSourceRef.current = showSource;
   const publish = useCallback(() => {

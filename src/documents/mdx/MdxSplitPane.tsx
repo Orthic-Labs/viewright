@@ -9,6 +9,7 @@
 // the other. The shared code (TextEditor, MarkdownSourceToolbar, MarkdownSourceActions, etc.)
 // lives in the markdown/ folder; this file reuses them by import.
 
+import { useCloseFindOnSurfaceChange } from "../../app/useCloseFindOnSurfaceChange";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEditText } from "../../app/useEditText";
 import { useSplitResize } from "../useSplitResize";
@@ -35,6 +36,8 @@ interface Props {
   findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
   onRequestReplace?: () => void;
+  /** Close the shared find bar when the rendered/source surface switches. */
+  onCloseFind?: () => void;
   onOpenPath?: (path: string, opts?: { background?: boolean }) => void;
   /** Reports every grant minted for this document's compile-time imports + in-preview link clicks,
    *  so the owning tab can revoke them on close. */
@@ -54,6 +57,7 @@ export function MdxSplitPane({
   findMode,
   onRequestFind,
   onRequestReplace,
+  onCloseFind,
   onOpenPath,
   onImportGranted,
   active = true,
@@ -90,6 +94,7 @@ export function MdxSplitPane({
   // clobber the other during the toggle. Same invariant as MarkdownSplitPane.tsx:54-64.
   const previewProviderRef = useRef<SearchProvider | null>(null);
   const sourceProviderRef = useRef<SearchProvider | null>(null);
+  useCloseFindOnSurfaceChange(showSource, !!findMode, onCloseFind);
   const showSourceRef = useRef(showSource);
   showSourceRef.current = showSource;
   const publish = useCallback(() => {

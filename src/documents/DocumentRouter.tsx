@@ -342,6 +342,7 @@ function DocumentRouterImpl({
             subscribeEdits={subscribeEdits}
             getEditSnapshot={getEditSnapshot}
             showSource={view === "source"}
+            onCloseFind={onCloseFind}
             devMode={devMode}
             onChange={onChange}
             onSave={onSave}
@@ -370,6 +371,7 @@ function DocumentRouterImpl({
                 subscribeEdits={subscribeEdits}
                 getEditSnapshot={getEditSnapshot}
                 showSource={view === "source"}
+                onCloseFind={onCloseFind}
                 devMode={devMode}
                 onChange={onChange}
                 onSave={onSave}

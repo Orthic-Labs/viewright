@@ -48,6 +48,7 @@ import { HtmlDocumentView } from "./HtmlDocumentView";
 import { HtmlDocumentSource } from "./HtmlDocumentSource";
 import { HtmlDocumentEdit } from "./HtmlDocumentEdit";
 import { scheduleAfterPaint } from "../../app/deferredMount";
+import { useCloseFindOnSurfaceChange } from "../../app/useCloseFindOnSurfaceChange";
 import { HtmlSafeBlockEditor } from "./HtmlSafeBlockEditor";
 import { resolveSafeBlockTarget, sourceChecksum, type HtmlSafeBlockTarget } from "./sourceMap";
 import {
@@ -254,17 +255,7 @@ export function HtmlDocument({
     };
   }, [clearPendingEditorClose]);
 
-  // The drawer registers a CodeMirror "source" provider; the preview registers an "html-preview"
-  // one. They search DIFFERENT text through the same path-scoped slot, so leaving find open across
-  // the switch silently retargets the user's query from the source to the rendered page (or the
-  // reverse) with no visible cue. Close it and let them reopen against whichever surface they meant.
-  const findOpen = !!findMode;
-  const prevDrawerOpenRef = useRef(drawerOpen);
-  useEffect(() => {
-    const wasOpen = prevDrawerOpenRef.current;
-    prevDrawerOpenRef.current = drawerOpen;
-    if (wasOpen !== drawerOpen && findOpen) onCloseFind?.();
-  }, [drawerOpen, findOpen, onCloseFind]);
+  useCloseFindOnSurfaceChange(drawerOpen, !!findMode, onCloseFind);
   // The content the preview currently renders. Updated only on navigation,
   // a sub-page's disk load completing, and Reload — NOT on every keystroke, so the running page keeps
   // its state while you edit. Ownership is renderedRevision (sourceChecksum): preview reloads only when
