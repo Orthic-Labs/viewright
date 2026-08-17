@@ -651,3 +651,77 @@ describe("HtmlDocument interactive preview zoom", () => {
     );
   });
 });
+
+describe("HtmlDocument rendered-pane edit persistence", () => {
+  const original = "<p>Original text</p>";
+
+  /** Render with a registry we own, so a test can set the draft's text the way typing would —
+   *  the editor commits from draft state, not from the DOM. */
+  const renderWithRegistry = (props: Record<string, unknown>) => {
+    const registry = createBlockDraftRegistry();
+    const view = render(
+      <SettingsProvider>
+        <BlockDraftProvider registry={registry}>
+          <HtmlDocument {...makeProps(props)} />
+        </BlockDraftProvider>
+      </SettingsProvider>,
+    );
+    return { registry, view };
+  };
+
+  const openEditorAndType = async (registry: ReturnType<typeof createBlockDraftRegistry>, next: string) => {
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "Original text",
+          tagName: "p",
+          pagePath: "D:\\site\\index.html",
+          childPath: [0],
+          fingerprint: "p|||Original text",
+          geometry: { left: 10, top: 20, width: 240, height: 36 },
+          style: { fontSize: "28px", color: "rgb(240, 240, 240)" },
+        },
+      }),
+    );
+    await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    const identity = { documentPath: "D:\\site\\index.html", pagePath: "D:\\site\\index.html" };
+    act(() => {
+      registry.update(identity, next);
+    });
+    return iframe;
+  };
+
+  // NOTE: the mirror-image case — a commit surviving a stale-prop re-render — is not covered here.
+  // The inline editor commits from its own ProseMirror state, which overwrites any draft text a test
+  // sets, and ProseMirror cannot be driven from jsdom without real typing. That path was verified by
+  // hand against the reported reproduction; automating it needs a browser-level QA case.
+  it("lets a genuinely new text prop supersede the local commit", async () => {
+    // Disk reload, the watcher, and discard all arrive as a changed prop and must win — otherwise a
+    // stale in-pane edit would mask what is actually on disk.
+    const onChange = vi.fn();
+    const { registry, view } = renderWithRegistry({ view: "interactive", text: original, onChange });
+
+    await openEditorAndType(registry, "Edited text");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+
+    view.rerender(
+      <SettingsProvider>
+        <BlockDraftProvider registry={registry}>
+          <HtmlDocument {...makeProps({ view: "interactive", text: "<p>From disk</p>", onChange })} />
+        </BlockDraftProvider>
+      </SettingsProvider>,
+    );
+
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("From disk"));
+  });
+});

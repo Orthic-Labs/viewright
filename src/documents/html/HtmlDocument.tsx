@@ -444,7 +444,40 @@ export function HtmlDocument({
 
   const onEntry = activePath === entryPath;
   // Live, editable source for the active page: the entry's shared text, else its sub-page buffer.
-  const activeBuffer = onEntry ? text : (pageBuffers[activePath]?.edited ?? "");
+  // A rendered-pane (double-click) commit writes through `onChange` into the app's edit store, which
+  // deliberately mutates a ref WITHOUT re-rendering App — keystrokes must not repaint heavy viewers.
+  // The upshot is that the `text` prop this pane receives stays frozen at the pre-edit bytes, so the
+  // snapshot effect below would read those stale bytes, find a checksum that disagrees with the
+  // revision it just rendered, and overwrite the edit with the original. Hold our own committed
+  // source as the entry buffer until the prop catches up.
+  //
+  // Sub-pages never needed this: `onPageChange` updates app STATE, so `pageBuffers` re-renders with
+  // the edit already in it.
+  const [committedSource, setCommittedSource] = useState<string | null>(null);
+  // Any real change to `text` — disk reload, the watcher, a discard, or simply the store catching up
+  // — is authority and supersedes the local commit. Adjusted during render rather than in an effect
+  // so the override is gone in the SAME pass that delivers the new prop; an effect would leave one
+  // commit where the new bytes and the stale override are both live.
+  const [seenText, setSeenText] = useState(text);
+  if (text !== seenText) {
+    setSeenText(text);
+    if (committedSource !== null) setCommittedSource(null);
+  }
+  const activeBuffer = onEntry ? (committedSource ?? text) : (pageBuffers[activePath]?.edited ?? "");
+  /**
+   * Route one page-source commit (rendered-pane Done, undo, redo) to whoever owns that page's
+   * buffer. The entry additionally parks the bytes locally — see `committedSource` above — so the
+   * edit survives until the frozen `text` prop catches up.
+   */
+  const commitSource = useCallback(
+    (nextSource: string) => {
+      if (onEntry) {
+        setCommittedSource(nextSource);
+        onChange(nextSource);
+      } else onPageChange(entryPath, activePath, nextSource);
+    },
+    [activePath, entryPath, onChange, onEntry, onPageChange],
+  );
   const activeBufferRef = useRef(activeBuffer);
   activeBufferRef.current = activeBuffer;
   // Cold tabs destroy their iframe/editor work. Preserve only coherent rendered bytes + revision so
@@ -538,8 +571,7 @@ export function HtmlDocument({
           if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
           // New committed edit invalidates redo stack
           redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
-          if (onEntry) onChange(nextSource);
-          else onPageChange(entryPath, activePath, nextSource);
+          commitSource(nextSource);
           // Mark the committed revision as already-rendered BEFORE setApplied so a later save of the
           // same bytes is a no-op instead of a reload (renderedRevision is sole owner).
           renderedRevisionRef.current = sourceChecksum(nextSource);
@@ -553,7 +585,7 @@ export function HtmlDocument({
       });
       if (started.ok) setSafeTarget(target);
     },
-    [activePath, blockDrafts, entryPath, onChange, onEntry, onPageChange],
+    [activePath, blockDrafts, commitSource, entryPath],
   );
 
   useEffect(() => {
@@ -601,8 +633,7 @@ export function HtmlDocument({
     blockHistoryRef.current = nextHistory;
     redoHistoryRef.current.push(entry);
     if (redoHistoryRef.current.length > 50) redoHistoryRef.current.shift();
-    if (onEntry) onChange(nextSource);
-    else onPageChange(entryPath, activePath, nextSource);
+    commitSource(nextSource);
     renderedRevisionRef.current = sourceChecksum(nextSource);
     setApplied(nextSource);
     incSourceWrites(1);
@@ -610,7 +641,7 @@ export function HtmlDocument({
     incIframeLoads(1);
     setSafeTarget(null);
     return true;
-  }, [activePath, entryPath, onChange, onEntry, onPageChange]);
+  }, [activePath, commitSource]);
 
   const redoLastBlock = useCallback((): boolean => {
     const history = redoHistoryRef.current;
@@ -635,15 +666,14 @@ export function HtmlDocument({
     redoHistoryRef.current = nextRedo;
     blockHistoryRef.current.push(entry);
     if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
-    if (onEntry) onChange(nextSource);
-    else onPageChange(entryPath, activePath, nextSource);
+    commitSource(nextSource);
     renderedRevisionRef.current = sourceChecksum(nextSource);
     setApplied(nextSource);
     incSourceWrites(1);
     incPreviewGenerations(1);
     incIframeLoads(1);
     return true;
-  }, [activePath, entryPath, onChange, onEntry, onPageChange]);
+  }, [activePath, commitSource]);
 
   // Wire undo/redo to global viewright:undo/redo events and Ctrl/Cmd+Z/Y when this doc is active
   useEffect(() => {
