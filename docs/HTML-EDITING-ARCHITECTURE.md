@@ -126,11 +126,11 @@ does *today*, including where it falls short of the contract above.
 
 | Piece | File | What it does today | Gap against the contract |
 |---|---|---|---|
-| Source map | `sourceMap.ts` | parse5 with location info, cached by content checksum (LRU of 8). Separates the locked shell from the editable body. Per-child, per-text-node and attribute-value ranges. Whole-document. | Locations are absent on parser-implied nodes; the map must fail closed for those. |
+| Source map | `sourceMap.ts` | parse5 with location info, cached by content checksum (LRU of 8). Separates the locked shell from the editable body. Per-child, per-text-node and attribute-value ranges. Whole-document. | Sound for its current use. Note `getBodyChildrenLocations` silently skips text/comment nodes and any node without a source location — safe alone, dangerous as an index (see audit B). |
 | Boundary resolution (primitive) | `sourceMap.ts` `resolveSafeBlockTarget` | Walks up from a clicked node to the nearest eligible ancestor. Revalidates untrusted DOM hints against current source by child-path + tag/id/class fingerprint + text containment, and rejects most stale or runtime-mutated targets. | Knows nothing about operations. Rejects `div`/`section`/`article` outright if they contain a locked descendant (`hasLockedDescendant`) — the conservative policy that keeps raw islands from being used. Matching is heuristic: duplicate identical siblings after a structural shift can still satisfy the same test and must fail closed. |
 | **Live commit path** | `HtmlDocument.tsx` (`handleSafeBlockTarget` → `commit`) | **This is what production actually runs.** Revalidates the block, checks `originalRevision` and a checksum of the target slice, then splices `snapshot.currentText` directly into `currentMatch.innerRange`. | Owns its own stale-checking and splice. No boundary abstraction, no shared validation, no history hook — every future operation would have to reimplement these or drift from them. |
 | Patch generation (unused) | `htmlSourcePatch.ts` `createHtmlPatchForDoc` | Tries text-node → attribute → single top-level child, taking the smallest that fits. `StaleRevisionError` for optimistic concurrency. | **Has no production caller** — reusable logic left from the richer Visual architecture, not today's authority. Its final fallback replaces the whole `<body>`, which would violate the invariant the moment a multi-block doc reached it. No boundary input, no containment assertion. |
-| Post-splice validation | `htmlSourcePatch.ts` `tryApplyHtmlPatchWithRevision` | Re-parses with parse5 in a try/catch. Also currently unused by the live path. | parse5 is an HTML5 parser: it *repairs* malformed markup rather than rejecting it, so "did not throw" does not mean "did not corrupt intended structure". |
+| Post-splice validation | `htmlSourcePatch.ts` `tryApplyHtmlPatchWithRevision` | `if (!parse5.parse(newSource)) throw`, wrapped in try/catch. Unused by the live path. | **This is a no-op, not merely a weak check.** `parse5.parse` always returns a Document — it is never falsy — and being an HTML5 parser it *repairs* malformed markup rather than throwing. The condition can never fire and the catch guards nothing. |
 | Fragment schema | `htmlPmParse.ts` `htmlVisualSchema` | Headings, paragraphs, lists, blockquote, code, tables, images, links, div/section/article — **and `raw_html_island`**, an atomic block with `raw`, `reason`, `sourceFrom`, `sourceTo`. | Provenance attrs exist on structural nodes but the parser mostly creates them at the default `-1`; only raw islands are populated. Text nodes and marks carry none. Boundary resolution cannot rely on PM provenance yet — it must use the external source map. |
 | Raw-island projection | `htmlVisualSanitize.ts` `projectHtmlForVisual` | Converts locked subtrees (script/style/svg/form/custom elements) into `data-vr-raw-island` placeholders carrying the encoded original HTML and offsets. | Offsets are relative to the string passed in. Today that is a synthesised `wrapped(tag, inner)` fragment, so island `sourceFrom/sourceTo` are **not** document-global and need an explicit base-offset translation. |
 | Raw-island serialisation | `htmlPmSerialize.ts` | `case "raw_html_island": return String(node.attrs.raw)` — emitted verbatim. | Works. |
@@ -140,6 +140,49 @@ does *today*, including where it falls short of the contract above.
 Markdown already has the full-document version of this pattern (`MarkdownProtectedBlock` as a
 first-class node, incremental source reconciliation) — a useful reference for shape, not a template
 for lifecycle.
+
+
+## Audit against `main` (2026-08-18)
+
+Every file in `src/documents/html/` that this document makes claims about was read end to end.
+Five defects were found beyond those already noted. All are in code with no production caller today,
+which is why none is a live bug — and all sit directly on the path steps 3 and 4 would light up.
+
+**A. Post-splice validation cannot fail.** `if (!parse5.parse(newSource, ...)) throw` — `parse5.parse`
+always returns a Document, so the condition is unreachable, and parse5 repairs malformed HTML rather
+than throwing, so the catch is unreachable too. The check is decorative. Any real validation has to
+compare *new* parse errors against pre-existing ones and assert structural invariants explicitly.
+
+**B. `createStructuralPatch` can patch the wrong element.** It pairs `prevDoc.child(i)` with
+`getBodyChildrenLocations(prevSource)[i]`, but that function skips text nodes, comment nodes and any
+node parse5 gave no location. Nothing asserts the two sequences correspond. If they diverge by one,
+the patch lands on a different element's source range — silently, and it would pass validation A
+because the result is still valid HTML. Any future use needs an explicit correspondence assertion,
+not positional trust.
+
+**C. Attribute patching is `<img>`-only and index-fragile.** `findAttributeChange` only produces a
+diff for `image` nodes; a changed attribute on any other node increments the counter but yields
+`null`, so it falls through to structural patching. Worse, `occurrenceIndex` is counted over
+ProseMirror image nodes but consumed by `getAttributeValueRange`, which counts `<img>` occurrences in
+source. One image inside a raw island or locked subtree desynchronises them and the wrong image is
+patched.
+
+**D. The two paths use incompatible revision types.** `htmlSourcePatch.ts` treats revision as a
+`number` (`prevRevision + 1`); the live path uses `sourceChecksum()`, which returns a base-36
+**string**. Step 3 cannot simply merge them — it must pick one identity model. A content checksum is
+the better choice: it detects external modification, which a counter cannot.
+
+**E. `applyHtmlPatch` does not bounds-check.** A stale, inverted or out-of-range patch produces
+silent garbage through `slice`. Containment assertion belongs here as well as at the boundary.
+
+Two corrections to this document's own earlier claims:
+
+- Failing closed on parser-implied nodes was listed as a gap. It is already the behaviour:
+  `resolveSafeBlockTarget` requires `sourceCodeLocation`, `startTag` and `endTag` and returns `null`
+  without them, so parser-implied and void elements can never become targets.
+- The child-path contract is sound and can be relied on. The DOM side (`elementPathFromBody`) indexes
+  `parent.children`, and the source side filters `!!child.tagName` — both element-only, so the two
+  walks align. Stale-target rejection rests on this, and it holds.
 
 ## History worth knowing
 
@@ -198,7 +241,8 @@ and a locked-ancestor ceiling. Widening must be **visible**: if a cell edit rege
 that is the same breach as a whole-document round-trip, only smaller. Show it; for structural
 widening, confirm it.
 
-**4. Validation is too weak.** Replace "parse5 did not throw" with: parse with `onParseError`;
+**4. Validation does not exist.** See audit A — the current check is unreachable in both branches.
+Replace it with: parse with `onParseError`;
 verify shell invariants; verify the declared boundary still maps to the expected structure; verify
 locked regions outside the boundary are identical; commit. The rigorous comparison is *new parse
 errors introduced* versus *pre-existing* — a file that was already malformed must not become
@@ -222,7 +266,9 @@ Each step ships alone and improves the current product even if the next never ha
    operation table and a locked-ancestor ceiling. Widening must be visible; for structural widening,
    confirmed.
 3. **Unify the mutation authority.** One `commitHtmlMutation` as above. Adapt `htmlSourcePatch.ts`'s
-   useful logic, but do not assume it is today's commit path — it is not.
+   useful logic, but do not assume it is today's commit path — it is not, and audit A–E apply to
+   everything adapted from it. Pick one revision identity (checksum, not counter) and bounds-check
+   the patch at application as well as at the boundary.
 4. **Rich operations.** Link, inline code, strikethrough (no boundary change), then tag-name changes,
    lists, tables, images — each expressed as the narrowest source surgery that represents it.
 5. **Persistent selection surface**, if it proves useful: the page stays mounted, any element opens a
