@@ -52,12 +52,44 @@ function wrapped(tag: string, inner: string): string {
   return `<${tag}>${clean}</${tag}>`;
 }
 
-function innerFromDoc(tag: string, doc: ReturnType<typeof parseHtmlToPm>): string {
+export function innerFromDoc(tag: string, doc: ReturnType<typeof parseHtmlToPm>): string {
   const serialized = serializePmToHtmlFragment(doc);
+  // A single top-level block is the parse wrapper produced by `wrapped()` on open — either the
+  // block itself (<p>…</p>) or a synthetic owner (<ul><li>…</li></ul>, <table>…<td>…</td>…</table>).
+  // Multiple top-level blocks — Enter split, pasted block content — mean the serialized fragment
+  // IS the block inner; stripping to the first matching tag would silently drop every block after
+  // it. Within a single wrapper, strip only its outer tags and keep EVERY sibling (a pasted
+  // second list item or cell must not disappear either).
+  let topLevelBlocks = 0;
+  doc.forEach(() => {
+    topLevelBlocks++;
+  });
+  if (topLevelBlocks !== 1) return sanitizeHtmlForVisual(serialized);
   const container = document.createElement("div");
   container.innerHTML = serialized;
-  const root = container.querySelector(tag);
-  return root ? root.innerHTML : sanitizeHtmlForVisual(serialized);
+  const wrapper = container.firstElementChild;
+  if (!wrapper) return sanitizeHtmlForVisual(serialized);
+  const wrapperTag = wrapper.tagName.toLowerCase();
+  if (wrapperTag === tag) return wrapper.innerHTML; // the block itself: strip its start/end tags
+  if ((wrapperTag === "ul" || wrapperTag === "ol") && tag === "li") {
+    // Synthetic list wrapper: the committed inner is the anchor item's content when the editor
+    // holds one item; a second item (paste) must be kept, so emit the whole list's inner.
+    const items = Array.from(wrapper.children).filter((child) => child.tagName === "LI");
+    if (items.length === 1) return (items[0] as HTMLElement).innerHTML;
+    return wrapper.innerHTML;
+  }
+  if (wrapperTag === "table" && (tag === "td" || tag === "th")) {
+    // Synthetic table wrapper: same rule — one cell commits its content; more cells are content.
+    const row = wrapper.querySelector("tr");
+    const cells = row
+      ? Array.from(row.children).filter(
+          (child) => child.tagName === "TD" || child.tagName === "TH",
+        )
+      : [];
+    if (cells.length === 1) return (cells[0] as HTMLElement).innerHTML;
+    return row ? row.innerHTML : sanitizeHtmlForVisual(serialized);
+  }
+  return sanitizeHtmlForVisual(serialized);
 }
 
 export function HtmlSafeBlockEditor({

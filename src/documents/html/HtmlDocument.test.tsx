@@ -744,6 +744,56 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
     );
   });
 
+  it("keeps an edited cell's text when a structural op commits the draft first", async () => {
+    // A modified draft commits its text through the engine first (one history entry), then the
+    // structural plan must resolve against THAT committed source — planning against the pre-edit
+    // buffer would silently drop the text edit the draft just committed.
+    const table = "<table><tbody><tr><td>Left</td></tr></tbody></table>";
+    const onChange = vi.fn();
+    const { registry } = renderWithRegistry({ view: "interactive", text: table, onChange });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "Left",
+          tagName: "td",
+          pagePath: "D:\\site\\index.html",
+          childPath: [0, 0, 0, 0],
+          fingerprint: "td|||Left",
+          geometry: { left: 10, top: 20, width: 120, height: 36 },
+          style: {},
+        },
+      }),
+    );
+    await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    const identity = { documentPath: "D:\\site\\index.html", pagePath: "D:\\site\\index.html" };
+    act(() => {
+      registry.update(identity, "Edited"); // typing in the cell editor
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Insert table column" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    // The final committed source carries BOTH the edited text and the new column.
+    expect(onChange.mock.calls.at(-1)?.[0]).toContain(
+      "<tr><td>Edited</td><td></td></tr>",
+    );
+    // Undo removes the column; a second undo restores the exact pre-edit source.
+    window.dispatchEvent(new Event("viewright:undo"));
+    await waitFor(() =>
+      expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Edited</td></tr>"),
+    );
+    window.dispatchEvent(new Event("viewright:undo"));
+    await waitFor(() =>
+      expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td></tr>"),
+    );
+  });
+
   it("lets a genuinely new text prop supersede the local commit", async () => {
     // Disk reload, the watcher, and discard all arrive as a changed prop and must win — otherwise a
     // stale in-pane edit would mask what is actually on disk.

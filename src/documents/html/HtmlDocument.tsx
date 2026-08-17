@@ -296,6 +296,11 @@ export function HtmlDocument({
   // external full-source replacement or explicit full-source save. Also drives Ctrl/Cmd+Z undo.
   const blockHistoryRef = useRef<HtmlBlockHistoryEntry[]>([]);
   const redoHistoryRef = useRef<HtmlBlockHistoryEntry[]>([]);
+  // The canonical source the draft-commit path last committed. The buffer state update is async
+  // (setCommittedSource / onPageChange re-render later), so runBlockStructuralOp must read the
+  // FRESH committed bytes here or its plan resolves against the pre-edit source and silently
+  // drops the text edit the draft just committed.
+  const lastBlockCommitSourceRef = useRef<string | null>(null);
   // The first snapshot is committed in an effect. Keep the builder dormant until that effect has run:
   // otherwise React runs the builder once with the empty boot value and again with the real document.
   const [initialAppliedReady, setInitialAppliedReady] = useState(false);
@@ -639,6 +644,9 @@ export function HtmlDocument({
               reason: error instanceof Error ? error.message : String(error),
             };
           }
+          // Publish the fresh bytes for any chained operation (structural action) that must plan
+          // against the post-commit source before the buffer state update re-renders.
+          lastBlockCommitSourceRef.current = committed.source;
           blockHistoryRef.current.push({
             pagePath: activePath,
             plan,
@@ -676,6 +684,9 @@ export function HtmlDocument({
       if (!mountedRef.current) return;
       const identity = { documentPath: entryPath, pagePath: activePath };
       if (!blockDrafts.get(identity) || !safeTarget) return;
+      // Only a commit issued BY THIS invocation may supply fresh bytes; a value left over from an
+      // earlier operation must never leak into a later one.
+      lastBlockCommitSourceRef.current = null;
       if (blockDrafts.hasModifiedDraft(identity)) {
         const result = await blockDrafts.resolve(identity, "manual-save", "done");
         if (result.outcome !== "done") return; // commit rejected — source untouched, editor stays
@@ -683,7 +694,11 @@ export function HtmlDocument({
         blockDrafts.discard(identity);
       }
       closeInlineEditor();
-      const current = activeBufferRef.current;
+      // The draft-commit path parks the committed source in lastBlockCommitSourceRef because the
+      // buffer state update is async; planning the structural op against the pre-edit buffer here
+      // would overwrite the just-committed text edit.
+      const current = lastBlockCommitSourceRef.current ?? activeBufferRef.current;
+      lastBlockCommitSourceRef.current = null;
       const locator: HtmlSafeBlockTarget = {
         ...safeTarget,
         // tag|id|class prefix only — the text segment changes with the edit.

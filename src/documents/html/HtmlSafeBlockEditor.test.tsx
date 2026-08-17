@@ -4,7 +4,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
-import { HtmlSafeBlockEditor, resolveOpaqueEditorBackground } from "./HtmlSafeBlockEditor";
+import { HtmlSafeBlockEditor, innerFromDoc, resolveOpaqueEditorBackground } from "./HtmlSafeBlockEditor";
+import { parseHtmlToPm } from "./htmlPmParse";
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 
@@ -44,6 +45,43 @@ function setup(
 }
 
 describe("HtmlSafeBlockEditor", () => {
+  it("innerFromDoc strips the single parse wrapper block", () => {
+    // <p>Hello</p> -> doc{paragraph} -> the wrapper's innerHTML "Hello" is the block inner.
+    const doc = parseHtmlToPm("<p>Hello</p>", 0);
+    expect(innerFromDoc("p", doc)).toBe("Hello");
+  });
+
+  it("innerFromDoc keeps every block when the doc splits (Enter) instead of dropping after the first", () => {
+    // Splitting a paragraph on Enter produces two top-level blocks; stripping to the first
+    // matching <p> would silently lose everything after it.
+    const doc = parseHtmlToPm("<p>a</p><p>b</p>", 0);
+    expect(innerFromDoc("p", doc)).toBe("<p>a</p><p>b</p>");
+  });
+
+  it("innerFromDoc strips the ul wrapper but keeps every list item", () => {
+    // A pasted second item must survive; the anchor item's inner is what a single item commits.
+    // (ProseMirror normalizes item text into paragraphs.)
+    const multi = parseHtmlToPm("<ul><li>one</li><li>two</li></ul>", 0);
+    expect(innerFromDoc("li", multi)).toBe("<li><p>one</p></li><li><p>two</p></li>");
+    const single = parseHtmlToPm("<ul><li>solo</li></ul>", 0);
+    expect(innerFromDoc("li", single)).toBe("<p>solo</p>");
+  });
+
+  it("innerFromDoc strips the synthetic table wrapper to the single cell's content", () => {
+    const doc = parseHtmlToPm(
+      "<table><tbody><tr><td>Data</td></tr></tbody></table>",
+      0,
+    );
+    expect(innerFromDoc("td", doc)).toBe("Data");
+  });
+
+  it("innerFromDoc strips only the outer wrapper when the block is a div containing divs", () => {
+    // <div><div>a</div></div> — the outer div is the wrapper; the inner div is content and must
+    // not be dropped by a first-match strip.
+    const doc = parseHtmlToPm("<div><div>a</div></div>", 0);
+    expect(innerFromDoc("div", doc)).toBe("<div><p>a</p></div>");
+  });
+
   it("keeps local editor Cancel at zero source callbacks", async () => {
     const { commit, onClose } = setup();
     expect(document.querySelector(".ProseMirror[contenteditable='true']")).toBeInTheDocument();

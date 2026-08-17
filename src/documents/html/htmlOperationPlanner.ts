@@ -207,17 +207,13 @@ export function renameBlockPlan(
   if (el.tagName === "li" && !["li", "p", "h1", "h2", "h3", "h4", "h5", "h6"].includes(tag))
     throw new HtmlOperationError("incompatible", `Cannot make a list item a <${tag}>.`);
 
-  // `<p …>` — the tag name starts after the `<`; `</p>` — after the `</`.
-  const openPatch = patch(
-    { start: el.startTag.start + 1, end: el.startTag.start + 1 + el.tagName.length },
-    el.tagName,
-    tag,
-  );
-  const closePatch = patch(
-    { start: el.endTag.start + 2, end: el.endTag.start + 2 + el.tagName.length },
-    el.tagName,
-    tag,
-  );
+  // `<p …>` — the tag name starts after the `<`; `</p>` — after the `</`. Expected slices are the
+  // ACTUAL source bytes (parse5 normalizes the tag name to lowercase, so an authored <P> would
+  // otherwise fail the exact-slice guard with a misleading stale error).
+  const openRange = { start: el.startTag.start + 1, end: el.startTag.start + 1 + el.tagName.length };
+  const closeRange = { start: el.endTag.start + 2, end: el.endTag.start + 2 + el.tagName.length };
+  const openPatch = patch(openRange, source.slice(openRange.start, openRange.end), tag);
+  const closePatch = patch(closeRange, source.slice(closeRange.start, closeRange.end), tag);
   return {
     operation: "renameBlock",
     expectedRevision,
@@ -441,6 +437,28 @@ function cellCount(row: HtmlElementLocation, source: string): number {
     .length;
 }
 
+/**
+ * Authored rows whose NEAREST table ancestor is the target table. Column surgery must never reach
+ * into a nested table: `descendantElements` walks everything inside the outer range, so without
+ * this filter a column insert/delete would also add/remove cells in every nested table.
+ */
+function rowsOfTable(
+  source: string,
+  tableRange: HtmlSourceRange,
+  table: HtmlElementLocation,
+): HtmlElementLocation[] {
+  return descendantElements(source, tableRange)
+    .filter((e) => e.tagName === "tr")
+    .filter((row) => {
+      const nearest = containingAncestor(source, row.range, (tag) => tag === "table");
+      return (
+        nearest !== null &&
+        nearest.range.start === table.range.start &&
+        nearest.range.end === table.range.end
+      );
+    });
+}
+
 /** Insert one row (matching the anchor row's column count) before/after the anchor row. */
 export function tableInsertRowPlan(
   source: string,
@@ -485,7 +503,7 @@ export function tableInsertColumnPlan(
   if (!anchorCell || (anchorCell.tagName !== "td" && anchorCell.tagName !== "th"))
     throw new HtmlOperationError("target-unresolved", "Anchor cell does not resolve in source.");
 
-  const rows = descendantElements(source, tableRange).filter((e) => e.tagName === "tr");
+  const rows = rowsOfTable(source, tableRange, table);
   if (rows.length === 0)
     throw new HtmlOperationError("target-unresolved", "Table has no authored rows.");
 
@@ -556,7 +574,7 @@ export function tableDeleteColumnPlan(
   if (!anchorCell || (anchorCell.tagName !== "td" && anchorCell.tagName !== "th"))
     throw new HtmlOperationError("target-unresolved", "Anchor cell does not resolve in source.");
 
-  const rows = descendantElements(source, tableRange).filter((e) => e.tagName === "tr");
+  const rows = rowsOfTable(source, tableRange, table);
   const row = rows.find((r) => anchorCell.range.start >= r.range.start && anchorCell.range.end <= r.range.end);
   if (!row) throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
   const rowCells = descendantElements(source, row.range).filter(

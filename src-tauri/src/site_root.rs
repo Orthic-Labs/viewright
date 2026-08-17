@@ -529,7 +529,10 @@ mod tests {
         let res = serve_sync(&broker, &get(&token, "page/../repos/app/shot.png"));
 
         assert_eq!(res.status(), StatusCode::OK);
-        assert_eq!(res.headers().get(header::CONTENT_TYPE).unwrap(), "image/png");
+        assert_eq!(
+            res.headers().get(header::CONTENT_TYPE).unwrap(),
+            "image/png"
+        );
         assert_eq!(res.headers().get(header::ACCEPT_RANGES).unwrap(), "bytes");
         assert_eq!(res.body(), b"\x89PNG_DATA");
     }
@@ -617,7 +620,10 @@ mod tests {
         std::fs::write(root.join("a.png"), b"x").unwrap();
         let broker = PathBroker::default();
         let token = broker.grant_site_root(&root).unwrap();
-        assert_eq!(serve_sync(&broker, &get(&token, "a.png")).status(), StatusCode::OK);
+        assert_eq!(
+            serve_sync(&broker, &get(&token, "a.png")).status(),
+            StatusCode::OK
+        );
 
         broker.revoke_site_root(&token).unwrap();
 

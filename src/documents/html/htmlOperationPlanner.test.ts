@@ -51,6 +51,17 @@ describe("renameBlock", () => {
     expect(next).toBe(SHELL(`<h2 class='hero' data-id="7">Hello <em>world</em></h2>`));
   });
 
+  it("renames an uppercase-authored tag using the actual source bytes", () => {
+    // parse5 lowercases the tag name, so the planner must expect the real source slice or the
+    // exact-slice guard fails with a misleading stale error instead of a clean rename.
+    const source = SHELL(`<P class='hero'>Hello</P>`);
+    const next = commitPlan(
+      source,
+      renameBlockPlan(source, at(source, `<P class='hero'>Hello</P>`), "h2", rev(source)),
+    );
+    expect(next).toBe(SHELL(`<h2 class='hero'>Hello</h2>`));
+  });
+
   it("refuses an unsupported tag", () => {
     const source = SHELL(`<p>x</p>`);
     expect(() => renameBlockPlan(source, at(source, "<p>x</p>"), "script", rev(source))).toThrowError(
@@ -168,6 +179,35 @@ describe("table operations", () => {
     expect(next).toBe(
       SHELL(`<table><tbody><tr><td>B</td></tr><tr><td>D</td></tr></tbody></table>`),
     );
+  });
+
+  it("insertColumn leaves a nested table's rows untouched", () => {
+    // Column surgery must target rows whose NEAREST table is the outer one; the nested table is
+    // content of a sibling cell and must never gain a phantom cell.
+    const inner = "<table><tbody><tr><td>N</td></tr></tbody></table>";
+    const outer = `<table><tbody><tr><td>A</td><td>B${inner}</td></tr></tbody></table>`;
+    const source = SHELL(outer);
+    const cellA = at(source, "<td>A</td>");
+    const next = commitPlan(
+      source,
+      tableInsertColumnPlan(source, at(source, outer), cellA, "after", rev(source)),
+    );
+    expect(next).toContain(`<td>A</td><td></td><td>B${inner}</td>`);
+    expect(next).toContain(inner); // nested table byte-identical
+  });
+
+  it("deleteColumn leaves a nested table's rows untouched", () => {
+    const inner = "<table><tbody><tr><td>N</td></tr></tbody></table>";
+    const outer = `<table><tbody><tr><td>A</td><td>B${inner}</td></tr></tbody></table>`;
+    const source = SHELL(outer);
+    const cellA = at(source, "<td>A</td>");
+    const next = commitPlan(
+      source,
+      tableDeleteColumnPlan(source, at(source, outer), cellA, rev(source)),
+    );
+    expect(next).toContain(`<td>B${inner}</td>`);
+    expect(next).not.toContain("<td>A");
+    expect(next).toContain(inner); // nested table byte-identical
   });
 
   it("deleteRow removes the anchor row only", () => {
