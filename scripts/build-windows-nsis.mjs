@@ -6,7 +6,6 @@ import { spawn, spawnSync } from "node:child_process";
 
 // Failsafe: reap orphaned builds, yield to a live foreign build, prune build cache.
 import "./build-guard.mjs";
-import { patchTauriBundleTypeForNsis } from "./patch-tauri-bundle-type.mjs";
 import { cargoTargetRoot, materializeManagedArtifact, rustHostTriple } from "./lib/target-root.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -127,8 +126,6 @@ child.on("exit", (code) => {
     if (materialized.copied) {
       console.error(`[build-windows-nsis] materialized managed raw EXE: ${managedRawExePath}`);
     }
-    const receipt = patchTauriBundleTypeForNsis(rawExePath);
-    console.error(`[build-windows-nsis] prepared NSIS bundle marker: ${JSON.stringify(receipt)}`);
   }
   if (!existsSync(installerPath)) {
     printLogTail();

@@ -64,7 +64,7 @@ describe("Windows signing wiring", () => {
     expect(wrapper).toMatch(/const tauriArgs = \[\s*"exec",\s*"tauri"/);
     expect(wrapper).toContain('process.platform === "win32" ? "pnpm.cmd" : "pnpm"');
     expect(wrapper).toContain("taskkill");
-    expect(wrapper).toContain("patchTauriBundleTypeForNsis(rawExePath)");
+    expect(wrapper).not.toContain("patchTauriBundleTypeForNsis(rawExePath)");
     expect(wrapper).toContain("materializeManagedArtifact(managedRawExePath, rawExePath)");
     expect(
       wrapper.indexOf("materializeManagedArtifact(managedRawExePath, rawExePath)"),
