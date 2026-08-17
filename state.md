@@ -28,6 +28,31 @@ Last updated: 2026-08-17
   shortcut-opened overlay FindBar (`DocumentToolbarFind.tsx`, `index.css`).
 - Open gap (non-blocking): no "Choose Site Root" picker when no project marker is found; the
   document's own directory is used, which matches prior behaviour.
+- Independent completion validation returned `PASS` against the raw request (gallery case traced end
+  to end, per-tab grant/revoke checked for cross-tab leaks, no security or behavioural regression
+  found).
+
+## 0.1.87 release attempt blocked in the release toolchain (2026-08-17)
+
+- Version bumped to 0.1.87 (`ccee9a75`) because 0.1.86 was already sealed from `8ba6563a`, which
+  predates the site-root fix. Source commits: `b0316997` (fix) and `ccee9a75` (version).
+- **No installer was produced.** `right-release build --platform mac` fails before compiling:
+  `Cargo metadata rejected manifest … rightkit managed-agent: managed agent request has conflicting
+  CARGO_HOME`. This is an integration defect between `@rightkit/release@0.2.61` and the RightKit
+  managed-agent broker over CARGO_HOME ownership, not a ViewRight source problem. Recorded here
+  rather than worked around, per the rule against building installer machinery inside a product repo.
+- Two earlier gates were cleared en route and are worth knowing about: `RIGHT_RELEASE_CACHE_ROOT`
+  is exported only by the login profile (a non-login agent shell must use `zsh -lc`), and a legacy
+  real `src-tauri/target` directory — Rust test fixtures, not build output — blocked the target
+  bridge until removed.
+- Login and non-login shells resolve different pnpm store paths, so each flips the other's
+  `node_modules` state and triggers a modules-purge prompt. Run release and verification commands
+  from a login shell for consistency.
+- `legal/THIRD_PARTY_NPM_LICENSES.html` still carries `Build provenance: ViewRight 0.1.86`.
+  Regenerating it invalidates the sha256 binding it in `legal/legal-manifest.json`; resealing that
+  attestation is a deliberate release step and was intentionally left undone. The release gate
+  passes as-is (6/6).
+- Post-fix verification re-run from a login shell: 194 files / 1,380 frontend tests green.
 
 ## Windows 0.1.84 responsive search toolbar + Markdown first-paint installer (2026-08-15)
 
