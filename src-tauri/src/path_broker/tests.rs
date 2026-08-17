@@ -206,3 +206,60 @@ fn known_token_is_one_shot() {
     assert!(broker.grant_known_token(&token).is_ok()); // first use succeeds
     assert!(broker.grant_known_token(&token).is_err()); // replay is rejected
 }
+
+#[test]
+fn site_root_token_resolves_until_revoked() {
+    let dir = std::env::temp_dir().join("viewright-site-root-broker-test");
+    std::fs::create_dir_all(&dir).unwrap();
+    let broker = PathBroker::default();
+    let token = broker.grant_site_root(&dir).unwrap();
+    assert!(has_random_hex_suffix(&token, "site-"));
+    assert_eq!(
+        broker.resolve_site_root(&token).unwrap(),
+        std::fs::canonicalize(&dir).unwrap()
+    );
+    broker.revoke_site_root(&token).unwrap();
+    // A closed tab's URLs must die with it: the same token never resolves again.
+    assert!(broker.resolve_site_root(&token).is_err());
+    broker.revoke_site_root(&token).unwrap(); // idempotent
+}
+
+#[test]
+fn site_root_grant_is_not_a_file_grant() {
+    let dir = std::env::temp_dir().join("viewright-site-root-not-file-grant");
+    std::fs::create_dir_all(&dir).unwrap();
+    let secret = dir.join("secret.txt");
+    std::fs::write(&secret, "s").unwrap();
+    let broker = PathBroker::default();
+    broker.grant_site_root(&dir).unwrap();
+    // Granting a site root widens only the containment-checked, MIME-allowlisted site protocol.
+    // It must NOT make arbitrary files inside the tree readable through the document commands.
+    assert!(broker
+        .require_existing_file(secret.to_str().unwrap())
+        .is_err());
+}
+
+#[test]
+fn two_tabs_on_one_root_get_independent_tokens() {
+    let dir = std::env::temp_dir().join("viewright-site-root-independent");
+    std::fs::create_dir_all(&dir).unwrap();
+    let broker = PathBroker::default();
+    let tab_a = broker.grant_site_root(&dir).unwrap();
+    let tab_b = broker.grant_site_root(&dir).unwrap();
+    assert_ne!(tab_a, tab_b);
+
+    broker.revoke_site_root(&tab_a).unwrap();
+
+    // Closing one tab must not tear down another tab still open on the same project. Sharing one
+    // token per directory would have done exactly that.
+    assert!(broker.resolve_site_root(&tab_a).is_err());
+    assert!(broker.resolve_site_root(&tab_b).is_ok());
+}
+
+#[test]
+fn site_root_refuses_a_file_path() {
+    let path = fixture("not-a-site-root.txt");
+    std::fs::write(&path, "x").unwrap();
+    let broker = PathBroker::default();
+    assert!(broker.grant_site_root(&path).is_err());
+}

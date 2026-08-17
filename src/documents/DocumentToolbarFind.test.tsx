@@ -1,32 +1,25 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { DocumentToolbarSearch } from "./DocumentToolbarFind";
 
 describe("document toolbar find", () => {
-  it("exposes separate accessible Find and Replace triggers", () => {
-    const onRequestFind = vi.fn();
-    const onRequestReplace = vi.fn();
-    render(
+  it("renders no persistent find or replace controls", () => {
+    const { container } = render(
       <DocumentToolbarSearch
-        onRequestFind={onRequestFind}
-        onRequestReplace={onRequestReplace}
+        onRequestFind={() => {}}
+        onRequestReplace={() => {}}
         activeMode="find"
       />,
     );
 
-    const find = screen.getByRole("button", { name: "Find" });
-    const replace = screen.getByRole("button", { name: "Replace" });
-    expect(find).toHaveAttribute("aria-pressed", "true");
-    expect(replace).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(find);
-    fireEvent.click(replace);
-    expect(onRequestFind).toHaveBeenCalledTimes(1);
-    expect(onRequestReplace).toHaveBeenCalledTimes(1);
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole("button", { name: "Find" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Replace" })).not.toBeInTheDocument();
   });
 
-  it("floats open FindBar content below toolbar mode buttons", () => {
+  it("floats shortcut-opened FindBar below top chrome without reserving a toolbar row", () => {
     const { container } = render(
       <DocumentToolbarSearch
         findBar={<div data-testid="find-bar" />}
@@ -36,11 +29,12 @@ describe("document toolbar find", () => {
     );
 
     expect(screen.getByTestId("find-bar")).toBeInTheDocument();
-    expect(container.querySelector("[data-vr-toolbar-search]")).toHaveAttribute(
-      "data-vr-search-open",
-      "true",
+    expect(container.querySelector("[data-vr-toolbar-find]")).toHaveClass(
+      "absolute",
+      "right-3",
+      "top-full",
     );
-    expect(container.querySelector("[data-vr-toolbar-find]")).toHaveClass("absolute", "top-full");
+    expect(container.querySelector("[data-vr-toolbar-search]")).not.toBeInTheDocument();
   });
 
   it("renders no row or trigger without toolbar ownership", () => {

@@ -795,33 +795,15 @@ body {
   border-radius: 2px;
 }
 
-/* Document search stays beside toolbar controls while horizontal room exists. Only constrained
-   windows move open controls below, preserving document height on normal desktop layouts. */
+/* Search has no persistent toolbar chrome. Shortcuts open one overlay below each format's top
+   chrome without reserving document height. */
 .vr-document-toolbar-search-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  position: relative;
+  display: block;
 }
 
 .vr-document-toolbar-main {
   min-width: 0;
-}
-
-.vr-document-toolbar-search {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem 0.5rem;
-  background: var(--panel-2);
-}
-
-.vr-document-toolbar-search [data-vr-toolbar-find] {
-  width: auto;
-  max-width: min(34rem, 44vw);
-  margin-left: 0.25rem;
-  padding-left: 0.5rem;
-  border-left: 1px solid var(--line);
 }
 
 /* Image cropper — keep the focused crop tool visually inside ViewRight's shell. */

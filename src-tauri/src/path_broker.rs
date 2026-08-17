@@ -24,6 +24,10 @@ pub struct PathBroker {
     allowed: Mutex<HashSet<PathBuf>>,
     known_tokens: Mutex<KnownTokens>,
     stream_tokens: Mutex<HashMap<String, PathBuf>>,
+    /// Opaque per-tab grants over a *directory* tree, backing the `viewright-site://` protocol.
+    /// Distinct from `allowed` (which holds individual files) because an HTML site legitimately
+    /// reads many files the user never opened by name; see `crate::site_root`.
+    site_roots: Mutex<HashMap<String, PathBuf>>,
     /// Ring of the last `WRITE_TARGET_RING_CAP` paths written via `write_document(_base64)`. Lets
     /// `regrant_saved_target` re-grant a save-as/duplicate target without handing the renderer a
     /// generic "grant any existing path" command.
@@ -293,6 +297,55 @@ impl PathBroker {
         };
         tokens.insert(token.clone(), normalized);
         Ok(token)
+    }
+
+    /// Mint an opaque token for a *directory* the preview may read subresources from.
+    ///
+    /// Unlike `grant_normalized`, this does not add anything to `allowed`: a site root authorizes
+    /// only the containment-checked, MIME-allowlisted reads that `crate::site_root` performs, never
+    /// the general document read/write commands. Callers must pass a directory that
+    /// `site_root::infer_site_root` produced, so the breadth limits there apply to every grant.
+    pub fn grant_site_root(&self, dir: impl AsRef<Path>) -> Result<String, String> {
+        let dir = std::fs::canonicalize(dir.as_ref()).map_err(|e| e.to_string())?;
+        if !dir.is_dir() {
+            return Err("site root is not a directory".into());
+        }
+        let mut roots = self
+            .site_roots
+            .lock()
+            .map_err(|_| "path broker lock poisoned".to_string())?;
+        // Each grant gets its own token, deliberately NOT deduplicated by directory. Two tabs open
+        // on files under the same project would otherwise share one token, and the first tab to
+        // close would revoke the second tab's live preview out from under it. The map stays bounded
+        // because exactly one grant is minted per open HTML tab.
+        let token = loop {
+            let token = random_token("site-")?;
+            if !roots.contains_key(&token) {
+                break token;
+            }
+        };
+        roots.insert(token.clone(), dir);
+        Ok(token)
+    }
+
+    /// Resolve a site-root token to its granted directory. Returns `Err` for a token that was never
+    /// minted or has since been revoked, so a stale preview URL cannot revive a closed tab's grant.
+    pub fn resolve_site_root(&self, token: &str) -> Result<PathBuf, String> {
+        self.site_roots
+            .lock()
+            .map_err(|_| "path broker lock poisoned".to_string())?
+            .get(token)
+            .cloned()
+            .ok_or_else(|| "unknown or revoked site root token".to_string())
+    }
+
+    /// Drop a site-root grant when its tab closes. Idempotent.
+    pub fn revoke_site_root(&self, token: &str) -> Result<(), String> {
+        self.site_roots
+            .lock()
+            .map_err(|_| "path broker lock poisoned".to_string())?
+            .remove(token);
+        Ok(())
     }
 
     /// Resolve an opaque stream token to its current target. This is intentionally independent of

@@ -7,6 +7,10 @@ const bridge = vi.hoisted(() => ({
   openFileDialog: vi.fn(async () => null),
   readRelativeAsset: vi.fn(async () => null),
   readRelativeScript: vi.fn(async () => null),
+  // No site-root grant under test: previews fall back to the inlining path, which is what the
+  // assertions in these suites describe.
+  grantSiteRoot: vi.fn(async () => null),
+  revokeSiteRoot: vi.fn(async () => {}),
   openDevtools: vi.fn(async () => {}),
   onContextViewSource: vi.fn(async () => () => {}),
   onContextOpenLinkTab: vi.fn(async () => () => {}),

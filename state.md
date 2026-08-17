@@ -1,6 +1,33 @@
 # ViewRight State
 
-Last updated: 2026-08-15
+Last updated: 2026-08-17
+
+## HTML site-root asset parity (2026-08-17)
+
+- Local HTML previews resolve relative assets across an inferred *site root* (nearest enclosing
+  directory carrying `.git`/`package.json`/`Cargo.toml`/similar, capped at 12 levels, never the home
+  or filesystem root, falling back to the document's own folder). This fixes local images that were
+  unviewable whenever a page referenced anything above its own directory.
+- Subresources are served over a new tokenized `viewright-site://` protocol with HTTP range support
+  and no size ceiling, replacing base64 inlining for media. The preview carries a `<base>`, so
+  `srcset`, `poster`, `@import`, inline `style="url()"`, `<track>` and fonts resolve natively.
+  Inlining still runs underneath as a fallback, so images survive even if the protocol is
+  unavailable.
+- Grants are per tab, opaque, revoked on unmount, and independent per tab even on a shared root.
+  They are display-only: MIME allowlist, `.env` denial, canonicalize-then-contain symlink checks,
+  and `connect-src` deliberately excludes the scheme so a page cannot exfiltrate granted bytes.
+- Verification: 145 Rust tests (fmt + clippy `-D warnings` clean), 194 files / 1,380 frontend tests,
+  27 JS regression guards, `pnpm verify:js` green including production build, DOCX fidelity, and
+  dependency audit. Rust protocol tests cover parent-relative serving, range requests, a 9 MiB file
+  past the old 8 MiB cap, symlink escape, `.env` refusal, revocation, and percent-encoded names.
+- NOT verified on-device: the WebView's handling of `viewright-site://` subresources inside the
+  opaque-origin sandboxed iframe was not confirmed visually (screen-control access was declined during
+  this session). The inlining fallback is what makes that risk non-fatal — images resolve through the
+  widened root regardless. Confirm on the installed build before publishing.
+- Also in this working state: document toolbar Find/Replace buttons removed in favour of the
+  shortcut-opened overlay FindBar (`DocumentToolbarFind.tsx`, `index.css`).
+- Open gap (non-blocking): no "Choose Site Root" picker when no project marker is found; the
+  document's own directory is used, which matches prior behaviour.
 
 ## Windows 0.1.84 responsive search toolbar + Markdown first-paint installer (2026-08-15)
 

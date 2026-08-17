@@ -11,6 +11,7 @@ mod native_license_adapter;
 mod path_broker;
 mod persistence;
 mod setup_recovery;
+mod site_root;
 mod startup_cache;
 mod traffic_lights;
 mod watcher;
@@ -132,6 +133,19 @@ pub fn run() {
         |ctx, request, responder| {
             let broker = ctx.app_handle().state::<PathBroker>();
             binary_stream::serve_token_request(broker.inner(), &request, move |response| {
+                responder.respond(response);
+            });
+        },
+    );
+
+    // Site subresources for HTML previews. Same async shape and reasoning as `viewright-stream`
+    // above: validation is cheap and synchronous, the body read moves to its own thread so a large
+    // video never blocks this callback. See `site_root` for the containment and MIME rules.
+    let builder = builder.register_asynchronous_uri_scheme_protocol(
+        "viewright-site",
+        |ctx, request, responder| {
+            let broker = ctx.app_handle().state::<PathBroker>();
+            site_root::serve_site_request(broker.inner(), &request, move |response| {
                 responder.respond(response);
             });
         },
@@ -282,6 +296,8 @@ pub fn run() {
             commands::read_relative_asset,
             commands::read_relative_script,
             commands::grant_relative_file,
+            commands::grant_site_root,
+            commands::revoke_site_root,
             commands::open_external,
             commands::save_markdown_asset,
             commands::commit_markdown_asset,

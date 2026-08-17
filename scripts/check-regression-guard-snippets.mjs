@@ -255,7 +255,10 @@ export const requiredFileSnippets = [
   {
     file: "src/documents/html/htmlInteractive.ts",
     snippets: [
-      "script-src 'unsafe-inline' blob: http: https:",
+      "script-src 'unsafe-inline' viewright-site: blob: http: https:",
+      // The site protocol is granted for subresource DISPLAY only. If `viewright-site:` ever
+      // appears in connect-src, a hostile local page could read the granted project tree and post
+      // it out; this exact-string guard is what stops that being loosened silently.
       "connect-src http: https:",
       "remote code cannot reach the app",
     ],
@@ -264,9 +267,9 @@ export const requiredFileSnippets = [
     file: "src/documents/html/HtmlViewer.tsx",
     snippets: [
       "Strict CSP: no network of any kind",
-      "img-src data: blob:;",
-      "style-src 'unsafe-inline';",
-      "font-src data:;",
+      "img-src viewright-site: data: blob:;",
+      "style-src 'unsafe-inline' viewright-site:;",
+      "font-src viewright-site: data:;",
     ],
   },
 ];

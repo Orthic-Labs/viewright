@@ -1,6 +1,6 @@
 ﻿// @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
-import { buildPreviewHtml, isLocalRelative, dirOf, joinRel } from "./htmlInline";
+import { buildPreviewHtml, isLocalRelative, dirOf, joinRel, siteBaseHref } from "./htmlInline";
 import { readRelativeAsset } from "../../state/tauriBridge";
 
 vi.mock("../../state/tauriBridge", () => ({
@@ -66,7 +66,7 @@ describe("buildPreviewHtml", () => {
 
     expect(html).toContain('data-vr-missing-src="assets/app-store.svg"');
     expect(html).toContain("data:image/svg+xml");
-    expect(html).toContain("Image%20not%20found");
+    expect(html).toContain("Image%20unavailable");
   });
 
   it("inlines local audio for srcdoc previews", async () => {
@@ -81,5 +81,102 @@ describe("buildPreviewHtml", () => {
     );
 
     expect(html).toContain('src="data:audio/wav;base64,UklGRg=="');
+  });
+});
+
+describe("site-root base resolution (browser parity path)", () => {
+  const grant = { token: "site-abc", root: "/Volumes/D/claude/coderight" };
+
+  it("points the base at the document's own directory, not the site root", () => {
+    // Relative refs in the page are written against the DOCUMENT's folder, so a base pointing at
+    // the root would silently resolve every `src` one or more levels too high.
+    expect(siteBaseHref("/Volumes/D/claude/coderight/dsv4-flash/gallery.html", grant)).toBe(
+      "viewright-site://localhost/site-abc/dsv4-flash/",
+    );
+  });
+
+  it("emits a bare root base for a document sitting directly in the root", () => {
+    expect(siteBaseHref("/Volumes/D/claude/coderight/index.html", grant)).toBe(
+      "viewright-site://localhost/site-abc/",
+    );
+  });
+
+  it("percent-encodes directory segments so spaces and non-ASCII resolve", () => {
+    expect(siteBaseHref("/Volumes/D/claude/coderight/my docs/café/a.html", grant)).toBe(
+      "viewright-site://localhost/site-abc/my%20docs/caf%C3%A9/",
+    );
+  });
+
+  it("returns null when the document is not inside the grant", () => {
+    // Falling back to inlining is correct here; emitting a base anyway would point the page at a
+    // directory we never granted and break every relative asset.
+    expect(siteBaseHref("/Volumes/D/claude/elsewhere/page.html", grant)).toBeNull();
+  });
+
+  it("injects the base and leaves refs the rewriter cannot reach for the WebView to resolve", async () => {
+    vi.mocked(readRelativeAsset).mockClear();
+    const html = await buildPreviewHtml(
+      `<html><body><img src="../repos/app/shot.png"><img srcset="a.png 1x, b.png 2x"><video poster="p.jpg" src="clip.mp4"></video></body></html>`,
+      "/Volumes/D/claude/coderight/dsv4-flash/gallery.html",
+      undefined,
+      grant,
+    );
+
+    expect(html).toContain('<base href="viewright-site://localhost/site-abc/dsv4-flash/">');
+    // `srcset` and `poster` are never rewritten by the inliner — the base is the only thing that
+    // makes them resolve, which is the parity gap this change closes.
+    expect(html).toContain('srcset="a.png 1x, b.png 2x"');
+    expect(html).toContain('poster="p.jpg"');
+    // Media stays a real URL so it streams with range support instead of being base64'd whole.
+    expect(html).toContain('src="clip.mp4"');
+  });
+
+  it("keeps a failed image ref intact when a base can still resolve it", async () => {
+    vi.mocked(readRelativeAsset).mockResolvedValue(null);
+    const html = await buildPreviewHtml(
+      `<html><body><img src="shot.png"></body></html>`,
+      "/Volumes/D/claude/coderight/index.html",
+      undefined,
+      grant,
+    );
+
+    // Stamping the placeholder here would manufacture a broken image out of one the WebView is
+    // about to load through the protocol.
+    expect(html).toContain('src="shot.png"');
+    expect(html).not.toContain("Image%20unavailable");
+  });
+
+  it("still reports an unavailable image when there is no base to fall back on", async () => {
+    vi.mocked(readRelativeAsset).mockResolvedValue(null);
+    const html = await buildPreviewHtml(
+      `<html><body><img src="shot.png"></body></html>`,
+      "/Volumes/D/claude/coderight/index.html",
+    );
+
+    expect(html).toContain("Image%20unavailable");
+  });
+
+  it("drops a page-authored <base> so it cannot redirect granted refs", async () => {
+    const html = await buildPreviewHtml(
+      `<html><head><base href="https://evil.example/"></head><body><img src="a.png"></body></html>`,
+      "/Volumes/D/claude/coderight/index.html",
+      undefined,
+      grant,
+    );
+
+    expect(html).not.toContain("evil.example");
+    expect(html).toContain('<base href="viewright-site://localhost/site-abc/">');
+  });
+
+  it("falls back to inlining when there is no grant", async () => {
+    vi.mocked(readRelativeAsset).mockClear();
+    vi.mocked(readRelativeAsset).mockResolvedValue(null);
+    const html = await buildPreviewHtml(
+      `<html><body><img src="a.png"></body></html>`,
+      "/Volumes/D/claude/coderight/index.html",
+    );
+
+    expect(html).not.toContain("<base");
+    expect(readRelativeAsset).toHaveBeenCalled();
   });
 });

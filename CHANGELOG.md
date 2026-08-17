@@ -4,6 +4,39 @@ All notable ViewRight release changes are recorded here. The project follows the
 
 ## Unreleased
 
+### Fixed
+
+- Local HTML pages now load assets that live outside the file's own folder, the
+  way a browser does. Opening an HTML file grants that tab a *site root* — the
+  nearest enclosing project directory, found by walking up for markers such as
+  `.git`, `package.json` or `Cargo.toml` — and relative references resolve
+  anywhere inside it. A gallery in one subfolder referencing `../repos/...`
+  previously rendered every image as a placeholder; there was no size or path
+  problem to fix, the reads were simply confined to the document's directory.
+- Video and audio in local HTML stream instead of being inlined. Base64
+  inlining capped media at 8 MiB and could not answer range requests, so large
+  clips failed outright and playable ones could not seek. Media is now served
+  over a tokenized `viewright-site://` protocol with HTTP range support and no
+  size ceiling.
+- `srcset`, `poster`, `@import`, inline `style="url()"`, `<track>` and web
+  fonts now resolve in local HTML previews. These were never rewritten by the
+  asset inliner, so they silently failed; the preview now carries a `<base>`
+  and the WebView resolves them itself.
+- Filenames containing spaces or non-ASCII characters resolve in HTML
+  previews (the URL was not percent-decoded before hitting the filesystem).
+- An image the preview cannot read is labelled "Image unavailable" rather than
+  "Image not found" — the read can also fail on containment or size, and
+  asserting the file was missing sent people looking for the wrong problem.
+
+### Security
+
+- The site-root grant is display-only. It is scoped to a MIME allowlist,
+  refuses `.env`-style files, rejects symlinks that resolve outside the root,
+  and is revoked when its tab closes. `connect-src` deliberately excludes
+  `viewright-site:`, so a local page can render granted files but cannot read
+  their bytes back and send them anywhere — matching what a browser permits a
+  `file://` document.
+
 ## 0.1.19
 
 ### Changed

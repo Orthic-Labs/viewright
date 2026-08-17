@@ -47,6 +47,55 @@ export function joinRel(dir: string, rel: string): string {
   return dir ? `${dir}/${r}` : r;
 }
 
+/** A granted site root for one HTML tab: the opaque protocol token plus the directory it covers. */
+export interface SiteRootGrant {
+  token: string;
+  root: string;
+}
+
+/** Split an absolute path on either separator, dropping empty segments. */
+function pathSegments(path: string): string[] {
+  return path.split(/[\\/]+/).filter(Boolean);
+}
+
+/**
+ * Build the `<base href>` for a document inside a granted site root.
+ *
+ * The base must point at the DOCUMENT'S OWN directory (with a trailing slash), not at the root:
+ * that is what makes `src="a.png"` and `src="../b.png"` resolve exactly as they would in a browser
+ * opening the same file. Returns null when the document is not actually inside the root, so a
+ * mismatched grant degrades to the inlining path rather than producing a wrong base.
+ */
+export function siteBaseHref(docPath: string, grant: SiteRootGrant): string | null {
+  const rootSegments = pathSegments(grant.root);
+  const docSegments = pathSegments(docPath);
+  if (docSegments.length <= rootSegments.length) return null;
+  const caseFold = (s: string) => (isWindowsStylePath(docPath) ? s.toLowerCase() : s);
+  for (let i = 0; i < rootSegments.length; i += 1) {
+    if (caseFold(rootSegments[i]) !== caseFold(docSegments[i])) return null;
+  }
+  // Drop the file name: the base is a directory URL and must end in "/".
+  const relDir = docSegments.slice(rootSegments.length, -1);
+  const encoded = relDir.map((segment) => encodeURIComponent(segment)).join("/");
+  return `viewright-site://localhost/${grant.token}/${encoded}${encoded ? "/" : ""}`;
+}
+
+function isWindowsStylePath(path: string): boolean {
+  return /^[a-z]:[\\/]/i.test(path) || path.startsWith("\\\\");
+}
+
+/** Insert (or replace) the preview's `<base>` so the WebView resolves every relative subresource —
+ *  `src`, `srcset`, `poster`, CSS `url()`, `@import`, `<track>`, fonts — through the site protocol,
+ *  the same way a browser resolves them against a `file://` document URL. */
+export function applySiteBase(doc: Document, baseHref: string): void {
+  const head = doc.head ?? doc.documentElement;
+  // A page-authored <base> would otherwise redirect our relative refs somewhere we did not grant.
+  for (const existing of Array.from(doc.querySelectorAll("base"))) existing.remove();
+  const base = doc.createElement("base");
+  base.setAttribute("href", baseHref);
+  head.insertBefore(base, head.firstChild);
+}
+
 function decodeBase64Utf8(b64: string): string {
   const bin = atob(b64);
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
@@ -76,13 +125,16 @@ function escapeSvgText(text: string): string {
   });
 }
 
+/** Placeholder for an image the inlining fallback could not read. Deliberately says "unavailable",
+ *  not "not found": the read can also fail because the file is outside the granted root or exceeds
+ *  the inline cap, and asserting the file is missing sent people looking for the wrong bug. */
 function brokenImageDataUri(src: string, alt: string | null): string {
   const label = (alt || src.split(/[\\/]/).pop() || "missing image").slice(0, 48);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="96" viewBox="0 0 320 96" role="img" aria-label="Missing image">
   <rect width="319" height="95" x=".5" y=".5" fill="#f8f8f8" stroke="#cfcfcf"/>
   <path d="M22 58l20-22 16 17 11-12 31 33H22z" fill="#d7d7d7"/>
   <circle cx="72" cy="31" r="8" fill="#d7d7d7"/>
-  <text x="116" y="42" fill="#555" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700">Image not found</text>
+  <text x="116" y="42" fill="#555" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700">Image unavailable</text>
   <text x="116" y="64" fill="#777" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12">${escapeSvgText(label)}</text>
 </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -96,6 +148,7 @@ async function inlineCssUrls(
   docPath: string,
   budget: Budget,
   rootPath?: string,
+  siteToken?: string,
 ): Promise<string> {
   const urlRe = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
   const seen = new Map<string, string>(); // raw ref → data URI (dedupe repeated refs)
@@ -114,7 +167,7 @@ async function inlineCssUrls(
   budget.n += toFetch.length;
   await Promise.all(
     toFetch.map(async (raw) => {
-      const asset = await readRelativeAsset(docPath, joinRel(baseDir, raw), rootPath);
+      const asset = await readRelativeAsset(docPath, joinRel(baseDir, raw), rootPath, siteToken);
       if (asset) seen.set(raw, `data:${asset.mime};base64,${asset.base64}`);
     }),
   );
@@ -138,10 +191,25 @@ export async function buildPreviewHtml(
   rawHtml: string,
   docPath?: string,
   rootPath?: string,
+  siteRoot?: SiteRootGrant | null,
 ): Promise<string> {
   if (!docPath || typeof DOMParser === "undefined") return rawHtml;
   const budget: Budget = { n: 0 };
   const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+
+  // A granted site root gets a <base>, so the WebView resolves everything attribute rewriting
+  // cannot reach — `srcset`, `poster`, `@import`, inline `style="url()"`, `<track>`, fonts — and
+  // does it for files above the document's own folder, with no size ceiling and with HTTP ranges
+  // so video seeks.
+  //
+  // Inlining still runs underneath it, deliberately. The two layers are complementary, not
+  // redundant: whichever refs inlining rewrites become `data:` URIs and never hit the protocol,
+  // and everything it leaves alone falls through to the base. That keeps images working even if
+  // the protocol is unavailable, which matters because a preview whose every asset 404s is a far
+  // worse failure than one that merely misses `srcset` variants.
+  const baseHref = siteRoot ? siteBaseHref(docPath, siteRoot) : null;
+  if (baseHref) applySiteBase(doc, baseHref);
+  const siteToken = baseHref ? siteRoot?.token : undefined;
 
   // Each eligible <img> consumes its own budget unit (no dedupe — matches the original loop, which
   // never deduped by src). Phase 1 decides which elements are in-budget synchronously (document
@@ -158,9 +226,12 @@ export async function buildPreviewHtml(
     budget.n += jobs.length;
     await Promise.all(
       jobs.map(async ({ el, src }) => {
-        const asset = await readRelativeAsset(docPath, src, rootPath);
+        const asset = await readRelativeAsset(docPath, src, rootPath, siteToken);
         if (asset) el.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
-        else {
+        else if (!baseHref) {
+          // Only claim failure when nothing else can resolve this ref. With a base in place the
+          // original relative src is still live, so overwriting it with a placeholder would
+          // manufacture a broken image out of one the WebView could have loaded.
           el.setAttribute("src", brokenImageDataUri(src, el.getAttribute("alt")));
           el.setAttribute("data-vr-missing-src", src);
         }
@@ -168,9 +239,15 @@ export async function buildPreviewHtml(
     );
   }
 
+  // Media is streamed, never inlined, whenever a base exists: base64 in a `data:` URI cannot be
+  // range-requested (so video will not seek) and the whole file must sit in memory at once, which
+  // is exactly what the 8 MiB inline cap was rejecting.
   {
     const jobs: { el: Element; src: string }[] = [];
-    for (const media of Array.from(doc.querySelectorAll("audio[src], video[src], source[src]"))) {
+    const mediaEls = baseHref
+      ? []
+      : Array.from(doc.querySelectorAll("audio[src], video[src], source[src]"));
+    for (const media of mediaEls) {
       if (budget.n + jobs.length >= MAX_INLINE) break;
       const src = media.getAttribute("src");
       if (!src || !isLocalRelative(src)) continue;
@@ -179,7 +256,7 @@ export async function buildPreviewHtml(
     budget.n += jobs.length;
     await Promise.all(
       jobs.map(async ({ el, src }) => {
-        const asset = await readRelativeAsset(docPath, joinRel("", src), rootPath);
+        const asset = await readRelativeAsset(docPath, joinRel("", src), rootPath, siteToken);
         if (asset) el.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
       }),
     );
@@ -202,16 +279,18 @@ export async function buildPreviewHtml(
     const fetched = await Promise.all(
       jobs.map(async (job) => ({
         ...job,
-        asset: await readRelativeAsset(docPath, job.href, rootPath),
+        asset: await readRelativeAsset(docPath, job.href, rootPath, siteToken),
       })),
     );
     for (const { el, href, asset } of fetched) {
       if (!asset) {
-        el.remove();
+        // Same reasoning as images: with a base, the <link> can still resolve through the protocol,
+        // so removing it would strip styling the WebView was about to load.
+        if (!baseHref) el.remove();
         continue;
       }
       let css = decodeBase64Utf8(asset.base64);
-      css = await inlineCssUrls(css, dirOf(href), docPath, budget, rootPath);
+      css = await inlineCssUrls(css, dirOf(href), docPath, budget, rootPath, siteToken);
       const style = doc.createElement("style");
       style.setAttribute("data-vr-inlined", "");
       style.textContent = css;
@@ -222,7 +301,7 @@ export async function buildPreviewHtml(
   // Resolve url()s inside the page's own inline <style> blocks too (skip the ones we just created).
   for (const st of Array.from(doc.querySelectorAll("style"))) {
     if (st.hasAttribute("data-vr-inlined") || !st.textContent) continue;
-    st.textContent = await inlineCssUrls(st.textContent, "", docPath, budget, rootPath);
+    st.textContent = await inlineCssUrls(st.textContent, "", docPath, budget, rootPath, siteToken);
   }
 
   return `<!doctype html>${doc.documentElement.outerHTML}`;

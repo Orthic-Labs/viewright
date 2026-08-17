@@ -211,6 +211,7 @@ describe("HtmlViewer find bridge", () => {
         "D:/site/pages/current.html",
         "../other.html",
         "D:/site/index.html",
+        undefined,
       ),
     );
     expect(onOpenPath).toHaveBeenCalledWith("D:/site/other.html");

@@ -155,6 +155,7 @@ export async function readRelativeAsset(
   docPath: string,
   rel: string,
   rootPath?: string,
+  siteToken?: string,
 ): Promise<{ mime: string; base64: string } | null> {
   if (!inTauri()) return null;
   try {
@@ -162,6 +163,7 @@ export async function readRelativeAsset(
       docPath,
       rel,
       rootPath,
+      siteToken,
     });
   } catch {
     return null;
@@ -175,10 +177,11 @@ export async function readRelativeScript(
   docPath: string,
   rel: string,
   rootPath?: string,
+  siteToken?: string,
 ): Promise<string | null> {
   if (!inTauri()) return null;
   try {
-    return await invoke<string>("read_relative_script", { docPath, rel, rootPath });
+    return await invoke<string>("read_relative_script", { docPath, rel, rootPath, siteToken });
   } catch {
     return null;
   }
@@ -191,12 +194,38 @@ export async function grantRelativeFile(
   docPath: string,
   rel: string,
   rootPath?: string,
+  siteToken?: string,
 ): Promise<string | null> {
   if (!inTauri()) return null;
   try {
-    return await invoke<string>("grant_relative_file", { docPath, rel, rootPath });
+    return await invoke<string>("grant_relative_file", { docPath, rel, rootPath, siteToken });
   } catch {
     return null;
+  }
+}
+
+/** Infer and grant this HTML tab's site root (nearest enclosing project directory), returning the
+ *  opaque token that backs `viewright-site://` subresource URLs plus the granted directory for
+ *  display. Returns null outside Tauri, so browser/dev/test builds fall back to inlining. */
+export async function grantSiteRoot(
+  docPath: string,
+): Promise<{ token: string; root: string } | null> {
+  if (!inTauri()) return null;
+  try {
+    return await invoke<{ token: string; root: string }>("grant_site_root", { docPath });
+  } catch {
+    return null;
+  }
+}
+
+/** Release a site-root grant when its tab closes. Best-effort: a failure here only means the grant
+ *  outlives the tab until the process exits, never a broken tab. */
+export async function revokeSiteRoot(token: string): Promise<void> {
+  if (!inTauri()) return;
+  try {
+    await invoke("revoke_site_root", { token });
+  } catch {
+    /* best-effort */
   }
 }
 

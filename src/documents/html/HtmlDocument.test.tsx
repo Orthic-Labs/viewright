@@ -220,10 +220,13 @@ describe("HtmlDocument modes", () => {
       expect(iframe.getAttribute("srcdoc") ?? "").toContain("Content-Security-Policy"),
     );
     const srcDoc = iframe.getAttribute("srcdoc") ?? "";
-    expect(srcDoc).toContain("img-src data: blob:");
-    expect(srcDoc).toContain("media-src data: blob:");
-    expect(srcDoc).toContain("style-src 'unsafe-inline'");
-    expect(srcDoc).toContain("font-src data:");
+    expect(srcDoc).toContain("img-src viewright-site: data: blob:");
+    expect(srcDoc).toContain("media-src viewright-site: data: blob:");
+    expect(srcDoc).toContain("style-src 'unsafe-inline' viewright-site:");
+    expect(srcDoc).toContain("font-src viewright-site: data:");
+    // Safe mode still has no network and no fetch channel of any kind: the site protocol is
+    // granted for subresource display only, never for connect-src.
+    expect(srcDoc).not.toContain("connect-src");
     expect(srcDoc).not.toContain("http:");
     expect(srcDoc).not.toContain("https:");
   });

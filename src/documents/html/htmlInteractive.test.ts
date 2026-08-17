@@ -45,6 +45,7 @@ describe("buildInteractivePreviewHtml", () => {
       "D:\\site\\index.html",
       "app.js",
       "D:\\site\\index.html",
+      undefined, // no site-root token in this build → entry-root containment
     );
     expect(html).toContain("window.appReady = true;");
     expect(html).toContain("window.inlineReady = true;");
@@ -109,6 +110,7 @@ describe("buildInteractivePreviewHtml", () => {
       "D:\\site\\local-first\\index.html",
       "../assets/app.js",
       "D:\\site\\index.html",
+      undefined,
     );
     expect(html).toContain("window.appReady = true;");
     expect(html).not.toContain("data-vr-blocked-script");
@@ -124,15 +126,23 @@ describe("buildInteractivePreviewHtml", () => {
 
     expect(html).toContain(`default-src 'none'`);
     expect(html).toContain(`form-action 'none'`);
-    expect(html).toContain(`base-uri 'none'`);
+    // `base-uri` is narrowed to the site protocol rather than forbidden outright: the preview
+    // injects its own <base> to resolve local subresources, and pinning the directive to that one
+    // scheme still stops a page-authored <base> from pointing anywhere else.
+    expect(html).toContain(`base-uri viewright-site:`);
     const csp = html.match(/Content-Security-Policy"\s+content="([^"]+)"/)?.[1] ?? "";
-    expect(csp).toContain("style-src 'unsafe-inline' http: https:");
-    expect(csp).toContain("img-src data: blob: http: https:");
-    expect(csp).toContain("font-src data: http: https:");
+    expect(csp).toContain("style-src 'unsafe-inline' viewright-site: http: https:");
+    expect(csp).toContain("img-src viewright-site: data: blob: http: https:");
+    expect(csp).toContain("font-src viewright-site: data: http: https:");
+    expect(csp).toContain("media-src viewright-site: data: blob: http: https:");
     // Remote scripts + network are allowed so CDN-driven pages render like a browser tab. App/OS
     // safety comes from the opaque-origin sandbox (asserted in HtmlDocument.test.tsx), NOT the CSP.
     expect(csp).toMatch(/script-src[^;]*\bhttp:\s+https:/);
     expect(csp).toContain("connect-src http: https:");
+    // The exfiltration guard, and the reason site assets are display-only: a page may RENDER files
+    // from the granted root but must never be able to fetch their bytes and post them out. Losing
+    // this line would turn a site-root grant into a project-wide read channel for hostile HTML.
+    expect(csp).not.toMatch(/connect-src[^;]*viewright-site:/);
     expect(html).toContain("session-2");
     expect(html).toContain("viewright:interactive-html-link");
     expect(html).toContain(INTERACTIVE_HTML_PRINT);

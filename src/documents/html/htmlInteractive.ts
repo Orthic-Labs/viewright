@@ -1,4 +1,5 @@
-﻿import { readRelativeScript } from "../../state/tauriBridge";
+﻿import type { SiteRootGrant } from "./htmlInline";
+import { readRelativeScript } from "../../state/tauriBridge";
 import { buildPreviewHtml, isLocalRelative, joinRel } from "./htmlInline";
 import { bridgeScript } from "./htmlBridgeScript";
 import { htmlThemeStyleHtml } from "./htmlTheme";
@@ -62,8 +63,9 @@ export async function buildInteractivePreviewHtml(
   rootPath = docPath,
   scrollTarget?: string,
   scrollY?: number,
+  siteRoot?: SiteRootGrant | null,
 ): Promise<string> {
-  const inlinedAssets = await buildPreviewHtml(rawHtml, docPath, rootPath);
+  const inlinedAssets = await buildPreviewHtml(rawHtml, docPath, rootPath, siteRoot);
   if (typeof DOMParser === "undefined") return inlinedAssets;
   const doc = new DOMParser().parseFromString(inlinedAssets, "text/html");
 
@@ -86,7 +88,12 @@ export async function buildInteractivePreviewHtml(
       // Same-folder classic scripts are INLINED (about:srcdoc has no base URL, so a relative src can't
       // resolve — we read it off disk via Rust and inline it; works with no network).
       if (isLocalRelative(src) && isClassicScript(script.getAttribute("type"))) {
-        const text = await readRelativeScript(docPath, joinRel("", src), rootPath);
+        const text = await readRelativeScript(
+          docPath,
+          joinRel("", src),
+          rootPath,
+          siteRoot?.token,
+        );
         if (text == null) {
           script.replaceWith(blockedScriptPlaceholder(doc, "unreadable source"));
           return;
@@ -114,7 +121,13 @@ export async function buildInteractivePreviewHtml(
   csp.setAttribute("http-equiv", "Content-Security-Policy");
   csp.setAttribute(
     "content",
-    "default-src 'none'; script-src 'unsafe-inline' blob: http: https:; style-src 'unsafe-inline' http: https:; img-src data: blob: http: https:; font-src data: http: https:; media-src data: blob: http: https:; connect-src http: https:; base-uri 'none'; form-action 'none'",
+        // `viewright-site:` is granted for SUBRESOURCES only, and `base-uri` is narrowed to it so our
+    // injected <base> is allowed while a page-authored one still cannot point anywhere else.
+    // `connect-src` deliberately omits it: a page may DISPLAY files from the granted root, but may
+    // not read their bytes back via fetch/XHR and ship them somewhere. That is exactly what a
+    // browser permits for a `file://` document, and it is what stops a hostile page from
+    // exfiltrating the project tree the tab was granted.
+    "default-src 'none'; script-src 'unsafe-inline' viewright-site: blob: http: https:; style-src 'unsafe-inline' viewright-site: http: https:; img-src viewright-site: data: blob: http: https:; font-src viewright-site: data: http: https:; media-src viewright-site: data: blob: http: https:; connect-src http: https:; base-uri viewright-site:; form-action 'none'",
   );
   head.insertBefore(csp, head.firstChild);
 

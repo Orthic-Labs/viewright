@@ -9,6 +9,7 @@ import {
   type TextMatch,
   type TextNodeMapping,
 } from "../searchUtils";
+import type { SiteRootGrant } from "./htmlInline";
 import { appColorScheme, buildPreviewHtml, isLocalRelative, previewBootHtml } from "./htmlInline";
 import {
   htmlSrcDocCache,
@@ -46,6 +47,7 @@ export function HtmlViewer({
   content,
   docPath,
   rootPath,
+  siteRoot,
   registerSearchProvider,
   onRequestFind,
   onOpenPath,
@@ -63,6 +65,9 @@ export function HtmlViewer({
   /** Entry-file path: widens asset containment to the original site root so a navigated subpage can
    *  inline `../assets/…` that lives in a sibling folder under the root (matches Interactive mode). */
   rootPath?: string;
+  /** Granted site root for this tab. When present the preview resolves subresources through the
+   *  `viewright-site://` protocol instead of inlining them. */
+  siteRoot?: SiteRootGrant | null;
   registerSearchProvider?: (provider: SearchProvider | null) => void;
   onRequestFind?: () => void;
   /** Open a brokered absolute path as a ViewRight tab (used for internal relative-link navigation). */
@@ -106,6 +111,8 @@ export function HtmlViewer({
   docPathRef.current = docPath;
   const rootPathRef = useRef(rootPath);
   rootPathRef.current = rootPath;
+  const siteRootRef = useRef(siteRoot);
+  siteRootRef.current = siteRoot;
   const safeZoomRef = useRef(1);
   const zoomHudTimerRef = useRef<number | null>(null);
   const [zoomHud, setZoomHud] = useState<string | null>(null);
@@ -165,13 +172,13 @@ export function HtmlViewer({
     if (!active) return;
     let cancelled = false;
     void (async () => {
-      const cacheKey = `${docPath ?? ""}\u0000${rootPath ?? ""}\u0000${sourceChecksum(content)}`;
+      const cacheKey = `${docPath ?? ""}\u0000${rootPath ?? ""}\u0000${siteRoot?.token ?? ""}\u0000${sourceChecksum(content)}`;
       const cached = htmlSrcDocCache.get(cacheKey);
       if (cached) {
         if (!cancelled && buildId === buildIdRef.current) setSrcDoc(cached);
         return;
       }
-      const inlined = await buildPreviewHtml(content, docPath, rootPath);
+      const inlined = await buildPreviewHtml(content, docPath, rootPath, siteRoot);
       if (cancelled || buildId !== buildIdRef.current) {
         trackCancelledHtmlBuild();
         return;
@@ -179,9 +186,12 @@ export function HtmlViewer({
       // Strict CSP: no network of any kind, inline styles + local/data assets only. Injected at the START
       // of <head> so it governs everything that follows.
       const viewport = `<meta name="viewport" content="width=device-width, initial-scale=1">`;
-      const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">`;
+      const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src viewright-site: data: blob:; media-src viewright-site: data: blob:; style-src 'unsafe-inline' viewright-site:; font-src viewright-site: data:; base-uri viewright-site:; form-action 'none'">`;
       const clean = DOMPurify.sanitize(inlined, {
         WHOLE_DOCUMENT: true,
+        // <base> is ours (injected by buildPreviewHtml, and any page-authored one was removed
+        // there), and it is what makes relative subresources resolve — it must survive sanitizing.
+        ADD_TAGS: ["base"],
         FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
         FORBID_ATTR: ["onerror", "onload", "onclick"],
       });
@@ -197,7 +207,7 @@ export function HtmlViewer({
       cancelled = true;
       buildIdRef.current += 1;
     };
-  }, [active, content, docPath, rootPath]);
+  }, [active, content, docPath, rootPath, siteRoot]);
 
   useEffect(() => {
     const iframe = iframeRef.current;
@@ -344,7 +354,7 @@ export function HtmlViewer({
       if (isLocalRelative(href)) {
         const base = docPathRef.current;
         if (base) {
-          void grantRelativeFile(base, href, rootPathRef.current)
+          void grantRelativeFile(base, href, rootPathRef.current, siteRootRef.current?.token)
             .then((p) => {
               if (!p) return;
               if (newTab) onOpenPathRef.current?.(p, { background: true });

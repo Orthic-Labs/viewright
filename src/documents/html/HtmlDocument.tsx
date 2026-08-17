@@ -20,7 +20,9 @@ import {
 } from "./htmlInteractiveProtocol";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
+import type { SiteRootGrant } from "./htmlInline";
 import { previewBootHtml } from "./htmlInline";
+import { grantSiteRoot, revokeSiteRoot } from "../../state/tauriBridge";
 import { logEvent, logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
 import { printIsolatedHtmlMarkup } from "../../app/documentPrinting";
@@ -194,6 +196,28 @@ export function HtmlDocument({
   // the fresh content into `applied`. Bounded by a timeout so a later keystroke isn't mistaken for it.
   const reloadPendingRef = useRef(false);
   const [srcDoc, setSrcDoc] = useState(() => previewBootHtml());
+  // One site-root grant per tab, inferred in Rust from `entryPath` (nearest enclosing project
+  // directory). It is what lets the preview load assets that live above the document's own folder —
+  // the way a browser does — and it is revoked when the tab unmounts so the grant never outlives it.
+  const [siteRoot, setSiteRoot] = useState<SiteRootGrant | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    let granted: string | null = null;
+    void grantSiteRoot(entryPath).then((grant) => {
+      if (cancelled) {
+        // Unmounted while the grant was in flight — release it rather than leak it.
+        if (grant) void revokeSiteRoot(grant.token);
+        return;
+      }
+      granted = grant?.token ?? null;
+      setSiteRoot(grant);
+    });
+    return () => {
+      cancelled = true;
+      setSiteRoot(null);
+      if (granted) void revokeSiteRoot(granted);
+    };
+  }, [entryPath]);
   const [nonce, setNonce] = useState(0); // bumped by Reload to force a rebuild
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(initialSourceDrawerOpen);
@@ -846,7 +870,7 @@ export function HtmlDocument({
     let cancelled = false;
     const appliedAtBuild = applied;
     // Interactive srcDoc embeds this instance's session id, so never reuse its bytes across mounts.
-    const cacheKey = `${entryPath}\u0000${activePath}\u0000${sessionId}\u0000${nonce}\u0000${sourceChecksum(applied)}`;
+    const cacheKey = `${entryPath}\u0000${activePath}\u0000${sessionId}\u0000${nonce}\u0000${siteRoot?.token ?? ""}\u0000${sourceChecksum(applied)}`;
     const cached = htmlSrcDocCache.get(cacheKey);
     if (cached) {
       setSrcDoc(cached);
@@ -863,6 +887,7 @@ export function HtmlDocument({
       entryPath,
       pendingFragment ?? undefined,
       scrollYRef.current,
+      siteRoot,
     )
       .then((built) => {
         if (cancelled || !mountedRef.current) {
@@ -890,6 +915,7 @@ export function HtmlDocument({
     activePath,
     sessionId,
     entryPath,
+    siteRoot,
     nonce,
     pendingFragment,
   ]);
@@ -1087,6 +1113,7 @@ export function HtmlDocument({
             iframeRef={iframeRef}
             activePath={activePath}
             entryPath={entryPath}
+            siteRoot={siteRoot}
             applied={applied}
             themeKey={themeKey}
             drawerOpen={drawerOpen}

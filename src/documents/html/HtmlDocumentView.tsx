@@ -1,3 +1,4 @@
+import type { SiteRootGrant } from "./htmlInline";
 import { useEffect, type ReactNode, type RefObject } from "react";
 import { HtmlViewer } from "./HtmlViewer";
 import { BackToTopButton } from "../BackToTopButton";
@@ -50,6 +51,7 @@ export function HtmlDocumentView({
   iframeRef,
   activePath,
   entryPath,
+  siteRoot,
   applied,
   themeKey,
   drawerOpen,
@@ -74,6 +76,9 @@ export function HtmlDocumentView({
   iframeRef: RefObject<HTMLIFrameElement | null>;
   activePath: string;
   entryPath: string;
+  /** Granted site root for this tab; forwarded to Safe mode so it resolves subresources the same
+   *  way Interactive mode does. */
+  siteRoot?: SiteRootGrant | null;
   applied: string;
   themeKey: string;
   drawerOpen: boolean;
@@ -100,6 +105,7 @@ export function HtmlDocumentView({
         content={applied}
         docPath={activePath}
         rootPath={entryPath}
+        siteRoot={siteRoot}
         themeKey={themeKey}
         registerSearchProvider={drawerOpen ? undefined : registerSearchProvider}
         showBackToTop={!drawerOpen}

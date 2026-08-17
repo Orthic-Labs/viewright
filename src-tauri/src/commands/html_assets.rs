@@ -9,6 +9,12 @@ const MAX_ASSET_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_SCRIPT_BYTES: u64 = 2 * 1024 * 1024;
 
 #[derive(serde::Serialize)]
+pub struct SiteRootGrant {
+    token: String,
+    root: String,
+}
+
+#[derive(serde::Serialize)]
 pub struct AssetData {
     mime: String,
     base64: String,
@@ -63,11 +69,23 @@ fn resolve_contained_asset(
 fn authorized_relative_root_dir(
     html: &std::path::Path,
     root_path: Option<&str>,
+    site_token: Option<&str>,
     broker: &PathBroker,
 ) -> Result<std::path::PathBuf, String> {
     let html_parent = html
         .parent()
         .ok_or_else(|| "document has no parent directory".to_string())?;
+    // A site-root grant (inferred project root for this tab) widens containment from "the entry
+    // file's folder" to the whole project, which is what makes `../assets/x.png` resolve the way it
+    // does in a browser. It is checked first because it is always at least as wide as `root_path`.
+    if let Some(token) = site_token {
+        let root = broker.resolve_site_root(token)?;
+        let html = std::fs::canonicalize(html).map_err(|e| e.to_string())?;
+        if !html.starts_with(&root) {
+            return Err("document is outside the granted site root".into());
+        }
+        return Ok(root);
+    }
     let Some(root_path) = root_path else {
         return Ok(html_parent.to_path_buf());
     };
@@ -93,6 +111,7 @@ fn authorized_relative_root_dir(
 fn authorize_relative_doc(
     doc_path: &str,
     root_path: Option<&str>,
+    site_token: Option<&str>,
     broker: &PathBroker,
 ) -> Result<(std::path::PathBuf, std::path::PathBuf), ViewRightError> {
     let html = path_broker::normalize_existing_file(doc_path).map_err(broker_error)?;
@@ -105,8 +124,38 @@ fn authorize_relative_doc(
         .parent()
         .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?
         .to_path_buf();
-    let root_dir = authorized_relative_root_dir(&html, root_path, broker).map_err(broker_error)?;
+    let root_dir =
+        authorized_relative_root_dir(&html, root_path, site_token, broker).map_err(broker_error)?;
     Ok((base_dir, root_dir))
+}
+
+/// Infer and grant this tab's site root, returning an opaque token plus the granted directory for
+/// display. Called once when an HTML tab opens; the token backs both `viewright-site://` URLs and
+/// the widened containment used by the relative-read commands below.
+#[tauri::command]
+pub fn grant_site_root(
+    doc_path: String,
+    broker: State<PathBroker>,
+) -> Result<SiteRootGrant, ViewRightError> {
+    let html = path_broker::normalize_existing_file(&doc_path).map_err(broker_error)?;
+    if !broker.is_granted_normalized(&html).map_err(broker_error)? {
+        return Err(ViewRightError::BrokerDenied(
+            "document is not authorized; open it through ViewRight first".into(),
+        ));
+    }
+    let root = crate::site_root::infer_site_root(&html)
+        .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?;
+    let token = broker.grant_site_root(&root).map_err(broker_error)?;
+    Ok(SiteRootGrant {
+        token,
+        root: path_broker::path_to_string(&root),
+    })
+}
+
+/// Release a site-root grant when its tab closes. Best-effort and idempotent.
+#[tauri::command]
+pub fn revoke_site_root(token: String, broker: State<PathBroker>) -> Result<(), ViewRightError> {
+    broker.revoke_site_root(&token).map_err(broker_error)
 }
 
 fn resolve_link_file(
@@ -153,9 +202,15 @@ pub fn grant_relative_file(
     doc_path: String,
     rel: String,
     root_path: Option<String>,
+    site_token: Option<String>,
     broker: State<PathBroker>,
 ) -> Result<String, ViewRightError> {
-    let (base_dir, root_dir) = authorize_relative_doc(&doc_path, root_path.as_deref(), &broker)?;
+    let (base_dir, root_dir) = authorize_relative_doc(
+        &doc_path,
+        root_path.as_deref(),
+        site_token.as_deref(),
+        &broker,
+    )?;
     let target = resolve_link_file(&base_dir, &rel, &root_dir).map_err(broker_error)?;
     if !is_safe_relative_document_link(&target) {
         return Err(ViewRightError::UnsupportedFormat(
@@ -170,9 +225,15 @@ pub async fn read_relative_asset(
     doc_path: String,
     rel: String,
     root_path: Option<String>,
+    site_token: Option<String>,
     broker: State<'_, PathBroker>,
 ) -> Result<AssetData, ViewRightError> {
-    let (base_dir, root_dir) = authorize_relative_doc(&doc_path, root_path.as_deref(), &broker)?;
+    let (base_dir, root_dir) = authorize_relative_doc(
+        &doc_path,
+        root_path.as_deref(),
+        site_token.as_deref(),
+        &broker,
+    )?;
     // Authorization above is a cheap broker/path check; the resolve (canonicalize) + stat + fs::read
     // + base64 encode (up to MAX_ASSET_BYTES) is the heavy part and runs off the IPC thread.
     tauri::async_runtime::spawn_blocking(move || {
@@ -204,9 +265,15 @@ pub async fn read_relative_script(
     doc_path: String,
     rel: String,
     root_path: Option<String>,
+    site_token: Option<String>,
     broker: State<'_, PathBroker>,
 ) -> Result<String, ViewRightError> {
-    let (base_dir, root_dir) = authorize_relative_doc(&doc_path, root_path.as_deref(), &broker)?;
+    let (base_dir, root_dir) = authorize_relative_doc(
+        &doc_path,
+        root_path.as_deref(),
+        site_token.as_deref(),
+        &broker,
+    )?;
     // Same split as read_relative_asset: authorization stays on the caller, resolve + stat + read
     // moves off the IPC thread.
     tauri::async_runtime::spawn_blocking(move || {
