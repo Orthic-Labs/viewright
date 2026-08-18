@@ -1,4 +1,5 @@
 import { parseHtmlTree } from "./sourceMap";
+import { buildHtmlEditableBody } from "./htmlMutationEngine";
 import type { HtmlMutationPlan, HtmlSourcePatch, HtmlSourceRange, HtmlRevision } from "./htmlMutationEngine";
 import type { HtmlSafeBlockMatch } from "./sourceMap";
 
@@ -23,13 +24,16 @@ export type HtmlOperationName =
   | "removeLink"
   | "wrap"
   | "unwrap"
+  | "insertSibling"
   | "listInsertItem"
   | "listDeleteItem"
   | "tableInsertRow"
   | "tableDeleteRow"
   | "tableInsertColumn"
   | "tableDeleteColumn"
+  | "imageInsert"
   | "imageReplace"
+  | "rawReplace"
   | "deleteNode";
 
 export class HtmlOperationError extends Error {
@@ -362,9 +366,43 @@ export function imageReplacePlan(
 
 // ── Wrap / unwrap ────────────────────────────────────────────────────────────
 
+/**
+ * Validate that a wrap range coincides with authored node boundaries: the range
+ * must start and end on an authored element boundary and span one or more whole
+ * sibling elements sharing a parent. A range that starts inside a tag or splits
+ * an element is refused.
+ */
+function assertWrapRangeIsSiblingBoundary(source: string, range: HtmlSourceRange): void {
+  const nodes = allLocations(source).nodes;
+  const startNode = nodes.find((n) => n.location.range.start === range.start);
+  const endNode = nodes.find((n) => n.location.range.end === range.end);
+  if (!startNode || !endNode)
+    throw new HtmlOperationError(
+      "ambiguous",
+      "Wrap range must start and end on authored element boundaries.",
+    );
+  if (startNode.location.range.start > endNode.location.range.start)
+    throw new HtmlOperationError("ambiguous", "Wrap range is reversed relative to authored elements.");
+  const parentOf = (n: LocatedNode): HtmlElementLocation | null =>
+    n.ancestors[n.ancestors.length - 1] ?? null;
+  const startParent = parentOf(startNode);
+  const endParent = parentOf(endNode);
+  const sameParent =
+    (startParent === null && endParent === null) ||
+    (startParent !== null &&
+      endParent !== null &&
+      startParent.range.start === endParent.range.start &&
+      startParent.range.end === endParent.range.end);
+  if (!sameParent)
+    throw new HtmlOperationError(
+      "ambiguous",
+      "Wrap range must span sibling elements sharing a parent.",
+    );
+}
+
 /** Wrap a range in `<tag>…</tag>` with two zero-width insertions. */
 export function wrapPlan(
-  _source: string,
+  source: string,
   range: HtmlSourceRange,
   tag: string,
   expectedRevision: HtmlRevision,
@@ -374,6 +412,7 @@ export function wrapPlan(
     throw new HtmlOperationError("unsupported", `Cannot wrap with <${tag}>.`);
   if (range.start >= range.end)
     throw new HtmlOperationError("target-unresolved", "Wrap range is empty.");
+  assertWrapRangeIsSiblingBoundary(source, range);
   return {
     operation: "wrap",
     expectedRevision,
@@ -421,6 +460,90 @@ export function deleteNodePlan(
     mutationBoundary: { ...elementRange },
     impactBoundary: { ...elementRange },
     patches: [patch(elementRange, source.slice(elementRange.start, elementRange.end), "")],
+  };
+}
+
+/** The authored immediate parent of `range`, when one exists in the location cache. */
+function parentRangeOf(source: string, range: HtmlSourceRange): HtmlSourceRange | null {
+  const entry = allLocations(source).byRange.get(rangeKey(range));
+  const parent = entry?.ancestors[entry.ancestors.length - 1];
+  return parent ? { start: parent.range.start, end: parent.range.end } : null;
+}
+
+/** Insert a new sibling element before/after the anchor (zero-width insertion). */
+export function insertSiblingPlan(
+  source: string,
+  anchorRange: HtmlSourceRange,
+  tag: string,
+  position: "before" | "after",
+  expectedRevision: HtmlRevision,
+): HtmlMutationPlan {
+  const anchor = locateElement(source, anchorRange);
+  if (!anchor) throw new HtmlOperationError("target-unresolved", "Anchor element does not resolve in source.");
+  const t = tag.trim().toLowerCase();
+  if (!RENAMEABLE_TAGS.has(t) && !["ul", "ol"].includes(t))
+    throw new HtmlOperationError("unsupported", `Cannot insert a <${tag}> sibling.`);
+  const insertion = position === "after" ? anchor.range.end : anchor.range.start;
+  const parent = parentRangeOf(source, anchorRange);
+  // The immediate parent of a top-level block is <body>, whose authored range includes the
+  // shell tags and is therefore wider than the editable body inner. Clamp to the editable body.
+  const editable = buildHtmlEditableBody(source);
+  const impact = parent
+    ? {
+        start: Math.max(parent.start, editable.start),
+        end: Math.min(parent.end, editable.end),
+      }
+    : { ...anchorRange };
+  return {
+    operation: "insertSibling",
+    expectedRevision,
+    mutationBoundary: { ...anchorRange },
+    impactBoundary: impact,
+    patches: [patch({ start: insertion, end: insertion }, "", `<${t}></${t}>`)],
+  };
+}
+
+/** Insert an `<img>` at the start or end of an authored element's inner content. */
+export function imageInsertPlan(
+  source: string,
+  anchorRange: HtmlSourceRange,
+  src: string,
+  position: "start" | "end",
+  expectedRevision: HtmlRevision,
+): HtmlMutationPlan {
+  const el = locateElement(source, anchorRange);
+  if (!el) throw new HtmlOperationError("target-unresolved", "Image container does not resolve in source.");
+  if (!el.endTag)
+    throw new HtmlOperationError("target-unresolved", "Image container has no authored end tag.");
+  const escaped = src.replace(/"/g, "&quot;");
+  const insertion = position === "start" ? el.startTag.end : el.endTag.start;
+  return {
+    operation: "imageInsert",
+    expectedRevision,
+    mutationBoundary: { ...anchorRange },
+    impactBoundary: { ...anchorRange },
+    patches: [patch({ start: insertion, end: insertion }, "", `<img src="${escaped}">`)],
+  };
+}
+
+/**
+ * Replace one exact source range with raw text (the raw-island / raw-edit path).
+ * Raw editing may author malformed HTML, so the CALLER opts in with
+ * `allowNewErrorsInsideImpact` (and, where appropriate, relaxed structural
+ * validation) at commit time; the planner itself only expresses the exact splice.
+ */
+export function rawReplacePlan(
+  source: string,
+  range: HtmlSourceRange,
+  replacement: string,
+  expectedRevision: HtmlRevision,
+): HtmlMutationPlan {
+  return {
+    operation: "rawReplace",
+    expectedRevision,
+    mutationBoundary: { ...range },
+    impactBoundary: { ...range },
+    patches: [patch(range, source.slice(range.start, range.end), replacement)],
   };
 }
 
@@ -487,6 +610,106 @@ function cellCount(row: HtmlElementLocation, source: string): number {
 }
 
 /**
+ * A table grid slot: the authored cell owning one grid column in one row.
+ * `covered` is true when the slot is a rowspan continuation from an earlier row
+ * and therefore has NO authored cell of its own in this row.
+ */
+interface GridSlot {
+  cell: HtmlElementLocation;
+  gridStart: number;
+  gridEnd: number;
+  covered: boolean;
+}
+
+interface TableGridRow {
+  row: HtmlElementLocation;
+  cells: Array<{ cell: HtmlElementLocation; gridStart: number; gridEnd: number }>;
+}
+
+interface TableGrid {
+  rows: TableGridRow[];
+  /** slots[rowIndex] maps grid column → owning slot (authored or rowspan-covered). */
+  slots: Array<Map<number, GridSlot>>;
+  columnCount: number;
+}
+
+function readSpanAttr(
+  source: string,
+  cell: HtmlElementLocation,
+  name: "colspan" | "rowspan",
+): number {
+  const valueRange = cell.attrValues[name];
+  if (!valueRange) return 1;
+  const n = Number.parseInt(source.slice(valueRange.start, valueRange.end), 10);
+  return Number.isFinite(n) && n >= 1 ? n : 1;
+}
+
+/**
+ * Build the HTML table grid: expand each authored cell by its colspan and carry
+ * rowspan occupancy down to following rows, so a cell maps to a grid-column
+ * RANGE rather than a positional ordinal. Column surgery then resolves the
+ * anchor to its grid column and finds the cell occupying that SAME column in
+ * every row, instead of assuming cell[i] means column i.
+ */
+function buildTableGrid(
+  source: string,
+  tableRange: HtmlSourceRange,
+  table: HtmlElementLocation,
+): TableGrid {
+  const rows = rowsOfTable(source, tableRange, table);
+  const slots: Array<Map<number, GridSlot>> = [];
+  const gridRows: TableGridRow[] = [];
+  let columnCount = 0;
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    const cells = cellsOfRow(source, row);
+    let rowMap = slots[r];
+    if (!rowMap) {
+      rowMap = new Map<number, GridSlot>();
+      slots[r] = rowMap;
+    }
+    const rowCells: TableGridRow["cells"] = [];
+    let col = 0;
+    for (const cell of cells) {
+      while (rowMap.has(col)) col++; // skip columns covered by a rowspan from above
+      const colspan = readSpanAttr(source, cell, "colspan");
+      const rowspan = readSpanAttr(source, cell, "rowspan");
+      const gridStart = col;
+      const gridEnd = col + colspan;
+      for (let c = col; c < gridEnd; c++)
+        rowMap.set(c, { cell, gridStart, gridEnd, covered: false });
+      for (let k = 1; k < rowspan; k++) {
+        const targetRow = r + k;
+        if (targetRow >= rows.length) break;
+        let targetMap = slots[targetRow];
+        if (!targetMap) {
+          targetMap = new Map<number, GridSlot>();
+          slots[targetRow] = targetMap;
+        }
+        for (let c = col; c < gridEnd; c++)
+          targetMap.set(c, { cell, gridStart, gridEnd, covered: true });
+      }
+      rowCells.push({ cell, gridStart, gridEnd });
+      col = gridEnd;
+    }
+    gridRows.push({ row, cells: rowCells });
+    columnCount = Math.max(columnCount, col);
+  }
+  return { rows: gridRows, slots, columnCount };
+}
+
+function anchorGridPosition(
+  grid: TableGrid,
+  anchorCell: HtmlElementLocation,
+): { gridStart: number; gridEnd: number } | null {
+  for (const gridRow of grid.rows) {
+    const found = gridRow.cells.find((c) => c.cell.range.start === anchorCell.range.start);
+    if (found) return { gridStart: found.gridStart, gridEnd: found.gridEnd };
+  }
+  return null;
+}
+
+/**
  * Authored rows whose NEAREST table ancestor is the target table. Column surgery must never reach
  * into a nested table: `descendantElements` walks everything inside the outer range, so without
  * this filter a column insert/delete would also add/remove cells in every nested table.
@@ -543,24 +766,29 @@ export function tableInsertColumnPlan(
   if (!anchorCell || (anchorCell.tagName !== "td" && anchorCell.tagName !== "th"))
     throw new HtmlOperationError("target-unresolved", "Anchor cell does not resolve in source.");
 
-  const rows = rowsOfTable(source, tableRange, table);
-  if (rows.length === 0)
+  const grid = buildTableGrid(source, tableRange, table);
+  if (grid.rows.length === 0)
     throw new HtmlOperationError("target-unresolved", "Table has no authored rows.");
+  const anchor = anchorGridPosition(grid, anchorCell);
+  if (!anchor) throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
 
-  // Column index of the anchor among its own row's cells.
-  const row = rows.find((r) => anchorCell.range.start >= r.range.start && anchorCell.range.end <= r.range.end);
-  if (!row) throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
-  const rowCells = cellsOfRow(source, row);
-  const colIndex = rowCells.findIndex((c) => c.range.start === anchorCell.range.start);
-  if (colIndex < 0) throw new HtmlOperationError("target-unresolved", "Anchor cell not found in its row.");
+  // Insert after the anchor's full grid span (or before its start), never clamp an
+  // out-of-range column to a neighbouring cell.
+  const target = position === "after" ? anchor.gridEnd : anchor.gridStart;
 
   const cellTag = anchorCell.tagName;
   const patches: HtmlSourcePatch[] = [];
-  for (const r of rows) {
-    const cells = cellsOfRow(source, r);
-    if (cells.length === 0) continue;
-    const pivot = cells[Math.min(colIndex, cells.length - 1)]!;
-    const insertion = position === "after" ? pivot.range.end : pivot.range.start;
+  for (const gridRow of grid.rows) {
+    const pivot =
+      position === "after"
+        ? gridRow.cells.find((c) => c.gridEnd === target)
+        : gridRow.cells.find((c) => c.gridStart === target);
+    if (!pivot)
+      throw new HtmlOperationError(
+        "ambiguous",
+        "Column insert would split a spanned or short row; refusing.",
+      );
+    const insertion = position === "after" ? pivot.cell.range.end : pivot.cell.range.start;
     patches.push(patch({ start: insertion, end: insertion }, "", `<${cellTag}></${cellTag}>`));
   }
   if (patches.length === 0)
@@ -610,18 +838,30 @@ export function tableDeleteColumnPlan(
   if (!anchorCell || (anchorCell.tagName !== "td" && anchorCell.tagName !== "th"))
     throw new HtmlOperationError("target-unresolved", "Anchor cell does not resolve in source.");
 
-  const rows = rowsOfTable(source, tableRange, table);
-  const row = rows.find((r) => anchorCell.range.start >= r.range.start && anchorCell.range.end <= r.range.end);
-  if (!row) throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
-  const rowCells = cellsOfRow(source, row);
-  const colIndex = rowCells.findIndex((c) => c.range.start === anchorCell.range.start);
-  if (colIndex < 0) throw new HtmlOperationError("target-unresolved", "Anchor cell not found in its row.");
+  const grid = buildTableGrid(source, tableRange, table);
+  const anchor = anchorGridPosition(grid, anchorCell);
+  if (!anchor) throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
+  if (anchor.gridEnd - anchor.gridStart !== 1)
+    throw new HtmlOperationError(
+      "ambiguous",
+      "Cannot delete a column from a colspan cell; refusing.",
+    );
 
+  const target = anchor.gridStart;
   const patches: HtmlSourcePatch[] = [];
-  for (const r of rows) {
-    const cells = cellsOfRow(source, r);
-    const victim = cells[colIndex];
-    if (victim) patches.push(patch(victim.range, source.slice(victim.range.start, victim.range.end), ""));
+  for (let r = 0; r < grid.rows.length; r++) {
+    const slot = grid.slots[r].get(target);
+    if (!slot || slot.covered)
+      throw new HtmlOperationError(
+        "ambiguous",
+        "Column delete would leave a short or rowspan-covered row; refusing.",
+      );
+    if (slot.gridEnd - slot.gridStart !== 1)
+      throw new HtmlOperationError(
+        "ambiguous",
+        "Column delete would split a colspan cell; refusing.",
+      );
+    patches.push(patch(slot.cell.range, source.slice(slot.cell.range.start, slot.cell.range.end), ""));
   }
   return {
     operation: "tableDeleteColumn",

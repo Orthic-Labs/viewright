@@ -245,9 +245,14 @@ function parseWithDiagnostics(source: string): { tree: unknown; errors: ParseDia
 /**
  * Compare before/after diagnostics with coordinate translation (patch length
  * changes move later source positions). Old errors at/after the mutation boundary
- * end shift by the delta. A new error whose back-mapped position is outside the
- * impact boundary must have existed before; inside the impact boundary it must
+ * end shift by the delta. A new error whose position is outside the impact
+ * boundary must have existed before; inside the impact boundary it must
  * either have existed before or be permitted by raw-edit policy.
+ *
+ * Both diagnostic sets are normalised into ONE coordinate space — the post-edit
+ * space — before any signature is built or any boundary is compared. Translating
+ * before-errors forward AND after-errors backward compared offsets from two
+ * different spaces and never matched for any error past the boundary.
  */
 function verifyParseDiagnostics(
   beforeErrors: readonly ParseDiagnostic[],
@@ -257,22 +262,27 @@ function verifyParseDiagnostics(
   delta: number,
   allowNewErrorsInsideImpact: boolean,
 ): void {
-  const translate = (offset: number): number => (offset >= boundary.end ? offset + delta : offset);
+  // Pre-edit → post-edit: offsets at/after the mutation boundary end shift by delta.
+  // impact.start ≤ boundary.start and everything before boundary.start is byte-identical,
+  // so impact.start itself does not move.
+  const translateBefore = (offset: number): number =>
+    offset >= boundary.end ? offset + delta : offset;
+  const newBoundaryEnd = boundary.end + delta;
+  const newImpactEnd = impact.end + delta;
+
   const oldAll = new Set<string>();
   const oldOutside = new Set<string>();
   for (const e of beforeErrors) {
-    const offset = translate(e.offset);
+    const offset = translateBefore(e.offset);
     const signature = `${e.code}@${offset}`;
     oldAll.add(signature);
-    if (offset < impact.start || offset >= impact.end) oldOutside.add(signature);
+    if (offset < impact.start || offset >= newImpactEnd) oldOutside.add(signature);
   }
 
-  const newBoundaryEnd = boundary.end + delta;
-  const newImpactEnd = impact.end + delta;
   for (const e of afterErrors) {
-    const back = e.offset >= newBoundaryEnd ? e.offset - delta : e.offset;
-    const signature = `${e.code}@${back}`;
-    if (back < impact.start || back >= newImpactEnd) {
+    const offset = e.offset; // already in post-edit space
+    const signature = `${e.code}@${offset}`;
+    if (offset < impact.start || offset >= newImpactEnd) {
       // Outside the impact boundary: only pre-existing errors may remain.
       if (!oldOutside.has(signature))
         throw new HtmlMutationError(
@@ -281,8 +291,10 @@ function verifyParseDiagnostics(
         );
     } else if (!allowNewErrorsInsideImpact) {
       // Inside the impact boundary: pre-existing errors are fine, edit-owned errors
-      // inside the mutation boundary are fine, everything else rejects.
-      const insideMutation = back >= boundary.start && back < newBoundaryEnd;
+      // inside the mutation boundary are fine, everything else rejects. parse5 reports
+      // character-reference errors one past the reference, so a reference that ends
+      // exactly at the boundary (offset === newBoundaryEnd) is still edit-owned.
+      const insideMutation = offset >= boundary.start && offset <= newBoundaryEnd;
       if (!oldAll.has(signature) && !insideMutation)
         throw new HtmlMutationError(
           "parse-damage",

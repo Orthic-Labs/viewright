@@ -73,8 +73,11 @@ import {
   type HtmlMutationPlan,
 } from "./htmlMutationEngine";
 import {
+  deleteNodePlan,
   planStructuralOp,
   renameBlockPlan,
+  unwrapPlan,
+  wrapPlan,
   type StructuralAction,
   type StructuralSurface,
 } from "./htmlOperationPlanner";
@@ -758,6 +761,79 @@ export function HtmlDocument({
     ],
   );
 
+  // Structural operations on the selected block itself (wrap / unwrap / delete). One atomic
+  // transaction each, resolved against the committed source and applied through the SAME
+  // commitHtmlMutation authority as every other visual edit — no second commit path.
+  const runBlockRichOp = useCallback(
+    async (op: "wrap" | "unwrap" | "deleteNode") => {
+      if (!mountedRef.current) return;
+      const identity = { documentPath: entryPath, pagePath: activePath };
+      if (!blockDrafts.get(identity) || !safeTarget) return;
+      lastBlockCommitSourceRef.current = null;
+      if (blockDrafts.hasModifiedDraft(identity)) {
+        const result = await blockDrafts.resolve(identity, "manual-save", "done");
+        if (result.outcome !== "done") return; // commit rejected — source untouched, editor stays
+      } else {
+        blockDrafts.discard(identity);
+      }
+      closeInlineEditor();
+      const current = lastBlockCommitSourceRef.current ?? activeBufferRef.current;
+      lastBlockCommitSourceRef.current = null;
+      const locator: HtmlSafeBlockTarget = {
+        ...safeTarget,
+        fingerprint: [
+          safeTarget.tagName ?? "",
+          safeTarget.id ?? "",
+          (safeTarget.classNames ?? []).join(" "),
+        ].join("|"),
+      };
+      const reResolved = resolveSafeBlockTarget(current, locator);
+      if (!reResolved) {
+        toast("The block changed shape; click it again to edit.", "error");
+        return;
+      }
+      let plan: HtmlMutationPlan;
+      try {
+        const revision = sourceChecksum(current);
+        if (op === "wrap") plan = wrapPlan(current, reResolved.range, "div", revision);
+        else if (op === "unwrap") plan = unwrapPlan(current, reResolved.range, revision);
+        else plan = deleteNodePlan(current, reResolved.range, revision);
+      } catch (error) {
+        toast(errorMessage(error), "error");
+        return;
+      }
+      let committed: { source: string; inversePlan: HtmlMutationPlan };
+      try {
+        committed = commitHtmlMutation(current, plan);
+      } catch (error) {
+        toast(errorMessage(error), "error");
+        return;
+      }
+      blockHistoryRef.current.push({
+        pagePath: activePath,
+        plan,
+        inversePlan: committed.inversePlan,
+      });
+      if (blockHistoryRef.current.length > 50) blockHistoryRef.current.shift();
+      redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
+      commitSource(committed.source);
+      renderedRevisionRef.current = sourceChecksum(committed.source);
+      setApplied(committed.source);
+      incSourceWrites(1);
+      incHistoryEntries(1);
+      incPreviewGenerations(1);
+      incIframeLoads(1);
+    },
+    [
+      activePath,
+      blockDrafts,
+      closeInlineEditor,
+      commitSource,
+      entryPath,
+      safeTarget,
+    ],
+  );
+
   useEffect(() => {
     if (!safeTarget) return;
     const identity = { documentPath: entryPath, pagePath: activePath };
@@ -852,6 +928,8 @@ export function HtmlDocument({
     incSourceWrites(1);
     incPreviewGenerations(1);
     incIframeLoads(1);
+    // Mirror undo: a redo must not leave a stale block target selected either.
+    setSafeTarget(null);
     return true;
   }, [activePath, commitSource]);
 
@@ -1367,6 +1445,7 @@ export function HtmlDocument({
                         onStructuralOp={(surface, action) =>
                           void runBlockStructuralOp(surface, action)
                         }
+                        onRichOp={(op) => void runBlockRichOp(op)}
                       />
                     ) : null;
                   })()

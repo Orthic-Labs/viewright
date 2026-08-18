@@ -744,6 +744,81 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
     );
   });
 
+  it("leaves the inline editor closed after both undo and redo (symmetric selection state)", async () => {
+    const table = "<table><tbody><tr><td>Left</td></tr></tbody></table>";
+    const onChange = vi.fn();
+    renderWithRegistry({ view: "interactive", text: table, onChange });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "Left",
+          tagName: "td",
+          pagePath: "D:\\site\\index.html",
+          childPath: [0, 0, 0, 0],
+          fingerprint: "td|||Left",
+          geometry: { left: 10, top: 20, width: 120, height: 36 },
+          style: {},
+        },
+      }),
+    );
+    await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    fireEvent.click(screen.getByRole("button", { name: "Insert table column" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull(),
+    );
+
+    window.dispatchEvent(new Event("viewright:undo"));
+    await waitFor(() =>
+      expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td></tr>"),
+    );
+    expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull();
+
+    window.dispatchEvent(new Event("viewright:redo"));
+    await waitFor(() =>
+      expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td><td></td></tr>"),
+    );
+    expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull();
+  });
+
+  it("deletes the selected block through the rich-op path (single atomic commit)", async () => {
+    const onChange = vi.fn();
+    renderWithRegistry({ view: "interactive", text: "<p>First</p><p>Second</p>", onChange });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "First",
+          tagName: "p",
+          pagePath: "D:\\site\\index.html",
+          childPath: [0],
+          fingerprint: "p|||First",
+          geometry: { left: 10, top: 20, width: 240, height: 36 },
+          style: {},
+        },
+      }),
+    );
+    await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    fireEvent.click(screen.getByRole("button", { name: "Delete block" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.calls.at(-1)?.[0]).toBe("<p>Second</p>");
+  });
+
   it("keeps an edited cell's text when a structural op commits the draft first", async () => {
     // A modified draft commits its text through the engine first (one history entry), then the
     // structural plan must resolve against THAT committed source — planning against the pre-edit

@@ -99,6 +99,7 @@ export function HtmlSafeBlockEditor({
   visualStyle,
   onClose,
   onStructuralOp,
+  onRichOp,
 }: {
   identity: BlockDraftIdentity;
   snapshot: BlockDraftSnapshot;
@@ -107,6 +108,8 @@ export function HtmlSafeBlockEditor({
   onClose: () => void;
   /** Contextual structural actions (table rows/columns, list items). One transaction each. */
   onStructuralOp?: (surface: StructuralSurface, action: StructuralAction) => void;
+  /** Structural actions on the selected block itself (wrap / unwrap / delete). */
+  onRichOp?: (op: "wrap" | "unwrap" | "deleteNode") => void;
 }) {
   const drafts = useBlockDrafts();
   const host = useRef<HTMLDivElement>(null);
@@ -224,7 +227,7 @@ export function HtmlSafeBlockEditor({
     targetTagRef.current = nextTag;
     drafts.update({ identity, currentText: currentInner, targetTag: nextTag });
   };
-  const mark = (name: "strong" | "em") => {
+  const mark = (name: "strong" | "em" | "code" | "strike") => {
     const view = viewRef.current;
     const type = htmlVisualSchema.marks[name];
     if (view && type) toggleMark(type)(view.state, view.dispatch, view);
@@ -315,7 +318,59 @@ export function HtmlSafeBlockEditor({
           >
             I
           </button>
+          <button
+            type="button"
+            aria-label="Inline code"
+            className="vr-press rounded border border-line px-2 py-1 font-mono"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => mark("code")}
+          >
+            {"</>"}
+          </button>
+          <button
+            type="button"
+            aria-label="Strikethrough"
+            className="vr-press rounded border border-line px-2 py-1 line-through"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => mark("strike")}
+          >
+            S
+          </button>
         </div>
+        {onRichOp && !tableCell && !listItem && (
+          <div className="flex gap-1 border-l border-line pl-1">
+            <button
+              type="button"
+              aria-label="Wrap block"
+              title="Wrap block in a div"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onRichOp("wrap")}
+            >
+              Wrap
+            </button>
+            <button
+              type="button"
+              aria-label="Unwrap block"
+              title="Remove this block's wrapper"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onRichOp("unwrap")}
+            >
+              Unwrap
+            </button>
+            <button
+              type="button"
+              aria-label="Delete block"
+              title="Delete this block"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onRichOp("deleteNode")}
+            >
+              Delete
+            </button>
+          </div>
+        )}
         {onStructuralOp && tableCell && (
           <div className="flex gap-1 border-l border-line pl-1">
             <button

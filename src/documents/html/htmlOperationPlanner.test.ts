@@ -5,11 +5,14 @@ import { sourceChecksum } from "./sourceMap";
 import {
   HtmlOperationError,
   deleteNodePlan,
+  imageInsertPlan,
   imageReplacePlan,
+  insertSiblingPlan,
   listDeleteItemPlan,
   listInsertItemPlan,
   locateElement,
   planStructuralOp,
+  rawReplacePlan,
   removeLinkPlan,
   renameBlockPlan,
   resolveListItemContext,
@@ -216,6 +219,112 @@ describe("table operations", () => {
   });
 });
 
+describe("table grid model (colspan/rowspan)", () => {
+  const spannedSource = SHELL(
+    `<table><tbody><tr><td colspan="2">A1</td><td>A3</td></tr><tr><td>B1</td><td>B2</td><td>B3</td></tr></tbody></table>`,
+  );
+  const spannedTable = at(
+    spannedSource,
+    `<table><tbody><tr><td colspan="2">A1</td><td>A3</td></tr><tr><td>B1</td><td>B2</td><td>B3</td></tr></tbody></table>`,
+  );
+  const cellA3 = at(spannedSource, "<td>A3</td>");
+
+  it("inserts a column at the correct grid column when the first row has a colspan cell", () => {
+    const next = commitPlan(
+      spannedSource,
+      tableInsertColumnPlan(spannedSource, spannedTable, cellA3, "after", rev(spannedSource)),
+    );
+    // A3 sits at grid column 2 (A1 spans columns 0-1), so the new column lands after B3 too.
+    expect(next).toContain(`<td colspan="2">A1</td><td>A3</td><td></td>`);
+    expect(next).toContain(`<td>B1</td><td>B2</td><td>B3</td><td></td>`);
+  });
+
+  it("deletes a column at the correct grid column when the first row has a colspan cell", () => {
+    const next = commitPlan(
+      spannedSource,
+      tableDeleteColumnPlan(spannedSource, spannedTable, cellA3, rev(spannedSource)),
+    );
+    expect(next).toContain(`<td colspan="2">A1</td>`);
+    expect(next).toContain(`<td>B1</td><td>B2</td>`);
+    expect(next).not.toContain("A3");
+    expect(next).not.toContain("B3");
+  });
+
+  const rowspanSource = SHELL(
+    `<table><tbody><tr><td rowspan="2">R1</td><td>C1</td></tr><tr><td>C2</td></tr></tbody></table>`,
+  );
+  const rowspanTable = at(
+    rowspanSource,
+    `<table><tbody><tr><td rowspan="2">R1</td><td>C1</td></tr><tr><td>C2</td></tr></tbody></table>`,
+  );
+  const cellC1 = at(rowspanSource, "<td>C1</td>");
+
+  it("carries rowspan occupancy so later rows' column mapping is not shifted", () => {
+    const next = commitPlan(
+      rowspanSource,
+      tableInsertColumnPlan(rowspanSource, rowspanTable, cellC1, "after", rev(rowspanSource)),
+    );
+    // C2 occupies grid column 1 (R1's rowspan owns column 0 in row 2), so the new
+    // column lands after C2, not clamped against a shifted positional index.
+    expect(next).toContain(`<td rowspan="2">R1</td><td>C1</td><td></td>`);
+    expect(next).toContain(`<td>C2</td><td></td>`);
+  });
+
+  it("rejects deleting a column that is rowspan-covered in a later row", () => {
+    const cellR1 = at(rowspanSource, '<td rowspan="2">R1</td>');
+    expect(() =>
+      tableDeleteColumnPlan(rowspanSource, rowspanTable, cellR1, rev(rowspanSource)),
+    ).toThrowError(HtmlOperationError);
+  });
+
+  const raggedSource = SHELL(
+    `<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td></tr></tbody></table>`,
+  );
+  const raggedTable = at(
+    raggedSource,
+    `<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td></tr></tbody></table>`,
+  );
+  const cellB = at(raggedSource, "<td>B</td>");
+
+  it("rejects deleting a column from a short row instead of committing a partial delete", () => {
+    expect(() =>
+      tableDeleteColumnPlan(raggedSource, raggedTable, cellB, rev(raggedSource)),
+    ).toThrowError(HtmlOperationError);
+  });
+
+  it("rejects inserting a column on a ragged table instead of clamping", () => {
+    expect(() =>
+      tableInsertColumnPlan(raggedSource, raggedTable, cellB, "after", rev(raggedSource)),
+    ).toThrowError(HtmlOperationError);
+  });
+});
+
+describe("wrap boundary validation", () => {
+  const source = SHELL(`<p>a</p><p>b</p>`);
+  const first = at(source, "<p>a</p>");
+  const second = at(source, "<p>b</p>");
+
+  it("accepts a range spanning whole sibling blocks", () => {
+    const next = commitPlan(
+      source,
+      wrapPlan(source, { start: first.start, end: second.end }, "section", rev(source)),
+    );
+    expect(next).toBe(SHELL(`<section><p>a</p><p>b</p></section>`));
+  });
+
+  it("rejects a range that starts inside a tag", () => {
+    expect(() =>
+      wrapPlan(source, { start: first.start + 1, end: first.end }, "section", rev(source)),
+    ).toThrowError(HtmlOperationError);
+  });
+
+  it("rejects a range that splits an element", () => {
+    expect(() =>
+      wrapPlan(source, { start: first.start + 3, end: second.end }, "section", rev(source)),
+    ).toThrowError(HtmlOperationError);
+  });
+});
+
 describe("structural contexts (Stage 6 properties surface)", () => {
   const tableSource = SHELL(
     `<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>`,
@@ -277,5 +386,58 @@ describe("imageReplace + locateElement", () => {
     expect(el?.tagName).toBe("a");
     expect(el?.attrValues.href).toEqual(at(source, "/x"));
     expect(el?.endTag).toEqual(at(source, "</a>"));
+  });
+});
+
+describe("insertSibling / imageInsert / rawReplace", () => {
+  it("insertSibling adds a sibling after the anchor block", () => {
+    const source = SHELL(`<p>a</p><p>b</p>`);
+    const first = at(source, "<p>a</p>");
+    const next = commitPlan(
+      source,
+      insertSiblingPlan(source, first, "section", "after", rev(source)),
+    );
+    expect(next).toBe(SHELL(`<p>a</p><section></section><p>b</p>`));
+  });
+
+  it("insertSibling adds a sibling before the anchor block", () => {
+    const source = SHELL(`<p>a</p><p>b</p>`);
+    const second = at(source, "<p>b</p>");
+    const next = commitPlan(
+      source,
+      insertSiblingPlan(source, second, "blockquote", "before", rev(source)),
+    );
+    expect(next).toBe(SHELL(`<p>a</p><blockquote></blockquote><p>b</p>`));
+  });
+
+  it("imageInsert places an img at the start or end of the block inner content", () => {
+    const source = SHELL(`<p>text</p>`);
+    const p = at(source, "<p>text</p>");
+    const atStart = commitPlan(source, imageInsertPlan(source, p, "a.png", "start", rev(source)));
+    expect(atStart).toBe(SHELL(`<p><img src="a.png">text</p>`));
+    const atEnd = commitPlan(source, imageInsertPlan(source, p, "b.png", "end", rev(source)));
+    expect(atEnd).toBe(SHELL(`<p>text<img src="b.png"></p>`));
+  });
+
+  it("imageInsert escapes the src quote", () => {
+    const source = SHELL(`<p>text</p>`);
+    const p = at(source, "<p>text</p>");
+    const next = commitPlan(source, imageInsertPlan(source, p, 'a"b.png', "start", rev(source)));
+    expect(next).toContain('<img src="a&quot;b.png">');
+  });
+
+  it("rawReplace swaps an exact source slice", () => {
+    const source = SHELL(`<div data-keep="1">locked</div>`);
+    const inner = at(source, "locked");
+    const next = commitPlan(source, rawReplacePlan(source, inner, "replaced", rev(source)));
+    expect(next).toContain('<div data-keep="1">replaced</div>');
+  });
+
+  it("rawReplace fails closed on a stale revision", () => {
+    const source = SHELL(`<div>locked</div>`);
+    const inner = at(source, "locked");
+    expect(() =>
+      commitPlan(source, rawReplacePlan(source, inner, "x", "stale-rev")),
+    ).toThrowError(expect.objectContaining({ code: "stale-revision" }));
   });
 });

@@ -277,6 +277,39 @@ describe("parse diagnostics (Section 10)", () => {
     expect(next).toContain("<p>Done</p>");
   });
 
+  it("does not block a safe edit when the pre-existing parse error sits AFTER the edited block", () => {
+    // The mirrored arrangement to the case above: damaged markup AFTER the target shifts by the
+    // transaction delta, so before- and after-errors must be compared in ONE coordinate space or
+    // their signatures never match and the safe edit is wrongly rejected.
+    const source = SHELL(`<p>Target</p><p>tail &#xZZ; bad</p>`);
+    const inner = findRange(source, "Target");
+    const elem = findRange(source, "<p>Target</p>");
+    const plan = makePlan(
+      source,
+      "replaceText",
+      inner,
+      elem,
+      [{ range: inner, expectedText: "Target", text: "Done" }],
+    );
+    const { source: next } = commitHtmlMutation(source, plan);
+    expect(next).toContain("<p>Done</p>");
+  });
+
+  it("does not block a safe edit when parse errors sit on BOTH sides of the edited block", () => {
+    const source = SHELL(`<p>&kitten;</p><p>Target</p><p>tail &#xZZ;</p>`);
+    const inner = findRange(source, "Target");
+    const elem = findRange(source, "<p>Target</p>");
+    const plan = makePlan(
+      source,
+      "replaceText",
+      inner,
+      elem,
+      [{ range: inner, expectedText: "Target", text: "Done" }],
+    );
+    const { source: next } = commitHtmlMutation(source, plan);
+    expect(next).toContain("<p>Done</p>");
+  });
+
   it("allows parse errors the edit itself owns inside the mutation boundary", () => {
     const source = SHELL(`<p>Target</p>`);
     const elem = findRange(source, "<p>Target</p>");

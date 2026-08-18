@@ -170,6 +170,73 @@ describe("HtmlSafeBlockEditor", () => {
     expect(screen.queryByRole("button", { name: "Insert list item" })).toBeNull();
   });
 
+  it("renders inline code and strikethrough buttons for every block", () => {
+    setup();
+    expect(screen.getByRole("button", { name: "Inline code" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Strikethrough" })).toBeInTheDocument();
+  });
+
+  it("renders wrap/unwrap/delete for ordinary blocks and routes them through the rich-op callback", async () => {
+    const onRichOp = vi.fn();
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:p",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 11 },
+      sourceChecksum: "c1",
+      originalText: "Hello",
+      commit: vi.fn(() => ({ ok: true }) as const),
+      discard: () => {},
+    });
+    render(
+      <BlockDraftProvider registry={registry}>
+        <HtmlSafeBlockEditor
+          identity={identity}
+          snapshot={registry.get(identity)!}
+          geometry={geometry}
+          onClose={() => {}}
+          onRichOp={onRichOp}
+        />
+      </BlockDraftProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Wrap block" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unwrap block" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete block" }));
+    expect(onRichOp).toHaveBeenCalledWith("wrap");
+    expect(onRichOp).toHaveBeenCalledWith("unwrap");
+    expect(onRichOp).toHaveBeenCalledWith("deleteNode");
+  });
+
+  it("does not render block-level wrap/unwrap/delete for table cells", () => {
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:td",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 16 },
+      sourceChecksum: "c1",
+      originalText: "Data",
+      commit: vi.fn(() => ({ ok: true }) as const),
+      discard: () => {},
+    });
+    render(
+      <BlockDraftProvider registry={registry}>
+        <HtmlSafeBlockEditor
+          identity={identity}
+          snapshot={registry.get(identity)!}
+          geometry={geometry}
+          onClose={() => {}}
+          onStructuralOp={vi.fn()}
+          onRichOp={vi.fn()}
+        />
+      </BlockDraftProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Wrap block" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unwrap block" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete block" })).toBeNull();
+  });
+
   it("uses sanitized ProseMirror content for formatted links and images", async () => {
     const commit = vi.fn(() => ({ ok: true }) as const);
     setup(
