@@ -405,6 +405,21 @@ export function HtmlViewer({
           return;
         }
       }
+      // In an editable Safe preview, a plain click on a link must NOT navigate away: the first
+      // click of a double-click would otherwise route the anchor and open a tab before the second
+      // click can register as an edit. Double-click edits it; Cmd/Ctrl/middle-click still follow
+      // the link (routeAnchor treats those as new-tab), matching the Interactive bridge behaviour.
+      if (
+        onSafeBlockTargetRef.current &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.shiftKey &&
+        !e.altKey &&
+        (e.target as Element | null)?.closest?.("a[href]")
+      ) {
+        e.preventDefault();
+        return;
+      }
       routeAnchor(e);
     };
     // Middle-click (button 1) → open in a new tab, same routing as a normal click.

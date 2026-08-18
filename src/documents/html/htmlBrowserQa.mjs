@@ -172,6 +172,13 @@ async function openInlineEditor(cdp, title) {
   );
 }
 
+const richSource = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Rich QA</title></head>
+<body><h1>Rich QA</h1>
+<p id="lead" data-keep="lead">Lead with <a href="https://example.com/original" data-keep="anchor">a link</a> and tail.</p>
+<p data-keep="pic"><img src="https://example.com/original.png" alt="pic" width="80" height="40" data-keep="img"></p>
+<p data-keep="plain">Untouched paragraph.</p></body></html>`;
+
 const structuralSource = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>H3 HTML Structural QA</title></head>
 <body><h1>Structural QA</h1><table id="grid"><tr><td data-keep="a1">A1</td><td data-keep="a2">A2</td></tr><tr><td data-keep="b1">B1</td><td data-keep="b2">B2</td></tr></table><ul id="items"><li data-keep="i1">Item one</li><li data-keep="i2">Item two</li></ul></body></html>`;
@@ -615,6 +622,72 @@ try {
     afterStructural,
     afterUndo,
   };
+
+  // ── Reachability scenario: link + image editing must OPEN THE EDITOR ──
+  // Regression guard for two defects: double-clicking a link used to navigate the
+  // app away instead of editing; double-clicking an image did nothing because the
+  // locator only matched a text node's parent. Both must now open the block editor
+  // and expose their contextual control.
+  await evaluate(cdp, "open source for rich fixture", `document.querySelector('button[aria-label="Toggle source"]')?.click()`);
+  await waitFor(cdp, "source drawer for rich fixture", "!!document.querySelector('.cm-editor')");
+  await setSource(cdp, richSource, "Rich QA");
+  await evaluate(cdp, "close source for rich fixture", `document.querySelector('button[aria-label="Toggle source"]')?.click()`);
+  await waitFor(cdp, "rich fixture rendered", `!document.querySelector('.cm-editor') && ${srcdocOf('HTML preview')}.includes('Rich QA')`);
+  await waitForPreviewReady(cdp, "HTML preview", {});
+  await sleep(2_000);
+
+  const openByCenter = async (selector, label) => {
+    const box = await evaluateJson(
+      cdp,
+      `${label} box`,
+      `(() => {
+        const iframe = document.querySelector('iframe[title="HTML preview"]');
+        const el = iframe?.contentDocument?.querySelector(${JSON.stringify(selector)});
+        if (!iframe || !el) return null;
+        const f = iframe.getBoundingClientRect();
+        const c = el.getBoundingClientRect();
+        return { x: f.left + c.left + c.width / 2, y: f.top + c.top + c.height / 2 };
+      })()`,
+    );
+    if (!box) throw new Error(`Could not locate ${label} (${selector}).`);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await doubleClick(cdp, box.x, box.y);
+      try {
+        await waitFor(cdp, `${label} editor attempt ${attempt + 1}`, `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`, 2_000);
+        return;
+      } catch {
+        await sleep(300);
+      }
+    }
+    await screenshot(cdp, outDir, `viewright-h3-html-rich-${label}-failed.png`);
+    const navigated = await evaluateJson(cdp, `${label} navigated?`, `({ tabTitle: document.title, previewGone: !document.querySelector('iframe[title="HTML preview"]') })`);
+    throw new Error(`${label}: block editor did not open. State: ${JSON.stringify(navigated)}`);
+  };
+  const closeEditor = async () => {
+    await evaluate(cdp, "close rich editor", `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Cancel'))?.click()`);
+    await waitFor(cdp, "rich editor closed", `!document.querySelector('[data-testid="html-safe-block-editor"]')`);
+  };
+  const labelsNow = () => evaluateJson(cdp, "toolbar labels", `[...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`);
+
+  // Link: double-click must EDIT, not navigate.
+  await openByCenter('a[data-keep="anchor"]', "link");
+  const linkLabels = await labelsNow();
+  if (!linkLabels.includes("Edit link") || !linkLabels.includes("Remove link"))
+    throw new Error(`Link editor missing link controls: ${JSON.stringify(linkLabels)}`);
+  const stillOnDoc = await evaluateJson(cdp, "still on rich doc", `${srcdocOf('HTML preview')}.includes('Rich QA')`);
+  if (!stillOnDoc) throw new Error("Double-clicking the link navigated the app away.");
+  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-rich-link-toolbar.png"));
+  await closeEditor();
+
+  // Image: double-click must open the editor with a Replace image control.
+  await openByCenter('img[data-keep="img"]', "image");
+  const imgLabels = await labelsNow();
+  if (!imgLabels.includes("Replace image"))
+    throw new Error(`Image editor missing Replace image control: ${JSON.stringify(imgLabels)}`);
+  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-rich-image-toolbar.png"));
+  await closeEditor();
+
+  evidence.rich = { linkControls: linkLabels.filter((l) => /link/i.test(l)), imageControls: imgLabels.filter((l) => /image/i.test(l)), linkDidNotNavigate: stillOnDoc };
 
   console.log(JSON.stringify({ status: "ok", ...evidence }, null, 2));
 } finally {

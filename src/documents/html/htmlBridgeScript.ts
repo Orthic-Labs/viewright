@@ -135,10 +135,14 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
       } catch (_) {}
     }
     const text = normalizeInspectText(node && node.nodeValue);
-    if (!text) return null;
-    const parent = node.parentElement || (targetElement && targetElement.closest ? targetElement.closest("*") : null);
-    const anchor = parent && parent.closest ? parent.closest("a[href]") : null;
-    const image = parent && parent.closest ? parent.closest("img[src]") : null;
+    // Anchor/image identity comes from the geometric hit element (targetElement), never from the
+    // text node's parent: the text node is only a best-effort preview string and can land in a
+    // different anchor than the one actually under the pointer (e.g. a block with multiple
+    // links), or be absent entirely (an image-only block has no text node at all).
+    const anchor = targetElement && targetElement.closest ? targetElement.closest("a[href]") : null;
+    const image = targetElement && targetElement.closest ? targetElement.closest("img[src]") : null;
+    if (!text && !anchor && !image) return null;
+    const parent = (node && node.parentElement) || (targetElement && targetElement.closest ? targetElement.closest("*") : null);
     return {
       text: text.slice(0, 180),
       selectedText: selectedText || undefined,
@@ -282,6 +286,15 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
         try { target = document.querySelector('[name="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); } catch (_) { target = null; }
       }
       if (target && target.scrollIntoView) target.scrollIntoView();
+      return;
+    }
+    // A plain (no-modifier) click on a link inside an editable block must not navigate away —
+    // otherwise it fires and consumes the click before the second click of a double-click can
+    // register as an edit request. Stop the navigation and let dblclick handle it instead.
+    // Cmd/Ctrl+click (handled above) remains the deliberate "open link" affordance here.
+    const hitEditable = event.target && event.target.closest ? event.target.closest("[data-vr-edit-path]") : null;
+    if (hitEditable) {
+      event.preventDefault();
       return;
     }
     event.preventDefault();

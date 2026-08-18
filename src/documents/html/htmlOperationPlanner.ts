@@ -814,7 +814,10 @@ export function tableInsertRowPlan(
   const anchor = locateElement(source, anchorRowRange);
   if (!anchor || anchor.tagName !== "tr")
     throw new HtmlOperationError("target-unresolved", "Anchor row does not resolve in source.");
-  const columns = Math.max(1, cellCount(anchor, source));
+  const grid = buildTableGrid(source, tableRange, table);
+  // Use the grid's full column count (spans expanded), not the anchor row's authored
+  // cell count, so the inserted row is never ragged against a spanned table.
+  const columns = Math.max(1, grid.columnCount || cellCount(anchor, source));
   const cells = Array.from({ length: columns }, () => "<td></td>").join("");
   const insertion = position === "after" ? anchor.range.end : anchor.range.start;
   return {
@@ -893,6 +896,25 @@ export function tableDeleteRowPlan(
   const anchor = locateElement(source, anchorRowRange);
   if (!anchor || anchor.tagName !== "tr")
     throw new HtmlOperationError("target-unresolved", "Anchor row does not resolve in source.");
+
+  const grid = buildTableGrid(source, tableRange, table);
+  const rowIndex = grid.rows.findIndex((gridRow) => gridRow.row.range.start === anchor.range.start);
+  if (rowIndex === -1)
+    throw new HtmlOperationError("target-unresolved", "Anchor row is not in the target table.");
+
+  // Refuse when deleting this row would orphan a rowspan: either a cell authored in
+  // this row spans DOWN into rows below, or a cell from an earlier row spans INTO
+  // this row (this row's slot map holds a `covered` continuation).
+  const rowspansIntoBelow = grid.rows[rowIndex].cells.some(
+    (c) => readSpanAttr(source, c.cell, "rowspan") > 1,
+  );
+  const coveredByAbove = Array.from(grid.slots[rowIndex]?.values() ?? []).some((slot) => slot.covered);
+  if (rowspansIntoBelow || coveredByAbove)
+    throw new HtmlOperationError(
+      "ambiguous",
+      "Row delete would orphan a rowspan; refusing.",
+    );
+
   return {
     operation: "tableDeleteRow",
     expectedRevision,

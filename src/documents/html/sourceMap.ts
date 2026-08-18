@@ -188,6 +188,14 @@ export function safeBlockTargetFromElement(
   const target = blocked ?? element.closest(HTML_INLINE_EDITABLE_SELECTOR) ?? element.closest("*");
   if (!target) return null;
   const tagName = target.tagName.toLowerCase();
+  // Capture the inline anchor/image the click landed on, from the ORIGINAL clicked element (not the
+  // resolved block): the block editor's Link/Replace-image controls need it, and the parent
+  // re-resolves it against source. Interactive mode gets these from the bridge message; Safe mode
+  // must supply them here or rich link/image editing is unreachable in Safe mode.
+  const anchor = element.closest("a[href]");
+  const image = element.closest("img[src]");
+  const href = anchor?.getAttribute("href") || undefined;
+  const src = image?.getAttribute("src") || undefined;
   const geometry = target.getBoundingClientRect();
   // Geometry must be finite; zero-area or off-screen runtime hits still produce a target
   // so the parent can show "Edit in Source" instead of silently ignoring.
@@ -206,6 +214,8 @@ export function safeBlockTargetFromElement(
       tagName,
       id: target.id || undefined,
       classNames: Array.from(target.classList),
+      href,
+      src,
       style: inlineStyleFromElement(target),
     };
   return {
@@ -222,6 +232,8 @@ export function safeBlockTargetFromElement(
     tagName,
     id: target.id || undefined,
     classNames: Array.from(target.classList),
+    href,
+    src,
     style: inlineStyleFromElement(target),
   };
 }

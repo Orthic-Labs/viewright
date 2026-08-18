@@ -43,10 +43,14 @@ export function inspectTargetFromClick(
     node = walker.nextNode();
   }
   const text = normalizedInspectText(node?.nodeValue).slice(0, 180);
-  if (!text) return null;
+  // Anchor/image identity comes from the geometric hit element (targetElement), never from the
+  // text node's parent: the text node is only a best-effort preview string and can land in a
+  // different anchor than the one actually under the pointer (e.g. a block with multiple links),
+  // or be absent entirely (an image-only block has no text node at all).
+  const anchor = targetElement?.closest?.("a[href]") as HTMLAnchorElement | null | undefined;
+  const image = targetElement?.closest?.("img[src]") as HTMLImageElement | null | undefined;
+  if (!text && !anchor && !image) return null;
   const parent = node?.parentElement ?? targetElement?.closest("*") ?? null;
-  const anchor = parent?.closest?.("a[href]") as HTMLAnchorElement | null | undefined;
-  const image = parent?.closest?.("img[src]") as HTMLImageElement | null | undefined;
   return {
     text,
     selectedText: selectedText || undefined,
