@@ -172,14 +172,18 @@ async function openInlineEditor(cdp, title) {
   );
 }
 
-async function setSource(cdp) {
+const structuralSource = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>H3 HTML Structural QA</title></head>
+<body><h1>Structural QA</h1><table id="grid"><tr><td data-keep="a1">A1</td><td data-keep="a2">A2</td></tr><tr><td data-keep="b1">B1</td><td data-keep="b2">B2</td></tr></table><ul id="items"><li data-keep="i1">Item one</li><li data-keep="i2">Item two</li></ul></body></html>`;
+
+async function setSource(cdp, text = source, marker = "H3 Visual Entry") {
   await evaluate(cdp, "focus HTML source editor", "document.querySelector('.cm-content')?.focus()");
   await key(cdp, "a", "KeyA", 65, 2);
-  await cdp.send("Input.insertText", { text: source });
+  await cdp.send("Input.insertText", { text });
   await waitFor(
     cdp,
     "HTML QA source inserted",
-    `document.querySelector('.cm-content')?.textContent.includes("H3 Visual Entry")`,
+    `document.querySelector('.cm-content')?.textContent.includes(${JSON.stringify(marker)})`,
   );
 }
 
@@ -417,6 +421,201 @@ try {
     throw new Error(`${error.message}: ${JSON.stringify(state)}`);
   }
   evidence.safeBlock.doneApplied = true;
+
+  // ── Page-builder scenario: contextual structural surgery in the real browser ──
+  // Load a table + list document, open a CELL, and drive the contextual toolbar.
+  // Each click is one atomic transaction through commitHtmlMutation; the assertions
+  // below prove source fidelity (untouched data-keep attributes survive verbatim)
+  // rather than merely "the DOM changed".
+  const srcdocOf = (title) =>
+    `(document.querySelector('iframe[title="${title}"]')?.getAttribute('srcdoc') ?? '')`;
+  await evaluate(cdp, "open source for structural fixture", `document.querySelector('button[aria-label="Toggle source"]')?.click()`);
+  await waitFor(cdp, "source drawer for structural fixture", "!!document.querySelector('.cm-editor')");
+  await setSource(cdp, structuralSource, "Structural QA");
+  await evaluate(cdp, "close source for structural fixture", `document.querySelector('button[aria-label="Toggle source"]')?.click()`);
+  await waitFor(cdp, "structural fixture rendered", `!document.querySelector('.cm-editor') && ${srcdocOf('HTML preview')}.includes('Structural QA')`);
+  await waitForPreviewReady(cdp, "HTML preview", {});
+  // The preview rebuild is debounced; opening the block editor before it settles
+  // lets a late rebuild tear the editor down mid-scenario.
+  await sleep(2_000);
+
+  const openCellEditor = async () => {
+    const box = await evaluateJson(
+      cdp,
+      "cell A1 viewport box",
+      `(() => {
+        const iframe = document.querySelector('iframe[title="HTML preview"]');
+        const doc = iframe?.contentDocument;
+        const cell = doc?.querySelector('td[data-keep="a1"]');
+        if (!iframe || !cell) return null;
+        const f = iframe.getBoundingClientRect();
+        const c = cell.getBoundingClientRect();
+        return { x: f.left + c.left + c.width / 2, y: f.top + c.top + c.height / 2 };
+      })()`,
+    );
+    if (!box) throw new Error("Could not locate table cell A1 in the Safe preview.");
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await doubleClick(cdp, box.x, box.y);
+      try {
+        await waitFor(cdp, `cell editor attempt ${attempt + 1}`, `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`, 2_000);
+        return;
+      } catch {
+        await sleep(300);
+      }
+    }
+    await screenshot(cdp, outDir, "viewright-h3-html-structural-failed.png");
+    throw new Error("Table cell did not open the contextual block editor.");
+  };
+
+  await openCellEditor();
+  const toolbar = await evaluateJson(
+    cdp,
+    "contextual structural toolbar",
+    `[...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`,
+  );
+  for (const label of ["Insert table row below", "Delete table row", "Insert table column", "Delete table column"]) {
+    if (!toolbar.includes(label)) throw new Error(`Table toolbar missing ${label}: ${JSON.stringify(toolbar)}`);
+  }
+  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-structural-toolbar.png"));
+
+  // Each committed structural transaction closes the block editor, and a late
+  // debounced rebuild can close it too — so always prove the editor is open and
+  // the control is present before clicking, instead of silently no-opping.
+  const clickStructural = async (label) => {
+    if (!(await evaluateJson(cdp, `editor open before ${label}`, `!!document.querySelector('[data-testid="html-safe-block-editor"]')`)))
+      await openCellEditor();
+    await waitFor(
+      cdp,
+      `${label} control present`,
+      `!![...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.getAttribute('aria-label') === ${JSON.stringify(label)})`,
+    );
+    await evaluate(
+      cdp,
+      `click ${label}`,
+      `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.getAttribute('aria-label') === ${JSON.stringify(label)}))?.click()`,
+    );
+  };
+
+  await clickStructural("Insert table column");
+  const structuralState = async (label) =>
+    evaluateJson(
+      cdp,
+      label,
+      `(() => { const s = ${srcdocOf('HTML preview')}; return {
+          rows: (s.match(/<tr/g) ?? []).length,
+          cells: (s.match(/<td/g) ?? []).length,
+          editorOpen: !!document.querySelector('[data-testid="html-safe-block-editor"]'),
+          alert: document.querySelector('[data-testid="html-safe-block-editor"] [role="alert"]')?.textContent ?? null,
+          table: s.slice(s.indexOf('<table'), s.indexOf('</table>') + 8).slice(0, 400),
+        }; })()`,
+    );
+  try {
+    await waitFor(
+      cdp,
+      "column insert reached the rendered source",
+      `(() => { const s = ${srcdocOf('HTML preview')}; return (s.match(/<td/g) ?? []).length === 6 && s.includes('data-keep="a2"') && s.includes('data-keep="b2"'); })()`,
+    );
+  } catch (error) {
+    throw new Error(`${error.message}: ${JSON.stringify(await structuralState("column insert failure state"))}`);
+  }
+  // A committed structural transaction closes the block editor, so reopen the cell
+  // before driving the next contextual action.
+  await clickStructural("Insert table row below");
+  try {
+    await waitFor(
+      cdp,
+      "row insert reached the rendered source",
+      `(() => { const s = ${srcdocOf('HTML preview')}; return (s.match(/<tr/g) ?? []).length === 3 && (s.match(/<td/g) ?? []).length === 9; })()`,
+    );
+  } catch (error) {
+    const state = await evaluateJson(
+      cdp,
+      "row insert failure state",
+      `(() => { const s = ${srcdocOf('HTML preview')}; return {
+          rows: (s.match(/<tr/g) ?? []).length,
+          cells: (s.match(/<td/g) ?? []).length,
+          editorOpen: !!document.querySelector('[data-testid="html-safe-block-editor"]'),
+          alert: document.querySelector('[data-testid="html-safe-block-editor"] [role="alert"]')?.textContent ?? null,
+        }; })()`,
+    );
+    throw new Error(`${error.message}: ${JSON.stringify(state)}`);
+  }
+  const afterStructural = await evaluateJson(
+    cdp,
+    "structural fidelity evidence",
+    `(() => { const s = ${srcdocOf('HTML preview')}; return {
+        cells: (s.match(/<td/g) ?? []).length,
+        rows: (s.match(/<tr/g) ?? []).length,
+        keptAttributes: ['a1','a2','b1','b2'].every((k) => s.includes('data-keep="' + k + '"')),
+        titleIntact: s.includes('<title>H3 HTML Structural QA</title>'),
+      }; })()`,
+  );
+  if (!afterStructural.keptAttributes || !afterStructural.titleIntact)
+    throw new Error(`Structural ops damaged untouched source: ${JSON.stringify(afterStructural)}`);
+  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-structural-after.png"));
+
+  // Undo must walk both transactions back to the exact pre-edit source (multi-patch inverse).
+  // Undo is ignored while a block draft is open, so close the editor first, then
+  // drive the same global events the app's keyboard shortcuts dispatch.
+  await evaluate(
+    cdp,
+    "close block editor before undo",
+    `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
+  );
+  await waitFor(cdp, "block editor closed before undo", `!document.querySelector('[data-testid="html-safe-block-editor"]')`);
+  await evaluate(cdp, "undo structural row", `window.dispatchEvent(new Event('viewright:undo'))`);
+  await sleep(300);
+  await evaluate(cdp, "undo structural column", `window.dispatchEvent(new Event('viewright:undo'))`);
+  await waitFor(
+    cdp,
+    "undo walked both structural transactions back",
+    `(() => { const s = ${srcdocOf('HTML preview')}; return (s.match(/<td/g) ?? []).length === 4 && (s.match(/<tr/g) ?? []).length === 2; })()`,
+  );
+  const afterUndo = await evaluateJson(
+    cdp,
+    "undo evidence",
+    `(() => { const s = ${srcdocOf('HTML preview')}; return { cells: (s.match(/<td/g) ?? []).length, rows: (s.match(/<tr/g) ?? []).length }; })()`,
+  );
+
+  // List surface: open a list item and confirm its own contextual actions.
+  const listToolbar = await (async () => {
+    const box = await evaluateJson(
+      cdp,
+      "list item viewport box",
+      `(() => {
+        const iframe = document.querySelector('iframe[title="HTML preview"]');
+        const doc = iframe?.contentDocument;
+        const item = doc?.querySelector('li[data-keep="i1"]');
+        if (!iframe || !item) return null;
+        const f = iframe.getBoundingClientRect();
+        const c = item.getBoundingClientRect();
+        return { x: f.left + c.left + Math.min(30, c.width / 2), y: f.top + c.top + c.height / 2 };
+      })()`,
+    );
+    if (!box) return [];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await doubleClick(cdp, box.x, box.y);
+      try {
+        await waitFor(cdp, `list editor attempt ${attempt + 1}`, `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`, 2_000);
+        break;
+      } catch {
+        await sleep(300);
+      }
+    }
+    return evaluateJson(
+      cdp,
+      "list contextual toolbar",
+      `[...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`,
+    );
+  })();
+
+  evidence.structural = {
+    tableToolbar: toolbar.filter((l) => l.startsWith("Insert table") || l.startsWith("Delete table")),
+    listToolbar: listToolbar.filter((l) => l.includes("list item")),
+    afterStructural,
+    afterUndo,
+  };
+
   console.log(JSON.stringify({ status: "ok", ...evidence }, null, 2));
 } finally {
   cdp?.close();

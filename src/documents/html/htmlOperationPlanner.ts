@@ -74,38 +74,76 @@ const RENAMEABLE_TAGS = new Set([
   "th",
 ]);
 
+/** One authored element plus its authored ancestor chain (nearest last). */
+interface LocatedNode {
+  location: HtmlElementLocation;
+  ancestors: readonly HtmlElementLocation[];
+}
+
+/**
+ * Every authored element in the document, in source order, each carrying its
+ * authored ancestor chain — built with ONE tree walk and memoised per source.
+ *
+ * Callers used to re-walk the whole tree per node (`locateElement` inside
+ * `descendantElements`, `containingAncestor` per row), which made table column
+ * planning quadratic: a 400-row table cost seconds of main-thread time. Every
+ * lookup below is now a scan over this single precomputed list.
+ */
+let locationCache: { source: string; nodes: LocatedNode[]; byRange: Map<string, LocatedNode> } | null =
+  null;
+
+function rangeKey(range: HtmlSourceRange): string {
+  return `${range.start}:${range.end}`;
+}
+
+function allLocations(source: string): { nodes: LocatedNode[]; byRange: Map<string, LocatedNode> } {
+  if (locationCache && locationCache.source === source)
+    return { nodes: locationCache.nodes, byRange: locationCache.byRange };
+  let doc: any;
+  try {
+    doc = parseHtmlTree(source);
+  } catch {
+    return { nodes: [], byRange: new Map() };
+  }
+  const nodes: LocatedNode[] = [];
+  const byRange = new Map<string, LocatedNode>();
+  const walk = (node: any, ancestors: HtmlElementLocation[]): void => {
+    if (!node || typeof node !== "object") return;
+    const loc = node.sourceCodeLocation;
+    let nextAncestors = ancestors;
+    if (
+      node.tagName &&
+      loc &&
+      typeof loc.startOffset === "number" &&
+      typeof loc.endOffset === "number"
+    ) {
+      const location = locationFromNode(source, node);
+      if (location) {
+        const entry: LocatedNode = { location, ancestors: [...ancestors] };
+        nodes.push(entry);
+        // Exact source ranges are unique per authored node; first wins on any tie.
+        if (!byRange.has(rangeKey(location.range))) byRange.set(rangeKey(location.range), entry);
+        nextAncestors = [...ancestors, location];
+      }
+    }
+    for (const child of node.childNodes ?? []) walk(child, nextAncestors);
+  };
+  for (const child of doc.childNodes ?? []) walk(child, []);
+  nodes.sort((a, b) => a.location.range.start - b.location.range.start);
+  locationCache = { source, nodes, byRange };
+  return { nodes, byRange };
+}
+
 /**
  * Locate the authored element whose source range exactly matches `range`.
  * Exact-match only: ambiguity fails closed.
  */
 export function locateElement(source: string, range: HtmlSourceRange): HtmlElementLocation | null {
-  let doc: any;
-  try {
-    doc = parseHtmlTree(source);
-  } catch {
-    return null;
-  }
-  let found: any = null;
-  const walk = (node: any): void => {
-    if (found) return;
-    if (!node || typeof node !== "object") return;
-    const loc = node.sourceCodeLocation;
-    if (
-      node.tagName &&
-      loc &&
-      typeof loc.startOffset === "number" &&
-      typeof loc.endOffset === "number" &&
-      loc.startOffset === range.start &&
-      loc.endOffset === range.end
-    ) {
-      found = node;
-      return;
-    }
-    for (const child of node.childNodes ?? []) walk(child);
-  };
-  for (const child of doc.childNodes ?? []) walk(child);
-  if (!found) return null;
+  return allLocations(source).byRange.get(rangeKey(range))?.location ?? null;
+}
 
+/** Build an `HtmlElementLocation` from one parse5 element node. */
+function locationFromNode(source: string, found: any): HtmlElementLocation | null {
   const loc = found.sourceCodeLocation;
   const startTag = loc.startTag
     ? { start: loc.startTag.startOffset, end: loc.startTag.endOffset }
@@ -152,31 +190,39 @@ export function locateElement(source: string, range: HtmlSourceRange): HtmlEleme
 
 /** All authored descendant elements (with source locations) inside `rootRange`. */
 export function descendantElements(source: string, rootRange: HtmlSourceRange): HtmlElementLocation[] {
-  let doc: any;
-  try {
-    doc = parseHtmlTree(source);
-  } catch {
-    return [];
-  }
-  const out: HtmlElementLocation[] = [];
-  const walk = (node: any): void => {
-    if (!node || typeof node !== "object") return;
-    const loc = node.sourceCodeLocation;
-    if (
-      node.tagName &&
-      loc &&
-      typeof loc.startOffset === "number" &&
-      typeof loc.endOffset === "number" &&
-      loc.startOffset >= rootRange.start &&
-      loc.endOffset <= rootRange.end
-    ) {
-      const located = locateElement(source, { start: loc.startOffset, end: loc.endOffset });
-      if (located) out.push(located);
-    }
-    for (const child of node.childNodes ?? []) walk(child);
-  };
-  for (const child of doc.childNodes ?? []) walk(child);
-  return out.sort((a, b) => a.range.start - b.range.start);
+  return allLocations(source)
+    .nodes.filter(
+      (n) => n.location.range.start >= rootRange.start && n.location.range.end <= rootRange.end,
+    )
+    .map((n) => n.location);
+}
+
+/**
+ * Authored descendants inside `rootRange` whose NEAREST ancestor matching
+ * `ownerTag` is `rootRange` itself. Structural surgery must never reach into a
+ * nested structure of the same kind (a table inside a cell, a list inside an
+ * item): those descendants belong to the inner owner, not this one.
+ */
+function ownedDescendants(
+  source: string,
+  rootRange: HtmlSourceRange,
+  tags: readonly string[],
+  ownerTag: string,
+): HtmlElementLocation[] {
+  const tagSet = new Set(tags);
+  return allLocations(source)
+    .nodes.filter((n) => {
+      const { range } = n.location;
+      if (range.start < rootRange.start || range.end > rootRange.end) return false;
+      if (!tagSet.has(n.location.tagName)) return false;
+      const nearestOwner = [...n.ancestors].reverse().find((a) => a.tagName === ownerTag);
+      return (
+        nearestOwner !== undefined &&
+        nearestOwner.range.start === rootRange.start &&
+        nearestOwner.range.end === rootRange.end
+      );
+    })
+    .map((n) => n.location);
 }
 
 function patch(range: HtmlSourceRange, expectedText: string, text: string): HtmlSourcePatch {
@@ -432,9 +478,12 @@ export function listDeleteItemPlan(
 
 // ── Tables ───────────────────────────────────────────────────────────────────
 
+function cellsOfRow(source: string, row: HtmlElementLocation): HtmlElementLocation[] {
+  return ownedDescendants(source, row.range, ["td", "th"], "tr");
+}
+
 function cellCount(row: HtmlElementLocation, source: string): number {
-  return descendantElements(source, row.range).filter((e) => e.tagName === "td" || e.tagName === "th")
-    .length;
+  return cellsOfRow(source, row).length;
 }
 
 /**
@@ -445,18 +494,9 @@ function cellCount(row: HtmlElementLocation, source: string): number {
 function rowsOfTable(
   source: string,
   tableRange: HtmlSourceRange,
-  table: HtmlElementLocation,
+  _table: HtmlElementLocation,
 ): HtmlElementLocation[] {
-  return descendantElements(source, tableRange)
-    .filter((e) => e.tagName === "tr")
-    .filter((row) => {
-      const nearest = containingAncestor(source, row.range, (tag) => tag === "table");
-      return (
-        nearest !== null &&
-        nearest.range.start === table.range.start &&
-        nearest.range.end === table.range.end
-      );
-    });
+  return ownedDescendants(source, tableRange, ["tr"], "table");
 }
 
 /** Insert one row (matching the anchor row's column count) before/after the anchor row. */
@@ -510,18 +550,14 @@ export function tableInsertColumnPlan(
   // Column index of the anchor among its own row's cells.
   const row = rows.find((r) => anchorCell.range.start >= r.range.start && anchorCell.range.end <= r.range.end);
   if (!row) throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
-  const rowCells = descendantElements(source, row.range).filter(
-    (e) => e.tagName === "td" || e.tagName === "th",
-  );
+  const rowCells = cellsOfRow(source, row);
   const colIndex = rowCells.findIndex((c) => c.range.start === anchorCell.range.start);
   if (colIndex < 0) throw new HtmlOperationError("target-unresolved", "Anchor cell not found in its row.");
 
   const cellTag = anchorCell.tagName;
   const patches: HtmlSourcePatch[] = [];
   for (const r of rows) {
-    const cells = descendantElements(source, r.range).filter(
-      (e) => e.tagName === "td" || e.tagName === "th",
-    );
+    const cells = cellsOfRow(source, r);
     if (cells.length === 0) continue;
     const pivot = cells[Math.min(colIndex, cells.length - 1)]!;
     const insertion = position === "after" ? pivot.range.end : pivot.range.start;
@@ -577,17 +613,13 @@ export function tableDeleteColumnPlan(
   const rows = rowsOfTable(source, tableRange, table);
   const row = rows.find((r) => anchorCell.range.start >= r.range.start && anchorCell.range.end <= r.range.end);
   if (!row) throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
-  const rowCells = descendantElements(source, row.range).filter(
-    (e) => e.tagName === "td" || e.tagName === "th",
-  );
+  const rowCells = cellsOfRow(source, row);
   const colIndex = rowCells.findIndex((c) => c.range.start === anchorCell.range.start);
   if (colIndex < 0) throw new HtmlOperationError("target-unresolved", "Anchor cell not found in its row.");
 
   const patches: HtmlSourcePatch[] = [];
   for (const r of rows) {
-    const cells = descendantElements(source, r.range).filter(
-      (e) => e.tagName === "td" || e.tagName === "th",
-    );
+    const cells = cellsOfRow(source, r);
     const victim = cells[colIndex];
     if (victim) patches.push(patch(victim.range, source.slice(victim.range.start, victim.range.end), ""));
   }
@@ -628,41 +660,18 @@ function containingAncestor(
   range: HtmlSourceRange,
   predicate: (tag: string) => boolean,
 ): HtmlElementLocation | null {
-  let doc: any;
-  try {
-    doc = parseHtmlTree(source);
-  } catch {
-    return null;
-  }
   let best: HtmlElementLocation | null = null;
   let bestSpan = Infinity;
-  const walk = (node: any): void => {
-    if (!node || typeof node !== "object") return;
-    const loc = node.sourceCodeLocation;
-    if (
-      node.tagName &&
-      loc &&
-      typeof loc.startOffset === "number" &&
-      typeof loc.endOffset === "number" &&
-      loc.startOffset <= range.start &&
-      loc.endOffset >= range.end &&
-      (loc.startOffset < range.start || loc.endOffset > range.end)
-    ) {
-      const tag = String(node.tagName).toLowerCase();
-      if (predicate(tag)) {
-        const span = loc.endOffset - loc.startOffset;
-        if (span < bestSpan) {
-          const located = locateElement(source, { start: loc.startOffset, end: loc.endOffset });
-          if (located) {
-            best = located;
-            bestSpan = span;
-          }
-        }
-      }
+  for (const { location } of allLocations(source).nodes) {
+    const { start, end } = location.range;
+    const strictlyContains = start <= range.start && end >= range.end && (start < range.start || end > range.end);
+    if (!strictlyContains || !predicate(location.tagName)) continue;
+    const span = end - start;
+    if (span < bestSpan) {
+      best = location;
+      bestSpan = span;
     }
-    for (const child of node.childNodes ?? []) walk(child);
-  };
-  for (const child of doc.childNodes ?? []) walk(child);
+  }
   return best;
 }
 

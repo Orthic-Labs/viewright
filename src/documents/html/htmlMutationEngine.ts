@@ -468,29 +468,33 @@ export function commitHtmlMutation(
   // Section 8 — textual containment, directly.
   verifyDirectContainment(source, candidate, plan.mutationBoundary, delta);
 
-  // Section 10 — parser diagnostics.
+  // Sections 9 + 10 share one parse of each side: parse5 with location info is the
+  // dominant cost of a commit on a large document, so never parse the same string twice.
   const parseValidation = options.parseValidation !== false;
-  if (parseValidation) {
-    const before = parseWithDiagnostics(source).errors;
-    const after = parseWithDiagnostics(candidate).errors;
-    verifyParseDiagnostics(
-      before,
-      after,
-      plan.mutationBoundary,
-      plan.impactBoundary,
-      delta,
-      options.allowNewErrorsInsideImpact === true,
-    );
-  }
-
-  // Section 9 — structural containment.
   const structuralValidation = options.structuralValidation !== false;
-  if (structuralValidation) {
-    const before = parseWithDiagnostics(source).tree;
-    const after = parseWithDiagnostics(candidate).tree;
-    const beforeSignatures = collectStructuralSignatures(before, plan.impactBoundary, 0);
-    const afterSignatures = collectStructuralSignatures(after, plan.impactBoundary, delta);
-    assertIdenticalSignatures(beforeSignatures, afterSignatures);
+  if (parseValidation || structuralValidation) {
+    const before = parseWithDiagnostics(source);
+    const after = parseWithDiagnostics(candidate);
+
+    // Section 10 — parser diagnostics.
+    if (parseValidation) {
+      verifyParseDiagnostics(
+        before.errors,
+        after.errors,
+        plan.mutationBoundary,
+        plan.impactBoundary,
+        delta,
+        options.allowNewErrorsInsideImpact === true,
+      );
+    }
+
+    // Section 9 — structural containment.
+    if (structuralValidation) {
+      assertIdenticalSignatures(
+        collectStructuralSignatures(before.tree, plan.impactBoundary, 0),
+        collectStructuralSignatures(after.tree, plan.impactBoundary, delta),
+      );
+    }
   }
 
   // Section 11 — shell / body invariants.
@@ -501,11 +505,21 @@ export function commitHtmlMutation(
 }
 
 function buildInversePlan(plan: HtmlMutationPlan, delta: number, newRevision: HtmlRevision): HtmlMutationPlan {
-  const inversePatches: HtmlSourcePatch[] = plan.patches.map((patch) => ({
-    range: { start: patch.range.start, end: patch.range.start + patch.text.length },
-    expectedText: patch.text,
-    text: patch.expectedText,
-  }));
+  // Post-edit coordinates: each patch's start is shifted by the cumulative delta of
+  // every patch that precedes it in source order, not by zero. Sort ascending and
+  // carry a running offset, otherwise every multi-patch inverse (rename, wrap,
+  // table column, list ops) points at drifted text and undo fails closed.
+  const ascending = [...plan.patches].sort((a, b) => a.range.start - b.range.start);
+  let shift = 0;
+  const inversePatches: HtmlSourcePatch[] = ascending.map((patch) => {
+    const start = patch.range.start + shift;
+    shift += patch.text.length - (patch.range.end - patch.range.start);
+    return {
+      range: { start, end: start + patch.text.length },
+      expectedText: patch.text,
+      text: patch.expectedText,
+    };
+  });
   return {
     operation: `inverse:${plan.operation}`,
     expectedRevision: newRevision,
