@@ -239,19 +239,40 @@ export function HtmlSafeBlockEditor({
     if (view && type) toggleMark(type)(view.state, view.dispatch, view);
   };
 
+  // Selection captured when the "Add link" prompt opens: focusing the prompt input moves DOM
+  // focus off the editor, so the range is stored here and applied on submit. The new <a> is a
+  // ProseMirror mark that serializes into the block's inner HTML on Done and commits through the
+  // normal replaceText transaction — no separate source path, no FragmentSourceMap needed.
+  const pendingLinkRange = useRef<{ from: number; to: number } | null>(null);
+  const applyLinkMark = (href: string) => {
+    const view = viewRef.current;
+    const type = htmlVisualSchema.marks.link;
+    const range = pendingLinkRange.current;
+    pendingLinkRange.current = null;
+    if (!view || !type || !range || range.from >= range.to || !href) return;
+    view.dispatch(view.state.tr.addMark(range.from, range.to, type.create({ href })));
+    view.focus();
+  };
+
   // A small inline prompt for the single-value rich ops (link href, image src, attribute).
-  const [prompt, setPrompt] = useState<{ kind: "link" | "image" | "attribute"; initial: string } | null>(null);
+  const [prompt, setPrompt] = useState<{ kind: "link" | "addLink" | "image" | "attribute"; initial: string } | null>(null);
   const [promptValue, setPromptValue] = useState("");
   const promptInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (prompt) promptInputRef.current?.focus();
   }, [prompt]);
-  const openPrompt = (kind: "link" | "image" | "attribute", initial = "") => {
+  const openPrompt = (kind: "link" | "addLink" | "image" | "attribute", initial = "") => {
     setPrompt({ kind, initial });
     setPromptValue(initial);
   };
   const submitPrompt = () => {
-    if (!prompt || !onRichOp) return;
+    if (!prompt) return;
+    if (prompt.kind === "addLink") {
+      applyLinkMark(promptValue.trim());
+      setPrompt(null);
+      return;
+    }
+    if (!onRichOp) return;
     if (prompt.kind === "link") onRichOp({ kind: "setLink", href: promptValue.trim() });
     else if (prompt.kind === "image") onRichOp({ kind: "imageReplace", src: promptValue.trim() });
     else {
@@ -369,6 +390,25 @@ export function HtmlSafeBlockEditor({
             onClick={() => mark("strike")}
           >
             S
+          </button>
+          <button
+            type="button"
+            aria-label="Add link"
+            title="Wrap the selected text in a link"
+            className="vr-press rounded border border-line px-2 py-1 underline"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              const view = viewRef.current;
+              if (!view || view.state.selection.empty) {
+                setError("Select some text first, then add a link.");
+                return;
+              }
+              const { from, to } = view.state.selection;
+              pendingLinkRange.current = { from, to };
+              openPrompt("addLink", "https://");
+            }}
+          >
+            Link
           </button>
         </div>
         {onRichOp && anchorHref !== undefined && (
@@ -552,11 +592,11 @@ export function HtmlSafeBlockEditor({
       {prompt && (
         <div className="absolute left-0 top-full z-20 mt-1 flex items-center gap-1 rounded border border-copper bg-panel-2 p-1 text-xs shadow-xl">
           <span className="px-1 text-muted">
-            {prompt.kind === "link" ? "Link URL" : prompt.kind === "image" ? "Image URL" : "Attribute"}
+            {prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : prompt.kind === "image" ? "Image URL" : "Attribute"}
           </span>
           <input
             ref={promptInputRef}
-            aria-label={prompt.kind === "link" ? "Link URL" : prompt.kind === "image" ? "Image URL" : "Attribute name=value"}
+            aria-label={prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : prompt.kind === "image" ? "Image URL" : "Attribute name=value"}
             value={promptValue}
             onChange={(event) => setPromptValue(event.target.value)}
             onKeyDown={(event) => {

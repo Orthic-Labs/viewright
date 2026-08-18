@@ -687,7 +687,38 @@ try {
   evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-rich-image-toolbar.png"));
   await closeEditor();
 
-  evidence.rich = { linkControls: linkLabels.filter((l) => /link/i.test(l)), imageControls: imgLabels.filter((l) => /image/i.test(l)), linkDidNotNavigate: stillOnDoc };
+  // Add-link over a selection: open the plain paragraph, select all its text via the editor,
+  // click "Add link", enter a URL, Done — the new <a href> must reach canonical source.
+  await openByCenter('p[data-keep="plain"]', "addlink");
+  // Select a word inside the editor the way a user does — double-click on the text.
+  // ProseMirror syncs the DOM word-selection into its own selection state on mouseup.
+  const pmBox = await evaluateJson(cdp, "prosemirror box", `(() => {
+    const pm = document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror');
+    if (!pm) return null;
+    const r = pm.getBoundingClientRect();
+    return { x: r.left + 24, y: r.top + r.height / 2 };
+  })()`);
+  if (!pmBox) throw new Error("Block editor ProseMirror not found for add-link.");
+  await doubleClick(cdp, pmBox.x, pmBox.y);
+  await waitFor(cdp, "editor has a non-empty selection", `(() => {
+    const s = window.getSelection && window.getSelection();
+    return !!(s && !s.isCollapsed && document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.contains(s.anchorNode));
+  })()`, 3000);
+  await evaluate(cdp, "click Add link", `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.getAttribute('aria-label') === 'Add link'))?.click()`);
+  await waitFor(cdp, "add-link prompt open", `!!document.querySelector('[data-testid="html-safe-block-editor"] input[aria-label="Link URL"]')`);
+  await evaluate(cdp, "type url", `(() => {
+    const input = document.querySelector('[data-testid="html-safe-block-editor"] input[aria-label="Link URL"]');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(input, 'https://example.com/new');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await evaluate(cdp, "apply add-link", `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.getAttribute('aria-label') === 'Apply prompt'))?.click()`);
+  await evaluate(cdp, "commit add-link (Done)", `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Done'))?.click()`);
+  await waitFor(cdp, "new link reached source", `${srcdocOf('HTML preview')}.includes('href="https://example.com/new"')`, 5000);
+  const addLinkSource = await evaluateJson(cdp, "add-link source check", `(() => { const s = ${srcdocOf('HTML preview')}; return { hasLink: s.includes('href="https://example.com/new"'), keptTail: s.includes('data-keep="tail"') }; })()`);
+  if (!addLinkSource.hasLink) throw new Error("Add-link did not reach canonical source.");
+
+  evidence.rich = { linkControls: linkLabels.filter((l) => /link/i.test(l)), imageControls: imgLabels.filter((l) => /image/i.test(l)), linkDidNotNavigate: stillOnDoc, addLink: addLinkSource };
 
   console.log(JSON.stringify({ status: "ok", ...evidence }, null, 2));
 } finally {
