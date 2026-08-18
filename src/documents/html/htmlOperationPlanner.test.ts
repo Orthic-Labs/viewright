@@ -131,6 +131,16 @@ describe("wrap / unwrap / delete", () => {
     const next = commitPlan(source, deleteNodePlan(source, at(source, "<p>a</p>"), rev(source)));
     expect(next).toBe(SHELL(`<p>b</p>`));
   });
+
+  it("deleteNode succeeds when the element has whitespace siblings", () => {
+    // Real hand-formatted HTML surrounds blocks with whitespace. Deleting the middle block merges
+    // the two surrounding whitespace text nodes into one, changing the parsed node multiset just
+    // outside the element — the impact boundary must widen to the parent so structural containment
+    // does not fail closed. Regression for the delete path found unusable in live QA.
+    const source = SHELL(`\n  <p>a</p>\n  <p>b</p>\n  <p>c</p>\n`);
+    const next = commitPlan(source, deleteNodePlan(source, at(source, "<p>b</p>"), rev(source)));
+    expect(next).toBe(SHELL(`\n  <p>a</p>\n  \n  <p>c</p>\n`));
+  });
 });
 
 describe("list operations", () => {

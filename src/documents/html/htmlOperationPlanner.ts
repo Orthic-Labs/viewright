@@ -530,11 +530,21 @@ export function deleteNodePlan(
 ): HtmlMutationPlan {
   const el = locateElement(source, elementRange);
   if (!el) throw new HtmlOperationError("target-unresolved", "Delete target does not resolve in source.");
+  // Removing an element merges the whitespace text nodes that surrounded it into one, so the
+  // parsed node multiset just outside the element's own span legitimately changes. Declare the
+  // impact as the authored parent (clamped to the editable body, since a top-level block's parent
+  // is <body> whose authored range spans the shell) so that sibling reshuffle is inside the region
+  // the structural check owns — mirroring insertSiblingPlan.
+  const parent = parentRangeOf(source, elementRange);
+  const editable = buildHtmlEditableBody(source);
+  const impact = parent
+    ? { start: Math.max(parent.start, editable.start), end: Math.min(parent.end, editable.end) }
+    : { ...elementRange };
   return {
     operation: "deleteNode",
     expectedRevision,
     mutationBoundary: { ...elementRange },
-    impactBoundary: { ...elementRange },
+    impactBoundary: impact,
     patches: [patch(elementRange, source.slice(elementRange.start, elementRange.end), "")],
   };
 }
