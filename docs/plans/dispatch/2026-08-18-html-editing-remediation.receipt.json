@@ -1,0 +1,27 @@
+{
+  "schema_version": 4,
+  "sha256": "8151ed1030ee76f56681ff1f4bad6e644b2a7c516bdbf243c9791f2a52c9cff7",
+  "referenced_artifacts": [
+    {
+      "path": "docs/plans/dispatch/2026-08-18-html-editing-remediation.prompt.md",
+      "sha256": "sha256:10a429c52bed521374ff39f8e427a0462317bc010ad5531f72b361b0e70a842e"
+    },
+    {
+      "path": "docs/plans/dispatch/HTML-EDITING-ARCHITECTURE-FINAL.md",
+      "sha256": "sha256:79b7d307719e53710c1da99a7f5dec0eee5f045c2ab3480e8f6b0036ef2cc539"
+    },
+    {
+      "path": "docs/agent-rules.md",
+      "sha256": "sha256:f3bab69dd1832a93c96687a90856de8eb7a409f4edb10dddf33caa9910282392"
+    },
+    {
+      "path": "src/documents/html/htmlMutationEngine.ts",
+      "sha256": "sha256:70caf8e9c4b5e595ddb09706570a831b7bf58e13759ff0ae1165946c84e909e6"
+    }
+  ],
+  "authority_binding": {
+    "packet_sha256": "8151ed1030ee76f56681ff1f4bad6e644b2a7c516bdbf243c9791f2a52c9cff7",
+    "source_revision": "4e2a44105284c6483b80604df1f7ddba62775829",
+    "prompt_digest": "sha256:10a429c52bed521374ff39f8e427a0462317bc010ad5531f72b361b0e70a842e"
+  }
+}
