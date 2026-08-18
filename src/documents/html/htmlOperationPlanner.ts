@@ -1,4 +1,4 @@
-import { parseHtmlTree } from "./sourceMap";
+import { decodeHtmlEntities, parseHtmlTree } from "./sourceMap";
 import { buildHtmlEditableBody } from "./htmlMutationEngine";
 import type { HtmlMutationPlan, HtmlSourcePatch, HtmlSourceRange, HtmlRevision } from "./htmlMutationEngine";
 import type { HtmlSafeBlockMatch } from "./sourceMap";
@@ -35,6 +35,20 @@ export type HtmlOperationName =
   | "imageReplace"
   | "rawReplace"
   | "deleteNode";
+
+/**
+ * A block-editor structural/attribute operation the toolbar proposes. Link/image
+ * ops carry the reported href/src of the INLINE element the double-click landed
+ * on (untrusted locator); the planner re-resolves it against canonical source.
+ */
+export type RichBlockOp =
+  | { kind: "wrap" }
+  | { kind: "unwrap" }
+  | { kind: "deleteNode" }
+  | { kind: "setLink"; href: string }
+  | { kind: "removeLink" }
+  | { kind: "imageReplace"; src: string }
+  | { kind: "setAttribute"; name: string; value: string };
 
 export class HtmlOperationError extends Error {
   constructor(
@@ -199,6 +213,42 @@ export function descendantElements(source: string, rootRange: HtmlSourceRange): 
       (n) => n.location.range.start >= rootRange.start && n.location.range.end <= rootRange.end,
     )
     .map((n) => n.location);
+}
+
+/**
+ * Resolve the inline element a block-edit click landed on. The bridge already
+ * reports the clicked element's `href`/`src` (untrusted); match it against the
+ * authored descendants of the resolved block. Exactly one match resolves; zero or
+ * multiple is ambiguous and fails closed (§3.5). Attribute values are compared
+ * decoded, since `getAttribute` returns entities decoded while the source slice
+ * holds the raw authored bytes.
+ */
+export function resolveInlineAnchor(
+  source: string,
+  blockRange: HtmlSourceRange,
+  reported: { href?: string; src?: string },
+): { kind: "link" | "image"; element: HtmlElementLocation } | null {
+  if (reported.href !== undefined) {
+    const matches = descendantElements(source, blockRange).filter(
+      (el) =>
+        el.tagName === "a" &&
+        el.attrValues.href !== undefined &&
+        decodeHtmlEntities(source.slice(el.attrValues.href.start, el.attrValues.href.end)) ===
+          reported.href,
+    );
+    return matches.length === 1 ? { kind: "link", element: matches[0] } : null;
+  }
+  if (reported.src !== undefined) {
+    const matches = descendantElements(source, blockRange).filter(
+      (el) =>
+        el.tagName === "img" &&
+        el.attrValues.src !== undefined &&
+        decodeHtmlEntities(source.slice(el.attrValues.src.start, el.attrValues.src.end)) ===
+          reported.src,
+    );
+    return matches.length === 1 ? { kind: "image", element: matches[0] } : null;
+  }
+  return null;
 }
 
 /**

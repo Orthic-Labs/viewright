@@ -819,6 +819,45 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
     expect(onChange.mock.calls.at(-1)?.[0]).toBe("<p>Second</p>");
   });
 
+  it("edits an existing link through the inline anchor the click reported", async () => {
+    const onChange = vi.fn();
+    renderWithRegistry({
+      view: "interactive",
+      text: `<p>See <a href="https://old.example">link</a></p>`,
+      onChange,
+    });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "See link",
+          tagName: "p",
+          pagePath: "D:\\site\\index.html",
+          childPath: [0],
+          fingerprint: "p|||See link",
+          href: "https://old.example",
+          geometry: { left: 10, top: 20, width: 240, height: 36 },
+          style: {},
+        },
+      }),
+    );
+    await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit link" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Link URL" }), {
+      target: { value: "https://new.example" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(onChange.mock.calls.at(-1)?.[0]).toContain('href="https://new.example"');
+  });
+
   it("keeps an edited cell's text when a structural op commits the draft first", async () => {
     // A modified draft commits its text through the engine first (one history entry), then the
     // structural plan must resolve against THAT committed source — planning against the pre-edit

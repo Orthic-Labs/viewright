@@ -73,11 +73,18 @@ import {
   type HtmlMutationPlan,
 } from "./htmlMutationEngine";
 import {
+  HtmlOperationError,
   deleteNodePlan,
+  imageReplacePlan,
   planStructuralOp,
+  removeLinkPlan,
   renameBlockPlan,
+  resolveInlineAnchor,
+  setAttributePlan,
+  setLinkPlan,
   unwrapPlan,
   wrapPlan,
+  type RichBlockOp,
   type StructuralAction,
   type StructuralSurface,
 } from "./htmlOperationPlanner";
@@ -761,11 +768,11 @@ export function HtmlDocument({
     ],
   );
 
-  // Structural operations on the selected block itself (wrap / unwrap / delete). One atomic
+  // Structural + attribute operations on the selected block (or its inline anchor). One atomic
   // transaction each, resolved against the committed source and applied through the SAME
   // commitHtmlMutation authority as every other visual edit — no second commit path.
   const runBlockRichOp = useCallback(
-    async (op: "wrap" | "unwrap" | "deleteNode") => {
+    async (op: RichBlockOp) => {
       if (!mountedRef.current) return;
       const identity = { documentPath: entryPath, pagePath: activePath };
       if (!blockDrafts.get(identity) || !safeTarget) return;
@@ -795,9 +802,50 @@ export function HtmlDocument({
       let plan: HtmlMutationPlan;
       try {
         const revision = sourceChecksum(current);
-        if (op === "wrap") plan = wrapPlan(current, reResolved.range, "div", revision);
-        else if (op === "unwrap") plan = unwrapPlan(current, reResolved.range, revision);
-        else plan = deleteNodePlan(current, reResolved.range, revision);
+        switch (op.kind) {
+          case "wrap":
+            plan = wrapPlan(current, reResolved.range, "div", revision);
+            break;
+          case "unwrap":
+            plan = unwrapPlan(current, reResolved.range, revision);
+            break;
+          case "deleteNode":
+            plan = deleteNodePlan(current, reResolved.range, revision);
+            break;
+          case "setAttribute":
+            plan = setAttributePlan(current, reResolved.range, op.name, op.value, revision);
+            break;
+          case "setLink": {
+            const anchor = resolveInlineAnchor(current, reResolved.range, { href: safeTarget.href });
+            if (!anchor || anchor.kind !== "link")
+              throw new HtmlOperationError(
+                "target-unresolved",
+                "The link no longer resolves uniquely in source.",
+              );
+            plan = setLinkPlan(current, anchor.element.range, op.href, revision);
+            break;
+          }
+          case "removeLink": {
+            const anchor = resolveInlineAnchor(current, reResolved.range, { href: safeTarget.href });
+            if (!anchor || anchor.kind !== "link")
+              throw new HtmlOperationError(
+                "target-unresolved",
+                "The link no longer resolves uniquely in source.",
+              );
+            plan = removeLinkPlan(current, anchor.element.range, revision);
+            break;
+          }
+          case "imageReplace": {
+            const anchor = resolveInlineAnchor(current, reResolved.range, { src: safeTarget.src });
+            if (!anchor || anchor.kind !== "image")
+              throw new HtmlOperationError(
+                "target-unresolved",
+                "The image no longer resolves uniquely in source.",
+              );
+            plan = imageReplacePlan(current, anchor.element.range, op.src, revision);
+            break;
+          }
+        }
       } catch (error) {
         toast(errorMessage(error), "error");
         return;
@@ -1446,6 +1494,8 @@ export function HtmlDocument({
                           void runBlockStructuralOp(surface, action)
                         }
                         onRichOp={(op) => void runBlockRichOp(op)}
+                        anchorHref={safeTarget.href}
+                        anchorSrc={safeTarget.src}
                       />
                     ) : null;
                   })()

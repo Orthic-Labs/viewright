@@ -203,9 +203,108 @@ describe("HtmlSafeBlockEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Wrap block" }));
     fireEvent.click(screen.getByRole("button", { name: "Unwrap block" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete block" }));
-    expect(onRichOp).toHaveBeenCalledWith("wrap");
-    expect(onRichOp).toHaveBeenCalledWith("unwrap");
-    expect(onRichOp).toHaveBeenCalledWith("deleteNode");
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "wrap" });
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "unwrap" });
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "deleteNode" });
+  });
+
+  it("renders link controls when the click landed on an anchor and routes edit/remove", async () => {
+    const onRichOp = vi.fn();
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:p",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 11 },
+      sourceChecksum: "c1",
+      originalText: "Hello",
+      commit: vi.fn(() => ({ ok: true }) as const),
+      discard: () => {},
+    });
+    render(
+      <BlockDraftProvider registry={registry}>
+        <HtmlSafeBlockEditor
+          identity={identity}
+          snapshot={registry.get(identity)!}
+          geometry={geometry}
+          onClose={() => {}}
+          onRichOp={onRichOp}
+          anchorHref="https://example.com"
+        />
+      </BlockDraftProvider>,
+    );
+    // Removing a link routes immediately; editing opens the inline prompt first.
+    fireEvent.click(screen.getByRole("button", { name: "Remove link" }));
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "removeLink" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit link" }));
+    const input = screen.getByRole("textbox", { name: "Link URL" });
+    fireEvent.change(input, { target: { value: "https://edited.example" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "setLink", href: "https://edited.example" });
+  });
+
+  it("renders an image control and routes a src replace through the prompt", async () => {
+    const onRichOp = vi.fn();
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:p",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 11 },
+      sourceChecksum: "c1",
+      originalText: "Hello",
+      commit: vi.fn(() => ({ ok: true }) as const),
+      discard: () => {},
+    });
+    render(
+      <BlockDraftProvider registry={registry}>
+        <HtmlSafeBlockEditor
+          identity={identity}
+          snapshot={registry.get(identity)!}
+          geometry={geometry}
+          onClose={() => {}}
+          onRichOp={onRichOp}
+          anchorSrc="old.png"
+        />
+      </BlockDraftProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Replace image" }));
+    const input = screen.getByRole("textbox", { name: "Image URL" });
+    fireEvent.change(input, { target: { value: "new.png" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "imageReplace", src: "new.png" });
+  });
+
+  it("routes a name=value attribute through the prompt and rejects an empty name", async () => {
+    const onRichOp = vi.fn();
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:p",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 11 },
+      sourceChecksum: "c1",
+      originalText: "Hello",
+      commit: vi.fn(() => ({ ok: true }) as const),
+      discard: () => {},
+    });
+    render(
+      <BlockDraftProvider registry={registry}>
+        <HtmlSafeBlockEditor
+          identity={identity}
+          snapshot={registry.get(identity)!}
+          geometry={geometry}
+          onClose={() => {}}
+          onRichOp={onRichOp}
+        />
+      </BlockDraftProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit attribute" }));
+    const input = screen.getByRole("textbox", { name: "Attribute name=value" });
+    fireEvent.change(input, { target: { value: "title=Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "setAttribute", name: "title", value: "Hello" });
   });
 
   it("does not render block-level wrap/unwrap/delete for table cells", () => {

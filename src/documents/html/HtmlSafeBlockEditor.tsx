@@ -12,7 +12,7 @@ import { serializePmToHtmlFragment } from "./htmlPmSerialize";
 import { sanitizeHtmlForVisual, sanitizeHtmlPasteFragment } from "./htmlVisualSanitize";
 import { trackHtmlObserver, trackHtmlProseMirror } from "./htmlResourceLifecycle";
 import type { HtmlInlineStyle } from "./sourceMap";
-import type { StructuralAction, StructuralSurface } from "./htmlOperationPlanner";
+import type { RichBlockOp, StructuralAction, StructuralSurface } from "./htmlOperationPlanner";
 
 const OPAQUE_EDITOR_FALLBACK_BG = "var(--panel)";
 
@@ -100,6 +100,8 @@ export function HtmlSafeBlockEditor({
   onClose,
   onStructuralOp,
   onRichOp,
+  anchorHref,
+  anchorSrc,
 }: {
   identity: BlockDraftIdentity;
   snapshot: BlockDraftSnapshot;
@@ -108,8 +110,12 @@ export function HtmlSafeBlockEditor({
   onClose: () => void;
   /** Contextual structural actions (table rows/columns, list items). One transaction each. */
   onStructuralOp?: (surface: StructuralSurface, action: StructuralAction) => void;
-  /** Structural actions on the selected block itself (wrap / unwrap / delete). */
-  onRichOp?: (op: "wrap" | "unwrap" | "deleteNode") => void;
+  /** Structural/attribute actions on the selected block or its inline anchor. */
+  onRichOp?: (op: RichBlockOp) => void;
+  /** Reported href of the inline <a> the double-click landed on (untrusted locator). */
+  anchorHref?: string;
+  /** Reported src of the inline <img> the double-click landed on (untrusted locator). */
+  anchorSrc?: string;
 }) {
   const drafts = useBlockDrafts();
   const host = useRef<HTMLDivElement>(null);
@@ -233,6 +239,34 @@ export function HtmlSafeBlockEditor({
     if (view && type) toggleMark(type)(view.state, view.dispatch, view);
   };
 
+  // A small inline prompt for the single-value rich ops (link href, image src, attribute).
+  const [prompt, setPrompt] = useState<{ kind: "link" | "image" | "attribute"; initial: string } | null>(null);
+  const [promptValue, setPromptValue] = useState("");
+  const promptInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (prompt) promptInputRef.current?.focus();
+  }, [prompt]);
+  const openPrompt = (kind: "link" | "image" | "attribute", initial = "") => {
+    setPrompt({ kind, initial });
+    setPromptValue(initial);
+  };
+  const submitPrompt = () => {
+    if (!prompt || !onRichOp) return;
+    if (prompt.kind === "link") onRichOp({ kind: "setLink", href: promptValue.trim() });
+    else if (prompt.kind === "image") onRichOp({ kind: "imageReplace", src: promptValue.trim() });
+    else {
+      const eq = promptValue.indexOf("=");
+      const name = (eq >= 0 ? promptValue.slice(0, eq) : promptValue).trim().toLowerCase();
+      const value = eq >= 0 ? promptValue.slice(eq + 1) : "";
+      if (!name) {
+        setError("Attribute needs a name, e.g. title=Hello");
+        return;
+      }
+      onRichOp({ kind: "setAttribute", name, value });
+    }
+    setPrompt(null);
+  };
+
   const editorStyle: CSSProperties = {
     fontFamily: visualStyle?.fontFamily,
     fontSize: visualStyle?.fontSize,
@@ -337,15 +371,63 @@ export function HtmlSafeBlockEditor({
             S
           </button>
         </div>
+        {onRichOp && anchorHref !== undefined && (
+          <div className="flex gap-1 border-l border-line pl-1">
+            <button
+              type="button"
+              aria-label="Edit link"
+              title="Edit this link's URL"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => openPrompt("link", anchorHref)}
+            >
+              Link
+            </button>
+            <button
+              type="button"
+              aria-label="Remove link"
+              title="Remove this link"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onRichOp({ kind: "removeLink" })}
+            >
+              Unlink
+            </button>
+          </div>
+        )}
+        {onRichOp && anchorSrc !== undefined && (
+          <div className="flex gap-1 border-l border-line pl-1">
+            <button
+              type="button"
+              aria-label="Replace image"
+              title="Replace this image's source"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => openPrompt("image", anchorSrc)}
+            >
+              Image
+            </button>
+          </div>
+        )}
         {onRichOp && !tableCell && !listItem && (
           <div className="flex gap-1 border-l border-line pl-1">
+            <button
+              type="button"
+              aria-label="Edit attribute"
+              title="Set an attribute on this block (name=value)"
+              className="vr-press rounded border border-line px-1.5 py-1"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => openPrompt("attribute", "")}
+            >
+              Attr
+            </button>
             <button
               type="button"
               aria-label="Wrap block"
               title="Wrap block in a div"
               className="vr-press rounded border border-line px-1.5 py-1"
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onRichOp("wrap")}
+              onClick={() => onRichOp({ kind: "wrap" })}
             >
               Wrap
             </button>
@@ -355,7 +437,7 @@ export function HtmlSafeBlockEditor({
               title="Remove this block's wrapper"
               className="vr-press rounded border border-line px-1.5 py-1"
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onRichOp("unwrap")}
+              onClick={() => onRichOp({ kind: "unwrap" })}
             >
               Unwrap
             </button>
@@ -365,7 +447,7 @@ export function HtmlSafeBlockEditor({
               title="Delete this block"
               className="vr-press rounded border border-line px-1.5 py-1"
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onRichOp("deleteNode")}
+              onClick={() => onRichOp({ kind: "deleteNode" })}
             >
               Delete
             </button>
@@ -466,6 +548,49 @@ export function HtmlSafeBlockEditor({
         >
           {error}
         </p>
+      )}
+      {prompt && (
+        <div className="absolute left-0 top-full z-20 mt-1 flex items-center gap-1 rounded border border-copper bg-panel-2 p-1 text-xs shadow-xl">
+          <span className="px-1 text-muted">
+            {prompt.kind === "link" ? "Link URL" : prompt.kind === "image" ? "Image URL" : "Attribute"}
+          </span>
+          <input
+            ref={promptInputRef}
+            aria-label={prompt.kind === "link" ? "Link URL" : prompt.kind === "image" ? "Image URL" : "Attribute name=value"}
+            value={promptValue}
+            onChange={(event) => setPromptValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                submitPrompt();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                setPrompt(null);
+              }
+            }}
+            onMouseDown={(event) => event.stopPropagation()}
+            placeholder={prompt.kind === "attribute" ? "name=value" : ""}
+            className="w-52 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
+          />
+          <button
+            type="button"
+            aria-label="Apply prompt"
+            className="vr-press rounded border border-line px-2 py-1 text-muted hover:text-paper"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={submitPrompt}
+          >
+            Apply
+          </button>
+          <button
+            type="button"
+            aria-label="Cancel prompt"
+            className="vr-press rounded border border-line px-2 py-1 text-muted hover:text-paper"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setPrompt(null)}
+          >
+            Cancel
+          </button>
+        </div>
       )}
     </section>
   );

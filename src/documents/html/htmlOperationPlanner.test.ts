@@ -15,6 +15,7 @@ import {
   rawReplacePlan,
   removeLinkPlan,
   renameBlockPlan,
+  resolveInlineAnchor,
   resolveListItemContext,
   resolveTableCellContext,
   setAttributePlan,
@@ -386,6 +387,47 @@ describe("imageReplace + locateElement", () => {
     expect(el?.tagName).toBe("a");
     expect(el?.attrValues.href).toEqual(at(source, "/x"));
     expect(el?.endTag).toEqual(at(source, "</a>"));
+  });
+});
+
+describe("resolveInlineAnchor", () => {
+  it("resolves a unique inline link by its reported href", () => {
+    const source = SHELL(`<p>See <a href="https://x.example">link</a> here</p>`);
+    const p = at(source, `<p>See <a href="https://x.example">link</a> here</p>`);
+    const result = resolveInlineAnchor(source, p, { href: "https://x.example" });
+    expect(result?.kind).toBe("link");
+    expect(source.slice(result!.element.range.start, result!.element.range.end)).toBe(
+      `<a href="https://x.example">link</a>`,
+    );
+  });
+
+  it("resolves a unique inline image by its reported src", () => {
+    const source = SHELL(`<p><img src="a.png" alt="x"></p>`);
+    const p = at(source, `<p><img src="a.png" alt="x"></p>`);
+    const result = resolveInlineAnchor(source, p, { src: "a.png" });
+    expect(result?.kind).toBe("image");
+    expect(source.slice(result!.element.range.start, result!.element.range.end)).toBe(
+      `<img src="a.png" alt="x">`,
+    );
+  });
+
+  it("fails closed when the reported value matches multiple authored anchors", () => {
+    const source = SHELL(`<p><a href="/same">a</a> <a href="/same">b</a></p>`);
+    const p = at(source, `<p><a href="/same">a</a> <a href="/same">b</a></p>`);
+    expect(resolveInlineAnchor(source, p, { href: "/same" })).toBeNull();
+  });
+
+  it("fails closed when no anchor matches the reported value", () => {
+    const source = SHELL(`<p><a href="/x">a</a></p>`);
+    const p = at(source, `<p><a href="/x">a</a></p>`);
+    expect(resolveInlineAnchor(source, p, { href: "/other" })).toBeNull();
+  });
+
+  it("matches a decoded reported value against the raw authored slice", () => {
+    const source = SHELL(`<p><a href="https://x.example?a=1&amp;b=2">link</a></p>`);
+    const p = at(source, `<p><a href="https://x.example?a=1&amp;b=2">link</a></p>`);
+    const result = resolveInlineAnchor(source, p, { href: "https://x.example?a=1&b=2" });
+    expect(result?.kind).toBe("link");
   });
 });
 
