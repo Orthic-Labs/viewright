@@ -325,6 +325,14 @@ export function renameBlockPlan(
 
 // ── Attribute surgery ─────────────────────────────────────────────────────────
 
+/**
+ * A syntactically valid HTML attribute name. Anything else is refused rather than
+ * interpolated: an unvalidated name is a markup-injection hole, because the name is
+ * written into the start tag verbatim (`x" onload="alert(1)=` would close the tag's
+ * quoting and author an event handler into the user's file).
+ */
+const ATTR_NAME = /^[A-Za-z_:][\w.:-]*$/;
+
 /** Replace an attribute VALUE (quotes untouched) or insert the attribute into the start tag. */
 export function setAttributePlan(
   source: string,
@@ -336,10 +344,28 @@ export function setAttributePlan(
   const el = locateElement(source, target);
   if (!el) throw new HtmlOperationError("target-unresolved", "Attribute target does not resolve in source.");
   const name = attrName.toLowerCase();
+  if (!ATTR_NAME.test(name))
+    throw new HtmlOperationError("unsupported", `${JSON.stringify(attrName)} is not a valid attribute name.`);
   const existing = el.attrValues[name];
   const patches: HtmlSourcePatch[] = [];
   if (existing) {
-    patches.push(patch(existing, source.slice(existing.start, existing.end), newValue));
+    // The value range sits INSIDE the quotes, so a raw value containing the closing
+    // quote escapes the attribute and authors new ones. Escape against the quote
+    // character actually used; for an unquoted value any quote or space breaks out,
+    // so rewrite the whole `name=value` span with deterministic double quoting.
+    const quote = source[existing.start - 1];
+    if (quote === '"') {
+      patches.push(patch(existing, source.slice(existing.start, existing.end), newValue.replace(/"/g, "&quot;")));
+    } else if (quote === "'") {
+      patches.push(patch(existing, source.slice(existing.start, existing.end), newValue.replace(/'/g, "&#39;")));
+    } else {
+      const whole = el.attrs.find((a) => a.name === name)?.range;
+      if (!whole)
+        throw new HtmlOperationError("target-unresolved", "Unquoted attribute has no resolvable span.");
+      patches.push(
+        patch(whole, source.slice(whole.start, whole.end), `${name}="${newValue.replace(/"/g, "&quot;")}"`),
+      );
+    }
   } else {
     // Insert ` name="value"` right before the start tag's closing `>`.
     const openRaw = source.slice(el.startTag.start, el.startTag.end);
@@ -691,7 +717,9 @@ function readSpanAttr(
   const valueRange = cell.attrValues[name];
   if (!valueRange) return 1;
   const n = Number.parseInt(source.slice(valueRange.start, valueRange.end), 10);
-  return Number.isFinite(n) && n >= 1 ? n : 1;
+  // Clamp to the HTML limit: an authored `colspan="999999999"` would otherwise make
+  // the grid allocate ~1e9 slots and hang the renderer on any column operation.
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, 1000) : 1;
 }
 
 /**
