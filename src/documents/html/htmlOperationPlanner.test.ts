@@ -11,6 +11,7 @@ import {
   listDeleteItemPlan,
   listInsertItemPlan,
   locateElement,
+  planInlineTextReplace,
   planStructuralOp,
   rawReplacePlan,
   removeLinkPlan,
@@ -491,5 +492,56 @@ describe("insertSibling / imageInsert / rawReplace", () => {
     expect(() =>
       commitPlan(source, rawReplacePlan(source, inner, "x", "stale-rev")),
     ).toThrowError(expect.objectContaining({ code: "stale-revision" }));
+  });
+});
+
+describe("planInlineTextReplace — VR-P0-7 narrow intra-block surgery", () => {
+  // The Visual editor's round trip is LOSSY: it does not model every authored attribute, so
+  // reserializing a whole block rewrites untouched inline content. Narrow surgery must patch
+  // ONLY the top-level children whose plain-text identity actually changed.
+  const source = SHELL(`<p>Hello <span class="brand" data-origin="legacy">world</span></p>`);
+  const inner = `Hello <span class="brand" data-origin="legacy">world</span>`;
+  const innerRange = at(source, inner);
+  const block = at(source, `<p>${inner}</p>`);
+
+  const commitInner = (patches: NonNullable<ReturnType<typeof planInlineTextReplace>>) =>
+    commitPlan(source, {
+      operation: "replaceText",
+      expectedRevision: rev(source),
+      mutationBoundary: { ...innerRange },
+      impactBoundary: { ...block },
+      patches,
+    });
+
+  it("keeps an untouched span's exact bytes when only neighbouring text changed", () => {
+    // What the lossy editor round trip produces — note the dropped attributes.
+    const patches = planInlineTextReplace(source, innerRange, `Hi <span>world</span>`);
+    expect(patches).not.toBeNull();
+    // Narrow: the ONLY patch is the changed text node; the span is never touched.
+    expect(patches).toEqual([
+      { range: at(source, "Hello "), expectedText: "Hello ", text: "Hi " },
+    ]);
+    expect(commitInner(patches!)).toContain(
+      `<p>Hi <span class="brand" data-origin="legacy">world</span></p>`,
+    );
+  });
+
+  it("patches only the changed child when the inline element's own text changes", () => {
+    const patches = planInlineTextReplace(source, innerRange, `Hello <span>WORLD</span>`);
+    expect(patches).not.toBeNull();
+    expect(patches).toHaveLength(1);
+    // The leading text node kept its bytes; only the span was rewritten.
+    expect(commitInner(patches!)).toContain("<p>Hello <span>WORLD</span></p>");
+  });
+
+  it("returns no patches when nothing semantically changed", () => {
+    expect(planInlineTextReplace(source, innerRange, `Hello <span>world</span>`)).toEqual([]);
+  });
+
+  it("fails closed to whole-range regeneration on a structural edit", () => {
+    // A new top-level child means the 1:1 shape match is gone — narrow mapping is unsound.
+    expect(
+      planInlineTextReplace(source, innerRange, `Hello <span>world</span><em>new</em>`),
+    ).toBeNull();
   });
 });

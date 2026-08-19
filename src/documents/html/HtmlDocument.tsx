@@ -71,11 +71,13 @@ import {
   HtmlMutationError,
   commitHtmlMutation,
   type HtmlMutationPlan,
+  type HtmlSourcePatch,
 } from "./htmlMutationEngine";
 import {
   HtmlOperationError,
   deleteNodePlan,
   imageReplacePlan,
+  planInlineTextReplace,
   planStructuralOp,
   removeLinkPlan,
   renameBlockPlan,
@@ -615,11 +617,21 @@ export function HtmlDocument({
           // commitHtmlMutation own every invariant (revision, exact slices, containment, parse,
           // structure, shell, inverse).
           const innerRange = currentMatch.innerRange;
-          const innerPatch = {
-            range: { ...innerRange },
-            expectedText: current.slice(innerRange.start, innerRange.end),
-            text: snapshot.currentText,
-          };
+          // Narrow surgery: patch only the top-level inner children whose plain-text identity
+          // actually changed, so untouched inline content (e.g. an authored <span class="…">)
+          // keeps its exact original bytes instead of being reserialized by the Visual editor's
+          // lossy round trip. `null` means the top-level shape could not be matched 1:1 (a
+          // genuine structural edit) — escalate to whole-range fragment regeneration there.
+          const narrowPatches = planInlineTextReplace(current, innerRange, snapshot.currentText);
+          const innerPatches: HtmlSourcePatch[] =
+            narrowPatches ??
+            [
+              {
+                range: { ...innerRange },
+                expectedText: current.slice(innerRange.start, innerRange.end),
+                text: snapshot.currentText,
+              },
+            ];
           const targetTag = snapshot.targetTag
             ?.replace(/^html:/, "")
             .trim()
@@ -634,7 +646,12 @@ export function HtmlDocument({
             // A rename owns the whole element; a plain text edit owns the inner range.
             mutationBoundary: { ...(renamed ? currentMatch.range : innerRange) },
             impactBoundary: { ...currentMatch.range },
-            patches: renamePlan ? [...renamePlan.patches, innerPatch] : [innerPatch],
+            patches:
+              renamePlan || innerPatches.length > 0
+                ? [...(renamePlan?.patches ?? []), ...innerPatches]
+                : // Nothing changed at all: a single zero-width no-op keeps the plan valid
+                  // (commitHtmlMutation requires at least one patch) without touching bytes.
+                  [{ range: { start: innerRange.start, end: innerRange.start }, expectedText: "", text: "" }],
           };
           let committed: { source: string; inversePlan: HtmlMutationPlan };
           try {

@@ -1,4 +1,4 @@
-import { decodeHtmlEntities, parseHtmlTree } from "./sourceMap";
+import { decodeHtmlEntities, parseHtmlFragmentForBody, parseHtmlTree } from "./sourceMap";
 import { buildHtmlEditableBody } from "./htmlMutationEngine";
 import type { HtmlMutationPlan, HtmlSourcePatch, HtmlSourceRange, HtmlRevision } from "./htmlMutationEngine";
 import type { HtmlSafeBlockMatch } from "./sourceMap";
@@ -631,6 +631,87 @@ export function rawReplacePlan(
     impactBoundary: { ...range },
     patches: [patch(range, source.slice(range.start, range.end), replacement)],
   };
+}
+
+// ── Inline text replace (narrow surgery for block-editor Done commits) ───────
+
+/** One top-level authored node inside a fragment, with its own range and plain text. */
+interface TopLevelSegment {
+  /** Range within the fragment string's OWN coordinate space (not yet offset). */
+  range: HtmlSourceRange;
+  /** Recursive, decoded plain-text content — the identity used to detect "untouched". */
+  text: string;
+  /** Lowercase tag name, or null for a text/comment segment. */
+  tagName: string | null;
+}
+
+function plainTextOf(node: any): string {
+  if (node.nodeName === "#text") return decodeHtmlEntities(String(node.value ?? ""));
+  if (node.nodeName === "#comment") return "";
+  let out = "";
+  for (const child of node.childNodes ?? []) out += plainTextOf(child);
+  return out;
+}
+
+/**
+ * Segment a fragment into its ORDERED top-level children, each carrying its own
+ * source range (relative to the fragment) and decoded plain-text identity. Returns
+ * null when any top-level node lacks concrete source-code location (parser-implied
+ * content) — narrow mapping is not safe there, so the caller must fall back.
+ */
+function topLevelSegments(html: string): TopLevelSegment[] | null {
+  let tree: any;
+  try {
+    tree = parseHtmlFragmentForBody(html);
+  } catch {
+    return null;
+  }
+  const segments: TopLevelSegment[] = [];
+  for (const node of tree.childNodes ?? []) {
+    const loc = node.sourceCodeLocation;
+    if (!loc || typeof loc.startOffset !== "number" || typeof loc.endOffset !== "number") return null;
+    segments.push({
+      range: { start: loc.startOffset, end: loc.endOffset },
+      text: plainTextOf(node),
+      tagName: node.tagName ? String(node.tagName).toLowerCase() : null,
+    });
+  }
+  return segments;
+}
+
+/**
+ * Plan the narrowest patch set for a block-editor "Done" commit: segment the
+ * ORIGINAL inner HTML and the freshly reserialized inner HTML into their ordered
+ * top-level children, and patch ONLY the children whose plain-text identity (tag +
+ * decoded text) actually changed. A top-level child whose identity is unchanged
+ * keeps its exact original bytes — attributes, quoting, spacing — even though the
+ * editor's round trip cannot reproduce them (Visual editing is lossy for authored
+ * attributes it does not model, e.g. `<span class="…">`).
+ *
+ * Returns null when the top-level shape cannot be matched 1:1 (a genuine
+ * structural edit — inserted/removed/reordered top-level nodes, or content that
+ * failed to parse with concrete locations): the caller must escalate to
+ * whole-range fragment regeneration, since narrow mapping is not sound there.
+ */
+export function planInlineTextReplace(
+  source: string,
+  innerRange: HtmlSourceRange,
+  newInnerHtml: string,
+): HtmlSourcePatch[] | null {
+  const originalInner = source.slice(innerRange.start, innerRange.end);
+  const before = topLevelSegments(originalInner);
+  const after = topLevelSegments(newInnerHtml);
+  if (!before || !after || before.length !== after.length) return null;
+  const patches: HtmlSourcePatch[] = [];
+  for (let i = 0; i < before.length; i++) {
+    const b = before[i];
+    const a = after[i];
+    if (b.tagName === a.tagName && b.text === a.text) continue; // untouched: keep original bytes
+    const absRange = { start: innerRange.start + b.range.start, end: innerRange.start + b.range.end };
+    const newSlice = newInnerHtml.slice(a.range.start, a.range.end);
+    patches.push(patch(absRange, source.slice(absRange.start, absRange.end), newSlice));
+  }
+  return patches;
 }
 
 // ── Lists ────────────────────────────────────────────────────────────────────
