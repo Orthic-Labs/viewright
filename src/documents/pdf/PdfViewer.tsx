@@ -14,6 +14,7 @@ import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfViewControls } from "./usePdfViewControls";
 import { printPdfDocument } from "../../app/documentPrinting";
+import { acquireResource } from "../../app/resourceCensus";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -90,6 +91,9 @@ export function PdfViewer({
   // timestamp. Used to exempt them from scroll-out unload (see the observer).
   const costlyRef = useRef<Map<number, number>>(new Map());
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
+  // Census attribution only; renderPage must not re-create itself when the URL changes.
+  const documentPathRef = useRef(url);
+  documentPathRef.current = url;
 
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270, applied to every page
@@ -250,10 +254,15 @@ export function PdfViewer({
         Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]
       > | null = null;
       let textLayer: pdfjs.TextLayer | null = null;
+      // Page rasters are the dominant PDF allocation, so the census tracks each live canvas
+      // and its estimated bytes rather than only counting rendered slots.
+      let releaseCanvasCensus: (() => void) | null = null;
       const cleanup = () => {
         disposed = true;
         renderTask?.cancel();
         textLayer?.cancel();
+        releaseCanvasCensus?.();
+        releaseCanvasCensus = null;
         slot.replaceChildren();
         renderedRef.current.delete(n);
       };
@@ -294,6 +303,12 @@ export function PdfViewer({
         canvas.style.height = `${viewport.height}px`;
         canvas.className = "absolute left-0 top-0";
         slot.appendChild(canvas);
+        releaseCanvasCensus = acquireResource({
+          kind: "pdf-page-canvas",
+          documentPath: documentPathRef.current,
+          format: "pdf",
+          estimatedBytes: canvas.width * canvas.height * 4,
+        });
 
         const ctx = canvas.getContext("2d");
         if (!ctx) return;

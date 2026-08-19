@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BlockDraftProvider } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
 import { LIVE_TAB_LIMIT, liveDocumentPaths } from "./tabMountPolicy";
+import { getResourceCensus, resetResourceCensusForTests } from "./resourceCensus";
 import { SettingsProvider } from "../settings/settings";
 import { HtmlDocument } from "../documents/html/HtmlDocument";
 import {
@@ -88,6 +89,7 @@ describe("mounted tab real-resource stress", () => {
     resetMarkdownResourceLifecycleForTests();
     resetHtmlResourceCounters();
     clearHtmlResourceCaches();
+    resetResourceCensusForTests();
 
     let active = stressDocs[0].path;
     let previous: string | null = null;
@@ -116,6 +118,17 @@ describe("mounted tab real-resource stress", () => {
         expect(markdown.mountedProseMirror + html.liveIframes).toBeLessThanOrEqual(LIVE_TAB_LIMIT);
         expect(markdown.activeObservers).toBeLessThanOrEqual(markdown.mountedProseMirror * 2);
         expect(html.liveObservers).toBeLessThanOrEqual(html.liveIframes * 2);
+
+        // The cross-format census must agree with the format-owned counters, otherwise a
+        // mount-policy decision made from the census would be acting on a stale picture.
+        const census = getResourceCensus();
+        expect(census.byKind["html-iframe"] ?? 0).toBe(html.liveIframes);
+        expect(census.byKind["prosemirror-view"] ?? 0).toBe(
+          markdown.mountedProseMirror + html.liveProseMirrors,
+        );
+        // Heavy runtimes stay bounded by the MRU window as tabs accumulate; iframes are heavy,
+        // Markdown's ProseMirror is medium, so heavy tracks the live HTML panes.
+        expect(census.heavy).toBeLessThanOrEqual(LIVE_TAB_LIMIT);
       });
 
       expect(getHtmlResourceCacheCounters().srcDocs).toBeLessThanOrEqual(8);
@@ -123,5 +136,10 @@ describe("mounted tab real-resource stress", () => {
 
     expect(getMarkdownResourceCounters().remounts).toBeGreaterThan(0);
     expect(getHtmlResourceCounters().remounts).toBeGreaterThan(0);
+
+    // No monotonic growth: every acquisition from a closed tab was released.
+    const finalCensus = getResourceCensus();
+    expect(finalCensus.totals.acquired).toBeGreaterThan(finalCensus.live);
+    expect(finalCensus.totals.acquired - finalCensus.totals.released).toBe(finalCensus.live);
   });
 });

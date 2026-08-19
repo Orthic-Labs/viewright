@@ -43,6 +43,7 @@ import { useImageSiblingPaging } from "./useImageSiblingPaging";
 import { printImageDataUrl } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
+import { acquireResource, updateResource } from "../../app/resourceCensus";
 
 const CENTER_ZOOM_STEP = 1.2;
 
@@ -82,6 +83,28 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
   const undoStackRef = useRef<NativeImageEdit[]>([]);
   const redoStackRef = useRef<NativeImageEdit[]>([]);
   const edited = hasNativeImageEdits(edit);
+
+  // The decoded image plus its in-component edit recipe and undo/redo stacks. Both stacks live in
+  // refs owned by THIS component, so an edited image currently reports stateExternalized: false —
+  // it cannot be cold-unmounted without losing edits. P0-3 (recipe externalization) is done when
+  // this reports stateExternalized: true and the image stops pinning its pane.
+  const censusRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const release = acquireResource({
+      kind: "image-viewer",
+      documentPath: doc.path,
+      format: "image",
+    });
+    censusRef.current = release;
+    return () => {
+      release();
+      censusRef.current = null;
+    };
+  }, [doc.path]);
+  useEffect(() => {
+    if (censusRef.current)
+      updateResource(censusRef.current, { dirty: edited, stateExternalized: false });
+  }, [edited]);
   const displaySize = useMemo(
     () => (imageSize ? cropSourceSize(imageSize, edit.crop) : null),
     [edit.crop, imageSize],

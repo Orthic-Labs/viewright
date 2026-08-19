@@ -21,6 +21,7 @@ import { docxPrintMarkup } from "./docxPrint";
 import { printHtmlMarkup } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
+import { acquireResource, updateResource } from "../../app/resourceCensus";
 
 interface Props {
   /** Asset-protocol URL for the .docx; bytes are fetched from disk, not passed as base64. */
@@ -71,6 +72,19 @@ export function DocxPane({
   // toggle and with the vendor's floating button hidden — so it's docked like the PDF outline, not
   // a floating icon overlapping the page. `showOutline` is a live-controlled vendor prop.
   const [outlineOpen, setOutlineOpen] = useState(false);
+
+  // One EigenPal editor per live DOCX pane. DOCX has no external owner for its in-editor OOXML
+  // state yet, so a dirty pane reports as pinned — that is exactly the residency the pack defers
+  // to the P2 hibernation measurement, and it should stay visible until then.
+  const censusRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const release = acquireResource({ kind: "docx-editor", documentPath: url, format: "docx" });
+    censusRef.current = release;
+    return () => {
+      release();
+      censusRef.current = null;
+    };
+  }, [url]);
 
   // Latest bridge context, captured each time the editor renders its toolbar slot.
   const ctxRef = useRef<DocxHostToolbarContext | null>(null);
@@ -283,7 +297,11 @@ export function DocxPane({
             ref={ref}
             documentBuffer={buffer}
             onSave={onSave}
-            onChange={() => onChange()}
+            onChange={() => {
+              if (censusRef.current)
+                updateResource(censusRef.current, { dirty: true, stateExternalized: false });
+              onChange();
+            }}
             showOutline={outlineOpen}
             showOutlineButton={false}
             disableFindReplaceShortcuts
