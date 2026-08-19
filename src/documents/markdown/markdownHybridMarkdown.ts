@@ -374,13 +374,61 @@ export function pmBlockToMarkdown(node: ProseMirrorNode, preserveRaw = true) {
   if (preserveRaw && canPreservePmRaw(node)) {
     return node.attrs.rawSource;
   }
-  const inline = pmInlineToMarkdown(node);
-  if (node.type.name === "heading") return `${"#".repeat(node.attrs.level)} ${inline}`;
+  const rawSource = String(node.attrs.rawSource ?? "");
+  const inline = pmInlineToMarkdown(node, rawSource);
+  if (node.type.name === "heading") return headingToMarkdown(node, inline);
   if (node.type.name === "blockquote") return pmBlockquoteToMarkdown(node, preserveRaw);
   if (node.type.name === "bullet_list" || node.type.name === "ordered_list")
     return pmListToMarkdown(node, preserveRaw);
   if (node.type.name === "description_list") return pmDescriptionListToMarkdown(node);
   return inline;
+}
+
+/**
+ * Emphasis/strong delimiter inferred PER SPAN, not per block: scanning a whole block for "the"
+ * emphasis char is wrong whenever ordinary text also contains a bare `_`/`*` (snake_case
+ * identifiers, `2 * 3`, globs, …) — that mis-infers the delimiter for spans that have nothing to
+ * do with it. Instead, at the point a given em/strong run is serialized, look for the exact
+ * delimiter that wraps THAT run's plain text in the block's `rawSource`. Ambiguous (both match)
+ * or unrecoverable (edited text no longer appears verbatim, or no rawSource) always falls back
+ * to the canonical marker so untouched, unambiguous spans round-trip and everything else is
+ * conservative rather than guessed.
+ */
+function delimiterFor(
+  text: string,
+  rawSource: string,
+  kind: "em" | "strong",
+): "*" | "_" | "**" | "__" {
+  if (!text || !rawSource) return kind === "strong" ? "**" : "*";
+  const [primary, alternate] = kind === "strong" ? (["**", "__"] as const) : (["*", "_"] as const);
+  const hasPrimary = rawSource.includes(`${primary}${text}${primary}`);
+  const hasAlternate = rawSource.includes(`${alternate}${text}${alternate}`);
+  if (hasPrimary || !hasAlternate) return primary;
+  return alternate;
+}
+
+/**
+ * Heading trivia inferred from the block's own `rawSource`: ATX (`#`) vs. setext (`===`/`---`
+ * underline). Setext is only honored when it is still valid for the current level (1 or 2) and
+ * the serialized text is a single line — otherwise it falls back to ATX rather than emit broken
+ * Markdown.
+ */
+function headingToMarkdown(node: ProseMirrorNode, inline: string): string {
+  const level = Number(node.attrs.level ?? 1);
+  const setext = inferSetextStyle(String(node.attrs.rawSource ?? ""));
+  if (setext && !inline.includes("\n") && inline.trim().length > 0) {
+    if ((setext === "=" && level === 1) || (setext === "-" && level === 2)) {
+      return `${inline}\n${setext.repeat(Math.max(inline.length, 1))}`;
+    }
+  }
+  return `${"#".repeat(level)} ${inline}`;
+}
+
+function inferSetextStyle(rawSource: string): "=" | "-" | null {
+  if (!rawSource || /^#{1,6}(\s|$)/.test(rawSource)) return null;
+  const match = /\n[ \t]*(=+|-+)[ \t]*$/.exec(rawSource);
+  if (!match) return null;
+  return match[1]?.startsWith("=") ? "=" : "-";
 }
 
 /** Preserve source spelling only while PM content, marks, & attrs serialize identically. */
@@ -398,12 +446,33 @@ function pmBlockquoteToMarkdown(node: ProseMirrorNode, preserveRaw = true) {
   return markdown.map((line) => (line ? `> ${line}` : ">")).join("\n");
 }
 
+/** Bullet char / ordered delimiter inferred from the list's own `rawSource`, read at the start
+ * of the raw text so nested lists (which carry their own `rawSource`) are never mismatched. */
+function inferListMarkerTrivia(
+  node: ProseMirrorNode,
+): { readonly bullet: "-" | "*" | "+" } | { readonly delimiter: "." | ")" } {
+  const raw = String(node.attrs.rawSource ?? "");
+  if (node.type.name === "ordered_list") {
+    const match = /^[ \t]*\d+([.)])[ \t]/.exec(raw);
+    return { delimiter: match?.[1] === ")" ? ")" : "." };
+  }
+  const match = /^[ \t]*([-*+])[ \t]/.exec(raw);
+  const bullet = match?.[1];
+  return { bullet: bullet === "*" || bullet === "+" ? bullet : "-" };
+}
+
 export function pmListToMarkdown(node: ProseMirrorNode, preserveRaw = true) {
   const ordered = node.type.name === "ordered_list";
+  const trivia = inferListMarkerTrivia(node);
   let index = Number(node.attrs.start ?? 1);
   const lines: string[] = [];
   node.forEach((item) => {
-    const marker = ordered ? `${index++}. ` : "- ";
+    const marker =
+      ordered && "delimiter" in trivia
+        ? `${index++}${trivia.delimiter} `
+        : "bullet" in trivia
+          ? `${trivia.bullet} `
+          : "- ";
     const itemLines = childBlocksToMarkdown(item, preserveRaw).split("\n");
     lines.push(marker + (itemLines[0] ?? ""));
     for (const line of itemLines.slice(1)) lines.push(`  ${line}`);
@@ -440,7 +509,7 @@ function pmDescriptionListToMarkdown(node: ProseMirrorNode) {
   return lines.join("\n");
 }
 
-function pmInlineToMarkdown(node: ProseMirrorNode) {
+function pmInlineToMarkdown(node: ProseMirrorNode, rawSource = "") {
   let markdown = "";
   node.forEach((child) => {
     if (child.type.name === "wiki_link") {
@@ -460,7 +529,7 @@ function pmInlineToMarkdown(node: ProseMirrorNode) {
       markdown += child.textContent;
       return;
     }
-    markdown += textWithMarksToMarkdown(child.text ?? "", child.marks);
+    markdown += textWithMarksToMarkdown(child.text ?? "", child.marks, rawSource);
   });
   return markdown;
 }
@@ -532,13 +601,19 @@ function wikiLinkToMarkdown(node: ProseMirrorNode): string {
   return `[[${address}]]`;
 }
 
-function textWithMarksToMarkdown(text: string, marks: readonly Mark[]) {
+function textWithMarksToMarkdown(text: string, marks: readonly Mark[], rawSource = "") {
   const codeMark = marks.find((mark) => mark.type.name === "code");
   if (codeMark) return inlineCodeToMarkdown(text);
 
   let markdown = text;
-  if (marks.some((mark) => mark.type.name === "strong")) markdown = `**${markdown}**`;
-  if (marks.some((mark) => mark.type.name === "em")) markdown = `*${markdown}*`;
+  if (marks.some((mark) => mark.type.name === "strong")) {
+    const strong = delimiterFor(text, rawSource, "strong");
+    markdown = `${strong}${markdown}${strong}`;
+  }
+  if (marks.some((mark) => mark.type.name === "em")) {
+    const em = delimiterFor(text, rawSource, "em");
+    markdown = `${em}${markdown}${em}`;
+  }
   if (marks.some((mark) => mark.type.name === "delete")) markdown = `~~${markdown}~~`;
   if (marks.some((mark) => mark.type.name === "mark")) markdown = `==${markdown}==`;
   // abbr has no inline Markdown syntax; the abbreviation definition block preserves it.

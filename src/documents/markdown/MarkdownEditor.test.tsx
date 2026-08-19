@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { undo } from "prosemirror-history";
-import { TextSelection } from "prosemirror-state";
+import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
@@ -254,6 +254,66 @@ describe("MarkdownEditor Phase 1B proof", () => {
     fireEvent.click(screen.getByTestId("md-table-source"));
     expect(onSourceJump).toHaveBeenCalledWith({ from: 7, to: source.length - 1 });
     expect(core.snapshot().logicalSource).toBe(source.replace("| --- | --- |", "| ---: | --- |"));
+  });
+
+  it("selects the whole table as a NodeSelection when the frame wrapper is clicked", async () => {
+    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/table-frame.md",
+      initialLogicalSource: source,
+    });
+    let view: EditorView | null = null;
+    const { container } = render(
+      <MarkdownEditor
+        text={source}
+        core={core}
+        onChange={vi.fn()}
+        onSourceJump={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    if (!view) throw new Error("editor view missing");
+
+    const tableFrame = container.querySelector("[data-vr-markdown-table='true']");
+    if (!tableFrame) throw new Error("table frame missing");
+
+    // jsdom has no layout engine, so `EditorView.posAtCoords` (which walks
+    // real `getBoundingClientRect`/`elementFromPoint` geometry) cannot
+    // resolve a document position from a synthetic click's clientX/clientY.
+    // A real browser, hit-testing a click on the wrapper's own padding
+    // (outside the inner <table>), resolves `inside` to the position
+    // immediately before the table node itself -- this is what makes
+    // ProseMirror's `handleClickOn` report `direct === true` for the table
+    // node (see `runHandlerOnContext` in prosemirror-view: `direct` is only
+    // true for the node found at `$pos.nodeAfter`, i.e. exactly at that
+    // boundary). Stub only that geometry primitive so the rest of the real
+    // click pipeline (event dispatch -> handleClickOn -> the table gesture
+    // plugin -> the resolver -> the dispatched selection) runs unmodified.
+    let tablePos = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (node.type.spec.tableRole === "table") {
+        tablePos = pos;
+        return false;
+      }
+      return true;
+    });
+    if (tablePos < 0) throw new Error("table node missing from document");
+    vi.spyOn(view, "posAtCoords").mockReturnValue({ pos: tablePos, inside: tablePos });
+
+    // ProseMirror derives clicks from its own mousedown/mouseup state
+    // machine (not a DOM "click" listener), so dispatch the real pair of
+    // events a browser click produces, targeting the wrapper element
+    // itself -- outside any <td>/<th> cell content.
+    fireEvent.mouseDown(tableFrame, { button: 0 });
+    fireEvent.mouseUp(tableFrame, { button: 0 });
+
+    expect(view.state.selection).toBeInstanceOf(NodeSelection);
+    const selection = view.state.selection as NodeSelection;
+    expect(selection.node.type.spec.tableRole).toBe("table");
   });
 
   it("renders [toc] as a protected table of contents", async () => {

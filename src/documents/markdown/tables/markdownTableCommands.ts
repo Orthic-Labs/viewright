@@ -1,6 +1,8 @@
 import { keymap } from "prosemirror-keymap";
+import { Plugin as ProseMirrorPlugin } from "prosemirror-state";
 import type { Command, EditorState, Plugin } from "prosemirror-state";
 import { NodeSelection, TextSelection } from "prosemirror-state";
+import type { EditorView } from "prosemirror-view";
 import type { Node as ProseMirrorNode, Schema } from "prosemirror-model";
 import {
   addColumnAfter as pmAddColumnAfter,
@@ -294,6 +296,82 @@ function tabCommand(direction: 1 | -1): Command {
 export const markdownTableNextCell = tabCommand(1);
 export const markdownTablePreviousCell = tabCommand(-1);
 
+export type MarkdownTableGestureIntent =
+  | { readonly kind: "cell" }
+  | { readonly kind: "table"; readonly tablePos: number };
+
+/**
+ * Map a click on table DOM to a semantic intent. `handleClickOn` calls this
+ * once per ancestor node of the click target (deepest first is not
+ * guaranteed by PM, so callers pass whichever `node`/`nodePos`/`direct`
+ * triple they are currently inspecting).
+ *
+ * - A direct hit on the `table` node itself (not bubbled up from a cell,
+ *   e.g. the scroll-wrapper padding around the `<table>` element) is the
+ *   "frame" gesture -> whole-table intent. `direct` is PM's own signal for
+ *   this: `handleClickOn` reports it `true` only for the node found exactly
+ *   at the click's resolved position boundary, which is the table's own
+ *   boundary when the click target is the table's own wrapper DOM rather
+ *   than a descendant cell.
+ * - Anything else (including any click on a cell) is left alone so ordinary
+ *   caret placement, `tableEditing()`'s cell-selection drag, and the
+ *   existing toolbar continue to own row/column selection.
+ */
+export function resolveMarkdownTableGestureIntent(
+  node: ProseMirrorNode,
+  nodePos: number,
+  direct: boolean,
+  _event: MouseEvent,
+): MarkdownTableGestureIntent | null {
+  const role = node.type.spec.tableRole;
+  if (role === "table") {
+    if (!direct) return null;
+    return { kind: "table", tablePos: nodePos };
+  }
+  if (role === "cell" || role === "header_cell") {
+    return { kind: "cell" };
+  }
+  return null;
+}
+
+/**
+ * Apply a resolved gesture intent as a PM selection. Cell-text clicks
+ * return `false` so ProseMirror's own click handling (and
+ * `tableEditing()`'s cell-selection drag logic) proceeds unchanged.
+ */
+function applyMarkdownTableGestureIntent(
+  view: EditorView,
+  intent: MarkdownTableGestureIntent,
+): boolean {
+  switch (intent.kind) {
+    case "table": {
+      const tr = view.state.tr.setSelection(NodeSelection.create(view.state.doc, intent.tablePos));
+      view.dispatch(tr.scrollIntoView());
+      return true;
+    }
+    case "cell":
+      return false;
+  }
+}
+
+/**
+ * Gesture -> intent resolver for tables. Extends the existing table
+ * gesture handling (rather than introducing a parallel plugin family) so
+ * clicking the table frame yields a whole-table `NodeSelection`, while
+ * ordinary cell-text clicks are left to `tableEditing()`.
+ */
+function markdownTableGesturePlugin(): Plugin {
+  return new ProseMirrorPlugin({
+    props: {
+      handleClickOn(view, _pos, node, nodePos, event, direct) {
+        const intent = resolveMarkdownTableGestureIntent(node, nodePos, direct, event);
+        if (!intent) return false;
+        return applyMarkdownTableGestureIntent(view, intent);
+      },
+    },
+  });
+}
+
 export function markdownTablePlugins(): Plugin[] {
   return [
     keymap({
@@ -301,7 +379,8 @@ export function markdownTablePlugins(): Plugin[] {
       "Shift-Tab": markdownTablePreviousCell,
       Escape: escapeMarkdownTable,
     }),
-    tableEditing(),
+    markdownTableGesturePlugin(),
+    tableEditing({ allowTableNodeSelection: true }),
   ];
 }
 

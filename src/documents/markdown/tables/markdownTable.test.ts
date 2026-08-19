@@ -23,6 +23,7 @@ import {
   markdownTableDeleteRow,
   markdownTableAddColumnAfter,
   markdownTableDeleteColumn,
+  resolveMarkdownTableGestureIntent,
 } from "./markdownTableCommands";
 import { computeMarkdownTableSourcePatch } from "./markdownTableSourcePatch";
 import {
@@ -377,6 +378,42 @@ describe("Markdown GFM table foundation", () => {
       from: 5 + oldSource.length,
       to: 5 + oldSource.length,
       insert: "",
+    });
+  });
+
+  describe("gesture -> intent resolver", () => {
+    function fakeCellEvent(offsetX: number, offsetY: number): MouseEvent {
+      const rect = { left: 100, top: 100 } as DOMRect;
+      const cellEl = {
+        getBoundingClientRect: () => rect,
+      } as unknown as HTMLElement;
+      const target = {
+        closest: (selector: string) => (selector === "td,th" ? cellEl : null),
+      } as unknown as HTMLElement;
+      return {
+        target,
+        clientX: rect.left + offsetX,
+        clientY: rect.top + offsetY,
+      } as unknown as MouseEvent;
+    }
+
+    it("treats a direct click on the table node as a whole-table gesture", () => {
+      const table = createMarkdownTable(schema, 2, 2)!;
+      const intent = resolveMarkdownTableGestureIntent(table, 0, true, fakeCellEvent(0, 0));
+      expect(intent).toEqual({ kind: "table", tablePos: 0 });
+    });
+
+    it("ignores a bubbled (non-direct) hit on the table node", () => {
+      const table = createMarkdownTable(schema, 2, 2)!;
+      const intent = resolveMarkdownTableGestureIntent(table, 0, false, fakeCellEvent(0, 0));
+      expect(intent).toBeNull();
+    });
+
+    it("treats a click on cell padding/text as an ordinary cell click", () => {
+      const table = createMarkdownTable(schema, 2, 2)!;
+      const cell = table.child(0).child(0);
+      const intent = resolveMarkdownTableGestureIntent(cell, 2, true, fakeCellEvent(1, 1));
+      expect(intent).toEqual({ kind: "cell" });
     });
   });
 
