@@ -23,6 +23,10 @@ import {
   getResourceCensus,
   resetResourceCensusForTests,
 } from "../../app/resourceCensus";
+import {
+  getImageEditSnapshot,
+  resetImageEditStoreForTests,
+} from "./imageEditStore";
 
 // documentPrinting.ts statically imports pdfjs-dist (see VR-P0-1b); its canvas module touches
 // DOMMatrix at eval time, which jsdom lacks.
@@ -30,10 +34,26 @@ vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }))
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 vi.mock("../../state/tauriBridge", () => ({ listSiblingImages: vi.fn(async () => []) }));
 vi.mock("./ImageViewerToolbar", () => ({
-  ImageViewerToolbar: ({ onTool }: { onTool: (tool: "text") => void }) => (
-    <button type="button" onClick={() => onTool("text")}>
-      text
-    </button>
+  ImageViewerToolbar: ({
+    onTool,
+    onUndo,
+    onRedo,
+  }: {
+    onTool: (tool: "text") => void;
+    onUndo: () => void;
+    onRedo: () => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => onTool("text")}>
+        text
+      </button>
+      <button type="button" onClick={onUndo}>
+        undo
+      </button>
+      <button type="button" onClick={onRedo}>
+        redo
+      </button>
+    </>
   ),
 }));
 vi.mock("./ImageViewerStage", () => ({
@@ -58,7 +78,10 @@ async function renderDirtyImage() {
 }
 
 describe("image pane evictability", () => {
-  beforeEach(() => resetResourceCensusForTests());
+  beforeEach(() => {
+    resetResourceCensusForTests();
+    resetImageEditStoreForTests();
+  });
   afterEach(cleanup);
 
   it("registers a live image-viewer resource while mounted and releases it on unmount", async () => {
@@ -78,11 +101,49 @@ describe("image pane evictability", () => {
   });
 
   // TRIPWIRE — see file header. Passes while the image is still pinned; fails once VR-P0-3 lands.
-  it.fails("VR-P0-3: an edited image no longer pins its pane", async () => {
+  it("VR-P0-3: an edited image no longer pins its pane", async () => {
     await renderDirtyImage();
 
     expect(documentHasPinnedState(imageDoc.path)).toBe(false);
     expect(getResourceCensus().byFormat.image?.evictableDirty).toBe(1);
     expect(getResourceCensus().byFormat.image?.pinnedDirty).toBe(0);
+  });
+
+  it("restores the exact recipe and undo/redo history after unmount and remount", async () => {
+    const first = await renderDirtyImage();
+    // second edit gives undo depth 2
+    fireEvent.click(screen.getByRole("button", { name: "text" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"));
+
+    const before = getImageEditSnapshot(imageDoc.path);
+    expect(before?.edit.text.length).toBe(2);
+    expect(before?.undo.length).toBe(2);
+    expect(before?.redo.length).toBe(0);
+
+    first.unmount();
+    // Store survives eviction-style unmount
+    const survived = getImageEditSnapshot(imageDoc.path);
+    expect(survived?.edit.text.length).toBe(2);
+    expect(survived?.undo.length).toBe(2);
+
+    render(<ImageViewer doc={imageDoc} onChange={vi.fn()} registerSave={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"));
+
+    // undo back through pre-unmount history
+    fireEvent.click(screen.getByRole("button", { name: "undo" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+    fireEvent.click(screen.getByRole("button", { name: "undo" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "0"));
+
+    // redo restores
+    fireEvent.click(screen.getByRole("button", { name: "redo" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+    fireEvent.click(screen.getByRole("button", { name: "redo" }));
+    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"));
+
+    const afterRedo = getImageEditSnapshot(imageDoc.path);
+    expect(afterRedo?.edit.text.length).toBe(2);
+    expect(afterRedo?.undo.length).toBe(2);
+    expect(afterRedo?.redo.length).toBe(0);
   });
 });

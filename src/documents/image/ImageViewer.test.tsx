@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../types";
 import { ImageViewer } from "./ImageViewer";
+import { resetImageEditStoreForTests } from "./imageEditStore";
 
 // documentPrinting.ts statically imports pdfjs-dist for the PDF print path; its canvas module
 // references DOMMatrix at eval time, which jsdom doesn't provide. This test never prints a PDF, so a
@@ -51,6 +52,7 @@ describe("ImageViewer text keyboard deletion", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    resetImageEditStoreForTests();
   });
 
   it("deletes the selected text layer when Delete is pressed outside a text input", async () => {

@@ -44,6 +44,7 @@ import { printImageDataUrl } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
 import { acquireResource, updateResource } from "../../app/resourceCensus";
+import { getImageEditSnapshot, setImageEditSnapshot } from "./imageEditStore";
 
 const CENTER_ZOOM_STEP = 1.2;
 
@@ -72,22 +73,22 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
   const [viewport, setViewport] = useState<ImageSize>({ width: 0, height: 0 });
   const [imageSize, setImageSize] = useState<ImageSize | null>(null);
   const [view, setView] = useState<ImageTransform>(() => initialImageTransform());
-  const [edit, setEdit] = useState<NativeImageEdit>(() => initialNativeImageEdit());
+  const initialSnapshot = getImageEditSnapshot(doc.path);
+  const [edit, setEdit] = useState<NativeImageEdit>(() => initialSnapshot?.edit ?? initialNativeImageEdit());
   const [tool, setTool] = useState<ImageTool>("view");
   const [cropRatio, setCropRatio] = useState<number | null>(null);
   const [cropDraft, setCropDraft] = useState<CropRect | null>(null);
   const [selectedText, setSelectedText] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [canUndoEdit, setCanUndoEdit] = useState(false);
-  const [canRedoEdit, setCanRedoEdit] = useState(false);
-  const undoStackRef = useRef<NativeImageEdit[]>([]);
-  const redoStackRef = useRef<NativeImageEdit[]>([]);
+  const [canUndoEdit, setCanUndoEdit] = useState(() => (initialSnapshot?.undo.length ?? 0) > 0);
+  const [canRedoEdit, setCanRedoEdit] = useState(() => (initialSnapshot?.redo.length ?? 0) > 0);
+  const undoStackRef = useRef<NativeImageEdit[]>(initialSnapshot?.undo ? [...initialSnapshot.undo] : []);
+  const redoStackRef = useRef<NativeImageEdit[]>(initialSnapshot?.redo ? [...initialSnapshot.redo] : []);
   const edited = hasNativeImageEdits(edit);
 
-  // The decoded image plus its in-component edit recipe and undo/redo stacks. Both stacks live in
-  // refs owned by THIS component, so an edited image currently reports stateExternalized: false —
-  // it cannot be cold-unmounted without losing edits. P0-3 (recipe externalization) is done when
-  // this reports stateExternalized: true and the image stops pinning its pane.
+  // The decoded image's edit recipe and undo/redo stacks now live in the external
+  // imageEditStore keyed by document path, so an edited image reports stateExternalized: true
+  // and is evictable while dirty — the store restores the exact recipe and history on remount.
   const censusRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     const release = acquireResource({
@@ -103,8 +104,31 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
   }, [doc.path]);
   useEffect(() => {
     if (censusRef.current)
-      updateResource(censusRef.current, { dirty: edited, stateExternalized: false });
+      updateResource(censusRef.current, { dirty: edited, stateExternalized: true });
   }, [edited]);
+  // When the document path changes (sibling paging replaces the tab in place), hydrate
+  // from the external store so each image has isolated history.
+  useEffect(() => {
+    const snapshot = getImageEditSnapshot(doc.path);
+    if (snapshot) {
+      undoStackRef.current = [...snapshot.undo];
+      redoStackRef.current = [...snapshot.redo];
+      setCanUndoEdit(snapshot.undo.length > 0);
+      setCanRedoEdit(snapshot.redo.length > 0);
+      setEdit(snapshot.edit);
+    } else {
+      undoStackRef.current = [];
+      redoStackRef.current = [];
+      setCanUndoEdit(false);
+      setCanRedoEdit(false);
+      setEdit(initialNativeImageEdit());
+    }
+    // Reset transient UI tied to the previous image; the recipe itself comes from the store.
+    setTool("view");
+    setCropDraft(null);
+    setSelectedText(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc.path]);
   const displaySize = useMemo(
     () => (imageSize ? cropSourceSize(imageSize, edit.crop) : null),
     [edit.crop, imageSize],
@@ -130,14 +154,16 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
     redoStackRef.current = [];
     setCanUndoEdit(false);
     setCanRedoEdit(false);
-    setEdit(initialNativeImageEdit());
+    const nextEdit = initialNativeImageEdit();
+    setEdit(nextEdit);
+    setImageEditSnapshot(doc.path, { edit: nextEdit, undo: [], redo: [] });
     setTool("view");
     setCropDraft(null);
     setSelectedText(null);
     setImageSize(nextSize);
     setView(initialImageTransform());
     setShownSrc(nextSrc);
-  }, []);
+  }, [doc.path]);
   useDecodedImageSwap({ displaySrc, shownSrc, onDecodedSwap: resetForDecodedImage });
 
   useEffect(() => {
@@ -210,12 +236,13 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
           redoStackRef.current = []; // a fresh edit forks history — drop the redo branch
           setCanRedoEdit(false);
           setCanUndoEdit(true);
+          setImageEditSnapshot(doc.path, { edit: next, undo: [...undoStackRef.current], redo: [] });
           onChange();
         }
         return next;
       });
     },
-    [onChange],
+    [doc.path, onChange],
   );
 
   const withReadyState = useCallback(
@@ -256,37 +283,41 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
       setCanRedoEdit(false);
       setCanUndoEdit(true);
     }
-    setEdit(initialNativeImageEdit());
+    const next = initialNativeImageEdit();
+    setEdit(next);
+    setImageEditSnapshot(doc.path, { edit: next, undo: [...undoStackRef.current], redo: [] });
     setTool("view");
     setCropDraft(null);
     setSelectedText(null);
     withReadyState((_, v, image) => fitTransform(initialImageTransform(), v, image));
     onChange();
-  }, [edit, edited, onChange, withReadyState]);
+  }, [doc.path, edit, edited, onChange, withReadyState]);
 
   const undoEdit = useCallback(() => {
     const previous = undoStackRef.current.pop();
     if (!previous) return;
     setEdit((current) => {
       redoStackRef.current.push(current);
+      setImageEditSnapshot(doc.path, { edit: previous, undo: [...undoStackRef.current], redo: [...redoStackRef.current] });
       return previous;
     });
     setCanRedoEdit(true);
     setCanUndoEdit(undoStackRef.current.length > 0);
     onChange();
-  }, [onChange]);
+  }, [doc.path, onChange]);
 
   const redoEdit = useCallback(() => {
     const next = redoStackRef.current.pop();
     if (!next) return;
     setEdit((current) => {
       undoStackRef.current.push(current);
+      setImageEditSnapshot(doc.path, { edit: next, undo: [...undoStackRef.current], redo: [...redoStackRef.current] });
       return next;
     });
     setCanUndoEdit(true);
     setCanRedoEdit(redoStackRef.current.length > 0);
     onChange();
-  }, [onChange]);
+  }, [doc.path, onChange]);
 
   const rotate = (delta: number) => {
     mutateEdit((current) => ({ ...current, rotation: (current.rotation + delta + 360) % 360 }));

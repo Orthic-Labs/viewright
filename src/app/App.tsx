@@ -51,6 +51,7 @@ import { printHtmlMarkup } from "./documentPrinting";
 import { BlockDraftProvider } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
 import { liveDocumentPaths } from "./tabMountPolicy";
+import { clearImageEditSnapshot } from "../documents/image/imageEditStore";
 
 // Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
 // literal on every miss would defeat the cache's identity check for a session with no sub-pages.
@@ -305,6 +306,7 @@ export function App() {
         if (!current.has(doc.path)) {
           boundRegisterRef.current.delete(doc.path);
           htmlPropsCacheRef.current.delete(doc.path);
+          clearImageEditSnapshot(doc.path);
           closedPaths.push(doc.path);
         }
       }
