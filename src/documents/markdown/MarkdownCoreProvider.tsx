@@ -65,7 +65,34 @@ export function MarkdownCoreProvider({
   useEffect(() => {
     core.replaceFromExternal(initialText);
   }, [core, initialText]);
-  useEffect(() => () => core.dispose(), [core]);
+
+  // Mount-generation ownership: React 19 StrictMode mounts, unmounts,
+  // and immediately remounts this provider synchronously (in the same
+  // tick, with no render in between) to flush out lifecycle bugs. A
+  // naive `dispose()` in the cleanup would dispose `core` before the
+  // synthetic remount's effects re-run against the very same instance,
+  // so every other effect that touches `core` (this one included, plus
+  // {@link useMarkdownCoreSubscription} elsewhere in the tree) would
+  // throw "cannot ... in lifecycle 'disposed'".
+  //
+  // Each effect run claims the current generation and defers the
+  // actual dispose to a microtask. If the effect re-runs synchronously
+  // before that microtask fires (the StrictMode case), the generation
+  // has already moved on and the deferred dispose is a no-op — the
+  // live generation keeps its still-`ready` core. On a genuine unmount
+  // nothing re-runs to bump the generation, so the microtask observes
+  // a match and disposes for real.
+  const generationRef = useRef(0);
+  useEffect(() => {
+    const myGeneration = ++generationRef.current;
+    return () => {
+      queueMicrotask(() => {
+        if (generationRef.current === myGeneration) {
+          core.dispose();
+        }
+      });
+    };
+  }, [core]);
 
   return <MarkdownCoreContext.Provider value={{ core }}>{children}</MarkdownCoreContext.Provider>;
 }
