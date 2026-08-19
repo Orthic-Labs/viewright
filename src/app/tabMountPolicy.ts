@@ -1,4 +1,9 @@
-import { documentHasPinnedState, heavyResourcesForDocument } from "./resourceCensus";
+import {
+  documentHasPinnedState,
+  formatIsIntrinsicallyHeavy,
+  heavyResourcesForDocument,
+  type DocumentFormat,
+} from "./resourceCensus";
 
 /** Maximum number of ordinary document routers kept paint-warm (DocumentRouterTable's own limit). */
 export const ORDINARY_LIVE_PANE_LIMIT = 2;
@@ -19,8 +24,20 @@ export const LIVE_TAB_LIMIT = 8;
 const HEAVY_CANDIDATE_WEIGHT = 2;
 const ORDINARY_CANDIDATE_WEIGHT = 1;
 
-function candidateWeight(path: string): number {
-  return heavyResourcesForDocument(path) > 0 ? HEAVY_CANDIDATE_WEIGHT : ORDINARY_CANDIDATE_WEIGHT;
+/**
+ * A candidate's cost is the max of two independent signals:
+ *  - intrinsic: a static fact about the document's FORMAT (html/docx/pdf/image always allocate a
+ *    heavy resource while mounted), true whether or not the pane is currently mounted at all;
+ *  - resident: what the census currently has allocated for this path, which is a live-only signal
+ *    that goes to zero the moment a shelled pane releases its resources.
+ * Taking the max means resident information can only ever RAISE the cost above the format's floor
+ * (e.g. a doc holding more than one heavy resource kind at once), never lower a known-heavy format
+ * to ordinary weight just because it is not currently resident — see VR-P0-4 follow-up.
+ */
+function candidateWeight(path: string, format: DocumentFormat | undefined): number {
+  const intrinsic = formatIsIntrinsicallyHeavy(format) ? HEAVY_CANDIDATE_WEIGHT : ORDINARY_CANDIDATE_WEIGHT;
+  const resident = heavyResourcesForDocument(path) > 0 ? HEAVY_CANDIDATE_WEIGHT : ORDINARY_CANDIDATE_WEIGHT;
+  return Math.max(intrinsic, resident);
 }
 
 export type TabMountPolicyInput = Readonly<{
@@ -29,6 +46,12 @@ export type TabMountPolicyInput = Readonly<{
   protectedPaths: ReadonlySet<string>;
   /** Recently-active paths, most-recent-first. Only the first LIVE_TAB_LIMIT entries stay live. */
   recentPaths?: readonly string[];
+  /**
+   * Document format per path, for the intrinsic-cost floor in `candidateWeight`. Optional and
+   * missing entries fall back to the census-only signal (matches prior behavior) so existing
+   * callers/tests that don't care about the eviction-cost-decay case keep working unchanged.
+   */
+  formatByPath?: ReadonlyMap<string, DocumentFormat>;
 }>;
 
 export type TabMountCounters = Readonly<{
@@ -47,17 +70,20 @@ export type TabMountCounters = Readonly<{
  * a document reporting pinned state (dirty with no external owner — `documentHasPinnedState`)
  * is kept live no matter its MRU rank or weight, full stop — there is no limit or heuristic that
  * overrides this. A document whose state is dirty-but-externalized, or simply clean, competes for
- * the MRU budget like any other, weighted by `heavyResourcesForDocument` so heavyweight panes
- * shell out before lightweight ones at the same recency.
+ * the MRU budget like any other, weighted by `candidateWeight` so heavyweight panes shell out
+ * before lightweight ones at the same recency — and stay counted as heavyweight even once shelled,
+ * via `formatByPath`'s intrinsic-cost floor (see `candidateWeight`'s own doc comment).
  */
 export function liveDocumentPaths({
   activePath,
   previousActivePath,
   protectedPaths,
   recentPaths = [],
+  formatByPath,
 }: TabMountPolicyInput): Set<string> {
   const paths = new Set(protectedPaths);
   let budget = LIVE_TAB_LIMIT;
+  const weightOf = (path: string) => candidateWeight(path, formatByPath?.get(path));
 
   // Active and previous-active are unconditionally live, but they still spend from the same
   // shared budget as everything else — otherwise the window would exceed LIVE_TAB_LIMIT whenever
@@ -65,7 +91,7 @@ export function liveDocumentPaths({
   for (const path of [activePath, previousActivePath]) {
     if (!path || paths.has(path)) continue;
     paths.add(path);
-    budget = Math.max(0, budget - candidateWeight(path));
+    budget = Math.max(0, budget - weightOf(path));
   }
 
   for (const path of recentPaths) {
@@ -75,7 +101,7 @@ export function liveDocumentPaths({
       paths.add(path);
       continue;
     }
-    const weight = candidateWeight(path);
+    const weight = weightOf(path);
     if (weight > budget) continue;
     paths.add(path);
     budget -= weight;

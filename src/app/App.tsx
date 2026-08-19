@@ -52,6 +52,7 @@ import { printHtmlMarkup } from "./documentPrinting";
 import { BlockDraftProvider } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
 import { liveDocumentPaths } from "./tabMountPolicy";
+import type { DocumentFormat } from "./resourceCensus";
 import { clearImageEditSnapshot } from "../documents/image/imageEditStore";
 
 // Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
@@ -401,9 +402,23 @@ export function App() {
       return [activePath, ...prev.filter((path) => path !== activePath)];
     });
   }, [activePath]);
+  // Format per open path, so a SHELLED heavyweight document's mount-policy cost doesn't decay to
+  // ordinary weight merely because its census resources were released on eviction — see
+  // `candidateWeight` in tabMountPolicy.ts. `DocFormat` values outside resourceCensus's narrower
+  // `DocumentFormat` (mdx, web, unknown) are intentionally omitted: none of them are intrinsically
+  // heavy, so the policy's census-only fallback already gives the right answer for them.
+  const formatByPath = useMemo(() => {
+    const map = new Map<string, DocumentFormat>();
+    for (const doc of openDocs) {
+      if (doc.format === "txt" || doc.format === "md" || doc.format === "html" ||
+        doc.format === "docx" || doc.format === "pdf" || doc.format === "image")
+        map.set(doc.path, doc.format);
+    }
+    return map;
+  }, [openDocs]);
   const desiredLivePaths = useMemo(
-    () => liveDocumentPaths({ activePath, previousActivePath, protectedPaths, recentPaths }),
-    [activePath, previousActivePath, protectedPaths, recentPaths],
+    () => liveDocumentPaths({ activePath, previousActivePath, protectedPaths, recentPaths, formatByPath }),
+    [activePath, previousActivePath, protectedPaths, recentPaths, formatByPath],
   );
   // Active routers bypass this deferred state below, so a tab click mounts its viewer in the same
   // commit and never paints an empty shell. Reconciliation remains deferred so eviction/cleanup

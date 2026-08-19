@@ -192,4 +192,52 @@ describe("tab mount policy", () => {
     expect(live.has("/active.md")).toBe(true);
     expect(live.has("/previous.md")).toBe(true);
   });
+
+  it("keeps a shelled heavyweight document's cost intact after its census resources are released", () => {
+    // Regression for the eviction-cost-decay gap: heavyResourcesForDocument alone answers "what is
+    // resident right now", which drops to zero the instant a shelled pane releases its resources.
+    // Without a format-derived floor, a shelled heavyweight document would then look like an
+    // ordinary weight-1 candidate on the NEXT policy recalculation and could be silently
+    // re-admitted into the live window without the user ever activating it.
+    const formatByPath = new Map([["/heavy.pdf", "pdf" as const]]);
+
+    // 1. Heavyweight document is mounted — its census entry exists and it correctly costs 2.
+    const release = acquireResource({ kind: "pdf-document", documentPath: "/heavy.pdf", format: "pdf" });
+    const filler = Array.from({ length: LIVE_TAB_LIMIT - 3 }, (_, i) => `/filler-${i}.md`);
+    const mountedLive = liveDocumentPaths({
+      activePath: "/active.md",
+      previousActivePath: "/previous.md",
+      protectedPaths: new Set(),
+      recentPaths: ["/active.md", "/previous.md", ...filler, "/heavy.pdf"],
+      formatByPath,
+    });
+    expect(mountedLive.has("/heavy.pdf")).toBe(false); // budget already exhausted by the filler+weight-2 cost
+
+    // 2. It ages out / becomes shelled, and 3. its census resources are released.
+    release();
+
+    // 4. Another tab switch causes policy recalculation — same shape of call, fresh budget.
+    const afterShellLive = liveDocumentPaths({
+      activePath: "/active.md",
+      previousActivePath: "/previous.md",
+      protectedPaths: new Set(),
+      recentPaths: ["/active.md", "/previous.md", ...filler, "/heavy.pdf"],
+      formatByPath,
+    });
+
+    // 5. It remains shelled: still too expensive to re-enter the budget, exactly as when it was
+    //    resident — NOT re-admitted as a cheap weight-1 candidate merely because it is unmounted.
+    expect(afterShellLive.has("/heavy.pdf")).toBe(false);
+
+    // Cross-check: without formatByPath (the pre-fix signal), the same shelled document WOULD look
+    // like ordinary weight-1 and get re-admitted — proving the floor is what fixes this, not a
+    // coincidence of the filler math.
+    const withoutFormatInfo = liveDocumentPaths({
+      activePath: "/active.md",
+      previousActivePath: "/previous.md",
+      protectedPaths: new Set(),
+      recentPaths: ["/active.md", "/previous.md", ...filler, "/heavy.pdf"],
+    });
+    expect(withoutFormatInfo.has("/heavy.pdf")).toBe(true);
+  });
 });

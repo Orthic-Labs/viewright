@@ -218,6 +218,27 @@ export function runtimeClassFor(kind: ResourceKind): RuntimeClass {
   return RUNTIME_CLASS[kind];
 }
 
+/**
+ * Formats whose viewer/editor always allocates at least one heavy resource kind while mounted
+ * (html-iframe, docx-editor, pdf-document, image-viewer — see `RUNTIME_CLASS`). This is a static
+ * fact about the format, independent of whether any instance currently has a live census entry.
+ *
+ * The mount policy needs this because `heavyResourcesForDocument` answers "what is resident right
+ * now" — true zero once a shelled pane's resources are released. A shelled heavyweight document
+ * must not look cheap merely because nothing is currently allocated for it; that would let it get
+ * silently re-admitted into the live window without the user activating it.
+ */
+const INTRINSICALLY_HEAVY_FORMATS: ReadonlySet<DocumentFormat> = new Set([
+  "html",
+  "docx",
+  "pdf",
+  "image",
+]);
+
+export function formatIsIntrinsicallyHeavy(format: DocumentFormat | undefined): boolean {
+  return format !== undefined && INTRINSICALLY_HEAVY_FORMATS.has(format);
+}
+
 export function resetResourceCensusForTests(): void {
   live.clear();
   nextId = 1;
