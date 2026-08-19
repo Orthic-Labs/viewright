@@ -17,6 +17,7 @@ import { usePdfViewControls } from "./usePdfViewControls";
 import "./pdfPrinting";
 import { printPdfDocument } from "./pdfPrinting";
 import { acquireResource } from "../../app/resourceCensus";
+import { markPdfBenchFirstCanvasPaint } from "./pdfBench";
 
 // Pages whose canvas render exceeds this are exempt from scroll-out unload. The
 // unload-on-scroll-out strategy assumes re-rendering is ~20 ms; a page with a
@@ -321,6 +322,7 @@ export function PdfViewer({
         });
         await renderTask.promise;
         if (disposed) return;
+        markPdfBenchFirstCanvasPaint(documentPathRef.current, n);
         // An expensive render marks the page for scroll-out keep-alive; a page
         // that later renders fast again (e.g. after a zoom-out shrank the raster
         // work) demotes itself so the slot goes back to normal unloading.

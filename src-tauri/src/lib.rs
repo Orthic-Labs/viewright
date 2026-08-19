@@ -9,6 +9,7 @@ mod license_clock;
 pub mod logs;
 mod native_license_adapter;
 mod path_broker;
+mod pdf_bench;
 mod persistence;
 mod setup_recovery;
 mod site_root;
@@ -337,6 +338,10 @@ pub fn run() {
             commands::print_current_webview,
             commands::open_print_preview_window,
             commands::take_print_preview_payload,
+            pdf_bench::pdf_bench_reset,
+            pdf_bench::pdf_bench_stop,
+            pdf_bench::pdf_bench_stream_stats,
+            pdf_bench::pdf_bench_process_memory,
             traffic_lights::set_window_collapsed,
             logs::rightkit_logs_write,
             logs::rightkit_logs_collect,

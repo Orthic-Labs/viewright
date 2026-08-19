@@ -10,6 +10,13 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { ViewMeta } from "../types";
 import type { OutlineNode, Size } from "./pdfShared";
 import { acquireResource } from "../../app/resourceCensus";
+import {
+  beginPdfBench,
+  getPdfBenchLoadMode,
+  markPdfBenchDocumentReady,
+  markPdfBenchError,
+} from "./pdfBench";
+import { preparePdfLoading, type PreparedPdfLoading } from "./pdfBenchTransport";
 
 // pdf.js fetches its image decoders (jbig2/openjpeg/qcms) by exact filename from this directory.
 // The `pdfjsWasmAssets` Vite plugin serves them verbatim at /pdfjs/ in both dev and build.
@@ -80,20 +87,30 @@ export function usePdfDocumentLoader({
 
     const controller = new AbortController();
     let task: ReturnType<typeof pdfjs.getDocument> | null = null;
+    let preparedLoad: PreparedPdfLoading | null = null;
     // One document proxy + its worker per open PDF. Released in the effect cleanup below so a
     // cold-unmounted PDF pane provably stops counting against resident cost.
     let releaseDocumentCensus: (() => void) | null = null;
+    let releaseWorkerCensus: (() => void) | null = null;
     const load = async () => {
-      const res = await fetch(url, { signal: controller.signal });
-      if (!res.ok) throw new Error(`PDF fetch failed: ${res.status} ${res.statusText}`.trim());
-      const data = new Uint8Array(await res.arrayBuffer());
-      if (cancelled) throw new Error("PDF load cancelled");
-      task = pdfjs.getDocument({
-        data,
+      const mode = getPdfBenchLoadMode();
+      await beginPdfBench(url, pdfjs.version, mode);
+      if (cancelled) {
+        const error = new Error("PDF load cancelled");
+        error.name = "AbortError";
+        throw error;
+      }
+      preparedLoad = await preparePdfLoading({
+        url,
+        mode,
+        signal: controller.signal,
         wasmUrl: pdfJsWasmUrl,
-        useWorkerFetch: false,
-        isOffscreenCanvasSupported: false,
-        isImageDecoderSupported: false,
+      });
+      task = preparedLoad.task;
+      releaseWorkerCensus = acquireResource({
+        kind: "pdf-worker",
+        documentPath: url,
+        format: "pdf",
       });
       task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
         setPwPrompt({
@@ -110,12 +127,13 @@ export function usePdfDocumentLoader({
           },
         });
       };
-      return task.promise;
+      return preparedLoad.promise;
     };
 
     load()
       .then(async (doc) => {
         if (cancelled) return;
+        markPdfBenchDocumentReady(url);
         setPwPrompt(null);
         pdfRef.current = doc;
         releaseDocumentCensus = acquireResource({
@@ -147,6 +165,7 @@ export function usePdfDocumentLoader({
       })
       .catch((e) => {
         if (!cancelled && !passwordCancelled && (e as { name?: string })?.name !== "AbortError") {
+          markPdfBenchError(url, e);
           setError(String((e as { message?: unknown })?.message ?? e));
         }
       });
@@ -156,9 +175,12 @@ export function usePdfDocumentLoader({
       controller.abort();
       renderedRef.current.forEach((cleanup) => cleanup());
       renderedRef.current.clear();
-      task?.destroy();
+      preparedLoad?.dispose();
+      void task?.destroy();
       releaseDocumentCensus?.();
       releaseDocumentCensus = null;
+      releaseWorkerCensus?.();
+      releaseWorkerCensus = null;
       pdfRef.current = null;
     };
   }, [
