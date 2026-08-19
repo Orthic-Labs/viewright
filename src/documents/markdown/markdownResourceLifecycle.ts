@@ -1,4 +1,5 @@
 import type { BlockDraftRegistry } from "../../app/blockDrafts";
+import { acquireResource, type ResourceKind } from "../../app/resourceCensus";
 
 export interface MarkdownColdTabState {
   readonly scrollTop: number;
@@ -70,10 +71,20 @@ export function canEvictMarkdownTab(
   return !drafts.hasDraft(key(documentId));
 }
 
+const CENSUS_KIND: Partial<Record<"prosemirror" | "mermaid" | "observer", ResourceKind>> = {
+  prosemirror: "prosemirror-view",
+  mermaid: "markdown-mermaid",
+};
+
 export function acquireMarkdownResource(
   kind: "prosemirror" | "mermaid" | "observer",
   documentId?: string,
 ): () => void {
+  // Observers are cheap bookkeeping, not a resident engine — they stay out of the census.
+  const censusKind = CENSUS_KIND[kind];
+  const releaseCensus = censusKind
+    ? acquireResource({ kind: censusKind, documentPath: documentId, format: "md" })
+    : null;
   if (kind === "prosemirror") {
     counters.mountedProseMirror++;
     const id = key(documentId);
@@ -87,6 +98,7 @@ export function acquireMarkdownResource(
   return () => {
     if (released) return;
     released = true;
+    releaseCensus?.();
     if (kind === "prosemirror") counters.mountedProseMirror--;
     else if (kind === "mermaid") counters.mountedMermaid--;
     else counters.activeObservers--;

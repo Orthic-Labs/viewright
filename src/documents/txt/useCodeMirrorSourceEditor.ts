@@ -35,6 +35,7 @@ import {
   sourceWrapExtension,
 } from "./sourceExtensions";
 import { sourceHighlightStyle } from "./sourceTheme";
+import { acquireResource } from "../../app/resourceCensus";
 
 interface UseCodeMirrorSourceEditorArgs {
   allowNextTabFocusRef: MutableRefObject<boolean>;
@@ -312,6 +313,11 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       parent: host,
     });
     args.viewRef.current = view;
+    const releaseCensus = acquireResource({
+      kind: "codemirror-view",
+      documentPath: args.markdownCore?.state.documentId,
+      format: args.language === "markdown" ? "md" : args.language === "html" ? "html" : "txt",
+    });
     const unsubscribeCore = args.markdownCore?.subscribe(
       MarkdownSurfaceId.CodeMirrorSource,
       (summary: import("../markdown/core/MarkdownDocumentTypes").MarkdownCommitSummary) => {
@@ -408,6 +414,7 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       args.registeredProviderRef.current = null;
       args.onEditorReadyRef.current?.(null);
       view.destroy();
+      releaseCensus();
       if (args.viewRef.current === view) args.viewRef.current = null;
     };
   }, [

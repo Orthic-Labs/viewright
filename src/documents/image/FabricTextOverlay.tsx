@@ -3,6 +3,7 @@ import { Canvas, Textbox, type FabricObject } from "fabric";
 import type { TextLayer } from "./nativeImageEdit";
 import type { ImageSize } from "./imageViewerState";
 import { cssFontFamilyForImageText } from "./imageFonts";
+import { acquireResource } from "../../app/resourceCensus";
 
 interface Props {
   text: TextLayer[];
@@ -48,6 +49,11 @@ export function FabricTextOverlay({
       selection: interactive,
     });
     fabricCanvas.current = canvas;
+    const releaseCensus = acquireResource({
+      kind: "fabric-canvas",
+      format: "image",
+      estimatedBytes: imageSize.width * imageSize.height * 4,
+    });
 
     const selectTarget = (target: FabricObject | undefined) => {
       const id = (target as TextboxWithId | undefined)?.viewRightId ?? null;
@@ -72,6 +78,7 @@ export function FabricTextOverlay({
 
     return () => {
       fabricCanvas.current = null;
+      releaseCensus();
       void canvas.dispose();
     };
   }, [imageSize.height, imageSize.width, interactive, imageSize]);

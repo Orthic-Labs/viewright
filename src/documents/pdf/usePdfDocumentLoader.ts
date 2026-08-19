@@ -9,6 +9,7 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { ViewMeta } from "../types";
 import type { OutlineNode, Size } from "./pdfShared";
+import { acquireResource } from "../../app/resourceCensus";
 
 // pdf.js fetches its image decoders (jbig2/openjpeg/qcms) by exact filename from this directory.
 // The `pdfjsWasmAssets` Vite plugin serves them verbatim at /pdfjs/ in both dev and build.
@@ -79,6 +80,9 @@ export function usePdfDocumentLoader({
 
     const controller = new AbortController();
     let task: ReturnType<typeof pdfjs.getDocument> | null = null;
+    // One document proxy + its worker per open PDF. Released in the effect cleanup below so a
+    // cold-unmounted PDF pane provably stops counting against resident cost.
+    let releaseDocumentCensus: (() => void) | null = null;
     const load = async () => {
       const res = await fetch(url, { signal: controller.signal });
       if (!res.ok) throw new Error(`PDF fetch failed: ${res.status} ${res.statusText}`.trim());
@@ -114,6 +118,11 @@ export function usePdfDocumentLoader({
         if (cancelled) return;
         setPwPrompt(null);
         pdfRef.current = doc;
+        releaseDocumentCensus = acquireResource({
+          kind: "pdf-document",
+          documentPath: url,
+          format: "pdf",
+        });
         setPdfDoc(doc);
         setNumPages(doc.numPages);
         doc
@@ -148,6 +157,8 @@ export function usePdfDocumentLoader({
       renderedRef.current.forEach((cleanup) => cleanup());
       renderedRef.current.clear();
       task?.destroy();
+      releaseDocumentCensus?.();
+      releaseDocumentCensus = null;
       pdfRef.current = null;
     };
   }, [

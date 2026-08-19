@@ -1,3 +1,5 @@
+import { acquireResource, type ResourceKind } from "../../app/resourceCensus";
+
 /** Deterministic HTML resource accounting used by lifecycle tests & diagnostics. */
 export interface HtmlResourceCounters {
   liveIframes: number;
@@ -24,6 +26,9 @@ export function getHtmlResourceCounters(): Readonly<HtmlResourceCounters> {
 export function resetHtmlResourceCounters(): void {
   for (const key of Object.keys(counters) as Array<keyof HtmlResourceCounters>) counters[key] = 0;
   mountedPaths.clear();
+  for (const stack of Object.values(censusHandles)) {
+    while (stack.length) stack.pop()?.();
+  }
 }
 export function trackHtmlMount(remount = false): void {
   counters.mounts += 1;
@@ -32,11 +37,23 @@ export function trackHtmlMount(remount = false): void {
 export function trackHtmlUnmount(): void {
   counters.unmounts += 1;
 }
+// The HTML trackers are delta-based while the census is handle-based, so hold a stack of live
+// handles per kind and pop one on each -1. Order does not matter: the entries are identical.
+const censusHandles: Partial<Record<ResourceKind, Array<() => void>>> = {};
+
+function censusDelta(kind: ResourceKind, delta: 1 | -1): void {
+  const stack = (censusHandles[kind] ??= []);
+  if (delta === 1) stack.push(acquireResource({ kind, format: "html" }));
+  else stack.pop()?.();
+}
+
 export function trackHtmlIframe(delta: 1 | -1): void {
   counters.liveIframes += delta;
+  censusDelta("html-iframe", delta);
 }
 export function trackHtmlProseMirror(delta: 1 | -1): void {
   counters.liveProseMirrors += delta;
+  censusDelta("prosemirror-view", delta);
 }
 export function trackHtmlObserver(delta: 1 | -1): void {
   counters.liveObservers += delta;
