@@ -41,7 +41,10 @@ const RULES = [
       { pattern: /node_modules\/@lezer\/markdown\//, label: "@lezer/markdown" },
       { pattern: /node_modules\/@codemirror\/lang-markdown\//, label: "@codemirror/lang-markdown" },
       { pattern: /node_modules\/@codemirror\/lang-html\//, label: "@codemirror/lang-html" },
-      { pattern: /node_modules\/(unified|remark-|mdast-util-|micromark)/, label: "Markdown parser stack" },
+      {
+        pattern: /node_modules\/(unified|remark-|mdast-util-|micromark)/,
+        label: "Markdown parser stack",
+      },
     ],
     // Known leaks, owned by VR-P0-2. Delete a group the moment its ticket lands; the guard
     // fails on a group that matches nothing, so a fix cannot silently leave dead baseline behind.
@@ -59,14 +62,7 @@ const RULES = [
       { pattern: /node_modules\/(unified|remark-|micromark)/, label: "Markdown parser stack" },
       { pattern: /node_modules\/@mdx-js\//, label: "MDX" },
     ],
-    // Cold launch currently pays for the 956kB EigenPal core: the entry chunk carries a hard
-    // `import ... from "./format-docx-eigenpal-core"` edge. This is NOT accepted — it is one open
-    // ticket, recorded so the guard can enforce "no NEW engine in the shell" today instead of
-    // waiting for the fix.
-    baseline: [
-      { pattern: /^node_modules\/@eigenpal\//, ticket: "VR-P0-1a (shared helper hosted in DOCX chunk)" },
-      { pattern: /^node_modules\/prosemirror-/, ticket: "VR-P0-1a" },
-    ],
+    baseline: [],
   },
 ];
 
@@ -110,7 +106,9 @@ const report = [];
 for (const rule of RULES) {
   const entries = entryChunksFor(chunks, rule);
   if (entries.length === 0) {
-    failures.push(`${rule.id}: no entry chunk found (looked for ${rule.entryContains ?? "isEntry"})`);
+    failures.push(
+      `${rule.id}: no entry chunk found (looked for ${rule.entryContains ?? "isEntry"})`,
+    );
     continue;
   }
 
@@ -167,7 +165,9 @@ if (asJson) {
 }
 
 if (failures.length) {
-  console.error(`\nFormat module graph guard FAILED:\n${failures.map((f) => `  - ${f}`).join("\n")}`);
+  console.error(
+    `\nFormat module graph guard FAILED:\n${failures.map((f) => `  - ${f}`).join("\n")}`,
+  );
   process.exit(1);
 }
 console.log("\nFormat module graph guard passed.");

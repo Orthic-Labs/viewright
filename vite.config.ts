@@ -95,6 +95,23 @@ function packageChunk(id: string): string | undefined {
   const isVendorI18n = normalizedId.includes("/vendor/docx-editor/packages/i18n/");
   const isVendorAgents = normalizedId.includes("/vendor/docx-editor/packages/agents/");
 
+  // `vite/preload-helper` is a virtual module that every statically-and-dynamically-imported
+  // island needs, but it was being assigned to the EigenPal DOCX core chunk. Any shell/first-party
+  // module importing it (the app shell, tauriBridge, image/txt/markdown viewers) then dragged the
+  // whole 956kB DOCX engine into its static closure. Give it a neutral chunk of its own so the
+  // format island stops being a dependency of everything that imports it.
+  if (normalizedId.includes("vite/preload-helper")) return "shared-runtime";
+  // react/react-dom/sonner are shared by the shell AND the EigenPal DOCX islands; without a
+  // dedicated chunk they get hosted inside the format islands and drag them into the entry.
+  // Match only the npm package paths, not arbitrary directories containing "/react/".
+  if (
+    /\/node_modules\/react\//.test(normalizedId) ||
+    /\/node_modules\/react-dom\//.test(normalizedId) ||
+    /\/node_modules\/scheduler\//.test(normalizedId)
+  )
+    return "shared-react";
+  if (normalizedId.includes("/sonner/")) return "shared-sonner";
+
   if (isVendorDocxTemplate) return "format-docx-template";
   if (isInstalledDocxTemplate) return "format-docx-template";
   if (isVendorReact) return "format-docx-eigenpal-react";
@@ -225,6 +242,18 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: packageChunk,
+        // Vite 8 / rolldown: manualChunks is not always consulted for certain module IDs
+        // (the eigenpal agents island hosts react despite the packageChunk rule above).
+        // advancedChunks is the native knob that actually fires for those IDs.
+        advancedChunks: {
+          groups: [
+            {
+              name: "shared-react",
+              test: /node_modules\/(react|react-dom|scheduler)\//,
+              priority: 10,
+            },
+          ],
+        },
       },
     },
   },
