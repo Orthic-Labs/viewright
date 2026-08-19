@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-// Vite resolves the worker to a bundled URL — no CDN, fully offline.
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "pdfjs-dist/web/pdf_viewer.css"; // .textLayer positioning + annotation styles
 import type { SearchProvider, ViewMeta } from "../types";
 import { ZOOM_MIN, ZOOM_MAX, boundedCanvasDpr, highlightSpan, viewportRotation } from "./pdfShared";
@@ -13,10 +11,12 @@ import { usePdfDocumentLoader } from "./usePdfDocumentLoader";
 import { createPdfLinkService, type PdfLinkActions, type PdfLinkService } from "./pdfLinkService";
 import { usePdfSearch } from "./usePdfSearch";
 import { usePdfViewControls } from "./usePdfViewControls";
-import { printPdfDocument } from "../../app/documentPrinting";
+// Worker-src setup lives in pdfPrinting.ts (module side effect), the one shared resolution point
+// for both the viewer and the print path — see its comment for why the worker URL must never be
+// resolved twice through different chunks.
+import "./pdfPrinting";
+import { printPdfDocument } from "./pdfPrinting";
 import { acquireResource } from "../../app/resourceCensus";
-
-pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 // Pages whose canvas render exceeds this are exempt from scroll-out unload. The
 // unload-on-scroll-out strategy assumes re-rendering is ~20 ms; a page with a
