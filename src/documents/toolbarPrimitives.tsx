@@ -25,6 +25,7 @@ const focusSafe =
 export function TBtn({
   label,
   title,
+  ariaLabel,
   onRun,
   active,
   disabled,
@@ -36,6 +37,8 @@ export function TBtn({
 }: {
   label: ReactNode;
   title: string;
+  /** Accessible name, decoupled from `title`. Defaults to `title` for existing callers. */
+  ariaLabel?: string;
   onRun: () => void | Promise<void>;
   active?: boolean;
   disabled?: boolean;
@@ -45,14 +48,39 @@ export function TBtn({
   underline?: boolean;
   strike?: boolean;
 }) {
+  // Mousedown runs the command immediately (preventDefault keeps editor selection intact),
+  // but keyboard/assistive activation dispatches a native click with no preceding mousedown.
+  // Track whether mousedown already ran it so the click that follows a real pointer press
+  // doesn't run it again.
+  const ranOnMouseDownRef = useRef(false);
   return (
     <button
       type="button"
-      aria-label={title}
+      aria-label={ariaLabel ?? title}
       aria-pressed={active}
       title={title}
       disabled={disabled}
-      onMouseDown={disabled ? undefined : focusSafe(onRun)}
+      onMouseDown={
+        disabled
+          ? undefined
+          : (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              ranOnMouseDownRef.current = true;
+              void onRun();
+            }
+      }
+      onClick={
+        disabled
+          ? undefined
+          : () => {
+              if (ranOnMouseDownRef.current) {
+                ranOnMouseDownRef.current = false;
+                return;
+              }
+              void onRun();
+            }
+      }
       style={{ width }}
       className={[
         "grid h-7 flex-shrink-0 place-items-center rounded-md border text-center text-[12px] leading-none transition-colors",

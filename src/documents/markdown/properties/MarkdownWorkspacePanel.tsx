@@ -383,18 +383,21 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label="H1"
                         title={headingReason ?? "Heading 1"}
+                        ariaLabel="Heading 1"
                         disabled={!!headingReason}
                         onRun={() => applyHeading(1)}
                       />
                       <TBtn
                         label="H2"
                         title={headingReason ?? "Heading 2"}
+                        ariaLabel="Heading 2"
                         disabled={!!headingReason}
                         onRun={() => applyHeading(2)}
                       />
                       <TBtn
                         label="H3"
                         title={headingReason ?? "Heading 3"}
+                        ariaLabel="Heading 3"
                         disabled={!!headingReason}
                         onRun={() => applyHeading(3)}
                       />
@@ -404,6 +407,7 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label="B"
                         title={inlineReason ?? "Bold (Ctrl+B)"}
+                        ariaLabel="Bold (Ctrl+B)"
                         disabled={!!inlineReason}
                         bold
                         onRun={() => applyInlineWrap("**", "**")}
@@ -411,6 +415,7 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label="I"
                         title={inlineReason ?? "Italic (Ctrl+I)"}
+                        ariaLabel="Italic (Ctrl+I)"
                         disabled={!!inlineReason}
                         italic
                         onRun={() => applyInlineWrap("*", "*")}
@@ -418,6 +423,7 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label="S"
                         title={inlineReason ?? "Strikethrough"}
+                        ariaLabel="Strikethrough"
                         disabled={!!inlineReason}
                         strike
                         onRun={() => applyInlineWrap("~~", "~~")}
@@ -425,6 +431,7 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label={<span className="font-mono">`</span>}
                         title={inlineReason ?? "Inline code"}
+                        ariaLabel="Inline code"
                         disabled={!!inlineReason}
                         onRun={() => applyInlineWrap("`", "`", "code")}
                       />
@@ -434,24 +441,28 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label="•"
                         title={lineReason ?? "Bullet list"}
+                        ariaLabel="Bullet list"
                         disabled={!!lineReason}
                         onRun={() => applyLinePrefix("- ")}
                       />
                       <TBtn
                         label="1."
                         title={lineReason ?? "Ordered list"}
+                        ariaLabel="Ordered list"
                         disabled={!!lineReason}
                         onRun={() => applyLinePrefix("1. ")}
                       />
                       <TBtn
                         label="☐"
                         title={lineReason ?? "Task list"}
+                        ariaLabel="Task list"
                         disabled={!!lineReason}
                         onRun={() => applyLinePrefix("- [ ] ")}
                       />
                       <TBtn
                         label="❝"
                         title={lineReason ?? "Quote"}
+                        ariaLabel="Quote"
                         disabled={!!lineReason}
                         onRun={() => applyLinePrefix("> ")}
                       />
@@ -461,6 +472,7 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label="Link"
                         title={inlineReason ?? "Link"}
+                        ariaLabel="Link"
                         disabled={!!inlineReason}
                         width={40}
                         onRun={() => applyInlineWrap("[", "](https://)", "text")}
@@ -468,6 +480,7 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label="Img"
                         title={blockReason ?? "Image"}
+                        ariaLabel="Image"
                         disabled={!!blockReason}
                         width={36}
                         onRun={() => {
@@ -485,6 +498,7 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label={<span className="font-mono">Code</span>}
                         title={blockReason ?? "Fenced code block"}
+                        ariaLabel="Fenced code block"
                         disabled={!!blockReason}
                         width={44}
                         onRun={() => applyBlockInsert("\n```\n\n```\n")}
@@ -492,6 +506,7 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label={<span className="font-mono">Math</span>}
                         title={blockReason ?? "Math block"}
+                        ariaLabel="Math block"
                         disabled={!!blockReason}
                         width={44}
                         onRun={() => applyBlockInsert("\n$$\n\n$$\n")}
@@ -499,6 +514,7 @@ export function MarkdownWorkspacePanel({
                       <TBtn
                         label={<span className="font-mono">Mermaid</span>}
                         title={blockReason ?? "Mermaid diagram"}
+                        ariaLabel="Mermaid diagram"
                         disabled={!!blockReason}
                         width={62}
                         onRun={() => applyBlockInsert("\n```mermaid\ngraph TD\n  A --> B\n```\n")}

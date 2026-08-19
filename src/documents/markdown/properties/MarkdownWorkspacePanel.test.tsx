@@ -3,6 +3,8 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BlockDraftProvider } from "../../../app/BlockDraftContext";
+import { createBlockDraftRegistry } from "../../../app/blockDrafts";
 import { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import * as markdownAnalysis from "../analysis/analyzeMarkdown";
 import { MarkdownWorkspacePanel } from "./MarkdownWorkspacePanel";
@@ -216,14 +218,50 @@ describe("MarkdownWorkspacePanel", () => {
     expect(core.snapshot().logicalSource).toContain("$$");
   });
 
-  it("surfaces the disabled reason as the control title and blocks its command", () => {
-    // Image insertion needs an onInsertImage handler; without one the control still
-    // renders enabled, so assert the guard the button itself owns: clicking with no
-    // handler wired must not throw and must not mutate the document.
-    const { core } = renderPanel();
+  it("surfaces the disabled reason as the control's title while keeping its accessible name stable, and blocks its command", () => {
+    const registry = createBlockDraftRegistry();
+    const documentId = "workspace-disabled-image";
+    const identity = { documentPath: documentId, pagePath: documentId };
+    registry.begin({
+      identity,
+      blockKind: "paragraph",
+      originalRevision: "r1",
+      originalText: "Hello world",
+      commit: vi.fn(async () => ({ ok: true as const })),
+      discard: vi.fn(),
+    });
+    registry.markStale(identity, "Block changed outside this editor.");
+
+    const core = MarkdownDocumentCore.create({
+      documentId,
+      initialLogicalSource: "Hello world\n",
+    });
+    const onInsertImage = vi.fn();
+    render(
+      <BlockDraftProvider registry={registry}>
+        <MarkdownWorkspacePanel
+          core={core}
+          caretOffset={0}
+          safeHtml={false}
+          onJumpToRange={vi.fn()}
+          getInsertAt={() => 0}
+          onInsertImage={onInsertImage}
+        >
+          <div data-testid="markdown-canvas" />
+        </MarkdownWorkspacePanel>
+      </BlockDraftProvider>,
+    );
+
     const before = core.snapshot().logicalSource;
     const img = screen.getByRole("button", { name: "Image" });
-    expect(fireEvent.mouseDown(img)).toBe(false); // focus-safe: still preventDefault'd
-    expect(core.snapshot().logicalSource).toBe(before); // no command dispatched
+    expect(img).toBeDisabled();
+    expect(img).toHaveAttribute("title", "Block changed outside this editor.");
+
+    fireEvent.mouseDown(img);
+    fireEvent.click(img);
+    expect(fireEvent.keyDown(img, { key: "Enter" })).toBe(true);
+
+    expect(onInsertImage).not.toHaveBeenCalled();
+    expect(core.snapshot().logicalSource).toBe(before);
   });
 });
