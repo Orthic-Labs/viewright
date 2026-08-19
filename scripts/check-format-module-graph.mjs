@@ -64,13 +64,12 @@ const RULES = [
       { pattern: /node_modules\/(unified|remark-|micromark)/, label: "Markdown parser stack" },
       { pattern: /node_modules\/@mdx-js\//, label: "MDX" },
     ],
-    // Cold launch currently pays for BOTH the 956kB EigenPal core and pdf.js: the entry chunk
-    // carries hard `import ... from "./format-docx-eigenpal-core"` and `"./format-pdf"` edges.
-    // These are NOT accepted — they are two open tickets, recorded so the guard can enforce
-    // "no NEW engine in the shell" today instead of waiting for the fixes.
+    // Cold launch currently pays for the 956kB EigenPal core: the entry chunk carries a hard
+    // `import ... from "./format-docx-eigenpal-core"` edge. This is NOT accepted — it is one open
+    // ticket, recorded so the guard can enforce "no NEW engine in the shell" today instead of
+    // waiting for the fix.
     baseline: [
       { pattern: /^node_modules\/@eigenpal\//, ticket: "VR-P0-1a (shared helper hosted in DOCX chunk)" },
-      { pattern: /^node_modules\/pdfjs-dist\//, ticket: "VR-P0-1b (documentPrinting static pdf.js)" },
       { pattern: /^node_modules\/prosemirror-/, ticket: "VR-P0-1a" },
     ],
   },
