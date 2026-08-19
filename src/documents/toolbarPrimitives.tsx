@@ -48,11 +48,6 @@ export function TBtn({
   underline?: boolean;
   strike?: boolean;
 }) {
-  // Mousedown runs the command immediately (preventDefault keeps editor selection intact),
-  // but keyboard/assistive activation dispatches a native click with no preceding mousedown.
-  // Track whether mousedown already ran it so the click that follows a real pointer press
-  // doesn't run it again.
-  const ranOnMouseDownRef = useRef(false);
   return (
     <button
       type="button"
@@ -66,18 +61,20 @@ export function TBtn({
           : (e) => {
               e.preventDefault();
               e.stopPropagation();
-              ranOnMouseDownRef.current = true;
               void onRun();
             }
       }
       onClick={
         disabled
           ? undefined
-          : () => {
-              if (ranOnMouseDownRef.current) {
-                ranOnMouseDownRef.current = false;
-                return;
-              }
+          : (e) => {
+              // A pointer-generated click (mouse/touch) reports detail > 0 and always
+              // follows the mousedown above that already ran onRun — skip it here.
+              // Keyboard (Enter/Space) and programmatic/assistive .click() report
+              // detail === 0 and have no preceding mousedown, so they must run onRun.
+              // Reading this off the event itself (rather than state left over from
+              // mousedown) can't go stale if mousedown fires without a matching click.
+              if (e.detail > 0) return;
               void onRun();
             }
       }
