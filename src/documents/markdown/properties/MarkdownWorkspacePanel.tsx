@@ -18,6 +18,7 @@ import {
 import { setBlockType } from "prosemirror-commands";
 import { TextSelection } from "prosemirror-state";
 import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
+import { Group, Sep, TBtn } from "../../toolbarPrimitives";
 import { ListBullets } from "@phosphor-icons/react/dist/icons/ListBullets";
 import { LinkSimple } from "@phosphor-icons/react/dist/icons/LinkSimple";
 import { SlidersHorizontal } from "@phosphor-icons/react/dist/icons/SlidersHorizontal";
@@ -378,212 +379,132 @@ export function MarkdownWorkspacePanel({
                 const blockReason = getBlockInsertDisabledReason();
                 return (
                   <>
-                    <div className="flex items-center gap-0.5 border-r border-line pr-1">
-                      <button
-                        type="button"
-                        aria-label="Heading 1"
+                    <Group>
+                      <TBtn
+                        label="H1"
                         title={headingReason ?? "Heading 1"}
-                        aria-disabled={!!headingReason}
                         disabled={!!headingReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${headingReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyHeading(1)}
-                      >
-                        H1
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Heading 2"
+                        onRun={() => applyHeading(1)}
+                      />
+                      <TBtn
+                        label="H2"
                         title={headingReason ?? "Heading 2"}
-                        aria-disabled={!!headingReason}
                         disabled={!!headingReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${headingReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyHeading(2)}
-                      >
-                        H2
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Heading 3"
+                        onRun={() => applyHeading(2)}
+                      />
+                      <TBtn
+                        label="H3"
                         title={headingReason ?? "Heading 3"}
-                        aria-disabled={!!headingReason}
                         disabled={!!headingReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${headingReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyHeading(3)}
-                      >
-                        H3
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-0.5 border-r border-line pr-1">
-                      <button
-                        type="button"
-                        aria-label="Bold"
+                        onRun={() => applyHeading(3)}
+                      />
+                    </Group>
+                    <Sep />
+                    <Group>
+                      <TBtn
+                        label="B"
                         title={inlineReason ?? "Bold (Ctrl+B)"}
-                        aria-disabled={!!inlineReason}
                         disabled={!!inlineReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs font-bold hover:bg-ink ${inlineReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyInlineWrap("**", "**")}
-                      >
-                        B
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Italic"
+                        bold
+                        onRun={() => applyInlineWrap("**", "**")}
+                      />
+                      <TBtn
+                        label="I"
                         title={inlineReason ?? "Italic (Ctrl+I)"}
-                        aria-disabled={!!inlineReason}
                         disabled={!!inlineReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs italic hover:bg-ink ${inlineReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyInlineWrap("*", "*")}
-                      >
-                        I
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Strikethrough"
+                        italic
+                        onRun={() => applyInlineWrap("*", "*")}
+                      />
+                      <TBtn
+                        label="S"
                         title={inlineReason ?? "Strikethrough"}
-                        aria-disabled={!!inlineReason}
                         disabled={!!inlineReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs line-through hover:bg-ink ${inlineReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyInlineWrap("~~", "~~")}
-                      >
-                        S
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Inline code"
+                        strike
+                        onRun={() => applyInlineWrap("~~", "~~")}
+                      />
+                      <TBtn
+                        label={<span className="font-mono">`</span>}
                         title={inlineReason ?? "Inline code"}
-                        aria-disabled={!!inlineReason}
                         disabled={!!inlineReason}
-                        className={`vr-press rounded px-1.5 py-1 font-mono text-xs hover:bg-ink ${inlineReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyInlineWrap("`", "`", "code")}
-                      >
-                        `
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-0.5 border-r border-line pr-1">
-                      <button
-                        type="button"
-                        aria-label="Bullet list"
+                        onRun={() => applyInlineWrap("`", "`", "code")}
+                      />
+                    </Group>
+                    <Sep />
+                    <Group>
+                      <TBtn
+                        label="•"
                         title={lineReason ?? "Bullet list"}
-                        aria-disabled={!!lineReason}
                         disabled={!!lineReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${lineReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyLinePrefix("- ")}
-                      >
-                        •
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Ordered list"
+                        onRun={() => applyLinePrefix("- ")}
+                      />
+                      <TBtn
+                        label="1."
                         title={lineReason ?? "Ordered list"}
-                        aria-disabled={!!lineReason}
                         disabled={!!lineReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${lineReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyLinePrefix("1. ")}
-                      >
-                        1.
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Task list"
+                        onRun={() => applyLinePrefix("1. ")}
+                      />
+                      <TBtn
+                        label="☐"
                         title={lineReason ?? "Task list"}
-                        aria-disabled={!!lineReason}
                         disabled={!!lineReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${lineReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyLinePrefix("- [ ] ")}
-                      >
-                        ☐
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Quote"
+                        onRun={() => applyLinePrefix("- [ ] ")}
+                      />
+                      <TBtn
+                        label="❝"
                         title={lineReason ?? "Quote"}
-                        aria-disabled={!!lineReason}
                         disabled={!!lineReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${lineReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyLinePrefix("> ")}
-                      >
-                        ❝
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-0.5 border-r border-line pr-1">
-                      <button
-                        type="button"
-                        aria-label="Link"
+                        onRun={() => applyLinePrefix("> ")}
+                      />
+                    </Group>
+                    <Sep />
+                    <Group>
+                      <TBtn
+                        label="Link"
                         title={inlineReason ?? "Link"}
-                        aria-disabled={!!inlineReason}
                         disabled={!!inlineReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${inlineReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyInlineWrap("[", "](https://)", "text")}
-                      >
-                        Link
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Image"
+                        width={40}
+                        onRun={() => applyInlineWrap("[", "](https://)", "text")}
+                      />
+                      <TBtn
+                        label="Img"
                         title={blockReason ?? "Image"}
-                        aria-disabled={!!blockReason}
                         disabled={!!blockReason}
-                        className={`vr-press rounded px-1.5 py-1 text-xs hover:bg-ink ${blockReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => {
+                        width={36}
+                        onRun={() => {
+                          // Unlike the apply* helpers, image insertion has no internal
+                          // capture/guard — keep both here so the bookmark and the
+                          // block-draft restriction behave exactly as before.
                           captureSelection?.();
                           if (blockReason) return;
                           onInsertImage?.();
                         }}
-                      >
-                        Img
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-0.5 border-r border-line pr-1">
-                      <button
-                        type="button"
-                        aria-label="Code block"
+                      />
+                    </Group>
+                    <Sep />
+                    <Group>
+                      <TBtn
+                        label={<span className="font-mono">Code</span>}
                         title={blockReason ?? "Fenced code block"}
-                        aria-disabled={!!blockReason}
                         disabled={!!blockReason}
-                        className={`vr-press rounded px-1.5 py-1 font-mono text-xs hover:bg-ink ${blockReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyBlockInsert("\n```\n\n```\n")}
-                      >
-                        Code
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Math block"
+                        width={44}
+                        onRun={() => applyBlockInsert("\n```\n\n```\n")}
+                      />
+                      <TBtn
+                        label={<span className="font-mono">Math</span>}
                         title={blockReason ?? "Math block"}
-                        aria-disabled={!!blockReason}
                         disabled={!!blockReason}
-                        className={`vr-press rounded px-1.5 py-1 font-mono text-xs hover:bg-ink ${blockReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyBlockInsert("\n$$\n\n$$\n")}
-                      >
-                        Math
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Mermaid"
+                        width={44}
+                        onRun={() => applyBlockInsert("\n$$\n\n$$\n")}
+                      />
+                      <TBtn
+                        label={<span className="font-mono">Mermaid</span>}
                         title={blockReason ?? "Mermaid diagram"}
-                        aria-disabled={!!blockReason}
                         disabled={!!blockReason}
-                        className={`vr-press rounded px-1.5 py-1 font-mono text-xs hover:bg-ink ${blockReason ? "opacity-40" : ""}`}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => applyBlockInsert("\n```mermaid\ngraph TD\n  A --> B\n```\n")}
-                      >
-                        Mermaid
-                      </button>
-                    </div>
+                        width={62}
+                        onRun={() => applyBlockInsert("\n```mermaid\ngraph TD\n  A --> B\n```\n")}
+                      />
+                    </Group>
+                    <Sep />
                   </>
                 );
               })()}

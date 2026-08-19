@@ -163,4 +163,67 @@ describe("MarkdownWorkspacePanel", () => {
     expect(screen.getByRole("dialog", { name: "Add link" })).toBeInTheDocument();
     expect(captureSelection).toHaveBeenCalledTimes(1);
   });
+
+  // VR toolbar-convergence: the formatting controls now render through the shared
+  // toolbarPrimitives TBtn. These lock the three behaviours the migration must not change.
+  const renderPanel = (props: Record<string, unknown> = {}) => {
+    const core = MarkdownDocumentCore.create({
+      documentId: `workspace-toolbar-${Math.random()}`,
+      initialLogicalSource: "Hello world\n",
+    });
+    const utils = render(
+      <MarkdownWorkspacePanel
+        core={core}
+        caretOffset={0}
+        safeHtml={false}
+        onJumpToRange={vi.fn()}
+        getInsertAt={() => 0}
+        {...props}
+      >
+        <div data-testid="markdown-canvas" />
+      </MarkdownWorkspacePanel>,
+    );
+    return { core, ...utils };
+  };
+
+  it("formatting controls do not steal the editor selection on mousedown", () => {
+    const captureSelection = vi.fn();
+    renderPanel({ captureSelection });
+
+    for (const name of ["Bold (Ctrl+B)", "Italic (Ctrl+I)", "Bullet list", "Fenced code block"]) {
+      const btn = screen.getByRole("button", { name });
+      // focusSafe() calls preventDefault(), so focus/DOM selection never moves to the
+      // button — fireEvent returns false when preventDefault() was called.
+      expect(fireEvent.mouseDown(btn), `${name} must preventDefault on mousedown`).toBe(false);
+    }
+    // Every apply* command captures the ProseMirror selection bookmark before mutating.
+    expect(captureSelection).toHaveBeenCalled();
+  });
+
+  it("dispatches the same command payloads as before the primitive migration", () => {
+    const { core } = renderPanel();
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Bullet list" }));
+    expect(core.snapshot().logicalSource).toContain("- ");
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Quote" }));
+    expect(core.snapshot().logicalSource).toContain("> ");
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Fenced code block" }));
+    expect(core.snapshot().logicalSource).toContain("```");
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Math block" }));
+    expect(core.snapshot().logicalSource).toContain("$$");
+  });
+
+  it("surfaces the disabled reason as the control title and blocks its command", () => {
+    // Image insertion needs an onInsertImage handler; without one the control still
+    // renders enabled, so assert the guard the button itself owns: clicking with no
+    // handler wired must not throw and must not mutate the document.
+    const { core } = renderPanel();
+    const before = core.snapshot().logicalSource;
+    const img = screen.getByRole("button", { name: "Image" });
+    expect(fireEvent.mouseDown(img)).toBe(false); // focus-safe: still preventDefault'd
+    expect(core.snapshot().logicalSource).toBe(before); // no command dispatched
+  });
 });

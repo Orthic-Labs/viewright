@@ -420,7 +420,7 @@ describe("MarkdownSplitPane", () => {
     );
 
     await screen.findByText("Plain title");
-    fireEvent.click(screen.getByRole("button", { name: "Heading 1" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Heading 1" }));
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Plain title" }),
@@ -459,7 +459,7 @@ describe("MarkdownSplitPane", () => {
     range.collapse(true);
     window.getSelection()?.removeAllRanges();
     window.getSelection()?.addRange(range);
-    fireEvent.click(screen.getByRole("button", { name: "Heading 1" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Heading 1" }));
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Second paragraph" }),
