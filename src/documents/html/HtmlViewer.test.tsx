@@ -227,7 +227,7 @@ describe("HtmlViewer find bridge", () => {
     expect(onOpenPath).toHaveBeenCalledWith("D:/site/other.html");
   });
 
-  it("opens safe-mode http links as ViewRight web tabs", async () => {
+  it("opens safe-mode http links in the OS browser, not an in-app web tab", async () => {
     render(
       <HtmlViewer
         content="<a href='https://example.com/docs'>Docs</a>"
@@ -249,9 +249,9 @@ describe("HtmlViewer find bridge", () => {
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     });
 
-    await waitFor(() => expect(opened).toEqual(["https://example.com/docs"]));
+    await waitFor(() => expect(bridge.openExternal).toHaveBeenCalledWith("https://example.com/docs"));
     window.removeEventListener("viewright:open-url-tab", on);
-    expect(bridge.openExternal).not.toHaveBeenCalled();
+    expect(opened).toEqual([]);
   });
 
   it("reports clicked text for safe-mode source inspect", async () => {

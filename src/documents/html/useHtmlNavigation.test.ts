@@ -20,9 +20,11 @@ function useNav(onOpenPath?: (path: string, opts?: { background?: boolean }) => 
 describe("useHtmlNavigation · handleHref link routing", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  // Regression: a loopback link clicked in a disk HTML preview must open as a VR web tab (in-app),
-  // NOT the OS browser — matching the URL-preview behavior. (It was going to openExternal → browser.)
-  it("loopback URL → opens a VR web tab via viewright:open-url-tab, not the browser", async () => {
+  // An http(s) link followed FROM a document goes to the OS browser. The in-app web tab cannot
+  // render most real sites — they refuse framing (X-Frame-Options / frame-ancestors CSP) and come
+  // up blank — so the browser is the correct target. The explicit Open-URL dialog still uses the
+  // in-app web preview; that path does not go through handleHref.
+  it("loopback URL → opens the OS browser, not an in-app web tab", async () => {
     const { result } = renderHook(() => useNav());
     const opened: string[] = [];
     const on = (e: Event) => opened.push((e as CustomEvent<string>).detail);
@@ -31,11 +33,11 @@ describe("useHtmlNavigation · handleHref link routing", () => {
       await result.current.handleHref("http://localhost:8799/");
     });
     window.removeEventListener("viewright:open-url-tab", on);
-    expect(opened.length).toBe(1);
-    expect(bridge.openExternal).not.toHaveBeenCalled();
+    expect(opened).toEqual([]);
+    expect(bridge.openExternal).toHaveBeenCalledWith("http://localhost:8799/");
   });
 
-  it("real external URL → opens a VR web tab, not the OS browser", async () => {
+  it("real external URL → opens the OS browser, not an in-app web tab", async () => {
     const { result } = renderHook(() => useNav());
     const opened: string[] = [];
     const on = (e: Event) => opened.push((e as CustomEvent<string>).detail);
@@ -44,8 +46,8 @@ describe("useHtmlNavigation · handleHref link routing", () => {
       await result.current.handleHref("https://example.com/");
     });
     window.removeEventListener("viewright:open-url-tab", on);
-    expect(opened).toEqual(["https://example.com/"]);
-    expect(bridge.openExternal).not.toHaveBeenCalled();
+    expect(opened).toEqual([]);
+    expect(bridge.openExternal).toHaveBeenCalledWith("https://example.com/");
   });
 
   it("relative local link → never goes to the browser (resolves in-app)", async () => {
