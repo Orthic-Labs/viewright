@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { LIVE_TAB_LIMIT, liveDocumentPaths, tabMountCounters } from "./tabMountPolicy";
+import { acquireResource, resetResourceCensusForTests, updateResource } from "./resourceCensus";
+
+afterEach(() => resetResourceCensusForTests());
 
 describe("tab mount policy", () => {
   it("keeps active plus MRU and adds protected documents", () => {
@@ -86,5 +89,107 @@ describe("tab mount policy", () => {
       expect(counters.liveCount + counters.shellCount).toBe(paths.length);
       previous = activePath;
     }
+  });
+
+  it("keeps a pinned-state document live regardless of MRU position", () => {
+    // Dirty with no external owner — the census's definition of pinned. It sits at the very
+    // tail of a recency list far past LIVE_TAB_LIMIT, yet must stay live no matter what.
+    const release = acquireResource({
+      kind: "docx-editor",
+      documentPath: "/pinned.docx",
+      format: "docx",
+    });
+    updateResource(release, { dirty: true, stateExternalized: false });
+
+    const recent = [
+      ...Array.from({ length: LIVE_TAB_LIMIT + 5 }, (_, i) => `/doc-${i}.md`),
+      "/pinned.docx",
+    ];
+
+    const live = liveDocumentPaths({
+      activePath: recent[0],
+      previousActivePath: recent[1],
+      protectedPaths: new Set(),
+      recentPaths: recent,
+    });
+
+    expect(live.has("/pinned.docx")).toBe(true);
+    release();
+  });
+
+  it("lets a dirty-but-externalized heavyweight document leave the live set", () => {
+    // An edited image after VR-P0-3: dirty, but its edit recipe is externalized, so the census
+    // reports it as evictable. Pushed past the MRU budget by a wall of clean light docs, it
+    // should age out just like any other ordinary heavyweight candidate.
+    const release = acquireResource({
+      kind: "image-viewer",
+      documentPath: "/edited.png",
+      format: "image",
+    });
+    updateResource(release, { dirty: true, stateExternalized: true });
+
+    const recent = [
+      ...Array.from({ length: LIVE_TAB_LIMIT + 5 }, (_, i) => `/doc-${i}.md`),
+      "/edited.png",
+    ];
+
+    const live = liveDocumentPaths({
+      activePath: recent[0],
+      previousActivePath: recent[1],
+      protectedPaths: new Set(),
+      recentPaths: recent,
+    });
+
+    expect(live.has("/edited.png")).toBe(false);
+    release();
+  });
+
+  it("shells a clean heavyweight background pane sooner than a clean lightweight one at the same MRU rank", () => {
+    // Active + previous-active spend 2 of the budget unconditionally. Fill the rest down to a
+    // 1-slot margin with light docs (weight 1 each), then compare what happens to the
+    // next-oldest candidate depending on whether it is heavy or light.
+    const filler = Array.from({ length: LIVE_TAB_LIMIT - 3 }, (_, i) => `/filler-${i}.md`);
+
+    const heavyRelease = acquireResource({
+      kind: "pdf-document",
+      documentPath: "/background.pdf",
+      format: "pdf",
+    });
+    const heavyRecent = ["/active.md", "/previous.md", ...filler, "/background.pdf"];
+    const heavyLive = liveDocumentPaths({
+      activePath: "/active.md",
+      previousActivePath: "/previous.md",
+      protectedPaths: new Set(),
+      recentPaths: heavyRecent,
+    });
+    expect(heavyLive.has("/background.pdf")).toBe(false);
+    heavyRelease();
+
+    const lightRecent = ["/active.md", "/previous.md", ...filler, "/background.md"];
+    const lightLive = liveDocumentPaths({
+      activePath: "/active.md",
+      previousActivePath: "/previous.md",
+      protectedPaths: new Set(),
+      recentPaths: lightRecent,
+    });
+    expect(lightLive.has("/background.md")).toBe(true);
+  });
+
+  it("always keeps active and previous-active live even under a heavy-weighted MRU squeeze", () => {
+    const heavyFiller = Array.from({ length: LIVE_TAB_LIMIT }, (_, i) => {
+      const path = `/heavy-${i}.pdf`;
+      acquireResource({ kind: "pdf-document", documentPath: path, format: "pdf" });
+      return path;
+    });
+
+    const live = liveDocumentPaths({
+      activePath: "/active.md",
+      previousActivePath: "/previous.md",
+      protectedPaths: new Set(),
+      recentPaths: [...heavyFiller, "/active.md", "/previous.md"],
+    });
+
+    expect(live.has("/active.md")).toBe(true);
+    expect(live.has("/previous.md")).toBe(true);
   });
 });

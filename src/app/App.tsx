@@ -28,6 +28,7 @@ import { normalizeLivePreviewUrl } from "../documents/web/webUrl";
 import { addRecentUrl } from "../state/recentUrls";
 import { logEvent, logError } from "../state/diagnostics";
 import { canReplace, capabilitiesFor } from "../documents/capabilities";
+import { documentHasPinnedState } from "./resourceCensus";
 import { useLibrary } from "./useLibrary";
 import { useViewState } from "./useViewState";
 import { useDocumentTabs } from "./useDocumentTabs";
@@ -371,7 +372,12 @@ export function App() {
             // departed active document here before after-paint reconciliation can evict its router.
             const dirty = isDirty(doc);
             if (doc.path === activePath && dirty) return true;
-            return draftPresencePaths.has(doc.path) || dirty || pendingSavePaths.has(doc.path);
+            // Images externalize their edit recipe (VR-P0-3): a dirty-but-externalized image
+            // does not need blanket protection, so defer to the resource census instead of the
+            // raw dirty flag. Every other format still protects unconditionally on dirty until
+            // it does the same externalization work.
+            const dirtyProtection = doc.format === "image" ? documentHasPinnedState(doc.path) : dirty;
+            return draftPresencePaths.has(doc.path) || dirtyProtection || pendingSavePaths.has(doc.path);
           })
           .map((doc) => doc.path),
       ),
