@@ -15,10 +15,6 @@ import type { TextMatch } from "../searchUtils";
 import type { SourceLanguage } from "./sourceFormatting";
 import type { SourceEditorViewState, SourceLinkPrefix } from "./sourceEditorTypes";
 import type { MarkdownDocumentCore } from "../markdown/core/MarkdownDocumentCore";
-import { MarkdownSurfaceId } from "../markdown/core/MarkdownDocumentTypes";
-import { NativeMarkdownAssetClient, validateMarkdownAsset } from "../markdown/assets/markdownAsset";
-import { DEFAULT_MARKDOWN_ASSET_SETTINGS } from "../markdown/assets/markdownAssetSettings";
-import { smartPaste } from "../markdown/assets/smartPaste";
 import { bytesToBase64 } from "../base64";
 import {
   completionExtension,
@@ -28,7 +24,9 @@ import {
   imagePasteExtension,
   invisibleCharactersExtension,
   languageExtension,
-  markdownCoreCompletionExtension,
+  loadDiagnosticsExtension,
+  loadLanguageExtension,
+  loadMarkdownCoreCompletionExtension,
   readOnlyExtension,
   searchHighlightField,
   sourceKeymap,
@@ -120,6 +118,12 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       const text = event.clipboardData?.getData("text/plain") ?? "";
       if (!html) return false;
       event.preventDefault();
+      const [{ smartPaste }, { DEFAULT_MARKDOWN_ASSET_SETTINGS }, { NativeMarkdownAssetClient, validateMarkdownAsset }] =
+        await Promise.all([
+          import("../markdown/assets/smartPaste"),
+          import("../markdown/assets/markdownAssetSettings"),
+          import("../markdown/assets/markdownAsset"),
+        ]);
       const selection = view.state.selection.main;
       const snapshot = core.snapshot();
       const client = new NativeMarkdownAssetClient();
@@ -172,7 +176,7 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       highlightSelectionMatches(),
       searchHighlightField,
       gutterCompartment.of(gutterExtension(args.language)),
-      diagnosticsCompartment.of(diagnosticsExtension(args.language, args.markdownCore)),
+      diagnosticsCompartment.of(diagnosticsExtension(args.language, null)),
       themeCompartment.of(args.themeExtension),
       readOnlyCompartment.of(readOnlyExtension(args.readOnly)),
       contentAttributesCompartment.of(
@@ -183,7 +187,6 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       ),
       invisiblesCompartment.of(invisibleCharactersExtension(args.showInvisibles)),
       imagePasteExtension(args.language, args.markdownCore ? handleSmartPaste : undefined),
-      ...markdownCoreCompletionExtension(args.language === "markdown" ? args.markdownCore : null),
       EditorView.updateListener.of((update) => {
         const core = args.markdownCore;
         if (update.selectionSet && core && args.language === "markdown") {
@@ -318,8 +321,10 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       documentPath: args.markdownCore?.state.documentId,
       format: args.language === "markdown" ? "md" : args.language === "html" ? "html" : "txt",
     });
+    // MarkdownSurfaceId.CodeMirrorSource === 1 << 1 === 2. Avoid static import of markdown core enum to keep TXT isolated.
+    const MARKDOWN_SURFACE_ID_CODEMIRROR = 2;
     const unsubscribeCore = args.markdownCore?.subscribe(
-      MarkdownSurfaceId.CodeMirrorSource,
+      MARKDOWN_SURFACE_ID_CODEMIRROR as unknown as Parameters<NonNullable<typeof args.markdownCore>["subscribe"]>[0],
       (summary: import("../markdown/core/MarkdownDocumentTypes").MarkdownCommitSummary) => {
         const next = args.markdownCore?.snapshot().logicalSource;
         if (next !== undefined && view.state.doc.toString() !== next) {
@@ -433,14 +438,42 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
   useEffect(() => {
     const view = args.viewRef.current;
     if (!view) return;
-    view.dispatch({
-      effects: [
-        languageCompartment.reconfigure(languageExtension(args.language)),
-        gutterCompartment.reconfigure(gutterExtension(args.language)),
-        completionCompartment.reconfigure(completionExtension(args.language)),
-        diagnosticsCompartment.reconfigure(diagnosticsExtension(args.language, args.markdownCore)),
-      ],
-    });
+    if (args.language === "plain") {
+      view.dispatch({
+        effects: [
+          languageCompartment.reconfigure(languageExtension(args.language)),
+          gutterCompartment.reconfigure(gutterExtension(args.language)),
+          completionCompartment.reconfigure(completionExtension(args.language)),
+          diagnosticsCompartment.reconfigure(diagnosticsExtension(args.language, null)),
+        ],
+      });
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const [langExt, diagExt] = await Promise.all([
+        loadLanguageExtension(args.language),
+        loadDiagnosticsExtension(args.language, args.markdownCore),
+      ]);
+      if (cancelled || args.viewRef.current !== view) return;
+      let combinedCompletion: Extension = completionExtension(args.language);
+      if (args.language === "markdown" && args.markdownCore) {
+        const mdCompletion = await loadMarkdownCoreCompletionExtension(args.markdownCore);
+        if (cancelled || args.viewRef.current !== view) return;
+        combinedCompletion = mdCompletion.length ? [combinedCompletion, ...mdCompletion] : combinedCompletion;
+      }
+      view.dispatch({
+        effects: [
+          languageCompartment.reconfigure(langExt),
+          gutterCompartment.reconfigure(gutterExtension(args.language)),
+          completionCompartment.reconfigure(combinedCompletion),
+          diagnosticsCompartment.reconfigure(diagExt),
+        ],
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [
     args.language,
     args.markdownCore,

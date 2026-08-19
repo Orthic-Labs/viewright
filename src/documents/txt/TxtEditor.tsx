@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { SearchProvider } from "../types";
 import { useSettings } from "../../settings/settings";
 import { LinkDialog } from "./LinkDialog";
-import { MarkdownSourceToolbar } from "./MarkdownSourceToolbar";
 import type { SourceLanguage } from "./sourceFormatting";
 export {
   applyInlineWrap,
@@ -19,12 +18,15 @@ import { DocumentToolbarSearch, type DocumentSearchMode } from "../DocumentToolb
 import { useSourceSearch } from "./useSourceSearch";
 import { useTextEditorCommands } from "./useTextEditorCommands";
 import { useCodeMirrorSourceEditor } from "./useCodeMirrorSourceEditor";
-import { useMarkdownCoreOptional } from "../markdown/MarkdownCoreProvider";
 import { printDocumentContent } from "../../app/documentPrinting";
 import { logError } from "../../state/diagnostics";
 import { toast } from "../../state/toastBus";
 import type { SourceEditorViewState, SourceLinkState, TextEditorProps } from "./sourceEditorTypes";
 export type { SourceEditorViewState } from "./sourceEditorTypes";
+
+const MarkdownSourceToolbar = lazy(() =>
+  import("./MarkdownSourceToolbar").then((m) => ({ default: m.MarkdownSourceToolbar })),
+);
 
 interface Props extends TextEditorProps {
   text: string;
@@ -82,8 +84,7 @@ export function TextEditor({
   active = false,
   markdownCore: explicitMarkdownCore,
 }: Props) {
-  const optionalMarkdownCore = useMarkdownCoreOptional();
-  const markdownCore = explicitMarkdownCore ?? optionalMarkdownCore;
+  const markdownCore = explicitMarkdownCore ?? null;
   const coreHistory = language === "markdown" ? markdownCore : null;
   const { settings } = useSettings();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -250,14 +251,16 @@ export function TextEditor({
                   actions={sourceToolbarActions}
                   markdownControls={
                     markdownToolbar ? (
-                      <MarkdownSourceToolbar
-                        setHeading={setHeading}
-                        wrapInline={wrapInline}
-                        linePrefix={linePrefix}
-                        openLink={openLink}
-                        insertBlock={insertBlock}
-                        formatTables={formatTablesFromEditor}
-                      />
+                      <Suspense fallback={null}>
+                        <MarkdownSourceToolbar
+                          setHeading={setHeading}
+                          wrapInline={wrapInline}
+                          linePrefix={linePrefix}
+                          openLink={openLink}
+                          insertBlock={insertBlock}
+                          formatTables={formatTablesFromEditor}
+                        />
+                      </Suspense>
                     ) : undefined
                   }
                   onFormat={formatFromEditor}

@@ -1,7 +1,6 @@
 import { useCallback, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { foldAll, unfoldAll } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
-import { formatMarkdownTables } from "../markdown/markdownTools";
 import {
   applyInlineWrap,
   buildMarkdownLink,
@@ -90,13 +89,17 @@ export function useTextEditorCommands({
     const view = viewRef.current;
     if (!view || readOnlyRef.current || language !== "markdown") return;
     const current = view.state.doc.toString();
-    const next = formatMarkdownTables(current);
-    if (next === current) return;
-    view.focus();
-    view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: next },
-      selection: { anchor: Math.min(view.state.selection.main.head, next.length) },
-      userEvent: "input.format",
+    void import("../markdown/markdownTools").then(({ formatMarkdownTables }) => {
+      const next = formatMarkdownTables(current);
+      if (next === current) return;
+      const liveView = viewRef.current;
+      if (!liveView) return;
+      liveView.focus();
+      liveView.dispatch({
+        changes: { from: 0, to: liveView.state.doc.length, insert: next },
+        selection: { anchor: Math.min(liveView.state.selection.main.head, next.length) },
+        userEvent: "input.format",
+      });
     });
   }, [language, readOnlyRef, viewRef]);
 

@@ -45,12 +45,7 @@ const RULES = [
     ],
     // Known leaks, owned by VR-P0-2. Delete a group the moment its ticket lands; the guard
     // fails on a group that matches nothing, so a fix cannot silently leave dead baseline behind.
-    baseline: [
-      { pattern: /^node_modules\/@lezer\/markdown\//, ticket: "VR-P0-2" },
-      { pattern: /^node_modules\/@codemirror\/lang-(markdown|html)\//, ticket: "VR-P0-2" },
-      { pattern: /^node_modules\/(unified|remark-|mdast-util-|micromark)/, ticket: "VR-P0-2" },
-      { pattern: /^src\/documents\/markdown\//, ticket: "VR-P0-2" },
-    ],
+    baseline: [{ pattern: /^src\/documents\/markdown\//, ticket: "VR-P0-2" }],
   },
   {
     id: "shell-no-format-engines",

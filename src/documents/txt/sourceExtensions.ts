@@ -7,10 +7,7 @@ import {
 } from "@codemirror/commands";
 import { autocompletion, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import type { CompletionContext } from "@codemirror/autocomplete";
-import { foldGutter, foldKeymap, LanguageDescription } from "@codemirror/language";
-import { html } from "@codemirror/lang-html";
-import { javascript } from "@codemirror/lang-javascript";
-import { markdown } from "@codemirror/lang-markdown";
+import { foldGutter, foldKeymap } from "@codemirror/language";
 import { linter, lintKeymap } from "@codemirror/lint";
 import {
   Decoration,
@@ -36,9 +33,6 @@ import {
 } from "@codemirror/state";
 import type { MutableRefObject } from "react";
 import type { MarkdownDocumentCore } from "../markdown/core/MarkdownDocumentCore";
-import { completionStartAt, completionsAt } from "../markdown/references/markdownCompletion";
-import { analyzeMarkdown } from "../markdown/analysis/analyzeMarkdown";
-import { buildCodeMirrorDiagnostics } from "../markdown/analysis/markdownIssueCodeMirror";
 import type { TextMatch } from "../searchUtils";
 import { buildImageEmbed, sourceDiagnostics, type SourceLanguage } from "./sourceFormatting";
 
@@ -137,26 +131,38 @@ function buildSearchDecorations(matches: TextMatch[], activeIndex: number): Deco
   return builder.finish();
 }
 
-export function languageExtension(language: SourceLanguage): Extension[] {
+export function languageExtension(_language: SourceLanguage): Extension[] {
+  return [];
+}
+
+export async function loadLanguageExtension(language: SourceLanguage): Promise<Extension[]> {
   if (language === "markdown") {
+    const [{ markdown }, { javascript: jsLang }, { LanguageDescription }] = await Promise.all([
+      import("@codemirror/lang-markdown"),
+      import("@codemirror/lang-javascript"),
+      import("@codemirror/language"),
+    ]);
     return [
       markdown({
         codeLanguages: [
           LanguageDescription.of({
             name: "javascript",
             alias: ["js", "jsx", "mjs", "cjs"],
-            support: javascript(),
+            support: jsLang(),
           }),
           LanguageDescription.of({
             name: "typescript",
             alias: ["ts", "tsx"],
-            support: javascript({ typescript: true, jsx: true }),
+            support: jsLang({ typescript: true, jsx: true }),
           }),
         ],
       }),
     ];
   }
-  if (language === "html") return [html({ autoCloseTags: true, selfClosingTags: true })];
+  if (language === "html") {
+    const { html } = await import("@codemirror/lang-html");
+    return [html({ autoCloseTags: true, selfClosingTags: true })];
+  }
   return [];
 }
 
@@ -295,14 +301,30 @@ export function imagePasteExtension(
 
 export function diagnosticsExtension(
   language: SourceLanguage,
-  core: MarkdownDocumentCore | null = null,
+  _core: MarkdownDocumentCore | null = null,
 ): Extension[] {
   if (language === "plain") return [];
+  return [
+    linter((view) => sourceDiagnostics(language, view.state.doc.toString()), { delay: 350 }),
+  ];
+}
+
+export async function loadDiagnosticsExtension(
+  language: SourceLanguage,
+  core: MarkdownDocumentCore | null = null,
+): Promise<Extension[]> {
+  if (language === "plain") return [];
+  if (language !== "markdown" || !core) {
+    return diagnosticsExtension(language, core);
+  }
+  const [{ analyzeMarkdown }, { buildCodeMirrorDiagnostics }] = await Promise.all([
+    import("../markdown/analysis/analyzeMarkdown"),
+    import("../markdown/analysis/markdownIssueCodeMirror"),
+  ]);
   return [
     linter(
       (view) => {
         const diagnostics = sourceDiagnostics(language, view.state.doc.toString());
-        if (language !== "markdown" || !core) return diagnostics;
         const snapshot = core.snapshot();
         if (snapshot.logicalSource !== view.state.doc.toString()) return diagnostics;
         return [...diagnostics, ...buildCodeMirrorDiagnostics(analyzeMarkdown(snapshot))];
@@ -322,8 +344,17 @@ export function completionExtension(language: SourceLanguage): Extension {
 
 /** Core-backed Markdown completion. Folder traversal is deliberately absent: only current-document
  * headings are offered until a visible picker obtains explicit folder-index consent. */
-export function markdownCoreCompletionExtension(core: MarkdownDocumentCore | null): Extension[] {
+export function markdownCoreCompletionExtension(_core: MarkdownDocumentCore | null): Extension[] {
+  return [];
+}
+
+export async function loadMarkdownCoreCompletionExtension(
+  core: MarkdownDocumentCore | null,
+): Promise<Extension[]> {
   if (!core) return [];
+  const { completionStartAt, completionsAt } = await import(
+    "../markdown/references/markdownCompletion"
+  );
   return [
     autocompletion({
       override: [
