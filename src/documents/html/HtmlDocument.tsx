@@ -322,6 +322,8 @@ export function HtmlDocument({
   const swapFirstRun = useRef(true);
   const [autoViewport, setAutoViewport] = useState<Viewport>("desktop");
   const [previewZoomHud, setPreviewZoomHud] = useState<string | null>(null);
+  // Browser-style status strip: the URL of the link currently under the pointer in the preview.
+  const [hoveredLink, setHoveredLink] = useState<string | null>(null);
   const splitRef = useRef<HTMLDivElement>(null);
   const previewZoomTimer = useRef<number | null>(null);
   const inspectScrollCancelRef = useRef<(() => void) | null>(null);
@@ -1315,6 +1317,7 @@ export function HtmlDocument({
     setPreviewZoomHud,
     previewZoomTimer,
     onEnterVisual: handleSafeBlockTarget,
+    onLinkHover: setHoveredLink,
   });
 
   useEffect(() => {
@@ -1452,7 +1455,15 @@ export function HtmlDocument({
         }}
       />
 
-      <div ref={splitRef} data-html-preview-split className="flex min-h-0 flex-1">
+      <div ref={splitRef} data-html-preview-split className="relative flex min-h-0 flex-1">
+        {hoveredLink && (
+          <div
+            data-vr-link-status
+            className="no-print pointer-events-none absolute bottom-0 left-0 z-50 max-w-[70%] truncate rounded-tr border-r border-t border-line bg-panel-2 px-2 py-0.5 text-[11px] text-muted shadow-lg"
+          >
+            {hoveredLink}
+          </div>
+        )}
         {!sourceFullscreen && (
           <HtmlDocumentView
             mode={mode as "interactive" | "preview"}
@@ -1478,6 +1489,7 @@ export function HtmlDocument({
             onBackToTop={scrollInteractivePreviewToTop}
             onResetPreviewZoom={resetInteractivePreviewZoom}
             onSafeBlockTarget={handleSafeBlockTarget}
+            onLinkHover={setHoveredLink}
             overlay={
               safeTarget
                 ? (() => {

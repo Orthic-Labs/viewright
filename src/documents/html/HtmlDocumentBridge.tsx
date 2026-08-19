@@ -4,6 +4,7 @@ import {
   isInteractiveFindOpen,
   isInteractiveFindResult,
   isInteractiveHtmlLinkMessage,
+  isInteractiveHtmlLinkHoverMessage,
   isInteractiveInspectMenu,
   isInteractiveInspectTarget,
   isInteractiveContextTarget,
@@ -46,6 +47,7 @@ export function useHtmlDocumentBridge({
   setPreviewZoomHud,
   previewZoomTimer,
   onEnterVisual,
+  onLinkHover,
 }: {
   iframeRef: RefObject<HTMLIFrameElement | null>;
   sessionId: string;
@@ -60,6 +62,7 @@ export function useHtmlDocumentBridge({
   setPreviewZoomHud: (value: string | null) => void;
   previewZoomTimer: MutableRefObject<number | null>;
   onEnterVisual?: (target: HtmlSafeBlockTarget) => void;
+  onLinkHover?: (href: string | null) => void;
 }) {
   // Bridge: trust only messages from THIS iframe (event.source) carrying THIS session id. Handles
   // link clicks (open/navigate) and scroll reports (to restore scroll across a live rebuild).
@@ -154,6 +157,10 @@ export function useHtmlDocumentBridge({
         });
         return;
       }
+      if (isInteractiveHtmlLinkHoverMessage(event.data, sessionId)) {
+        onLinkHover?.(event.data.href);
+        return;
+      }
       if (!isInteractiveHtmlLinkMessage(event.data, sessionId)) return;
       void handleHref(event.data.href, event.data.newTab);
     };
@@ -174,6 +181,7 @@ export function useHtmlDocumentBridge({
     };
   }, [
     handleHref,
+    onLinkHover,
     sessionId,
     onRequestFind,
     resolveFindResult,

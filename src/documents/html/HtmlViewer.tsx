@@ -17,7 +17,6 @@ import {
   trackHtmlIframe,
   trackHtmlObserver,
 } from "./htmlResourceLifecycle";
-import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { grantRelativeFile, openExternal } from "../../state/tauriBridge";
 import { BackToTopButton } from "../BackToTopButton";
 import {
@@ -57,6 +56,7 @@ export function HtmlViewer({
   onInspectTarget,
   onInspectMenu,
   onSafeBlockTarget,
+  onLinkHover,
   safeBlockActive = false,
   active = true,
 }: {
@@ -79,6 +79,8 @@ export function HtmlViewer({
   onInspectTarget?: (target: HtmlInspectTarget) => void;
   onInspectMenu?: (target: HtmlInspectTarget, point: { x: number; y: number }) => void;
   onSafeBlockTarget?: (target: HtmlSafeBlockTarget, intent?: "open" | "geometry") => void;
+  /** Report the URL of the link under the pointer (or null when none) for the status strip. */
+  onLinkHover?: (href: string | null) => void;
   /** Keeps geometry updates scoped to one currently-open app-owned block editor. */
   safeBlockActive?: boolean;
   /** Inactive keep-alive panes retain rendered DOM but cancel pending asset/srcDoc work. */
@@ -105,6 +107,9 @@ export function HtmlViewer({
   onInspectMenuRef.current = onInspectMenu;
   const onSafeBlockTargetRef = useRef(onSafeBlockTarget);
   onSafeBlockTargetRef.current = onSafeBlockTarget;
+  const onLinkHoverRef = useRef(onLinkHover);
+  onLinkHoverRef.current = onLinkHover;
+  const hoveredHrefRef = useRef<string | null>(null);
   const inspectActiveRef = useRef(inspectActive);
   inspectActiveRef.current = inspectActive;
   const docPathRef = useRef(docPath);
@@ -379,16 +384,10 @@ export function HtmlViewer({
             });
         }
       } else {
-        const normalized = normalizeLivePreviewUrl(href);
-        if (normalized) {
-          window.dispatchEvent(
-            new CustomEvent("viewright:open-url-tab", {
-              detail: newTab ? { url: normalized, background: true } : normalized,
-            }),
-          );
-        } else {
-          void openExternal(href);
-        }
+        // A document's http(s) link opens in the OS browser (both plain and Cmd/Ctrl/middle click).
+        // The in-app web tab can't render most real sites — they render blank in a cross-origin
+        // iframe — so the OS browser is the correct target for an external link from a document.
+        void openExternal(href);
       }
       return true;
     };
@@ -405,21 +404,9 @@ export function HtmlViewer({
           return;
         }
       }
-      // In an editable Safe preview, a plain click on a link must NOT navigate away: the first
-      // click of a double-click would otherwise route the anchor and open a tab before the second
-      // click can register as an edit. Double-click edits it; Cmd/Ctrl/middle-click still follow
-      // the link (routeAnchor treats those as new-tab), matching the Interactive bridge behaviour.
-      if (
-        onSafeBlockTargetRef.current &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.shiftKey &&
-        !e.altKey &&
-        (e.target as Element | null)?.closest?.("a[href]")
-      ) {
-        e.preventDefault();
-        return;
-      }
+      // A click on a link opens it (external links go to the OS browser). This is the expected
+      // document-viewer behavior and takes priority over the block editor's double-click affordance;
+      // link text is edited via the toolbar's link control, not by clicking the link itself.
       routeAnchor(e);
     };
     // Middle-click (button 1) → open in a new tab, same routing as a normal click.
@@ -436,6 +423,20 @@ export function HtmlViewer({
       e.stopPropagation();
       const rect = iframe.getBoundingClientRect();
       onInspectMenuRef.current?.(target, { x: rect.left + e.clientX, y: rect.top + e.clientY });
+    };
+    // Hover over a link → report its URL for the status strip; clear it when the pointer leaves.
+    const reportHover = (href: string | null) => {
+      if (href === hoveredHrefRef.current) return;
+      hoveredHrefRef.current = href;
+      onLinkHoverRef.current?.(href);
+    };
+    const onMouseOver = (e: MouseEvent) => {
+      const anchor = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      reportHover(anchor ? (anchor.getAttribute("href") || "").trim() || null : null);
+    };
+    const onMouseOut = (e: MouseEvent) => {
+      const to = e.relatedTarget as Element | null;
+      if (!to?.closest?.("a[href]")) reportHover(null);
     };
     const onDblClick = (e: MouseEvent) => {
       const doc = docRef.current;
@@ -454,6 +455,9 @@ export function HtmlViewer({
       attachedDoc?.removeEventListener("auxclick", onAuxClick, true);
       attachedDoc?.removeEventListener("contextmenu", onContextMenu, true);
       attachedDoc?.removeEventListener("dblclick", onDblClick, true);
+      attachedDoc?.removeEventListener("mouseover", onMouseOver, true);
+      attachedDoc?.removeEventListener("mouseout", onMouseOut, true);
+      reportHover(null);
       attachedWin?.removeEventListener("keydown", onKey, true);
       attachedWin?.removeEventListener("wheel", onWheel, true);
       attachedWin?.removeEventListener("scroll", publishSelectedTarget, true);
@@ -476,6 +480,8 @@ export function HtmlViewer({
         doc.addEventListener("auxclick", onAuxClick, true);
         doc.addEventListener("contextmenu", onContextMenu, true);
         doc.addEventListener("dblclick", onDblClick, true);
+        doc.addEventListener("mouseover", onMouseOver, true);
+        doc.addEventListener("mouseout", onMouseOut, true);
         win?.addEventListener("keydown", onKey, true);
         win?.addEventListener("wheel", onWheel, { capture: true, passive: false });
         win?.addEventListener("scroll", publishSelectedTarget, true);

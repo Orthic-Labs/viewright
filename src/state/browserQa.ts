@@ -84,6 +84,14 @@ The diagram above should scroll horizontally inside its card without clipping la
     <h1>Local HTML preview</h1>
     <p>This page checks ViewRight's rendered preview and source drawer.</p>
     <p><code>data-mode="qa"</code> should be easy to read in source.</p>
+    <p>A <a href="https://example.com/">sample link</a> to click.</p>
+    <table>
+      <thead><tr><th>Name</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>alpha</td><td>one</td></tr>
+        <tr><td>beta</td><td>two</td></tr>
+      </tbody>
+    </table>
   </main>
 </body>
 </html>

@@ -67,6 +67,7 @@ export function HtmlDocumentView({
   swapping,
   onBackToTop,
   onSafeBlockTarget,
+  onLinkHover,
   overlay,
   active,
 }: {
@@ -96,6 +97,7 @@ export function HtmlDocumentView({
   swapping: boolean;
   onBackToTop: () => void;
   onSafeBlockTarget?: (target: HtmlSafeBlockTarget, intent?: "open" | "geometry") => void;
+  onLinkHover?: (href: string | null) => void;
   overlay?: ReactNode;
   active: boolean;
 }) {
@@ -119,6 +121,7 @@ export function HtmlDocumentView({
           formatFromPath(p) === "html" && !opts?.background ? navigate(p) : onOpenPath?.(p, opts)
         }
         onSafeBlockTarget={onSafeBlockTarget}
+        onLinkHover={onLinkHover}
         safeBlockActive={Boolean(overlay)}
         active={active}
       />

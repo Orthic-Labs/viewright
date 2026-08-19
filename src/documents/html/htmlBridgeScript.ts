@@ -1,5 +1,6 @@
 import {
   INTERACTIVE_HTML_LINK_MESSAGE,
+  INTERACTIVE_HTML_LINK_HOVER,
   INTERACTIVE_HTML_APPLY_CSS,
   INTERACTIVE_HTML_APPLY_THEME,
   INTERACTIVE_HTML_SCROLL,
@@ -57,6 +58,7 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
   // trust the parent-side event.source + sessionId guards for containment.
   const parentTarget = "*";
   const linkType = ${JSON.stringify(INTERACTIVE_HTML_LINK_MESSAGE)};
+  const linkHoverType = ${JSON.stringify(INTERACTIVE_HTML_LINK_HOVER)};
   const cssType = ${JSON.stringify(INTERACTIVE_HTML_APPLY_CSS)};
   const themeType = ${JSON.stringify(INTERACTIVE_HTML_APPLY_THEME)};
   const scrollType = ${JSON.stringify(INTERACTIVE_HTML_SCROLL)};
@@ -288,17 +290,30 @@ export function bridgeScript(sessionId: string, pagePath = ""): string {
       if (target && target.scrollIntoView) target.scrollIntoView();
       return;
     }
-    // A plain (no-modifier) click on a link inside an editable block must not navigate away —
-    // otherwise it fires and consumes the click before the second click of a double-click can
-    // register as an edit request. Stop the navigation and let dblclick handle it instead.
-    // Cmd/Ctrl+click (handled above) remains the deliberate "open link" affordance here.
-    const hitEditable = event.target && event.target.closest ? event.target.closest("[data-vr-edit-path]") : null;
-    if (hitEditable) {
-      event.preventDefault();
-      return;
-    }
+    // A plain click on a link opens it — external links go to the OS browser (the parent decides).
+    // This is the expected document-viewer behavior and takes priority over the block editor's
+    // double-click affordance; link text is edited via the toolbar's link control, not by clicking
+    // the link itself.
     event.preventDefault();
     parent.postMessage({ type: linkType, sessionId, href }, parentTarget);
+  }, true);
+
+  // Hover over a link → tell the parent to show its URL in a status strip (browser-style), and
+  // clear it when the pointer leaves the link. Deduplicated so we only message on actual changes.
+  let hoveredHref = null;
+  function reportHover(href) {
+    if (href === hoveredHref) return;
+    hoveredHref = href;
+    parent.postMessage({ type: linkHoverType, sessionId, href }, parentTarget);
+  }
+  document.addEventListener("mouseover", (event) => {
+    const anchor = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+    reportHover(anchor ? (anchor.getAttribute("href") || "").trim() || null : null);
+  }, true);
+  document.addEventListener("mouseout", (event) => {
+    const to = event.relatedTarget;
+    const stillInLink = to && to.closest ? to.closest("a[href]") : null;
+    if (!stillInLink) reportHover(null);
   }, true);
 
   // Find shortcuts fire inside this frame, so ask the parent to open the app FindBar.

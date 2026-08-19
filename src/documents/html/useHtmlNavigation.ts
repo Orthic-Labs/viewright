@@ -1,6 +1,5 @@
 ﻿import { useCallback, useRef, useState, type MutableRefObject } from "react";
 import { grantRelativeFile, openExternal, openFileDialog } from "../../state/tauriBridge";
-import { normalizeLivePreviewUrl } from "../web/webUrl";
 import { formatFromPath } from "../types";
 import { isLocalRelative, joinRel } from "./htmlInline";
 
@@ -66,19 +65,10 @@ export function useHtmlNavigation({ entryPath, onOpenPath, scrollYRef }: HtmlNav
     async (href: string, newTab = false) => {
       if (!href || href.startsWith("#")) return;
       if (!isLocalRelative(href)) {
-        // An http(s) URL opens as a VR web tab — same as the explicit URL preview — not the OS browser.
-        // The native context menu still provides the external-browser escape hatch for users who want
-        // to send a link out of ViewRight.
-        const normalized = normalizeLivePreviewUrl(href);
-        if (normalized) {
-          // newTab → background (don't switch); a normal click opens + switches as before.
-          window.dispatchEvent(
-            new CustomEvent("viewright:open-url-tab", {
-              detail: newTab ? { url: normalized, background: true } : normalized,
-            }),
-          );
-          return;
-        }
+        // A document's http(s) link opens in the OS browser. The in-app web tab cannot render most
+        // real sites — they refuse framing (X-Frame-Options / frame-ancestors CSP) and render blank —
+        // so the OS browser is the correct target for an external link followed from a document.
+        // (The explicit Open-URL dialog still uses the in-app web preview; that path is unaffected.)
         await openExternal(href);
         return;
       }

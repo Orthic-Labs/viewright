@@ -774,14 +774,17 @@ body {
   line-height: var(--doc-leading);
 }
 [data-vr-density="reading"] .cm-editor .cm-content {
-  padding: 14px 20px 72px;
+  /* No toolbar above the text surface — inset the top so line 1 clears the window titlebar. */
+  padding: 32px 20px 72px;
 }
 [data-vr-density="plain"] .cm-editor .cm-scroller {
   font-size: 13px;
   line-height: 1.58;
 }
 [data-vr-density="plain"] .cm-editor .cm-content {
-  padding: 14px 20px 72px;
+  /* Plain text has no toolbar above it, so the first line would butt against the window titlebar;
+     a generous top inset gives it breathing room. */
+  padding: 32px 20px 72px;
 }
 
 /* DOCX find decorations (ProseMirror inline decorations on the paged editor surface). */

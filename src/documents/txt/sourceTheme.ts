@@ -57,15 +57,17 @@ export const sourceHighlightStyle = HighlightStyle.define([
 ]);
 
 function editorDensity(language: SourceLanguage, useReadingFont: boolean) {
+  // Plain text has no toolbar above it (unlike Markdown/source), so the first line would otherwise
+  // butt right against the window titlebar. Give it a generous top inset to clear the titlebar.
   if (language === "plain" && useReadingFont) {
     return {
       fontSize: "var(--doc-size)",
       lineHeight: "var(--doc-leading)",
-      contentPadding: "14px 20px 72px",
+      contentPadding: "32px 20px 72px",
     };
   }
   return language === "plain"
-    ? { fontSize: "13px", lineHeight: "1.58", contentPadding: "14px 20px 72px" }
+    ? { fontSize: "13px", lineHeight: "1.58", contentPadding: "32px 20px 72px" }
     : { fontSize: "var(--source-size)", lineHeight: "1.46", contentPadding: "10px 14px 72px 14px" };
 }
 

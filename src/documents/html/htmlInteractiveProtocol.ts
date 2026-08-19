@@ -7,6 +7,8 @@ import type { HtmlSafeBlockTarget } from "./sourceMap";
 // side of this protocol is the injected bridge script (see htmlBridgeScript.ts).
 
 export const INTERACTIVE_HTML_LINK_MESSAGE = "viewright:interactive-html-link";
+/** Pointer entered/left a link in the preview; carries the href to show (or null to clear). */
+export const INTERACTIVE_HTML_LINK_HOVER = "viewright:interactive-html-link-hover";
 export const INTERACTIVE_HTML_APPLY_CSS = "viewright:interactive-html-apply-css";
 export const INTERACTIVE_HTML_APPLY_THEME = "viewright:interactive-html-apply-theme";
 export const INTERACTIVE_HTML_SCROLL = "viewright:interactive-html-scroll";
@@ -184,6 +186,19 @@ export function isInteractiveHtmlLinkMessage(
     msg.type === INTERACTIVE_HTML_LINK_MESSAGE &&
     msg.sessionId === sessionId &&
     typeof msg.href === "string"
+  );
+}
+
+export function isInteractiveHtmlLinkHoverMessage(
+  data: unknown,
+  sessionId: string,
+): data is { type: typeof INTERACTIVE_HTML_LINK_HOVER; sessionId: string; href: string | null } {
+  if (!isObject(data)) return false;
+  const msg = data as { type?: unknown; sessionId?: unknown; href?: unknown };
+  return (
+    msg.type === INTERACTIVE_HTML_LINK_HOVER &&
+    msg.sessionId === sessionId &&
+    (typeof msg.href === "string" || msg.href === null)
   );
 }
 
