@@ -82,6 +82,25 @@ const optimizeDepsInclude = [
 
 function packageChunk(id: string): string | undefined {
   const normalizedId = id.replace(/\\/g, "/");
+  if (normalizedId.includes("/jszip/")) return "dbg-shared-zip";
+  if (normalizedId.includes("/xml-js/")) return "dbg-shared-xmljs";
+  if (normalizedId.includes("/sax/lib/")) return "dbg-shared-sax";
+  if (normalizedId.includes("/prosemirror-")) return "dbg-shared-prosemirror";
+  if (
+    normalizedId.includes("/orderedmap/") ||
+    normalizedId.includes("/rope-sequence/") ||
+    normalizedId.includes("/w3c-keyname/")
+  )
+    return "dbg-shared-pm-deps";
+  if (normalizedId.includes("/shims/nodeStream")) return "dbg-shared-stream";
+  if (normalizedId.includes("vite/preload-helper")) return "dbg-shared-preload";
+  if (
+    normalizedId.includes("/react/") ||
+    normalizedId.includes("/react-dom/") ||
+    normalizedId.includes("/scheduler/")
+  )
+    return "dbg-shared-react";
+  if (normalizedId.includes("/sonner/")) return "dbg-shared-sonner";
   const isVendorDocxTemplate =
     normalizedId.includes("/vendor/docx-editor/packages/core/src/utils/processTemplate") ||
     normalizedId.includes("/vendor/docx-editor/packages/core/src/core-plugins/docxtemplater/") ||
