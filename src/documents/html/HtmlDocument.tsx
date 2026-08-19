@@ -66,7 +66,7 @@ import {
   incIframeLoads,
   incPreviewGenerations,
   incSourceWrites,
-} from "../markdown/performance/perfEventCounters";
+} from "../perfEventCounters";
 import {
   HtmlMutationError,
   commitHtmlMutation,

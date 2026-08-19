@@ -1,5 +1,5 @@
 import * as parse5 from "parse5";
-import { incParseCount } from "../markdown/performance/perfEventCounters";
+import { incParseCount } from "../perfEventCounters";
 import { htmlSourceMapCache } from "./htmlResourceLifecycle";
 
 export interface SourceRange {

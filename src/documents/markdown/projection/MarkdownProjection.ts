@@ -21,7 +21,7 @@ import type { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import { markdownHash } from "../core/markdownHash";
 import { markdownToPmDoc } from "../markdownHybridMarkdown";
 import { markdownHybridSchema } from "../markdownHybridSchema";
-import { incProjectionRebuilds } from "../performance/perfEventCounters";
+import { incProjectionRebuilds } from "../../perfEventCounters";
 
 /**
  * V2 block attributes attached to every top-level block and

@@ -4,7 +4,7 @@ import { errorMessage } from "../state/errors";
 import { baseName, type LoadedDocument } from "../documents/types";
 import type { DocumentTabs } from "./useDocumentTabs";
 import type { BlockDraftRegistry } from "./blockDrafts";
-import { incDiskWrites } from "../documents/markdown/performance/perfEventCounters";
+import { incDiskWrites } from "../documents/perfEventCounters";
 
 /** The page-aware close/save chooser target: which session, and whether saving should also close it. */
 export type HtmlConfirmState = { entryPath: string; mode: "save" | "close" } | null;

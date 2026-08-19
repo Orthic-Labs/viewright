@@ -9,7 +9,7 @@ import type { OutlineHeading } from "./Outline";
 import { markdownHybridSchema } from "./markdownHybridSchema";
 import { parseGfmTable } from "./tables/markdownTableParser";
 import { serializeGfmTable } from "./tables/markdownTableSerializer";
-import { incParseCount } from "./performance/perfEventCounters";
+import { incParseCount } from "../perfEventCounters";
 
 type Mdastish = Root | RootContent;
 

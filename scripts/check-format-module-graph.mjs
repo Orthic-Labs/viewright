@@ -46,9 +46,10 @@ const RULES = [
         label: "Markdown parser stack",
       },
     ],
-    // Known leaks, owned by VR-P0-2. Delete a group the moment its ticket lands; the guard
-    // fails on a group that matches nothing, so a fix cannot silently leave dead baseline behind.
-    baseline: [{ pattern: /^src\/documents\/markdown\//, ticket: "VR-P0-2" }],
+    // VR-P0-2 is complete: plain TXT has zero static reachability into src/documents/markdown/**.
+    // No baseline — any Markdown module reappearing in the TXT closure is a regression, not a
+    // grandfathered leak.
+    baseline: [],
   },
   {
     id: "shell-no-format-engines",

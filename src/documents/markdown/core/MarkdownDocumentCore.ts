@@ -25,7 +25,7 @@ import { createInitialMarkdownSourceMap } from "./buildMarkdownSourceMap";
 import { reconcileMarkdownSourceMap } from "./reconcileMarkdownSourceMap";
 import { diffLogicalMarkdown, willUseLcsBranch } from "./markdownLogicalDiff";
 import { splitRawMarkdownSource } from "./markdownTextEdits";
-import { incHistoryEntries, incSourceWrites } from "../performance/perfEventCounters";
+import { incHistoryEntries, incSourceWrites } from "../../perfEventCounters";
 import type { MarkdownSourceMap } from "./MarkdownSourceMap";
 import type { MarkdownNodeId } from "./MarkdownNodeIdFactory";
 import type { MarkdownAppliedCommand, MarkdownTextEdit } from "./types";

@@ -7,7 +7,7 @@ import {
   incHistoryEntries,
   incPreviewGenerations,
   incIframeLoads,
-} from "./perfEventCounters";
+} from "../../perfEventCounters";
 import {
   runMarkdownPerformanceProbe,
   M5_MARKDOWN_PERFORMANCE_BUDGETS,

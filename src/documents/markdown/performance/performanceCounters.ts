@@ -1,4 +1,4 @@
 /**
  * Alternate performance counters path.
  */
-export * from "./perfEventCounters";
+export * from "../../perfEventCounters";

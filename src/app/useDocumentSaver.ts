@@ -31,7 +31,7 @@ import { clearDraft, clearFileDraft } from "./documentDrafts";
 import { errorMessage } from "../state/errors";
 import { logEvent, logPerf } from "../state/diagnostics";
 import { toast } from "../state/toastBus";
-import { incDiskWrites } from "../documents/markdown/performance/perfEventCounters";
+import { incDiskWrites } from "../documents/perfEventCounters";
 import type { ImageSaveFunction, ImageSavePayload } from "../documents/image/imageSave";
 import { resolveDocumentDrafts } from "./draftResolution";
 import type { BlockDraftRegistry } from "./blockDrafts";
