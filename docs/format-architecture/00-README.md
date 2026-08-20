@@ -132,6 +132,20 @@ These are architectural invariants, not implementation trivia.
 
 12. **PDF content/object editing:** do not assume PDF.js can do this. Introduce PDFium only for a demonstrated required capability gap, preferably behind a lazy edit-only/native boundary.
 
+## Current implementation status — remote `24665234`
+
+The following review items are closed in source and tests; their remaining gates stay explicit.
+
+| Item | Closing evidence | Remaining gap | Measurement gate / next allowed action |
+|---|---|---|---|
+| Image dirty-state ownership | `51bc6bc0`; lossless snapshot retention and explicit tab-close cleanup in `1d84e7f5` | Fabric/decoded-image residency still needs measurement | Shared A–E resource scenarios; then tune only if residency is material |
+| HTML final rich-edit shape | Phase A `0a3affd9`; properties/applicability/fidelity/browser completion `24665234` | Installed native acceptance remains part of final cross-format QA | Run installed native editing/visual checks with final format matrix |
+| Markdown lifecycle proof | genuine React `StrictMode` replay/final-unmount proof in `cf04702b`; lifecycle fix `6db211a5` | Browser/native acceptance remains separate | Run lifecycle plus browser/native gates before broad rich-edit signoff |
+| First-party format isolation | graph guard `0435231e` covers first-party runtimes and image first-open editing engines | No further guard expansion without a reachability regression | `pnpm verify:format-graph`; investigate only a failing boundary |
+| PDF loading | range-capable transport exists; current loader still full-fetches | URL/range transport experiment is unresolved | Compare full-fetch vs range on WKWebView and WebView2; ship only measured winner |
+
+Status rows record implementation evidence, not architectural approval for future engines or abstractions.
+
 
 # Global stop rule
 

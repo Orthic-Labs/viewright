@@ -54,8 +54,8 @@ This file is a navigation aid for the architecture pack. It is not an implementa
 
 - `src/documents/txt/sourceExtensions.ts`
   - visible-range invisibles;
-  - static Markdown/HTML/JS language imports;
-  - Markdown analysis/completion imports.
+  - lazy Markdown/HTML language extensions only when requested;
+  - lazy source enhancements/assets; plain TXT first-open closure excludes Markdown analysis and format engines (`240a1416`, guarded by `0435231`).
 
 ---
 
@@ -127,6 +127,10 @@ Key current paths:
   - compact non-destructive edit recipe;
   - metadata undo/redo;
   - same-folder paging.
+
+- `src/documents/image/imageEditStore.ts`
+  - authoritative dirty edit/undo/redo snapshots outside `ImageViewer`;
+  - snapshots retain losslessly until explicit tab close; no fixed 64-entry cap (`1d84e7f5`).
 
 - `src/documents/image/ImageViewerStage.tsx`
   - lazy Fabric and crop modules.

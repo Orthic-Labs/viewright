@@ -644,8 +644,8 @@ If PDFium proves materially better and can replace the renderer without regressi
 Viewing:
 
 - PDF chunk lazy;
-- first open uses byte-range transport;
-- no unconditional full-file JS allocation;
+- first open uses byte-range transport **pending the P0 experiment**; current implementation remains `fetch → arrayBuffer → getDocument({ data })`;
+- no unconditional full-file JS allocation **pending the same experiment**; current full-fetch path allocates fetched PDF bytes;
 - ordinary off-screen pages unload;
 - thumbnail canvases are windowed;
 - expensive page retention is bounded;

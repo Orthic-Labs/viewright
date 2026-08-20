@@ -51,6 +51,12 @@ No layers panel.
 No persistent selection toolbar.  
 No component-tree canonical model.
 
+## Current status — Phase A closed
+
+Phase A rich-edit session/shared-toolbar work is closed by `0a3affd9`, building on toolbar convergence `42c63736` and acceptance coverage `78e34ab1`. The session is modeless, source/rich modes do not conflict, and one top toolbar owns active HTML editing.
+
+**HTML-A** properties UI, **HTML-B** command applicability, and **HTML-C** source-fidelity corpus are closed by `24665234`. Fidelity coverage includes authored attributes, entity/quote spelling, sibling whitespace, nested wrapper edits, image targeting, and partial formatting inside one authored link. **HTML-D** hidden-browser acceptance passes; installed native acceptance remains part of the final cross-format QA gate. The narrow source-patch mechanism remains first choice; add provenance machinery only after a concrete failing fidelity case.
+
 ---
 
 # 1. Why Markdown should be implemented first

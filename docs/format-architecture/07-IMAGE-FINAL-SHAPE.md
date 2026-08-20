@@ -122,23 +122,23 @@ Keep this.
 
 ---
 
-# 3. P0 resource fix: externalize the edit recipe
+# 3. P0 resource fix: externalize the edit recipe — implemented
 
 This is not merely a cleanup. The current tab policy keeps protected/dirty panes live additively and without a hard bound. Image is the easiest heavyweight format to make safely evictable because its authoritative dirty state is already a compact recipe.
 
 Therefore image recipe externalization belongs in the resource/correctness foundation, before toolbar/UX consolidation.
 
-Currently `ImageViewer` owns:
+Before implementation, `ImageViewer` owned:
 
 - `NativeImageEdit`;
 - undo recipe stack;
 - redo recipe stack.
 
-That means a dirty image's unsaved state is coupled to the mounted heavy viewer.
+That coupled a dirty image's unsaved state to its mounted heavy viewer.
 
 But the edit state itself is tiny.
 
-Move it to a per-document app/image-edit store.
+It now lives in the per-document `src/documents/image/imageEditStore.ts`; `ImageViewer` consumes that snapshot.
 
 Concept:
 
@@ -151,7 +151,7 @@ interface ImageDraft {
 }
 ```
 
-The app/store owns it.
+The app/store owns it, with explicit cleanup when its image tab closes.
 
 The viewer consumes it.
 
@@ -381,15 +381,15 @@ src/documents/image/FabricTextOverlay.tsx
 src/documents/image/ImageCropTool.tsx
 ```
 
-## Add/refactor
+## Existing external recipe owner
 
-A small external per-document recipe owner, e.g.:
+A small external per-document recipe owner:
 
 ```text
-src/documents/image/imageDraftStore.ts
+src/documents/image/imageEditStore.ts
 ```
 
-or integrate into the existing document edit store if that is simpler.
+Snapshots are not capped at a fixed count; they are cleared explicitly when tabs close (`1d84e7f5`).
 
 Do not create an image “core” framework unless the store actually needs one.
 
@@ -397,7 +397,7 @@ Do not create an image “core” framework unless the store actually needs one.
 
 # 13. Implementation order
 
-## I0 — add observability
+## I0 — add observability (complete baseline)
 
 Count and test:
 
@@ -409,17 +409,19 @@ Count and test:
 
 Record representative RSS/heap externally through the shared benchmark harness.
 
-## I1 — externalize `NativeImageEdit`
+## I1 — externalize `NativeImageEdit` (complete)
 
-Move recipe + undo/redo state out of `ImageViewer`.
+Recipe + undo/redo state moved out of `ImageViewer` (`51bc6bc0`); lossless retention beyond the former cap is proven by `1d84e7f5`.
 
-## I2 — heavy-aware image eviction
+## I2 — heavy-aware image eviction (complete)
 
-Allow dirty image viewers to cold-unmount once recipe restore is proven.
+Dirty image viewers can cold-unmount after recipe restore (`81641420`, `09b562e4`).
 
-## I3 — verify Fabric lifetime
+## I3 — verify Fabric lifetime (measurement-gated)
 
 If Fabric remains loaded/interacting after leaving text tool and costs materially, narrow its mount lifetime.
+
+Gate: run shared A–E resource scenarios with decoded-image, Fabric, and recipe residency. Next action: make no further image lifetime change unless those measurements show material cost.
 
 ## I4 — stop
 
