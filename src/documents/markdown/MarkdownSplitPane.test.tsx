@@ -105,9 +105,7 @@ describe("MarkdownSplitPane", () => {
     const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
     // A table-only document places the default ProseMirror selection inside the table itself,
     // so the contextual group renders without any further interaction.
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Row" })).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Row" })).toBeInTheDocument());
     expect(within(toolbar).getByRole("button", { name: "Row" })).toBeInTheDocument();
     expect(within(toolbar).getByRole("button", { name: "Column" })).toBeInTheDocument();
     expect(screen.getByText(/Table 2×2/)).toBeInTheDocument();
@@ -235,6 +233,55 @@ describe("MarkdownSplitPane", () => {
     await waitFor(() =>
       expect(container.querySelector(".vr-pm-markdown-doc h1")?.textContent).toBe("After"),
     );
+  });
+
+  it("restores dirty source selection and scroll through the app-owned source store after cold remount", async () => {
+    const documentPath = "/test/dirty.md";
+    const sourceViewStateRef = {
+      current: {} as Record<string, import("../txt/TxtEditor").SourceEditorViewState>,
+    };
+    const source = Array.from({ length: 80 }, (_, index) => `line ${index}`).join("\n");
+    const mount = () =>
+      render(
+        <SettingsProvider>
+          <MarkdownSplitPane
+            text={source}
+            documentPath={documentPath}
+            showSource
+            onChange={vi.fn()}
+            onSave={vi.fn()}
+            registerSearchProvider={vi.fn()}
+            sourceViewStateRef={sourceViewStateRef}
+          />
+        </SettingsProvider>,
+      );
+
+    const first = mount();
+    await waitFor(() => expect(first.container.querySelector(".cm-editor")).toBeInTheDocument());
+    const firstView = EditorView.findFromDOM(first.container.querySelector(".cm-editor")!);
+    expect(firstView).not.toBeNull();
+    act(() => {
+      firstView?.dispatch({ selection: { anchor: 17, head: 26 } });
+      firstView!.scrollDOM.scrollTop = 81;
+      firstView!.scrollDOM.scrollLeft = 6;
+    });
+    first.unmount();
+
+    expect(sourceViewStateRef.current[documentPath]).toMatchObject({
+      anchor: 17,
+      head: 26,
+      scrollTop: 81,
+      scrollLeft: 6,
+    });
+
+    const second = mount();
+    await waitFor(() => expect(second.container.querySelector(".cm-editor")).toBeInTheDocument());
+    const secondView = EditorView.findFromDOM(second.container.querySelector(".cm-editor")!);
+    expect(secondView?.state.selection.main).toMatchObject({ anchor: 17, head: 26 });
+    await waitFor(() => {
+      expect(secondView?.scrollDOM.scrollTop).toBe(81);
+      expect(secondView?.scrollDOM.scrollLeft).toBe(6);
+    });
   });
 
   it("does not parse headings again when a mounted tab rerenders with unchanged text", () => {

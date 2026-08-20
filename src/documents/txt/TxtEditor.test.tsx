@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SettingsProvider } from "../../settings/settings";
 import { TextEditor } from "./TxtEditor";
@@ -137,6 +138,44 @@ describe("TextEditor CodeMirror source surface", () => {
     expect(container.querySelector(".cm-editor")).toBe(editor);
     expect(firstRegister).toHaveBeenCalledWith(null);
     expect(secondRegister).toHaveBeenCalledWith(expect.objectContaining({ kind: "source" }));
+  });
+
+  it("restores selection and scroll through an app-owned source state after cold remount", async () => {
+    const sourceStates: Record<string, import("./sourceEditorTypes").SourceEditorViewState> = {};
+    const path = "/test/dirty.txt";
+    const mount = () =>
+      renderTextEditor({
+        text: Array.from({ length: 80 }, (_, index) => `line ${index}`).join("\n"),
+        initialViewState: sourceStates[path] ?? null,
+        onViewStateChange: (state) => {
+          sourceStates[path] = state;
+        },
+      });
+
+    const first = mount();
+    const firstView = EditorView.findFromDOM(first.container.querySelector(".cm-editor")!);
+    expect(firstView).not.toBeNull();
+    act(() => {
+      firstView?.dispatch({ selection: { anchor: 14, head: 21 } });
+      firstView!.scrollDOM.scrollTop = 73;
+      firstView!.scrollDOM.scrollLeft = 9;
+    });
+    first.unmount();
+
+    expect(sourceStates[path]).toMatchObject({
+      anchor: 14,
+      head: 21,
+      scrollTop: 73,
+      scrollLeft: 9,
+    });
+
+    const second = mount();
+    const secondView = EditorView.findFromDOM(second.container.querySelector(".cm-editor")!);
+    expect(secondView?.state.selection.main).toMatchObject({ anchor: 14, head: 21 });
+    await waitFor(() => {
+      expect(secondView?.scrollDOM.scrollTop).toBe(73);
+      expect(secondView?.scrollDOM.scrollLeft).toBe(9);
+    });
   });
 
   it("reconfigures read-only mode without recreating the EditorView", () => {

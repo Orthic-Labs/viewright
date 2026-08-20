@@ -1,10 +1,24 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { LIVE_TAB_LIMIT, liveDocumentPaths, tabMountCounters } from "./tabMountPolicy";
+import {
+  dirtyPaneMayShell,
+  LIVE_TAB_LIMIT,
+  liveDocumentPaths,
+  tabMountCounters,
+} from "./tabMountPolicy";
 import { acquireResource, resetResourceCensusForTests, updateResource } from "./resourceCensus";
 
 afterEach(() => resetResourceCensusForTests());
 
 describe("tab mount policy", () => {
+  it("allows dirty shells only for externally-owned text or HTML source", () => {
+    for (const format of ["txt", "md", "html"]) expect(dirtyPaneMayShell(format, true)).toBe(true);
+
+    for (const format of ["txt", "md", "html", "docx", "pdf", "image", "mdx"])
+      expect(dirtyPaneMayShell(format, false)).toBe(false);
+    expect(dirtyPaneMayShell("docx", true)).toBe(false);
+    expect(dirtyPaneMayShell("pdf", true)).toBe(false);
+  });
+
   it("keeps active plus MRU and adds protected documents", () => {
     expect(
       liveDocumentPaths({
@@ -202,7 +216,11 @@ describe("tab mount policy", () => {
     const formatByPath = new Map([["/heavy.pdf", "pdf" as const]]);
 
     // 1. Heavyweight document is mounted — its census entry exists and it correctly costs 2.
-    const release = acquireResource({ kind: "pdf-document", documentPath: "/heavy.pdf", format: "pdf" });
+    const release = acquireResource({
+      kind: "pdf-document",
+      documentPath: "/heavy.pdf",
+      format: "pdf",
+    });
     const filler = Array.from({ length: LIVE_TAB_LIMIT - 3 }, (_, i) => `/filler-${i}.md`);
     const mountedLive = liveDocumentPaths({
       activePath: "/active.md",

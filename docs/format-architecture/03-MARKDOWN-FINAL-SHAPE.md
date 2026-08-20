@@ -116,9 +116,10 @@ preserve source exactly
 
 ---
 
-## 2. First fix: Markdown lifecycle blocker
+## 2. Markdown lifecycle blocker — implemented
 
-Before final browser verification, fix the StrictMode/core teardown bug documented in the earlier handoff.
+`cf04702b` fixed StrictMode replay/final-unmount ownership & added genuine React StrictMode coverage.
+Browser/native verification remains part of final cross-format QA, not an architecture blocker.
 
 Owner:
 
@@ -127,7 +128,7 @@ src/documents/markdown/MarkdownCoreProvider.tsx
 src/documents/markdown/core/MarkdownDocumentCore.ts
 ```
 
-Requirements:
+Locked requirements:
 
 - keep `dispose()` terminal;
 - fix ownership/lifetime around StrictMode effect replay;
@@ -135,7 +136,7 @@ Requirements:
 - add actual StrictMode regression coverage;
 - restore `pnpm qa:browser` for Markdown.
 
-This is M0 and blocks confidence in later UI verification.
+This closes M0; keep its lifecycle proof in broad verification.
 
 ---
 
@@ -310,7 +311,7 @@ No invisible hit bands inside cells.
 
 Do not keep a separate visually unrelated `MarkdownTableControls` strip long term.
 
-Keep its command logic, but render table actions in the same top toolbar language.
+Its command logic & table actions now render in the same top-toolbar language; preserve that shape.
 
 Desired top context:
 
@@ -570,7 +571,7 @@ src/documents/RichEditSessionShell.tsx
 
 # 17. Implementation order
 
-## M0
+## M0 — complete
 
 Fix StrictMode/core lifecycle and restore browser QA.
 
@@ -589,7 +590,7 @@ Extract/reuse only the smallest toolbar shell needed by HTML.
 
 No Markdown behavior change.
 
-## M3
+## M3 — complete
 
 Move Markdown table context actions into the same top toolbar language while retaining current commands.
 

@@ -13,6 +13,7 @@ import type { DocxMenuApi } from "./docx/menuApi";
 import type { ImageSaveFunction } from "./image/imageSave";
 import type { HtmlPageBuffer } from "./html/sessionTypes";
 import type { MarkdownExportApi } from "./markdown/export/markdownExportTypes";
+import type { SourceEditorViewState } from "./txt/TxtEditor";
 import { logEvent } from "../state/diagnostics";
 
 // Heavy viewers — load only when their format is actually opened (keeps cold launch fast).
@@ -88,6 +89,8 @@ interface Props {
   /** Per-document live edit subscription used by split panes without repainting App. */
   subscribeEdits?: (path: string, cb: () => void) => () => void;
   getEditSnapshot?: (path: string) => string | undefined;
+  /** App-level source selection/scroll store, retained when a dirty source pane shells. */
+  sourceViewStateRef?: RefObject<Record<string, SourceEditorViewState>>;
   onChange: (text: string) => void;
   onSave: () => void;
   /** DOCX editor writes its bytes back to disk via its own File→Save. */
@@ -158,6 +161,7 @@ function DocumentRouterImpl({
   text,
   subscribeEdits,
   getEditSnapshot,
+  sourceViewStateRef,
   onChange,
   onSave,
   onDocxSave,
@@ -230,6 +234,7 @@ function DocumentRouterImpl({
         <ViewerShell doc={doc}>
           <PdfViewer
             key={doc.path}
+            documentPath={doc.path}
             url={doc.assetUrl}
             active={active}
             initialView={pdfInitialView}
@@ -294,6 +299,10 @@ function DocumentRouterImpl({
             onRequestFind={onRequestFind}
             onRequestReplace={onRequestReplace}
             active={active}
+            initialViewState={sourceViewStateRef?.current[doc.path] ?? null}
+            onViewStateChange={(state) => {
+              if (sourceViewStateRef) sourceViewStateRef.current[doc.path] = state;
+            }}
           />
         </ViewerShell>
       );
@@ -326,6 +335,7 @@ function DocumentRouterImpl({
             onReloadFromDisk={html.onReloadFromDisk}
             initialPreviewScrollY={html.initialPreviewScrollY}
             onPreviewScroll={html.onPreviewScroll}
+            sourceViewStateRef={sourceViewStateRef}
           />
         </ViewerShell>
       );
@@ -387,6 +397,7 @@ function DocumentRouterImpl({
                 registerMarkdownExport={registerMarkdownExport}
                 scrollContainerRef={markdownScrollRef}
                 onScroll={onMarkdownScroll}
+                sourceViewStateRef={sourceViewStateRef}
               />
             </MarkdownCoreProvider>
           </Suspense>

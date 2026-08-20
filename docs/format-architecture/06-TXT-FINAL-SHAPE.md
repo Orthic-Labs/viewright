@@ -71,11 +71,13 @@ Preserve this.
 
 ---
 
-# 3. Main resource issue: plain TXT currently shares too much module graph
+# 3. Plain TXT module isolation — implemented
 
-The current shared source-editor code statically imports Markdown/HTML-specific functionality.
+Current source-editor code loads Markdown/HTML-specific languages, analysis, completion, & smart
+paste through dynamic imports. `scripts/check-format-module-graph.mjs` proves TXT first-open cannot
+reach those modules.
 
-Examples in the current module graph include:
+Format-only dynamic branches include:
 
 ```text
 @codemirror/lang-html
@@ -88,7 +90,7 @@ Markdown smart paste
 Markdown asset client/settings
 ```
 
-even though:
+The original failure mode was static reachability even though:
 
 ```ts
 languageExtension("plain") === []
@@ -96,28 +98,26 @@ languageExtension("plain") === []
 
 The runtime feature may be disabled, but a static import can still make the plain TextEditor chunk pay parse/load cost for code that TXT never uses.
 
-Under the stated resource objective, this should be corrected.
+Keep this boundary locked; a failing graph guard is a regression.
 
 ---
 
-# 4. Final module split
+# 4. Final module boundary
 
 Do not duplicate the CodeMirror editor.
 
 Split **extensions**, not editors.
 
-Recommended shape:
+Implemented shape keeps one editor & dynamically loads format-owned extensions:
 
 ```text
 src/documents/txt/
   TxtEditor.tsx
   useCodeMirrorSourceEditor.ts
+  sourceExtensions.ts           # common path + dynamic language/analysis/completion loaders
+  MarkdownSourceToolbar.tsx     # lazy from TxtEditor
 
-  plainExtensions.ts
-  sourceCommonExtensions.ts
-
-  markdownSourceExtensions.ts   # lazy/conditional
-  htmlSourceExtensions.ts       # lazy/conditional
+src/documents/markdown/assets/* # dynamic from useCodeMirrorSourceEditor for Markdown only
 ```
 
 Responsibilities:
@@ -371,15 +371,16 @@ src/documents/txt/useTextEditorCommands.ts
 src/documents/txt/cmScroll.ts
 ```
 
-## Refactor
+## Dynamic boundaries — complete
 
 ```text
 src/documents/txt/sourceExtensions.ts
 ```
 
-Split format-heavy imports out of the plain path.
+`sourceExtensions.ts` retains common CodeMirror infrastructure while format-heavy language,
+analysis, & completion modules load dynamically outside TXT first-open.
 
-Potentially split Markdown smart-paste imports out of:
+Markdown smart-paste imports are dynamic in:
 
 ```text
 src/documents/txt/useCodeMirrorSourceEditor.ts
@@ -391,7 +392,7 @@ so `.txt` does not pull Markdown asset machinery.
 
 # 14. Implementation order
 
-## T0 — capture module-graph evidence
+## T0 — complete: capture module-graph evidence
 
 Build and inspect the **actual reachable module graph** for TXT first-open.
 
@@ -409,11 +410,11 @@ Markdown-only completion/diagnostics
 
 Add this as a regression guard once the split is complete.
 
-## T1 — split plain/common extensions
+## T1 — complete: isolate plain/common extensions
 
 No behavior change.
 
-## T2 — lazy Markdown/HTML source enhancements
+## T2 — complete: lazy Markdown/HTML source enhancements
 
 Reconfigure via compartments.
 

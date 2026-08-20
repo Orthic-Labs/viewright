@@ -141,14 +141,31 @@ where
         return respond(empty_response(StatusCode::PAYLOAD_TOO_LARGE));
     }
     let total = meta.len();
+    let bench_pdf = mime == "application/pdf";
+    if bench_pdf {
+        crate::pdf_bench::record_resource_size(total);
+    }
     let is_head = request.method() == Method::HEAD;
     let path = target.path;
 
     if let Some(range_header) = request.headers().get(header::RANGE) {
+        if bench_pdf {
+            if is_head {
+                crate::pdf_bench::record_head_request();
+            } else {
+                crate::pdf_bench::record_range_request();
+            }
+        }
         let Ok(range_text) = range_header.to_str() else {
+            if bench_pdf {
+                crate::pdf_bench::record_rejected_range();
+            }
             return respond(empty_response(StatusCode::RANGE_NOT_SATISFIABLE));
         };
         let Some((start, end)) = parse_range(range_text, total) else {
+            if bench_pdf {
+                crate::pdf_bench::record_rejected_range();
+            }
             return respond(finish(
                 Response::builder()
                     .status(StatusCode::RANGE_NOT_SATISFIABLE)
@@ -172,13 +189,16 @@ where
         }
         std::thread::spawn(move || {
             let response = match read_range(&path, start, end) {
-                Ok(bytes) => finish(
-                    base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
+                Ok(bytes) => {
+                    crate::pdf_bench::record_range_bytes(bytes.len() as u64);
+                    finish(
+                        base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
                         header::CONTENT_RANGE,
                         format!("bytes {start}-{end}/{total}"),
                     ),
-                    bytes,
-                ),
+                        bytes,
+                    )
+                }
                 Err(_) => empty_response(StatusCode::NOT_FOUND),
             };
             respond(response);
@@ -187,14 +207,25 @@ where
     }
 
     if is_head {
+        if bench_pdf {
+            crate::pdf_bench::record_head_request();
+        }
         return respond(finish(
             base_builder(StatusCode::OK, mime, total),
             Vec::new(),
         ));
     }
+    if bench_pdf {
+        crate::pdf_bench::record_full_request();
+    }
     std::thread::spawn(move || {
         let response = match std::fs::read(&path) {
-            Ok(bytes) => finish(base_builder(StatusCode::OK, mime, total), bytes),
+            Ok(bytes) => {
+                if bench_pdf {
+                    crate::pdf_bench::record_full_bytes(bytes.len() as u64);
+                }
+                finish(base_builder(StatusCode::OK, mime, total), bytes)
+            }
             Err(_) => empty_response(StatusCode::NOT_FOUND),
         };
         respond(response);

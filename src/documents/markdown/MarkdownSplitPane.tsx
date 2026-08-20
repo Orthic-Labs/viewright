@@ -88,6 +88,8 @@ interface Props {
   onChangeView?: (view: ViewMode) => void;
   active?: boolean;
   registerMarkdownExport?: (api: MarkdownExportApi | null) => void;
+  /** App-owned raw-source selection/scroll, retained across a shelled dirty tab. */
+  sourceViewStateRef?: RefObject<Record<string, SourceEditorViewState>>;
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
   onScroll?: UIEventHandler<HTMLDivElement>;
   /**
@@ -211,8 +213,10 @@ export function useMarkdownSourceDrawer(
   ) => void,
   onCaretOffsetChange?: (offset: number) => void,
   mappedHeadings?: MarkdownHeading[],
+  documentPath?: string,
+  externalSourceViewStateRef?: RefObject<Record<string, SourceEditorViewState>>,
 ) {
-  const sourceViewStateRef = useRef<SourceEditorViewState | null>(null);
+  const localSourceViewStateRef = useRef<SourceEditorViewState | null>(null);
   const sourceEditorRef = useRef<EditorView | null>(null);
   const [sourceWidth, setSourceWidth] = useState(42); // % — wide enough for Markdown tools while keeping preview visible
   const [sourceFullscreen, setSourceFullscreen] = useState(false);
@@ -248,13 +252,17 @@ export function useMarkdownSourceDrawer(
     sourceTypewriterMode,
     sourceFullscreen,
     sourceWidth,
-    initialViewState: sourceViewStateRef.current,
+    initialViewState:
+      (documentPath ? externalSourceViewStateRef?.current[documentPath] : undefined) ??
+      localSourceViewStateRef.current,
     onJumpLine: jumpSourceToLine,
     onToggleFocus: () => setSourceFocusMode((value) => !value),
     onToggleTypewriter: () => setSourceTypewriterMode((value) => !value),
     onToggleFullscreen: () => setSourceFullscreen((value) => !value),
     onViewStateChange: (state: SourceEditorViewState) => {
-      sourceViewStateRef.current = state;
+      if (documentPath && externalSourceViewStateRef)
+        externalSourceViewStateRef.current[documentPath] = state;
+      else localSourceViewStateRef.current = state;
       onCaretOffsetChange?.(state.head);
     },
     onEditorReady: (view: EditorView | null) => {
@@ -292,6 +300,7 @@ export function MarkdownSplitPane({
   onChangeView,
   active = false,
   registerMarkdownExport,
+  sourceViewStateRef,
   scrollContainerRef,
   onScroll,
   markdownCore,
@@ -421,6 +430,8 @@ export function MarkdownSplitPane({
     },
     setCaretOffset,
     mappedHeadings,
+    documentPath,
+    sourceViewStateRef,
   );
 
   // The active surface owns find: Hybrid when rendered, Source while the drawer is open.

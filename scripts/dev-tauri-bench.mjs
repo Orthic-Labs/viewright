@@ -1,0 +1,259 @@
+#!/usr/bin/env node
+// Deterministic native benchmark launcher. Unlike `tauri dev`, this owns Vite, the built native
+// process, and their process trees explicitly, so a benchmark cannot disappear behind a CLI child.
+
+import { spawn, spawnSync } from "node:child_process";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+export const DEV_PORT = 1422;
+export const DEV_URL = `http://127.0.0.1:${DEV_PORT}`;
+
+export function parseCargoExecutable(output, packageName = "viewright") {
+  for (const line of output.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let message;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (
+      message.reason === "compiler-artifact" &&
+      message.target?.kind?.includes("bin") &&
+      message.target?.name === packageName &&
+      typeof message.executable === "string"
+    ) {
+      return message.executable;
+    }
+  }
+  throw new Error(`Cargo did not report executable artifact for package ${packageName}.`);
+}
+
+function sleep(milliseconds) {
+  return new Promise((resolveSleep) => setTimeout(resolveSleep, milliseconds));
+}
+
+export async function waitForHttpReady(
+  url,
+  { fetchImpl = globalThis.fetch, timeoutMs = 30_000, pollMs = 100 } = {},
+) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetchImpl(url, {
+        signal: AbortSignal.timeout(Math.min(2_000, timeoutMs)),
+      });
+      response.body?.cancel?.();
+      return response.status;
+    } catch (error) {
+      lastError = error;
+      await sleep(pollMs);
+    }
+  }
+  throw new Error(`Timed out waiting for ${url}${lastError ? `: ${lastError.message}` : ""}`);
+}
+
+export function spawnOwned(command, args, options = {}) {
+  return spawn(command, args, {
+    cwd: ROOT,
+    stdio: "inherit",
+    detached: process.platform !== "win32",
+    windowsHide: true,
+    ...options,
+  });
+}
+
+export async function stopOwned(child, graceMs = 5_000) {
+  if (!child || child.pid == null) return;
+  if (process.platform === "win32") {
+    spawn("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    return;
+  }
+  const signal = (name) => {
+    try {
+      process.kill(-child.pid, name);
+    } catch (error) {
+      if (error?.code !== "ESRCH") throw error;
+    }
+  };
+  const alive = () => {
+    try {
+      process.kill(-child.pid, 0);
+      return true;
+    } catch (error) {
+      if (error?.code === "ESRCH") return false;
+      throw error;
+    }
+  };
+  if (!alive()) return;
+  signal("SIGTERM");
+  const deadline = Date.now() + graceMs;
+  while (alive() && Date.now() < deadline) await sleep(100);
+  if (alive()) signal("SIGKILL");
+}
+
+function buildNativeBinary(env) {
+  return new Promise((resolveBinary, reject) => {
+    const output = [];
+    const build = spawnOwned(
+      "rightkit",
+      [
+        "cargo",
+        "build",
+        "--manifest-path",
+        "src-tauri/Cargo.toml",
+        "--no-default-features",
+        "--message-format=json-render-diagnostics",
+      ],
+      { env, stdio: ["ignore", "pipe", "inherit"] },
+    );
+    build.stdout.on("data", (chunk) => {
+      const text = chunk.toString();
+      output.push(text);
+    });
+    build.once("error", reject);
+    build.once("exit", (code, signal) => {
+      if (code !== 0) {
+        reject(
+          new Error(
+            `rightkit cargo build failed (code ${code ?? "none"}, signal ${signal ?? "none"})`,
+          ),
+        );
+        return;
+      }
+      try {
+        resolveBinary(parseCargoExecutable(output.join("")));
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
+}
+
+export function prepareMacAppBundle(binary, processId = process.pid) {
+  if (process.platform !== "darwin") return { bundle: null, executable: binary };
+  const contents = join(
+    ROOT,
+    ".cache",
+    "pdf-bench",
+    "apps",
+    String(processId),
+    "ViewRight Bench.app",
+    "Contents",
+  );
+  const macos = join(contents, "MacOS");
+  mkdirSync(macos, { recursive: true });
+  const executable = join(macos, "viewright-bench");
+  copyFileSync(binary, executable);
+  chmodSync(executable, 0o755);
+  writeFileSync(
+    join(contents, "Info.plist"),
+    `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleDisplayName</key><string>ViewRight Bench</string>
+<key>CFBundleExecutable</key><string>viewright-bench</string>
+<key>CFBundleIdentifier</key><string>app.viewright.bench.${processId}</string>
+<key>CFBundleName</key><string>ViewRight Bench</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSBackgroundOnly</key><false/>
+<key>LSUIElement</key><false/>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+</dict></plist>
+`,
+    "utf8",
+  );
+  return { bundle: dirname(contents), executable };
+}
+
+function stopMacBundleApp(executable) {
+  const rows = spawnSync("ps", ["-axo", "pid=,command="], {
+    encoding: "utf8",
+    windowsHide: true,
+  }).stdout;
+  for (const line of String(rows).split(/\r?\n/)) {
+    const match = line.trim().match(/^(\d+)\s+(.+)$/);
+    if (!match) continue;
+    const pid = Number(match[1]);
+    const command = match[2];
+    if (command !== executable && !command.startsWith(`${executable} `)) continue;
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch (error) {
+      if (error?.code !== "ESRCH") throw error;
+    }
+  }
+}
+
+export async function runBenchLauncher({
+  fixtureArgs = process.argv.slice(2),
+  env = process.env,
+  spawnImpl = spawnOwned,
+  buildImpl = buildNativeBinary,
+  readyImpl = waitForHttpReady,
+} = {}) {
+  const childEnv = { ...env, VIEWRIGHT_TAURI_DEV_PORT: String(DEV_PORT) };
+  let vite;
+  let app;
+  let macExecutable = null;
+  let stopping = false;
+  const stopAll = async () => {
+    if (stopping) return;
+    stopping = true;
+    if (macExecutable) stopMacBundleApp(macExecutable);
+    await Promise.all([stopOwned(app), stopOwned(vite)]);
+  };
+  const forwardSignal = async (signal) => {
+    await stopAll();
+    process.exit(128 + (signal === "SIGINT" ? 2 : 15));
+  };
+  process.once("SIGINT", () => void forwardSignal("SIGINT"));
+  process.once("SIGTERM", () => void forwardSignal("SIGTERM"));
+  try {
+    vite = spawnImpl(
+      process.execPath,
+      [
+        join(ROOT, "node_modules", "vite", "bin", "vite.js"),
+        "--host",
+        "127.0.0.1",
+        "--port",
+        String(DEV_PORT),
+        "--strictPort",
+      ],
+      { env: childEnv },
+    );
+    await readyImpl(DEV_URL);
+    const binary = await buildImpl(childEnv);
+    if (!existsSync(binary))
+      throw new Error(`Built ViewRight executable does not exist: ${binary}`);
+    const prepared = prepareMacAppBundle(binary);
+    macExecutable = prepared.bundle ? prepared.executable : null;
+    console.log(`ViewRight benchmark executable: ${prepared.executable}`);
+    app = prepared.bundle
+      ? spawnImpl("/usr/bin/open", ["-n", "-W", prepared.bundle, "--args", ...fixtureArgs], {
+          env: childEnv,
+        })
+      : spawnImpl(prepared.executable, fixtureArgs, { env: childEnv });
+    const exit = await new Promise((resolveExit, rejectExit) => {
+      app.once("error", rejectExit);
+      app.once("exit", (code, signal) => resolveExit({ code, signal }));
+    });
+    if (exit.signal) return 128;
+    return exit.code ?? 0;
+  } finally {
+    await stopAll();
+    process.removeAllListeners("SIGINT");
+    process.removeAllListeners("SIGTERM");
+  }
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+if (isMain) process.exitCode = await runBenchLauncher();

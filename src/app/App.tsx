@@ -51,9 +51,10 @@ import { formatShortcut } from "../platform";
 import { printHtmlMarkup } from "./documentPrinting";
 import { BlockDraftProvider } from "./BlockDraftContext";
 import { createBlockDraftRegistry } from "./blockDrafts";
-import { liveDocumentPaths } from "./tabMountPolicy";
+import { dirtyPaneMayShell, liveDocumentPaths } from "./tabMountPolicy";
 import type { DocumentFormat } from "./resourceCensus";
 import { clearImageEditSnapshot } from "../documents/image/imageEditStore";
+import type { SourceEditorViewState } from "../documents/txt/TxtEditor";
 
 // Shared stable "no sub-pages yet" reference for htmlPropsFor's per-path cache below — a fresh `{}`
 // literal on every miss would defeat the cache's identity check for a session with no sub-pages.
@@ -244,24 +245,18 @@ export function App() {
   // Durable interactive-HTML preview scroll, keyed by the html tab's entry path. Lives here (not in
   // HtmlDocument) so it survives the unmount on tab switch and is restored when you return. (Phase 1.)
   const previewScrollStore = useRef<Map<string, number>>(new Map());
+  // Source selection + scroll are view state, but must survive an eligible dirty-router eviction just
+  // like the source itself. One path-keyed owner covers TXT, Markdown's source drawer, and HTML pages.
+  const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
 
   const active = openDocs.find((d) => d.path === activePath) ?? null;
   const previousActiveRef = useRef(activePath);
   const [previousActivePath, setPreviousActivePath] = useState<string | null>(null);
-  const [draftPresencePaths, setDraftPresencePaths] = useState<Set<string>>(() => new Set());
   useLayoutEffect(() => {
     if (previousActiveRef.current === activePath) return;
     setPreviousActivePath(previousActiveRef.current);
     previousActiveRef.current = activePath;
   }, [activePath]);
-  useEffect(() => {
-    const syncDraftPresence = () =>
-      setDraftPresencePaths(
-        new Set(blockDrafts.snapshotAll().map((draft) => draft.identity.documentPath)),
-      );
-    syncDraftPresence();
-    return blockDrafts.subscribePresence(syncDraftPresence);
-  }, [blockDrafts]);
   const quitDirtyDocs = openDocs.filter((doc) => isDirty(doc));
   const view = active ? (views[active.path] ?? "preview") : "preview";
   const {
@@ -309,6 +304,7 @@ export function App() {
           boundRegisterRef.current.delete(doc.path);
           htmlPropsCacheRef.current.delete(doc.path);
           clearImageEditSnapshot(doc.path);
+          delete sourceViewStateRef.current[doc.path];
           closedPaths.push(doc.path);
         }
       }
@@ -362,7 +358,7 @@ export function App() {
             .catch(() => toast("Couldn't copy to clipboard", "error"))
       : null;
   // Every open tab keeps a lightweight shell. Only active + most-recent ordinary panes stay live;
-  // drafts, dirty editors, and saves add a path to the live set until they are safe to evict.
+  // writes or dirty state without an app-owned source/draft snapshot add a path until safe to evict.
   const mountedDocs = openDocs;
   const protectedPaths = useMemo(
     () =>
@@ -373,16 +369,22 @@ export function App() {
             // departed active document here before after-paint reconciliation can evict its router.
             const dirty = isDirty(doc);
             if (doc.path === activePath && dirty) return true;
-            // Images externalize their edit recipe (VR-P0-3): a dirty-but-externalized image
-            // does not need blanket protection, so defer to the resource census instead of the
-            // raw dirty flag. Every other format still protects unconditionally on dirty until
-            // it does the same externalization work.
-            const dirtyProtection = doc.format === "image" ? documentHasPinnedState(doc.path) : dirty;
-            return draftPresencePaths.has(doc.path) || dirtyProtection || pendingSavePaths.has(doc.path);
+            // TXT/Markdown sources are synchronously authoritative in editsRef; HTML entry and
+            // sub-page sources are synchronously authoritative in htmlPagesRef. Modified rich
+            // blocks use the app-owned registry. Those formats may therefore shell while dirty,
+            // but only through this narrow, explicit allow-list. DOCX/PDF fail closed; image
+            // remains governed by its recipe census.
+            const hasExternalSourceOrDraftOwner =
+              doc.format === "txt" || doc.format === "md" || doc.format === "html";
+            const dirtyProtection =
+              doc.format === "image"
+                ? documentHasPinnedState(doc.path)
+                : dirty && !dirtyPaneMayShell(doc.format, hasExternalSourceOrDraftOwner);
+            return dirtyProtection || pendingSavePaths.has(doc.path);
           })
           .map((doc) => doc.path),
       ),
-    [activePath, draftPresencePaths, isDirty, openDocs, pendingSavePaths],
+    [activePath, isDirty, openDocs, pendingSavePaths],
   );
   // Background tabs keep lightweight shells. Active mounts synchronously in DocumentRouterTable;
   // these sets only record visited paths & reconcile active/MRU/protected ownership after paint.
@@ -410,14 +412,27 @@ export function App() {
   const formatByPath = useMemo(() => {
     const map = new Map<string, DocumentFormat>();
     for (const doc of openDocs) {
-      if (doc.format === "txt" || doc.format === "md" || doc.format === "html" ||
-        doc.format === "docx" || doc.format === "pdf" || doc.format === "image")
+      if (
+        doc.format === "txt" ||
+        doc.format === "md" ||
+        doc.format === "html" ||
+        doc.format === "docx" ||
+        doc.format === "pdf" ||
+        doc.format === "image"
+      )
         map.set(doc.path, doc.format);
     }
     return map;
   }, [openDocs]);
   const desiredLivePaths = useMemo(
-    () => liveDocumentPaths({ activePath, previousActivePath, protectedPaths, recentPaths, formatByPath }),
+    () =>
+      liveDocumentPaths({
+        activePath,
+        previousActivePath,
+        protectedPaths,
+        recentPaths,
+        formatByPath,
+      }),
     [activePath, previousActivePath, protectedPaths, recentPaths, formatByPath],
   );
   // Active routers bypass this deferred state below, so a tab click mounts its viewer in the same
@@ -1099,6 +1114,7 @@ export function App() {
               onDocumentWheel={onDocumentWheel}
               subscribeEdits={subscribeEdits}
               getEditSnapshot={getEditSnapshot}
+              sourceViewStateRef={sourceViewStateRef}
               onTxtChange={onTxtChange}
               onSave={onSave}
               onDocxSaveAs={onDocxSaveAs}

@@ -17,6 +17,7 @@ import { usePdfViewControls } from "./usePdfViewControls";
 import "./pdfPrinting";
 import { printPdfDocument } from "./pdfPrinting";
 import { acquireResource } from "../../app/resourceCensus";
+import { markPdfBenchFirstCanvasPaint, registerPdfBenchLatePageNavigator } from "./pdfBench";
 
 // Pages whose canvas render exceeds this are exempt from scroll-out unload. The
 // unload-on-scroll-out strategy assumes re-rendering is ~20 ms; a page with a
@@ -56,6 +57,7 @@ export function nearestVisiblePdfPage(
 }
 
 export function PdfViewer({
+  documentPath,
   url,
   active = true,
   initialView,
@@ -67,6 +69,7 @@ export function PdfViewer({
   onRequestFind,
   onRequestReplace,
 }: {
+  documentPath: string;
   url?: string;
   active?: boolean;
   initialView?: ViewMeta;
@@ -92,8 +95,8 @@ export function PdfViewer({
   const costlyRef = useRef<Map<number, number>>(new Map());
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
   // Census attribution only; renderPage must not re-create itself when the URL changes.
-  const documentPathRef = useRef(url);
-  documentPathRef.current = url;
+  const documentPathRef = useRef(documentPath);
+  documentPathRef.current = documentPath;
 
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270, applied to every page
@@ -129,6 +132,7 @@ export function PdfViewer({
     pwPrompt,
     outline,
   } = usePdfDocumentLoader({
+    documentPath,
     url,
     initialView,
     pdfRef,
@@ -161,6 +165,18 @@ export function PdfViewer({
     },
     [numPages],
   );
+
+  // The dev-only PDF benchmark asks the live viewer to visit a late page after first paint. Keep
+  // this callback owned by the mounted document so a stale pane cannot navigate a later tab.
+  useEffect(() => {
+    registerPdfBenchLatePageNavigator((requested) => {
+      if (numPages <= 0 || !Number.isFinite(requested)) return null;
+      const page = Math.max(1, Math.min(numPages, Math.trunc(requested)));
+      if (page !== current) goToPage(page);
+      return page;
+    });
+    return () => registerPdfBenchLatePageNavigator(null);
+  }, [current, goToPage, numPages]);
 
   // Link service for the per-page annotation layer. The service object must stay stable (it is
   // captured by renderPage, whose dependency list must not grow), so it delegates through a ref
@@ -321,6 +337,7 @@ export function PdfViewer({
         });
         await renderTask.promise;
         if (disposed) return;
+        markPdfBenchFirstCanvasPaint(documentPathRef.current, n);
         // An expensive render marks the page for scroll-out keep-alive; a page
         // that later renders fast again (e.g. after a zoom-out shrank the raster
         // work) demotes itself so the slot goes back to normal unloading.

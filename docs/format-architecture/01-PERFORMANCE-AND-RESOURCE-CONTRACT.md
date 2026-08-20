@@ -654,7 +654,7 @@ P3     PDFium only after a documented content/object-editing capability gap
 
 ## Residual gap at the baseline
 
-Image is the only heavyweight format made evictable-while-dirty in the P0 sequence. DOCX and PDF dirty panes remain protected and unbounded until the P2 hibernation measurement.
+Image recipe state and TXT/Markdown/HTML source state now have app-owned restore paths, so those dirty panes may be evicted. Dirty DOCX remains protected and unbounded until the P2 hibernation measurement. PDF is read-only today, so it has no dirty-pane state to exercise.
 
 The baseline therefore satisfies the resident-cost objective only partially, and the benchmark acceptance must record it explicitly:
 
@@ -665,6 +665,6 @@ report at baseline:
   which of those are evictable and which are not
 ```
 
-A baseline that plateaus only because the stress mix happens to be clean or image-heavy has not demonstrated the objective. Scenario D must include dirty DOCX and dirty PDF panes so the remaining unbounded paths stay visible rather than being read as solved.
+A baseline that plateaus only because the stress mix happens to be clean or image-heavy has not demonstrated the objective. Scenario D must include dirty DOCX panes so the remaining unbounded path stays visible. Record PDF as `not_applicable: { pdf: "read-only" }` until PDF editing exists; once editing ships, dirty PDF becomes mandatory in this scenario.
 
 The pack should be rejected if implementation work reverses this priority and spends weeks on UI/framework refactors while avoidable heavy runtimes remain resident.

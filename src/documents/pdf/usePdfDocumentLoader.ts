@@ -10,12 +10,27 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { ViewMeta } from "../types";
 import type { OutlineNode, Size } from "./pdfShared";
 import { acquireResource } from "../../app/resourceCensus";
+import {
+  beginPdfBench,
+  getPdfBenchLoadMode,
+  markPdfBenchDocumentReady,
+  markPdfBenchError,
+} from "./pdfBench";
+import { preparePdfLoading, type PreparedPdfLoading } from "./pdfBenchTransport";
+
+/** Benchmark-only password injection; production & manual unlocks always use the prompt. */
+export function getPdfBenchPassword(): string | null {
+  if (!import.meta.env.DEV || import.meta.env.VITE_PDF_BENCH_AUTOPILOT !== "1") return null;
+  const password = import.meta.env.VITE_PDF_BENCH_PASSWORD as string | undefined;
+  return password ? password : null;
+}
 
 // pdf.js fetches its image decoders (jbig2/openjpeg/qcms) by exact filename from this directory.
 // The `pdfjsWasmAssets` Vite plugin serves them verbatim at /pdfjs/ in both dev and build.
 const pdfJsWasmUrl = "/pdfjs/";
 
 interface UsePdfDocumentLoaderArgs {
+  documentPath: string;
   url?: string;
   initialView?: ViewMeta;
   pdfRef: MutableRefObject<PDFDocumentProxy | null>;
@@ -31,6 +46,7 @@ interface UsePdfDocumentLoaderArgs {
 }
 
 export function usePdfDocumentLoader({
+  documentPath,
   url,
   initialView,
   pdfRef,
@@ -80,22 +96,37 @@ export function usePdfDocumentLoader({
 
     const controller = new AbortController();
     let task: ReturnType<typeof pdfjs.getDocument> | null = null;
+    let preparedLoad: PreparedPdfLoading | null = null;
     // One document proxy + its worker per open PDF. Released in the effect cleanup below so a
     // cold-unmounted PDF pane provably stops counting against resident cost.
     let releaseDocumentCensus: (() => void) | null = null;
+    let releaseWorkerCensus: (() => void) | null = null;
     const load = async () => {
-      const res = await fetch(url, { signal: controller.signal });
-      if (!res.ok) throw new Error(`PDF fetch failed: ${res.status} ${res.statusText}`.trim());
-      const data = new Uint8Array(await res.arrayBuffer());
-      if (cancelled) throw new Error("PDF load cancelled");
-      task = pdfjs.getDocument({
-        data,
+      const mode = getPdfBenchLoadMode();
+      await beginPdfBench(documentPath, pdfjs.version, mode);
+      if (cancelled) {
+        const error = new Error("PDF load cancelled");
+        error.name = "AbortError";
+        throw error;
+      }
+      preparedLoad = await preparePdfLoading({
+        url,
+        mode,
+        signal: controller.signal,
         wasmUrl: pdfJsWasmUrl,
-        useWorkerFetch: false,
-        isOffscreenCanvasSupported: false,
-        isImageDecoderSupported: false,
+      });
+      task = preparedLoad.task;
+      releaseWorkerCensus = acquireResource({
+        kind: "pdf-worker",
+        documentPath,
+        format: "pdf",
       });
       task.onPassword = (updatePassword: (p: string) => void, reason: number) => {
+        const benchPassword = getPdfBenchPassword();
+        if (benchPassword) {
+          updatePassword(benchPassword);
+          return;
+        }
         setPwPrompt({
           retry: reason === 2,
           onSubmit: (pw: string) => {
@@ -106,21 +137,23 @@ export function usePdfDocumentLoader({
             passwordCancelled = true;
             setPwPrompt(null);
             setError("Password required to open this PDF.");
-            task?.destroy();
+            if (preparedLoad) preparedLoad.dispose();
+            else void task?.destroy();
           },
         });
       };
-      return task.promise;
+      return preparedLoad.promise;
     };
 
     load()
       .then(async (doc) => {
         if (cancelled) return;
+        markPdfBenchDocumentReady(documentPath);
         setPwPrompt(null);
         pdfRef.current = doc;
         releaseDocumentCensus = acquireResource({
           kind: "pdf-document",
-          documentPath: url,
+          documentPath,
           format: "pdf",
         });
         setPdfDoc(doc);
@@ -147,6 +180,7 @@ export function usePdfDocumentLoader({
       })
       .catch((e) => {
         if (!cancelled && !passwordCancelled && (e as { name?: string })?.name !== "AbortError") {
+          markPdfBenchError(documentPath, e);
           setError(String((e as { message?: unknown })?.message ?? e));
         }
       });
@@ -156,12 +190,16 @@ export function usePdfDocumentLoader({
       controller.abort();
       renderedRef.current.forEach((cleanup) => cleanup());
       renderedRef.current.clear();
-      task?.destroy();
+      if (preparedLoad) preparedLoad.dispose();
+      else void task?.destroy();
       releaseDocumentCensus?.();
       releaseDocumentCensus = null;
+      releaseWorkerCensus?.();
+      releaseWorkerCensus = null;
       pdfRef.current = null;
     };
   }, [
+    documentPath,
     url,
     slotRefs.current.clear,
     setScale,

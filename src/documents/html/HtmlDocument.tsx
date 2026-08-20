@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type RefObject,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -181,6 +182,8 @@ interface Props {
   initialPreviewScrollY?: number;
   /** Report the live preview scroll up to App's per-tab store (so it's restored on return). */
   onPreviewScroll?: (y: number) => void;
+  /** App-owned source selection/scroll, retained if this dirty session is shelled. */
+  sourceViewStateRef?: RefObject<Record<string, SourceEditorViewState>>;
 }
 
 /**
@@ -223,6 +226,7 @@ export function HtmlDocument({
   onReloadFromDisk,
   initialPreviewScrollY,
   onPreviewScroll,
+  sourceViewStateRef: externalSourceViewStateRef,
 }: Props) {
   const optionalDrafts = useOptionalBlockDrafts();
   const fallbackDrafts = useRef(createBlockDraftRegistry()).current;
@@ -346,7 +350,8 @@ export function HtmlDocument({
   useEffect(() => {
     logEvent("html:mount", entryPath);
   }, [entryPath]);
-  const sourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
+  const localSourceViewStateRef = useRef<Record<string, SourceEditorViewState>>({});
+  const sourceViewStateRef = externalSourceViewStateRef ?? localSourceViewStateRef;
   const sourceEditorRef = useRef<EditorView | null>(null);
   const pendingInspectRangeRef = useRef<SourceRange | null>(null);
   const [inspectMenu, setInspectMenu] = useState<{
@@ -540,7 +545,9 @@ export function HtmlDocument({
     setSeenText(text);
     if (committedSource !== null) setCommittedSource(null);
   }
-  const activeBuffer = onEntry ? (committedSource ?? text) : (pageBuffers[activePath]?.edited ?? "");
+  const activeBuffer = onEntry
+    ? (committedSource ?? text)
+    : (pageBuffers[activePath]?.edited ?? "");
   /**
    * Route one page-source commit (rendered-pane Done, undo, redo) to whoever owns that page's
    * buffer. The entry additionally parks the bytes locally — see `committedSource` above — so the
@@ -646,15 +653,13 @@ export function HtmlDocument({
           // `null` means correspondence is unsafe or the edit is structural — escalate to
           // whole-range fragment regeneration there.
           const narrowPatches = planInlineTextReplace(current, innerRange, snapshot.currentText);
-          const innerPatches: HtmlSourcePatch[] =
-            narrowPatches ??
-            [
-              {
-                range: { ...innerRange },
-                expectedText: current.slice(innerRange.start, innerRange.end),
-                text: snapshot.currentText,
-              },
-            ];
+          const innerPatches: HtmlSourcePatch[] = narrowPatches ?? [
+            {
+              range: { ...innerRange },
+              expectedText: current.slice(innerRange.start, innerRange.end),
+              text: snapshot.currentText,
+            },
+          ];
           const targetTag = snapshot.targetTag
             ?.replace(/^html:/, "")
             .trim()
@@ -674,7 +679,13 @@ export function HtmlDocument({
                 ? [...(renamePlan?.patches ?? []), ...innerPatches]
                 : // Nothing changed at all: a single zero-width no-op keeps the plan valid
                   // (commitHtmlMutation requires at least one patch) without touching bytes.
-                  [{ range: { start: innerRange.start, end: innerRange.start }, expectedText: "", text: "" }],
+                  [
+                    {
+                      range: { start: innerRange.start, end: innerRange.start },
+                      expectedText: "",
+                      text: "",
+                    },
+                  ],
           };
           let committed: { source: string; inversePlan: HtmlMutationPlan };
           try {
@@ -800,14 +811,7 @@ export function HtmlDocument({
       incPreviewGenerations(1);
       incIframeLoads(1);
     },
-    [
-      activePath,
-      blockDrafts,
-      closeInlineEditor,
-      commitSource,
-      entryPath,
-      safeTarget,
-    ],
+    [activePath, blockDrafts, closeInlineEditor, commitSource, entryPath, safeTarget],
   );
 
   // Structural + attribute operations on the selected block (or its inline anchor). One atomic
@@ -869,7 +873,9 @@ export function HtmlDocument({
             } else plan = setAttributePlan(current, reResolved.range, op.name, op.value, revision);
             break;
           case "setLink": {
-            const anchor = resolveInlineAnchor(current, reResolved.range, { href: safeTarget.href });
+            const anchor = resolveInlineAnchor(current, reResolved.range, {
+              href: safeTarget.href,
+            });
             if (!anchor || anchor.kind !== "link")
               throw new HtmlOperationError(
                 "target-unresolved",
@@ -879,7 +885,9 @@ export function HtmlDocument({
             break;
           }
           case "removeLink": {
-            const anchor = resolveInlineAnchor(current, reResolved.range, { href: safeTarget.href });
+            const anchor = resolveInlineAnchor(current, reResolved.range, {
+              href: safeTarget.href,
+            });
             if (!anchor || anchor.kind !== "link")
               throw new HtmlOperationError(
                 "target-unresolved",
@@ -925,14 +933,7 @@ export function HtmlDocument({
       incPreviewGenerations(1);
       incIframeLoads(1);
     },
-    [
-      activePath,
-      blockDrafts,
-      closeInlineEditor,
-      commitSource,
-      entryPath,
-      safeTarget,
-    ],
+    [activePath, blockDrafts, closeInlineEditor, commitSource, entryPath, safeTarget],
   );
 
   useEffect(() => {
@@ -1347,10 +1348,13 @@ export function HtmlDocument({
     // Only a DIFFERENT srcDoc proves the rebuild carrying the commit is on screen.
     if (pending && srcDoc !== pending.srcDocAtCommit) clearPendingEditorClose();
   }, [srcDoc, clearPendingEditorClose]);
-  useEffect(() => () => {
-    const pending = pendingEditorCloseRef.current;
-    if (pending) window.clearTimeout(pending.timer);
-  }, []);
+  useEffect(
+    () => () => {
+      const pending = pendingEditorCloseRef.current;
+      if (pending) window.clearTimeout(pending.timer);
+    },
+    [],
+  );
 
   // Interactive-preview postMessage bridge + native context-menu Tauri event listeners (View source /
   // Open link in new tab / Open link externally). See HtmlDocumentBridge.tsx.

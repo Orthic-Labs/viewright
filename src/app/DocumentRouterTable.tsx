@@ -15,6 +15,7 @@ import type { LoadedDocument, SearchProvider, ViewMeta, ViewMode } from "../docu
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import type { ImageSaveFunction } from "../documents/image/imageSave";
 import type { MarkdownExportApi } from "../documents/markdown/export/markdownExportTypes";
+import type { SourceEditorViewState } from "../documents/txt/TxtEditor";
 
 // Inactive DOCX/PDF panes must not publish toolbar or view-state updates, but their callbacks also
 // must not change identity on every App render (their effects depend on these props).
@@ -59,6 +60,7 @@ function DocumentRouterTableImpl({
   onDocumentWheel,
   subscribeEdits,
   getEditSnapshot,
+  sourceViewStateRef,
   onTxtChange,
   onSave,
   onDocxSaveAs,
@@ -96,6 +98,8 @@ function DocumentRouterTableImpl({
   onDocumentWheel: (e: React.WheelEvent<HTMLDivElement>) => void;
   subscribeEdits: (path: string, cb: () => void) => () => void;
   getEditSnapshot: (path: string) => string | undefined;
+  /** App-owned source selection/scroll survives a dirty router shell + cold remount. */
+  sourceViewStateRef: RefObject<Record<string, SourceEditorViewState>>;
   onTxtChange: (path: string, prevContent: string, text: string) => void;
   onSave: (doc: LoadedDocument) => void;
   onDocxSaveAs: (doc: LoadedDocument, buf: ArrayBuffer) => void;
@@ -246,6 +250,7 @@ function DocumentRouterTableImpl({
                   view={dView}
                   subscribeEdits={subscribeEdits}
                   getEditSnapshot={getEditSnapshot}
+                  sourceViewStateRef={sourceViewStateRef}
                   onChange={(text) => onTxtChange(doc.path, doc.content, text)}
                   onSave={() => onSave(doc)}
                   onDocxSave={(buf) => {

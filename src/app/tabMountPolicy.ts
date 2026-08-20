@@ -35,8 +35,11 @@ const ORDINARY_CANDIDATE_WEIGHT = 1;
  * to ordinary weight just because it is not currently resident — see VR-P0-4 follow-up.
  */
 function candidateWeight(path: string, format: DocumentFormat | undefined): number {
-  const intrinsic = formatIsIntrinsicallyHeavy(format) ? HEAVY_CANDIDATE_WEIGHT : ORDINARY_CANDIDATE_WEIGHT;
-  const resident = heavyResourcesForDocument(path) > 0 ? HEAVY_CANDIDATE_WEIGHT : ORDINARY_CANDIDATE_WEIGHT;
+  const intrinsic = formatIsIntrinsicallyHeavy(format)
+    ? HEAVY_CANDIDATE_WEIGHT
+    : ORDINARY_CANDIDATE_WEIGHT;
+  const resident =
+    heavyResourcesForDocument(path) > 0 ? HEAVY_CANDIDATE_WEIGHT : ORDINARY_CANDIDATE_WEIGHT;
   return Math.max(intrinsic, resident);
 }
 
@@ -60,6 +63,17 @@ export type TabMountCounters = Readonly<{
   protectedLiveCount: number;
   ordinaryLiveLimit: number;
 }>;
+
+/**
+ * Dirty text sessions may leave the live set only after their authoritative source (or a
+ * structured draft snapshot) is owned above the router. Binary editors deliberately never get
+ * this escape hatch: their mounted runtime remains their only authoritative dirty state.
+ */
+export function dirtyPaneMayShell(format: string, hasExternalSourceOrDraftOwner: boolean): boolean {
+  return (
+    hasExternalSourceOrDraftOwner && (format === "txt" || format === "md" || format === "html")
+  );
+}
 
 /**
  * Active + previous-active + a resource-weighted MRU window of recently-active panes stay live.

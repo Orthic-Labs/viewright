@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 import { SettingsProvider } from "../settings/settings";
+import { LIVE_TAB_LIMIT } from "./tabMountPolicy";
 
 // Shell-level workflow tests: real App orchestration (open/save/dirty/close/routing) over a mocked
 // Tauri bridge + library and a lightweight DocumentRouter stub. jsdom is the right harness here —
@@ -963,6 +964,47 @@ describe("App shell workflows", () => {
     // A was kept warm the whole time → exactly one mount each, no reload-on-switch.
     expect(h.mounts.get("/test/a.md")).toBe(1);
     expect(h.mounts.get("/test/b.md")).toBe(1);
+  });
+
+  it.each([
+    "txt",
+    "md",
+    "html",
+  ])("evicts a dirty externally-owned %s source tab, then restores its source on cold return", async (extension) => {
+    const dirtyPath = `/test/dirty-source.${extension}`;
+    h.files.set(dirtyPath, "disk source");
+    for (let index = 0; index < LIVE_TAB_LIMIT + 3; index++)
+      h.files.set(`/test/background-${index}.${extension}`, `background ${index}`);
+
+    renderApp();
+    h.openPath = dirtyPath;
+    press("o");
+    const editor = await screen.findByTestId("editor");
+    fireEvent.change(editor, { target: { value: "unsaved external source" } });
+    await waitFor(() => expect(screen.getByText("unsaved")).toBeInTheDocument());
+
+    for (let index = 0; index < LIVE_TAB_LIMIT + 3; index++) {
+      const path = `/test/background-${index}.${extension}`;
+      h.openPath = path;
+      press("o");
+      await waitFor(() =>
+        expect(screen.getByTestId("live-router-text")).toHaveTextContent(`background ${index}`),
+      );
+    }
+
+    await waitFor(() =>
+      expect(document.querySelector(`[data-vr-document-path="${dirtyPath}"]`)).toHaveAttribute(
+        "data-vr-router-state",
+        "shell",
+      ),
+    );
+    expect(h.mounts.get(dirtyPath)).toBe(1);
+
+    fireEvent.click(screen.getByTitle(dirtyPath));
+    await waitFor(() =>
+      expect(screen.getByTestId("editor")).toHaveValue("unsaved external source"),
+    );
+    expect(h.mounts.get(dirtyPath)).toBe(2);
   });
 
   async function openDragFixtureTabs() {

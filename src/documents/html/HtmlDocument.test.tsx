@@ -7,6 +7,7 @@ import "./HtmlDocument.bridge-mock";
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -44,6 +45,44 @@ const renderHtml = (overrides = {}) =>
   renderWithSettings(<HtmlDocument {...makeProps(overrides)} />);
 
 describe("HtmlDocument modes", () => {
+  it("restores dirty source selection and scroll through the app-owned source store after cold remount", async () => {
+    const entryPath = "D:\\site\\dirty.html";
+    const sourceViewStateRef = {
+      current: {} as Record<string, import("../txt/TxtEditor").SourceEditorViewState>,
+    };
+    const source = Array.from({ length: 80 }, (_, index) => `<p>line ${index}</p>`).join("\n");
+    const mount = () => renderHtml({ entryPath, text: source, sourceViewStateRef });
+
+    const first = mount();
+    toggleSource();
+    await waitFor(() => expect(first.container.querySelector(".cm-editor")).toBeInTheDocument());
+    const firstView = EditorView.findFromDOM(first.container.querySelector(".cm-editor")!);
+    expect(firstView).not.toBeNull();
+    act(() => {
+      firstView?.dispatch({ selection: { anchor: 19, head: 31 } });
+      firstView!.scrollDOM.scrollTop = 95;
+      firstView!.scrollDOM.scrollLeft = 7;
+    });
+    first.unmount();
+
+    expect(sourceViewStateRef.current[entryPath]).toMatchObject({
+      anchor: 19,
+      head: 31,
+      scrollTop: 95,
+      scrollLeft: 7,
+    });
+
+    const second = mount();
+    toggleSource();
+    await waitFor(() => expect(second.container.querySelector(".cm-editor")).toBeInTheDocument());
+    const secondView = EditorView.findFromDOM(second.container.querySelector(".cm-editor")!);
+    expect(secondView?.state.selection.main).toMatchObject({ anchor: 19, head: 31 });
+    await waitFor(() => {
+      expect(secondView?.scrollDOM.scrollTop).toBe(95);
+      expect(secondView?.scrollDOM.scrollLeft).toBe(7);
+    });
+  });
+
   it("releases Interactive iframe & split observer on cold unmount", async () => {
     const previous = globalThis.ResizeObserver;
     class TestResizeObserver {
@@ -704,7 +743,10 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
     return { registry, view };
   };
 
-  const openEditorAndType = async (registry: ReturnType<typeof createBlockDraftRegistry>, next: string) => {
+  const openEditorAndType = async (
+    registry: ReturnType<typeof createBlockDraftRegistry>,
+    next: string,
+  ) => {
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
     const sessionId = JSON.parse(
@@ -743,7 +785,7 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
     // atomic transaction, one history entry, the preview revision advances once.
     const table = "<table><tbody><tr><td>Left</td></tr></tbody></table>";
     const onChange = vi.fn();
-    const { registry, view } = renderWithRegistry({ view: "interactive", text: table, onChange });
+    renderWithRegistry({ view: "interactive", text: table, onChange });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
     const sessionId = JSON.parse(
@@ -769,9 +811,7 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
     fireEvent.click(screen.getByRole("button", { name: "Column" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Insert table column" }));
     await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(onChange.mock.calls.at(-1)?.[0]).toContain(
-      "<tr><td>Left</td><td></td></tr>",
-    );
+    expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td><td></td></tr>");
     // Undo restores the exact pre-transaction source through the engine inverse.
     window.dispatchEvent(new Event("viewright:undo"));
     await waitFor(() =>
@@ -932,9 +972,7 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Insert table column" }));
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     // The final committed source carries BOTH the edited text and the new column.
-    expect(onChange.mock.calls.at(-1)?.[0]).toContain(
-      "<tr><td>Edited</td><td></td></tr>",
-    );
+    expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Edited</td><td></td></tr>");
     // Undo removes the column; a second undo restores the exact pre-edit source.
     window.dispatchEvent(new Event("viewright:undo"));
     await waitFor(() =>
@@ -950,7 +988,11 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
     // Disk reload, the watcher, and discard all arrive as a changed prop and must win — otherwise a
     // stale in-pane edit would mask what is actually on disk.
     const onChange = vi.fn();
-    const { registry, view } = renderWithRegistry({ view: "interactive", text: original, onChange });
+    const { registry, view } = renderWithRegistry({
+      view: "interactive",
+      text: original,
+      onChange,
+    });
 
     await openEditorAndType(registry, "Edited text");
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
@@ -959,7 +1001,9 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
     view.rerender(
       <SettingsProvider>
         <BlockDraftProvider registry={registry}>
-          <HtmlDocument {...makeProps({ view: "interactive", text: "<p>From disk</p>", onChange })} />
+          <HtmlDocument
+            {...makeProps({ view: "interactive", text: "<p>From disk</p>", onChange })}
+          />
         </BlockDraftProvider>
       </SettingsProvider>,
     );

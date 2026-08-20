@@ -3,6 +3,11 @@
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nearestVisiblePdfPage, PdfViewer } from "./PdfViewer";
+import {
+  getResourceCensus,
+  heavyResourcesForDocument,
+  resetResourceCensusForTests,
+} from "../../app/resourceCensus";
 
 const { getDocument } = vi.hoisted(() => ({ getDocument: vi.fn() }));
 
@@ -10,7 +15,15 @@ type ObserverCallback = (entries: Array<{ target: Element; isIntersecting: boole
 
 vi.mock("pdfjs-dist", () => ({
   GlobalWorkerOptions: {},
+  version: "test",
   getDocument,
+  PDFDataRangeTransport: class {
+    onDataRange = vi.fn();
+    constructor(
+      public length: number,
+      public initialData: Uint8Array | null,
+    ) {}
+  },
   TextLayer: vi.fn(() => ({
     render: vi.fn(async () => {}),
     cancel: vi.fn(),
@@ -29,6 +42,7 @@ function makePdfDoc() {
 
 describe("PdfViewer", () => {
   beforeEach(() => {
+    resetResourceCensusForTests();
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
@@ -47,13 +61,17 @@ describe("PdfViewer", () => {
   });
 
   it("loads brokered PDF bytes and provides bundled decoders for scanned-image pages", async () => {
-    getDocument.mockReturnValue({
+    const canonicalPath = String.raw`D:\docs\report.pdf`;
+    const task = {
       promise: Promise.resolve(makePdfDoc()),
       destroy: vi.fn(),
       onPassword: null,
-    });
+    };
+    getDocument.mockReturnValue(task);
 
-    render(<PdfViewer url="viewright-stream://localhost/pdf-token" />);
+    const { unmount } = render(
+      <PdfViewer documentPath={canonicalPath} url="viewright-stream://localhost/pdf-token" />,
+    );
 
     await waitFor(() => expect(getDocument).toHaveBeenCalled());
     expect(fetch).toHaveBeenCalledWith(
@@ -69,6 +87,12 @@ describe("PdfViewer", () => {
         isImageDecoderSupported: false,
       }),
     );
+    await waitFor(() => expect(getResourceCensus().byKind["pdf-document"]).toBe(1));
+    expect(heavyResourcesForDocument(canonicalPath)).toBe(2);
+    expect(heavyResourcesForDocument("viewright-stream://localhost/pdf-token")).toBe(0);
+    unmount();
+    expect(task.destroy).toHaveBeenCalledOnce();
+    expect(heavyResourcesForDocument(canonicalPath)).toBe(0);
   });
 
   it("measures only observer-visible page slots when choosing the current page", () => {
@@ -125,7 +149,12 @@ describe("PdfViewer", () => {
       }),
     );
 
-    render(<PdfViewer url="viewright-stream://localhost/rotated-pdf" />);
+    render(
+      <PdfViewer
+        documentPath="D:\\docs\\rotated.pdf"
+        url="viewright-stream://localhost/rotated-pdf"
+      />,
+    );
 
     await waitFor(() =>
       expect(getViewport).toHaveBeenCalledWith(expect.objectContaining({ rotation: 180 })),

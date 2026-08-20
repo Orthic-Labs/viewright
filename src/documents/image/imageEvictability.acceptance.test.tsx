@@ -2,14 +2,9 @@
 /**
  * Acceptance harness for VR-P0-3 (externalize the image edit recipe).
  *
- * A dirty image tab currently cannot be cold-unmounted: `NativeImageEdit` and the undo/redo stacks
- * live in refs inside `ImageViewer`, so unmounting loses the edits. That makes an edited image
- * pane pinned — the unbounded protected-pane path the resource contract calls out.
- *
- * The first test pins today's behavior so it cannot regress unnoticed. The second is a tripwire:
- * `it.fails` PASSES while the assertion inside is false, so this file is green on main and turns
- * RED the moment the recipe is externalized. When that happens, flip `it.fails` to `it` — that
- * flip is the acceptance signal for the ticket, not a test failure to work around.
+ * Dirty image edits live in `imageEditStore`, outside the mounted viewer. These tests prove exact
+ * recipe restoration after cold unmount plus evictable-dirty census state, so mount-policy tuning
+ * cannot silently reintroduce pinned image panes or edit loss.
  *
  * See docs/format-architecture/tickets/VR-P0-3-image-edit-externalization.md
  */
@@ -23,10 +18,7 @@ import {
   getResourceCensus,
   resetResourceCensusForTests,
 } from "../../app/resourceCensus";
-import {
-  getImageEditSnapshot,
-  resetImageEditStoreForTests,
-} from "./imageEditStore";
+import { getImageEditSnapshot, resetImageEditStoreForTests } from "./imageEditStore";
 
 // documentPrinting.ts statically imports pdfjs-dist (see VR-P0-1b); its canvas module touches
 // DOMMatrix at eval time, which jsdom lacks.
@@ -113,7 +105,9 @@ describe("image pane evictability", () => {
     const first = await renderDirtyImage();
     // second edit gives undo depth 2
     fireEvent.click(screen.getByRole("button", { name: "text" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"),
+    );
 
     const before = getImageEditSnapshot(imageDoc.path);
     expect(before?.edit.text.length).toBe(2);
@@ -127,19 +121,29 @@ describe("image pane evictability", () => {
     expect(survived?.undo.length).toBe(2);
 
     render(<ImageViewer doc={imageDoc} onChange={vi.fn()} registerSave={vi.fn()} />);
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"),
+    );
 
     // undo back through pre-unmount history
     fireEvent.click(screen.getByRole("button", { name: "undo" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"),
+    );
     fireEvent.click(screen.getByRole("button", { name: "undo" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "0"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "0"),
+    );
 
     // redo restores
     fireEvent.click(screen.getByRole("button", { name: "redo" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"),
+    );
     fireEvent.click(screen.getByRole("button", { name: "redo" }));
-    await waitFor(() => expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"),
+    );
 
     const afterRedo = getImageEditSnapshot(imageDoc.path);
     expect(afterRedo?.edit.text.length).toBe(2);
