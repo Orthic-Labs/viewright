@@ -55,6 +55,38 @@ const RULES = [
     id: "shell-no-format-engines",
     entry: "isEntry",
     forbidden: [
+      {
+        pattern: /^src\/documents\/pdf\//,
+        label: "PDF first-party runtime",
+      },
+      {
+        // blankDocx.ts contains shell-owned buffer helpers; every other DOCX module belongs to
+        // the lazy DOCX runtime.
+        pattern: /^src\/documents\/docx\/(?!blankDocx(?:\.|$))/,
+        label: "DOCX first-party runtime",
+      },
+      {
+        // imageEditStore.ts and imageSave.ts are intentionally shell-owned state/type helpers.
+        // Keep the viewer, Fabric overlay, and crop tool behind their lazy image boundary.
+        pattern:
+          /^src\/documents\/image\/(?:ImageViewer[^/]*|FabricTextOverlay(?:\.|\/|$)|ImageCropTool(?:\.|\/|$))/,
+        label: "Image viewer/editor first-party runtime",
+      },
+      {
+        pattern: /^src\/documents\/markdown\/analysis\//,
+        label: "Markdown analysis first-party runtime",
+      },
+      {
+        pattern: /^src\/documents\/mdx\//,
+        label: "MDX first-party runtime",
+      },
+      {
+        // Keep lightweight HTML utilities out of this rule; these are the editor/sanitizer
+        // surfaces that own ProseMirror, parse5, or DOMPurify work.
+        pattern:
+          /^src\/documents\/html\/(?:HtmlDocument[^/]*|HtmlRichEditToolbar(?:\.|\/|$)|HtmlSafeBlockEditor(?:\.|\/|$)|HtmlViewer(?:\.|\/|$)|html(?:MutationEngine|OperationPlanner|PmParse|PmSerialize|VisualSanitize)(?:\.|\/|$))/,
+        label: "HTML editor/sanitizer first-party runtime",
+      },
       { pattern: /node_modules\/pdfjs-dist\//, label: "pdf.js" },
       { pattern: /node_modules\/fabric\//, label: "Fabric" },
       { pattern: /node_modules\/@eigenpal\//, label: "EigenPal DOCX" },
@@ -62,6 +94,19 @@ const RULES = [
       { pattern: /node_modules\/katex\//, label: "KaTeX" },
       { pattern: /node_modules\/(unified|remark-|micromark)/, label: "Markdown parser stack" },
       { pattern: /node_modules\/@mdx-js\//, label: "MDX" },
+    ],
+    baseline: [],
+  },
+  {
+    id: "image-first-open-no-editing-engines",
+    entryContains: "src/documents/image/ImageViewer.tsx",
+    forbidden: [
+      {
+        pattern: /^src\/documents\/image\/(?:FabricTextOverlay|ImageCropTool)(?:\.|\/|$)/,
+        label: "Image editing tool first-party modules",
+      },
+      { pattern: /node_modules\/fabric\//, label: "Fabric" },
+      { pattern: /node_modules\/react-image-crop\//, label: "react-image-crop" },
     ],
     baseline: [],
   },
