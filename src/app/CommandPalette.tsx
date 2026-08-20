@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 export interface PaletteItem {
   id: string;
   label: string;
   hint?: string; // right-aligned tag: a shortcut, "open tab", "recent", etc.
+  icon?: ReactNode; // optional leading glyph (Phosphor) — decorative; label stays the match target.
   run: () => void;
 }
 
@@ -121,7 +122,17 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
                   i === sel ? "bg-ink/60 text-copper-hi" : "text-paper/85 hover:bg-ink/30"
                 }`}
               >
-                <span className="truncate">{it.label}</span>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  {it.icon && (
+                    <span
+                      aria-hidden="true"
+                      className={`flex size-4 shrink-0 items-center justify-center ${i === sel ? "text-copper-hi" : "text-muted-2"}`}
+                    >
+                      {it.icon}
+                    </span>
+                  )}
+                  <span className="truncate">{it.label}</span>
+                </span>
                 {it.hint && (
                   <span className="ml-3 shrink-0 font-mono text-[10px] text-muted-2">
                     {it.hint}

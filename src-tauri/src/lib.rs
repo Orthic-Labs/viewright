@@ -26,6 +26,8 @@ use watcher::WatcherState;
 
 #[cfg(all(not(debug_assertions), feature = "qa-native"))]
 compile_error!("qa-native must never be enabled in release builds");
+#[cfg(all(not(debug_assertions), feature = "bench-native"))]
+compile_error!("bench-native must never be enabled in release builds");
 
 #[cfg(all(debug_assertions, feature = "qa-native"))]
 fn rightkit_native_qa_enabled() -> bool {
@@ -154,7 +156,7 @@ pub fn run() {
 
     // A native-QA build has to own its process. With single-instance active it hands the launch to
     // an already-installed ViewRight and exits 0, so the embedded WebDriver never comes up.
-    #[cfg(not(feature = "qa-native"))]
+    #[cfg(not(any(feature = "qa-native", feature = "bench-native")))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
         app_lifecycle::on_second_instance(app, argv, cwd);
     }));
@@ -208,6 +210,8 @@ pub fn run() {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
+            #[cfg(all(target_os = "macos", debug_assertions, feature = "bench-native"))]
+            pdf_bench::activate_macos_foreground();
             #[cfg(all(debug_assertions, feature = "qa-native"))]
             if rightkit_native_qa_enabled() {
                 app.add_capability(
@@ -340,6 +344,7 @@ pub fn run() {
             commands::take_print_preview_payload,
             pdf_bench::pdf_bench_reset,
             pdf_bench::pdf_bench_stop,
+            pdf_bench::pdf_bench_activate_foreground,
             pdf_bench::pdf_bench_stream_stats,
             pdf_bench::pdf_bench_process_memory,
             pdf_bench::pdf_bench_write_result,

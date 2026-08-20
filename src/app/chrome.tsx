@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { FileArrowUp } from "@phosphor-icons/react/dist/icons/FileArrowUp";
 import { FilePlus } from "@phosphor-icons/react/dist/icons/FilePlus";
 import { ClipboardText } from "@phosphor-icons/react/dist/icons/ClipboardText";
@@ -543,7 +543,7 @@ function EmptyTile({
       onClick={onClick}
       aria-label={ariaLabel}
       title={title}
-      className={`vr-press vr-focus group flex items-center gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors ${
+      className={`vr-press vr-focus group flex items-center gap-3 rounded-lg border px-3.5 py-3 text-left hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/15 ${
         primary
           ? "border-copper/40 bg-copper/15 hover:bg-copper/25"
           : "border-line hover:border-copper/50 hover:bg-paper/5"
@@ -587,8 +587,13 @@ export function EmptyState({
 }) {
   return (
     <div className="flex h-full w-[342px] max-w-[calc(100vw-3rem)] min-w-0 flex-col items-center justify-center gap-6 px-4 text-center text-muted sm:w-full sm:max-w-full sm:px-6">
-      <DocStackMark />
-      <div className="w-full min-w-0 max-w-md space-y-1.5">
+      <div className="vr-rise">
+        <DocStackMark />
+      </div>
+      <div
+        className="vr-rise w-full min-w-0 max-w-md space-y-1.5"
+        style={{ "--rise-delay": "60ms" } as CSSProperties}
+      >
         <p className="text-balance font-serif text-2xl text-paper/90 sm:text-3xl">
           Open a document to read.
         </p>
@@ -596,7 +601,10 @@ export function EmptyState({
           Local files stay local. Pick a document, start a draft, or open a URL preview.
         </p>
       </div>
-      <div className="grid w-full max-w-[300px] grid-cols-1 gap-2 sm:max-w-md sm:grid-cols-2">
+      <div
+        className="vr-rise grid w-full max-w-[300px] grid-cols-1 gap-2 sm:max-w-md sm:grid-cols-2"
+        style={{ "--rise-delay": "120ms" } as CSSProperties}
+      >
         <EmptyTile
           primary
           onClick={onOpenDialog}
@@ -631,7 +639,10 @@ export function EmptyState({
           icon={<ClipboardText size={EMPTY_ICON_SIZE} weight="regular" />}
         />
       </div>
-      <div className="flex w-full min-w-0 max-w-sm flex-col items-center gap-2">
+      <div
+        className="vr-rise flex w-full min-w-0 max-w-sm flex-col items-center gap-2"
+        style={{ "--rise-delay": "180ms" } as CSSProperties}
+      >
         <div className="flex flex-wrap items-center justify-center gap-1.5">
           {["md", "txt", "pdf", "html", "docx", "images"].map((f) => (
             <span
@@ -645,7 +656,10 @@ export function EmptyState({
         <p className="font-sans text-[11px] text-muted-2">…or drag them onto the window</p>
       </div>
       {recents && recents.length > 0 && onOpenRecent && (
-        <div className="w-full max-w-[300px] sm:max-w-md">
+        <div
+          className="vr-rise w-full max-w-[300px] sm:max-w-md"
+          style={{ "--rise-delay": "240ms" } as CSSProperties}
+        >
           <p className="mb-1.5 font-sans text-[10px] uppercase tracking-[0.2em] text-muted-2">
             Recent
           </p>

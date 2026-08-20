@@ -3,7 +3,14 @@
 // process, and their process trees explicitly, so a benchmark cannot disappear behind a CLI child.
 
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -34,6 +41,22 @@ export function parseCargoExecutable(output, packageName = "viewright") {
 
 function sleep(milliseconds) {
   return new Promise((resolveSleep) => setTimeout(resolveSleep, milliseconds));
+}
+
+export function benchmarkTauriConfig(platform = process.platform, read = readFileSync) {
+  const filename = platform === "darwin" ? "tauri.macos.conf.json" : "tauri.conf.json";
+  const source = JSON.parse(read(join(ROOT, "src-tauri", filename), "utf8"));
+  const windows = source.app?.windows;
+  if (!Array.isArray(windows) || !windows.some((window) => window.label === "main")) {
+    throw new Error(`Benchmark Tauri config has no main window: ${filename}`);
+  }
+  return {
+    app: {
+      windows: windows.map((window) =>
+        window.label === "main" ? { ...window, visible: true } : window,
+      ),
+    },
+  };
 }
 
 export async function waitForHttpReady(
@@ -80,7 +103,9 @@ export async function stopOwned(child, graceMs = 5_000) {
     try {
       process.kill(-child.pid, name);
     } catch (error) {
-      if (error?.code !== "ESRCH") throw error;
+      // macOS can leave system-owned WebKit descendants in the app process group after the owned
+      // executable exits. EPERM means nothing signalable by this launcher remains in that group.
+      if (error?.code !== "ESRCH" && error?.code !== "EPERM") throw error;
     }
   };
   const alive = () => {
@@ -88,7 +113,7 @@ export async function stopOwned(child, graceMs = 5_000) {
       process.kill(-child.pid, 0);
       return true;
     } catch (error) {
-      if (error?.code === "ESRCH") return false;
+      if (error?.code === "ESRCH" || error?.code === "EPERM") return false;
       throw error;
     }
   };
@@ -100,7 +125,16 @@ export async function stopOwned(child, graceMs = 5_000) {
 }
 
 function buildNativeBinary(env) {
+  const prebuilt = env.VIEWRIGHT_PDF_BENCH_PREBUILT;
+  if (prebuilt) {
+    const binary = resolve(prebuilt);
+    if (!existsSync(binary)) {
+      return Promise.reject(new Error(`Prebuilt ViewRight benchmark does not exist: ${binary}`));
+    }
+    return Promise.resolve(binary);
+  }
   return new Promise((resolveBinary, reject) => {
+    const buildEnv = { ...env, TAURI_CONFIG: JSON.stringify(benchmarkTauriConfig()) };
     const output = [];
     const cargoArgs = [
       "cargo",
@@ -108,12 +142,17 @@ function buildNativeBinary(env) {
       "--manifest-path",
       "src-tauri/Cargo.toml",
       "--no-default-features",
+      "--features",
+      "bench-native",
       "--message-format=json-render-diagnostics",
     ];
     const command = process.platform === "win32" ? (process.env.ComSpec ?? "cmd.exe") : "rightkit";
     const args =
       process.platform === "win32" ? ["/d", "/s", "/c", "rightkit.cmd", ...cargoArgs] : cargoArgs;
-    const build = spawnOwned(command, args, { env, stdio: ["ignore", "pipe", "inherit"] });
+    const build = spawnOwned(command, args, {
+      env: buildEnv,
+      stdio: ["ignore", "pipe", "inherit"],
+    });
     build.stdout.on("data", (chunk) => {
       const text = chunk.toString();
       output.push(text);
@@ -174,21 +213,47 @@ export function prepareMacAppBundle(binary, processId = process.pid) {
   return { bundle: dirname(contents), executable };
 }
 
-function stopMacBundleApp(executable) {
+function macBundleAppPids(executable) {
   const rows = spawnSync("ps", ["-axo", "pid=,command="], {
     encoding: "utf8",
     windowsHide: true,
   }).stdout;
+  const pids = [];
   for (const line of String(rows).split(/\r?\n/)) {
     const match = line.trim().match(/^(\d+)\s+(.+)$/);
     if (!match) continue;
     const pid = Number(match[1]);
     const command = match[2];
     if (command !== executable && !command.startsWith(`${executable} `)) continue;
+    pids.push(pid);
+  }
+  return pids;
+}
+
+async function stopMacBundleApp(executable, graceMs = 1_000) {
+  const pids = macBundleAppPids(executable);
+  for (const pid of pids) {
     try {
       process.kill(pid, "SIGTERM");
     } catch (error) {
-      if (error?.code !== "ESRCH") throw error;
+      // A launched macOS app can exit while its final process-table row is still visible. In that
+      // window kill(2) may report EPERM; no owned benchmark process remains signalable.
+      if (error?.code !== "ESRCH" && error?.code !== "EPERM") throw error;
+    }
+  }
+  const deadline = Date.now() + graceMs;
+  while (Date.now() < deadline) {
+    if (pids.every((pid) => !macBundleAppPids(executable).includes(pid))) return;
+    await sleep(100);
+  }
+  // `open -W` does not own the launched NSApplication process group. A benchmark app can ignore
+  // SIGTERM while WebKit is wedged, so force only this exact copied executable after the grace.
+  for (const pid of pids) {
+    if (!macBundleAppPids(executable).includes(pid)) continue;
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch (error) {
+      if (error?.code !== "ESRCH" && error?.code !== "EPERM") throw error;
     }
   }
 }
@@ -208,7 +273,7 @@ export async function runBenchLauncher({
   const stopAll = async () => {
     if (stopping) return;
     stopping = true;
-    if (macExecutable) stopMacBundleApp(macExecutable);
+    if (macExecutable) await stopMacBundleApp(macExecutable);
     await Promise.all([stopOwned(app), stopOwned(vite)]);
   };
   const forwardSignal = async (signal) => {

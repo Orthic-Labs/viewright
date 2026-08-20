@@ -170,6 +170,43 @@ body {
 /* App chrome is a darker frame around the lighter document surface. This keeps the sidebar,
    titlebar, document action bar, and status bar visually unified without forcing document text to
    use chrome colors. */
+/* Register the shell's colour tokens so they can INTERPOLATE on a theme flip. Transitioning the
+   variables (not each element's background) means the whole chrome cross-fades from one .vr-chrome
+   rule below — descendants never carry their own theme transition, so .vr-press keeps its 140ms
+   press feel untouched. Only the shell animates: the reader/document surface (--reader-surface,
+   used behind PDF/canvas/iframe) is not registered here and snaps instantly, by design. Under
+   prefers-reduced-motion the global reset (see bottom of file) neutralises the transition. */
+@property --panel {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fffdf8;
+}
+@property --panel-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ede8df;
+}
+@property --ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f7f3ec;
+}
+@property --paper {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #211c18;
+}
+@property --muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6e665f;
+}
+@property --line {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e2dad1;
+}
+
 .vr-chrome {
   --ink: var(--chrome-hover);
   --ink-rgb: var(--chrome-hover-rgb);
@@ -184,6 +221,51 @@ body {
   --muted-2: var(--chrome-muted-2);
   --muted-2-rgb: var(--chrome-muted-2-rgb);
   --line: var(--chrome-line);
+  /* ~200ms shell-only theme cross-fade (Sol brief). Neutralised under reduced-motion. */
+  transition:
+    --panel 200ms ease,
+    --panel-2 200ms ease,
+    --ink 200ms ease,
+    --paper 200ms ease,
+    --muted 200ms ease,
+    --line 200ms ease;
+}
+
+/* Sidebar also animates its width. Keep that transition composed with shell colour interpolation;
+   a Tailwind transition utility would replace, rather than extend, `.vr-chrome`'s transition. */
+.vr-chrome.vr-sidebar-shell {
+  transition:
+    width 200ms ease-out,
+    --panel 200ms ease,
+    --panel-2 200ms ease,
+    --ink 200ms ease,
+    --paper 200ms ease,
+    --muted 200ms ease,
+    --line 200ms ease;
+}
+
+/* Text selection uses the semantic accent token (never a hardcoded blue), tinted so it reads on
+   both the light reading surface and dark chrome. */
+::selection {
+  background: color-mix(in srgb, var(--copper) 26%, transparent);
+}
+
+/* One-time entrance for the empty-state hero: a gentle eased rise-in, staggered per section via an
+   inline --rise-delay. `both` holds the start frame during the delay (no pre-flash). Plays once on
+   mount only — no perpetual motion. Neutralised under reduced-motion by the global reset. */
+@keyframes vr-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.vr-rise {
+  animation: vr-rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: var(--rise-delay, 0ms);
 }
 
 /* Chrome surfaces are often dark even when the document theme is light. Accent text tokens can be

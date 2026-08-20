@@ -130,7 +130,7 @@ export function SidebarCollapsedRail({
         ref={collapsedRailRef}
         data-vr-sidebar="collapsed"
         data-tauri-drag-region
-        className="no-print vr-chrome relative z-40 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3 transition-[width] duration-200 ease-out"
+        className="no-print vr-chrome vr-sidebar-shell relative z-40 flex w-10 shrink-0 flex-col items-center gap-1 overflow-visible bg-panel pb-3"
       >
         <RailBtn
           title={compact ? "Sidebar compact" : "Show sidebar"}

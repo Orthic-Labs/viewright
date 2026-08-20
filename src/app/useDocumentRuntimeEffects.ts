@@ -18,6 +18,29 @@ export function handleOpenFileEvent(path: string, open: (path: string) => Promis
   void open(path);
 }
 
+function safelyUnlisten(listener: () => void): void {
+  try {
+    // Tauri's dev bridge can return a rejecting thenable despite listener typing as void.
+    // Consume both synchronous throws & asynchronous bridge teardown races.
+    void Promise.resolve(listener()).catch(() => {});
+  } catch {
+    /* Tauri dev bridge may already have removed this listener. */
+  }
+}
+
+function nativeAutomationOwnsSession(): boolean {
+  return (
+    import.meta.env.VITE_PDF_BENCH_AUTOPILOT === "1" ||
+    import.meta.env.VITE_RESOURCE_MATRIX_AUTOPILOT === "1"
+  );
+}
+
+function benchmarkInitialOpenPaths(initialOpenPaths: string[]): string[] {
+  if (import.meta.env.VITE_PDF_BENCH_AUTOPILOT !== "1") return initialOpenPaths;
+  const fixturePath = String(import.meta.env.VITE_PDF_BENCH_FIXTURE_PATH ?? "").trim();
+  return fixturePath ? [...new Set([...initialOpenPaths, fixturePath])] : initialOpenPaths;
+}
+
 interface RuntimeEffectsDeps {
   openDocs: LoadedDocument[];
   activePath: string | null;
@@ -69,6 +92,9 @@ export function useDocumentRuntimeEffects({
   // Guarded until after restore — otherwise the empty initial state would wipe the saved session.
   useEffect(() => {
     if (!hydrated.current) return;
+    // Native benchmark launchers own their exact fixture set. Restoring or persisting normal user
+    // tabs would contaminate transport/resource measurements & overwrite the user's saved session.
+    if (nativeAutomationOwnsSession()) return;
     const untitledPaths = openDocs.map((d) => d.path).filter(isUntitled);
     localStorage.setItem("vr.session.open", JSON.stringify(untitledPaths));
     if (activePath && isUntitled(activePath)) {
@@ -112,7 +138,11 @@ export function useDocumentRuntimeEffects({
         unOpenFile = un;
         unNativeDrop = unNative;
         // Independent IPC round-trips — fan them out instead of paying two sequential awaits.
-        const [initialOpenPaths] = await Promise.all([getInitialOpenPaths(), refreshLibrary()]);
+        const [nativeInitialOpenPaths] = await Promise.all([
+          getInitialOpenPaths(),
+          refreshLibrary(),
+        ]);
+        const initialOpenPaths = benchmarkInitialOpenPaths(nativeInitialOpenPaths);
 
         for (let i = localStorage.length - 1; i >= 0; i--) {
           const key = localStorage.key(i);
@@ -162,7 +192,7 @@ export function useDocumentRuntimeEffects({
         const fallbackUntitled = savedUntitledActive ? null : paths[0];
         if (savedUntitledActive) await activate(savedUntitledActive);
 
-        if (restoreSession) {
+        if (restoreSession && !nativeAutomationOwnsSession()) {
           // Restore file-backed tabs from the SQLite session. Open them in the BACKGROUND (no activation)
           // so each tab is a lazy placeholder, then activate exactly ONE at the end — otherwise every tab
           // would flash active as it opens and render up front, defeating the lazy first-render.
@@ -300,7 +330,8 @@ export function useDocumentRuntimeEffects({
   useEffect(() => {
     let disposed = false;
     const uns: Array<() => void> = [];
-    const track = (p: Promise<() => void>) => void p.then((u) => (disposed ? u() : uns.push(u)));
+    const track = (p: Promise<() => void>) =>
+      void p.then((u) => (disposed ? safelyUnlisten(u) : uns.push(u))).catch(() => {});
     track(onAppEvent("file-changed", (path) => reload(path)));
     track(onAppEvent("prepare-setup", () => void prepareSetupRecovery()));
     // Diagnostic: surface the Rust drag-drop event stream in the devtools console so we can see
@@ -308,7 +339,7 @@ export function useDocumentRuntimeEffects({
     track(onAppEvent("drop-debug", (msg) => console.info("[viewright][dragdrop]", msg)));
     return () => {
       disposed = true;
-      uns.forEach((u) => u());
+      uns.forEach(safelyUnlisten);
     };
   }, [prepareSetupRecovery, reload]);
 
@@ -332,18 +363,13 @@ export function useDocumentRuntimeEffects({
           }
         })
         .then((u) => {
-          if (disposed) {
-            try {
-              u();
-            } catch {
-              /* Tauri dev bridge may already have removed this listener. */
-            }
-          } else unlisten = u;
+          if (disposed) safelyUnlisten(u);
+          else unlisten = u;
         });
     });
     return () => {
       disposed = true;
-      unlisten?.();
+      if (unlisten) safelyUnlisten(unlisten);
     };
   }, [openDocs, isDirty, setConfirmQuit, blockDrafts]);
 }

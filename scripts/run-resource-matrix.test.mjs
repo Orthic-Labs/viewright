@@ -109,4 +109,16 @@ test("Scenario D permits no generic not-applicable exemptions", () => {
   expect(compactRecord(record({ not_applicable: { pdf: "read-only" } })).not_applicable).toEqual({
     pdf: "read-only",
   });
+  expect(
+    validateRecord(
+      record({
+        scenario: "D",
+        format: null,
+        tab_count: 10,
+        dirty_formats: ["docx"],
+        not_applicable: { pdf: "read-only" },
+        fixture: null,
+      }),
+    ).fixture,
+  ).toBeNull();
 });

@@ -42,7 +42,11 @@ export function trackHtmlUnmount(): void {
 const censusHandles: Partial<Record<ResourceKind, Array<() => void>>> = {};
 
 function censusDelta(kind: ResourceKind, delta: 1 | -1): void {
-  const stack = (censusHandles[kind] ??= []);
+  let stack = censusHandles[kind];
+  if (!stack) {
+    stack = [];
+    censusHandles[kind] = stack;
+  }
   if (delta === 1) stack.push(acquireResource({ kind, format: "html" }));
   else stack.pop()?.();
 }

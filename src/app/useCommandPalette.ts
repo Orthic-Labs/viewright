@@ -1,5 +1,22 @@
-import { useMemo } from "react";
-import type { PaletteItem } from "./CommandPalette";
+import { createElement, useMemo, type ComponentType } from "react";
+import { File } from "@phosphor-icons/react/dist/icons/File";
+import { ClockCounterClockwise } from "@phosphor-icons/react/dist/icons/ClockCounterClockwise";
+import { FilePlus } from "@phosphor-icons/react/dist/icons/FilePlus";
+import { FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
+import { GlobeSimple } from "@phosphor-icons/react/dist/icons/GlobeSimple";
+import { ArrowClockwise } from "@phosphor-icons/react/dist/icons/ArrowClockwise";
+import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
+import { Keyboard } from "@phosphor-icons/react/dist/icons/Keyboard";
+import { CircleHalf } from "@phosphor-icons/react/dist/icons/CircleHalf";
+import { TextAlignLeft } from "@phosphor-icons/react/dist/icons/TextAlignLeft";
+import { Palette } from "@phosphor-icons/react/dist/icons/Palette";
+import { Copy } from "@phosphor-icons/react/dist/icons/Copy";
+import { ClipboardText } from "@phosphor-icons/react/dist/icons/ClipboardText";
+import { Export } from "@phosphor-icons/react/dist/icons/Export";
+import { FloppyDisk } from "@phosphor-icons/react/dist/icons/FloppyDisk";
+import { Printer } from "@phosphor-icons/react/dist/icons/Printer";
+import { Eye } from "@phosphor-icons/react/dist/icons/Eye";
+import { Code } from "@phosphor-icons/react/dist/icons/Code";
 import { capabilitiesFor } from "../documents/capabilities";
 import { displayTitle, type LoadedDocument, type ViewMode } from "../documents/types";
 import { BASE_THEME_IDS, themeById } from "../settings/themes";
@@ -7,6 +24,11 @@ import type { FileEntry } from "../state/library";
 import type { Settings } from "../settings/settings";
 import type { DocxMenuApi } from "../documents/docx/menuApi";
 import { formatShortcut } from "../platform";
+import type { PaletteItem } from "./CommandPalette";
+
+// Decorative leading glyph for a palette row. Kept tiny + weight-regular to match the compact list.
+// biome-ignore lint/suspicious/noExplicitAny: Phosphor's icon props are structurally identical here.
+const ic = (I: ComponentType<any>) => createElement(I, { size: 16, weight: "regular" });
 
 interface PaletteDeps {
   openDocs: LoadedDocument[];
@@ -76,12 +98,14 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
       id: `tab:${doc.path}`,
       label: titleFor(doc),
       hint: "open tab",
+      icon: ic(File),
       run: () => void activate(doc.path),
     }));
     const recentItems: PaletteItem[] = recents.map((r) => ({
       id: `recent:${r.token}`,
       label: displayTitle(r.displayName),
       hint: "recent",
+      icon: ic(ClockCounterClockwise),
       run: () => void openRecent(r),
     }));
     const cmds: PaletteItem[] = [
@@ -89,33 +113,50 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
         id: "cmd:new",
         label: "New text document",
         hint: formatShortcut("Ctrl+N"),
+        icon: ic(FilePlus),
         run: newDocument,
       },
       {
         id: "cmd:open",
         label: "Open file…",
         hint: formatShortcut("Ctrl+O"),
+        icon: ic(FolderOpen),
         run: () => void onOpenDialog(),
       },
-      { id: "cmd:open-url", label: "Open URL…", hint: "web", run: onOpenUrl },
+      {
+        id: "cmd:open-url",
+        label: "Open URL…",
+        hint: "web",
+        icon: ic(GlobeSimple),
+        run: onOpenUrl,
+      },
       {
         id: "cmd:reopen",
         label: "Reopen closed tab",
         hint: formatShortcut("Ctrl+Shift+T"),
+        icon: ic(ArrowClockwise),
         run: reopenClosed,
       },
-      { id: "cmd:settings", label: "Settings", run: openSettings },
-      { id: "cmd:shortcuts", label: "Keyboard shortcuts", hint: "?", run: showHelp },
+      { id: "cmd:settings", label: "Settings", icon: ic(Gear), run: openSettings },
+      {
+        id: "cmd:shortcuts",
+        label: "Keyboard shortcuts",
+        hint: "?",
+        icon: ic(Keyboard),
+        run: showHelp,
+      },
       {
         id: "cmd:contrast",
         label: `Contrast: ${settings.contrast === "high" ? "Normal" : "High"}`,
         hint: "typography",
+        icon: ic(CircleHalf),
         run: () => update({ contrast: settings.contrast === "high" ? "normal" : "high" }),
       },
       {
         id: "cmd:wrap",
         label: `Word wrap: ${settings.wordWrap ? "Off" : "On"}`,
         hint: "editor",
+        icon: ic(TextAlignLeft),
         run: () => update({ wordWrap: !settings.wordWrap }),
       },
       ...BASE_THEME_IDS.map((id) => {
@@ -124,6 +165,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           id: `cmd:theme-${id}`,
           label: `Theme: ${theme.name}`,
           hint: "theme",
+          icon: ic(Palette),
           run: () => update({ themeId: id }),
         };
       }),
@@ -135,6 +177,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           id: "cmd:copy-contents",
           label: "Copy document contents",
           hint: "clipboard",
+          icon: ic(Copy),
           run: copyContents,
         });
       if (copyRendered)
@@ -142,6 +185,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           id: "cmd:copy-rendered",
           label: "Copy rendered Markdown (for sharing)",
           hint: "clipboard",
+          icon: ic(ClipboardText),
           run: copyRendered,
         });
       if (duplicate)
@@ -149,6 +193,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           id: "cmd:duplicate",
           label: "Duplicate as draft",
           hint: "new copy",
+          icon: ic(Copy),
           run: duplicate,
         });
       if (exportMarkdown) {
@@ -156,12 +201,14 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           id: "cmd:export-html",
           label: "Export as HTML…",
           hint: "markdown",
+          icon: ic(Export),
           run: () => exportMarkdown("html"),
         });
         cmds.push({
           id: "cmd:export-txt",
           label: "Export as plain text…",
           hint: "markdown",
+          icon: ic(Export),
           run: () => exportMarkdown("txt"),
         });
       }
@@ -170,6 +217,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           id: "cmd:save",
           label: "Save",
           hint: formatShortcut("Ctrl+S"),
+          icon: ic(FloppyDisk),
           run: () => (active.format === "docx" ? void docxMenu?.save() : void onSave(active)),
         });
       }
@@ -178,6 +226,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           id: "cmd:saveas",
           label: "Save As…",
           hint: formatShortcut("Ctrl+Shift+S"),
+          icon: ic(FloppyDisk),
           run: () => void onSaveAs(active),
         });
       }
@@ -186,6 +235,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           id: "cmd:print",
           label: "Print",
           hint: formatShortcut("Ctrl+P"),
+          icon: ic(Printer),
           run: () => onPrint(active),
         });
       else if (active.format === "docx")
@@ -193,6 +243,7 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           id: "cmd:print",
           label: "Print",
           hint: formatShortcut("Ctrl+P"),
+          icon: ic(Printer),
           run: () => void docxMenu?.print(),
         });
       if (c.canSwitchView) {
@@ -200,22 +251,26 @@ export function useCommandPalette(d: PaletteDeps): PaletteItem[] {
           cmds.push({
             id: "cmd:view-interactive",
             label: "View: Interactive",
+            icon: ic(Eye),
             run: () => void onChangeView("interactive"),
           });
           cmds.push({
             id: "cmd:view-safe",
             label: "View: Safe",
+            icon: ic(Eye),
             run: () => void onChangeView("preview"),
           });
         } else {
           cmds.push({
             id: "cmd:view-preview",
             label: "View: Preview",
+            icon: ic(Eye),
             run: () => void onChangeView("preview"),
           });
           cmds.push({
             id: "cmd:view-source",
             label: "View: Source",
+            icon: ic(Code),
             run: () => void onChangeView("source"),
           });
         }

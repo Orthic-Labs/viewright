@@ -49,7 +49,10 @@ function Harness({ active = null }: { active?: LoadedDocument | null }) {
   return (
     <ul>
       {items.map((it) => (
-        <li key={it.id}>{it.label}</li>
+        <li key={it.id}>
+          {it.icon}
+          {it.label}
+        </li>
       ))}
     </ul>
   );
@@ -67,6 +70,15 @@ describe("useCommandPalette", () => {
     render(<Harness />);
     expect(screen.getByText("Reopen closed tab")).toBeInTheDocument();
     expect(screen.getByText("Keyboard shortcuts")).toBeInTheDocument();
+  });
+
+  it("gives every command a leading icon", () => {
+    const { container } = render(<Harness active={null} />);
+    const rows = container.querySelectorAll("li");
+    const icons = container.querySelectorAll("li svg");
+    expect(rows.length).toBeGreaterThan(0);
+    // One decorative glyph per row — no command ships without its icon.
+    expect(icons.length).toBe(rows.length);
   });
 
   it("offers Copy document contents only for text-like docs", () => {

@@ -109,7 +109,7 @@ export function SidebarExpandedPanel({
   return (
     <aside
       data-vr-sidebar="expanded"
-      className="no-print vr-chrome relative flex shrink-0 flex-col bg-panel transition-[width] duration-200 ease-out"
+      className="no-print vr-chrome vr-sidebar-shell relative flex shrink-0 flex-col bg-panel"
       style={{ width: sidebarWidth }}
     >
       {/* On macOS the native traffic lights sit top-left, so the collapse button goes to the RIGHT edge

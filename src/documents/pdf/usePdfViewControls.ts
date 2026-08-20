@@ -26,6 +26,16 @@ interface UsePdfViewControlsArgs {
   setRotation: Dispatch<SetStateAction<number>>;
 }
 
+export function isPdfTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return (
+    target.tagName === "INPUT" ||
+    target.tagName === "TEXTAREA" ||
+    (target instanceof HTMLElement && target.isContentEditable) ||
+    target.closest("[contenteditable='true']") !== null
+  );
+}
+
 export function usePdfViewControls({
   active,
   numPages,
@@ -119,14 +129,7 @@ export function usePdfViewControls({
     if (!active) return;
     const el = scrollRef.current;
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      const isTypingTarget =
-        !!target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable ||
-          target.closest("[contenteditable='true']"));
-      if (isTypingTarget) return;
+      if (isPdfTypingTarget(event.target)) return;
       if (event.key === "Home" && el && document.activeElement === el) {
         goToPage(1);
         event.preventDefault();

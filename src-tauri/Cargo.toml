@@ -15,6 +15,9 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [features]
+# Benchmark builds keep devUrl hot reload but must own their process instead of handing fixture
+# arguments to an installed ViewRight instance through the single-instance plugin.
+bench-native = []
 # `tauri/custom-protocol` serves the built frontend from `../dist` instead of the vite dev URL, so a
 # native QA run drives the real bundle and never depends on someone having a dev server up.
 qa-native = ["dep:tauri-plugin-wdio-webdriver", "tauri/custom-protocol"]
@@ -75,7 +78,7 @@ windows-native-keyring-store = "1.1.0"
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1.0.0", features = ["keychain"] }
 objc2 = "=0.6.4"
-objc2-app-kit = { version = "=0.3.2", features = ["NSWindow", "NSButton", "NSView", "NSControl", "NSResponder"] }
+objc2-app-kit = { version = "=0.3.2", features = ["NSApplication", "NSRunningApplication", "NSWindow", "NSButton", "NSView", "NSControl", "NSResponder"] }
 objc2-foundation = { version = "=0.3.2", features = ["NSGeometry"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -394,6 +394,8 @@ describe("performance contract — event-count table (pending.md)", () => {
     // the markdown variant respects the same Done limit plus one disk write.
   });
 
+  // The 250 KB fixture intentionally exercises the full parser/projection path;
+  // keep Vitest's short global unit-test timeout from interrupting this contract.
   it("large-document fixtures keep event-count zero for non-commit interactions", () => {
     for (const size of MARKDOWN_PERFORMANCE_SIZES) {
       const source = createMarkdownPerformanceFixture(size);
@@ -444,5 +446,5 @@ describe("performance contract — event-count table (pending.md)", () => {
       });
       expect(M5_MARKDOWN_PERFORMANCE_BUDGETS[probe.operation]).toBeGreaterThan(0);
     }
-  });
+  }, 15_000);
 });

@@ -1,5 +1,6 @@
 use serde::Serialize;
 use serde_json::Value;
+#[cfg(unix)]
 use std::collections::HashSet;
 use std::fs::{create_dir_all, OpenOptions};
 use std::io::Write;
@@ -179,6 +180,29 @@ pub fn pdf_bench_reset() {
 #[tauri::command]
 pub fn pdf_bench_stop() {
     ENABLED.store(false, Ordering::Relaxed);
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn activate_macos_foreground() {
+    if let Some(mtm) = objc2::MainThreadMarker::new() {
+        let application = objc2_app_kit::NSApplication::sharedApplication(mtm);
+        application.setActivationPolicy(
+            objc2_app_kit::NSApplicationActivationPolicy::Regular,
+        );
+        #[allow(deprecated)]
+        application.activateIgnoringOtherApps(true);
+    }
+}
+
+#[tauri::command]
+pub fn pdf_bench_activate_foreground(app: tauri::AppHandle) -> Result<(), String> {
+    if !cfg!(all(debug_assertions, feature = "bench-native")) {
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    app.run_on_main_thread(activate_macos_foreground)
+    .map_err(|error| format!("activate PDF benchmark window: {error}"))?;
+    Ok(())
 }
 
 #[tauri::command]

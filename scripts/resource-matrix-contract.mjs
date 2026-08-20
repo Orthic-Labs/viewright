@@ -1,4 +1,5 @@
 const FORMATS = new Set(["txt", "md", "html", "docx", "image", "pdf"]);
+const HEAVY_FORMATS = new Set(["html", "docx", "image", "pdf"]);
 const SCENARIOS = new Set(["A", "B", "C", "D", "E"]);
 const PLATFORMS = new Set(["browser", "macos", "windows"]);
 
@@ -51,6 +52,7 @@ function fixture(value, scenario) {
     if (value !== undefined && value !== null) fail("Scenario A fixture must be null");
     return;
   }
+  if (scenario === "D" && value === null) return;
   if (value === undefined) return;
   if (!value || typeof value !== "object") fail("fixture must be an object");
   if (typeof value.source_filename !== "string" || !value.source_filename)
@@ -58,6 +60,47 @@ function fixture(value, scenario) {
   if (!Number.isSafeInteger(value.bytes) || value.bytes < 1) fail("fixture.bytes must be positive");
   if (typeof value.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(value.sha256))
     fail("fixture.sha256 must be hexadecimal SHA-256");
+}
+
+function planDocument(value, name) {
+  if (!value || typeof value !== "object") fail(`${name} is required`);
+  if (!FORMATS.has(value.format)) fail(`${name}.format must be a supported format`);
+  if (typeof value.path !== "string" || !value.path) fail(`${name}.path is required`);
+  if (value.fixture === undefined || value.fixture === null) fail(`${name}.fixture is required`);
+  fixture(value.fixture, "B");
+}
+
+function switchEvidence(value) {
+  if (!value || typeof value !== "object") fail("switch must be an object");
+  planDocument(value.a, "switch.a");
+  planDocument(value.b, "switch.b");
+  if (value.a.path === value.b.path || value.a.format === value.b.format)
+    fail("switch A and B must be distinct formats and paths");
+  if (!HEAVY_FORMATS.has(value.a.format) || !HEAVY_FORMATS.has(value.b.format))
+    fail("switch A and B must be heavy formats");
+  if (!Array.isArray(value.visits) || value.visits.length !== 3)
+    fail("switch.visits must contain A-first, B, and A-return");
+  const phases = value.visits.map((visit) => visit?.phase);
+  if (phases.join(",") !== "a-first,b,a-return") fail("switch visit phases are invalid");
+  if (!value.assertions || typeof value.assertions !== "object")
+    fail("switch.assertions is required");
+  if (typeof value.assertions.previous_pane_only_paint_warm !== "boolean")
+    fail("switch previous-pane assertion is required");
+}
+
+function stressEvidence(value, tabCount) {
+  if (!value || typeof value !== "object") fail("stress must be an object");
+  if (!Array.isArray(value.fixtures) || value.fixtures.length !== tabCount)
+    fail("stress.fixtures must match tab_count");
+  value.fixtures.forEach((entry, index) => planDocument(entry, `stress.fixtures[${index}]`));
+  if (typeof value.dirty_docx_path !== "string" || !value.dirty_docx_path)
+    fail("stress.dirty_docx_path is required");
+  if (
+    !value.fixtures.some((entry) => entry.path === value.dirty_docx_path && entry.format === "docx")
+  )
+    fail("stress dirty DOCX path must be one of stress.fixtures");
+  if (typeof value.close_released_resources !== "boolean")
+    fail("stress.close_released_resources is required");
 }
 
 /**
@@ -95,6 +138,7 @@ export function validateRecord(record) {
   if (record.scenario === "A" && record.format !== null) fail("Scenario A has no document format");
   if (["B", "E"].includes(record.scenario) && record.format === null)
     fail(`Scenario ${record.scenario} requires a format`);
+  if (record.scenario === "C" && record.switch !== undefined) switchEvidence(record.switch);
   if (record.scenario === "D") {
     if (![10, 50].includes(record.tab_count)) fail("Scenario D tab_count must be 10 or 50");
     if (!Array.isArray(record.dirty_formats)) fail("Scenario D dirty_formats is required");
@@ -108,6 +152,7 @@ export function validateRecord(record) {
       if ("pdf" in record.not_applicable && record.not_applicable.pdf !== "read-only")
         fail('Scenario D not_applicable.pdf must be "read-only"');
     }
+    if (record.stress !== undefined) stressEvidence(record.stress, record.tab_count);
   }
   return record;
 }
@@ -149,7 +194,12 @@ export function compactRecord(record) {
     js_heap_used_bytes: record.runtime?.js_heap_used_bytes ?? null,
     app_process_tree_rss_bytes: record.process_memory?.app_process_tree_rss_bytes ?? null,
     close_attempted: record.close.attempted,
+    tab_count: record.tab_count ?? null,
+    dirty_formats: record.dirty_formats ?? [],
     not_applicable: record.not_applicable ?? {},
     fixture: record.fixture ?? null,
+    switch: record.switch ?? null,
+    stress: record.stress ?? null,
+    error: record.error ?? null,
   };
 }

@@ -131,7 +131,7 @@ export const expectedScripts = {
   test: "vitest run --no-file-parallelism --maxWorkers=1",
   verify: "pnpm verify:js && pnpm verify:rust && pnpm audit --prod",
   "verify:js":
-    "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:fonts && pnpm verify:docx-fidelity && pnpm exec vite build",
+    "pnpm exec tsc --noEmit && pnpm lint && pnpm test && pnpm verify:guards && pnpm verify:fonts && pnpm verify:docx-fidelity && pnpm exec vite build && pnpm verify:format-graph",
   "verify:guards": "node scripts/check-regression-guards.mjs",
   "release:truth": "node scripts/check-release-truth.mjs",
   "verify:rust":

@@ -79,7 +79,7 @@ export function parseArgs(argv) {
   return { help: false, shell, fixtures, output, scenario, timeoutMs };
 }
 
-async function fingerprint(path) {
+export async function fingerprint(path) {
   const stat = statSync(path);
   if (!stat.isFile() || stat.size < 1) throw new Error(`Fixture must be a non-empty file: ${path}`);
   const sha256 = await new Promise((resolveHash, reject) => {
@@ -92,7 +92,7 @@ async function fingerprint(path) {
   return { bytes: stat.size, sha256 };
 }
 
-function artifactRoot() {
+export function artifactRoot() {
   if (process.platform === "darwin")
     return join(homedir(), "Library", "Application Support", "ViewRightDev", "pdf-bench");
   if (process.platform === "win32") {
@@ -115,7 +115,7 @@ function readJsonl(path) {
     .map((line) => JSON.parse(line));
 }
 
-async function waitForOne(path, timeoutMs) {
+export async function waitForOne(path, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const records = readJsonl(path);
@@ -125,7 +125,7 @@ async function waitForOne(path, timeoutMs) {
   throw new Error(`Timed out waiting for native resource result: ${path}`);
 }
 
-async function stopChild(child) {
+export async function stopChild(child) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   child.kill("SIGTERM");
   await Promise.race([
@@ -150,15 +150,13 @@ export async function runCase({
   launcher,
   root,
 }) {
-  const path = join(artifactRoot(), `${runId}.jsonl`);
-  if (existsSync(path)) throw new Error(`Refusing to overwrite existing native evidence: ${path}`);
-  const child = spawn(process.execPath, [launcher, ...(fixture ? [fixture] : [])], {
-    cwd: root,
-    stdio: "inherit",
+  return runNativeAutopilot({
+    fixtureArgs: fixture ? [fixture] : [],
+    runId,
+    timeoutMs,
+    launcher,
+    root,
     env: {
-      ...process.env,
-      VITE_RESOURCE_MATRIX_AUTOPILOT: "1",
-      VITE_RESOURCE_MATRIX_RUN_ID: runId,
       VITE_RESOURCE_MATRIX_FORMAT: format,
       VITE_RESOURCE_MATRIX_SCENARIO: scenario,
       ...(identity
@@ -168,6 +166,29 @@ export async function runCase({
             VITE_RESOURCE_MATRIX_FIXTURE_SHA256: identity.sha256,
           }
         : {}),
+    },
+  });
+}
+
+/** Start one native benchmark process & wait for its append-only QA artifact. Shared by B/E and C/D. */
+export async function runNativeAutopilot({
+  fixtureArgs,
+  runId,
+  timeoutMs,
+  launcher,
+  root,
+  env = {},
+}) {
+  const path = join(artifactRoot(), `${runId}.jsonl`);
+  if (existsSync(path)) throw new Error(`Refusing to overwrite existing native evidence: ${path}`);
+  const child = spawn(process.execPath, [launcher, ...fixtureArgs], {
+    cwd: root,
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      VITE_RESOURCE_MATRIX_AUTOPILOT: "1",
+      VITE_RESOURCE_MATRIX_RUN_ID: runId,
+      ...env,
     },
   });
   try {

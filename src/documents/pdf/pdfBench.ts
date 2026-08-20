@@ -147,16 +147,23 @@ function benchEnabled(): boolean {
   }
 }
 
+export function isPdfBenchEnabled(): boolean {
+  return benchEnabled();
+}
+
 function normalizeMode(value: string | null): PdfBenchLoadMode {
   return value === "url-native" || value === "custom-range" ? value : "buffer";
 }
 
 export function getPdfBenchLoadMode(): PdfBenchLoadMode {
-  if (!benchEnabled()) return "buffer";
+  // Mac WKWebView corpus: custom range matched/surpassed full-fetch latency while avoiding the
+  // initial whole-file read on large PDFs. Benchmark mode may still override this for Windows
+  // confirmation; normal product loads use the measured winner.
+  if (!benchEnabled()) return "custom-range";
   try {
     return normalizeMode(localStorage.getItem(MODE_KEY));
   } catch {
-    return "buffer";
+    return "custom-range";
   }
 }
 
@@ -200,6 +207,16 @@ async function processMemory(): Promise<PdfBenchProcessMemory | null> {
         process_count: value.app_process_count,
       }
     : null;
+}
+
+async function activateMacBenchWindow(): Promise<void> {
+  if (!isTauri() || !navigator.platform.toLowerCase().includes("mac")) return;
+  const deadline = performance.now() + 2_000;
+  do {
+    await safeInvoke("pdf_bench_activate_foreground");
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+    if (document.visibilityState === "visible" && document.hasFocus()) return;
+  } while (performance.now() < deadline);
 }
 
 function envOrStored(key: string, envKey: string): string | null {
@@ -386,6 +403,7 @@ export async function beginPdfBench(
 
   const generation = ++beginGeneration;
   settleGeneration++;
+  await activateMacBenchWindow();
   await safeInvoke("pdf_bench_reset");
   const baselineMemory = await processMemory();
   if (generation !== beginGeneration) return;
@@ -497,7 +515,16 @@ export function markPdfBenchFirstCanvasPaint(url: string | undefined, page: numb
     if (active !== session) return;
 
     const target = session.latePageTarget;
-    if (target === null || latePageNavigator === null || target === page) {
+    if (target === null || latePageNavigator === null) {
+      const generation = ++settleGeneration;
+      void settle(session, generation);
+      return;
+    }
+
+    if (target === page) {
+      session.latePageRequestedAt = session.firstCanvasMs;
+      session.latePageMs = 0;
+      session.latePageSnapshot = snapshot;
       const generation = ++settleGeneration;
       void settle(session, generation);
       return;
@@ -515,6 +542,8 @@ export function markPdfBenchFirstCanvasPaint(url: string | undefined, page: numb
     session.latePageTarget = actual;
     if (actual === page) {
       session.latePagePending = false;
+      session.latePageMs = 0;
+      session.latePageSnapshot = snapshot;
       const generation = ++settleGeneration;
       void settle(session, generation);
     }

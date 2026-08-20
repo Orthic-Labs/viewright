@@ -55,6 +55,30 @@ async function navigateQa(cdp, url) {
   ]);
 }
 
+async function appShortcut(cdp, keyName, code) {
+  await evaluate(
+    cdp,
+    `dispatch Ctrl+${keyName.toUpperCase()}`,
+    `window.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(keyName)}, code: ${JSON.stringify(code)}, ctrlKey: true, bubbles: true, cancelable: true }))`,
+  );
+}
+
+async function openAppFind(cdp, selector) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await appShortcut(cdp, "f", "KeyF");
+    await sleep(100);
+    if (
+      await evaluateJson(
+        cdp,
+        "find shortcut result",
+        `!!document.querySelector(${JSON.stringify(selector)})`,
+      )
+    )
+      return;
+  }
+  throw new Error("Timed out waiting for app Find shortcut.");
+}
+
 const appPort = getFreePort();
 const debugPort = getFreePort();
 const profileDir = resolve(`.cache/qa-cdp-profile-${debugPort}`);
@@ -210,49 +234,21 @@ try {
         if (findTriggers !== 0)
           throw new Error(`Image toolbar exposed unsupported Find: ${findTriggers} triggers.`);
       } else {
-        if (doc === "txt") {
-          const closedTriggerCount = await evaluateJson(
-            cdp,
-            "txt closed search trigger count",
-            `document.querySelectorAll('button[aria-label="Find"], button[aria-label="Replace"]').length`,
-          );
-          if (closedTriggerCount !== 0) {
-            throw new Error(`TXT exposed empty search chrome: ${closedTriggerCount} triggers.`);
-          }
-          await key(cdp, "f", "KeyF", 70, 2);
-        } else {
-          await waitFor(
-            cdp,
-            `${doc} toolbar Find trigger`,
-            `document.querySelectorAll('button[aria-label="Find"]').length >= 1`,
-          );
-          const replaceTriggerCount = await evaluateJson(
-            cdp,
-            `${doc} Replace trigger count`,
-            `document.querySelectorAll('button[aria-label="Replace"]').length`,
-          );
-          const expectsReplace = doc === "md";
-          if (
-            (expectsReplace && replaceTriggerCount < 1) ||
-            (!expectsReplace && replaceTriggerCount !== 0)
-          ) {
-            throw new Error(`${doc} Replace trigger mismatch: ${replaceTriggerCount}.`);
-          }
-          await evaluate(
-            cdp,
-            `${doc} open toolbar find`,
-            `document.querySelector('button[aria-label="Find"]')?.click()`,
+        const closedTriggerCount = await evaluateJson(
+          cdp,
+          `${doc} closed search trigger count`,
+          `document.querySelectorAll('button[aria-label="Find"], button[aria-label="Replace"]').length`,
+        );
+        if (closedTriggerCount !== 0) {
+          throw new Error(
+            `${doc} exposed persistent search chrome: ${closedTriggerCount} triggers.`,
           );
         }
         const findSelector =
           doc === "txt"
             ? '[data-vr-find-placement="floating"] input[aria-label="Find text"]'
             : '[data-vr-toolbar-find] [data-vr-find-placement="toolbar"] input[aria-label="Find text"]';
-        await waitFor(
-          cdp,
-          `${doc} find controls`,
-          `!!document.querySelector(${JSON.stringify(findSelector)})`,
-        );
+        await openAppFind(cdp, findSelector);
         const findLayout = await evaluateJson(
           cdp,
           `${doc} toolbar find layout`,
@@ -261,33 +257,34 @@ try {
             const row = floating
               ? document.querySelector('[data-vr-find-placement="floating"]')
               : document.querySelector('[data-vr-toolbar-find]');
-            const toolbar = row?.closest('.vr-document-toolbar');
+            const beside = ${doc === "md"};
+            const owner = beside
+              ? row?.closest('[data-vr-markdown-hero]')
+              : row?.closest('.vr-document-toolbar');
             const plane = document.querySelector('[data-vr-content-plane]');
             const rowRect = row?.getBoundingClientRect();
-            const toolbarRect = toolbar?.getBoundingClientRect();
+            const ownerRect = owner?.getBoundingClientRect();
             const planeRect = plane?.getBoundingClientRect();
-            const triggerRect = toolbar?.querySelector('button[aria-label="Find"]')?.getBoundingClientRect();
             return {
-              toolbarOwned: !!toolbar,
+              owner: floating ? 'floating' : beside && owner ? 'markdown-hero' : owner ? 'toolbar' : 'missing',
               placement: floating
                 ? row?.getAttribute('data-vr-find-placement')
                 : row?.querySelector('[data-vr-find-placement]')?.getAttribute('data-vr-find-placement'),
               insidePlane: !!rowRect && !!planeRect && rowRect.left >= planeRect.left && rowRect.right <= planeRect.right && rowRect.top >= planeRect.top,
-              clearsToolbar: floating || (!!rowRect && !!toolbarRect && rowRect.bottom <= toolbarRect.bottom + 1),
-              inline: floating || (!!rowRect && !!triggerRect && Math.abs(rowRect.top - triggerRect.top) < 4),
-              opensRight: floating || (!!rowRect && !!triggerRect && rowRect.left >= triggerRect.right - 1),
+              correctlyAnchored: floating || (!!rowRect && !!ownerRect && (beside
+                ? rowRect.top >= ownerRect.top && rowRect.bottom <= ownerRect.bottom
+                : rowRect.top >= ownerRect.bottom)),
               width: rowRect?.width ?? 0,
               height: rowRect?.height ?? 0,
             };
           })()`,
         );
         if (
-          findLayout.toolbarOwned !== (doc !== "txt") ||
+          findLayout.owner !==
+            (doc === "txt" ? "floating" : doc === "md" ? "markdown-hero" : "toolbar") ||
           findLayout.placement !== (doc === "txt" ? "floating" : "toolbar") ||
           !findLayout.insidePlane ||
-          !findLayout.clearsToolbar ||
-          !findLayout.inline ||
-          !findLayout.opensRight ||
+          !findLayout.correctlyAnchored ||
           findLayout.width < 200 ||
           findLayout.width > 480 ||
           findLayout.height < 20
@@ -305,22 +302,21 @@ try {
           await waitForAnimationFrames(cdp, 2);
           const wideFindLayout = await evaluateJson(
             cdp,
-            "Markdown wide inline Find layout",
+            "Markdown wide anchored Find layout",
             `(() => {
               const row = document.querySelector('[data-vr-toolbar-find]');
-              const dock = document.querySelector('[data-vr-toolbar-search]');
-              const trigger = dock?.querySelector('button[aria-label="Find"]');
+              const owner = row?.closest('[data-vr-markdown-hero]');
               const rowRect = row?.getBoundingClientRect();
-              const triggerRect = trigger?.getBoundingClientRect();
+              const ownerRect = owner?.getBoundingClientRect();
               return {
-                inline: !!rowRect && !!triggerRect && Math.abs(rowRect.top - triggerRect.top) < 4,
-                opensRight: !!rowRect && !!triggerRect && rowRect.left >= triggerRect.right - 1,
+                insideHero: !!rowRect && !!ownerRect && rowRect.top >= ownerRect.top && rowRect.bottom <= ownerRect.bottom,
+                rightAligned: !!rowRect && !!ownerRect && ownerRect.right - rowRect.right >= 8 && ownerRect.right - rowRect.right <= 16,
               };
             })()`,
           );
-          if (!wideFindLayout.inline || !wideFindLayout.opensRight) {
+          if (!wideFindLayout.insideHero || !wideFindLayout.rightAligned) {
             throw new Error(
-              `Markdown wide Find did not open right: ${JSON.stringify(wideFindLayout)}`,
+              `Markdown wide Find lost anchored layout: ${JSON.stringify(wideFindLayout)}`,
             );
           }
           await screenshot(cdp, OUT_DIR, "viewright-functional-md-find-wide.png");
@@ -332,14 +328,11 @@ try {
           });
           await waitForAnimationFrames(cdp, 2);
         }
-        if (doc === "txt") await key(cdp, "Escape", "Escape", 27);
-        else {
-          await evaluate(
-            cdp,
-            `${doc} toggle toolbar find closed`,
-            `document.querySelector('button[aria-label="Find"]')?.click()`,
-          );
-        }
+        await evaluate(
+          cdp,
+          `${doc} close find`,
+          `document.querySelector('button[aria-label="Close find"]')?.click()`,
+        );
         await waitFor(
           cdp,
           `${doc} find closed`,
@@ -1101,7 +1094,7 @@ try {
         throw new Error(`Resize ${width} did not change editor geometry.`);
       resizePerf.push({ width, elapsed, layout });
     }
-    await key(cdp, "f", "KeyF", 70, 2);
+    await appShortcut(cdp, "f", "KeyF");
     await waitFor(
       cdp,
       "Markdown Find focused",
@@ -1127,7 +1120,7 @@ try {
       "Markdown Find closed",
       `!document.querySelector('input[aria-label="Find text"]')`,
     );
-    await key(cdp, "h", "KeyH", 72, 2);
+    await appShortcut(cdp, "h", "KeyH");
     await waitFor(
       cdp,
       "Markdown Replace focused",
@@ -1166,7 +1159,7 @@ try {
       "focus Markdown editor after Replace",
       `document.querySelector('[data-vr-pane-state="active"] [aria-label="Markdown Hybrid editor"]')?.focus()`,
     );
-    await key(cdp, "z", "KeyZ", 90, 2);
+    await key(cdp, "z", "KeyZ", 90, 4);
     await waitFor(
       cdp,
       "Markdown replacement undo restored source",

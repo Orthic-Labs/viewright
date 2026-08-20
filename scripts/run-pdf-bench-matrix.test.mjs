@@ -7,6 +7,7 @@ import {
   parseArgs,
   runExecution,
   validateExecutionResults,
+  waitForResults,
 } from "./run-pdf-bench-matrix.mjs";
 
 function validResult(execution, mode) {
@@ -132,6 +133,26 @@ test("matrix runner accepts durable JSONL from a fake child then terminates it",
   expect(completed.results).toHaveLength(2);
   expect(kills).toEqual(["SIGTERM"]);
   expect(childEnv.VITE_PDF_BENCH_PASSWORD).toBe("viewright");
+});
+
+test("matrix runner waits for each requested mode, not only total sample count", async () => {
+  let reads = 0;
+  const completed = await waitForResults({
+    paths: ["/tmp/fake-pdf-bench.jsonl"],
+    expected: 2,
+    modes: ["buffer", "url-native"],
+    repeats: 1,
+    timeoutMs: 100,
+    pollMs: 0,
+    read: () => {
+      reads += 1;
+      return reads === 1
+        ? [{ mode: "buffer" }, { mode: "buffer" }]
+        : [{ mode: "buffer" }, { mode: "url-native" }];
+    },
+  });
+  expect(reads).toBe(2);
+  expect(completed.results.map((result) => result.mode)).toEqual(["buffer", "url-native"]);
 });
 
 test("matrix rejects wrong fixture identity, missing resource samples, & duplicate modes", () => {

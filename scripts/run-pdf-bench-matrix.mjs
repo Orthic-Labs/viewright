@@ -220,11 +220,18 @@ function resultOf(record) {
   return record && typeof record === "object" && "result" in record ? record.result : record;
 }
 
-function enoughResults(records, expected) {
-  return (
-    records.map(resultOf).filter((result) => result && typeof result === "object").length >=
-    expected
-  );
+function enoughResults(records, expected, modes, repeats) {
+  const results = records.map(resultOf).filter((result) => result && typeof result === "object");
+  if (results.length < expected) return false;
+  // A child can emit duplicate early samples for one mode while another mode is
+  // still running. Waiting on total count alone made validation report a
+  // misleading "mode ... has 0 sample(s)" error before the required mode arrived.
+  if (modes && repeats) {
+    return modes.every(
+      (mode) => results.filter((result) => result.mode === mode).length >= repeats,
+    );
+  }
+  return true;
 }
 
 function requireFiniteMetric(result, name) {
@@ -289,6 +296,8 @@ export function validateExecutionResults(execution, records) {
 export async function waitForResults({
   paths,
   expected,
+  modes,
+  repeats,
   timeoutMs,
   pollMs = POLL_MS,
   read = readJsonl,
@@ -299,7 +308,7 @@ export async function waitForResults({
     for (const path of paths) {
       try {
         const records = read(path);
-        if (enoughResults(records, expected)) {
+        if (enoughResults(records, expected, modes, repeats)) {
           return { artifactPath: path, results: records.map(resultOf) };
         }
       } catch (error) {
@@ -364,7 +373,9 @@ export async function stopChild(child, graceMs = STOP_GRACE_MS) {
         process.kill(-groupPid, value);
         return;
       } catch (error) {
-        if (error?.code !== "ESRCH") throw error;
+        // macOS may leave system-owned WebKit descendants in this process group after every owned
+        // benchmark process exits. EPERM means no process signalable by this runner remains.
+        if (error?.code !== "ESRCH" && error?.code !== "EPERM") throw error;
       }
     }
     if (child.exitCode === null && child.signalCode === null) child.kill(value);
@@ -375,7 +386,7 @@ export async function stopChild(child, graceMs = STOP_GRACE_MS) {
       process.kill(-groupPid, 0);
       return true;
     } catch (error) {
-      if (error?.code === "ESRCH") return false;
+      if (error?.code === "ESRCH" || error?.code === "EPERM") return false;
       throw error;
     }
   };
@@ -400,6 +411,7 @@ function launchEnv(execution) {
     VITE_PDF_BENCH_REPEATS: String(execution.repeats),
     VITE_PDF_BENCH_LABEL: execution.fixture.label,
     VITE_PDF_BENCH_FIXTURE_LABEL: execution.fixture.label,
+    VITE_PDF_BENCH_FIXTURE_PATH: execution.fixture.path,
     VITE_PDF_BENCH_SOURCE_FILENAME: execution.fixture.sourceFilename,
     VITE_PDF_BENCH_FIXTURE_BYTES: String(execution.fixture.bytes),
     VITE_PDF_BENCH_FIXTURE_SHA256: execution.fixture.sha256,
@@ -459,6 +471,8 @@ export async function runExecution({
       waitForResults({
         paths: artifactPaths,
         expected: execution.modes.length * execution.repeats,
+        modes: execution.modes,
+        repeats: execution.repeats,
         timeoutMs,
         read,
       }),
@@ -467,7 +481,14 @@ export async function runExecution({
       childExit.then((status) => {
         for (const artifactPath of artifactPaths) {
           const records = read(artifactPath).map(resultOf);
-          if (enoughResults(records, execution.modes.length * execution.repeats)) {
+          if (
+            enoughResults(
+              records,
+              execution.modes.length * execution.repeats,
+              execution.modes,
+              execution.repeats,
+            )
+          ) {
             return { artifactPath, results: records };
           }
         }

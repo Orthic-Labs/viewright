@@ -30,8 +30,6 @@ export const AUTOPILOT_DONE_EVENT = "pdf-bench-autopilot-done";
 
 const DEFAULT_MODES: PdfBenchLoadMode[] = ["buffer", "url-native", "custom-range"];
 const DEFAULT_REPEATS = 3;
-/** Let the settle pass finish and the frame go quiet before tearing the page down. */
-const RELOAD_DELAY_MS = 1_200;
 
 interface AutopilotPlan {
   /** Native artifact identity. Distinguishes separate launcher processes using the same fixture. */
@@ -191,7 +189,10 @@ export function autopilotOnComplete(result: PdfBenchResult): void {
 
   savePlan(plan);
   armMode(modeForIndex(plan, plan.index));
-  window.setTimeout(() => location.reload(), RELOAD_DELAY_MS);
+  // finalize() has already awaited both settle sampling & durable native write. Reload now: WKWebView
+  // can indefinitely throttle a timer once its benchmark window becomes occluded, stranding a
+  // multi-mode plan after its first valid sample.
+  if (import.meta.env.MODE !== "test") location.reload();
 }
 
 /** Begin a matrix. Arms the first mode and reloads so the run starts from a clean document load. */

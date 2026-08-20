@@ -101,6 +101,27 @@ describe("PDF benchmark lifecycle", () => {
     });
   });
 
+  it("records zero-cost late-page evidence when target clamps to first page", async () => {
+    vi.stubEnv("VITE_PDF_BENCH_LATE_PAGE", "90");
+    const bench = await loadBench();
+    localStorage.setItem("vr.pdf.bench.enabled", "1");
+    bench.registerPdfBenchLatePageNavigator(() => 1);
+
+    await bench.beginPdfBench("broker://one-page", "test", "buffer");
+    bench.markPdfBenchDocumentReady("broker://one-page");
+    bench.markPdfBenchFirstCanvasPaint("broker://one-page", 1);
+    await flush();
+    await vi.advanceTimersByTimeAsync(2_500);
+    await flush();
+
+    expect(autopilotOnComplete.mock.calls[0][0]).toMatchObject({
+      late_page_target: 1,
+      late_page_ms: 0,
+      late_page_snapshot: expect.any(Object),
+      error: null,
+    });
+  });
+
   it("awaits native durable write before advancing autopilot", async () => {
     const writeResult = Promise.withResolvers<string>();
     invoke.mockImplementation(async (command: string) => {

@@ -49,6 +49,7 @@ describe("PdfViewer", () => {
         ok: true,
         status: 200,
         statusText: "OK",
+        headers: new Headers({ "content-length": "4" }),
         arrayBuffer: async () => new Uint8Array([37, 80, 68, 70]).buffer,
       })),
     );
@@ -60,7 +61,7 @@ describe("PdfViewer", () => {
     vi.unstubAllGlobals();
   });
 
-  it("loads brokered PDF bytes and provides bundled decoders for scanned-image pages", async () => {
+  it("loads brokered PDF ranges and provides bundled decoders for scanned-image pages", async () => {
     const canonicalPath = String.raw`D:\docs\report.pdf`;
     const task = {
       promise: Promise.resolve(makePdfDoc()),
@@ -76,11 +77,17 @@ describe("PdfViewer", () => {
     await waitFor(() => expect(getDocument).toHaveBeenCalled());
     expect(fetch).toHaveBeenCalledWith(
       "viewright-stream://localhost/pdf-token",
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      expect.objectContaining({
+        method: "HEAD",
+        signal: expect.any(AbortSignal),
+        cache: "no-store",
+      }),
     );
     expect(getDocument).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.any(Uint8Array),
+        range: expect.anything(),
+        disableRange: false,
+        disableStream: true,
         wasmUrl: expect.stringContaining("/"),
         useWorkerFetch: false,
         isOffscreenCanvasSupported: false,
