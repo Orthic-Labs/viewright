@@ -1,0 +1,154 @@
+// @vitest-environment jsdom
+/**
+ * Acceptance lock for the HTML rich-edit session surface (Steps 3–4 of the
+ * format-architecture plan).
+ *
+ * The block editor exposes a parent-owned session seam (focus, changeBlockType,
+ * toggleMark, requestAddLink/requestEditLink/requestReplaceImage/requestEditAttribute,
+ * done, cancel) and every rich-edit control lives in the document's top toolbar
+ * (PreviewChrome) — the editor overlay itself carries no buttons.
+ *
+ * These tests pin that contract end-to-end at the HtmlDocument level so a future
+ * refactor cannot silently move the controls back into the overlay, drop the
+ * seam, or break the one-transaction-per-Done rule.
+ */
+import "@testing-library/jest-dom/vitest";
+import "./HtmlDocument.bridge-mock";
+// documentPrinting.ts statically imports pdfjs-dist; its canvas module touches DOMMatrix at eval
+// time, which jsdom lacks. This test never prints, so a bare mock is enough.
+vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {} }));
+vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "" }));
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { SettingsProvider } from "../../settings/settings";
+import { BlockDraftProvider } from "../../app/BlockDraftContext";
+import { createBlockDraftRegistry } from "../../app/blockDrafts";
+import { HtmlDocument } from "./HtmlDocument";
+import { makeProps } from "./HtmlDocument.test-utils";
+import { INTERACTIVE_HTML_EDIT_VISUAL } from "./htmlInteractiveProtocol";
+
+const renderWithRegistry = (props: Record<string, unknown>) => {
+  const registry = createBlockDraftRegistry();
+  render(
+    <SettingsProvider>
+      <BlockDraftProvider registry={registry}>
+        <HtmlDocument {...makeProps(props)} />
+      </BlockDraftProvider>
+    </SettingsProvider>,
+  );
+  return registry;
+};
+
+/** Open a block edit session the way the interactive preview does (double-click hint message). */
+const openSession = async (options?: { text?: string; tagName?: string }) => {
+  const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+  await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+  const sessionId = JSON.parse(
+    (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
+  );
+  const text = options?.text ?? "Original text";
+  window.dispatchEvent(
+    new MessageEvent("message", {
+      source: iframe.contentWindow,
+      data: {
+        type: INTERACTIVE_HTML_EDIT_VISUAL,
+        sessionId,
+        text,
+        tagName: options?.tagName ?? "p",
+        pagePath: "D:\\site\\index.html",
+        childPath: [0],
+        fingerprint: `${options?.tagName ?? "p"}|||${text}`,
+        geometry: { left: 10, top: 20, width: 240, height: 36 },
+        style: {},
+      },
+    }),
+  );
+  await screen.findByRole("dialog", { name: "Inline HTML editor" });
+};
+
+describe("HTML rich-edit acceptance lock", () => {
+  it("pins the rich-edit controls into the document top toolbar, not the overlay", async () => {
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>" });
+    await openSession();
+
+    // The session controls live in the shared top chrome…
+    const toolbar = screen.getByRole("toolbar", { name: "HTML rich edit" });
+    expect(within(toolbar).getByRole("button", { name: "Done" })).toBeInTheDocument();
+    expect(within(toolbar).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(within(toolbar).getByRole("combobox", { name: "Block type" })).toBeInTheDocument();
+
+    // …and the overlay itself carries no buttons at all (the floating toolbar is gone).
+    const overlay = screen.getByRole("dialog", { name: "Inline HTML editor" });
+    expect(within(overlay).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("commits a top-toolbar block rename as one atomic source transaction", async () => {
+    const onChange = vi.fn();
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
+    await openSession();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Block type" }), {
+      target: { value: "h2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(onChange.mock.calls[0]?.[0]).toBe("<h2>Original text</h2>");
+    // The session (and its toolbar) closes after the single commit.
+    await waitFor(() =>
+      expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
+    );
+    expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull();
+  });
+
+  it("commits a top-toolbar bold toggle as one atomic source transaction", async () => {
+    const onChange = vi.fn();
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
+    await openSession();
+
+    // Select the block's text inside the transient ProseMirror instance, then bold it
+    // from the top toolbar. jsdom does not fire selectionchange on its own, so dispatch
+    // it to make ProseMirror sync the DOM selection into its editor state.
+    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
+    expect(proseMirror).toBeTruthy();
+    proseMirror?.focus();
+    const firstChild = proseMirror?.firstChild;
+    expect(firstChild).toBeTruthy();
+    if (firstChild) document.getSelection()?.selectAllChildren(firstChild);
+    document.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+    await waitFor(() => expect(document.querySelector(".ProseMirror strong")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(onChange.mock.calls[0]?.[0]).toBe("<p><strong>Original text</strong></p>");
+  });
+
+  it("closes the session from the top-toolbar Cancel with zero source writes", async () => {
+    const onChange = vi.fn();
+    const registry = renderWithRegistry({
+      view: "interactive",
+      text: "<p>Original text</p>",
+      onChange,
+    });
+    await openSession();
+
+    // Dirty the draft the way typing would, then cancel from the toolbar.
+    act(() => {
+      registry.update(
+        { documentPath: "D:\\site\\index.html", pagePath: "D:\\site\\index.html" },
+        "Typed text",
+      );
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    // closeInlineEditor defers the overlay teardown behind a ~1.2s settle timer when the
+    // source did not change; wait past it.
+    await waitFor(
+      () => expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
+      { timeout: 2500 },
+    );
+    expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
