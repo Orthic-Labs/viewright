@@ -7,7 +7,6 @@ export interface ImageEditSnapshot {
 }
 
 const snapshots = new Map<string, ImageEditSnapshot>();
-const IMAGE_EDIT_STORE_MAX = 64;
 
 function key(path: string): string {
   return path;
@@ -16,11 +15,6 @@ function key(path: string): string {
 export function getImageEditSnapshot(path: string): ImageEditSnapshot | undefined {
   const k = key(path);
   const entry = snapshots.get(k);
-  if (entry) {
-    // LRU: move to end on access
-    snapshots.delete(k);
-    snapshots.set(k, entry);
-  }
   return entry ? { edit: entry.edit, undo: [...entry.undo], redo: [...entry.redo] } : undefined;
 }
 
@@ -32,10 +26,6 @@ export function setImageEditSnapshot(path: string, snapshot: ImageEditSnapshot):
     undo: [...snapshot.undo],
     redo: [...snapshot.redo],
   });
-  if (snapshots.size > IMAGE_EDIT_STORE_MAX) {
-    const oldest = snapshots.keys().next().value as string | undefined;
-    if (oldest !== undefined) snapshots.delete(oldest);
-  }
 }
 
 export function clearImageEditSnapshot(path: string): void {
