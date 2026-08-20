@@ -7,6 +7,11 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
+import {
+  getMarkdownTableSourceRange,
+  setMarkdownTableAlignment,
+  type MarkdownTableContext,
+} from "./tables/markdownTableCommands";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import {
@@ -210,40 +215,49 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(screen.queryByText("| File | Responsibility |")).not.toBeInTheDocument();
   });
 
-  it("renders a bounded live table, applies alignment in DOM, patches core & reveals exact source", async () => {
+  it("renders a bounded live table, reports table context to its owner, applies alignment & exposes exact source", async () => {
+    // MarkdownEditor no longer owns a table toolbar itself — VR-MD-3 moved those commands into
+    // the single top toolbar owned by MarkdownWorkspacePanel (see MarkdownWorkspacePanel.test.tsx
+    // and MarkdownTableControls.test.tsx). This only proves the contract MarkdownEditor still
+    // owns: live table rendering, and bubbling table context up via onTableContextChange so that
+    // owning toolbar can react.
     const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
     const core = MarkdownDocumentCore.create({
       documentId: "/notes/table.md",
       initialLogicalSource: source,
     });
-    const onSourceJump = vi.fn();
+    const tableContexts: (MarkdownTableContext | null)[] = [];
     let view: EditorView | null = null;
     const { container } = render(
       <MarkdownEditor
         text={source}
         core={core}
         onChange={vi.fn()}
-        onSourceJump={onSourceJump}
         onEditorReady={(next) => {
           view = next;
         }}
+        onTableContextChange={(context) => tableContexts.push(context)}
       />,
     );
 
     await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
     if (!view) throw new Error("editor view missing");
+    expect(tableContexts.at(-1)).toBeNull(); // caret starts outside the table
+
     view.dispatch(
       view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(tableTextStart(view)))),
     );
+    expect(tableContexts.at(-1)).toMatchObject({ rows: 2, columns: 2 });
+    expect(screen.queryByTestId("markdown-table-controls")).not.toBeInTheDocument();
 
-    const toolbar = await screen.findByTestId("markdown-table-controls");
-    expect(toolbar).toHaveTextContent("2×2");
     const tableFrame = container.querySelector("[data-vr-markdown-table='true']");
     expect(tableFrame).toHaveClass("vr-pm-table-scroll");
     expect(tableFrame?.querySelector("table")).toHaveClass("vr-pm-table");
     expect(tableFrame?.querySelector("th")).toHaveClass("vr-pm-table-header");
 
-    fireEvent.click(screen.getByTestId("md-table-align-right"));
+    // The top toolbar's Align dropdown runs exactly this command through the same EditorView —
+    // exercised directly here since the toolbar itself now lives outside this component.
+    expect(setMarkdownTableAlignment("right")(view.state, view.dispatch)).toBe(true);
     await waitFor(() => expect(core.snapshot().logicalSource).toContain("| ---: | --- |"));
     const alignedFrame = container.querySelector("[data-vr-markdown-table='true']");
     expect(alignedFrame?.querySelectorAll("[data-vr-table-align='right']")).toHaveLength(2);
@@ -251,9 +265,11 @@ describe("MarkdownEditor Phase 1B proof", () => {
       textAlign: "right",
     });
 
-    fireEvent.click(screen.getByTestId("md-table-source"));
-    expect(onSourceJump).toHaveBeenCalledWith({ from: 7, to: source.length - 1 });
+    expect(getMarkdownTableSourceRange(view.state)).toEqual({ from: 7, to: source.length - 1 });
     expect(core.snapshot().logicalSource).toBe(source.replace("| --- | --- |", "| ---: | --- |"));
+
+    view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(1))));
+    expect(tableContexts.at(-1)).toBeNull(); // leaving the table clears the context
   });
 
   it("selects the whole table as a NodeSelection when the frame wrapper is clicked", async () => {

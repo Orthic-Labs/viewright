@@ -9,6 +9,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SearchProvider } from "../types";
@@ -75,6 +76,43 @@ describe("MarkdownSplitPane", () => {
     expect(api?.documentPath).toBe("/tmp/printable.md");
     view.unmount();
     expect(registerMarkdownExport).toHaveBeenLastCalledWith(null);
+  });
+
+  it("bubbles table context from the hybrid editor into the top toolbar's contextual controls (VR-MD-3)", async () => {
+    // Full-stack wiring check for MarkdownEditor's onTableContextChange -> MarkdownSplitPane's
+    // tableContext state -> MarkdownWorkspacePanel's tableContext prop. The command dispatch and
+    // disabled-state details are covered at the unit level in MarkdownTableControls.test.tsx and
+    // MarkdownWorkspacePanel.test.tsx; this only proves the three pieces are actually connected.
+    const source = "| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
+    const view = render(
+      <SettingsProvider>
+        <BlockDraftProvider registry={createBlockDraftRegistry()}>
+          <MarkdownCoreProvider documentId="/tmp/table.md" initialText={source} onChange={vi.fn()}>
+            <MarkdownSplitPane
+              text={source}
+              documentPath="/tmp/table.md"
+              showSource={false}
+              active
+              onChange={vi.fn()}
+              onSave={vi.fn()}
+              registerSearchProvider={vi.fn()}
+            />
+          </MarkdownCoreProvider>
+        </BlockDraftProvider>
+      </SettingsProvider>,
+    );
+    await screen.findByRole("table");
+    const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
+    // A table-only document places the default ProseMirror selection inside the table itself,
+    // so the contextual group renders without any further interaction.
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Row" })).toBeInTheDocument(),
+    );
+    expect(within(toolbar).getByRole("button", { name: "Row" })).toBeInTheDocument();
+    expect(within(toolbar).getByRole("button", { name: "Column" })).toBeInTheDocument();
+    expect(screen.getByText(/Table 2×2/)).toBeInTheDocument();
+    expect(screen.queryByRole("toolbar", { name: "Table controls" })).not.toBeInTheDocument();
+    view.unmount();
   });
 
   it("refreshes the preview from a source-editor change without closing the drawer", async () => {

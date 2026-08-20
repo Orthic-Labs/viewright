@@ -3,10 +3,14 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EditorState } from "prosemirror-state";
+import { EditorView } from "prosemirror-view";
 import { BlockDraftProvider } from "../../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../../app/blockDrafts";
 import { MarkdownDocumentCore } from "../core/MarkdownDocumentCore";
 import * as markdownAnalysis from "../analysis/analyzeMarkdown";
+import { markdownHybridSchema } from "../markdownHybridSchema";
+import { createMarkdownTable, getMarkdownTableContext } from "../tables/markdownTableCommands";
 import { MarkdownWorkspacePanel } from "./MarkdownWorkspacePanel";
 
 afterEach(() => {
@@ -263,5 +267,192 @@ describe("MarkdownWorkspacePanel", () => {
 
     expect(onInsertImage).not.toHaveBeenCalled();
     expect(core.snapshot().logicalSource).toBe(before);
+  });
+
+  // VR-MD-3: table editing converges into this single top toolbar instead of a second
+  // `role="toolbar"` bar. These lock the contextual show/hide, the reused command paths, and
+  // that no secondary "Table controls" toolbar landmark exists anywhere in the tree.
+  describe("table context toolbar", () => {
+    function makeTableView(rows: number, columns: number) {
+      const table = createMarkdownTable(markdownHybridSchema, rows, columns);
+      if (!table) throw new Error("table fixture could not be created");
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      return new EditorView(host, {
+        state: EditorState.create({
+          schema: markdownHybridSchema,
+          doc: markdownHybridSchema.nodes.doc.create(null, [table]),
+        }),
+      });
+    }
+
+    it("has no table controls outside table context", () => {
+      renderPanel();
+      const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
+      expect(within(toolbar).queryByRole("button", { name: "Row" })).not.toBeInTheDocument();
+      expect(within(toolbar).queryByRole("button", { name: "Column" })).not.toBeInTheDocument();
+      expect(within(toolbar).queryByRole("button", { name: "Align" })).not.toBeInTheDocument();
+      expect(within(toolbar).queryByRole("button", { name: "Source" })).not.toBeInTheDocument();
+      expect(within(toolbar).queryByRole("button", { name: "More" })).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Table \d+×\d+$/)).not.toBeInTheDocument();
+    });
+
+    it("shows table controls inside the same top toolbar when tableContext is set", () => {
+      const view = makeTableView(2, 2);
+      renderPanel({
+        tableContext: getMarkdownTableContext(view.state),
+        getEditorView: () => view,
+      });
+      const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
+      for (const name of ["Row", "Column", "Align", "Source", "More"]) {
+        expect(within(toolbar).getByRole("button", { name })).toBeInTheDocument();
+      }
+      expect(screen.getByText(/Table 2×2/)).toBeInTheDocument();
+      view.destroy();
+    });
+
+    it("never renders a separate 'Table controls' toolbar landmark, with or without table context", () => {
+      const view = makeTableView(2, 2);
+      renderPanel({
+        tableContext: getMarkdownTableContext(view.state),
+        getEditorView: () => view,
+      });
+      expect(screen.queryByRole("toolbar", { name: "Table controls" })).not.toBeInTheDocument();
+      expect(screen.queryByTestId("markdown-table-controls")).not.toBeInTheDocument();
+      // Exactly one toolbar landmark exists — the converged top toolbar.
+      expect(screen.getAllByRole("toolbar")).toHaveLength(1);
+      view.destroy();
+    });
+
+    it("dispatches Row/Column/Align commands from the top toolbar through the shared editor view", () => {
+      const view = makeTableView(2, 2);
+      const { rerender, core } = renderPanel({
+        tableContext: getMarkdownTableContext(view.state),
+        getEditorView: () => view,
+      });
+      const rerenderWithFreshContext = () =>
+        rerender(
+          <MarkdownWorkspacePanel
+            core={core}
+            caretOffset={0}
+            safeHtml={false}
+            onJumpToRange={vi.fn()}
+            getInsertAt={() => 0}
+            tableContext={getMarkdownTableContext(view.state)}
+            getEditorView={() => view}
+          >
+            <div data-testid="markdown-canvas" />
+          </MarkdownWorkspacePanel>,
+        );
+
+      fireEvent.mouseDown(screen.getByRole("button", { name: "Row" }));
+      fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Insert below" }));
+      expect(view.state.doc.firstChild?.childCount).toBe(3);
+
+      rerenderWithFreshContext();
+      fireEvent.mouseDown(screen.getByRole("button", { name: "Column" }));
+      fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Insert after" }));
+      expect(view.state.doc.firstChild?.firstChild?.childCount).toBe(3);
+
+      rerenderWithFreshContext();
+      fireEvent.mouseDown(screen.getByRole("button", { name: "Align" }));
+      fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Right" }));
+      expect(view.state.doc.firstChild?.attrs.align).toEqual(["right", null, null]);
+      view.destroy();
+    });
+
+    it("keeps Delete table available under More, dispatched through the shared editor view", () => {
+      const view = makeTableView(2, 2);
+      renderPanel({
+        tableContext: getMarkdownTableContext(view.state),
+        getEditorView: () => view,
+      });
+      fireEvent.mouseDown(screen.getByRole("button", { name: "More" }));
+      fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Delete table" }));
+      expect(view.state.doc.firstChild?.type.name).not.toBe("table");
+      view.destroy();
+    });
+
+    it("reveals table source through the existing onJumpToRange path (same as outline/issues jumps)", () => {
+      const view = makeTableView(2, 2);
+      const table = view.state.doc.firstChild;
+      if (!table) throw new Error("missing table");
+      view.updateState(
+        EditorState.create({
+          schema: markdownHybridSchema,
+          doc: markdownHybridSchema.nodes.doc.create(null, [
+            table.type.create({ ...table.attrs, sourceFrom: 7, sourceTo: 43 }, table.content),
+          ]),
+        }),
+      );
+      const onJumpToRange = vi.fn();
+      renderPanel({
+        tableContext: getMarkdownTableContext(view.state),
+        getEditorView: () => view,
+        onJumpToRange,
+      });
+      const source = screen.getByRole("button", { name: "Source" });
+      expect(source).toBeEnabled();
+      fireEvent.mouseDown(source);
+      expect(onJumpToRange).toHaveBeenCalledWith({ from: 7, to: 43 });
+      view.destroy();
+    });
+
+    it("reflects row/column limit disabled states with stable labels and contextual titles", () => {
+      const view = makeTableView(2, 1); // MIN_ROWS=2, MIN_COLUMNS=1
+      renderPanel({
+        tableContext: getMarkdownTableContext(view.state),
+        getEditorView: () => view,
+      });
+      fireEvent.mouseDown(screen.getByRole("button", { name: "Row" }));
+      const deleteRow = screen.getByRole("menuitem", { name: "Delete row" });
+      expect(deleteRow).toBeDisabled();
+      expect(deleteRow).toHaveAttribute("title", "Cannot delete row: table has minimum rows");
+
+      fireEvent.mouseDown(screen.getByRole("button", { name: "Column" }));
+      const deleteColumn = screen.getByRole("menuitem", { name: "Delete column" });
+      expect(deleteColumn).toBeDisabled();
+      expect(deleteColumn).toHaveAttribute(
+        "title",
+        "Cannot delete column: table has minimum columns",
+      );
+      view.destroy();
+    });
+
+    it("moving outside the table (tableContext becomes null) removes the contextual controls", () => {
+      const view = makeTableView(2, 2);
+      const { rerender, core } = renderPanel({
+        tableContext: getMarkdownTableContext(view.state),
+        getEditorView: () => view,
+      });
+      expect(screen.getByRole("button", { name: "Row" })).toBeInTheDocument();
+
+      rerender(
+        <MarkdownWorkspacePanel
+          core={core}
+          caretOffset={0}
+          safeHtml={false}
+          onJumpToRange={vi.fn()}
+          getInsertAt={() => 0}
+          tableContext={null}
+          getEditorView={() => view}
+        >
+          <div data-testid="markdown-canvas" />
+        </MarkdownWorkspacePanel>,
+      );
+      expect(screen.queryByRole("button", { name: "Row" })).not.toBeInTheDocument();
+      view.destroy();
+    });
+
+    it("does not steal the table cell's selection when opening the toolbar (mousedown preventDefault, same as every other TBtn)", () => {
+      const view = makeTableView(2, 2);
+      renderPanel({
+        tableContext: getMarkdownTableContext(view.state),
+        getEditorView: () => view,
+      });
+      const rowTrigger = screen.getByRole("button", { name: "Row" });
+      expect(fireEvent.mouseDown(rowTrigger)).toBe(false); // preventDefault'd, same as heading/bold/etc.
+      view.destroy();
+    });
   });
 });

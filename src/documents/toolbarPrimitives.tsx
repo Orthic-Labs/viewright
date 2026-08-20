@@ -282,25 +282,34 @@ export function Item({
   children,
   style,
   hint,
+  disabled,
+  title,
 }: {
   onRun: () => void | Promise<void>;
   active?: boolean;
   children: ReactNode;
   style?: React.CSSProperties;
   hint?: string;
+  disabled?: boolean;
+  /** Tooltip only — does not affect the item's accessible name (its text content). */
+  title?: string;
 }) {
   return (
     <button
       type="button"
       role="menuitem"
-      onMouseDown={focusSafe(onRun)}
+      title={title}
+      disabled={disabled}
+      onMouseDown={disabled ? undefined : focusSafe(onRun)}
       style={style}
       className={[
         // outline-none + focus-visible (not the default outline): the panel auto-focuses item 0 on
         // open, and a clipped default outline showed as a stray line. hover and keyboard focus now use
         // the SAME subtle accent wash, consistent with the active-item accent.
         "flex w-full items-center justify-between gap-4 whitespace-nowrap px-3 py-1 text-left text-[12px] leading-tight outline-none transition-colors",
-        "hover:bg-copper/15 hover:text-copper-hi focus-visible:bg-copper/15 focus-visible:text-copper-hi",
+        disabled
+          ? "cursor-not-allowed opacity-40"
+          : "hover:bg-copper/15 hover:text-copper-hi focus-visible:bg-copper/15 focus-visible:text-copper-hi",
         active ? "text-copper-hi" : "text-muted",
       ].join(" ")}
     >

@@ -35,6 +35,8 @@ import { useMarkdownOutline } from "./useMarkdownOutline";
 import type { OutlineNode } from "./markdownOutline";
 import { MarkdownLinkPanel } from "../references/MarkdownLinkPanel";
 import { acquireMarkdownResource } from "../markdownResourceLifecycle";
+import { MarkdownTableToolbarGroup } from "../tables/MarkdownTableControls";
+import type { MarkdownTableContext } from "../tables/markdownTableCommands";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../../DocumentToolbarFind";
 import { BackToTopButton } from "../../BackToTopButton";
 import { scrollBehaviorForMotion } from "../../../state/motion";
@@ -54,6 +56,7 @@ export function MarkdownWorkspacePanel({
   selection,
   onInsertImage,
   getEditorView,
+  tableContext,
   scrollContainerRef,
   onScroll,
   findBar,
@@ -76,6 +79,10 @@ export function MarkdownWorkspacePanel({
   selection?: { anchor: number; head: number };
   onInsertImage?: () => void;
   getEditorView?: () => import("prosemirror-view").EditorView | null;
+  /** Current caret table context (null outside a table); drives the toolbar's contextual
+   *  Row/Column/Align/Source/More group. Owned by the split pane, bubbled up from the editor's
+   *  own ProseMirror transactions — see MarkdownEditor's onTableContextChange. */
+  tableContext?: MarkdownTableContext | null;
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
   onScroll?: UIEventHandler<HTMLDivElement>;
   findBar?: ReactNode;
@@ -524,6 +531,13 @@ export function MarkdownWorkspacePanel({
                   </>
                 );
               })()}
+              {tableContext && (
+                <MarkdownTableToolbarGroup
+                  context={tableContext}
+                  getEditorView={() => getEditorView?.() ?? null}
+                  onRevealSource={onJumpToRange}
+                />
+              )}
               <ToolButton
                 item="insert"
                 active={surface === "insert"}

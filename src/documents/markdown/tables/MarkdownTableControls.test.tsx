@@ -5,8 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorState } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { markdownHybridSchema } from "../markdownHybridSchema";
-import { MarkdownTableControls } from "./MarkdownTableControls";
-import { createMarkdownTable, getMarkdownTableContext } from "./markdownTableCommands";
+import { MarkdownTableToolbarGroup } from "./MarkdownTableControls";
+import {
+  createMarkdownTable,
+  getMarkdownTableContext,
+  type MarkdownTableContext,
+} from "./markdownTableCommands";
 
 afterEach(() => cleanup());
 
@@ -23,33 +27,159 @@ function makeView(rows: number, columns: number) {
   });
 }
 
-describe("MarkdownTableControls", () => {
-  it("shows disabled states for minimum table dimensions", () => {
-    const view = makeView(2, 1);
-    render(<MarkdownTableControls view={view} context={getMarkdownTableContext(view.state)} />);
-
-    expect(screen.getByTestId("md-table-delete-row")).toBeDisabled();
-    expect(screen.getByTestId("md-table-delete-column")).toBeDisabled();
-    expect(screen.getByTestId("md-table-add-row-after")).toBeEnabled();
-    expect(screen.getByRole("toolbar", { name: "Table controls" })).toHaveTextContent("2×1");
+describe("MarkdownTableToolbarGroup", () => {
+  it("shows the table dimensions and exposes stable accessible names for each dropdown/button", () => {
+    const view = makeView(2, 2);
+    const { container } = render(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
+    );
+    expect(container).toHaveTextContent("Table 2×2");
+    for (const name of ["Row", "Column", "Align", "Source", "More"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
     view.destroy();
   });
 
-  it("runs structural and alignment commands through EditorView", () => {
+  it("renders no separate 'Table controls' toolbar landmark — it is a fragment inside the top toolbar", () => {
+    const view = makeView(2, 2);
+    render(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
+    );
+    expect(screen.queryByRole("toolbar", { name: "Table controls" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("markdown-table-controls")).not.toBeInTheDocument();
+    view.destroy();
+  });
+
+  it("disables delete-row/delete-column at minimum dimensions, with a contextual title but a stable item label", () => {
+    const view = makeView(2, 1); // MIN_ROWS=2, MIN_COLUMNS=1
+    render(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Row" }));
+    const deleteRow = screen.getByRole("menuitem", { name: "Delete row" });
+    expect(deleteRow).toBeDisabled();
+    expect(deleteRow).toHaveAttribute("title", "Cannot delete row: table has minimum rows");
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Column" }));
+    const deleteColumn = screen.getByRole("menuitem", { name: "Delete column" });
+    expect(deleteColumn).toBeDisabled();
+    expect(deleteColumn).toHaveAttribute(
+      "title",
+      "Cannot delete column: table has minimum columns",
+    );
+    view.destroy();
+  });
+
+  it("disables insert-row/insert-column at maximum dimensions (via a synthetic context — no need to build a 200-row table)", () => {
+    const view = makeView(2, 2);
+    const maxedContext: MarkdownTableContext = {
+      rows: 200,
+      columns: 50,
+      canAddRow: false,
+      canDeleteRow: true,
+      canAddColumn: false,
+      canDeleteColumn: true,
+    };
+    render(<MarkdownTableToolbarGroup context={maxedContext} getEditorView={() => view} />);
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Row" }));
+    const insertAbove = screen.getByRole("menuitem", { name: "Insert above" });
+    expect(insertAbove).toBeDisabled();
+    expect(insertAbove).toHaveAttribute("title", "Cannot add row: maximum rows reached");
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Column" }));
+    const insertBefore = screen.getByRole("menuitem", { name: "Insert before" });
+    expect(insertBefore).toBeDisabled();
+    expect(insertBefore).toHaveAttribute("title", "Cannot add column: maximum columns reached");
+    view.destroy();
+  });
+
+  it("dispatches insert-below and delete-row through the Row dropdown, using the shared editor view", () => {
     const view = makeView(2, 2);
     const { rerender } = render(
-      <MarkdownTableControls view={view} context={getMarkdownTableContext(view.state)} />,
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
     );
-
-    fireEvent.click(screen.getByTestId("md-table-add-row-after"));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Row" }));
+    fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Insert below" }));
     expect(view.state.doc.firstChild?.childCount).toBe(3);
-    rerender(<MarkdownTableControls view={view} context={getMarkdownTableContext(view.state)} />);
-    fireEvent.click(screen.getByTestId("md-table-align-center"));
+
+    rerender(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Row" }));
+    fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Delete row" }));
+    expect(view.state.doc.firstChild?.childCount).toBe(2);
+    view.destroy();
+  });
+
+  it("dispatches insert-after and delete-column through the Column dropdown, using the shared editor view", () => {
+    const view = makeView(2, 2);
+    const { rerender } = render(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Column" }));
+    fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Insert after" }));
+    expect(view.state.doc.firstChild?.firstChild?.childCount).toBe(3);
+
+    rerender(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Column" }));
+    fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Delete column" }));
+    expect(view.state.doc.firstChild?.firstChild?.childCount).toBe(2);
+    view.destroy();
+  });
+
+  it("dispatches alignment through the Align dropdown, using the shared editor view", () => {
+    const view = makeView(2, 2);
+    render(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Align" }));
+    fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Center" }));
     expect(view.state.doc.firstChild?.attrs.align).toEqual(["center", null]);
     view.destroy();
   });
 
-  it("exposes an exact source range when a projected table is selected", () => {
+  it("keeps Delete table available under More, and dispatches it through the shared editor view", () => {
+    const view = makeView(2, 2);
+    render(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole("button", { name: "More" }));
+    fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Delete table" }));
+    expect(view.state.doc.firstChild?.type.name).not.toBe("table");
+    view.destroy();
+  });
+
+  it("reveals the exact projected source range through onRevealSource", () => {
     const view = makeView(2, 2);
     const table = view.state.doc.firstChild;
     if (!table) throw new Error("missing table");
@@ -57,32 +187,34 @@ describe("MarkdownTableControls", () => {
       EditorState.create({
         schema: markdownHybridSchema,
         doc: markdownHybridSchema.nodes.doc.create(null, [
-          table.type.create(
-            {
-              ...table.attrs,
-              sourceFrom: 7,
-              sourceTo: 43,
-              prefixFrom: 5,
-              prefixTo: 7,
-            },
-            table.content,
-          ),
+          table.type.create({ ...table.attrs, sourceFrom: 7, sourceTo: 43 }, table.content),
         ]),
       }),
     );
     const onRevealSource = vi.fn();
     render(
-      <MarkdownTableControls
-        view={view}
-        context={getMarkdownTableContext(view.state)}
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
         onRevealSource={onRevealSource}
       />,
     );
-
-    const source = screen.getByTestId("md-table-source");
+    const source = screen.getByRole("button", { name: "Source" });
     expect(source).toBeEnabled();
-    fireEvent.click(source);
+    fireEvent.mouseDown(source);
     expect(onRevealSource).toHaveBeenCalledWith({ from: 7, to: 43 });
+    view.destroy();
+  });
+
+  it("disables Source when no projected source range is available", () => {
+    const view = makeView(2, 2); // fixture has no sourceFrom/sourceTo attrs
+    render(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Source" })).toBeDisabled();
     view.destroy();
   });
 });

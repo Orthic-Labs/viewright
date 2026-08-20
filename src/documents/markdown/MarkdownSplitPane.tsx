@@ -20,6 +20,7 @@ import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
 import { MarkdownEditor } from "./MarkdownEditor";
 import type { MarkdownSourceRange } from "./MarkdownProtectedBlock";
+import type { MarkdownTableContext } from "./tables/markdownTableCommands";
 import {
   collectMarkdownHeadings,
   collectSourceMapHeadings,
@@ -369,6 +370,7 @@ export function MarkdownSplitPane({
     [coreSnapshot],
   );
   const [caretOffset, setCaretOffset] = useState(0);
+  const [tableContext, setTableContext] = useState<MarkdownTableContext | null>(null);
   const [imageDialogRequest, setImageDialogRequest] = useState(0);
   const hybridEditorRef = useRef<ProseMirrorEditorView | null>(null);
   const selectionRangeRef = useRef({ anchor: 0, head: 0 });
@@ -525,6 +527,7 @@ export function MarkdownSplitPane({
             getInsertAt={getInsertAt}
             selection={selectionRangeRef.current}
             getEditorView={() => hybridEditorRef.current}
+            tableContext={tableContext}
             onInsertImage={() => setImageDialogRequest((request) => request + 1)}
             chromeHidden={drawer}
             captureSelection={captureHybridSelection}
@@ -549,6 +552,7 @@ export function MarkdownSplitPane({
               onEditorReady={(view) => {
                 hybridEditorRef.current = view;
               }}
+              onTableContextChange={setTableContext}
               registerSearchProvider={registerHybridProvider}
               core={resolvedCore}
               mappedHeadings={mappedHeadings}

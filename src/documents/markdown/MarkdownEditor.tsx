@@ -50,7 +50,6 @@ import {
 import { projectMarkdownToPm } from "./projection/MarkdownProjection";
 import { markdownHybridSchema } from "./markdownHybridSchema";
 import { getMarkdownTableContext, markdownTablePlugins } from "./tables/markdownTableCommands";
-import { MarkdownTableControls } from "./tables/MarkdownTableControls";
 import type { MarkdownTableContext } from "./tables/markdownTableCommands";
 import {
   decodeBase64Bytes,
@@ -97,6 +96,9 @@ interface Props {
   onSourceJump?: (range: MarkdownSourceRange) => void;
   onCaretOffsetChange?: (offset: number) => void;
   onSelectionRangeChange?: (selection: { anchor: number; head: number }) => void;
+  /** Fires whenever the caret's table context changes (including null on leaving a table), so an
+   *  owning toolbar outside this component's own render tree can show contextual table controls. */
+  onTableContextChange?: (context: MarkdownTableContext | null) => void;
   requestImageDialog?: number;
   core?: MarkdownDocumentCore | null;
   /** Source-map headings already collected by the owning split pane. Supplying them keeps the scan
@@ -179,6 +181,7 @@ export function MarkdownEditor({
   onSourceJump,
   onCaretOffsetChange,
   onSelectionRangeChange,
+  onTableContextChange,
   requestImageDialog,
   core,
   mappedHeadings,
@@ -206,6 +209,7 @@ export function MarkdownEditor({
   const onChangeRef = useRef(onChange);
   const onCaretOffsetChangeRef = useRef(onCaretOffsetChange);
   const onSelectionRangeChangeRef = useRef(onSelectionRangeChange);
+  const onTableContextChangeRef = useRef(onTableContextChange);
   const onEditorReadyRef = useRef(onEditorReady);
   const onSaveAsSuccessRef = useRef(onSaveAsSuccess);
   const renderContextRef = useRef<ProtectedRenderContext>({
@@ -221,7 +225,6 @@ export function MarkdownEditor({
     activeIndex: -1,
   });
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
-  const [tableContext, setTableContext] = useState<MarkdownTableContext | null>(null);
   const imageSelectionRef = useRef<{ from: number; to: number } | undefined>(undefined);
   const seenImageDialogRequestRef = useRef(requestImageDialog ?? 0);
 
@@ -229,6 +232,7 @@ export function MarkdownEditor({
     onChangeRef.current = onChange;
     onCaretOffsetChangeRef.current = onCaretOffsetChange;
     onSelectionRangeChangeRef.current = onSelectionRangeChange;
+    onTableContextChangeRef.current = onTableContextChange;
     onEditorReadyRef.current = onEditorReady;
     onSaveAsSuccessRef.current = onSaveAsSuccess;
     renderContextRef.current = {
@@ -241,6 +245,7 @@ export function MarkdownEditor({
   }, [
     onCaretOffsetChange,
     onSelectionRangeChange,
+    onTableContextChange,
     onChange,
     onEditorReady,
     onSaveAsSuccess,
@@ -356,7 +361,7 @@ export function MarkdownEditor({
       view.updateState(
         createStateFromMergedDoc(mergedDoc, documentCore, preservedSelection, selectionHint),
       );
-      setTableContext(getTableContext(view));
+      onTableContextChangeRef.current?.(getTableContext(view));
       queueMicrotask(refreshFind);
     },
     [refreshFind],
@@ -814,7 +819,7 @@ export function MarkdownEditor({
         const before = view.state.doc;
         const nextState = view.state.apply(transaction);
         view.updateState(nextState);
-        setTableContext(getTableContext(view));
+        onTableContextChangeRef.current?.(getTableContext(view));
         if (transaction.selectionSet) {
           if (core) {
             const mapped = pmSelectionToLogicalRange(nextState.doc, nextState.selection);
@@ -867,7 +872,7 @@ export function MarkdownEditor({
         }
       });
     }
-    setTableContext(getTableContext(view));
+    onTableContextChangeRef.current?.(getTableContext(view));
     const unsubscribeCore = core?.subscribe(MarkdownSurfaceId.ProseMirror, (summary) => {
       projectionRevisionRef.current = summary.revision;
       const commands = summary.historyGroup.commands;
@@ -911,7 +916,7 @@ export function MarkdownEditor({
       cancelContentPaint();
       unsubscribeCore?.();
       if (viewRef.current === view) viewRef.current = null;
-      setTableContext(null);
+      onTableContextChangeRef.current?.(null);
       onEditorReadyRef.current?.(null);
       clearHighlights();
       view.destroy();
@@ -972,12 +977,6 @@ export function MarkdownEditor({
 
   return (
     <div className="h-full min-h-0 min-w-0 bg-ink">
-      <MarkdownTableControls
-        view={viewRef.current}
-        context={tableContext}
-        onCommand={() => setTableContext(getTableContext(viewRef.current))}
-        onRevealSource={(range) => renderContextRef.current.onSourceJump?.(range)}
-      />
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
       {imageDialogOpen && core && (
         <MarkdownImageDialog
