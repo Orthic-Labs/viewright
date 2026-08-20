@@ -102,18 +102,18 @@ export async function stopOwned(child, graceMs = 5_000) {
 function buildNativeBinary(env) {
   return new Promise((resolveBinary, reject) => {
     const output = [];
-    const build = spawnOwned(
-      "rightkit",
-      [
-        "cargo",
-        "build",
-        "--manifest-path",
-        "src-tauri/Cargo.toml",
-        "--no-default-features",
-        "--message-format=json-render-diagnostics",
-      ],
-      { env, stdio: ["ignore", "pipe", "inherit"] },
-    );
+    const cargoArgs = [
+      "cargo",
+      "build",
+      "--manifest-path",
+      "src-tauri/Cargo.toml",
+      "--no-default-features",
+      "--message-format=json-render-diagnostics",
+    ];
+    const command = process.platform === "win32" ? (process.env.ComSpec ?? "cmd.exe") : "rightkit";
+    const args =
+      process.platform === "win32" ? ["/d", "/s", "/c", "rightkit.cmd", ...cargoArgs] : cargoArgs;
+    const build = spawnOwned(command, args, { env, stdio: ["ignore", "pipe", "inherit"] });
     build.stdout.on("data", (chunk) => {
       const text = chunk.toString();
       output.push(text);
