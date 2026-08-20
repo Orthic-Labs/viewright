@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Ref,
+  type RefObject,
+} from "react";
 import { EditorState, Plugin, PluginKey } from "prosemirror-state";
 import { toggleMark } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
@@ -92,7 +100,34 @@ export function innerFromDoc(tag: string, doc: ReturnType<typeof parseHtmlToPm>)
   return sanitizeHtmlForVisual(serialized);
 }
 
+/**
+ * Narrow parent-facing controls for the transient rich-edit session. This is
+ * the seam the document top toolbar drives for HTML rich editing; it
+ * intentionally never exposes the raw ProseMirror view.
+ */
+export type HtmlSafeBlockEditorHandle = {
+  /** Focus the transient editor without moving its selection. */
+  focus: () => void;
+  /** Rename the edited block, same path as the floating block-type select. */
+  changeBlockType: (nextTag: string) => void;
+  /** Toggle an inline mark on the current selection, same path as B/I/code/S. */
+  toggleMark: (name: "strong" | "em" | "code" | "strike") => void;
+  /** Open the add-link prompt for the current selection; errors if it is empty. */
+  requestAddLink: () => void;
+  /** Open the edit-link prompt prefilled with the given href. */
+  requestEditLink: (href: string) => void;
+  /** Open the replace-image prompt prefilled with the given src. */
+  requestReplaceImage: (src: string) => void;
+  /** Open the attribute prompt (name=value). */
+  requestEditAttribute: () => void;
+  /** Commit the draft, same path as Done. */
+  done: () => Promise<void>;
+  /** Discard the draft and close, same path as Cancel/Escape. */
+  cancel: () => Promise<void>;
+};
+
 export function HtmlSafeBlockEditor({
+  ref,
   identity,
   snapshot,
   geometry,
@@ -103,6 +138,8 @@ export function HtmlSafeBlockEditor({
   anchorHref,
   anchorSrc,
 }: {
+  /** Parent-facing session controls (the rich-edit session seam). */
+  ref?: Ref<HtmlSafeBlockEditorHandle>;
   identity: BlockDraftIdentity;
   snapshot: BlockDraftSnapshot;
   geometry: { left: number; top: number; width: number; height: number };
@@ -265,6 +302,27 @@ export function HtmlSafeBlockEditor({
     setPrompt({ kind, initial });
     setPromptValue(initial);
   };
+  const requestAddLink = () => {
+    const view = viewRef.current;
+    if (!view || view.state.selection.empty) {
+      setError("Select some text first, then add a link.");
+      return;
+    }
+    const { from, to } = view.state.selection;
+    pendingLinkRange.current = { from, to };
+    openPrompt("addLink", "https://");
+  };
+  useImperativeHandle(ref, () => ({
+    focus: () => viewRef.current?.focus(),
+    changeBlockType,
+    toggleMark: mark,
+    requestAddLink,
+    requestEditLink: (href) => openPrompt("link", href),
+    requestReplaceImage: (src) => openPrompt("image", src),
+    requestEditAttribute: () => openPrompt("attribute", ""),
+    done,
+    cancel: discard,
+  }));
   const submitPrompt = () => {
     if (!prompt) return;
     if (prompt.kind === "addLink") {
@@ -397,16 +455,7 @@ export function HtmlSafeBlockEditor({
             title="Wrap the selected text in a link"
             className="vr-press rounded border border-line px-2 py-1 underline"
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              const view = viewRef.current;
-              if (!view || view.state.selection.empty) {
-                setError("Select some text first, then add a link.");
-                return;
-              }
-              const { from, to } = view.state.selection;
-              pendingLinkRange.current = { from, to };
-              openPrompt("addLink", "https://");
-            }}
+            onClick={requestAddLink}
           >
             Link
           </button>

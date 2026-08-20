@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { createRef } from "react";
 import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
-import { HtmlSafeBlockEditor, innerFromDoc, resolveOpaqueEditorBackground } from "./HtmlSafeBlockEditor";
+import {
+  HtmlSafeBlockEditor,
+  innerFromDoc,
+  resolveOpaqueEditorBackground,
+  type HtmlSafeBlockEditorHandle,
+} from "./HtmlSafeBlockEditor";
+import type { BlockRichOpHandler } from "./htmlBlockEditing";
 import { parseHtmlToPm } from "./htmlPmParse";
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
@@ -350,6 +357,172 @@ describe("HtmlSafeBlockEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await vi.waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
     expect(commit.mock.calls[0]?.[0].currentText).not.toContain("script");
+  });
+});
+
+describe("HtmlSafeBlockEditor session handle", () => {
+  function setupWithHandle(options?: {
+    originalText?: string;
+    anchorHref?: string;
+    anchorSrc?: string;
+    onRichOp?: BlockRichOpHandler;
+  }) {
+    const handleRef = createRef<HtmlSafeBlockEditorHandle>();
+    const commit = vi.fn(() => ({ ok: true }) as const);
+    const registry = createBlockDraftRegistry();
+    registry.begin({
+      identity,
+      blockKind: "html:p",
+      originalRevision: "r1",
+      sourceRange: { start: 0, end: 11 },
+      sourceChecksum: "c1",
+      originalText: options?.originalText ?? "Hello",
+      commit,
+      discard: () => {},
+    });
+    const onClose = vi.fn();
+    render(
+      <BlockDraftProvider registry={registry}>
+        <HtmlSafeBlockEditor
+          ref={handleRef}
+          identity={identity}
+          snapshot={registry.get(identity)!}
+          geometry={geometry}
+          onClose={onClose}
+          anchorHref={options?.anchorHref}
+          anchorSrc={options?.anchorSrc}
+          onRichOp={options?.onRichOp}
+        />
+      </BlockDraftProvider>,
+    );
+    const handle = handleRef.current;
+    expect(handle).not.toBeNull();
+    return { handle: handle as HtmlSafeBlockEditorHandle, registry, commit, onClose };
+  }
+
+  // ProseMirror reads the DOM selection on focus + selectionchange; mirror a user drag-select.
+  function selectEditorText(length: number) {
+    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
+    expect(proseMirror).not.toBeNull();
+    proseMirror?.focus();
+    const textNode = proseMirror?.querySelector("p")?.firstChild;
+    expect(textNode).toBeTruthy();
+    const range = document.createRange();
+    range.setStart(textNode as Node, 0);
+    range.setEnd(textNode as Node, length);
+    const selection = document.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+  }
+
+  it("done() commits once and closes like the Done button", async () => {
+    const { handle, commit, onClose } = setupWithHandle();
+    await act(async () => {
+      await handle.done();
+    });
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancel() discards without committing and closes like Cancel", async () => {
+    const { handle, commit, onClose } = setupWithHandle();
+    await act(async () => {
+      await handle.cancel();
+    });
+    expect(commit).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("changeBlockType() renames the draft like the floating block-type select", async () => {
+    const { handle, registry } = setupWithHandle();
+    await act(async () => {
+      handle.changeBlockType("h2");
+    });
+    expect(registry.get(identity)?.targetTag).toBe("h2");
+  });
+
+  it("toggleMark() wraps the selected text like the floating B button", async () => {
+    const { handle, registry } = setupWithHandle({ originalText: "Hello world" });
+    await act(async () => {
+      selectEditorText("Hello".length);
+    });
+    await act(async () => {
+      handle.toggleMark("strong");
+    });
+    expect(registry.get(identity)?.currentText).toContain("<strong>Hello</strong>");
+  });
+
+  it("requestAddLink() errors when the selection is empty", async () => {
+    const { handle } = setupWithHandle();
+    await act(async () => {
+      handle.requestAddLink();
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Select some text first");
+    expect(screen.queryByRole("textbox", { name: "Link URL" })).toBeNull();
+  });
+
+  it("requestAddLink() opens the add-link prompt for a selection and Apply wraps it", async () => {
+    const { handle, registry } = setupWithHandle({ originalText: "Hello world" });
+    await act(async () => {
+      selectEditorText("Hello".length);
+    });
+    await act(async () => {
+      handle.requestAddLink();
+    });
+    expect(screen.getByRole("textbox", { name: "Link URL" })).toHaveValue("https://");
+    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    expect(registry.get(identity)?.currentText).toContain('<a href="https://">Hello</a>');
+  });
+
+  it("requestEditLink() opens the edit-link prompt prefilled and routes setLink", async () => {
+    const onRichOp = vi.fn();
+    const { handle } = setupWithHandle({ anchorHref: "https://example.com", onRichOp });
+    await act(async () => {
+      handle.requestEditLink("https://example.com");
+    });
+    const input = screen.getByRole("textbox", { name: "Link URL" });
+    expect(input).toHaveValue("https://example.com");
+    fireEvent.change(input, { target: { value: "https://edited.example" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "setLink", href: "https://edited.example" });
+  });
+
+  it("requestReplaceImage() opens the image prompt prefilled and routes imageReplace", async () => {
+    const onRichOp = vi.fn();
+    const { handle } = setupWithHandle({ anchorSrc: "old.png", onRichOp });
+    await act(async () => {
+      handle.requestReplaceImage("old.png");
+    });
+    const input = screen.getByRole("textbox", { name: "Image URL" });
+    expect(input).toHaveValue("old.png");
+    fireEvent.change(input, { target: { value: "new.png" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "imageReplace", src: "new.png" });
+  });
+
+  it("requestEditAttribute() opens the attribute prompt and routes setAttribute", async () => {
+    const onRichOp = vi.fn();
+    const { handle } = setupWithHandle({ onRichOp });
+    await act(async () => {
+      handle.requestEditAttribute();
+    });
+    const input = screen.getByRole("textbox", { name: "Attribute name=value" });
+    fireEvent.change(input, { target: { value: "title=Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "setAttribute", name: "title", value: "Hello" });
+  });
+
+  it("focus() returns focus to the transient editor", async () => {
+    const { handle } = setupWithHandle();
+    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
+    expect(proseMirror).not.toBeNull();
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).not.toBe(proseMirror);
+    await act(async () => {
+      handle.focus();
+    });
+    expect(document.activeElement).toBe(proseMirror);
   });
 });
 
