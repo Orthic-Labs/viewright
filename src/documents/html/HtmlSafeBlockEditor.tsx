@@ -20,24 +20,9 @@ import { serializePmToHtmlFragment } from "./htmlPmSerialize";
 import { sanitizeHtmlForVisual, sanitizeHtmlPasteFragment } from "./htmlVisualSanitize";
 import { trackHtmlObserver, trackHtmlProseMirror } from "./htmlResourceLifecycle";
 import type { HtmlInlineStyle } from "./sourceMap";
-import type { RichBlockOp, StructuralAction, StructuralSurface } from "./htmlOperationPlanner";
+import type { RichBlockOp } from "./htmlOperationPlanner";
 
 const OPAQUE_EDITOR_FALLBACK_BG = "var(--panel)";
-
-const BLOCK_TYPES = [
-  "p",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "div",
-  "section",
-  "article",
-  "blockquote",
-  "pre",
-] as const;
 
 // getComputedStyle().backgroundColor almost never comes back undefined/"" — an element with no
 // author background still reports "rgba(0, 0, 0, 0)" (fully transparent), which is truthy as a
@@ -133,10 +118,7 @@ export function HtmlSafeBlockEditor({
   geometry,
   visualStyle,
   onClose,
-  onStructuralOp,
   onRichOp,
-  anchorHref,
-  anchorSrc,
 }: {
   /** Parent-facing session controls (the rich-edit session seam). */
   ref?: Ref<HtmlSafeBlockEditorHandle>;
@@ -145,14 +127,8 @@ export function HtmlSafeBlockEditor({
   geometry: { left: number; top: number; width: number; height: number };
   visualStyle?: HtmlInlineStyle;
   onClose: () => void;
-  /** Contextual structural actions (table rows/columns, list items). One transaction each. */
-  onStructuralOp?: (surface: StructuralSurface, action: StructuralAction) => void;
   /** Structural/attribute actions on the selected block or its inline anchor. */
   onRichOp?: (op: RichBlockOp) => void;
-  /** Reported href of the inline <a> the double-click landed on (untrusted locator). */
-  anchorHref?: string;
-  /** Reported src of the inline <img> the double-click landed on (untrusted locator). */
-  anchorSrc?: string;
 }) {
   const drafts = useBlockDrafts();
   const host = useRef<HTMLDivElement>(null);
@@ -165,14 +141,6 @@ export function HtmlSafeBlockEditor({
   const tag = (snapshot.targetTag ?? snapshot.blockKind).replace(/^html:/, "") || "p";
   const targetTagRef = useRef<string | undefined>(snapshot.targetTag);
   targetTagRef.current = snapshot.targetTag;
-  // List items and table cells have constrained content models — renaming them into arbitrary
-  // block tags would invent structure the parser reinterprets; keep the control inline-only.
-  const renameable = !["li", "td", "th", "tr"].includes(tag);
-  const tableCell = tag === "td" || tag === "th";
-  const listItem = tag === "li";
-  const structural = (action: StructuralAction) => {
-    onStructuralOp?.(tableCell ? "table" : "list", action);
-  };
 
   // Keep overlay positioned by reported geometry; reposition on resize via ResizeObserver
   // while open. Geometry comes from the Safe iframe's ResizeObserver + scroll/resize.
@@ -393,238 +361,6 @@ export function HtmlSafeBlockEditor({
       onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
-      <div
-        className={`absolute left-0 z-10 flex min-w-max items-center gap-1 rounded border border-line bg-panel-2 p-1 text-xs text-muted shadow-xl ${liveGeometry.top < 52 ? "top-[calc(100%+6px)]" : "bottom-[calc(100%+6px)]"}`}
-      >
-        <span className="px-1">HTML</span>
-        {renameable && (
-          <select
-            aria-label="Block type"
-            value={tag}
-            onChange={(event) => changeBlockType(event.target.value)}
-            onMouseDown={(event) => event.stopPropagation()}
-            className="vr-press rounded border border-line bg-panel-2 px-1 py-1 text-xs"
-          >
-            {BLOCK_TYPES.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        )}
-        <div className="flex gap-1 border-l border-line pl-1">
-          <button
-            type="button"
-            aria-label="Bold"
-            className="vr-press rounded border border-line px-2 py-1"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => mark("strong")}
-          >
-            B
-          </button>
-          <button
-            type="button"
-            aria-label="Italic"
-            className="vr-press rounded border border-line px-2 py-1 italic"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => mark("em")}
-          >
-            I
-          </button>
-          <button
-            type="button"
-            aria-label="Inline code"
-            className="vr-press rounded border border-line px-2 py-1 font-mono"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => mark("code")}
-          >
-            {"</>"}
-          </button>
-          <button
-            type="button"
-            aria-label="Strikethrough"
-            className="vr-press rounded border border-line px-2 py-1 line-through"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => mark("strike")}
-          >
-            S
-          </button>
-          <button
-            type="button"
-            aria-label="Add link"
-            title="Wrap the selected text in a link"
-            className="vr-press rounded border border-line px-2 py-1 underline"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={requestAddLink}
-          >
-            Link
-          </button>
-        </div>
-        {onRichOp && anchorHref !== undefined && (
-          <div className="flex gap-1 border-l border-line pl-1">
-            <button
-              type="button"
-              aria-label="Edit link"
-              title="Edit this link's URL"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => openPrompt("link", anchorHref)}
-            >
-              Link
-            </button>
-            <button
-              type="button"
-              aria-label="Remove link"
-              title="Remove this link"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onRichOp({ kind: "removeLink" })}
-            >
-              Unlink
-            </button>
-          </div>
-        )}
-        {onRichOp && anchorSrc !== undefined && (
-          <div className="flex gap-1 border-l border-line pl-1">
-            <button
-              type="button"
-              aria-label="Replace image"
-              title="Replace this image's source"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => openPrompt("image", anchorSrc)}
-            >
-              Image
-            </button>
-          </div>
-        )}
-        {onRichOp && !tableCell && !listItem && (
-          <div className="flex gap-1 border-l border-line pl-1">
-            <button
-              type="button"
-              aria-label="Edit attribute"
-              title="Set an attribute on this block (name=value)"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => openPrompt("attribute", "")}
-            >
-              Attr
-            </button>
-            <button
-              type="button"
-              aria-label="Wrap block"
-              title="Wrap block in a div"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onRichOp({ kind: "wrap" })}
-            >
-              Wrap
-            </button>
-            <button
-              type="button"
-              aria-label="Unwrap block"
-              title="Remove this block's wrapper"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onRichOp({ kind: "unwrap" })}
-            >
-              Unwrap
-            </button>
-            <button
-              type="button"
-              aria-label="Delete block"
-              title="Delete this block"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onRichOp({ kind: "deleteNode" })}
-            >
-              Delete
-            </button>
-          </div>
-        )}
-        {onStructuralOp && tableCell && (
-          <div className="flex gap-1 border-l border-line pl-1">
-            <button
-              type="button"
-              aria-label="Insert table row below"
-              title="Insert row below"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => structural("insertRow")}
-            >
-              Row+
-            </button>
-            <button
-              type="button"
-              aria-label="Delete table row"
-              title="Delete this row"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => structural("deleteRow")}
-            >
-              Row−
-            </button>
-            <button
-              type="button"
-              aria-label="Insert table column"
-              title="Insert column right"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => structural("insertColumn")}
-            >
-              Col+
-            </button>
-            <button
-              type="button"
-              aria-label="Delete table column"
-              title="Delete this column"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => structural("deleteColumn")}
-            >
-              Col−
-            </button>
-          </div>
-        )}
-        {onStructuralOp && listItem && (
-          <div className="flex gap-1 border-l border-line pl-1">
-            <button
-              type="button"
-              aria-label="Insert list item"
-              title="Insert item below"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => structural("insertItem")}
-            >
-              Item+
-            </button>
-            <button
-              type="button"
-              aria-label="Delete list item"
-              title="Delete this item"
-              className="vr-press rounded border border-line px-1.5 py-1"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => structural("deleteItem")}
-            >
-              Item−
-            </button>
-          </div>
-        )}
-        <button
-          type="button"
-          className="vr-press rounded border border-line px-2 py-1 text-xs"
-          onClick={() => void discard()}
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="vr-press rounded bg-copper px-2 py-1 text-xs text-white"
-          onClick={() => void done()}
-        >
-          Done
-        </button>
-      </div>
       <div
         ref={host}
         className="min-h-[inherit] [&_.ProseMirror]:min-h-[inherit] [&_.ProseMirror]:outline-none [&_.ProseMirror>*:first-child]:mt-0 [&_.ProseMirror>*:last-child]:mb-0"

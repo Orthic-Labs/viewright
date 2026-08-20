@@ -49,7 +49,8 @@ import { HtmlDocumentSource } from "./HtmlDocumentSource";
 import { HtmlDocumentEdit } from "./HtmlDocumentEdit";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import { useCloseFindOnSurfaceChange } from "../../app/useCloseFindOnSurfaceChange";
-import { HtmlSafeBlockEditor } from "./HtmlSafeBlockEditor";
+import { HtmlSafeBlockEditor, type HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
+import { HtmlRichEditToolbar } from "./HtmlRichEditToolbar";
 import { resolveSafeBlockTarget, sourceChecksum, type HtmlSafeBlockTarget } from "./sourceMap";
 import {
   htmlColdStateCache,
@@ -433,6 +434,9 @@ export function HtmlDocument({
   // Legacy persisted visual values degrade to Interactive; both rendered modes use scoped editing.
   const mode = (view === "preview" ? "preview" : "interactive") as "interactive" | "preview";
   const [safeTarget, setSafeTarget] = useState<HtmlSafeBlockTarget | null>(null);
+  // Narrow controls for the active rich-edit session; the top toolbar dereferences this at event
+  // time (the editor mounts in the same render pass that first shows the toolbar).
+  const richEditRef = useRef<HtmlSafeBlockEditorHandle | null>(null);
 
   useEffect(() => {
     if (!active || mode !== "interactive" || drawerOpen || error) return;
@@ -1448,6 +1452,10 @@ export function HtmlDocument({
 
   const viewportWidth = viewportWidthPx(effectiveViewport);
 
+  // Rich-edit session state for the top toolbar (mirrors the overlay mount condition below).
+  const blockIdentity = { documentPath: entryPath, pagePath: activePath };
+  const blockSnapshot = safeTarget ? blockDrafts.get(blockIdentity) : undefined;
+
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-ink">
       <PreviewChrome
@@ -1464,6 +1472,18 @@ export function HtmlDocument({
         findMode={drawerOpen ? undefined : findMode}
         onRequestFind={onRequestFind}
         onRequestReplace={drawerOpen ? undefined : onRequestReplace}
+        richEdit={
+          safeTarget && blockSnapshot ? (
+            <HtmlRichEditToolbar
+              handleRef={richEditRef}
+              snapshot={blockSnapshot}
+              anchorHref={safeTarget.href}
+              anchorSrc={safeTarget.src}
+              onRichOp={(op) => void runBlockRichOp(op)}
+              onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
+            />
+          ) : null
+        }
         trailing={{
           label: "source",
           ariaLabel: "Toggle source",
@@ -1508,27 +1528,17 @@ export function HtmlDocument({
             onSafeBlockTarget={handleSafeBlockTarget}
             onLinkHover={setHoveredLink}
             overlay={
-              safeTarget
-                ? (() => {
-                    const identity = { documentPath: entryPath, pagePath: activePath };
-                    const snapshot = blockDrafts.get(identity);
-                    return snapshot ? (
-                      <HtmlSafeBlockEditor
-                        identity={identity}
-                        snapshot={snapshot}
-                        geometry={safeTarget.geometry}
-                        visualStyle={safeTarget.style}
-                        onClose={closeInlineEditor}
-                        onStructuralOp={(surface, action) =>
-                          void runBlockStructuralOp(surface, action)
-                        }
-                        onRichOp={(op) => void runBlockRichOp(op)}
-                        anchorHref={safeTarget.href}
-                        anchorSrc={safeTarget.src}
-                      />
-                    ) : null;
-                  })()
-                : null
+              safeTarget && blockSnapshot ? (
+                <HtmlSafeBlockEditor
+                  ref={richEditRef}
+                  identity={blockIdentity}
+                  snapshot={blockSnapshot}
+                  geometry={safeTarget.geometry}
+                  visualStyle={safeTarget.style}
+                  onClose={closeInlineEditor}
+                  onRichOp={(op) => void runBlockRichOp(op)}
+                />
+              ) : null
             }
             active={active}
           />

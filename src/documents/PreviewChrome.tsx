@@ -46,6 +46,7 @@ export function PreviewChrome({
   onBack,
   onForward,
   trailing,
+  richEdit,
   findBar,
   findMode,
   onRequestFind,
@@ -64,6 +65,11 @@ export function PreviewChrome({
   onBack?: () => void;
   onForward?: () => void;
   trailing: ChromeTrailing;
+  /**
+   * Contextual rich-edit controls rendered between the address bar and the
+   * trailing cluster while a block edit session is active (HTML only).
+   */
+  richEdit?: ReactNode;
   findBar?: ReactNode;
   findMode?: DocumentSearchMode;
   onRequestFind?: () => void;
@@ -134,6 +140,8 @@ export function PreviewChrome({
         <ChromeButton ariaLabel="Reload preview" onClick={onReload} className="md:hidden">
           <ReloadIcon />
         </ChromeButton>
+
+        {richEdit}
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <ViewportSwitch value={viewport} onChange={onViewport} />
