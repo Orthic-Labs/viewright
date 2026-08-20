@@ -79,6 +79,55 @@ async function openAppFind(cdp, selector) {
   throw new Error("Timed out waiting for app Find shortcut.");
 }
 
+async function waitForHtmlPreviewContent(cdp) {
+  await waitFor(
+    cdp,
+    "interactive HTML authored content",
+    `(() => {
+      const iframe = document.querySelector('iframe[title="Interactive HTML preview"]');
+      const srcdoc = iframe?.getAttribute('srcdoc') ?? '';
+      if (!srcdoc.includes('Local HTML preview')) return false;
+      const parsed = new DOMParser().parseFromString(srcdoc, 'text/html');
+      parsed.querySelectorAll('script,style').forEach((node) => node.remove());
+      return (parsed.body?.innerText ?? parsed.body?.textContent ?? '').includes('Local HTML preview');
+    })()`,
+  );
+  await evaluate(
+    cdp,
+    "reset interactive HTML visual position",
+    `(() => {
+      const iframe = document.querySelector('iframe[title="Interactive HTML preview"]');
+      const srcdoc = iframe?.getAttribute('srcdoc') ?? '';
+      const match = srcdoc.match(/const sessionId = ([^;]+);/);
+      if (!match || !iframe?.contentWindow) return false;
+      iframe.contentWindow.postMessage({
+        type: 'viewright:interactive-html-scroll-top',
+        sessionId: JSON.parse(match[1]),
+      }, '*');
+      return true;
+    })()`,
+  );
+  await waitForAnimationFrames(cdp, "interactive HTML child paint", 6);
+  await sleep(1_000);
+}
+
+async function waitForSafeHtmlPreviewContent(cdp) {
+  await waitFor(
+    cdp,
+    "safe HTML authored content",
+    `(() => {
+      const iframe = document.querySelector('iframe[title="HTML preview"]');
+      const srcdoc = iframe?.getAttribute('srcdoc') ?? '';
+      if (!srcdoc.includes('Local HTML preview')) return false;
+      const parsed = new DOMParser().parseFromString(srcdoc, 'text/html');
+      parsed.querySelectorAll('script,style').forEach((node) => node.remove());
+      return (parsed.body?.innerText ?? parsed.body?.textContent ?? '').includes('Local HTML preview');
+    })()`,
+  );
+  await waitForAnimationFrames(cdp, "safe HTML child paint", 6);
+  await sleep(500);
+}
+
 const appPort = getFreePort();
 const debugPort = getFreePort();
 const profileDir = resolve(`.cache/qa-cdp-profile-${debugPort}`);
@@ -201,6 +250,15 @@ try {
         `${doc} tab opened`,
         `document.body.innerText.includes(${JSON.stringify(expectedTitle)})`,
       );
+      if (doc === "html") {
+        await waitForHtmlPreviewContent(cdp);
+        await evaluate(
+          cdp,
+          "switch general HTML visual QA to Safe",
+          `document.querySelector('button[role="switch"][aria-checked="true"]')?.click()`,
+        );
+        await waitForSafeHtmlPreviewContent(cdp);
+      }
       const frame = await evaluateJson(
         cdp,
         `${doc} frame`,
@@ -291,6 +349,7 @@ try {
         ) {
           throw new Error(`${doc} toolbar Find layout invalid: ${JSON.stringify(findLayout)}`);
         }
+        if (doc === "html") await waitForSafeHtmlPreviewContent(cdp);
         await screenshot(cdp, OUT_DIR, `viewright-functional-${doc}-find.png`);
         if (doc === "md") {
           await cdp.send("Emulation.setDeviceMetricsOverride", {
@@ -338,6 +397,7 @@ try {
           `${doc} find closed`,
           `!document.querySelector('[data-vr-find-placement]')`,
         );
+        if (doc === "html") await waitForSafeHtmlPreviewContent(cdp);
       }
       if (doc === "md") {
         await waitFor(

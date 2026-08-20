@@ -112,16 +112,19 @@ async function waitForPreviewReady(cdp, title, { bridge = false }) {
     `(() => {
       const iframe = document.querySelector(${JSON.stringify(`iframe[title="${title}"]`)});
       if (!(iframe instanceof HTMLIFrameElement)) return false;
-      if (!${bridge ? "true" : "false"}) return true;
       const srcdoc = iframe.getAttribute("srcdoc") ?? "";
-      return Boolean(
-        srcdoc.match(/const sessionId = [^;]+;/) &&
+      const parsed = new DOMParser().parseFromString(srcdoc, 'text/html');
+      parsed.querySelectorAll('script,style').forEach((node) => node.remove());
+      const authoredContent = (parsed.body?.innerText ?? parsed.body?.textContent ?? '').trim();
+      if (!authoredContent) return false;
+      if (!${bridge ? "true" : "false"}) return true;
+      return Boolean(srcdoc.match(/const sessionId = [^;]+;/) &&
         srcdoc.includes("viewright:interactive-html-surface") &&
-        srcdoc.includes("viewright:interactive-html-edit-visual"),
-      );
+        srcdoc.includes("viewright:interactive-html-edit-visual"));
     })()`,
   );
-  await waitForAnimationFrames(cdp, `${title} child document painted`);
+  await waitForAnimationFrames(cdp, `${title} child document painted`, 6);
+  await sleep(500);
 }
 
 async function dispatchPreviewDoubleClick(cdp, title) {
@@ -436,11 +439,27 @@ try {
   // rather than merely "the DOM changed".
   const srcdocOf = (title) =>
     `(document.querySelector('iframe[title="${title}"]')?.getAttribute('srcdoc') ?? '')`;
-  await evaluate(cdp, "open source for structural fixture", `document.querySelector('button[aria-label="Toggle source"]')?.click()`);
-  await waitFor(cdp, "source drawer for structural fixture", "!!document.querySelector('.cm-editor')");
+  await evaluate(
+    cdp,
+    "open source for structural fixture",
+    `document.querySelector('button[aria-label="Toggle source"]')?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "source drawer for structural fixture",
+    "!!document.querySelector('.cm-editor')",
+  );
   await setSource(cdp, structuralSource, "Structural QA");
-  await evaluate(cdp, "close source for structural fixture", `document.querySelector('button[aria-label="Toggle source"]')?.click()`);
-  await waitFor(cdp, "structural fixture rendered", `!document.querySelector('.cm-editor') && ${srcdocOf('HTML preview')}.includes('Structural QA')`);
+  await evaluate(
+    cdp,
+    "close source for structural fixture",
+    `document.querySelector('button[aria-label="Toggle source"]')?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "structural fixture rendered",
+    `!document.querySelector('.cm-editor') && ${srcdocOf("HTML preview")}.includes('Structural QA')`,
+  );
   await waitForPreviewReady(cdp, "HTML preview", {});
   // The preview rebuild is debounced; opening the block editor before it settles
   // lets a late rebuild tear the editor down mid-scenario.
@@ -464,7 +483,12 @@ try {
     for (let attempt = 0; attempt < 3; attempt++) {
       await doubleClick(cdp, box.x, box.y);
       try {
-        await waitFor(cdp, `cell editor attempt ${attempt + 1}`, `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`, 2_000);
+        await waitFor(
+          cdp,
+          `cell editor attempt ${attempt + 1}`,
+          `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
+          2_000,
+        );
         return;
       } catch {
         await sleep(300);
@@ -481,16 +505,19 @@ try {
     `[...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`,
   );
   for (const label of ["Row", "Column"]) {
-    if (!toolbar.includes(label)) throw new Error(`Table toolbar missing ${label} trigger: ${JSON.stringify(toolbar)}`);
+    if (!toolbar.includes(label))
+      throw new Error(`Table toolbar missing ${label} trigger: ${JSON.stringify(toolbar)}`);
   }
-  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-structural-toolbar.png"));
+  evidence.screenshots.push(
+    await screenshot(cdp, outDir, "viewright-h3-html-structural-toolbar.png"),
+  );
 
   // Each committed structural transaction closes the block editor, and a late
   // debounced rebuild can close it too — so always prove the editor is open and
   // the control is present before clicking, instead of silently no-opping.
   const structuralMenus = {};
   const structuralTableState = () => `(() => {
-    const s = ${srcdocOf('HTML preview')};
+    const s = ${srcdocOf("HTML preview")};
     const doc = new DOMParser().parseFromString(s, 'text/html');
     const grid = doc.querySelector('#grid');
     return {
@@ -502,7 +529,13 @@ try {
     };
   })()`;
   const clickStructural = async (label) => {
-    if (!(await evaluateJson(cdp, `editor open before ${label}`, `!!document.querySelector('[data-testid="html-safe-block-editor"]')`)))
+    if (
+      !(await evaluateJson(
+        cdp,
+        `editor open before ${label}`,
+        `!!document.querySelector('[data-testid="html-safe-block-editor"]')`,
+      ))
+    )
       await openCellEditor();
     const surface = label.toLowerCase().includes("column") ? "Column" : "Row";
     await waitFor(
@@ -538,16 +571,17 @@ try {
   };
 
   await clickStructural("Insert table column");
-  const structuralState = async (label) =>
-    evaluateJson(cdp, label, structuralTableState());
+  const structuralState = async (label) => evaluateJson(cdp, label, structuralTableState());
   try {
     await waitFor(
       cdp,
       "column insert reached the rendered source",
-      `(() => { const s = ${srcdocOf('HTML preview')}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return grid?.querySelectorAll('td').length === 6 && !!grid?.querySelector('[data-keep="a2"]') && !!grid?.querySelector('[data-keep="b2"]'); })()`,
+      `(() => { const s = ${srcdocOf("HTML preview")}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return grid?.querySelectorAll('td').length === 6 && !!grid?.querySelector('[data-keep="a2"]') && !!grid?.querySelector('[data-keep="b2"]'); })()`,
     );
   } catch (error) {
-    throw new Error(`${error.message}: ${JSON.stringify(await structuralState("column insert failure state"))}`);
+    throw new Error(
+      `${error.message}: ${JSON.stringify(await structuralState("column insert failure state"))}`,
+    );
   }
   // A committed structural transaction closes the block editor, so reopen the cell
   // before driving the next contextual action.
@@ -556,20 +590,16 @@ try {
     await waitFor(
       cdp,
       "row insert reached the rendered source",
-      `(() => { const s = ${srcdocOf('HTML preview')}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return grid?.querySelectorAll('tr').length === 3 && grid?.querySelectorAll('td').length === 9; })()`,
+      `(() => { const s = ${srcdocOf("HTML preview")}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return grid?.querySelectorAll('tr').length === 3 && grid?.querySelectorAll('td').length === 9; })()`,
     );
   } catch (error) {
-    const state = await evaluateJson(
-      cdp,
-      "row insert failure state",
-      structuralTableState(),
-    );
+    const state = await evaluateJson(cdp, "row insert failure state", structuralTableState());
     throw new Error(`${error.message}: ${JSON.stringify(state)}`);
   }
   const afterStructural = await evaluateJson(
     cdp,
     "structural fidelity evidence",
-    `(() => { const s = ${srcdocOf('HTML preview')}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return {
+    `(() => { const s = ${srcdocOf("HTML preview")}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return {
         cells: grid?.querySelectorAll('td').length ?? 0,
         rows: grid?.querySelectorAll('tr').length ?? 0,
         keptAttributes: ['a1','a2','b1','b2'].every((k) => !!grid?.querySelector('[data-keep="' + k + '"]')),
@@ -578,7 +608,9 @@ try {
   );
   if (!afterStructural.keptAttributes || !afterStructural.titleIntact)
     throw new Error(`Structural ops damaged untouched source: ${JSON.stringify(afterStructural)}`);
-  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-structural-after.png"));
+  evidence.screenshots.push(
+    await screenshot(cdp, outDir, "viewright-h3-html-structural-after.png"),
+  );
 
   // Undo must walk both transactions back to the exact pre-edit source (multi-patch inverse).
   // Undo is ignored while a block draft is open, so close the editor first, then
@@ -588,19 +620,27 @@ try {
     "close block editor before undo",
     `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
   );
-  await waitFor(cdp, "block editor closed before undo", `!document.querySelector('[data-testid="html-safe-block-editor"]')`);
+  await waitFor(
+    cdp,
+    "block editor closed before undo",
+    `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
+  );
   await evaluate(cdp, "undo structural row", `window.dispatchEvent(new Event('viewright:undo'))`);
   await sleep(300);
-  await evaluate(cdp, "undo structural column", `window.dispatchEvent(new Event('viewright:undo'))`);
+  await evaluate(
+    cdp,
+    "undo structural column",
+    `window.dispatchEvent(new Event('viewright:undo'))`,
+  );
   await waitFor(
     cdp,
     "undo walked both structural transactions back",
-    `(() => { const s = ${srcdocOf('HTML preview')}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return grid?.querySelectorAll('td').length === 4 && grid?.querySelectorAll('tr').length === 2; })()`,
+    `(() => { const s = ${srcdocOf("HTML preview")}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return grid?.querySelectorAll('td').length === 4 && grid?.querySelectorAll('tr').length === 2; })()`,
   );
   const afterUndo = await evaluateJson(
     cdp,
     "undo evidence",
-    `(() => { const s = ${srcdocOf('HTML preview')}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return { cells: grid?.querySelectorAll('td').length ?? 0, rows: grid?.querySelectorAll('tr').length ?? 0 }; })()`,
+    `(() => { const s = ${srcdocOf("HTML preview")}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return { cells: grid?.querySelectorAll('td').length ?? 0, rows: grid?.querySelectorAll('tr').length ?? 0 }; })()`,
   );
 
   // List surface: open a list item and confirm its own contextual actions.
@@ -622,7 +662,12 @@ try {
     for (let attempt = 0; attempt < 3; attempt++) {
       await doubleClick(cdp, box.x, box.y);
       try {
-        await waitFor(cdp, `list editor attempt ${attempt + 1}`, `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`, 2_000);
+        await waitFor(
+          cdp,
+          `list editor attempt ${attempt + 1}`,
+          `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
+          2_000,
+        );
         break;
       } catch {
         await sleep(300);
@@ -635,18 +680,35 @@ try {
     );
     if (!toolbarLabels.includes("Item"))
       throw new Error(`List toolbar missing Item trigger: ${JSON.stringify(toolbarLabels)}`);
-    await evaluate(cdp, "open Item menu", `document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Item"]')?.click()`);
-    await waitFor(cdp, "Item menu open", `!!document.querySelector('[role="menu"][aria-label="Item"]')`);
+    await evaluate(
+      cdp,
+      "open Item menu",
+      `document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Item"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "Item menu open",
+      `!!document.querySelector('[role="menu"][aria-label="Item"]')`,
+    );
     const menuItems = await evaluateJson(
       cdp,
       "list Item menu evidence",
       `[...document.querySelectorAll('[role="menu"][aria-label="Item"] [role="menuitem"]')].map((item) => item.textContent?.trim()).filter(Boolean)`,
     );
     for (const label of ["Insert list item", "Delete list item"]) {
-      if (!menuItems.includes(label)) throw new Error(`Item menu missing ${label}: ${JSON.stringify(menuItems)}`);
+      if (!menuItems.includes(label))
+        throw new Error(`Item menu missing ${label}: ${JSON.stringify(menuItems)}`);
     }
-    await evaluate(cdp, "close list editor after Item menu evidence", `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`);
-    await waitFor(cdp, "list editor closed after Item menu evidence", `!document.querySelector('[data-testid="html-safe-block-editor"]')`);
+    await evaluate(
+      cdp,
+      "close list editor after Item menu evidence",
+      `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "list editor closed after Item menu evidence",
+      `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
+    );
     return { toolbar: toolbarLabels, menuItems };
   })();
 
@@ -664,11 +726,23 @@ try {
   // app away instead of editing; double-clicking an image did nothing because the
   // locator only matched a text node's parent. Both must now open the block editor
   // and expose their contextual control.
-  await evaluate(cdp, "open source for rich fixture", `document.querySelector('button[aria-label="Toggle source"]')?.click()`);
+  await evaluate(
+    cdp,
+    "open source for rich fixture",
+    `document.querySelector('button[aria-label="Toggle source"]')?.click()`,
+  );
   await waitFor(cdp, "source drawer for rich fixture", "!!document.querySelector('.cm-editor')");
   await setSource(cdp, richSource, "Rich QA");
-  await evaluate(cdp, "close source for rich fixture", `document.querySelector('button[aria-label="Toggle source"]')?.click()`);
-  await waitFor(cdp, "rich fixture rendered", `!document.querySelector('.cm-editor') && ${srcdocOf('HTML preview')}.includes('Rich QA')`);
+  await evaluate(
+    cdp,
+    "close source for rich fixture",
+    `document.querySelector('button[aria-label="Toggle source"]')?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "rich fixture rendered",
+    `!document.querySelector('.cm-editor') && ${srcdocOf("HTML preview")}.includes('Rich QA')`,
+  );
   await waitForPreviewReady(cdp, "HTML preview", {});
   await sleep(2_000);
 
@@ -689,30 +763,58 @@ try {
     for (let attempt = 0; attempt < 4; attempt++) {
       await doubleClick(cdp, box.x, box.y);
       try {
-        await waitFor(cdp, `${label} editor attempt ${attempt + 1}`, `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`, 2_000);
+        await waitFor(
+          cdp,
+          `${label} editor attempt ${attempt + 1}`,
+          `!!document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')`,
+          2_000,
+        );
         return;
       } catch {
         await sleep(300);
       }
     }
     await screenshot(cdp, outDir, `viewright-h3-html-rich-${label}-failed.png`);
-    const navigated = await evaluateJson(cdp, `${label} navigated?`, `({ tabTitle: document.title, previewGone: !document.querySelector('iframe[title="HTML preview"]') })`);
+    const navigated = await evaluateJson(
+      cdp,
+      `${label} navigated?`,
+      `({ tabTitle: document.title, previewGone: !document.querySelector('iframe[title="HTML preview"]') })`,
+    );
     throw new Error(`${label}: block editor did not open. State: ${JSON.stringify(navigated)}`);
   };
   const closeEditor = async () => {
-    await evaluate(cdp, "close rich editor", `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`);
-    await waitFor(cdp, "rich editor closed", `!document.querySelector('[data-testid="html-safe-block-editor"]')`);
+    await evaluate(
+      cdp,
+      "close rich editor",
+      `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "rich editor closed",
+      `!document.querySelector('[data-testid="html-safe-block-editor"]')`,
+    );
   };
-  const labelsNow = () => evaluateJson(cdp, "toolbar labels", `[...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`);
+  const labelsNow = () =>
+    evaluateJson(
+      cdp,
+      "toolbar labels",
+      `[...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`,
+    );
 
   // Link: double-click must EDIT, not navigate.
   await openByCenter('a[data-keep="anchor"]', "link");
   const linkLabels = await labelsNow();
   if (!linkLabels.includes("Edit link") || !linkLabels.includes("Remove link"))
     throw new Error(`Link editor missing link controls: ${JSON.stringify(linkLabels)}`);
-  const stillOnDoc = await evaluateJson(cdp, "still on rich doc", `${srcdocOf('HTML preview')}.includes('Rich QA')`);
+  const stillOnDoc = await evaluateJson(
+    cdp,
+    "still on rich doc",
+    `${srcdocOf("HTML preview")}.includes('Rich QA')`,
+  );
   if (!stillOnDoc) throw new Error("Double-clicking the link navigated the app away.");
-  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-rich-link-toolbar.png"));
+  evidence.screenshots.push(
+    await screenshot(cdp, outDir, "viewright-h3-html-rich-link-toolbar.png"),
+  );
   await closeEditor();
 
   // Image: double-click must open the editor with a Replace image control.
@@ -720,7 +822,9 @@ try {
   const imgLabels = await labelsNow();
   if (!imgLabels.includes("Replace image"))
     throw new Error(`Image editor missing Replace image control: ${JSON.stringify(imgLabels)}`);
-  evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-rich-image-toolbar.png"));
+  evidence.screenshots.push(
+    await screenshot(cdp, outDir, "viewright-h3-html-rich-image-toolbar.png"),
+  );
   await closeEditor();
 
   // Add-link over a selection: open the plain paragraph, select all its text via the editor,
@@ -729,7 +833,10 @@ try {
   // Drag across the first text node with native pointer events so browser selection is delivered
   // through ProseMirror's normal DOM-selection bridge. This exercises toolbar applicability from
   // editor state without calling internal editor handles.
-  const pmTextBox = await evaluateJson(cdp, "prosemirror text box", `(() => {
+  const pmTextBox = await evaluateJson(
+    cdp,
+    "prosemirror text box",
+    `(() => {
     const pm = document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror');
     if (!pm) return null;
     const walker = document.createTreeWalker(pm, NodeFilter.SHOW_TEXT);
@@ -741,43 +848,90 @@ try {
     const r = range.getBoundingClientRect();
     if (r.width <= 2 || r.height <= 0) return null;
     return { left: r.left + 1, right: r.right - 1, y: r.top + r.height / 2 };
-  })()`);
+  })()`,
+  );
   if (!pmTextBox) throw new Error("Block editor text node not found for add-link.");
   await mouseEvent(cdp, "mouseMoved", pmTextBox.left, pmTextBox.y);
   await mouseEvent(cdp, "mousePressed", pmTextBox.left, pmTextBox.y, 1);
   await mouseEvent(cdp, "mouseMoved", pmTextBox.right, pmTextBox.y, 1, 1);
   await mouseEvent(cdp, "mouseReleased", pmTextBox.right, pmTextBox.y, 1);
-  await waitFor(cdp, "editor has a non-empty selection", `(() => {
+  await waitFor(
+    cdp,
+    "editor has a non-empty selection",
+    `(() => {
     const s = window.getSelection && window.getSelection();
     return !!(s && !s.isCollapsed && document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.contains(s.anchorNode));
-  })()`, 3000);
-  await waitFor(cdp, "Add link enabled for selection", `(() => {
+  })()`,
+    3000,
+  );
+  await waitFor(
+    cdp,
+    "Add link enabled for selection",
+    `(() => {
     const button = document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Add link"]');
     return !!button && !button.disabled;
-  })()`, 3000);
+  })()`,
+    3000,
+  );
   const addLinkButton = await evaluateJson(
     cdp,
     "Add link applicability",
     `(() => { const button = document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Add link"]'); return { present: !!button, disabled: !!button?.disabled }; })()`,
   );
   if (!addLinkButton.present || addLinkButton.disabled)
-    throw new Error(`Add link did not become applicable to selected text: ${JSON.stringify(addLinkButton)}`);
-  await evaluate(cdp, "click Add link", `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.getAttribute('aria-label') === 'Add link'))?.click()`);
-  await waitFor(cdp, "add-link prompt open", `!!document.querySelector('[data-testid="html-safe-block-editor"] input[aria-label="Link URL"]')`);
-  await evaluate(cdp, "type url", `(() => {
+    throw new Error(
+      `Add link did not become applicable to selected text: ${JSON.stringify(addLinkButton)}`,
+    );
+  await evaluate(
+    cdp,
+    "click Add link",
+    `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.getAttribute('aria-label') === 'Add link'))?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "add-link prompt open",
+    `!!document.querySelector('[data-testid="html-safe-block-editor"] input[aria-label="Link URL"]')`,
+  );
+  await evaluate(
+    cdp,
+    "type url",
+    `(() => {
     const input = document.querySelector('[data-testid="html-safe-block-editor"] input[aria-label="Link URL"]');
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
     setter.call(input, 'https://example.com/new');
     input.dispatchEvent(new Event('input', { bubbles: true }));
-  })()`);
-  await evaluate(cdp, "apply add-link", `document.querySelector('[data-testid="html-safe-block-editor"] button[aria-label="Apply prompt"]')?.click()`);
-  await evaluate(cdp, "commit add-link (Done)", `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Done'))?.click()`);
-  await waitFor(cdp, "new link reached source", `${srcdocOf('HTML preview')}.includes('href="https://example.com/new"')`, 5000);
-  const addLinkSource = await evaluateJson(cdp, "add-link source check", `(() => { const s = ${srcdocOf('HTML preview')}; return { hasLink: s.includes('href="https://example.com/new"'), keptSiblings: ['lead', 'pic'].every((k) => s.includes('data-keep="' + k + '"')) }; })()`);
+  })()`,
+  );
+  await evaluate(
+    cdp,
+    "apply add-link",
+    `document.querySelector('[data-testid="html-safe-block-editor"] button[aria-label="Apply prompt"]')?.click()`,
+  );
+  await evaluate(
+    cdp,
+    "commit add-link (Done)",
+    `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Done'))?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "new link reached source",
+    `${srcdocOf("HTML preview")}.includes('href="https://example.com/new"')`,
+    5000,
+  );
+  const addLinkSource = await evaluateJson(
+    cdp,
+    "add-link source check",
+    `(() => { const s = ${srcdocOf("HTML preview")}; return { hasLink: s.includes('href="https://example.com/new"'), keptSiblings: ['lead', 'pic'].every((k) => s.includes('data-keep="' + k + '"')) }; })()`,
+  );
   if (!addLinkSource.hasLink || !addLinkSource.keptSiblings)
     throw new Error(`Add-link changed sibling source blocks: ${JSON.stringify(addLinkSource)}`);
 
-  evidence.rich = { linkControls: linkLabels.filter((l) => /link/i.test(l)), imageControls: imgLabels.filter((l) => /image/i.test(l)), linkDidNotNavigate: stillOnDoc, addLink: addLinkSource };
+  evidence.rich = {
+    linkControls: linkLabels.filter((l) => /link/i.test(l)),
+    imageControls: imgLabels.filter((l) => /image/i.test(l)),
+    linkDidNotNavigate: stillOnDoc,
+    addLink: addLinkSource,
+  };
 
   console.log(JSON.stringify({ status: "ok", ...evidence }, null, 2));
 } finally {
