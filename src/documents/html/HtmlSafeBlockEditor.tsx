@@ -334,8 +334,7 @@ export function HtmlSafeBlockEditor({
       ref={wrapperRef as unknown as RefObject<HTMLDivElement>}
       className="fixed z-30 rounded-sm border border-copper shadow-[0_0_0_2px_rgba(184,112,72,0.22)]"
       data-testid="html-safe-block-editor"
-      role="dialog"
-      aria-modal="true"
+      role="group"
       aria-label="Inline HTML editor"
       style={{
         // Opaque so the edited block fully occludes the original rendered text underneath (Interactive
@@ -353,6 +352,7 @@ export function HtmlSafeBlockEditor({
         minHeight: Math.max(32, liveGeometry.height),
       }}
       onKeyDown={(event) => {
+        if (event.defaultPrevented) return;
         if (event.key === "Escape") {
           event.preventDefault();
           void discard();
@@ -390,6 +390,7 @@ export function HtmlSafeBlockEditor({
                 submitPrompt();
               } else if (event.key === "Escape") {
                 event.preventDefault();
+                event.stopPropagation();
                 setPrompt(null);
               }
             }}

@@ -176,7 +176,11 @@ export function Dropdown({
     const activate = (el: HTMLElement) =>
       el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        return setOpen(false);
+      }
       const list = items();
       if (list.length === 0) return;
       const i = list.indexOf(document.activeElement as HTMLButtonElement);
@@ -208,11 +212,12 @@ export function Dropdown({
     };
     const onResize = () => setOpen(false);
     document.addEventListener("mousedown", onDown, true);
-    document.addEventListener("keydown", onKey);
+    // Capture Escape before a parent toolbar's React handler can treat it as session cancel.
+    document.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("mousedown", onDown, true);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", onResize);
     };
   }, [open]);

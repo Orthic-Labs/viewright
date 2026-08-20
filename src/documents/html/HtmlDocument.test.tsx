@@ -264,11 +264,45 @@ describe("HtmlDocument modes", () => {
         },
       }),
     );
-    const editor = await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
     expect(editor).toBeInTheDocument();
-    expect(editor).toHaveAttribute("aria-modal", "true");
+    expect(editor).not.toHaveAttribute("aria-modal");
     expect(editor).toHaveStyle({ left: "10px", top: "20px", width: "240px" });
     expect(screen.queryByText("Interactive content cannot identify an editable block.")).toBeNull();
+  });
+
+  it("keeps Source-first mode when an Interactive target arrives while the drawer is open", async () => {
+    renderHtml({ view: "interactive", text: "<p>Source first</p>" });
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+    toggleSource();
+    const sourceEditor = await screen.findByRole("textbox");
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
+    );
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          source: iframe.contentWindow,
+          data: {
+            type: INTERACTIVE_HTML_EDIT_VISUAL,
+            sessionId,
+            text: "Source first",
+            tagName: "p",
+            pagePath: "D:\\site\\index.html",
+            childPath: [0],
+            fingerprint: "p|||Source first",
+            geometry: { left: 10, top: 20, width: 240, height: 36 },
+            style: {},
+          },
+        }),
+      );
+    });
+
+    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull();
+    expect(sourceEditor).toBeInTheDocument();
   });
 
   it("gives the inline editor an opaque background so it occludes the original block text", async () => {
@@ -298,7 +332,7 @@ describe("HtmlDocument modes", () => {
         },
       }),
     );
-    const editor = await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
     expect(editor).toHaveStyle({ backgroundColor: "rgb(20, 20, 20)" });
   });
 
@@ -330,7 +364,7 @@ describe("HtmlDocument modes", () => {
         },
       }),
     );
-    const editor = await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
     expect(editor).toHaveStyle({ backgroundColor: "var(--panel)" });
   });
 
@@ -356,7 +390,7 @@ describe("HtmlDocument modes", () => {
         },
       }),
     );
-    const editor = await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
     expect(editor).toHaveStyle({ backgroundColor: "var(--panel)" });
   });
 
@@ -692,7 +726,7 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
         },
       }),
     );
-    await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    await screen.findByRole("group", { name: "Inline HTML editor" });
     const identity = { documentPath: "D:\\site\\index.html", pagePath: "D:\\site\\index.html" };
     act(() => {
       registry.update(identity, next);
@@ -731,8 +765,9 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
         },
       }),
     );
-    await screen.findByRole("dialog", { name: "Inline HTML editor" });
-    fireEvent.click(screen.getByRole("button", { name: "Insert table column" }));
+    await screen.findByRole("group", { name: "Inline HTML editor" });
+    fireEvent.click(screen.getByRole("button", { name: "Column" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Insert table column" }));
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(onChange.mock.calls.at(-1)?.[0]).toContain(
       "<tr><td>Left</td><td></td></tr>",
@@ -769,24 +804,25 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
         },
       }),
     );
-    await screen.findByRole("dialog", { name: "Inline HTML editor" });
-    fireEvent.click(screen.getByRole("button", { name: "Insert table column" }));
+    await screen.findByRole("group", { name: "Inline HTML editor" });
+    fireEvent.click(screen.getByRole("button", { name: "Column" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Insert table column" }));
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull(),
+      expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull(),
     );
 
     window.dispatchEvent(new Event("viewright:undo"));
     await waitFor(() =>
       expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td></tr>"),
     );
-    expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
 
     window.dispatchEvent(new Event("viewright:redo"));
     await waitFor(() =>
       expect(onChange.mock.calls.at(-1)?.[0]).toContain("<tr><td>Left</td><td></td></tr>"),
     );
-    expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
   });
 
   it("deletes the selected block through the rich-op path (single atomic commit)", async () => {
@@ -813,8 +849,9 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
         },
       }),
     );
-    await screen.findByRole("dialog", { name: "Inline HTML editor" });
-    fireEvent.click(screen.getByRole("button", { name: "Delete block" }));
+    await screen.findByRole("group", { name: "Inline HTML editor" });
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete block" }));
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(onChange.mock.calls.at(-1)?.[0]).toBe("<p>Second</p>");
   });
@@ -848,7 +885,7 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
         },
       }),
     );
-    await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    await screen.findByRole("group", { name: "Inline HTML editor" });
     fireEvent.click(screen.getByRole("button", { name: "Edit link" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Link URL" }), {
       target: { value: "https://new.example" },
@@ -886,12 +923,13 @@ describe("HtmlDocument rendered-pane edit persistence", () => {
         },
       }),
     );
-    await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    await screen.findByRole("group", { name: "Inline HTML editor" });
     const identity = { documentPath: "D:\\site\\index.html", pagePath: "D:\\site\\index.html" };
     act(() => {
       registry.update(identity, "Edited"); // typing in the cell editor
     });
-    fireEvent.click(screen.getByRole("button", { name: "Insert table column" }));
+    fireEvent.click(screen.getByRole("button", { name: "Column" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Insert table column" }));
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     // The final committed source carries BOTH the edited text and the new column.
     expect(onChange.mock.calls.at(-1)?.[0]).toContain(
@@ -1000,16 +1038,16 @@ describe("HtmlDocument live-preview responsiveness", () => {
         },
       }),
     );
-    await screen.findByRole("dialog", { name: "Inline HTML editor" });
+    await screen.findByRole("group", { name: "Inline HTML editor" });
 
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
     // The overlay must survive the commit frame — this is the whole fix.
-    expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeInTheDocument();
     // ...and must not linger forever when no new srcDoc arrives (unchanged bytes rebuild to the
     // same string), which is what the timeout guarantees.
     await waitFor(
-      () => expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull(),
+      () => expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull(),
       { timeout: 4_000 },
     );
   });

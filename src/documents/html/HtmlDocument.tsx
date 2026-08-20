@@ -580,6 +580,11 @@ export function HtmlDocument({
   );
   const handleSafeBlockTarget = useCallback(
     (target: HtmlSafeBlockTarget, intent: "open" | "geometry" = "open") => {
+      if (drawerOpen) {
+        toast("Close Source before entering HTML rich edit.", "error");
+        sourceEditorRef.current?.focus();
+        return;
+      }
       if (target.pagePath !== activePath) return;
       const match = resolveSafeBlockTarget(activeBufferRef.current, target);
       if (!match) {
@@ -587,8 +592,18 @@ export function HtmlDocument({
         return;
       }
       const identity = { documentPath: entryPath, pagePath: activePath };
-      if (blockDrafts.get(identity)) {
-        setSafeTarget(target);
+      const existingDraft = blockDrafts.get(identity);
+      if (existingDraft) {
+        const existingRange = existingDraft.sourceRange;
+        const sameTarget =
+          !!existingRange &&
+          existingRange.start === match.range.start &&
+          existingRange.end === match.range.end;
+        if (sameTarget) setSafeTarget(target);
+        else {
+          toast("Finish the current HTML edit before selecting another block.", "error");
+          richEditRef.current?.focus();
+        }
         return;
       }
       // Resize/scroll observers may publish one last geometry update while Done/Cancel removes its
@@ -703,7 +718,7 @@ export function HtmlDocument({
       });
       if (started.ok) setSafeTarget(target);
     },
-    [activePath, blockDrafts, commitSource, entryPath],
+    [activePath, blockDrafts, commitSource, drawerOpen, entryPath],
   );
 
   // Contextual structural operations from the block editor's properties surface (Stage 6). One
@@ -1369,14 +1384,24 @@ export function HtmlDocument({
     return () => window.removeEventListener("viewright:html-select-all", onSelectAll);
   }, [active, selectInteractivePreview]);
 
+  const toggleSourceDrawer = useCallback(() => {
+    const identity = { documentPath: entryPath, pagePath: activePath };
+    if (blockDrafts.get(identity)) {
+      toast("Finish the current HTML edit before opening Source.", "error");
+      richEditRef.current?.focus();
+      return;
+    }
+    setDrawerOpen((open) => !open);
+  }, [activePath, blockDrafts, entryPath]);
+
   // F12 toggles the integrated source view for HTML (dispatched from the global shortcut handler), the
   // same drawer the "source" button opens — instead of the detached WebView2 devtools window.
   useEffect(() => {
     if (!active) return;
-    const onToggleSource = () => setDrawerOpen((o) => !o);
+    const onToggleSource = toggleSourceDrawer;
     window.addEventListener("viewright:html-toggle-source", onToggleSource);
     return () => window.removeEventListener("viewright:html-toggle-source", onToggleSource);
-  }, [active]);
+  }, [active, toggleSourceDrawer]);
 
   // Browser-style refresh: re-read the CURRENT page from disk (prompts if it has unsaved edits) AND
   // force a preview rebuild so scripts re-run even when the bytes are unchanged. Used by the Reload
@@ -1488,7 +1513,7 @@ export function HtmlDocument({
           label: "source",
           ariaLabel: "Toggle source",
           active: drawerOpen,
-          onClick: () => setDrawerOpen((o) => !o),
+          onClick: toggleSourceDrawer,
         }}
       />
 

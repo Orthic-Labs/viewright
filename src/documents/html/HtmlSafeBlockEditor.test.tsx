@@ -241,6 +241,40 @@ describe("HtmlSafeBlockEditor session handle", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("is modeless and outside clicks do not commit or close the session", async () => {
+    const { commit, onClose } = setupWithHandle();
+    const editor = screen.getByRole("group", { name: "Inline HTML editor" });
+    expect(editor).not.toHaveAttribute("aria-modal");
+    fireEvent.mouseDown(document.body);
+    fireEvent.click(document.body);
+    expect(commit).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("Escape in a prompt closes only the prompt and keeps the edit session", async () => {
+    const { handle, commit, onClose } = setupWithHandle();
+    await act(async () => {
+      handle.requestEditLink("https://example.com");
+    });
+    const input = screen.getByRole("textbox", { name: "Link URL" });
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Link URL" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Inline HTML editor" })).toBeInTheDocument();
+    expect(commit).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("Escape in the editor discards without committing", async () => {
+    const { commit, onClose } = setupWithHandle();
+    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
+    expect(proseMirror).not.toBeNull();
+    await act(async () => {
+      fireEvent.keyDown(proseMirror as HTMLElement, { key: "Escape" });
+    });
+    expect(commit).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("changeBlockType() renames the draft like the top-toolbar block-type select", async () => {
     const { handle, registry } = setupWithHandle();
     await act(async () => {

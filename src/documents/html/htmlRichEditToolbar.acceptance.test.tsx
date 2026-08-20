@@ -63,7 +63,7 @@ const openSession = async (options?: { text?: string; tagName?: string }) => {
       },
     }),
   );
-  await screen.findByRole("dialog", { name: "Inline HTML editor" });
+  await screen.findByRole("group", { name: "Inline HTML editor" });
 };
 
 describe("HTML rich-edit acceptance lock", () => {
@@ -75,10 +75,10 @@ describe("HTML rich-edit acceptance lock", () => {
     const toolbar = screen.getByRole("toolbar", { name: "HTML rich edit" });
     expect(within(toolbar).getByRole("button", { name: "Done" })).toBeInTheDocument();
     expect(within(toolbar).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
-    expect(within(toolbar).getByRole("combobox", { name: "Block type" })).toBeInTheDocument();
+    expect(within(toolbar).getByRole("button", { name: "Block type" })).toBeInTheDocument();
 
     // …and the overlay itself carries no buttons at all (the floating toolbar is gone).
-    const overlay = screen.getByRole("dialog", { name: "Inline HTML editor" });
+    const overlay = screen.getByRole("group", { name: "Inline HTML editor" });
     expect(within(overlay).queryAllByRole("button")).toHaveLength(0);
   });
 
@@ -87,9 +87,8 @@ describe("HTML rich-edit acceptance lock", () => {
     renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
     await openSession();
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Block type" }), {
-      target: { value: "h2" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Block type" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "<h2>" }));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
@@ -98,7 +97,7 @@ describe("HTML rich-edit acceptance lock", () => {
     await waitFor(() =>
       expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
     );
-    expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
   });
 
   it("commits a top-toolbar bold toggle as one atomic source transaction", async () => {
@@ -148,7 +147,63 @@ describe("HTML rich-edit acceptance lock", () => {
       () => expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
       { timeout: 2500 },
     );
-    expect(screen.queryByRole("dialog", { name: "Inline HTML editor" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("refuses Source while an HTML edit session is active", async () => {
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>" });
+    await openSession();
+
+    fireEvent.click(screen.getByRole("button", { name: "Toggle source" }));
+
+    expect(document.querySelector(".cm-editor")).toBeNull();
+    expect(screen.getByRole("toolbar", { name: "HTML rich edit" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Inline HTML editor" })).toBeInTheDocument();
+  });
+
+  it("Escape from the top toolbar discards without a source write", async () => {
+    const onChange = vi.fn();
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
+    await openSession();
+
+    const done = screen.getByRole("button", { name: "Done" });
+    done.focus();
+    fireEvent.keyDown(done, { key: "Escape" });
+
+    await waitFor(
+      () => expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull(),
+      { timeout: 2500 },
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("does not retarget an active session when another block is reported", async () => {
+    renderWithRegistry({ view: "interactive", text: "<p>First</p><p>Second</p>" });
+    await openSession({ text: "First" });
+
+    const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+    const sessionId = JSON.parse(
+      (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = (\"[^\"]+\")/)?.[1] ?? '""',
+    );
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        source: iframe.contentWindow,
+        data: {
+          type: INTERACTIVE_HTML_EDIT_VISUAL,
+          sessionId,
+          text: "Second",
+          tagName: "p",
+          pagePath: "D:\\site\\index.html",
+          childPath: [1],
+          fingerprint: "p|||Second",
+          geometry: { left: 20, top: 40, width: 240, height: 36 },
+          style: {},
+        },
+      }),
+    );
+
+    expect(screen.getByRole("group", { name: "Inline HTML editor" })).toBeInTheDocument();
+    expect(document.querySelector(".ProseMirror")).toHaveTextContent("First");
   });
 });

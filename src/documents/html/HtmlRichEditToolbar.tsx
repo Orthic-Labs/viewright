@@ -1,10 +1,10 @@
 import type { RefObject } from "react";
+import { Dropdown, Group, Item, Sep, TBtn } from "../toolbarPrimitives";
 import type { BlockDraftSnapshot } from "../../app/blockDrafts";
 import type { RichBlockOp, StructuralAction, StructuralSurface } from "./htmlOperationPlanner";
 import type { HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
 
-// Must stay identical to the renameable tag set the visual schema can round-trip
-// (the list the block editor itself accepted before the controls moved here).
+// Must stay identical to the renameable tag set the visual schema can round-trip.
 const BLOCK_TYPES = [
   "p",
   "h1",
@@ -20,14 +20,7 @@ const BLOCK_TYPES = [
   "pre",
 ] as const;
 
-/**
- * Rich-edit controls for an active HTML block session, rendered in the
- * document top toolbar (PreviewChrome). Every control either drives the
- * transient ProseMirror session through the narrow HtmlSafeBlockEditorHandle
- * or routes a source-level op through the document's plan engine callbacks.
- * The handle ref is dereferenced at event time because the editor mounts in
- * the same render pass that first shows this toolbar.
- */
+/** Rich-edit controls for an active HTML block session in the document top toolbar. */
 export function HtmlRichEditToolbar({
   handleRef,
   snapshot,
@@ -47,252 +40,209 @@ export function HtmlRichEditToolbar({
   const renameable = tag !== "li" && tag !== "td" && tag !== "th" && tag !== "tr";
   const tableCell = tag === "td" || tag === "th";
   const listItem = tag === "li";
-  const structural = (action: StructuralAction) =>
-    onStructuralOp?.(tableCell ? "table" : "list", action);
-  const btn = "vr-press rounded border border-line px-2 py-1";
-  const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
+  const structural = (surface: StructuralSurface, action: StructuralAction) =>
+    onStructuralOp?.(surface, action);
+  const runRich = (op: RichBlockOp) => onRichOp?.(op);
+  const runHandle = (fn: (handle: HtmlSafeBlockEditorHandle) => void) => {
+    const handle = handleRef.current;
+    if (handle) fn(handle);
+  };
+  const closeAfter = (close: () => void, fn: () => void) => {
+    fn();
+    close();
+  };
+
   return (
     <div
       role="toolbar"
       aria-label="HTML rich edit"
       className="flex min-w-0 shrink items-center gap-1 overflow-x-auto text-xs"
+      onKeyDown={(event) => {
+        // Dropdown's capture listener owns Escape while its menu is open. Otherwise the active
+        // HTML session owns Escape even when focus is in this top toolbar.
+        if (event.defaultPrevented || event.key !== "Escape") return;
+        event.preventDefault();
+        runHandle((handle) => void handle.cancel());
+      }}
     >
       <span className="shrink-0 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
         HTML
       </span>
+
       {renameable && (
-        <select
-          aria-label="Block type"
-          title="Rename this block's tag"
-          className="vr-press max-w-28 rounded border border-line bg-panel-2 px-1 py-1"
-          value={tag}
-          onMouseDown={keepFocus}
-          onClick={(event) => event.currentTarget.showPicker()}
-          onChange={(event) => handleRef.current?.changeBlockType(event.target.value)}
-        >
-          {BLOCK_TYPES.map((option) => (
-            <option key={option} value={option}>{`<${option}>`}</option>
-          ))}
-        </select>
+        <Dropdown label={`<${tag}>`} title="Block type" minWidth={88} panelWidth={132}>
+          {(close) => (
+            <>
+              {BLOCK_TYPES.map((option) => (
+                <Item
+                  key={option}
+                  active={option === tag}
+                  onRun={() =>
+                    closeAfter(close, () =>
+                      runHandle((handle) => handle.changeBlockType(option)),
+                    )
+                  }
+                >
+                  {`<${option}>`}
+                </Item>
+              ))}
+            </>
+          )}
+        </Dropdown>
       )}
-      <button
-        type="button"
-        aria-label="Bold"
-        title="Bold"
-        className={btn}
-        onMouseDown={keepFocus}
-        onClick={() => handleRef.current?.toggleMark("strong")}
-      >
-        B
-      </button>
-      <button
-        type="button"
-        aria-label="Italic"
-        title="Italic"
-        className={btn}
-        onMouseDown={keepFocus}
-        onClick={() => handleRef.current?.toggleMark("em")}
-      >
-        I
-      </button>
-      <button
-        type="button"
-        aria-label="Inline code"
-        title="Inline code"
-        className={btn}
-        onMouseDown={keepFocus}
-        onClick={() => handleRef.current?.toggleMark("code")}
-      >
-        {"</>"}
-      </button>
-      <button
-        type="button"
-        aria-label="Strikethrough"
-        title="Strikethrough"
-        className={btn}
-        onMouseDown={keepFocus}
-        onClick={() => handleRef.current?.toggleMark("strike")}
-      >
-        S
-      </button>
-      <button
-        type="button"
-        aria-label="Add link"
-        title="Wrap the selected text in a link"
-        className={`${btn} underline`}
-        onMouseDown={keepFocus}
-        onClick={() => handleRef.current?.requestAddLink()}
-      >
-        Add link
-      </button>
-      {anchorHref && (
-        <>
-          <button
-            type="button"
-            aria-label="Edit link"
-            title="Change the link URL"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => handleRef.current?.requestEditLink(anchorHref)}
-          >
-            Edit link
-          </button>
-          <button
-            type="button"
-            aria-label="Remove link"
-            title="Remove the link but keep its text"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => onRichOp?.({ kind: "removeLink" })}
-          >
-            Remove link
-          </button>
-        </>
-      )}
-      {anchorSrc && (
-        <button
-          type="button"
-          aria-label="Replace image"
-          title="Replace the image src"
-          className={btn}
-          onMouseDown={keepFocus}
-          onClick={() => handleRef.current?.requestReplaceImage(anchorSrc)}
-        >
-          Replace image
-        </button>
-      )}
-      {!tableCell && !listItem && (
-        <>
-          <button
-            type="button"
-            aria-label="Edit attribute"
-            title="Set an attribute (name=value)"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => handleRef.current?.requestEditAttribute()}
-          >
-            Attr
-          </button>
-          <button
-            type="button"
-            aria-label="Wrap block"
-            title="Wrap this block in a div"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => onRichOp?.({ kind: "wrap" })}
-          >
-            Wrap
-          </button>
-          <button
-            type="button"
-            aria-label="Unwrap block"
-            title="Replace this block with its children"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => onRichOp?.({ kind: "unwrap" })}
-          >
-            Unwrap
-          </button>
-          <button
-            type="button"
-            aria-label="Delete block"
-            title="Delete this block"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => onRichOp?.({ kind: "deleteNode" })}
-          >
-            Delete
-          </button>
-        </>
-      )}
+
+      <Sep />
+      <Group>
+        <TBtn
+          label="B"
+          ariaLabel="Bold"
+          title="Bold"
+          bold
+          onRun={() => runHandle((handle) => handle.toggleMark("strong"))}
+        />
+        <TBtn
+          label="I"
+          ariaLabel="Italic"
+          title="Italic"
+          italic
+          onRun={() => runHandle((handle) => handle.toggleMark("em"))}
+        />
+        <TBtn
+          label="</>"
+          ariaLabel="Inline code"
+          title="Inline code"
+          width={36}
+          onRun={() => runHandle((handle) => handle.toggleMark("code"))}
+        />
+        <TBtn
+          label="S"
+          ariaLabel="Strikethrough"
+          title="Strikethrough"
+          strike
+          onRun={() => runHandle((handle) => handle.toggleMark("strike"))}
+        />
+      </Group>
+
+      <Sep />
+      <Group>
+        <TBtn
+          label="Add link"
+          ariaLabel="Add link"
+          title="Wrap the selected text in a link"
+          width={64}
+          underline
+          onRun={() => runHandle((handle) => handle.requestAddLink())}
+        />
+        {anchorHref && (
+          <>
+            <TBtn
+              label="Edit link"
+              ariaLabel="Edit link"
+              title="Change the link URL"
+              width={64}
+              onRun={() => runHandle((handle) => handle.requestEditLink(anchorHref))}
+            />
+            <TBtn
+              label="Remove link"
+              ariaLabel="Remove link"
+              title="Remove the link but keep its text"
+              width={76}
+              onRun={() => runRich({ kind: "removeLink" })}
+            />
+          </>
+        )}
+        {anchorSrc && (
+          <TBtn
+            label="Replace image"
+            ariaLabel="Replace image"
+            title="Replace the image src"
+            width={88}
+            onRun={() => runHandle((handle) => handle.requestReplaceImage(anchorSrc))}
+          />
+        )}
+      </Group>
+
+      <Sep />
       {tableCell && (
         <>
-          <button
-            type="button"
-            aria-label="Insert table row below"
-            title="Insert a row below"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => structural("insertRow")}
-          >
-            Row below
-          </button>
-          <button
-            type="button"
-            aria-label="Delete table row"
-            title="Delete this row"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => structural("deleteRow")}
-          >
-            Delete row
-          </button>
-          <button
-            type="button"
-            aria-label="Insert table column"
-            title="Insert a column after"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => structural("insertColumn")}
-          >
-            Column after
-          </button>
-          <button
-            type="button"
-            aria-label="Delete table column"
-            title="Delete this column"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => structural("deleteColumn")}
-          >
-            Delete column
-          </button>
+          <Dropdown label="Row" title="Row" minWidth={58} panelWidth={164}>
+            {(close) => (
+              <>
+                <Item onRun={() => closeAfter(close, () => structural("table", "insertRow"))}>
+                  Insert table row below
+                </Item>
+                <Item onRun={() => closeAfter(close, () => structural("table", "deleteRow"))}>
+                  Delete table row
+                </Item>
+              </>
+            )}
+          </Dropdown>
+          <Dropdown label="Column" title="Column" minWidth={70} panelWidth={164}>
+            {(close) => (
+              <>
+                <Item onRun={() => closeAfter(close, () => structural("table", "insertColumn"))}>
+                  Insert table column
+                </Item>
+                <Item onRun={() => closeAfter(close, () => structural("table", "deleteColumn"))}>
+                  Delete table column
+                </Item>
+              </>
+            )}
+          </Dropdown>
         </>
       )}
       {listItem && (
-        <>
-          <button
-            type="button"
-            aria-label="Insert list item"
-            title="Insert a list item after"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => structural("insertItem")}
-          >
-            Item after
-          </button>
-          <button
-            type="button"
-            aria-label="Delete list item"
-            title="Delete this list item"
-            className={btn}
-            onMouseDown={keepFocus}
-            onClick={() => structural("deleteItem")}
-          >
-            Delete item
-          </button>
-        </>
+        <Dropdown label="Item" title="Item" minWidth={58} panelWidth={148}>
+          {(close) => (
+            <>
+              <Item onRun={() => closeAfter(close, () => structural("list", "insertItem"))}>
+                Insert list item
+              </Item>
+              <Item onRun={() => closeAfter(close, () => structural("list", "deleteItem"))}>
+                Delete list item
+              </Item>
+            </>
+          )}
+        </Dropdown>
       )}
-      <button
-        type="button"
-        aria-label="Cancel"
-        title="Discard changes and close"
-        className={btn}
-        onMouseDown={keepFocus}
-        onClick={() => void handleRef.current?.cancel()}
-      >
-        Cancel
-      </button>
-      <button
-        type="button"
-        aria-label="Done"
-        title="Commit changes and close"
-        className={`${btn} border-accent`}
-        onMouseDown={keepFocus}
-        onClick={() => void handleRef.current?.done()}
-      >
-        Done
-      </button>
+      {!tableCell && !listItem && (
+        <Dropdown label="More" title="More" minWidth={64} panelWidth={156}>
+          {(close) => (
+            <>
+              <Item onRun={() => closeAfter(close, () => runHandle((handle) => handle.requestEditAttribute()))}>
+                Edit attribute
+              </Item>
+              <Item onRun={() => closeAfter(close, () => runRich({ kind: "wrap" }))}>
+                Wrap block
+              </Item>
+              <Item onRun={() => closeAfter(close, () => runRich({ kind: "unwrap" }))}>
+                Unwrap block
+              </Item>
+              <Item onRun={() => closeAfter(close, () => runRich({ kind: "deleteNode" }))}>
+                Delete block
+              </Item>
+            </>
+          )}
+        </Dropdown>
+      )}
+
+      <Sep />
+      <Group>
+        <TBtn
+          label="Cancel"
+          ariaLabel="Cancel"
+          title="Discard changes and close"
+          width={56}
+          onRun={() => runHandle((handle) => void handle.cancel())}
+        />
+        <TBtn
+          label="Done"
+          ariaLabel="Done"
+          title="Commit changes and close"
+          width={48}
+          onRun={() => runHandle((handle) => void handle.done())}
+        />
+      </Group>
     </div>
   );
 }

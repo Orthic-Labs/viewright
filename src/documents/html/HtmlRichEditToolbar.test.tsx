@@ -75,16 +75,13 @@ describe("HtmlRichEditToolbar", () => {
       "Inline code",
       "Strikethrough",
       "Add link",
-      "Edit attribute",
-      "Wrap block",
-      "Unwrap block",
-      "Delete block",
       "Cancel",
       "Done",
     ]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
-    expect(screen.getByRole("combobox", { name: "Block type" })).toHaveValue("p");
+    expect(screen.getByRole("button", { name: "More" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Block type" })).toHaveTextContent("<p>");
   });
 
   it("routes mark toggles and link add through the editor handle", () => {
@@ -103,50 +100,50 @@ describe("HtmlRichEditToolbar", () => {
 
   it("routes wrap/unwrap/delete through the rich-op callback and attr through the handle", () => {
     const { handle, onRichOp } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "Wrap block" }));
-    fireEvent.click(screen.getByRole("button", { name: "Unwrap block" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete block" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Wrap block" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Unwrap block" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete block" }));
     expect(onRichOp).toHaveBeenCalledWith({ kind: "wrap" });
     expect(onRichOp).toHaveBeenCalledWith({ kind: "unwrap" });
     expect(onRichOp).toHaveBeenCalledWith({ kind: "deleteNode" });
-    fireEvent.click(screen.getByRole("button", { name: "Edit attribute" }));
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit attribute" }));
     expect(handle.requestEditAttribute).toHaveBeenCalledTimes(1);
   });
 
   it("renames the block through the handle via the block-type select", () => {
     const { handle } = setup();
-    fireEvent.change(screen.getByRole("combobox", { name: "Block type" }), {
-      target: { value: "h2" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Block type" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "<h2>" }));
     expect(handle.changeBlockType).toHaveBeenCalledWith("h2");
   });
 
   it("reflects the draft targetTag in the block-type select", () => {
     setup({ snapshot: makeSnapshot({ targetTag: "html:h2" }) });
-    expect(screen.getByRole("combobox", { name: "Block type" })).toHaveValue("h2");
+    expect(screen.getByRole("button", { name: "Block type" })).toHaveTextContent("<h2>");
   });
 
   it("renders table structural actions for table cells and hides block-level ops", () => {
     const { onStructuralOp } = setup({ snapshot: makeSnapshot({ blockKind: "html:td" }) });
-    expect(screen.getByRole("button", { name: "Insert table column" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Insert table row below" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete table row" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Insert list item" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Wrap block" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Unwrap block" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Delete block" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit attribute" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Insert table column" }));
+    expect(screen.getByRole("button", { name: "Column" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Row" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Item" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Column" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Insert table column" }));
     expect(onStructuralOp).toHaveBeenCalledWith("table", "insertColumn");
   });
 
   it("renders list structural actions for list items and hides block-level ops", () => {
     const { onStructuralOp } = setup({ snapshot: makeSnapshot({ blockKind: "html:li" }) });
-    expect(screen.getByRole("button", { name: "Insert list item" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete list item" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Insert table column" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Wrap block" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Insert list item" }));
+    expect(screen.getByRole("button", { name: "Item" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Column" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Item" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Insert list item" }));
     expect(onStructuralOp).toHaveBeenCalledWith("list", "insertItem");
   });
 
