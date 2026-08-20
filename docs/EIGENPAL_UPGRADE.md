@@ -1,6 +1,6 @@
 # EigenPal vendoring — currency tracking & upgrade procedure
 
-ViewRight's DOCX editor is `@eigenpal/docx-editor-*`, **vendored** at a pinned version under
+ViewRight's DOCX editor is `@eigenpal/docx-editor-*`, **vendored** at a pinned `1.0.2` version under
 `vendor/docx-editor/packages/{core,react,i18n,agents}` and wired in via `pnpm.overrides`
 (`file:./vendor/...`) in [`package.json`](../package.json). The React adapter carries a small
 ViewRight bridge patch (`DocxHostToolbarContext`, `renderToolbar`, `onEditorViewReady`,
@@ -23,16 +23,16 @@ behavior. This doc is the answer to "how do we not fall behind, and how do we up
   users only through an app release you ship. The reason to vendor is a reproducible/offline *dev
   build*, not anything user-facing.
 
-## How we detect "we're behind" (automated — never rely on memory)
+## How we detect "we're behind"
 
 The `pnpm.overrides → file:` pin **blinds Dependabot/Renovate** (they track registry ranges, but the
 override masks the registry). So detection is custom:
 
 | Where | What runs | Effect |
 |---|---|---|
-| **Weekly (Mon 09:00 UTC) + on-demand** | [`eigenpal-currency.yml`](../.github/workflows/eigenpal-currency.yml) | Compares vendored `core` + `react` against npm `latest` and fails the scheduled job when behind. It does not open issues or change the vendor. |
+| **On-demand** | [`check-eigenpal-currency.mjs`](../scripts/check-eigenpal-currency.mjs) | Compares vendored legacy `core` + `react` against npm `latest`, and reports the official successor namespace. It never changes the vendor. |
 
-Detection is automated; **adoption is a deliberate human action.** We never auto-bump the OOXML
+Detection is scripted; **adoption is a deliberate human action.** We never auto-bump the OOXML
 engine the app ships.
 
 Run it yourself anytime:
@@ -42,6 +42,16 @@ node scripts/check-eigenpal-currency.mjs          # human summary
 node scripts/check-eigenpal-currency.mjs --json   # machine JSON
 node scripts/check-eigenpal-currency.mjs --check   # exit 1 if behind (gating)
 ```
+
+The registry successor is now `@docx-editor.dev/core` + `@docx-editor.dev/react`, currently
+`2.5.0` (checked 2026-08-20). Core and React are Apache-2.0; `@docx-editor.dev/pro` and
+`@docx-editor.dev/editor-api` are separately commercial/evaluation products. The script reports successor
+versions for migration planning, but `--check` gates only the legacy vendored line.
+
+We retain the matched vendored `1.0.2` set for now. A successor migration is allowed only after
+the public facade preserves ViewRight's host seams, raw ProseMirror coupling is removed, and
+fidelity, bundle, offline-build, and native acceptance evidence is green. Do not migrate merely
+because a newer namespace exists.
 
 ## How we upgrade (the matched-set re-vendor)
 

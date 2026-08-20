@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { SectionProperties, TabStop } from '@eigenpal/docx-editor-core/types/document';
 import type { TrackedChangesResult } from '@eigenpal/docx-editor-core/prosemirror/utils/extractTrackedChanges';
@@ -8,11 +9,16 @@ import { VerticalRuler } from '../ui/VerticalRuler';
 import { DocumentOutline } from '../DocumentOutline';
 import { OutlineToggleButton } from './OutlineToggleButton';
 import { PageIndicator } from './PageIndicator';
-import { LocalizedAgentPanel } from './LocalizedAgentPanel';
 import { SIDEBAR_DOCUMENT_SHIFT } from '../sidebar/constants';
 import { Z_INDEX } from '../../styles/zIndex';
 import type { HeadingInfo } from '@eigenpal/docx-editor-core/utils';
 import type { AgentPanelOptions } from './types';
+
+// Keep the optional agents package out of the editor's initial chunk. This
+// component is only loaded when a host opts into the agent panel.
+const LocalizedAgentPanel = lazy(() =>
+  import('./LocalizedAgentPanel').then(({ LocalizedAgentPanel: panel }) => ({ default: panel })),
+);
 
 interface ScrollPageInfo {
   currentPage: number;
@@ -273,11 +279,13 @@ export function DocxEditorShell({
                   is set so chat state survives close/reopen. `closed={!agentPanelOpen}`
                   drives the slide / fade. */}
               {agentPanel && (
-                <LocalizedAgentPanel
-                  agentPanel={agentPanel}
-                  closed={!agentPanelOpen}
-                  onClose={onAgentPanelClose}
-                />
+                <Suspense fallback={null}>
+                  <LocalizedAgentPanel
+                    agentPanel={agentPanel}
+                    closed={!agentPanelOpen}
+                    onClose={onAgentPanelClose}
+                  />
+                </Suspense>
               )}
             </div>
 

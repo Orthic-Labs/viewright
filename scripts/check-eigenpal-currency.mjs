@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Detects whether the vendored @eigenpal/docx-editor packages are behind the npm `latest`
-// dist-tag. Detection only — it never changes anything. Adoption is a deliberate human step
+// Detects whether the vendored legacy @eigenpal/docx-editor packages are behind npm `latest`,
+// and reports the current official successor namespace. Detection only — it never changes anything.
+// Adoption is a deliberate human step
 // via scripts/re-vendor-eigenpal.mjs.
 //
 // Why this exists: the `pnpm.overrides` in package.json pin EigenPal to `file:./vendor/...`,
@@ -13,10 +14,15 @@
 //   node scripts/check-eigenpal-currency.mjs --json     machine JSON, always exit 0
 //   node scripts/check-eigenpal-currency.mjs --check     exit 1 if behind (for gating jobs)
 //
-// Only `core` and `react` are tracked: those are the packages ViewRight actually imports.
+// Only legacy `core` and `react` are gated: those are the packages ViewRight actually imports.
 // `core` is the compat-critical one (OOXML parser/serializer/layout/ProseMirror schema);
 // `react` is the adapter whose public props our toolbar/find/outline architecture depends on.
 // `agents`/`i18n` move in lockstep but are noise for us, so we don't gate on them.
+
+// The upstream public packages moved to @docx-editor.dev in 2.x. We report that line for
+// migration planning, but its availability must never turn the legacy vendor check red: moving
+// namespaces is an API/license/fidelity decision, not an automatic dependency bump.
+const SUCCESSOR = ["core", "react"];
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -54,10 +60,10 @@ function vendoredVersion(pkg) {
   return JSON.parse(readFileSync(p, "utf8")).version;
 }
 
-function latestVersion(pkg) {
+function latestVersion(name) {
   // `latest` dist-tag, not the newest of all tags — avoids chasing prereleases/betas.
   const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
-  const out = execFileSync(npmBin, ["view", `@eigenpal/docx-editor-${pkg}`, "dist-tags.latest"], {
+  const out = execFileSync(npmBin, ["view", name, "dist-tags.latest"], {
     encoding: "utf8",
     timeout: 30_000,
     stdio: ["ignore", "pipe", "ignore"],
@@ -73,7 +79,7 @@ for (const pkg of TRACKED) {
   const vendored = vendoredVersion(pkg);
   let latest = null;
   try {
-    latest = latestVersion(pkg);
+    latest = latestVersion(`@eigenpal/docx-editor-${pkg}`);
   } catch (err) {
     networkError = err.message || String(err);
     continue;
@@ -83,8 +89,20 @@ for (const pkg of TRACKED) {
   report.push({ pkg: `@eigenpal/docx-editor-${pkg}`, vendored, latest, behind });
 }
 
+const successor = [];
+for (const pkg of SUCCESSOR) {
+  try {
+    const name = `@docx-editor.dev/${pkg}`;
+    successor.push({ pkg: name, latest: latestVersion(name) });
+  } catch (err) {
+    networkError ??= err.message || String(err);
+  }
+}
+
 if (asJson) {
-  console.log(JSON.stringify({ behind: anyBehind, networkError, packages: report }, null, 2));
+  console.log(
+    JSON.stringify({ behind: anyBehind, networkError, packages: report, successor }, null, 2),
+  );
 } else if (networkError && report.length === 0) {
   console.warn(
     `eigenpal-currency: could not reach npm registry (${networkError}). Skipping check.`,
@@ -96,6 +114,10 @@ if (asJson) {
     console.log(
       `  ${r.pkg.padEnd(34)} vendored ${r.vendored.padEnd(10)} latest ${r.latest.padEnd(10)}${flag}`,
     );
+  }
+  if (successor.length) {
+    console.log("Official successor namespace (informational; not an automatic migration):");
+    for (const r of successor) console.log(`  ${r.pkg.padEnd(34)} latest ${r.latest}`);
   }
   if (networkError) console.warn(`  (note: some packages skipped — ${networkError})`);
   if (anyBehind) {

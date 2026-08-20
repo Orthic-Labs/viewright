@@ -1,7 +1,31 @@
-// @vitest-environment happy-dom
+// @vitest-environment jsdom
 
-import { describe, expect, it } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SettingsProvider } from "../../settings/settings";
+import {
+  documentHasPinnedState,
+  getResourceCensus,
+  heavyResourcesForDocument,
+  resetResourceCensusForTests,
+} from "../../app/resourceCensus";
 import { detectBlankDocxRender } from "./docxFallback";
+
+// The resource assertion only needs the host lifecycle callbacks. Keep the vendor editor out of
+// this focused test so a vendor rendering/parser change cannot hide a census identity regression.
+vi.mock("./eigenpalReact", () => ({
+  DocxEditor: ({ onChange }: { onChange?: (document: unknown) => void }) => (
+    <button type="button" onClick={() => onChange?.({})}>
+      edit document
+    </button>
+  ),
+}));
+vi.mock("./ViewRightDocxToolbar", () => ({
+  ViewRightDocxToolbar: () => null,
+}));
+
+import { DocxPane } from "./DocxPane";
 
 describe("detectBlankDocxRender", () => {
   it("returns extracted text when rendered pages are blank", () => {
@@ -31,5 +55,44 @@ describe("detectBlankDocxRender", () => {
     root.innerHTML = '<div class="layout-page">装箱单</div>';
 
     expect(detectBlankDocxRender(root, "装箱单（Packing List）")).toBe("装箱单（Packing List）");
+  });
+});
+
+describe("DocxPane resource lifecycle", () => {
+  beforeEach(() => resetResourceCensusForTests());
+  afterEach(cleanup);
+
+  it("accounts by canonical document path, pins dirty state, and releases on unmount", async () => {
+    const documentPath = "D:\\docs\\report.docx";
+    const brokerUrl = "viewright-asset://opaque/report.docx?token=one";
+    const view = render(
+      <SettingsProvider>
+        <DocxPane
+          documentPath={documentPath}
+          url={brokerUrl}
+          initialBase64="AA=="
+          onSave={vi.fn()}
+          onChange={vi.fn()}
+          registerSave={vi.fn()}
+        />
+      </SettingsProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "edit document" })).toBeVisible(),
+    );
+
+    expect(heavyResourcesForDocument(documentPath)).toBe(1);
+    expect(heavyResourcesForDocument(brokerUrl)).toBe(0);
+    expect(getResourceCensus().byKind["docx-editor"]).toBe(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "edit document" }));
+    expect(documentHasPinnedState(documentPath)).toBe(true);
+    expect(documentHasPinnedState(brokerUrl)).toBe(false);
+
+    view.unmount();
+    const census = getResourceCensus();
+    expect(census.byKind["docx-editor"] ?? 0).toBe(0);
+    expect(census.totals.acquired).toBe(census.totals.released);
   });
 });

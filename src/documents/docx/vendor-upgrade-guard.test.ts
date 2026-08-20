@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 function readProjectFile(path: string): string {
   return readFileSync(join(process.cwd(), path), "utf8");
+}
+
+function sourceFiles(root: string): string[] {
+  return readdirSync(join(process.cwd(), root), { withFileTypes: true }).flatMap((entry) => {
+    const path = join(root, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    return /\.(?:ts|tsx)$/.test(entry.name) ? [path.replace(/\\/g, "/")] : [];
+  });
 }
 
 // These tests guard the two ways a future EigenPal bump can silently break ViewRight's DOCX
@@ -26,6 +34,28 @@ describe("EigenPal upgrade guards", () => {
     }
   });
 
+  it("checks the vendored source adapter that eigenpalReact.ts actually imports", () => {
+    const appAdapter = readProjectFile("src/documents/docx/eigenpalReact.ts");
+    const sourceAdapterPath = "vendor/docx-editor/packages/react/src/viewright.ts";
+    const sourceAdapter = readProjectFile(sourceAdapterPath);
+    const editorSource = readProjectFile(
+      "vendor/docx-editor/packages/react/src/components/DocxEditor.tsx",
+    );
+
+    expect(appAdapter).toContain("vendor/docx-editor/packages/react/src/viewright");
+    expect(sourceAdapter).toContain('from "./components/DocxEditor"');
+    for (const prop of [
+      "renderToolbar?:",
+      "onEditorViewReady?:",
+      "disableFindReplaceShortcuts?:",
+      "showOutline?:",
+    ]) {
+      expect(editorSource, `${sourceAdapterPath} must preserve runtime prop \`${prop}\``).toContain(
+        prop,
+      );
+    }
+  });
+
   // docxFind.ts attaches a ProseMirror plugin to the vendor editor's live view and relies on
   // BOTH sides sharing ONE prosemirror-view/-state/-model instance (pnpm dedupe). If a vendor
   // bump pins a prosemirror version outside ViewRight's top-level range, pnpm installs a second
@@ -43,6 +73,14 @@ describe("EigenPal upgrade guards", () => {
         `${dep} must resolve to exactly one version — multiple copies make docxFind's decorations silently no-op`,
       ).toHaveLength(1);
     }
+  });
+
+  it("confines DOCX raw ProseMirror runtime imports to the approved find adapter", () => {
+    const offenders = sourceFiles("src/documents/docx")
+      .filter((path) => !path.endsWith(".test.ts") && !path.endsWith(".test.tsx"))
+      .filter((path) => /(?:from|import\()\s*["']prosemirror-/.test(readProjectFile(path)));
+
+    expect(offenders).toEqual(["src/documents/docx/docxFind.ts"]);
   });
 
   it("vendor tree records its pinned upstream version", () => {

@@ -1,7 +1,7 @@
 # ViewRight DOCX Editing — Final Shape
 
 **Status:** final architecture recommendation  
-**Date:** 2026-08-19  
+**Date:** 2026-08-20
 **Primary owner:** `src/documents/docx/`  
 **Engine:** vendored EigenPal DOCX editor/core, currently pinned as a matched `1.0.2` package set  
 **Performance authority:** `01-PERFORMANCE-AND-RESOURCE-CONTRACT.md`
@@ -160,6 +160,19 @@ Only do that if it reduces maintenance without worsening:
 - upgrade control.
 
 There is no architectural need to do this now.
+
+## Official upstream checkpoint (2026-08-20)
+
+The official public successor namespace is `@docx-editor.dev/core` +
+`@docx-editor.dev/react`, currently `2.5.0`. Core and React are Apache-2.0; `@docx-editor.dev/pro`
+and `@docx-editor.dev/editor-api` are separately commercial/evaluation products. The public facade is a credible
+future migration seam, but the active 2.x API/package/license line is not a drop-in replacement
+for our vendored `1.0.2` bridge.
+
+Keep the matched vendored set now. Reconsider migration only when a version is pinned and the
+public facade preserves ViewRight's host seams without raw ProseMirror runtime coupling, then
+pass DOCX fidelity, bundle, offline-build, and native acceptance checks. A newer registry version
+alone is not a migration trigger.
 
 ---
 
@@ -499,7 +512,7 @@ vite.config.ts
 
 Do not rewrite or migrate DOCX while HTML/Markdown toolbar work is underway.
 
-## D1 — resource instrumentation
+## D1 — resource instrumentation — implemented; full measurement pending
 
 Count live EigenPal editors and measure:
 
@@ -508,23 +521,36 @@ Count live EigenPal editors and measure:
 - dirty inactive DOCX;
 - 5–10 DOCX tabs.
 
-## D2 — heavy-aware clean eviction
+Evidence: `src/app/mountedTabResources.test.tsx`, `src/app/DocumentRouterTable.test.tsx`, and the
+DOCX lifecycle/resource census tests. Cross-platform 5–10-tab measurements belong to final format QA.
+
+## D2 — heavy-aware clean eviction — implemented
 
 Allow clean DOCX panes to become shell state after leaving the previous-pane warm slot.
 
 Verify remount.
 
-## D3 — shared toolbar primitive convergence
+Evidence: `src/app/tabMountPolicy.ts`, `src/app/mountedTabResources.test.tsx`, and the canonical
+DOCX resource-identity lifecycle test.
+
+## D3 — shared toolbar primitive convergence — implemented
 
 Only remove duplicated toolbar rendering primitives where it is truly duplicate.
 
 Do not change the vendor command model.
 
-## D4 — bundle audit
+Evidence: `src/documents/docx/ViewRightDocxToolbar.tsx` and the DOCX adapter-boundary tests.
+
+## D4 — bundle audit — implemented
 
 Confirm only needed EigenPal chunks load on DOCX first-open.
 
-## D5 — hibernation decision gate
+Evidence: production module-graph guard excludes optional `@eigenpal/docx-editor-agents` and
+`LocalizedAgentPanel` from the `DocxPane` static closure. The 2026-08-20 production build measures
+the first-open DOCX entry at 1,027,107 raw bytes / 285,794 gzip bytes; optional agent UI is a
+separate dynamic chunk.
+
+## D5 — hibernation decision gate — pending measurement
 
 If dirty DOCX residency is materially problematic, prototype checkpoint hibernation.
 

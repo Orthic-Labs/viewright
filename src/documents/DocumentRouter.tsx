@@ -248,6 +248,7 @@ function DocumentRouterImpl({
         <ViewerShell doc={doc}>
           <DocxPane
             key={doc.path}
+            documentPath={doc.path}
             url={doc.assetUrl}
             initialBase64={doc.assetUrl ? undefined : doc.content}
             onSave={onDocxSave}

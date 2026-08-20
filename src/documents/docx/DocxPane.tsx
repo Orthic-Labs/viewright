@@ -24,6 +24,8 @@ import { toast } from "../../state/toastBus";
 import { acquireResource, updateResource } from "../../app/resourceCensus";
 
 interface Props {
+  /** Canonical tab/document identity used by resource census; never use the broker asset URL. */
+  documentPath: string;
   /** Asset-protocol URL for the .docx; bytes are fetched from disk, not passed as base64. */
   url?: string;
   /** Base64 DOCX bytes for never-saved documents. */
@@ -48,6 +50,7 @@ interface Props {
 /** Editable DOCX pane (round-trip via Eigenpal's Apache-2.0 engine, client-side).
  *  ViewRight owns the visible toolbar; Eigenpal owns the DOCX engine/canvas. */
 export function DocxPane({
+  documentPath,
   url,
   initialBase64,
   onSave,
@@ -78,13 +81,17 @@ export function DocxPane({
   // to the P2 hibernation measurement, and it should stay visible until then.
   const censusRef = useRef<(() => void) | null>(null);
   useEffect(() => {
-    const release = acquireResource({ kind: "docx-editor", documentPath: url, format: "docx" });
+    const release = acquireResource({
+      kind: "docx-editor",
+      documentPath,
+      format: "docx",
+    });
     censusRef.current = release;
     return () => {
       release();
       censusRef.current = null;
     };
-  }, [url]);
+  }, [documentPath]);
 
   // Latest bridge context, captured each time the editor renders its toolbar slot.
   const ctxRef = useRef<DocxHostToolbarContext | null>(null);

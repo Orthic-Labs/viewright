@@ -110,6 +110,22 @@ const RULES = [
     ],
     baseline: [],
   },
+  {
+    id: "docx-first-open-no-agent-runtime",
+    entryContains: "src/documents/docx/DocxPane.tsx",
+    forbidden: [
+      {
+        pattern: /node_modules\/\@eigenpal\/docx-editor-agents\//,
+        label: "EigenPal DOCX agent runtime",
+      },
+      {
+        pattern:
+          /^vendor\/docx-editor\/packages\/react\/src\/components\/DocxEditor\/LocalizedAgentPanel\.tsx$/,
+        label: "vendored optional agent panel",
+      },
+    ],
+    baseline: [],
+  },
 ];
 
 function loadGraph() {
