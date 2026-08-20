@@ -227,6 +227,18 @@ export function Dropdown({
         title={title}
         disabled={disabled}
         onMouseDown={disabled ? undefined : focusSafe(toggle)}
+        onClick={
+          disabled
+            ? undefined
+            : (e) => {
+                // Same stateless contract as TBtn: a pointer follow-up click (detail > 0)
+                // already ran through the mousedown above, but a detail-0 click is
+                // keyboard/programmatic/native activation with no preceding mousedown and
+                // must still toggle.
+                if (e.detail > 0) return;
+                void toggle();
+              }
+        }
         style={menu ? undefined : { minWidth }}
         className={
           menu
@@ -301,6 +313,18 @@ export function Item({
       title={title}
       disabled={disabled}
       onMouseDown={disabled ? undefined : focusSafe(onRun)}
+      onClick={
+        disabled
+          ? undefined
+          : (e) => {
+              // Same stateless contract as TBtn: a pointer follow-up click (detail > 0)
+              // already ran through the mousedown above, but a detail-0 click is
+              // keyboard/programmatic/native activation with no preceding mousedown and
+              // must still run.
+              if (e.detail > 0) return;
+              void onRun();
+            }
+      }
       style={style}
       className={[
         // outline-none + focus-visible (not the default outline): the panel auto-focuses item 0 on

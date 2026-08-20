@@ -133,3 +133,101 @@ describe("Dropdown menu rows", () => {
     expect(screen.getByText("Select all")).toHaveClass("whitespace-nowrap");
   });
 });
+
+describe("Dropdown trigger activation", () => {
+  const renderDropdown = (disabled = false) =>
+    render(
+      <Dropdown label="Row" title="Row" disabled={disabled}>
+        {() => <Item onRun={vi.fn()}>Insert below</Item>}
+      </Dropdown>,
+    );
+  const item = () => screen.queryByRole("menuitem", { name: "Insert below" });
+
+  it("opens exactly once on pointer mousedown followed by the pointer click", () => {
+    renderDropdown();
+    const trigger = screen.getByRole("button", { name: "Row" });
+
+    fireEvent.mouseDown(trigger); // opens
+    pointerClick(trigger); // pointer follow-up (detail 1) must be suppressed, not toggle again
+
+    expect(item()).toBeInTheDocument(); // still open => toggled exactly once
+  });
+
+  it("opens on a detail-0 keyboard/programmatic/native click", () => {
+    renderDropdown();
+    const trigger = screen.getByRole("button", { name: "Row" });
+
+    fireEvent.click(trigger); // detail 0 — Enter/Space/.click() shape, no preceding mousedown
+
+    expect(item()).toBeInTheDocument();
+  });
+
+  it("a cancelled pointer sequence does not poison later activation", () => {
+    renderDropdown();
+    const trigger = screen.getByRole("button", { name: "Row" });
+
+    fireEvent.mouseDown(trigger); // opens
+    // ... pointer released elsewhere: the matching click never arrives.
+    expect(item()).toBeInTheDocument();
+
+    // A later, unrelated keyboard/native activation must still toggle (close), i.e. it was
+    // not swallowed by stale "already ran" state.
+    fireEvent.click(trigger); // detail 0
+    expect(item()).not.toBeInTheDocument();
+  });
+
+  it("does nothing while disabled", () => {
+    renderDropdown(true);
+    const trigger = screen.getByRole("button", { name: "Row" });
+
+    fireEvent.mouseDown(trigger);
+    pointerClick(trigger);
+    fireEvent.click(trigger);
+
+    expect(item()).not.toBeInTheDocument();
+  });
+});
+
+describe("Item activation", () => {
+  const openMenuWithItem = (itemProps: { disabled?: boolean } = {}) => {
+    const onRun = vi.fn();
+    render(
+      <Dropdown label="Row" title="Row">
+        {() => (
+          <Item onRun={onRun} {...itemProps}>
+            Insert below
+          </Item>
+        )}
+      </Dropdown>,
+    );
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Row" }));
+    return { onRun, item: screen.getByRole("menuitem", { name: "Insert below" }) };
+  };
+
+  it("runs onRun exactly once on pointer mousedown followed by the pointer click", () => {
+    const { onRun, item: row } = openMenuWithItem();
+
+    fireEvent.mouseDown(row); // runs
+    pointerClick(row); // pointer follow-up (detail 1) must be suppressed
+
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs onRun exactly once on a detail-0 keyboard/programmatic/native click", () => {
+    const { onRun, item: row } = openMenuWithItem();
+
+    fireEvent.click(row); // detail 0
+
+    expect(onRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while disabled", () => {
+    const { onRun, item: row } = openMenuWithItem({ disabled: true });
+
+    fireEvent.mouseDown(row);
+    pointerClick(row);
+    fireEvent.click(row);
+
+    expect(onRun).not.toHaveBeenCalled();
+  });
+});

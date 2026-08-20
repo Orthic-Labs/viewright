@@ -217,4 +217,19 @@ describe("MarkdownTableToolbarGroup", () => {
     expect(screen.getByRole("button", { name: "Source" })).toBeDisabled();
     view.destroy();
   });
+
+  it("opens the Row dropdown through detail-0 keyboard/programmatic/native activation", () => {
+    const view = makeView(2, 2);
+    render(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+      />,
+    );
+    // A keyboard/programmatic activation dispatches a click with detail 0 and no preceding
+    // mousedown (jsdom's fireEvent.click default). The Row menu must open through that path.
+    fireEvent.click(screen.getByRole("button", { name: "Row" }));
+    expect(screen.getByRole("menuitem", { name: "Insert below" })).toBeInTheDocument();
+    view.destroy();
+  });
 });
