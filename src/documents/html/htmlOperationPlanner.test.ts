@@ -101,6 +101,22 @@ describe("attribute surgery", () => {
     const next = commitPlan(source, setAttributePlan(source, at(source, "<p>x</p>"), "data-q", 'a"b', rev(source)));
     expect(next).toContain(`data-q="a&quot;b"`);
   });
+
+  it("targets a resolved image for alt, title, and arbitrary properties without touching its container", () => {
+    const source = SHELL(`<p data-container='keep'><img src="hero.png" alt='old' title="old"></p>`);
+    const container = at(source, `<p data-container='keep'><img src="hero.png" alt='old' title="old"></p>`);
+    const target = (current: string) => {
+      const start = current.indexOf("<p");
+      const end = current.indexOf("</p>") + "</p>".length;
+      const image = resolveInlineAnchor(current, { start, end }, { src: "hero.png" });
+      expect(image?.kind).toBe("image");
+      return image!.element.range;
+    };
+    let next = commitPlan(source, setAttributePlan(source, target(source), "alt", "new", rev(source)));
+    next = commitPlan(next, setAttributePlan(next, target(next), "title", "new title", rev(next)));
+    next = commitPlan(next, setAttributePlan(next, target(next), "data-origin", "x", rev(next)));
+    expect(next).toContain(`<p data-container='keep'><img src="hero.png" alt='new' title="new title" data-origin="x"></p>`);
+  });
 });
 
 describe("link plans", () => {
@@ -526,12 +542,160 @@ describe("planInlineTextReplace — VR-P0-7 narrow intra-block surgery", () => {
     );
   });
 
+  it("preserves authored data attributes, entities, quote style, whitespace, and nested inline bytes", () => {
+    const authored = `<p data-block='root'>  Hello&nbsp;<span data-origin='legacy' title="A &amp; B"><em data-depth='1'>world</em></span>  tail  </p>`;
+    const fixture = SHELL(authored);
+    const fixtureInner = `  Hello&nbsp;<span data-origin='legacy' title="A &amp; B"><em data-depth='1'>world</em></span>  tail  `;
+    const fixtureBlock = at(fixture, authored);
+    const patches = planInlineTextReplace(
+      fixture,
+      at(fixture, fixtureInner),
+      `  Hi&nbsp;<span><em>world</em></span>  tail  `,
+    );
+    expect(patches).not.toBeNull();
+    const next = commitPlan(fixture, {
+      operation: "replaceText",
+      expectedRevision: rev(fixture),
+      mutationBoundary: at(fixture, fixtureInner),
+      impactBoundary: fixtureBlock,
+      patches: patches!,
+    });
+    expect(next).toContain(
+      `<p data-block='root'>  Hi&nbsp;<span data-origin='legacy' title="A &amp; B"><em data-depth='1'>world</em></span>  tail  </p>`,
+    );
+  });
+
   it("patches only the changed child when the inline element's own text changes", () => {
     const patches = planInlineTextReplace(source, innerRange, `Hello <span>WORLD</span>`);
     expect(patches).not.toBeNull();
     expect(patches).toHaveLength(1);
-    // The leading text node kept its bytes; only the span was rewritten.
-    expect(commitInner(patches!)).toContain("<p>Hello <span>WORLD</span></p>");
+    // The leading text node & authored span bytes survive; only nested text changes.
+    expect(commitInner(patches!)).toContain(
+      `<p>Hello <span class="brand" data-origin="legacy">WORLD</span></p>`,
+    );
+  });
+
+  it("preserves an authored link's unknown attributes while its nested text changes", () => {
+    const authored = `<p>Before <a data-origin="x" href='https://example.test/?q=a&amp;b'>old</a> after</p>`;
+    const fixture = SHELL(authored);
+    const fixtureInner = `Before <a data-origin="x" href='https://example.test/?q=a&amp;b'>old</a> after`;
+    const patches = planInlineTextReplace(
+      fixture,
+      at(fixture, fixtureInner),
+      `Before <a href="https://example.test/?q=a&b">new</a> after`,
+    );
+    expect(patches).not.toBeNull();
+    const next = commitPlan(fixture, {
+      operation: "replaceText",
+      expectedRevision: rev(fixture),
+      mutationBoundary: at(fixture, fixtureInner),
+      impactBoundary: at(fixture, authored),
+      patches: patches!,
+    });
+    expect(next).toContain(
+      `<a data-origin="x" href='https://example.test/?q=a&amp;b'>new</a>`,
+    );
+  });
+
+  it("keeps an authored span wrapper when visual output adds bold below it", () => {
+    const authored = `<p><span class="brand">world</span></p>`;
+    const fixture = SHELL(authored);
+    const fixtureInner = `<span class="brand">world</span>`;
+    const patches = planInlineTextReplace(
+      fixture,
+      at(fixture, fixtureInner),
+      `<span><strong>world</strong></span>`,
+    );
+    expect(patches).not.toBeNull();
+    const next = commitPlan(fixture, {
+      operation: "replaceText",
+      expectedRevision: rev(fixture),
+      mutationBoundary: at(fixture, fixtureInner),
+      impactBoundary: at(fixture, authored),
+      patches: patches!,
+    });
+    expect(next).toContain(`<span class="brand"><strong>world</strong></span>`);
+  });
+
+  it("keeps an authored link opening tag when visual output adds nested strong", () => {
+    const authored = `<p><a data-origin="x" href='https://example.test/?q=a&amp;b'>world</a></p>`;
+    const fixture = SHELL(authored);
+    const fixtureInner = `<a data-origin="x" href='https://example.test/?q=a&amp;b'>world</a>`;
+    const patches = planInlineTextReplace(
+      fixture,
+      at(fixture, fixtureInner),
+      `<a href="https://example.test/?q=a&b"><strong>world</strong></a>`,
+    );
+    expect(patches).not.toBeNull();
+    const next = commitPlan(fixture, {
+      operation: "replaceText",
+      expectedRevision: rev(fixture),
+      mutationBoundary: at(fixture, fixtureInner),
+      impactBoundary: at(fixture, authored),
+      patches: patches!,
+    });
+    expect(next).toContain(
+      `<a data-origin="x" href='https://example.test/?q=a&amp;b'><strong>world</strong></a>`,
+    );
+  });
+
+  it("keeps an attr-bearing sibling when formatting splits a neighbouring text segment", () => {
+    const authored = `<p>plain <span class='brand' data-origin="x">world</span></p>`;
+    const fixture = SHELL(authored);
+    const fixtureInner = `plain <span class='brand' data-origin="x">world</span>`;
+    const patches = planInlineTextReplace(
+      fixture,
+      at(fixture, fixtureInner),
+      `<strong>plain</strong> <span>world</span>`,
+    );
+    expect(patches).not.toBeNull();
+    const plan = {
+      operation: "replaceText" as const,
+      expectedRevision: rev(fixture),
+      mutationBoundary: at(fixture, fixtureInner),
+      impactBoundary: at(fixture, authored),
+      patches: patches!,
+    };
+    const committed = commitHtmlMutation(fixture, plan);
+    expect(committed.source).toContain(
+      `<p><strong>plain</strong> <span class='brand' data-origin="x">world</span></p>`,
+    );
+    expect(commitHtmlMutation(committed.source, committed.inversePlan).source).toBe(fixture);
+  });
+
+  it("keeps multiple authored siblings when formatting a neighbour and changing one wrapper text", () => {
+    const authored = `<p>plain <span data-origin='x'>world</span><a data-keep="y" href='/x'>link</a></p>`;
+    const fixture = SHELL(authored);
+    const fixtureInner = `plain <span data-origin='x'>world</span><a data-keep="y" href='/x'>link</a>`;
+    const patches = planInlineTextReplace(
+      fixture,
+      at(fixture, fixtureInner),
+      `<strong>plain</strong> <span>WORLD</span><a href="/x">link</a>`,
+    );
+    expect(patches).not.toBeNull();
+    const next = commitPlan(fixture, {
+      operation: "replaceText",
+      expectedRevision: rev(fixture),
+      mutationBoundary: at(fixture, fixtureInner),
+      impactBoundary: at(fixture, authored),
+      patches: patches!,
+    });
+    expect(next).toContain(
+      `<p><strong>plain</strong> <span data-origin='x'>WORLD</span><a data-keep="y" href='/x'>link</a></p>`,
+    );
+  });
+
+  it("fails closed when repeated stable anchors make correspondence ambiguous", () => {
+    const authored = `<p>plain <span data-a='1'>one</span><span data-b="2">one</span></p>`;
+    const fixture = SHELL(authored);
+    const fixtureInner = `plain <span data-a='1'>one</span><span data-b="2">one</span>`;
+    expect(
+      planInlineTextReplace(
+        fixture,
+        at(fixture, fixtureInner),
+        `<strong>plain</strong> <span>one</span>`,
+      ),
+    ).toBeNull();
   });
 
   it("returns no patches when nothing semantically changed", () => {

@@ -4,7 +4,7 @@
  * format-architecture plan).
  *
  * The block editor exposes a parent-owned session seam (focus, changeBlockType,
- * toggleMark, requestAddLink/requestEditLink/requestReplaceImage/requestEditAttribute,
+ * toggleMark, requestAddLink/requestEditLink/requestReplaceImage/requestProperties,
  * done, cancel) and every rich-edit control lives in the document's top toolbar
  * (PreviewChrome) — the editor overlay itself carries no buttons.
  *
@@ -40,7 +40,7 @@ const renderWithRegistry = (props: Record<string, unknown>) => {
 };
 
 /** Open a block edit session the way the interactive preview does (double-click hint message). */
-const openSession = async (options?: { text?: string; tagName?: string }) => {
+const openSession = async (options?: { text?: string; tagName?: string; src?: string }) => {
   const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
   await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
   const sessionId = JSON.parse(
@@ -58,6 +58,7 @@ const openSession = async (options?: { text?: string; tagName?: string }) => {
         pagePath: "D:\\site\\index.html",
         childPath: [0],
         fingerprint: `${options?.tagName ?? "p"}|||${text}`,
+        src: options?.src,
         geometry: { left: 10, top: 20, width: 240, height: 36 },
         style: {},
       },
@@ -108,6 +109,7 @@ describe("HTML rich-edit acceptance lock", () => {
     // Select the block's text inside the transient ProseMirror instance, then bold it
     // from the top toolbar. jsdom does not fire selectionchange on its own, so dispatch
     // it to make ProseMirror sync the DOM selection into its editor state.
+    await waitFor(() => expect(document.querySelector(".ProseMirror")).toBeInTheDocument());
     const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
     expect(proseMirror).toBeTruthy();
     proseMirror?.focus();
@@ -115,12 +117,92 @@ describe("HTML rich-edit acceptance lock", () => {
     expect(firstChild).toBeTruthy();
     if (firstChild) document.getSelection()?.selectAllChildren(firstChild);
     document.dispatchEvent(new Event("selectionchange", { bubbles: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+    const bold = screen.getByRole("button", { name: "Bold" });
+    await waitFor(() => expect(bold).toBeEnabled());
+    fireEvent.click(bold);
     await waitFor(() => expect(document.querySelector(".ProseMirror strong")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
     expect(onChange.mock.calls[0]?.[0]).toBe("<p><strong>Original text</strong></p>");
+  });
+
+  it("preserves authored inline wrapper bytes when top-toolbar Bold targets nested text", async () => {
+    const onChange = vi.fn();
+    const authored =
+      `<p data-block='root'>Hello&nbsp;<span class='brand' data-origin="legacy">world</span> tail</p>`;
+    renderWithRegistry({ view: "interactive", text: authored, onChange });
+    await openSession({ text: "world" });
+
+    await waitFor(() => expect(document.querySelector(".ProseMirror")).toBeInTheDocument());
+    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
+    expect(proseMirror).toBeTruthy();
+    const nestedText = proseMirror?.querySelector("span")?.firstChild;
+    expect(nestedText?.textContent).toBe("world");
+    if (nestedText) {
+      const selection = document.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(nestedText);
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }
+    document.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+
+    const bold = screen.getByRole("button", { name: "Bold" });
+    await waitFor(() => expect(bold).toBeEnabled());
+    fireEvent.click(bold);
+    await waitFor(() => expect(proseMirror?.querySelector("span strong")).toHaveTextContent("world"));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    const next = onChange.mock.calls[0]?.[0] ?? "";
+    expect(next).toContain(`<p data-block='root'>Hello&nbsp;`);
+    expect(next).toContain(`<span class='brand' data-origin="legacy"><strong>world</strong></span>`);
+  });
+
+  it("keeps authored link bytes when real ProseMirror Bold targets its text", async () => {
+    const onChange = vi.fn();
+    const authored =
+      `<p>See <a data-origin="x" href='https://example.test/?x=1&amp;y=2'>hello world</a> now</p>`;
+    renderWithRegistry({ view: "interactive", text: authored, onChange });
+    await openSession({ text: "world" });
+
+    await waitFor(() => expect(document.querySelector(".ProseMirror")).toBeInTheDocument());
+    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
+    const anchor = proseMirror?.querySelector("a");
+    const anchorText = anchor?.firstChild;
+    expect(anchorText?.textContent).toBe("hello world");
+    if (anchorText) {
+      const selection = document.getSelection();
+      const range = document.createRange();
+      range.setStart(anchorText, 6);
+      range.setEnd(anchorText, 11);
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }
+    document.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+
+    const bold = screen.getByRole("button", { name: "Bold" });
+    await waitFor(() => expect(bold).toBeEnabled());
+    fireEvent.click(bold);
+    // ProseMirror's DOM renderer nests marks in schema order (`strong > a`); only selected
+    // `world` is strong while the same logical link still covers `hello world`.
+    await waitFor(() => expect(proseMirror?.querySelector("strong a")).toHaveTextContent("world"));
+    const liveLinks = Array.from(proseMirror?.querySelectorAll("a") ?? []);
+    expect(liveLinks.map((link) => link.textContent)).toEqual(["hello ", "world"]);
+    expect(liveLinks.map((link) => link.getAttribute("href"))).toEqual([
+      "https://example.test/?x=1&y=2",
+      "https://example.test/?x=1&y=2",
+    ]);
+    expect(proseMirror?.textContent).toContain("hello world");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    const next = onChange.mock.calls[0]?.[0] ?? "";
+    expect(next).toBe(
+      `<p>See <a data-origin="x" href='https://example.test/?x=1&amp;y=2'>hello <strong>world</strong></a> now</p>`,
+    );
+    expect((next.match(/<a\b/g) ?? []).length).toBe(1);
   });
 
   it("closes the session from the top-toolbar Cancel with zero source writes", async () => {
@@ -160,6 +242,45 @@ describe("HTML rich-edit acceptance lock", () => {
     expect(document.querySelector(".cm-editor")).toBeNull();
     expect(screen.getByRole("toolbar", { name: "HTML rich edit" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Inline HTML editor" })).toBeInTheDocument();
+  });
+
+  it("routes advanced Edit source through a discard before opening Source", async () => {
+    const onChange = vi.fn();
+    renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
+    await openSession();
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit source" }));
+
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+    expect(screen.queryByRole("toolbar", { name: "HTML rich edit" })).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("routes image Properties to resolved img bytes, never its containing block", async () => {
+    const onChange = vi.fn();
+    renderWithRegistry({
+      view: "interactive",
+      text: `<p data-container='keep'><img src="hero.png" alt='old' title="old"></p>`,
+      onChange,
+    });
+    await openSession({ text: "", src: "hero.png" });
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Properties" }));
+    expect(screen.getByRole("group", { name: "HTML properties" })).toHaveTextContent("<img>");
+    fireEvent.change(screen.getByRole("textbox", { name: "Attribute name" }), {
+      target: { value: "alt" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Attribute value" }), {
+      target: { value: "new alt" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply properties" }));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(onChange.mock.calls[0]?.[0]).toBe(
+      `<p data-container='keep'><img src="hero.png" alt='new alt' title="old"></p>`,
+    );
   });
 
   it("Escape from the top toolbar discards without a source write", async () => {

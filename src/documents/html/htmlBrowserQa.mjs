@@ -81,13 +81,13 @@ const browser = spawn(
 );
 browser.unref?.();
 
-function mouseEvent(cdp, type, x, y, clickCount = 1) {
+function mouseEvent(cdp, type, x, y, clickCount = 1, buttons = type === "mousePressed" ? 1 : 0) {
   return cdp.send("Input.dispatchMouseEvent", {
     type,
     x,
     y,
     button: "left",
-    buttons: type === "mousePressed" ? 1 : 0,
+    buttons,
     clickCount,
   });
 }
@@ -302,7 +302,7 @@ try {
   await evaluate(
     cdp,
     "cancel Interactive block",
-    `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
+    `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
   );
   await waitFor(
     cdp,
@@ -320,7 +320,7 @@ try {
   await evaluate(
     cdp,
     "commit Interactive block",
-    `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Done'))?.click()`,
+    `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Done'))?.click()`,
   );
   await waitFor(
     cdp,
@@ -378,7 +378,7 @@ try {
   await evaluate(
     cdp,
     "cancel Safe block",
-    `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
+    `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
   );
   await waitFor(
     cdp,
@@ -406,7 +406,7 @@ try {
   await evaluate(
     cdp,
     "commit Safe block",
-    `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Done'))?.click()`,
+    `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Done'))?.click()`,
   );
   await waitFor(
     cdp,
@@ -478,49 +478,73 @@ try {
   const toolbar = await evaluateJson(
     cdp,
     "contextual structural toolbar",
-    `[...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`,
+    `[...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`,
   );
-  for (const label of ["Insert table row below", "Delete table row", "Insert table column", "Delete table column"]) {
-    if (!toolbar.includes(label)) throw new Error(`Table toolbar missing ${label}: ${JSON.stringify(toolbar)}`);
+  for (const label of ["Row", "Column"]) {
+    if (!toolbar.includes(label)) throw new Error(`Table toolbar missing ${label} trigger: ${JSON.stringify(toolbar)}`);
   }
   evidence.screenshots.push(await screenshot(cdp, outDir, "viewright-h3-html-structural-toolbar.png"));
 
   // Each committed structural transaction closes the block editor, and a late
   // debounced rebuild can close it too — so always prove the editor is open and
   // the control is present before clicking, instead of silently no-opping.
+  const structuralMenus = {};
+  const structuralTableState = () => `(() => {
+    const s = ${srcdocOf('HTML preview')};
+    const doc = new DOMParser().parseFromString(s, 'text/html');
+    const grid = doc.querySelector('#grid');
+    return {
+      rows: grid?.querySelectorAll('tr').length ?? 0,
+      cells: grid?.querySelectorAll('td').length ?? 0,
+      editorOpen: !!document.querySelector('[data-testid="html-safe-block-editor"]'),
+      alert: document.querySelector('[data-testid="html-safe-block-editor"] [role="alert"]')?.textContent ?? null,
+      table: grid?.outerHTML.slice(0, 400) ?? null,
+    };
+  })()`;
   const clickStructural = async (label) => {
     if (!(await evaluateJson(cdp, `editor open before ${label}`, `!!document.querySelector('[data-testid="html-safe-block-editor"]')`)))
       await openCellEditor();
+    const surface = label.toLowerCase().includes("column") ? "Column" : "Row";
     await waitFor(
       cdp,
-      `${label} control present`,
-      `!![...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.getAttribute('aria-label') === ${JSON.stringify(label)})`,
+      `${surface} trigger present for ${label}`,
+      `!!document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="${surface}"]')`,
+    );
+    await evaluate(
+      cdp,
+      `open ${surface} menu for ${label}`,
+      `document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="${surface}"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      `${surface} menu open for ${label}`,
+      `!!document.querySelector('[role="menu"][aria-label="${surface}"]')`,
+    );
+    await waitFor(
+      cdp,
+      `${label} menuitem present`,
+      `!![...document.querySelectorAll('[role="menu"][aria-label="${surface}"] [role="menuitem"]')].find((item) => item.textContent?.trim() === ${JSON.stringify(label)})`,
+    );
+    structuralMenus[surface] = await evaluateJson(
+      cdp,
+      `${surface} menu evidence`,
+      `[...document.querySelectorAll('[role="menu"][aria-label="${surface}"] [role="menuitem"]')].map((item) => item.textContent?.trim()).filter(Boolean)`,
     );
     await evaluate(
       cdp,
       `click ${label}`,
-      `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.getAttribute('aria-label') === ${JSON.stringify(label)}))?.click()`,
+      `([...document.querySelectorAll('[role="menu"][aria-label="${surface}"] [role="menuitem"]')].find((item) => item.textContent?.trim() === ${JSON.stringify(label)}))?.click()`,
     );
   };
 
   await clickStructural("Insert table column");
   const structuralState = async (label) =>
-    evaluateJson(
-      cdp,
-      label,
-      `(() => { const s = ${srcdocOf('HTML preview')}; return {
-          rows: (s.match(/<tr/g) ?? []).length,
-          cells: (s.match(/<td/g) ?? []).length,
-          editorOpen: !!document.querySelector('[data-testid="html-safe-block-editor"]'),
-          alert: document.querySelector('[data-testid="html-safe-block-editor"] [role="alert"]')?.textContent ?? null,
-          table: s.slice(s.indexOf('<table'), s.indexOf('</table>') + 8).slice(0, 400),
-        }; })()`,
-    );
+    evaluateJson(cdp, label, structuralTableState());
   try {
     await waitFor(
       cdp,
       "column insert reached the rendered source",
-      `(() => { const s = ${srcdocOf('HTML preview')}; return (s.match(/<td/g) ?? []).length === 6 && s.includes('data-keep="a2"') && s.includes('data-keep="b2"'); })()`,
+      `(() => { const s = ${srcdocOf('HTML preview')}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return grid?.querySelectorAll('td').length === 6 && !!grid?.querySelector('[data-keep="a2"]') && !!grid?.querySelector('[data-keep="b2"]'); })()`,
     );
   } catch (error) {
     throw new Error(`${error.message}: ${JSON.stringify(await structuralState("column insert failure state"))}`);
@@ -532,28 +556,23 @@ try {
     await waitFor(
       cdp,
       "row insert reached the rendered source",
-      `(() => { const s = ${srcdocOf('HTML preview')}; return (s.match(/<tr/g) ?? []).length === 3 && (s.match(/<td/g) ?? []).length === 9; })()`,
+      `(() => { const s = ${srcdocOf('HTML preview')}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return grid?.querySelectorAll('tr').length === 3 && grid?.querySelectorAll('td').length === 9; })()`,
     );
   } catch (error) {
     const state = await evaluateJson(
       cdp,
       "row insert failure state",
-      `(() => { const s = ${srcdocOf('HTML preview')}; return {
-          rows: (s.match(/<tr/g) ?? []).length,
-          cells: (s.match(/<td/g) ?? []).length,
-          editorOpen: !!document.querySelector('[data-testid="html-safe-block-editor"]'),
-          alert: document.querySelector('[data-testid="html-safe-block-editor"] [role="alert"]')?.textContent ?? null,
-        }; })()`,
+      structuralTableState(),
     );
     throw new Error(`${error.message}: ${JSON.stringify(state)}`);
   }
   const afterStructural = await evaluateJson(
     cdp,
     "structural fidelity evidence",
-    `(() => { const s = ${srcdocOf('HTML preview')}; return {
-        cells: (s.match(/<td/g) ?? []).length,
-        rows: (s.match(/<tr/g) ?? []).length,
-        keptAttributes: ['a1','a2','b1','b2'].every((k) => s.includes('data-keep="' + k + '"')),
+    `(() => { const s = ${srcdocOf('HTML preview')}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return {
+        cells: grid?.querySelectorAll('td').length ?? 0,
+        rows: grid?.querySelectorAll('tr').length ?? 0,
+        keptAttributes: ['a1','a2','b1','b2'].every((k) => !!grid?.querySelector('[data-keep="' + k + '"]')),
         titleIntact: s.includes('<title>H3 HTML Structural QA</title>'),
       }; })()`,
   );
@@ -567,7 +586,7 @@ try {
   await evaluate(
     cdp,
     "close block editor before undo",
-    `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
+    `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`,
   );
   await waitFor(cdp, "block editor closed before undo", `!document.querySelector('[data-testid="html-safe-block-editor"]')`);
   await evaluate(cdp, "undo structural row", `window.dispatchEvent(new Event('viewright:undo'))`);
@@ -576,16 +595,16 @@ try {
   await waitFor(
     cdp,
     "undo walked both structural transactions back",
-    `(() => { const s = ${srcdocOf('HTML preview')}; return (s.match(/<td/g) ?? []).length === 4 && (s.match(/<tr/g) ?? []).length === 2; })()`,
+    `(() => { const s = ${srcdocOf('HTML preview')}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return grid?.querySelectorAll('td').length === 4 && grid?.querySelectorAll('tr').length === 2; })()`,
   );
   const afterUndo = await evaluateJson(
     cdp,
     "undo evidence",
-    `(() => { const s = ${srcdocOf('HTML preview')}; return { cells: (s.match(/<td/g) ?? []).length, rows: (s.match(/<tr/g) ?? []).length }; })()`,
+    `(() => { const s = ${srcdocOf('HTML preview')}; const doc = new DOMParser().parseFromString(s, 'text/html'); const grid = doc.querySelector('#grid'); return { cells: grid?.querySelectorAll('td').length ?? 0, rows: grid?.querySelectorAll('tr').length ?? 0 }; })()`,
   );
 
   // List surface: open a list item and confirm its own contextual actions.
-  const listToolbar = await (async () => {
+  const listContext = await (async () => {
     const box = await evaluateJson(
       cdp,
       "list item viewport box",
@@ -599,7 +618,7 @@ try {
         return { x: f.left + c.left + Math.min(30, c.width / 2), y: f.top + c.top + c.height / 2 };
       })()`,
     );
-    if (!box) return [];
+    if (!box) return { toolbar: [], menuItems: [] };
     for (let attempt = 0; attempt < 3; attempt++) {
       await doubleClick(cdp, box.x, box.y);
       try {
@@ -609,16 +628,33 @@ try {
         await sleep(300);
       }
     }
-    return evaluateJson(
+    const toolbarLabels = await evaluateJson(
       cdp,
       "list contextual toolbar",
-      `[...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`,
+      `[...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`,
     );
+    if (!toolbarLabels.includes("Item"))
+      throw new Error(`List toolbar missing Item trigger: ${JSON.stringify(toolbarLabels)}`);
+    await evaluate(cdp, "open Item menu", `document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Item"]')?.click()`);
+    await waitFor(cdp, "Item menu open", `!!document.querySelector('[role="menu"][aria-label="Item"]')`);
+    const menuItems = await evaluateJson(
+      cdp,
+      "list Item menu evidence",
+      `[...document.querySelectorAll('[role="menu"][aria-label="Item"] [role="menuitem"]')].map((item) => item.textContent?.trim()).filter(Boolean)`,
+    );
+    for (const label of ["Insert list item", "Delete list item"]) {
+      if (!menuItems.includes(label)) throw new Error(`Item menu missing ${label}: ${JSON.stringify(menuItems)}`);
+    }
+    await evaluate(cdp, "close list editor after Item menu evidence", `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`);
+    await waitFor(cdp, "list editor closed after Item menu evidence", `!document.querySelector('[data-testid="html-safe-block-editor"]')`);
+    return { toolbar: toolbarLabels, menuItems };
   })();
 
   evidence.structural = {
-    tableToolbar: toolbar.filter((l) => l.startsWith("Insert table") || l.startsWith("Delete table")),
-    listToolbar: listToolbar.filter((l) => l.includes("list item")),
+    tableToolbar: toolbar.filter((l) => l === "Row" || l === "Column"),
+    tableMenuItems: structuralMenus,
+    listToolbar: listContext.toolbar.filter((l) => l === "Item"),
+    listMenuItems: listContext.menuItems,
     afterStructural,
     afterUndo,
   };
@@ -664,10 +700,10 @@ try {
     throw new Error(`${label}: block editor did not open. State: ${JSON.stringify(navigated)}`);
   };
   const closeEditor = async () => {
-    await evaluate(cdp, "close rich editor", `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Cancel'))?.click()`);
+    await evaluate(cdp, "close rich editor", `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Cancel'))?.click()`);
     await waitFor(cdp, "rich editor closed", `!document.querySelector('[data-testid="html-safe-block-editor"]')`);
   };
-  const labelsNow = () => evaluateJson(cdp, "toolbar labels", `[...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`);
+  const labelsNow = () => evaluateJson(cdp, "toolbar labels", `[...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].map((b) => b.getAttribute('aria-label')).filter(Boolean)`);
 
   // Link: double-click must EDIT, not navigate.
   await openByCenter('a[data-keep="anchor"]', "link");
@@ -690,21 +726,43 @@ try {
   // Add-link over a selection: open the plain paragraph, select all its text via the editor,
   // click "Add link", enter a URL, Done — the new <a href> must reach canonical source.
   await openByCenter('p[data-keep="plain"]', "addlink");
-  // Select a word inside the editor the way a user does — double-click on the text.
-  // ProseMirror syncs the DOM word-selection into its own selection state on mouseup.
-  const pmBox = await evaluateJson(cdp, "prosemirror box", `(() => {
+  // Drag across the first text node with native pointer events so browser selection is delivered
+  // through ProseMirror's normal DOM-selection bridge. This exercises toolbar applicability from
+  // editor state without calling internal editor handles.
+  const pmTextBox = await evaluateJson(cdp, "prosemirror text box", `(() => {
     const pm = document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror');
     if (!pm) return null;
-    const r = pm.getBoundingClientRect();
-    return { x: r.left + 24, y: r.top + r.height / 2 };
+    const walker = document.createTreeWalker(pm, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node && !(node.textContent ?? '').trim()) node = walker.nextNode();
+    if (!node) return null;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    if (r.width <= 2 || r.height <= 0) return null;
+    return { left: r.left + 1, right: r.right - 1, y: r.top + r.height / 2 };
   })()`);
-  if (!pmBox) throw new Error("Block editor ProseMirror not found for add-link.");
-  await doubleClick(cdp, pmBox.x, pmBox.y);
+  if (!pmTextBox) throw new Error("Block editor text node not found for add-link.");
+  await mouseEvent(cdp, "mouseMoved", pmTextBox.left, pmTextBox.y);
+  await mouseEvent(cdp, "mousePressed", pmTextBox.left, pmTextBox.y, 1);
+  await mouseEvent(cdp, "mouseMoved", pmTextBox.right, pmTextBox.y, 1, 1);
+  await mouseEvent(cdp, "mouseReleased", pmTextBox.right, pmTextBox.y, 1);
   await waitFor(cdp, "editor has a non-empty selection", `(() => {
     const s = window.getSelection && window.getSelection();
     return !!(s && !s.isCollapsed && document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror')?.contains(s.anchorNode));
   })()`, 3000);
-  await evaluate(cdp, "click Add link", `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.getAttribute('aria-label') === 'Add link'))?.click()`);
+  await waitFor(cdp, "Add link enabled for selection", `(() => {
+    const button = document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Add link"]');
+    return !!button && !button.disabled;
+  })()`, 3000);
+  const addLinkButton = await evaluateJson(
+    cdp,
+    "Add link applicability",
+    `(() => { const button = document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Add link"]'); return { present: !!button, disabled: !!button?.disabled }; })()`,
+  );
+  if (!addLinkButton.present || addLinkButton.disabled)
+    throw new Error(`Add link did not become applicable to selected text: ${JSON.stringify(addLinkButton)}`);
+  await evaluate(cdp, "click Add link", `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.getAttribute('aria-label') === 'Add link'))?.click()`);
   await waitFor(cdp, "add-link prompt open", `!!document.querySelector('[data-testid="html-safe-block-editor"] input[aria-label="Link URL"]')`);
   await evaluate(cdp, "type url", `(() => {
     const input = document.querySelector('[data-testid="html-safe-block-editor"] input[aria-label="Link URL"]');
@@ -712,11 +770,12 @@ try {
     setter.call(input, 'https://example.com/new');
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
-  await evaluate(cdp, "apply add-link", `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.getAttribute('aria-label') === 'Apply prompt'))?.click()`);
-  await evaluate(cdp, "commit add-link (Done)", `([...document.querySelectorAll('[data-testid="html-safe-block-editor"] button')].find((b) => b.textContent === 'Done'))?.click()`);
+  await evaluate(cdp, "apply add-link", `document.querySelector('[data-testid="html-safe-block-editor"] button[aria-label="Apply prompt"]')?.click()`);
+  await evaluate(cdp, "commit add-link (Done)", `([...document.querySelectorAll('[role="toolbar"][aria-label="HTML rich edit"] button')].find((b) => b.textContent === 'Done'))?.click()`);
   await waitFor(cdp, "new link reached source", `${srcdocOf('HTML preview')}.includes('href="https://example.com/new"')`, 5000);
-  const addLinkSource = await evaluateJson(cdp, "add-link source check", `(() => { const s = ${srcdocOf('HTML preview')}; return { hasLink: s.includes('href="https://example.com/new"'), keptTail: s.includes('data-keep="tail"') }; })()`);
-  if (!addLinkSource.hasLink) throw new Error("Add-link did not reach canonical source.");
+  const addLinkSource = await evaluateJson(cdp, "add-link source check", `(() => { const s = ${srcdocOf('HTML preview')}; return { hasLink: s.includes('href="https://example.com/new"'), keptSiblings: ['lead', 'pic'].every((k) => s.includes('data-keep="' + k + '"')) }; })()`);
+  if (!addLinkSource.hasLink || !addLinkSource.keptSiblings)
+    throw new Error(`Add-link changed sibling source blocks: ${JSON.stringify(addLinkSource)}`);
 
   evidence.rich = { linkControls: linkLabels.filter((l) => /link/i.test(l)), imageControls: imgLabels.filter((l) => /image/i.test(l)), linkDidNotNavigate: stillOnDoc, addLink: addLinkSource };
 

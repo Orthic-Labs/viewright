@@ -29,7 +29,7 @@ function makeHandle() {
     requestAddLink: vi.fn(),
     requestEditLink: vi.fn(),
     requestReplaceImage: vi.fn(),
-    requestEditAttribute: vi.fn(),
+    requestProperties: vi.fn(),
     done: vi.fn(),
     cancel: vi.fn(),
   };
@@ -45,6 +45,7 @@ function setup(options?: {
   const handleRef = createRef<HtmlSafeBlockEditorHandle>();
   const onRichOp = vi.fn();
   const onStructuralOp = vi.fn();
+  const onEditSource = vi.fn();
   render(
     <HtmlRichEditToolbar
       handleRef={handleRef}
@@ -53,6 +54,7 @@ function setup(options?: {
       anchorSrc={options?.anchorSrc}
       onRichOp={onRichOp}
       onStructuralOp={onStructuralOp}
+      onEditSource={onEditSource}
     />,
   );
   // HtmlDocument attaches the editor ref in the same commit the toolbar mounts;
@@ -61,7 +63,7 @@ function setup(options?: {
     (handleRef as MutableRefObject<HtmlSafeBlockEditorHandle | null>).current =
       handle as unknown as HtmlSafeBlockEditorHandle;
   }
-  return { handleRef, handle, onRichOp, onStructuralOp };
+  return { handleRef, handle, onRichOp, onStructuralOp, onEditSource };
 }
 
 describe("HtmlRichEditToolbar", () => {
@@ -98,8 +100,8 @@ describe("HtmlRichEditToolbar", () => {
     expect(handle.requestAddLink).toHaveBeenCalledTimes(1);
   });
 
-  it("routes wrap/unwrap/delete through the rich-op callback and attr through the handle", () => {
-    const { handle, onRichOp } = setup();
+  it("routes wrap/unwrap/delete through the rich-op callback and Properties through the handle", () => {
+    const { handle, onRichOp, onEditSource } = setup();
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Wrap block" }));
     fireEvent.click(screen.getByRole("button", { name: "More" }));
@@ -110,8 +112,25 @@ describe("HtmlRichEditToolbar", () => {
     expect(onRichOp).toHaveBeenCalledWith({ kind: "unwrap" });
     expect(onRichOp).toHaveBeenCalledWith({ kind: "deleteNode" });
     fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Edit attribute" }));
-    expect(handle.requestEditAttribute).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Properties" }));
+    expect(handle.requestProperties).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit source" }));
+    expect(onEditSource).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders planner-rejected operations as disabled rather than attempting a toast-only failure", () => {
+    const canRichOp = vi.fn((op: { kind: string }) => op.kind !== "unwrap");
+    render(
+      <HtmlRichEditToolbar
+        handleRef={createRef<HtmlSafeBlockEditorHandle>()}
+        snapshot={makeSnapshot()}
+        canRichOp={canRichOp as (op: import("./htmlOperationPlanner").RichBlockOp) => boolean}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByRole("menuitem", { name: "Unwrap block" })).toBeDisabled();
+    expect(canRichOp).toHaveBeenCalledWith({ kind: "unwrap" });
   });
 
   it("renames the block through the handle via the block-type select", () => {
@@ -126,22 +145,22 @@ describe("HtmlRichEditToolbar", () => {
     expect(screen.getByRole("button", { name: "Block type" })).toHaveTextContent("<h2>");
   });
 
-  it("renders table structural actions for table cells and hides block-level ops", () => {
+  it("renders table structural actions plus Properties for table cells", () => {
     const { onStructuralOp } = setup({ snapshot: makeSnapshot({ blockKind: "html:td" }) });
     expect(screen.getByRole("button", { name: "Column" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Row" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.getByRole("button", { name: "More" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Item" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Column" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Insert table column" }));
     expect(onStructuralOp).toHaveBeenCalledWith("table", "insertColumn");
   });
 
-  it("renders list structural actions for list items and hides block-level ops", () => {
+  it("renders list structural actions plus Properties for list items", () => {
     const { onStructuralOp } = setup({ snapshot: makeSnapshot({ blockKind: "html:li" }) });
     expect(screen.getByRole("button", { name: "Item" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Column" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    expect(screen.getByRole("button", { name: "More" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Item" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Insert list item" }));
     expect(onStructuralOp).toHaveBeenCalledWith("list", "insertItem");

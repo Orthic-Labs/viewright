@@ -342,29 +342,67 @@ describe("HtmlSafeBlockEditor session handle", () => {
     expect(onRichOp).toHaveBeenCalledWith({ kind: "imageReplace", src: "new.png" });
   });
 
-  it("requestEditAttribute() opens the attribute prompt and routes setAttribute", async () => {
+  it("requestProperties() opens separate attribute fields and routes setAttribute", async () => {
     const onRichOp = vi.fn();
     const { handle } = setupWithHandle({ onRichOp });
     await act(async () => {
-      handle.requestEditAttribute();
+      handle.requestProperties();
     });
-    const input = screen.getByRole("textbox", { name: "Attribute name=value" });
-    fireEvent.change(input, { target: { value: "title=Hello" } });
-    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    expect(screen.getByRole("group", { name: "HTML properties" })).toHaveTextContent("<p>");
+    fireEvent.change(screen.getByRole("textbox", { name: "Attribute name" }), { target: { value: "title" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Attribute value" }), { target: { value: "Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply properties" }));
     expect(onRichOp).toHaveBeenCalledWith({ kind: "setAttribute", name: "title", value: "Hello" });
   });
 
-  it("requestEditAttribute() rejects an attribute prompt with an empty name", async () => {
+  it("Properties rejects an empty name without closing its UI", async () => {
     const onRichOp = vi.fn();
     const { handle } = setupWithHandle({ onRichOp });
     await act(async () => {
-      handle.requestEditAttribute();
+      handle.requestProperties();
     });
-    const input = screen.getByRole("textbox", { name: "Attribute name=value" });
-    fireEvent.change(input, { target: { value: "=Hello" } });
-    fireEvent.click(screen.getByRole("button", { name: "Apply prompt" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Attribute value" }), { target: { value: "Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply properties" }));
     expect(onRichOp).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("Attribute needs a name");
+    expect(screen.getByRole("group", { name: "HTML properties" })).toBeInTheDocument();
+  });
+
+  it("Properties owns Escape before the rich-edit session", async () => {
+    const { handle, onClose, commit } = setup();
+    await act(async () => {
+      handle.requestProperties();
+    });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Attribute name" }), { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "HTML properties" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("Escape from a prompt action button closes its prompt before rich-edit session", async () => {
+    const { handle, onClose, commit } = setup();
+    await act(async () => {
+      handle.requestEditLink("https://example.test");
+    });
+    const apply = screen.getByRole("button", { name: "Apply prompt" });
+    apply.focus();
+    fireEvent.keyDown(apply, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Link URL" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("Escape from a Properties action button closes Properties before rich-edit session", async () => {
+    const { handle, onClose, commit } = setup();
+    await act(async () => {
+      handle.requestProperties();
+    });
+    const apply = screen.getByRole("button", { name: "Apply properties" });
+    apply.focus();
+    fireEvent.keyDown(apply, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: "HTML properties" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
   });
 
   it("focus() returns focus to the transient editor", async () => {

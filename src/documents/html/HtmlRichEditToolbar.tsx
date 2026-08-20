@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import { Dropdown, Group, Item, Sep, TBtn } from "../toolbarPrimitives";
 import type { BlockDraftSnapshot } from "../../app/blockDrafts";
 import type { RichBlockOp, StructuralAction, StructuralSurface } from "./htmlOperationPlanner";
-import type { HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
+import type { HtmlEditorToolbarState, HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
 
 // Must stay identical to the renameable tag set the visual schema can round-trip.
 const BLOCK_TYPES = [
@@ -28,6 +28,10 @@ export function HtmlRichEditToolbar({
   anchorSrc,
   onRichOp,
   onStructuralOp,
+  canRichOp,
+  canStructuralOp,
+  formatting,
+  onEditSource,
 }: {
   handleRef: RefObject<HtmlSafeBlockEditorHandle | null>;
   snapshot: BlockDraftSnapshot;
@@ -35,6 +39,14 @@ export function HtmlRichEditToolbar({
   anchorSrc?: string;
   onRichOp?: (op: RichBlockOp) => void;
   onStructuralOp?: (surface: StructuralSurface, action: StructuralAction) => void;
+  /** Planner-backed applicability supplied by HtmlDocument; never duplicate HTML rules here. */
+  canRichOp?: (op: RichBlockOp) => boolean;
+  /** Planner-backed structural applicability supplied by HtmlDocument. */
+  canStructuralOp?: (surface: StructuralSurface, action: StructuralAction) => boolean;
+  /** Derived from current transient PM state, not copied into HTML source semantics. */
+  formatting?: HtmlEditorToolbarState;
+  /** Discards this session before routing to existing HTML Source surface. */
+  onEditSource?: () => void | Promise<void>;
 }) {
   const tag = (snapshot.targetTag ?? snapshot.blockKind).replace(/^html:/, "") || "p";
   const renameable = tag !== "li" && tag !== "td" && tag !== "th" && tag !== "tr";
@@ -43,6 +55,9 @@ export function HtmlRichEditToolbar({
   const structural = (surface: StructuralSurface, action: StructuralAction) =>
     onStructuralOp?.(surface, action);
   const runRich = (op: RichBlockOp) => onRichOp?.(op);
+  const richEnabled = (op: RichBlockOp) => canRichOp?.(op) ?? true;
+  const structuralEnabled = (surface: StructuralSurface, action: StructuralAction) =>
+    canStructuralOp?.(surface, action) ?? true;
   const runHandle = (fn: (handle: HtmlSafeBlockEditorHandle) => void) => {
     const handle = handleRef.current;
     if (handle) fn(handle);
@@ -98,6 +113,8 @@ export function HtmlRichEditToolbar({
           ariaLabel="Bold"
           title="Bold"
           bold
+          active={formatting?.marks.strong.active}
+          disabled={formatting ? !formatting.marks.strong.enabled : false}
           onRun={() => runHandle((handle) => handle.toggleMark("strong"))}
         />
         <TBtn
@@ -105,6 +122,8 @@ export function HtmlRichEditToolbar({
           ariaLabel="Italic"
           title="Italic"
           italic
+          active={formatting?.marks.em.active}
+          disabled={formatting ? !formatting.marks.em.enabled : false}
           onRun={() => runHandle((handle) => handle.toggleMark("em"))}
         />
         <TBtn
@@ -112,6 +131,8 @@ export function HtmlRichEditToolbar({
           ariaLabel="Inline code"
           title="Inline code"
           width={36}
+          active={formatting?.marks.code.active}
+          disabled={formatting ? !formatting.marks.code.enabled : false}
           onRun={() => runHandle((handle) => handle.toggleMark("code"))}
         />
         <TBtn
@@ -119,6 +140,8 @@ export function HtmlRichEditToolbar({
           ariaLabel="Strikethrough"
           title="Strikethrough"
           strike
+          active={formatting?.marks.strike.active}
+          disabled={formatting ? !formatting.marks.strike.enabled : false}
           onRun={() => runHandle((handle) => handle.toggleMark("strike"))}
         />
       </Group>
@@ -131,6 +154,7 @@ export function HtmlRichEditToolbar({
           title="Wrap the selected text in a link"
           width={64}
           underline
+          disabled={formatting ? !formatting.canAddLink : false}
           onRun={() => runHandle((handle) => handle.requestAddLink())}
         />
         {anchorHref && (
@@ -168,10 +192,16 @@ export function HtmlRichEditToolbar({
           <Dropdown label="Row" title="Row" minWidth={58} panelWidth={164}>
             {(close) => (
               <>
-                <Item onRun={() => closeAfter(close, () => structural("table", "insertRow"))}>
+                <Item
+                  disabled={!structuralEnabled("table", "insertRow")}
+                  onRun={() => closeAfter(close, () => structural("table", "insertRow"))}
+                >
                   Insert table row below
                 </Item>
-                <Item onRun={() => closeAfter(close, () => structural("table", "deleteRow"))}>
+                <Item
+                  disabled={!structuralEnabled("table", "deleteRow")}
+                  onRun={() => closeAfter(close, () => structural("table", "deleteRow"))}
+                >
                   Delete table row
                 </Item>
               </>
@@ -180,10 +210,16 @@ export function HtmlRichEditToolbar({
           <Dropdown label="Column" title="Column" minWidth={70} panelWidth={164}>
             {(close) => (
               <>
-                <Item onRun={() => closeAfter(close, () => structural("table", "insertColumn"))}>
+                <Item
+                  disabled={!structuralEnabled("table", "insertColumn")}
+                  onRun={() => closeAfter(close, () => structural("table", "insertColumn"))}
+                >
                   Insert table column
                 </Item>
-                <Item onRun={() => closeAfter(close, () => structural("table", "deleteColumn"))}>
+                <Item
+                  disabled={!structuralEnabled("table", "deleteColumn")}
+                  onRun={() => closeAfter(close, () => structural("table", "deleteColumn"))}
+                >
                   Delete table column
                 </Item>
               </>
@@ -195,36 +231,56 @@ export function HtmlRichEditToolbar({
         <Dropdown label="Item" title="Item" minWidth={58} panelWidth={148}>
           {(close) => (
             <>
-              <Item onRun={() => closeAfter(close, () => structural("list", "insertItem"))}>
+              <Item
+                disabled={!structuralEnabled("list", "insertItem")}
+                onRun={() => closeAfter(close, () => structural("list", "insertItem"))}
+              >
                 Insert list item
               </Item>
-              <Item onRun={() => closeAfter(close, () => structural("list", "deleteItem"))}>
+              <Item
+                disabled={!structuralEnabled("list", "deleteItem")}
+                onRun={() => closeAfter(close, () => structural("list", "deleteItem"))}
+              >
                 Delete list item
               </Item>
             </>
           )}
         </Dropdown>
       )}
-      {!tableCell && !listItem && (
-        <Dropdown label="More" title="More" minWidth={64} panelWidth={156}>
+      <Dropdown label="More" title="More" minWidth={64} panelWidth={156}>
           {(close) => (
             <>
-              <Item onRun={() => closeAfter(close, () => runHandle((handle) => handle.requestEditAttribute()))}>
-                Edit attribute
+              <Item onRun={() => closeAfter(close, () => runHandle((handle) => handle.requestProperties()))}>
+                Properties
               </Item>
-              <Item onRun={() => closeAfter(close, () => runRich({ kind: "wrap" }))}>
-                Wrap block
+              <Item onRun={() => closeAfter(close, () => void onEditSource?.())}>
+                Edit source
               </Item>
-              <Item onRun={() => closeAfter(close, () => runRich({ kind: "unwrap" }))}>
-                Unwrap block
-              </Item>
-              <Item onRun={() => closeAfter(close, () => runRich({ kind: "deleteNode" }))}>
-                Delete block
-              </Item>
+              {!tableCell && !listItem && (
+                <>
+                  <Item
+                    disabled={!richEnabled({ kind: "wrap" })}
+                    onRun={() => closeAfter(close, () => runRich({ kind: "wrap" }))}
+                  >
+                    Wrap block
+                  </Item>
+                  <Item
+                    disabled={!richEnabled({ kind: "unwrap" })}
+                    onRun={() => closeAfter(close, () => runRich({ kind: "unwrap" }))}
+                  >
+                    Unwrap block
+                  </Item>
+                  <Item
+                    disabled={!richEnabled({ kind: "deleteNode" })}
+                    onRun={() => closeAfter(close, () => runRich({ kind: "deleteNode" }))}
+                  >
+                    Delete block
+                  </Item>
+                </>
+              )}
             </>
           )}
-        </Dropdown>
-      )}
+      </Dropdown>
 
       <Sep />
       <Group>

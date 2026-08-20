@@ -635,14 +635,17 @@ export function rawReplacePlan(
 
 // ── Inline text replace (narrow surgery for block-editor Done commits) ───────
 
-/** One top-level authored node inside a fragment, with its own range and plain text. */
-interface TopLevelSegment {
+/** One authored node inside a fragment, with own range, decoded text, & source-backed children. */
+interface InlineSegment {
   /** Range within the fragment string's OWN coordinate space (not yet offset). */
   range: HtmlSourceRange;
-  /** Recursive, decoded plain-text content — the identity used to detect "untouched". */
+  /** Recursive, decoded plain-text content — a conservative sibling-alignment signal. */
   text: string;
   /** Lowercase tag name, or null for a text/comment segment. */
   tagName: string | null;
+  /** Content-only range for an authored non-void element. */
+  innerRange: HtmlSourceRange | null;
+  children: InlineSegment[];
 }
 
 function plainTextOf(node: any): string {
@@ -659,34 +662,194 @@ function plainTextOf(node: any): string {
  * null when any top-level node lacks concrete source-code location (parser-implied
  * content) — narrow mapping is not safe there, so the caller must fall back.
  */
-function topLevelSegments(html: string): TopLevelSegment[] | null {
+function segmentsOf(nodes: readonly any[]): InlineSegment[] | null {
+  const segments: InlineSegment[] = [];
+  for (const node of nodes) {
+    const loc = node.sourceCodeLocation;
+    if (!loc || typeof loc.startOffset !== "number" || typeof loc.endOffset !== "number") return null;
+    const children = segmentsOf(node.childNodes ?? []);
+    if (!children) return null;
+    segments.push({
+      range: { start: loc.startOffset, end: loc.endOffset },
+      text: plainTextOf(node),
+      tagName: node.tagName ? String(node.tagName).toLowerCase() : null,
+      innerRange:
+        typeof loc.startTag?.endOffset === "number" && typeof loc.endTag?.startOffset === "number"
+          ? { start: loc.startTag.endOffset, end: loc.endTag.startOffset }
+          : null,
+      children,
+    });
+  }
+  return segments;
+}
+
+function topLevelSegments(html: string): InlineSegment[] | null {
   let tree: any;
   try {
     tree = parseHtmlFragmentForBody(html);
   } catch {
     return null;
   }
-  const segments: TopLevelSegment[] = [];
-  for (const node of tree.childNodes ?? []) {
-    const loc = node.sourceCodeLocation;
-    if (!loc || typeof loc.startOffset !== "number" || typeof loc.endOffset !== "number") return null;
-    segments.push({
-      range: { start: loc.startOffset, end: loc.endOffset },
-      text: plainTextOf(node),
-      tagName: node.tagName ? String(node.tagName).toLowerCase() : null,
-    });
+  return segmentsOf(tree.childNodes ?? []);
+}
+
+function sliceSegments(html: string, segments: readonly InlineSegment[]): string {
+  if (segments.length === 0) return "";
+  return html.slice(segments[0].range.start, segments[segments.length - 1].range.end);
+}
+
+function patchSegments(
+  source: string,
+  before: readonly InlineSegment[],
+  after: readonly InlineSegment[],
+  ownerBefore: HtmlSourceRange,
+  sourceOffset: number,
+  afterHtml: string,
+): HtmlSourcePatch[] | null {
+  // Exact tag correspondence is safe even when decoded text is equal: output markup may have
+  // changed below it (e.g. text -> <strong>text</strong>), while its authored wrapper must stay.
+  if (before.length === after.length && before.every((b, index) => b.tagName === after[index].tagName)) {
+    const patches: HtmlSourcePatch[] = [];
+    for (let i = 0; i < before.length; i++) {
+      const next = patchSegment(source, before[i], after[i], sourceOffset, afterHtml);
+      if (!next) return null;
+      patches.push(...next);
+    }
+    return patches;
   }
-  return segments;
+
+  // Formatting can split a text sibling (<strong>Hello</strong>) without changing several
+  // authored inline siblings. Align a unique ordered correspondence, scoring exact tag+text above
+  // a tag that is unique on both sides (its text may legitimately have changed in this Done).
+  // Repeated indistinguishable anchors yield multiple pairings & fail closed rather than guessing.
+  const tagCounts = (segments: readonly InlineSegment[]) => {
+    const counts = new Map<string, number>();
+    for (const segment of segments)
+      if (segment.tagName) counts.set(segment.tagName, (counts.get(segment.tagName) ?? 0) + 1);
+    return counts;
+  };
+  const beforeTags = tagCounts(before);
+  const afterTags = tagCounts(after);
+  const score = (b: InlineSegment, a: InlineSegment) => {
+    if (!b.tagName || b.tagName !== a.tagName) return 0;
+    if (b.text === a.text) return 2;
+    return beforeTags.get(b.tagName) === 1 && afterTags.get(a.tagName) === 1 ? 1 : 0;
+  };
+  const suffix = Array.from({ length: before.length + 1 }, () =>
+    Array<number>(after.length + 1).fill(0),
+  );
+  for (let i = before.length - 1; i >= 0; i--)
+    for (let j = after.length - 1; j >= 0; j--)
+      suffix[i][j] = score(before[i], after[j])
+        ? score(before[i], after[j]) + suffix[i + 1][j + 1]
+        : Math.max(suffix[i + 1][j], suffix[i][j + 1]);
+  const prefix = Array.from({ length: before.length + 1 }, () =>
+    Array<number>(after.length + 1).fill(0),
+  );
+  for (let i = 1; i <= before.length; i++)
+    for (let j = 1; j <= after.length; j++)
+      prefix[i][j] = score(before[i - 1], after[j - 1])
+        ? score(before[i - 1], after[j - 1]) + prefix[i - 1][j - 1]
+        : Math.max(prefix[i - 1][j], prefix[i][j - 1]);
+  const correspondenceScore = suffix[0][0];
+  const candidates: Array<[number, number]> = [];
+  for (let i = 0; i < before.length; i++)
+    for (let j = 0; j < after.length; j++)
+      if (
+        score(before[i], after[j]) &&
+        prefix[i][j] + score(before[i], after[j]) + suffix[i + 1][j + 1] === correspondenceScore
+      )
+        candidates.push([i, j]);
+  const seenBefore = new Set<number>();
+  const seenAfter = new Set<number>();
+  for (const [i, j] of candidates) {
+    if (seenBefore.has(i) || seenAfter.has(j)) return null;
+    seenBefore.add(i);
+    seenAfter.add(j);
+  }
+  const pairs = candidates.sort((left, right) => left[0] - right[0]);
+  if (pairs.some((pair, index) => index > 0 && pairs[index - 1][1] >= pair[1])) return null;
+
+  const patches: HtmlSourcePatch[] = [];
+  const patchGap = (
+    beforeStart: number,
+    beforeEnd: number,
+    afterStart: number,
+    afterEnd: number,
+    insertion: number,
+  ): boolean => {
+    const beforeGap = before.slice(beforeStart, beforeEnd);
+    const afterGap = after.slice(afterStart, afterEnd);
+    // A naked insertion/deletion at this level is a genuine structural edit. We cannot prove its
+    // intended owner from a lossy visual fragment, so leave the caller on its explicit fallback.
+    if (beforeGap.length === 0 || afterGap.length === 0)
+      return beforeGap.length === 0 && afterGap.length === 0;
+    const range = beforeGap.length
+      ? {
+          start: sourceOffset + beforeGap[0].range.start,
+          end: sourceOffset + beforeGap[beforeGap.length - 1].range.end,
+        }
+      : { start: sourceOffset + insertion, end: sourceOffset + insertion };
+    patches.push(patch(range, source.slice(range.start, range.end), sliceSegments(afterHtml, afterGap)));
+    return true;
+  };
+  let prevBefore = 0;
+  let prevAfter = 0;
+  for (const [matchedBefore, matchedAfter] of pairs) {
+    const insertion = before[matchedBefore]?.range.start ?? ownerBefore.end;
+    if (!patchGap(prevBefore, matchedBefore, prevAfter, matchedAfter, insertion)) return null;
+    const stable = patchSegment(
+      source,
+      before[matchedBefore],
+      after[matchedAfter],
+      sourceOffset,
+      afterHtml,
+    );
+    if (!stable) return null;
+    patches.push(...stable);
+    prevBefore = matchedBefore + 1;
+    prevAfter = matchedAfter + 1;
+  }
+  const tailInsertion = before.length
+    ? before[before.length - 1].range.end
+    : ownerBefore.end;
+  if (!patchGap(prevBefore, before.length, prevAfter, after.length, tailInsertion)) return null;
+  return patches;
+}
+
+function patchSegment(
+  source: string,
+  before: InlineSegment,
+  after: InlineSegment,
+  sourceOffset: number,
+  afterHtml: string,
+): HtmlSourcePatch[] | null {
+  if (before.tagName !== after.tagName) return null;
+  if (before.tagName && after.tagName && before.innerRange && after.innerRange) {
+    // Reconcile content even if decoded text is equal: serialisers can add/remove marks without
+    // changing characters. Source tags stay completely untouched.
+    return patchSegments(
+      source,
+      before.children,
+      after.children,
+      before.innerRange,
+      sourceOffset,
+      afterHtml,
+    );
+  }
+  if (before.text === after.text) return [];
+  const range = { start: sourceOffset + before.range.start, end: sourceOffset + before.range.end };
+  return [
+    patch(range, source.slice(range.start, range.end), afterHtml.slice(after.range.start, after.range.end)),
+  ];
 }
 
 /**
  * Plan the narrowest patch set for a block-editor "Done" commit: segment the
- * ORIGINAL inner HTML and the freshly reserialized inner HTML into their ordered
- * top-level children, and patch ONLY the children whose plain-text identity (tag +
- * decoded text) actually changed. A top-level child whose identity is unchanged
- * keeps its exact original bytes — attributes, quoting, spacing — even though the
- * editor's round trip cannot reproduce them (Visual editing is lossy for authored
- * attributes it does not model, e.g. `<span class="…">`).
+ * ORIGINAL inner HTML and freshly reserialized inner HTML into source-backed ordered
+ * children. Corresponding authored wrappers keep exact start/end-tag bytes while
+ * descendant text or markup changes patch their inner content. Unchanged siblings keep
+ * exact attributes, quoting, entities, & spacing even when visual output omits them.
  *
  * Returns null when the top-level shape cannot be matched 1:1 (a genuine
  * structural edit — inserted/removed/reordered top-level nodes, or content that
@@ -701,17 +864,8 @@ export function planInlineTextReplace(
   const originalInner = source.slice(innerRange.start, innerRange.end);
   const before = topLevelSegments(originalInner);
   const after = topLevelSegments(newInnerHtml);
-  if (!before || !after || before.length !== after.length) return null;
-  const patches: HtmlSourcePatch[] = [];
-  for (let i = 0; i < before.length; i++) {
-    const b = before[i];
-    const a = after[i];
-    if (b.tagName === a.tagName && b.text === a.text) continue; // untouched: keep original bytes
-    const absRange = { start: innerRange.start + b.range.start, end: innerRange.start + b.range.end };
-    const newSlice = newInnerHtml.slice(a.range.start, a.range.end);
-    patches.push(patch(absRange, source.slice(absRange.start, absRange.end), newSlice));
-  }
-  return patches;
+  if (!before || !after) return null;
+  return patchSegments(source, before, after, innerRange, innerRange.start, newInnerHtml);
 }
 
 // ── Lists ────────────────────────────────────────────────────────────────────

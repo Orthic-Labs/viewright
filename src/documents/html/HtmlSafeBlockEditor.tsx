@@ -24,6 +24,32 @@ import type { RichBlockOp } from "./htmlOperationPlanner";
 
 const OPAQUE_EDITOR_FALLBACK_BG = "var(--panel)";
 
+export type HtmlEditorToolbarState = {
+  canAddLink: boolean;
+  marks: Record<"strong" | "em" | "code" | "strike", { active: boolean; enabled: boolean }>;
+};
+
+function toolbarStateFor(view: EditorView): HtmlEditorToolbarState {
+  const state = view.state;
+  const marks = state.storedMarks ?? state.selection.$from.marks();
+  const stateForMark = (name: "strong" | "em" | "code" | "strike") => {
+    const type = htmlVisualSchema.marks[name];
+    return {
+      active: !!type?.isInSet(marks),
+      enabled: !!type && toggleMark(type)(state),
+    };
+  };
+  return {
+    canAddLink: !state.selection.empty,
+    marks: {
+      strong: stateForMark("strong"),
+      em: stateForMark("em"),
+      code: stateForMark("code"),
+      strike: stateForMark("strike"),
+    },
+  };
+}
+
 // getComputedStyle().backgroundColor almost never comes back undefined/"" — an element with no
 // author background still reports "rgba(0, 0, 0, 0)" (fully transparent), which is truthy as a
 // string. Treat that (and "transparent", and any alpha-0 rgba()/hsla()) as absent so the editor
@@ -103,8 +129,8 @@ export type HtmlSafeBlockEditorHandle = {
   requestEditLink: (href: string) => void;
   /** Open the replace-image prompt prefilled with the given src. */
   requestReplaceImage: (src: string) => void;
-  /** Open the attribute prompt (name=value). */
-  requestEditAttribute: () => void;
+  /** Open HTML-local Properties for one arbitrary source-backed attribute. */
+  requestProperties: () => void;
   /** Commit the draft, same path as Done. */
   done: () => Promise<void>;
   /** Discard the draft and close, same path as Cancel/Escape. */
@@ -119,6 +145,8 @@ export function HtmlSafeBlockEditor({
   visualStyle,
   onClose,
   onRichOp,
+  onToolbarStateChange,
+  propertyTargetTag,
 }: {
   /** Parent-facing session controls (the rich-edit session seam). */
   ref?: Ref<HtmlSafeBlockEditorHandle>;
@@ -129,16 +157,23 @@ export function HtmlSafeBlockEditor({
   onClose: () => void;
   /** Structural/attribute actions on the selected block or its inline anchor. */
   onRichOp?: (op: RichBlockOp) => void;
+  /** Selection-derived mark state for document chrome; this remains a transient PM seam. */
+  onToolbarStateChange?: (state: HtmlEditorToolbarState) => void;
+  /** Inline source target for Properties, e.g. an image inside an editable paragraph. */
+  propertyTargetTag?: string;
 }) {
   const drafts = useBlockDrafts();
   const host = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const wrapperRef = useRef<HTMLElement | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const toolbarStateChangeRef = useRef(onToolbarStateChange);
+  toolbarStateChangeRef.current = onToolbarStateChange;
   const [liveGeometry, setLiveGeometry] = useState(geometry);
   // A structural rename requested from the toolbar is carried on the draft as targetTag; the
   // editor re-mounts under the new wrapper so the ProseMirror parse matches the committed tag.
   const tag = (snapshot.targetTag ?? snapshot.blockKind).replace(/^html:/, "") || "p";
+  const propertiesTag = propertyTargetTag ?? tag;
   const targetTagRef = useRef<string | undefined>(snapshot.targetTag);
   targetTagRef.current = snapshot.targetTag;
 
@@ -198,6 +233,7 @@ export function HtmlSafeBlockEditor({
       dispatchTransaction(transaction) {
         const next = view.state.apply(transaction);
         view.updateState(next);
+        toolbarStateChangeRef.current?.(toolbarStateFor(view));
         if (transaction.docChanged)
           drafts.update({
             identity,
@@ -208,6 +244,7 @@ export function HtmlSafeBlockEditor({
     });
     trackHtmlProseMirror(1);
     viewRef.current = view;
+    toolbarStateChangeRef.current?.(toolbarStateFor(view));
     view.focus();
     return () => {
       view.destroy();
@@ -259,14 +296,23 @@ export function HtmlSafeBlockEditor({
     view.focus();
   };
 
-  // A small inline prompt for the single-value rich ops (link href, image src, attribute).
-  const [prompt, setPrompt] = useState<{ kind: "link" | "addLink" | "image" | "attribute"; initial: string } | null>(null);
+  // A small inline prompt for URL-oriented rich ops. Properties gets its own two-field HTML UI:
+  // forcing arbitrary attributes through `name=value` made normal editing look like a developer
+  // escape hatch and made quoted/empty values needlessly error prone.
+  const [prompt, setPrompt] = useState<{ kind: "link" | "addLink" | "image"; initial: string } | null>(null);
   const [promptValue, setPromptValue] = useState("");
   const promptInputRef = useRef<HTMLInputElement>(null);
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [attributeName, setAttributeName] = useState("");
+  const [attributeValue, setAttributeValue] = useState("");
+  const attributeNameRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (prompt) promptInputRef.current?.focus();
   }, [prompt]);
-  const openPrompt = (kind: "link" | "addLink" | "image" | "attribute", initial = "") => {
+  useEffect(() => {
+    if (propertiesOpen) attributeNameRef.current?.focus();
+  }, [propertiesOpen]);
+  const openPrompt = (kind: "link" | "addLink" | "image", initial = "") => {
     setPrompt({ kind, initial });
     setPromptValue(initial);
   };
@@ -287,7 +333,12 @@ export function HtmlSafeBlockEditor({
     requestAddLink,
     requestEditLink: (href) => openPrompt("link", href),
     requestReplaceImage: (src) => openPrompt("image", src),
-    requestEditAttribute: () => openPrompt("attribute", ""),
+    requestProperties: () => {
+      setError(null);
+      setAttributeName("");
+      setAttributeValue("");
+      setPropertiesOpen(true);
+    },
     done,
     cancel: discard,
   }));
@@ -301,17 +352,16 @@ export function HtmlSafeBlockEditor({
     if (!onRichOp) return;
     if (prompt.kind === "link") onRichOp({ kind: "setLink", href: promptValue.trim() });
     else if (prompt.kind === "image") onRichOp({ kind: "imageReplace", src: promptValue.trim() });
-    else {
-      const eq = promptValue.indexOf("=");
-      const name = (eq >= 0 ? promptValue.slice(0, eq) : promptValue).trim().toLowerCase();
-      const value = eq >= 0 ? promptValue.slice(eq + 1) : "";
-      if (!name) {
-        setError("Attribute needs a name, e.g. title=Hello");
-        return;
-      }
-      onRichOp({ kind: "setAttribute", name, value });
-    }
     setPrompt(null);
+  };
+  const submitProperties = () => {
+    const name = attributeName.trim().toLowerCase();
+    if (!name) {
+      setError("Attribute needs a name.");
+      return;
+    }
+    onRichOp?.({ kind: "setAttribute", name, value: attributeValue });
+    setPropertiesOpen(false);
   };
 
   const editorStyle: CSSProperties = {
@@ -355,7 +405,9 @@ export function HtmlSafeBlockEditor({
         if (event.defaultPrevented) return;
         if (event.key === "Escape") {
           event.preventDefault();
-          void discard();
+          if (prompt) setPrompt(null);
+          else if (propertiesOpen) setPropertiesOpen(false);
+          else void discard();
         }
       }}
       onMouseDown={(event) => event.stopPropagation()}
@@ -377,11 +429,11 @@ export function HtmlSafeBlockEditor({
       {prompt && (
         <div className="absolute left-0 top-full z-20 mt-1 flex items-center gap-1 rounded border border-copper bg-panel-2 p-1 text-xs shadow-xl">
           <span className="px-1 text-muted">
-            {prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : prompt.kind === "image" ? "Image URL" : "Attribute"}
+            {prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : "Image URL"}
           </span>
           <input
             ref={promptInputRef}
-            aria-label={prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : prompt.kind === "image" ? "Image URL" : "Attribute name=value"}
+            aria-label={prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : "Image URL"}
             value={promptValue}
             onChange={(event) => setPromptValue(event.target.value)}
             onKeyDown={(event) => {
@@ -395,7 +447,6 @@ export function HtmlSafeBlockEditor({
               }
             }}
             onMouseDown={(event) => event.stopPropagation()}
-            placeholder={prompt.kind === "attribute" ? "name=value" : ""}
             className="w-52 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
           />
           <button
@@ -416,6 +467,78 @@ export function HtmlSafeBlockEditor({
           >
             Cancel
           </button>
+        </div>
+      )}
+      {propertiesOpen && (
+        <div
+          className="absolute left-0 top-full z-20 mt-1 w-72 rounded border border-copper bg-panel-2 p-2 text-xs shadow-xl"
+          role="group"
+          aria-label="HTML properties"
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="mb-2 text-muted">
+            <span className="text-paper">Properties</span>
+            <span className="ml-2 font-mono">&lt;{propertiesTag}&gt;</span>
+          </div>
+          <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-1.5">
+            <label htmlFor="html-property-name" className="text-muted">Name</label>
+            <input
+              ref={attributeNameRef}
+              id="html-property-name"
+              aria-label="Attribute name"
+              value={attributeName}
+              onChange={(event) => setAttributeName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setPropertiesOpen(false);
+                }
+              }}
+              placeholder="data-label"
+              className="min-w-0 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
+            />
+            <label htmlFor="html-property-value" className="text-muted">Value</label>
+            <input
+              id="html-property-value"
+              aria-label="Attribute value"
+              value={attributeValue}
+              onChange={(event) => setAttributeValue(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  submitProperties();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setPropertiesOpen(false);
+                }
+              }}
+              placeholder="value"
+              className="min-w-0 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
+            />
+          </div>
+          <div className="mt-2 flex justify-end gap-1">
+            <button
+              type="button"
+              aria-label="Cancel properties"
+              className="vr-press rounded border border-line px-2 py-1 text-muted hover:text-paper"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setPropertiesOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              aria-label="Apply properties"
+              className="vr-press rounded border border-line px-2 py-1 text-muted hover:text-paper"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={submitProperties}
+            >
+              Apply
+            </button>
+          </div>
         </div>
       )}
     </section>

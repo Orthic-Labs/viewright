@@ -1,4 +1,4 @@
-import type { Node as PmNode } from "prosemirror-model";
+import type { Mark as PmMark, Node as PmNode } from "prosemirror-model";
 import { sanitizeHtmlForVisual } from "./htmlVisualSanitize";
 
 /**
@@ -26,39 +26,95 @@ function escapeAttr(value: string): string {
     .replace(/>/g, "&gt;");
 }
 
+const markOrder: Record<string, number> = {
+  code: 0,
+  strong: 10,
+  em: 20,
+  underline: 30,
+  strike: 40,
+  link: 100,
+};
+
+function orderedMarks(node: PmNode): PmMark[] {
+  return [...node.marks]
+    .filter((mark) => mark.type.name in markOrder)
+    .sort((left, right) => markOrder[right.type.name] - markOrder[left.type.name]);
+}
+
+function openMark(mark: PmMark): string {
+  switch (mark.type.name) {
+    case "code":
+      return "<code>";
+    case "link": {
+      const href = escapeAttr(mark.attrs.href ?? "");
+      const title = mark.attrs.title ? ` title="${escapeAttr(mark.attrs.title)}"` : "";
+      return `<a href="${href}"${title}>`;
+    }
+    case "strong":
+      return "<strong>";
+    case "em":
+      return "<em>";
+    case "underline":
+      return "<u>";
+    case "strike":
+      return "<s>";
+    default:
+      return "";
+  }
+}
+
+function closeMark(mark: PmMark): string {
+  switch (mark.type.name) {
+    case "code":
+      return "</code>";
+    case "link":
+      return "</a>";
+    case "strong":
+      return "</strong>";
+    case "em":
+      return "</em>";
+    case "underline":
+      return "</u>";
+    case "strike":
+      return "</s>";
+    default:
+      return "";
+  }
+}
+
 function serializeInlineContent(node: PmNode): string {
   let out = "";
+  let activeMarks: PmMark[] = [];
+
   node.forEach((child) => {
-    out += serializeNode(child);
+    const nextMarks = orderedMarks(child);
+    let shared = 0;
+    while (
+      shared < activeMarks.length &&
+      shared < nextMarks.length &&
+      activeMarks[shared].eq(nextMarks[shared])
+    )
+      shared++;
+
+    for (let index = activeMarks.length - 1; index >= shared; index--)
+      out += closeMark(activeMarks[index]);
+    for (let index = shared; index < nextMarks.length; index++) out += openMark(nextMarks[index]);
+
+    out += serializeNode(child, false);
+    activeMarks = nextMarks;
   });
-  // ProseMirror text nodes may have marks; handled in serializeNode for text
+
+  for (let index = activeMarks.length - 1; index >= 0; index--) out += closeMark(activeMarks[index]);
   return out;
 }
 
-function serializeNode(node: PmNode): string {
+function serializeNode(node: PmNode, includeOwnMarks = true): string {
   if (node.isText) {
     let text = escapeHtml(node.text ?? "");
-    // Apply marks in canonical order: code, link, strong, em, underline, strike
-    // To get correct nesting we wrap sequentially.
-    const marks = [...node.marks].reverse(); // innermost first
-    for (const mark of marks) {
-      if (mark.type.name === "code") {
-        text = `<code>${text}</code>`;
-      } else if (mark.type.name === "link") {
-        const href = escapeAttr(mark.attrs.href ?? "");
-        const title = mark.attrs.title ? ` title="${escapeAttr(mark.attrs.title)}"` : "";
-        // href is sanitized before insertion; still escape
-        text = `<a href="${href}"${title}>${text}</a>`;
-      } else if (mark.type.name === "strong") {
-        text = `<strong>${text}</strong>`;
-      } else if (mark.type.name === "em") {
-        text = `<em>${text}</em>`;
-      } else if (mark.type.name === "underline") {
-        text = `<u>${text}</u>`;
-      } else if (mark.type.name === "strike") {
-        text = `<s>${text}</s>`;
-      }
-    }
+    if (!includeOwnMarks) return text;
+    const marks = orderedMarks(node);
+    for (let index = marks.length - 1; index >= 0; index--)
+      text = `${openMark(marks[index])}${text}${closeMark(marks[index])}`;
     return text;
   }
 

@@ -49,7 +49,11 @@ import { HtmlDocumentSource } from "./HtmlDocumentSource";
 import { HtmlDocumentEdit } from "./HtmlDocumentEdit";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import { useCloseFindOnSurfaceChange } from "../../app/useCloseFindOnSurfaceChange";
-import { HtmlSafeBlockEditor, type HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
+import {
+  HtmlSafeBlockEditor,
+  type HtmlEditorToolbarState,
+  type HtmlSafeBlockEditorHandle,
+} from "./HtmlSafeBlockEditor";
 import { HtmlRichEditToolbar } from "./HtmlRichEditToolbar";
 import { resolveSafeBlockTarget, sourceChecksum, type HtmlSafeBlockTarget } from "./sourceMap";
 import {
@@ -434,6 +438,7 @@ export function HtmlDocument({
   // Legacy persisted visual values degrade to Interactive; both rendered modes use scoped editing.
   const mode = (view === "preview" ? "preview" : "interactive") as "interactive" | "preview";
   const [safeTarget, setSafeTarget] = useState<HtmlSafeBlockTarget | null>(null);
+  const [richFormatting, setRichFormatting] = useState<HtmlEditorToolbarState>();
   // Narrow controls for the active rich-edit session; the top toolbar dereferences this at event
   // time (the editor mounts in the same render pass that first shows the toolbar).
   const richEditRef = useRef<HtmlSafeBlockEditorHandle | null>(null);
@@ -636,11 +641,10 @@ export function HtmlDocument({
           // commitHtmlMutation own every invariant (revision, exact slices, containment, parse,
           // structure, shell, inverse).
           const innerRange = currentMatch.innerRange;
-          // Narrow surgery: patch only the top-level inner children whose plain-text identity
-          // actually changed, so untouched inline content (e.g. an authored <span class="…">)
-          // keeps its exact original bytes instead of being reserialized by the Visual editor's
-          // lossy round trip. `null` means the top-level shape could not be matched 1:1 (a
-          // genuine structural edit) — escalate to whole-range fragment regeneration there.
+          // Narrow surgery reconciles text + markup-only descendant changes through source-location
+          // correspondence, preserving authored wrappers + siblings instead of reserializing them.
+          // `null` means correspondence is unsafe or the edit is structural — escalate to
+          // whole-range fragment regeneration there.
           const narrowPatches = planInlineTextReplace(current, innerRange, snapshot.currentText);
           const innerPatches: HtmlSourcePatch[] =
             narrowPatches ??
@@ -851,7 +855,18 @@ export function HtmlDocument({
             plan = deleteNodePlan(current, reResolved.range, revision);
             break;
           case "setAttribute":
-            plan = setAttributePlan(current, reResolved.range, op.name, op.value, revision);
+            // An image click opens its containing safe block for transient editing, but Properties
+            // belongs to authored `<img>` itself. Resolve its reported source identity against
+            // canonical bytes before planning so container attributes remain untouched.
+            if (safeTarget.src !== undefined) {
+              const image = resolveInlineAnchor(current, reResolved.range, { src: safeTarget.src });
+              if (!image || image.kind !== "image")
+                throw new HtmlOperationError(
+                  "target-unresolved",
+                  "The image no longer resolves uniquely in source.",
+                );
+              plan = setAttributePlan(current, image.element.range, op.name, op.value, revision);
+            } else plan = setAttributePlan(current, reResolved.range, op.name, op.value, revision);
             break;
           case "setLink": {
             const anchor = resolveInlineAnchor(current, reResolved.range, { href: safeTarget.href });
@@ -1478,8 +1493,86 @@ export function HtmlDocument({
   const viewportWidth = viewportWidthPx(effectiveViewport);
 
   // Rich-edit session state for the top toolbar (mirrors the overlay mount condition below).
-  const blockIdentity = { documentPath: entryPath, pagePath: activePath };
+  const blockIdentity = useMemo(
+    () => ({ documentPath: entryPath, pagePath: activePath }),
+    [activePath, entryPath],
+  );
   const blockSnapshot = safeTarget ? blockDrafts.get(blockIdentity) : undefined;
+  const editRichSource = useCallback(async () => {
+    const result = await blockDrafts.resolve(
+      { documentPath: entryPath, pagePath: activePath },
+      "view-change",
+      "discard",
+    );
+    if (result.outcome === "discarded" || result.outcome === "missing") {
+      setSafeTarget(null);
+      setDrawerOpen(true);
+    }
+  }, [activePath, blockDrafts, entryPath]);
+  // Keep applicability beside source resolution, not in toolbar React. A command is enabled only
+  // when its existing pure planner can make an atomic proposal against this exact canonical target.
+  const canRunRichOp = useCallback(
+    (op: RichBlockOp): boolean => {
+      if (!safeTarget) return false;
+      const current = activeBufferRef.current;
+      const match = resolveSafeBlockTarget(current, safeTarget);
+      if (!match) return false;
+      const revision = sourceChecksum(current);
+      try {
+        switch (op.kind) {
+          case "wrap":
+            wrapPlan(current, match.range, "div", revision);
+            return true;
+          case "unwrap":
+            unwrapPlan(current, match.range, revision);
+            return true;
+          case "deleteNode":
+            deleteNodePlan(current, match.range, revision);
+            return true;
+          case "removeLink": {
+            const anchor = resolveInlineAnchor(current, match.range, { href: safeTarget.href });
+            if (!anchor || anchor.kind !== "link") return false;
+            removeLinkPlan(current, anchor.element.range, revision);
+            return true;
+          }
+          case "setLink": {
+            const anchor = resolveInlineAnchor(current, match.range, { href: safeTarget.href });
+            if (!anchor || anchor.kind !== "link") return false;
+            setLinkPlan(current, anchor.element.range, op.href, revision);
+            return true;
+          }
+          case "imageReplace": {
+            const anchor = resolveInlineAnchor(current, match.range, { src: safeTarget.src });
+            if (!anchor || anchor.kind !== "image") return false;
+            imageReplacePlan(current, anchor.element.range, op.src, revision);
+            return true;
+          }
+          // Properties validates its arbitrary name/value only at Apply time; no fabricated
+          // placeholder attribute may stand in for a user command.
+          case "setAttribute":
+            return true;
+        }
+      } catch {
+        return false;
+      }
+    },
+    [safeTarget],
+  );
+  const canRunStructuralOp = useCallback(
+    (surface: StructuralSurface, action: StructuralAction): boolean => {
+      if (!safeTarget) return false;
+      const current = activeBufferRef.current;
+      const match = resolveSafeBlockTarget(current, safeTarget);
+      if (!match) return false;
+      try {
+        planStructuralOp(current, surface, action, match.range, sourceChecksum(current));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [safeTarget],
+  );
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-ink">
@@ -1506,6 +1599,10 @@ export function HtmlDocument({
               anchorSrc={safeTarget.src}
               onRichOp={(op) => void runBlockRichOp(op)}
               onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
+              canRichOp={canRunRichOp}
+              canStructuralOp={canRunStructuralOp}
+              formatting={richFormatting}
+              onEditSource={editRichSource}
             />
           ) : null
         }
@@ -1562,6 +1659,8 @@ export function HtmlDocument({
                   visualStyle={safeTarget.style}
                   onClose={closeInlineEditor}
                   onRichOp={(op) => void runBlockRichOp(op)}
+                  onToolbarStateChange={setRichFormatting}
+                  propertyTargetTag={safeTarget.src !== undefined ? "img" : undefined}
                 />
               ) : null
             }
