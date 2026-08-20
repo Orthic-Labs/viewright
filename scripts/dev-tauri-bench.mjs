@@ -228,9 +228,23 @@ export async function runBenchLauncher({
         String(DEV_PORT),
         "--strictPort",
       ],
-      { env: childEnv },
+      // Keep stdin open under non-interactive SSH. Inheriting an already-closed remote stdin makes
+      // Vite interpret EOF as an instruction to exit before native app can connect.
+      { env: childEnv, stdio: ["pipe", "inherit", "inherit"] },
     );
-    await readyImpl(DEV_URL);
+    await Promise.race([
+      readyImpl(DEV_URL),
+      new Promise((_, reject) => {
+        vite.once("error", reject);
+        vite.once("exit", (code, signal) =>
+          reject(
+            new Error(
+              `Vite exited before readiness (code ${code ?? "none"}, signal ${signal ?? "none"})`,
+            ),
+          ),
+        );
+      }),
+    ]);
     const binary = await buildImpl(childEnv);
     if (!existsSync(binary))
       throw new Error(`Built ViewRight executable does not exist: ${binary}`);
