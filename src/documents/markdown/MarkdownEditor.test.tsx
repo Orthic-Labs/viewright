@@ -9,6 +9,7 @@ import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import {
   getMarkdownTableSourceRange,
+  markdownTableAddRowAfter,
   setMarkdownTableAlignment,
   type MarkdownTableContext,
 } from "./tables/markdownTableCommands";
@@ -270,6 +271,79 @@ describe("MarkdownEditor Phase 1B proof", () => {
 
     view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(1))));
     expect(tableContexts.at(-1)).toBeNull(); // leaving the table clears the context
+  });
+
+  it("dedupes table context emissions across enter / unchanged / structural / leave transitions", async () => {
+    // The lifted table context must not re-fire on ordinary transactions. Only genuine
+    // semantic changes (entering/leaving a table, or a structural change that alters
+    // rows/columns/applicability) may notify the owner. We count emissions explicitly.
+    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/table-dedupe.md",
+      initialLogicalSource: source,
+    });
+    const emissions: (MarkdownTableContext | null)[] = [];
+    const onTableContextChange = vi.fn((context: MarkdownTableContext | null) => {
+      emissions.push(context);
+    });
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={source}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+        onTableContextChange={onTableContextChange}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    if (!view) throw new Error("editor view missing");
+
+    // Starting (outside) context has been reported; record the emission baseline.
+    expect(emissions.at(-1)).toBeNull();
+    const afterMount = onTableContextChange.mock.calls.length;
+    expect(afterMount).toBeGreaterThanOrEqual(1);
+
+    // outside -> table: emit exactly once.
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(tableTextStart(view)))),
+    );
+    expect(onTableContextChange).toHaveBeenCalledTimes(afterMount + 1);
+    expect(emissions.at(-1)).toMatchObject({
+      rows: 2,
+      columns: 2,
+      canAddRow: true,
+      canDeleteRow: false,
+      canAddColumn: true,
+      canDeleteColumn: true,
+    });
+
+    // Typing inside the same unchanged table: no equivalent repeat notification.
+    view.dispatch(view.state.tr.insertText("x"));
+    expect(onTableContextChange).toHaveBeenCalledTimes(afterMount + 1);
+
+    // Selection movement within the same unchanged table: no equivalent repeat notification.
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(textEnd(view, "42")))),
+    );
+    expect(onTableContextChange).toHaveBeenCalledTimes(afterMount + 1);
+
+    // Structural command changes rows + applicability: emit the updated context.
+    expect(markdownTableAddRowAfter(view.state, view.dispatch)).toBe(true);
+    expect(onTableContextChange).toHaveBeenCalledTimes(afterMount + 2);
+    expect(emissions.at(-1)).toMatchObject({ rows: 3, columns: 2, canDeleteRow: true });
+
+    // table -> outside: emit null exactly once.
+    view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(1))));
+    expect(onTableContextChange).toHaveBeenCalledTimes(afterMount + 3);
+    expect(emissions.at(-1)).toBeNull();
+
+    // Staying outside: no further notification.
+    view.dispatch(view.state.tr.insertText("y"));
+    expect(onTableContextChange).toHaveBeenCalledTimes(afterMount + 3);
   });
 
   it("selects the whole table as a NodeSelection when the frame wrapper is clicked", async () => {

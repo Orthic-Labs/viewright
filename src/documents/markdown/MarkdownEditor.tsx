@@ -210,6 +210,10 @@ export function MarkdownEditor({
   const onCaretOffsetChangeRef = useRef(onCaretOffsetChange);
   const onSelectionRangeChangeRef = useRef(onSelectionRangeChange);
   const onTableContextChangeRef = useRef(onTableContextChange);
+  // Last table context reported upward. Used to dedupe equivalent contexts so ordinary
+  // transactions (typing, caret moves inside an unchanged table) do not emit fresh objects
+  // that would rerender the whole Markdown tree. `undefined` marks "nothing emitted yet".
+  const lastTableContextRef = useRef<MarkdownTableContext | null | undefined>(undefined);
   const onEditorReadyRef = useRef(onEditorReady);
   const onSaveAsSuccessRef = useRef(onSaveAsSuccess);
   const renderContextRef = useRef<ProtectedRenderContext>({
@@ -348,6 +352,16 @@ export function MarkdownEditor({
     if (state.query) runFind(state.query, state.options, state.activeIndex);
   }, [runFind]);
 
+  // Reports the current table context upward, but only when it is semantically different from
+  // the last reported value. This keeps equivalent contexts (same rows/columns/applicability,
+  // or repeated `null`) from being re-emitted on every transaction.
+  const emitTableContext = useCallback((view: EditorView | null) => {
+    const next = getTableContext(view);
+    if (sameTableContext(lastTableContextRef.current, next)) return;
+    lastTableContextRef.current = next;
+    onTableContextChangeRef.current?.(next);
+  }, []);
+
   const syncFromCore = useCallback(
     (
       view: EditorView,
@@ -361,10 +375,10 @@ export function MarkdownEditor({
       view.updateState(
         createStateFromMergedDoc(mergedDoc, documentCore, preservedSelection, selectionHint),
       );
-      onTableContextChangeRef.current?.(getTableContext(view));
+      emitTableContext(view);
       queueMicrotask(refreshFind);
     },
-    [refreshFind],
+    [refreshFind, emitTableContext],
   );
 
   const commitHybridProjection = useCallback(
@@ -819,7 +833,7 @@ export function MarkdownEditor({
         const before = view.state.doc;
         const nextState = view.state.apply(transaction);
         view.updateState(nextState);
-        onTableContextChangeRef.current?.(getTableContext(view));
+        emitTableContext(view);
         if (transaction.selectionSet) {
           if (core) {
             const mapped = pmSelectionToLogicalRange(nextState.doc, nextState.selection);
@@ -872,7 +886,7 @@ export function MarkdownEditor({
         }
       });
     }
-    onTableContextChangeRef.current?.(getTableContext(view));
+    emitTableContext(view);
     const unsubscribeCore = core?.subscribe(MarkdownSurfaceId.ProseMirror, (summary) => {
       projectionRevisionRef.current = summary.revision;
       const commands = summary.historyGroup.commands;
@@ -916,7 +930,7 @@ export function MarkdownEditor({
       cancelContentPaint();
       unsubscribeCore?.();
       if (viewRef.current === view) viewRef.current = null;
-      onTableContextChangeRef.current?.(null);
+      emitTableContext(null);
       onEditorReadyRef.current?.(null);
       clearHighlights();
       view.destroy();
@@ -924,6 +938,7 @@ export function MarkdownEditor({
   }, [
     createState,
     emitChange,
+    emitTableContext,
     refreshFind,
     documentPath,
     core,
@@ -1150,6 +1165,24 @@ function createStateFromCore(
 function getTableContext(view: EditorView | null): MarkdownTableContext | null {
   if (!view) return null;
   return getMarkdownTableContext(view.state);
+}
+
+// Structural equality over the semantic table-context fields only. Freshly-created context
+// objects with the same rows/columns/applicability are considered equal so they can be deduped.
+function sameTableContext(
+  a: MarkdownTableContext | null | undefined,
+  b: MarkdownTableContext | null | undefined,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.rows === b.rows &&
+    a.columns === b.columns &&
+    a.canAddRow === b.canAddRow &&
+    a.canDeleteRow === b.canDeleteRow &&
+    a.canAddColumn === b.canAddColumn &&
+    a.canDeleteColumn === b.canDeleteColumn
+  );
 }
 
 function assetPayloadBase64(source: Uint8Array | string): string {
