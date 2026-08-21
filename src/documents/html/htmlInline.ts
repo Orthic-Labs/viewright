@@ -58,6 +58,29 @@ function pathSegments(path: string): string[] {
   return path.split(/[\\/]+/).filter(Boolean);
 }
 
+/** Convert a web-root reference (`/styles.css`) into a path relative to the opened document.
+ * Browsers resolve that URL against an HTTP origin; a local preview must resolve it against the
+ * inferred site root instead. */
+export function siteRootRelativeReadPath(
+  ref: string,
+  docPath: string,
+  grant: SiteRootGrant,
+): string | null {
+  const value = ref.trim();
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  const rootSegments = pathSegments(grant.root);
+  const docSegments = pathSegments(docPath);
+  if (docSegments.length <= rootSegments.length) return null;
+  const caseFold = (segment: string) =>
+    isWindowsStylePath(docPath) ? segment.toLowerCase() : segment;
+  for (let i = 0; i < rootSegments.length; i += 1) {
+    if (caseFold(rootSegments[i]) !== caseFold(docSegments[i])) return null;
+  }
+  const parentDepth = docSegments.length - rootSegments.length - 1;
+  const withinRoot = value.replace(/^\/+/, "");
+  return `${"../".repeat(parentDepth)}${withinRoot || "."}`;
+}
+
 /**
  * Build the `<base href>` for a document inside a granted site root.
  *
@@ -149,25 +172,31 @@ async function inlineCssUrls(
   budget: Budget,
   rootPath?: string,
   siteToken?: string,
+  siteRoot?: SiteRootGrant | null,
 ): Promise<string> {
   const urlRe = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
   const seen = new Map<string, string>(); // raw ref → data URI (dedupe repeated refs)
   // Phase 1 (sync): decide, in document order, which unique refs are within the remaining shared
   // budget — identical decision to the old sequential loop. Phase 2 fetches them concurrently; only
   // the IPC round-trips are parallelized, not the budget/dedupe bookkeeping.
-  const toFetch: string[] = [];
+  const toFetch: { raw: string; readPath: string }[] = [];
   const queued = new Set<string>();
   for (const m of [...css.matchAll(urlRe)]) {
     if (budget.n + toFetch.length >= MAX_INLINE) break;
     const raw = m[2].trim();
-    if (queued.has(raw) || !isLocalRelative(raw)) continue;
+    const readPath = isLocalRelative(raw)
+      ? joinRel(baseDir, raw)
+      : siteRoot
+        ? siteRootRelativeReadPath(raw, docPath, siteRoot)
+        : null;
+    if (queued.has(raw) || !readPath) continue;
     queued.add(raw);
-    toFetch.push(raw);
+    toFetch.push({ raw, readPath });
   }
   budget.n += toFetch.length;
   await Promise.all(
-    toFetch.map(async (raw) => {
-      const asset = await readRelativeAsset(docPath, joinRel(baseDir, raw), rootPath, siteToken);
+    toFetch.map(async ({ raw, readPath }) => {
+      const asset = await readRelativeAsset(docPath, readPath, rootPath, siteToken);
       if (asset) seen.set(raw, `data:${asset.mime};base64,${asset.base64}`);
     }),
   );
@@ -211,22 +240,42 @@ export async function buildPreviewHtml(
   if (baseHref) applySiteBase(doc, baseHref);
   const siteToken = baseHref ? siteRoot?.token : undefined;
 
+  // HTTP-authored local sites commonly use root links (`/about.html`, `/blog/`). Against a custom
+  // protocol base those otherwise resolve to `viewright-site://localhost/about.html`, dropping the
+  // opaque grant token. Keep navigation brokered by rewriting only anchors to a document-relative
+  // path inside the inferred root; the click bridge then resolves & grants the target normally.
+  if (baseHref && siteRoot) {
+    for (const anchor of Array.from(doc.querySelectorAll("a[href]"))) {
+      const href = anchor.getAttribute("href");
+      if (!href) continue;
+      const relative = siteRootRelativeReadPath(href, docPath, siteRoot);
+      if (relative) anchor.setAttribute("href", relative);
+    }
+  }
+
   // Each eligible <img> consumes its own budget unit (no dedupe — matches the original loop, which
   // never deduped by src). Phase 1 decides which elements are in-budget synchronously (document
   // order, identical to the sequential version); phase 2 fetches them concurrently and mutates each
   // element independently, so execution order can't change the result.
   {
-    const jobs: { el: Element; src: string }[] = [];
+    const jobs: { el: Element; src: string; readPath: string }[] = [];
     for (const img of Array.from(doc.querySelectorAll("img[src]"))) {
       if (budget.n + jobs.length >= MAX_INLINE) break;
       const src = img.getAttribute("src");
-      if (!src || !isLocalRelative(src)) continue;
-      jobs.push({ el: img, src });
+      const readPath = src
+        ? isLocalRelative(src)
+          ? src
+          : siteRoot
+            ? siteRootRelativeReadPath(src, docPath, siteRoot)
+            : null
+        : null;
+      if (!src || !readPath) continue;
+      jobs.push({ el: img, src, readPath });
     }
     budget.n += jobs.length;
     await Promise.all(
-      jobs.map(async ({ el, src }) => {
-        const asset = await readRelativeAsset(docPath, src, rootPath, siteToken);
+      jobs.map(async ({ el, src, readPath }) => {
+        const asset = await readRelativeAsset(docPath, readPath, rootPath, siteToken);
         if (asset) el.setAttribute("src", `data:${asset.mime};base64,${asset.base64}`);
         else if (!baseHref) {
           // Only claim failure when nothing else can resolve this ref. With a base in place the
@@ -268,21 +317,28 @@ export async function buildPreviewHtml(
   // is consumed identically to the fully-sequential version (nested fetches within one stylesheet
   // still run concurrently, via the now-parallel inlineCssUrls).
   {
-    const jobs: { el: Element; href: string }[] = [];
+    const jobs: { el: Element; href: string; readPath: string }[] = [];
     for (const link of Array.from(doc.querySelectorAll('link[rel~="stylesheet"][href]'))) {
       if (budget.n + jobs.length >= MAX_INLINE) break;
       const href = link.getAttribute("href");
-      if (!href || !isLocalRelative(href)) continue;
-      jobs.push({ el: link, href });
+      const readPath = href
+        ? isLocalRelative(href)
+          ? href
+          : siteRoot
+            ? siteRootRelativeReadPath(href, docPath, siteRoot)
+            : null
+        : null;
+      if (!href || !readPath) continue;
+      jobs.push({ el: link, href, readPath });
     }
     budget.n += jobs.length;
     const fetched = await Promise.all(
       jobs.map(async (job) => ({
         ...job,
-        asset: await readRelativeAsset(docPath, job.href, rootPath, siteToken),
+        asset: await readRelativeAsset(docPath, job.readPath, rootPath, siteToken),
       })),
     );
-    for (const { el, href, asset } of fetched) {
+    for (const { el, readPath, asset } of fetched) {
       if (!asset) {
         // Same reasoning as images: with a base, the <link> can still resolve through the protocol,
         // so removing it would strip styling the WebView was about to load.
@@ -290,7 +346,15 @@ export async function buildPreviewHtml(
         continue;
       }
       let css = decodeBase64Utf8(asset.base64);
-      css = await inlineCssUrls(css, dirOf(href), docPath, budget, rootPath, siteToken);
+      css = await inlineCssUrls(
+        css,
+        dirOf(readPath),
+        docPath,
+        budget,
+        rootPath,
+        siteToken,
+        siteRoot,
+      );
       const style = doc.createElement("style");
       style.setAttribute("data-vr-inlined", "");
       style.textContent = css;
@@ -301,7 +365,15 @@ export async function buildPreviewHtml(
   // Resolve url()s inside the page's own inline <style> blocks too (skip the ones we just created).
   for (const st of Array.from(doc.querySelectorAll("style"))) {
     if (st.hasAttribute("data-vr-inlined") || !st.textContent) continue;
-    st.textContent = await inlineCssUrls(st.textContent, "", docPath, budget, rootPath, siteToken);
+    st.textContent = await inlineCssUrls(
+      st.textContent,
+      "",
+      docPath,
+      budget,
+      rootPath,
+      siteToken,
+      siteRoot,
+    );
   }
 
   return `<!doctype html>${doc.documentElement.outerHTML}`;
