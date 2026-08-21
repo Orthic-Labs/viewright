@@ -61,6 +61,16 @@ describe("extractTextRuns", () => {
     expect(extractTextRuns(xml)).toBe("Hello & welcome");
   });
 
+  it("excludes deleted and move-source text while keeping insertions and move destinations", () => {
+    const xml = `<w:body><w:p><w:r><w:t>before </w:t></w:r><w:del><w:r><w:delText>deleted </w:delText></w:r></w:del><w:moveFrom><w:r><w:t>moved away </w:t></w:r></w:moveFrom><w:ins><w:r><w:t>inserted </w:t></w:r></w:ins><w:moveTo><w:r><w:t>moved here</w:t></w:r></w:moveTo><w:r><w:t> after</w:t></w:r></w:p></w:body>`;
+    expect(extractTextRuns(xml)).toBe("before inserted moved here after");
+  });
+
+  it("does not treat text following a self-closing run as visible run content", () => {
+    const xml = `<w:body><w:p><w:r><w:t/></w:r>outside<w:r><w:t>visible</w:t></w:r></w:p></w:body>`;
+    expect(extractTextRuns(xml)).toBe("visible");
+  });
+
   it("ignores non-<w:t> element text", () => {
     const xml = `<w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Real text</w:t></w:r></w:p></w:body>`;
     expect(extractTextRuns(xml)).toBe("Real text");
@@ -137,6 +147,21 @@ describe("roundTripText (parse + serialize layer)", () => {
     expect(error).toBeUndefined();
     expect(fidelityScore(truth, parsedText)).toBeGreaterThanOrEqual(0.99);
     expect(fidelityScore(truth, roundTrippedText)).toBeGreaterThanOrEqual(0.99);
+  });
+
+  it("keeps move destinations while excluding move sources in truth and round-trip readings", async () => {
+    const documentXml = `<w:p><w:r><w:t xml:space="preserve">before </w:t></w:r><w:moveFrom w:id="1"><w:r><w:t>moved away </w:t></w:r></w:moveFrom><w:moveTo w:id="1"><w:r><w:t>moved here </w:t></w:r></w:moveTo><w:r><w:t>after</w:t></w:r></w:p>`;
+    const buffer = await buildDocxPackage({ documentXml });
+
+    const truth = await groundTruthText(buffer);
+    const { parsedText, roundTrippedText, error } = await roundTripText(buffer);
+
+    expect(error).toBeUndefined();
+    expect(truth).toBe("before moved here after");
+    expect(parsedText).toBe(truth);
+    expect(roundTrippedText).toBe(truth);
+    expect(fidelityScore(truth, parsedText)).toBe(1);
+    expect(fidelityScore(truth, roundTrippedText)).toBe(1);
   });
 });
 

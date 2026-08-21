@@ -310,6 +310,89 @@ describe("HtmlDocument modes", () => {
     expect(screen.queryByText("Interactive content cannot identify an editable block.")).toBeNull();
   });
 
+  it("reprojects an open inline editor after WKWebView viewport/layout resize", async () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    const originalViewport = Object.getOwnPropertyDescriptor(window, "visualViewport");
+    const observerCallbacks: ResizeObserverCallback[] = [];
+    const observedTargets: Element[] = [];
+    class TestResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        observerCallbacks.push(callback);
+      }
+      observe(target: Element) {
+        observedTargets.push(target);
+      }
+      disconnect() {}
+    }
+    const viewportListeners = new Map<string, EventListener>();
+    const visualViewport = {
+      addEventListener: (type: string, listener: EventListener) => {
+        viewportListeners.set(type, listener);
+      },
+      removeEventListener: () => {},
+    };
+    globalThis.ResizeObserver = TestResizeObserver as unknown as typeof ResizeObserver;
+    Object.defineProperty(window, "visualViewport", {
+      configurable: true,
+      value: visualViewport,
+    });
+
+    try {
+      renderHtml({ view: "interactive", text: "<h1>Interactive target</h1>" });
+      const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
+      await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
+      const sessionId = JSON.parse(
+        (iframe.getAttribute("srcdoc") ?? "").match(/const sessionId = ("[^\"]+")/)?.[1] ?? '""',
+      );
+      const rect = (left: number, top: number) =>
+        ({
+          left,
+          top,
+          width: 900,
+          height: 500,
+          right: left + 900,
+          bottom: top + 500,
+          x: left,
+          y: top,
+          toJSON: () => ({}),
+        }) as DOMRect;
+      iframe.getBoundingClientRect = () => rect(100, 200);
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          source: iframe.contentWindow,
+          data: {
+            type: INTERACTIVE_HTML_EDIT_VISUAL,
+            sessionId,
+            text: "Interactive target",
+            tagName: "h1",
+            pagePath: "D:\\site\\index.html",
+            childPath: [0],
+            fingerprint: "h1|||Interactive target",
+            geometry: { left: 10, top: 20, width: 240, height: 36 },
+            style: {},
+          },
+        }),
+      );
+      const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
+      expect(editor).toHaveStyle({ left: "110px", top: "220px" });
+      expect(observedTargets).toContain(iframe.parentElement);
+
+      iframe.getBoundingClientRect = () => rect(300, 400);
+      viewportListeners.get("resize")?.(new Event("resize"));
+      await waitFor(() => expect(editor).toHaveStyle({ left: "310px", top: "420px" }));
+
+      // A parent-only layout shift is delivered through the ancestor ResizeObserver even when its
+      // content box keeps the same size; reprojection still uses the original local block rect.
+      iframe.getBoundingClientRect = () => rect(500, 600);
+      for (const callback of observerCallbacks) callback([], {} as ResizeObserver);
+      await waitFor(() => expect(editor).toHaveStyle({ left: "510px", top: "620px" }));
+    } finally {
+      globalThis.ResizeObserver = originalResizeObserver;
+      if (originalViewport) Object.defineProperty(window, "visualViewport", originalViewport);
+      else Reflect.deleteProperty(window, "visualViewport");
+    }
+  });
+
   it("keeps Source-first mode when an Interactive target arrives while the drawer is open", async () => {
     renderHtml({ view: "interactive", text: "<p>Source first</p>" });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;

@@ -429,10 +429,54 @@ describe("MarkdownEditor Phase 1B proof", () => {
     );
     expect(await screen.findByTestId("markdown-table-block-editor")).toBeInTheDocument();
     const overlay = screen.getByTestId("markdown-table-block-editor");
+    await waitFor(() => {
+      const editorRoot = screen.getByRole("textbox", { name: "Markdown Hybrid editor" });
+      const renderedTable = document.querySelector<HTMLElement>("[data-vr-markdown-table='true']");
+      expect(editorRoot).toHaveClass("vr-markdown-table-edit-open");
+      expect(renderedTable).toBeInTheDocument();
+    });
     expect(overlay).toHaveClass("absolute", "z-10");
     expect(overlay.style.left).toBe("16px");
     expect(overlay.style.width).toBe("240px");
     expect(overlay.style.minHeight).toBe("192px");
+    expect(screen.getByTestId("markdown-table-editor-controls")).toHaveClass(
+      "vr-markdown-table-editor-controls",
+    );
+  });
+
+  it("uses available document width & keeps grid controls in a separate row", async () => {
+    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/table-overlay-width.md",
+      initialLogicalSource: source,
+    });
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function () {
+        if (this.classList.contains("relative")) {
+          return { left: 0, top: 0, width: 720, height: 480, right: 720, bottom: 480 } as DOMRect;
+        }
+        if (this.matches("[data-vr-markdown-table='true']")) {
+          return { left: 32, top: 0, width: 640, height: 160, right: 672, bottom: 160 } as DOMRect;
+        }
+        if (this.classList.contains("vr-pm-table")) {
+          return { left: 32, top: 0, width: 640, height: 160, right: 672, bottom: 160 } as DOMRect;
+        }
+        return originalRect.call(this);
+      });
+    render(
+      <MarkdownEditor
+        text={source}
+        core={core}
+        onChange={vi.fn()}
+        tableEditRange={{ from: 7, to: source.length - 1 }}
+      />,
+    );
+    const overlay = await screen.findByTestId("markdown-table-block-editor");
+    await waitFor(() => expect(overlay.style.width).toBe("688px"));
+    expect(screen.getByTestId("markdown-table-editor-controls")).toBeInTheDocument();
+    rectSpy.mockRestore();
   });
 
   it("publishes selection-derived heading and mark state", async () => {

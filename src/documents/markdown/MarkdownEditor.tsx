@@ -942,6 +942,7 @@ export function MarkdownEditor({
       },
     });
     viewRef.current = view;
+    setEditorMountVersion((version) => version + 1);
     const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
     if (scrollHost && priorState) {
       restoreWork = createMarkdownWork();
@@ -1072,13 +1073,30 @@ export function MarkdownEditor({
     width: number;
     height: number;
   } | null>(null);
+  const [editorMountVersion, setEditorMountVersion] = useState(0);
+  // editorMountVersion intentionally retriggers geometry after EditorView's
+  // layout mount (including React StrictMode effect replay).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount version is an explicit layout retry trigger
   useLayoutEffect(() => {
     const view = viewRef.current;
     const host = hostRef.current;
+    const restoreOccludedTables = () => {
+      view?.dom.classList.remove("vr-markdown-table-edit-open");
+      host?.querySelectorAll<HTMLElement>(".vr-markdown-table-occluded").forEach((staleTable) => {
+        staleTable.classList.remove("vr-markdown-table-occluded");
+        staleTable.removeAttribute("aria-hidden");
+        staleTable.style.removeProperty("visibility");
+        staleTable.style.removeProperty("pointer-events");
+      });
+    };
     if (!view || !host || !tableEditRange) {
+      restoreOccludedTables();
       setTableEditorGeometry(null);
       return;
     }
+    // A table edit request can be replaced while React is replaying layout
+    // effects. Clear any prior target before applying occlusion to current one.
+    restoreOccludedTables();
     let tableDom: HTMLElement | null = null;
     view.state.doc.descendants((node, pos) => {
       if (
@@ -1100,38 +1118,80 @@ export function MarkdownEditor({
       return;
     }
     table.classList.add("vr-markdown-table-occluded");
+    view.dom.classList.add("vr-markdown-table-edit-open");
     table.setAttribute("aria-hidden", "true");
+    // Keep the source table out of hit testing even when native WebKit has not
+    // applied the stylesheet class yet during its first layout pass. Preserve
+    // any author-provided inline values for cleanup.
+    table.style.visibility = "hidden";
+    table.style.pointerEvents = "none";
+    let measureFrame = 0;
+    const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
     const measure = () => {
       const tableRect = table.getBoundingClientRect();
+      const renderedTable = table.querySelector<HTMLElement>(".vr-pm-table");
+      const renderedRect = renderedTable?.getBoundingClientRect();
       const rootRect = root.getBoundingClientRect();
-      const inset = 16;
-      const maxWidth = Math.max(240, rootRect.width - inset * 2);
-      const width = Math.min(Math.max(tableRect.width, 240), maxWidth);
-      const left = Math.max(
-        inset,
-        Math.min(tableRect.left - rootRect.left, rootRect.width - width - inset),
+      const rootWidth = Math.max(
+        rootRect.width,
+        root.clientWidth,
+        host.clientWidth,
+        scrollHost?.getBoundingClientRect().width ?? 0,
+        scrollHost?.clientWidth ?? 0,
       );
+      const inset = 16;
+      const maxWidth = Math.max(240, rootWidth - inset * 2);
+      // The scroll frame's client rect is only its clipped viewport. Include
+      // its child table's overflow footprint so the editing surface covers
+      // every rendered cell before containment clamps it to the document root.
+      const renderedWidth = renderedRect
+        ? Math.max(tableRect.right, renderedRect.right) -
+          Math.min(tableRect.left, renderedRect.left)
+        : tableRect.width;
+      const renderedHeight = renderedRect
+        ? Math.max(tableRect.bottom, renderedRect.bottom) -
+          Math.min(tableRect.top, renderedRect.top)
+        : tableRect.height;
+      const width = Math.min(Math.max(renderedWidth, table.scrollWidth, maxWidth), maxWidth);
+      const rootLeft =
+        rootRect.width > 0 ? rootRect.left : (scrollHost?.getBoundingClientRect().left ?? 0);
+      const left = Math.max(inset, Math.min(tableRect.left - rootLeft, rootWidth - width - inset));
       setTableEditorGeometry({
         top: tableRect.top - rootRect.top,
         left,
         width,
-        height: Math.max(tableRect.height, 192),
+        height: Math.max(renderedHeight, table.scrollHeight, 192),
       });
     };
     measure();
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    const ro =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(() => {
+            measure();
+            if (typeof requestAnimationFrame === "function") {
+              cancelAnimationFrame(measureFrame);
+              measureFrame = requestAnimationFrame(measure);
+            }
+          });
     ro?.observe(table);
-    const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
+    ro?.observe(root);
     scrollHost?.addEventListener("scroll", measure, { passive: true });
     window.addEventListener("resize", measure);
+    if (typeof requestAnimationFrame === "function") {
+      measureFrame = requestAnimationFrame(measure);
+    }
     return () => {
+      cancelAnimationFrame(measureFrame);
       ro?.disconnect();
       scrollHost?.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
-      table.classList.remove("vr-markdown-table-occluded");
-      table.removeAttribute("aria-hidden");
+      // Keep occlusion in place while this edit request remains open. The
+      // next layout pass restores it through `restoreOccludedTables`; this
+      // avoids exposing the source table during StrictMode/WebKit effect
+      // replay while the grid overlay is still mounted.
     };
-  }, [tableEditRange]);
+  }, [editorMountVersion, tableEditRange]);
 
   return (
     <div className="relative h-full min-h-0 min-w-0 bg-ink">

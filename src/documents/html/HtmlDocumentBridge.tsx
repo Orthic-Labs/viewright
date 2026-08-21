@@ -240,13 +240,28 @@ export function useHtmlDocumentBridge({
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scheduleGeometry);
     if (observer) {
       trackHtmlObserver(1);
-      observer.observe(iframe);
+      // A ResizeObserver on the iframe alone misses an outer-window resize that only moves the
+      // frame (for example, macOS/WKWebView zoom changing the pane's origin without changing its
+      // content box). Observe its containing layout chain as well so authoring-row, split-pane, and
+      // window reflow all schedule a fresh projection from the exact local block geometry.
+      let ancestor: Element | null = iframe;
+      while (ancestor) {
+        observer.observe(ancestor);
+        ancestor = ancestor.parentElement;
+      }
     }
     window.addEventListener("resize", scheduleGeometry);
+    // WKWebView can resize its visual viewport without forwarding a window resize event to the
+    // document. This is the path used by native window zoom/fullscreen transitions.
+    const visualViewport = window.visualViewport;
+    visualViewport?.addEventListener("resize", scheduleGeometry);
+    visualViewport?.addEventListener("scroll", scheduleGeometry);
     scheduleGeometry();
     return () => {
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("resize", scheduleGeometry);
+      visualViewport?.removeEventListener("resize", scheduleGeometry);
+      visualViewport?.removeEventListener("scroll", scheduleGeometry);
       observer?.disconnect();
       if (observer) trackHtmlObserver(-1);
     };

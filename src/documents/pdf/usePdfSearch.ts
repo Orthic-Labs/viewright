@@ -7,6 +7,30 @@ import { MARK_ACTIVE_BG, MARK_BG, highlightSpan, type Match } from "./pdfShared"
 const NO_RESULT: SearchResult = { count: 0, activeIndex: -1 };
 
 /**
+ * Read page text through same streaming API used by rendered text layers. WKWebView's PDF.js worker
+ * can finish a stream-backed text layer while a parallel getTextContent() request remains empty;
+ * search must consume stream chunks so native search sees text already visible on page.
+ */
+export async function readPdfPageText(
+  page: Awaited<ReturnType<PDFDocumentProxy["getPage"]>>,
+): Promise<string> {
+  const reader = page.streamTextContent().getReader();
+  const items: string[] = [];
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (const item of value.items) {
+        if ("str" in item) items.push(item.str);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return items.join(" ");
+}
+
+/**
  * PDF find, exposed as the app's shared `SearchProvider`. Owns the match model + committed query +
  * options (read by the viewer's render path via the returned refs to draw <mark>s, and as effect
  * deps to re-highlight already-rendered pages). Page text is extracted once per page and cached
@@ -92,11 +116,7 @@ export function usePdfSearch({
           chunk.map(async (n) => {
             try {
               const page = await pdf.getPage(n);
-              const tc = await page.getTextContent();
-              pageTextRef.current.set(
-                n,
-                tc.items.map((it) => ("str" in it ? it.str : "")).join(" "),
-              );
+              pageTextRef.current.set(n, await readPdfPageText(page));
             } catch {
               pageTextRef.current.set(n, "");
             }

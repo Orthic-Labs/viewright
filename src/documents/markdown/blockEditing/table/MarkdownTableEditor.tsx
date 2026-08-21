@@ -112,6 +112,7 @@ export function MarkdownTableEditor({ core, range, onClose }: MarkdownTableEdito
 
   return (
     <div
+      className="vr-markdown-table-editor"
       data-testid="markdown-table-editor"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -129,6 +130,7 @@ export function MarkdownTableEditor({ core, range, onClose }: MarkdownTableEdito
                 <input
                   type="text"
                   value={cell.text}
+                  aria-label={`Header ${colIdx + 1}: ${cell.text || "untitled"}`}
                   onChange={(e) => onCellChange(-1, colIdx, e.target.value)}
                 />
                 <button
@@ -155,6 +157,7 @@ export function MarkdownTableEditor({ core, range, onClose }: MarkdownTableEdito
                   <input
                     type="text"
                     value={cell.text}
+                    aria-label={`Row ${rowIdx + 1}, ${model.header.cells[colIdx]?.text || `Column ${colIdx + 1}`}`}
                     onChange={(e) => onCellChange(rowIdx, colIdx, e.target.value)}
                   />
                 </td>
@@ -172,15 +175,20 @@ export function MarkdownTableEditor({ core, range, onClose }: MarkdownTableEdito
           ))}
         </tbody>
       </table>
-      <button type="button" onClick={onAddRow} data-testid="md-table-add-row">
-        + row
-      </button>
-      <button type="button" onClick={() => void done()} data-testid="md-table-done">
-        Done
-      </button>
-      <button type="button" onClick={() => void discard()} data-testid="md-table-cancel">
-        Cancel
-      </button>
+      <div
+        className="vr-markdown-table-editor-controls"
+        data-testid="markdown-table-editor-controls"
+      >
+        <button type="button" onClick={onAddRow} data-testid="md-table-add-row">
+          + row
+        </button>
+        <button type="button" onClick={() => void done()} data-testid="md-table-done">
+          Done
+        </button>
+        <button type="button" onClick={() => void discard()} data-testid="md-table-cancel">
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }

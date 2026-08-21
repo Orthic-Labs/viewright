@@ -107,8 +107,15 @@ describe("HTML rich-edit acceptance lock", () => {
     await openSession({ tagName: "h1" });
 
     const toolbar = screen.getByRole("toolbar", { name: "HTML rich edit" });
-    expect(toolbar.closest(".vr-chrome")).toBeNull();
-    expect(screen.getByTestId("html-rich-edit-row")).toContainElement(toolbar);
+    const authoringRow = screen.getByTestId("html-rich-edit-row");
+    expect(authoringRow).toContainElement(toolbar);
+    expect(authoringRow).toHaveClass(
+      "vr-chrome",
+      "vr-document-toolbar",
+      "vr-document-toolbar-search-layout",
+    );
+    expect(toolbar.closest(".vr-chrome")).toBe(authoringRow);
+    expect(authoringRow.querySelector(".vr-document-toolbar-main")).toContainElement(toolbar);
 
     const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
     expect(proseMirror?.querySelector("h1")).toBeInTheDocument();

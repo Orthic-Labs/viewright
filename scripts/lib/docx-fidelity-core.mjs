@@ -1,12 +1,14 @@
 // Shared truth-extraction + round-trip layer for the DOCX fidelity gate (V-J).
 //
 // Two independent readings of the SAME .docx bytes are compared by the gate:
-//   1. groundTruthText()  — reads word/document.xml straight out of the zip and strips tags.
-//                            This is the "truth" side: what text runs actually exist in the file,
-//                            with zero dependency on the vendored parser being correct.
+//   1. groundTruthText()  — reads word/document.xml straight out of the zip and extracts
+//                            visible text runs. This is the "truth" side: what text runs render
+//                            in the file, with zero dependency on the vendored parser being
+//                            correct. Deleted text and move sources are excluded; insertions
+//                            and move destinations are included.
 //   2. roundTripText()    — runs the file through the SAME parse path DocxPane.tsx uses
-//                            (@eigenpal/docx-editor-core's parseDocx), extracts text via the
-//                            vendor's own getBodyText, serializes back to a new .docx via
+//                            (@eigenpal/docx-editor-core's parseDocx), extracts visible text
+//                            from the parsed model, serializes back to a new .docx via
 //                            repackDocx, and re-extracts. This is the "parse+serialize" layer —
 //                            the spec's own documented fallback for when the paint path (ProseMirror
 //                            + DOM layout) can't run headless in Node.
@@ -19,11 +21,11 @@ import JSZip from "jszip";
 import { parseDocx, repackDocx } from "@eigenpal/docx-editor-core/headless";
 
 /**
- * Reads word/document.xml directly from the zip and strips XML tags to recover the raw text
- * content (all <w:t> run text plus any other element text, in document order). This does NOT
- * go through the vendored parser — it is the independent ground truth the parser is judged
- * against, per the lane spec ("extract expected text runs directly from the zip's
- * word/document.xml (the truth)").
+ * Reads word/document.xml directly from the zip and extracts visible <w:t> run text in document
+ * order. This does NOT go through the vendored parser — it is the independent ground truth the
+ * parser is judged against, per the lane spec ("extract expected text runs directly from the
+ * zip's word/document.xml (the truth)"). OOXML deletion text and move sources are not visible
+ * document content, while tracked insertions and move destinations are visible.
  *
  * @param {ArrayBuffer|Uint8Array} buffer
  * @returns {Promise<string>}
@@ -37,30 +39,59 @@ export async function groundTruthText(buffer) {
 }
 
 /**
- * Extracts the concatenated text of every <w:t>…</w:t> element in a document.xml (or header/
- * footer) string, in document order. Deliberately narrow (w:t only, not every element's
- * textContent) so it mirrors what a real Word run actually renders as visible text, and so it
- * stays independent of the vendored parser's own text-extraction logic.
+ * Extracts the concatenated visible text of <w:t> elements in a document.xml (or header/footer)
+ * string, in document order. Deliberately narrow (w:t only, not every element's textContent) so
+ * it mirrors what a real Word run actually renders as visible text, and so it stays independent
+ * of the vendored parser's own text-extraction logic. Text nested in w:del or w:moveFrom is
+ * excluded; w:ins and w:moveTo remain included.
  *
  * @param {string} xml
  * @returns {string}
  */
 export function extractTextRuns(xml) {
-  const matches = xml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g);
   let out = "";
-  for (const m of matches) out += decodeXmlEntities(m[1]);
+  let hiddenDepth = 0;
+  let activeText = false;
+
+  for (const token of xml.match(/<[^>]+>|[^<]+/g) ?? []) {
+    if (!token.startsWith("<")) {
+      if (activeText) out += decodeXmlEntities(token);
+      continue;
+    }
+
+    const tagMatch = token.match(/^<\/?\s*([\w:-]+)/);
+    if (!tagMatch) continue;
+    const tagName = tagMatch[1];
+    const isClosing = /^<\//.test(token);
+    const isSelfClosing = /\/\s*>$/.test(token);
+
+    if (tagName === "w:t") {
+      activeText = !isClosing && !isSelfClosing && hiddenDepth === 0;
+      if (isClosing) activeText = false;
+      continue;
+    }
+
+    if (tagName === "w:delText") {
+      activeText = false;
+      continue;
+    }
+
+    if (tagName === "w:del" || tagName === "w:moveFrom") {
+      if (isClosing) hiddenDepth = Math.max(0, hiddenDepth - 1);
+      else if (!isSelfClosing) hiddenDepth += 1;
+    }
+  }
   return out;
 }
 
 /**
  * Extracts visible text from the parsed DOCX model used by the fidelity gate.
  *
- * The vendor's general-purpose getBodyText helper intentionally has a narrow agent-oriented
- * surface: it only reads top-level table-cell paragraphs and direct paragraph runs. The editor
- * model itself retains richer content, so the gate must walk that model independently when
- * measuring parse/serialize survival. Nested tables recurse through table-cell blocks. Tracked
- * insertions and move destinations are visible document content; deleted text and move sources
- * are excluded because their OOXML text is not part of the accepted document body.
+ * The editor model retains richer content than its general-purpose text helpers, so the gate
+ * walks that model independently when measuring parse/serialize survival. Nested tables recurse
+ * through table-cell blocks. Tracked insertions and move destinations are visible document
+ * content; deleted text and move sources are excluded because their OOXML text is not part of the
+ * accepted document body.
  *
  * @param {{content?: unknown[]}} body
  * @returns {string}
@@ -136,9 +167,9 @@ function decodeXmlEntities(text) {
 
 /**
  * Runs a .docx buffer through the same parse path DocxPane.tsx uses (parseDocx from
- * @eigenpal/docx-editor-core), extracts body text, serializes back to a fresh .docx buffer via
- * repackDocx, and re-extracts. Returns both readings plus any parser warnings so the gate can
- * report exactly where fidelity was lost.
+ * @eigenpal/docx-editor-core), extracts visible model text, serializes back to a fresh .docx
+ * buffer via repackDocx, and re-extracts. Returns both readings plus any parser warnings so the
+ * gate can report exactly where fidelity was lost.
  *
  * preloadFonts is forced off: the vendored parser's font loader touches `document`/`document.fonts`
  * (browser-only globals) when preloadFonts defaults to true, which fails outright in plain Node —

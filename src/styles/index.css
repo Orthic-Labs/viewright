@@ -566,13 +566,28 @@ body {
 }
 
 .vr-pm-table-scroll.vr-markdown-table-occluded {
-  visibility: hidden;
-  pointer-events: none;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Keep occlusion attached to stable ProseMirror root as WebKit may replace a table frame while
+   its block editor is open (for example after draft synchronization). */
+.vr-pm-markdown-doc.vr-markdown-table-edit-open [data-vr-markdown-table="true"] {
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 .vr-markdown-table-block-editor {
   min-height: 12rem;
+  box-sizing: border-box;
   color: var(--doc-fg);
+}
+
+.vr-markdown-table-editor-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 .vr-markdown-table-block-editor table {

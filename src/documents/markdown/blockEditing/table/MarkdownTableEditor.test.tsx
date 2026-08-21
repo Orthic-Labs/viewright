@@ -74,6 +74,36 @@ describe("MarkdownTableEditor", () => {
     await waitFor(() => expect(core.snapshot().logicalSource).toContain("| Updated | B |"));
   });
 
+  it("keeps every aligned body cell addressable when one value changes", async () => {
+    const source = "| Name | Value |\n|---|---:|\n| Alpha | 42 |\n| Beta | 84 |\n";
+    const prefix = "Intro\n\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "aligned-body",
+      initialLogicalSource: prefix + source,
+    });
+    const { container, getByTestId } = renderEditor(core, {
+      from: prefix.length,
+      to: prefix.length + source.length,
+    });
+    const bodyInputs = Array.from(container.querySelectorAll("tbody input"));
+    expect(bodyInputs.map((input) => (input as HTMLInputElement).value)).toEqual([
+      "Alpha",
+      "42",
+      "Beta",
+      "84",
+    ]);
+    expect((container.querySelector('[aria-label="Row 2, Value"]') as HTMLInputElement).value).toBe(
+      "84",
+    );
+    fireEvent.change(bodyInputs[0]!, { target: { value: "555" } });
+    fireEvent.click(getByTestId("md-table-done"));
+    await waitFor(() => {
+      expect(core.snapshot().logicalSource).toBe(
+        prefix + "| Name | Value |\n| --- | ---: |\n| 555 | 42 |\n| Beta | 84 |\n",
+      );
+    });
+  });
+
   it("keeps minimum one body row and one column", () => {
     const source = "| A |\n| --- |\n| 1 |\n";
     const core = MarkdownDocumentCore.create({

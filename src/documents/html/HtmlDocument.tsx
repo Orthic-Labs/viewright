@@ -1724,21 +1724,23 @@ export function HtmlDocument({
 
       {safeTarget && blockSnapshot && (
         <div
-          className="no-print vr-html-authoring-row shrink-0 border-b border-line bg-panel-2 px-5 py-1.5"
+          className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout vr-html-authoring-row shrink-0 border-b border-line bg-panel-2 px-5 py-1.5 text-xs"
           data-testid="html-rich-edit-row"
         >
-          <HtmlRichEditToolbar
-            handleRef={richEditRef}
-            snapshot={blockSnapshot}
-            anchorHref={safeTarget.href}
-            anchorSrc={safeTarget.src}
-            onRichOp={(op) => void runBlockRichOp(op)}
-            onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
-            canRichOp={canRunRichOp}
-            canStructuralOp={canRunStructuralOp}
-            formatting={richFormatting}
-            onEditSource={editRichSource}
-          />
+          <div className="vr-document-toolbar-main flex min-w-0 overflow-x-auto rounded-xl border border-line bg-panel-2 p-1 shadow-lg">
+            <HtmlRichEditToolbar
+              handleRef={richEditRef}
+              snapshot={blockSnapshot}
+              anchorHref={safeTarget.href}
+              anchorSrc={safeTarget.src}
+              onRichOp={(op) => void runBlockRichOp(op)}
+              onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
+              canRichOp={canRunRichOp}
+              canStructuralOp={canRunStructuralOp}
+              formatting={richFormatting}
+              onEditSource={editRichSource}
+            />
+          </div>
         </div>
       )}
 
