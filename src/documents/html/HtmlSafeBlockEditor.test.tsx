@@ -77,10 +77,7 @@ describe("HtmlSafeBlockEditor", () => {
   });
 
   it("innerFromDoc strips the synthetic table wrapper to the single cell's content", () => {
-    const doc = parseHtmlToPm(
-      "<table><tbody><tr><td>Data</td></tr></tbody></table>",
-      0,
-    );
+    const doc = parseHtmlToPm("<table><tbody><tr><td>Data</td></tr></tbody></table>", 0);
     expect(innerFromDoc("td", doc)).toBe("Data");
   });
 
@@ -138,7 +135,13 @@ describe("HtmlSafeBlockEditor", () => {
     const handleRef = createRef<HtmlSafeBlockEditorHandle>();
     render(
       <BlockDraftProvider registry={registry}>
-        <HtmlSafeBlockEditor ref={handleRef} identity={identity} snapshot={registry.get(identity)!} geometry={geometry} onClose={() => {}} />
+        <HtmlSafeBlockEditor
+          ref={handleRef}
+          identity={identity}
+          snapshot={registry.get(identity)!}
+          geometry={geometry}
+          onClose={() => {}}
+        />
       </BlockDraftProvider>,
     );
     act(() => {
@@ -349,8 +352,12 @@ describe("HtmlSafeBlockEditor session handle", () => {
       handle.requestProperties();
     });
     expect(screen.getByRole("group", { name: "HTML properties" })).toHaveTextContent("<p>");
-    fireEvent.change(screen.getByRole("textbox", { name: "Attribute name" }), { target: { value: "title" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Attribute value" }), { target: { value: "Hello" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Attribute name" }), {
+      target: { value: "title" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Attribute value" }), {
+      target: { value: "Hello" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Apply properties" }));
     expect(onRichOp).toHaveBeenCalledWith({ kind: "setAttribute", name: "title", value: "Hello" });
   });
@@ -361,7 +368,9 @@ describe("HtmlSafeBlockEditor session handle", () => {
     await act(async () => {
       handle.requestProperties();
     });
-    fireEvent.change(screen.getByRole("textbox", { name: "Attribute value" }), { target: { value: "Hello" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Attribute value" }), {
+      target: { value: "Hello" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Apply properties" }));
     expect(onRichOp).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("Attribute needs a name");
@@ -423,20 +432,20 @@ describe("resolveOpaqueEditorBackground", () => {
     expect(resolveOpaqueEditorBackground("rgb(20, 20, 20)")).toBe("rgb(20, 20, 20)");
   });
 
-  it("falls back to the theme token for a fully transparent rgba (typical no-author-background case)", () => {
-    expect(resolveOpaqueEditorBackground("rgba(0, 0, 0, 0)")).toBe("var(--panel)");
+  it("uses the browser canvas for a fully transparent rgba so ordinary black page text stays visible", () => {
+    expect(resolveOpaqueEditorBackground("rgba(0, 0, 0, 0)")).toBe("rgb(255, 255, 255)");
   });
 
-  it("falls back to the theme token when visualStyle/backgroundColor is undefined", () => {
-    expect(resolveOpaqueEditorBackground(undefined)).toBe("var(--panel)");
+  it("uses the browser canvas when visualStyle/backgroundColor is undefined", () => {
+    expect(resolveOpaqueEditorBackground(undefined)).toBe("rgb(255, 255, 255)");
   });
 
-  it("falls back to the theme token for the transparent keyword", () => {
-    expect(resolveOpaqueEditorBackground("transparent")).toBe("var(--panel)");
+  it("uses the browser canvas for the transparent keyword", () => {
+    expect(resolveOpaqueEditorBackground("transparent")).toBe("rgb(255, 255, 255)");
   });
 
-  it("falls back to the theme token for alpha-0 hsla", () => {
-    expect(resolveOpaqueEditorBackground("hsla(0, 0%, 0%, 0)")).toBe("var(--panel)");
+  it("uses the browser canvas for alpha-0 hsla", () => {
+    expect(resolveOpaqueEditorBackground("hsla(0, 0%, 0%, 0)")).toBe("rgb(255, 255, 255)");
   });
 
   it("keeps a partially-transparent captured colour (non-zero alpha)", () => {

@@ -193,9 +193,9 @@ where
                     crate::pdf_bench::record_range_bytes(bytes.len() as u64);
                     finish(
                         base_builder(StatusCode::PARTIAL_CONTENT, mime, end - start + 1).header(
-                        header::CONTENT_RANGE,
-                        format!("bytes {start}-{end}/{total}"),
-                    ),
+                            header::CONTENT_RANGE,
+                            format!("bytes {start}-{end}/{total}"),
+                        ),
                         bytes,
                     )
                 }

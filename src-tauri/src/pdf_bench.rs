@@ -47,7 +47,11 @@ const ARTIFACT_DIR: &str = "pdf-bench";
 fn artifact_root() -> PathBuf {
     dirs::data_local_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join(if cfg!(debug_assertions) { "ViewRightDev" } else { "ViewRight" })
+        .join(if cfg!(debug_assertions) {
+            "ViewRightDev"
+        } else {
+            "ViewRight"
+        })
         .join(ARTIFACT_DIR)
 }
 
@@ -60,7 +64,9 @@ fn valid_run_id(run_id: &str) -> Result<&str, String> {
         || run_id == "."
         || run_id == ".."
     {
-        return Err("PDF benchmark run id must contain only letters, numbers, '-', '_', or '.'".into());
+        return Err(
+            "PDF benchmark run id must contain only letters, numbers, '-', '_', or '.'".into(),
+        );
     }
     Ok(run_id)
 }
@@ -186,9 +192,7 @@ pub fn pdf_bench_stop() {
 pub(crate) fn activate_macos_foreground() {
     if let Some(mtm) = objc2::MainThreadMarker::new() {
         let application = objc2_app_kit::NSApplication::sharedApplication(mtm);
-        application.setActivationPolicy(
-            objc2_app_kit::NSApplicationActivationPolicy::Regular,
-        );
+        application.setActivationPolicy(objc2_app_kit::NSApplicationActivationPolicy::Regular);
         #[allow(deprecated)]
         application.activateIgnoringOtherApps(true);
     }
@@ -201,7 +205,7 @@ pub fn pdf_bench_activate_foreground(app: tauri::AppHandle) -> Result<(), String
     }
     #[cfg(target_os = "macos")]
     app.run_on_main_thread(activate_macos_foreground)
-    .map_err(|error| format!("activate PDF benchmark window: {error}"))?;
+        .map_err(|error| format!("activate PDF benchmark window: {error}"))?;
     Ok(())
 }
 

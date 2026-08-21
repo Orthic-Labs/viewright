@@ -397,17 +397,18 @@ describe("HtmlDocument modes", () => {
           // getComputedStyle() returns this for a <p> with no author background — the ghost-text case.
           style: {
             fontSize: "28px",
-            color: "rgb(240, 240, 240)",
+            color: "rgb(0, 0, 0)",
             backgroundColor: "rgba(0, 0, 0, 0)",
           },
         },
       }),
     );
     const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
-    expect(editor).toHaveStyle({ backgroundColor: "var(--panel)" });
+    expect(editor).toHaveStyle({ backgroundColor: "rgb(255, 255, 255)" });
+    expect(editor.querySelector(".ProseMirror")).toHaveStyle({ color: "rgb(0, 0, 0)" });
   });
 
-  it("falls back to the opaque theme background when no visualStyle is captured", async () => {
+  it("falls back to the opaque browser canvas when no visualStyle is captured", async () => {
     renderHtml({ view: "interactive", text: "<p>Interactive target</p>" });
     const iframe = (await screen.findByTitle("Interactive HTML preview")) as HTMLIFrameElement;
     await waitFor(() => expect(iframe.getAttribute("srcdoc") ?? "").toContain("const sessionId"));
@@ -430,7 +431,7 @@ describe("HtmlDocument modes", () => {
       }),
     );
     const editor = await screen.findByRole("group", { name: "Inline HTML editor" });
-    expect(editor).toHaveStyle({ backgroundColor: "var(--panel)" });
+    expect(editor).toHaveStyle({ backgroundColor: "rgb(255, 255, 255)" });
   });
 
   it("normalizes legacy visual state to Interactive", async () => {

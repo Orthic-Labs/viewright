@@ -1,6 +1,13 @@
 ﻿// @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
-import { buildPreviewHtml, isLocalRelative, dirOf, joinRel, siteBaseHref } from "./htmlInline";
+import {
+  buildPreviewHtml,
+  isLocalRelative,
+  dirOf,
+  joinRel,
+  siteBaseHref,
+  siteRootRelativeReadPath,
+} from "./htmlInline";
 import { readRelativeAsset } from "../../state/tauriBridge";
 
 vi.mock("../../state/tauriBridge", () => ({
@@ -111,6 +118,66 @@ describe("site-root base resolution (browser parity path)", () => {
     // Falling back to inlining is correct here; emitting a base anyway would point the page at a
     // directory we never granted and break every relative asset.
     expect(siteBaseHref("/Volumes/D/claude/elsewhere/page.html", grant)).toBeNull();
+  });
+
+  it("maps web-root assets to the inferred site root instead of the filesystem root", () => {
+    expect(
+      siteRootRelativeReadPath("/styles.css", "/Volumes/D/claude/coderight/index.html", grant),
+    ).toBe("styles.css");
+    expect(
+      siteRootRelativeReadPath(
+        "/assets/site.css?v=2",
+        "/Volumes/D/claude/coderight/pages/about/index.html",
+        grant,
+      ),
+    ).toBe("../../assets/site.css?v=2");
+    expect(siteRootRelativeReadPath("/", "/Volumes/D/claude/coderight/index.html", grant)).toBe(
+      ".",
+    );
+  });
+
+  it("inlines a web-root stylesheet and its web-root assets for a real-site preview", async () => {
+    vi.mocked(readRelativeAsset).mockImplementation(async (_docPath, rel) => {
+      if (rel === "styles.css") {
+        return {
+          mime: "text/css",
+          base64: btoa(
+            "body{background:#f5f1e8}h1{color:#17181a;background-image:url('/hero.png')}",
+          ),
+        };
+      }
+      if (rel === "hero.png") return { mime: "image/png", base64: "UE5H" };
+      return null;
+    });
+    const html = await buildPreviewHtml(
+      `<html><head><link rel="stylesheet" href="/styles.css"></head><body><h1>I design brands.</h1></body></html>`,
+      "/Volumes/D/claude/coderight/index.html",
+      undefined,
+      grant,
+    );
+
+    expect(html).not.toContain('href="/styles.css"');
+    expect(html).toContain("body{background:#f5f1e8}");
+    expect(html).toContain('url("data:image/png;base64,UE5H")');
+    expect(readRelativeAsset).toHaveBeenCalledWith(
+      "/Volumes/D/claude/coderight/index.html",
+      "styles.css",
+      undefined,
+      "site-abc",
+    );
+  });
+
+  it("rewrites web-root document links so broker navigation retains the site-root grant", async () => {
+    const html = await buildPreviewHtml(
+      `<html><body><a href="/">Home</a><a href="/about.html#team">About</a><a href="https://example.com/">Remote</a></body></html>`,
+      "/Volumes/D/claude/coderight/index.html",
+      undefined,
+      grant,
+    );
+
+    expect(html).toContain('href="."');
+    expect(html).toContain('href="about.html#team"');
+    expect(html).toContain('href="https://example.com/"');
   });
 
   it("injects the base and leaves refs the rewriter cannot reach for the WebView to resolve", async () => {

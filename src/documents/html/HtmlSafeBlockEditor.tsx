@@ -22,7 +22,10 @@ import { trackHtmlObserver, trackHtmlProseMirror } from "./htmlResourceLifecycle
 import type { HtmlInlineStyle } from "./sourceMap";
 import type { RichBlockOp } from "./htmlOperationPlanner";
 
-const OPAQUE_EDITOR_FALLBACK_BG = "var(--panel)";
+// A page with no authored background paints on the browser canvas, which is white in our isolated
+// preview. Falling back to the dark app panel makes ordinary black page text unreadable while it is
+// edited. Match the preview canvas instead; authored opaque backgrounds are still preserved below.
+const OPAQUE_EDITOR_FALLBACK_BG = "rgb(255, 255, 255)";
 
 export type HtmlEditorToolbarState = {
   canAddLink: boolean;
@@ -101,9 +104,7 @@ export function innerFromDoc(tag: string, doc: ReturnType<typeof parseHtmlToPm>)
     // Synthetic table wrapper: same rule — one cell commits its content; more cells are content.
     const row = wrapper.querySelector("tr");
     const cells = row
-      ? Array.from(row.children).filter(
-          (child) => child.tagName === "TD" || child.tagName === "TH",
-        )
+      ? Array.from(row.children).filter((child) => child.tagName === "TD" || child.tagName === "TH")
       : [];
     if (cells.length === 1) return (cells[0] as HTMLElement).innerHTML;
     return row ? row.innerHTML : sanitizeHtmlForVisual(serialized);
@@ -299,7 +300,10 @@ export function HtmlSafeBlockEditor({
   // A small inline prompt for URL-oriented rich ops. Properties gets its own two-field HTML UI:
   // forcing arbitrary attributes through `name=value` made normal editing look like a developer
   // escape hatch and made quoted/empty values needlessly error prone.
-  const [prompt, setPrompt] = useState<{ kind: "link" | "addLink" | "image"; initial: string } | null>(null);
+  const [prompt, setPrompt] = useState<{
+    kind: "link" | "addLink" | "image";
+    initial: string;
+  } | null>(null);
   const [promptValue, setPromptValue] = useState("");
   const promptInputRef = useRef<HTMLInputElement>(null);
   const [propertiesOpen, setPropertiesOpen] = useState(false);
@@ -433,7 +437,9 @@ export function HtmlSafeBlockEditor({
           </span>
           <input
             ref={promptInputRef}
-            aria-label={prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : "Image URL"}
+            aria-label={
+              prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : "Image URL"
+            }
             value={promptValue}
             onChange={(event) => setPromptValue(event.target.value)}
             onKeyDown={(event) => {
@@ -482,7 +488,9 @@ export function HtmlSafeBlockEditor({
             <span className="ml-2 font-mono">&lt;{propertiesTag}&gt;</span>
           </div>
           <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-1.5">
-            <label htmlFor="html-property-name" className="text-muted">Name</label>
+            <label htmlFor="html-property-name" className="text-muted">
+              Name
+            </label>
             <input
               ref={attributeNameRef}
               id="html-property-name"
@@ -499,7 +507,9 @@ export function HtmlSafeBlockEditor({
               placeholder="data-label"
               className="min-w-0 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
             />
-            <label htmlFor="html-property-value" className="text-muted">Value</label>
+            <label htmlFor="html-property-value" className="text-muted">
+              Value
+            </label>
             <input
               id="html-property-value"
               aria-label="Attribute value"
