@@ -42,7 +42,11 @@ var pl_default = {
     open: "Otwórz",
     openShortcut: "Ctrl+O",
     save: "Zapisz",
-    saveShortcut: "Ctrl+S"
+    saveShortcut: "Ctrl+S",
+    watermark: "Znak wodny",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -78,7 +82,9 @@ var pl_default = {
     subscriptShortcut: "Indeks dolny (Ctrl+=)",
     imageProperties: "Właściwości obrazu",
     imagePropertiesShortcut: "Właściwości obrazu (tekst alternatywny, obramowanie)...",
-    clearFormatting: "Wyczyść formatowanie"
+    clearFormatting: "Wyczyść formatowanie",
+    commentsAndChanges: null,
+    moreItems: null
   },
   alignment: {
     alignLeft: "Wyrównaj do lewej",
@@ -103,7 +109,8 @@ var pl_default = {
     single: "Pojedyncza",
     double: "Podwójna",
     lineSpacingTitle: "Interlinia: {label}",
-    paragraphSpacing: "Odstępy między akapitami"
+    paragraphSpacing: "Odstępy między akapitami",
+    label: null
   },
   styles: {
     selectAriaLabel: "Wybierz styl akapitu",
@@ -118,7 +125,9 @@ var pl_default = {
     selectAriaLabel: "Wybierz rodzinę czcionek",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monospace"
+    monospace: "Monospace",
+    other: null,
+    documentFonts: null
   },
   fontSize: {
     decrease: "Zmniejsz rozmiar czcionki",
@@ -127,7 +136,10 @@ var pl_default = {
     listLabel: "Rozmiary czcionek"
   },
   zoom: {
-    ariaLabel: "Powiększenie: {label}"
+    ariaLabel: "Powiększenie: {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
   },
   colorPicker: {
     ariaLabel: "Próbnik kolorów — {type}",
@@ -532,6 +544,27 @@ var pl_default = {
       noResults: 'Nie znaleziono skrótów pasujących do "{query}"',
       pressEscToClose: "Naciśnij {key}, aby zamknąć",
       or: "lub"
+    },
+    watermark: {
+      applyButton: "Zastosuj",
+      cancelButton: "Anuluj",
+      colorLabel: "Kolor",
+      diagonal: "Po przekątnej",
+      fontLabel: "Czcionka",
+      horizontal: "Poziomo",
+      layoutLabel: "Układ",
+      noWatermark: "Bez znaku wodnego",
+      picture: "Obrazkowy znak wodny",
+      presetLabel: "Predefiniowany",
+      scale: "Skala",
+      selectPicture: "Wybierz obraz…",
+      semitransparent: "Półprzezroczysty",
+      sizeAuto: "Auto",
+      sizeLabel: "Rozmiar",
+      text: "Tekstowy znak wodny",
+      textLabel: "Tekst",
+      title: "Znak wodny",
+      washout: "Wyblakły"
     }
   },
   comments: {
@@ -657,7 +690,8 @@ var pl_default = {
       listTable4Accent3: "Tabela listowa 4 — akcent 3",
       gridTable4Accent5: "Tabela z siatką 4 — akcent 5",
       gridTable4Accent6: "Tabela z siatką 4 — akcent 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "Wyrównanie pionowe",
@@ -818,7 +852,23 @@ var pl_default = {
   imageOverlay: {
     deleteImage: "Usuń obraz",
     imageProperties: "Właściwości obrazu",
-    rotate: "Obróć"
+    rotate: "Obróć",
+    replaceImage: null
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
   }
 };
 

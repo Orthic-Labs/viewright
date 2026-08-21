@@ -19,11 +19,14 @@ import type {
   ParagraphSpacing,
 } from '../../layout-engine/types';
 import {
+  findClearLineY,
   getFloatingAvailableWidth,
   getFloatingMargins,
+  MIN_WRAP_SEGMENT_WIDTH,
   type FloatingImageZone,
   type FloatingLineSegmentZone,
 } from './floatingZones';
+
 import { wrapsAroundText } from '../../docx/wrapTypes';
 
 import {
@@ -41,6 +44,7 @@ import {
   pixelsToTwips,
   type TabContext,
 } from '../../prosemirror/utils/tabCalculator';
+import { getListMarkerInlineWidth } from './listMarkerWidth';
 
 // Default values - match OOXML spec defaults
 const DEFAULT_FONT_SIZE = 11; // 11pt (Word 2007+ default)
@@ -361,17 +365,44 @@ export function measureParagraph(
   // Calculate base available widths (before floating image adjustment)
   const bodyContentWidth = Math.max(1, maxWidth - indentLeft - indentRight);
   // First line offset: positive = first-line indent (less space), negative = hanging (more space)
-  // Subtracting gives correct width in both cases
-  const baseFirstLineWidth = Math.max(1, bodyContentWidth - firstLineOffset);
+  // Subtracting gives correct width in both cases.
+  // Inline list markers in the firstLine path eat into the body width too —
+  // subtract the marker's footprint so long markers don't push the last run
+  // past the right edge. The hanging path already widens via firstLineOffset
+  // (= firstLine − hanging) so it must not be subtracted again.
+  const markerInlineWidth = (indent?.hanging ?? 0) === 0 ? getListMarkerInlineWidth(block) : 0;
+  const baseFirstLineWidth = Math.max(1, bodyContentWidth - firstLineOffset - markerInlineWidth);
 
   // Track cumulative height for floating zone calculations
   let cumulativeHeight = 0;
+  // Lead-skip to attach to the next line that finalizes — set when we hop
+  // past a float that leaves no usable horizontal width at the current Y.
+  let pendingFloatSkip = 0;
 
   // Calculate first line width with floating zone adjustment
-  // Estimate first line height for floating margin calculation
   const estimatedFirstLineHeight = ptToPx(DEFAULT_FONT_SIZE) * DEFAULT_LINE_HEIGHT_MULTIPLIER;
+
+  /**
+   * If floats leave no usable horizontal room at `cumulativeHeight`, advance
+   * past them. Returns the px to skip; both `cumulativeHeight` and
+   * `pendingFloatSkip` are bumped by that amount.
+   */
+  const skipObstructingFloats = (lineHeight: number, lineMaxWidth: number): void => {
+    if (!floatingZones || floatingZones.length === 0) return;
+    const absoluteY = paragraphYOffset + cumulativeHeight;
+    const skip =
+      findClearLineY(absoluteY, lineHeight, floatingZones, lineMaxWidth, MIN_WRAP_SEGMENT_WIDTH) -
+      absoluteY;
+    if (skip > 0) {
+      cumulativeHeight += skip;
+      pendingFloatSkip += skip;
+    }
+  };
+
+  skipObstructingFloats(estimatedFirstLineHeight, baseFirstLineWidth);
+
   const firstLineFloatingMargins = getFloatingMargins(
-    0,
+    cumulativeHeight,
     estimatedFirstLineHeight,
     floatingZones,
     paragraphYOffset
@@ -542,6 +573,10 @@ export function measureParagraph(
     if (currentLine.segmentZones?.length) {
       line.segments = createLineSegments(line, currentLine.segmentZones);
     }
+    if (pendingFloatSkip > 0) {
+      line.floatSkipBefore = pendingFloatSkip;
+      pendingFloatSkip = 0;
+    }
 
     lines.push(line);
 
@@ -612,9 +647,10 @@ export function measureParagraph(
   const startNewLine = (runIndex: number, charIndex: number): void => {
     finalizeLine();
 
-    // Calculate available width for new line based on floating zones
-    // Estimate the new line's height for overlap calculation
+    // Available width depends on the line's Y vs. floating zones.
     const estimatedLineHeight = ptToPx(DEFAULT_FONT_SIZE) * DEFAULT_LINE_HEIGHT_MULTIPLIER;
+    skipObstructingFloats(estimatedLineHeight, bodyContentWidth);
+
     const floatingMargins = getFloatingMargins(
       cumulativeHeight,
       estimatedLineHeight,
@@ -753,19 +789,33 @@ export function measureParagraph(
       const imageWidth = run.width;
       const imageHeight = run.height;
 
+      if (currentLine.width + imageWidth > currentLine.availableWidth + WIDTH_TOLERANCE) {
+        // Image doesn't fit, start new line
+        startNewLine(runIndex, 0);
+      }
+
+      // The painter fits an inline image to its column with `max-width: 100%`
+      // (renderInlineImageRun), so one wider than the column renders scaled down.
+      // Reserve the *rendered* height, not the declared one, or the line keeps
+      // space the shrunk image never fills — a tall gap below it. No-op if it fits.
+      const fitScale =
+        imageWidth > 0 && imageWidth > currentLine.availableWidth
+          ? currentLine.availableWidth / imageWidth
+          : 1;
+      const renderedImageHeight = imageHeight * fitScale;
+
       // The image's vertical footprint in the line includes its wrap
       // distances (wp:inline distT/distB). These default to 0 for inline
       // images (unlike the block path's synthetic 6px). The painter applies
       // them as top/bottom margins on the <img>, so the run's flex baseline
       // (the margin-box edge) stays consistent with this reserved height.
-      const imageFootprintPx = imageHeight + (run.distTop ?? 0) + (run.distBottom ?? 0);
+      // Record it only after the wrap check above — the footprint belongs to
+      // the line the image actually lands on, not the line it wrapped away
+      // from (else the previous line inflates and this one stays text-height,
+      // and everything after paints over the overflowing image — #766).
+      const imageFootprintPx = renderedImageHeight + (run.distTop ?? 0) + (run.distBottom ?? 0);
       if (imageFootprintPx > currentLine.maxImageHeightPx) {
         currentLine.maxImageHeightPx = imageFootprintPx;
-      }
-
-      if (currentLine.width + imageWidth > currentLine.availableWidth + WIDTH_TOLERANCE) {
-        // Image doesn't fit, start new line
-        startNewLine(runIndex, 0);
       }
 
       currentLine.width += imageWidth;
@@ -903,18 +953,11 @@ export function measureParagraph(
   // Finalize the last line
   finalizeLine();
 
-  // Calculate total height
-  let totalHeight = lines.reduce((sum, line) => sum + line.lineHeight, 0);
-
-  // The renderer wraps a list marker in its own line element when there is no
-  // hanging indent reserved for it (matching Word's <w:suff w:val="tab"/>
-  // wrap, see renderParagraph.ts). Account for that extra row here so the
-  // paragraph reports the correct height to its container.
-  const hasOwnLineMarker =
-    !!attrs?.listMarker && !attrs?.listMarkerHidden && (indent?.hanging ?? 0) === 0;
-  if (hasOwnLineMarker && lines.length > 0) {
-    totalHeight += lines[0].lineHeight;
-  }
+  // Calculate total height — include floatSkipBefore from lines bumped past floats.
+  const totalHeight = lines.reduce(
+    (sum, line) => sum + line.lineHeight + (line.floatSkipBefore ?? 0),
+    0
+  );
 
   // Add spacing before/after
   let totalWithSpacing = totalHeight;

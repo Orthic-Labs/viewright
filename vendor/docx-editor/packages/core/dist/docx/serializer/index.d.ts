@@ -6,13 +6,14 @@
  * @packageDocumentation
  * @public
  */
-export { a as serializeDocument, s as serializeDocumentBody, b as serializeSectionProperties } from '../../documentSerializer-Chn7J1WG.js';
-import { Paragraph, Run, Table, HeaderFooter, Comment } from '../../types/content.js';
+export { c as serializeBlockContent, a as serializeDocument, s as serializeDocumentBody, b as serializeSectionProperties } from '../../sectionPropertiesSerializer-CTqBBOMh.js';
+import { P as Paragraph, l as Run, T as Table, y as HeaderFooter, C as Comment, E as Endnote, F as Footnote } from '../../content-B8ScSBzC.js';
 import '../../types/document.js';
 import '../../colors-C3vA7HUU.js';
-import '../../formatting-BwpZWdGi.js';
-import '../../lists-CdiIk_c1.js';
-import '../../styles-jqO45PSq.js';
+import '../../formatting-JhqWT_XM.js';
+import '../../lists-Bn29SzeS.js';
+import '../../watermark-D90356ZM.js';
+import '../../styles-BGGjYqnf.js';
 import '../wrapTypes.js';
 
 /**
@@ -123,4 +124,41 @@ declare function serializeHeaderFooter(hf: HeaderFooter): string;
  */
 declare function serializeComments(comments: Comment[]): string;
 
-export { serializeComments, serializeHeaderFooter, serializeParagraph, serializeRun, serializeTable };
+/**
+ * Footnote / Endnote Serializer
+ *
+ * Serializes Footnote[] → word/footnotes.xml and Endnote[] → word/endnotes.xml.
+ *
+ * Unlike the comment serializer (which reimplements a minimal paragraph/run
+ * emitter), note bodies are serialized with the SAME `serializeBlockContent`
+ * the document body uses. That is deliberate: note bodies can carry the full
+ * block model — paragraphs, tables, tracked-change wrappers (`w:ins`/`w:del`),
+ * fields, run/paragraph properties — and reusing the body serializer preserves
+ * all of it on round-trip rather than silently flattening it.
+ *
+ * Separator notes (`w:type="separator"` / `w:type="continuationSeparator"`) and
+ * the in-body auto-number marks (`w:footnoteRef` / `w:endnoteRef`) survive
+ * because the run model now carries them (see SeparatorContent / NoteRefMark-
+ * Content in types/content/run.ts); no special-casing is needed here.
+ *
+ * OOXML Reference:
+ * - Footnotes root: w:footnotes; each note: w:footnote[@w:id][@w:type]
+ * - Endnotes root:  w:endnotes;  each note: w:endnote[@w:id][@w:type]
+ */
+
+/**
+ * Serialize footnotes to word/footnotes.xml content.
+ *
+ * @param footnotes - All footnotes in document order, including separator notes.
+ * @returns Complete footnotes.xml string.
+ */
+declare function serializeFootnotes(footnotes: Footnote[]): string;
+/**
+ * Serialize endnotes to word/endnotes.xml content.
+ *
+ * @param endnotes - All endnotes in document order, including separator notes.
+ * @returns Complete endnotes.xml string.
+ */
+declare function serializeEndnotes(endnotes: Endnote[]): string;
+
+export { serializeComments, serializeEndnotes, serializeFootnotes, serializeHeaderFooter, serializeParagraph, serializeRun, serializeTable };

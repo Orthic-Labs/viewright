@@ -9,8 +9,8 @@
  */
 import { Command, EditorState } from 'prosemirror-state';
 import { MarkType, Mark } from 'prosemirror-model';
-import { T as TextFormatting } from '../../formatting-BwpZWdGi.js';
-import { T as TextColorAttrs } from '../../marks-BujVxYP4.js';
+import { T as TextFormatting } from '../../formatting-JhqWT_XM.js';
+import { T as TextColorAttrs } from '../../marks-B25ktqF1.js';
 import '../../colors-C3vA7HUU.js';
 
 /**

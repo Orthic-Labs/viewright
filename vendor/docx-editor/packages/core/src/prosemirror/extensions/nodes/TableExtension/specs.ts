@@ -23,10 +23,18 @@ export const tableSpec: NodeSpec = {
     widthType: { default: null },
     justification: { default: null },
     columnWidths: { default: null },
+    // `w:tblLayout` type ('fixed' | 'autofit'). Tracked as a first-class attr
+    // so explicit column widths survive the round-trip: without `fixed`, Word
+    // autofits and ignores `w:tblGrid`/`w:tcW` (issue #781).
+    tableLayout: { default: null },
     floating: { default: null },
     cellMargins: { default: null },
     look: { default: null },
+    bidi: { default: null },
     _originalFormatting: { default: null },
+    // Table-property change history (`<w:tblPrChange>`). Round-trip only;
+    // accept/reject by id resolves the entry. Serializer clamps to one entry.
+    tblPrChange: { default: null },
   },
   parseDOM: [
     {
@@ -36,6 +44,7 @@ export const tableSpec: NodeSpec = {
         return {
           styleId: element.dataset.styleId || undefined,
           justification: element.dataset.justification as TableAttrs['justification'] | undefined,
+          bidi: element.dataset.bidi === 'true' || element.dir === 'rtl' || undefined,
         };
       },
     },
@@ -48,7 +57,16 @@ export const tableSpec: NodeSpec = {
       domAttrs['data-style-id'] = attrs.styleId;
     }
 
+    if (attrs.bidi) {
+      domAttrs['data-bidi'] = 'true';
+      domAttrs.dir = 'rtl';
+    }
+
     const styles: string[] = ['border-collapse: collapse'];
+
+    if (attrs.bidi) {
+      styles.push('direction: rtl');
+    }
 
     if (attrs.width && attrs.widthType === 'pct') {
       styles.push(`width: ${attrs.width / 50}%`);
@@ -70,6 +88,16 @@ export const tableSpec: NodeSpec = {
     }
     domAttrs.style = styles.join('; ');
 
+    // Tracked table-property change — surface data-revision-id so the
+    // sidebar can anchor on the table block.
+    if (Array.isArray(attrs.tblPrChange) && attrs.tblPrChange.length > 0) {
+      const first = attrs.tblPrChange[0];
+      domAttrs.class += ' ep-revision-prop-change';
+      domAttrs['data-revision-id'] = String(first.info.id);
+      domAttrs['data-revision-author'] = first.info.author;
+      if (first.info.date) domAttrs['data-revision-date'] = first.info.date;
+    }
+
     return ['table', domAttrs, ['tbody', 0]];
   },
 };
@@ -82,6 +110,11 @@ export const tableRowSpec: NodeSpec = {
     heightRule: { default: null },
     isHeader: { default: false },
     _originalFormatting: { default: null },
+    // Row-mark insertion / deletion (`<w:trPr><w:ins/>` / `<w:del/>`) and
+    // row-property change history. See ECMA-376 §17.13.5.
+    trIns: { default: null },
+    trDel: { default: null },
+    trPrChange: { default: null },
   },
   parseDOM: [{ tag: 'tr' }],
   toDOM(node) {
@@ -91,6 +124,22 @@ export const tableRowSpec: NodeSpec = {
     if (attrs.height) {
       const heightPx = Math.round((attrs.height / 20) * 1.333);
       domAttrs.style = `height: ${heightPx}px`;
+    }
+
+    if (attrs.trIns || attrs.trDel) {
+      const rev = attrs.trIns ?? attrs.trDel!;
+      const kindClass = attrs.trIns ? 'ep-revision-ins' : 'ep-revision-del';
+      domAttrs.class = 'ep-revision-row ' + kindClass;
+      domAttrs['data-revision-id'] = String(rev.revisionId);
+      domAttrs['data-revision-author'] = rev.author;
+      if (rev.date) domAttrs['data-revision-date'] = rev.date;
+    } else if (Array.isArray(attrs.trPrChange) && attrs.trPrChange.length > 0) {
+      // Row-property-only change — surface a click-to-jump anchor.
+      const first = attrs.trPrChange[0];
+      domAttrs.class = 'ep-revision-prop-change';
+      domAttrs['data-revision-id'] = String(first.info.id);
+      domAttrs['data-revision-author'] = first.info.author;
+      if (first.info.date) domAttrs['data-revision-date'] = first.info.date;
     }
 
     return ['tr', domAttrs, 0];
@@ -230,6 +279,11 @@ export const tableCellSpec: NodeSpec = {
     noWrap: { default: false },
     _originalFormatting: { default: null },
     _originalResolvedFill: { default: null },
+    // Cell structural marker (ins/del/merge) and property change history.
+    // `cellMarker` is mutually exclusive per EG_CellMarkupElements; merge
+    // is vertical-only (vMerge/vMergeOrig).
+    cellMarker: { default: null },
+    tcPrChange: { default: null },
   },
   parseDOM: [
     {
@@ -240,6 +294,27 @@ export const tableCellSpec: NodeSpec = {
   toDOM(node) {
     const attrs = node.attrs as TableCellAttrs;
     const domAttrs: Record<string, string> = { class: 'docx-table-cell' };
+    if (attrs.cellMarker) {
+      const m = attrs.cellMarker;
+      const kindClass =
+        m.kind === 'ins'
+          ? 'ep-revision-ins'
+          : m.kind === 'del'
+            ? 'ep-revision-del'
+            : 'ep-revision-merge';
+      domAttrs.class = `${domAttrs.class} ep-revision-cell ${kindClass}`;
+      domAttrs['data-revision-id'] = String(m.info.revisionId);
+      domAttrs['data-revision-author'] = m.info.author;
+      if (m.info.date) domAttrs['data-revision-date'] = m.info.date;
+      if (m.kind === 'merge') domAttrs['data-vmerge'] = m.vMerge;
+    } else if (Array.isArray(attrs.tcPrChange) && attrs.tcPrChange.length > 0) {
+      // Cell-property-only change. Surface a click-to-jump anchor.
+      const first = attrs.tcPrChange[0];
+      domAttrs.class = `${domAttrs.class} ep-revision-prop-change`;
+      domAttrs['data-revision-id'] = String(first.info.id);
+      domAttrs['data-revision-author'] = first.info.author;
+      if (first.info.date) domAttrs['data-revision-date'] = first.info.date;
+    }
 
     if (attrs.colspan > 1) domAttrs.colspan = String(attrs.colspan);
     if (attrs.rowspan > 1) domAttrs.rowspan = String(attrs.rowspan);
@@ -289,6 +364,8 @@ export const tableHeaderSpec: NodeSpec = {
     noWrap: { default: false },
     _originalFormatting: { default: null },
     _originalResolvedFill: { default: null },
+    cellMarker: { default: null },
+    tcPrChange: { default: null },
   },
   parseDOM: [
     {
@@ -302,6 +379,29 @@ export const tableHeaderSpec: NodeSpec = {
 
     if (attrs.colspan > 1) domAttrs.colspan = String(attrs.colspan);
     if (attrs.rowspan > 1) domAttrs.rowspan = String(attrs.rowspan);
+
+    // Mirror the tableCellSpec revision cue so header cells also surface
+    // tracked-change attrs to the sidebar / painter.
+    if (attrs.cellMarker) {
+      const m = attrs.cellMarker;
+      const kindClass =
+        m.kind === 'ins'
+          ? 'ep-revision-ins'
+          : m.kind === 'del'
+            ? 'ep-revision-del'
+            : 'ep-revision-merge';
+      domAttrs.class = `${domAttrs.class} ep-revision-cell ${kindClass}`;
+      domAttrs['data-revision-id'] = String(m.info.revisionId);
+      domAttrs['data-revision-author'] = m.info.author;
+      if (m.info.date) domAttrs['data-revision-date'] = m.info.date;
+      if (m.kind === 'merge') domAttrs['data-vmerge'] = m.vMerge;
+    } else if (Array.isArray(attrs.tcPrChange) && attrs.tcPrChange.length > 0) {
+      const first = attrs.tcPrChange[0];
+      domAttrs.class = `${domAttrs.class} ep-revision-prop-change`;
+      domAttrs['data-revision-id'] = String(first.info.id);
+      domAttrs['data-revision-author'] = first.info.author;
+      if (first.info.date) domAttrs['data-revision-date'] = first.info.date;
+    }
 
     const styles: string[] = ['font-weight: bold'];
     styles.push(...buildCellPaddingStyles(attrs));

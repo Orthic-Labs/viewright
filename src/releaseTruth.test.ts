@@ -49,7 +49,7 @@ describe("release/update truth guard", () => {
     expect(packageJson.pnpm).toBeUndefined();
     expect(workspace).toContain("onlyBuiltDependencies:");
     expect(workspace).toContain("overrides:");
-    expect(workspace).toContain("undici: 7.28.0");
+    expect(workspace).toContain("undici: 7.29.0");
   });
 
   it("keeps browser QA shell launchers LF-only for bash on Windows", () => {

@@ -69,7 +69,11 @@ var he_default = {
     open: "פתיחה",
     openShortcut: "Ctrl+O",
     save: "שמירה",
-    saveShortcut: "Ctrl+S"
+    saveShortcut: "Ctrl+S",
+    watermark: "סימן מים",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -105,7 +109,9 @@ var he_default = {
     subscriptShortcut: "כתב תחתי",
     imageProperties: "מאפייני תמונה",
     imagePropertiesShortcut: "מאפייני תמונה",
-    clearFormatting: "נקה עיצוב"
+    clearFormatting: "נקה עיצוב",
+    commentsAndChanges: null,
+    moreItems: null
   },
   alignment: {
     alignLeft: "יישור לשמאל",
@@ -130,7 +136,8 @@ var he_default = {
     single: "יחיד",
     double: "כפול",
     lineSpacingTitle: "מרחק בין שורות: {label}",
-    paragraphSpacing: "מרחק בין פסקאות"
+    paragraphSpacing: "מרחק בין פסקאות",
+    label: null
   },
   styles: {
     selectAriaLabel: "בחר סגנון פסקה",
@@ -145,7 +152,9 @@ var he_default = {
     selectAriaLabel: "בחר סוג גופן",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monospace"
+    monospace: "Monospace",
+    other: null,
+    documentFonts: null
   },
   fontSize: {
     decrease: "הקטנת גופן",
@@ -154,7 +163,10 @@ var he_default = {
     listLabel: "גדלי גופן"
   },
   zoom: {
-    ariaLabel: "זום: {label}"
+    ariaLabel: "זום: {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
   },
   colorPicker: {
     ariaLabel: "בחר צבע {type}",
@@ -559,6 +571,27 @@ var he_default = {
       noResults: 'לא נמצאו קיצורים עבור "{query}"',
       pressEscToClose: "לחץ {key} כדי לסגור",
       or: "או"
+    },
+    watermark: {
+      applyButton: "החלה",
+      cancelButton: "ביטול",
+      colorLabel: "צבע",
+      diagonal: "אלכסוני",
+      fontLabel: "גופן",
+      horizontal: "אופקי",
+      layoutLabel: "פריסה",
+      noWatermark: "ללא סימן מים",
+      picture: "סימן מים תמונה",
+      presetLabel: "קבוע מראש",
+      scale: "קנה מידה",
+      selectPicture: "בחר תמונה…",
+      semitransparent: "שקוף למחצה",
+      sizeAuto: "אוטומטי",
+      sizeLabel: "גודל",
+      text: "סימן מים טקסט",
+      textLabel: "טקסט",
+      title: "סימן מים",
+      washout: "דהוי"
     }
   },
   comments: {
@@ -684,7 +717,8 @@ var he_default = {
       listTable4Accent3: "טבלת רשימה 4 הדגשה 3",
       gridTable4Accent5: "רשת טבלה 4 הדגשה 5",
       gridTable4Accent6: "רשת טבלה 4 הדגשה 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "יישור אנכי",
@@ -845,7 +879,23 @@ var he_default = {
   imageOverlay: {
     deleteImage: "מחק תמונה",
     imageProperties: "מאפייני תמונה",
-    rotate: "סובב"
+    rotate: "סובב",
+    replaceImage: null
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
   }
 };
 

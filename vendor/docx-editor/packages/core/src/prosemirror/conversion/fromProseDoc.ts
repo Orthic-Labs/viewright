@@ -25,15 +25,19 @@ import type {
   DocumentBody,
   Paragraph,
   Run,
-  Table,
   BreakContent,
+  BlockContent,
+  BlockSdt,
+  Watermark,
 } from '../../types/document';
+import { getDocumentWatermark, setDocumentWatermark } from '../../docx/watermarkApi';
 import type { TextBoxAttrs } from '../extensions/nodes/TextBoxExtension';
 import { shouldExportTextBoxInsideFollowingParagraph } from './textBoxAnchors';
-import { buildDocumentTrackedChangeCounts } from './fromProseDoc/marks';
+import { sdtAttrsToProps } from './sdtAttrs';
 import { convertPMParagraph } from './fromProseDoc/paragraph';
 import { convertPMTable } from './fromProseDoc/tables';
 import { convertPMTextBox, convertPMTextBoxRun } from './fromProseDoc/textbox';
+import { collectNumberingFromPM } from './fromProseDoc/numbering';
 
 /**
  * Convert a ProseMirror document to our Document type
@@ -50,30 +54,34 @@ export function fromProseDoc(pmDoc: PMNode, baseDocument?: Document): Document {
   };
 
   // If we have a base document, preserve its package structure
-  if (baseDocument) {
-    return {
-      ...baseDocument,
-      package: {
-        ...baseDocument.package,
-        document: documentBody,
-      },
-    };
-  }
+  const result: Document = baseDocument
+    ? {
+        ...baseDocument,
+        package: {
+          ...baseDocument.package,
+          document: documentBody,
+        },
+      }
+    : { package: { document: documentBody, numbering: collectNumberingFromPM(pmDoc) } };
 
-  // Create a minimal document structure
-  return {
-    package: {
-      document: documentBody,
-    },
-  };
+  // Sync the watermark doc attr → `HeaderFooter.watermark` so the serializer
+  // and any model consumers see watermark applies/removes (incl. via undo).
+  // Reference comparison skips the header-map clone on the common no-change
+  // path — the same Watermark object rides PM attrs until explicitly changed.
+  const attrWatermark = (pmDoc.attrs.watermark as Watermark | null) ?? null;
+  const currentWatermark = getDocumentWatermark(result) ?? null;
+  if (attrWatermark !== currentWatermark) {
+    return setDocumentWatermark(result, attrWatermark);
+  }
+  return result;
 }
 
 /**
- * Extract blocks (paragraphs and tables) from ProseMirror document
+ * Extract blocks (paragraphs, tables, and block-level SDTs) from a
+ * ProseMirror document or block-containing node.
  */
-function extractBlocks(pmDoc: PMNode): (Paragraph | Table)[] {
-  const blocks: (Paragraph | Table)[] = [];
-  const documentCounts = buildDocumentTrackedChangeCounts(pmDoc);
+function extractBlocks(pmDoc: PMNode): BlockContent[] {
+  const blocks: BlockContent[] = [];
   let pendingAnchoredTextBoxRuns: Run[] = [];
 
   const flushPendingTextBoxes = (): void => {
@@ -88,7 +96,7 @@ function extractBlocks(pmDoc: PMNode): (Paragraph | Table)[] {
 
   pmDoc.forEach((node) => {
     if (node.type.name === 'paragraph') {
-      const paragraph = convertPMParagraph(node, documentCounts);
+      const paragraph = convertPMParagraph(node);
       if (pendingAnchoredTextBoxRuns.length > 0) {
         paragraph.content = [...pendingAnchoredTextBoxRuns, ...paragraph.content];
         pendingAnchoredTextBoxRuns = [];
@@ -96,7 +104,10 @@ function extractBlocks(pmDoc: PMNode): (Paragraph | Table)[] {
       blocks.push(paragraph);
     } else if (node.type.name === 'table') {
       flushPendingTextBoxes();
-      blocks.push(convertPMTable(node, documentCounts));
+      blocks.push(convertPMTable(node));
+    } else if (node.type.name === 'blockSdt') {
+      flushPendingTextBoxes();
+      blocks.push(convertPMBlockSdt(node));
     } else if (node.type.name === 'textBox') {
       const attrs = node.attrs as TextBoxAttrs;
       if (shouldExportTextBoxInsideFollowingParagraph(attrs)) {
@@ -115,6 +126,19 @@ function extractBlocks(pmDoc: PMNode): (Paragraph | Table)[] {
   flushPendingTextBoxes();
 
   return blocks;
+}
+
+/**
+ * Reconstruct a {@link BlockSdt} model node from a `blockSdt` PM node:
+ * project the attrs back to {@link SdtProperties} (the captured raw `sdtPr`
+ * rides along for lossless serialization) and recurse into the children.
+ */
+function convertPMBlockSdt(node: PMNode): BlockSdt {
+  return {
+    type: 'blockSdt',
+    properties: sdtAttrsToProps(node.attrs as Record<string, unknown>),
+    content: extractBlocks(node),
+  };
 }
 
 /**
@@ -141,6 +165,6 @@ export function updateDocumentContent(originalDocument: Document, pmDoc: PMNode)
  * Convert a ProseMirror document back to an array of Paragraph/Table blocks.
  * Used for converting edited header/footer PM content back to the document model.
  */
-export function proseDocToBlocks(pmDoc: PMNode): (Paragraph | Table)[] {
+export function proseDocToBlocks(pmDoc: PMNode): BlockContent[] {
   return extractBlocks(pmDoc);
 }

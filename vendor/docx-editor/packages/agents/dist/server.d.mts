@@ -31,4 +31,4 @@
  * @packageDocumentation
  * @public
  */
-export { s as AgentContextSnapshot, j as AgentToolDefinition, k as AgentToolResult, D as DocxReviewer, E as EditorBridge, S as SelectionInfo, o as createReviewerBridge, n as docxAgentTools, p as executeToolCall, t as getToolDisplayName, q as getToolSchemas } from './server-B7RHNVSu.mjs';
+export { t as AgentContextSnapshot, k as AgentToolDefinition, l as AgentToolResult, D as DocxReviewer, E as EditorBridge, S as SelectionInfo, p as createReviewerBridge, o as docxAgentTools, q as executeToolCall, u as getToolDisplayName, r as getToolSchemas } from './server-29plFYqd.mjs';

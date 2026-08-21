@@ -9,14 +9,15 @@
  */
 import * as prosemirror_model from 'prosemirror-model';
 import { a as ExtensionManager } from '../../types-RchZmPFN.js';
-export { I as ImageAttrs, a as ImagePositionAttrs, P as ParagraphAttrs, T as TableAttrs, b as TableCellAttrs, c as TableRowAttrs } from '../../nodes-DfKj9kUA.js';
-export { F as FontFamilyAttrs, a as FontSizeAttrs, H as HyperlinkAttrs, T as TextColorAttrs, U as UnderlineAttrs } from '../../marks-BujVxYP4.js';
+export { I as ImageAttrs, a as ImagePositionAttrs, P as ParagraphAttrs, T as TableAttrs, b as TableCellAttrs, c as TableRowAttrs } from '../../nodes-Bu9WifHU.js';
+export { F as FontFamilyAttrs, a as FontSizeAttrs, H as HyperlinkAttrs, T as TextColorAttrs, U as UnderlineAttrs } from '../../marks-B25ktqF1.js';
 import 'prosemirror-state';
-import '../../formatting-BwpZWdGi.js';
 import '../../colors-C3vA7HUU.js';
-import '../../lists-CdiIk_c1.js';
+import '../../formatting-JhqWT_XM.js';
+import '../../lists-Bn29SzeS.js';
 import '../../docx/wrapTypes.js';
-import '../../types/content.js';
+import '../../content-B8ScSBzC.js';
+import '../../watermark-D90356ZM.js';
 
 declare const singletonManager: ExtensionManager;
 declare const schema: prosemirror_model.Schema<any, any>;

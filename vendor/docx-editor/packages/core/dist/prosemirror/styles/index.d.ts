@@ -3,122 +3,52 @@
  * @packageDocumentation
  * @public
  */
-import { P as ParagraphFormatting, T as TextFormatting } from '../../formatting-BwpZWdGi.js';
-import { a as StyleDefinitions, S as Style, D as DocDefaults } from '../../styles-jqO45PSq.js';
+import { S as StyleResolver } from '../../styleResolver-seRIOzL8.js';
+export { R as ResolvedParagraphStyle, c as createStyleResolver } from '../../styleResolver-seRIOzL8.js';
+import { f as TableLook } from '../../formatting-JhqWT_XM.js';
+import '../../styles-BGGjYqnf.js';
 import '../../colors-C3vA7HUU.js';
 
 /**
- * Style Resolver for ProseMirror Editor
+ * Default-table-style resolution for newly created tables.
  *
- * Resolves OOXML style definitions to final paragraph and run properties.
- * Handles the cascade:
- * 1. Document defaults (docDefaults)
- * 2. Normal style (if no explicit styleId)
- * 3. Style chain (basedOn inheritance - already resolved by styleParser)
- * 4. Inline properties
+ * When the editor (toolbar) or the agent inserts a brand-new table, it
+ * should adopt the document's table styling rather than a generic black
+ * grid. This module owns the precedence for picking that styleId so both
+ * insert paths stay in lockstep.
  *
- * Based on ECMA-376 style cascade rules.
+ * Precedence (most specific first):
+ *   1. `w:defaultTableStyle` (settings.xml §17.15.1.44) — the styleId the
+ *      document explicitly designates for newly created tables. A template
+ *      author sets this so inserted tables match the template.
+ *   2. The type-default table style (`w:default="1"`, §17.7.4.18), unless it
+ *      is the no-op base style ("Table Normal" / styleId "TableNormal"),
+ *      which carries no visual formatting and is the reset every table
+ *      inherits from regardless.
+ *   3. None — the caller falls back to its own default (a thin black border).
+ *
+ * The TableGrid builtin is intentionally NOT consulted by name: that would
+ * be a guess rather than the document's declared default, and would change
+ * insert behavior for documents that happen to ship the style but don't use
+ * it. Templates express intent through the two spec elements above.
  */
 
 /**
- * Resolved style properties ready for rendering
+ * `tblLook` Word applies to a brand-new table (val="04A0"): style the first
+ * row and first column, enable horizontal banding, disable vertical banding.
+ * Setting this lets a resolved table style paint its header-row and banding
+ * conditional formatting on the inserted table, matching how Word renders a
+ * fresh table created with that style.
  */
-interface ResolvedParagraphStyle {
-    /** Paragraph formatting (alignment, spacing, indentation, etc.) */
-    paragraphFormatting?: ParagraphFormatting;
-    /** Default run formatting from the style */
-    runFormatting?: TextFormatting;
-}
+declare const DEFAULT_NEW_TABLE_LOOK: TableLook;
 /**
- * StyleResolver provides efficient access to resolved style properties
+ * Resolve the styleId a newly inserted table should adopt, or `undefined`
+ * when the document declares no usable default table style (caller falls
+ * back to a plain border).
+ *
+ * @param defaultTableStyleId - `w:defaultTableStyle` from settings.xml
+ * @param resolver - the document's style resolver (null when unavailable)
  */
-declare class StyleResolver {
-    private readonly stylesById;
-    private readonly docDefaults;
-    private readonly defaultParagraphStyle;
-    private readonly defaultTableStyle;
-    private readonly defaultCharacterStyle;
-    constructor(styleDefinitions: StyleDefinitions | undefined);
-    /**
-     * Get a style by ID
-     */
-    getStyle(styleId: string): Style | undefined;
-    /**
-     * Get all available paragraph styles (for toolbar dropdown)
-     */
-    getParagraphStyles(): Style[];
-    /**
-     * Whether a paragraph style with the given id is defined in the
-     * document's `styles.xml`. Used by the agent toolkit to refuse
-     * `set_paragraph_style({ styleId: 'NoSuchStyle' })` instead of
-     * silently writing an invalid `<w:pStyle>` reference.
-     */
-    hasParagraphStyle(styleId: string): boolean;
-    /**
-     * Resolve paragraph style properties, including docDefaults cascade
-     *
-     * @param styleId - The style ID to resolve (e.g., 'Heading1', 'Normal')
-     * @returns Resolved paragraph and run formatting
-     */
-    resolveParagraphStyle(styleId: string | undefined | null): ResolvedParagraphStyle;
-    /**
-     * Get all available table styles (for style gallery)
-     */
-    getTableStyles(): Style[];
-    /**
-     * Resolve run (character) style properties
-     *
-     * @param styleId - The character style ID to resolve
-     * @returns Resolved text formatting
-     */
-    resolveRunStyle(styleId: string | undefined | null): TextFormatting | undefined;
-    /**
-     * Get a character style's own properties WITHOUT docDefaults.
-     * Used when the caller already has docDefaults applied (e.g., from paragraph style resolution).
-     * This prevents docDefault fonts from incorrectly overriding paragraph style fonts.
-     */
-    getRunStyleOwnProperties(styleId: string | undefined | null): TextFormatting | undefined;
-    /**
-     * Get document defaults
-     */
-    getDocDefaults(): DocDefaults | undefined;
-    /**
-     * Get default paragraph style (usually "Normal")
-     */
-    getDefaultParagraphStyle(): Style | undefined;
-    /**
-     * Get the default table style (the one marked `w:default="1"`).
-     *
-     * Per ECMA-376 §17.7.4.18, tables that don't specify a `w:tblStyle`
-     * inherit from this style. The styleId varies by document language
-     * ("Normal Table", "TableNormal", "Tabelanormal", etc.) — find it by
-     * the parsed `default` flag, not by name.
-     */
-    getDefaultTableStyle(): Style | undefined;
-    /**
-     * Get the default character style (the one marked `w:default="1"`).
-     *
-     * Per ECMA-376 §17.7.4.18, runs without an explicit `w:rStyle` reference
-     * inherit from this style. The styleId varies by document language
-     * ("Default Paragraph Font", "FontePadrao", "Fontepargpadro" in
-     * Portuguese fixtures, etc.) — find it by the parsed `default` flag.
-     */
-    getDefaultCharacterStyle(): Style | undefined;
-    /**
-     * Check if a style exists
-     */
-    hasStyle(styleId: string): boolean;
-    private findDefaultStyle;
-    private mergeStyleIntoResult;
-    /**
-     * Merge paragraph formatting (source overrides target)
-     */
-    private mergeParagraphFormatting;
-    private mergeTextFormatting;
-}
-/**
- * Create a style resolver from document's style definitions
- */
-declare function createStyleResolver(styleDefinitions: StyleDefinitions | undefined): StyleResolver;
+declare function resolvePreferredNewTableStyleId(defaultTableStyleId: string | undefined | null, resolver: StyleResolver | null | undefined): string | undefined;
 
-export { type ResolvedParagraphStyle, StyleResolver, createStyleResolver };
+export { DEFAULT_NEW_TABLE_LOOK, StyleResolver, resolvePreferredNewTableStyleId };

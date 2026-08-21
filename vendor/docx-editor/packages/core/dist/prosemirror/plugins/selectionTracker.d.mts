@@ -10,7 +10,7 @@
  * @public
  */
 import { Plugin, EditorState, PluginKey } from 'prosemirror-state';
-import { T as TextFormatting, P as ParagraphFormatting } from '../../formatting-D9I-lFS4.mjs';
+import { T as TextFormatting, P as ParagraphFormatting } from '../../formatting-DFtuRFQY.mjs';
 import '../../colors-C3vA7HUU.mjs';
 
 /**

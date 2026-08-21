@@ -62,9 +62,13 @@ var toolbar = {
 	rightToLeft: "Right-to-left text",
 	image: "Image",
 	table: "Table",
+	"break": "Break",
 	pageBreak: "Page break",
+	sectionBreakNextPage: "Section break (next page)",
+	sectionBreakContinuous: "Section break (continuous)",
 	tableOfContents: "Table of contents",
 	symbol: "Symbol",
+	watermark: "Watermark",
 	help: "Help",
 	reportIssue: "Report issue"
 };
@@ -102,7 +106,9 @@ var formattingBar = {
 	subscriptShortcut: "Subscript (Ctrl+=)",
 	imageProperties: "Image properties",
 	imagePropertiesShortcut: "Image properties (alt text, border)...",
-	clearFormatting: "Clear formatting"
+	clearFormatting: "Clear formatting",
+	commentsAndChanges: "Comments & Changes",
+	moreItems: "{count, plural, one {# more item} other {# more items}}"
 };
 var alignment = {
 	alignLeft: "Align Left",
@@ -124,6 +130,7 @@ var lists = {
 	increaseIndent: "Increase Indent"
 };
 var lineSpacing = {
+	label: "Line spacing",
 	single: "Single",
 	double: "Double",
 	lineSpacingTitle: "Line spacing: {label}",
@@ -142,7 +149,9 @@ var font = {
 	selectAriaLabel: "Select font family",
 	sansSerif: "Sans Serif",
 	serif: "Serif",
-	monospace: "Monospace"
+	monospace: "Monospace",
+	other: "Other",
+	documentFonts: "Document fonts"
 };
 var fontSize = {
 	decrease: "Decrease font size",
@@ -151,7 +160,10 @@ var fontSize = {
 	listLabel: "Font sizes"
 };
 var zoom = {
-	ariaLabel: "Zoom: {label}"
+	ariaLabel: "Zoom: {label}",
+	zoomOut: "Zoom out",
+	zoomIn: "Zoom in",
+	zoomLevel: "Zoom level"
 };
 var colorPicker = {
 	ariaLabel: "{type} color picker",
@@ -265,6 +277,27 @@ var dialogs = {
 		autofit: "Auto-fit to contents",
 		tableStyleLabel: "Table style",
 		validationHint: "Rows: {minRows}-{maxRows}, Columns: {minCols}-{maxCols}"
+	},
+	watermark: {
+		title: "Watermark",
+		noWatermark: "No watermark",
+		picture: "Picture watermark",
+		text: "Text watermark",
+		selectPicture: "Select Picture...",
+		scale: "Scale",
+		washout: "Washout",
+		textLabel: "Text",
+		fontLabel: "Font",
+		sizeLabel: "Size",
+		sizeAuto: "Auto",
+		colorLabel: "Color",
+		layoutLabel: "Layout",
+		diagonal: "Diagonal",
+		horizontal: "Horizontal",
+		semitransparent: "Semitransparent",
+		presetLabel: "Preset",
+		applyButton: "Apply",
+		cancelButton: "Cancel"
 	},
 	splitCell: {
 		title: "Split Cell",
@@ -575,6 +608,21 @@ var trackedChanges = {
 	added: "Added",
 	deleted: "Deleted"
 };
+var revisions = {
+	paragraphMarkInserted: "Inserted paragraph break",
+	paragraphMarkDeleted: "Deleted paragraph break",
+	paragraphPropertiesChanged: "Changed paragraph properties",
+	rowInserted: "Inserted row",
+	rowDeleted: "Deleted row",
+	rowPropertiesChanged: "Changed row properties",
+	cellInserted: "Inserted cell",
+	cellDeleted: "Deleted cell",
+	cellMerged: "Merged cells",
+	cellPropertiesChanged: "Changed cell properties",
+	tablePropertiesChanged: "Changed table properties",
+	tableInserted: "Inserted table",
+	tableDeleted: "Deleted table"
+};
 var contextMenu = {
 	ariaLabel: "AI actions menu",
 	textMenuAriaLabel: "Text editing menu",
@@ -645,6 +693,7 @@ var table = {
 	deleteRow: "Delete row",
 	deleteColumn: "Delete column",
 	deleteTable: "Delete table",
+	selectTable: "Select entire table",
 	mergeCells: "Merge cells",
 	splitCell: "Split cell",
 	editingTools: "Table editing tools",
@@ -802,7 +851,8 @@ var image = {
 var imageOverlay = {
 	rotate: "Rotate",
 	imageProperties: "Image properties",
-	deleteImage: "Delete image"
+	deleteImage: "Delete image",
+	replaceImage: "Replace image…"
 };
 var ruler = {
 	horizontal: "Horizontal ruler",
@@ -860,6 +910,7 @@ var enJson = {
 	dialogs: dialogs,
 	comments: comments,
 	trackedChanges: trackedChanges,
+	revisions: revisions,
 	contextMenu: contextMenu,
 	documentOutline: documentOutline,
 	sidebar: sidebar,
@@ -927,13 +978,19 @@ type LocaleStrings = typeof enJson;
  *
  * @public
  */
-type LocaleCode = 'en' | 'de' | 'he' | 'pl' | 'pt-BR' | 'tr' | 'zh-CN';
+type LocaleCode = 'en' | 'de' | 'fr' | 'he' | 'hi' | 'id' | 'pl' | 'pt-BR' | 'tr' | 'zh-CN';
 /** English (`en`) — the source of truth, 100% covered. @public */
 declare const en: LocaleStrings;
 /** German (`de`). Community-maintained; null leaves fall back to English. @public */
 declare const de: PartialLocaleStrings;
+/** French (`fr`). Community-maintained; null leaves fall back to English. @public */
+declare const fr: PartialLocaleStrings;
 /** Hebrew (`he`). Community-maintained; null leaves fall back to English. @public */
 declare const he: PartialLocaleStrings;
+/** Hindi (`hi`). Community-maintained; null leaves fall back to English. @public */
+declare const hi: PartialLocaleStrings;
+/** Indonesian (`id`). Community-maintained; null leaves fall back to English. @public */
+declare const id: PartialLocaleStrings;
 /** Polish (`pl`). Community-maintained; null leaves fall back to English. @public */
 declare const pl: PartialLocaleStrings;
 /** Portuguese (Brazil) (`pt-BR`). Community-maintained; null leaves fall back to English. @public */
@@ -1041,4 +1098,4 @@ type TFunction = (key: TranslationKey, vars?: Record<string, string | number>) =
  */
 declare function createT(strings: LocaleStrings, lang?: string): TFunction;
 
-export { type DeepPartial, type LocaleCode, type LocaleStrings, type PartialLocaleStrings, type TFunction, type TranslationKey, type Translations, createT, de, deepMerge, en, he, locales, pl, ptBR, tr, zhCN };
+export { type DeepPartial, type LocaleCode, type LocaleStrings, type PartialLocaleStrings, type TFunction, type TranslationKey, type Translations, createT, de, deepMerge, en, fr, he, hi, id, locales, pl, ptBR, tr, zhCN };

@@ -69,7 +69,11 @@ var de_default = {
     open: "Öffnen",
     openShortcut: "Strg+O",
     save: "Speichern",
-    saveShortcut: "Strg+S"
+    saveShortcut: "Strg+S",
+    watermark: "Wasserzeichen",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -105,7 +109,9 @@ var de_default = {
     subscriptShortcut: "Tiefgestellt (Strg+=)",
     imageProperties: "Bildeigenschaften",
     imagePropertiesShortcut: "Bildeigenschaften (Alternativtext, Rahmen)...",
-    clearFormatting: "Formatierung löschen"
+    clearFormatting: "Formatierung löschen",
+    commentsAndChanges: "Kommentare & Änderungen",
+    moreItems: "{count, plural, one {# weiteres Element} other {# weitere Elemente}}"
   },
   alignment: {
     alignLeft: "Linksbündig",
@@ -130,7 +136,8 @@ var de_default = {
     single: "Einfach",
     double: "Doppelt",
     lineSpacingTitle: "Zeilenabstand: {label}",
-    paragraphSpacing: "Absatzabstand"
+    paragraphSpacing: "Absatzabstand",
+    label: "Zeilenabstand"
   },
   styles: {
     selectAriaLabel: "Absatzformatvorlage auswählen",
@@ -145,7 +152,9 @@ var de_default = {
     selectAriaLabel: "Schriftart auswählen",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monospace"
+    monospace: "Monospace",
+    other: "Andere",
+    documentFonts: null
   },
   fontSize: {
     decrease: "Schriftgrad verkleinern",
@@ -154,7 +163,10 @@ var de_default = {
     listLabel: "Schriftgrade"
   },
   zoom: {
-    ariaLabel: "Zoom: {label}"
+    ariaLabel: "Zoom: {label}",
+    zoomIn: "Vergrößern",
+    zoomLevel: "Zoomstufe",
+    zoomOut: "Verkleinern"
   },
   colorPicker: {
     ariaLabel: "Farbauswahl — {type}",
@@ -559,6 +571,27 @@ var de_default = {
       noResults: 'Keine Tastenkombinationen für "{query}" gefunden',
       pressEscToClose: "{key} drücken, um zu schließen",
       or: "oder"
+    },
+    watermark: {
+      applyButton: "Übernehmen",
+      cancelButton: "Abbrechen",
+      colorLabel: "Farbe",
+      diagonal: "Diagonal",
+      fontLabel: "Schriftart",
+      horizontal: "Horizontal",
+      layoutLabel: "Layout",
+      noWatermark: "Kein Wasserzeichen",
+      picture: "Bildwasserzeichen",
+      presetLabel: "Vorlage",
+      scale: "Skalierung",
+      selectPicture: "Bild auswählen …",
+      semitransparent: "Halbtransparent",
+      sizeAuto: "Automatisch",
+      sizeLabel: "Größe",
+      text: "Textwasserzeichen",
+      textLabel: "Text",
+      title: "Wasserzeichen",
+      washout: "Auswaschen"
     }
   },
   comments: {
@@ -684,7 +717,8 @@ var de_default = {
       listTable4Accent3: "Listentabelle 4 Akzent 3",
       gridTable4Accent5: "Rastertabelle 4 Akzent 5",
       gridTable4Accent6: "Rastertabelle 4 Akzent 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "Vertikale Ausrichtung",
@@ -845,7 +879,23 @@ var de_default = {
   imageOverlay: {
     deleteImage: "Bild löschen",
     imageProperties: "Bildeigenschaften",
-    rotate: "Drehen"
+    rotate: "Drehen",
+    replaceImage: "Bild ersetzen…"
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
   }
 };
 

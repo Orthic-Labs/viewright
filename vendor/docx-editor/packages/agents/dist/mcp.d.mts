@@ -17,7 +17,7 @@
  * @packageDocumentation
  * @public
  */
-import { E as EditorBridge } from './server-B7RHNVSu.mjs';
+import { E as EditorBridge } from './server-29plFYqd.mjs';
 
 /**
  * MCP wire protocol (subset) — JSON-RPC 2.0 framing + the message types we

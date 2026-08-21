@@ -8,19 +8,21 @@
  * @public
  */
 export { PIXELS_PER_INCH, TWIPS_PER_INCH, clamp, eighthsToPixels, emuToPixels, emuToTwips, formatPx, halfPointsToPixels, halfPointsToPoints, pixelsToEmu, pixelsToTwips, pointsToHalfPoints, pointsToPixels, roundPixels, twipsToEmu, twipsToPixels } from './units.mjs';
-export { C as CreateEmptyDocumentOptions, P as ProcessTemplateOptions, a as ProcessTemplateResult, T as TemplateError, z as ThemeMatrixCell, b as blendColors, c as colorsEqual, d as createDocumentWithText, e as createEmptyDocument, f as createRgbColor, g as createTemplateProcessor, h as createThemeColor, i as darkenColor, A as ensureHexPrefix, B as generateThemeTintShadeMatrix, j as getContrastingColor, k as getMissingVariables, l as getTemplateTags, D as getThemeTintShadeHex, m as isBlack, n as isWhite, o as lightenColor, p as parseColorString, q as previewTemplate, r as processTemplate, s as processTemplateAdvanced, F as processTemplateAndDownload, t as processTemplateAsBlob, u as processTemplateDetailed, v as resolveColor, G as resolveColorToHex, w as resolveHighlightColor, E as resolveHighlightToCss, x as resolveShadingColor, y as validateTemplate } from '../colorResolver-C3q7MLLD.mjs';
-import { Run, Paragraph } from '../types/content.mjs';
-import { T as Theme } from '../styles-BBoqh07F.mjs';
+export { C as CreateEmptyDocumentOptions, P as ProcessTemplateOptions, a as ProcessTemplateResult, T as TemplateError, z as ThemeMatrixCell, b as blendColors, c as colorsEqual, d as createDocumentWithText, e as createEmptyDocument, f as createRgbColor, g as createTemplateProcessor, h as createThemeColor, i as darkenColor, A as ensureHexPrefix, B as generateThemeTintShadeMatrix, j as getContrastingColor, k as getMissingVariables, l as getTemplateTags, D as getThemeTintShadeHex, m as isBlack, n as isWhite, o as lightenColor, p as parseColorString, q as previewTemplate, r as processTemplate, s as processTemplateAdvanced, F as processTemplateAndDownload, t as processTemplateAsBlob, u as processTemplateDetailed, v as resolveColor, G as resolveColorToHex, w as resolveHighlightColor, E as resolveHighlightToCss, x as resolveShadingColor, y as validateTemplate } from '../colorResolver-BGCmWhJZ.mjs';
+import { l as Run, P as Paragraph } from '../content-BZ9rYecc.mjs';
+import { T as Theme, F as FontTable } from '../styles-BNjUANte.mjs';
 export { D as DocxInput, t as toArrayBuffer } from '../docxInput-DTbCa48g.mjs';
-export { F as FONT_MAPPING, I as InsertPosition, c as canRenderFont, a as countPageBreaks, b as createColumnBreak, d as createHorizontalRule, e as createLineBreak, f as createPageBreak, g as createPageBreakParagraph, h as createPageBreakRun, z as extractFontsFromDocument, i as findPageBreaks, A as getGoogleFontEquivalent, j as getLoadedFonts, k as hasPageBreakBefore, l as insertHorizontalRule, m as insertPageBreak, n as isBreakContent, o as isColumnBreak, p as isFontLoaded, r as isLineBreak, q as isLoading, s as isPageBreak, B as loadDocumentFonts, t as loadFont, u as loadFontFromBuffer, C as loadFontWithMapping, v as loadFonts, D as loadFontsWithMapping, w as onFontsLoaded, x as preloadCommonFonts, y as removePageBreak } from '../fontLoader-BOt95Jtf.mjs';
+export { F as FONT_MAPPING, B as FontDefinition, I as InsertPosition, c as canRenderFont, a as countPageBreaks, b as createColumnBreak, d as createHorizontalRule, e as createLineBreak, f as createPageBreak, g as createPageBreakParagraph, h as createPageBreakRun, C as extractFontsFromDocument, i as findPageBreaks, D as getGoogleFontEquivalent, j as getLoadedFonts, k as hasPageBreakBefore, l as insertHorizontalRule, m as insertPageBreak, n as isBreakContent, o as isColumnBreak, p as isFontLoaded, r as isGoogleFontsEnabled, s as isLineBreak, q as isLoading, t as isPageBreak, E as loadDocumentFonts, u as loadFont, G as loadFontDefinitions, v as loadFontFromBuffer, H as loadFontFromUrl, J as loadFontWithMapping, w as loadFonts, K as loadFontsWithMapping, L as onFontError, x as onFontsLoaded, y as preloadCommonFonts, z as removePageBreak, A as setGoogleFontsEnabled } from '../fontLoader-ChYTPDqD.mjs';
+import { FontOption } from './fontOptions.mjs';
+import { Document } from '../types/document.mjs';
 import { B as BorderSpec, S as ShadingProperties } from '../colors-C3vA7HUU.mjs';
-import { P as ParagraphFormatting, T as TextFormatting } from '../formatting-D9I-lFS4.mjs';
+import { P as ParagraphFormatting, T as TextFormatting } from '../formatting-DFtuRFQY.mjs';
 export { HeadingInfo, collectHeadings } from './headingCollector.mjs';
 export { WordSelectionResult, createDoubleClickWordSelector, createTripleClickParagraphSelector, expandSelectionToWordBoundaries, findWordAt, findWordBoundaries, getWordAt, handleClickForMultiClick, selectParagraphAtCursor, selectWordAtCursor, selectWordInTextNode } from './textSelection.mjs';
 export { MIN_CARD_GAP, SIDEBAR_DOCUMENT_SHIFT, SIDEBAR_PAGE_GAP, SIDEBAR_WIDTH } from './sidebarConstants.mjs';
-import '../types/document.mjs';
-import '../lists-JDB80qyP.mjs';
 import '../docx/wrapTypes.mjs';
+import '../lists-CyGxd5Y2.mjs';
+import '../watermark-D90356ZM.mjs';
 import 'prosemirror-model';
 
 /**
@@ -157,6 +159,133 @@ declare function createClipboardHandlers(options: {
     handlePaste: (event: ClipboardEvent) => void;
     handleKeyDown: (event: KeyboardEvent) => Promise<void>;
 };
+
+/**
+ * Embedded font de-obfuscation (ECMA-376 Part 4 §2.8.1, "Font Embedding").
+ *
+ * Word stores embedded fonts as obfuscated OpenType (`.odttf`): the first 32
+ * bytes of the font binary are XOR-scrambled with a 16-byte key, the rest of
+ * the file is untouched. The key is the font's `w:fontKey` GUID with its byte
+ * order REVERSED, applied once to bytes 0-15 and again to bytes 16-31.
+ *
+ * Example (from the spec): GUID `001B70DC-AA60-4AD5-90EC-18A0948E1EAE` yields
+ * the key bytes `AE 1E 8E 94 A0 18 EC 90 D5 4A 60 AA DC 70 1B 00`.
+ *
+ * The scheme is a pure XOR, so the same operation obfuscates and de-obfuscates.
+ */
+/**
+ * Whether a string is a usable embedded-font obfuscation key (a 128-bit GUID,
+ * with or without braces/hyphens).
+ *
+ * @public
+ */
+declare function isValidFontKey(fontKey: string | undefined | null): boolean;
+/**
+ * De-obfuscate an embedded `.odttf` font into a usable OpenType/TrueType
+ * binary by XOR-ing its first 32 bytes with the reversed `w:fontKey` GUID.
+ *
+ * Returns a new buffer; the input is not mutated. Throws if `fontKey` is not a
+ * valid 128-bit GUID.
+ *
+ * @param data - Raw obfuscated font bytes from `word/fonts/*.odttf`.
+ * @param fontKey - The `w:fontKey` GUID from the `w:embed*` element.
+ * @public
+ */
+declare function deobfuscateFont(data: ArrayBuffer, fontKey: string): ArrayBuffer;
+
+/**
+ * Embedded font loading.
+ *
+ * Turns the obfuscated `word/fonts/*.odttf` binaries a DOCX carries into live
+ * `@font-face` registrations so documents render in their authored fonts
+ * instead of falling back to a metric-compatible substitute.
+ *
+ * The pure half ({@link getEmbeddedFontFaces}) resolves + de-obfuscates the
+ * faces; {@link loadEmbeddedFonts} registers them with the browser (no-op
+ * outside a DOM). Round-trip preservation is unaffected: the serializer copies
+ * `word/fonts/*` and `fontTable.xml` from the original package untouched.
+ */
+
+/**
+ * Names of the fonts a table embeds at least one face for. Used by the picker
+ * to surface embedded fonts even when the canvas probe is unreliable for a
+ * subsetted face.
+ *
+ * @public
+ */
+declare function getEmbeddedFontFamilies(fontTable: FontTable | undefined): Set<string>;
+/** A single de-obfuscated embedded font face, ready for `loadFontFromBuffer`. */
+interface EmbeddedFontFace {
+    /** Word font name to register the face under. */
+    family: string;
+    /** CSS `font-weight` the face maps to (`embedBold*` → `'bold'`). */
+    weight: 'normal' | 'bold';
+    /** CSS `font-style` the face maps to (`embed*Italic` → `'italic'`). */
+    style: 'normal' | 'italic';
+    /** De-obfuscated OpenType/TrueType bytes. */
+    data: ArrayBuffer;
+    /** Whether the source face was subsetted (`w:subsetted`). */
+    subsetted: boolean;
+}
+/**
+ * Resolve and de-obfuscate every embedded font face declared in a font table.
+ * Pure: does not touch the DOM. Faces whose relationship or binary is missing,
+ * or whose key is unusable, are skipped.
+ *
+ * @param fontTable - Parsed `fontTable.xml` (`pkg.fontTable`).
+ * @param rawFonts - Unzipped font binaries keyed by package path.
+ * @param fontTableRelsXml - Raw `word/_rels/fontTable.xml.rels` XML.
+ * @public
+ */
+declare function getEmbeddedFontFaces(fontTable: FontTable | undefined, rawFonts: ReadonlyMap<string, ArrayBuffer>, fontTableRelsXml: string | null | undefined): EmbeddedFontFace[];
+/**
+ * Register every embedded font face with the browser via `@font-face`. No-op
+ * outside a DOM (headless/SSR). Resolves to the set of font family names that
+ * were registered (deduped), so callers can surface them in the font picker.
+ *
+ * @public
+ */
+declare function loadEmbeddedFonts(fontTable: FontTable | undefined, rawFonts: ReadonlyMap<string, ArrayBuffer>, fontTableRelsXml: string | null | undefined): Promise<Set<string>>;
+
+/**
+ * Discover the fonts a document actually references and that the browser can
+ * render, so they can be offered in the font picker under a "Document fonts"
+ * group. A font qualifies when it is embedded in the file (already loaded via
+ * {@link loadEmbeddedFonts}) or when the host system can render it
+ * ({@link canRenderFont}). Fonts that would only fall back to a substitute are
+ * left out, so the selector never lists a face it cannot actually show.
+ */
+
+interface RenderableFontOptions {
+    /** Font families already loaded from the document (embedded faces). */
+    embeddedFamilies?: ReadonlySet<string>;
+    /** Names already present in the picker (built-in / configured) to skip. */
+    exclude?: Iterable<string>;
+    /** Override the system-font probe. Defaults to {@link canRenderFont}. */
+    canRender?: (name: string) => boolean;
+}
+/**
+ * Filter a list of referenced font names down to renderable {@link FontOption}s.
+ * Pure and DOM-free when `canRender` is injected.
+ *
+ * @public
+ */
+declare function selectRenderableFonts(names: readonly string[], options?: RenderableFontOptions): FontOption[];
+/**
+ * Walk a parsed document for the fonts it references and return those the
+ * browser can render (embedded or system-resolved) as picker options.
+ *
+ * @public
+ */
+declare function getRenderableDocumentFonts(doc: Document, options?: RenderableFontOptions): FontOption[];
+/**
+ * Drop fonts whose names already appear in `existingNames` (case-insensitive),
+ * also deduping the input. Used by both adapters' pickers to render the
+ * "Document fonts" group without repeating a font the built-in list covers.
+ *
+ * @public
+ */
+declare function excludeFontsByName(fonts: readonly FontOption[] | undefined, existingNames: Iterable<string>): FontOption[];
 
 /**
  * Formatting to CSS Converter
@@ -605,6 +734,66 @@ declare function areSelectionStylesInjected(): boolean;
 declare function createSelectionChangeHandler(containerElement: HTMLElement | null, onRectsChange: (rects: HighlightRect[]) => void, merge?: boolean): () => void;
 
 /**
+ * Option shapes for `scrollToParaId(paraId, { highlight })`.
+ *
+ * Kept in a DOM-free module (no imports, no browser globals) so non-browser
+ * consumers like `@eigenpal/docx-editor-agents` can type-import them without
+ * pulling `paragraphFlash`'s DOM code into their type-check surface.
+ */
+/**
+ * Customization for the transient paragraph flash applied by
+ * `scrollToParaId(paraId, { highlight })`.
+ *
+ * @public
+ */
+interface ParagraphHighlightOptions {
+    /** CSS color used for the transient paragraph flash. Defaults to yellow. */
+    color?: string;
+    /** How long the flash remains visible before it is removed. Defaults to 1200ms. */
+    durationMs?: number;
+}
+/**
+ * Optional reveal behavior for `scrollToParaId`.
+ *
+ * @public
+ */
+interface ScrollToParaIdOptions {
+    /** Flash rendered paragraph fragments after scrolling to the paragraph. */
+    highlight?: ParagraphHighlightOptions;
+}
+
+/**
+ * DOM helpers for transient paragraph flashes on the painted layout surface.
+ */
+
+/** Default color used by paragraph flashes. */
+declare const DEFAULT_PARAGRAPH_FLASH_COLOR = "rgba(255, 235, 59, 0.55)";
+/** Default duration for paragraph flashes. */
+declare const DEFAULT_PARAGRAPH_FLASH_DURATION_MS = 1200;
+/** CSS class applied to paragraph fragments during a transient flash. */
+declare const PARAGRAPH_FLASH_CLASS_NAME = "docx-paragraph-flash";
+/**
+ * Find all painted paragraph fragments with a stable `data-para-id`.
+ *
+ * @public
+ */
+declare function findParagraphFragmentsByParaId(root: ParentNode, paraId: string): HTMLElement[];
+/**
+ * Apply a transient flash to a collection of paragraph elements.
+ *
+ * @returns the number of elements flashed
+ * @public
+ */
+declare function flashParagraphElements(elements: Iterable<HTMLElement>, options?: ParagraphHighlightOptions): number;
+/**
+ * Find paragraph fragments by `paraId` and flash them.
+ *
+ * @returns whether at least one rendered fragment was found
+ * @public
+ */
+declare function flashParagraphFragmentsByParaId(root: ParentNode, paraId: string, options?: ParagraphHighlightOptions): boolean;
+
+/**
  * Shared table split algorithm — model-agnostic core logic.
  *
  * This module contains the pure layout computation for splitting a table cell:
@@ -708,4 +897,44 @@ interface ReadDocxFileResult {
  */
 declare function readDocxFileFromInput(event: Event): Promise<ReadDocxFileResult | null>;
 
-export { CLIPBOARD_TYPES, type CellAnchor, type ClipboardContent, type ClipboardOptions, DEFAULT_SELECTION_STYLE, HIGH_CONTRAST_SELECTION_STYLE, type HighlightRect, INTERNAL_CLIPBOARD_TYPE, type KeyboardShortcut, NAVIGATION_SHORTCUTS, type NavigationAction, type NavigationDirection, type NavigationUnit, type ParsedClipboardContent, type ReadDocxFileResult, SELECTION_CSS_VARS, type SelectionHighlightConfig, type SelectionRange, type SplitLayoutResult, type SplitTarget, areSelectionStylesInjected, borderToStyle, buildAnchorMaps, cleanWordHtml, clearSelection, computeSplitDialogDefaults, computeSplitLayout, copyParagraphs, copyRuns, createClipboardHandlers, createSelectionChangeHandler, describeShortcut, expandSelectionToWord, extendSelectionTo, findNextWordStart, findPreviousWordStart, findVisualLineEnd, findVisualLineStart, findWordEnd, findWordStart, generateSelectionCSS, getClipboardImageFiles, getHighlightRectStyle, getMergedSelectionRects, getNavigationShortcutDescriptions, getSelectedText, getSelectionBoundingRect, getSelectionInfo, getSelectionRects, getWordAtCursor, handleNavigationKey, handlePasteEvent, hasActiveSelection, highlightTextRange, htmlToRuns, injectSelectionStyles, isEditorHtml, isNavigationKey, isPunctuation, isSelectionBackwards, isSelectionWithin, isWhitespace, isWordCharacter, isWordHtml, matchesShortcut, mergeAdjacentRects, mergeStyles, moveByWord, moveToLineEdge, normalizeSelectionDirection, paragraphToStyle, paragraphsToClipboardContent, parseClipboardHtml, parseNavigationAction, readDocxFileFromInput, readFromClipboard, redistributeColumnWidths, removeSelectionStyles, resolveShadingFill, runsToClipboardContent, sectionToStyle, selectRange, setSelectionPosition, sumColumnWidths, tableCellToStyle, textToStyle, writeToClipboard };
+/**
+ * Color-mode resolution shared by every adapter so the light/dark/auto logic
+ * (and its SSR + prefers-color-scheme handling) can't drift between React, Vue,
+ * or any future host. The adapters keep only their framework binding
+ * (useState/useEffect vs ref/watchEffect); the rules live here.
+ *
+ * @packageDocumentation
+ */
+/** UI color theme for the editor chrome and canvas. */
+type ColorMode = 'light' | 'dark' | 'system';
+/**
+ * Current OS dark-mode preference. Returns false when `matchMedia` is
+ * unavailable (e.g. server-side render), so it is safe to call as a state seed.
+ *
+ * @public
+ */
+declare function prefersColorSchemeDark(): boolean;
+/**
+ * Resolve the effective dark flag from a {@link ColorMode} and the current OS
+ * preference. `'system'` follows the OS; `'dark'`/`'light'` are explicit.
+ *
+ * @public
+ */
+declare function resolveIsDark(colorMode: ColorMode, systemDark: boolean): boolean;
+/**
+ * Subscribe to OS dark-mode changes. Invokes `onChange` immediately with the
+ * current value (so a stale seed is corrected on entry), then on every change.
+ * Returns an unsubscribe function. A no-op under SSR.
+ *
+ * @public
+ */
+declare function subscribeSystemDark(onChange: (dark: boolean) => void): () => void;
+
+/**
+ * Allowlist URL schemes on hrefs that originate from untrusted input
+ * (DOCX relationship targets, pasted HTML). Fragments and relative paths
+ * pass through; anything with a scheme outside the allowlist is dropped.
+ */
+declare function sanitizeHref(href: string | null | undefined): string | undefined;
+
+export { CLIPBOARD_TYPES, type CellAnchor, type ClipboardContent, type ClipboardOptions, type ColorMode, DEFAULT_PARAGRAPH_FLASH_COLOR, DEFAULT_PARAGRAPH_FLASH_DURATION_MS, DEFAULT_SELECTION_STYLE, type EmbeddedFontFace, HIGH_CONTRAST_SELECTION_STYLE, type HighlightRect, INTERNAL_CLIPBOARD_TYPE, type KeyboardShortcut, NAVIGATION_SHORTCUTS, type NavigationAction, type NavigationDirection, type NavigationUnit, PARAGRAPH_FLASH_CLASS_NAME, type ParagraphHighlightOptions, type ParsedClipboardContent, type ReadDocxFileResult, type RenderableFontOptions, SELECTION_CSS_VARS, type ScrollToParaIdOptions, type SelectionHighlightConfig, type SelectionRange, type SplitLayoutResult, type SplitTarget, areSelectionStylesInjected, borderToStyle, buildAnchorMaps, cleanWordHtml, clearSelection, computeSplitDialogDefaults, computeSplitLayout, copyParagraphs, copyRuns, createClipboardHandlers, createSelectionChangeHandler, deobfuscateFont, describeShortcut, excludeFontsByName, expandSelectionToWord, extendSelectionTo, findNextWordStart, findParagraphFragmentsByParaId, findPreviousWordStart, findVisualLineEnd, findVisualLineStart, findWordEnd, findWordStart, flashParagraphElements, flashParagraphFragmentsByParaId, generateSelectionCSS, getClipboardImageFiles, getEmbeddedFontFaces, getEmbeddedFontFamilies, getHighlightRectStyle, getMergedSelectionRects, getNavigationShortcutDescriptions, getRenderableDocumentFonts, getSelectedText, getSelectionBoundingRect, getSelectionInfo, getSelectionRects, getWordAtCursor, handleNavigationKey, handlePasteEvent, hasActiveSelection, highlightTextRange, htmlToRuns, injectSelectionStyles, isEditorHtml, isNavigationKey, isPunctuation, isSelectionBackwards, isSelectionWithin, isValidFontKey, isWhitespace, isWordCharacter, isWordHtml, loadEmbeddedFonts, matchesShortcut, mergeAdjacentRects, mergeStyles, moveByWord, moveToLineEdge, normalizeSelectionDirection, paragraphToStyle, paragraphsToClipboardContent, parseClipboardHtml, parseNavigationAction, prefersColorSchemeDark, readDocxFileFromInput, readFromClipboard, redistributeColumnWidths, removeSelectionStyles, resolveIsDark, resolveShadingFill, runsToClipboardContent, sanitizeHref, sectionToStyle, selectRange, selectRenderableFonts, setSelectionPosition, subscribeSystemDark, sumColumnWidths, tableCellToStyle, textToStyle, writeToClipboard };

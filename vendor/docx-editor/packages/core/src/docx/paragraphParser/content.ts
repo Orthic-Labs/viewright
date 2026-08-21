@@ -23,7 +23,6 @@ import type {
   RelationshipMap,
   MediaFile,
   InlineSdt,
-  SdtProperties,
   Insertion,
   Deletion,
   MoveFrom,
@@ -48,96 +47,7 @@ import {
   parseBookmarkEnd as parseBookmarkEndFromModule,
 } from '../bookmarkParser';
 import { parseParagraphProperties } from './properties';
-
-// ============================================================================
-// SDT PROPERTIES PARSER
-// ============================================================================
-
-/**
- * Parse SDT properties (w:sdtPr) element
- */
-function parseSdtProperties(sdtPr: XmlElement | null): SdtProperties {
-  const props: SdtProperties = { sdtType: 'richText' };
-  if (!sdtPr || !sdtPr.elements) return props;
-
-  for (const el of sdtPr.elements) {
-    if (el.type !== 'element') continue;
-    const name = el.name?.replace(/^w:/, '') ?? '';
-
-    switch (name) {
-      case 'alias':
-        props.alias = getAttribute(el, 'w', 'val') ?? undefined;
-        break;
-      case 'tag':
-        props.tag = getAttribute(el, 'w', 'val') ?? undefined;
-        break;
-      case 'lock':
-        props.lock = (getAttribute(el, 'w', 'val') ?? 'unlocked') as SdtProperties['lock'];
-        break;
-      case 'placeholder': {
-        const docPart = findChild(el, 'w', 'docPart');
-        if (docPart) {
-          const valEl = findChild(docPart, 'w', 'val');
-          props.placeholder = valEl ? (getAttribute(valEl, 'w', 'val') ?? undefined) : undefined;
-        }
-        break;
-      }
-      case 'showingPlcHdr':
-        props.showingPlaceholder = true;
-        break;
-      case 'text':
-        props.sdtType = 'plainText';
-        break;
-      case 'date':
-        props.sdtType = 'date';
-        props.dateFormat = getAttribute(el, 'w', 'fullDate') ?? undefined;
-        break;
-      case 'dropDownList':
-        props.sdtType = 'dropdown';
-        props.listItems = parseListItems(el);
-        break;
-      case 'comboBox':
-        props.sdtType = 'comboBox';
-        props.listItems = parseListItems(el);
-        break;
-      case 'checkbox': {
-        props.sdtType = 'checkbox';
-        const checked = findChild(el, 'w14', 'checked') ?? findChild(el, 'w', 'checked');
-        props.checked = checked
-          ? getAttribute(checked, 'w14', 'val') === '1' || getAttribute(checked, 'w', 'val') === '1'
-          : false;
-        break;
-      }
-      case 'picture':
-        props.sdtType = 'picture';
-        break;
-      case 'docPartObj':
-        props.sdtType = 'buildingBlockGallery';
-        break;
-      case 'group':
-        props.sdtType = 'group';
-        break;
-    }
-  }
-
-  return props;
-}
-
-function parseListItems(el: XmlElement): { displayText: string; value: string }[] {
-  const items: { displayText: string; value: string }[] = [];
-  for (const child of el.elements ?? []) {
-    if (
-      child.type === 'element' &&
-      (child.name === 'w:listItem' || child.name?.endsWith(':listItem'))
-    ) {
-      items.push({
-        displayText: getAttribute(child, 'w', 'displayText') ?? '',
-        value: getAttribute(child, 'w', 'value') ?? '',
-      });
-    }
-  }
-  return items;
-}
+import { parseSdtProperties } from '../sdtProperties';
 
 /**
  * Extract plain text from a math element (recursive text content extraction)
@@ -348,9 +258,11 @@ function parseTrackedChangeInfo(node: XmlElement): TrackedChangeInfo {
 }
 
 function parsePropertyChangeInfo(node: XmlElement): ParagraphPropertyChange['info'] {
-  const base = parseTrackedChangeInfo(node);
-  const rsid = (getAttribute(node, 'w', 'rsid') ?? '').trim();
-  return rsid.length > 0 ? { ...base, rsid } : base;
+  // `CT_PPrChange` extends `CT_TrackChange` (wml.xsd:803,920); the schema does
+  // NOT add a `w:rsid` attribute group. Earlier code parsed and round-tripped
+  // it, but emitting it on `<w:pPrChange>` is schema-invalid. Drop on parse so
+  // a round-trip can never re-emit it.
+  return parseTrackedChangeInfo(node);
 }
 
 export function parseParagraphPropertyChanges(
@@ -553,6 +465,7 @@ export function parseParagraphContents(
   let afterSeparator = false;
   let complexFieldLock = false;
   let complexFieldDirty = false;
+  let complexFieldFormatting: Run['formatting'] | undefined;
 
   for (const child of children) {
     const localName = getLocalName(child.name);
@@ -595,11 +508,20 @@ export function parseParagraphContents(
           complexFieldResultRuns = [];
           complexFieldLock = false;
           complexFieldDirty = false;
+          // The structural run carrying `begin` holds the field's run
+          // properties. Capture them so the result keeps its formatting even
+          // when there is no separate result run to read it from.
+          complexFieldFormatting = run.formatting;
         }
 
         if (inComplexField) {
           if (instrText) {
             complexFieldInstr += instrText;
+          }
+          // Prefer any field run that actually carries formatting (the begin
+          // run is often empty in docs that put `w:rPr` on a later code run).
+          if (!complexFieldFormatting && run.formatting) {
+            complexFieldFormatting = run.formatting;
           }
 
           if (hasFieldSeparate) {
@@ -626,6 +548,7 @@ export function parseParagraphContents(
               fieldResult: complexFieldResultRuns,
             };
 
+            if (complexFieldFormatting) complexField.formatting = complexFieldFormatting;
             if (complexFieldLock) complexField.fldLock = true;
             if (complexFieldDirty) complexField.dirty = true;
 

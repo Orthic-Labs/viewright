@@ -9,20 +9,26 @@
  * @public
  */
 export { ToFlowBlocksOptions, convertBorderSpecToLayout, resetBlockIdCounter, resolveListTemplate, toFlowBlocks } from './toFlowBlocks.mjs';
-import { TableBlock, Fragment, FlowBlock, Measure, Page, TableFragment, TableMeasure, ParagraphBlock, ParagraphMeasure, Layout, PageMargins } from '../layout-engine/types.mjs';
-export { FloatingExclusionRect, FloatingImageZone, FloatingLineSegmentZone, FontMetrics, FontStyle, MeasureParagraphOptions, RunMeasurement, TextMeasurement, buildFontString, clampFloatingWrapMargins, clearAllCaches, clearFontMetricsCache, clearParagraphMeasureCache, clearTextWidthCache, findCharacterAtX, getCachedFontMetrics, getCachedParagraphMeasure, getCachedTextWidth, getCanvasContext, getFloatingMargins, getFontCacheSize, getFontMetrics, getParagraphCacheSize, getRunCharWidths, getTextCacheSize, getTotalCacheSize, getXForCharacter, halfPtToPx, hashParagraphBlock, measureParagraph, measureParagraphs, measureRun, measureText, measureTextWidth, ptToPx, pxToHalfPt, pxToPt, pxToTwips, rectsToFloatingZones, resetCanvasContext, setCachedFontMetrics, setCachedParagraphMeasure, setCachedTextWidth, setFontCacheSize, setParagraphCacheSize, setTextCacheSize, twipsToPx } from './measuring/index.mjs';
-export { DomCaretPosition, DomSelectionRect, clickToPositionDom, getCaretPositionFromDom, getSelectionRectsFromDom, clickToPositionDom as mouseToPosition } from './clickToPositionDom.mjs';
-export { C as ConvertFootnoteOptions, a as ConvertHeaderFooterOptions, F as FOOTNOTE_SEPARATOR_HEIGHT, H as HeaderFooterMetrics, M as MAX_FOOTNOTE_LAYOUT_PASSES, b as MeasureBlocksFn, S as StabilizeFootnoteLayoutArgs, c as StabilizeFootnoteLayoutResult, j as applyFootnotePresentation, d as buildFootnoteContentMap, e as buildFootnoteRenderItems, f as calculateFootnoteReservedHeights, k as calculateHeaderFooterVisualBounds, g as collectFootnoteRefs, l as convertFootnoteToContent, h as convertHeaderFooterToContent, i as footnoteReservedHeightsEqual, m as mapFootnotesToPages, n as normalizeHeaderFooterMeasureBlocks, r as resolveHeaderFooterVisualTop, s as stabilizeFootnoteLayout } from '../headerFooterLayout-DkclHZ0Z.mjs';
+import { TableBlock, FlowBlock, Fragment, Measure, Page, TableFragment, TableMeasure, ParagraphBlock, ParagraphMeasure, Layout, PageMargins, ColumnLayout } from '../layout-engine/types.mjs';
+export { FontMetrics, FontStyle, MeasureParagraphOptions, RunMeasurement, TextMeasurement, buildFontString, clampFloatingWrapMargins, clearAllCaches, clearFontMetricsCache, clearParagraphMeasureCache, clearTextWidthCache, findCharacterAtX, getCachedFontMetrics, getCachedParagraphMeasure, getCachedTextWidth, getCanvasContext, getFontCacheSize, getFontMetrics, getParagraphCacheSize, getRunCharWidths, getTextCacheSize, getTotalCacheSize, getXForCharacter, halfPtToPx, hashParagraphBlock, measureParagraph, measureParagraphs, measureRun, measureText, measureTextWidth, ptToPx, pxToHalfPt, pxToPt, pxToTwips, resetCanvasContext, setCachedFontMetrics, setCachedParagraphMeasure, setCachedTextWidth, setFontCacheSize, setParagraphCacheSize, setTextCacheSize, twipsToPx } from './measuring/index.mjs';
+export { F as FloatPageGeometry, a as FloatingExclusionRect, b as FloatingImageZone, c as FloatingLineSegmentZone, M as MeasureBlockFn, g as getFloatingMargins, m as measureBlocksWithFloats, r as rectsToFloatingZones } from '../measureBlocksPipeline-BMqbRFQB.mjs';
+export { DomCaretPosition, DomSelectionRect, clickToPositionDom, clipRectToTableWindow, getCaretPositionFromDom, getSelectionRectsFromDom, clickToPositionDom as mouseToPosition } from './clickToPositionDom.mjs';
+import { EditorState } from 'prosemirror-state';
+export { C as ConvertFootnoteOptions, a as ConvertHeaderFooterOptions, k as FOOTNOTE_COLUMN_GAP_PX, F as FOOTNOTE_SEPARATOR_HEIGHT, b as FootnoteRefLocation, H as HeaderFooterMetrics, M as MAX_FOOTNOTE_LAYOUT_PASSES, c as MeasureBlocksFn, S as StabilizeFootnoteLayoutArgs, d as StabilizeFootnoteLayoutResult, l as applyFootnotePresentation, e as buildFootnoteContentMap, f as buildFootnoteRenderItems, g as calculateFootnoteReservedHeights, n as calculateHeaderFooterVisualBounds, h as collectFootnoteRefs, o as computeHfCaretRectFromView, p as computeHfSelectionRectsFromView, q as contributesToHeaderFooterFlowHeight, r as convertFootnoteToContent, t as convertHeaderFooterPmDocToContent, i as convertHeaderFooterToContent, u as distributeFootnotesIntoColumns, j as footnoteReservedHeightsEqual, v as invalidateHfDomCache, m as mapFootnotesToPages, w as normalizeHeaderFooterMeasureBlocks, x as resolveHeaderFooterVisualTop, s as stabilizeFootnoteLayout } from '../headerFooterLayout-BGp1V3Jw.mjs';
+import { H as HeaderFooterContent } from '../footnotes-BZ24OTAT.mjs';
 export { TABLE_INSERT_EDGE_PROXIMITY, TABLE_INSERT_HIDE_DELAY_MS, TableInsertHoverHit, TableInsertHoverInput, detectTableInsertHover } from './tableInsertHover.mjs';
+import { SectionLayoutConfig } from '../layout-engine/index.mjs';
 import { Document } from '../types/document.mjs';
-import { SectionProperties, HeaderFooter } from '../types/content.mjs';
+import { S as SectionProperties, y as HeaderFooter } from '../content-BZ9rYecc.mjs';
 import 'prosemirror-model';
-import '../styles-BBoqh07F.mjs';
-import '../formatting-D9I-lFS4.mjs';
+import '../styles-BNjUANte.mjs';
+import '../formatting-DFtuRFQY.mjs';
 import '../colors-C3vA7HUU.mjs';
-import '../lists-JDB80qyP.mjs';
-import '../footnotes-lCH_P3N3.mjs';
+import '../lists-CyGxd5Y2.mjs';
 import '../docx/wrapTypes.mjs';
+import '../watermark-D90356ZM.mjs';
+import '../anchoredObjectPosition-KJEyF-wr.mjs';
+import 'prosemirror-view';
 
 /**
  * @internal Helpers for resolving DOCX table-width metadata into pixel widths.
@@ -35,6 +41,26 @@ import '../docx/wrapTypes.mjs';
  * @internal
  */
 declare function resolveTableWidthPx(value: number | undefined, widthType: string | undefined, parentWidth: number): number | undefined;
+/** A cell with its resolved grid position (column index honoring spans). */
+interface ResolvedGridCell {
+    rowIndex: number;
+    cellIndex: number;
+    columnIndex: number;
+    colSpan: number;
+    rowSpan: number;
+}
+/**
+ * Resolve every cell's grid column index, accounting for `colSpan` and the
+ * columns occupied by vertically-merged (`rowSpan`) cells from earlier rows.
+ *
+ * Single source of truth for table grid geometry — the measurer, the painter,
+ * and the row-break paginator all consume this so they agree on which column a
+ * cell lives in. Width-free on purpose: callers multiply `columnIndex` by their
+ * own (possibly scaled) column widths to get an x offset.
+ *
+ * @internal
+ */
+declare function resolveCellGrid(tableBlock: TableBlock): ResolvedGridCell[];
 /** Total grid columns, derived from the widest row's accumulated colSpans. */
 declare function countTableColumns(tableBlock: TableBlock): number;
 /**
@@ -44,6 +70,68 @@ declare function countTableColumns(tableBlock: TableBlock): number;
  * scale down totals that exceed the target — this helper only fills gaps.
  */
 declare function normalizeTableColumnWidths(columnWidths: number[], colCount: number, targetWidth: number): number[];
+/**
+ * Resolve a table's per-column pixel widths from its grid metadata and width
+ * budget — the width half of `measureTableBlock`, with NO cell-content
+ * measurement. Factored out so a caller that only needs widths (e.g. deciding
+ * whether a floating table is effectively full-width, before the main measure
+ * pass) doesn't have to measure every cell.
+ *
+ * @internal
+ */
+declare function resolveTableColumnWidths(tableBlock: TableBlock, contentWidth: number): number[];
+/**
+ * Total pixel width of a table — sum of its resolved column widths, falling
+ * back to the explicit table width or the content-width budget. No cell-content
+ * measurement, so it is safe to call before the main measure pass. Mirrors the
+ * `totalWidth` that `measureTableBlock` produces.
+ *
+ * @internal
+ */
+declare function resolveTableTotalWidthPx(tableBlock: TableBlock, contentWidth: number): number;
+
+/**
+ * Detect "block-like" floating tables.
+ *
+ * A DOCX table with `w:tblpPr` is a positioned ("floating") table — text wraps
+ * around it. But contract templates routinely make a full-width form table
+ * floating (often a paste artifact), leaving NO horizontal room for text on
+ * either side. Word and Google Docs treat such a table as a normal in-flow
+ * block: it paginates across pages and following content flows beneath it.
+ *
+ * Our floating path instead places the whole table as one fragment (no
+ * pagination — it overflows past the page) AND registers a text-wrap zone the
+ * height of the table, so the next paragraph's first line is pushed past the
+ * entire table and lands off-page. Demoting these tables to inline (see
+ * `computeLayout`) fixes both: they paginate via `layoutTable` and create no
+ * wrap zone.
+ *
+ * The predicate mirrors the geometry in `layoutFloatingTable` (the existing
+ * block-like cursor-advance) and `extractFloatingTableZone`; keep the three in
+ * sync. Narrow floating tables — where text genuinely wraps beside them — fall
+ * below the threshold and stay floating.
+ */
+
+/**
+ * True when a floating table is effectively full-width — it leaves less than
+ * {@link MIN_WRAP_SEGMENT_WIDTH} of usable text room on BOTH sides, so no text
+ * can wrap beside it. Returns false for non-floating tables and for narrow
+ * floats that leave real wrap room.
+ *
+ * @internal
+ */
+declare function isBlockLikeFloatingTable(block: TableBlock, contentWidth: number): boolean;
+/**
+ * In place, clear `floating` on every block-like floating table so the rest of
+ * the pipeline treats it as a normal inline table — it then paginates via
+ * `layoutTable` and registers no text-wrap zone. `blockWidths[i]` is the
+ * block's section content width (from `computePerBlockWidths`); `fallbackWidth`
+ * covers a missing entry. Demoted entries are replaced with shallow copies, so
+ * any cached source block the caller holds is left untouched.
+ *
+ * @internal
+ */
+declare function demoteBlockLikeFloatingTables(blocks: FlowBlock[], blockWidths: number[], fallbackWidth: number): void;
 
 /**
  * Hit Testing Utilities
@@ -264,6 +352,29 @@ declare function getPositionRect(block: ParagraphBlock, measure: ParagraphMeasur
 } | null;
 
 /**
+ * Apply the visual cell-selection highlight class onto rendered table cells.
+ *
+ * The layout painter renders pages as static DOM with `data-pm-start` on each
+ * table cell. This walk translates a ProseMirror `CellSelection` into the
+ * `.layout-table-cell-selected` class on the matching painted cells. Shared by
+ * the React and Vue adapters.
+ */
+
+/**
+ * Apply the `.layout-table-cell-selected` class to painted layout cells
+ * matching a CellSelection in the PM state. Clears the class everywhere
+ * (within scope) first so toggling off (or moving to a TextSelection) erases
+ * prior highlights.
+ *
+ * Duck-types CellSelection via `$anchorCell` / `forEachCell` rather than
+ * `instanceof` to dodge bundling issues across `prosemirror-tables` copies
+ * (the same trick used inline in the selection-overlay update).
+ */
+declare function applyCellSelectionHighlight(pagesContainer: HTMLElement, state: EditorState, options?: {
+    scope?: 'body' | 'header' | 'footer';
+}): void;
+
+/**
  * Selection Rectangles
  *
  * Converts ProseMirror selection ranges into screen rectangles for rendering
@@ -319,9 +430,14 @@ declare function selectionToRects(layout: Layout, blocks: FlowBlock[], measures:
  * @param blocks - All flow blocks.
  * @param measures - All measurements.
  * @param pmPosition - The PM position.
+ * @param startPageIndex - Page index to begin the search from. Pages/fragments
+ *   are ordered by PM position, so callers resolving many positions in
+ *   ascending order (e.g. sidebar anchors) can pass the previously matched
+ *   page to turn a per-call O(pages) scan into an amortized O(1) advance.
+ *   Defaults to 0 (full scan). Must be ≤ the page containing `pmPosition`.
  * @returns Caret position, or null if not found.
  */
-declare function getCaretPosition(layout: Layout, blocks: FlowBlock[], measures: Measure[], pmPosition: number): CaretPosition | null;
+declare function getCaretPosition(layout: Layout, blocks: FlowBlock[], measures: Measure[], pmPosition: number, startPageIndex?: number): CaretPosition | null;
 /**
  * Check if a selection spans multiple pages.
  *
@@ -336,6 +452,69 @@ declare function isMultiPageSelection(rects: SelectionRect[]): boolean;
  * @returns Map of page index to rectangles on that page.
  */
 declare function groupRectsByPage(rects: SelectionRect[]): Map<number, SelectionRect[]>;
+
+/**
+ * Header/footer body-margin extension.
+ *
+ * Word grows the header (or footer) band when its in-flow content is taller
+ * than the authored top (or bottom) margin minus the header/footer distance,
+ * pushing the body text down (or up). This module owns that computation so the
+ * React and Vue adapters share one implementation instead of byte-identical
+ * inline copies (the layout pipelines were drifting candidates — see
+ * `docx-editor` engine-unification work, issue #696).
+ *
+ * Two correctness rules live here:
+ *
+ *  1. The band height is driven by `HeaderFooterContent.flowHeight` (in-flow
+ *     content only), NOT `height` / `visualBottom`. A page/margin-anchored
+ *     float — e.g. a full-page letterhead anchored in a header — is positioned
+ *     on the page and does not push the body in Word. Counting it inflated the
+ *     effective top margin past the page on real-world templates, so the
+ *     paginator hard-threw "page size and margins yield no content area" and
+ *     the document rendered blank (issue #705).
+ *
+ *  2. A clamp guarantees `top + bottom` never consumes the whole page, so a
+ *     pathological in-flow header degrades to a thin content band with a
+ *     warning instead of aborting pagination.
+ */
+
+/** @public */
+interface ExtendMarginsForHeaderFooterInput {
+    pageSize: {
+        w: number;
+        h: number;
+    };
+    /** Body fallback margins. */
+    margins: PageMargins;
+    /** Final-section margins (last `sectPr`). */
+    finalMargins: PageMargins;
+    /**
+     * Body flow blocks. Each `sectionBreak` block's `margins` is extended IN
+     * PLACE so multi-section documents paginate with the same band growth (the
+     * layout engine prefers `sectionBreak.margins` over the body fallback).
+     */
+    bodyBlocks?: FlowBlock[];
+    /** Header variants in play this layout (e.g. default + first-page). */
+    headers?: Array<HeaderFooterContent | undefined>;
+    /** Footer variants in play this layout. */
+    footers?: Array<HeaderFooterContent | undefined>;
+    /** Optional diagnostic sink for the clamp (adapters pass `console.warn`). */
+    warn?: (message: string) => void;
+}
+/** @public */
+interface ExtendMarginsForHeaderFooterResult {
+    margins: PageMargins;
+    finalMargins: PageMargins;
+}
+/**
+ * Extend body margins so the body clears the header/footer bands, mirroring
+ * Word. Returns new `margins` / `finalMargins`; mutates `sectionBreak.margins`
+ * in place. When no extension is needed the original objects are returned
+ * unchanged.
+ *
+ * @public
+ */
+declare function extendMarginsForHeaderFooter(input: ExtendMarginsForHeaderFooterInput): ExtendMarginsForHeaderFooterResult;
 
 /**
  * Body-scoped DOM lookups for `data-pm-start` / `data-pm-end` markers.
@@ -431,7 +610,15 @@ declare const DEFAULT_PAGE_HEIGHT_PX = 1056;
 declare const DEFAULT_BODY_MARGIN_PX = 96;
 /** Word's default `headerDistance` / `footerDistance` (0.5in = 48px). */
 declare const DEFAULT_HF_DISTANCE_PX = 48;
-/** Convert SectionProperties page size (twips) → pixel `{ w, h }`. */
+/** Convert twips to pixels (1 twip = 1/20 point, 96 pixels per inch). */
+declare function twipsToPixels(twips: number): number;
+/**
+ * Convert SectionProperties page size (twips) → pixel `{ w, h }`.
+ *
+ * Page size is a SIZE: a literal `0` (malformed `w:pgSz`) defaults to Letter
+ * rather than rendering a zero-area page — so the truthy guard is intentional
+ * here (contrast `getMargins`, where `0` is honored). See `twipsToPxOr`.
+ */
 declare function getPageSize(sp: SectionProperties | null | undefined): {
     w: number;
     h: number;
@@ -439,8 +626,11 @@ declare function getPageSize(sp: SectionProperties | null | undefined): {
 /**
  * Convert SectionProperties margins (twips) → pixel `PageMargins`.
  *
- * `header` / `footer` default to 48px (Word's 0.5-inch default) so the
- * HF margin-extension math doesn't have to special-case undefined.
+ * Every distance is an OFFSET, so an explicit `0` is honored (full-bleed body
+ * margins; a header/footer pinned to the page edge — issue #740). Only an
+ * ABSENT distance falls back to Word's default. `header`/`footer` default to
+ * 48px (Word's 0.5in) so the HF margin-extension math needn't special-case
+ * undefined.
  */
 declare function getMargins(sp: SectionProperties | null | undefined): PageMargins;
 /**
@@ -458,5 +648,18 @@ declare function resolveHeaderFooter(doc: Document | null, sp: SectionProperties
     firstHeader: HeaderFooter | null;
     firstFooter: HeaderFooter | null;
 };
+/**
+ * Extract column layout from section properties.
+ * Returns undefined for single-column (default) to avoid unnecessary paginator overhead.
+ */
+declare function getColumns(sectionProps: SectionProperties | null | undefined): ColumnLayout | undefined;
+declare function columnWidthForSection(config: SectionLayoutConfig): number;
+/**
+ * Compute per-block measurement widths by scanning for section breaks.
+ * Blocks must be measured with the page width/margins/columns of their own
+ * section so that the layout engine can paginate them against the right
+ * geometry without remeasuring.
+ */
+declare function computePerBlockWidths(blocks: FlowBlock[], initialConfig: SectionLayoutConfig, finalConfig: SectionLayoutConfig): number[];
 
-export { type CaretPosition, DEFAULT_BODY_MARGIN_PX, DEFAULT_HF_DISTANCE_PX, DEFAULT_PAGE_HEIGHT_PX, DEFAULT_PAGE_WIDTH_PX, type FragmentHit, type HitTestResult, type PageHit, type Point, type PositionResult, type SelectionRect, type TableCellHit, clickToPosition, clickToPositionInParagraph, clickToPositionInTableCell, countTableColumns, findBodyEmptyRuns, findBodyPmAnchor, findBodyPmAnchors, findBodyPmSpans, getCaretPosition, getMargins, getPageBounds, getPageIndexAtY, getPageSize, getPageTop, getPositionRect, getScrollYForPage, getTotalDocumentHeight, groupRectsByPage, hitTest, hitTestFragment, hitTestImageFragment, hitTestPage, hitTestTableCell, isMultiPageSelection, measureTableBlock, measureTableCellBlockVisualHeight, normalizeTableColumnWidths, positionToX, resolveHeaderFooter, resolveTableWidthPx, selectionToRects };
+export { type CaretPosition, DEFAULT_BODY_MARGIN_PX, DEFAULT_HF_DISTANCE_PX, DEFAULT_PAGE_HEIGHT_PX, DEFAULT_PAGE_WIDTH_PX, type ExtendMarginsForHeaderFooterInput, type ExtendMarginsForHeaderFooterResult, type FragmentHit, type HitTestResult, type PageHit, type Point, type PositionResult, type ResolvedGridCell, type SelectionRect, type TableCellHit, applyCellSelectionHighlight, clickToPosition, clickToPositionInParagraph, clickToPositionInTableCell, columnWidthForSection, computePerBlockWidths, countTableColumns, demoteBlockLikeFloatingTables, extendMarginsForHeaderFooter, findBodyEmptyRuns, findBodyPmAnchor, findBodyPmAnchors, findBodyPmSpans, getCaretPosition, getColumns, getMargins, getPageBounds, getPageIndexAtY, getPageSize, getPageTop, getPositionRect, getScrollYForPage, getTotalDocumentHeight, groupRectsByPage, hitTest, hitTestFragment, hitTestImageFragment, hitTestPage, hitTestTableCell, isBlockLikeFloatingTable, isMultiPageSelection, measureTableBlock, measureTableCellBlockVisualHeight, normalizeTableColumnWidths, positionToX, resolveCellGrid, resolveHeaderFooter, resolveTableColumnWidths, resolveTableTotalWidthPx, resolveTableWidthPx, selectionToRects, twipsToPixels };

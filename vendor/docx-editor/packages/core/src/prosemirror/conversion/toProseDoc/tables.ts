@@ -27,6 +27,7 @@ import { mergeTextFormatting } from '../../../utils/textFormattingMerge';
 import type { StyleResolver } from '../../styles';
 import { resolveTextFormatting } from './marks';
 import { convertParagraph } from './paragraph';
+import { registerTableConverter } from '../tableConverterRegistry';
 
 /**
  * Resolve table style conditional formatting
@@ -106,8 +107,10 @@ function mergeConditionalStyles(
  * OOXML uses vMerge="restart" to start a vertical merge and vMerge="continue" for cells that should be merged.
  * This function converts that to rowSpan values and marks which cells should be skipped.
  */
-function calculateRowSpans(table: Table): Map<string, { rowSpan: number; skip: boolean }> {
-  const result = new Map<string, { rowSpan: number; skip: boolean }>();
+type RowSpanInfo = { rowSpan: number; skip: boolean };
+
+function calculateRowSpans(table: Table): Map<string, RowSpanInfo> {
+  const result = new Map<string, RowSpanInfo>();
   const numRows = table.rows.length;
 
   // Track active vertical merges per column (stores the row index where merge started)
@@ -117,36 +120,63 @@ function calculateRowSpans(table: Table): Map<string, { rowSpan: number; skip: b
   for (let rowIndex = 0; rowIndex < numRows; rowIndex++) {
     const row = table.rows[rowIndex];
     let colIndex = 0;
-
-    for (let cellIndex = 0; cellIndex < row.cells.length; cellIndex++) {
-      const cell = row.cells[cellIndex];
+    const rowCells = row.cells.map((cell) => {
       const colspan = cell.formatting?.gridSpan ?? 1;
-      const vMerge = cell.formatting?.vMerge;
-      const key = `${rowIndex}-${colIndex}`;
+      const startCol = colIndex;
+      colIndex += colspan;
+      return {
+        colIndex: startCol,
+        vMerge: cell.formatting?.vMerge,
+        key: `${rowIndex}-${startCol}`,
+      };
+    });
+
+    const rowWouldBeEmpty =
+      rowCells.length > 0 &&
+      rowCells.every(
+        ({ colIndex: cellColIndex, vMerge }) =>
+          vMerge === 'continue' && activeMerges.has(cellColIndex)
+      );
+
+    if (rowWouldBeEmpty) {
+      // PM tableRow content is `(tableCell | tableHeader)+`. A DOCX row fully
+      // covered by vMerge continuations cannot be represented as an empty row,
+      // so render those continuation cells as standalone cells and stop the
+      // active merge before it overlaps this row.
+      for (const { colIndex: cellColIndex, key } of rowCells) {
+        activeMerges.delete(cellColIndex);
+        result.set(key, { rowSpan: 1, skip: false });
+      }
+      continue;
+    }
+
+    for (const { colIndex: cellColIndex, vMerge, key } of rowCells) {
+      const colIndex = cellColIndex;
 
       if (vMerge === 'restart') {
         // Start of a new vertical merge
         activeMerges.set(colIndex, rowIndex);
         result.set(key, { rowSpan: 1, skip: false });
       } else if (vMerge === 'continue') {
-        // Continuation of a merge - this cell should be skipped
         const startRow = activeMerges.get(colIndex);
         if (startRow !== undefined) {
+          // Continuation of a merge - this cell should be skipped
           // Increment rowSpan of the starting cell
           const startKey = `${startRow}-${colIndex}`;
           const startCell = result.get(startKey);
           if (startCell) {
             startCell.rowSpan++;
           }
+          result.set(key, { rowSpan: 1, skip: true });
+        } else {
+          // An orphan continuation has no owning restart cell to span from.
+          result.set(key, { rowSpan: 1, skip: false });
         }
-        result.set(key, { rowSpan: 1, skip: true });
       } else {
         // No vMerge - clear any active merge for this column
         activeMerges.delete(colIndex);
         result.set(key, { rowSpan: 1, skip: false });
       }
-
-      colIndex += colspan;
     }
   }
 
@@ -210,11 +240,17 @@ export function convertTable(
     widthType: table.formatting?.width?.type,
     justification: table.formatting?.justification,
     columnWidths: columnWidths,
+    tableLayout: table.formatting?.layout ?? null,
     floating: table.formatting?.floating,
     cellMargins: cellMarginsAttr,
     look: table.formatting?.look,
+    bidi: table.formatting?.bidi || undefined,
     _originalFormatting: table.formatting || undefined,
   };
+  // Table-property change history (`<w:tblPrChange>`).
+  if (table.propertyChanges && table.propertyChanges.length > 0) {
+    attrs.tblPrChange = table.propertyChanges;
+  }
 
   const conditionalStyles = {
     wholeTable: resolveTableStyleConditional(styleResolver, tableStyleId, 'wholeTable'),
@@ -328,6 +364,23 @@ function convertTableRow(
     isHeader: !!row.formatting?.header,
     _originalFormatting: row.formatting || undefined,
   };
+  // Tracked row structural change — pull `trIns` / `trDel` from the model's
+  // `structuralChange` field (parsed earlier from `<w:trPr><w:ins/>` /
+  // `<w:del/>`). See ECMA-376 §17.13.5.
+  if (row.structuralChange) {
+    const sc = row.structuralChange;
+    const info = {
+      revisionId: sc.info.id,
+      author: sc.info.author,
+      date: sc.info.date ?? null,
+    };
+    if (sc.type === 'tableRowInsertion') attrs.trIns = info;
+    else if (sc.type === 'tableRowDeletion') attrs.trDel = info;
+  }
+  // Row property change history (`<w:trPrChange>`).
+  if (row.propertyChanges && row.propertyChanges.length > 0) {
+    attrs.trPrChange = row.propertyChanges;
+  }
 
   const numCells = row.cells.length;
   const isFirstRow = rowIndex === 0;
@@ -503,6 +556,37 @@ function convertTableRow(
     );
   }
 
+  if (cells.length === 0) {
+    const fallbackColspan = Math.max(totalCols, 1);
+    const fallbackCell: TableCell = {
+      type: 'tableCell',
+      formatting: fallbackColspan > 1 ? { gridSpan: fallbackColspan } : undefined,
+      content: [{ type: 'paragraph', content: [] }],
+    };
+    const fallbackConditionalStyle = mergeConditionalStyles(
+      conditionalStyles?.wholeTable,
+      rowBandStyle
+    );
+
+    cells.push(
+      convertTableCell(
+        fallbackCell,
+        styleResolver,
+        isHeaderRow,
+        totalWidth && totalWidth > 0 ? 100 : undefined,
+        fallbackConditionalStyle,
+        tableBorders,
+        isFirstRow,
+        isLastRow,
+        true,
+        true,
+        1,
+        defaultCellMargins,
+        theme
+      )
+    );
+  }
+
   return schema.node('tableRow', attrs, cells);
 }
 
@@ -626,6 +710,43 @@ function convertTableCell(
     _originalResolvedFill: backgroundColor,
   };
 
+  // Tracked cell structural marker (cellIns / cellDel / cellMerge). Pulled
+  // from the model's `structuralChange` (set by tableParser from
+  // `<w:tcPr>/<w:cellIns>` etc.). NOTE: `<w:cellMerge>` carries `vMerge`
+  // and `vMergeOrig`, NOT `w:val` (wml.xsd CT_CellMergeTrackChange) — but
+  // the current model only stores info, so vMerge value isn't yet
+  // preserved on the model side. Plumb id/author/date for now; vMerge
+  // round-trip will need a model extension.
+  if (cell.structuralChange) {
+    const sc = cell.structuralChange;
+    const info = {
+      revisionId: sc.info.id,
+      author: sc.info.author,
+      date: sc.info.date ?? null,
+    };
+    if (sc.type === 'tableCellInsertion') {
+      attrs.cellMarker = { kind: 'ins', info };
+    } else if (sc.type === 'tableCellDeletion') {
+      attrs.cellMarker = { kind: 'del', info };
+    } else if (sc.type === 'tableCellMerge') {
+      // Preserve the source `w:vMerge` / `w:vMergeOrig` value when present
+      // (parser reads them off `<w:cellMerge>`). If missing (e.g. legacy
+      // model with no vMerge), default to `"cont"` — matches Word's most
+      // common tracked-merge case ("this cell got merged INTO the one
+      // above"), per ECMA-376 §17.13.5.6.
+      attrs.cellMarker = {
+        kind: 'merge',
+        info,
+        vMerge: sc.vMerge ?? 'cont',
+        ...(sc.vMergeOrig ? { vMergeOrig: sc.vMergeOrig } : {}),
+      };
+    }
+  }
+  // Cell-property change history.
+  if (cell.propertyChanges && cell.propertyChanges.length > 0) {
+    attrs.tcPrChange = cell.propertyChanges;
+  }
+
   // Convert cell content (paragraphs and nested tables)
   const contentNodes: PMNode[] = [];
   for (const content of cell.content) {
@@ -646,3 +767,9 @@ function convertTableCell(
   const nodeType = isHeader ? 'tableHeader' : 'tableCell';
   return schema.node(nodeType, attrs, contentNodes);
 }
+
+// Publish the canonical converter so the table-insert command (extensions
+// layer) can reuse it without a static import that would close a module cycle.
+// This runs whenever the conversion layer loads — `toProseDoc` does so on
+// every editor mount. See ./tableConverterRegistry for the rationale.
+registerTableConverter(convertTable);

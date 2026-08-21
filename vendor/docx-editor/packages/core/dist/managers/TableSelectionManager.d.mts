@@ -20,13 +20,14 @@
 import { S as Subscribable } from '../Subscribable-DOz6Ohoo.mjs';
 import { TableSelectionSnapshot, CellCoordinates } from './types.mjs';
 import { Document } from '../types/document.mjs';
-import { Table } from '../types/content.mjs';
+import { T as Table } from '../content-BZ9rYecc.mjs';
 import 'prosemirror-view';
 import '../colors-C3vA7HUU.mjs';
-import '../formatting-D9I-lFS4.mjs';
-import '../lists-JDB80qyP.mjs';
+import '../formatting-DFtuRFQY.mjs';
+import '../lists-CyGxd5Y2.mjs';
 import '../docx/wrapTypes.mjs';
-import '../styles-BBoqh07F.mjs';
+import '../watermark-D90356ZM.mjs';
+import '../styles-BNjUANte.mjs';
 
 /**
  * TableSelectionManager

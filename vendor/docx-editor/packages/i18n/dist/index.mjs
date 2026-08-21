@@ -38,9 +38,13 @@ var en_default = {
     rightToLeft: "Right-to-left text",
     image: "Image",
     table: "Table",
+    break: "Break",
     pageBreak: "Page break",
+    sectionBreakNextPage: "Section break (next page)",
+    sectionBreakContinuous: "Section break (continuous)",
     tableOfContents: "Table of contents",
     symbol: "Symbol",
+    watermark: "Watermark",
     help: "Help",
     reportIssue: "Report issue"
   },
@@ -78,7 +82,9 @@ var en_default = {
     subscriptShortcut: "Subscript (Ctrl+=)",
     imageProperties: "Image properties",
     imagePropertiesShortcut: "Image properties (alt text, border)...",
-    clearFormatting: "Clear formatting"
+    clearFormatting: "Clear formatting",
+    commentsAndChanges: "Comments & Changes",
+    moreItems: "{count, plural, one {# more item} other {# more items}}"
   },
   alignment: {
     alignLeft: "Align Left",
@@ -100,6 +106,7 @@ var en_default = {
     increaseIndent: "Increase Indent"
   },
   lineSpacing: {
+    label: "Line spacing",
     single: "Single",
     double: "Double",
     lineSpacingTitle: "Line spacing: {label}",
@@ -118,7 +125,9 @@ var en_default = {
     selectAriaLabel: "Select font family",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monospace"
+    monospace: "Monospace",
+    other: "Other",
+    documentFonts: "Document fonts"
   },
   fontSize: {
     decrease: "Decrease font size",
@@ -127,7 +136,10 @@ var en_default = {
     listLabel: "Font sizes"
   },
   zoom: {
-    ariaLabel: "Zoom: {label}"
+    ariaLabel: "Zoom: {label}",
+    zoomOut: "Zoom out",
+    zoomIn: "Zoom in",
+    zoomLevel: "Zoom level"
   },
   colorPicker: {
     ariaLabel: "{type} color picker",
@@ -241,6 +253,27 @@ var en_default = {
       autofit: "Auto-fit to contents",
       tableStyleLabel: "Table style",
       validationHint: "Rows: {minRows}-{maxRows}, Columns: {minCols}-{maxCols}"
+    },
+    watermark: {
+      title: "Watermark",
+      noWatermark: "No watermark",
+      picture: "Picture watermark",
+      text: "Text watermark",
+      selectPicture: "Select Picture...",
+      scale: "Scale",
+      washout: "Washout",
+      textLabel: "Text",
+      fontLabel: "Font",
+      sizeLabel: "Size",
+      sizeAuto: "Auto",
+      colorLabel: "Color",
+      layoutLabel: "Layout",
+      diagonal: "Diagonal",
+      horizontal: "Horizontal",
+      semitransparent: "Semitransparent",
+      presetLabel: "Preset",
+      applyButton: "Apply",
+      cancelButton: "Cancel"
     },
     splitCell: {
       title: "Split Cell",
@@ -551,6 +584,21 @@ var en_default = {
     added: "Added",
     deleted: "Deleted"
   },
+  revisions: {
+    paragraphMarkInserted: "Inserted paragraph break",
+    paragraphMarkDeleted: "Deleted paragraph break",
+    paragraphPropertiesChanged: "Changed paragraph properties",
+    rowInserted: "Inserted row",
+    rowDeleted: "Deleted row",
+    rowPropertiesChanged: "Changed row properties",
+    cellInserted: "Inserted cell",
+    cellDeleted: "Deleted cell",
+    cellMerged: "Merged cells",
+    cellPropertiesChanged: "Changed cell properties",
+    tablePropertiesChanged: "Changed table properties",
+    tableInserted: "Inserted table",
+    tableDeleted: "Deleted table"
+  },
   contextMenu: {
     ariaLabel: "AI actions menu",
     textMenuAriaLabel: "Text editing menu",
@@ -621,6 +669,7 @@ var en_default = {
     deleteRow: "Delete row",
     deleteColumn: "Delete column",
     deleteTable: "Delete table",
+    selectTable: "Select entire table",
     mergeCells: "Merge cells",
     splitCell: "Split cell",
     editingTools: "Table editing tools",
@@ -778,7 +827,8 @@ var en_default = {
   imageOverlay: {
     rotate: "Rotate",
     imageProperties: "Image properties",
-    deleteImage: "Delete image"
+    deleteImage: "Delete image",
+    replaceImage: "Replace image…"
   },
   ruler: {
     horizontal: "Horizontal ruler",
@@ -866,7 +916,11 @@ var de_default = {
     open: "Öffnen",
     openShortcut: "Strg+O",
     save: "Speichern",
-    saveShortcut: "Strg+S"
+    saveShortcut: "Strg+S",
+    watermark: "Wasserzeichen",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -902,7 +956,9 @@ var de_default = {
     subscriptShortcut: "Tiefgestellt (Strg+=)",
     imageProperties: "Bildeigenschaften",
     imagePropertiesShortcut: "Bildeigenschaften (Alternativtext, Rahmen)...",
-    clearFormatting: "Formatierung löschen"
+    clearFormatting: "Formatierung löschen",
+    commentsAndChanges: "Kommentare & Änderungen",
+    moreItems: "{count, plural, one {# weiteres Element} other {# weitere Elemente}}"
   },
   alignment: {
     alignLeft: "Linksbündig",
@@ -927,7 +983,8 @@ var de_default = {
     single: "Einfach",
     double: "Doppelt",
     lineSpacingTitle: "Zeilenabstand: {label}",
-    paragraphSpacing: "Absatzabstand"
+    paragraphSpacing: "Absatzabstand",
+    label: "Zeilenabstand"
   },
   styles: {
     selectAriaLabel: "Absatzformatvorlage auswählen",
@@ -942,7 +999,9 @@ var de_default = {
     selectAriaLabel: "Schriftart auswählen",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monospace"
+    monospace: "Monospace",
+    other: "Andere",
+    documentFonts: null
   },
   fontSize: {
     decrease: "Schriftgrad verkleinern",
@@ -951,7 +1010,10 @@ var de_default = {
     listLabel: "Schriftgrade"
   },
   zoom: {
-    ariaLabel: "Zoom: {label}"
+    ariaLabel: "Zoom: {label}",
+    zoomIn: "Vergrößern",
+    zoomLevel: "Zoomstufe",
+    zoomOut: "Verkleinern"
   },
   colorPicker: {
     ariaLabel: "Farbauswahl — {type}",
@@ -1356,6 +1418,27 @@ var de_default = {
       noResults: 'Keine Tastenkombinationen für "{query}" gefunden',
       pressEscToClose: "{key} drücken, um zu schließen",
       or: "oder"
+    },
+    watermark: {
+      applyButton: "Übernehmen",
+      cancelButton: "Abbrechen",
+      colorLabel: "Farbe",
+      diagonal: "Diagonal",
+      fontLabel: "Schriftart",
+      horizontal: "Horizontal",
+      layoutLabel: "Layout",
+      noWatermark: "Kein Wasserzeichen",
+      picture: "Bildwasserzeichen",
+      presetLabel: "Vorlage",
+      scale: "Skalierung",
+      selectPicture: "Bild auswählen …",
+      semitransparent: "Halbtransparent",
+      sizeAuto: "Automatisch",
+      sizeLabel: "Größe",
+      text: "Textwasserzeichen",
+      textLabel: "Text",
+      title: "Wasserzeichen",
+      washout: "Auswaschen"
     }
   },
   comments: {
@@ -1481,7 +1564,8 @@ var de_default = {
       listTable4Accent3: "Listentabelle 4 Akzent 3",
       gridTable4Accent5: "Rastertabelle 4 Akzent 5",
       gridTable4Accent6: "Rastertabelle 4 Akzent 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "Vertikale Ausrichtung",
@@ -1642,7 +1726,897 @@ var de_default = {
   imageOverlay: {
     deleteImage: "Bild löschen",
     imageProperties: "Bildeigenschaften",
-    rotate: "Drehen"
+    rotate: "Drehen",
+    replaceImage: "Bild ersetzen…"
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
+  }
+};
+
+// fr.json
+var fr_default = {
+  _lang: "fr",
+  common: {
+    cancel: "Annuler",
+    insert: "Insérer",
+    apply: "Appliquer",
+    close: "Fermer",
+    delete: "Supprimer",
+    update: "Mettre à jour",
+    save: "Enregistrer",
+    retry: "Réessayer",
+    send: "Envoyer",
+    edit: "Modifier",
+    comment: "Commenter",
+    reply: "Répondre",
+    accept: "Accepter",
+    reject: "Refuser",
+    dismiss: "Ignorer",
+    change: "Modifier",
+    clear: "Effacer",
+    px: "px",
+    closeDialog: "Fermer la boîte de dialogue"
+  },
+  toolbar: {
+    ariaLabel: "Outils de mise en forme",
+    file: "Fichier",
+    format: "Format",
+    insert: "Insérer",
+    open: "Ouvrir",
+    openShortcut: "Ctrl+O",
+    save: "Enregistrer",
+    saveShortcut: "Ctrl+S",
+    print: "Imprimer",
+    printShortcut: "Ctrl+P",
+    pageSetup: "Mise en page",
+    leftToRight: "Texte de gauche à droite",
+    rightToLeft: "Texte de droite à gauche",
+    image: "Image",
+    table: "Tableau",
+    pageBreak: "Saut de page",
+    tableOfContents: "Table des matières",
+    symbol: "Symbole",
+    help: "Aide",
+    reportIssue: "Signaler un bug",
+    watermark: "Filigrane",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
+  },
+  formattingBar: {
+    groups: {
+      history: "Historique",
+      zoom: "Zoom",
+      styles: "Styles",
+      font: "Police",
+      textFormatting: "Mise en forme du texte",
+      script: "Attributs",
+      alignment: "Alignement",
+      listFormatting: "Format de liste",
+      image: "Image",
+      table: "Tableau"
+    },
+    undo: "Annuler",
+    undoShortcut: "Annuler (Ctrl+Z)",
+    redo: "Rétablir",
+    redoShortcut: "Rétablir (Ctrl+Y)",
+    bold: "Gras",
+    boldShortcut: "Gras (Ctrl+B)",
+    italic: "Italique",
+    italicShortcut: "Italique (Ctrl+I)",
+    underline: "Souligné",
+    underlineShortcut: "Souligné (Ctrl+U)",
+    strikethrough: "Barré",
+    fontColor: "Couleur du texte",
+    highlightColor: "Couleur de surbrillance",
+    insertLink: "Insérer un lien",
+    insertLinkShortcut: "Insérer un lien (Ctrl+K)",
+    superscript: "Exposant",
+    superscriptShortcut: "Exposant (Ctrl+Maj+=)",
+    subscript: "Indice",
+    subscriptShortcut: "Indice (Ctrl+=)",
+    imageProperties: "Propriétés de l'image",
+    imagePropertiesShortcut: "Propriétés de l'image... (description, bordure)",
+    clearFormatting: "Effacer la mise en forme",
+    commentsAndChanges: null,
+    moreItems: null
+  },
+  alignment: {
+    alignLeft: "Aligner à gauche",
+    alignLeftShortcut: "Ctrl+L",
+    center: "Centrer",
+    centerShortcut: "Ctrl+E",
+    alignRight: "Aligner à droite",
+    alignRightShortcut: "Ctrl+R",
+    justify: "Justifier",
+    justifyShortcut: "Ctrl+J"
+  },
+  lists: {
+    ariaLabel: "Format de liste",
+    typeAriaLabel: "Type de liste",
+    indentationAriaLabel: "Retrait de la liste",
+    bulletList: "Liste à puces",
+    numberedList: "Liste numérotée",
+    decreaseIndent: "Décaler à gauche",
+    increaseIndent: "Décaler à droite"
+  },
+  lineSpacing: {
+    single: "Simple",
+    double: "Double",
+    lineSpacingTitle: "Interligne : {label}",
+    paragraphSpacing: "Espacement des paragraphes",
+    label: null
+  },
+  styles: {
+    selectAriaLabel: "Sélectionner le type de paragraphe",
+    normalText: "Texte normal",
+    title: "Titre",
+    subtitle: "Sous-titre",
+    heading1: "Titre 1",
+    heading2: "Titre 2",
+    heading3: "Titre 3"
+  },
+  font: {
+    selectAriaLabel: "Sélectionner une police",
+    sansSerif: "Sans Serif",
+    serif: "Serif",
+    monospace: "Monospace",
+    other: null,
+    documentFonts: null
+  },
+  fontSize: {
+    decrease: "Diminuer la taille de la police",
+    increase: "Augmenter la taille de la police",
+    label: "Police",
+    listLabel: "Tailles de police"
+  },
+  zoom: {
+    ariaLabel: "Zoom : {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
+  },
+  colorPicker: {
+    ariaLabel: "Choisir la couleur {type}",
+    highlightColors: "Couleurs de surbrillance",
+    customColor: "Couleur personnalisée",
+    noColor: "Aucune couleur",
+    automatic: "Automatique",
+    themeColors: "Couleurs du thème",
+    standardColors: "Couleurs standards",
+    colors: {
+      black: "Noir",
+      darkRed: "Rouge foncé",
+      red: "Rouge",
+      orange: "Orange",
+      yellow: "Jaune",
+      darkYellow: "Jaune foncé",
+      green: "Vert",
+      darkGreen: "Vert foncé",
+      teal: "Bleu canard",
+      darkTeal: "Bleu canard foncé",
+      blue: "Bleu",
+      darkBlue: "Bleu foncé",
+      purple: "Violet",
+      darkPurple: "Violet foncé",
+      brown: "Marron",
+      grey50: "Gris 50%",
+      grey25: "Gris 25%",
+      grey10: "Gris 10%",
+      white: "Blanc",
+      lightRed: "Rouge clair",
+      lightOrange: "Orange clair",
+      lightYellow: "Jaune clair",
+      lightGreen: "Vert clair",
+      lightBlue: "Bleu clair",
+      lightPurple: "Violet clair",
+      pink: "Rose",
+      rose: "Rose vif",
+      gold: "Doré",
+      aqua: "Aigue-marine",
+      lavender: "Lavande",
+      silver: "Argent",
+      darkOrange: "Orange foncé",
+      darkGray: "Gris foncé",
+      gray: "Gris",
+      cyan: "Cyan",
+      magenta: "Magenta",
+      paleGreen: "Vert pâle",
+      lightCyan: "Cyan clair",
+      skyBlue: "Bleu ciel",
+      lightBlue2: "Bleu clair 2",
+      lightMagenta: "Magenta clair",
+      brightGreen: "Vert vif",
+      violet: "Violet"
+    }
+  },
+  dialogs: {
+    findReplace: {
+      titleFind: "Rechercher",
+      titleFindReplace: "Rechercher et remplacer",
+      findLabel: "Rechercher :",
+      findPlaceholder: "Texte à rechercher...",
+      findAriaLabel: "Rechercher du texte",
+      findPrevious: "Précédent",
+      findPreviousTitle: "Précédent (Maj+Entrée)",
+      findNext: "Suivant",
+      findNextTitle: "Suivant (Entrée)",
+      matchCount: "{current} sur {total}",
+      noResults: "Aucun résultat trouvé",
+      replaceLabel: "Remplacer :",
+      replacePlaceholder: "Texte de remplacement...",
+      replaceAriaLabel: "Remplacer le texte",
+      replaceButton: "Remplacer",
+      replaceCurrentTitle: "Remplacer cette occurrence",
+      replaceAllButton: "Tout remplacer",
+      replaceAllTitle: "Remplacer toutes les occurrences",
+      matchCase: "Respecter la casse",
+      wholeWords: "Mot entier",
+      matchesFound: "{total} occurrences",
+      toggleReplace: "+ Remplacer"
+    },
+    hyperlink: {
+      titleEdit: "Modifier le lien",
+      titleInsert: "Insérer un lien",
+      tabWebAddress: "Adresse web",
+      tabBookmark: "Signet",
+      urlLabel: "URL",
+      urlPlaceholder: "https://exemple.com",
+      urlHint: "Adresse web, e-mail (mailto:) ou téléphone (tel:)",
+      bookmarkLabel: "Signet",
+      bookmarkPlaceholder: "Sélectionner un signet...",
+      displayTextLabel: "Texte à afficher",
+      displayTextPlaceholder: "Texte facultatif",
+      displayTextHint: "Laisser vide pour utiliser le texte sélectionné",
+      tooltipLabel: "Info-bulle (facultatif)",
+      tooltipPlaceholder: "Texte au survol",
+      removeLink: "Supprimer le lien",
+      invalidUrl: "Veuillez entrer une URL valide",
+      urlRequired: "L'URL est requise"
+    },
+    insertTable: {
+      title: "Insérer un tableau",
+      hoverToSelect: "Survoler pour choisir la taille",
+      tableSize: "Tableau {cols} x {rows}",
+      orSpecifySize: "ou spécifier la taille",
+      rowsLabel: "Lignes :",
+      columnsLabel: "Colonnes :",
+      insertButton: "Insérer le tableau",
+      sizeSelector: "Sélectionner la taille",
+      columnWidthLabel: "Largeur des colonnes",
+      fixedWidth: "Fixe",
+      autofit: "Ajuster au contenu",
+      tableStyleLabel: "Style de tableau",
+      validationHint: "Lignes : {minRows}-{maxRows}, Colonnes : {minCols}-{maxCols}"
+    },
+    splitCell: {
+      title: "Fractionner la cellule",
+      description: "Définissez le nombre de lignes et de colonnes pour fractionner la cellule.",
+      rowsLabel: "Lignes :",
+      columnsLabel: "Colonnes :",
+      currentMinimum: "Minimum requis : {rows} ligne(s) x {cols} colonne(s)",
+      minValue: "Utilisez au moins {rows} ligne(s) et {cols} colonne(s).",
+      notOneByOne: "Choisissez au moins deux cellules de destination."
+    },
+    insertImage: {
+      title: "Insérer une image",
+      uploadAriaLabel: "Cliquez ou glissez pour importer",
+      uploadText: "Cliquez ou glissez-déposez une image ici",
+      uploadSubtext: "PNG, JPG, GIF jusqu'à 10 Mo",
+      dimensions: "Dimensions",
+      widthLabel: "Largeur :",
+      heightLabel: "Hauteur :",
+      aspectRatioLocked: "Proportions verrouillées",
+      aspectRatioUnlocked: "Proportions déverrouillées",
+      altTextLabel: "Texte alternatif (facultatif)",
+      altTextPlaceholder: "Description pour l'accessibilité",
+      insertButton: "Insérer l'image",
+      invalidFile: "Veuillez sélectionner un fichier valide",
+      fileTooLarge: "Image trop volumineuse (max 10 Mo)",
+      readFailed: "Échec de lecture du fichier",
+      loadFailed: "Échec de chargement de l'image",
+      preview: "Aperçu"
+    },
+    insertSymbol: {
+      title: "Insérer un symbole",
+      searchPlaceholder: "Rechercher (nom ou unicode)...",
+      noResultsEmpty: "Aucun symbole trouvé",
+      noResults: 'Aucun symbole pour "{query}"',
+      decimal: "Décimal : {value}",
+      recent: "Récents :",
+      categories: {
+        common: "Courants",
+        arrows: "Flèches",
+        math: "Maths",
+        greek: "Grec",
+        shapes: "Formes",
+        punctuation: "Ponctuation",
+        currency: "Devises",
+        music: "Musique",
+        emoji: "Émojis"
+      }
+    },
+    imageProperties: {
+      title: "Propriétés de l'image",
+      altText: "Texte alternatif",
+      altTextPlaceholder: "Décrivez l'image pour l'accessibilité...",
+      border: "Bordure",
+      width: "Largeur",
+      style: "Style",
+      color: "Couleur",
+      preview: "Aperçu",
+      textWrapping: "Retour à la ligne automatique",
+      dimensions: "Dimensions",
+      widthLabel: "Largeur :",
+      heightLabel: "Hauteur :",
+      lockAspectRatio: "Verrouiller les proportions",
+      wrapOptions: {
+        inline: "En ligne avec le texte",
+        wrapRight: "Aligner l'image à gauche",
+        wrapLeft: "Aligner l'image à droite",
+        topAndBottom: "Haut et bas",
+        behind: "Derrière le texte",
+        inFront: "Devant le texte"
+      },
+      borderStyles: {
+        solid: "Plein",
+        dashed: "Tirés",
+        dotted: "Pointillés",
+        double: "Double",
+        groove: "Rainure",
+        ridge: "Relief",
+        inset: "Incrusté",
+        outset: "Excrusté"
+      }
+    },
+    imagePosition: {
+      title: "Position de l'image",
+      horizontal: "Horizontale",
+      vertical: "Verticale",
+      position: "Position",
+      alignment: "Alignement",
+      offset: "Décalage",
+      offsetPx: "Décalage (px)",
+      align: "Aligner",
+      relativeTo: "Par rapport à",
+      alignOptions: {
+        left: "Gauche",
+        center: "Centrer",
+        right: "Droite",
+        top: "Haut",
+        bottom: "Bas"
+      },
+      relativeOptions: {
+        page: "Page",
+        column: "Colonne",
+        margin: "Marge",
+        character: "Caractère",
+        paragraph: "Paragraphe",
+        line: "Ligne"
+      }
+    },
+    pageSetup: {
+      title: "Disposition de la page",
+      pageSize: "Taille de la page",
+      sizeLabel: "Taille",
+      custom: "Personnalisée",
+      orientation: "Orientation",
+      portrait: "Portrait",
+      landscape: "Paysage",
+      margins: "MARGES",
+      top: "Haut",
+      bottom: "Bas",
+      left: "Gauche",
+      right: "Droite",
+      pageSizes: {
+        letter: "Lettre US (21,6 × 27,9 cm)",
+        a4: "A4 (21 × 29,7 cm)",
+        legal: "Standard juridique US (21,6 × 35,6 cm)",
+        a3: "A3 (29,7 × 42 cm)",
+        a5: "A5 (14,8 × 21 cm)",
+        b5: "B5 (17,6 × 25 cm)",
+        executive: "Executive (18,4 × 26,7 cm)"
+      }
+    },
+    tableProperties: {
+      title: "Propriétés du tableau",
+      widthType: "Type de largeur",
+      widthLabel: "Largeur",
+      alignmentLabel: "Alignement",
+      widthTypes: {
+        auto: "Automatique",
+        fixed: "Fixe (twips)",
+        percentage: "Pourcentage"
+      },
+      units: {
+        fiftiethsPercent: "(50e de %)",
+        twips: "tw"
+      },
+      alignOptions: {
+        left: "Gauche",
+        center: "Centrer",
+        right: "Droite"
+      }
+    },
+    pasteSpecial: {
+      title: "Collage spécial",
+      keepFormatting: "Conserver la mise en forme source",
+      keepFormattingDescription: "Coller avec la mise en forme d'origine",
+      keepFormattingShortcut: "Ctrl+V",
+      plainText: "Coller comme texte brut",
+      plainTextDescription: "Coller sans aucune mise en forme",
+      plainTextShortcut: "Ctrl+Maj+V",
+      readingClipboard: "Lecture du presse-papiers...",
+      preview: "Aperçu",
+      noContent: "Aucun contenu disponible à coller",
+      clipboardError: "Impossible de lire le presse-papiers. Veuillez utiliser Ctrl+V pour coller."
+    },
+    footnoteProperties: {
+      title: "Propriétés des notes de bas de page et de fin",
+      footnotes: "Notes de bas de page",
+      endnotes: "Notes de fin",
+      position: "Position",
+      numberFormat: "Format de numérotation",
+      startAt: "À partir de",
+      numbering: "Numérotation",
+      footnotePositions: {
+        bottomOfPage: "Bas de page",
+        belowText: "Sous le texte"
+      },
+      endnotePositions: {
+        endOfDocument: "Fin du document",
+        endOfSection: "Fin de la section"
+      },
+      numberingOptions: {
+        continuous: "Continue",
+        restartSection: "Recommencer à chaque section",
+        restartPage: "Recommencer à chaque page"
+      },
+      formats: {
+        decimal: "1, 2, 3, ...",
+        lowerRoman: "i, ii, iii, ...",
+        upperRoman: "I, II, III, ...",
+        lowerAlpha: "a, b, c, ...",
+        upperAlpha: "A, B, C, ...",
+        symbols: "*, †, ‡, ..."
+      }
+    },
+    keyboardShortcuts: {
+      ariaLabel: "Raccourcis clavier",
+      searchPlaceholder: "Rechercher des raccourcis...",
+      categories: {
+        editing: "Modification",
+        formatting: "Mise en forme",
+        navigation: "Navigation",
+        clipboard: "Presse-papiers",
+        selection: "Sélection",
+        view: "Affichage",
+        file: "Fichier",
+        other: "Autre"
+      },
+      shortcuts: {
+        save: "Enregistrer",
+        saveDescription: "Enregistrer le document",
+        print: "Imprimer",
+        printDescription: "Imprimer le document",
+        undo: "Annuler",
+        undoDescription: "Annuler la dernière action",
+        redo: "Rétablir",
+        redoDescription: "Rétablir la dernière action",
+        delete: "Supprimer",
+        deleteDescription: "Supprimer le texte sélectionné",
+        find: "Rechercher",
+        findDescription: "Rechercher du texte dans le document",
+        findReplace: "Rechercher et remplacer",
+        findReplaceDescription: "Rechercher et remplacer du texte",
+        cut: "Couper",
+        cutDescription: "Couper le texte sélectionné",
+        copy: "Copier",
+        copyDescription: "Copier le texte sélectionné",
+        paste: "Coller",
+        pasteDescription: "Coller depuis le presse-papiers",
+        pastePlainText: "Coller comme texte brut",
+        pastePlainTextDescription: "Coller sans mise en forme",
+        bold: "Gras",
+        boldDescription: "Activer/désactiver le gras",
+        italic: "Italique",
+        italicDescription: "Activer/désactiver l'italique",
+        underline: "Souligné",
+        underlineDescription: "Activer/désactiver le texte souligné",
+        strikethrough: "Barré",
+        strikethroughDescription: "Activer/désactiver le texte barré",
+        subscript: "Indice",
+        subscriptDescription: "Activer/désactiver l'indice",
+        superscript: "Exposant",
+        superscriptDescription: "Activer/désactiver l'exposant",
+        alignLeft: "Aligner à gauche",
+        alignLeftDescription: "Aligner le paragraphe à gauche",
+        alignCenter: "Centrer",
+        alignCenterDescription: "Centrer le paragraphe",
+        alignRight: "Aligner à droite",
+        alignRightDescription: "Aligner le paragraphe à droite",
+        justify: "Justifier",
+        justifyDescription: "Justifier le paragraphe",
+        increaseIndent: "Augmenter le décalage",
+        increaseIndentDescription: "Augmenter l'indentation du paragraphe",
+        decreaseIndent: "Diminuer le décalage",
+        decreaseIndentDescription: "Réduire l'indentation du paragraphe",
+        selectAll: "Tout sélectionner",
+        selectAllDescription: "Sélectionner tout le contenu",
+        selectWord: "Sélectionner le mot",
+        selectWordDescription: "Sélectionner le mot actuel",
+        selectParagraph: "Sélectionner le paragraphe",
+        selectParagraphDescription: "Sélectionner le paragraphe actuel",
+        extendSelectionByWord: "Étendre la sélection par mot",
+        extendSelectionByWordDescription: "Étendre la sélection au mot suivant/précédent",
+        extendSelectionToLineEdge: "Étendre la sélection au bord de la ligne",
+        extendSelectionToLineEdgeDescription: "Étendre la sélection au début/à la fin de la ligne",
+        moveByWord: "Déplacement par mot",
+        moveByWordDescription: "Déplacer le curseur au mot suivant/précédent",
+        moveToLineStart: "Aller au début de la ligne",
+        moveToLineStartDescription: "Déplacer le curseur au début de la ligne",
+        moveToLineEnd: "Aller à la fin de la ligne",
+        moveToLineEndDescription: "Déplacer le curseur à la fin de la ligne",
+        moveToDocumentStart: "Aller au début du document",
+        moveToDocumentStartDescription: "Déplacer le curseur au début du document",
+        moveToDocumentEnd: "Aller à la fin du document",
+        moveToDocumentEndDescription: "Déplacer le curseur à la fin du document",
+        pageUp: "Page précédente",
+        pageUpDescription: "Défiler d'une page vers le haut",
+        pageDown: "Page suivante",
+        pageDownDescription: "Défiler d'une page vers le bas",
+        zoomIn: "Zoom avant",
+        zoomInDescription: "Augmenter le niveau de zoom",
+        zoomOut: "Zoom arrière",
+        zoomOutDescription: "Diminuer le niveau de zoom",
+        resetZoom: "Réinitialiser le zoom",
+        resetZoomDescription: "Réinitialiser le zoom à 100 %",
+        keyboardShortcuts: "Raccourcis clavier",
+        keyboardShortcutsDescription: "Afficher cette boîte d'aide",
+        insertLink: "Insérer un lien",
+        insertLinkDescription: "Insérer ou modifier un lien"
+      },
+      noResults: "Aucun raccourci trouvé pour « {query} »",
+      pressEscToClose: "Appuyez sur {key} pour fermer",
+      or: "ou"
+    },
+    watermark: {
+      applyButton: "Appliquer",
+      cancelButton: "Annuler",
+      colorLabel: "Couleur",
+      diagonal: "Diagonale",
+      fontLabel: "Police",
+      horizontal: "Horizontale",
+      layoutLabel: "Disposition",
+      noWatermark: "Aucun filigrane",
+      picture: "Filigrane image",
+      presetLabel: "Prédéfini",
+      scale: "Échelle",
+      selectPicture: "Sélectionner une image…",
+      semitransparent: "Semi-transparent",
+      sizeAuto: "Auto",
+      sizeLabel: "Taille",
+      text: "Filigrane texte",
+      textLabel: "Texte",
+      title: "Filigrane",
+      washout: "Estompé"
+    }
+  },
+  comments: {
+    resolved: "Résolu",
+    resolve: "Résoudre",
+    reopen: "Rouvrir",
+    moreOptions: "Plus d'options",
+    unknown: "Inconnu",
+    addComment: "Ajouter un commentaire...",
+    replyPlaceholder: "Répondre ou mentionner d'autres personnes avec @",
+    replyCount: "{count, plural, one {# réponse} other {# réponses}}"
+  },
+  trackedChanges: {
+    unknown: "Inconnu",
+    replaced: "Remplacé",
+    with: "par",
+    added: "Ajouté",
+    deleted: "Supprimé"
+  },
+  contextMenu: {
+    ariaLabel: "Menu des actions IA",
+    textMenuAriaLabel: "Menu d'édition de texte",
+    customPromptPlaceholder: "Saisir une consigne personnalisée...",
+    cut: "Couper",
+    cutShortcut: "Ctrl+X",
+    copy: "Copier",
+    copyShortcut: "Ctrl+C",
+    paste: "Coller",
+    pasteShortcut: "Ctrl+V",
+    pastePlainText: "Coller comme texte brut",
+    pastePlainTextShortcut: "Ctrl+Maj+V",
+    delete: "Supprimer",
+    deleteShortcut: "Suppr",
+    selectAll: "Tout sélectionner",
+    selectAllShortcut: "Ctrl+A",
+    selected: "Sélectionné :",
+    aiActions: {
+      askAi: "Demander à l'IA",
+      rewrite: "Réécrire",
+      expand: "Développer",
+      summarize: "Résumer",
+      translate: "Traduire",
+      explain: "Expliquer",
+      fixGrammar: "Corriger la grammaire",
+      makeFormal: "Rendre formel",
+      makeCasual: "Rendre informel",
+      custom: "Personnalisé"
+    }
+  },
+  documentOutline: {
+    ariaLabel: "Plan du document",
+    closeAriaLabel: "Fermer le plan",
+    closeTitle: "Fermer le plan",
+    title: "Plan",
+    noHeadings: "Aucun titre trouvé. Ajoutez des titres à votre document pour les voir apparaître ici."
+  },
+  sidebar: {
+    ariaLabel: "Barre latérale des annotations"
+  },
+  viewer: {
+    pageIndicator: "{current} sur {total}"
+  },
+  titleBar: {
+    untitled: "Sans titre",
+    documentNameAriaLabel: "Nom du document",
+    menuBarAriaLabel: "Barre de menus"
+  },
+  errors: {
+    loadingDocument: "Chargement du document...",
+    noDocumentLoaded: "Aucun document chargé",
+    failedToLoad: "Échec du chargement du document",
+    unableToParse: "Impossible d'analyser le document",
+    somethingWentWrong: "Une erreur est survenue",
+    errorDescription: "Une erreur s'est produite lors du rendu de ce composant. Veuillez réessayer ou contacter le support si le problème persiste.",
+    errorLabel: "Erreur :",
+    componentStack: "Pile de composants :",
+    tryAgain: "Réessayer",
+    showDetails: "Afficher les détails",
+    hideDetails: "Masquer les détails",
+    unsavedChanges: "Vous avez des modifications non enregistrées. Voulez-vous vraiment quitter ?"
+  },
+  table: {
+    insertRowAbove: "Insérer une ligne au-dessus",
+    insertRowBelow: "Insérer une ligne en dessous",
+    insertColumnLeft: "Insérer une colonne à gauche",
+    insertColumnRight: "Insérer une colonne à droite",
+    deleteRow: "Supprimer la ligne",
+    deleteColumn: "Supprimer la colonne",
+    deleteTable: "Supprimer le tableau",
+    mergeCells: "Fusionner les cellules",
+    splitCell: "Fractionner la cellule",
+    editingTools: "Outils d'édition de tableau",
+    label: "Tableau :",
+    cellFillColor: "Couleur de remplissage des cellules",
+    borderColor: "Couleur de la bordure",
+    borderWidth: "Épaisseur de la bordure",
+    unknownAction: "Action inconnue",
+    borders: {
+      all: "Toutes les bordures",
+      outside: "Bordures extérieures",
+      inside: "Bordures intérieures",
+      none: "Aucune bordure",
+      remove: "Supprimer les bordures",
+      top: "Bordure supérieure",
+      bottom: "Bordure inférieure",
+      left: "Bordure gauche",
+      right: "Bordure droite",
+      styleAriaLabel: "Style de bordure",
+      tooltip: "Bordures"
+    },
+    moreOptions: "Plus d'options de tableau",
+    styles: {
+      title: "Styles de tableau",
+      label: "Styles",
+      normalTable: "Tableau normal",
+      tableGrid: "Grille de tableau",
+      gridTableLight: "Tableau à grille clair",
+      plainTable1: "Tableau simple 1",
+      plainTable2: "Tableau simple 2",
+      plainTable3: "Tableau simple 3",
+      plainTable4: "Tableau simple 4",
+      gridTable1Light: "Grille de tableau 1 clair",
+      gridTable4Accent1: "Grille de tableau 4 - Accent 1",
+      gridTable5Dark: "Grille de tableau 5 sombre",
+      listTable3Accent2: "Grille de tableau 3 Accent 2",
+      listTable4Accent3: "Grille de tableau 4 Accent 3",
+      gridTable4Accent5: "Grille de tableau 4 Accent 5",
+      gridTable4Accent6: "Grille de tableau 4 Accent 6"
+    },
+    selectTable: null
+  },
+  tableAdvanced: {
+    verticalAlignment: "Alignement vertical",
+    top: "Haut",
+    middle: "Milieu",
+    bottom: "Bas",
+    cellMargins: "Marges de cellule",
+    textDirection: "Orientation du texte",
+    textDirections: {
+      horizontal: "Horizontal (GàD)",
+      verticalRL: "Vertical (haut-bas, DàG)",
+      verticalLR: "Vertical (bas-haut, GàD)"
+    },
+    toggleNoWrap: "Activer/Désactiver le retour à la ligne",
+    rowHeight: "Hauteur de ligne",
+    heightRules: {
+      auto: "Auto",
+      atLeast: "Au moins",
+      exact: "Exacte"
+    },
+    rule: "Règle",
+    height: "Hauteur",
+    toggleHeaderRow: "Activer/Désactiver la ligne d'en-tête",
+    distributeColumns: "Uniformiser la largeur des colonnes",
+    autoFit: "Ajuster automatiquement au contenu",
+    tableProperties: "Propriétés du tableau...",
+    tableAlignment: "Alignement du tableau",
+    alignTableLeft: "Aligner le tableau à gauche",
+    alignTableCenter: "Centrer le tableau",
+    alignTableRight: "Aligner le tableau à droite",
+    tableOptionsMenu: "Menu des options de tableau",
+    tableOptions: "Options de tableau"
+  },
+  imageTransform: {
+    tooltip: "Transformer",
+    rotateClockwise: "Pivoter vers la droite",
+    rotateCounterClockwise: "Pivoter vers la gauche",
+    flipHorizontal: "Retourner horizontalement",
+    flipVertical: "Retourner verticalement"
+  },
+  imageWrap: {
+    inline: "En ligne avec le texte",
+    floatLeft: "Carré à gauche",
+    floatRight: "Carré à droite",
+    topAndBottom: "Haut et bas",
+    behindText: "Derrière le texte",
+    inFrontOfText: "Devant le texte",
+    tooltipPrefix: "Habillage : {label}",
+    menu: {
+      inLineWithText: "En ligne avec le texte",
+      squareLeft: "Carré à gauche",
+      squareRight: "Carré à droite",
+      behindText: "Derrière le texte",
+      inFrontOfText: "Devant le texte",
+      ariaLabel: "Options de disposition de l'image",
+      imageProperties: "Propriétés de l'image…"
+    },
+    menuDesc: {
+      inLineWithText: "L'image s'intègre dans la ligne comme un caractère",
+      squareLeft: "L'image est alignée à gauche, le texte l'entoure à droite",
+      squareRight: "L'image est alignée à droite, le texte l'entoure à gauche",
+      behindText: "L'image s'affiche en arrière-plan derrière le texte",
+      inFrontOfText: "L'image s'affiche au premier plan par-dessus le texte"
+    }
+  },
+  responsePreview: {
+    loading: "{action}...",
+    result: "{action} résultat",
+    closeEsc: "Fermer (Échap)",
+    editPrompt: "Modifier le résultat avant d'accepter :",
+    changes: "Modifications :",
+    original: "Original :",
+    new: "Nouveau :",
+    cancelEdit: "Annuler la modification"
+  },
+  commentMarkers: {
+    resolvedComment: "Commentaire résolu",
+    comment: "Commentaire"
+  },
+  editor: {
+    toggleCommentsSidebar: "Afficher/masquer les commentaires",
+    showDocumentOutline: "Afficher le plan",
+    editing: "Éditer",
+    editingDescription: "Modifier directement le document",
+    suggesting: "Suggestions",
+    suggestingDescription: "Les modifications deviennent des suggestions",
+    viewing: "Affichage",
+    viewingDescription: "Lecture seule, aucune modification",
+    failedToParse: "Impossible d'analyser le document",
+    linkRemoved: "Lien supprimé",
+    linkCopied: "Lien copié dans le presse-papiers",
+    failedToSave: "Échec de l'enregistrement du document"
+  },
+  hyperlinkPopup: {
+    displayTextPlaceholder: "Texte à afficher",
+    urlPlaceholder: "https://exemple.com",
+    copyLink: "Copier le lien",
+    editLink: "Modifier le lien",
+    removeLink: "Supprimer le lien"
+  },
+  headerFooter: {
+    header: "En-tête",
+    footer: "Pied de page",
+    options: "Options",
+    insertPageNumber: "Insérer le numéro de page",
+    insertTotalPages: "Insérer le nombre total de pages",
+    remove: "Supprimer {label}",
+    closeEditing: "Fermer l'édition de {label}"
+  },
+  image: {
+    placeholder: "Insérer une image",
+    placeholderText: "[Image]",
+    editableAriaLabel: "Éditer l'image"
+  },
+  imageOverlay: {
+    rotate: "Faire pivoter",
+    imageProperties: "Propriétés de l'image",
+    deleteImage: "Supprimer l'image",
+    replaceImage: null
+  },
+  ruler: {
+    horizontal: "Règle horizontale",
+    vertical: "Règle verticale",
+    firstLineIndent: "Indentation de première ligne",
+    leftIndent: "Décalage à gauche",
+    rightIndent: "Décalage à droite",
+    topMargin: "Marge supérieure",
+    bottomMargin: "Marge inférieure"
+  },
+  print: {
+    label: "Imprimer",
+    allPages: "Tout ({totalPages} pages)",
+    singlePage: "Page {start}",
+    pageRange: "Pages {start}-{end}"
+  },
+  unsaved: {
+    unsaved: "Non enregistré",
+    saved: "Enregistré",
+    unsavedTitle: "Le document a des modifications non enregistrées",
+    savedTitle: "Toutes les modifications ont été enregistrées",
+    unsavedAriaLabel: "Modifications non enregistrées",
+    savedAriaLabel: "Toutes les modifications ont été enregistrées"
+  },
+  loading: {
+    label: "Chargement"
+  },
+  agentPanel: {
+    defaultTitle: "Assistant",
+    toggle: "Ouvrir l'assistant",
+    close: "Fermer",
+    resizeHandle: "Redimensionner",
+    thinking: "L'assistant réfléchit...",
+    composerPlaceholder: "Demander à l'assistant…",
+    send: "Envoyer",
+    timeline: {
+      working: "Traitement… {count, plural, one {# étape} other {# étapes}}",
+      summary: "{count, plural, one {# étape} other {# étapes}}",
+      earlier: "+ {count, plural, one {# étape précédente} other {# étapes précédentes}}"
+    }
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null,
+    tablePropertiesChanged: null
   }
 };
 
@@ -1690,7 +2664,11 @@ var he_default = {
     open: "פתיחה",
     openShortcut: "Ctrl+O",
     save: "שמירה",
-    saveShortcut: "Ctrl+S"
+    saveShortcut: "Ctrl+S",
+    watermark: "סימן מים",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -1726,7 +2704,9 @@ var he_default = {
     subscriptShortcut: "כתב תחתי",
     imageProperties: "מאפייני תמונה",
     imagePropertiesShortcut: "מאפייני תמונה",
-    clearFormatting: "נקה עיצוב"
+    clearFormatting: "נקה עיצוב",
+    commentsAndChanges: null,
+    moreItems: null
   },
   alignment: {
     alignLeft: "יישור לשמאל",
@@ -1751,7 +2731,8 @@ var he_default = {
     single: "יחיד",
     double: "כפול",
     lineSpacingTitle: "מרחק בין שורות: {label}",
-    paragraphSpacing: "מרחק בין פסקאות"
+    paragraphSpacing: "מרחק בין פסקאות",
+    label: null
   },
   styles: {
     selectAriaLabel: "בחר סגנון פסקה",
@@ -1766,7 +2747,9 @@ var he_default = {
     selectAriaLabel: "בחר סוג גופן",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monospace"
+    monospace: "Monospace",
+    other: null,
+    documentFonts: null
   },
   fontSize: {
     decrease: "הקטנת גופן",
@@ -1775,7 +2758,10 @@ var he_default = {
     listLabel: "גדלי גופן"
   },
   zoom: {
-    ariaLabel: "זום: {label}"
+    ariaLabel: "זום: {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
   },
   colorPicker: {
     ariaLabel: "בחר צבע {type}",
@@ -2180,6 +3166,27 @@ var he_default = {
       noResults: 'לא נמצאו קיצורים עבור "{query}"',
       pressEscToClose: "לחץ {key} כדי לסגור",
       or: "או"
+    },
+    watermark: {
+      applyButton: "החלה",
+      cancelButton: "ביטול",
+      colorLabel: "צבע",
+      diagonal: "אלכסוני",
+      fontLabel: "גופן",
+      horizontal: "אופקי",
+      layoutLabel: "פריסה",
+      noWatermark: "ללא סימן מים",
+      picture: "סימן מים תמונה",
+      presetLabel: "קבוע מראש",
+      scale: "קנה מידה",
+      selectPicture: "בחר תמונה…",
+      semitransparent: "שקוף למחצה",
+      sizeAuto: "אוטומטי",
+      sizeLabel: "גודל",
+      text: "סימן מים טקסט",
+      textLabel: "טקסט",
+      title: "סימן מים",
+      washout: "דהוי"
     }
   },
   comments: {
@@ -2305,7 +3312,8 @@ var he_default = {
       listTable4Accent3: "טבלת רשימה 4 הדגשה 3",
       gridTable4Accent5: "רשת טבלה 4 הדגשה 5",
       gridTable4Accent6: "רשת טבלה 4 הדגשה 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "יישור אנכי",
@@ -2466,7 +3474,1771 @@ var he_default = {
   imageOverlay: {
     deleteImage: "מחק תמונה",
     imageProperties: "מאפייני תמונה",
-    rotate: "סובב"
+    rotate: "סובב",
+    replaceImage: null
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
+  }
+};
+
+// hi.json
+var hi_default = {
+  _lang: "hi",
+  common: {
+    cancel: "रद्द करें",
+    insert: "डालें",
+    apply: "लागू करें",
+    close: "बंद करें",
+    delete: "हटाएं",
+    update: "अपडेट करें",
+    save: "सहेजें",
+    retry: "पुनः प्रयास करें",
+    send: "भेजें",
+    edit: "संपादित करें",
+    comment: "टिप्पणी",
+    reply: "जवाब दें",
+    accept: "स्वीकार करें",
+    reject: "अस्वीकार करें",
+    dismiss: "खारिज करें",
+    change: "बदलें",
+    clear: "साफ करें",
+    px: "px",
+    closeDialog: "डायलॉग बंद करें"
+  },
+  toolbar: {
+    ariaLabel: "प्रारूपण टूलबार",
+    file: "फ़ाइल",
+    format: "प्रारूप",
+    insert: "डालें",
+    open: "खोलें",
+    openShortcut: "Ctrl+O",
+    save: "सहेजें",
+    saveShortcut: "Ctrl+S",
+    print: "प्रिंट करें",
+    printShortcut: "Ctrl+P",
+    pageSetup: "पेज सेटअप",
+    leftToRight: "बाएं से दाएं टेक्स्ट",
+    rightToLeft: "दाएं से बाएं टेक्स्ट",
+    image: "चित्र",
+    table: "तालिका",
+    pageBreak: "पेज ब्रेक",
+    tableOfContents: "विषय-सूची",
+    symbol: "प्रतीक",
+    help: "सहायता",
+    reportIssue: "समस्या की रिपोर्ट करें",
+    watermark: "वॉटरमार्क",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
+  },
+  formattingBar: {
+    groups: {
+      history: "इतिहास",
+      zoom: "ज़ूम",
+      styles: "शैली",
+      font: "फ़ॉन्ट",
+      textFormatting: "टेक्स्ट प्रारूपण",
+      script: "स्क्रिप्ट",
+      alignment: "संरेखण",
+      listFormatting: "सूची प्रारूपण",
+      image: "चित्र",
+      table: "तालिका"
+    },
+    undo: "पूर्ववत करें",
+    undoShortcut: "पूर्ववत करें (Ctrl+Z)",
+    redo: "पुनः करें",
+    redoShortcut: "पुनः करें (Ctrl+Y)",
+    bold: "बोल्ड",
+    boldShortcut: "बोल्ड (Ctrl+B)",
+    italic: "इटैलिक",
+    italicShortcut: "इटैलिक (Ctrl+I)",
+    underline: "रेखांकित",
+    underlineShortcut: "रेखांकित (Ctrl+U)",
+    strikethrough: "बीच से काटें",
+    fontColor: "फ़ॉन्ट का रंग",
+    highlightColor: "टेक्स्ट हाइलाइट का रंग",
+    insertLink: "लिंक डालें",
+    insertLinkShortcut: "लिंक डालें (Ctrl+K)",
+    superscript: "सुपरस्क्रिप्ट",
+    superscriptShortcut: "सुपरस्क्रिप्ट (Ctrl+Shift+=)",
+    subscript: "सबस्क्रिप्ट",
+    subscriptShortcut: "सबस्क्रिप्ट (Ctrl+=)",
+    imageProperties: "चित्र की विशेषताएँ",
+    imagePropertiesShortcut: "चित्र की विशेषताएँ (ऑल्ट टेक्स्ट, बॉर्डर)...",
+    clearFormatting: "प्रारूपण साफ करें",
+    commentsAndChanges: null,
+    moreItems: null
+  },
+  alignment: {
+    alignLeft: "बाएं संरेखित करें",
+    alignLeftShortcut: "Ctrl+L",
+    center: "केंद्रित करें",
+    centerShortcut: "Ctrl+E",
+    alignRight: "दाएं संरेखित करें",
+    alignRightShortcut: "Ctrl+R",
+    justify: "दोनों ओर संरेखित करें",
+    justifyShortcut: "Ctrl+J"
+  },
+  lists: {
+    ariaLabel: "सूची प्रारूपण",
+    typeAriaLabel: "सूची का प्रकार",
+    indentationAriaLabel: "सूची इंडेंटेशन",
+    bulletList: "बुलेट सूची",
+    numberedList: "नंबर वाली सूची",
+    decreaseIndent: "इंडेंट कम करें",
+    increaseIndent: "इंडेंट बढ़ाएं"
+  },
+  lineSpacing: {
+    single: "एकल",
+    double: "दुगुना",
+    lineSpacingTitle: "लाइन स्पेसिंग: {label}",
+    paragraphSpacing: "पैराग्राफ स्पेसिंग",
+    label: null
+  },
+  styles: {
+    selectAriaLabel: "पैराग्राफ शैली चुनें",
+    normalText: "सामान्य टेक्स्ट",
+    title: "शीर्षक",
+    subtitle: "उपशीर्षक",
+    heading1: "शीर्षक 1",
+    heading2: "शीर्षक 2",
+    heading3: "शीर्षक 3"
+  },
+  font: {
+    selectAriaLabel: "फ़ॉन्ट फैमिली चुनें",
+    sansSerif: "Sans Serif",
+    serif: "Serif",
+    monospace: "Monospace",
+    other: null,
+    documentFonts: null
+  },
+  fontSize: {
+    decrease: "फ़ॉन्ट आकार घटाएं",
+    increase: "फ़ॉन्ट आकार बढ़ाएं",
+    label: "फ़ॉन्ट का आकार",
+    listLabel: "फ़ॉन्ट आकार"
+  },
+  zoom: {
+    ariaLabel: "ज़ूम: {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
+  },
+  colorPicker: {
+    ariaLabel: "{type} रंग पिकर",
+    highlightColors: "हाइलाइट रंग",
+    customColor: "कस्टम रंग",
+    noColor: "कोई रंग नहीं",
+    automatic: "स्वचालित",
+    themeColors: "थीम के रंग",
+    standardColors: "मानक रंग",
+    colors: {
+      black: "काला",
+      darkRed: "गहरा लाल",
+      red: "लाल",
+      orange: "नारंगी",
+      yellow: "पीला",
+      darkYellow: "गहरा पीला",
+      green: "हरा",
+      darkGreen: "गहरा हरा",
+      teal: "टील",
+      darkTeal: "गहरा टील",
+      blue: "नीला",
+      darkBlue: "गहरा नीला",
+      purple: "बैंगनी",
+      darkPurple: "गहरा बैंगनी",
+      brown: "भूरा",
+      grey50: "ग्रे 50%",
+      grey25: "ग्रे 25%",
+      grey10: "ग्रे 10%",
+      white: "सफ़ेद",
+      lightRed: "हल्का लाल",
+      lightOrange: "हल्का नारंगी",
+      lightYellow: "हल्का पीला",
+      lightGreen: "हल्का हरा",
+      lightBlue: "हल्का नीला",
+      lightPurple: "हल्का बैंगनी",
+      pink: "गुलाबी",
+      rose: "रोज़",
+      gold: "सुनहरा",
+      aqua: "एक्वा",
+      lavender: "लैवेंडर",
+      silver: "चांदी",
+      darkOrange: "गहरा नारंगी",
+      darkGray: "गहरा ग्रे",
+      gray: "ग्रे",
+      cyan: "स्यान",
+      magenta: "मैजेंटा",
+      paleGreen: "हल्का हरा",
+      lightCyan: "हल्का स्यान",
+      skyBlue: "आसमानी नीला",
+      lightBlue2: "हल्का नीला 2",
+      lightMagenta: "हल्का मैजेंटा",
+      brightGreen: "चमकीला हरा",
+      violet: "बैंगनी"
+    }
+  },
+  dialogs: {
+    findReplace: {
+      titleFind: "खोजें",
+      titleFindReplace: "खोजें और बदलें",
+      findLabel: "खोजें:",
+      findPlaceholder: "खोजने के लिए टेक्स्ट दर्ज करें...",
+      findAriaLabel: "टेक्स्ट खोजें",
+      findPrevious: "पिछला खोजें",
+      findPreviousTitle: "पिछला खोजें (Shift+Enter)",
+      findNext: "अगला खोजें",
+      findNextTitle: "अगला खोजें (Enter)",
+      matchCount: "{total} में से {current} मिलान",
+      noResults: "कोई परिणाम नहीं मिला",
+      replaceLabel: "इससे बदलें:",
+      replacePlaceholder: "बदलने के लिए टेक्स्ट दर्ज करें...",
+      replaceAriaLabel: "टेक्स्ट बदलें",
+      replaceButton: "बदलें",
+      replaceCurrentTitle: "वर्तमान मिलान को बदलें",
+      replaceAllButton: "सभी बदलें",
+      replaceAllTitle: "सभी मिलान बदलें",
+      matchCase: "केस संवेदनशील",
+      wholeWords: "पूरा शब्द",
+      matchesFound: "{total} मिलान मिले",
+      toggleReplace: "+ बदलें"
+    },
+    hyperlink: {
+      titleEdit: "हाइपरलिंक संपादित करें",
+      titleInsert: "हाइपरलिंक डालें",
+      tabWebAddress: "वेब पता",
+      tabBookmark: "बुकमार्क",
+      urlLabel: "URL",
+      urlPlaceholder: "https://example.com",
+      urlHint: "वेब पता, ईमेल (mailto:) या फ़ोन (tel:) दर्ज करें",
+      bookmarkLabel: "बुकमार्क",
+      bookmarkPlaceholder: "बुकमार्क चुनें...",
+      displayTextLabel: "दिखाया जाने वाला टेक्स्ट",
+      displayTextPlaceholder: "दिखाने के लिए टेक्स्ट (वैकल्पिक)",
+      displayTextHint: "चयनित टेक्स्ट का उपयोग करने के लिए खाली छोड़ दें",
+      tooltipLabel: "टूलटिप (वैकल्पिक)",
+      tooltipPlaceholder: "होवर करने पर दिखने वाला टेक्स्ट",
+      removeLink: "लिंक हटाएं",
+      invalidUrl: "कृपया एक वैध URL दर्ज करें",
+      urlRequired: "URL आवश्यक है"
+    },
+    insertTable: {
+      title: "तालिका डालें",
+      hoverToSelect: "आकार चुनने के लिए होवर करें",
+      tableSize: "{cols} x {rows} तालिका",
+      orSpecifySize: "या आकार निर्दिष्ट करें",
+      rowsLabel: "पंक्तियाँ:",
+      columnsLabel: "स्तंभ:",
+      insertButton: "तालिका डालें",
+      sizeSelector: "तालिका आकार चयनकर्ता",
+      columnWidthLabel: "स्तंभ की चौड़ाई",
+      fixedWidth: "निश्चित",
+      autofit: "सामग्री के अनुसार स्वतः फिट करें",
+      tableStyleLabel: "तालिका शैली",
+      validationHint: "पंक्तियाँ: {minRows}-{maxRows}, स्तंभ: {minCols}-{maxCols}"
+    },
+    splitCell: {
+      title: "सेल विभाजित करें",
+      description: "सेट करें कि चयनित सेल को कितनी पंक्तियों और स्तंभों में विभाजित करना है।",
+      rowsLabel: "पंक्तियाँ:",
+      columnsLabel: "स्तंभ:",
+      currentMinimum: "वर्तमान विस्तार से न्यूनतम: {rows} पंक्ति x {cols} स्तंभ",
+      minValue: "कम से कम {rows} पंक्ति और {cols} स्तंभ का उपयोग करें।",
+      notOneByOne: "कम से कम दो परिणामी सेल चुनें।"
+    },
+    insertImage: {
+      title: "चित्र डालें",
+      uploadAriaLabel: "चित्र अपलोड करने के लिए क्लिक करें या खींचें",
+      uploadText: "चुनने के लिए क्लिक करें या चित्र को यहां खींचकर छोड़ें",
+      uploadSubtext: "10MB तक PNG, JPG, GIF",
+      dimensions: "आयाम",
+      widthLabel: "चौड़ाई:",
+      heightLabel: "ऊंचाई:",
+      aspectRatioLocked: "पहलू अनुपात लॉक किया गया",
+      aspectRatioUnlocked: "पहलू अनुपात अनलॉक किया गया",
+      altTextLabel: "वैकल्पिक टेक्स्ट (वैकल्पिक)",
+      altTextPlaceholder: "पहुंच-योग्यता के लिए चित्र का वर्णन करें",
+      insertButton: "चित्र डालें",
+      invalidFile: "कृपया एक वैध चित्र फ़ाइल चुनें",
+      fileTooLarge: "चित्र फ़ाइल बहुत बड़ी है (अधिकतम 10MB)",
+      readFailed: "चित्र फ़ाइल पढ़ने में विफल",
+      loadFailed: "चित्र लोड करने में विफल",
+      preview: "पूर्वावलोकन"
+    },
+    insertSymbol: {
+      title: "प्रतीक डालें",
+      searchPlaceholder: "प्रतीक खोजें (वर्ण या यूनिकोड)...",
+      noResultsEmpty: "कोई प्रतीक नहीं मिला",
+      noResults: '"{query}" के लिए कोई प्रतीक नहीं मिला',
+      decimal: "दशमलव: {value}",
+      recent: "हाल का:",
+      categories: {
+        common: "सामान्य",
+        arrows: "तीर",
+        math: "गणित",
+        greek: "ग्रीक",
+        shapes: "आकृतियाँ",
+        punctuation: "विराम चिह्न",
+        currency: "मुद्रा",
+        music: "संगीत",
+        emoji: "इमोजी"
+      }
+    },
+    imageProperties: {
+      title: "चित्र की विशेषताएँ",
+      altText: "वैकल्पिक टेक्स्ट",
+      altTextPlaceholder: "पहुंच-योग्यता के लिए इस चित्र का वर्णन करें...",
+      border: "बॉर्डर",
+      width: "चौड़ाई",
+      style: "शैली",
+      color: "रंग",
+      preview: "पूर्वावलोकन",
+      textWrapping: "टेक्स्ट रैपिंग",
+      dimensions: "आयाम",
+      widthLabel: "चौड़ाई:",
+      heightLabel: "ऊंचाई:",
+      lockAspectRatio: "पहलू अनुपात लॉक करें",
+      wrapOptions: {
+        inline: "टेक्स्ट के साथ इनलाइन",
+        wrapRight: "टेक्स्ट रैप करें, बाईं ओर तैरें",
+        wrapLeft: "टेक्स्ट रैप करें, दाईं ओर तैरें",
+        topAndBottom: "ऊपर और नीचे",
+        behind: "टेक्स्ट के पीछे",
+        inFront: "टेक्स्ट के सामने"
+      },
+      borderStyles: {
+        solid: "ठोस",
+        dashed: "डैशयुक्त",
+        dotted: "बिंदुदार",
+        double: "दोगुना",
+        groove: "ग्रूव",
+        ridge: "रिज",
+        inset: "इनसेट",
+        outset: "आउटसेट"
+      }
+    },
+    imagePosition: {
+      title: "चित्र की स्थिति",
+      horizontal: "क्षैतिज",
+      vertical: "लंबवत",
+      position: "स्थिति",
+      alignment: "संरेखण",
+      offset: "ऑफ़सेट",
+      offsetPx: "ऑफ़सेट (px)",
+      align: "संरेखित करें",
+      relativeTo: "के सापेक्ष",
+      alignOptions: {
+        left: "बाएं",
+        center: "केंद्र",
+        right: "दाएं",
+        top: "ऊपर",
+        bottom: "नीचे"
+      },
+      relativeOptions: {
+        page: "पेज",
+        column: "स्तंभ",
+        margin: "हाशिया",
+        character: "वर्ण",
+        paragraph: "पैराग्राफ",
+        line: "लाइन"
+      }
+    },
+    pageSetup: {
+      title: "पेज सेटअप",
+      pageSize: "पेज का आकार",
+      sizeLabel: "आकार",
+      custom: "कस्टम",
+      orientation: "अभिमुखता",
+      portrait: "पोर्ट्रेट",
+      landscape: "लैंडस्केप",
+      margins: "हाशिया (मार्जिन)",
+      top: "ऊपर",
+      bottom: "नीचे",
+      left: "बाएं",
+      right: "दाएं",
+      pageSizes: {
+        letter: 'Letter (8.5" × 11")',
+        a4: 'A4 (8.27" × 11.69")',
+        legal: 'Legal (8.5" × 14")',
+        a3: 'A3 (11.69" × 16.54")',
+        a5: 'A5 (5.83" × 8.27")',
+        b5: 'B5 (6.93" × 9.84")',
+        executive: 'Executive (7.25" × 10.5")'
+      }
+    },
+    tableProperties: {
+      title: "तालिका की विशेषताएँ",
+      widthType: "चौड़ाई का प्रकार",
+      widthLabel: "चौड़ाई",
+      alignmentLabel: "संरेखण",
+      widthTypes: {
+        auto: "स्वतः",
+        fixed: "निश्चित (twips)",
+        percentage: "प्रतिशत"
+      },
+      units: {
+        fiftiethsPercent: "(% का 50वां भाग)",
+        twips: "tw"
+      },
+      alignOptions: {
+        left: "बाएं",
+        center: "केंद्र",
+        right: "दाएं"
+      }
+    },
+    pasteSpecial: {
+      title: "विशेष रूप से पेस्ट करें",
+      keepFormatting: "स्रोत प्रारूपण बनाए रखें",
+      keepFormattingDescription: "मूल प्रारूपण के साथ पेस्ट करें",
+      keepFormattingShortcut: "Ctrl+V",
+      plainText: "सादे टेक्स्ट के रूप में पेस्ट करें",
+      plainTextDescription: "बिना किसी प्रारूपण के पेस्ट करें",
+      plainTextShortcut: "Ctrl+Shift+V",
+      readingClipboard: "क्लिपबोर्ड पढ़ रहा है...",
+      preview: "पूर्वावलोकन:",
+      noContent: "पेस्ट करने के लिए कोई सामग्री उपलब्ध नहीं है",
+      clipboardError: "क्लिपबोर्ड पढ़ने में असमर्थ। कृपया पेस्ट करने के लिए Ctrl+V का उपयोग करें।"
+    },
+    footnoteProperties: {
+      title: "पाद-टिप्पणी और अंत-टिप्पणी की विशेषताएँ",
+      footnotes: "पाद-टिप्पणियाँ",
+      endnotes: "अंत-टिप्पणियाँ",
+      position: "स्थिति",
+      numberFormat: "संख्या प्रारूप",
+      startAt: "यहाँ से शुरू करें",
+      numbering: "क्रमांकन",
+      footnotePositions: {
+        bottomOfPage: "पेज के नीचे",
+        belowText: "टेक्स्ट के नीचे"
+      },
+      endnotePositions: {
+        endOfDocument: "दस्तावेज़ के अंत में",
+        endOfSection: "अनुभाग के अंत में"
+      },
+      numberingOptions: {
+        continuous: "निरंतर",
+        restartSection: "प्रत्येक अनुभाग को पुनरारंभ करें",
+        restartPage: "प्रत्येक पृष्ठ को पुनरारंभ करें"
+      },
+      formats: {
+        decimal: "1, 2, 3, ...",
+        lowerRoman: "i, ii, iii, ...",
+        upperRoman: "I, II, III, ...",
+        lowerAlpha: "a, b, c, ...",
+        upperAlpha: "A, B, C, ...",
+        symbols: "*, †, ‡, ..."
+      }
+    },
+    keyboardShortcuts: {
+      ariaLabel: "कीबोर्ड शॉर्टकट",
+      searchPlaceholder: "शॉर्टकट खोजें...",
+      categories: {
+        editing: "संपादन",
+        formatting: "प्रारूपण",
+        navigation: "नेविगेशन",
+        clipboard: "क्लिपबोर्ड",
+        selection: "चयन",
+        view: "देखें",
+        file: "फ़ाइल",
+        other: "अन्य"
+      },
+      shortcuts: {
+        save: "सहेजें",
+        saveDescription: "दस्तावेज़ सहेजें",
+        print: "प्रिंट करें",
+        printDescription: "दस्तावेज़ प्रिंट करें",
+        undo: "पूर्ववत करें",
+        undoDescription: "पिछली क्रिया को पूर्ववत करें",
+        redo: "पुनः करें",
+        redoDescription: "पिछली क्रिया को पुनः करें",
+        delete: "हटाएं",
+        deleteDescription: "चयनित टेक्स्ट हटाएं",
+        find: "खोजें",
+        findDescription: "दस्तावेज़ में टेक्स्ट खोजें",
+        findReplace: "खोजें और बदलें",
+        findReplaceDescription: "टेक्स्ट खोजें और बदलें",
+        cut: "काटें",
+        cutDescription: "चयनित टेक्स्ट काटें",
+        copy: "कॉपी करें",
+        copyDescription: "चयनित टेक्स्ट कॉपी करें",
+        paste: "पेस्ट करें",
+        pasteDescription: "क्लिपबोर्ड से पेस्ट करें",
+        pastePlainText: "सादे टेक्स्ट के रूप में पेस्ट करें",
+        pastePlainTextDescription: "बिना प्रारूपण के पेस्ट करें",
+        bold: "बोल्ड",
+        boldDescription: "बोल्ड प्रारूपण टॉगल करें",
+        italic: "इटैलिक",
+        italicDescription: "इटैलिक प्रारूपण टॉगल करें",
+        underline: "रेखांकित",
+        underlineDescription: "रेखांकित प्रारूपण टॉगल करें",
+        strikethrough: "बीच से काटें",
+        strikethroughDescription: "बीच से काटना टॉगल करें",
+        subscript: "सबस्क्रिप्ट",
+        subscriptDescription: "सबस्क्रिप्ट टॉगल करें",
+        superscript: "सुपरस्क्रिप्ट",
+        superscriptDescription: "सुपरस्क्रिप्ट टॉगल करें",
+        alignLeft: "बाएं संरेखित करें",
+        alignLeftDescription: "पैराग्राफ को बाएं संरेखित करें",
+        alignCenter: "केंद्रित करें",
+        alignCenterDescription: "पैराग्राफ को केंद्रित करें",
+        alignRight: "दाएं संरेखित करें",
+        alignRightDescription: "पैराग्राफ को दाएं संरेखित करें",
+        justify: "दोनों ओर संरेखित करें",
+        justifyDescription: "पैराग्राफ को दोनों ओर संरेखित करें",
+        increaseIndent: "इंडेंट बढ़ाएं",
+        increaseIndentDescription: "पैराग्राफ इंडेंट बढ़ाएं",
+        decreaseIndent: "इंडेंट कम करें",
+        decreaseIndentDescription: "पैराग्राफ इंडेंट कम करें",
+        selectAll: "सभी चुनें",
+        selectAllDescription: "सभी सामग्री चुनें",
+        selectWord: "शब्द चुनें",
+        selectWordDescription: "वर्तमान शब्द चुनें",
+        selectParagraph: "पैराग्राफ चुनें",
+        selectParagraphDescription: "वर्तमान पैराग्राफ चुनें",
+        extendSelectionByWord: "शब्द द्वारा चयन बढ़ाएं",
+        extendSelectionByWordDescription: "अगले/पिछले शब्द तक चयन बढ़ाएं",
+        extendSelectionToLineEdge: "लाइन के अंत तक चयन बढ़ाएं",
+        extendSelectionToLineEdgeDescription: "लाइन के प्रारंभ/अंत तक चयन बढ़ाएं",
+        moveByWord: "शब्द द्वारा आगे बढ़ें",
+        moveByWordDescription: "कर्सर को अगले/पिछले शब्द पर ले जाएं",
+        moveToLineStart: "लाइन के प्रारंभ में जाएं",
+        moveToLineStartDescription: "कर्सर को लाइन के प्रारंभ में ले जाएं",
+        moveToLineEnd: "लाइन के अंत में जाएं",
+        moveToLineEndDescription: "कर्सर को लाइन के अंत में ले जाएं",
+        moveToDocumentStart: "दस्तावेज़ के प्रारंभ में जाएं",
+        moveToDocumentStartDescription: "कर्सर को दस्तावेज़ के प्रारंभ में ले जाएं",
+        moveToDocumentEnd: "दस्तावेज़ के अंत में जाएं",
+        moveToDocumentEndDescription: "कर्सर को दस्तावेज़ के अंत में ले जाएं",
+        pageUp: "पेज ऊपर",
+        pageUpDescription: "एक पेज ऊपर स्क्रॉल करें",
+        pageDown: "पेज नीचे",
+        pageDownDescription: "एक पेज नीचे स्क्रॉल करें",
+        zoomIn: "ज़ूम इन",
+        zoomInDescription: "ज़ूम स्तर बढ़ाएं",
+        zoomOut: "ज़ूम आउट",
+        zoomOutDescription: "ज़ूम स्तर घटाएं",
+        resetZoom: "ज़ूम रीसेट करें",
+        resetZoomDescription: "ज़ूम को 100% पर रीसेट करें",
+        keyboardShortcuts: "कीबोर्ड शॉर्टकट",
+        keyboardShortcutsDescription: "यह सहायता संवाद दिखाएं",
+        insertLink: "लिंक डालें",
+        insertLinkDescription: "हाइपरलिंक डालें या संपादित करें"
+      },
+      noResults: '"{query}" से मेल खाने वाला कोई शॉर्टकट नहीं मिला',
+      pressEscToClose: "बंद करने के लिए {key} दबाएं",
+      or: "या"
+    },
+    watermark: {
+      applyButton: "लागू करें",
+      cancelButton: "रद्द करें",
+      colorLabel: "रंग",
+      diagonal: "विकर्ण",
+      fontLabel: "फ़ॉन्ट",
+      horizontal: "क्षैतिज",
+      layoutLabel: "लेआउट",
+      noWatermark: "कोई वॉटरमार्क नहीं",
+      picture: "चित्र वॉटरमार्क",
+      presetLabel: "प्रीसेट",
+      scale: "स्केल",
+      selectPicture: "चित्र चुनें…",
+      semitransparent: "अर्धपारदर्शी",
+      sizeAuto: "स्वतः",
+      sizeLabel: "आकार",
+      text: "टेक्स्ट वॉटरमार्क",
+      textLabel: "टेक्स्ट",
+      title: "वॉटरमार्क",
+      washout: "धुंधला"
+    }
+  },
+  comments: {
+    resolved: "सुलझाया गया",
+    resolve: "सुलझाएं",
+    reopen: "फिर से खोलें",
+    moreOptions: "अधिक विकल्प",
+    unknown: "अज्ञात",
+    addComment: "एक टिप्पणी जोड़ें...",
+    replyPlaceholder: "जवाब दें या @ के साथ दूसरों को जोड़ें",
+    replyCount: "{count, plural, one {# जवाब} other {# जवाब}}"
+  },
+  trackedChanges: {
+    unknown: "अज्ञात",
+    replaced: "प्रतिस्थापित किया गया",
+    with: "के साथ",
+    added: "जोड़ा गया",
+    deleted: "हटाया गया"
+  },
+  contextMenu: {
+    ariaLabel: "AI क्रियाएँ मेनू",
+    textMenuAriaLabel: "टेक्स्ट संपादन मेनू",
+    customPromptPlaceholder: "कस्टम प्रॉम्प्ट दर्ज करें...",
+    cut: "काटें",
+    cutShortcut: "Ctrl+X",
+    copy: "कॉपी करें",
+    copyShortcut: "Ctrl+C",
+    paste: "पेस्ट करें",
+    pasteShortcut: "Ctrl+V",
+    pastePlainText: "सादे टेक्स्ट के रूप में पेस्ट करें",
+    pastePlainTextShortcut: "Ctrl+Shift+V",
+    delete: "हटाएं",
+    deleteShortcut: "Del",
+    selectAll: "सभी चुनें",
+    selectAllShortcut: "Ctrl+A",
+    selected: "चयनित:",
+    aiActions: {
+      askAi: "AI से पूछें",
+      rewrite: "फिर से लिखें",
+      expand: "विस्तार करें",
+      summarize: "संक्षेप करें",
+      translate: "अनुवाद करें",
+      explain: "समझाएं",
+      fixGrammar: "व्याकरण ठीक करें",
+      makeFormal: "औपचारिक बनाएं",
+      makeCasual: "अनौपचारिक बनाएं",
+      custom: "कस्टम"
+    }
+  },
+  documentOutline: {
+    ariaLabel: "दस्तावेज़ की रूपरेखा",
+    closeAriaLabel: "रूपरेखा बंद करें",
+    closeTitle: "रूपरेखा बंद करें",
+    title: "रूपरेखा",
+    noHeadings: "कोई शीर्षक नहीं मिला। उन्हें यहाँ देखने के लिए अपने दस्तावेज़ में शीर्षक जोड़ें।"
+  },
+  sidebar: {
+    ariaLabel: "टिप्पणी साइडबार"
+  },
+  viewer: {
+    pageIndicator: "{total} में से {current}"
+  },
+  titleBar: {
+    untitled: "बिना शीर्षक वाला",
+    documentNameAriaLabel: "दस्तावेज़ का नाम",
+    menuBarAriaLabel: "मेनू बार"
+  },
+  errors: {
+    loadingDocument: "दस्तावेज़ लोड हो रहा है...",
+    noDocumentLoaded: "कोई दस्तावेज़ लोड नहीं हुआ",
+    failedToLoad: "दस्तावेज़ लोड करने में विफल",
+    unableToParse: "दस्तावेज़ का विश्लेषण करने में असमर्थ",
+    somethingWentWrong: "कुछ गलत हो गया",
+    errorDescription: "इस घटक को प्रस्तुत करते समय एक त्रुटि हुई। कृपया पुन: प्रयास करें या समस्या बने रहने पर सहायता से संपर्क करें।",
+    errorLabel: "त्रुटि:",
+    componentStack: "घटक स्टैक:",
+    tryAgain: "पुनः प्रयास करें",
+    showDetails: "विवरण दिखाएं",
+    hideDetails: "विवरण छिपाएं",
+    unsavedChanges: "आपके पास सहेजे न गए बदलाव हैं। क्या आप वाकई छोड़ना चाहते हैं?"
+  },
+  table: {
+    insertRowAbove: "पंक्ति ऊपर डालें",
+    insertRowBelow: "पंक्ति नीचे डालें",
+    insertColumnLeft: "स्तंभ बाईं ओर डालें",
+    insertColumnRight: "स्तंभ दाईं ओर डालें",
+    deleteRow: "पंक्ति हटाएं",
+    deleteColumn: "स्तंभ हटाएं",
+    deleteTable: "तालिका हटाएं",
+    mergeCells: "सेल मर्ज करें",
+    splitCell: "सेल विभाजित करें",
+    editingTools: "तालिका संपादन उपकरण",
+    label: "तालिका:",
+    cellFillColor: "सेल भरने का रंग",
+    borderColor: "बॉर्डर का रंग",
+    borderWidth: "बॉर्डर की चौड़ाई",
+    unknownAction: "अज्ञात क्रिया",
+    borders: {
+      all: "सभी बॉर्डर",
+      outside: "बाहरी बॉर्डर",
+      inside: "आंतरिक बॉर्डर",
+      none: "कोई बॉर्डर नहीं",
+      remove: "बॉर्डर हटाएं",
+      top: "शीर्ष बॉर्डर",
+      bottom: "तल बॉर्डर",
+      left: "बायां बॉर्डर",
+      right: "दायां बॉर्डर",
+      styleAriaLabel: "बॉर्डर शैली",
+      tooltip: "बॉर्डर"
+    },
+    moreOptions: "अधिक तालिका विकल्प",
+    styles: {
+      title: "तालिका शैलियाँ",
+      label: "शैलियाँ",
+      normalTable: "सामान्य तालिका",
+      tableGrid: "तालिका ग्रिड",
+      gridTableLight: "ग्रिड तालिका हल्की",
+      plainTable1: "सादी तालिका 1",
+      plainTable2: "सादी तालिका 2",
+      plainTable3: "सादी तालिका 3",
+      plainTable4: "सादी तालिका 4",
+      gridTable1Light: "ग्रिड तालिका 1 हल्की",
+      gridTable4Accent1: "ग्रिड तालिका 4 एक्सेंट 1",
+      gridTable5Dark: "ग्रिड तालिका 5 गहरी",
+      listTable3Accent2: "सूची तालिका 3 एक्सेंट 2",
+      listTable4Accent3: "सूची तालिका 4 एक्सेंट 3",
+      gridTable4Accent5: "ग्रिड तालिका 4 एक्सेंट 5",
+      gridTable4Accent6: "ग्रिड तालिका 4 एक्सेंट 6"
+    },
+    selectTable: null
+  },
+  tableAdvanced: {
+    verticalAlignment: "लंबवत संरेखण",
+    top: "ऊपर",
+    middle: "मध्य",
+    bottom: "नीचे",
+    cellMargins: "सेल मार्जिन",
+    textDirection: "टेक्स्ट की दिशा",
+    textDirections: {
+      horizontal: "क्षैतिज (LR)",
+      verticalRL: "लंबवत (ऊपर से नीचे, RL)",
+      verticalLR: "लंबवत (नीचे से ऊपर, LR)"
+    },
+    toggleNoWrap: "नो-रैप टॉगल करें",
+    rowHeight: "पंक्ति की ऊंचाई",
+    heightRules: {
+      auto: "स्वतः",
+      atLeast: "कम से कम",
+      exact: "सटीक"
+    },
+    rule: "नियम",
+    height: "ऊंचाई",
+    toggleHeaderRow: "हेडर पंक्ति टॉगल करें",
+    distributeColumns: "स्तंभों को समान रूप से वितरित करें",
+    autoFit: "सामग्री के अनुसार स्वतः फिट करें",
+    tableProperties: "तालिका की विशेषताएँ...",
+    tableAlignment: "तालिका संरेखण",
+    alignTableLeft: "तालिका को बाएं संरेखित करें",
+    alignTableCenter: "तालिका को केंद्रित करें",
+    alignTableRight: "तालिका को दाएं संरेखित करें",
+    tableOptionsMenu: "तालिका विकल्प मेनू",
+    tableOptions: "तालिका विकल्प"
+  },
+  imageTransform: {
+    tooltip: "रूपांतरित करें",
+    rotateClockwise: "दक्षिणावर्त घुमाएं",
+    rotateCounterClockwise: "वामावर्त घुमाएं",
+    flipHorizontal: "क्षैतिज रूप से पलटें",
+    flipVertical: "लंबवत रूप से पलटें"
+  },
+  imageWrap: {
+    inline: "टेक्स्ट के साथ इनलाइन",
+    floatLeft: "स्क्वायर लेफ्ट",
+    floatRight: "स्क्वायर राइट",
+    topAndBottom: "ऊपर और नीचे",
+    behindText: "टेक्स्ट के पीछे",
+    inFrontOfText: "टेक्स्ट के सामने",
+    tooltipPrefix: "रैप: {label}",
+    menu: {
+      inLineWithText: "टेक्स्ट के साथ इनलाइन",
+      squareLeft: "स्क्वायर लेफ्ट",
+      squareRight: "स्क्वायर राइट",
+      behindText: "टेक्स्ट के पीछे",
+      inFrontOfText: "टेक्स्ट के सामने",
+      ariaLabel: "चित्र लेआउट विकल्प",
+      imageProperties: "चित्र की विशेषताएँ…"
+    },
+    menuDesc: {
+      inLineWithText: "चित्र एक ग्लिफ़ के रूप में लाइन में बहता है",
+      squareLeft: "चित्र बाईं ओर तैरता है, पाठ दाईं ओर लपेटता है",
+      squareRight: "चित्र दाईं ओर तैरता है, पाठ बाईं ओर लपेटता है",
+      behindText: "चित्र मुख्य टेक्स्ट के पीछे पेंट करता है",
+      inFrontOfText: "चित्र मुख्य टेक्स्ट के ऊपर पेंट करता है"
+    }
+  },
+  responsePreview: {
+    loading: "{action}...",
+    result: "{action} परिणाम",
+    closeEsc: "बंद करें (Esc)",
+    editPrompt: "स्वीकार करने से पहले परिणाम संपादित करें:",
+    changes: "बदलाव:",
+    original: "मूल:",
+    new: "नया:",
+    cancelEdit: "संपादन रद्द करें"
+  },
+  commentMarkers: {
+    resolvedComment: "सुलझाया गया कमेंट",
+    comment: "टिप्पणी"
+  },
+  editor: {
+    toggleCommentsSidebar: "टिप्पणी साइडबार टॉगल करें",
+    showDocumentOutline: "दस्तावेज़ की रूपरेखा दिखाएं",
+    editing: "संपादन",
+    editingDescription: "दस्तावेज़ को सीधे संपादित करें",
+    suggesting: "सुझाव देना",
+    suggestingDescription: "संपादन सुझाव बन जाते हैं",
+    viewing: "देखना",
+    viewingDescription: "केवल पढ़ने के लिए, कोई संपादन नहीं",
+    failedToParse: "दस्तावेज़ का विश्लेषण करने में विफल",
+    linkRemoved: "लिंक हटा दिया गया",
+    linkCopied: "लिंक क्लिपबोर्ड पर कॉपी किया गया",
+    failedToSave: "दस्तावेज़ सहेजने में विफल"
+  },
+  hyperlinkPopup: {
+    displayTextPlaceholder: "दिखाया जाने वाला टेक्स्ट",
+    urlPlaceholder: "https://example.com",
+    copyLink: "लिंक कॉपी करें",
+    editLink: "लिंक संपादित करें",
+    removeLink: "लिंक हटाएं"
+  },
+  headerFooter: {
+    header: "हेडर",
+    footer: "फुटर",
+    options: "विकल्प",
+    insertPageNumber: "वर्तमान पेज नंबर डालें",
+    insertTotalPages: "कुल पेज संख्या डालें",
+    remove: "{label} हटाएं",
+    closeEditing: "{label} संपादन बंद करें"
+  },
+  image: {
+    placeholder: "चित्र प्लेसहोल्डर",
+    placeholderText: "[चित्र]",
+    editableAriaLabel: "संपादित करने योग्य चित्र"
+  },
+  imageOverlay: {
+    rotate: "घुमाएं",
+    imageProperties: "चित्र की विशेषताएँ",
+    deleteImage: "चित्र हटाएं",
+    replaceImage: null
+  },
+  ruler: {
+    horizontal: "क्षैतिज रूलर",
+    vertical: "लंबवत रूलर",
+    firstLineIndent: "पहली लाइन का इंडेंट",
+    leftIndent: "बायां इंडेंट",
+    rightIndent: "दायां इंडेंट",
+    topMargin: "शीर्ष मार्जिन",
+    bottomMargin: "तल मार्जिन"
+  },
+  print: {
+    label: "प्रिंट करें",
+    allPages: "सभी ({totalPages} पेज)",
+    singlePage: "पेज {start}",
+    pageRange: "पेज {start}-{end}"
+  },
+  unsaved: {
+    unsaved: "सहेजा नहीं गया",
+    saved: "सहेजा गया",
+    unsavedTitle: "दस्तावेज़ में सहेजे न गए बदलाव हैं",
+    savedTitle: "सभी बदलाव सहेजे गए",
+    unsavedAriaLabel: "सहेजे न गए बदलाव",
+    savedAriaLabel: "सभी बदलाव सहेजे गए"
+  },
+  loading: {
+    label: "लोड हो रहा है"
+  },
+  agentPanel: {
+    defaultTitle: "सहायक",
+    toggle: "सहायक खोलें",
+    close: "पैनल बंद करें",
+    resizeHandle: "सहायक पैनल का आकार बदलें",
+    thinking: "सहायक सोच रहा है...",
+    composerPlaceholder: "सहायक से पूछें…",
+    send: "भेजें",
+    timeline: {
+      working: "काम चल रहा है… {count, plural, one {# चरण} other {# चरण}}",
+      summary: "{count, plural, one {# चरण} other {# चरण}}",
+      earlier: "+ {count, plural, one {# पूर्व चरण} other {# पूर्व चरण}}"
+    }
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
+  }
+};
+
+// id.json
+var id_default = {
+  _lang: "id",
+  common: {
+    cancel: "Batal",
+    insert: "Sisipkan",
+    apply: "Terapkan",
+    close: "Tutup",
+    delete: "Hapus",
+    update: "Perbarui",
+    save: "Simpan",
+    retry: "Coba lagi",
+    send: "Kirim",
+    edit: "Edit",
+    comment: "Komentar",
+    reply: "Balas",
+    accept: "Terima",
+    reject: "Tolak",
+    dismiss: "Abaikan",
+    change: "Ubah",
+    clear: "Hapus",
+    px: "px",
+    closeDialog: "Tutup dialog"
+  },
+  toolbar: {
+    ariaLabel: "Bilah alat pemformatan",
+    file: "File",
+    format: "Format",
+    insert: "Sisipkan",
+    open: "Buka",
+    openShortcut: "Ctrl+O",
+    save: "Simpan",
+    saveShortcut: "Ctrl+S",
+    print: "Cetak",
+    printShortcut: "Ctrl+P",
+    pageSetup: "Pengaturan Halaman",
+    leftToRight: "Kiri ke Kanan",
+    rightToLeft: "Kanan ke Kiri",
+    image: "Gambar",
+    table: "Tabel",
+    break: "Batas",
+    pageBreak: "Batas Halaman",
+    sectionBreakNextPage: "Batas Section Halaman Baru",
+    sectionBreakContinuous: "Batas Section Berlanjut",
+    tableOfContents: "Daftar Isi",
+    symbol: "Simbol",
+    watermark: "Tanda Air",
+    help: "Bantuan",
+    reportIssue: "Laporkan Masalah"
+  },
+  formattingBar: {
+    groups: {
+      history: "Riwayat",
+      zoom: "Zoom",
+      styles: "Gaya",
+      font: "Font",
+      textFormatting: "Pemformatan Teks",
+      script: "Skrip",
+      alignment: "Perataan",
+      listFormatting: "Pemformatan Daftar",
+      image: "Gambar",
+      table: "Tabel"
+    },
+    undo: "Urungkan",
+    undoShortcut: "Urungkan (Ctrl+Z)",
+    redo: "Ulangi",
+    redoShortcut: "Ulangi (Ctrl+Y)",
+    bold: "Tebal",
+    boldShortcut: "Tebalkan (Ctrl+B)",
+    italic: "Miring",
+    italicShortcut: "Miringkan (Ctrl+I)",
+    underline: "Garis Bawah",
+    underlineShortcut: "Garis bawah (Ctrl+U)",
+    strikethrough: "Coret",
+    fontColor: "Warna Font",
+    highlightColor: "Warna Sorotan",
+    insertLink: "Sisipkan Tautan",
+    insertLinkShortcut: "Sisipkan tautan (Ctrl+K)",
+    superscript: "Superskrip",
+    superscriptShortcut: "Superskrip (Ctrl+Shift+=)",
+    subscript: "Subskrip",
+    subscriptShortcut: "Subskrip (Ctrl+=)",
+    imageProperties: "Properti Gambar",
+    imagePropertiesShortcut: "Properti gambar (alt text, border)...",
+    clearFormatting: "Hapus Pemformatan",
+    commentsAndChanges: "Komentar & Perubahan",
+    moreItems: "{count} item lainnya"
+  },
+  alignment: {
+    alignLeft: "Rata Kiri",
+    alignLeftShortcut: "Ctrl+L",
+    center: "Tengah",
+    centerShortcut: "Ctrl+E",
+    alignRight: "Rata Kanan",
+    alignRightShortcut: "Ctrl+R",
+    justify: "Rata Kiri-Kanan",
+    justifyShortcut: "Ctrl+J"
+  },
+  lists: {
+    ariaLabel: "Pemformatan daftar",
+    typeAriaLabel: "Pilih gaya daftar",
+    indentationAriaLabel: "Tingkat lekukan",
+    bulletList: "Daftar poin",
+    numberedList: "Daftar bernomor",
+    decreaseIndent: "Kurangi indentasi",
+    increaseIndent: "Tambahkan indentasi"
+  },
+  lineSpacing: {
+    label: "Jarak antar baris",
+    single: "1.0",
+    double: "2.0",
+    lineSpacingTitle: "Jarak antar baris: {label}",
+    paragraphSpacing: "Jarak antar paragraf"
+  },
+  styles: {
+    selectAriaLabel: "Pilih gaya paragraf",
+    normalText: "Teks normal",
+    title: "Judul",
+    subtitle: "Subjudul",
+    heading1: "Judul 1",
+    heading2: "Judul 2",
+    heading3: "Judul 3"
+  },
+  font: {
+    selectAriaLabel: "Pilih font",
+    sansSerif: null,
+    serif: null,
+    monospace: null,
+    other: "Lainnya",
+    documentFonts: null
+  },
+  fontSize: {
+    decrease: "Perkecil ukuran font",
+    increase: "Perbesar ukuran font",
+    label: "Ukuran font",
+    listLabel: "Ukuran font"
+  },
+  zoom: {
+    ariaLabel: "Zoom: {label}",
+    zoomOut: "Perkecil",
+    zoomIn: "Perbesar",
+    zoomLevel: "Tingkat zoom"
+  },
+  colorPicker: {
+    ariaLabel: "Pilih warna {type}",
+    highlightColors: "Warna Sorotan",
+    customColor: "Warna Kustom",
+    noColor: "Tidak ada warna",
+    automatic: "Otomatis",
+    themeColors: "Warna Tema",
+    standardColors: "Warna Standar",
+    colors: {
+      black: "Hitam",
+      darkRed: "Merah Gelap",
+      red: "Merah",
+      orange: "Jingga",
+      yellow: "Kuning",
+      darkYellow: "Kuning Gelap",
+      green: "Hijau",
+      darkGreen: "Hijau Gelap",
+      teal: "Biru Kehijauan",
+      darkTeal: "Biru Kehijauan Tua",
+      blue: "Biru",
+      darkBlue: "Biru Tua",
+      purple: "Ungu",
+      darkPurple: "Ungu Tua",
+      brown: "Cokelat",
+      grey50: "Abu-abu 50%",
+      grey25: "Abu-abu 25%",
+      grey10: "Abu-abu 10%",
+      white: "Putih",
+      lightRed: "Merah Muda",
+      lightOrange: "Jingga Muda",
+      lightYellow: "Kuning Muda",
+      lightGreen: "Hijau Muda",
+      lightBlue: "Biru Muda",
+      lightPurple: "Ungu Muda",
+      pink: "Merah Jambu",
+      rose: "Merah Mawar",
+      gold: "Emas",
+      aqua: "Biru Kehijauan Muda",
+      lavender: "Lavender",
+      silver: "Perak",
+      darkOrange: "Jingga Tua",
+      darkGray: "Abu-abu Tua",
+      gray: "Abu-abu",
+      cyan: "Sian",
+      magenta: "Magenta",
+      paleGreen: "Hijau Muda Pucat",
+      lightCyan: "Sian Muda",
+      skyBlue: "Biru Langit",
+      lightBlue2: "Biru Muda 2",
+      lightMagenta: "Magenta Muda",
+      brightGreen: "Hijau Cerah",
+      violet: "Ungu Violet"
+    }
+  },
+  dialogs: {
+    findReplace: {
+      titleFind: "Cari",
+      titleFindReplace: "Cari dan Ganti",
+      findLabel: "Cari",
+      findPlaceholder: "Masukkan teks yang ingin dicari",
+      findAriaLabel: "Cari teks",
+      findPrevious: "Cari sebelumnya",
+      findPreviousTitle: "Cari sebelumnya (Shift+Enter)",
+      findNext: "Cari selanjutnya",
+      findNextTitle: "Cari selanjutnya (Enter)",
+      matchCount: "{current} dari {total} hasil",
+      noResults: "Tidak ditemukan hasil",
+      replaceLabel: "Ganti",
+      replacePlaceholder: "Masukkan teks pengganti",
+      replaceAriaLabel: "Ganti teks",
+      replaceButton: "Ganti",
+      replaceCurrentTitle: "Ganti saat ini",
+      replaceAllButton: "Ganti semua",
+      replaceAllTitle: "Ganti semua",
+      matchCase: "Sesuaikan huruf besar/kecil",
+      wholeWords: "Hanya kata utuh",
+      matchesFound: "{total} hasil ditemukan",
+      toggleReplace: "Opsi ganti"
+    },
+    hyperlink: {
+      titleEdit: "Edit tautan",
+      titleInsert: "Sisipkan tautan",
+      tabWebAddress: "Alamat Web",
+      tabBookmark: "Bookmark",
+      urlLabel: null,
+      urlPlaceholder: null,
+      urlHint: "Masukkan alamat web, email (mailto:), atau nomor telepon (tel:)",
+      bookmarkLabel: null,
+      bookmarkPlaceholder: "Pilih bookmark",
+      displayTextLabel: "Tampilan teks",
+      displayTextPlaceholder: "Teks yang akan ditampilkan (opsional)",
+      displayTextHint: "Biarkan kosong untuk menggunakan teks yang dipilih",
+      tooltipLabel: "Keterangan (opsional)",
+      tooltipPlaceholder: "Teks muncul ketika disorot",
+      removeLink: "Hapus tautan",
+      invalidUrl: "Masukkan alamat URL yang valid",
+      urlRequired: "URL diperlukan"
+    },
+    insertTable: {
+      title: "Sisipkan Tabel",
+      hoverToSelect: "Sorot untuk memilih ukuran",
+      tableSize: "{cols} x {rows} Tabel",
+      orSpecifySize: "atau tentukan ukuran: ",
+      rowsLabel: "Baris",
+      columnsLabel: "Kolom",
+      insertButton: "Sisipkan",
+      sizeSelector: "Pemilih ukuran tabel",
+      columnWidthLabel: "Lebar kolom",
+      fixedWidth: "Lebar tetap",
+      autofit: "Sesuai isi",
+      tableStyleLabel: "Gaya tabel",
+      validationHint: "Baris: {minRows} - {maxRows} | Kolom: {minCols} - {maxCols}"
+    },
+    watermark: {
+      title: "Tanda Air",
+      noWatermark: "Tanpa Tanda Air",
+      picture: "Tanda Air Gambar",
+      text: "Tanda Air Teks",
+      selectPicture: "Pilih Gambar...",
+      scale: "Skala",
+      washout: "Pudar",
+      textLabel: "Teks",
+      fontLabel: "Font",
+      sizeLabel: "Ukuran",
+      sizeAuto: "Otomatis",
+      colorLabel: "Warna",
+      layoutLabel: "Tata Letak",
+      diagonal: "Diagonal",
+      horizontal: "Horizontal",
+      semitransparent: "Semi Transparan",
+      presetLabel: "Prasetel",
+      applyButton: "Terapkan",
+      cancelButton: "Batal"
+    },
+    splitCell: {
+      title: "Pisahkan Sel",
+      description: "Tentukan jumlah baris dan kolom untuk membagi sel yang dipilih.",
+      rowsLabel: "Baris:",
+      columnsLabel: "Kolom:",
+      currentMinimum: "Minimum dari rentang saat ini: {rows} baris × {cols} kolom",
+      minValue: "Gunakan minimal {rows} baris dan {cols} kolom.",
+      notOneByOne: "Pilih setidaknya dua sel hasil pembagian."
+    },
+    insertImage: {
+      title: "Sisipkan Gambar",
+      uploadAriaLabel: "Klik atau seret gambar untuk diunggah",
+      uploadText: "Klik untuk memilih atau seret dan lepas gambar",
+      uploadSubtext: "PNG, JPG, GIF sampai 10MB",
+      dimensions: "Dimensi",
+      widthLabel: "Lebar:",
+      heightLabel: "Tinggi:",
+      aspectRatioLocked: "Kunci rasio aspek",
+      aspectRatioUnlocked: "Buka kunci rasio aspek",
+      altTextLabel: "Teks alternatif (opsional)",
+      altTextPlaceholder: "Teks deskriptif untuk pembaca layar",
+      insertButton: "Sisipkan",
+      invalidFile: "Format file tidak didukung",
+      fileTooLarge: "Ukuran file maksimal 10MB",
+      readFailed: "Gagal membaca file",
+      loadFailed: "Gagal memuat gambar",
+      preview: "Pratinjau"
+    },
+    insertSymbol: {
+      title: "Sisipkan Simbol",
+      searchPlaceholder: "Cari simbol...",
+      noResultsEmpty: "Cari simbol berdasarkan nama atau kode Unicode",
+      noResults: 'Tidak ditemukan simbol untuk "{query}"',
+      decimal: "Desimal: {value}",
+      recent: "Terbaru",
+      categories: {
+        common: "Umum",
+        arrows: "Arah",
+        math: "Matematika",
+        greek: "Yunani",
+        shapes: "Bentuk",
+        punctuation: "Tanda baca",
+        currency: "Mata uang",
+        music: "Musik",
+        emoji: "Emoji"
+      }
+    },
+    imageProperties: {
+      title: "Properti gambar",
+      altText: "Teks alternatif",
+      altTextPlaceholder: "Teks deskriptif untuk pembaca layar",
+      border: "Batas",
+      width: "Lebar",
+      style: "Gaya",
+      color: "Warna",
+      preview: "Pratinjau",
+      textWrapping: "Pembungkus teks",
+      dimensions: "Dimensi",
+      widthLabel: "Lebar:",
+      heightLabel: "Tinggi:",
+      lockAspectRatio: "Kunci rasio aspek",
+      wrapOptions: {
+        inline: "Segaris dengan teks",
+        wrapRight: "Teks mengelilingi (kiri)",
+        wrapLeft: "Teks mengelilingi (kanan)",
+        topAndBottom: "Atas dan bawah",
+        behind: "Di belakang teks",
+        inFront: "Di depan teks"
+      },
+      borderStyles: {
+        solid: "Solid",
+        dashed: "Putus-putus",
+        dotted: "Titik-titik",
+        double: "Ganda",
+        groove: "Runcing",
+        ridge: "Bergaris",
+        inset: "Kedalam",
+        outset: "Keluar "
+      }
+    },
+    imagePosition: {
+      title: "Posisi Gambar",
+      horizontal: "Horizontal",
+      vertical: "Vertikal",
+      position: "Posisi",
+      alignment: "Perataan",
+      offset: "Offset",
+      offsetPx: "Offset (px)",
+      align: "Ratakan",
+      relativeTo: "Relatif terhadap",
+      alignOptions: {
+        left: "Kiri",
+        center: "Tengah",
+        right: "Kanan",
+        top: "Atas",
+        bottom: "Bawah"
+      },
+      relativeOptions: {
+        page: "Halaman",
+        column: "Kolom",
+        margin: "Margin",
+        character: "Karakter",
+        paragraph: "Paragraf",
+        line: "Baris"
+      }
+    },
+    pageSetup: {
+      title: "Pengaturan Halaman",
+      pageSize: "Ukuran Halaman",
+      sizeLabel: "Ukuran:",
+      custom: "Kustom",
+      orientation: "Orientasi",
+      portrait: "Portrait",
+      landscape: "Landscape",
+      margins: "Margin",
+      top: "Atas",
+      bottom: "Bawah",
+      left: "Kiri",
+      right: "Kanan",
+      pageSizes: {
+        letter: "Letter (21,59 × 27,94 cm)",
+        a4: "A4 (21 × 29,7 cm)",
+        legal: "Legal (21,59 × 35,56 cm)",
+        a3: "A3 (29,7 × 42 cm)",
+        a5: "A5 (14,8 × 21 cm)",
+        b5: "B5 (17,6 × 25 cm)",
+        executive: "Executive (18,42 × 26,67 cm)"
+      }
+    },
+    tableProperties: {
+      title: "Properti Tabel",
+      widthType: "Jenis lebar",
+      widthLabel: "Lebar",
+      alignmentLabel: "Perataan",
+      widthTypes: {
+        auto: "Otomatis",
+        fixed: "Tetap (twip)",
+        percentage: "Persentase"
+      },
+      units: {
+        fiftiethsPercent: "(1/50 persen)",
+        twips: "tw"
+      },
+      alignOptions: {
+        left: "Kiri",
+        center: "Tengah",
+        right: "Kanan"
+      }
+    },
+    pasteSpecial: {
+      title: "Tempel Spesial",
+      keepFormatting: "Pertahankan Pemformatan Sumber",
+      keepFormattingDescription: "Pertahankan pemformatan asli dari konten yang disalin.",
+      keepFormattingShortcut: "K",
+      plainText: "Simpan Teks Saja",
+      plainTextDescription: "Tempel sebagai teks biasa tanpa pemformatan.",
+      plainTextShortcut: "T",
+      readingClipboard: "Membaca isi papan klip...",
+      preview: "Pratinjau",
+      noContent: "Tidak ada konten di papan klip.",
+      clipboardError: "Tidak dapat membaca papan klip. Silakan gunakan Ctrl+V untuk menempel."
+    },
+    footnoteProperties: {
+      title: "Catatan Kaki dan Catatan Akhir",
+      footnotes: "Catatan Kaki",
+      endnotes: "Catatan Akhir",
+      position: "Posisi",
+      numberFormat: "Format Angka",
+      startAt: "Mulai dari",
+      numbering: "Penomoran",
+      footnotePositions: {
+        bottomOfPage: "Bawah Halaman",
+        belowText: "Di Bawah Teks"
+      },
+      endnotePositions: {
+        endOfDocument: "Akhir Dokumen",
+        endOfSection: "Akhir Bagian"
+      },
+      numberingOptions: {
+        continuous: "Berkelanjutan",
+        restartSection: "Mulai Ulang Setiap Bagian",
+        restartPage: "Mulai Ulang Setiap Halaman"
+      },
+      formats: {
+        decimal: "1, 2, 3, ...",
+        lowerRoman: "i, ii, iii, ...",
+        upperRoman: "I, II, III, ...",
+        lowerAlpha: "a, b, c, ...",
+        upperAlpha: "A, B, C, ...",
+        symbols: "Simbol"
+      }
+    },
+    keyboardShortcuts: {
+      ariaLabel: "Pintasan Keyboard",
+      searchPlaceholder: "Cari pintasan...",
+      categories: {
+        editing: "Pengeditan",
+        formatting: "Pemformatan",
+        navigation: "Navigasi",
+        clipboard: "Papan Klip",
+        selection: "Pemilihan",
+        view: "Tampilan",
+        file: "File",
+        other: "Lainnya"
+      },
+      shortcuts: {
+        save: "Simpan",
+        saveDescription: "Simpan dokumen",
+        print: "Cetak",
+        printDescription: "Cetak dokumen",
+        undo: "Urungkan",
+        undoDescription: "Batalkan tindakan terakhir",
+        redo: "Ulangi",
+        redoDescription: "Ulangi tindakan terakhir",
+        delete: "Hapus",
+        deleteDescription: "Hapus teks yang dipilih",
+        find: "Cari",
+        findDescription: "Cari teks dalam dokumen",
+        findReplace: "Cari & Ganti",
+        findReplaceDescription: "Cari dan ganti teks",
+        cut: "Potong",
+        cutDescription: "Potong teks yang dipilih",
+        copy: "Salin",
+        copyDescription: "Salin teks yang dipilih",
+        paste: "Tempel",
+        pasteDescription: "Tempel dari papan klip",
+        pastePlainText: "Tempel sebagai Teks Biasa",
+        pastePlainTextDescription: "Tempel tanpa pemformatan",
+        bold: "Tebal",
+        boldDescription: "Aktifkan/nonaktifkan teks tebal",
+        italic: "Miring",
+        italicDescription: "Aktifkan/nonaktifkan teks miring",
+        underline: "Garis Bawah",
+        underlineDescription: "Aktifkan/nonaktifkan garis bawah",
+        strikethrough: "Coret",
+        strikethroughDescription: "Aktifkan/nonaktifkan teks coret",
+        subscript: "Subskrip",
+        subscriptDescription: "Aktifkan/nonaktifkan subskrip",
+        superscript: "Superskrip",
+        superscriptDescription: "Aktifkan/nonaktifkan superskrip",
+        alignLeft: "Rata Kiri",
+        alignLeftDescription: "Ratakan paragraf ke kiri",
+        alignCenter: "Rata Tengah",
+        alignCenterDescription: "Ratakan paragraf ke tengah",
+        alignRight: "Rata Kanan",
+        alignRightDescription: "Ratakan paragraf ke kanan",
+        justify: "Rata Kiri dan Kanan",
+        justifyDescription: "Ratakan paragraf kiri dan kanan",
+        increaseIndent: "Tambah Inden",
+        increaseIndentDescription: "Tambah inden paragraf",
+        decreaseIndent: "Kurangi Inden",
+        decreaseIndentDescription: "Kurangi inden paragraf",
+        selectAll: "Pilih Semua",
+        selectAllDescription: "Pilih seluruh konten",
+        selectWord: "Pilih Kata",
+        selectWordDescription: "Pilih kata saat ini",
+        selectParagraph: "Pilih Paragraf",
+        selectParagraphDescription: "Pilih paragraf saat ini",
+        extendSelectionByWord: "Perluas Pilihan per Kata",
+        extendSelectionByWordDescription: "Perluas pilihan ke kata berikutnya/sebelumnya",
+        extendSelectionToLineEdge: "Perluas Pilihan ke Tepi Baris",
+        extendSelectionToLineEdgeDescription: "Perluas pilihan ke awal/akhir baris",
+        moveByWord: "Pindah per Kata",
+        moveByWordDescription: "Pindahkan kursor ke kata berikutnya/sebelumnya",
+        moveToLineStart: "Ke Awal Baris",
+        moveToLineStartDescription: "Pindahkan kursor ke awal baris",
+        moveToLineEnd: "Ke Akhir Baris",
+        moveToLineEndDescription: "Pindahkan kursor ke akhir baris",
+        moveToDocumentStart: "Ke Awal Dokumen",
+        moveToDocumentStartDescription: "Pindahkan kursor ke awal dokumen",
+        moveToDocumentEnd: "Ke Akhir Dokumen",
+        moveToDocumentEndDescription: "Pindahkan kursor ke akhir dokumen",
+        pageUp: "Page Up",
+        pageUpDescription: "Gulir satu halaman ke atas",
+        pageDown: "Page Down",
+        pageDownDescription: "Gulir satu halaman ke bawah",
+        zoomIn: "Perbesar",
+        zoomInDescription: "Perbesar tingkat zoom",
+        zoomOut: "Perkecil",
+        zoomOutDescription: "Perkecil tingkat zoom",
+        resetZoom: "Reset Zoom",
+        resetZoomDescription: "Kembalikan zoom ke 100%",
+        keyboardShortcuts: "Pintasan Keyboard",
+        keyboardShortcutsDescription: "Tampilkan dialog bantuan ini",
+        insertLink: "Sisipkan Tautan",
+        insertLinkDescription: "Sisipkan atau edit hyperlink"
+      },
+      noResults: 'Tidak ada pintasan yang cocok dengan "{query}"',
+      pressEscToClose: "Tekan {key} untuk menutup",
+      or: "atau"
+    }
+  },
+  comments: {
+    resolved: "Diselesaikan",
+    resolve: "Selesaikan",
+    reopen: "Buka Kembali",
+    moreOptions: "Opsi Lainnya",
+    unknown: "Tidak Diketahui",
+    addComment: "Tambahkan komentar...",
+    replyPlaceholder: "Balas atau tambahkan orang lain dengan @",
+    replyCount: "{count, plural, one {# balasan} other {# balasan}}"
+  },
+  trackedChanges: {
+    unknown: "Tidak Diketahui",
+    replaced: "Ganti",
+    with: "dengan",
+    added: "Tambah",
+    deleted: "Hapus"
+  },
+  revisions: {
+    paragraphMarkInserted: "Menyisipkan tanda paragraf",
+    paragraphMarkDeleted: "Menghapus tanda paragraf",
+    paragraphPropertiesChanged: "Mengubah properti paragraf",
+    rowInserted: "Menyisipkan baris",
+    rowDeleted: "Menghapus baris",
+    rowPropertiesChanged: "Mengubah properti baris",
+    cellInserted: "Menyisipkan sel",
+    cellDeleted: "Menghapus sel",
+    cellMerged: "Menggabungkan sel",
+    cellPropertiesChanged: "Mengubah properti sel",
+    tablePropertiesChanged: "Mengubah properti tabel",
+    tableInserted: "Menyisipkan tabel",
+    tableDeleted: "Menghapus tabel"
+  },
+  contextMenu: {
+    ariaLabel: "Menu tindakan AI",
+    textMenuAriaLabel: "Menu pengeditan teks",
+    customPromptPlaceholder: "Masukkan perintah kustom...",
+    cut: "Potong",
+    cutShortcut: "Ctrl+X",
+    copy: "Salin",
+    copyShortcut: "Ctrl+C",
+    paste: "Tempel",
+    pasteShortcut: "Ctrl+V",
+    pastePlainText: "Tempel sebagai Teks Biasa",
+    pastePlainTextShortcut: "Ctrl+Shift+V",
+    delete: "Hapus",
+    deleteShortcut: "Del",
+    selectAll: "Pilih Semua",
+    selectAllShortcut: "Ctrl+A",
+    selected: "Dipilih:",
+    aiActions: {
+      askAi: "Tanya AI",
+      rewrite: "Tulis Ulang",
+      expand: "Perluas",
+      summarize: "Ringkas",
+      translate: "Terjemahkan",
+      explain: "Jelaskan",
+      fixGrammar: "Perbaiki Tata Bahasa",
+      makeFormal: "Jadikan Formal",
+      makeCasual: "Jadikan Santai",
+      custom: "Kustom"
+    }
+  },
+  documentOutline: {
+    ariaLabel: "Struktur dokumen",
+    closeAriaLabel: "Tutup struktur dokumen",
+    closeTitle: "Tutup struktur dokumen",
+    title: "Struktur Dokumen",
+    noHeadings: "Tidak ditemukan judul. Tambahkan judul ke dokumen Anda untuk melihatnya di sini."
+  },
+  sidebar: {
+    ariaLabel: "Panel anotasi"
+  },
+  viewer: {
+    pageIndicator: "{current} dari {total}"
+  },
+  titleBar: {
+    untitled: "Tanpa Judul",
+    documentNameAriaLabel: "Nama dokumen",
+    menuBarAriaLabel: "Bilah menu"
+  },
+  errors: {
+    loadingDocument: "Memuat dokumen...",
+    noDocumentLoaded: "Belum ada dokumen yang dimuat",
+    failedToLoad: "Gagal Memuat Dokumen",
+    unableToParse: "Tidak Dapat Membaca Dokumen",
+    somethingWentWrong: "Terjadi kesalahan",
+    errorDescription: "Terjadi kesalahan saat merender komponen ini. Silakan coba lagi atau hubungi dukungan jika masalah berlanjut.",
+    errorLabel: "Kesalahan:",
+    componentStack: "Tumpukan Komponen:",
+    tryAgain: "Coba Lagi",
+    showDetails: "Tampilkan detail",
+    hideDetails: "Sembunyikan detail",
+    unsavedChanges: "Anda memiliki perubahan yang belum disimpan. Yakin ingin meninggalkan halaman ini?"
+  },
+  table: {
+    insertRowAbove: "Sisipkan Baris di Atas",
+    insertRowBelow: "Sisipkan Baris di Bawah",
+    insertColumnLeft: "Sisipkan Kolom di Kiri",
+    insertColumnRight: "Sisipkan Kolom di Kanan",
+    deleteRow: "Hapus Baris",
+    deleteColumn: "Hapus Kolom",
+    deleteTable: "Hapus Tabel",
+    mergeCells: "Gabungkan Sel",
+    splitCell: "Pisahkan Sel",
+    editingTools: "Alat Pengeditan Tabel",
+    label: "Tabel:",
+    cellFillColor: "Warna Isian Sel",
+    borderColor: "Warna Batas",
+    borderWidth: "Lebar Batas",
+    unknownAction: "Tindakan Tidak Diketahui",
+    borders: {
+      all: "Semua Batas",
+      outside: "Batas Luar",
+      inside: "Batas Dalam",
+      none: "Tanpa Batas",
+      remove: "Hapus Batas",
+      top: "Batas Atas",
+      bottom: "Batas Bawah",
+      left: "Batas Kiri",
+      right: "Batas Kanan",
+      styleAriaLabel: "Gaya Batas",
+      tooltip: "Batas"
+    },
+    moreOptions: "Opsi Tabel Lainnya",
+    styles: {
+      title: "Gaya Tabel",
+      label: "Gaya",
+      normalTable: null,
+      tableGrid: null,
+      gridTableLight: null,
+      plainTable1: null,
+      plainTable2: null,
+      plainTable3: null,
+      plainTable4: null,
+      gridTable1Light: null,
+      gridTable4Accent1: null,
+      gridTable5Dark: null,
+      listTable3Accent2: null,
+      listTable4Accent3: null,
+      gridTable4Accent5: null,
+      gridTable4Accent6: null
+    },
+    selectTable: null
+  },
+  tableAdvanced: {
+    verticalAlignment: "Perataan Vertikal",
+    top: "Atas",
+    middle: "Tengah",
+    bottom: "Bawah",
+    cellMargins: "Margin Sel",
+    textDirection: "Arah Teks",
+    textDirections: {
+      horizontal: "Horizontal (Kiri ke Kanan)",
+      verticalRL: "Vertikal (Atas ke Bawah, Kanan ke Kiri)",
+      verticalLR: "Vertikal (Bawah ke Atas, Kiri ke Kanan)"
+    },
+    toggleNoWrap: "Aktifkan/Nonaktifkan Bungkus Teks",
+    rowHeight: "Tinggi Baris",
+    heightRules: {
+      auto: "Otomatis",
+      atLeast: "Minimal",
+      exact: "Tepat"
+    },
+    rule: "Aturan",
+    height: "Tinggi",
+    toggleHeaderRow: "Aktifkan/Nonaktifkan Baris Header",
+    distributeColumns: "Sebarkan Kolom Secara Merata",
+    autoFit: "Sesuaikan Otomatis dengan Isi",
+    tableProperties: "Properti Tabel...",
+    tableAlignment: "Perataan Tabel",
+    alignTableLeft: "Ratakan Tabel ke Kiri",
+    alignTableCenter: "Ratakan Tabel ke Tengah",
+    alignTableRight: "Ratakan Tabel ke Kanan",
+    tableOptionsMenu: "Menu Opsi Tabel",
+    tableOptions: "Opsi Tabel"
+  },
+  imageTransform: {
+    tooltip: "Putar Gambar",
+    rotateClockwise: "Putar Searah Jarum Jam",
+    rotateCounterClockwise: "Putar Berlawanan Arah Jarum Jam",
+    flipHorizontal: "Balik Horizontal",
+    flipVertical: "Balik Vertikal"
+  },
+  imageWrap: {
+    inline: "Sebaris dengan Teks",
+    floatLeft: "Teks Mengelilingi (Kiri)",
+    floatRight: "Teks Mengelilingi (Kanan)",
+    topAndBottom: "Atas dan Bawah",
+    behindText: "Di Belakang Teks",
+    inFrontOfText: "Di Depan Teks",
+    tooltipPrefix: "Tata Letak: {label}",
+    menu: {
+      inLineWithText: "Sebaris dengan Teks",
+      squareLeft: "Teks Mengelilingi (Kiri)",
+      squareRight: "Teks Mengelilingi (Kanan)",
+      behindText: "Di Belakang Teks",
+      inFrontOfText: "Di Depan Teks",
+      ariaLabel: "Opsi tata letak gambar",
+      imageProperties: "Properti Gambar..."
+    },
+    menuDesc: {
+      inLineWithText: "Gambar berada dalam baris teks seperti karakter.",
+      squareLeft: "Gambar berada di kiri, teks mengelilingi di sisi kanan.",
+      squareRight: "Gambar berada di kanan, teks mengelilingi di sisi kiri.",
+      behindText: "Gambar ditampilkan di belakang teks dokumen.",
+      inFrontOfText: "Gambar ditampilkan di depan teks dokumen."
+    }
+  },
+  responsePreview: {
+    loading: "{action}...",
+    result: "Hasil {action}",
+    closeEsc: "Tutup (Esc)",
+    editPrompt: "Edit hasil sebelum menerapkannya:",
+    changes: "Perubahan:",
+    original: "Teks Asli:",
+    new: "Teks Baru:",
+    cancelEdit: "Batalkan Pengeditan"
+  },
+  commentMarkers: {
+    resolvedComment: "Komentar Diselesaikan",
+    comment: "Komentar"
+  },
+  editor: {
+    toggleCommentsSidebar: "Tampilkan/Sembunyikan Panel Komentar",
+    showDocumentOutline: "Tampilkan Kerangka Dokumen",
+    editing: "Mengedit",
+    editingDescription: "Edit dokumen secara langsung",
+    suggesting: "Menyarankan",
+    suggestingDescription: "Perubahan akan menjadi saran",
+    viewing: "Melihat",
+    viewingDescription: "Hanya baca, tidak dapat mengedit",
+    failedToParse: "Gagal membaca dokumen",
+    linkRemoved: "Tautan dihapus",
+    linkCopied: "Tautan disalin ke papan klip",
+    failedToSave: "Gagal menyimpan dokumen"
+  },
+  hyperlinkPopup: {
+    displayTextPlaceholder: "Teks yang ditampilkan",
+    urlPlaceholder: "https://example.com",
+    copyLink: "Salin Tautan",
+    editLink: "Edit Tautan",
+    removeLink: "Hapus Tautan"
+  },
+  headerFooter: {
+    header: "Header",
+    footer: "Footer",
+    options: "Opsi",
+    insertPageNumber: "Sisipkan nomor halaman saat ini",
+    insertTotalPages: "Sisipkan jumlah total halaman",
+    remove: "Hapus {label}",
+    closeEditing: "Tutup pengeditan {label}"
+  },
+  image: {
+    placeholder: "Placeholder gambar",
+    placeholderText: "[Gambar]",
+    editableAriaLabel: "Gambar yang dapat diedit"
+  },
+  imageOverlay: {
+    rotate: "Putar",
+    imageProperties: "Properti Gambar",
+    deleteImage: "Hapus Gambar",
+    replaceImage: "Ganti Gambar..."
+  },
+  ruler: {
+    horizontal: "Penggaris Horizontal",
+    vertical: "Penggaris Vertikal",
+    firstLineIndent: "Inden Baris Pertama",
+    leftIndent: "Inden Kiri",
+    rightIndent: "Inden Kanan",
+    topMargin: "Margin Atas",
+    bottomMargin: "Margin Bawah"
+  },
+  print: {
+    label: "Cetak",
+    allPages: "Semua ({totalPages} halaman)",
+    singlePage: "Halaman {start}",
+    pageRange: "Rentang halaman {start}–{end}"
+  },
+  unsaved: {
+    unsaved: "Tidak tersimpan",
+    saved: "Tersimpan",
+    unsavedTitle: "Dokumen belum tersimpan",
+    savedTitle: "Dokumen tersimpan",
+    unsavedAriaLabel: "Dokumen tidak tersimpan",
+    savedAriaLabel: "Dokumen tersimpan"
+  },
+  loading: {
+    label: "Memuat"
+  },
+  agentPanel: {
+    defaultTitle: "Asisten",
+    toggle: "Buka asisten",
+    close: "Tutup panel",
+    resizeHandle: "Ubah ukuran panel asisten",
+    thinking: "Sedang berpikir",
+    composerPlaceholder: "Tanyakan sesuatu...",
+    send: "Kirim",
+    timeline: {
+      working: "Sedang memproses... {count, plural, one {# langkah} other {# langkah}}",
+      summary: "{count, plural, one {# langkah} other {# langkah}}",
+      earlier: "+ {count, plural, one {# langkah sebelumnya} other {# langkah sebelumnya}}"
+    }
   }
 };
 
@@ -2514,7 +5286,11 @@ var pl_default = {
     open: "Otwórz",
     openShortcut: "Ctrl+O",
     save: "Zapisz",
-    saveShortcut: "Ctrl+S"
+    saveShortcut: "Ctrl+S",
+    watermark: "Znak wodny",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -2550,7 +5326,9 @@ var pl_default = {
     subscriptShortcut: "Indeks dolny (Ctrl+=)",
     imageProperties: "Właściwości obrazu",
     imagePropertiesShortcut: "Właściwości obrazu (tekst alternatywny, obramowanie)...",
-    clearFormatting: "Wyczyść formatowanie"
+    clearFormatting: "Wyczyść formatowanie",
+    commentsAndChanges: null,
+    moreItems: null
   },
   alignment: {
     alignLeft: "Wyrównaj do lewej",
@@ -2575,7 +5353,8 @@ var pl_default = {
     single: "Pojedyncza",
     double: "Podwójna",
     lineSpacingTitle: "Interlinia: {label}",
-    paragraphSpacing: "Odstępy między akapitami"
+    paragraphSpacing: "Odstępy między akapitami",
+    label: null
   },
   styles: {
     selectAriaLabel: "Wybierz styl akapitu",
@@ -2590,7 +5369,9 @@ var pl_default = {
     selectAriaLabel: "Wybierz rodzinę czcionek",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monospace"
+    monospace: "Monospace",
+    other: null,
+    documentFonts: null
   },
   fontSize: {
     decrease: "Zmniejsz rozmiar czcionki",
@@ -2599,7 +5380,10 @@ var pl_default = {
     listLabel: "Rozmiary czcionek"
   },
   zoom: {
-    ariaLabel: "Powiększenie: {label}"
+    ariaLabel: "Powiększenie: {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
   },
   colorPicker: {
     ariaLabel: "Próbnik kolorów — {type}",
@@ -3004,6 +5788,27 @@ var pl_default = {
       noResults: 'Nie znaleziono skrótów pasujących do "{query}"',
       pressEscToClose: "Naciśnij {key}, aby zamknąć",
       or: "lub"
+    },
+    watermark: {
+      applyButton: "Zastosuj",
+      cancelButton: "Anuluj",
+      colorLabel: "Kolor",
+      diagonal: "Po przekątnej",
+      fontLabel: "Czcionka",
+      horizontal: "Poziomo",
+      layoutLabel: "Układ",
+      noWatermark: "Bez znaku wodnego",
+      picture: "Obrazkowy znak wodny",
+      presetLabel: "Predefiniowany",
+      scale: "Skala",
+      selectPicture: "Wybierz obraz…",
+      semitransparent: "Półprzezroczysty",
+      sizeAuto: "Auto",
+      sizeLabel: "Rozmiar",
+      text: "Tekstowy znak wodny",
+      textLabel: "Tekst",
+      title: "Znak wodny",
+      washout: "Wyblakły"
     }
   },
   comments: {
@@ -3129,7 +5934,8 @@ var pl_default = {
       listTable4Accent3: "Tabela listowa 4 — akcent 3",
       gridTable4Accent5: "Tabela z siatką 4 — akcent 5",
       gridTable4Accent6: "Tabela z siatką 4 — akcent 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "Wyrównanie pionowe",
@@ -3290,7 +6096,23 @@ var pl_default = {
   imageOverlay: {
     deleteImage: "Usuń obraz",
     imageProperties: "Właściwości obrazu",
-    rotate: "Obróć"
+    rotate: "Obróć",
+    replaceImage: null
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
   }
 };
 
@@ -3338,7 +6160,11 @@ var pt_BR_default = {
     open: "Abrir",
     openShortcut: "Ctrl+O",
     save: "Salvar",
-    saveShortcut: "Ctrl+S"
+    saveShortcut: "Ctrl+S",
+    watermark: "Marca d'água",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -3374,7 +6200,9 @@ var pt_BR_default = {
     subscriptShortcut: "Subscrito (Ctrl+=)",
     imageProperties: "Propriedades da imagem",
     imagePropertiesShortcut: "Propriedades da imagem (texto alternativo, borda)...",
-    clearFormatting: "Limpar formatação"
+    clearFormatting: "Limpar formatação",
+    commentsAndChanges: null,
+    moreItems: null
   },
   alignment: {
     alignLeft: "Alinhar à esquerda",
@@ -3399,7 +6227,8 @@ var pt_BR_default = {
     single: "Simples",
     double: "Duplo",
     lineSpacingTitle: "Espaçamento entre linhas: {label}",
-    paragraphSpacing: "Espaçamento entre parágrafos"
+    paragraphSpacing: "Espaçamento entre parágrafos",
+    label: null
   },
   styles: {
     selectAriaLabel: "Selecionar estilo de parágrafo",
@@ -3414,7 +6243,9 @@ var pt_BR_default = {
     selectAriaLabel: "Selecionar família da fonte",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monoespaçado"
+    monospace: "Monoespaçado",
+    other: null,
+    documentFonts: null
   },
   fontSize: {
     decrease: "Diminuir tamanho da fonte",
@@ -3423,7 +6254,10 @@ var pt_BR_default = {
     listLabel: "Tamanhos da fonte"
   },
   zoom: {
-    ariaLabel: "Zoom: {label}"
+    ariaLabel: "Zoom: {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
   },
   colorPicker: {
     ariaLabel: "Seletor de cores {type}",
@@ -3828,6 +6662,27 @@ var pt_BR_default = {
       noResults: 'Nenhum atalho encontrado para "{query}"',
       pressEscToClose: "Pressione {key} para fechar",
       or: "ou"
+    },
+    watermark: {
+      applyButton: "Aplicar",
+      cancelButton: "Cancelar",
+      colorLabel: "Cor",
+      diagonal: "Diagonal",
+      fontLabel: "Fonte",
+      horizontal: "Horizontal",
+      layoutLabel: "Layout",
+      noWatermark: "Sem marca d'água",
+      picture: "Marca d'água de imagem",
+      presetLabel: "Predefinição",
+      scale: "Escala",
+      selectPicture: "Selecionar imagem…",
+      semitransparent: "Semitransparente",
+      sizeAuto: "Automático",
+      sizeLabel: "Tamanho",
+      text: "Marca d'água de texto",
+      textLabel: "Texto",
+      title: "Marca d'água",
+      washout: "Desbotado"
     }
   },
   comments: {
@@ -3953,7 +6808,8 @@ var pt_BR_default = {
       listTable4Accent3: "Lista de tabela 4 destaque 3",
       gridTable4Accent5: "Grade de tabela 4 destaque 5",
       gridTable4Accent6: "Grade de tabela 4 destaque 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "Alinhamento vertical",
@@ -4114,7 +6970,23 @@ var pt_BR_default = {
   imageOverlay: {
     deleteImage: "Excluir imagem",
     imageProperties: "Propriedades da imagem",
-    rotate: "Girar"
+    rotate: "Girar",
+    replaceImage: null
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
   }
 };
 
@@ -4162,7 +7034,11 @@ var tr_default = {
     tableOfContents: "İçindekiler tablosu",
     symbol: "Sembol",
     help: "Yardım",
-    reportIssue: "Sorun bildir"
+    reportIssue: "Sorun bildir",
+    watermark: "Filigran",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -4198,7 +7074,9 @@ var tr_default = {
     subscriptShortcut: "Alt simge (Ctrl+=)",
     imageProperties: "Görsel özellikleri",
     imagePropertiesShortcut: "Görsel özellikleri (alternatif metin, kenarlık)...",
-    clearFormatting: "Biçimlendirmeyi temizle"
+    clearFormatting: "Biçimlendirmeyi temizle",
+    commentsAndChanges: null,
+    moreItems: null
   },
   alignment: {
     alignLeft: "Sola hizala",
@@ -4223,7 +7101,8 @@ var tr_default = {
     single: "Tek",
     double: "Çift",
     lineSpacingTitle: "Satır aralığı: {label}",
-    paragraphSpacing: "Paragraf aralığı"
+    paragraphSpacing: "Paragraf aralığı",
+    label: null
   },
   styles: {
     selectAriaLabel: "Paragraf stili seç",
@@ -4238,7 +7117,9 @@ var tr_default = {
     selectAriaLabel: "Yazı tipi ailesini seç",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Eş aralıklı"
+    monospace: "Eş aralıklı",
+    other: null,
+    documentFonts: null
   },
   fontSize: {
     decrease: "Yazı tipi boyutunu küçült",
@@ -4247,7 +7128,10 @@ var tr_default = {
     listLabel: "Yazı tipi boyutları"
   },
   zoom: {
-    ariaLabel: "Yakınlaştırma: {label}"
+    ariaLabel: "Yakınlaştırma: {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
   },
   colorPicker: {
     ariaLabel: "{type} renk seçici",
@@ -4652,6 +7536,27 @@ var tr_default = {
       noResults: '"{query}" eşleşen kısayol yok',
       pressEscToClose: "Kapatmak için {key} tuşuna bas",
       or: "veya"
+    },
+    watermark: {
+      applyButton: "Uygula",
+      cancelButton: "İptal",
+      colorLabel: "Renk",
+      diagonal: "Çapraz",
+      fontLabel: "Yazı tipi",
+      horizontal: "Yatay",
+      layoutLabel: "Düzen",
+      noWatermark: "Filigran yok",
+      picture: "Resim filigranı",
+      presetLabel: "Hazır ayar",
+      scale: "Ölçek",
+      selectPicture: "Resim Seç…",
+      semitransparent: "Yarı saydam",
+      sizeAuto: "Otomatik",
+      sizeLabel: "Boyut",
+      text: "Metin filigranı",
+      textLabel: "Metin",
+      title: "Filigran",
+      washout: "Soluk"
     }
   },
   comments: {
@@ -4780,7 +7685,8 @@ var tr_default = {
       listTable4Accent3: "Liste 4 vurgu 3",
       gridTable4Accent5: "Izgara 4 vurgu 5",
       gridTable4Accent6: "Izgara 4 vurgu 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "Dikey hizalama",
@@ -4938,7 +7844,23 @@ var tr_default = {
   imageOverlay: {
     deleteImage: "Görseli sil",
     imageProperties: "Görsel özellikleri",
-    rotate: "Döndür"
+    rotate: "Döndür",
+    replaceImage: null
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
   }
 };
 
@@ -4986,7 +7908,11 @@ var zh_CN_default = {
     tableOfContents: "目录",
     symbol: "符号",
     help: "帮助",
-    reportIssue: "反馈问题"
+    reportIssue: "反馈问题",
+    watermark: "水印",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -5022,7 +7948,9 @@ var zh_CN_default = {
     subscriptShortcut: "下标(Ctrl+=)",
     imageProperties: "图片属性",
     imagePropertiesShortcut: "图片属性(替代文本、边框)...",
-    clearFormatting: "清除格式"
+    clearFormatting: "清除格式",
+    commentsAndChanges: null,
+    moreItems: null
   },
   alignment: {
     alignLeft: "左对齐",
@@ -5047,7 +7975,8 @@ var zh_CN_default = {
     single: "单倍行距",
     double: "双倍行距",
     lineSpacingTitle: "行距: {label}",
-    paragraphSpacing: "段间距"
+    paragraphSpacing: "段间距",
+    label: null
   },
   styles: {
     selectAriaLabel: "选择段落样式",
@@ -5062,7 +7991,9 @@ var zh_CN_default = {
     selectAriaLabel: "选择字体",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monospace"
+    monospace: "Monospace",
+    other: null,
+    documentFonts: null
   },
   fontSize: {
     decrease: "减小字号",
@@ -5071,7 +8002,10 @@ var zh_CN_default = {
     listLabel: "字号列表"
   },
   zoom: {
-    ariaLabel: "缩放: {label}"
+    ariaLabel: "缩放: {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
   },
   colorPicker: {
     ariaLabel: "{type} 颜色选择器",
@@ -5476,6 +8410,27 @@ var zh_CN_default = {
       noResults: '未找到与 "{query}" 匹配的快捷方式',
       pressEscToClose: "按 {key} 关闭",
       or: "或"
+    },
+    watermark: {
+      applyButton: "应用",
+      cancelButton: "取消",
+      colorLabel: "颜色",
+      diagonal: "斜式",
+      fontLabel: "字体",
+      horizontal: "水平",
+      layoutLabel: "版式",
+      noWatermark: "无水印",
+      picture: "图片水印",
+      presetLabel: "预设",
+      scale: "缩放",
+      selectPicture: "选择图片…",
+      semitransparent: "半透明",
+      sizeAuto: "自动",
+      sizeLabel: "大小",
+      text: "文字水印",
+      textLabel: "文字",
+      title: "水印",
+      washout: "冲蚀"
     }
   },
   comments: {
@@ -5601,7 +8556,8 @@ var zh_CN_default = {
       listTable4Accent3: "列表表格 4 强调色 3",
       gridTable4Accent5: "网格表 4 强调色 5",
       gridTable4Accent6: "网格表 4 强调色 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "垂直对齐",
@@ -5762,14 +8718,33 @@ var zh_CN_default = {
   imageOverlay: {
     deleteImage: "删除图片",
     imageProperties: "图片属性",
-    rotate: "旋转"
+    rotate: "旋转",
+    replaceImage: null
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
   }
 };
 
 // src/index.ts
 var en = en_default;
 var de = de_default;
+var fr = fr_default;
 var he = he_default;
+var hi = hi_default;
+var id = id_default;
 var pl = pl_default;
 var ptBR = pt_BR_default;
 var tr = tr_default;
@@ -5777,7 +8752,10 @@ var zhCN = zh_CN_default;
 var locales = {
   en,
   de,
+  fr,
   he,
+  hi,
+  id,
   pl,
   "pt-BR": ptBR,
   tr,
@@ -5820,7 +8798,13 @@ function parseBranches(branchStr) {
 function formatMessage(template, vars, lang) {
   if (!vars) return template;
   const result = template.replace(
-    /\{(\w+),\s*plural,\s*((?:[^{}]|\{[^{}]*\})*)\}/g,
+    // Linear on hostile templates: the branch group keeps the single-char
+    // `[^{}]` alternative (using `[^{}]+` would form `(X+)*`, an exponential
+    // pattern), and there is no `\s*` before the group — that `\s*` overlapped
+    // with the group's leading whitespace and let a run of spaces be
+    // partitioned many ways (the polynomial-ReDoS source). parseBranches
+    // already tolerates the leading whitespace now folded into the capture.
+    /\{(\w+),\s*plural,((?:[^{}]|\{[^{}]*\})*)\}/g,
     (full, varName, branchStr) => {
       const count = Number(vars[varName]);
       if (isNaN(count)) return full;
@@ -5853,7 +8837,10 @@ export {
   de,
   deepMerge,
   en,
+  fr,
   he,
+  hi,
+  id,
   locales,
   pl,
   ptBR,

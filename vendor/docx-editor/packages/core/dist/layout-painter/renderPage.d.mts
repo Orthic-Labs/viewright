@@ -13,16 +13,19 @@
  * @public
  */
 import { ImageRun, Page, ParagraphBlock, MeasuredLine, TabStop, Run, ParagraphFragment, ParagraphMeasure, ParagraphBorders, Fragment, TableFragment, TableBlock, TableMeasure, ImageFragment, ImageBlock, ImageMeasure, TextBoxFragment, TextBoxBlock, TextBoxMeasure, FlowBlock, Measure, Layout } from '../layout-engine/types.mjs';
-import { I as ImageAttrs } from '../nodes-BXi1Uu3e.mjs';
+import '../anchoredObjectPosition-KJEyF-wr.mjs';
+import { Node } from 'prosemirror-model';
+import { I as ImageAttrs } from '../nodes-CHOFq5Ka.mjs';
 import { I as ImageLayoutTarget } from '../ImageExtension-BN327PNe.mjs';
 import { WrapType } from '../docx/wrapTypes.mjs';
-import { F as FootnoteRenderItem, H as HeaderFooterContent } from '../footnotes-lCH_P3N3.mjs';
-export { a as HeaderFooterLayoutInfo, r as resolveHeaderFooterFloatingTablePosition } from '../footnotes-lCH_P3N3.mjs';
+import { F as FootnoteRenderItem, H as HeaderFooterContent } from '../footnotes-BZ24OTAT.mjs';
+export { a as HeaderFooterLayoutInfo, r as resolveHeaderFooterFloatLeft, b as resolveHeaderFooterFloatingTablePosition } from '../footnotes-BZ24OTAT.mjs';
 import { B as BorderSpec } from '../colors-C3vA7HUU.mjs';
-import { T as Theme } from '../styles-BBoqh07F.mjs';
-import '../formatting-D9I-lFS4.mjs';
-import '../lists-JDB80qyP.mjs';
-import '../types/content.mjs';
+import { W as Watermark } from '../watermark-D90356ZM.mjs';
+import { T as Theme } from '../styles-BNjUANte.mjs';
+import '../content-BZ9rYecc.mjs';
+import '../formatting-DFtuRFQY.mjs';
+import '../lists-CyGxd5Y2.mjs';
 
 /**
  * Whether a floating image record reserves space in the text-wrap calculation.
@@ -112,6 +115,19 @@ declare function renderPages(pages: Page[], container: HTMLElement, options?: Re
     pageGap?: number;
     footnotesByPage?: Map<number, FootnoteRenderItem[]>;
 }): RenderPagesUpdateKind;
+/**
+ * Force every virtualized page shell in `container` to be fully rendered.
+ *
+ * Virtualization keeps off-screen pages as empty shells so cloning the
+ * pages container for print (or any DOM snapshot) yields blank pages past
+ * the visible band. Callers that need every page populated — print,
+ * export-to-HTML, pdf snapshot — should call this first.
+ *
+ * No-op for small documents (rendered eagerly) or containers that were
+ * never managed by `renderPages`. Returns the number of shells populated
+ * by this call (useful for tests).
+ */
+declare function renderAllPagesNow(container: HTMLElement): number;
 
 /**
  * Page Renderer
@@ -209,6 +225,8 @@ interface RenderPageOptions {
     footnoteArea?: FootnoteRenderItem[];
     /** Comment IDs that are resolved — skip highlight for these */
     resolvedCommentIds?: Set<number>;
+    /** Watermark to paint behind body content (resolved from the page's section header). */
+    watermark?: Watermark;
 }
 /**
  * Apply page styles to an element. Exported because virtualization.ts uses it
@@ -467,6 +485,29 @@ interface RenderTextBoxFragmentOptions {
 declare function renderTextBoxFragment(fragment: TextBoxFragment, block: TextBoxBlock, measure: TextBoxMeasure, context: RenderContext, options?: RenderTextBoxFragmentOptions): HTMLElement;
 
 /**
+ * Visible boundary chrome for block-level content controls (`w:sdt`) in the
+ * paged view. Kept out of `renderPage.ts` so that file stays under its
+ * line cap; the body painter calls `renderSdtBoundaryBoxes` once per page.
+ */
+
+/**
+ * Group ids of every block-level content control that encloses the given
+ * selection — used to keep a control's boundary visible while the caret is
+ * inside it (Word-style focus), independent of mouse hover. The id matches
+ * `toFlowBlocks`' `sdt@${pos}` scheme, where `pos` is the SDT node's position;
+ * `$pos.before(d)` yields exactly that for an ancestor at depth `d`, so the
+ * ids line up with the painted boxes' `data-sdt-group-id`. Both ends of a
+ * range are collected so a selection straddling a control still lights it up.
+ */
+declare function enclosingSdtGroupIds(doc: Node, from: number, to: number): Set<string>;
+/**
+ * Toggle the `.is-focused` reveal class on the painted boundary boxes whose
+ * control encloses the caret. Kept separate from the hover-driven `.is-active`
+ * class so the two reveal paths never clear each other.
+ */
+declare function applySdtFocus(container: HTMLElement, focusedIds: Set<string>): void;
+
+/**
  * Image layout helpers shared between framework adapters (React, Vue, ...).
  *
  * Everything here is framework-agnostic: pure DOM math + pure functions over
@@ -599,6 +640,11 @@ interface BlockLookupEntry {
  */
 type BlockLookup = Map<string, BlockLookupEntry>;
 /**
+ * Build the painter's `block.id → { block, measure }` lookup from the parallel
+ * blocks/measures arrays. Shared by both adapters' paint step.
+ */
+declare function buildBlockLookup(blocks: FlowBlock[], measures: Measure[]): BlockLookup;
+/**
  * Painter options
  */
 interface PainterOptions {
@@ -678,4 +724,4 @@ declare class LayoutPainter {
  */
 declare function createPainter(options?: PainterOptions): LayoutPainter;
 
-export { type BlockLookup as B, FRAGMENT_CLASS_NAMES as F, type FloatingImagePaintRecord, type FloatingImagesLayerOptions, FootnoteRenderItem, HeaderFooterContent, IMAGE_CLASS_NAMES as I, LAYOUT_IMAGE_CLASSES as L, type PainterOptions as P, PAGE_CLASS_NAMES, type RenderContext, type RenderPageOptions, type RenderPagesUpdateKind, TABLE_CLASS_NAMES as T, type BlockLookupEntry as a, applyPageStyles, IMAGE_LAYOUT_OPTIONS as b, type ImageHitTestResult as c, type ImageLayoutIconHint as d, type ImageLayoutOptionDef as e, LayoutPainter as f, floatingImageIsBehindDoc, floatingImageWrapsText, TEXTBOX_CLASS_NAMES as g, captureInlinePositionEmu as h, createPainter as i, isFloatingImageRun, isTextWrappingFloatingImageRun, deriveLayoutChoice as j, findImageElement as k, hitTestImage as l, isImageLayoutOptionEnabled as m, renderImageFragment as n, renderLine as o, renderParagraphFragment as p, renderTableFragment as q, renderFragment as r, renderFloatingImagesLayer, renderPage, renderPages, renderTextBoxFragment as s, sliceRunsForLine as t, toolbarValueToLayoutTarget as u };
+export { type BlockLookup as B, FRAGMENT_CLASS_NAMES as F, type FloatingImagePaintRecord, type FloatingImagesLayerOptions, FootnoteRenderItem, HeaderFooterContent, IMAGE_CLASS_NAMES as I, LAYOUT_IMAGE_CLASSES as L, type PainterOptions as P, PAGE_CLASS_NAMES, type RenderContext, type RenderPageOptions, type RenderPagesUpdateKind, TABLE_CLASS_NAMES as T, type BlockLookupEntry as a, applyPageStyles, IMAGE_LAYOUT_OPTIONS as b, type ImageHitTestResult as c, type ImageLayoutIconHint as d, type ImageLayoutOptionDef as e, LayoutPainter as f, floatingImageIsBehindDoc, floatingImageWrapsText, TEXTBOX_CLASS_NAMES as g, applySdtFocus as h, buildBlockLookup as i, isFloatingImageRun, isTextWrappingFloatingImageRun, captureInlinePositionEmu as j, createPainter as k, deriveLayoutChoice as l, enclosingSdtGroupIds as m, findImageElement as n, hitTestImage as o, isImageLayoutOptionEnabled as p, renderImageFragment as q, renderFragment as r, renderAllPagesNow, renderFloatingImagesLayer, renderPage, renderPages, renderLine as s, renderParagraphFragment as t, renderTableFragment as u, renderTextBoxFragment as v, sliceRunsForLine as w, toolbarValueToLayoutTarget as x };

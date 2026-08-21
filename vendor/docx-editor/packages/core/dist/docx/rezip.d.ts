@@ -38,11 +38,12 @@
 import JSZip from 'jszip';
 import { Document } from '../types/document.js';
 import '../colors-C3vA7HUU.js';
-import '../formatting-BwpZWdGi.js';
-import '../lists-CdiIk_c1.js';
-import '../types/content.js';
+import '../formatting-JhqWT_XM.js';
+import '../lists-Bn29SzeS.js';
+import '../content-B8ScSBzC.js';
 import './wrapTypes.js';
-import '../styles-jqO45PSq.js';
+import '../watermark-D90356ZM.js';
+import '../styles-BGGjYqnf.js';
 
 /**
  * DOCX Unzipper
@@ -105,8 +106,8 @@ interface RawDocxContent {
  * Part Enumeration
  *
  * Shared helpers for walking the parts of a DOCX package (body, headers,
- * footers) when registering newly inserted images and hyperlinks against
- * each part's rels file.
+ * footers, footnotes, endnotes) when registering newly inserted images and
+ * hyperlinks against each part's rels file.
  */
 
 /**

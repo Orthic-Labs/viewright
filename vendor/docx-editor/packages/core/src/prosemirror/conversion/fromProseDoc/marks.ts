@@ -2,50 +2,14 @@
  * Mark coalescing & TextFormatting conversion.
  *
  * Helpers used by the run/paragraph walkers to (a) decide when two adjacent
- * text runs share their full mark set (for run coalescing on save), and
- * (b) project a Mark[] back to the OOXML-shaped `TextFormatting`. Also
- * owns the document-wide tracked-change counters used for cross-paragraph
- * move-pair detection.
+ * text runs share their full mark set (for run coalescing on save) and
+ * (b) project a Mark[] back to the OOXML-shaped `TextFormatting`.
  */
 
-import type { Node as PMNode, Mark } from 'prosemirror-model';
+import type { Mark } from 'prosemirror-model';
 import type { TextFormatting } from '../../../types/document';
 import type { TextColorAttrs, UnderlineAttrs, FontFamilyAttrs } from '../../schema/marks';
-
-export type TrackedChangeCounts = {
-  insertionById: Map<number, number>;
-  deletionById: Map<number, number>;
-};
-
-/**
- * Build document-wide tracked change counts by scanning all nodes.
- * Used for cross-paragraph move pair detection (moveFrom in one paragraph,
- * moveTo in another).
- */
-export function buildDocumentTrackedChangeCounts(pmDoc: PMNode): TrackedChangeCounts {
-  const insertionById = new Map<number, number>();
-  const deletionById = new Map<number, number>();
-
-  pmDoc.descendants((node) => {
-    const insertionMark = node.marks.find((m) => m.type.name === 'insertion');
-    const deletionMark = node.marks.find((m) => m.type.name === 'deletion');
-
-    if (insertionMark) {
-      const revisionId = Number(insertionMark.attrs.revisionId);
-      if (Number.isFinite(revisionId)) {
-        insertionById.set(revisionId, (insertionById.get(revisionId) ?? 0) + 1);
-      }
-    }
-    if (deletionMark) {
-      const revisionId = Number(deletionMark.attrs.revisionId);
-      if (Number.isFinite(revisionId)) {
-        deletionById.set(revisionId, (deletionById.get(revisionId) ?? 0) + 1);
-      }
-    }
-  });
-
-  return { insertionById, deletionById };
-}
+import { getMarkSetKey, RUN_COALESCING_MARK_EXCLUSIONS } from '../markKeys';
 
 /**
  * Create a unique key for a link mark
@@ -58,13 +22,7 @@ export function getLinkKey(mark: Mark): string {
  * Create a unique key for a set of marks (excluding hyperlink)
  */
 export function getMarksKey(marks: readonly Mark[]): string {
-  const nonLinkMarks = marks.filter((m) => m.type.name !== 'hyperlink');
-  if (nonLinkMarks.length === 0) return '';
-
-  return nonLinkMarks
-    .map((m) => `${m.type.name}:${JSON.stringify(m.attrs)}`)
-    .sort()
-    .join('|');
+  return getMarkSetKey(marks, RUN_COALESCING_MARK_EXCLUSIONS);
 }
 
 /**
@@ -118,8 +76,13 @@ export function marksToTextFormatting(marks: readonly Mark[]): TextFormatting {
         break;
 
       case 'fontSize':
-        formatting.fontSize = mark.attrs.size;
-        formatting.fontSizeCs = mark.attrs.size;
+        if (mark.attrs.size != null) {
+          formatting.fontSize = mark.attrs.size;
+        }
+        const sizeCs = mark.attrs.sizeCs ?? mark.attrs.size;
+        if (sizeCs != null) {
+          formatting.fontSizeCs = sizeCs;
+        }
         break;
 
       case 'fontFamily': {
@@ -202,6 +165,10 @@ export function marksToTextFormatting(marks: readonly Mark[]): TextFormatting {
 
       case 'textEffect':
         formatting.effect = mark.attrs.effect || 'blinkBackground';
+        break;
+
+      case 'runStyle':
+        if (mark.attrs.styleId) formatting.styleId = mark.attrs.styleId as string;
         break;
 
       // hyperlink is handled separately

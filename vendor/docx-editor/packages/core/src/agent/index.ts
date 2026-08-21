@@ -102,3 +102,40 @@ export {
   createCommand,
   DEFAULT_AI_ACTIONS,
 } from '../types/agentApi';
+
+// Content-control (SDT) addressing — discover and edit block + inline controls by tag.
+export {
+  findContentControls,
+  findContentControl,
+  getContentControlText,
+  setContentControlContent,
+  removeContentControl,
+  ContentControlNotFoundError,
+  ContentControlLockedError,
+  ContentControlTypeError,
+  ContentControlBoundError,
+  ContentControlKindError,
+  type ContentControlFilter,
+  type ContentControlInfo,
+  type ContentControlLocation,
+  type FindContentControlsOptions,
+} from './contentControls';
+export {
+  createContentControl,
+  ContentControlCreateError,
+  type CreateContentControlTarget,
+  type NewContentControlProps,
+} from './createContentControl';
+export {
+  setContentControlValue,
+  formatSdtDate,
+  ContentControlValueError,
+  type ContentControlValue,
+} from './contentControlValues';
+export {
+  addRepeatingSectionItem,
+  removeRepeatingSectionItem,
+  isRepeatingSection,
+  isRepeatingSectionItem,
+  RepeatingSectionError,
+} from './repeatingSection';

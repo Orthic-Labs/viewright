@@ -1,9 +1,9 @@
 upstream: eigenpal/docx-editor
 packages:
-- @eigenpal/docx-editor-core 1.0.2
-- @eigenpal/docx-editor-react 1.0.2
-- @eigenpal/docx-editor-i18n 1.0.2
-- @eigenpal/docx-editor-agents 1.0.2
+- @eigenpal/docx-editor-core 1.9.0
+- @eigenpal/docx-editor-react 1.9.0
+- @eigenpal/docx-editor-i18n 1.9.0
+- @eigenpal/docx-editor-agents 1.9.0
 notes:
-- Vendored package set pinned from the 1.0.2 release line.
+- Vendored package set pinned from the 1.9.0 release line.
 - Keep package versions in sync with package.json overrides and the checked-in vendor tree.

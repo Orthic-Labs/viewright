@@ -42,7 +42,11 @@ var tr_default = {
     tableOfContents: "İçindekiler tablosu",
     symbol: "Sembol",
     help: "Yardım",
-    reportIssue: "Sorun bildir"
+    reportIssue: "Sorun bildir",
+    watermark: "Filigran",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -78,7 +82,9 @@ var tr_default = {
     subscriptShortcut: "Alt simge (Ctrl+=)",
     imageProperties: "Görsel özellikleri",
     imagePropertiesShortcut: "Görsel özellikleri (alternatif metin, kenarlık)...",
-    clearFormatting: "Biçimlendirmeyi temizle"
+    clearFormatting: "Biçimlendirmeyi temizle",
+    commentsAndChanges: null,
+    moreItems: null
   },
   alignment: {
     alignLeft: "Sola hizala",
@@ -103,7 +109,8 @@ var tr_default = {
     single: "Tek",
     double: "Çift",
     lineSpacingTitle: "Satır aralığı: {label}",
-    paragraphSpacing: "Paragraf aralığı"
+    paragraphSpacing: "Paragraf aralığı",
+    label: null
   },
   styles: {
     selectAriaLabel: "Paragraf stili seç",
@@ -118,7 +125,9 @@ var tr_default = {
     selectAriaLabel: "Yazı tipi ailesini seç",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Eş aralıklı"
+    monospace: "Eş aralıklı",
+    other: null,
+    documentFonts: null
   },
   fontSize: {
     decrease: "Yazı tipi boyutunu küçült",
@@ -127,7 +136,10 @@ var tr_default = {
     listLabel: "Yazı tipi boyutları"
   },
   zoom: {
-    ariaLabel: "Yakınlaştırma: {label}"
+    ariaLabel: "Yakınlaştırma: {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
   },
   colorPicker: {
     ariaLabel: "{type} renk seçici",
@@ -532,6 +544,27 @@ var tr_default = {
       noResults: '"{query}" eşleşen kısayol yok',
       pressEscToClose: "Kapatmak için {key} tuşuna bas",
       or: "veya"
+    },
+    watermark: {
+      applyButton: "Uygula",
+      cancelButton: "İptal",
+      colorLabel: "Renk",
+      diagonal: "Çapraz",
+      fontLabel: "Yazı tipi",
+      horizontal: "Yatay",
+      layoutLabel: "Düzen",
+      noWatermark: "Filigran yok",
+      picture: "Resim filigranı",
+      presetLabel: "Hazır ayar",
+      scale: "Ölçek",
+      selectPicture: "Resim Seç…",
+      semitransparent: "Yarı saydam",
+      sizeAuto: "Otomatik",
+      sizeLabel: "Boyut",
+      text: "Metin filigranı",
+      textLabel: "Metin",
+      title: "Filigran",
+      washout: "Soluk"
     }
   },
   comments: {
@@ -660,7 +693,8 @@ var tr_default = {
       listTable4Accent3: "Liste 4 vurgu 3",
       gridTable4Accent5: "Izgara 4 vurgu 5",
       gridTable4Accent6: "Izgara 4 vurgu 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "Dikey hizalama",
@@ -818,7 +852,23 @@ var tr_default = {
   imageOverlay: {
     deleteImage: "Görseli sil",
     imageProperties: "Görsel özellikleri",
-    rotate: "Döndür"
+    rotate: "Döndür",
+    replaceImage: null
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
   }
 };
 

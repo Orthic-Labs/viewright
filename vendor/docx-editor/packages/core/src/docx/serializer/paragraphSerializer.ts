@@ -21,10 +21,13 @@ import type {
   Paragraph,
   ParagraphFormatting,
   ParagraphPropertyChange,
+  SectionProperties,
   TextFormatting,
+  TrackedChangeInfo,
 } from '../../types/document';
 
 import { serializeTextFormatting } from './runSerializer';
+import { serializeSectionProperties } from './sectionPropertiesSerializer';
 import { escapeXml } from './xmlUtils';
 import {
   serializeFrameProperties,
@@ -38,11 +41,77 @@ import {
 import { serializeParagraphContent } from './paragraphSerializer/content';
 
 /**
- * Serialize paragraph formatting properties to w:pPr XML
+ * Format a tracked-change attribute triple `(w:id, w:author, w:date)` for
+ * emission on any `CT_TrackChange` element. `w:date` is omitted when absent
+ * per schema (`use="optional"`).
+ */
+function serializeTrackedChangeAttrs(info: TrackedChangeInfo): string {
+  const normalizedId = Number.isInteger(info.id) && info.id >= 0 ? info.id : 0;
+  const author =
+    typeof info.author === 'string' && info.author.length > 0 ? info.author : 'Unknown';
+  const parts = [`w:id="${normalizedId}"`, `w:author="${escapeXml(author)}"`];
+  const date = typeof info.date === 'string' && info.date.length > 0 ? info.date : undefined;
+  if (date) parts.push(`w:date="${escapeXml(date)}"`);
+  return parts.join(' ');
+}
+
+/**
+ * Build the pPr/rPr element string for a paragraph, merging:
+ *   1. Paragraph-mark tracked-change markers (pPrIns / pPrDel) — emitted
+ *      FIRST inside w:rPr per EG_ParaRPrTrackChanges ordering (wml.xsd:1837).
+ *   2. Default run-properties from `formatting.runProperties`.
+ *
+ * Returns an empty string if neither side contributes anything. The result
+ * still includes the surrounding `<w:rPr>...</w:rPr>` wrapper when non-empty.
+ */
+function buildParagraphMarkRPr(
+  formatting: ParagraphFormatting | undefined,
+  pPrIns: TrackedChangeInfo | undefined,
+  pPrDel: TrackedChangeInfo | undefined
+): string {
+  const inner: string[] = [];
+  if (pPrIns) {
+    inner.push(`<w:ins ${serializeTrackedChangeAttrs(pPrIns)}/>`);
+  }
+  if (pPrDel) {
+    inner.push(`<w:del ${serializeTrackedChangeAttrs(pPrDel)}/>`);
+  }
+  if (formatting?.runProperties) {
+    const rPrXml = serializeTextFormatting(formatting.runProperties);
+    if (rPrXml) {
+      // serializeTextFormatting returns a wrapped `<w:rPr>...</w:rPr>`; strip
+      // the wrapper so we can append its children after our tracked-change
+      // elements while keeping the schema-mandated ordering (ins/del first).
+      if (rPrXml.startsWith('<w:rPr>') && rPrXml.endsWith('</w:rPr>')) {
+        const body = rPrXml.slice('<w:rPr>'.length, -'</w:rPr>'.length);
+        if (body.length > 0) inner.push(body);
+      } else if (rPrXml.startsWith('<w:rPr/>')) {
+        // empty — nothing to append
+      } else {
+        // Unexpected shape; emit as-is to avoid data loss.
+        inner.push(rPrXml);
+      }
+    }
+  }
+  if (inner.length === 0) return '';
+  return `<w:rPr>${inner.join('')}</w:rPr>`;
+}
+
+/**
+ * Serialize paragraph formatting properties to w:pPr XML.
+ *
+ * `options.baseOnly` emits a `CT_PPrBase`-shaped element — no nested `<w:rPr>`
+ * (paragraph-mark properties), no nested `<w:pPrChange>`. Use this when
+ * emitting the inner `<w:pPr>` of a `<w:pPrChange>` element, which the
+ * schema (wml.xsd `CT_PPrChange` / `CT_PPrBase`) restricts to base
+ * properties only.
  */
 export function serializeParagraphFormatting(
   formatting: ParagraphFormatting | undefined,
-  propertyChanges?: ParagraphPropertyChange[]
+  propertyChanges?: ParagraphPropertyChange[],
+  pPrIns?: TrackedChangeInfo,
+  pPrDel?: TrackedChangeInfo,
+  options?: { baseOnly?: boolean; sectionProperties?: SectionProperties }
 ): string {
   const parts: string[] = [];
 
@@ -52,21 +121,31 @@ export function serializeParagraphFormatting(
       parts.push(`<w:pStyle w:val="${escapeXml(formatting.styleId)}"/>`);
     }
 
-    // Keep next/lines/widow
-    if (formatting.keepNext) {
+    // Keep next/lines/widow. Like widowControl below, these emit an explicit
+    // `w:val="0"` for `false` so a paragraph that cancels a style-inherited
+    // flag round-trips instead of silently re-inheriting it.
+    if (formatting.keepNext === true) {
       parts.push('<w:keepNext/>');
+    } else if (formatting.keepNext === false) {
+      parts.push('<w:keepNext w:val="0"/>');
     }
 
-    if (formatting.keepLines) {
+    if (formatting.keepLines === true) {
       parts.push('<w:keepLines/>');
+    } else if (formatting.keepLines === false) {
+      parts.push('<w:keepLines w:val="0"/>');
     }
 
-    if (formatting.contextualSpacing) {
+    if (formatting.contextualSpacing === true) {
       parts.push('<w:contextualSpacing/>');
+    } else if (formatting.contextualSpacing === false) {
+      parts.push('<w:contextualSpacing w:val="0"/>');
     }
 
-    if (formatting.pageBreakBefore) {
+    if (formatting.pageBreakBefore === true) {
       parts.push('<w:pageBreakBefore/>');
+    } else if (formatting.pageBreakBefore === false) {
+      parts.push('<w:pageBreakBefore w:val="0"/>');
     }
 
     // Frame properties
@@ -82,8 +161,16 @@ export function serializeParagraphFormatting(
       parts.push('<w:widowControl/>');
     }
 
-    // Numbering
-    const numPrXml = serializeNumbering(formatting.numPr);
+    // Numbering. Skip numPr that still equals its style-sourced value (see
+    // ParagraphFormatting.numPrFromStyle) — the parser materialized it from
+    // the style and writing it back as direct formatting would flip Word's
+    // level-indent precedence on the saved file. Guards the direct
+    // serialize-a-parsed-Document path; the PM save path already drops it
+    // in fromProseDoc.
+    const styleSourcedNumPr =
+      formatting.numPrFromStyle != null &&
+      JSON.stringify(formatting.numPr) === JSON.stringify(formatting.numPrFromStyle);
+    const numPrXml = styleSourcedNumPr ? '' : serializeNumbering(formatting.numPr);
     if (numPrXml) {
       parts.push(numPrXml);
     }
@@ -107,13 +194,17 @@ export function serializeParagraphFormatting(
     }
 
     // Suppress line numbers
-    if (formatting.suppressLineNumbers) {
+    if (formatting.suppressLineNumbers === true) {
       parts.push('<w:suppressLineNumbers/>');
+    } else if (formatting.suppressLineNumbers === false) {
+      parts.push('<w:suppressLineNumbers w:val="0"/>');
     }
 
     // Suppress auto hyphens
-    if (formatting.suppressAutoHyphens) {
+    if (formatting.suppressAutoHyphens === true) {
       parts.push('<w:suppressAutoHyphens/>');
+    } else if (formatting.suppressAutoHyphens === false) {
+      parts.push('<w:suppressAutoHyphens w:val="0"/>');
     }
 
     // Spacing
@@ -129,8 +220,10 @@ export function serializeParagraphFormatting(
     }
 
     // Text direction (bidi)
-    if (formatting.bidi) {
+    if (formatting.bidi === true) {
       parts.push('<w:bidi/>');
+    } else if (formatting.bidi === false) {
+      parts.push('<w:bidi w:val="0"/>');
     }
 
     // Justification
@@ -142,18 +235,34 @@ export function serializeParagraphFormatting(
     if (formatting.outlineLevel !== undefined) {
       parts.push(`<w:outlineLvl w:val="${formatting.outlineLevel}"/>`);
     }
-
-    // Run properties (default run formatting for paragraph)
-    if (formatting.runProperties) {
-      const rPrXml = serializeTextFormatting(formatting.runProperties);
-      if (rPrXml) {
-        parts.push(rPrXml);
-      }
-    }
   }
 
-  if (propertyChanges && propertyChanges.length > 0) {
-    parts.push(...propertyChanges.map((change) => serializeParagraphPropertyChange(change)));
+  if (!options?.baseOnly) {
+    // Paragraph-mark rPr is built once at the end so tracked-change markers
+    // (pPrIns/pPrDel) come first inside <w:rPr> per EG_ParaRPrTrackChanges
+    // ordering, followed by any default run-properties from formatting.
+    const rPrXml = buildParagraphMarkRPr(formatting, pPrIns ?? undefined, pPrDel ?? undefined);
+    if (rPrXml) {
+      parts.push(rPrXml);
+    }
+
+    // Section properties (mid-body section break carried on `w:pPr/w:sectPr`).
+    // CT_PPr ordering puts `<w:sectPr>` after the paragraph-mark `<w:rPr>` and
+    // before `<w:pPrChange>`.
+    if (options?.sectionProperties) {
+      const sectPrXml = serializeSectionProperties(options.sectionProperties);
+      if (sectPrXml) {
+        parts.push(sectPrXml);
+      }
+    }
+
+    // OOXML allows at most one `<w:pPrChange>` per `<w:pPr>` (CT_PPr
+    // maxOccurs="1"). The model array CAN carry several entries for in-memory
+    // history; on disk we emit only the first (the canonical prior snapshot)
+    // to stay schema-valid.
+    if (propertyChanges && propertyChanges.length > 0) {
+      parts.push(serializeParagraphPropertyChange(propertyChanges[0]));
+    }
   }
 
   if (parts.length === 0) return '';
@@ -173,16 +282,20 @@ function serializeParagraphPropertyChange(change: ParagraphPropertyChange): stri
   const authorCandidate = typeof change.info.author === 'string' ? change.info.author.trim() : '';
   const normalizedAuthor = authorCandidate.length > 0 ? authorCandidate : 'Unknown';
   const normalizedDate = typeof change.info.date === 'string' ? change.info.date.trim() : undefined;
-  const normalizedRsid = typeof change.info.rsid === 'string' ? change.info.rsid.trim() : undefined;
+  // NOTE: `w:rsid` is NOT an attribute of `CT_TrackChange` (wml.xsd:803).
+  // Some legacy code stored it on `PropertyChangeInfo`, but it must not be
+  // emitted on `<w:pPrChange>` — strict OOXML readers reject it.
   const attrs = [`w:id="${normalizedId}"`, `w:author="${escapeXml(normalizedAuthor)}"`];
   if (normalizedDate) {
     attrs.push(`w:date="${escapeXml(normalizedDate)}"`);
   }
-  if (normalizedRsid) {
-    attrs.push(`w:rsid="${escapeXml(normalizedRsid)}"`);
-  }
 
-  const previousPPrXml = serializeParagraphFormatting(change.previousFormatting) || '<w:pPr/>';
+  // The inner `<w:pPr>` is constrained to `CT_PPrBase` — no nested rPr,
+  // sectPr, or pPrChange. `baseOnly: true` enforces that.
+  const previousPPrXml =
+    serializeParagraphFormatting(change.previousFormatting, undefined, undefined, undefined, {
+      baseOnly: true,
+    }) || '<w:pPr/>';
   const previousPPrInner = extractPPrInner(previousPPrXml);
   const normalizedPreviousPPr =
     previousPPrInner.length > 0 ? `<w:pPr>${previousPPrInner}</w:pPr>` : '<w:pPr/>';
@@ -209,7 +322,13 @@ export function serializeParagraph(paragraph: Paragraph): string {
   const attrsStr = attrs.length > 0 ? ' ' + attrs.join(' ') : '';
 
   // Add paragraph properties if present
-  const pPrXml = serializeParagraphFormatting(paragraph.formatting, paragraph.propertyChanges);
+  const pPrXml = serializeParagraphFormatting(
+    paragraph.formatting,
+    paragraph.propertyChanges,
+    paragraph.pPrIns,
+    paragraph.pPrDel,
+    paragraph.sectionProperties ? { sectionProperties: paragraph.sectionProperties } : undefined
+  );
   if (pPrXml) {
     parts.push(pPrXml);
   }

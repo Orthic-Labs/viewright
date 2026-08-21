@@ -43,12 +43,19 @@ import { type RawDocxContent } from './unzip';
 import { escapeXml } from './serializer/xmlUtils';
 
 import { collectParts, findMaxRId } from './rezip/parts';
-import { processNewImages, getContentTypeForExtension } from './rezip/images';
+import {
+  processNewImages,
+  processNewWatermarkImages,
+  getContentTypeForExtension,
+} from './rezip/images';
 import { processNewHyperlinks } from './rezip/hyperlinks';
 import {
   ensureHeaderFooterParts,
+  ensureNumberingPart,
   serializeCommentsToZip,
   serializeHeadersFootersToZip,
+  serializeFootnotesToZip,
+  serializeEndnotesToZip,
 } from './rezip/packaging';
 import { createEmptyDocx } from './rezip/createEmpty';
 
@@ -127,6 +134,7 @@ export async function repackDocx(doc: Document, options: RepackOptions = {}): Pr
   // Mutates rIds in-place so serializers emit correct references.
   const parts = collectParts(exportDocument);
   await processNewImages(parts, newZip, compressionLevel);
+  await processNewWatermarkImages(exportDocument, newZip, compressionLevel);
   await processNewHyperlinks(parts, newZip, compressionLevel);
 
   // Serialize and update document.xml (after image/hyperlink rIds have been rewritten)
@@ -141,8 +149,16 @@ export async function repackDocx(doc: Document, options: RepackOptions = {}): Pr
 
   await ensureHeaderFooterParts(exportDocument, newZip, compressionLevel);
 
+  // Synthesize word/numbering.xml for documents that reference list numIds but
+  // have no original numbering part to preserve (e.g. createDocx()).
+  await ensureNumberingPart(exportDocument, newZip, compressionLevel);
+
   // Serialize comments
   await serializeCommentsToZip(exportDocument, newZip, compressionLevel);
+
+  // Serialize footnotes/endnotes (note-body edits + tracked changes)
+  serializeFootnotesToZip(exportDocument, newZip, compressionLevel);
+  serializeEndnotesToZip(exportDocument, newZip, compressionLevel);
 
   // Optionally update modification date in docProps/core.xml
   if (updateModifiedDate) {
@@ -213,6 +229,7 @@ export async function repackDocxFromRaw(
   // Process newly inserted images and hyperlinks across body + headers + footers.
   const parts = collectParts(exportDocument);
   await processNewImages(parts, newZip, compressionLevel);
+  await processNewWatermarkImages(exportDocument, newZip, compressionLevel);
   await processNewHyperlinks(parts, newZip, compressionLevel);
 
   const documentXml = serializeDocument(exportDocument);
@@ -226,8 +243,16 @@ export async function repackDocxFromRaw(
 
   await ensureHeaderFooterParts(exportDocument, newZip, compressionLevel);
 
+  // Synthesize word/numbering.xml for documents that reference list numIds but
+  // have no original numbering part to preserve (e.g. createDocx()).
+  await ensureNumberingPart(exportDocument, newZip, compressionLevel);
+
   // Serialize comments
   await serializeCommentsToZip(exportDocument, newZip, compressionLevel);
+
+  // Serialize footnotes/endnotes (note-body edits + tracked changes)
+  serializeFootnotesToZip(exportDocument, newZip, compressionLevel);
+  serializeEndnotesToZip(exportDocument, newZip, compressionLevel);
 
   // Optionally update core properties
   if (updateModifiedDate && rawContent.corePropsXml) {
@@ -505,7 +530,10 @@ export function updateCoreProperties(
     // Update dcterms:modified
     if (result.includes('<dcterms:modified')) {
       result = result.replace(
-        /<dcterms:modified[^>]*>[^<]*<\/dcterms:modified>/,
+        // `[^<>]*` (not `[^>]*`) for the attribute span: disallowing `<` stops
+        // the match from gobbling later `<dcterms:modified` text on malformed
+        // core.xml, which is what made this backtrack polynomially.
+        /<dcterms:modified[^<>]*>[^<]*<\/dcterms:modified>/,
         `<dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified>`
       );
     } else {

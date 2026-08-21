@@ -20,11 +20,12 @@
  */
 import { Node } from 'prosemirror-model';
 import { Document } from '../../types/document.mjs';
-import { Paragraph, Table } from '../../types/content.mjs';
+import { B as BlockContent } from '../../content-BZ9rYecc.mjs';
 import '../../colors-C3vA7HUU.mjs';
-import '../../formatting-D9I-lFS4.mjs';
-import '../../lists-JDB80qyP.mjs';
-import '../../styles-BBoqh07F.mjs';
+import '../../formatting-DFtuRFQY.mjs';
+import '../../lists-CyGxd5Y2.mjs';
+import '../../watermark-D90356ZM.mjs';
+import '../../styles-BNjUANte.mjs';
 import '../../docx/wrapTypes.mjs';
 
 /**
@@ -61,6 +62,6 @@ declare function updateDocumentContent(originalDocument: Document, pmDoc: Node):
  * Convert a ProseMirror document back to an array of Paragraph/Table blocks.
  * Used for converting edited header/footer PM content back to the document model.
  */
-declare function proseDocToBlocks(pmDoc: Node): (Paragraph | Table)[];
+declare function proseDocToBlocks(pmDoc: Node): BlockContent[];
 
 export { fromProseDoc, proseDocToBlocks, updateDocumentContent };

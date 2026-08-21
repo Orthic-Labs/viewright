@@ -19,14 +19,15 @@
  * @packageDocumentation
  * @public
  */
-import { f as McpToolDefinition, M as McpSession, J as JsonSchema } from './types-DXG7vqe9.js';
+import { M as McpToolDefinition, e as McpSession, J as JsonSchema } from './types-DDQWU7-j.js';
 import './types/document.js';
 import './colors-C3vA7HUU.js';
-import './formatting-BwpZWdGi.js';
-import './lists-CdiIk_c1.js';
-import './types/content.js';
+import './formatting-JhqWT_XM.js';
+import './lists-Bn29SzeS.js';
+import './content-B8ScSBzC.js';
 import './docx/wrapTypes.js';
-import './styles-jqO45PSq.js';
+import './watermark-D90356ZM.js';
+import './styles-BGGjYqnf.js';
 import './types/agentApi.js';
 
 /**

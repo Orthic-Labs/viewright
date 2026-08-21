@@ -38,9 +38,13 @@ var en_default = {
     rightToLeft: "Right-to-left text",
     image: "Image",
     table: "Table",
+    break: "Break",
     pageBreak: "Page break",
+    sectionBreakNextPage: "Section break (next page)",
+    sectionBreakContinuous: "Section break (continuous)",
     tableOfContents: "Table of contents",
     symbol: "Symbol",
+    watermark: "Watermark",
     help: "Help",
     reportIssue: "Report issue"
   },
@@ -78,7 +82,9 @@ var en_default = {
     subscriptShortcut: "Subscript (Ctrl+=)",
     imageProperties: "Image properties",
     imagePropertiesShortcut: "Image properties (alt text, border)...",
-    clearFormatting: "Clear formatting"
+    clearFormatting: "Clear formatting",
+    commentsAndChanges: "Comments & Changes",
+    moreItems: "{count, plural, one {# more item} other {# more items}}"
   },
   alignment: {
     alignLeft: "Align Left",
@@ -100,6 +106,7 @@ var en_default = {
     increaseIndent: "Increase Indent"
   },
   lineSpacing: {
+    label: "Line spacing",
     single: "Single",
     double: "Double",
     lineSpacingTitle: "Line spacing: {label}",
@@ -118,7 +125,9 @@ var en_default = {
     selectAriaLabel: "Select font family",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monospace"
+    monospace: "Monospace",
+    other: "Other",
+    documentFonts: "Document fonts"
   },
   fontSize: {
     decrease: "Decrease font size",
@@ -127,7 +136,10 @@ var en_default = {
     listLabel: "Font sizes"
   },
   zoom: {
-    ariaLabel: "Zoom: {label}"
+    ariaLabel: "Zoom: {label}",
+    zoomOut: "Zoom out",
+    zoomIn: "Zoom in",
+    zoomLevel: "Zoom level"
   },
   colorPicker: {
     ariaLabel: "{type} color picker",
@@ -241,6 +253,27 @@ var en_default = {
       autofit: "Auto-fit to contents",
       tableStyleLabel: "Table style",
       validationHint: "Rows: {minRows}-{maxRows}, Columns: {minCols}-{maxCols}"
+    },
+    watermark: {
+      title: "Watermark",
+      noWatermark: "No watermark",
+      picture: "Picture watermark",
+      text: "Text watermark",
+      selectPicture: "Select Picture...",
+      scale: "Scale",
+      washout: "Washout",
+      textLabel: "Text",
+      fontLabel: "Font",
+      sizeLabel: "Size",
+      sizeAuto: "Auto",
+      colorLabel: "Color",
+      layoutLabel: "Layout",
+      diagonal: "Diagonal",
+      horizontal: "Horizontal",
+      semitransparent: "Semitransparent",
+      presetLabel: "Preset",
+      applyButton: "Apply",
+      cancelButton: "Cancel"
     },
     splitCell: {
       title: "Split Cell",
@@ -551,6 +584,21 @@ var en_default = {
     added: "Added",
     deleted: "Deleted"
   },
+  revisions: {
+    paragraphMarkInserted: "Inserted paragraph break",
+    paragraphMarkDeleted: "Deleted paragraph break",
+    paragraphPropertiesChanged: "Changed paragraph properties",
+    rowInserted: "Inserted row",
+    rowDeleted: "Deleted row",
+    rowPropertiesChanged: "Changed row properties",
+    cellInserted: "Inserted cell",
+    cellDeleted: "Deleted cell",
+    cellMerged: "Merged cells",
+    cellPropertiesChanged: "Changed cell properties",
+    tablePropertiesChanged: "Changed table properties",
+    tableInserted: "Inserted table",
+    tableDeleted: "Deleted table"
+  },
   contextMenu: {
     ariaLabel: "AI actions menu",
     textMenuAriaLabel: "Text editing menu",
@@ -621,6 +669,7 @@ var en_default = {
     deleteRow: "Delete row",
     deleteColumn: "Delete column",
     deleteTable: "Delete table",
+    selectTable: "Select entire table",
     mergeCells: "Merge cells",
     splitCell: "Split cell",
     editingTools: "Table editing tools",
@@ -778,7 +827,8 @@ var en_default = {
   imageOverlay: {
     rotate: "Rotate",
     imageProperties: "Image properties",
-    deleteImage: "Delete image"
+    deleteImage: "Delete image",
+    replaceImage: "Replace image…"
   },
   ruler: {
     horizontal: "Horizontal ruler",

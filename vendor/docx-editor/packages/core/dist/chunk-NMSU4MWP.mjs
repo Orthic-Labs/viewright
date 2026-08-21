@@ -1,1 +1,0 @@
-import {w,v}from'./chunk-P6RNOYAG.mjs';var t=new w(v());t.buildSchema();t.initializeRuntime();var s=t,n=t.getSchema();export{s as a,n as b};

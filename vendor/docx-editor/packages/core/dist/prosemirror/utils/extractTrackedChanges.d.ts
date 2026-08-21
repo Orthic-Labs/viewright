@@ -6,25 +6,24 @@
  * for replace ops).
  *
  * Pure function — no React, no Vue, no side effects. Single O(N) walk
- * over text nodes. Lifted from packages/react/src/hooks/useTrackedChanges.ts
- * so both adapters can call it directly.
- *
- * @remarks
- * Tagged `@internal` post-1.0 cut. Both adapters re-export this through
- * their own composables (`useTrackedChanges`); consumers should prefer
- * those. The subpath stays in `package.json` `exports` for back-compat;
- * expect it to move behind a public surface in a future major.
+ * over text nodes. Consumers building custom sidebars should prefer the
+ * adapter-specific wrappers (`useTrackedChanges` in
+ * `@eigenpal/docx-editor-react/hooks` and
+ * `@eigenpal/docx-editor-vue/composables`), which add the memoization
+ * and reactivity layer. Reach for the core function directly for
+ * server-side analysis or test fixtures.
  *
  * @packageDocumentation
- * @internal
+ * @public
  */
 import { EditorState } from 'prosemirror-state';
 import { TrackedChangeEntry } from '../../utils/comments.js';
-import '../../types/content.js';
-import '../../formatting-BwpZWdGi.js';
+import '../../content-B8ScSBzC.js';
+import '../../formatting-JhqWT_XM.js';
 import '../../colors-C3vA7HUU.js';
 import '../../docx/wrapTypes.js';
-import '../../lists-CdiIk_c1.js';
+import '../../lists-Bn29SzeS.js';
+import '../../watermark-D90356ZM.js';
 
 /**
  * Walk the PM doc once and derive (a) the tracked-change list and (b) a
@@ -34,20 +33,22 @@ import '../../lists-CdiIk_c1.js';
  * for replace ops).
  *
  * Pure function — no React, no Vue, no side effects. Single O(N) walk
- * over text nodes. Lifted from packages/react/src/hooks/useTrackedChanges.ts
- * so both adapters can call it directly.
- *
- * @remarks
- * Tagged `@internal` post-1.0 cut. Both adapters re-export this through
- * their own composables (`useTrackedChanges`); consumers should prefer
- * those. The subpath stays in `package.json` `exports` for back-compat;
- * expect it to move behind a public surface in a future major.
+ * over text nodes. Consumers building custom sidebars should prefer the
+ * adapter-specific wrappers (`useTrackedChanges` in
+ * `@eigenpal/docx-editor-react/hooks` and
+ * `@eigenpal/docx-editor-vue/composables`), which add the memoization
+ * and reactivity layer. Reach for the core function directly for
+ * server-side analysis or test fixtures.
  *
  * @packageDocumentation
- * @internal
+ * @public
  */
 
-/** @internal */
+/**
+ * Output of {@link extractTrackedChanges}.
+ *
+ * @public
+ */
 interface TrackedChangesResult {
     /** Tracked-change entries, sorted by document position, with adjacent same-revision entries merged. */
     entries: TrackedChangeEntry[];
@@ -57,7 +58,30 @@ interface TrackedChangesResult {
      */
     commentToRevision: Map<number, number>;
 }
-/** @internal */
+/**
+ * Walk the PM doc and extract every tracked change as a flat list of
+ * `TrackedChangeEntry` plus a comment→revision overlap map. Adjacent
+ * inline marks coalesce by `(type, revisionId, author, date)`; a
+ * deletion immediately followed by an insertion (same author + same
+ * date) collapses into a single `replacement` entry; paragraph-mark
+ * cards (`paragraphMarkInsertion` / `paragraphMarkDeletion`) are
+ * hidden when an inline entry already covers their revision triple
+ * (one Accept clears every site of one conceptual change).
+ *
+ * Pure and deterministic. Returns `EMPTY_RESULT` on null state.
+ *
+ * @example
+ * ```ts
+ * import { extractTrackedChanges } from '@eigenpal/docx-editor-core/prosemirror/utils/extractTrackedChanges';
+ *
+ * const { entries, commentToRevision } = extractTrackedChanges(view.state);
+ * for (const e of entries) {
+ *   console.log(e.type, e.author, e.text);
+ * }
+ * ```
+ *
+ * @public
+ */
 declare function extractTrackedChanges(state: EditorState | null): TrackedChangesResult;
 
 export { type TrackedChangesResult, extractTrackedChanges };

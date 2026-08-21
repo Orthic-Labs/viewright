@@ -16,11 +16,12 @@ import { AutoSaveSnapshot, AutoSaveManagerOptions, SavedDocumentData, AutoSaveSt
 import { Document } from '../types/document.js';
 import 'prosemirror-view';
 import '../colors-C3vA7HUU.js';
-import '../formatting-BwpZWdGi.js';
-import '../lists-CdiIk_c1.js';
-import '../types/content.js';
+import '../formatting-JhqWT_XM.js';
+import '../lists-Bn29SzeS.js';
+import '../content-B8ScSBzC.js';
 import '../docx/wrapTypes.js';
-import '../styles-jqO45PSq.js';
+import '../watermark-D90356ZM.js';
+import '../styles-BGGjYqnf.js';
 
 /**
  * AutoSaveManager

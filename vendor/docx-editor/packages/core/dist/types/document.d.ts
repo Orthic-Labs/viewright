@@ -14,14 +14,54 @@
  * @public
  */
 export { B as BorderSpec, C as ColorValue, S as ShadingProperties, T as ThemeColorSlot } from '../colors-C3vA7HUU.js';
-export { C as CellMargins, a as ConditionalFormatStyle, E as EmphasisMark, F as FloatingTableProperties, L as LineSpacingRule, b as ParagraphAlignment, P as ParagraphFormatting, c as TabLeader, d as TabStop, e as TabStopAlignment, f as TableBorders, g as TableCellFormatting, h as TableFormatting, i as TableLook, j as TableMeasurement, k as TableRowFormatting, l as TableWidthType, m as TextEffect, T as TextFormatting, U as UnderlineStyle } from '../formatting-BwpZWdGi.js';
-import { N as NumberingDefinitions } from '../lists-CdiIk_c1.js';
-export { A as AbstractNumbering, a as LevelSuffix, L as ListLevel, b as ListRendering, c as NumberFormat, d as NumberingInstance } from '../lists-CdiIk_c1.js';
-import { DocumentBody, Footnote, Endnote, HeaderFooter } from './content.js';
-export { BlockContent, BlockSdt, BookmarkEnd, BookmarkStart, BreakContent, Column, Comment, CommentRangeEnd, CommentRangeStart, ComplexField, Deletion, DrawingContent, EndnotePosition, EndnoteProperties, Field, FieldCharContent, FieldType, FooterReference, FootnotePosition, FootnoteProperties, HeaderFooterType, HeaderReference, Hyperlink, Image, ImageCrop, ImagePadding, ImagePosition, ImageSize, ImageTransform, ImageWrap, InlineSdt, Insertion, InstrTextContent, LineNumberRestart, MathEquation, MoveFrom, MoveFromRangeEnd, MoveFromRangeStart, MoveTo, MoveToRangeEnd, MoveToRangeStart, NoBreakHyphenContent, NoteNumberRestart, NoteReferenceContent, PageOrientation, Paragraph, ParagraphContent, ParagraphPropertyChange, PropertyChangeInfo, Run, RunContent, RunPropertyChange, SdtProperties, SdtType, Section, SectionProperties, SectionStart, Shape, ShapeContent, ShapeFill, ShapeOutline, ShapeTextBody, ShapeType, SimpleField, SoftHyphenContent, SymbolContent, TabContent, Table, TableCell, TableCellPropertyChange, TablePropertyChange, TableRow, TableRowPropertyChange, TableStructuralChangeInfo, TextBox, TextContent, TrackedChangeInfo, TrackedRunChange, VerticalAlign } from './content.js';
-import { a as StyleDefinitions, T as Theme, F as FontTable, b as RelationshipMap, M as MediaFile } from '../styles-jqO45PSq.js';
-export { D as DocDefaults, c as FontInfo, R as Relationship, d as RelationshipType, S as Style, e as StyleType, f as ThemeColorScheme, g as ThemeFont, h as ThemeFontScheme } from '../styles-jqO45PSq.js';
+export { C as CellMargins, g as ConditionalFormatStyle, E as EmphasisMark, F as FloatingTableProperties, L as LineSpacingRule, d as ParagraphAlignment, P as ParagraphFormatting, h as TabLeader, e as TabStop, i as TabStopAlignment, j as TableBorders, c as TableCellFormatting, a as TableFormatting, f as TableLook, k as TableMeasurement, b as TableRowFormatting, l as TableWidthType, m as TextEffect, T as TextFormatting, U as UnderlineStyle } from '../formatting-JhqWT_XM.js';
+import { a as NumberingDefinitions } from '../lists-Bn29SzeS.js';
+export { A as AbstractNumbering, d as LevelSuffix, L as ListLevel, c as ListRendering, N as NumberFormat, b as NumberingInstance } from '../lists-Bn29SzeS.js';
+import { D as DocumentBody, F as Footnote, E as Endnote, y as HeaderFooter } from '../content-B8ScSBzC.js';
+export { B as BlockContent, v as BlockSdt, z as BookmarkEnd, A as BookmarkStart, x as BreakContent, G as Column, C as Comment, f as CommentRangeEnd, g as CommentRangeStart, J as ComplexField, h as Deletion, K as DrawingContent, L as EndnotePosition, N as EndnoteProperties, O as Field, Q as FieldCharContent, U as FieldType, V as FooterReference, W as FootnotePosition, X as FootnoteProperties, Y as HeaderFooterType, Z as HeaderReference, H as Hyperlink, I as Image, _ as ImageCrop, $ as ImagePadding, a0 as ImagePosition, a1 as ImageSize, a2 as ImageTransform, a3 as ImageWrap, w as InlineSdt, i as Insertion, a4 as InstrTextContent, a5 as LineNumberRestart, a6 as MathEquation, M as MoveFrom, a7 as MoveFromRangeEnd, a8 as MoveFromRangeStart, j as MoveTo, a9 as MoveToRangeEnd, aa as MoveToRangeStart, ab as NoBreakHyphenContent, ac as NoteNumberRestart, ad as NoteRefMarkContent, ae as NoteReferenceContent, af as PageOrientation, P as Paragraph, k as ParagraphContent, b as ParagraphPropertyChange, ag as PropertyChangeInfo, l as Run, m as RunContent, R as RunPropertyChange, u as SdtDataBinding, t as SdtProperties, s as SdtType, ah as Section, S as SectionProperties, ai as SectionStart, aj as SeparatorContent, ak as Shape, al as ShapeContent, am as ShapeFill, an as ShapeOutline, ao as ShapeTextBody, ap as ShapeType, aq as SimpleField, ar as SoftHyphenContent, as as SymbolContent, at as TabContent, T as Table, n as TableCell, d as TableCellPropertyChange, c as TablePropertyChange, o as TableRow, e as TableRowPropertyChange, au as TableStructuralChangeInfo, av as TextBox, p as TextContent, q as TrackedChangeInfo, r as TrackedRunChange, aw as VerticalAlign } from '../content-B8ScSBzC.js';
+export { D as DEFAULT_WATERMARK_PRESETS, P as PictureWatermark, T as TextWatermark, W as Watermark, p as pictureWatermarkDisplayEmu } from '../watermark-D90356ZM.js';
+import { S as StyleDefinitions, T as Theme, F as FontTable, b as RelationshipMap, M as MediaFile } from '../styles-BGGjYqnf.js';
+export { D as DocDefaults, c as FontEmbed, d as FontInfo, R as Relationship, e as RelationshipType, a as Style, f as StyleType, g as ThemeColorScheme, h as ThemeFont, i as ThemeFontScheme } from '../styles-BGGjYqnf.js';
 import '../docx/wrapTypes.js';
+
+/**
+ * settings.xml parser
+ *
+ * Extracts document-wide settings the layout pipeline needs at render time.
+ * We only read what's currently consumed; most of settings.xml (compatibility
+ * flags, view state, autoformat) is irrelevant to layout.
+ */
+/** Document-wide settings parsed from `word/settings.xml`. */
+interface DocumentSettings {
+    /**
+     * `w:defaultTabStop` (§17.6.13) — interval in twips between default tab
+     * stops applied when a paragraph has no custom `w:tabs`. Word's default
+     * if unspecified is 720 twips (0.5 inch).
+     */
+    defaultTabStop: number;
+    /**
+     * `w:defaultTableStyle` (§17.15.1.44) — the styleId applied to every
+     * newly created table in this document. Distinct from the type-default
+     * table style (`w:default="1"`), which is what tables inherit from when
+     * they carry no `w:tblStyle`. Absent in most documents; a template author
+     * sets it so inserted tables pick up the template's table look.
+     */
+    defaultTableStyle?: string;
+    /**
+     * `w:themeFontLang` (§17.15.1.88) — the language Word uses to pick the
+     * concrete typeface for the *EastAsian* (`w:eastAsia`) and *complex-script*
+     * (`w:bidi`) theme font slots when the theme's `<a:ea>`/`<a:cs>` typeface is
+     * empty (the common case for Office's default theme). The script-specific
+     * `<a:font script="…">` entries are selected by this language. Without it a
+     * CJK document whose runs reference `minorEastAsia` resolves to an empty
+     * font, which breaks both measurement and painting (text overflows the
+     * right margin).
+     */
+    themeFontLang?: {
+        eastAsia?: string;
+        bidi?: string;
+    };
+}
 
 /**
  * Comprehensive TypeScript types for full DOCX document representation
@@ -51,12 +91,24 @@ interface DocxPackage {
     theme?: Theme;
     /** Numbering definitions */
     numbering?: NumberingDefinitions;
+    /** Document-wide settings from `word/settings.xml` */
+    settings?: DocumentSettings;
     /** Font table */
     fontTable?: FontTable;
-    /** Footnotes */
+    /** Footnotes (normal notes only — separators live in `footnoteSeparators`) */
     footnotes?: Footnote[];
-    /** Endnotes */
+    /** Endnotes (normal notes only — separators live in `endnoteSeparators`) */
     endnotes?: Endnote[];
+    /**
+     * Separator footnotes (`w:type="separator"` / `"continuationSeparator"` /
+     * `"continuationNotice"`) kept out of `footnotes` so rendering/layout only
+     * sees real notes. Retained for round-trip: Word rejects a footnotes part
+     * whose separator notes are missing, so the serializer re-emits these ahead
+     * of the normal notes.
+     */
+    footnoteSeparators?: Footnote[];
+    /** Separator endnotes — see `footnoteSeparators`. */
+    endnoteSeparators?: Endnote[];
     /** Headers by relationship ID */
     headers?: Map<string, HeaderFooter>;
     /** Footers by relationship ID */
@@ -103,4 +155,4 @@ interface Document {
     warnings?: string[];
 }
 
-export { type Document, DocumentBody, type DocxPackage, Endnote, FontTable, Footnote, HeaderFooter, MediaFile, NumberingDefinitions, RelationshipMap, StyleDefinitions, Theme };
+export { type Document, DocumentBody, type DocumentSettings, type DocxPackage, Endnote, FontTable, Footnote, HeaderFooter, MediaFile, NumberingDefinitions, RelationshipMap, StyleDefinitions, Theme };

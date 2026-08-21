@@ -23,6 +23,11 @@ import { collectHeadings } from '../../../utils/headingCollector';
 import { createNodeExtension } from '../create';
 import type { ExtensionContext, ExtensionRuntime } from '../types';
 import type { ParagraphAttrs } from '../../schema/nodes';
+import {
+  paragraphAttrsFromResolvedStyle,
+  listAttrsFromResolvedStyle,
+} from '../../styles/resolvedStyleAttrs';
+import type { NumberingMap } from '../../../docx/numberingParser';
 
 // ============================================================================
 // HELPERS (from nodes.ts)
@@ -39,6 +44,11 @@ function paragraphAttrsToDOMStyle(attrs: ParagraphAttrs): string {
     alignment: attrs.alignment,
     spaceBefore: attrs.spaceBefore,
     spaceAfter: attrs.spaceAfter,
+    // HTML-origin auto spacing (w:beforeAutospacing/afterAutospacing) isn't a
+    // tracked PM attr; it rides along on _originalFormatting. Forward it so
+    // paragraphToStyle can render Word's ~14px auto spacing (issue #811).
+    beforeAutospacing: attrs._originalFormatting?.beforeAutospacing,
+    afterAutospacing: attrs._originalFormatting?.afterAutospacing,
     lineSpacing: attrs.lineSpacing,
     lineSpacingRule: attrs.lineSpacingRule,
     indentLeft: indentLeft,
@@ -50,8 +60,6 @@ function paragraphAttrsToDOMStyle(attrs: ParagraphAttrs): string {
   };
 
   const style = paragraphToStyle(formatting);
-  // Only the inline HF editor (`.hf-editor-pm`) reads these — it re-applies them
-  // as padding so table-cell paragraphs match the paged render. Inert elsewhere.
   if (style.marginTop) {
     style['--docx-space-before'] = style.marginTop;
   }
@@ -269,12 +277,14 @@ const paragraphNodeSpec: NodeSpec = {
     indentFirstLine: { default: null },
     hangingIndent: { default: false },
     numPr: { default: null },
+    numPrFromStyle: { default: null },
     listNumFmt: { default: null },
     listIsBullet: { default: null },
     listMarker: { default: null },
     listMarkerHidden: { default: null },
     listMarkerFontFamily: { default: null },
     listMarkerFontSize: { default: null },
+    listMarkerSuffix: { default: null },
     listLevelNumFmts: { default: null },
     listAbstractNumId: { default: null },
     listStartOverride: { default: null },
@@ -294,7 +304,16 @@ const paragraphNodeSpec: NodeSpec = {
     outlineLevel: { default: null },
     bookmarks: { default: null },
     _originalFormatting: { default: null },
+    _originalRunBoundaries: { default: null },
     _sectionProperties: { default: null },
+    // Tracked structural revisions on the paragraph mark itself.
+    // See ECMA-376 §17.13.5 — w:ins / w:del inside w:pPr/w:rPr.
+    pPrIns: { default: null },
+    pPrDel: { default: null },
+    // Paragraph property changes (w:pPrChange), array of prior-snapshot
+    // entries. Parser/serializer already model this — schema attr lets
+    // the data survive the toProseDoc → fromProseDoc round-trip.
+    pPrChange: { default: null },
   },
   parseDOM: [
     {
@@ -380,6 +399,24 @@ const paragraphNodeSpec: NodeSpec = {
       domAttrs.class = (domAttrs.class ? domAttrs.class + ' ' : '') + 'docx-section-break';
     }
 
+    if (attrs.pPrIns || attrs.pPrDel) {
+      const rev = attrs.pPrIns ?? attrs.pPrDel!;
+      const kindClass = attrs.pPrIns ? 'ep-revision-ins' : 'ep-revision-del';
+      domAttrs.class =
+        (domAttrs.class ? domAttrs.class + ' ' : '') + 'ep-revision-pmark ' + kindClass;
+      domAttrs['data-revision-id'] = String(rev.revisionId);
+      domAttrs['data-revision-author'] = rev.author;
+      if (rev.date) domAttrs['data-revision-date'] = rev.date;
+    } else if (Array.isArray(attrs.pPrChange) && attrs.pPrChange.length > 0) {
+      // Property-change-only paragraph (no structural pPrIns/pPrDel).
+      // Surface the first entry's id so sidebar click-to-jump can anchor.
+      const first = attrs.pPrChange[0];
+      domAttrs.class = (domAttrs.class ? domAttrs.class + ' ' : '') + 'ep-revision-prop-change';
+      domAttrs['data-revision-id'] = String(first.info.id);
+      domAttrs['data-revision-author'] = first.info.author;
+      if (first.info.date) domAttrs['data-revision-date'] = first.info.date;
+    }
+
     return ['p', domAttrs, 0];
   },
 };
@@ -443,6 +480,14 @@ function setParagraphAttrsCmd(attrs: Record<string, unknown>): Command {
 export interface ResolvedStyleAttrs {
   paragraphFormatting?: ParagraphFormatting;
   runFormatting?: TextFormatting;
+  /**
+   * Numbering definitions from the document package. When the applied style
+   * carries a `w:numPr`, these resolve the numbering level into the list
+   * marker attrs (template, per-level formats, counter key) so the painter
+   * renders the style's numbering — e.g. "[Claim 1]" — instead of falling
+   * back to a plain decimal marker.
+   */
+  numbering?: NumberingMap | null;
 }
 
 // ============================================================================
@@ -536,8 +581,13 @@ function makeApplyStyle(schema: Schema) {
         if (rpr.italic) {
           styleMarks.push(schema.marks.italic.create());
         }
-        if (rpr.fontSize) {
-          styleMarks.push(schema.marks.fontSize.create({ size: rpr.fontSize }));
+        if (rpr.fontSize || rpr.fontSizeCs) {
+          styleMarks.push(
+            schema.marks.fontSize.create({
+              size: rpr.fontSize ?? null,
+              sizeCs: rpr.fontSizeCs ?? rpr.fontSize ?? null,
+            })
+          );
         }
         if (rpr.fontFamily) {
           styleMarks.push(
@@ -595,22 +645,16 @@ function makeApplyStyle(schema: Schema) {
             // When applying a style, explicitly reset all style-controlled
             // paragraph attrs to the new style's values (or null to clear).
             // This prevents old style properties (e.g. heading line spacing)
-            // from persisting when switching to a different style.
-            const ppr = resolvedAttrs.paragraphFormatting;
-            newAttrs.alignment = ppr?.alignment ?? null;
-            newAttrs.spaceBefore = ppr?.spaceBefore ?? null;
-            newAttrs.spaceAfter = ppr?.spaceAfter ?? null;
-            newAttrs.lineSpacing = ppr?.lineSpacing ?? null;
-            newAttrs.lineSpacingRule = ppr?.lineSpacingRule ?? null;
-            newAttrs.indentLeft = ppr?.indentLeft ?? null;
-            newAttrs.indentRight = ppr?.indentRight ?? null;
-            newAttrs.indentFirstLine = ppr?.indentFirstLine ?? null;
-            newAttrs.hangingIndent = ppr?.hangingIndent ?? null;
-            newAttrs.contextualSpacing = ppr?.contextualSpacing ?? null;
-            newAttrs.keepNext = ppr?.keepNext ?? null;
-            newAttrs.keepLines = ppr?.keepLines ?? null;
-            newAttrs.pageBreakBefore = ppr?.pageBreakBefore ?? null;
-            newAttrs.outlineLevel = ppr?.outlineLevel ?? null;
+            // from persisting when switching to a different style. The same
+            // projection drives the Enter handler's next-style switch.
+            Object.assign(newAttrs, paragraphAttrsFromResolvedStyle(resolvedAttrs));
+            // A style with `w:numPr` attaches its numbering (numPr + marker
+            // attrs). A style without numbering leaves existing list attrs
+            // untouched — direct numbering survives a style switch in Word.
+            const listAttrs = listAttrsFromResolvedStyle(resolvedAttrs, resolvedAttrs.numbering);
+            if (listAttrs) {
+              Object.assign(newAttrs, listAttrs);
+            }
           }
 
           tr = tr.setNodeMarkup(pos, undefined, newAttrs);

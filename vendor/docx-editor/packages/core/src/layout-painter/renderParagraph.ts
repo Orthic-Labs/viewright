@@ -15,17 +15,19 @@ import type {
   ParagraphBlock,
   ParagraphMeasure,
   ParagraphFragment,
-  ParagraphIndent,
   ParagraphBorders,
   BorderStyle,
   MeasuredLine,
-  TextRun,
 } from '../layout-engine/types';
 import type { RenderContext } from './renderPage';
 import { resolveFontFamily } from '../utils/fontResolver';
-import { PARAGRAPH_CLASS_NAMES } from './renderParagraph/shared';
+import { PARAGRAPH_CLASS_NAMES, isTextRun } from './renderParagraph/shared';
 import { applyPmPositions } from './renderParagraph/runs';
 import { renderLine } from './renderParagraph/line';
+import {
+  getListMarkerInlineWidth,
+  resolveListMarkerFont,
+} from '../layout-bridge/measuring/listMarkerWidth';
 
 export { PARAGRAPH_CLASS_NAMES } from './renderParagraph/shared';
 export { sliceRunsForLine, renderLine } from './renderParagraph/line';
@@ -71,6 +73,32 @@ function bordersFormGroup(a?: ParagraphBorders, b?: ParagraphBorders): boolean {
   );
 }
 
+// First strong-directional character classes (subset of the Unicode Bidi
+// character types L vs R/AL) used for base-direction detection.
+const RTL_STRONG_CHAR = /[\u0590-\u085F\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+const LTR_STRONG_CHAR =
+  /[\u0041-\u005A\u0061-\u007A\u00C0-\u02B8\u0370-\u0589\u10A0-\u10FF\u1E00-\u1FFF]/;
+
+/**
+ * Decide whether a paragraph without an explicit `w:bidi` flag should still be
+ * laid out right-to-left. Only paragraphs that carry at least one `w:rtl` run
+ * are candidates; among those the base direction follows the first strong
+ * directional character (the `dir="auto"` rule), so Hebrew/Arabic-led lines
+ * order RTL while an English-led line with an embedded RTL word stays LTR. (#719)
+ */
+function paragraphBaseIsRtl(block: ParagraphBlock): boolean {
+  const textRuns = (block.runs ?? []).filter(isTextRun);
+  if (!textRuns.some((r) => r.rtl)) return false;
+  for (const run of textRuns) {
+    for (const ch of run.text) {
+      if (RTL_STRONG_CHAR.test(ch)) return true;
+      if (LTR_STRONG_CHAR.test(ch)) return false;
+    }
+  }
+  // RTL runs but no strong character (digits/punctuation only) — honor w:rtl.
+  return true;
+}
+
 /**
  * Render a paragraph fragment
  *
@@ -103,6 +131,9 @@ export function renderParagraphFragment(
 
   // Store block and fragment metadata
   fragmentEl.dataset.blockId = String(fragment.blockId);
+  if (block.paraId) {
+    fragmentEl.dataset.paraId = block.paraId;
+  }
   fragmentEl.dataset.fromLine = String(fragment.fromLine);
   fragmentEl.dataset.toLine = String(fragment.toLine);
 
@@ -113,6 +144,21 @@ export function renderParagraphFragment(
   }
   if (fragment.continuesOnNext) {
     fragmentEl.dataset.continuesOnNext = 'true';
+  }
+
+  // Paragraph-mark tracked-change cues. Only the LAST fragment of a paragraph
+  // carries the pilcrow (the mark belongs to the terminating glyph). Other
+  // fragments still get the margin change bar via the class so split
+  // paragraphs are visually flagged on every page.
+  const pPrIns = block.attrs?.pPrIns;
+  const pPrDel = block.attrs?.pPrDel;
+  if (pPrIns || pPrDel) {
+    const rev = pPrIns ?? pPrDel!;
+    fragmentEl.classList.add('layout-revision-pmark');
+    fragmentEl.classList.add(pPrIns ? 'layout-revision-ins' : 'layout-revision-del');
+    fragmentEl.dataset.revisionId = String(rev.revisionId);
+    fragmentEl.dataset.revisionAuthor = rev.author;
+    if (rev.date) fragmentEl.dataset.revisionDate = rev.date;
   }
 
   // Text wrapping around floating images is handled at measurement time via
@@ -134,9 +180,16 @@ export function renderParagraphFragment(
   // Paginator owns vertical positioning; spacing.before/after are baked
   // into fragment.y, not applied as wrapper padding (would double-count).
 
-  // Apply RTL direction
-  const isBidi = block.attrs?.bidi;
-  if (isBidi) {
+  // Apply RTL direction. An explicit `w:bidi` paragraph is always RTL. When
+  // there's no `w:bidi` but the paragraph carries right-to-left runs (`w:rtl`),
+  // fall back to first-strong base-direction detection: Word/UBA order the runs
+  // by the paragraph's base direction, but the painter lays them out as
+  // independently `dir`-marked spans (each an isolate), so without a base `dir`
+  // on the fragment the runs stay in logical LTR order and reversed Hebrew/
+  // Arabic reads backwards. Native `dir="auto"` can't help here — the per-run
+  // isolates look neutral to it — so we detect the base ourselves. (#719)
+  const isRtl = Boolean(block.attrs?.bidi) || paragraphBaseIsRtl(block);
+  if (isRtl) {
     fragmentEl.dir = 'rtl';
   }
 
@@ -153,9 +206,9 @@ export function renderParagraphFragment(
     } else {
       // 'justify' uses text-align: left (or right for RTL)
       // Justify is implemented via word-spacing on individual lines
-      fragmentEl.style.textAlign = isBidi ? 'right' : 'left';
+      fragmentEl.style.textAlign = isRtl ? 'right' : 'left';
     }
-  } else if (isBidi) {
+  } else if (isRtl) {
     // No explicit alignment on RTL paragraph — default to right
     fragmentEl.style.textAlign = 'right';
   }
@@ -169,7 +222,7 @@ export function renderParagraphFragment(
   if (indent) {
     // Track indent values for line-level application
     // For RTL paragraphs, swap left/right indentation
-    if (isBidi) {
+    if (isRtl) {
       if (indent.left && indent.left > 0) indentRight = indent.left;
       if (indent.right && indent.right > 0) indentLeft = indent.right;
     } else {
@@ -309,19 +362,16 @@ export function renderParagraphFragment(
     const lineLeftOffset = line.leftOffset ?? 0;
     const lineRightOffset = line.rightOffset ?? 0;
 
-    // For first line, adjust available width for hanging/firstLine indent
-    // Measurement uses: baseFirstLineWidth = bodyContentWidth - (firstLine - hanging)
-    // So hanging gives MORE width, firstLine gives LESS width
-    let lineAvailableWidth = availableWidth;
-    if (isFirstLine) {
-      const hasHangingIndent = indent?.hanging && indent.hanging > 0;
-      const hasFirstLineIndent = indent?.firstLine && indent.firstLine > 0;
-      if (hasHangingIndent && indent?.hanging) {
-        lineAvailableWidth = availableWidth + indent.hanging;
-      } else if (hasFirstLineIndent && indent?.firstLine) {
-        lineAvailableWidth = availableWidth - indent.firstLine;
-      }
-    }
+    // The justify box width (and float constraint) is the full content width on
+    // every line, including the first. The first line's hanging/firstLine shift
+    // is realized purely by `text-indent` below: text-indent moves the line's
+    // START, but justify still stretches to the content box's right edge. If we
+    // also narrowed the box by `firstLine` (or widened it by `hanging`) the
+    // double-count would leave the first line's right edge short of (or past)
+    // the margin while body lines reached it. Measurement already accounts for
+    // the indent when deciding how much text fits on the first line; that is a
+    // separate concern from the stretch target used here.
+    const lineAvailableWidth = availableWidth;
 
     if (canRenderSplitLineAroundFloatingObject(line, block)) {
       const splitLineEl = doc.createElement('div');
@@ -398,6 +448,13 @@ export function renderParagraphFragment(
       }
     }
 
+    // Lead skip: a line that was pushed past obstructing floats reserves
+    // vertical space above itself via marginTop. measureParagraph adds the
+    // same amount to totalHeight so containers stay sized correctly.
+    if (line.floatSkipBefore && line.floatSkipBefore > 0) {
+      lineEl.style.marginTop = `${line.floatSkipBefore}px`;
+    }
+
     // Apply line-level indentation
     // Indentation is applied per-line for correct text wrapping
     const hasHanging = indent?.hanging && indent.hanging > 0;
@@ -443,64 +500,60 @@ export function renderParagraphFragment(
       lineEl.style.paddingRight = `${indentRight}px`;
     }
 
-    // Add list marker to first line
-    // List first lines have special handling:
-    // - Marker starts at (indentLeft - hanging)
-    // - Text starts at indentLeft
-    // - The marker box fills the hanging space
+    // First-line list marker. The marker occupies a `hanging`-wide slot
+    // (its min-width) starting `hanging` left of the body, i.e. at
+    // `indentLeft - hanging`; the body then lands at `indentLeft`. The offset
+    // rides on padding-left (NOT text-indent: Chrome folds text-indent into
+    // the first inline-block's box, overriding the marker's min-width and
+    // breaking tab-stop alignment).
     if (isFirstLine && block.attrs?.listMarker && !block.attrs?.listMarkerHidden) {
-      // Override padding for list first lines
-      // Marker position = indentLeft - hanging (where first line content starts)
-      const markerPos = Math.max(0, indentLeft - (indent?.hanging ?? 0));
-      lineEl.style.paddingLeft = `${markerPos}px`;
-      lineEl.style.textIndent = '0'; // Don't use textIndent for lists
+      const hanging = indent?.hanging ?? 0;
+      const firstLine = indent?.firstLine ?? 0;
+      const markerStart = hanging > 0 ? indentLeft - hanging : indentLeft + firstLine;
+      lineEl.style.paddingLeft = `${Math.max(0, markerStart)}px`;
+      lineEl.style.textIndent = '0';
 
-      // Resolve marker font per ECMA-376 §17.9.6:
-      // 1. Numbering level rPr (explicit marker font)
-      // 2. First text run's font (paragraph content)
-      // 3. Paragraph default font (from style)
-      let firstTextRun: TextRun | undefined;
-      if (!block.attrs.listMarkerFontFamily || !block.attrs.listMarkerFontSize) {
-        for (let ri = line.fromRun; ri <= line.toRun; ri++) {
-          const r = block.runs[ri];
-          if (r && r.kind === 'text') {
-            firstTextRun = r;
-            break;
-          }
-        }
-      }
-      const markerFontFamily =
-        block.attrs.listMarkerFontFamily ??
-        firstTextRun?.fontFamily ??
-        block.attrs.defaultFontFamily;
-      const markerFontSize =
-        block.attrs.listMarkerFontSize ?? firstTextRun?.fontSize ?? block.attrs.defaultFontSize;
-
+      const { fontFamily, fontSize } = resolveListMarkerFont(block);
       const marker = renderListMarker(
         block.attrs.listMarker,
-        indent,
+        getListMarkerInlineWidth(block),
         doc,
-        markerFontFamily,
-        markerFontSize
+        fontFamily,
+        fontSize,
+        block.attrs.listMarkerRevision
       );
-      // With no hanging indent slot reserved for the marker, Word's default
-      // tab suffix wraps the body text below the marker (§17.9.25). We mirror
-      // that by giving the marker its own line, sized to match line height.
-      const hanging = indent?.hanging ?? 0;
-      if (hanging > 0) {
-        lineEl.insertBefore(marker, lineEl.firstChild);
-      } else {
-        const markerLine = doc.createElement('div');
-        markerLine.className = 'layout-line layout-list-marker-line';
-        markerLine.style.height = `${line.lineHeight}px`;
-        markerLine.style.lineHeight = `${line.lineHeight}px`;
-        markerLine.appendChild(marker);
-        fragmentEl.appendChild(markerLine);
+      // When the hang exceeds the left indent the marker belongs in the left
+      // margin — exactly where Word puts it (a list whose direct `w:ind` has
+      // `hanging` > `left`, #729). CSS padding can't be negative, so the
+      // negative portion rides on the marker's own margin-left. Gated to
+      // `indentLeft > 0`: with no left indent the body/continuation lines
+      // already sit at `hanging` (see body-line branch above), so hanging the
+      // marker into the margin there would misalign the first line.
+      if (markerStart < 0 && indentLeft > 0) {
+        marker.style.marginLeft = `${markerStart}px`;
       }
+      lineEl.insertBefore(marker, lineEl.firstChild);
     }
 
     // Append line directly to fragment (per-line margins are applied in renderLine)
     fragmentEl.appendChild(lineEl);
+  }
+
+  // Paragraph-mark pilcrow. Only the LAST fragment of the paragraph carries
+  // the glyph (the mark belongs to the terminating ¶). Append as an inline
+  // span inside the last line element so it sits on the same baseline as the
+  // text instead of pushing a new block-level row below the line.
+  if ((pPrIns || pPrDel) && !fragment.continuesOnNext) {
+    const lastLineEl = fragmentEl.lastElementChild as HTMLElement | null;
+    if (lastLineEl) {
+      const glyph = doc.createElement('span');
+      glyph.className = 'layout-revision-pmark-glyph';
+      if (pPrIns) glyph.classList.add('layout-revision-ins');
+      else glyph.classList.add('layout-revision-del');
+      glyph.textContent = '¶';
+      glyph.setAttribute('aria-hidden', 'true');
+      lastLineEl.appendChild(glyph);
+    }
   }
 
   return fragmentEl;
@@ -514,46 +567,34 @@ function canRenderSplitLineAroundFloatingObject(
 }
 
 /**
- * Render a list marker element
- *
- * The marker is rendered as an inline-block with a consistent space after it.
- * For short markers, the box fills the hanging indent area.
- * For long markers (like "1.1.1"), we ensure minimum spacing after the text.
+ * Render a list marker element as an inline-block at the start of the
+ * first body line. `minWidth` (from `getListMarkerInlineWidth`) sizes the
+ * marker so the body text aligns at the next tab stop per §17.9.25.
  */
 function renderListMarker(
   marker: string,
-  indent: ParagraphIndent | undefined,
+  minWidth: number,
   doc: Document,
-  fontFamily?: string,
-  fontSize?: number
+  fontFamily: string,
+  fontSize: number,
+  revision?: 'ins' | 'del'
 ): HTMLElement {
   const span = doc.createElement('span');
   span.className = 'layout-list-marker';
-
-  // Apply font styling so the marker matches the paragraph text
-  // Per ECMA-376 §17.9.6, marker formatting comes from level rPr,
-  // then paragraph defaults, then document defaults.
-  if (fontFamily) {
-    span.style.fontFamily = resolveFontFamily(fontFamily).cssFallback;
-  }
-  if (fontSize) {
-    // Convert points to pixels: 1pt = 96/72 px
-    const fontSizePx = (fontSize * 96) / 72;
-    span.style.fontSize = `${fontSizePx}px`;
-  }
-
-  span.textContent = marker;
+  span.style.fontFamily = resolveFontFamily(fontFamily).cssFallback;
+  span.style.fontSize = `${(fontSize * 96) / 72}px`;
   span.style.textAlign = 'left';
   span.style.boxSizing = 'border-box';
-
-  // When a hanging indent reserves space for the marker, render inline-block
-  // so the marker sits in that slot. With no hanging indent the caller wraps
-  // the marker in its own line element instead.
-  const hanging = indent?.hanging ?? 0;
   span.style.display = 'inline-block';
-  if (hanging > 0) {
-    span.style.minWidth = `${hanging}px`;
+  span.style.minWidth = `${minWidth}px`;
+  span.textContent = marker;
+  // A list whose numbering is a pending tracked change paints its marker in the
+  // revision color (inline — painter output isn't reliably under .ep-root CSS).
+  if (revision === 'ins') {
+    span.style.color = '#2e7d32';
+  } else if (revision === 'del') {
+    span.style.color = '#c62828';
+    span.style.textDecoration = 'line-through';
   }
-
   return span;
 }

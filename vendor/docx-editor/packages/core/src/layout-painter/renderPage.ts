@@ -30,7 +30,9 @@ import type {
   TextBoxBlock,
   TextBoxMeasure,
   TextBoxFragment,
+  SdtGroup,
 } from '../layout-engine/types';
+import { renderSdtBoundaryBoxes } from './sdtBoundary';
 import { renderFragment } from './renderFragment';
 import { renderParagraphFragment } from './renderParagraph';
 import { renderTableFragment } from './renderTable';
@@ -39,7 +41,8 @@ import { renderTextBoxFragment } from './renderTextBox';
 import type { BlockLookup } from './index';
 import type { BorderSpec } from '../types/document';
 import { borderToStyle } from '../utils/formatToStyle';
-import type { Theme } from '../types/document';
+import type { Theme, Watermark } from '../types/document';
+import { renderWatermarkLayer } from './renderWatermark';
 import {
   measureParagraph,
   rectsToFloatingZones,
@@ -48,7 +51,11 @@ import {
 } from '../layout-bridge/measuring';
 import { resolveFontFamily } from '../utils/fontResolver';
 import { pointsToPixels } from '../utils/units';
-import { floatingTextBoxWrapsText, isFloatingTextBoxBlock } from '../layout-engine/textBoxFlow';
+import {
+  floatingTextBoxReservesBand,
+  floatingTextBoxWrapsText,
+  isFloatingTextBoxBlock,
+} from '../layout-engine/textBoxFlow';
 import {
   floatingImageIsBehindDoc,
   floatingImageWrapsText,
@@ -84,9 +91,16 @@ export {
   type FloatingImagesLayerOptions,
 } from './floatingImageLayer';
 export type { HeaderFooterContent, HeaderFooterLayoutInfo } from './renderPage/headerFooter';
-export { resolveHeaderFooterFloatingTablePosition } from './renderPage/headerFooter';
+export {
+  resolveHeaderFooterFloatingTablePosition,
+  resolveHeaderFooterFloatLeft,
+} from './renderPage/headerFooter';
 export type { FootnoteRenderItem } from './renderPage/footnotes';
-export { renderPages, type RenderPagesUpdateKind } from './renderPage/virtualization';
+export {
+  renderPages,
+  renderAllPagesNow,
+  type RenderPagesUpdateKind,
+} from './renderPage/virtualization';
 
 /**
  * Page-level floating image that has been extracted from paragraphs.
@@ -209,6 +223,8 @@ export interface RenderPageOptions {
   footnoteArea?: FootnoteRenderItem[];
   /** Comment IDs that are resolved — skip highlight for these */
   resolvedCommentIds?: Set<number>;
+  /** Watermark to paint behind body content (resolved from the page's section header). */
+  watermark?: Watermark;
 }
 
 /**
@@ -224,7 +240,11 @@ export function applyPageStyles(
   element.style.position = 'relative';
   element.style.width = `${width}px`;
   element.style.height = `${height}px`;
-  element.style.backgroundColor = options.backgroundColor ?? '#ffffff';
+  // Resolve via CSS custom properties so dark mode (.ep-root.dark) re-themes
+  // the canvas without any adapter wiring. Word renders a dark page with light
+  // text in dark mode; this is a VIEW transform only — the saved DOCX is never
+  // changed, and authored run colors keep their own inline color.
+  element.style.backgroundColor = options.backgroundColor ?? 'var(--doc-page-bg, #ffffff)';
   element.style.overflow = 'hidden';
 
   // Page-level default (11pt Calibri). Must use the same chain as canvas
@@ -233,7 +253,7 @@ export function applyPageStyles(
   element.style.fontFamily = resolveFontFamily('Calibri').cssFallback;
   // Use pixels to match Canvas-based measurements (11pt = 11 * 96/72 ≈ 14.67px)
   element.style.fontSize = `${(11 * 96) / 72}px`;
-  element.style.color = '#000000';
+  element.style.color = 'var(--doc-page-text, #000000)';
 
   if (options.showBorders) {
     element.style.border = '1px solid #ccc';
@@ -360,11 +380,18 @@ function applyFragmentStyles(
 ): void {
   element.style.position = 'absolute';
   element.style.left = `${fragment.x - margins.left}px`;
-  element.style.top = `${fragment.y - margins.top}px`;
+  // Tables draw 1px cell borders on an internal whole-pixel row grid; if the
+  // table's own top is fractional those borders fall between device pixels and
+  // render unevenly soft/thick. Snap a table's top (and height) to whole pixels
+  // so its border grid aligns with the page (which sits on the pixel grid).
+  const top = fragment.y - margins.top;
+  element.style.top = `${fragment.kind === 'table' ? Math.round(top) : top}px`;
   element.style.width = `${fragment.width}px`;
 
-  // Height handling varies by fragment type
-  if ('height' in fragment) {
+  // Height handling varies by fragment type. Tables set their own height in
+  // renderTableFragment (from the rounded row stack, so the bottom border isn't
+  // clipped) — don't override it here.
+  if ('height' in fragment && fragment.kind !== 'table') {
     element.style.height = `${fragment.height}px`;
   }
 }
@@ -442,6 +469,16 @@ export function renderPage(
   pageEl.dataset.pageNumber = String(page.number);
 
   applyPageStyles(pageEl, page.size.w, page.size.h, options);
+
+  // Watermark layer: painted first so it sits behind the body content area
+  // (which is appended later), matching Word's behind-text watermark.
+  if (options.watermark) {
+    const watermarkLayer = renderWatermarkLayer(options.watermark, page, doc);
+    if (watermarkLayer) {
+      pageEl.appendChild(watermarkLayer);
+    }
+  }
+
   const pageBorderEl = renderPageBorderOverlay(page, options, doc);
   if (pageBorderEl && options.pageBorders?.zOrder === 'back') {
     pageEl.appendChild(pageBorderEl);
@@ -559,7 +596,11 @@ export function renderPage(
       fragment.x = page.margins.left + resolved.x;
       fragment.y = page.margins.top + resolved.y;
 
-      if (!floatingTextBoxWrapsText(textBoxBlock)) continue;
+      // topAndBottom reserves a full-width band (text flows above/below);
+      // side-wrap types reserve a side exclusion. Both push a rect — the band
+      // is distinguished by `wrapType` in rectsToFloatingZones.
+      const reservesBand = floatingTextBoxReservesBand(textBoxBlock);
+      if (!reservesBand && !floatingTextBoxWrapsText(textBoxBlock)) continue;
 
       floatingRects.push({
         side: resolved.side,
@@ -606,6 +647,32 @@ export function renderPage(
 
   let prevParagraphBorders: ParagraphBorders | undefined;
   const renderedInlineImageKeysByBlock = new Map<string, Set<string>>();
+
+  // Block-level Structured Document Tag (content control) membership for a
+  // fragment, derived from its block's `sdtGroups` (set in toFlowBlocks).
+  const sdtGroupsOf = (frag: Fragment): SdtGroup[] => {
+    if (!options.blockLookup || !frag.blockId) return [];
+    return options.blockLookup.get(String(frag.blockId))?.block.sdtGroups ?? [];
+  };
+
+  /**
+   * Stamp a painted fragment with its enclosing content-control identity, so
+   * selection / addressing can find the region by tag/alias. The innermost
+   * group drives the dataset attrs; the visible boundary box is drawn
+   * separately (see `renderSdtBoundaryBoxes`) so a multi-block control reads
+   * as one rounded rectangle rather than per-fragment rules.
+   */
+  const stampSdtFragment = (el: HTMLElement, groups: SdtGroup[]): void => {
+    if (groups.length === 0) return;
+    const innermost = groups[groups.length - 1];
+    el.classList.add('layout-block-sdt');
+    el.dataset.sdtGroupId = innermost.id;
+    el.dataset.sdtType = innermost.sdtType;
+    el.dataset.sdtDepth = String(groups.length);
+    if (innermost.tag != null) el.dataset.sdtTag = innermost.tag;
+    if (innermost.alias != null) el.dataset.sdtAlias = innermost.alias;
+    if (innermost.lock != null) el.dataset.sdtLock = innermost.lock;
+  };
 
   for (let i = 0; i < page.fragments.length; i++) {
     const fragment = page.fragments[i];
@@ -708,8 +775,19 @@ export function renderPage(
     }
 
     applyFragmentStyles(fragmentEl, fragment, { left: page.margins.left, top: page.margins.top });
+
+    // Tag fragments enclosed by a block-level content control so selection /
+    // addressing can find the region; the boundary box is drawn afterward.
+    stampSdtFragment(fragmentEl, sdtGroupsOf(fragment));
+
     contentEl.appendChild(fragmentEl);
   }
+
+  // Draw one boundary box per block-level content control on this page,
+  // spanning the vertical extent of its fragments at content width — so a
+  // multi-block (or nested) control reads as a single rounded rectangle with
+  // a corner label, matching Word. Nested controls each get their own box.
+  renderSdtBoundaryBoxes(page, contentEl, contentWidth, sdtGroupsOf, doc);
 
   // Render in-front floating images after text fragments so wrapNone and
   // wrapping images paint above body text without participating in flow.
@@ -746,13 +824,22 @@ export function renderPage(
 
   // Render footnote area at the bottom of the content area (above footer)
   if (options.footnoteArea && options.footnoteArea.length > 0) {
-    const fnAreaEl = renderFootnoteArea(options.footnoteArea, contentWidth, context, doc);
+    const footnoteColumns = page.footnoteColumns ?? 1;
+    const fnAreaEl = renderFootnoteArea(
+      options.footnoteArea,
+      contentWidth,
+      context,
+      doc,
+      footnoteColumns
+    );
     fnAreaEl.style.position = 'absolute';
-    // Position at page bottom minus bottom margin (bottom of content area)
-    // The reserved height includes separator + all footnotes
+    // Position at page bottom minus bottom margin (bottom of content area).
+    // The reserved height includes the separator + the tallest footnote column
+    // (multi-column footnotes sit side by side, so the area is as tall as the
+    // tallest column, not the sum of every footnote).
     const reservedHeight = Math.max(
       page.footnoteReservedHeight ?? 0,
-      calculateFootnoteAreaRenderHeight(options.footnoteArea)
+      calculateFootnoteAreaRenderHeight(options.footnoteArea, footnoteColumns)
     );
     const contentAreaBottom = page.size.h - page.margins.bottom - page.margins.top;
     fnAreaEl.style.top = `${Math.max(-page.margins.top, contentAreaBottom - reservedHeight)}px`;
@@ -772,7 +859,16 @@ export function renderPage(
     const headerVisualTop = options.headerContent?.visualTop ?? 0;
     const headerVisualBottom =
       options.headerContent?.visualBottom ?? options.headerContent?.height ?? 0;
-    const actualHeaderHeight = Math.max(headerVisualBottom - headerVisualTop, 24);
+    // The interactive box height tracks the in-flow band (`flowHeight`), NOT the
+    // float-inclusive `visualBottom`. A page/margin-anchored shape (e.g. a
+    // full-page letterhead in a header) overflows the band visually but must not
+    // inflate the header element's box — otherwise it covers the body and
+    // swallows clicks meant for the document text (#856). Floating content still
+    // renders (overflow stays visible below) and is made non-interactive in
+    // normal mode via CSS so it never intercepts body clicks.
+    const headerFlowHeight =
+      options.headerContent?.flowHeight ?? options.headerContent?.height ?? 0;
+    const interactiveHeaderHeight = Math.max(headerFlowHeight - Math.min(0, headerVisualTop), 24);
     // If header content fits in the original space, clip overflow; otherwise
     // margins.top was already expanded so let content show fully.
     const headerOverflows = headerVisualBottom > availableHeaderHeight;
@@ -784,8 +880,8 @@ export function renderPage(
     headerEl.style.left = `${page.margins.left}px`;
     headerEl.style.right = `${page.margins.right}px`;
     headerEl.style.width = `${headerContentWidth}px`;
-    headerEl.style.height = `${actualHeaderHeight}px`;
-    headerEl.style.minHeight = `${actualHeaderHeight}px`;
+    headerEl.style.height = `${interactiveHeaderHeight}px`;
+    headerEl.style.minHeight = `${interactiveHeaderHeight}px`;
 
     let shouldClipHeader = !headerOverflows;
     if (options.headerContent && options.headerContent.blocks.length > 0) {
@@ -829,16 +925,24 @@ export function renderPage(
       options.footerContent?.visualBottom ?? options.footerContent?.height ?? 0;
     const actualFooterHeight = Math.max(footerVisualBottom - footerVisualTop, 24);
     const footerOverflows = actualFooterHeight > availableFooterHeight;
+    // Same as the header: the interactive box tracks the in-flow band, not a
+    // floating shape's extent, so a tall anchored footer object can't cover the
+    // body and swallow clicks (#856). The box stays bottom-anchored at the
+    // footer line; floating content overflows upward (visible) and is made
+    // non-interactive in normal mode via CSS.
+    const footerFlowHeight =
+      options.footerContent?.flowHeight ?? options.footerContent?.height ?? 0;
+    const interactiveFooterHeight = Math.max(footerFlowHeight - Math.min(0, footerVisualTop), 24);
 
     const footerEl = doc.createElement('div');
     footerEl.className = PAGE_CLASS_NAMES.footer;
     footerEl.style.position = 'absolute';
-    footerEl.style.top = `${page.size.h - footerDistance - actualFooterHeight}px`;
+    footerEl.style.top = `${page.size.h - footerDistance - interactiveFooterHeight}px`;
     footerEl.style.left = `${page.margins.left}px`;
     footerEl.style.right = `${page.margins.right}px`;
     footerEl.style.width = `${footerContentWidth}px`;
-    footerEl.style.height = `${actualFooterHeight}px`;
-    footerEl.style.minHeight = `${actualFooterHeight}px`;
+    footerEl.style.height = `${interactiveFooterHeight}px`;
+    footerEl.style.minHeight = `${interactiveFooterHeight}px`;
 
     let shouldClipFooter = !footerOverflows;
     if (options.footerContent && options.footerContent.blocks.length > 0) {
@@ -856,7 +960,11 @@ export function renderPage(
         options,
         layout
       );
-      footerContentEl.style.top = `${-footerVisualTop}px`;
+      // The box shrank from `actualFooterHeight` to `interactiveFooterHeight`
+      // with its bottom pinned, so its top moved down by the difference. Offset
+      // the content up by the same amount to keep it painted in place (a normal
+      // footer with no float has a zero delta, so this is a no-op there).
+      footerContentEl.style.top = `${-footerVisualTop - (actualFooterHeight - interactiveFooterHeight)}px`;
       if (footerContentEl.querySelector('img')) {
         shouldClipFooter = false;
       }

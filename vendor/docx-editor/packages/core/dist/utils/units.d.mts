@@ -17,6 +17,12 @@ declare const TWIPS_PER_INCH = 1440;
 /** Pixels per inch at standard DPI */
 declare const PIXELS_PER_INCH = 96;
 /**
+ * Automatic paragraph spacing applied for `w:beforeAutospacing` /
+ * `w:afterAutospacing` (HTML-origin "auto" spacing). Word renders these as
+ * ~14px before/after regardless of any explicit `w:before`/`w:after` value.
+ */
+declare const AUTO_PARAGRAPH_SPACING_PX = 14;
+/**
  * Convert twips to pixels (at 96 DPI)
  *
  * 1 inch = 1440 twips = 96 pixels
@@ -88,4 +94,4 @@ declare function clamp(value: number, min: number, max: number): number;
  */
 declare function formatPx(px: number): string;
 
-export { PIXELS_PER_INCH, TWIPS_PER_INCH, clamp, eighthsToPixels, emuToPixels, emuToTwips, formatPx, halfPointsToPixels, halfPointsToPoints, pixelsToEmu, pixelsToTwips, pointsToHalfPoints, pointsToPixels, roundPixels, twipsToEmu, twipsToPixels };
+export { AUTO_PARAGRAPH_SPACING_PX, PIXELS_PER_INCH, TWIPS_PER_INCH, clamp, eighthsToPixels, emuToPixels, emuToTwips, formatPx, halfPointsToPixels, halfPointsToPoints, pixelsToEmu, pixelsToTwips, pointsToHalfPoints, pointsToPixels, roundPixels, twipsToEmu, twipsToPixels };

@@ -9,8 +9,14 @@
  * @packageDocumentation
  * @public
  */
-import { Page, PageMargins, ColumnLayout, Fragment, FlowBlock, Measure, SectionBreakBlock, Layout, TableMeasure, LayoutOptions } from './types.mjs';
-export { BlockId, BorderStyle, CellBorderSpec, CellBorders, ColumnBreakBlock, ColumnBreakMeasure, DEFAULT_TEXTBOX_MARGINS, DEFAULT_TEXTBOX_WIDTH, DocumentPosition, FieldRun, FloatingTablePosition, FootnoteContent, FragmentBase, HeaderFooterContentHeights, HeaderFooterLayout, HitTestResult, HyperlinkInfo, ImageBlock, ImageFragment, ImageMeasure, ImageRun, ImageRunPosition, LineBreakRun, ListNumPr, MeasuredLine, MeasuredLineSegment, PageBreakBlock, PageBreakMeasure, ParagraphAttrs, ParagraphBlock, ParagraphBorders, ParagraphFragment, ParagraphIndent, ParagraphMeasure, ParagraphSpacing, Run, RunFormatting, SectionBreakMeasure, TabAlignment, TabRun, TabStop, TableBlock, TableCell, TableCellMeasure, TableFragment, TableRow, TableRowMeasure, TextBoxBlock, TextBoxFragment, TextBoxMeasure, TextRun, WrapTextDirection, assertExhaustiveFlowBlock } from './types.mjs';
+import { Page, PageMargins, ColumnLayout, Fragment, FlowBlock, Measure, SectionBreakBlock, Layout, TextBoxBlock, TableMeasure, LayoutOptions } from './types.mjs';
+export { BlockId, BorderStyle, CellBorderSpec, CellBorders, ColumnBreakBlock, ColumnBreakMeasure, DEFAULT_TEXTBOX_MARGINS, DEFAULT_TEXTBOX_WIDTH, DocumentPosition, FieldRun, FloatingTablePosition, FootnoteContent, FragmentBase, HeaderFooterContentHeights, HeaderFooterLayout, HitTestResult, HyperlinkInfo, ImageBlock, ImageFragment, ImageMeasure, ImageRun, ImageRunPosition, InlineSdtWidget, LineBreakRun, ListNumPr, MeasuredLine, MeasuredLineSegment, PageBreakBlock, PageBreakMeasure, ParagraphAttrs, ParagraphBlock, ParagraphBorders, ParagraphFragment, ParagraphIndent, ParagraphMeasure, ParagraphSpacing, Run, RunFormatting, SdtGroup, SectionBreakMeasure, TabAlignment, TabRun, TabStop, TableBlock, TableCell, TableCellMeasure, TableFragment, TableRow, TableRowMeasure, TextBoxFragment, TextBoxMeasure, TextRun, WrapTextDirection, assertExhaustiveFlowBlock } from './types.mjs';
+export { isFloatingWrapType, isWrapNone, wrapsAroundText } from '../docx/wrapTypes.mjs';
+import '../content-BZ9rYecc.mjs';
+import '../formatting-DFtuRFQY.mjs';
+import '../colors-C3vA7HUU.mjs';
+import '../lists-CyGxd5Y2.mjs';
+import '../watermark-D90356ZM.mjs';
 
 /**
  * Paginator - manages page state during layout
@@ -265,6 +271,44 @@ declare function getEffectiveColumns(state: SectionState): ColumnLayout;
 declare function findPageIndexContainingPmPos(layout: Layout, pmPos: number): number | null;
 
 /**
+ * Subset of {@link TextBoxBlock} needed to classify how a text box flows
+ * relative to surrounding content. Kept narrow so callers (measure, layout,
+ * paint) can pass partial views without rebuilding the full block.
+ *
+ * @public
+ */
+type TextBoxFlowAttrs = Pick<TextBoxBlock, 'displayMode' | 'wrapType'>;
+/**
+ * True when a text box participates in float layout — either via the
+ * `float` display mode (CSS-style) or via an OOXML `wrapType` that
+ * positions the box outside paragraph flow (`square`, `tight`, `through`,
+ * `behind`, `inFront`, `topAndBottom`).
+ *
+ * `topAndBottom` is positioned (it honours its OOXML anchor, e.g. a banner
+ * pinned to the top of the page) even though text never wraps beside it —
+ * see {@link floatingTextBoxReservesBand}.
+ *
+ * @public
+ */
+declare function isFloatingTextBoxBlock(block: TextBoxFlowAttrs): boolean;
+/**
+ * True when a floating text box reserves a full-width vertical band rather
+ * than a side exclusion. `topAndBottom` boxes break the text above and below
+ * the box (no text beside it), so surrounding lines flow past the band.
+ *
+ * @public
+ */
+declare function floatingTextBoxReservesBand(block: TextBoxFlowAttrs): boolean;
+/**
+ * True when a floating text box reserves an exclusion zone that narrows
+ * surrounding text lines. `wrapNone` (`behind` / `inFront`) and
+ * `topAndBottom` are floats that don't wrap text on their sides.
+ *
+ * @public
+ */
+declare function floatingTextBoxWrapsText(block: TextBoxFlowAttrs): boolean;
+
+/**
  * Layout Engine - Main Entry Point
  *
  * Converts blocks + measures into positioned fragments on pages.
@@ -319,4 +363,4 @@ declare function layoutDocument(blocks: FlowBlock[], measures: Measure[], option
  */
 declare function getHeaderRowsHeight(measure: TableMeasure, headerRowCount: number): number;
 
-export { type BreakDecision, ColumnLayout, FlowBlock, Fragment, type KeepNextChain, Layout, LayoutOptions, Measure, Page, PageMargins, type PageState, type Paginator, type PaginatorOptions, SectionBreakBlock, type SectionLayoutConfig, type SectionState, TableMeasure, applyPendingToActive, calculateChainHeight, collectSectionConfigs, computeKeepNextChains, createInitialSectionState, createPaginator, findPageIndexContainingPmPos, getEffectiveColumns, getEffectiveMargins, getEffectivePageSize, getHeaderRowsHeight, getMidChainIndices, hasKeepLines, hasPageBreakBefore, layoutDocument, scheduleSectionBreak };
+export { type BreakDecision, ColumnLayout, FlowBlock, Fragment, type KeepNextChain, Layout, LayoutOptions, Measure, Page, PageMargins, type PageState, type Paginator, type PaginatorOptions, SectionBreakBlock, type SectionLayoutConfig, type SectionState, TableMeasure, TextBoxBlock, type TextBoxFlowAttrs, applyPendingToActive, calculateChainHeight, collectSectionConfigs, computeKeepNextChains, createInitialSectionState, createPaginator, findPageIndexContainingPmPos, floatingTextBoxReservesBand, floatingTextBoxWrapsText, getEffectiveColumns, getEffectiveMargins, getEffectivePageSize, getHeaderRowsHeight, getMidChainIndices, hasKeepLines, hasPageBreakBefore, isFloatingTextBoxBlock, layoutDocument, scheduleSectionBreak };

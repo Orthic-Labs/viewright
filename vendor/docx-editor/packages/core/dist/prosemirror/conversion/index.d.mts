@@ -7,12 +7,13 @@
  */
 import { Node } from 'prosemirror-model';
 import { Document } from '../../types/document.mjs';
-import { a as StyleDefinitions, T as Theme } from '../../styles-BBoqh07F.mjs';
-import { Paragraph, Table } from '../../types/content.mjs';
+import { S as StyleDefinitions, T as Theme } from '../../styles-BNjUANte.mjs';
+import { B as BlockContent } from '../../content-BZ9rYecc.mjs';
 export { fromProseDoc, proseDocToBlocks, updateDocumentContent } from './fromProseDoc.mjs';
 import '../../colors-C3vA7HUU.mjs';
-import '../../formatting-D9I-lFS4.mjs';
-import '../../lists-JDB80qyP.mjs';
+import '../../formatting-DFtuRFQY.mjs';
+import '../../lists-CyGxd5Y2.mjs';
+import '../../watermark-D90356ZM.mjs';
 import '../../docx/wrapTypes.mjs';
 
 /**
@@ -40,6 +41,14 @@ import '../../docx/wrapTypes.mjs';
 interface ToProseDocOptions {
     /** Style definitions for resolving paragraph styles */
     styles?: StyleDefinitions;
+    /**
+     * Doc-level `w:defaultTabStop` (§17.6.13) in twips, stamped onto the PM
+     * doc node so `toFlowBlocks` picks it up. The body entry point reads
+     * this from the parsed package; HF/footnote callers must pass it
+     * through explicitly since their input is a content array, not a full
+     * `Document`. Falls back to the OOXML default (720 twips) when null.
+     */
+    defaultTabStopTwips?: number | null;
 }
 /**
  * Convert a Document to a ProseMirror document
@@ -55,7 +64,7 @@ declare function toProseDoc(document: Document, options?: ToProseDocOptions): No
  * resolution in cell shading (`<w:shd w:themeFill=...>`) — without it, themed
  * fills in HF tables fall back to the unresolved theme key.
  */
-declare function headerFooterToProseDoc(content: Array<Paragraph | Table>, options?: ToProseDocOptions & {
+declare function headerFooterToProseDoc(content: BlockContent[], options?: ToProseDocOptions & {
     theme?: Theme | null;
 }): Node;
 /**
@@ -67,7 +76,7 @@ declare function headerFooterToProseDoc(content: Array<Paragraph | Table>, optio
  * re-implemented run/paragraph conversion by hand and silently dropped
  * tables, images, and fields nested inside a footnote.
  */
-declare function footnoteToProseDoc(content: Array<Paragraph | Table>, options?: ToProseDocOptions & {
+declare function footnoteToProseDoc(content: BlockContent[], options?: ToProseDocOptions & {
     theme?: Theme | null;
 }): Node;
 /**

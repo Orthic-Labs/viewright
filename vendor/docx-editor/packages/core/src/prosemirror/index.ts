@@ -59,8 +59,15 @@ export {
   extractSelectionContext,
   getSelectionContext,
   selectionTrackerKey,
+  createDocumentStylesPlugin,
+  getDocumentStyleResolver,
+  documentContextKey,
+  createDocumentContextPlugin,
+  getDocumentTheme,
+  getDefaultTableStyleId,
+  documentStylesKey,
 } from './plugins';
-export type { SelectionContext, SelectionChangeCallback } from './plugins';
+export type { SelectionContext, SelectionChangeCallback, DocumentContext } from './plugins';
 
 // Commands
 export {
@@ -160,7 +167,21 @@ export {
 } from './commands';
 export type { TableContextInfo, BorderPreset } from './commands';
 
+/** Block content-control (SDT) discovery + edit on the live PM state. */
+export {
+  findContentControlsInPM,
+  findContentControlPos,
+  setContentControlContentTr,
+  removeContentControlTr,
+  setContentControlValueTr,
+  setContentControlValueAtPosTr,
+  addRepeatingSectionItemTr,
+  removeRepeatingSectionItemTr,
+  type PMContentControl,
+} from './contentControls';
+
 /** Word `w14:paraId` → ProseMirror position before matching paragraph. */
 export { findStartPosForParaId } from './utils/findStartPosForParaId';
 export { findParagraphByParaId } from './utils/findParagraphByParaId';
 export { LayoutSelectionGate } from './utils/LayoutSelectionGate';
+export { ensureParaIdsInState } from './extensions/features/ParaIdAllocatorExtension';

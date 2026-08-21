@@ -10,7 +10,7 @@ import { EditorState, Transaction } from 'prosemirror-state';
 export { TableCellExtension, TableHeaderExtension, TableNodeExtension, TableRowExtension } from './nodes/TableExtension.js';
 export { T as TableContextInfo } from '../../borders-Z9hPno2u.js';
 import 'prosemirror-model';
-import '../../formatting-BwpZWdGi.js';
+import '../../formatting-JhqWT_XM.js';
 import '../../colors-C3vA7HUU.js';
 
 /**

@@ -30,14 +30,15 @@ import type {
   TableLook,
   CellMargins,
   FloatingTableProperties,
-  ConditionalFormatStyle,
-  BorderSpec,
   ShadingProperties,
   Paragraph,
 } from '../../types/document';
 
 import { serializeParagraph } from './paragraphSerializer';
+import { serializeConditionalFormatStyle } from './conditionalFormatSerializer';
 import { escapeXml, intAttr } from './xmlUtils';
+import { serializeBorder } from './borderSerializer';
+import { serializeTableGridForTable } from './tableGrid';
 
 function normalizeTrackedChangeInfo(info: { id: number; author: string; date?: string }): {
   id: number;
@@ -56,17 +57,19 @@ function normalizeTrackedChangeInfo(info: { id: number; author: string; date?: s
   };
 }
 
-function serializeTrackedChangeAttributes(
-  info: { id: number; author: string; date?: string },
-  rsid?: string
-): string {
+function serializeTrackedChangeAttributes(info: {
+  id: number;
+  author: string;
+  date?: string;
+}): string {
+  // NOTE: `w:rsid` is NOT an attribute of `CT_TrackChange` (wml.xsd:803).
+  // Some earlier code emitted it on `<w:trPrChange>` / `<w:tcPrChange>`;
+  // that is schema-invalid. Strict OOXML readers (and Word's own validator)
+  // reject the unknown attribute. Always omit.
   const normalized = normalizeTrackedChangeInfo(info);
   const attrs = [`w:id="${normalized.id}"`, `w:author="${escapeXml(normalized.author)}"`];
   if (normalized.date) {
     attrs.push(`w:date="${escapeXml(normalized.date)}"`);
-  }
-  if (rsid && rsid.trim().length > 0) {
-    attrs.push(`w:rsid="${escapeXml(rsid.trim())}"`);
   }
   return attrs.join(' ');
 }
@@ -94,91 +97,18 @@ function serializeMeasurement(
 // ============================================================================
 
 /**
- * Serialize a single border element
- */
-function serializeBorder(border: BorderSpec | undefined, elementName: string): string {
-  if (!border || border.style === 'none' || border.style === 'nil') {
-    return '';
-  }
-
-  const attrs: string[] = [`w:val="${border.style}"`];
-
-  if (border.size !== undefined) {
-    attrs.push(`w:sz="${intAttr(border.size)}"`);
-  }
-
-  if (border.space !== undefined) {
-    attrs.push(`w:space="${intAttr(border.space)}"`);
-  }
-
-  // Color
-  if (border.color) {
-    if (border.color.auto) {
-      attrs.push('w:color="auto"');
-    } else if (border.color.rgb) {
-      attrs.push(`w:color="${border.color.rgb}"`);
-    }
-
-    if (border.color.themeColor) {
-      attrs.push(`w:themeColor="${border.color.themeColor}"`);
-    }
-
-    if (border.color.themeTint) {
-      attrs.push(`w:themeTint="${border.color.themeTint}"`);
-    }
-
-    if (border.color.themeShade) {
-      attrs.push(`w:themeShade="${border.color.themeShade}"`);
-    }
-  }
-
-  if (border.shadow) {
-    attrs.push('w:shadow="true"');
-  }
-
-  if (border.frame) {
-    attrs.push('w:frame="true"');
-  }
-
-  return `<w:${elementName} ${attrs.join(' ')}/>`;
-}
-
-/**
  * Serialize table borders (w:tblBorders or w:tcBorders)
  */
+// OOXML side order for w:tblBorders / w:tcBorders (CT_TblBorders / CT_TcBorders).
+const TABLE_BORDER_SIDES = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] as const;
+
 function serializeTableBorders(borders: TableBorders | undefined, elementName: string): string {
   if (!borders) return '';
 
   const parts: string[] = [];
-
-  if (borders.top) {
-    const topXml = serializeBorder(borders.top, 'top');
-    if (topXml) parts.push(topXml);
-  }
-
-  if (borders.left) {
-    const leftXml = serializeBorder(borders.left, 'left');
-    if (leftXml) parts.push(leftXml);
-  }
-
-  if (borders.bottom) {
-    const bottomXml = serializeBorder(borders.bottom, 'bottom');
-    if (bottomXml) parts.push(bottomXml);
-  }
-
-  if (borders.right) {
-    const rightXml = serializeBorder(borders.right, 'right');
-    if (rightXml) parts.push(rightXml);
-  }
-
-  if (borders.insideH) {
-    const insideHXml = serializeBorder(borders.insideH, 'insideH');
-    if (insideHXml) parts.push(insideHXml);
-  }
-
-  if (borders.insideV) {
-    const insideVXml = serializeBorder(borders.insideV, 'insideV');
-    if (insideVXml) parts.push(insideVXml);
+  for (const side of TABLE_BORDER_SIDES) {
+    const xml = serializeBorder(borders[side], side);
+    if (xml) parts.push(xml);
   }
 
   if (parts.length === 0) return '';
@@ -382,15 +312,25 @@ export function serializeTableFormatting(
   const parts: string[] = [];
 
   if (formatting) {
+    // Children must follow the CT_TblPrBase sequence (wml.xsd):
+    // tblStyle, tblpPr, tblOverlap, bidiVisual, tblW, jc, tblCellSpacing,
+    // tblInd, tblBorders, shd, tblLayout, tblCellMar, tblLook. Word repairs
+    // out-of-order children, but strict validators reject them.
+
     // Table style (must be first)
     if (formatting.styleId) {
       parts.push(`<w:tblStyle w:val="${escapeXml(formatting.styleId)}"/>`);
     }
 
-    // Floating table properties
+    // Floating table properties (w:tblpPr)
     const floatingXml = serializeFloatingTableProperties(formatting.floating);
     if (floatingXml) {
       parts.push(floatingXml);
+    }
+
+    // Overlap
+    if (formatting.overlap) {
+      parts.push(`<w:tblOverlap w:val="${formatting.overlap}"/>`);
     }
 
     // Bidirectional
@@ -427,10 +367,10 @@ export function serializeTableFormatting(
       parts.push(bordersXml);
     }
 
-    // Default cell margins
-    const marginsXml = serializeCellMargins(formatting.cellMargins, 'tblCellMar');
-    if (marginsXml) {
-      parts.push(marginsXml);
+    // Shading
+    const shadingXml = serializeShading(formatting.shading);
+    if (shadingXml) {
+      parts.push(shadingXml);
     }
 
     // Table layout
@@ -438,10 +378,10 @@ export function serializeTableFormatting(
       parts.push(`<w:tblLayout w:type="${formatting.layout}"/>`);
     }
 
-    // Shading
-    const shadingXml = serializeShading(formatting.shading);
-    if (shadingXml) {
-      parts.push(shadingXml);
+    // Default cell margins
+    const marginsXml = serializeCellMargins(formatting.cellMargins, 'tblCellMar');
+    if (marginsXml) {
+      parts.push(marginsXml);
     }
 
     // Table look
@@ -449,15 +389,12 @@ export function serializeTableFormatting(
     if (lookXml) {
       parts.push(lookXml);
     }
-
-    // Overlap
-    if (formatting.overlap) {
-      parts.push(`<w:tblOverlap w:val="${formatting.overlap}"/>`);
-    }
   }
 
+  // OOXML allows at most one `<w:tblPrChange>` per `<w:tblPr>` (CT_TblPr
+  // maxOccurs="1"). Model array can carry multiple in-memory; emit one.
   if (propertyChanges && propertyChanges.length > 0) {
-    parts.push(...propertyChanges.map((change) => serializeTablePropertyChange(change)));
+    parts.push(serializeTablePropertyChange(propertyChanges[0]));
   }
 
   if (parts.length === 0) return '';
@@ -473,7 +410,7 @@ function extractTblPrInner(tblPrXml: string): string {
 }
 
 function serializeTablePropertyChange(change: TablePropertyChange): string {
-  const attrs = serializeTrackedChangeAttributes(change.info, change.info.rsid);
+  const attrs = serializeTrackedChangeAttributes(change.info);
   const previousTblPrXml = serializeTableFormatting(change.previousFormatting) || '<w:tblPr/>';
   const previousTblPrInner = extractTblPrInner(previousTblPrXml);
   const normalizedPreviousTblPr =
@@ -497,6 +434,14 @@ export function serializeTableRowFormatting(
   const parts: string[] = [];
 
   if (formatting) {
+    // Conditional format style (w:cnfStyle) — first child of CT_TrPr. Carries
+    // table-style row context (header row, banding) that Word resolves from
+    // the table style; dropping it degrades styled tables on round-trip.
+    const cnfStyleXml = serializeConditionalFormatStyle(formatting.conditionalFormat);
+    if (cnfStyleXml) {
+      parts.push(cnfStyleXml);
+    }
+
     // Can't split
     if (formatting.cantSplit) {
       parts.push('<w:cantSplit/>');
@@ -537,8 +482,11 @@ export function serializeTableRowFormatting(
     }
   }
 
+  // OOXML allows at most one `<w:trPrChange>` per `<w:trPr>` (CT_TrPr
+  // maxOccurs="1"). The model array can carry multiple in-memory; emit only
+  // the first to stay schema-valid.
   if (propertyChanges && propertyChanges.length > 0) {
-    parts.push(...propertyChanges.map((change) => serializeTableRowPropertyChange(change)));
+    parts.push(serializeTableRowPropertyChange(propertyChanges[0]));
   }
 
   if (parts.length === 0) return '';
@@ -554,47 +502,13 @@ function extractTrPrInner(trPrXml: string): string {
 }
 
 function serializeTableRowPropertyChange(change: TableRowPropertyChange): string {
-  const attrs = serializeTrackedChangeAttributes(change.info, change.info.rsid);
+  const attrs = serializeTrackedChangeAttributes(change.info);
   const previousTrPrXml = serializeTableRowFormatting(change.previousFormatting) || '<w:trPr/>';
   const previousTrPrInner = extractTrPrInner(previousTrPrXml);
   const normalizedPreviousTrPr =
     previousTrPrInner.length > 0 ? `<w:trPr>${previousTrPrInner}</w:trPr>` : '<w:trPr/>';
 
   return `<w:trPrChange ${attrs}>${normalizedPreviousTrPr}</w:trPrChange>`;
-}
-
-// ============================================================================
-// CONDITIONAL FORMAT STYLE SERIALIZATION
-// ============================================================================
-
-/**
- * Serialize conditional format style (w:cnfStyle)
- */
-function serializeConditionalFormatStyle(style: ConditionalFormatStyle | undefined): string {
-  if (!style) return '';
-
-  // Build the 12-character binary string
-  const bits = [
-    style.firstRow ? '1' : '0',
-    style.lastRow ? '1' : '0',
-    style.firstColumn ? '1' : '0',
-    style.lastColumn ? '1' : '0',
-    style.oddVBand ? '1' : '0',
-    style.evenVBand ? '1' : '0',
-    style.oddHBand ? '1' : '0',
-    style.evenHBand ? '1' : '0',
-    style.nwCell ? '1' : '0',
-    style.neCell ? '1' : '0',
-    style.swCell ? '1' : '0',
-    style.seCell ? '1' : '0',
-  ];
-
-  const val = bits.join('');
-
-  // Only serialize if any bits are set
-  if (val === '000000000000') return '';
-
-  return `<w:cnfStyle w:val="${val}"/>`;
 }
 
 // ============================================================================
@@ -689,12 +603,26 @@ export function serializeTableCellFormatting(
     } else if (structuralChange.type === 'tableCellDeletion') {
       parts.push(`<w:cellDel ${serializeTrackedChangeAttributes(structuralChange.info)}/>`);
     } else if (structuralChange.type === 'tableCellMerge') {
-      parts.push(`<w:cellMerge ${serializeTrackedChangeAttributes(structuralChange.info)}/>`);
+      // CT_CellMergeTrackChange (wml.xsd:811) uses `w:vMerge`/`w:vMergeOrig`
+      // (ST_AnnotationVMerge: "rest" | "cont"); both are optional. Only emit
+      // each attribute when the parsed source actually carried it — defaulting
+      // `w:vMerge="cont"` on a bare `<w:cellMerge/>` would change merge
+      // semantics on round-trip.
+      const vMergeAttr = structuralChange.vMerge ? ` w:vMerge="${structuralChange.vMerge}"` : '';
+      const vMergeOrigAttr = structuralChange.vMergeOrig
+        ? ` w:vMergeOrig="${structuralChange.vMergeOrig}"`
+        : '';
+      parts.push(
+        `<w:cellMerge ${serializeTrackedChangeAttributes(structuralChange.info)}${vMergeAttr}${vMergeOrigAttr}/>`
+      );
     }
   }
 
+  // OOXML allows at most one `<w:tcPrChange>` per `<w:tcPr>` (CT_TcPrInner
+  // maxOccurs="1"). The model array can carry multiple in-memory; emit only
+  // the first to stay schema-valid.
   if (propertyChanges && propertyChanges.length > 0) {
-    parts.push(...propertyChanges.map((change) => serializeTableCellPropertyChange(change)));
+    parts.push(serializeTableCellPropertyChange(propertyChanges[0]));
   }
 
   if (parts.length === 0) return '';
@@ -710,7 +638,7 @@ function extractTcPrInner(tcPrXml: string): string {
 }
 
 function serializeTableCellPropertyChange(change: TableCellPropertyChange): string {
-  const attrs = serializeTrackedChangeAttributes(change.info, change.info.rsid);
+  const attrs = serializeTrackedChangeAttributes(change.info);
   const previousTcPrXml = serializeTableCellFormatting(change.previousFormatting) || '<w:tcPr/>';
   const previousTcPrInner = extractTcPrInner(previousTcPrXml);
   const normalizedPreviousTcPr =
@@ -722,17 +650,6 @@ function serializeTableCellPropertyChange(change: TableCellPropertyChange): stri
 // ============================================================================
 // TABLE GRID SERIALIZATION
 // ============================================================================
-
-/**
- * Serialize table grid (w:tblGrid)
- */
-function serializeTableGrid(columnWidths: number[] | undefined): string {
-  if (!columnWidths || columnWidths.length === 0) return '';
-
-  const cols = columnWidths.map((w) => `<w:gridCol w:w="${intAttr(w)}"/>`);
-
-  return `<w:tblGrid>${cols.join('')}</w:tblGrid>`;
-}
 
 // ============================================================================
 // CELL CONTENT SERIALIZATION
@@ -827,14 +744,19 @@ export function serializeTableRow(row: TableRow): string {
 export function serializeTable(table: Table): string {
   const parts: string[] = [];
 
-  // Table properties
+  // Table properties. CT_Tbl requires w:tblPr before w:tblGrid, so emit an
+  // empty w:tblPr alongside a derived grid when there are no explicit
+  // properties. Gated on the grid (not just rows) so a degenerate column-less
+  // table never emits a tblPr with no following tblGrid.
   const tblPrXml = serializeTableFormatting(table.formatting, table.propertyChanges);
+  const tblGridXml = serializeTableGridForTable(table);
   if (tblPrXml) {
     parts.push(tblPrXml);
+  } else if (tblGridXml) {
+    parts.push('<w:tblPr/>');
   }
 
-  // Table grid
-  const tblGridXml = serializeTableGrid(table.columnWidths);
+  // Table grid (a required child of w:tbl)
   if (tblGridXml) {
     parts.push(tblGridXml);
   }

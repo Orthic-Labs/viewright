@@ -22,6 +22,7 @@ import type {
   TextBoxBlock,
   PageBreakBlock,
   SectionBreakBlock,
+  SdtGroup,
   ColumnLayout,
   ParagraphAttrs,
 } from '../layout-engine/types';
@@ -31,6 +32,7 @@ import type { Theme, SectionProperties } from '../types/document';
 import { resolveColorToHex } from '../utils/colorResolver';
 
 import { twipsToPixels, constrainImageToPage, nextBlockId } from './toFlowBlocks/shared';
+import { AUTO_PARAGRAPH_SPACING_PX } from '../utils/units';
 import type { ToFlowBlocksOptions } from './toFlowBlocks/shared';
 import { paragraphToRuns } from './toFlowBlocks/runs';
 import { convertBorderSpecToLayout, extractCellBorders } from './toFlowBlocks/borders';
@@ -51,7 +53,8 @@ function convertParagraphAttrs(
   pmAttrs: PMParagraphAttrs,
   theme?: Theme | null,
   listCounters?: Map<number, number[]>,
-  listSeenNumIds?: Set<string>
+  listSeenNumIds?: Set<string>,
+  defaultTabStopTwips?: number
 ): ParagraphAttrs {
   const attrs: ParagraphAttrs = {};
 
@@ -72,13 +75,28 @@ function convertParagraphAttrs(
     // default to no alignment set (inherits from style or defaults to left)
   }
 
-  // Spacing
-  if (pmAttrs.spaceBefore != null || pmAttrs.spaceAfter != null || pmAttrs.lineSpacing != null) {
+  // Spacing. HTML-origin auto spacing (w:beforeAutospacing/afterAutospacing)
+  // rides on _originalFormatting and overrides any explicit before/after with
+  // Word's ~14px auto value — measure it here so pagination matches the rendered
+  // editor (issue #811).
+  const autoBefore = pmAttrs._originalFormatting?.beforeAutospacing;
+  const autoAfter = pmAttrs._originalFormatting?.afterAutospacing;
+  if (
+    autoBefore ||
+    autoAfter ||
+    pmAttrs.spaceBefore != null ||
+    pmAttrs.spaceAfter != null ||
+    pmAttrs.lineSpacing != null
+  ) {
     attrs.spacing = {};
-    if (pmAttrs.spaceBefore != null) {
+    if (autoBefore) {
+      attrs.spacing.before = AUTO_PARAGRAPH_SPACING_PX;
+    } else if (pmAttrs.spaceBefore != null) {
       attrs.spacing.before = twipsToPixels(pmAttrs.spaceBefore);
     }
-    if (pmAttrs.spaceAfter != null) {
+    if (autoAfter) {
+      attrs.spacing.after = AUTO_PARAGRAPH_SPACING_PX;
+    } else if (pmAttrs.spaceAfter != null) {
       attrs.spacing.after = twipsToPixels(pmAttrs.spaceAfter);
     }
     if (pmAttrs.lineSpacing != null) {
@@ -244,6 +262,12 @@ function convertParagraphAttrs(
   if (pmAttrs.listMarkerFontSize) {
     attrs.listMarkerFontSize = pmAttrs.listMarkerFontSize;
   }
+  if (pmAttrs.listMarkerSuffix) {
+    attrs.listMarkerSuffix = pmAttrs.listMarkerSuffix;
+  }
+  if (defaultTabStopTwips !== undefined) {
+    attrs.defaultTabStopTwips = defaultTabStopTwips;
+  }
 
   // Default font for empty paragraph measurement (from style's rPr / pPr/rPr)
   const dtf = pmAttrs.defaultTextFormatting as
@@ -259,6 +283,27 @@ function convertParagraphAttrs(
         | string
         | undefined;
     }
+  }
+
+  // Paragraph-mark tracked-change attrs — surface to the painter and to the
+  // measurement cache key so revised paragraphs paint their pilcrow / change
+  // bar and don't cross-pollute the cache with same-text-no-revision peers.
+  if (pmAttrs.pPrIns) attrs.pPrIns = pmAttrs.pPrIns;
+  if (pmAttrs.pPrDel) attrs.pPrDel = pmAttrs.pPrDel;
+
+  // List-marker tracked-change state. When the numbering itself is a pending
+  // revision the painter colors the marker (Word shows an inserted list item's
+  // number in the change color). The numbering counts as inserted when the
+  // paragraph mark was inserted (pPrIns) or a pPrChange added it (its prior
+  // snapshot had no numId); deleted when the paragraph mark is deleted.
+  if (pmAttrs.numPr) {
+    const pPrChange = pmAttrs.pPrChange as Array<{
+      previousFormatting?: { numPr?: unknown };
+    }> | null;
+    const numberingAdded =
+      Array.isArray(pPrChange) && pPrChange.some((c) => !c?.previousFormatting?.numPr);
+    if (pmAttrs.pPrDel) attrs.listMarkerRevision = 'del';
+    else if (pmAttrs.pPrIns || numberingAdded) attrs.listMarkerRevision = 'ins';
   }
 
   return attrs;
@@ -304,12 +349,14 @@ function convertParagraph(
     pmAttrs,
     options.theme,
     options.listCounters,
-    options.listSeenNumIds
+    options.listSeenNumIds,
+    options.defaultTabStopTwips
   );
 
   return {
     kind: 'paragraph',
     id: nextBlockId(),
+    paraId: pmAttrs.paraId || undefined,
     runs,
     attrs,
     pmStart: startPos,
@@ -380,6 +427,13 @@ function convertTableCell(
     left: resolveSide(margins?.left, tableCellMargins?.left),
   };
 
+  // Surface tracked-cell marker (cellIns / cellDel / cellMerge) so the
+  // painter can color the cell border. Same model as ParagraphAttrs.pPrIns.
+  const cellMarker = attrs.cellMarker as
+    | import('../types/content/trackedChange').CellMarker
+    | null
+    | undefined;
+
   return {
     id: nextBlockId(),
     blocks,
@@ -393,6 +447,7 @@ function convertTableCell(
     borders: extractCellBorders(attrs as Record<string, unknown>, options.theme),
     padding,
     noWrap: (attrs.noWrap as boolean | undefined) || undefined,
+    trackedMarker: cellMarker ?? undefined,
   };
 }
 
@@ -416,12 +471,20 @@ function convertTableRow(
   });
 
   const attrs = node.attrs;
+  // `w:cantSplit` (§17.4.6) is preserved only in _originalFormatting; surface it
+  // so the layout engine keeps the row whole across page boundaries.
+  const rowFormatting = attrs._originalFormatting as { cantSplit?: boolean } | null | undefined;
   return {
     id: nextBlockId(),
     cells,
     height: attrs.height ? twipsToPixels(attrs.height as number) : undefined,
     heightRule: (attrs.heightRule as 'auto' | 'atLeast' | 'exact') ?? undefined,
     isHeader: attrs.isHeader as boolean | undefined,
+    cantSplit: rowFormatting?.cantSplit || undefined,
+    trackedIns:
+      (attrs.trIns as import('../types/content/trackedChange').RevisionInfo | null) ?? undefined,
+    trackedDel:
+      (attrs.trDel as import('../types/content/trackedChange').RevisionInfo | null) ?? undefined,
   };
 }
 
@@ -519,6 +582,7 @@ function convertTable(node: PMNode, startPos: number, options: ToFlowBlocksOptio
     width,
     widthType,
     justification,
+    bidi: node.attrs.bidi || undefined,
     indent: indentPx,
     floating: floatingPx,
     pmStart: startPos,
@@ -623,10 +687,15 @@ function convertTextBoxNode(
  * Tracks pmStart/pmEnd positions for each block for click-to-position mapping.
  */
 export function toFlowBlocks(doc: PMNode, options: ToFlowBlocksOptions = {}): FlowBlock[] {
+  // Doc-level `defaultTabStopTwips` (from settings.xml) rides on the PM
+  // doc node so callers don't have to plumb a separate prop. Explicit
+  // options still win for callers that override.
+  const docDefaultTabStop = doc.attrs?.defaultTabStopTwips as number | undefined;
   const opts: ToFlowBlocksOptions = {
     ...options,
     defaultFont: options.defaultFont ?? DEFAULT_FONT,
     defaultSize: options.defaultSize ?? DEFAULT_SIZE,
+    defaultTabStopTwips: options.defaultTabStopTwips ?? docDefaultTabStop,
   };
 
   const blocks: FlowBlock[] = [];
@@ -646,8 +715,37 @@ export function toFlowBlocks(doc: PMNode, options: ToFlowBlocksOptions = {}): Fl
     opts.listSeenNumIds = new Set<string>();
   }
 
-  doc.forEach((node, nodeOffset) => {
-    const pos = offset + nodeOffset;
+  /**
+   * Convert one PM node to flow block(s), appending to `blocks`. Recurses
+   * into block-level SDTs: their children become normal, independently
+   * paginated flow blocks (a control may span pages), each tagged with the
+   * enclosing SDT group(s) via `sdtGroups` so the painter can redraw the
+   * control boundary.
+   */
+  const processNode = (node: PMNode, pos: number, sdtGroups: SdtGroup[]): void => {
+    if (node.type.name === 'blockSdt') {
+      const a = node.attrs as Record<string, unknown>;
+      const group: SdtGroup = {
+        id: `sdt@${pos}`,
+        sdtType: typeof a.sdtType === 'string' ? a.sdtType : 'richText',
+        tag: a.tag != null ? String(a.tag) : undefined,
+        alias: a.alias != null ? String(a.alias) : undefined,
+        lock: a.lock != null ? String(a.lock) : undefined,
+        checked: typeof a.checked === 'boolean' ? a.checked : undefined,
+        bound: a.dataBinding != null ? true : undefined,
+        repeatingItem: /<w15:repeatingSectionItem[\s/>]/.test(String(a.rawPropertiesXml ?? ''))
+          ? true
+          : undefined,
+      };
+      const childGroups = [...sdtGroups, group];
+      // Child PM position = SDT node start + 1 (enter the node) + child offset.
+      node.forEach((child, childOffset) => {
+        processNode(child, pos + 1 + childOffset, childGroups);
+      });
+      return;
+    }
+
+    const startLen = blocks.length;
 
     switch (node.type.name) {
       case 'paragraph':
@@ -741,6 +839,16 @@ export function toFlowBlocks(doc: PMNode, options: ToFlowBlocksOptions = {}): Fl
         break;
       }
     }
+
+    if (sdtGroups.length > 0) {
+      for (let k = startLen; k < blocks.length; k++) {
+        blocks[k].sdtGroups = sdtGroups;
+      }
+    }
+  };
+
+  doc.forEach((node, nodeOffset) => {
+    processNode(node, offset + nodeOffset, []);
   });
 
   return blocks;

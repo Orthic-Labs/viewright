@@ -210,14 +210,14 @@ var k = {
 			color: "#444746",
 			borderRadius: "999px",
 			transition: "background 0.15s"
-		}, L = {
+		}, ne = {
 			flex: 1,
 			minHeight: 0,
 			overflow: "hidden",
 			display: "flex",
 			flexDirection: "column"
 		};
-		function R(e, t) {
+		function L(e, t) {
 			let n = t.currentTarget;
 			n && (n.style.background = e ? "#f1f3f4" : "transparent");
 		}
@@ -262,8 +262,8 @@ var k = {
 					"data-testid": "agent-panel-close",
 					style: I,
 					onClick: n[0] ||= (e) => s("close"),
-					onMouseenter: n[1] ||= (e) => R(!0, e),
-					onMouseleave: n[2] ||= (e) => R(!1, e)
+					onMouseenter: n[1] ||= (e) => L(!0, e),
+					onMouseleave: n[2] ||= (e) => L(!1, e)
 				}, [...n[4] ||= [o("svg", {
 					viewBox: "0 -960 960 960",
 					width: "18",
@@ -272,7 +272,7 @@ var k = {
 					"aria-hidden": "true"
 				}, [o("path", { d: "m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" })], -1)]], 40, te)) : i("", !0)
 			]),
-			o("div", { style: L }, [_(t.$slots, "default")])
+			o("div", { style: ne }, [_(t.$slots, "default")])
 		], 46, A));
 	}
 });
@@ -309,14 +309,14 @@ function F(e) {
 }
 //#endregion
 //#region src/vue/components/AgentTimeline.vue?vue&type=script&setup=true&lang.ts
-var I = ["aria-expanded"], L = {
+var I = ["aria-expanded"], ne = {
 	key: 1,
 	style: {
 		marginRight: "6px",
 		display: "inline-flex"
 	},
 	"aria-hidden": "true"
-}, R = /* @__PURE__ */ c({
+}, L = /* @__PURE__ */ c({
 	__name: "AgentTimeline",
 	props: {
 		toolCalls: {},
@@ -460,7 +460,7 @@ var I = ["aria-expanded"], L = {
 			stroke: "#0b57d0",
 			"stroke-width": "3",
 			"stroke-linecap": "round"
-		})], -1)]], 4)) : (m(), a("span", L, [...r[2] ||= [o("svg", {
+		})], -1)]], 4)) : (m(), a("span", ne, [...r[2] ||= [o("svg", {
 			width: "12",
 			height: "12",
 			viewBox: "0 0 24 24",
@@ -517,7 +517,7 @@ var I = ["aria-expanded"], L = {
 			style: d(S.timelineError)
 		}, v(e.error), 5)) : i("", !0)], 4)], 4))), 128))], 4)) : i("", !0)], 4)) : i("", !0);
 	}
-}), ne = ["data-role"], re = ["aria-label"], z = "ep-agent-chat-keyframes", ie = /* @__PURE__ */ c({
+}), re = ["data-role"], ie = ["aria-label"], R = "ep-agent-chat-keyframes", ae = /* @__PURE__ */ c({
 	__name: "AgentChatLog",
 	props: {
 		messages: {},
@@ -551,36 +551,36 @@ var I = ["aria-expanded"], L = {
 		className: { default: "" }
 	},
 	setup(t) {
-		let s = t, c = h(null), f = h(null), y = n(() => s.messages.length === 0 && !s.loading && !s.error);
-		function b() {
+		let s = t, c = h(null), f = n(() => s.messages.length === 0 && !s.loading && !s.error);
+		function y() {
 			if (!s.autoScroll) return;
 			let e = s.messages[s.messages.length - 1]?.status === "streaming";
-			f.value?.scrollIntoView({
+			c.value?.scrollIntoView({
 				behavior: e || s.loading ? "auto" : "smooth",
 				block: "end"
 			});
 		}
 		p(() => {
-			l(b), S();
+			l(y), b();
 		}), x([
 			() => s.messages.length,
 			() => s.messages[s.messages.length - 1]?.toolCalls?.length ?? 0,
 			() => s.loading,
 			() => s.messages[s.messages.length - 1]?.status === "streaming"
-		], b, { flush: "post" });
-		function S() {
-			if (typeof document > "u" || document.getElementById(z)) return;
+		], y, { flush: "post" });
+		function b() {
+			if (typeof document > "u" || document.getElementById(R)) return;
 			let e = document.createElement("style");
-			e.id = z, e.textContent = "\n@keyframes epAgentDot {\n  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }\n  40% { transform: scale(1); opacity: 1; }\n}\n@keyframes epAgentSpin {\n  to { transform: rotate(360deg); }\n}\n", document.head.appendChild(e);
+			e.id = R, e.textContent = "\n@keyframes epAgentDot {\n  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }\n  40% { transform: scale(1); opacity: 1; }\n}\n@keyframes epAgentSpin {\n  to { transform: rotate(360deg); }\n}\n", document.head.appendChild(e);
 		}
-		let C = {
+		let S = {
 			flex: 1,
 			overflow: "auto",
 			padding: "16px 14px 8px",
 			display: "flex",
 			flexDirection: "column",
 			gap: "10px"
-		}, w = {
+		}, C = {
 			messageGroup: {
 				display: "flex",
 				flexDirection: "column",
@@ -644,19 +644,17 @@ var I = ["aria-expanded"], L = {
 		};
 		return (n, s) => (m(), a("div", {
 			class: u(["ep-agent-chat-log", t.className]),
-			style: C,
-			ref_key: "rootEl",
-			ref: c,
+			style: S,
 			role: "log",
 			"aria-live": "polite",
 			"aria-atomic": "false"
 		}, [
-			y.value ? _(n.$slots, "empty", { key: 0 }) : i("", !0),
+			f.value ? _(n.$slots, "empty", { key: 0 }) : i("", !0),
 			(m(!0), a(e, null, g(t.messages, (e) => (m(), a("div", {
 				key: e.id,
-				style: d(w.messageGroup),
+				style: d(C.messageGroup),
 				"data-role": e.role
-			}, [e.role === "assistant" && e.toolCalls && e.toolCalls.length > 0 ? (m(), r(R, {
+			}, [e.role === "assistant" && e.toolCalls && e.toolCalls.length > 0 ? (m(), r(L, {
 				key: 0,
 				"tool-calls": e.toolCalls,
 				streaming: e.status === "streaming",
@@ -675,42 +673,42 @@ var I = ["aria-expanded"], L = {
 				"earlier-label"
 			])) : i("", !0), e.text.length > 0 ? (m(), a("div", {
 				key: 1,
-				style: d(e.role === "user" ? w.userBubble : w.assistantBubble)
-			}, v(e.text), 5)) : i("", !0)], 12, ne))), 128)),
+				style: d(e.role === "user" ? C.userBubble : C.assistantBubble)
+			}, v(e.text), 5)) : i("", !0)], 12, re))), 128)),
 			t.loading ? (m(), a("div", {
 				key: 1,
-				style: d(w.thinkingBubble),
+				style: d(C.thinkingBubble),
 				"aria-label": t.thinkingLabel
 			}, [
 				o("span", { style: d({
-					...w.dot,
+					...C.dot,
 					animationDelay: "0s"
 				}) }, null, 4),
 				o("span", { style: d({
-					...w.dot,
+					...C.dot,
 					animationDelay: "0.15s"
 				}) }, null, 4),
 				o("span", { style: d({
-					...w.dot,
+					...C.dot,
 					animationDelay: "0.3s"
 				}) }, null, 4)
-			], 12, re)) : i("", !0),
+			], 12, ie)) : i("", !0),
 			t.error ? (m(), a("div", {
 				key: 2,
-				style: d(w.errorBubble),
+				style: d(C.errorBubble),
 				role: "alert"
 			}, v(t.error), 5)) : i("", !0),
 			o("div", {
 				ref_key: "endEl",
-				ref: f
+				ref: c
 			}, null, 512)
 		], 2));
 	}
-}), ae = [
+}), oe = [
 	"value",
 	"placeholder",
 	"disabled"
-], oe = ["aria-label", "disabled"], se = /* @__PURE__ */ c({
+], se = ["aria-label", "disabled"], ce = /* @__PURE__ */ c({
 	__name: "AgentComposer",
 	props: {
 		modelValue: {},
@@ -788,7 +786,7 @@ var I = ["aria-expanded"], L = {
 			placeholder: e.placeholder,
 			disabled: e.disabled,
 			onInput: n[0] ||= (e) => s("update:modelValue", e.target.value)
-		}, null, 44, ae), o("button", {
+		}, null, 44, oe), o("button", {
 			type: "submit",
 			"aria-label": e.sendLabel,
 			disabled: !c.value,
@@ -805,12 +803,12 @@ var I = ["aria-expanded"], L = {
 			"stroke-width": "2",
 			"stroke-linecap": "round",
 			"stroke-linejoin": "round"
-		})], -1)]], 12, oe)], 4), t.$slots.footnote ? (m(), a("div", {
+		})], -1)]], 12, se)], 4), t.$slots.footnote ? (m(), a("div", {
 			key: 0,
 			style: d(p.footnote)
 		}, [_(t.$slots, "footnote")], 4)) : i("", !0)], 38));
 	}
-}), ce = ["disabled"], le = /* @__PURE__ */ c({
+}), le = ["disabled"], ue = /* @__PURE__ */ c({
 	__name: "AgentSuggestionChip",
 	props: {
 		label: {},
@@ -837,15 +835,15 @@ var I = ["aria-expanded"], L = {
 			style: r,
 			disabled: e.disabled,
 			onClick: i[0] ||= (e) => n("click")
-		}, v(e.label), 9, ce));
+		}, v(e.label), 9, le));
 	}
-}), ue = ["aria-label"], de = {
+}), de = ["aria-label"], fe = {
 	class: "ai-ctx-menu__header",
 	"aria-hidden": "true"
-}, fe = ["onMousedown"], pe = ["innerHTML"], me = { class: "ai-ctx-menu__label" }, he = {
+}, pe = ["onMousedown"], me = ["innerHTML"], he = { class: "ai-ctx-menu__label" }, ge = {
 	key: 0,
 	class: "ai-ctx-menu__custom"
-}, ge = ["placeholder"], _e = /* @__PURE__ */ c({
+}, _e = ["placeholder"], ve = /* @__PURE__ */ c({
 	__name: "AIContextMenu",
 	props: {
 		isOpen: { type: Boolean },
@@ -926,7 +924,7 @@ var I = ["aria-expanded"], L = {
 			onContextmenu: c[4] ||= w(() => {}, ["prevent"]),
 			onKeydown: c[5] ||= C(w((e) => f("close"), ["stop"]), ["esc"])
 		}, [
-			o("div", de, v(T.value), 1),
+			o("div", fe, v(T.value), 1),
 			(m(), a(e, null, g(y, (e) => o("button", {
 				key: e.id,
 				ref_for: !0,
@@ -937,39 +935,39 @@ var I = ["aria-expanded"], L = {
 			}, [o("span", {
 				class: "ai-ctx-menu__icon",
 				innerHTML: e.icon
-			}, null, 8, pe), o("span", me, v(D(e.id)), 1)], 40, fe)), 64)),
+			}, null, 8, me), o("span", he, v(D(e.id)), 1)], 40, pe)), 64)),
 			c[6] ||= o("div", { class: "ai-ctx-menu__divider" }, null, -1),
-			s.showCustomPrompt ? (m(), a("div", he, [S(o("input", {
+			s.showCustomPrompt ? (m(), a("div", ge, [S(o("input", {
 				"onUpdate:modelValue": c[2] ||= (e) => p.value = e,
 				class: "ai-ctx-menu__input",
 				placeholder: E.value,
 				onKeydown: c[3] ||= C(w((e) => A("custom"), ["prevent"]), ["enter"])
-			}, null, 40, ge), [[b, p.value]])])) : i("", !0)
-		], 44, ue)) : i("", !0)]));
+			}, null, 40, _e), [[b, p.value]])])) : i("", !0)
+		], 44, de)) : i("", !0)]));
 	}
-}), B = (e, t) => {
+}), z = (e, t) => {
 	let n = e.__vccOpts || e;
 	for (let [e, r] of t) n[e] = r;
 	return n;
-}, ve = /* @__PURE__ */ B(_e, [["__scopeId", "data-v-34093eb8"]]), ye = ["aria-label"], be = { class: "ai-preview__header" }, xe = { class: "ai-preview__title" }, Se = ["aria-label"], Ce = {
+}, ye = /* @__PURE__ */ z(ve, [["__scopeId", "data-v-c30da7a7"]]), be = ["aria-label"], xe = { class: "ai-preview__header" }, Se = { class: "ai-preview__title" }, Ce = ["aria-label"], we = {
 	key: 0,
 	class: "ai-preview__loading"
-}, we = {
+}, Te = {
 	key: 1,
 	class: "ai-preview__error"
-}, Te = {
+}, Ee = {
 	key: 2,
 	class: "ai-preview__content"
-}, Ee = {
+}, De = {
 	key: 0,
 	class: "ai-preview__diff"
-}, De = { class: "ai-preview__diff-label" }, Oe = { class: "ai-preview__diff-text ai-preview__diff-text--old" }, ke = { class: "ai-preview__diff-label" }, Ae = { class: "ai-preview__diff-text ai-preview__diff-text--new" }, je = {
+}, Oe = { class: "ai-preview__diff-label" }, ke = { class: "ai-preview__diff-text ai-preview__diff-text--old" }, Ae = { class: "ai-preview__diff-label" }, je = { class: "ai-preview__diff-text ai-preview__diff-text--new" }, Me = {
 	key: 1,
 	class: "ai-preview__result"
-}, Me = {
+}, Ne = {
 	key: 3,
 	class: "ai-preview__footer"
-}, Ne = /* @__PURE__ */ B(/* @__PURE__ */ c({
+}, Pe = /* @__PURE__ */ z(/* @__PURE__ */ c({
 	__name: "AIResponsePreview",
 	props: {
 		isVisible: { type: Boolean },
@@ -1022,27 +1020,27 @@ var I = ["aria-expanded"], L = {
 			tabindex: "-1",
 			onKeydown: n[5] ||= C(w((e) => s("reject"), ["stop"]), ["esc"])
 		}, [
-			o("div", be, [o("span", xe, v(d.value), 1), o("button", {
+			o("div", xe, [o("span", Se, v(d.value), 1), o("button", {
 				class: "ai-preview__close",
 				"aria-label": u.value.close,
 				onClick: n[0] ||= (e) => s("reject")
-			}, " ✕ ", 8, Se)]),
-			e.isLoading ? (m(), a("div", Ce, [n[6] ||= o("span", { class: "ai-preview__spinner" }, null, -1), o("span", null, v(u.value.loading), 1)])) : e.error ? (m(), a("div", we, [o("span", null, v(e.error), 1), e.showRetry ? (m(), a("button", {
+			}, " ✕ ", 8, Ce)]),
+			e.isLoading ? (m(), a("div", we, [n[6] ||= o("span", { class: "ai-preview__spinner" }, null, -1), o("span", null, v(u.value.loading), 1)])) : e.error ? (m(), a("div", Te, [o("span", null, v(e.error), 1), e.showRetry ? (m(), a("button", {
 				key: 0,
 				class: "ai-preview__retry",
 				onMousedown: n[1] ||= w((e) => s("retry"), ["prevent"])
-			}, v(u.value.retry), 33)) : i("", !0)])) : (m(), a("div", Te, [e.showDiff ? (m(), a("div", Ee, [
-				o("div", De, v(u.value.original), 1),
-				o("div", Oe, v(e.originalText), 1),
-				o("div", ke, v(u.value.suggested), 1),
-				o("div", Ae, v(e.responseText), 1)
-			])) : (m(), a("div", je, v(e.responseText), 1)), e.allowEdit && c.value ? S((m(), a("textarea", {
+			}, v(u.value.retry), 33)) : i("", !0)])) : (m(), a("div", Ee, [e.showDiff ? (m(), a("div", De, [
+				o("div", Oe, v(u.value.original), 1),
+				o("div", ke, v(e.originalText), 1),
+				o("div", Ae, v(u.value.suggested), 1),
+				o("div", je, v(e.responseText), 1)
+			])) : (m(), a("div", Me, v(e.responseText), 1)), e.allowEdit && c.value ? S((m(), a("textarea", {
 				key: 2,
 				"onUpdate:modelValue": n[2] ||= (e) => l.value = e,
 				class: "ai-preview__textarea",
 				rows: "4"
 			}, null, 512)), [[b, l.value]]) : i("", !0)])),
-			!e.isLoading && !e.error ? (m(), a("div", Me, [
+			!e.isLoading && !e.error ? (m(), a("div", Ne, [
 				e.allowEdit && !c.value ? (m(), a("button", {
 					key: 0,
 					class: "ai-preview__btn",
@@ -1057,9 +1055,9 @@ var I = ["aria-expanded"], L = {
 					onMousedown: w(f, ["prevent"])
 				}, v(u.value.accept), 33)
 			])) : i("", !0)
-		], 40, ye)) : i("", !0);
+		], 40, be)) : i("", !0);
 	}
-}), [["__scopeId", "data-v-b9c98c4a"]]), V = [
+}), [["__scopeId", "data-v-1226b741"]]), B = [
 	"single",
 	"words",
 	"double",
@@ -1078,7 +1076,7 @@ var I = ["aria-expanded"], L = {
 	"wavyHeavy",
 	"wavyDouble",
 	"none"
-], H = [
+], V = [
 	"black",
 	"blue",
 	"cyan",
@@ -1096,7 +1094,126 @@ var I = ["aria-expanded"], L = {
 	"white",
 	"yellow",
 	"none"
-], U = [
+], Fe = {
+	name: "apply_formatting",
+	displayName: "Applying formatting",
+	description: "Apply character formatting (bold, italic, underline, strike, color, highlight, font size, font family) to a paragraph or to a unique phrase within it. Pass `search` to scope the change to part of the paragraph; omit it to format the whole paragraph. Direct edit — does not create a tracked change. Pass `false` to clear a mark; omit a key to leave it untouched. Color uses `{rgb: \"FF0000\"}` (no hash) or `{themeColor: \"accent1\"}`. Font size is in points. Font family takes `{ascii, hAnsi}`.",
+	inputSchema: {
+		type: "object",
+		properties: {
+			paraId: {
+				type: "string",
+				description: "Paragraph id from read_document / find_text."
+			},
+			search: {
+				type: "string",
+				description: "Optional: format only this exact phrase within the paragraph (must be unique)."
+			},
+			marks: {
+				type: "object",
+				description: "Marks to set or clear. Omit a key to leave it untouched.",
+				properties: {
+					bold: { type: "boolean" },
+					italic: { type: "boolean" },
+					underline: { description: "true → single underline; false → clear; or { style: \"single\"|\"double\"|\"thick\"|\"dotted\"|\"dottedHeavy\"|\"dash\"|\"dashedHeavy\"|\"dashLong\"|\"dashLongHeavy\"|\"dotDash\"|\"dashDotHeavy\"|\"dotDotDash\"|\"dashDotDotHeavy\"|\"wave\"|\"wavyHeavy\"|\"wavyDouble\"|\"words\"|\"none\" }. Other values are rejected." },
+					strike: { type: "boolean" },
+					color: {
+						type: "object",
+						description: "Either {rgb: \"RRGGBB\"} (no hash) or {themeColor: \"accent1\"|\"text1\"|...}.",
+						properties: {
+							rgb: { type: "string" },
+							themeColor: { type: "string" }
+						}
+					},
+					highlight: {
+						type: "string",
+						enum: [...V],
+						description: "Highlight color — must be one of the Word-supported names: " + V.join(", ") + ". Pass \"none\" to clear. Hex values are rejected (Word does not accept hex for <w:highlight>)."
+					},
+					fontSize: {
+						type: "number",
+						description: "Size in points (e.g. 12, 14, 24)."
+					},
+					fontFamily: {
+						type: "object",
+						properties: {
+							ascii: { type: "string" },
+							hAnsi: { type: "string" }
+						}
+					}
+				}
+			}
+		},
+		required: ["paraId", "marks"]
+	},
+	handler: (e, t) => {
+		if (!e.marks || Object.keys(e.marks).length === 0) return {
+			success: !1,
+			error: "No marks provided. Specify at least one of bold/italic/etc."
+		};
+		let n = typeof e.marks.underline == "object" && e.marks.underline !== null ? e.marks.underline.style : void 0;
+		if (n && !B.includes(n)) return {
+			success: !1,
+			error: `Invalid underline.style "${n}". Must be one of: ${B.join(", ")}.`
+		};
+		let r = typeof e.marks.highlight == "string" ? e.marks.highlight : void 0;
+		if (r && !V.includes(r)) return {
+			success: !1,
+			error: `Invalid highlight "${r}". Must be one of: ${V.join(", ")}. Hex values are not supported by Word's highlight attribute.`
+		};
+		let i = r === "none" ? {
+			...e.marks,
+			highlight: ""
+		} : e.marks;
+		return t.applyFormatting({
+			paraId: e.paraId,
+			search: e.search,
+			marks: i
+		}) ? {
+			success: !0,
+			data: `Formatting applied to ${e.search ? `"${e.search}" in ${e.paraId}` : e.paraId}.`
+		} : {
+			success: !1,
+			error: "Could not apply formatting. The paraId may not exist, or `search` is missing / ambiguous."
+		};
+	}
+}, Ie = {
+	name: "set_paragraph_style",
+	displayName: "Setting paragraph style",
+	description: "Apply a paragraph style by id (e.g. \"Heading1\", \"Heading2\", \"Title\", \"Quote\", \"Normal\"). The styleId must exist in the document's style definitions — unknown ids are no-ops. Direct edit, not a tracked change.",
+	inputSchema: {
+		type: "object",
+		properties: {
+			paraId: {
+				type: "string",
+				description: "Paragraph id from read_document / find_text."
+			},
+			styleId: {
+				type: "string",
+				description: "Style id (e.g. \"Heading1\", \"Title\", \"Quote\", \"Normal\")."
+			}
+		},
+		required: ["paraId", "styleId"]
+	},
+	handler: (e, t) => t.setParagraphStyle({
+		paraId: e.paraId,
+		styleId: e.styleId
+	}) ? {
+		success: !0,
+		data: `Style "${e.styleId}" applied to ${e.paraId}.`
+	} : {
+		success: !1,
+		error: `Could not set style. paraId "${e.paraId}" not found, or styleId "${e.styleId}" is not defined.`
+	}
+}, H = [
+	"page",
+	"sectionNextPage",
+	"sectionContinuous"
+], Le = {
+	page: "Page break",
+	sectionNextPage: "Section break (next page)",
+	sectionContinuous: "Section break (continuous)"
+}, U = [
 	{
 		name: "read_document",
 		displayName: "Reading document",
@@ -1367,117 +1484,39 @@ var I = ["aria-expanded"], L = {
 			error: "Could not propose change. Possible causes: paraId not found; search missing or ambiguous; or the target overlaps an existing tracked change."
 		}
 	},
+	Fe,
+	Ie,
 	{
-		name: "apply_formatting",
-		displayName: "Applying formatting",
-		description: "Apply character formatting (bold, italic, underline, strike, color, highlight, font size, font family) to a paragraph or to a unique phrase within it. Pass `search` to scope the change to part of the paragraph; omit it to format the whole paragraph. Direct edit — does not create a tracked change. Pass `false` to clear a mark; omit a key to leave it untouched. Color uses `{rgb: \"FF0000\"}` (no hash) or `{themeColor: \"accent1\"}`. Font size is in points. Font family takes `{ascii, hAnsi}`.",
+		name: "insert_break",
+		displayName: "Inserting break",
+		description: "Insert a break after a paragraph (located by paraId). `type: \"page\"` adds a page break so following content starts on a new page. `type: \"sectionNextPage\"` starts a new document section on a new page. `type: \"sectionContinuous\"` starts a new section on the same page (use this to change column layout or margins from that point onward). The target paragraph becomes the end of its page/section and the next paragraph begins the new one. Direct edit — not a tracked change.",
 		inputSchema: {
 			type: "object",
 			properties: {
 				paraId: {
 					type: "string",
-					description: "Paragraph id from read_document / find_text."
+					description: "Paragraph id from read_document / find_text. The break is inserted after this paragraph."
 				},
-				search: {
+				type: {
 					type: "string",
-					description: "Optional: format only this exact phrase within the paragraph (must be unique)."
-				},
-				marks: {
-					type: "object",
-					description: "Marks to set or clear. Omit a key to leave it untouched.",
-					properties: {
-						bold: { type: "boolean" },
-						italic: { type: "boolean" },
-						underline: { description: "true → single underline; false → clear; or { style: \"single\"|\"double\"|\"thick\"|\"dotted\"|\"dottedHeavy\"|\"dash\"|\"dashedHeavy\"|\"dashLong\"|\"dashLongHeavy\"|\"dotDash\"|\"dashDotHeavy\"|\"dotDotDash\"|\"dashDotDotHeavy\"|\"wave\"|\"wavyHeavy\"|\"wavyDouble\"|\"words\"|\"none\" }. Other values are rejected." },
-						strike: { type: "boolean" },
-						color: {
-							type: "object",
-							description: "Either {rgb: \"RRGGBB\"} (no hash) or {themeColor: \"accent1\"|\"text1\"|...}.",
-							properties: {
-								rgb: { type: "string" },
-								themeColor: { type: "string" }
-							}
-						},
-						highlight: {
-							type: "string",
-							enum: [...H],
-							description: "Highlight color — must be one of the Word-supported names: " + H.join(", ") + ". Pass \"none\" to clear. Hex values are rejected (Word does not accept hex for <w:highlight>)."
-						},
-						fontSize: {
-							type: "number",
-							description: "Size in points (e.g. 12, 14, 24)."
-						},
-						fontFamily: {
-							type: "object",
-							properties: {
-								ascii: { type: "string" },
-								hAnsi: { type: "string" }
-							}
-						}
-					}
+					enum: [...H],
+					description: "Break kind: \"page\" (page break), \"sectionNextPage\" (new section, new page), or \"sectionContinuous\" (new section, same page)."
 				}
 			},
-			required: ["paraId", "marks"]
+			required: ["paraId", "type"]
 		},
-		handler: (e, t) => {
-			if (!e.marks || Object.keys(e.marks).length === 0) return {
-				success: !1,
-				error: "No marks provided. Specify at least one of bold/italic/etc."
-			};
-			let n = typeof e.marks.underline == "object" && e.marks.underline !== null ? e.marks.underline.style : void 0;
-			if (n && !V.includes(n)) return {
-				success: !1,
-				error: `Invalid underline.style "${n}". Must be one of: ${V.join(", ")}.`
-			};
-			let r = typeof e.marks.highlight == "string" ? e.marks.highlight : void 0;
-			if (r && !H.includes(r)) return {
-				success: !1,
-				error: `Invalid highlight "${r}". Must be one of: ${H.join(", ")}. Hex values are not supported by Word's highlight attribute.`
-			};
-			let i = r === "none" ? {
-				...e.marks,
-				highlight: ""
-			} : e.marks;
-			return t.applyFormatting({
-				paraId: e.paraId,
-				search: e.search,
-				marks: i
-			}) ? {
-				success: !0,
-				data: `Formatting applied to ${e.search ? `"${e.search}" in ${e.paraId}` : e.paraId}.`
-			} : {
-				success: !1,
-				error: "Could not apply formatting. The paraId may not exist, or `search` is missing / ambiguous."
-			};
-		}
-	},
-	{
-		name: "set_paragraph_style",
-		displayName: "Setting paragraph style",
-		description: "Apply a paragraph style by id (e.g. \"Heading1\", \"Heading2\", \"Title\", \"Quote\", \"Normal\"). The styleId must exist in the document's style definitions — unknown ids are no-ops. Direct edit, not a tracked change.",
-		inputSchema: {
-			type: "object",
-			properties: {
-				paraId: {
-					type: "string",
-					description: "Paragraph id from read_document / find_text."
-				},
-				styleId: {
-					type: "string",
-					description: "Style id (e.g. \"Heading1\", \"Title\", \"Quote\", \"Normal\")."
-				}
-			},
-			required: ["paraId", "styleId"]
-		},
-		handler: (e, t) => t.setParagraphStyle({
+		handler: (e, t) => H.includes(e.type) ? t.insertBreak({
 			paraId: e.paraId,
-			styleId: e.styleId
+			type: e.type
 		}) ? {
 			success: !0,
-			data: `Style "${e.styleId}" applied to ${e.paraId}.`
+			data: `${Le[e.type]} inserted after ${e.paraId}.`
 		} : {
 			success: !1,
-			error: `Could not set style. paraId "${e.paraId}" not found, or styleId "${e.styleId}" is not defined.`
+			error: `Could not insert break. paraId "${e.paraId}" not found.`
+		} : {
+			success: !1,
+			error: `Invalid break type "${e.type}". Must be one of: ${H.join(", ")}.`
 		}
 	},
 	{
@@ -1547,7 +1586,7 @@ var I = ["aria-expanded"], L = {
 		}
 	}
 ];
-function Pe(e, t, n) {
+function Re(e, t, n) {
 	let r = U.find((t) => t.name === e);
 	if (!r) return {
 		success: !1,
@@ -1562,13 +1601,13 @@ function Pe(e, t, n) {
 		};
 	}
 }
-function Fe(e) {
+function ze(e) {
 	let t = U.find((t) => t.name === e);
 	if (t?.displayName) return t.displayName;
 	let n = e.replace(/_/g, " ");
 	return n.charAt(0).toUpperCase() + n.slice(1);
 }
-function Ie() {
+function Be() {
 	return U.map((e) => ({
 		type: "function",
 		function: {
@@ -1588,34 +1627,40 @@ function G(e) {
 	for (let n of e) n.type === "run" ? t.push(E(n)) : n.type === "hyperlink" && t.push(T(n));
 	return t.join("");
 }
-function K(e, t) {
-	let n = 0;
-	for (let r of e.content) if (r.type === "paragraph") {
-		if (t(r, n) === !1) return;
-		n++;
-	} else if (r.type === "table") {
-		for (let e of r.rows) for (let r of e.cells) for (let e of r.content) if (e.type === "paragraph") {
-			if (t(e, n) === !1) return;
-			n++;
+function K(e, t, n) {
+	let r = 0;
+	for (let i of e) if (i.type === "paragraph") {
+		if (n(i, r) === !1) return;
+		r++;
+	} else if (i.type === "table") {
+		for (let e of i.rows) for (let t of e.cells) for (let e of t.content) if (e.type === "paragraph") {
+			if (n(e, r) === !1) return;
+			r++;
 		}
-	} else n++;
+	} else t && r++;
+}
+function q(e, t) {
+	K(e.content, !0, t);
+}
+function J(e, t) {
+	K(e.content, !1, t);
 }
 //#endregion
 //#region src/content.ts
-function q(e, t = {}) {
+function Y(e, t = {}) {
 	let { fromIndex: n, toIndex: r, includeTrackedChanges: i = !0, includeCommentAnchors: a = !0 } = t, o = [], s = 0;
-	for (let t of e.content) if (t.type === "paragraph") J(s, n, r) && o.push(Le(t, s, i, a)), s++;
+	for (let t of e.content) if (t.type === "paragraph") X(s, n, r) && o.push(Ve(t, s, i, a)), s++;
 	else if (t.type === "table") {
-		J(s, n, r) && o.push(Re(t, s, i, a));
+		X(s, n, r) && o.push(He(t, s, i, a));
 		for (let e of t.rows) for (let t of e.cells) for (let e of t.content) e.type === "paragraph" && s++;
 	} else s++;
 	return o;
 }
-function J(e, t, n) {
+function X(e, t, n) {
 	return (t === void 0 || e >= t) && (n === void 0 || e <= n);
 }
-function Le(e, t, n, r) {
-	let i = Y(e, n, r), a = e.formatting?.styleId, o = e.paraId;
+function Ve(e, t, n, r) {
+	let i = Z(e, n, r), a = e.formatting?.styleId, o = e.paraId;
 	return D(a) ? {
 		type: "heading",
 		index: t,
@@ -1636,13 +1681,13 @@ function Le(e, t, n, r) {
 		text: i
 	};
 }
-function Re(e, t, n, r) {
+function He(e, t, n, r) {
 	let i = [], a = [];
 	for (let t of e.rows) {
 		let e = [], o = [];
 		for (let i of t.cells) {
 			let t = [], a;
-			for (let e of i.content) e.type === "paragraph" && (a === void 0 && (a = e.paraId), t.push(Y(e, n, r)));
+			for (let e of i.content) e.type === "paragraph" && (a === void 0 && (a = e.paraId), t.push(Z(e, n, r)));
 			e.push(t.join("\n")), o.push(a);
 		}
 		i.push(e), a.push(o);
@@ -1654,7 +1699,7 @@ function Re(e, t, n, r) {
 		cellParaIds: a
 	};
 }
-function ze(e) {
+function Ue(e) {
 	let t = [], n = (e) => e.paraId ? e.paraId : String(e.index);
 	for (let r of e) switch (r.type) {
 		case "heading":
@@ -1682,7 +1727,7 @@ function ze(e) {
 	}
 	return t.join("\n");
 }
-function Y(e, t, n) {
+function Z(e, t, n) {
 	let r = [], i = /* @__PURE__ */ new Set();
 	for (let a of e.content) {
 		if (a.type === "commentRangeStart" && n) {
@@ -1704,7 +1749,7 @@ function Y(e, t, n) {
 }
 //#endregion
 //#region src/textSearch.ts
-function Be(e) {
+function We(e) {
 	let t = [], n = 0;
 	for (let r = 0; r < e.content.length; r++) {
 		let i = e.content[r];
@@ -1756,34 +1801,44 @@ function Be(e) {
 	}
 	return t;
 }
-function X(e) {
-	return Be(e).map((e) => e.text).join("");
+function Ge(e) {
+	return We(e).map((e) => e.text).join("");
 }
 //#endregion
 //#region src/discovery.ts
-function Z(e, t) {
-	let n = /* @__PURE__ */ new Map();
-	return K(e, (e, t) => {
-		let r = null;
-		for (let i of e.content) if (W(i)) {
-			r === null && (r = X(e));
-			let a = G(i.content), o = i.info.id, s = n.get(o);
-			s && s.paragraphIndex === t ? s.text += a : n.set(o, {
-				id: o,
-				type: i.type,
-				author: i.info.author,
-				date: i.info.date ?? null,
-				text: a,
-				context: r,
-				paragraphIndex: t
+function Ke(e, t, n) {
+	let r = /* @__PURE__ */ new Map(), i = (e, t, n) => {
+		let i = null;
+		for (let a of e.content) if (W(a)) {
+			i === null && (i = Ge(e));
+			let o = G(a.content), s = a.info.id, c = `${n.noteType ?? "body"}:${n.noteId ?? ""}:${t}:${s}`, l = r.get(c);
+			l ? l.text += o : r.set(c, {
+				id: s,
+				type: a.type,
+				author: a.info.author,
+				date: a.info.date ?? null,
+				text: o,
+				context: i,
+				paragraphIndex: t,
+				...n.noteId === void 0 ? {} : { noteId: n.noteId },
+				...n.noteType === void 0 ? {} : { noteType: n.noteType }
 			});
 		}
-	}), Array.from(n.values()).filter((e) => !(t?.author && e.author !== t.author || t?.type && e.type !== t.type));
+	};
+	if (q(e, (e, t) => i(e, t, {})), t?.includeFootnotes && n?.footnotes) for (let e of n.footnotes) J(e, (t, n) => i(t, n, {
+		noteId: e.id,
+		noteType: "footnote"
+	}));
+	if (t?.includeEndnotes && n?.endnotes) for (let e of n.endnotes) J(e, (t, n) => i(t, n, {
+		noteId: e.id,
+		noteType: "endnote"
+	}));
+	return Array.from(r.values()).filter((e) => !(t?.author && e.author !== t.author || t?.type && e.type !== t.type));
 }
-function Q(e, t) {
+function qe(e, t) {
 	let n = e.comments ?? [];
 	if (n.length === 0) return [];
-	let r = He(e), i = [], a = /* @__PURE__ */ new Map();
+	let r = Ye(e), i = [], a = /* @__PURE__ */ new Map();
 	for (let e of n) if (e.parentId !== void 0) {
 		let t = a.get(e.parentId) ?? [];
 		t.push(e), a.set(e.parentId, t);
@@ -1793,13 +1848,13 @@ function Q(e, t) {
 			id: e.id,
 			author: e.author,
 			date: e.date ?? null,
-			text: Ve(e)
+			text: Je(e)
 		}));
 		return {
 			id: e.id,
 			author: e.author,
 			date: e.date ?? null,
-			text: Ve(e),
+			text: Je(e),
 			anchoredText: t?.text ?? "",
 			paragraphIndex: t?.paragraphIndex ?? -1,
 			replies: n,
@@ -1807,12 +1862,12 @@ function Q(e, t) {
 		};
 	}).filter((e) => !(t?.author && e.author !== t.author || t?.done !== void 0 && e.done !== t.done));
 }
-function Ve(e) {
-	return e.content.map((e) => X(e)).join("\n");
+function Je(e) {
+	return e.content.map((e) => Ge(e)).join("\n");
 }
-function He(e) {
+function Ye(e) {
 	let t = /* @__PURE__ */ new Map(), n = /* @__PURE__ */ new Map();
-	return K(e, (e, r) => {
+	return q(e, (e, r) => {
 		for (let i of e.content) if (i.type === "commentRangeStart") n.set(i.id, {
 			paragraphIndex: r,
 			parts: []
@@ -1838,7 +1893,7 @@ function He(e) {
 }
 //#endregion
 //#region src/bridge.ts
-function Ue(e) {
+function Q(e) {
 	return !e || e.length === 0 ? "" : e.map((e) => {
 		let t = e;
 		return t?.content ? t.content.map((e) => e.content?.map((e) => e.text || "").join("") || "").join("") : "";
@@ -1852,23 +1907,23 @@ function $(e) {
 	}
 	return e.getDocument()?.package?.document ?? null;
 }
-function We(e, t = "AI") {
+function Xe(e, t = "AI") {
 	function n(e) {
 		return e ?? t;
 	}
 	return {
 		getContentAsText(t) {
 			let n = $(e);
-			return n ? ze(q(n, t)) : "";
+			return n ? Ue(Y(n, t)) : "";
 		},
 		getContent(t) {
 			let n = $(e);
-			return n ? q(n, t) : [];
+			return n ? Y(n, t) : [];
 		},
 		getComments(t) {
 			let n = $(e);
 			if (!n) return [];
-			let r = Q(n, t);
+			let r = qe(n, t);
 			if (r.length > 0) return r;
 			let i = e.getComments();
 			if (i.length === 0) return [];
@@ -1885,14 +1940,14 @@ function We(e, t = "AI") {
 					id: e.id,
 					author: e.author,
 					date: e.date ?? null,
-					text: Ue(e.content),
+					text: Q(e.content),
 					anchoredText: "",
 					paragraphIndex: -1,
 					replies: n.map((e) => ({
 						id: e.id,
 						author: e.author,
 						date: e.date ?? null,
-						text: Ue(e.content)
+						text: Q(e.content)
 					})),
 					done: e.done ?? !1
 				});
@@ -1901,7 +1956,7 @@ function We(e, t = "AI") {
 		},
 		getChanges(t) {
 			let n = $(e);
-			return n ? Z(n, t) : [];
+			return n ? Ke(n, t) : [];
 		},
 		findText(t, n) {
 			return e.findInDocument(t, n);
@@ -1944,6 +1999,12 @@ function We(e, t = "AI") {
 				styleId: t.styleId
 			});
 		},
+		insertBreak(t) {
+			return e.insertBreak({
+				paraId: t.paraId,
+				type: t.type
+			});
+		},
 		getPage(t) {
 			return e.getPageContent(t);
 		},
@@ -1961,12 +2022,12 @@ function We(e, t = "AI") {
 		getCurrentPage() {
 			return e.getCurrentPage();
 		},
-		scrollTo(t) {
-			return e.scrollToParaId(t);
+		scrollTo(t, n) {
+			return e.scrollToParaId(t, n);
 		},
 		onContentChange(t) {
 			return e.onContentChange(() => {
-				let n = $(e), r = n ? Q(n) : [], i = n ? Z(n) : [];
+				let n = $(e), r = n ? qe(n) : [], i = n ? Ke(n) : [];
 				try {
 					t({
 						commentCount: r.length,
@@ -1992,20 +2053,20 @@ function We(e, t = "AI") {
 }
 //#endregion
 //#region src/vue/composables/useAgentBridge.ts
-var Ge = Ie();
-function Ke(e) {
-	let { editorRef: t, author: r = "AI" } = e, i = n(() => t.value ? We(t.value, y(r)) : null);
+var Ze = Be();
+function Qe(e) {
+	let { editorRef: t, author: r = "AI" } = e, i = n(() => t.value ? Xe(t.value, y(r)) : null);
 	function a(e, t) {
 		let n = i.value;
-		return n ? Pe(e, t, n) : {
+		return n ? Re(e, t, n) : {
 			success: !1,
 			error: "Editor not ready"
 		};
 	}
 	return {
 		executeToolCall: a,
-		toolSchemas: Ge
+		toolSchemas: Ze
 	};
 }
 //#endregion
-export { ve as AIContextMenu, Ne as AIResponsePreview, ie as AgentChatLog, se as AgentComposer, M as AgentPanel, le as AgentSuggestionChip, R as AgentTimeline, Fe as getToolDisplayName, Ke as useAgentBridge };
+export { ye as AIContextMenu, Pe as AIResponsePreview, ae as AgentChatLog, ce as AgentComposer, M as AgentPanel, ue as AgentSuggestionChip, L as AgentTimeline, ze as getToolDisplayName, Qe as useAgentBridge };

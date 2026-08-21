@@ -46,9 +46,9 @@ describe("renderNodes", () => {
 
   it("sizes headings relative to the reading font so preview zoom scales them", () => {
     renderMarkdown("# Title\n\nBody");
-    expect(screen.getByRole("heading", { level: 1, name: /title/i })).toHaveStyle({
-      fontSize: "1.5em",
-    });
+    // jsdom 30 resolves relative units in getComputedStyle to px; inspect inline
+    // declaration so this remains a unit-preserving contract.
+    expect(screen.getByRole("heading", { level: 1, name: /title/i }).style.fontSize).toBe("1.5em");
   });
 
   it("renders a Markdown image, including a self-contained base64 data URI (paste-to-embed path)", () => {

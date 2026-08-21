@@ -18,43 +18,90 @@
  * @public
  */
 export { parseDocx } from './docx/parser.js';
-export { s as serializeDocumentBody, a as serializeDocx, b as serializeSectionProperties } from './documentSerializer-Chn7J1WG.js';
+export { s as serializeDocumentBody, a as serializeDocx, b as serializeSectionProperties } from './sectionPropertiesSerializer-CTqBBOMh.js';
 export { createDocx, default as repackDocx, updateMultipleFiles } from './docx/rezip.js';
 export { a as attemptSelectiveSave } from './selectiveSave-CWaPEv0B.js';
 export { b as buildPatchedDocumentXml, v as validatePatchSafety } from './selectiveXmlPatch-ypkxlTD_.js';
-export { C as CreateEmptyDocumentOptions, P as ProcessTemplateOptions, a as ProcessTemplateResult, z as ThemeMatrixCell, b as blendColors, c as colorsEqual, d as createDocumentWithText, e as createEmptyDocument, f as createRgbColor, h as createThemeColor, i as darkenColor, A as ensureHexPrefix, B as generateThemeTintShadeMatrix, j as getContrastingColor, l as getTemplateTags, D as getThemeTintShadeHex, m as isBlack, n as isWhite, o as lightenColor, p as parseColorString, r as processTemplate, t as processTemplateAsBlob, u as processTemplateDetailed, v as resolveColor, w as resolveHighlightColor, E as resolveHighlightToCss, x as resolveShadingColor, y as validateTemplate } from './colorResolver-CVsPLsw1.js';
-export { A as AgentContextOptions, D as DocumentAgent, E as ExtendedSelectionContext, e as SelectionContextOptions, f as buildExtendedSelectionContext, g as buildSelectionContext, k as executeCommand, l as executeCommands, m as getAgentContext, n as getDocumentSummary } from './selectionContext-85CE0f7a.js';
+export { C as CreateEmptyDocumentOptions, P as ProcessTemplateOptions, a as ProcessTemplateResult, z as ThemeMatrixCell, b as blendColors, c as colorsEqual, d as createDocumentWithText, e as createEmptyDocument, f as createRgbColor, h as createThemeColor, i as darkenColor, A as ensureHexPrefix, B as generateThemeTintShadeMatrix, j as getContrastingColor, l as getTemplateTags, D as getThemeTintShadeHex, m as isBlack, n as isWhite, o as lightenColor, p as parseColorString, r as processTemplate, t as processTemplateAsBlob, u as processTemplateDetailed, v as resolveColor, w as resolveHighlightColor, E as resolveHighlightToCss, x as resolveShadingColor, y as validateTemplate } from './colorResolver-CcFVVA_s.js';
+export { A as AgentContextOptions, D as DocumentAgent, E as ExtendedSelectionContext, e as SelectionContextOptions, f as buildExtendedSelectionContext, g as buildSelectionContext, k as executeCommand, l as executeCommands, m as getAgentContext, n as getDocumentSummary } from './selectionContext-BJZZW1JA.js';
 export { emuToPixels, emuToTwips, formatPx, halfPointsToPixels, pixelsToEmu, pixelsToTwips, pointsToPixels, twipsToEmu, twipsToPixels } from './utils/units.js';
-export { I as InsertPosition, c as canRenderFont, a as countPageBreaks, b as createColumnBreak, d as createHorizontalRule, e as createLineBreak, f as createPageBreak, g as createPageBreakParagraph, h as createPageBreakRun, i as findPageBreaks, j as getLoadedFonts, k as hasPageBreakBefore, l as insertHorizontalRule, m as insertPageBreak, n as isBreakContent, o as isColumnBreak, p as isFontLoaded, q as isFontsLoading, r as isLineBreak, s as isPageBreak, t as loadFont, u as loadFontFromBuffer, v as loadFonts, w as onFontsLoaded, x as preloadCommonFonts, y as removePageBreak } from './fontLoader-QPwbcX5j.js';
+export { I as InsertPosition, c as canRenderFont, a as countPageBreaks, b as createColumnBreak, d as createHorizontalRule, e as createLineBreak, f as createPageBreak, g as createPageBreakParagraph, h as createPageBreakRun, i as findPageBreaks, j as getLoadedFonts, k as hasPageBreakBefore, l as insertHorizontalRule, m as insertPageBreak, n as isBreakContent, o as isColumnBreak, p as isFontLoaded, q as isFontsLoading, r as isGoogleFontsEnabled, s as isLineBreak, t as isPageBreak, u as loadFont, v as loadFontFromBuffer, w as loadFonts, x as onFontsLoaded, y as preloadCommonFonts, z as removePageBreak, A as setGoogleFontsEnabled } from './fontLoader-C2_QwHvP.js';
 export { D as DocxInput, t as toArrayBuffer } from './docxInput-DTbCa48g.js';
 export { f as findParagraphByParaId, a as findStartPosForParaId } from './findParagraphByParaId-Maw_8M5D.js';
-export { V as VariableDetectionResult, a as VariableOccurrence, d as detectVariables, b as detectVariablesDetailed, c as detectVariablesInBody, e as detectVariablesInParagraph, f as documentHasVariables, g as extractVariablesFromText, h as formatVariable, i as hasTemplateVariables, j as isValidVariableName, p as parseVariable, r as removeVariables, k as replaceVariables, s as sanitizeVariableName } from './variableDetector-W4XEN9YC.js';
+export { V as VariableDetectionResult, a as VariableOccurrence, d as detectVariables, b as detectVariablesDetailed, c as detectVariablesInBody, e as detectVariablesInParagraph, f as documentHasVariables, g as extractVariablesFromText, h as formatVariable, i as hasTemplateVariables, j as isValidVariableName, p as parseVariable, r as removeVariables, k as replaceVariables, s as sanitizeVariableName } from './variableDetector-mtLOiIZG.js';
 import { Document } from './types/document.js';
 export { DocxPackage } from './types/document.js';
 export { AIAction, AIActionRequest, AgentCommand, AgentContext, AgentResponse, ApplyStyleCommand, DeleteTextCommand, FormatTextCommand, InsertHyperlinkCommand, InsertImageCommand, InsertTableCommand, InsertTextCommand, ParagraphContext, Position, Range, ReplaceTextCommand, SelectionContext, SetVariableCommand, SuggestedAction } from './types/agentApi.js';
 export { EditorPluginCore, PanelConfig, PluginPanelProps, PositionCoordinates, RenderedDomContext } from './plugin-api/types.js';
-export { b as CorePlugin, M as McpSession, f as McpToolDefinition, g as McpToolHandler, h as McpToolResult } from './types-DXG7vqe9.js';
-export { P as PluginRegistry, p as pluginRegistry, r as registerPlugins } from './registry-E5pahPKL.js';
+export { C as CorePlugin, e as McpSession, M as McpToolDefinition, i as McpToolHandler, j as McpToolResult } from './types-DDQWU7-j.js';
+export { P as PluginRegistry, p as pluginRegistry, r as registerPlugins } from './registry-egK81C_z.js';
 export { docxtemplaterPlugin } from './core-plugins.js';
 import { S as Subscribable } from './Subscribable-DOz6Ohoo.js';
 import { ErrorManagerSnapshot, PluginLifecycleSnapshot, PluginLifecycleConfig } from './managers/types.js';
 export { AutoSaveManagerOptions, AutoSaveSnapshot, AutoSaveStatus, CellCoordinates, EditorHandle, ErrorNotification, ErrorSeverity, SavedDocumentData, TableSelectionSnapshot } from './managers/types.js';
 export { AutoSaveManager, formatLastSaveTime, formatStorageSize, getAutoSaveStatusLabel, getAutoSaveStorageSize, isAutoSaveSupported } from './managers/AutoSaveManager.js';
 export { TABLE_DATA_ATTRIBUTES, TableSelectionManager, deleteTableFromDocument, findTableFromClick, getTableFromDocument, updateTableInDocument } from './managers/TableSelectionManager.js';
-import { Run } from './types/content.js';
-export { BlockContent, BookmarkEnd, BookmarkStart, Comment, CommentRangeEnd, CommentRangeStart, Deletion, DocumentBody, Endnote, Field, FooterReference, Footnote, HeaderFooter, HeaderReference, Hyperlink, Image, Insertion, MoveFrom, MoveTo, Paragraph, ParagraphContent, RunContent, SectionProperties, Shape, Table, TableCell, TableRow, TextBox, TextContent, TrackedChangeInfo, TrackedRunChange } from './types/content.js';
+import { l as Run } from './content-B8ScSBzC.js';
+export { B as BlockContent, z as BookmarkEnd, A as BookmarkStart, C as Comment, f as CommentRangeEnd, g as CommentRangeStart, h as Deletion, D as DocumentBody, E as Endnote, O as Field, V as FooterReference, F as Footnote, y as HeaderFooter, Z as HeaderReference, H as Hyperlink, I as Image, i as Insertion, M as MoveFrom, j as MoveTo, P as Paragraph, k as ParagraphContent, m as RunContent, S as SectionProperties, ak as Shape, T as Table, n as TableCell, o as TableRow, av as TextBox, p as TextContent, q as TrackedChangeInfo, r as TrackedRunChange } from './content-B8ScSBzC.js';
 import { EditorView } from 'prosemirror-view';
 export { FlowBlock, FootnoteContent, Layout, Measure, Page } from './layout-engine/types.js';
-export { P as ParagraphFormatting, T as TextFormatting } from './formatting-BwpZWdGi.js';
-export { C as ConvertFootnoteOptions, a as ConvertHeaderFooterOptions, F as FOOTNOTE_SEPARATOR_HEIGHT, H as HeaderFooterMetrics, M as MAX_FOOTNOTE_LAYOUT_PASSES, b as MeasureBlocksFn, S as StabilizeFootnoteLayoutArgs, c as StabilizeFootnoteLayoutResult, d as buildFootnoteContentMap, e as buildFootnoteRenderItems, f as calculateFootnoteReservedHeights, g as collectFootnoteRefs, h as convertHeaderFooterToContent, i as footnoteReservedHeightsEqual, m as mapFootnotesToPages, s as stabilizeFootnoteLayout } from './headerFooterLayout-B3QVg556.js';
-export { L as ListLevel, N as NumberingDefinitions } from './lists-CdiIk_c1.js';
-export { R as Relationship, S as Style, a as StyleDefinitions, T as Theme, f as ThemeColorScheme, g as ThemeFont, h as ThemeFontScheme } from './styles-jqO45PSq.js';
+export { P as ParagraphFormatting, T as TextFormatting } from './formatting-JhqWT_XM.js';
+export { C as ConvertFootnoteOptions, a as ConvertHeaderFooterOptions, F as FOOTNOTE_SEPARATOR_HEIGHT, b as FootnoteRefLocation, H as HeaderFooterMetrics, M as MAX_FOOTNOTE_LAYOUT_PASSES, c as MeasureBlocksFn, S as StabilizeFootnoteLayoutArgs, d as StabilizeFootnoteLayoutResult, e as buildFootnoteContentMap, f as buildFootnoteRenderItems, g as calculateFootnoteReservedHeights, h as collectFootnoteRefs, i as convertHeaderFooterToContent, j as footnoteReservedHeightsEqual, m as mapFootnotesToPages, s as stabilizeFootnoteLayout } from './headerFooterLayout-BbRwTj_j.js';
+export { L as ListLevel, a as NumberingDefinitions } from './lists-Bn29SzeS.js';
+export { R as Relationship, a as Style, S as StyleDefinitions, T as Theme, g as ThemeColorScheme, h as ThemeFont, i as ThemeFontScheme } from './styles-BGGjYqnf.js';
 import './colors-C3vA7HUU.js';
 import './docx/wrapTypes.js';
+import './watermark-D90356ZM.js';
 import 'jszip';
 import 'prosemirror-model';
 import 'prosemirror-state';
-import './footnotes-skVvEHvZ.js';
+import './footnotes-DMsicPGd.js';
+
+/**
+ * Framework-agnostic print helpers shared by the React and Vue
+ * adapters. Lifted from packages/react/src/components/ui/PrintPreview.tsx
+ * so both adapters use the same parsing / preview-window code path.
+ *
+ * The thin button component + the print-time CSS injection stay
+ * adapter-local (they're framework-specific JSX/SFC bits); the data
+ * helpers below are pure functions.
+ */
+interface PrintOptions {
+    includeHeaders?: boolean;
+    includeFooters?: boolean;
+    includePageNumbers?: boolean;
+    pageRange?: {
+        start: number;
+        end: number;
+    } | null;
+    scale?: number;
+    printBackground?: boolean;
+    margins?: 'default' | 'none' | 'minimum';
+}
+declare function getDefaultPrintOptions(): PrintOptions;
+/** Trigger browser print dialog for the current document. */
+declare function triggerPrint(): void;
+/**
+ * Open a new window with print-optimised body content.
+ *
+ * Built entirely via DOM APIs (no `document.write` of interpolated strings):
+ * `title` is assigned as a property so a value like `</title><script>` is
+ * treated as text and cannot break out, and `content` is parsed in an inert
+ * document and imported rather than concatenated into markup. `content` is the
+ * caller's already-rendered print HTML; provide trusted markup.
+ * Sibling copy: packages/react/src/components/ui/PrintPreview.tsx.
+ */
+declare function openPrintWindow(title: string | undefined, content: string): Window | null;
+/** Parse "1", "1-5", etc. into a page range, or null on invalid. */
+declare function parsePageRange(input: string, maxPages: number): {
+    start: number;
+    end: number;
+} | null;
+declare function formatPageRange(range: {
+    start: number;
+    end: number;
+} | null, totalPages: number): string;
+declare function isPrintSupported(): boolean;
 
 /**
  * ClipboardManager
@@ -396,4 +443,4 @@ declare class EditorCoordinator extends Subscribable<EditorCoordinatorSnapshot> 
  */
 declare const VERSION = "0.0.2";
 
-export { type CaretPosition, type ClipboardSelection, type ColumnResizeState, Document, EditorCoordinator, type EditorCoordinatorOptions, type EditorCoordinatorSnapshot, type EditorLoadingState, ErrorManager, ErrorManagerSnapshot, type ImageSelectionInfo, LayoutCoordinator, type LayoutCoordinatorSnapshot, PluginLifecycleConfig, PluginLifecycleManager, PluginLifecycleSnapshot, Run, type SelectionRect, Subscribable, VERSION, createSelectionFromDOM, extractFormattingFromElement, getSelectionRuns, injectStyles, rgbToHex };
+export { type CaretPosition, type ClipboardSelection, type ColumnResizeState, Document, EditorCoordinator, type EditorCoordinatorOptions, type EditorCoordinatorSnapshot, type EditorLoadingState, ErrorManager, ErrorManagerSnapshot, type ImageSelectionInfo, LayoutCoordinator, type LayoutCoordinatorSnapshot, PluginLifecycleConfig, PluginLifecycleManager, PluginLifecycleSnapshot, type PrintOptions, Run, type SelectionRect, Subscribable, VERSION, createSelectionFromDOM, extractFormattingFromElement, formatPageRange, getDefaultPrintOptions, getSelectionRuns, injectStyles, isPrintSupported, openPrintWindow, parsePageRange, rgbToHex, triggerPrint };

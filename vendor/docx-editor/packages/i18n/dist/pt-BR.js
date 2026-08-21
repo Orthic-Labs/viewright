@@ -69,7 +69,11 @@ var pt_BR_default = {
     open: "Abrir",
     openShortcut: "Ctrl+O",
     save: "Salvar",
-    saveShortcut: "Ctrl+S"
+    saveShortcut: "Ctrl+S",
+    watermark: "Marca d'água",
+    break: null,
+    sectionBreakContinuous: null,
+    sectionBreakNextPage: null
   },
   formattingBar: {
     groups: {
@@ -105,7 +109,9 @@ var pt_BR_default = {
     subscriptShortcut: "Subscrito (Ctrl+=)",
     imageProperties: "Propriedades da imagem",
     imagePropertiesShortcut: "Propriedades da imagem (texto alternativo, borda)...",
-    clearFormatting: "Limpar formatação"
+    clearFormatting: "Limpar formatação",
+    commentsAndChanges: null,
+    moreItems: null
   },
   alignment: {
     alignLeft: "Alinhar à esquerda",
@@ -130,7 +136,8 @@ var pt_BR_default = {
     single: "Simples",
     double: "Duplo",
     lineSpacingTitle: "Espaçamento entre linhas: {label}",
-    paragraphSpacing: "Espaçamento entre parágrafos"
+    paragraphSpacing: "Espaçamento entre parágrafos",
+    label: null
   },
   styles: {
     selectAriaLabel: "Selecionar estilo de parágrafo",
@@ -145,7 +152,9 @@ var pt_BR_default = {
     selectAriaLabel: "Selecionar família da fonte",
     sansSerif: "Sans Serif",
     serif: "Serif",
-    monospace: "Monoespaçado"
+    monospace: "Monoespaçado",
+    other: null,
+    documentFonts: null
   },
   fontSize: {
     decrease: "Diminuir tamanho da fonte",
@@ -154,7 +163,10 @@ var pt_BR_default = {
     listLabel: "Tamanhos da fonte"
   },
   zoom: {
-    ariaLabel: "Zoom: {label}"
+    ariaLabel: "Zoom: {label}",
+    zoomIn: null,
+    zoomLevel: null,
+    zoomOut: null
   },
   colorPicker: {
     ariaLabel: "Seletor de cores {type}",
@@ -559,6 +571,27 @@ var pt_BR_default = {
       noResults: 'Nenhum atalho encontrado para "{query}"',
       pressEscToClose: "Pressione {key} para fechar",
       or: "ou"
+    },
+    watermark: {
+      applyButton: "Aplicar",
+      cancelButton: "Cancelar",
+      colorLabel: "Cor",
+      diagonal: "Diagonal",
+      fontLabel: "Fonte",
+      horizontal: "Horizontal",
+      layoutLabel: "Layout",
+      noWatermark: "Sem marca d'água",
+      picture: "Marca d'água de imagem",
+      presetLabel: "Predefinição",
+      scale: "Escala",
+      selectPicture: "Selecionar imagem…",
+      semitransparent: "Semitransparente",
+      sizeAuto: "Automático",
+      sizeLabel: "Tamanho",
+      text: "Marca d'água de texto",
+      textLabel: "Texto",
+      title: "Marca d'água",
+      washout: "Desbotado"
     }
   },
   comments: {
@@ -684,7 +717,8 @@ var pt_BR_default = {
       listTable4Accent3: "Lista de tabela 4 destaque 3",
       gridTable4Accent5: "Grade de tabela 4 destaque 5",
       gridTable4Accent6: "Grade de tabela 4 destaque 6"
-    }
+    },
+    selectTable: null
   },
   tableAdvanced: {
     verticalAlignment: "Alinhamento vertical",
@@ -845,7 +879,23 @@ var pt_BR_default = {
   imageOverlay: {
     deleteImage: "Excluir imagem",
     imageProperties: "Propriedades da imagem",
-    rotate: "Girar"
+    rotate: "Girar",
+    replaceImage: null
+  },
+  revisions: {
+    cellDeleted: null,
+    cellInserted: null,
+    cellMerged: null,
+    cellPropertiesChanged: null,
+    paragraphMarkDeleted: null,
+    paragraphMarkInserted: null,
+    paragraphPropertiesChanged: null,
+    rowDeleted: null,
+    rowInserted: null,
+    rowPropertiesChanged: null,
+    tablePropertiesChanged: null,
+    tableDeleted: null,
+    tableInserted: null
   }
 };
 

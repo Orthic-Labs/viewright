@@ -117,6 +117,46 @@ export {
 } from './agent/text-utils';
 
 // ============================================================================
+// CONTENT CONTROLS (SDT)
+// ============================================================================
+
+export {
+  findContentControls,
+  findContentControl,
+  getContentControlText,
+  setContentControlContent,
+  removeContentControl,
+  ContentControlNotFoundError,
+  ContentControlLockedError,
+  ContentControlTypeError,
+  ContentControlBoundError,
+  ContentControlKindError,
+  type ContentControlFilter,
+  type ContentControlInfo,
+  type ContentControlLocation,
+  type FindContentControlsOptions,
+} from './agent/contentControls';
+export {
+  createContentControl,
+  ContentControlCreateError,
+  type CreateContentControlTarget,
+  type NewContentControlProps,
+} from './agent/createContentControl';
+export {
+  setContentControlValue,
+  formatSdtDate,
+  ContentControlValueError,
+  type ContentControlValue,
+} from './agent/contentControlValues';
+export {
+  addRepeatingSectionItem,
+  removeRepeatingSectionItem,
+  isRepeatingSection,
+  isRepeatingSectionItem,
+  RepeatingSectionError,
+} from './agent/repeatingSection';
+
+// ============================================================================
 // PARSER / SERIALIZER
 // ============================================================================
 
@@ -124,9 +164,10 @@ export { parseDocx } from './docx/parser';
 export {
   serializeDocument as serializeDocx,
   serializeDocumentBody,
-  serializeSectionProperties,
 } from './docx/serializer/documentSerializer';
+export { serializeSectionProperties } from './docx/serializer/sectionPropertiesSerializer';
 export { repackDocx, createDocx, updateMultipleFiles } from './docx/rezip';
+export { getDocumentWatermark, setDocumentWatermark } from './docx/watermarkApi';
 export { attemptSelectiveSave } from './docx/selectiveSave';
 export { buildPatchedDocumentXml, validatePatchSafety } from './docx/selectiveXmlPatch';
 
@@ -191,11 +232,14 @@ export {
   formatPx,
   emuToPixels,
   pointsToPixels,
+  pointsToHalfPoints,
   halfPointsToPixels,
   pixelsToEmu,
   emuToTwips,
   twipsToEmu,
 } from './utils/units';
+
+export { mapHexToHighlightName } from './utils/highlightColors';
 
 export {
   resolveColor,

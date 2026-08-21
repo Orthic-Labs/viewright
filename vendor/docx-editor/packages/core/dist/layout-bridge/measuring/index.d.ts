@@ -6,7 +6,16 @@
  * @packageDocumentation
  * @public
  */
-import { WrapTextDirection, TextRun, ParagraphBlock, ParagraphMeasure } from '../../layout-engine/types.js';
+import { TextRun, ParagraphBlock, ParagraphMeasure } from '../../layout-engine/types.js';
+import { b as FloatingImageZone } from '../../measureBlocksPipeline-iYNzAH-o.js';
+export { F as FloatPageGeometry, a as FloatingExclusionRect, c as FloatingLineSegmentZone, M as MeasureBlockFn, g as getFloatingMargins, m as measureBlocksWithFloats, r as rectsToFloatingZones } from '../../measureBlocksPipeline-iYNzAH-o.js';
+import '../../content-B8ScSBzC.js';
+import '../../formatting-JhqWT_XM.js';
+import '../../colors-C3vA7HUU.js';
+import '../../docx/wrapTypes.js';
+import '../../lists-Bn29SzeS.js';
+import '../../watermark-D90356ZM.js';
+import '../../anchoredObjectPosition-CS-8BfhO.js';
 
 /**
  * Measurement container for text layout
@@ -150,41 +159,6 @@ declare function halfPtToPx(halfPt: number): number;
  * Convert pixels to OOXML half-points
  */
 declare function pxToHalfPt(px: number): number;
-
-interface FloatingExclusionRect {
-    /** Which side the object is on for simple one-sided wrapping. */
-    side: 'left' | 'right';
-    /** X position relative to the content area. */
-    x: number;
-    /** Y position relative to the content area. */
-    y: number;
-    width: number;
-    height: number;
-    distTop: number;
-    distBottom: number;
-    distLeft: number;
-    distRight: number;
-    wrapText?: WrapTextDirection;
-    wrapType?: string;
-}
-interface FloatingImageZone {
-    leftMargin: number;
-    rightMargin: number;
-    topY: number;
-    bottomY: number;
-    segments?: FloatingLineSegmentZone[];
-}
-interface FloatingLineSegmentZone {
-    leftOffset: number;
-    availableWidth: number;
-}
-interface FloatingLineMargins {
-    leftMargin: number;
-    rightMargin: number;
-    segments?: FloatingLineSegmentZone[];
-}
-declare function rectsToFloatingZones(rects: FloatingExclusionRect[], contentWidth: number): FloatingImageZone[];
-declare function getFloatingMargins(lineY: number, lineHeight: number, zones: FloatingImageZone[] | undefined, paragraphYOffset: number): FloatingLineMargins;
 
 /**
  * Paragraph measurement module
@@ -333,4 +307,4 @@ declare function clearAllCaches(): void;
  */
 declare function getTotalCacheSize(): number;
 
-export { type FloatingExclusionRect, type FloatingImageZone, type FloatingLineSegmentZone, type FontMetrics, type FontStyle, type MeasureParagraphOptions, type RunMeasurement, type TextMeasurement, buildFontString, clampFloatingWrapMargins, clearAllCaches, clearFontMetricsCache, clearParagraphMeasureCache, clearTextWidthCache, findCharacterAtX, getCachedFontMetrics, getCachedParagraphMeasure, getCachedTextWidth, getCanvasContext, getFloatingMargins, getFontCacheSize, getFontMetrics, getParagraphCacheSize, getRunCharWidths, getTextCacheSize, getTotalCacheSize, getXForCharacter, halfPtToPx, hashParagraphBlock, measureParagraph, measureParagraphs, measureRun, measureText, measureTextWidth, ptToPx, pxToHalfPt, pxToPt, pxToTwips, rectsToFloatingZones, resetCanvasContext, setCachedFontMetrics, setCachedParagraphMeasure, setCachedTextWidth, setFontCacheSize, setParagraphCacheSize, setTextCacheSize, twipsToPx };
+export { FloatingImageZone, type FontMetrics, type FontStyle, type MeasureParagraphOptions, type RunMeasurement, type TextMeasurement, buildFontString, clampFloatingWrapMargins, clearAllCaches, clearFontMetricsCache, clearParagraphMeasureCache, clearTextWidthCache, findCharacterAtX, getCachedFontMetrics, getCachedParagraphMeasure, getCachedTextWidth, getCanvasContext, getFontCacheSize, getFontMetrics, getParagraphCacheSize, getRunCharWidths, getTextCacheSize, getTotalCacheSize, getXForCharacter, halfPtToPx, hashParagraphBlock, measureParagraph, measureParagraphs, measureRun, measureText, measureTextWidth, ptToPx, pxToHalfPt, pxToPt, pxToTwips, resetCanvasContext, setCachedFontMetrics, setCachedParagraphMeasure, setCachedTextWidth, setFontCacheSize, setParagraphCacheSize, setTextCacheSize, twipsToPx };

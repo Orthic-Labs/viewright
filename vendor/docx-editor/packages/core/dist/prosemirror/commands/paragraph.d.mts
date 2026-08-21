@@ -8,12 +8,22 @@
  * @public
  */
 import { EditorState, Command } from 'prosemirror-state';
-import { P as ParagraphFormatting, T as TextFormatting, b as ParagraphAlignment, d as TabStop, e as TabStopAlignment, c as TabLeader, L as LineSpacingRule } from '../../formatting-D9I-lFS4.mjs';
+import { P as ParagraphFormatting, T as TextFormatting, d as ParagraphAlignment, e as TabStop, i as TabStopAlignment, h as TabLeader, L as LineSpacingRule } from '../../formatting-DFtuRFQY.mjs';
+import { N as NumberingMap } from '../../numberingParser-nSPZlzKr.mjs';
 import '../../colors-C3vA7HUU.mjs';
+import '../../lists-CyGxd5Y2.mjs';
 
 interface ResolvedStyleAttrs {
     paragraphFormatting?: ParagraphFormatting;
     runFormatting?: TextFormatting;
+    /**
+     * Numbering definitions from the document package. When the applied style
+     * carries a `w:numPr`, these resolve the numbering level into the list
+     * marker attrs (template, per-level formats, counter key) so the painter
+     * renders the style's numbering — e.g. "[Claim 1]" — instead of falling
+     * back to a plain decimal marker.
+     */
+    numbering?: NumberingMap | null;
 }
 declare function getParagraphAlignment(state: EditorState): ParagraphAlignment | null;
 declare function getParagraphTabs(state: EditorState): TabStop[] | null;

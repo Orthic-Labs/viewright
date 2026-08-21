@@ -18,9 +18,9 @@
  * @packageDocumentation
  * @public
  */
-import { r as EditorRefLike, k as AgentToolResult, q as getToolSchemas, j as AgentToolDefinition, s as AgentContextSnapshot } from './server-B7RHNVSu.mjs';
-export { t as getToolDisplayName } from './server-B7RHNVSu.mjs';
-import * as react_jsx_runtime from 'react/jsx-runtime';
+import { s as EditorRefLike, l as AgentToolResult, r as getToolSchemas, k as AgentToolDefinition, t as AgentContextSnapshot } from './server-29plFYqd.mjs';
+export { u as getToolDisplayName } from './server-29plFYqd.mjs';
+import * as react from 'react';
 import { ReactNode, CSSProperties } from 'react';
 import { A as AgentMessage, a as AgentToolCall } from './agent-types-C8RvQB7n.mjs';
 
@@ -162,7 +162,7 @@ interface AgentPanelProps {
      */
     closed?: boolean;
 }
-declare function AgentPanel({ title, icon, closeLabel, resizeHandleLabel, width: controlledWidth, defaultWidth, minWidth, maxWidth, onWidthChange, onClose, children, className, closed, }: AgentPanelProps): react_jsx_runtime.JSX.Element;
+declare function AgentPanel({ title, icon, closeLabel, resizeHandleLabel, width: controlledWidth, defaultWidth, minWidth, maxWidth, onWidthChange, onClose, children, className, closed, }: AgentPanelProps): react.JSX.Element;
 
 interface AgentChatLogProps {
     messages: AgentMessage[];
@@ -225,8 +225,8 @@ interface AgentTimelineProps {
  * assistant text bubble. Auto-collapses when the turn finishes; click the
  * summary row to re-expand.
  */
-declare function AgentTimeline({ toolCalls, streaming, maxVisibleCalls, humanizeName, workingLabel, summaryLabel, earlierLabel, }: AgentTimelineProps): react_jsx_runtime.JSX.Element | null;
-declare function AgentChatLog({ messages, loading, error, emptyState, autoScroll, humanizeToolName, maxVisibleCalls, className, style, thinkingLabel, workingLabel, summaryLabel, earlierLabel, }: AgentChatLogProps): react_jsx_runtime.JSX.Element;
+declare function AgentTimeline({ toolCalls, streaming, maxVisibleCalls, humanizeName, workingLabel, summaryLabel, earlierLabel, }: AgentTimelineProps): react.JSX.Element | null;
+declare function AgentChatLog({ messages, loading, error, emptyState, autoScroll, humanizeToolName, maxVisibleCalls, className, style, thinkingLabel, workingLabel, summaryLabel, earlierLabel, }: AgentChatLogProps): react.JSX.Element;
 interface AgentComposerProps {
     value: string;
     onChange: (next: string) => void;
@@ -239,12 +239,12 @@ interface AgentComposerProps {
     footnote?: ReactNode;
     className?: string;
 }
-declare function AgentComposer({ value, onChange, onSubmit, disabled, placeholder, sendLabel, footnote, className, }: AgentComposerProps): react_jsx_runtime.JSX.Element;
+declare function AgentComposer({ value, onChange, onSubmit, disabled, placeholder, sendLabel, footnote, className, }: AgentComposerProps): react.JSX.Element;
 interface AgentSuggestionChipProps {
     label: string;
     onClick: () => void;
     disabled?: boolean;
 }
-declare function AgentSuggestionChip({ label, onClick, disabled }: AgentSuggestionChipProps): react_jsx_runtime.JSX.Element;
+declare function AgentSuggestionChip({ label, onClick, disabled }: AgentSuggestionChipProps): react.JSX.Element;
 
 export { AgentChatLog, type AgentChatLogProps, AgentComposer, type AgentComposerProps, AgentContextSnapshot, AgentMessage, AgentPanel, type AgentPanelProps, AgentSuggestionChip, type AgentSuggestionChipProps, AgentTimeline, type AgentTimelineProps, AgentToolCall, AgentToolDefinition, AgentToolResult, EditorRefLike, type UseAgentChatOptions, type UseAgentChatReturn, type UseDocxAgentToolsOptions, type UseDocxAgentToolsReturn, useAgentChat, useDocxAgentTools };

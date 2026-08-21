@@ -638,98 +638,38 @@
   padding: 4px 0;
 }
 
-/* Header/footer editor ProseMirror styles */
-.hf-editor-pm.prosemirror-editor {
-  width: 100%;
-  max-width: 100%;
-}
-.hf-editor-pm .ProseMirror {
-  outline: none;
-  min-height: 40px;
-  padding: 0;
-}
-.hf-editor-pm.prosemirror-editor .ProseMirror {
-  width: 100%;
-  max-width: 100%;
-  min-height: 40px;
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.hf-editor-pm .ProseMirror:focus {
-  outline: none;
-}
-.hf-editor-pm .ProseMirror p {
-  display: block;
-  /*
-     Keep margins flattened for the inline header/footer editor, but preserve
-     authored DOCX spacing through serializer-emitted CSS variables so
-     standalone paragraphs (like separator lines after header tables) stay in
-     rhythm with the static renderer.
-  */
-  margin: 0 !important;
-  padding-top: var(--docx-space-before, 0);
-  padding-bottom: var(--docx-space-after, 0);
-  padding-left: 0;
-  padding-right: 0;
-  min-height: 1em;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  /* Override inline line-height from style-resolved lineSpacing to match
-     the layout painter's rendering of header/footer content */
-  line-height: normal !important;
-}
-
-.hf-editor-pm .ProseMirror td p,
-.hf-editor-pm .ProseMirror th p {
-  margin: 0 !important;
-  /*
-     Native table-cell layout in the inline header/footer editor flattens paragraph
-     margins, so preserve DOCX spacing using padding variables emitted by the
-     paragraph DOM serializer instead of margin-top/margin-bottom.
-  */
-  padding-top: var(--docx-space-before, 0);
-  padding-bottom: var(--docx-space-after, 0);
-  padding-left: 0;
-  padding-right: 0;
-  min-height: auto;
-  line-height: normal !important;
-}
-
-.hf-editor-pm .ProseMirror .tableWrapper {
-  overflow: visible;
-}
-
-.hf-editor-pm .ProseMirror table {
-  border-collapse: collapse !important;
-  border-spacing: 0 !important;
-  table-layout: fixed !important;
-  margin: 0;
-}
-
-.hf-editor-pm .ProseMirror td.docx-table-cell,
-.hf-editor-pm .ProseMirror th.docx-table-header {
-  box-sizing: border-box !important;
-}
-
-/* Remove the parent paragraph font strut; run spans keep their DOCX font metrics. */
-.hf-editor-pm .ProseMirror td p:has(img),
-.hf-editor-pm .ProseMirror th p:has(img),
-.hf-editor-pm .ProseMirror td p:has(span),
-.hf-editor-pm .ProseMirror th p:has(span) {
-  font-size: 0 !important;
-  line-height: 0 !important;
-}
-
-.hf-editor-pm .ProseMirror td p span:not(:has(> span)),
-.hf-editor-pm .ProseMirror th p span:not(:has(> span)) {
-  position: relative;
-  top: 0.4em;
-}
+/*
+ * Phase 5 of HF editing unification (openspec/changes/unify-hf-editing/):
+ * the inline overlay no longer mounts its own EditorView — the painter is
+ * the visible HF renderer and the persistent hidden HF PM is the sole
+ * editor. The entire `.hf-editor-pm` rule block that lived here existed
+ * only to make PM's `toDOM` table match the painter's flex layout; with
+ * the renderer unified, those workarounds (font-strut zeroing, `top:
+ * 0.4em` shim, table-layout overrides, line-height resets) are deleted
+ * by construction. Issue #468's class of bug is gone.
+ */
 
 /* ============================================================================
    INLINE HEADER/FOOTER EDITING — Dim body, separator bar, dotted borders
    ============================================================================ */
+
+/* Header/footer CONTENT is non-interactive in normal mode: a single click on a
+   header/footer is already a no-op (Word parity), and — crucially — a page- or
+   margin-anchored shape (e.g. a full-page letterhead in a header) overflows the
+   band and would otherwise sit on top of the body and swallow clicks meant for
+   the document text (#856). The band element itself keeps pointer events so it
+   stays the double-click-to-edit target; only its content is passed through. */
+.layout-page-header > *,
+.layout-page-footer > * {
+  pointer-events: none;
+}
+
+/* While editing a region, its content must be hittable again so clicks map to
+   header/footer caret positions. */
+.paged-editor--editing-header .layout-page-header > *,
+.paged-editor--editing-footer .layout-page-footer > * {
+  pointer-events: auto;
+}
 
 /* Dim body content when editing header/footer */
 .paged-editor--hf-editing .layout-page-content {
@@ -738,26 +678,334 @@
   transition: opacity 0.15s ease;
 }
 
-/* Dotted border on active header area */
+/* While editing one HF region, the sibling region (and the non-edited area)
+   shows a normal arrow, not the double-click "pointer" hint. The active
+   region's `cursor: text` below wins via later source order. */
+.paged-editor--hf-editing .layout-page-header,
+.paged-editor--hf-editing .layout-page-footer {
+  cursor: default;
+}
+
+/* Dotted border on active header area; text caret since it's being edited */
 .paged-editor--editing-header .layout-page-header {
   border-bottom: 1px dotted #4285f4;
+  cursor: text;
 }
 
-/* Dotted border on active footer area */
+/* Dotted border on active footer area; text caret since it's being edited */
 .paged-editor--editing-footer .layout-page-footer {
   border-top: 1px dotted #4285f4;
+  cursor: text;
 }
 
-/* Hide the original layout-painter content in the area being edited */
-.paged-editor--editing-header .layout-page-header > * {
-  visibility: hidden;
-}
-.paged-editor--editing-footer .layout-page-footer > * {
-  visibility: hidden;
-}
+/*
+ * HF editing unification phase 2 (openspec/changes/unify-hf-editing/):
+ * we used to hide the painter's HF region during edit and show the inline
+ * overlay's PM-rendered `<table>` on top. Now the painter is the sole
+ * visible renderer in both modes — the overlay's PM container moves
+ * off-screen instead (see InlineHeaderFooterEditor.tsx). Keeping the
+ * dotted-border affordance above; everything painter-related stays visible.
+ */
 
 /* Remove hover effect on header/footer when in editing mode */
 .paged-editor--hf-editing .layout-page-header:hover,
 .paged-editor--hf-editing .layout-page-footer:hover {
   background-color: transparent;
+}
+
+/* =============================================================================
+ * Tracked structural revisions — painter + ProseMirror DOM cues
+ *
+ * Lives in core because both React and Vue painters/PM trees emit the same
+ * class set via toDOM and renderParagraph. Color palette matches the
+ * insertion/deletion mark colors (#2e7d32 green, #c62828 red) used by
+ * InsertionExtension / DeletionExtension.
+ * ============================================================================= */
+
+/* Paragraph mark — painter fragment (renderParagraph.ts) */
+.layout-revision-pmark {
+  position: relative;
+}
+.layout-revision-pmark::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  pointer-events: none;
+}
+.layout-revision-ins.layout-revision-pmark::before {
+  background-color: #2e7d32;
+}
+.layout-revision-del.layout-revision-pmark::before {
+  background-color: #c62828;
+}
+/* Pilcrow glyph — appended into the last line element by the painter so it
+   sits inline with the text instead of as a ::after pseudo on the fragment
+   (which would render as its own block row below the line). */
+.layout-revision-pmark-glyph {
+  display: inline;
+  margin-left: 2px;
+  font-weight: normal;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.layout-revision-pmark-glyph.layout-revision-ins {
+  color: #2e7d32;
+}
+.layout-revision-pmark-glyph.layout-revision-del {
+  color: #c62828;
+  text-decoration: line-through;
+}
+
+/* Paragraph mark — hidden ProseMirror DOM (ParagraphExtension toDOM) */
+.ep-revision-pmark {
+  padding-left: 6px;
+  box-shadow: inset 2px 0 0 currentColor;
+}
+.ep-revision-pmark.ep-revision-ins {
+  color: #2e7d32;
+}
+.ep-revision-pmark.ep-revision-del {
+  color: #c62828;
+}
+
+/* Tracked row — colored left margin bar. Hidden ProseMirror table uses
+   normal block flow so we paint on the per-cell child (one bar per row).
+   The painted layout uses absolutely-positioned cells inside a relative
+   `.layout-table-row`, so a single ::before pseudo on the row draws one
+   continuous bar on the left edge — much cleaner than stamping a bar on
+   every cell child. */
+.ep-revision-row {
+  position: relative;
+}
+.layout-table-row.ep-revision-row::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  pointer-events: none;
+}
+.layout-table-row.ep-revision-row.ep-revision-ins::before {
+  background-color: #2e7d32;
+}
+.layout-table-row.ep-revision-row.ep-revision-del::before {
+  background-color: #c62828;
+}
+
+/* Whole-table tracked insertion / deletion — one tall bar in the page
+   margin to the LEFT of the table. Matches the paragraph change-bar
+   visual (`.layout-revision-pmark::before`) so the user sees a
+   consistent margin indicator for any tracked block. The painter sets
+   `overflow: visible` on tracked tables so this pseudo can extend
+   beyond the table's own bounds into the page padding area. */
+.layout-table.ep-revision-table::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  pointer-events: none;
+}
+.layout-table.ep-revision-table.ep-revision-ins::before {
+  background-color: #2e7d32;
+}
+.layout-table.ep-revision-table.ep-revision-del::before {
+  background-color: #c62828;
+}
+/* Hidden PM DOM path — kept for the off-screen editing surface. */
+.ep-revision-row:not(.layout-table-row).ep-revision-ins > * {
+  box-shadow: inset 3px 0 0 #2e7d32;
+}
+.ep-revision-row:not(.layout-table-row).ep-revision-del > * {
+  box-shadow: inset 3px 0 0 #c62828;
+  text-decoration: line-through;
+  text-decoration-color: rgba(198, 40, 40, 0.6);
+}
+
+/* Tracked cell — colored top border + faint background tint */
+.ep-revision-cell.ep-revision-ins {
+  box-shadow: inset 0 3px 0 #2e7d32;
+  background-color: rgba(46, 125, 50, 0.05);
+}
+.ep-revision-cell.ep-revision-del {
+  box-shadow: inset 0 3px 0 #c62828;
+  background-color: rgba(198, 40, 40, 0.05);
+  text-decoration: line-through;
+  text-decoration-color: rgba(198, 40, 40, 0.6);
+}
+.ep-revision-cell.ep-revision-merge {
+  box-shadow: inset 0 3px 0 #5f6368;
+  background-color: rgba(95, 99, 104, 0.05);
+}
+
+/* Property-change paragraphs/blocks — quiet left margin bar in a neutral
+   color so the change is visible without being loud. */
+.ep-revision-prop-change {
+  box-shadow: inset 2px 0 0 #5f6368;
+  padding-left: 6px;
+}
+
+/* Block-level Structured Document Tag (content control) boundary.
+   The painter lays body fragments as flat absolutely-positioned siblings, so
+   the boundary is a single overlay box per control (see renderSdtBoundaryBoxes)
+   spanning its fragments at content width — drawn as one rounded rectangle
+   like Word, with a corner label chip revealed on hover/focus. The box is
+   non-interactive so it never steals clicks from the editable content under it.
+   Nested controls each draw their own (slightly inset) box. */
+.layout-block-sdt-box {
+  pointer-events: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  box-sizing: border-box;
+  transition: border-color 0.1s ease;
+  z-index: 1;
+}
+.layout-block-sdt-box.is-active,
+.layout-block-sdt-box.is-focused {
+  border-color: rgba(25, 103, 210, 0.5);
+}
+/* Corner label chip — hidden until its control is hovered/active. */
+.layout-block-sdt-label {
+  position: absolute;
+  left: -1px;
+  bottom: 100%;
+  max-width: 160px;
+  height: 16px;
+  padding: 0 6px;
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+  background-color: rgba(25, 103, 210, 0.92);
+  border-radius: 4px 4px 0 0;
+  display: none;
+}
+.layout-block-sdt-box.is-active .layout-block-sdt-label,
+.layout-block-sdt-box.is-focused .layout-block-sdt-label {
+  display: block;
+}
+
+/* Interactive trigger for typed controls (checkbox/dropdown/date). The box is
+   pointer-events:none; the trigger re-enables them so it is clickable. Sits at
+   the top-right corner of the control box. */
+.layout-sdt-widget {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  color: #1967d2;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(25, 103, 210, 0.5);
+  border-radius: 3px;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0.55;
+  transition: opacity 0.1s ease;
+}
+.layout-block-sdt-box.is-active .layout-sdt-widget,
+.layout-block-sdt-box.is-focused .layout-sdt-widget,
+.layout-sdt-widget:focus {
+  opacity: 1;
+}
+.layout-sdt-widget:hover {
+  background: #e8f0fe;
+}
+
+.layout-inline-sdt-widget {
+  cursor: pointer;
+  pointer-events: auto;
+  border-radius: 2px;
+  outline-offset: 1px;
+  user-select: none;
+}
+.layout-inline-sdt-widget:hover,
+.layout-inline-sdt-widget:focus {
+  background: #e8f0fe;
+  outline: 1px solid rgba(25, 103, 210, 0.55);
+}
+
+/* Popup for dropdown/date content-control widgets (rendered by the adapter). */
+.layout-sdt-widget-popup {
+  min-width: 120px;
+  max-height: 240px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  padding: 4px;
+  font-size: 13px;
+}
+.layout-sdt-widget-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  color: #202124;
+}
+.layout-sdt-widget-option:hover {
+  background: #e8f0fe;
+}
+.layout-sdt-widget-empty {
+  padding: 6px 10px;
+  color: #5f6368;
+}
+.layout-sdt-widget-date {
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+}
+.layout-sdt-widget-option.is-selected {
+  font-weight: 600;
+  background: #f1f3f4;
+}
+
+/* Repeating-section item add/remove affordances (bottom-right of the item box). */
+.layout-sdt-repeat-controls {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  display: flex;
+  gap: 2px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.layout-block-sdt-box.is-active .layout-sdt-repeat-controls,
+.layout-block-sdt-box.is-focused .layout-sdt-repeat-controls {
+  opacity: 1;
+}
+.layout-sdt-repeat-btn {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 1;
+  color: #1967d2;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(25, 103, 210, 0.5);
+  border-radius: 3px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.layout-sdt-repeat-btn:hover {
+  background: #e8f0fe;
 }

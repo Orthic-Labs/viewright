@@ -9,7 +9,6 @@
  */
 
 import type { Document, BlockContent } from '../types/document';
-import JSZip from 'jszip';
 import { serializeDocument } from './serializer/documentSerializer';
 import {
   serializeCommentsWithInfo,
@@ -29,6 +28,7 @@ import {
   COMMENTS_EXTENSIBLE_CONTENT_TYPE,
 } from './rezip';
 import { RELATIONSHIP_TYPES } from './relsParser';
+import { headerFooterFilename } from './rezip/parts';
 
 /**
  * Check if document content has new images (data: URL without rId) or
@@ -36,17 +36,30 @@ import { RELATIONSHIP_TYPES } from './relsParser';
  * to avoid walking the block tree twice.
  */
 function hasNewImagesOrHyperlinks(blocks: BlockContent[]): boolean {
+  const runHasNewImage = (run: {
+    content: { type: string; image?: { src?: string; rId?: string } }[];
+  }): boolean =>
+    run.content.some(
+      (c) => c.type === 'drawing' && c.image?.src?.startsWith('data:') && !c.image?.rId
+    );
+
   for (const block of blocks) {
     if (block.type === 'paragraph') {
       for (const item of block.content) {
         if (item.type === 'run') {
-          for (const c of item.content) {
-            if (c.type === 'drawing' && c.image?.src?.startsWith('data:') && !c.image?.rId) {
-              return true;
-            }
-          }
+          if (runHasNewImage(item)) return true;
         } else if (item.type === 'hyperlink' && item.href && !item.rId && !item.anchor) {
           return true;
+        } else if (
+          // Pictures inserted/deleted under track changes are wrapped in ins/del.
+          item.type === 'insertion' ||
+          item.type === 'deletion' ||
+          item.type === 'moveFrom' ||
+          item.type === 'moveTo'
+        ) {
+          for (const sub of item.content) {
+            if (sub.type === 'run' && runHasNewImage(sub)) return true;
+          }
         }
       }
     } else if (block.type === 'table') {
@@ -98,8 +111,26 @@ export async function attemptSelectiveSave(
   const headerFooterUpdates = collectHeaderFooterUpdates(doc);
 
   try {
+    const JSZip = (await import('jszip')).default;
     const zip = await JSZip.loadAsync(originalBuffer);
     const updates = new Map<string, string>();
+
+    // Bail when the model references a header/footer part that the original
+    // archive doesn't contain — e.g. applying a watermark created a new
+    // first-page/even header part. Selective save writes the part body but
+    // can't register it in [Content_Types].xml / document.xml.rels (that's
+    // full-repack territory), so a new part would dangle. Fall back.
+    const rels = doc.package.relationships;
+    if (rels) {
+      for (const rel of rels.values()) {
+        if (!rel.target) continue;
+        if (rel.type !== RELATIONSHIP_TYPES.header && rel.type !== RELATIONSHIP_TYPES.footer) {
+          continue;
+        }
+        const partPath = headerFooterFilename(rel.target).replace(/^\//, '');
+        if (!zip.file(partPath)) return null;
+      }
+    }
 
     // Patch document.xml if paragraphs changed
     if (changedParaIds.size > 0) {

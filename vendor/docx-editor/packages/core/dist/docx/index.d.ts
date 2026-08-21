@@ -13,20 +13,51 @@
  * @public
  */
 export { parseDocx } from './parser.js';
+import { F as FontTable, b as RelationshipMap, M as MediaFile, a as Style, T as Theme } from '../styles-BGGjYqnf.js';
 export { createDocx, default as repackDocx, updateMultipleFiles } from './rezip.js';
 export { a as attemptSelectiveSave } from '../selectiveSave-CWaPEv0B.js';
 export { b as buildPatchedDocumentXml, v as validatePatchSafety } from '../selectiveXmlPatch-ypkxlTD_.js';
-import { Image, Endnote, Footnote, EndnoteProperties, FootnoteProperties, Run, FieldType, Field, SimpleField, Hyperlink, Shape, Table, TableCell, Paragraph, TextBox, ImageSize, ImagePosition, ImageWrap, BlockContent, Comment } from '../types/content.js';
-import { b as RelationshipMap, M as MediaFile, S as Style, T as Theme } from '../styles-jqO45PSq.js';
+import { I as Image, E as Endnote, F as Footnote, N as EndnoteProperties, X as FootnoteProperties, l as Run, U as FieldType, O as Field, aq as SimpleField, H as Hyperlink, ak as Shape, T as Table, n as TableCell, P as Paragraph, av as TextBox, a1 as ImageSize, a0 as ImagePosition, a3 as ImageWrap, B as BlockContent, C as Comment } from '../content-B8ScSBzC.js';
 import { Element } from 'xml-js';
-import { N as NumberingDefinitions, L as ListLevel, A as AbstractNumbering, d as NumberingInstance, c as NumberFormat } from '../lists-CdiIk_c1.js';
-import { e as TabStopAlignment, c as TabLeader, d as TabStop, C as CellMargins, F as FloatingTableProperties, f as TableBorders, i as TableLook, j as TableMeasurement, h as TableFormatting } from '../formatting-BwpZWdGi.js';
+import { N as NumberingMap } from '../numberingParser-ZSQ3SDCV.js';
+export { c as computeListRendering, a as createNumberingMap, f as formatNumber, g as getBulletCharacter, b as getCachedNumberingMap, i as isBulletLevel, p as parseNumbering, r as renderListMarker } from '../numberingParser-ZSQ3SDCV.js';
+import { i as TabStopAlignment, h as TabLeader, e as TabStop, j as TableBorders, C as CellMargins, F as FloatingTableProperties, f as TableLook, k as TableMeasurement, a as TableFormatting } from '../formatting-JhqWT_XM.js';
 export { emuToPixels, pixelsToEmu } from '../utils/units.js';
 import { B as BorderSpec, S as ShadingProperties } from '../colors-C3vA7HUU.js';
 import '../types/document.js';
+import '../lists-Bn29SzeS.js';
+import '../watermark-D90356ZM.js';
 import './wrapTypes.js';
 import '../docxInput-DTbCa48g.js';
 import 'jszip';
+
+/**
+ * Font Table Parser
+ *
+ * Parses `word/fontTable.xml` into a {@link FontTable}. The main payload we
+ * care about beyond font names is the `w:embed*` elements, which reference the
+ * obfuscated font binaries under `word/fonts/` (resolved via the font table's
+ * own `.rels`) and carry the `w:fontKey` GUID used to de-obfuscate them.
+ *
+ * Structure:
+ * ```xml
+ * <w:fonts>
+ *   <w:font w:name="My Brand Sans">
+ *     <w:family w:val="swiss"/>
+ *     <w:pitch w:val="variable"/>
+ *     <w:embedRegular r:id="rId1" w:fontKey="{GUID}" w:subsetted="true"/>
+ *   </w:font>
+ * </w:fonts>
+ * ```
+ */
+
+/**
+ * Parse `word/fontTable.xml` into a {@link FontTable}. Returns an empty table
+ * for missing/empty/unparseable input.
+ *
+ * @public
+ */
+declare function parseFontTable(fontTableXml: string | null | undefined): FontTable;
 
 /**
  * Image Parser - Parse embedded images from w:drawing elements
@@ -142,69 +173,6 @@ declare function getWrapDistancesPx(image: Image): {
  * Style map keyed by styleId
  */
 type StyleMap = Map<string, Style>;
-
-/**
- * Numbering/List Parser for DOCX
- *
- * Parses numbering.xml to extract:
- * - Abstract numbering definitions (templates with levels)
- * - Numbering instances (concrete references with optional overrides)
- *
- * OOXML Structure:
- * - w:abstractNum - Template definitions with 9 levels (0-8)
- * - w:num - Instances that reference abstractNum and can override levels
- * - w:lvl - Level definition with start, format, text pattern, etc.
- */
-
-/**
- * Map of rId to numbering definitions
- */
-type NumberingMap = {
-    definitions: NumberingDefinitions;
-    /** Get level info for a numId and ilvl */
-    getLevel: (numId: number, ilvl: number) => ListLevel | null;
-    /** Get abstract numbering by ID */
-    getAbstract: (abstractNumId: number) => AbstractNumbering | null;
-    /** Get the numbering instance (numId → abstractNumId + lvlOverrides) */
-    getInstance: (numId: number) => NumberingInstance | null;
-    /** Check if numId exists */
-    hasNumbering: (numId: number) => boolean;
-};
-/**
- * Parse numbering.xml into NumberingDefinitions
- *
- * @param numberingXml - Raw XML string from word/numbering.xml (or null if not present)
- * @returns NumberingMap with definitions and helper functions
- */
-declare function parseNumbering(numberingXml: string | null): NumberingMap;
-/**
- * Format a number according to the specified format
- *
- * @param num - The number to format
- * @param format - The number format
- * @returns Formatted string
- */
-declare function formatNumber(num: number, format: NumberFormat): string;
-/**
- * Render list marker text by replacing placeholders with formatted numbers
- *
- * @param lvlText - The level text pattern (e.g., "%1.", "%1.%2")
- * @param counters - Array of counter values for each level (index 0 = level 0, etc.)
- * @param formats - Array of number formats for each level
- * @returns Rendered marker text
- */
-declare function renderListMarker(lvlText: string, counters: number[], formats: NumberFormat[]): string;
-/**
- * Get the bullet character for a bullet list level
- *
- * @param level - The list level definition
- * @returns The bullet character to display
- */
-declare function getBulletCharacter(level: ListLevel): string;
-/**
- * Check if a list level is a bullet (not numbered)
- */
-declare function isBulletLevel(level: ListLevel): boolean;
 
 /**
  * Footnote/Endnote Parser - Parse footnotes.xml and endnotes.xml
@@ -801,6 +769,31 @@ declare function getLeaderCharacter(leader: TabLeader | undefined): string;
 declare function hasVisibleLeader(leader: TabLeader | undefined): boolean;
 
 /**
+ * Shared border parsing for every `CT_Border` field — table borders
+ * (`w:tblBorders`/`w:tcBorders`), paragraph borders (`w:pBdr`), and page borders
+ * (`w:pgBorders`). Mirrors {@link ../serializer/borderSerializer} on the parse
+ * side: the table/paragraph/section/style parsers all delegate here so a border
+ * is read identically everywhere (one place to fix, one place to harden).
+ */
+
+/**
+ * Parse a single border element (`<w:top>`, `<w:left>`, ...) into a
+ * {@link BorderSpec}.
+ *
+ * A missing `w:val` defaults to `none` (the attribute is required by the schema,
+ * so this only guards malformed input) and `w:color="auto"` maps to
+ * `{ auto: true }` via {@link parseColorValue} rather than being stored as a
+ * literal `rgb`. Returns `undefined` only when the element itself is absent.
+ */
+declare function parseBorderSpec(element: Element | null): BorderSpec | undefined;
+/**
+ * Parse a borders container (`w:tblBorders` or `w:tcBorders`) into
+ * {@link TableBorders}. `left`/`right` fall back to the RTL `start`/`end`
+ * aliases. Returns `undefined` when no side parsed.
+ */
+declare function parseTableBorders(bordersElement: Element | null): TableBorders | undefined;
+
+/**
  * Table Atom-level Property Parsers
  *
  * Parsers for the small, leaf-style table property elements:
@@ -822,20 +815,6 @@ declare function hasVisibleLeader(leader: TabLeader | undefined): boolean;
  * @returns Parsed measurement or undefined
  */
 declare function parseTableMeasurement(element: Element | null): TableMeasurement | undefined;
-/**
- * Parse a single border specification
- *
- * @param element - Border element (w:top, w:bottom, etc.)
- * @returns Parsed border or undefined
- */
-declare function parseBorderSpec(element: Element | null): BorderSpec | undefined;
-/**
- * Parse table borders (w:tblBorders or w:tcBorders)
- *
- * @param bordersElement - The borders container element
- * @returns Parsed borders or undefined
- */
-declare function parseTableBorders(bordersElement: Element | null): TableBorders | undefined;
 /**
  * Parse cell margins (w:tblCellMar or w:tcMar)
  *
@@ -1121,4 +1100,4 @@ declare function injectReplyRangeMarkers(content: BlockContent[], comments: Comm
  */
 declare function injectTCReplyRangeMarkers(content: BlockContent[], comments: Comment[]): void;
 
-export { type ComplexFieldContext, type ComplexFieldState, DEFAULT_TAB_ALIGNMENT, DEFAULT_TAB_INTERVAL_TWIPS, DEFAULT_TAB_LEADER, type EndnoteMap, type FieldSwitch, type FootnoteMap, KNOWN_FIELD_TYPES, type NumberingMap, type ParagraphParserFn, type ParsedFieldInstruction, type TableParserFn, calculateTabWidth, calculateTabWidthWithAlignment, createComplexFieldContext, extractTextBoxContentElements, formatNumber, getBulletCharacter, getEndnoteText, getFieldDisplayValue, getFootnoteText, getFormatSwitch, getHyperlinkRuns, getHyperlinkText, getHyperlinkUrl, getImageHeightPx, getImageWidthPx, getLeaderCharacter, getNextTabStop, getOutlineWidthPx, getShapeDimensionsPx, getShapeHeightPx, getShapeWidthPx, getTableColumnCount, getTableRowCount, getTextBoxContentElement, getTextBoxDimensionsPx, getTextBoxHeightPx, getTextBoxMarginsPx, getTextBoxOutlineWidthPx, getTextBoxText, getTextBoxWidthPx, getWrapDistancesPx, hasContent, hasFill, hasHeaderRow, hasMergeFormat, hasOutline, hasTextBoxContent, hasTextBoxFill, hasTextBoxOutline, hasTextContent, hasVisibleLeader, injectReplyRangeMarkers, injectTCReplyRangeMarkers, isBehindText, isBulletLevel, isCellMergeContinuation, isCellMergeStart, isDateTimeField, isDecorativeImage, isDocPropertyField, isExternalLink, isFloatingImage, isFloatingShape, isFloatingTextBox, isInFrontOfText, isInlineImage, isInternalLink, isKnownFieldType, isLineShape, isMergeField, isPageNumberField, isReferenceField, isSeparatorEndnote, isSeparatorFootnote, isShapeDrawing, isShapeTextBox, isTextBoxDrawing, isTextBoxShape, isTocField, isTotalPagesField, mergeTabStops, parseBorderSpec, parseCellMargins, parseDrawing, parseEndnoteProperties, parseEndnotes, parseFieldInstruction, parseFieldType, parseFloatingTableProperties, parseFootnoteProperties, parseFootnotes, parseHyperlink, parseImage, parseNumbering, parseShading, parseShape, parseShapeFromDrawing, parseSimpleField, parseTabStop, parseTabStops, parseTabStopsFromParagraphProperties, parseTableBorders, parseTableLook, parseTableMeasurement, parseTableProperties, parseTextBox, parseTextBoxContent, parseTextBoxFromShape, renderListMarker, resolveFillColor, resolveHyperlinkUrl, resolveOutlineColor, resolveTextBoxFillColor, resolveTextBoxOutlineColor };
+export { type ComplexFieldContext, type ComplexFieldState, DEFAULT_TAB_ALIGNMENT, DEFAULT_TAB_INTERVAL_TWIPS, DEFAULT_TAB_LEADER, type EndnoteMap, type FieldSwitch, type FootnoteMap, KNOWN_FIELD_TYPES, NumberingMap, type ParagraphParserFn, type ParsedFieldInstruction, type TableParserFn, calculateTabWidth, calculateTabWidthWithAlignment, createComplexFieldContext, extractTextBoxContentElements, getEndnoteText, getFieldDisplayValue, getFootnoteText, getFormatSwitch, getHyperlinkRuns, getHyperlinkText, getHyperlinkUrl, getImageHeightPx, getImageWidthPx, getLeaderCharacter, getNextTabStop, getOutlineWidthPx, getShapeDimensionsPx, getShapeHeightPx, getShapeWidthPx, getTableColumnCount, getTableRowCount, getTextBoxContentElement, getTextBoxDimensionsPx, getTextBoxHeightPx, getTextBoxMarginsPx, getTextBoxOutlineWidthPx, getTextBoxText, getTextBoxWidthPx, getWrapDistancesPx, hasContent, hasFill, hasHeaderRow, hasMergeFormat, hasOutline, hasTextBoxContent, hasTextBoxFill, hasTextBoxOutline, hasTextContent, hasVisibleLeader, injectReplyRangeMarkers, injectTCReplyRangeMarkers, isBehindText, isCellMergeContinuation, isCellMergeStart, isDateTimeField, isDecorativeImage, isDocPropertyField, isExternalLink, isFloatingImage, isFloatingShape, isFloatingTextBox, isInFrontOfText, isInlineImage, isInternalLink, isKnownFieldType, isLineShape, isMergeField, isPageNumberField, isReferenceField, isSeparatorEndnote, isSeparatorFootnote, isShapeDrawing, isShapeTextBox, isTextBoxDrawing, isTextBoxShape, isTocField, isTotalPagesField, mergeTabStops, parseBorderSpec, parseCellMargins, parseDrawing, parseEndnoteProperties, parseEndnotes, parseFieldInstruction, parseFieldType, parseFloatingTableProperties, parseFontTable, parseFootnoteProperties, parseFootnotes, parseHyperlink, parseImage, parseShading, parseShape, parseShapeFromDrawing, parseSimpleField, parseTabStop, parseTabStops, parseTabStopsFromParagraphProperties, parseTableBorders, parseTableLook, parseTableMeasurement, parseTableProperties, parseTextBox, parseTextBoxContent, parseTextBoxFromShape, resolveFillColor, resolveHyperlinkUrl, resolveOutlineColor, resolveTextBoxFillColor, resolveTextBoxOutlineColor };

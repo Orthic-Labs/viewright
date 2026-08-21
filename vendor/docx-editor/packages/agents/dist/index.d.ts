@@ -28,8 +28,8 @@
  * @packageDocumentation
  * @public
  */
-import { G as GetContentOptions, C as ContentBlock, a as CommentFilter, R as ReviewComment, b as ChangeFilter, c as ReviewChange, F as FoundMatch, S as SelectionInfo, A as AddCommentByParaIdOptions, d as ReplyOptions, P as ProposeChangeOptions, e as ApplyFormattingOptions, f as SetParagraphStyleOptions, g as PageContent, h as ContentChangeEvent, i as SelectionChangeEvent } from './server-B7RHNVSu.js';
-export { j as AgentToolDefinition, k as AgentToolResult, B as BatchError, l as BatchResult, m as BatchReviewOptions, D as DocxReviewer, n as agentTools, o as createReviewerBridge, p as executeToolCall, q as getToolSchemas } from './server-B7RHNVSu.js';
+import { G as GetContentOptions, C as ContentBlock, a as CommentFilter, R as ReviewComment, b as ChangeFilter, c as ReviewChange, F as FoundMatch, S as SelectionInfo, A as AddCommentByParaIdOptions, d as ReplyOptions, P as ProposeChangeOptions, e as ApplyFormattingOptions, f as SetParagraphStyleOptions, g as PageContent, h as ScrollToParaIdOptions, i as ContentChangeEvent, j as SelectionChangeEvent } from './server-29plFYqd.js';
+export { k as AgentToolDefinition, l as AgentToolResult, B as BatchError, m as BatchResult, n as BatchReviewOptions, D as DocxReviewer, o as agentTools, p as createReviewerBridge, q as executeToolCall, r as getToolSchemas } from './server-29plFYqd.js';
 
 /**
  * Error classes for @eigenpal/docx-editor-agents
@@ -75,6 +75,7 @@ declare class CommentNotFoundError extends Error {
  * | `Document.onSelectionChanged.add()` | `onSelectionChange(listener)`         |
  * | `Range.font.bold` / `italic` / `color` / `size` / `name` | `applyFormatting({paraId, search?, marks})` |
  * | `ParagraphFormat.style` / `applyStyle(...)` | `setParagraphStyle({paraId, styleId})` |
+ * | `Range.insertBreak(BreakType.*)`    | `insertBreak({paraId, type})`         |
  *
  * ## Beyond Word's surface (paged-document affordances)
  *
@@ -167,7 +168,7 @@ interface WordCompatBridge {
     /** Total number of pages currently rendered. */
     getTotalPages(): number;
     /** Word: `range.scrollIntoView()`. */
-    scrollTo(paraId: string): boolean;
+    scrollTo(paraId: string, options?: ScrollToParaIdOptions): boolean;
     /** Word: `Document.onContentChanged.add(handler)`. Returns unsubscribe. */
     onContentChange(listener: (event: ContentChangeEvent) => void): () => void;
     /** Word: `Document.onSelectionChanged.add(handler)`. Returns unsubscribe. */

@@ -37,6 +37,14 @@ export type NumberFormat =
   | 'aiueoFullWidth'
   | 'irohaFullWidth'
   | 'decimalZero'
+  // Synthetic in-memory formats for Word's `w:numFmt w:val="custom"` with an
+  // XSLT-style zero-padded format string ("001, 002, ...", "0001, ...",
+  // "00001, ..."). Not OOXML enum values — never serialized (numbering.xml is
+  // preserved as-is on save); they exist so the render pipeline can carry the
+  // pad width through the existing NumberFormat plumbing.
+  | 'decimalZero3'
+  | 'decimalZero4'
+  | 'decimalZero5'
   | 'bullet'
   | 'ganada'
   | 'chosung'
@@ -180,6 +188,12 @@ export interface ListRendering {
   markerFontFamily?: string;
   /** Marker font size from numbering level rPr, in points */
   markerFontSize?: number;
+  /**
+   * Suffix character placed after the marker before body text (§17.9.25).
+   * Default is `tab`; `space` inserts a single space; `nothing` no gap.
+   * Drives marker-slot sizing in `getListMarkerInlineWidth`.
+   */
+  markerSuffix?: LevelSuffix;
   /**
    * NumberFormat for each level from 0..ilvl (inclusive).
    * Used to resolve multi-level templates like "%1.%2." where each %N

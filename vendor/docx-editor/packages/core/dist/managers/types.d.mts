@@ -8,11 +8,12 @@
 import { EditorView } from 'prosemirror-view';
 import { Document } from '../types/document.mjs';
 import '../colors-C3vA7HUU.mjs';
-import '../formatting-D9I-lFS4.mjs';
-import '../lists-JDB80qyP.mjs';
-import '../types/content.mjs';
+import '../formatting-DFtuRFQY.mjs';
+import '../lists-CyGxd5Y2.mjs';
+import '../content-BZ9rYecc.mjs';
 import '../docx/wrapTypes.mjs';
-import '../styles-BBoqh07F.mjs';
+import '../watermark-D90356ZM.mjs';
+import '../styles-BNjUANte.mjs';
 
 /**
  * Manager Types

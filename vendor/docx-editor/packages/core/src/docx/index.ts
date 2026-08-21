@@ -15,6 +15,7 @@
 
 // Top-level archive I/O
 export { parseDocx } from './parser';
+export { parseFontTable } from './fontTableParser';
 export { repackDocx, createDocx, updateMultipleFiles } from './rezip';
 export { attemptSelectiveSave } from './selectiveSave';
 export { buildPatchedDocumentXml, validatePatchSafety } from './selectiveXmlPatch';
@@ -89,6 +90,9 @@ export {
 // Numbering / lists
 export {
   parseNumbering,
+  createNumberingMap,
+  getCachedNumberingMap,
+  computeListRendering,
   formatNumber,
   renderListMarker,
   getBulletCharacter,

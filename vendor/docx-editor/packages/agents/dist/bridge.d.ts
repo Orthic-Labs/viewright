@@ -15,4 +15,4 @@
  * @packageDocumentation
  * @public
  */
-export { j as AgentToolDefinition, k as AgentToolResult, h as ContentChangeEvent, E as EditorBridge, r as EditorRefLike, i as SelectionChangeEvent, n as agentTools, u as createEditorBridge, o as createReviewerBridge, p as executeToolCall, q as getToolSchemas } from './server-B7RHNVSu.js';
+export { k as AgentToolDefinition, l as AgentToolResult, i as ContentChangeEvent, E as EditorBridge, s as EditorRefLike, v as ParagraphHighlightOptions, h as ScrollToParaIdOptions, j as SelectionChangeEvent, o as agentTools, w as createEditorBridge, p as createReviewerBridge, q as executeToolCall, r as getToolSchemas } from './server-29plFYqd.js';

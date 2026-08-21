@@ -12,10 +12,13 @@
  */
 import { Node } from 'prosemirror-model';
 import { BorderStyle, FlowBlock } from '../layout-engine/types.js';
-import { T as Theme } from '../styles-jqO45PSq.js';
-import { c as NumberFormat } from '../lists-CdiIk_c1.js';
-import '../formatting-BwpZWdGi.js';
+import { T as Theme } from '../styles-BGGjYqnf.js';
+import { N as NumberFormat } from '../lists-Bn29SzeS.js';
+import '../content-B8ScSBzC.js';
+import '../formatting-JhqWT_XM.js';
 import '../colors-C3vA7HUU.js';
+import '../docx/wrapTypes.js';
+import '../watermark-D90356ZM.js';
 
 /**
  * Shared types and primitive helpers used across toFlowBlocks sub-modules.
@@ -33,6 +36,13 @@ type ToFlowBlocksOptions = {
     theme?: Theme | null;
     /** Page content height in pixels (pageHeight - marginTop - marginBottom). Images taller than this are scaled down to fit. */
     pageContentHeight?: number;
+    /**
+     * Document-wide `w:defaultTabStop` (§17.6.13) in twips. Stamped onto each
+     * paragraph's attrs so the layout-time list-marker helper can snap body
+     * text to the default tab grid when no custom `w:tabs` are defined.
+     * Default 720 twips (Word's spec default).
+     */
+    defaultTabStopTwips?: number;
     /**
      * @internal Allocated by toFlowBlocks() and threaded through table /
      * text-box conversion so list numbering stays continuous across containers.

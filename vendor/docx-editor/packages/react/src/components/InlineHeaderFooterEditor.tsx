@@ -32,8 +32,7 @@ import { ExtensionManager } from '@eigenpal/docx-editor-core/prosemirror/extensi
 import { createStyleResolver } from '@eigenpal/docx-editor-core/prosemirror';
 import type {
   HeaderFooter,
-  Paragraph,
-  Table,
+  BlockContent,
   StyleDefinitions,
 } from '@eigenpal/docx-editor-core/types/document';
 
@@ -55,7 +54,7 @@ export interface InlineHeaderFooterEditorProps {
   /** The positioning parent element (the div wrapping PagedEditor) */
   parentElement: HTMLElement;
   /** Callback when editing is complete — receives updated content blocks */
-  onSave: (content: Array<Paragraph | Table>) => void;
+  onSave: (content: BlockContent[]) => void;
   /** Callback when editing is cancelled */
   onClose: () => void;
   /** Callback when selection changes in the HF editor (for toolbar sync) */

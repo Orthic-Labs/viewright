@@ -24,16 +24,17 @@
  * @packageDocumentation
  * @public
  */
-import { b as CorePlugin } from './types-DXG7vqe9.js';
-export { C as CommandHandler, a as CommandResult, E as ExtractCommand, J as JsonSchema, L as LoadedDocument, M as McpSession, c as McpToolAnnotations, d as McpToolContent, e as McpToolContext, f as McpToolDefinition, n as McpToolExample, g as McpToolHandler, h as McpToolResult, P as PluginCommand, C as PluginCommandHandler, i as PluginEvent, j as PluginEventListener, k as PluginOptions, l as PluginRegistrationResult, f as ToolDefinition, g as ToolHandler, h as ToolResult, T as TypedCommandHandler, Z as ZodSchemaLike, m as isZodSchema } from './types-DXG7vqe9.js';
-export { P as PluginRegistry, c as createPluginRegistrar, p as pluginRegistry, r as registerPlugins } from './registry-E5pahPKL.js';
+import { C as CorePlugin } from './types-DDQWU7-j.js';
+export { b as CommandHandler, d as CommandResult, E as ExtractCommand, J as JsonSchema, L as LoadedDocument, e as McpSession, f as McpToolAnnotations, g as McpToolContent, h as McpToolContext, M as McpToolDefinition, n as McpToolExample, i as McpToolHandler, j as McpToolResult, k as PluginCommand, b as PluginCommandHandler, l as PluginEvent, c as PluginEventListener, P as PluginOptions, a as PluginRegistrationResult, M as ToolDefinition, i as ToolHandler, j as ToolResult, T as TypedCommandHandler, Z as ZodSchemaLike, m as isZodSchema } from './types-DDQWU7-j.js';
+export { P as PluginRegistry, c as createPluginRegistrar, p as pluginRegistry, r as registerPlugins } from './registry-egK81C_z.js';
 import './types/document.js';
 import './colors-C3vA7HUU.js';
-import './formatting-BwpZWdGi.js';
-import './lists-CdiIk_c1.js';
-import './types/content.js';
+import './formatting-JhqWT_XM.js';
+import './lists-Bn29SzeS.js';
+import './content-B8ScSBzC.js';
 import './docx/wrapTypes.js';
-import './styles-jqO45PSq.js';
+import './watermark-D90356ZM.js';
+import './styles-BGGjYqnf.js';
 import './types/agentApi.js';
 
 /**

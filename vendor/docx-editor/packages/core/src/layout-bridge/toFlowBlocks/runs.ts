@@ -15,6 +15,7 @@ import type {
   FieldRun,
   RunFormatting,
 } from '../../layout-engine/types';
+import type { InlineSdtWidget } from '../../layout-engine/inlineSdtWidgets';
 import type { ParagraphAttrs as PMParagraphAttrs } from '../../prosemirror/schema/nodes';
 import type {
   TextColorAttrs,
@@ -84,14 +85,19 @@ function extractRunFormatting(marks: readonly Mark[], theme?: Theme | null): Run
 
       case 'fontSize': {
         const attrs = mark.attrs as FontSizeAttrs;
-        // Convert half-points to points
-        formatting.fontSize = attrs.size / 2;
+        const isRtl = marks.some((m) => m.type.name === 'rtl');
+        const size = isRtl && attrs.sizeCs != null ? attrs.sizeCs : attrs.size;
+        // Convert half-points to points (size may be null when only sizeCs is set)
+        if (size != null) {
+          formatting.fontSize = size / 2;
+        }
         break;
       }
 
       case 'fontFamily': {
         const attrs = mark.attrs as FontFamilyAttrs;
-        formatting.fontFamily = attrs.ascii || attrs.hAnsi;
+        const isRtl = marks.some((m) => m.type.name === 'rtl');
+        formatting.fontFamily = isRtl && attrs.cs ? attrs.cs : attrs.ascii || attrs.hAnsi;
         break;
       }
 
@@ -215,6 +221,14 @@ function extractRunFormatting(marks: readonly Mark[], theme?: Theme | null): Run
         } else {
           formatting.footnoteRefId = id;
         }
+        // A footnote/endnote reference anchor renders superscript by default:
+        // Word's built-in FootnoteReference / EndnoteReference character style
+        // sets w:vertAlign="superscript". The OOXML often omits an explicit
+        // rStyle on the anchor run (e.g. Pandoc-generated documents author a
+        // bare `<w:r><w:footnoteReference/></w:r>`), so apply the superscript
+        // implicitly here to match Word / LibreOffice rather than depending on
+        // the rStyle being present.
+        formatting.superscript = true;
         break;
       }
 
@@ -292,6 +306,24 @@ function stripTocHyperlinkStyle(formatting: RunFormatting): void {
   delete formatting.underline;
 }
 
+function isContentLocked(lock: unknown): boolean {
+  return lock === 'contentLocked' || lock === 'sdtContentLocked';
+}
+
+function inlineCheckboxWidgetFor(child: PMNode, childPos: number): InlineSdtWidget | undefined {
+  const attrs = child.attrs as Record<string, unknown>;
+  if (attrs.sdtType !== 'checkbox') return undefined;
+  if (isContentLocked(attrs.lock) || attrs.dataBinding != null) return undefined;
+  return {
+    kind: 'checkbox',
+    groupId: `sdt@${childPos}`,
+    pos: childPos,
+    tag: attrs.tag != null ? String(attrs.tag) : undefined,
+    alias: attrs.alias != null ? String(attrs.alias) : undefined,
+    checked: typeof attrs.checked === 'boolean' ? attrs.checked : undefined,
+  };
+}
+
 /**
  * Convert a paragraph node to runs.
  */
@@ -312,7 +344,11 @@ export function paragraphToRuns(
 
   // Single dispatcher for one inline PM child. Recurses on `sdt` so nested
   // content controls keep contributing runs at the right pmStart/pmEnd.
-  function pushRunsForChild(child: PMNode, childPos: number): void {
+  function pushRunsForChild(
+    child: PMNode,
+    childPos: number,
+    inlineSdtWidget?: InlineSdtWidget
+  ): void {
     if (child.isText && child.text) {
       const formatting = extractRunFormatting(child.marks, theme);
       if (inTocParagraph) stripTocHyperlinkStyle(formatting);
@@ -323,6 +359,7 @@ export function paragraphToRuns(
         ...formatting,
         pmStart: childPos,
         pmEnd: childPos + child.nodeSize,
+        inlineSdtWidget,
       };
       runs.push(run);
     } else if (child.type.name === 'hardBreak') {
@@ -348,6 +385,9 @@ export function paragraphToRuns(
         (attrs.height as number) || 100,
         _options.pageContentHeight
       );
+      // Carry the image's tracked-change marks so an inserted/deleted picture
+      // paints in the revision color and resolves with the rest of the change.
+      const changeFmt = extractRunFormatting(child.marks, theme);
       const run: ImageRun = {
         kind: 'image',
         src: attrs.src as string,
@@ -368,6 +408,11 @@ export function paragraphToRuns(
         cropBottom: attrs.cropBottom as number | undefined,
         cropLeft: attrs.cropLeft as number | undefined,
         opacity: attrs.opacity as number | undefined,
+        isInsertion: changeFmt.isInsertion,
+        isDeletion: changeFmt.isDeletion,
+        changeAuthor: changeFmt.changeAuthor,
+        changeDate: changeFmt.changeDate,
+        changeRevisionId: changeFmt.changeRevisionId,
         pmStart: childPos,
         pmEnd: childPos + child.nodeSize,
       };
@@ -411,9 +456,10 @@ export function paragraphToRuns(
         pmEnd: childPos + child.nodeSize,
       });
     } else if (child.type.name === 'sdt') {
+      const inlineWidget = inlineCheckboxWidgetFor(child, childPos) ?? inlineSdtWidget;
       const sdtInnerOffset = childPos + 1; // +1 for opening tag
       child.forEach((sdtChild, sdtChildOffset) => {
-        pushRunsForChild(sdtChild, sdtInnerOffset + sdtChildOffset);
+        pushRunsForChild(sdtChild, sdtInnerOffset + sdtChildOffset, inlineWidget);
       });
     }
   }

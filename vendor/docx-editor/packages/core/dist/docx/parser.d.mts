@@ -22,11 +22,12 @@
 import { Document } from '../types/document.mjs';
 import { D as DocxInput } from '../docxInput-DTbCa48g.mjs';
 import '../colors-C3vA7HUU.mjs';
-import '../formatting-D9I-lFS4.mjs';
-import '../lists-JDB80qyP.mjs';
-import '../types/content.mjs';
+import '../formatting-DFtuRFQY.mjs';
+import '../lists-CyGxd5Y2.mjs';
+import '../content-BZ9rYecc.mjs';
 import './wrapTypes.mjs';
-import '../styles-BBoqh07F.mjs';
+import '../watermark-D90356ZM.mjs';
+import '../styles-BNjUANte.mjs';
 
 /**
  * Main Parser Orchestrator - Unified parseDocx function

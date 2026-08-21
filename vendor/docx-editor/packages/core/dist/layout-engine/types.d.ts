@@ -6,6 +6,30 @@
  * @packageDocumentation
  * @public
  */
+import { a as RevisionInfo, ax as CellMarker } from '../content-B8ScSBzC.js';
+import '../formatting-JhqWT_XM.js';
+import '../colors-C3vA7HUU.js';
+import '../docx/wrapTypes.js';
+import '../lists-Bn29SzeS.js';
+import '../watermark-D90356ZM.js';
+
+/**
+ * Inline SDT widget metadata carried by a painted text run.
+ */
+interface InlineSdtWidget {
+    kind: 'checkbox';
+    /** Stable per-document id derived from the ProseMirror node position. */
+    groupId: string;
+    /** ProseMirror position of the inline SDT node. */
+    pos: number;
+    /** Word tag value (`w:tag`). */
+    tag?: string;
+    /** Word alias value (`w:alias`). */
+    alias?: string;
+    /** Live checkbox glyph state. */
+    checked?: boolean;
+}
+
 /**
  * Unique identifier for a block in the document.
  * Format: typically `${index}-${type}` or just the block index.
@@ -121,6 +145,8 @@ type TextRun = RunFormatting & {
     pmStart?: number;
     /** Absolute ProseMirror position (exclusive) after last character. */
     pmEnd?: number;
+    /** Inline content-control widget metadata when this run is the visible glyph. */
+    inlineSdtWidget?: InlineSdtWidget;
 };
 /**
  * A tab character run.
@@ -178,6 +204,16 @@ type ImageRun = {
     cropLeft?: number;
     /** a:alphaModFix → CSS opacity in [0, 1]. */
     opacity?: number;
+    /** Whether this picture is itself a tracked insertion (`<w:ins>`). */
+    isInsertion?: boolean;
+    /** Whether this picture is itself a tracked deletion (`<w:del>`). */
+    isDeletion?: boolean;
+    /** Author of the tracked change wrapping the picture. */
+    changeAuthor?: string;
+    /** Date of the tracked change wrapping the picture. */
+    changeDate?: string;
+    /** Revision id of the tracked change (for sidebar matching). */
+    changeRevisionId?: number;
     pmStart?: number;
     pmEnd?: number;
 };
@@ -293,6 +329,16 @@ type ParagraphAttrs = {
     listMarkerHidden?: boolean;
     listMarkerFontFamily?: string;
     listMarkerFontSize?: number;
+    listMarkerSuffix?: 'tab' | 'space' | 'nothing';
+    /**
+     * Tracked-change state of the list numbering itself. When a list is applied
+     * (or removed) under suggesting mode, the marker paints in the insertion /
+     * deletion color so an inserted list item's number reads as part of the
+     * suggestion, matching Word. `undefined` = numbering is not a pending change.
+     */
+    listMarkerRevision?: 'ins' | 'del';
+    /** Document-wide `w:defaultTabStop` in twips (§17.6.13). Default 720. */
+    defaultTabStopTwips?: number;
     defaultFontSize?: number;
     defaultFontFamily?: string;
     /**
@@ -303,13 +349,26 @@ type ParagraphAttrs = {
      * (#381).
      */
     suppressEmptyParagraphHeight?: boolean;
+    /**
+     * Tracked-change marker on the paragraph mark itself
+     * (`<w:pPr><w:rPr><w:ins/>`). The painter renders a pilcrow and margin
+     * change bar; the cache key includes presence so two paragraphs with
+     * different revisions don't share a measurement.
+     */
+    pPrIns?: RevisionInfo | null;
+    /** Tracked-change marker on the paragraph mark (`<w:pPr><w:rPr><w:del/>`). */
+    pPrDel?: RevisionInfo | null;
 };
 /**
  * A paragraph block containing runs.
  */
 type ParagraphBlock = {
+    /** Enclosing block-SDT group memberships (outermost first), if any. */
+    sdtGroups?: SdtGroup[];
     kind: 'paragraph';
     id: BlockId;
+    /** Stable Word `w14:paraId` / PM `paraId`, when available. */
+    paraId?: string;
     runs: Run[];
     attrs?: ParagraphAttrs;
     /** ProseMirror start position for this block. */
@@ -363,6 +422,8 @@ type TableCell = {
      * — content stays on one line and the cell expands horizontally.
      */
     noWrap?: boolean;
+    /** Tracked cell marker (`<w:cellIns>` / `<w:cellDel>` / `<w:cellMerge>`) — painter colors the top border. */
+    trackedMarker?: CellMarker;
 };
 /**
  * A table row containing cells.
@@ -373,6 +434,15 @@ type TableRow = {
     height?: number;
     heightRule?: 'auto' | 'atLeast' | 'exact';
     isHeader?: boolean;
+    /**
+     * `w:cantSplit` (§17.4.6): the row may not break across a page boundary.
+     * The layout engine keeps such a row whole, moving it wholesale to the next
+     * page rather than splitting its content.
+     */
+    cantSplit?: boolean;
+    /** Tracked row ins / del (`<w:trPr><w:ins/>` / `<w:del/>`). */
+    trackedIns?: RevisionInfo;
+    /** see trackedIns */ trackedDel?: RevisionInfo;
 };
 /**
  * Floating table positioning info (pixel values).
@@ -393,6 +463,8 @@ type FloatingTablePosition = {
  * A table block containing rows.
  */
 type TableBlock = {
+    /** Enclosing block-SDT group memberships (outermost first), if any. */
+    sdtGroups?: SdtGroup[];
     kind: 'table';
     id: BlockId;
     rows: TableRow[];
@@ -403,6 +475,8 @@ type TableBlock = {
     widthType?: string;
     /** Table horizontal alignment */
     justification?: 'left' | 'center' | 'right';
+    /** Visual RTL column order (`w:bidiVisual`): painter renders logical column 0 rightmost. */
+    bidi?: boolean;
     /** Table indent from left margin (in pixels, from w:tblInd) */
     indent?: number;
     /** Floating table properties (pixel values). */
@@ -414,6 +488,8 @@ type TableBlock = {
  * An anchored/floating image block.
  */
 type ImageBlock = {
+    /** Enclosing block-SDT group memberships (outermost first), if any. */
+    sdtGroups?: SdtGroup[];
     kind: 'image';
     id: BlockId;
     src: string;
@@ -437,6 +513,8 @@ type ImageBlock = {
  * Section break block defining page layout changes.
  */
 type SectionBreakBlock = {
+    /** Enclosing block-SDT group memberships (outermost first), if any. */
+    sdtGroups?: SdtGroup[];
     kind: 'sectionBreak';
     id: BlockId;
     type?: 'continuous' | 'nextPage' | 'evenPage' | 'oddPage';
@@ -452,6 +530,8 @@ type SectionBreakBlock = {
  * Explicit page break block.
  */
 type PageBreakBlock = {
+    /** Enclosing block-SDT group memberships (outermost first), if any. */
+    sdtGroups?: SdtGroup[];
     kind: 'pageBreak';
     id: BlockId;
     pmStart?: number;
@@ -461,6 +541,8 @@ type PageBreakBlock = {
  * Column break block.
  */
 type ColumnBreakBlock = {
+    /** Enclosing block-SDT group memberships (outermost first), if any. */
+    sdtGroups?: SdtGroup[];
     kind: 'columnBreak';
     id: BlockId;
     pmStart?: number;
@@ -479,6 +561,8 @@ declare const DEFAULT_TEXTBOX_WIDTH = 200;
  * Text box block — positioned container with paragraph content.
  */
 type TextBoxBlock = {
+    /** Enclosing block-SDT group memberships (outermost first), if any. */
+    sdtGroups?: SdtGroup[];
     kind: 'textBox';
     id: BlockId;
     /** Width in pixels */
@@ -522,6 +606,21 @@ type TextBoxBlock = {
     pmStart?: number;
     pmEnd?: number;
 };
+/**
+ * Identity of a block-level Structured Document Tag (content control) enclosing
+ * a run of flow blocks. Block SDTs flatten into their child flow blocks for
+ * pagination; each child carries its group(s) so the painter draws the boundary.
+ */
+interface SdtGroup {
+    id: string;
+    sdtType: string;
+    tag?: string;
+    alias?: string;
+    lock?: string;
+    checked?: boolean;
+    bound?: boolean;
+    repeatingItem?: boolean;
+}
 /**
  * Union of every block kind the layout engine knows about.
  *
@@ -568,6 +667,12 @@ type MeasuredLine = {
     rightOffset?: number;
     /** Optional split segments for centered floating exclusions. */
     segments?: MeasuredLineSegment[];
+    /**
+     * Vertical space inserted before this line to skip past floats that leave
+     * no usable horizontal width at the natural line Y. Painters render this
+     * as marginTop on the line element; measurement adds it to totalHeight.
+     */
+    floatSkipBefore?: number;
 };
 type MeasuredLineSegment = {
     fromRun: number;
@@ -707,6 +812,20 @@ type TableFragment = FragmentBase & {
     continuesOnNext?: boolean;
     /** Number of header rows prepended to this continuation fragment (0 or undefined for first fragment). */
     headerRowCount?: number;
+    /**
+     * Pixels to skip from the top of `fromRow`. Non-zero when this fragment's
+     * first row is the continuation of a row that broke across a page boundary
+     * (Word's "allow row to break across pages"). The painter renders the row
+     * shifted up by this amount so the already-shown top slice is clipped.
+     */
+    topClip?: number;
+    /**
+     * Visible height (px) measured from the top of the LAST row (`toRow - 1`).
+     * Set when that row breaks mid-content onto the next page; `undefined`
+     * means the last row is fully visible. When `fromRow === toRow - 1`, the
+     * visible band of that single row is `[topClip, bottomClip)`.
+     */
+    bottomClip?: number;
 };
 /**
  * An image fragment positioned on a page.
@@ -781,6 +900,8 @@ type Page = {
     footnoteIds?: number[];
     /** Height reserved for the footnote area at page bottom (pixels). */
     footnoteReservedHeight?: number;
+    /** Footnote-area columns (`w15:footnoteColumns`); absent/1 = single column. */
+    footnoteColumns?: number;
     /** Column layout for this page (if multi-column). */
     columns?: ColumnLayout;
 };
@@ -904,4 +1025,4 @@ type DocumentPosition = {
     pmPos?: number;
 };
 
-export { type BlockId, type BorderStyle, type CellBorderSpec, type CellBorders, type ColumnBreakBlock, type ColumnBreakMeasure, type ColumnLayout, DEFAULT_TEXTBOX_MARGINS, DEFAULT_TEXTBOX_WIDTH, type DocumentPosition, type FieldRun, type FloatingTablePosition, type FlowBlock, type FootnoteContent, type Fragment, type FragmentBase, type HeaderFooterContentHeights, type HeaderFooterLayout, type HitTestResult, type HyperlinkInfo, type ImageBlock, type ImageFragment, type ImageMeasure, type ImageRun, type ImageRunPosition, type Layout, type LayoutOptions, type LineBreakRun, type ListNumPr, type Measure, type MeasuredLine, type MeasuredLineSegment, type Page, type PageBreakBlock, type PageBreakMeasure, type PageMargins, type ParagraphAttrs, type ParagraphBlock, type ParagraphBorders, type ParagraphFragment, type ParagraphIndent, type ParagraphMeasure, type ParagraphSpacing, type Run, type RunFormatting, type SectionBreakBlock, type SectionBreakMeasure, type TabAlignment, type TabRun, type TabStop, type TableBlock, type TableCell, type TableCellMeasure, type TableFragment, type TableMeasure, type TableRow, type TableRowMeasure, type TextBoxBlock, type TextBoxFragment, type TextBoxMeasure, type TextRun, type WrapTextDirection, assertExhaustiveFlowBlock };
+export { type BlockId, type BorderStyle, type CellBorderSpec, type CellBorders, type ColumnBreakBlock, type ColumnBreakMeasure, type ColumnLayout, DEFAULT_TEXTBOX_MARGINS, DEFAULT_TEXTBOX_WIDTH, type DocumentPosition, type FieldRun, type FloatingTablePosition, type FlowBlock, type FootnoteContent, type Fragment, type FragmentBase, type HeaderFooterContentHeights, type HeaderFooterLayout, type HitTestResult, type HyperlinkInfo, type ImageBlock, type ImageFragment, type ImageMeasure, type ImageRun, type ImageRunPosition, type InlineSdtWidget, type Layout, type LayoutOptions, type LineBreakRun, type ListNumPr, type Measure, type MeasuredLine, type MeasuredLineSegment, type Page, type PageBreakBlock, type PageBreakMeasure, type PageMargins, type ParagraphAttrs, type ParagraphBlock, type ParagraphBorders, type ParagraphFragment, type ParagraphIndent, type ParagraphMeasure, type ParagraphSpacing, type Run, type RunFormatting, type SdtGroup, type SectionBreakBlock, type SectionBreakMeasure, type TabAlignment, type TabRun, type TabStop, type TableBlock, type TableCell, type TableCellMeasure, type TableFragment, type TableMeasure, type TableRow, type TableRowMeasure, type TextBoxBlock, type TextBoxFragment, type TextBoxMeasure, type TextRun, type WrapTextDirection, assertExhaustiveFlowBlock };

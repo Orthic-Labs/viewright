@@ -15,7 +15,7 @@
 // After --apply:  pnpm install && pnpm test, review core's CHANGELOG, eyeball a real Word doc.
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -75,6 +75,7 @@ if (!apply) {
 }
 
 const work = mkdtempSync(join(tmpdir(), "eigenpal-revendor-"));
+const staged = new Map();
 try {
   for (const pkg of PACKAGES) {
     const spec = `@eigenpal/docx-editor-${pkg}@${version}`;
@@ -101,22 +102,64 @@ try {
       );
     }
 
+    // Published tarballs intentionally contain only dist/. ViewRight's React adapter is a source
+    // fork (the app imports src/viewright.ts directly), so carry its source overlay forward
+    // instead of silently deleting the host bridge and local patches.
+    const currentDir = join(VENDOR_DIR, pkg);
+    const currentSrc = join(currentDir, "src");
+    if (existsSync(currentSrc)) cpSync(currentSrc, join(extractDir, "src"), { recursive: true });
+
+    if (pkg === "react") {
+      // The published React dist does not include ViewRight's host-owned toolbar bridge. Keep the
+      // already-built local dist alongside its source overlay until that bridge is upstreamed.
+      const currentDist = join(currentDir, "dist");
+      if (existsSync(currentDist)) {
+        rmSync(join(extractDir, "dist"), { recursive: true, force: true });
+        cpSync(currentDist, join(extractDir, "dist"), { recursive: true });
+        console.log("  retained local React dist overlay (ViewRight host bridge)");
+      }
+    }
+
     if (pkg === "react") {
       const adapterPath = join(extractDir, "src", "components", "DocxEditor.tsx");
       const adapter = existsSync(adapterPath) ? readFileSync(adapterPath, "utf8") : "";
       const missing = REQUIRED_REACT_BRIDGE.filter((needle) => !adapter.includes(needle));
       if (missing.length) {
         throw new Error(
-          `${spec} is missing ViewRight's DOCX host bridge (${missing.join(", ")}). Aborting before touching vendor/. Port the bridge patch onto the new adapter first.`,
+          `${spec} overlay is missing ViewRight's DOCX host bridge (${missing.join(", ")}). Aborting before touching vendor/. Port the bridge patch onto the new adapter first, then rerun the script.`,
         );
       }
     }
 
-    // Replace the vendored package tree wholesale.
-    const dest = join(VENDOR_DIR, pkg);
-    rmSync(dest, { recursive: true, force: true });
-    cpSync(extractDir, dest, { recursive: true });
-    console.log(`  vendored → ${dest}`);
+    staged.set(pkg, extractDir);
+    console.log(`  staged → ${extractDir}`);
+  }
+
+  // All downloads, overlays, and bridge checks complete before touching vendor/. Replacement is
+  // rollback-protected so a copy failure cannot leave a partially updated matched set.
+  const backup = mkdtempSync(join(VENDOR_DIR, ".eigenpal-backup-"));
+  const moved = [];
+  const installed = [];
+  try {
+    for (const pkg of PACKAGES) {
+      renameSync(join(VENDOR_DIR, pkg), join(backup, pkg));
+      moved.push(pkg);
+    }
+    for (const pkg of PACKAGES) {
+      const dest = join(VENDOR_DIR, pkg);
+      cpSync(staged.get(pkg), dest, { recursive: true });
+      installed.push(pkg);
+      console.log(`  vendored → ${dest}`);
+    }
+    rmSync(backup, { recursive: true, force: true });
+  } catch (error) {
+    for (const pkg of installed) {
+      const dest = join(VENDOR_DIR, pkg);
+      if (existsSync(dest)) rmSync(dest, { recursive: true, force: true });
+    }
+    for (const pkg of moved) renameSync(join(backup, pkg), join(VENDOR_DIR, pkg));
+    rmSync(backup, { recursive: true, force: true });
+    throw error;
   }
 } finally {
   rmSync(work, { recursive: true, force: true });

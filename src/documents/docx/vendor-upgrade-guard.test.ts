@@ -85,8 +85,8 @@ describe("EigenPal upgrade guards", () => {
 
   it("vendor tree records its pinned upstream version", () => {
     const versionFile = readProjectFile("vendor/docx-editor/VERSION");
-    expect(versionFile).toContain("@eigenpal/docx-editor-core 1.0.2");
-    expect(versionFile).toContain("@eigenpal/docx-editor-react 1.0.2");
+    expect(versionFile).toContain("@eigenpal/docx-editor-core 1.9.0");
+    expect(versionFile).toContain("@eigenpal/docx-editor-react 1.9.0");
   });
 
   it("vendor tree does not carry nested repo metadata or node_modules", () => {

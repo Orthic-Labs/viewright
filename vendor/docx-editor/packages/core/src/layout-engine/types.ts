@@ -7,6 +7,10 @@
  * @public
  */
 
+import type { InlineSdtWidget } from './inlineSdtWidgets';
+
+export type { InlineSdtWidget } from './inlineSdtWidgets';
+
 /**
  * Unique identifier for a block in the document.
  * Format: typically `${index}-${type}` or just the block index.
@@ -126,6 +130,8 @@ export type TextRun = RunFormatting & {
   pmStart?: number;
   /** Absolute ProseMirror position (exclusive) after last character. */
   pmEnd?: number;
+  /** Inline content-control widget metadata when this run is the visible glyph. */
+  inlineSdtWidget?: InlineSdtWidget;
 };
 
 /**
@@ -187,6 +193,16 @@ export type ImageRun = {
   cropLeft?: number;
   /** a:alphaModFix → CSS opacity in [0, 1]. */
   opacity?: number;
+  /** Whether this picture is itself a tracked insertion (`<w:ins>`). */
+  isInsertion?: boolean;
+  /** Whether this picture is itself a tracked deletion (`<w:del>`). */
+  isDeletion?: boolean;
+  /** Author of the tracked change wrapping the picture. */
+  changeAuthor?: string;
+  /** Date of the tracked change wrapping the picture. */
+  changeDate?: string;
+  /** Revision id of the tracked change (for sidebar matching). */
+  changeRevisionId?: number;
   pmStart?: number;
   pmEnd?: number;
 };
@@ -311,6 +327,16 @@ export type ParagraphAttrs = {
   listMarkerHidden?: boolean; // w:vanish on numbering level rPr
   listMarkerFontFamily?: string; // from numbering level rPr (w:rFonts)
   listMarkerFontSize?: number; // from numbering level rPr, in points
+  listMarkerSuffix?: 'tab' | 'space' | 'nothing'; // §17.9.25 w:suff; default 'tab'
+  /**
+   * Tracked-change state of the list numbering itself. When a list is applied
+   * (or removed) under suggesting mode, the marker paints in the insertion /
+   * deletion color so an inserted list item's number reads as part of the
+   * suggestion, matching Word. `undefined` = numbering is not a pending change.
+   */
+  listMarkerRevision?: 'ins' | 'del';
+  /** Document-wide `w:defaultTabStop` in twips (§17.6.13). Default 720. */
+  defaultTabStopTwips?: number;
   // Default font for empty paragraphs (from style's rPr / pPr/rPr)
   defaultFontSize?: number; // in points
   defaultFontFamily?: string;
@@ -322,14 +348,27 @@ export type ParagraphAttrs = {
    * (#381).
    */
   suppressEmptyParagraphHeight?: boolean;
+  /**
+   * Tracked-change marker on the paragraph mark itself
+   * (`<w:pPr><w:rPr><w:ins/>`). The painter renders a pilcrow and margin
+   * change bar; the cache key includes presence so two paragraphs with
+   * different revisions don't share a measurement.
+   */
+  pPrIns?: import('../types/content/trackedChange').RevisionInfo | null;
+  /** Tracked-change marker on the paragraph mark (`<w:pPr><w:rPr><w:del/>`). */
+  pPrDel?: import('../types/content/trackedChange').RevisionInfo | null;
 };
 
 /**
  * A paragraph block containing runs.
  */
 export type ParagraphBlock = {
+  /** Enclosing block-SDT group memberships (outermost first), if any. */
+  sdtGroups?: SdtGroup[];
   kind: 'paragraph';
   id: BlockId;
+  /** Stable Word `w14:paraId` / PM `paraId`, when available. */
+  paraId?: string;
   runs: Run[];
   attrs?: ParagraphAttrs;
   /** ProseMirror start position for this block. */
@@ -381,6 +420,8 @@ export type TableCell = {
    * — content stays on one line and the cell expands horizontally.
    */
   noWrap?: boolean;
+  /** Tracked cell marker (`<w:cellIns>` / `<w:cellDel>` / `<w:cellMerge>`) — painter colors the top border. */
+  trackedMarker?: import('../types/content/trackedChange').CellMarker;
 };
 
 /**
@@ -392,6 +433,15 @@ export type TableRow = {
   height?: number;
   heightRule?: 'auto' | 'atLeast' | 'exact';
   isHeader?: boolean;
+  /**
+   * `w:cantSplit` (§17.4.6): the row may not break across a page boundary.
+   * The layout engine keeps such a row whole, moving it wholesale to the next
+   * page rather than splitting its content.
+   */
+  cantSplit?: boolean;
+  /** Tracked row ins / del (`<w:trPr><w:ins/>` / `<w:del/>`). */
+  trackedIns?: import('../types/content/trackedChange').RevisionInfo;
+  /** see trackedIns */ trackedDel?: import('../types/content/trackedChange').RevisionInfo;
 };
 
 /**
@@ -414,6 +464,8 @@ export type FloatingTablePosition = {
  * A table block containing rows.
  */
 export type TableBlock = {
+  /** Enclosing block-SDT group memberships (outermost first), if any. */
+  sdtGroups?: SdtGroup[];
   kind: 'table';
   id: BlockId;
   rows: TableRow[];
@@ -424,6 +476,8 @@ export type TableBlock = {
   widthType?: string;
   /** Table horizontal alignment */
   justification?: 'left' | 'center' | 'right';
+  /** Visual RTL column order (`w:bidiVisual`): painter renders logical column 0 rightmost. */
+  bidi?: boolean;
   /** Table indent from left margin (in pixels, from w:tblInd) */
   indent?: number;
   /** Floating table properties (pixel values). */
@@ -436,6 +490,8 @@ export type TableBlock = {
  * An anchored/floating image block.
  */
 export type ImageBlock = {
+  /** Enclosing block-SDT group memberships (outermost first), if any. */
+  sdtGroups?: SdtGroup[];
   kind: 'image';
   id: BlockId;
   src: string;
@@ -460,6 +516,8 @@ export type ImageBlock = {
  * Section break block defining page layout changes.
  */
 export type SectionBreakBlock = {
+  /** Enclosing block-SDT group memberships (outermost first), if any. */
+  sdtGroups?: SdtGroup[];
   kind: 'sectionBreak';
   id: BlockId;
   type?: 'continuous' | 'nextPage' | 'evenPage' | 'oddPage';
@@ -473,6 +531,8 @@ export type SectionBreakBlock = {
  * Explicit page break block.
  */
 export type PageBreakBlock = {
+  /** Enclosing block-SDT group memberships (outermost first), if any. */
+  sdtGroups?: SdtGroup[];
   kind: 'pageBreak';
   id: BlockId;
   pmStart?: number;
@@ -483,6 +543,8 @@ export type PageBreakBlock = {
  * Column break block.
  */
 export type ColumnBreakBlock = {
+  /** Enclosing block-SDT group memberships (outermost first), if any. */
+  sdtGroups?: SdtGroup[];
   kind: 'columnBreak';
   id: BlockId;
   pmStart?: number;
@@ -499,6 +561,8 @@ export const DEFAULT_TEXTBOX_WIDTH = 200;
  * Text box block — positioned container with paragraph content.
  */
 export type TextBoxBlock = {
+  /** Enclosing block-SDT group memberships (outermost first), if any. */
+  sdtGroups?: SdtGroup[];
   kind: 'textBox';
   id: BlockId;
   /** Width in pixels */
@@ -537,6 +601,22 @@ export type TextBoxBlock = {
   pmStart?: number;
   pmEnd?: number;
 };
+
+/**
+ * Identity of a block-level Structured Document Tag (content control) enclosing
+ * a run of flow blocks. Block SDTs flatten into their child flow blocks for
+ * pagination; each child carries its group(s) so the painter draws the boundary.
+ */
+export interface SdtGroup {
+  id: string; // stable per-document id (derived from the PM node position)
+  sdtType: string; // control type (richText, dropDownList, ...)
+  tag?: string; // w:tag
+  alias?: string; // w:alias
+  lock?: string; // lock mode
+  checked?: boolean; // live checkbox glyph state
+  bound?: boolean; // data-bound (w:dataBinding): suppress the editable widget
+  repeatingItem?: boolean; // w15:repeatingSectionItem: show add/remove affordances
+}
 
 /**
  * Union of every block kind the layout engine knows about.
@@ -603,6 +683,12 @@ export type MeasuredLine = {
   rightOffset?: number;
   /** Optional split segments for centered floating exclusions. */
   segments?: MeasuredLineSegment[];
+  /**
+   * Vertical space inserted before this line to skip past floats that leave
+   * no usable horizontal width at the natural line Y. Painters render this
+   * as marginTop on the line element; measurement adds it to totalHeight.
+   */
+  floatSkipBefore?: number;
 };
 
 export type MeasuredLineSegment = {
@@ -767,6 +853,20 @@ export type TableFragment = FragmentBase & {
   continuesOnNext?: boolean;
   /** Number of header rows prepended to this continuation fragment (0 or undefined for first fragment). */
   headerRowCount?: number;
+  /**
+   * Pixels to skip from the top of `fromRow`. Non-zero when this fragment's
+   * first row is the continuation of a row that broke across a page boundary
+   * (Word's "allow row to break across pages"). The painter renders the row
+   * shifted up by this amount so the already-shown top slice is clipped.
+   */
+  topClip?: number;
+  /**
+   * Visible height (px) measured from the top of the LAST row (`toRow - 1`).
+   * Set when that row breaks mid-content onto the next page; `undefined`
+   * means the last row is fully visible. When `fromRow === toRow - 1`, the
+   * visible band of that single row is `[topClip, bottomClip)`.
+   */
+  bottomClip?: number;
 };
 
 /**
@@ -847,6 +947,8 @@ export type Page = {
   footnoteIds?: number[];
   /** Height reserved for the footnote area at page bottom (pixels). */
   footnoteReservedHeight?: number;
+  /** Footnote-area columns (`w15:footnoteColumns`); absent/1 = single column. */
+  footnoteColumns?: number;
   /** Column layout for this page (if multi-column). */
   columns?: ColumnLayout;
 };
