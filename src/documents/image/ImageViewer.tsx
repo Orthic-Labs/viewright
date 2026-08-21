@@ -157,13 +157,25 @@ export function ImageViewer({ doc, active = true, onChange, registerSave, onOpen
 
   const resetForDecodedImage = useCallback(
     (nextSrc: string, nextSize: ImageSize) => {
-      undoStackRef.current = [];
-      redoStackRef.current = [];
-      setCanUndoEdit(false);
-      setCanRedoEdit(false);
-      const nextEdit = initialNativeImageEdit();
-      setEdit(nextEdit);
-      setImageEditSnapshot(doc.path, { edit: nextEdit, undo: [], redo: [] });
+      // Sibling paging keeps this viewer mounted while its path changes. The path effect above
+      // hydrates a stored recipe, but the async decode callback runs afterward; never let that
+      // callback replace an existing sibling recipe/history with a blank one.
+      const snapshot = getImageEditSnapshot(doc.path);
+      if (snapshot) {
+        undoStackRef.current = [...snapshot.undo];
+        redoStackRef.current = [...snapshot.redo];
+        setCanUndoEdit(snapshot.undo.length > 0);
+        setCanRedoEdit(snapshot.redo.length > 0);
+        setEdit(snapshot.edit);
+      } else {
+        undoStackRef.current = [];
+        redoStackRef.current = [];
+        setCanUndoEdit(false);
+        setCanRedoEdit(false);
+        const nextEdit = initialNativeImageEdit();
+        setEdit(nextEdit);
+        setImageEditSnapshot(doc.path, { edit: nextEdit, undo: [], redo: [] });
+      }
       setTool("view");
       setCropDraft(null);
       setSelectedText(null);

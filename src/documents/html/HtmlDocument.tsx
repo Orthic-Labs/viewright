@@ -39,6 +39,7 @@ import { useHtmlPreviewFind } from "./useHtmlPreviewFind";
 import {
   findSourceRange,
   parseAndMapSource,
+  decodeHtmlEntities,
   type HtmlInspectTarget,
   type SourceRange,
 } from "./sourceMap";
@@ -89,6 +90,8 @@ import {
   renameBlockPlan,
   resolveInlineAnchor,
   setAttributePlan,
+  removeAttributePlan,
+  locateElement,
   setLinkPlan,
   unwrapPlan,
   wrapPlan,
@@ -564,6 +567,33 @@ export function HtmlDocument({
   );
   const activeBufferRef = useRef(activeBuffer);
   activeBufferRef.current = activeBuffer;
+  // Sub-page buffers own a monotonic revision token. Entry pages still use their shared source
+  // checksum because App's entry edit store is the canonical owner. Keep a local counter in sync
+  // so a sequence of visual commits cannot reuse one token before debounced page props publish.
+  const pageRevision = onEntry ? undefined : (pageBuffers[activePath]?.revision ?? 0);
+  const pageRevisionRef = useRef({ path: activePath, value: pageRevision ?? 0 });
+  if (pageRevisionRef.current.path !== activePath) {
+    pageRevisionRef.current = { path: activePath, value: pageRevision ?? 0 };
+  } else if (pageRevision !== undefined && pageRevision > pageRevisionRef.current.value) {
+    pageRevisionRef.current.value = pageRevision;
+  }
+  const revisionForSource = useCallback(
+    (source: string) =>
+      onEntry
+        ? sourceChecksum(source)
+        : source === activeBufferRef.current
+          ? pageRevisionRef.current.value
+          : pageRevisionRef.current.value + 1,
+    [onEntry],
+  );
+  const commitPageMutation = useCallback(
+    (source: string, plan: HtmlMutationPlan) => {
+      const committed = commitHtmlMutation(source, plan, { revisionOf: revisionForSource });
+      if (!onEntry) pageRevisionRef.current.value += 1;
+      return committed;
+    },
+    [onEntry, revisionForSource],
+  );
   // Cold tabs destroy their iframe/editor work. Preserve only coherent rendered bytes + revision so
   // remount can avoid a boot blank; source/page/scroll/drafts remain owned by existing app stores.
   const coldRestoredRef = useRef(false);
@@ -624,7 +654,7 @@ export function HtmlDocument({
       const started = blockDrafts.begin({
         identity,
         blockKind: `html:${match.tagName}`,
-        originalRevision: sourceChecksum(activeBufferRef.current),
+        originalRevision: revisionForSource(activeBufferRef.current),
         sourceRange: match.range,
         sourceChecksum: match.checksum,
         originalText: activeBufferRef.current.slice(match.innerRange.start, match.innerRange.end),
@@ -689,7 +719,7 @@ export function HtmlDocument({
           };
           let committed: { source: string; inversePlan: HtmlMutationPlan };
           try {
-            committed = commitHtmlMutation(current, plan);
+            committed = commitPageMutation(current, plan);
           } catch (error) {
             // A revision or exact-slice mismatch means the source moved under the draft — stale.
             if (
@@ -733,7 +763,15 @@ export function HtmlDocument({
       });
       if (started.ok) setSafeTarget(target);
     },
-    [activePath, blockDrafts, commitSource, drawerOpen, entryPath],
+    [
+      activePath,
+      blockDrafts,
+      commitPageMutation,
+      commitSource,
+      drawerOpen,
+      entryPath,
+      revisionForSource,
+    ],
   );
 
   // Contextual structural operations from the block editor's properties surface (Stage 6). One
@@ -783,7 +821,7 @@ export function HtmlDocument({
           surface,
           action,
           reResolved.range,
-          sourceChecksum(current),
+          revisionForSource(current),
         );
       } catch (error) {
         toast(errorMessage(error), "error");
@@ -791,7 +829,7 @@ export function HtmlDocument({
       }
       let committed: { source: string; inversePlan: HtmlMutationPlan };
       try {
-        committed = commitHtmlMutation(current, plan);
+        committed = commitPageMutation(current, plan);
       } catch (error) {
         toast(errorMessage(error), "error");
         return;
@@ -811,7 +849,16 @@ export function HtmlDocument({
       incPreviewGenerations(1);
       incIframeLoads(1);
     },
-    [activePath, blockDrafts, closeInlineEditor, commitSource, entryPath, safeTarget],
+    [
+      activePath,
+      blockDrafts,
+      closeInlineEditor,
+      commitPageMutation,
+      commitSource,
+      entryPath,
+      revisionForSource,
+      safeTarget,
+    ],
   );
 
   // Structural + attribute operations on the selected block (or its inline anchor). One atomic
@@ -847,7 +894,7 @@ export function HtmlDocument({
       }
       let plan: HtmlMutationPlan;
       try {
-        const revision = sourceChecksum(current);
+        const revision = revisionForSource(current);
         switch (op.kind) {
           case "wrap":
             plan = wrapPlan(current, reResolved.range, "div", revision);
@@ -871,6 +918,17 @@ export function HtmlDocument({
                 );
               plan = setAttributePlan(current, image.element.range, op.name, op.value, revision);
             } else plan = setAttributePlan(current, reResolved.range, op.name, op.value, revision);
+            break;
+          case "removeAttribute":
+            if (safeTarget.src !== undefined) {
+              const image = resolveInlineAnchor(current, reResolved.range, { src: safeTarget.src });
+              if (!image || image.kind !== "image")
+                throw new HtmlOperationError(
+                  "target-unresolved",
+                  "The image no longer resolves uniquely in source.",
+                );
+              plan = removeAttributePlan(current, image.element.range, op.name, revision);
+            } else plan = removeAttributePlan(current, reResolved.range, op.name, revision);
             break;
           case "setLink": {
             const anchor = resolveInlineAnchor(current, reResolved.range, {
@@ -913,7 +971,7 @@ export function HtmlDocument({
       }
       let committed: { source: string; inversePlan: HtmlMutationPlan };
       try {
-        committed = commitHtmlMutation(current, plan);
+        committed = commitPageMutation(current, plan);
       } catch (error) {
         toast(errorMessage(error), "error");
         return;
@@ -933,7 +991,16 @@ export function HtmlDocument({
       incPreviewGenerations(1);
       incIframeLoads(1);
     },
-    [activePath, blockDrafts, closeInlineEditor, commitSource, entryPath, safeTarget],
+    [
+      activePath,
+      blockDrafts,
+      closeInlineEditor,
+      commitPageMutation,
+      commitSource,
+      entryPath,
+      revisionForSource,
+      safeTarget,
+    ],
   );
 
   useEffect(() => {
@@ -943,7 +1010,7 @@ export function HtmlDocument({
     if (
       draft &&
       draft.status !== "committing" &&
-      draft.originalRevision !== sourceChecksum(activeBuffer)
+      draft.originalRevision !== revisionForSource(activeBuffer)
     ) {
       blockDrafts.markStale(identity, "Source changed while this block was open.");
       // Source changed while block editor was open — prior inverse patches are no longer valid
@@ -954,7 +1021,7 @@ export function HtmlDocument({
         redoHistoryRef.current = redoHistoryRef.current.filter((e) => e.pagePath !== activePath);
       }
     }
-  }, [activeBuffer, activePath, blockDrafts, entryPath, safeTarget]);
+  }, [activeBuffer, activePath, blockDrafts, entryPath, revisionForSource, safeTarget]);
 
   // History/undo handler for block Done — applies the exact inverse plan through the transaction
   // engine (same revision/exact-slice/containment machinery as forward edits). A stale inverse
@@ -972,7 +1039,7 @@ export function HtmlDocument({
     const current = activeBufferRef.current;
     let undone: { source: string; inversePlan: HtmlMutationPlan };
     try {
-      undone = commitHtmlMutation(current, entry.inversePlan);
+      undone = commitPageMutation(current, entry.inversePlan);
     } catch {
       // Stale — the inverse no longer applies to current source.
       blockHistoryRef.current = history.filter((_, i) => i !== idx);
@@ -995,7 +1062,7 @@ export function HtmlDocument({
     incIframeLoads(1);
     setSafeTarget(null);
     return true;
-  }, [activePath, commitSource]);
+  }, [activePath, commitPageMutation, commitSource]);
 
   const redoLastBlock = useCallback((): boolean => {
     const history = redoHistoryRef.current;
@@ -1010,7 +1077,7 @@ export function HtmlDocument({
     const current = activeBufferRef.current;
     let redone: { source: string; inversePlan: HtmlMutationPlan };
     try {
-      redone = commitHtmlMutation(current, entry.plan);
+      redone = commitPageMutation(current, entry.plan);
     } catch {
       redoHistoryRef.current = history.filter((_, i) => i !== idx);
       return false;
@@ -1033,7 +1100,7 @@ export function HtmlDocument({
     // Mirror undo: a redo must not leave a stale block target selected either.
     setSafeTarget(null);
     return true;
-  }, [activePath, commitSource]);
+  }, [activePath, commitPageMutation, commitSource]);
 
   // Wire undo/redo to global viewright:undo/redo events and Ctrl/Cmd+Z/Y when this doc is active
   useEffect(() => {
@@ -1372,6 +1439,7 @@ export function HtmlDocument({
     setPreviewZoomHud,
     previewZoomTimer,
     onEnterVisual: handleSafeBlockTarget,
+    visualEditActive: Boolean(safeTarget),
     onLinkHover: setHoveredLink,
   });
 
@@ -1501,8 +1569,21 @@ export function HtmlDocument({
     () => ({ documentPath: entryPath, pagePath: activePath }),
     [activePath, entryPath],
   );
+  // Draft edits are intentionally kept outside canonical source, so registry updates must still
+  // repaint this surface. In particular targetTag changes need to reach both the authoring row and
+  // the transient ProseMirror DOM before Done, while the iframe/source buffer remains untouched.
+  const [blockDraftTick, setBlockDraftTick] = useState(0);
+  useEffect(
+    () => blockDrafts.subscribe(() => setBlockDraftTick((tick) => tick + 1)),
+    [blockDrafts],
+  );
+  void blockDraftTick;
   const blockSnapshot = safeTarget ? blockDrafts.get(blockIdentity) : undefined;
   const editRichSource = useCallback(async () => {
+    const current = activeBufferRef.current;
+    const exactRange = safeTarget
+      ? (resolveSafeBlockTarget(current, safeTarget)?.range ?? null)
+      : null;
     const result = await blockDrafts.resolve(
       { documentPath: entryPath, pagePath: activePath },
       "view-change",
@@ -1510,9 +1591,16 @@ export function HtmlDocument({
     );
     if (result.outcome === "discarded" || result.outcome === "missing") {
       setSafeTarget(null);
+      if (exactRange) pendingInspectRangeRef.current = exactRange;
       setDrawerOpen(true);
+      if (exactRange && sourceEditorRef.current) {
+        window.requestAnimationFrame(() => {
+          const pending = pendingInspectRangeRef.current;
+          if (pending && revealSourceRange(pending)) pendingInspectRangeRef.current = null;
+        });
+      }
     }
-  }, [activePath, blockDrafts, entryPath]);
+  }, [activePath, blockDrafts, entryPath, revealSourceRange, safeTarget]);
   // Keep applicability beside source resolution, not in toolbar React. A command is enabled only
   // when its existing pure planner can make an atomic proposal against this exact canonical target.
   const canRunRichOp = useCallback(
@@ -1521,7 +1609,7 @@ export function HtmlDocument({
       const current = activeBufferRef.current;
       const match = resolveSafeBlockTarget(current, safeTarget);
       if (!match) return false;
-      const revision = sourceChecksum(current);
+      const revision = revisionForSource(current);
       try {
         switch (op.kind) {
           case "wrap":
@@ -1555,13 +1643,45 @@ export function HtmlDocument({
           // placeholder attribute may stand in for a user command.
           case "setAttribute":
             return true;
+          case "removeAttribute": {
+            const targetRange =
+              safeTarget.src !== undefined
+                ? resolveInlineAnchor(current, match.range, { src: safeTarget.src })?.element.range
+                : match.range;
+            if (!targetRange) return false;
+            removeAttributePlan(current, targetRange, op.name, revision);
+            return true;
+          }
         }
       } catch {
         return false;
       }
     },
-    [safeTarget],
+    [revisionForSource, safeTarget],
   );
+
+  const propertyAttributes = useMemo(() => {
+    if (!safeTarget) return [];
+    const current = activeBuffer;
+    const match = resolveSafeBlockTarget(current, safeTarget);
+    if (!match) return [];
+    const location =
+      safeTarget.src !== undefined
+        ? resolveInlineAnchor(current, match.range, { src: safeTarget.src })?.element
+        : locateElement(current, match.range);
+    if (!location) return [];
+    return location.attrs.map((attribute) => ({
+      name: attribute.name,
+      value: location.attrValues[attribute.name]
+        ? decodeHtmlEntities(
+            current.slice(
+              location.attrValues[attribute.name].start,
+              location.attrValues[attribute.name].end,
+            ),
+          )
+        : "",
+    }));
+  }, [activeBuffer, safeTarget]);
   const canRunStructuralOp = useCallback(
     (surface: StructuralSurface, action: StructuralAction): boolean => {
       if (!safeTarget) return false;
@@ -1569,13 +1689,13 @@ export function HtmlDocument({
       const match = resolveSafeBlockTarget(current, safeTarget);
       if (!match) return false;
       try {
-        planStructuralOp(current, surface, action, match.range, sourceChecksum(current));
+        planStructuralOp(current, surface, action, match.range, revisionForSource(current));
         return true;
       } catch {
         return false;
       }
     },
-    [safeTarget],
+    [revisionForSource, safeTarget],
   );
 
   return (
@@ -1594,22 +1714,6 @@ export function HtmlDocument({
         findMode={drawerOpen ? undefined : findMode}
         onRequestFind={onRequestFind}
         onRequestReplace={drawerOpen ? undefined : onRequestReplace}
-        richEdit={
-          safeTarget && blockSnapshot ? (
-            <HtmlRichEditToolbar
-              handleRef={richEditRef}
-              snapshot={blockSnapshot}
-              anchorHref={safeTarget.href}
-              anchorSrc={safeTarget.src}
-              onRichOp={(op) => void runBlockRichOp(op)}
-              onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
-              canRichOp={canRunRichOp}
-              canStructuralOp={canRunStructuralOp}
-              formatting={richFormatting}
-              onEditSource={editRichSource}
-            />
-          ) : null
-        }
         trailing={{
           label: "source",
           ariaLabel: "Toggle source",
@@ -1617,6 +1721,26 @@ export function HtmlDocument({
           onClick: toggleSourceDrawer,
         }}
       />
+
+      {safeTarget && blockSnapshot && (
+        <div
+          className="no-print vr-html-authoring-row shrink-0 border-b border-line bg-panel-2 px-5 py-1.5"
+          data-testid="html-rich-edit-row"
+        >
+          <HtmlRichEditToolbar
+            handleRef={richEditRef}
+            snapshot={blockSnapshot}
+            anchorHref={safeTarget.href}
+            anchorSrc={safeTarget.src}
+            onRichOp={(op) => void runBlockRichOp(op)}
+            onStructuralOp={(surface, action) => void runBlockStructuralOp(surface, action)}
+            canRichOp={canRunRichOp}
+            canStructuralOp={canRunStructuralOp}
+            formatting={richFormatting}
+            onEditSource={editRichSource}
+          />
+        </div>
+      )}
 
       <div ref={splitRef} data-html-preview-split className="relative flex min-h-0 flex-1">
         {hoveredLink && (
@@ -1665,6 +1789,8 @@ export function HtmlDocument({
                   onRichOp={(op) => void runBlockRichOp(op)}
                   onToolbarStateChange={setRichFormatting}
                   propertyTargetTag={safeTarget.src !== undefined ? "img" : undefined}
+                  propertyAttributes={propertyAttributes}
+                  onEditSource={editRichSource}
                 />
               ) : null
             }

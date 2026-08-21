@@ -74,6 +74,38 @@ function wrapped(tag: string, inner: string): string {
   return `<${tag}>${clean}</${tag}>`;
 }
 
+/** Map the renameable HTML block tags to their existing visual-schema node types. */
+function visualNodeForTag(tag: string) {
+  switch (tag) {
+    case "h1":
+    case "h2":
+    case "h3":
+    case "h4":
+    case "h5":
+    case "h6":
+      return htmlVisualSchema.nodes.heading;
+    case "blockquote":
+      return htmlVisualSchema.nodes.blockquote;
+    case "article":
+      return htmlVisualSchema.nodes.article;
+    case "section":
+      return htmlVisualSchema.nodes.section;
+    case "div":
+      return htmlVisualSchema.nodes.html_div;
+    case "pre":
+      return htmlVisualSchema.nodes.code_block;
+    case "p":
+      return htmlVisualSchema.nodes.paragraph;
+    default:
+      return null;
+  }
+}
+
+function visualAttrsForTag(tag: string, current: Record<string, unknown>) {
+  if (/^h[1-6]$/.test(tag)) return { ...current, level: Number(tag.slice(1)) };
+  return current;
+}
+
 export function innerFromDoc(tag: string, doc: ReturnType<typeof parseHtmlToPm>): string {
   const serialized = serializePmToHtmlFragment(doc);
   // A single top-level block is the parse wrapper produced by `wrapped()` on open — either the
@@ -138,6 +170,40 @@ export type HtmlSafeBlockEditorHandle = {
   cancel: () => Promise<void>;
 };
 
+export interface HtmlPropertyAttribute {
+  name: string;
+  value: string;
+}
+
+/** Keep a draft-only heading rename visibly meaningful even while canonical HTML stays unchanged. */
+export function editorTypographyForTag(
+  tag: string,
+  originalTag: string,
+  visualStyle?: HtmlInlineStyle,
+): CSSProperties {
+  const headingSizes: Record<string, string> = {
+    h1: "2em",
+    h2: "1.5em",
+    h3: "1.17em",
+    h4: "1em",
+    h5: "0.83em",
+    h6: "0.67em",
+  };
+  const changedHeading = /^h[1-6]$/.test(tag) && tag !== originalTag;
+  return {
+    fontFamily: visualStyle?.fontFamily,
+    fontSize: changedHeading ? headingSizes[tag] : visualStyle?.fontSize,
+    fontWeight: changedHeading ? "bold" : visualStyle?.fontWeight,
+    fontStyle: visualStyle?.fontStyle,
+    lineHeight: visualStyle?.lineHeight,
+    letterSpacing: visualStyle?.letterSpacing,
+    color: visualStyle?.color,
+    backgroundColor: visualStyle?.backgroundColor,
+    textAlign: visualStyle?.textAlign as CSSProperties["textAlign"],
+    padding: visualStyle?.padding,
+  };
+}
+
 export function HtmlSafeBlockEditor({
   ref,
   identity,
@@ -148,6 +214,8 @@ export function HtmlSafeBlockEditor({
   onRichOp,
   onToolbarStateChange,
   propertyTargetTag,
+  propertyAttributes,
+  onEditSource,
 }: {
   /** Parent-facing session controls (the rich-edit session seam). */
   ref?: Ref<HtmlSafeBlockEditorHandle>;
@@ -162,6 +230,10 @@ export function HtmlSafeBlockEditor({
   onToolbarStateChange?: (state: HtmlEditorToolbarState) => void;
   /** Inline source target for Properties, e.g. an image inside an editable paragraph. */
   propertyTargetTag?: string;
+  /** Authored attributes for the exact target, resolved from canonical source. */
+  propertyAttributes?: readonly HtmlPropertyAttribute[];
+  /** Advanced escape hatch: reveal this exact target in Source. */
+  onEditSource?: () => void | Promise<void>;
 }) {
   const drafts = useBlockDrafts();
   const host = useRef<HTMLDivElement>(null);
@@ -200,6 +272,9 @@ export function HtmlSafeBlockEditor({
     };
   }, []);
 
+  // EditorView is mount-owned. Draft text & target tag update through transactions/effects below;
+  // recreating this view for each draft tick would lose selection & history.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only EditorView lifecycle
   useEffect(() => {
     const mount = host.current;
     if (!mount) return;
@@ -238,7 +313,13 @@ export function HtmlSafeBlockEditor({
         if (transaction.docChanged)
           drafts.update({
             identity,
-            currentText: innerFromDoc(tag, next.doc),
+            // targetTag is updated before the rename transaction is dispatched. Reading it here
+            // keeps currentText as block inner HTML (rather than accidentally storing the new
+            // outer <h2> wrapper) while preserving the live PM selection.
+            currentText: innerFromDoc(
+              (targetTagRef.current ?? snapshot.blockKind).replace(/^html:/, "") || "p",
+              next.doc,
+            ),
             targetTag: targetTagRef.current,
           });
       },
@@ -252,7 +333,25 @@ export function HtmlSafeBlockEditor({
       viewRef.current = null;
       trackHtmlProseMirror(-1);
     };
-  }, [drafts, identity, snapshot.currentText, snapshot.originalRevision, tag]);
+  }, [drafts, identity, snapshot.originalRevision]);
+
+  // A block rename is a draft-only operation until Done. Update the existing PM node in place so
+  // its rendered tag/heading level changes immediately without remounting the editor or losing the
+  // user's selection/caret. The canonical HTML source is touched only by the registry commit path.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const first = view.state.doc.firstChild;
+    const nodeType = visualNodeForTag(tag);
+    if (!first || !nodeType) return;
+    const attrs = visualAttrsForTag(tag, first.attrs as Record<string, unknown>);
+    const sameType = first.type === nodeType;
+    const sameHeadingLevel =
+      !/^h[1-6]$/.test(tag) || Number(first.attrs.level) === Number(attrs.level);
+    if (sameType && sameHeadingLevel) return;
+    view.dispatch(view.state.tr.setNodeMarkup(0, nodeType, attrs));
+    toolbarStateChangeRef.current?.(toolbarStateFor(view));
+  }, [tag]);
 
   const discard = async () => {
     const result = await drafts.resolve(identity, "view-change", "discard");
@@ -368,18 +467,8 @@ export function HtmlSafeBlockEditor({
     setPropertiesOpen(false);
   };
 
-  const editorStyle: CSSProperties = {
-    fontFamily: visualStyle?.fontFamily,
-    fontSize: visualStyle?.fontSize,
-    fontWeight: visualStyle?.fontWeight,
-    fontStyle: visualStyle?.fontStyle,
-    lineHeight: visualStyle?.lineHeight,
-    letterSpacing: visualStyle?.letterSpacing,
-    color: visualStyle?.color,
-    backgroundColor: visualStyle?.backgroundColor,
-    textAlign: visualStyle?.textAlign as CSSProperties["textAlign"],
-    padding: visualStyle?.padding,
-  };
+  const originalTag = snapshot.blockKind.replace(/^html:/, "").toLowerCase();
+  const editorStyle = editorTypographyForTag(tag, originalTag, visualStyle);
 
   // Click elsewhere must NOT silently commit: no document-level click handler commits.
   // Only Done commits; Cancel/Escape discard; focus loss is ignored.
@@ -487,6 +576,54 @@ export function HtmlSafeBlockEditor({
             <span className="text-paper">Properties</span>
             <span className="ml-2 font-mono">&lt;{propertiesTag}&gt;</span>
           </div>
+          <div className="mb-2 space-y-1" data-testid="html-authored-attributes">
+            <div className="text-[10px] uppercase tracking-wide text-muted">
+              Authored attributes
+            </div>
+            {propertyAttributes?.length ? (
+              propertyAttributes.map((attribute) => (
+                <div
+                  key={attribute.name}
+                  className="grid grid-cols-[76px_minmax(0,1fr)_42px] items-center gap-1"
+                >
+                  <span className="truncate font-mono text-muted" title={attribute.name}>
+                    {attribute.name}
+                  </span>
+                  <input
+                    aria-label={`Attribute value: ${attribute.name}`}
+                    defaultValue={attribute.value}
+                    className="min-w-0 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        onRichOp?.({
+                          kind: "setAttribute",
+                          name: attribute.name,
+                          value: event.currentTarget.value,
+                        });
+                        setPropertiesOpen(false);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Remove attribute: ${attribute.name}`}
+                    className="vr-press rounded border border-line px-1 py-1 text-muted hover:text-paper"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      onRichOp?.({ kind: "removeAttribute", name: attribute.name });
+                      setPropertiesOpen(false);
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div className="text-muted">No authored attributes</div>
+            )}
+          </div>
+          <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">Add attribute</div>
           <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-1.5">
             <label htmlFor="html-property-name" className="text-muted">
               Name
@@ -530,6 +667,18 @@ export function HtmlSafeBlockEditor({
             />
           </div>
           <div className="mt-2 flex justify-end gap-1">
+            <button
+              type="button"
+              aria-label="Edit target source"
+              className="vr-press mr-auto rounded border border-line px-2 py-1 text-muted hover:text-paper"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setPropertiesOpen(false);
+                void onEditSource?.();
+              }}
+            >
+              Edit target source
+            </button>
             <button
               type="button"
               aria-label="Cancel properties"

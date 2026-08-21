@@ -55,6 +55,7 @@ describe("MdxSplitPane", () => {
     );
     expect(container.querySelector("iframe[title='MDX preview']")).toBeInTheDocument();
     expect(container.querySelector(".cm-editor")).not.toBeInTheDocument();
+    expect(container.querySelector('[role="toolbar"]')).not.toBeInTheDocument();
     // The active search provider (preview) is registered on mount.
     expect((calls.filter(Boolean).at(-1) as { kind: string } | undefined)?.kind).toBe(
       "markdown-preview",

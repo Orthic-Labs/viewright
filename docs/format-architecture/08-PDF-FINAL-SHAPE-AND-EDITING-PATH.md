@@ -134,9 +134,9 @@ Do not pre-render every thumbnail for a 1,000-page PDF.
 
 ---
 
-# 5. P0 experiment: benchmark the range-capable stream you already built
+# 5. P0 transport decision: range-capable paths exist; Windows evidence remains open
 
-This is the clearest current PDF loading optimization candidate, but it is not yet proven to be the shipping winner.
+ViewRight now has three explicit loading paths:
 
 Rust already serves:
 
@@ -150,18 +150,17 @@ background-thread range reads
 
 and contains a test specifically for pdf.js.
 
-But `usePdfDocumentLoader.ts` currently does:
+`preparePdfLoading()` selects:
 
 ```text
-fetch(url)
-→ full response.arrayBuffer()
-→ Uint8Array(full PDF)
-→ pdfjs.getDocument({ data })
+buffer       → fetch full response → Uint8Array → getDocument({data})
+url-native   → getDocument({url})
+custom-range → ViewRight range transport → getDocument(range source)
 ```
 
-That forces full-file download/read and a full JS-side byte array before pdf.js can work.
+Normal macOS loads use `custom-range` from recorded WKWebView evidence. Until a recorded WebView2 corpus exists, Windows uses the prior safe `buffer` path. Benchmark mode can still select any path explicitly.
 
-### Candidate loading path
+### Range loading path
 
 Prefer:
 
@@ -644,8 +643,10 @@ If PDFium proves materially better and can replace the renderer without regressi
 Viewing:
 
 - PDF chunk lazy;
-- first open uses byte-range transport **pending the P0 experiment**; current implementation remains `fetch → arrayBuffer → getDocument({ data })`;
-- no unconditional full-file JS allocation **pending the same experiment**; current full-fetch path allocates fetched PDF bytes;
+- macOS first open uses the measured `custom-range` path;
+- Windows uses the prior `buffer` path until the WebView2 transport corpus is recorded;
+- benchmark mode can exercise `buffer`, `url-native`, and `custom-range` without changing normal defaults;
+- no claim of one cross-platform winner is made before both webview engines pass the corpus;
 - ordinary off-screen pages unload;
 - thumbnail canvases are windowed;
 - expensive page retention is bounded;

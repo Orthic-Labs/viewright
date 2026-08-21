@@ -24,6 +24,36 @@ describe("resource census", () => {
     expect(census.byFormat.txt?.live).toBe(1);
   });
 
+  it("counts MDX and Web iframe runtimes as owned heavyweight resources", () => {
+    const mdxRelease = acquireResource({
+      kind: "mdx-iframe",
+      documentPath: "/notes.mdx",
+      format: "mdx",
+    });
+    const webRelease = acquireResource({
+      kind: "web-iframe",
+      documentPath: "web:https://example.test/",
+      format: "web",
+    });
+
+    const census = getResourceCensus();
+    expect(census.heavy).toBe(2);
+    expect(census.byKind["mdx-iframe"]).toBe(1);
+    expect(census.byKind["web-iframe"]).toBe(1);
+    expect(census.byFormat.mdx?.heavy).toBe(1);
+    expect(census.byFormat.web?.heavy).toBe(1);
+    expect(heavyResourcesForDocument("/notes.mdx")).toBe(1);
+
+    mdxRelease();
+    webRelease();
+    expect(getResourceCensus().live).toBe(0);
+  });
+
+  it("keeps MDX and Web intrinsically heavy after their iframe is released", () => {
+    expect(runtimeClassFor("mdx-iframe")).toBe("heavy");
+    expect(runtimeClassFor("web-iframe")).toBe("heavy");
+  });
+
   it("separates heavy from light runtimes so eight TXT panes are not eight PDF panes", () => {
     for (let i = 0; i < 8; i++)
       acquireResource({ kind: "codemirror-view", documentPath: `t${i}.txt`, format: "txt" });

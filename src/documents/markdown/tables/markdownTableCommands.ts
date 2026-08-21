@@ -133,6 +133,8 @@ export interface MarkdownTableContext {
   readonly canDeleteRow: boolean;
   readonly canAddColumn: boolean;
   readonly canDeleteColumn: boolean;
+  /** Exact logical-source span for the selected table, when projection supplied one. */
+  readonly sourceRange?: MarkdownTableSourceRange | null;
 }
 
 export interface MarkdownTableSourceRange {
@@ -141,8 +143,28 @@ export interface MarkdownTableSourceRange {
 }
 
 export function getMarkdownTableContext(state: EditorState): MarkdownTableContext | null {
+  const selectedNode =
+    state.selection instanceof NodeSelection &&
+    state.selection.node?.type.spec.tableRole === "table"
+      ? state.selection.node
+      : null;
+  if (selectedNode) {
+    const columns = selectedNode.firstChild?.childCount ?? 0;
+    const rows = selectedNode.childCount;
+    const sourceRange = sourceRangeFromTable(selectedNode);
+    return {
+      rows,
+      columns,
+      canAddRow: rows < MARKDOWN_TABLE_MAX_ROWS,
+      canDeleteRow: rows > MARKDOWN_TABLE_MIN_ROWS,
+      canAddColumn: columns < MARKDOWN_TABLE_MAX_COLUMNS,
+      canDeleteColumn: columns > MARKDOWN_TABLE_MIN_COLUMNS,
+      ...(sourceRange ? { sourceRange } : {}),
+    };
+  }
   if (!isInTable(state)) return null;
   const rect = selectedRect(state);
+  const sourceRange = sourceRangeFromTable(rect.table);
   return {
     rows: rect.map.height,
     columns: rect.map.width,
@@ -150,13 +172,23 @@ export function getMarkdownTableContext(state: EditorState): MarkdownTableContex
     canDeleteRow: rect.map.height > MARKDOWN_TABLE_MIN_ROWS,
     canAddColumn: rect.map.width < MARKDOWN_TABLE_MAX_COLUMNS,
     canDeleteColumn: rect.map.width > MARKDOWN_TABLE_MIN_COLUMNS,
+    ...(sourceRange ? { sourceRange } : {}),
   };
 }
 
 /** Exact logical-source span for source reveal; unavailable for unprojected legacy views. */
 export function getMarkdownTableSourceRange(state: EditorState): MarkdownTableSourceRange | null {
-  if (!isInTable(state)) return null;
-  const table = selectedRect(state).table;
+  const table =
+    state.selection instanceof NodeSelection &&
+    state.selection.node?.type.spec.tableRole === "table"
+      ? state.selection.node
+      : isInTable(state)
+        ? selectedRect(state).table
+        : null;
+  return table ? sourceRangeFromTable(table) : null;
+}
+
+function sourceRangeFromTable(table: ProseMirrorNode): MarkdownTableSourceRange | null {
   const from = Number(table.attrs.sourceFrom ?? -1);
   const to = Number(table.attrs.sourceTo ?? -1);
   if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from) return null;

@@ -16,7 +16,7 @@
 // 70 extractable text runs, blank editor). That's what check-docx-fidelity.mjs gates on.
 
 import JSZip from "jszip";
-import { parseDocx, getBodyText, repackDocx } from "@eigenpal/docx-editor-core/headless";
+import { parseDocx, repackDocx } from "@eigenpal/docx-editor-core/headless";
 
 /**
  * Reads word/document.xml directly from the zip and strips XML tags to recover the raw text
@@ -52,6 +52,79 @@ export function extractTextRuns(xml) {
   return out;
 }
 
+/**
+ * Extracts visible text from the parsed DOCX model used by the fidelity gate.
+ *
+ * The vendor's general-purpose getBodyText helper intentionally has a narrow agent-oriented
+ * surface: it only reads top-level table-cell paragraphs and direct paragraph runs. The editor
+ * model itself retains richer content, so the gate must walk that model independently when
+ * measuring parse/serialize survival. Nested tables recurse through table-cell blocks. Tracked
+ * insertions and move destinations are visible document content; deleted text and move sources
+ * are excluded because their OOXML text is not part of the accepted document body.
+ *
+ * @param {{content?: unknown[]}} body
+ * @returns {string}
+ */
+export function extractModelText(body) {
+  if (!body || !Array.isArray(body.content)) return "";
+  return extractBlocks(body.content);
+}
+
+function extractBlocks(blocks) {
+  return blocks
+    .map((block) => {
+      if (!block || typeof block !== "object") return "";
+      if (block.type === "paragraph") return extractParagraphText(block);
+      if (block.type === "table") return extractTableText(block);
+      return "";
+    })
+    .join("\n");
+}
+
+function extractParagraphText(paragraph) {
+  if (!Array.isArray(paragraph.content)) return "";
+  return paragraph.content.map(extractInlineText).join("");
+}
+
+function extractInlineText(item) {
+  if (!item || typeof item !== "object") return "";
+
+  switch (item.type) {
+    case "run":
+      return extractRunText(item);
+    case "hyperlink":
+      return Array.isArray(item.children) ? item.children.map(extractInlineText).join("") : "";
+    case "insertion":
+    case "moveTo":
+      return Array.isArray(item.content) ? item.content.map(extractInlineText).join("") : "";
+    case "deletion":
+    case "moveFrom":
+      return "";
+    default:
+      return "";
+  }
+}
+
+function extractRunText(run) {
+  if (!Array.isArray(run.content)) return "";
+  return run.content
+    .filter((content) => content?.type === "text")
+    .map((content) => content.text ?? "")
+    .join("");
+}
+
+function extractTableText(table) {
+  if (!Array.isArray(table.rows)) return "";
+  const cells = [];
+  for (const row of table.rows) {
+    if (!Array.isArray(row?.cells)) continue;
+    for (const cell of row.cells) {
+      cells.push(Array.isArray(cell?.content) ? extractBlocks(cell.content) : "");
+    }
+  }
+  return cells.join("\t");
+}
+
 function decodeXmlEntities(text) {
   return text
     .replace(/&lt;/g, "<")
@@ -78,14 +151,14 @@ function decodeXmlEntities(text) {
 export async function roundTripText(buffer) {
   try {
     const doc = await parseDocx(buffer, { preloadFonts: false });
-    const parsedText = getBodyText(doc.package.document);
+    const parsedText = extractModelText(doc.package.document);
     const warnings = doc.warnings ?? [];
 
     let roundTrippedText = "";
     try {
       const repacked = await repackDocx(doc);
       const doc2 = await parseDocx(repacked, { preloadFonts: false });
-      roundTrippedText = getBodyText(doc2.package.document);
+      roundTrippedText = extractModelText(doc2.package.document);
     } catch (repackError) {
       return {
         parsedText,

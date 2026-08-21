@@ -44,6 +44,8 @@ export interface HtmlSafeBlockMatch {
   range: SourceRange;
   innerRange: SourceRange;
   checksum: string;
+  /** Authored attributes on resolved block, preserving source order and values. */
+  attributes: Array<{ name: string; value: string }>;
 }
 
 interface SafeParseNode {
@@ -325,6 +327,10 @@ export function resolveSafeBlockTarget(
     range,
     innerRange,
     checksum: outerChecksum,
+    attributes: (eligible.attrs ?? []).map((attribute) => ({
+      name: String(attribute.name),
+      value: String(attribute.value ?? ""),
+    })),
   };
 }
 

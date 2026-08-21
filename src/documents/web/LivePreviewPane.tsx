@@ -5,6 +5,7 @@ import { isViewRightAppOrigin } from "./webUrl";
 import { PreviewMessage } from "../PreviewMessage";
 import { viewportWidthPx, type Viewport } from "../previewViewport";
 import { PreviewChrome } from "../PreviewChrome";
+import { acquireResource } from "../../app/resourceCensus";
 
 interface Props {
   doc: LoadedDocument;
@@ -24,12 +25,22 @@ export function LivePreviewPane({ doc }: Props) {
       />
     );
   }
-  return <LiveUrlPreview web={doc.web} />;
+  return <LiveUrlPreview web={doc.web} documentPath={doc.path} />;
 }
 
-function LiveUrlPreview({ web }: { web: WebDocument }) {
+function LiveUrlPreview({ web, documentPath }: { web: WebDocument; documentPath: string }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [viewport, setViewport] = useState<Viewport>("desktop");
+  const blockedOwnOrigin = isViewRightAppOrigin(web.url);
+  useEffect(() => {
+    if (blockedOwnOrigin) return;
+    const release = acquireResource({
+      kind: "web-iframe",
+      documentPath,
+      format: "web",
+    });
+    return release;
+  }, [blockedOwnOrigin, documentPath]);
 
   // Ctrl+R / F5 (dispatched from the global shortcut handler as "viewright:web-reload") remounts the
   // iframe — same as the chrome reload button — so the URL re-fetches from its server.
@@ -38,7 +49,6 @@ function LiveUrlPreview({ web }: { web: WebDocument }) {
     window.addEventListener("viewright:web-reload", onReload);
     return () => window.removeEventListener("viewright:web-reload", onReload);
   }, []);
-  const blockedOwnOrigin = isViewRightAppOrigin(web.url);
   const width = viewportWidthPx(viewport); // null = full-width desktop; otherwise a device frame
 
   // Security note (audited 2026-06-02): `allow-scripts allow-same-origin` is the documented

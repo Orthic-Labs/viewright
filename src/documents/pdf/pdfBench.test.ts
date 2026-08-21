@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const invoke = vi.fn();
 const getResourceCensus = vi.fn(() => ({
@@ -37,6 +37,15 @@ const stats = {
   max_response_bytes: 64,
 };
 
+const originalNavigatorPlatform = window.navigator.platform;
+
+function setNavigatorPlatform(platform: string): void {
+  Object.defineProperty(window.navigator, "platform", {
+    configurable: true,
+    value: platform,
+  });
+}
+
 async function loadBench() {
   vi.resetModules();
   return import("./pdfBench");
@@ -50,6 +59,8 @@ async function flush() {
 }
 
 describe("PDF benchmark lifecycle", () => {
+  afterEach(() => setNavigatorPlatform(originalNavigatorPlatform));
+
   beforeEach(() => {
     vi.useFakeTimers();
     vi.unstubAllEnvs();
@@ -72,6 +83,29 @@ describe("PDF benchmark lifecycle", () => {
       if (command === "pdf_bench_write_result") return "/tmp/result.jsonl";
       return null;
     });
+  });
+
+  it("uses custom range as normal default on macOS", async () => {
+    setNavigatorPlatform("MacIntel");
+    const bench = await loadBench();
+
+    expect(bench.getPdfBenchLoadMode()).toBe("custom-range");
+  });
+
+  it("keeps prior full-buffer default on Windows until WebView2 corpus exists", async () => {
+    setNavigatorPlatform("Win32");
+    const bench = await loadBench();
+
+    expect(bench.getPdfBenchLoadMode()).toBe("buffer");
+  });
+
+  it("allows benchmark mode to override Windows safe default", async () => {
+    setNavigatorPlatform("Win32");
+    localStorage.setItem("vr.pdf.bench.enabled", "1");
+    localStorage.setItem("vr.pdf.bench.mode", "custom-range");
+    const bench = await loadBench();
+
+    expect(bench.getPdfBenchLoadMode()).toBe("custom-range");
   });
 
   it("clamps late target 90 to navigator page 8 & records page 8 completion", async () => {

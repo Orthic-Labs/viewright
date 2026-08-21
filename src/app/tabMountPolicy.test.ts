@@ -258,4 +258,53 @@ describe("tab mount policy", () => {
     });
     expect(withoutFormatInfo.has("/heavy.pdf")).toBe(true);
   });
+
+  it.each([
+    ["/notes.mdx", "mdx"],
+    ["web:https://example.test/", "web"],
+  ] as const)("keeps shelled %s intrinsically heavyweight", (path, format) => {
+    const filler = Array.from({ length: LIVE_TAB_LIMIT - 3 }, (_, i) => `/filler-${i}.md`);
+    const release = acquireResource({
+      kind: format === "mdx" ? "mdx-iframe" : "web-iframe",
+      documentPath: path,
+      format,
+    });
+
+    release();
+    const live = liveDocumentPaths({
+      activePath: "/active.md",
+      previousActivePath: "/previous.md",
+      protectedPaths: new Set(),
+      recentPaths: ["/active.md", "/previous.md", ...filler, path],
+      formatByPath: new Map([[path, format]]),
+    });
+
+    expect(live.has(path)).toBe(false);
+  });
+
+  it("bounds a mixed ten-tab MDX/Web stress session after iframe release", () => {
+    const paths = Array.from({ length: 10 }, (_, i) =>
+      i % 2 === 0 ? `/notes-${i}.mdx` : `web:https://example.test/${i}`,
+    );
+    const releases = paths.map((path, i) =>
+      acquireResource({
+        kind: i % 2 === 0 ? "mdx-iframe" : "web-iframe",
+        documentPath: path,
+        format: i % 2 === 0 ? "mdx" : "web",
+      }),
+    );
+    for (const release of releases) release();
+
+    const live = liveDocumentPaths({
+      activePath: paths[0],
+      previousActivePath: paths[1],
+      protectedPaths: new Set(),
+      recentPaths: paths,
+      formatByPath: new Map(paths.map((path, i) => [path, i % 2 === 0 ? "mdx" : "web"])),
+    });
+
+    expect(live.size).toBeLessThanOrEqual(LIVE_TAB_LIMIT);
+    expect(live.has(paths[0])).toBe(true);
+    expect(live.has(paths[1])).toBe(true);
+  });
 });

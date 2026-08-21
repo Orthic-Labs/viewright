@@ -1,6 +1,11 @@
 import { decodeHtmlEntities, parseHtmlFragmentForBody, parseHtmlTree } from "./sourceMap";
 import { buildHtmlEditableBody } from "./htmlMutationEngine";
-import type { HtmlMutationPlan, HtmlSourcePatch, HtmlSourceRange, HtmlRevision } from "./htmlMutationEngine";
+import type {
+  HtmlMutationPlan,
+  HtmlSourcePatch,
+  HtmlSourceRange,
+  HtmlRevision,
+} from "./htmlMutationEngine";
 import type { HtmlSafeBlockMatch } from "./sourceMap";
 
 /**
@@ -48,7 +53,8 @@ export type RichBlockOp =
   | { kind: "setLink"; href: string }
   | { kind: "removeLink" }
   | { kind: "imageReplace"; src: string }
-  | { kind: "setAttribute"; name: string; value: string };
+  | { kind: "setAttribute"; name: string; value: string }
+  | { kind: "removeAttribute"; name: string };
 
 export class HtmlOperationError extends Error {
   constructor(
@@ -107,8 +113,11 @@ interface LocatedNode {
  * planning quadratic: a 400-row table cost seconds of main-thread time. Every
  * lookup below is now a scan over this single precomputed list.
  */
-let locationCache: { source: string; nodes: LocatedNode[]; byRange: Map<string, LocatedNode> } | null =
-  null;
+let locationCache: {
+  source: string;
+  nodes: LocatedNode[];
+  byRange: Map<string, LocatedNode>;
+} | null = null;
 
 function rangeKey(range: HtmlSourceRange): string {
   return `${range.start}:${range.end}`;
@@ -166,9 +175,7 @@ function locationFromNode(source: string, found: any): HtmlElementLocation | nul
   const startTag = loc.startTag
     ? { start: loc.startTag.startOffset, end: loc.startTag.endOffset }
     : null;
-  const endTag = loc.endTag
-    ? { start: loc.endTag.startOffset, end: loc.endTag.endOffset }
-    : null;
+  const endTag = loc.endTag ? { start: loc.endTag.startOffset, end: loc.endTag.endOffset } : null;
   const attrValues: Record<string, HtmlSourceRange> = {};
   const attrs: Array<{ name: string; range: HtmlSourceRange }> = [];
   for (const attr of found.attrs ?? []) {
@@ -207,7 +214,10 @@ function locationFromNode(source: string, found: any): HtmlElementLocation | nul
 }
 
 /** All authored descendant elements (with source locations) inside `rootRange`. */
-export function descendantElements(source: string, rootRange: HtmlSourceRange): HtmlElementLocation[] {
+export function descendantElements(
+  source: string,
+  rootRange: HtmlSourceRange,
+): HtmlElementLocation[] {
   return allLocations(source)
     .nodes.filter(
       (n) => n.location.range.start >= rootRange.start && n.location.range.end <= rootRange.end,
@@ -300,9 +310,12 @@ export function renameBlockPlan(
   if (!RENAMEABLE_TAGS.has(tag))
     throw new HtmlOperationError("unsupported", `Cannot rename a block to <${newTag}>.`);
   const el = locateElement(source, target);
-  if (!el) throw new HtmlOperationError("target-unresolved", "Block target does not resolve in source.");
-  if (!el.endTag) throw new HtmlOperationError("target-unresolved", "Block has no authored end tag.");
-  if (el.tagName === tag) throw new HtmlOperationError("incompatible", "Block is already that tag.");
+  if (!el)
+    throw new HtmlOperationError("target-unresolved", "Block target does not resolve in source.");
+  if (!el.endTag)
+    throw new HtmlOperationError("target-unresolved", "Block has no authored end tag.");
+  if (el.tagName === tag)
+    throw new HtmlOperationError("incompatible", "Block is already that tag.");
   // Avoid renaming into an incompatible content model inside a list/table cell.
   if (el.tagName === "li" && !["li", "p", "h1", "h2", "h3", "h4", "h5", "h6"].includes(tag))
     throw new HtmlOperationError("incompatible", `Cannot make a list item a <${tag}>.`);
@@ -310,7 +323,10 @@ export function renameBlockPlan(
   // `<p …>` — the tag name starts after the `<`; `</p>` — after the `</`. Expected slices are the
   // ACTUAL source bytes (parse5 normalizes the tag name to lowercase, so an authored <P> would
   // otherwise fail the exact-slice guard with a misleading stale error).
-  const openRange = { start: el.startTag.start + 1, end: el.startTag.start + 1 + el.tagName.length };
+  const openRange = {
+    start: el.startTag.start + 1,
+    end: el.startTag.start + 1 + el.tagName.length,
+  };
   const closeRange = { start: el.endTag.start + 2, end: el.endTag.start + 2 + el.tagName.length };
   const openPatch = patch(openRange, source.slice(openRange.start, openRange.end), tag);
   const closePatch = patch(closeRange, source.slice(closeRange.start, closeRange.end), tag);
@@ -342,10 +358,17 @@ export function setAttributePlan(
   expectedRevision: HtmlRevision,
 ): HtmlMutationPlan {
   const el = locateElement(source, target);
-  if (!el) throw new HtmlOperationError("target-unresolved", "Attribute target does not resolve in source.");
+  if (!el)
+    throw new HtmlOperationError(
+      "target-unresolved",
+      "Attribute target does not resolve in source.",
+    );
   const name = attrName.toLowerCase();
   if (!ATTR_NAME.test(name))
-    throw new HtmlOperationError("unsupported", `${JSON.stringify(attrName)} is not a valid attribute name.`);
+    throw new HtmlOperationError(
+      "unsupported",
+      `${JSON.stringify(attrName)} is not a valid attribute name.`,
+    );
   const existing = el.attrValues[name];
   const patches: HtmlSourcePatch[] = [];
   if (existing) {
@@ -355,15 +378,34 @@ export function setAttributePlan(
     // so rewrite the whole `name=value` span with deterministic double quoting.
     const quote = source[existing.start - 1];
     if (quote === '"') {
-      patches.push(patch(existing, source.slice(existing.start, existing.end), newValue.replace(/"/g, "&quot;")));
+      patches.push(
+        patch(
+          existing,
+          source.slice(existing.start, existing.end),
+          newValue.replace(/"/g, "&quot;"),
+        ),
+      );
     } else if (quote === "'") {
-      patches.push(patch(existing, source.slice(existing.start, existing.end), newValue.replace(/'/g, "&#39;")));
+      patches.push(
+        patch(
+          existing,
+          source.slice(existing.start, existing.end),
+          newValue.replace(/'/g, "&#39;"),
+        ),
+      );
     } else {
       const whole = el.attrs.find((a) => a.name === name)?.range;
       if (!whole)
-        throw new HtmlOperationError("target-unresolved", "Unquoted attribute has no resolvable span.");
+        throw new HtmlOperationError(
+          "target-unresolved",
+          "Unquoted attribute has no resolvable span.",
+        );
       patches.push(
-        patch(whole, source.slice(whole.start, whole.end), `${name}="${newValue.replace(/"/g, "&quot;")}"`),
+        patch(
+          whole,
+          source.slice(whole.start, whole.end),
+          `${name}="${newValue.replace(/"/g, "&quot;")}"`,
+        ),
       );
     }
   } else {
@@ -383,6 +425,46 @@ export function setAttributePlan(
     mutationBoundary: { ...target },
     impactBoundary: { ...target },
     patches,
+  };
+}
+
+/** Remove one authored attribute while preserving every other start-tag byte exactly. */
+export function removeAttributePlan(
+  source: string,
+  target: HtmlSourceRange,
+  attrName: string,
+  expectedRevision: HtmlRevision,
+): HtmlMutationPlan {
+  const el = locateElement(source, target);
+  if (!el)
+    throw new HtmlOperationError(
+      "target-unresolved",
+      "Attribute target does not resolve in source.",
+    );
+  const name = attrName.trim().toLowerCase();
+  if (!ATTR_NAME.test(name))
+    throw new HtmlOperationError(
+      "unsupported",
+      `${JSON.stringify(attrName)} is not a valid attribute name.`,
+    );
+  const authored = el.attrs.find((attribute) => attribute.name.toLowerCase() === name);
+  if (!authored)
+    throw new HtmlOperationError("target-unresolved", `Attribute ${name} no longer exists.`);
+  // Include surrounding whitespace when possible so removing the attribute cannot leave a doubled
+  // gap in the authored start tag; the untouched quote/style of every sibling remains byte-identical.
+  let start = authored.range.start;
+  let end = authored.range.end;
+  while (start > el.startTag.start && /\s/.test(source[start - 1] ?? "")) start--;
+  if (start === authored.range.start) {
+    while (end < el.startTag.end && /\s/.test(source[end] ?? "")) end++;
+  }
+  const range = { start, end };
+  return {
+    operation: "removeAttribute",
+    expectedRevision,
+    mutationBoundary: { ...target },
+    impactBoundary: { ...target },
+    patches: [patch(range, source.slice(range.start, range.end), "")],
   };
 }
 
@@ -436,7 +518,9 @@ export function imageReplacePlan(
     expectedRevision,
     mutationBoundary: { ...imageRange },
     impactBoundary: { ...imageRange },
-    patches: [patch(el.attrValues.src, source.slice(el.attrValues.src.start, el.attrValues.src.end), src)],
+    patches: [
+      patch(el.attrValues.src, source.slice(el.attrValues.src.start, el.attrValues.src.end), src),
+    ],
   };
 }
 
@@ -458,7 +542,10 @@ function assertWrapRangeIsSiblingBoundary(source: string, range: HtmlSourceRange
       "Wrap range must start and end on authored element boundaries.",
     );
   if (startNode.location.range.start > endNode.location.range.start)
-    throw new HtmlOperationError("ambiguous", "Wrap range is reversed relative to authored elements.");
+    throw new HtmlOperationError(
+      "ambiguous",
+      "Wrap range is reversed relative to authored elements.",
+    );
   const parentOf = (n: LocatedNode): HtmlElementLocation | null =>
     n.ancestors[n.ancestors.length - 1] ?? null;
   const startParent = parentOf(startNode);
@@ -508,8 +595,10 @@ export function unwrapPlan(
   expectedRevision: HtmlRevision,
 ): HtmlMutationPlan {
   const el = locateElement(source, elementRange);
-  if (!el) throw new HtmlOperationError("target-unresolved", "Unwrap target does not resolve in source.");
-  if (!el.endTag) throw new HtmlOperationError("target-unresolved", "Container has no authored end tag.");
+  if (!el)
+    throw new HtmlOperationError("target-unresolved", "Unwrap target does not resolve in source.");
+  if (!el.endTag)
+    throw new HtmlOperationError("target-unresolved", "Container has no authored end tag.");
   return {
     operation: "unwrap",
     expectedRevision,
@@ -529,7 +618,8 @@ export function deleteNodePlan(
   expectedRevision: HtmlRevision,
 ): HtmlMutationPlan {
   const el = locateElement(source, elementRange);
-  if (!el) throw new HtmlOperationError("target-unresolved", "Delete target does not resolve in source.");
+  if (!el)
+    throw new HtmlOperationError("target-unresolved", "Delete target does not resolve in source.");
   // Removing an element merges the whitespace text nodes that surrounded it into one, so the
   // parsed node multiset just outside the element's own span legitimately changes. Declare the
   // impact as the authored parent (clamped to the editable body, since a top-level block's parent
@@ -565,7 +655,8 @@ export function insertSiblingPlan(
   expectedRevision: HtmlRevision,
 ): HtmlMutationPlan {
   const anchor = locateElement(source, anchorRange);
-  if (!anchor) throw new HtmlOperationError("target-unresolved", "Anchor element does not resolve in source.");
+  if (!anchor)
+    throw new HtmlOperationError("target-unresolved", "Anchor element does not resolve in source.");
   const t = tag.trim().toLowerCase();
   if (!RENAMEABLE_TAGS.has(t) && !["ul", "ol"].includes(t))
     throw new HtmlOperationError("unsupported", `Cannot insert a <${tag}> sibling.`);
@@ -598,7 +689,11 @@ export function imageInsertPlan(
   expectedRevision: HtmlRevision,
 ): HtmlMutationPlan {
   const el = locateElement(source, anchorRange);
-  if (!el) throw new HtmlOperationError("target-unresolved", "Image container does not resolve in source.");
+  if (!el)
+    throw new HtmlOperationError(
+      "target-unresolved",
+      "Image container does not resolve in source.",
+    );
   if (!el.endTag)
     throw new HtmlOperationError("target-unresolved", "Image container has no authored end tag.");
   const escaped = src.replace(/"/g, "&quot;");
@@ -666,7 +761,8 @@ function segmentsOf(nodes: readonly any[]): InlineSegment[] | null {
   const segments: InlineSegment[] = [];
   for (const node of nodes) {
     const loc = node.sourceCodeLocation;
-    if (!loc || typeof loc.startOffset !== "number" || typeof loc.endOffset !== "number") return null;
+    if (!loc || typeof loc.startOffset !== "number" || typeof loc.endOffset !== "number")
+      return null;
     const children = segmentsOf(node.childNodes ?? []);
     if (!children) return null;
     segments.push({
@@ -708,7 +804,10 @@ function patchSegments(
 ): HtmlSourcePatch[] | null {
   // Exact tag correspondence is safe even when decoded text is equal: output markup may have
   // changed below it (e.g. text -> <strong>text</strong>), while its authored wrapper must stay.
-  if (before.length === after.length && before.every((b, index) => b.tagName === after[index].tagName)) {
+  if (
+    before.length === after.length &&
+    before.every((b, index) => b.tagName === after[index].tagName)
+  ) {
     const patches: HtmlSourcePatch[] = [];
     for (let i = 0; i < before.length; i++) {
       const next = patchSegment(source, before[i], after[i], sourceOffset, afterHtml);
@@ -790,7 +889,9 @@ function patchSegments(
           end: sourceOffset + beforeGap[beforeGap.length - 1].range.end,
         }
       : { start: sourceOffset + insertion, end: sourceOffset + insertion };
-    patches.push(patch(range, source.slice(range.start, range.end), sliceSegments(afterHtml, afterGap)));
+    patches.push(
+      patch(range, source.slice(range.start, range.end), sliceSegments(afterHtml, afterGap)),
+    );
     return true;
   };
   let prevBefore = 0;
@@ -810,9 +911,7 @@ function patchSegments(
     prevBefore = matchedBefore + 1;
     prevAfter = matchedAfter + 1;
   }
-  const tailInsertion = before.length
-    ? before[before.length - 1].range.end
-    : ownerBefore.end;
+  const tailInsertion = before.length ? before[before.length - 1].range.end : ownerBefore.end;
   if (!patchGap(prevBefore, before.length, prevAfter, after.length, tailInsertion)) return null;
   return patches;
 }
@@ -840,7 +939,11 @@ function patchSegment(
   if (before.text === after.text) return [];
   const range = { start: sourceOffset + before.range.start, end: sourceOffset + before.range.end };
   return [
-    patch(range, source.slice(range.start, range.end), afterHtml.slice(after.range.start, after.range.end)),
+    patch(
+      range,
+      source.slice(range.start, range.end),
+      afterHtml.slice(after.range.start, after.range.end),
+    ),
   ];
 }
 
@@ -1096,7 +1199,8 @@ export function tableInsertColumnPlan(
   if (grid.rows.length === 0)
     throw new HtmlOperationError("target-unresolved", "Table has no authored rows.");
   const anchor = anchorGridPosition(grid, anchorCell);
-  if (!anchor) throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
+  if (!anchor)
+    throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
 
   // Insert after the anchor's full grid span (or before its start), never clamp an
   // out-of-range column to a neighbouring cell.
@@ -1153,12 +1257,11 @@ export function tableDeleteRowPlan(
   const rowspansIntoBelow = grid.rows[rowIndex].cells.some(
     (c) => readSpanAttr(source, c.cell, "rowspan") > 1,
   );
-  const coveredByAbove = Array.from(grid.slots[rowIndex]?.values() ?? []).some((slot) => slot.covered);
+  const coveredByAbove = Array.from(grid.slots[rowIndex]?.values() ?? []).some(
+    (slot) => slot.covered,
+  );
   if (rowspansIntoBelow || coveredByAbove)
-    throw new HtmlOperationError(
-      "ambiguous",
-      "Row delete would orphan a rowspan; refusing.",
-    );
+    throw new HtmlOperationError("ambiguous", "Row delete would orphan a rowspan; refusing.");
 
   return {
     operation: "tableDeleteRow",
@@ -1185,7 +1288,8 @@ export function tableDeleteColumnPlan(
 
   const grid = buildTableGrid(source, tableRange, table);
   const anchor = anchorGridPosition(grid, anchorCell);
-  if (!anchor) throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
+  if (!anchor)
+    throw new HtmlOperationError("target-unresolved", "Anchor cell is not in a row of the table.");
   if (anchor.gridEnd - anchor.gridStart !== 1)
     throw new HtmlOperationError(
       "ambiguous",
@@ -1206,7 +1310,9 @@ export function tableDeleteColumnPlan(
         "ambiguous",
         "Column delete would split a colspan cell; refusing.",
       );
-    patches.push(patch(slot.cell.range, source.slice(slot.cell.range.start, slot.cell.range.end), ""));
+    patches.push(
+      patch(slot.cell.range, source.slice(slot.cell.range.start, slot.cell.range.end), ""),
+    );
   }
   return {
     operation: "tableDeleteColumn",
@@ -1249,7 +1355,8 @@ function containingAncestor(
   let bestSpan = Infinity;
   for (const { location } of allLocations(source).nodes) {
     const { start, end } = location.range;
-    const strictlyContains = start <= range.start && end >= range.end && (start < range.start || end > range.end);
+    const strictlyContains =
+      start <= range.start && end >= range.end && (start < range.start || end > range.end);
     if (!strictlyContains || !predicate(location.tagName)) continue;
     const span = end - start;
     if (span < bestSpan) {
@@ -1306,11 +1413,23 @@ export function planStructuralOp(
       throw new HtmlOperationError("target-unresolved", "No table context resolves the cell.");
     switch (action) {
       case "insertRow":
-        return tableInsertRowPlan(source, ctx.table.range, ctx.row.range, "after", expectedRevision);
+        return tableInsertRowPlan(
+          source,
+          ctx.table.range,
+          ctx.row.range,
+          "after",
+          expectedRevision,
+        );
       case "deleteRow":
         return tableDeleteRowPlan(source, ctx.table.range, ctx.row.range, expectedRevision);
       case "insertColumn":
-        return tableInsertColumnPlan(source, ctx.table.range, ctx.cell.range, "after", expectedRevision);
+        return tableInsertColumnPlan(
+          source,
+          ctx.table.range,
+          ctx.cell.range,
+          "after",
+          expectedRevision,
+        );
       case "deleteColumn":
         return tableDeleteColumnPlan(source, ctx.table.range, ctx.cell.range, expectedRevision);
       default:
@@ -1321,8 +1440,7 @@ export function planStructuralOp(
     }
   }
   const ctx = resolveListItemContext(source, anchorRange);
-  if (!ctx)
-    throw new HtmlOperationError("target-unresolved", "No list context resolves the item.");
+  if (!ctx) throw new HtmlOperationError("target-unresolved", "No list context resolves the item.");
   switch (action) {
     case "insertItem":
       return listInsertItemPlan(source, ctx.list.range, ctx.item.range, "after", expectedRevision);

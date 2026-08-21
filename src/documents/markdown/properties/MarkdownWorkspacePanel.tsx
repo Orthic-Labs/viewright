@@ -37,6 +37,7 @@ import { MarkdownLinkPanel } from "../references/MarkdownLinkPanel";
 import { acquireMarkdownResource } from "../markdownResourceLifecycle";
 import { MarkdownTableToolbarGroup } from "../tables/MarkdownTableControls";
 import type { MarkdownTableContext } from "../tables/markdownTableCommands";
+import type { MarkdownToolbarState } from "../MarkdownEditor";
 import { DocumentToolbarSearch, type DocumentSearchMode } from "../../DocumentToolbarFind";
 import { BackToTopButton } from "../../BackToTopButton";
 import { scrollBehaviorForMotion } from "../../../state/motion";
@@ -57,6 +58,8 @@ export function MarkdownWorkspacePanel({
   onInsertImage,
   getEditorView,
   tableContext,
+  toolbarState,
+  onEditWholeTable,
   scrollContainerRef,
   onScroll,
   findBar,
@@ -80,9 +83,11 @@ export function MarkdownWorkspacePanel({
   onInsertImage?: () => void;
   getEditorView?: () => import("prosemirror-view").EditorView | null;
   /** Current caret table context (null outside a table); drives the toolbar's contextual
-   *  Row/Column/Align/Source/More group. Owned by the split pane, bubbled up from the editor's
+   *  whole-table/Row/Column/Align/More group. Owned by the split pane, bubbled up from the editor's
    *  own ProseMirror transactions — see MarkdownEditor's onTableContextChange. */
   tableContext?: MarkdownTableContext | null;
+  toolbarState?: MarkdownToolbarState;
+  onEditWholeTable?: (range: { from: number; to: number }) => void;
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
   onScroll?: UIEventHandler<HTMLDivElement>;
   findBar?: ReactNode;
@@ -90,6 +95,13 @@ export function MarkdownWorkspacePanel({
   onRequestFind?: () => void;
   onRequestReplace?: () => void;
 }): ReactNode {
+  const effectiveToolbarState = toolbarState ?? {
+    headingLevel: null,
+    bold: false,
+    italic: false,
+    strike: false,
+    code: false,
+  };
   const [surface, setSurface] = useState<WorkspaceSurface | null>(null);
   const activeSurface = chromeHidden ? null : surface;
   const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -391,6 +403,7 @@ export function MarkdownWorkspacePanel({
                         label="H1"
                         title={headingReason ?? "Heading 1"}
                         ariaLabel="Heading 1"
+                        active={effectiveToolbarState.headingLevel === 1}
                         disabled={!!headingReason}
                         onRun={() => applyHeading(1)}
                       />
@@ -398,6 +411,7 @@ export function MarkdownWorkspacePanel({
                         label="H2"
                         title={headingReason ?? "Heading 2"}
                         ariaLabel="Heading 2"
+                        active={effectiveToolbarState.headingLevel === 2}
                         disabled={!!headingReason}
                         onRun={() => applyHeading(2)}
                       />
@@ -405,6 +419,7 @@ export function MarkdownWorkspacePanel({
                         label="H3"
                         title={headingReason ?? "Heading 3"}
                         ariaLabel="Heading 3"
+                        active={effectiveToolbarState.headingLevel === 3}
                         disabled={!!headingReason}
                         onRun={() => applyHeading(3)}
                       />
@@ -415,6 +430,7 @@ export function MarkdownWorkspacePanel({
                         label="B"
                         title={inlineReason ?? "Bold (Ctrl+B)"}
                         ariaLabel="Bold (Ctrl+B)"
+                        active={effectiveToolbarState.bold}
                         disabled={!!inlineReason}
                         bold
                         onRun={() => applyInlineWrap("**", "**")}
@@ -423,6 +439,7 @@ export function MarkdownWorkspacePanel({
                         label="I"
                         title={inlineReason ?? "Italic (Ctrl+I)"}
                         ariaLabel="Italic (Ctrl+I)"
+                        active={effectiveToolbarState.italic}
                         disabled={!!inlineReason}
                         italic
                         onRun={() => applyInlineWrap("*", "*")}
@@ -431,6 +448,7 @@ export function MarkdownWorkspacePanel({
                         label="S"
                         title={inlineReason ?? "Strikethrough"}
                         ariaLabel="Strikethrough"
+                        active={effectiveToolbarState.strike}
                         disabled={!!inlineReason}
                         strike
                         onRun={() => applyInlineWrap("~~", "~~")}
@@ -439,6 +457,7 @@ export function MarkdownWorkspacePanel({
                         label={<span className="font-mono">`</span>}
                         title={inlineReason ?? "Inline code"}
                         ariaLabel="Inline code"
+                        active={effectiveToolbarState.code}
                         disabled={!!inlineReason}
                         onRun={() => applyInlineWrap("`", "`", "code")}
                       />
@@ -536,6 +555,7 @@ export function MarkdownWorkspacePanel({
                   context={tableContext}
                   getEditorView={() => getEditorView?.() ?? null}
                   onRevealSource={onJumpToRange}
+                  onEditWholeTable={onEditWholeTable}
                 />
               )}
               <ToolButton

@@ -28,6 +28,8 @@ export type ResourceKind =
   | "prosemirror-view"
   | "markdown-mermaid"
   | "html-iframe"
+  | "mdx-iframe"
+  | "web-iframe"
   | "docx-editor"
   | "pdf-document"
   | "pdf-worker"
@@ -36,13 +38,24 @@ export type ResourceKind =
   | "image-decoded"
   | "fabric-canvas";
 
-export type DocumentFormat = "txt" | "md" | "html" | "docx" | "pdf" | "image" | "unknown";
+export type DocumentFormat =
+  | "txt"
+  | "md"
+  | "mdx"
+  | "html"
+  | "web"
+  | "docx"
+  | "pdf"
+  | "image"
+  | "unknown";
 
 const RUNTIME_CLASS: Record<ResourceKind, RuntimeClass> = {
   "codemirror-view": "light",
   "prosemirror-view": "medium",
   "markdown-mermaid": "medium",
   "html-iframe": "heavy",
+  "mdx-iframe": "heavy",
+  "web-iframe": "heavy",
   "docx-editor": "heavy",
   "pdf-document": "heavy",
   "pdf-worker": "heavy",
@@ -220,7 +233,8 @@ export function runtimeClassFor(kind: ResourceKind): RuntimeClass {
 
 /**
  * Formats whose viewer/editor always allocates at least one heavy resource kind while mounted
- * (html-iframe, docx-editor, pdf-document, image-viewer — see `RUNTIME_CLASS`). This is a static
+ * (html-iframe, mdx-iframe, web-iframe, docx-editor, pdf-document, image-viewer — see
+ * `RUNTIME_CLASS`). This is a static
  * fact about the format, independent of whether any instance currently has a live census entry.
  *
  * The mount policy needs this because `heavyResourcesForDocument` answers "what is resident right
@@ -230,6 +244,8 @@ export function runtimeClassFor(kind: ResourceKind): RuntimeClass {
  */
 const INTRINSICALLY_HEAVY_FORMATS: ReadonlySet<DocumentFormat> = new Set([
   "html",
+  "mdx",
+  "web",
   "docx",
   "pdf",
   "image",

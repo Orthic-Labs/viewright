@@ -20,6 +20,8 @@ export interface SourceLinkState {
 }
 
 export interface TextEditorProps {
+  /** Exact owning tab path for resource census attribution. */
+  documentPath?: string;
   text: string;
   onChange: (text: string) => void;
   onSave: () => void;

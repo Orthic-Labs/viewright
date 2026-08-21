@@ -6,6 +6,8 @@ export interface HtmlPageBuffer {
   original: string;
   /** Live, editable content. */
   edited: string;
+  /** Monotonic in-session revision owned by this page buffer (source checksum remains fallback). */
+  revision?: number;
   /** Encoding the page was read as, preserved on save. */
   encoding: string;
   /** On-disk identity captured at read/save time for conflict detection. */

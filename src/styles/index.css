@@ -523,6 +523,13 @@ body {
 }
 
 /* Markdown Hybrid editor — ProseMirror owns editable prose, raw blocks stay source-only. */
+.vr-markdown-document-geometry {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 96rem;
+  margin-inline: auto;
+}
+
 .vr-pm-markdown-doc {
   box-sizing: border-box;
   width: 100%;
@@ -556,6 +563,42 @@ body {
    toolbar-to-document gap is half the previous inset without changing spacing inside the document. */
 .vr-pm-markdown-doc > :first-child {
   margin-top: 0;
+}
+
+.vr-pm-table-scroll.vr-markdown-table-occluded {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.vr-markdown-table-block-editor {
+  min-height: 12rem;
+  color: var(--doc-fg);
+}
+
+.vr-markdown-table-block-editor table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.vr-markdown-table-block-editor th,
+.vr-markdown-table-block-editor td {
+  min-width: 8rem;
+  border-right: 1px solid var(--reader-line);
+  border-bottom: 1px solid var(--reader-line);
+  padding: 0.45rem;
+  vertical-align: top;
+}
+
+.vr-markdown-table-block-editor input {
+  width: 100%;
+  min-width: 7rem;
+  border: 1px solid var(--reader-line);
+  border-radius: 0.3rem;
+  background: var(--reader-surface);
+  color: var(--doc-fg);
+  padding: 0.35rem 0.45rem;
 }
 
 .vr-pm-markdown-doc h1,

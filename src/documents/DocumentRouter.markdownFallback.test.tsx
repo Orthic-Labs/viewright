@@ -13,5 +13,8 @@ describe("Markdown first paint", () => {
       background: "var(--reader-surface)",
       color: "var(--doc-fg)",
     });
+    expect(container.querySelector("[data-vr-markdown-first-paint] pre")).toHaveClass(
+      "vr-markdown-document-geometry",
+    );
   });
 });

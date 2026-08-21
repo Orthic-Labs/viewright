@@ -86,8 +86,13 @@ export function MdxSplitPane({
   );
   const renderedText = localText;
   const containerRef = useRef<HTMLDivElement>(null);
-  const { sourceWidth, setSourceWidth, sourceFullscreen, drawerProps } =
-    useMarkdownSourceDrawer(renderedText);
+  const { sourceWidth, setSourceWidth, sourceFullscreen, drawerProps } = useMarkdownSourceDrawer(
+    renderedText,
+    undefined,
+    undefined,
+    undefined,
+    documentPath,
+  );
 
   // The active surface owns find: the source editor while the drawer is open, else the MDX
   // preview. publish() exposes whichever is active so neither child's register/unregister can
@@ -130,19 +135,16 @@ export function MdxSplitPane({
       {/* Preview is ALWAYS mounted (never remounts when the source drawer opens/closes). */}
       {!(drawer && sourceFullscreen) && (
         <section className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout relative shrink-0 border-b border-line bg-panel-2 text-muted">
-            <div
-              role="toolbar"
-              aria-label="MDX tools"
-              className="vr-document-toolbar-main min-h-9 min-w-0"
-            />
-            <DocumentToolbarSearch
-              findBar={drawer ? undefined : findBar}
-              activeMode={drawer ? undefined : findMode}
-              onRequestFind={onRequestFind}
-              onRequestReplace={undefined}
-            />
-          </div>
+          {!drawer && findBar ? (
+            <div className="no-print vr-chrome vr-document-toolbar vr-document-toolbar-search-layout relative shrink-0 border-b border-line bg-panel-2 text-muted">
+              <DocumentToolbarSearch
+                findBar={findBar}
+                activeMode={findMode}
+                onRequestFind={onRequestFind}
+                onRequestReplace={undefined}
+              />
+            </div>
+          ) : null}
           <div data-document-scroll className="min-h-0 flex-1 overflow-auto">
             <MdxPreviewFrame
               source={renderedText}
@@ -172,6 +174,7 @@ export function MdxSplitPane({
 
       {drawer && (
         <MarkdownSourceDrawer
+          documentPath={documentPath}
           text={renderedText}
           onChange={handleChange}
           onSave={onSave}

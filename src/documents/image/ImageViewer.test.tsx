@@ -2,10 +2,11 @@
 
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../types";
 import { ImageViewer } from "./ImageViewer";
-import { resetImageEditStoreForTests } from "./imageEditStore";
+import { getImageEditSnapshot, resetImageEditStoreForTests } from "./imageEditStore";
 
 // documentPrinting.ts statically imports pdfjs-dist for the PDF print path; its canvas module
 // references DOMMatrix at eval time, which jsdom doesn't provide. This test never prints a PDF, so a
@@ -24,10 +25,13 @@ const bridge = vi.hoisted(() => ({
 vi.mock("../../state/tauriBridge", () => bridge);
 
 vi.mock("./ImageViewerToolbar", () => ({
-  ImageViewerToolbar: ({ onTool }: { onTool: (tool: "text") => void }) => (
+  ImageViewerToolbar: ({ onTool }: { onTool: (tool: "text" | "view") => void }) => (
     <div>
       <button type="button" onClick={() => onTool("text")}>
         text
+      </button>
+      <button type="button" onClick={() => onTool("view")}>
+        view
       </button>
       <input aria-label="Toolbar text input" />
     </div>
@@ -47,12 +51,48 @@ const imageDoc: LoadedDocument = {
   content: "data:image/png;base64,iVBORw0KGgo=",
 };
 
-describe("ImageViewer text keyboard deletion", () => {
-  afterEach(cleanup);
+const firstDoc: LoadedDocument = {
+  path: "D:\\ViewRight QA\\first.png",
+  displayName: "first.png",
+  format: "image",
+  assetUrl: "asset://first",
+  content: "data:image/png;base64,first",
+};
 
+const siblingDocs: Record<string, LoadedDocument> = {
+  [firstDoc.path]: firstDoc,
+  [imageDoc.path]: { ...imageDoc, assetUrl: "asset://image" },
+};
+
+const originalDecode = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "decode");
+
+function SameMountedPagingHarness() {
+  const [doc, setDoc] = useState(firstDoc);
+  return (
+    <ImageViewer
+      doc={doc}
+      onChange={vi.fn()}
+      registerSave={vi.fn()}
+      onOpenSibling={(_, targetPath) => setDoc(siblingDocs[targetPath] ?? firstDoc)}
+    />
+  );
+}
+
+describe("ImageViewer text keyboard deletion", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetImageEditStoreForTests();
+    Object.defineProperty(HTMLImageElement.prototype, "decode", {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockResolvedValue(undefined),
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    if (originalDecode) Object.defineProperty(HTMLImageElement.prototype, "decode", originalDecode);
+    else delete (HTMLImageElement.prototype as HTMLImageElement & { decode?: unknown }).decode;
   });
 
   it("deletes the selected text layer when Delete is pressed outside a text input", async () => {
@@ -121,5 +161,39 @@ describe("ImageViewer text keyboard deletion", () => {
 
     expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1");
     expect(onOpenSibling).not.toHaveBeenCalled();
+  });
+
+  it("preserves each sibling edit and history across same-mounted A-to-B-to-A paging", async () => {
+    render(<SameMountedPagingHarness />);
+
+    await waitFor(() => expect(bridge.listSiblingImages).toHaveBeenCalledWith(firstDoc.path));
+    fireEvent.click(screen.getByRole("button", { name: "text" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "view" }));
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await waitFor(() => expect(bridge.listSiblingImages).toHaveBeenCalledWith(imageDoc.path));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "0"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "text" }));
+    fireEvent.click(screen.getByRole("button", { name: "text" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "2"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "view" }));
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await waitFor(() => expect(bridge.listSiblingImages).toHaveBeenCalledWith(firstDoc.path));
+    await waitFor(() =>
+      expect(screen.getByTestId("stage")).toHaveAttribute("data-text-count", "1"),
+    );
+
+    expect(getImageEditSnapshot(firstDoc.path)?.edit.text).toHaveLength(1);
+    expect(getImageEditSnapshot(firstDoc.path)?.undo).toHaveLength(1);
+    expect(getImageEditSnapshot(imageDoc.path)?.edit.text).toHaveLength(2);
+    expect(getImageEditSnapshot(imageDoc.path)?.undo).toHaveLength(2);
   });
 });

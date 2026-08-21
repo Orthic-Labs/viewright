@@ -1,6 +1,7 @@
 # ViewRight Markdown Rich Editing — Final Shape
 
 **Status:** final implementation authority  
+**Status note:** implementation status in this rationale is historical; `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` supersedes it.
 **Date:** 2026-08-19  
 **Primary owner:** `src/documents/markdown/`  
 **Shared contract:** `02-RICH-EDITING-SHARED-CONTRACT.md`  

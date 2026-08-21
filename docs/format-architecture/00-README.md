@@ -1,41 +1,53 @@
 # ViewRight Format Architecture Pack
 
-**Date:** 2026-08-19  
-**Basis:** current connected GitHub `main` for `bogusyogi/viewright`, plus the final HTML/Markdown decisions from this review.  
+**Date:** 2026-08-21
+**Basis:** `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` at audited `main` `eb11e3a596408965a8f86681980f78e4e0c5fd2f`, plus its detailed rich-edit acceptance companion.
 **Purpose:** architecture handoff and adversarial review pack for Fable.  
 **Priority:** correctness/data safety is a hard floor; **within that floor, resident resource usage is the primary optimization objective**, followed by input latency, cold-start/first-open cost, and warm-switch smoothness.
 
-> This pack can only see the connected GitHub `main`. Unpushed local changes are not represented.
+> `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` is current status authority. Documents `01`–`08` retain architecture/design rationale, but their historical status claims do not override `10`.
 
 ---
 
 ## Reading order
 
-1. `01-PERFORMANCE-AND-RESOURCE-CONTRACT.md`  
+1. `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md`
+   Cross-format status, priorities, execution order, and definition of done.
+
+2. `09-RICH-EDITING-PRODUCT-ACCEPTANCE-YARDSTICK.md`
+   Detailed Markdown/HTML interaction acceptance for gaps referenced by `10`.
+
+3. `01-PERFORMANCE-AND-RESOURCE-CONTRACT.md`
    Cross-format non-negotiables. Every other document is subordinate to this contract.
 
-2. `02-RICH-EDITING-SHARED-CONTRACT.md`  
+4. `02-RICH-EDITING-SHARED-CONTRACT.md`
    What HTML/Markdown share and, more importantly, what they do not.
 
-3. `03-MARKDOWN-FINAL-SHAPE.md`
+5. `03-MARKDOWN-FINAL-SHAPE.md`
 
-4. `04-HTML-FINAL-SHAPE.md`
+6. `04-HTML-FINAL-SHAPE.md`
 
-5. `05-DOCX-FINAL-SHAPE.md`
+7. `05-DOCX-FINAL-SHAPE.md`
 
-6. `06-TXT-FINAL-SHAPE.md`
+8. `06-TXT-FINAL-SHAPE.md`
 
-7. `07-IMAGE-FINAL-SHAPE.md`
+9. `07-IMAGE-FINAL-SHAPE.md`
 
-8. `08-PDF-FINAL-SHAPE-AND-EDITING-PATH.md`
+10. `08-PDF-FINAL-SHAPE-AND-EDITING-PATH.md`
 
-9. `97-REVISION-NOTES.md`  
+11. `11-MDX-FINAL-SHAPE.md`
+   MDX canonical source, opaque sandbox, iframe resource ownership, & acceptance gates.
+
+12. `12-WEB-LIVE-PREVIEW-FINAL-SHAPE.md`
+   Session-only URL preview security, iframe lifetime, reload semantics, & inactive-runtime gate.
+
+13. `97-REVISION-NOTES.md`
    Changes incorporated after adversarial review.
 
-10. `98-EVIDENCE-MAP.md`  
+14. `98-EVIDENCE-MAP.md`
    Repo/current-source evidence map and external primary references.
 
-11. `99-FABLE-REVIEW-BRIEF.md`  
+15. `99-FABLE-REVIEW-BRIEF.md`
    Adversarial review questions and failure modes.
 
 ---
@@ -132,19 +144,32 @@ These are architectural invariants, not implementation trivia.
 
 12. **PDF content/object editing:** do not assume PDF.js can do this. Introduce PDFium only for a demonstrated required capability gap, preferably behind a lazy edit-only/native boundary.
 
-## Current implementation status — remote `24665234`
+## Current implementation status — audited `main` `eb11e3a596408965a8f86681980f78e4e0c5fd2f`
 
-The following review items are closed in source and tests; their remaining gates stay explicit.
+This is the reconciliation matrix from `10`; update detailed status there first.
 
-| Item | Closing evidence | Remaining gap | Measurement gate / next allowed action |
-|---|---|---|---|
-| Image dirty-state ownership | `51bc6bc0`; lossless snapshot retention and explicit tab-close cleanup in `1d84e7f5` | Fabric/decoded-image residency still needs measurement | Shared A–E resource scenarios; then tune only if residency is material |
-| HTML final rich-edit shape | Phase A `0a3affd9`; properties/applicability/fidelity/browser completion `24665234` | Installed native acceptance remains part of final cross-format QA | Run installed native editing/visual checks with final format matrix |
-| Markdown lifecycle proof | genuine React `StrictMode` replay/final-unmount proof in `cf04702b`; lifecycle fix `6db211a5` | Browser/native acceptance remains separate | Run lifecycle plus browser/native gates before broad rich-edit signoff |
-| First-party format isolation | graph guard `0435231e` covers first-party runtimes and image first-open editing engines | No further guard expansion without a reachability regression | `pnpm verify:format-graph`; investigate only a failing boundary |
-| PDF loading | range-capable transport exists; current loader still full-fetches | URL/range transport experiment is unresolved | Compare full-fetch vs range on WKWebView and WebView2; ship only measured winner |
+| Area | Status | Main gap |
+|---|---|---|
+| Shared lazy-loading/module isolation | **PASS** | Preserve guards; no broad rewrite. |
+| Shared resource census/mount policy | **PASS** | MDX/Web iframe accounting, intrinsic costing, & CodeMirror ownership are closed. |
+| Shared toolbar primitives | **PASS** | Preserve current interaction hardening. |
+| Markdown core/source fidelity | **PASS / NATIVE GATE** | Installed interaction remains final proof. |
+| Markdown cold first paint | **PASS** | Fallback/resolved geometry shares one contract. |
+| Markdown direct table editing | **PASS / NATIVE GATE** | Focused/browser evidence passes; installed gate remains. |
+| Markdown whole-table block editing | **PASS** | Ordinary tables reach contained grid editor. |
+| Markdown toolbar state | **PASS** | Formatting/heading active state is surfaced. |
+| HTML source/mutation architecture | **PASS / NATIVE GATE** | Narrow source surgery remains accepted. |
+| HTML live H1→H2 state | **PASS** | Draft tag, typography, selection, & toolbar update before Done. |
+| HTML toolbar hierarchy | **PASS** | Separate authoring row & aligned overlay verified. |
+| HTML Properties / revision ownership | **PASS** | Exact attribute operations & monotonic revision guards implemented. |
+| DOCX engine boundary | **PASS** | Preserve specialist vendored engine. |
+| DOCX fidelity | **PASS / NATIVE GATE** | Recursive evidence extraction verifies all 24 fixtures at 1.000. |
+| TXT architecture/isolation | **PASS** | Large-file range work stays measurement-gated. |
+| Image architecture | **PASS** | Sibling paging preserves stored edits/history. |
+| PDF viewer/resource architecture | **PASS / NATIVE GATE** | Windows stays on safe buffer default pending corpus. |
+| MDX/Web resource accounting | **PASS** | Iframes are counted, released, and intrinsically heavy. |
 
-Status rows record implementation evidence, not architectural approval for future engines or abstractions.
+Passing source tests do not close native gates. `10` owns all ticket-level status changes.
 
 
 # Global stop rule

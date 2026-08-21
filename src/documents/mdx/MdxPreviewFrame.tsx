@@ -27,6 +27,7 @@ import { logEvent, logError } from "../../state/diagnostics";
 import { errorMessage } from "../../state/errors";
 import { toast } from "../../state/toastBus";
 import { printHtmlMarkup } from "../../app/documentPrinting";
+import { acquireResource } from "../../app/resourceCensus";
 
 interface Props {
   source: string;
@@ -121,6 +122,14 @@ export function MdxPreviewFrame({
 }: Props) {
   const sessionId = useMemo(() => safeRandomUUID(), []);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  useEffect(() => {
+    const release = acquireResource({
+      kind: "mdx-iframe",
+      documentPath,
+      format: "mdx",
+    });
+    return release;
+  }, [documentPath]);
   const [compileState, setCompileState] = useState<
     | { phase: "idle" }
     | { phase: "compiling" }

@@ -7,6 +7,8 @@ import { BlockDraftProvider } from "../../app/BlockDraftContext";
 import { createBlockDraftRegistry } from "../../app/blockDrafts";
 import {
   HtmlSafeBlockEditor,
+  editorTypographyForTag,
+  type HtmlPropertyAttribute,
   innerFromDoc,
   resolveOpaqueEditorBackground,
   type HtmlSafeBlockEditorHandle,
@@ -178,6 +180,7 @@ describe("HtmlSafeBlockEditor session handle", () => {
   function setupWithHandle(options?: {
     originalText?: string;
     onRichOp?: (op: RichBlockOp) => void;
+    propertyAttributes?: HtmlPropertyAttribute[];
   }) {
     const handleRef = createRef<HtmlSafeBlockEditorHandle>();
     const commit = vi.fn(() => ({ ok: true }) as const);
@@ -202,6 +205,7 @@ describe("HtmlSafeBlockEditor session handle", () => {
           geometry={geometry}
           onClose={onClose}
           onRichOp={options?.onRichOp}
+          propertyAttributes={options?.propertyAttributes}
         />
       </BlockDraftProvider>,
     );
@@ -362,6 +366,22 @@ describe("HtmlSafeBlockEditor session handle", () => {
     expect(onRichOp).toHaveBeenCalledWith({ kind: "setAttribute", name: "title", value: "Hello" });
   });
 
+  it("shows authored attributes and routes removal through the planner operation seam", async () => {
+    const onRichOp = vi.fn();
+    const { handle } = setupWithHandle({
+      onRichOp,
+      propertyAttributes: [
+        { name: "data-label", value: "Draft" },
+        { name: "title", value: "Keep me" },
+      ],
+    });
+    await act(async () => handle.requestProperties());
+    expect(screen.getByTestId("html-authored-attributes")).toHaveTextContent("data-label");
+    expect(screen.getByRole("textbox", { name: "Attribute value: title" })).toHaveValue("Keep me");
+    fireEvent.click(screen.getByRole("button", { name: "Remove attribute: title" }));
+    expect(onRichOp).toHaveBeenCalledWith({ kind: "removeAttribute", name: "title" });
+  });
+
   it("Properties rejects an empty name without closing its UI", async () => {
     const onRichOp = vi.fn();
     const { handle } = setupWithHandle({ onRichOp });
@@ -450,5 +470,13 @@ describe("resolveOpaqueEditorBackground", () => {
 
   it("keeps a partially-transparent captured colour (non-zero alpha)", () => {
     expect(resolveOpaqueEditorBackground("rgba(20, 20, 20, 0.5)")).toBe("rgba(20, 20, 20, 0.5)");
+  });
+});
+
+describe("editorTypographyForTag", () => {
+  it("updates visible heading scale during a draft-only rename", () => {
+    expect(editorTypographyForTag("h2", "h1", { fontSize: "48px" }).fontSize).toBe("1.5em");
+    expect(editorTypographyForTag("h2", "h1", { fontSize: "48px" }).fontWeight).toBe("bold");
+    expect(editorTypographyForTag("h1", "h1", { fontSize: "48px" }).fontSize).toBe("48px");
   });
 });

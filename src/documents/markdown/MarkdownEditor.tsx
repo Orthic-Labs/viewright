@@ -49,7 +49,11 @@ import {
 } from "./projection/pmSelectionBridge";
 import { projectMarkdownToPm } from "./projection/MarkdownProjection";
 import { markdownHybridSchema } from "./markdownHybridSchema";
-import { getMarkdownTableContext, markdownTablePlugins } from "./tables/markdownTableCommands";
+import {
+  getMarkdownTableContext,
+  getMarkdownTableSourceRange,
+  markdownTablePlugins,
+} from "./tables/markdownTableCommands";
 import type { MarkdownTableContext } from "./tables/markdownTableCommands";
 import {
   decodeBase64Bytes,
@@ -69,6 +73,7 @@ import {
   type MarkdownLogicalBookmark,
 } from "./assets/markdownImage";
 import { MarkdownImageDialog } from "./commands/MarkdownImageDialog";
+import { MarkdownTableEditor } from "./blockEditing/table/MarkdownTableEditor";
 import { registerMarkdownDropTarget, type NativeDropPayload } from "../../app/dropCoordination";
 import { useOptionalBlockDrafts } from "../../app/BlockDraftContext";
 import {
@@ -99,11 +104,23 @@ interface Props {
   /** Fires whenever the caret's table context changes (including null on leaving a table), so an
    *  owning toolbar outside this component's own render tree can show contextual table controls. */
   onTableContextChange?: (context: MarkdownTableContext | null) => void;
+  onToolbarStateChange?: (state: MarkdownToolbarState) => void;
+  onTableEditRequest?: (range: MarkdownSourceRange) => void;
+  tableEditRange?: MarkdownSourceRange | null;
+  onTableEditClose?: () => void;
   requestImageDialog?: number;
   core?: MarkdownDocumentCore | null;
   /** Source-map headings already collected by the owning split pane. Supplying them keeps the scan
    *  to ONE pass per revision — both surfaces need the same list, and it is recomputed per keystroke. */
   mappedHeadings?: readonly MappedMarkdownHeading[];
+}
+
+export interface MarkdownToolbarState {
+  readonly headingLevel: 1 | 2 | 3 | null;
+  readonly bold: boolean;
+  readonly italic: boolean;
+  readonly strike: boolean;
+  readonly code: boolean;
 }
 
 const EMPTY_SEARCH: SearchResult = { count: 0, activeIndex: -1 };
@@ -182,6 +199,10 @@ export function MarkdownEditor({
   onCaretOffsetChange,
   onSelectionRangeChange,
   onTableContextChange,
+  onToolbarStateChange,
+  onTableEditRequest,
+  tableEditRange,
+  onTableEditClose,
   requestImageDialog,
   core,
   mappedHeadings,
@@ -210,6 +231,9 @@ export function MarkdownEditor({
   const onCaretOffsetChangeRef = useRef(onCaretOffsetChange);
   const onSelectionRangeChangeRef = useRef(onSelectionRangeChange);
   const onTableContextChangeRef = useRef(onTableContextChange);
+  const onToolbarStateChangeRef = useRef(onToolbarStateChange);
+  const onTableEditCloseRef = useRef(onTableEditClose);
+  const onTableEditRequestRef = useRef(onTableEditRequest);
   // Last table context reported upward. Used to dedupe equivalent contexts so ordinary
   // transactions (typing, caret moves inside an unchanged table) do not emit fresh objects
   // that would rerender the whole Markdown tree. `undefined` marks "nothing emitted yet".
@@ -237,6 +261,9 @@ export function MarkdownEditor({
     onCaretOffsetChangeRef.current = onCaretOffsetChange;
     onSelectionRangeChangeRef.current = onSelectionRangeChange;
     onTableContextChangeRef.current = onTableContextChange;
+    onToolbarStateChangeRef.current = onToolbarStateChange;
+    onTableEditCloseRef.current = onTableEditClose;
+    onTableEditRequestRef.current = onTableEditRequest;
     onEditorReadyRef.current = onEditorReady;
     onSaveAsSuccessRef.current = onSaveAsSuccess;
     renderContextRef.current = {
@@ -250,6 +277,9 @@ export function MarkdownEditor({
     onCaretOffsetChange,
     onSelectionRangeChange,
     onTableContextChange,
+    onToolbarStateChange,
+    onTableEditClose,
+    onTableEditRequest,
     onChange,
     onEditorReady,
     onSaveAsSuccess,
@@ -362,6 +392,32 @@ export function MarkdownEditor({
     onTableContextChangeRef.current?.(next);
   }, []);
 
+  const emitToolbarState = useCallback((view: EditorView | null) => {
+    if (!view) return;
+    const { state } = view;
+    const parent = state.selection.$from.parent;
+    const level = parent.type.name === "heading" ? Number(parent.attrs.level) : 0;
+    const headingLevel = level === 1 || level === 2 || level === 3 ? (level as 1 | 2 | 3) : null;
+    const marks = state.selection.empty
+      ? (state.storedMarks ?? state.selection.$from.marks())
+      : null;
+    const has = (name: string) =>
+      marks
+        ? marks.some((mark) => mark.type.name === name)
+        : state.doc.rangeHasMark(
+            state.selection.from,
+            state.selection.to,
+            state.schema.marks[name],
+          );
+    onToolbarStateChangeRef.current?.({
+      headingLevel,
+      bold: has("strong"),
+      italic: has("em"),
+      strike: has("delete"),
+      code: has("code"),
+    });
+  }, []);
+
   const syncFromCore = useCallback(
     (
       view: EditorView,
@@ -376,9 +432,10 @@ export function MarkdownEditor({
         createStateFromMergedDoc(mergedDoc, documentCore, preservedSelection, selectionHint),
       );
       emitTableContext(view);
+      emitToolbarState(view);
       queueMicrotask(refreshFind);
     },
-    [refreshFind, emitTableContext],
+    [refreshFind, emitTableContext, emitToolbarState],
   );
 
   const commitHybridProjection = useCallback(
@@ -754,10 +811,19 @@ export function MarkdownEditor({
         role: "textbox",
         "aria-label": "Markdown Hybrid editor",
         "aria-multiline": "true",
-        class: "vr-pm-markdown-doc",
+        class: "vr-pm-markdown-doc vr-markdown-document-geometry",
       },
       handleDOMEvents: {
         mousedown: (nextView, event) => selectBlockFromLeftEdge(nextView.dom, event as MouseEvent),
+        dblclick: (nextView, event) => {
+          const target = event.target as HTMLElement | null;
+          if (!target?.closest("[data-vr-markdown-table='true']")) return false;
+          if (target.closest("td,th,input,textarea,button")) return false;
+          const range = getMarkdownTableSourceRange(nextView.state);
+          if (!range) return false;
+          onTableEditRequestRef.current?.(range);
+          return true;
+        },
         compositionstart: () => {
           composingRef.current = true;
           compositionBaseDocRef.current = viewRef.current?.state.doc ?? null;
@@ -834,6 +900,7 @@ export function MarkdownEditor({
         const nextState = view.state.apply(transaction);
         view.updateState(nextState);
         emitTableContext(view);
+        emitToolbarState(view);
         if (transaction.selectionSet) {
           if (core) {
             const mapped = pmSelectionToLogicalRange(nextState.doc, nextState.selection);
@@ -887,6 +954,7 @@ export function MarkdownEditor({
       });
     }
     emitTableContext(view);
+    emitToolbarState(view);
     const unsubscribeCore = core?.subscribe(MarkdownSurfaceId.ProseMirror, (summary) => {
       projectionRevisionRef.current = summary.revision;
       const commands = summary.historyGroup.commands;
@@ -931,6 +999,13 @@ export function MarkdownEditor({
       unsubscribeCore?.();
       if (viewRef.current === view) viewRef.current = null;
       emitTableContext(null);
+      onToolbarStateChangeRef.current?.({
+        headingLevel: null,
+        bold: false,
+        italic: false,
+        strike: false,
+        code: false,
+      });
       onEditorReadyRef.current?.(null);
       clearHighlights();
       view.destroy();
@@ -939,6 +1014,7 @@ export function MarkdownEditor({
     createState,
     emitChange,
     emitTableContext,
+    emitToolbarState,
     refreshFind,
     documentPath,
     core,
@@ -990,9 +1066,94 @@ export function MarkdownEditor({
     refreshFind();
   }, [core, createState, refreshFind, text]);
 
+  const [tableEditorGeometry, setTableEditorGeometry] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    const host = hostRef.current;
+    if (!view || !host || !tableEditRange) {
+      setTableEditorGeometry(null);
+      return;
+    }
+    let tableDom: HTMLElement | null = null;
+    view.state.doc.descendants((node, pos) => {
+      if (
+        node.type.spec.tableRole === "table" &&
+        Number(node.attrs.sourceFrom) === tableEditRange.from &&
+        Number(node.attrs.sourceTo) === tableEditRange.to
+      ) {
+        const dom = view.nodeDOM(pos);
+        if (dom instanceof HTMLElement)
+          tableDom = dom.closest<HTMLElement>("[data-vr-markdown-table='true']") ?? dom;
+        return false;
+      }
+      return true;
+    });
+    const root = host.parentElement;
+    const table = tableDom as HTMLElement | null;
+    if (!table || !root) {
+      setTableEditorGeometry(null);
+      return;
+    }
+    table.classList.add("vr-markdown-table-occluded");
+    table.setAttribute("aria-hidden", "true");
+    const measure = () => {
+      const tableRect = table.getBoundingClientRect();
+      const rootRect = root.getBoundingClientRect();
+      const inset = 16;
+      const maxWidth = Math.max(240, rootRect.width - inset * 2);
+      const width = Math.min(Math.max(tableRect.width, 240), maxWidth);
+      const left = Math.max(
+        inset,
+        Math.min(tableRect.left - rootRect.left, rootRect.width - width - inset),
+      );
+      setTableEditorGeometry({
+        top: tableRect.top - rootRect.top,
+        left,
+        width,
+        height: Math.max(tableRect.height, 192),
+      });
+    };
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(table);
+    const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
+    scrollHost?.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      scrollHost?.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+      table.classList.remove("vr-markdown-table-occluded");
+      table.removeAttribute("aria-hidden");
+    };
+  }, [tableEditRange]);
+
   return (
-    <div className="h-full min-h-0 min-w-0 bg-ink">
+    <div className="relative h-full min-h-0 min-w-0 bg-ink">
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
+      {tableEditRange && tableEditorGeometry && core && (
+        <div
+          className="vr-markdown-table-block-editor absolute z-10 max-w-[calc(100%-2rem)] overflow-auto rounded-xl border border-line bg-panel p-4 shadow-xl"
+          data-testid="markdown-table-block-editor"
+          style={{
+            top: tableEditorGeometry.top,
+            left: tableEditorGeometry.left,
+            width: tableEditorGeometry.width,
+            minHeight: tableEditorGeometry.height,
+          }}
+        >
+          <MarkdownTableEditor
+            core={core}
+            range={tableEditRange}
+            onClose={() => onTableEditCloseRef.current?.()}
+          />
+        </div>
+      )}
       {imageDialogOpen && core && (
         <MarkdownImageDialog
           core={core}
@@ -1181,7 +1342,9 @@ function sameTableContext(
     a.canAddRow === b.canAddRow &&
     a.canDeleteRow === b.canDeleteRow &&
     a.canAddColumn === b.canAddColumn &&
-    a.canDeleteColumn === b.canDeleteColumn
+    a.canDeleteColumn === b.canDeleteColumn &&
+    a.sourceRange?.from === b.sourceRange?.from &&
+    a.sourceRange?.to === b.sourceRange?.to
   );
 }
 

@@ -6,6 +6,7 @@ import { SettingsProvider } from "../../settings/settings";
 import { compileMdx } from "./mdxCompiler";
 import { MdxPreviewFrame } from "./MdxPreviewFrame";
 import { MDX_PRINT } from "./mdxProtocol";
+import { getResourceCensus, resetResourceCensusForTests } from "../../app/resourceCensus";
 
 // documentPrinting.ts statically imports pdfjs-dist for the PDF print path; its canvas module
 // references DOMMatrix at eval time, which jsdom doesn't provide. This test never prints a PDF, so a
@@ -57,10 +58,30 @@ vi.mock("./mdxCompiler", () => ({
 
 afterEach(() => {
   cleanup();
+  resetResourceCensusForTests();
   vi.clearAllMocks();
 });
 
 describe("MdxPreviewFrame", () => {
+  it("registers and releases its owned iframe runtime", async () => {
+    const { unmount } = render(
+      <SettingsProvider>
+        <MdxPreviewFrame
+          source="ok"
+          documentPath="/site/notes.mdx"
+          registerSearchProvider={vi.fn()}
+        />
+      </SettingsProvider>,
+    );
+
+    await waitFor(() => {
+      expect(getResourceCensus().byKind["mdx-iframe"]).toBe(1);
+    });
+    expect(getResourceCensus().byFormat.mdx?.heavy).toBe(1);
+    unmount();
+    expect(getResourceCensus().live).toBe(0);
+  });
+
   it("uses the opened MDX file as the contained import root", async () => {
     render(
       <SettingsProvider>

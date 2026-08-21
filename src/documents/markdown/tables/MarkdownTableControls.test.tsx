@@ -37,7 +37,7 @@ describe("MarkdownTableToolbarGroup", () => {
       />,
     );
     expect(container).toHaveTextContent("Table 2×2");
-    for (const name of ["Row", "Column", "Align", "Source", "More"]) {
+    for (const name of ["Edit whole table", "Row", "Column", "Align", "More"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
     view.destroy();
@@ -179,6 +179,31 @@ describe("MarkdownTableToolbarGroup", () => {
     view.destroy();
   });
 
+  it("exposes actionable whole-table editing from the primary table control", () => {
+    const view = makeView(2, 2);
+    const table = view.state.doc.firstChild;
+    if (!table) throw new Error("missing table");
+    view.updateState(
+      EditorState.create({
+        schema: markdownHybridSchema,
+        doc: markdownHybridSchema.nodes.doc.create(null, [
+          table.type.create({ ...table.attrs, sourceFrom: 7, sourceTo: 43 }, table.content),
+        ]),
+      }),
+    );
+    const onEditWholeTable = vi.fn();
+    render(
+      <MarkdownTableToolbarGroup
+        context={getMarkdownTableContext(view.state)!}
+        getEditorView={() => view}
+        onEditWholeTable={onEditWholeTable}
+      />,
+    );
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Edit whole table" }));
+    expect(onEditWholeTable).toHaveBeenCalledWith({ from: 7, to: 43 });
+    view.destroy();
+  });
+
   it("reveals the exact projected source range through onRevealSource", () => {
     const view = makeView(2, 2);
     const table = view.state.doc.firstChild;
@@ -199,7 +224,8 @@ describe("MarkdownTableToolbarGroup", () => {
         onRevealSource={onRevealSource}
       />,
     );
-    const source = screen.getByRole("button", { name: "Source" });
+    fireEvent.mouseDown(screen.getByRole("button", { name: "More" }));
+    const source = screen.getByRole("menuitem", { name: "Open exact table source" });
     expect(source).toBeEnabled();
     fireEvent.mouseDown(source);
     expect(onRevealSource).toHaveBeenCalledWith({ from: 7, to: 43 });
@@ -214,7 +240,8 @@ describe("MarkdownTableToolbarGroup", () => {
         getEditorView={() => view}
       />,
     );
-    expect(screen.getByRole("button", { name: "Source" })).toBeDisabled();
+    fireEvent.mouseDown(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByRole("menuitem", { name: "Open exact table source" })).toBeDisabled();
     view.destroy();
   });
 

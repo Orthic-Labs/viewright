@@ -155,15 +155,26 @@ function normalizeMode(value: string | null): PdfBenchLoadMode {
   return value === "url-native" || value === "custom-range" ? value : "buffer";
 }
 
+function isWindowsPdfRuntime(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const platform =
+    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ||
+    navigator.platform ||
+    navigator.userAgent ||
+    "";
+  return /^win/i.test(platform);
+}
+
 export function getPdfBenchLoadMode(): PdfBenchLoadMode {
   // Mac WKWebView corpus: custom range matched/surpassed full-fetch latency while avoiding the
-  // initial whole-file read on large PDFs. Benchmark mode may still override this for Windows
-  // confirmation; normal product loads use the measured winner.
-  if (!benchEnabled()) return "custom-range";
+  // initial whole-file read on large PDFs. Windows/WebView2 keeps the prior full-buffer default
+  // until a recorded Windows corpus confirms custom range there. Benchmark mode may still
+  // override this per localStorage for either platform.
+  if (!benchEnabled()) return isWindowsPdfRuntime() ? "buffer" : "custom-range";
   try {
     return normalizeMode(localStorage.getItem(MODE_KEY));
   } catch {
-    return "custom-range";
+    return isWindowsPdfRuntime() ? "buffer" : "custom-range";
   }
 }
 

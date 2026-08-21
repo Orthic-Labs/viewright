@@ -15,6 +15,7 @@ import {
   planStructuralOp,
   rawReplacePlan,
   removeLinkPlan,
+  removeAttributePlan,
   renameBlockPlan,
   resolveInlineAnchor,
   resolveListItemContext,
@@ -69,9 +70,9 @@ describe("renameBlock", () => {
 
   it("refuses an unsupported tag", () => {
     const source = SHELL(`<p>x</p>`);
-    expect(() => renameBlockPlan(source, at(source, "<p>x</p>"), "script", rev(source))).toThrowError(
-      HtmlOperationError,
-    );
+    expect(() =>
+      renameBlockPlan(source, at(source, "<p>x</p>"), "script", rev(source)),
+    ).toThrowError(HtmlOperationError);
   });
 
   it("rejects when the range does not resolve to an authored element", () => {
@@ -86,25 +87,42 @@ describe("attribute surgery", () => {
   it("replaces an existing value preserving quote style", () => {
     const source = SHELL(`<a href='old' class="k">Link</a>`);
     const target = at(source, `<a href='old' class="k">Link</a>`);
-    const next = commitPlan(source, setLinkPlan(source, target, "https://new.example", rev(source)));
+    const next = commitPlan(
+      source,
+      setLinkPlan(source, target, "https://new.example", rev(source)),
+    );
     expect(next).toContain(`<a href='https://new.example' class="k">Link</a>`);
   });
 
   it("inserts a missing attribute into the start tag", () => {
     const source = SHELL(`<p title="t">x</p>`);
-    const next = commitPlan(source, setAttributePlan(source, at(source, "<p title=\"t\">x</p>"), "data-k", "v", rev(source)));
+    const next = commitPlan(
+      source,
+      setAttributePlan(source, at(source, '<p title="t">x</p>'), "data-k", "v", rev(source)),
+    );
     expect(next).toContain(`<p title="t" data-k="v">x</p>`);
   });
 
   it("escapes a value quote against the chosen attribute quote", () => {
     const source = SHELL(`<p>x</p>`);
-    const next = commitPlan(source, setAttributePlan(source, at(source, "<p>x</p>"), "data-q", 'a"b', rev(source)));
+    const next = commitPlan(
+      source,
+      setAttributePlan(source, at(source, "<p>x</p>"), "data-q", 'a"b', rev(source)),
+    );
     expect(next).toContain(`data-q="a&quot;b"`);
+  });
+
+  it("removes one authored attribute without changing sibling bytes", () => {
+    const source = SHELL(`<p data-one='1' title="keep" disabled>Text</p>`);
+    const target = at(source, `<p data-one='1' title="keep" disabled>Text</p>`);
+    const next = commitPlan(source, removeAttributePlan(source, target, "title", rev(source)));
+    expect(next).toContain(`<p data-one='1' disabled>Text</p>`);
+    expect(next).not.toContain(`<p data-one='1' title`);
+    expect(next).toContain("data-one='1'");
   });
 
   it("targets a resolved image for alt, title, and arbitrary properties without touching its container", () => {
     const source = SHELL(`<p data-container='keep'><img src="hero.png" alt='old' title="old"></p>`);
-    const container = at(source, `<p data-container='keep'><img src="hero.png" alt='old' title="old"></p>`);
     const target = (current: string) => {
       const start = current.indexOf("<p");
       const end = current.indexOf("</p>") + "</p>".length;
@@ -112,10 +130,15 @@ describe("attribute surgery", () => {
       expect(image?.kind).toBe("image");
       return image!.element.range;
     };
-    let next = commitPlan(source, setAttributePlan(source, target(source), "alt", "new", rev(source)));
+    let next = commitPlan(
+      source,
+      setAttributePlan(source, target(source), "alt", "new", rev(source)),
+    );
     next = commitPlan(next, setAttributePlan(next, target(next), "title", "new title", rev(next)));
     next = commitPlan(next, setAttributePlan(next, target(next), "data-origin", "x", rev(next)));
-    expect(next).toContain(`<p data-container='keep'><img src="hero.png" alt='new' title="new title" data-origin="x"></p>`);
+    expect(next).toContain(
+      `<p data-container='keep'><img src="hero.png" alt='new' title="new title" data-origin="x"></p>`,
+    );
   });
 });
 
@@ -182,8 +205,13 @@ describe("list operations", () => {
 });
 
 describe("table operations", () => {
-  const source = SHELL(`<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>`);
-  const table = at(source, "<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>");
+  const source = SHELL(
+    `<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>`,
+  );
+  const table = at(
+    source,
+    "<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>",
+  );
   const row1 = at(source, "<tr><td>A</td><td>B</td></tr>");
   const cellA = at(source, "<td>A</td>");
 
@@ -197,7 +225,10 @@ describe("table operations", () => {
   });
 
   it("insertColumn adds one cell to every row (multi-patch)", () => {
-    const next = commitPlan(source, tableInsertColumnPlan(source, table, cellA, "after", rev(source)));
+    const next = commitPlan(
+      source,
+      tableInsertColumnPlan(source, table, cellA, "after", rev(source)),
+    );
     expect(next).toBe(
       SHELL(
         `<table><tbody><tr><td>A</td><td></td><td>B</td></tr><tr><td>C</td><td></td><td>D</td></tr></tbody></table>`,
@@ -381,9 +412,7 @@ describe("structural contexts (Stage 6 properties surface)", () => {
     const plan = planStructuralOp(tableSource, "table", "insertColumn", cellA, rev(tableSource));
     expect(plan.operation).toBe("tableInsertColumn");
     expect(plan.patches.length).toBe(2); // one cell per row
-    expect(commitMutation(tableSource, plan)).toContain(
-      "<tr><td>A</td><td></td><td>B</td></tr>",
-    );
+    expect(commitMutation(tableSource, plan)).toContain("<tr><td>A</td><td></td><td>B</td></tr>");
   });
 
   it("rejects a list action on a table surface", () => {
@@ -505,9 +534,9 @@ describe("insertSibling / imageInsert / rawReplace", () => {
   it("rawReplace fails closed on a stale revision", () => {
     const source = SHELL(`<div>locked</div>`);
     const inner = at(source, "locked");
-    expect(() =>
-      commitPlan(source, rawReplacePlan(source, inner, "x", "stale-rev")),
-    ).toThrowError(expect.objectContaining({ code: "stale-revision" }));
+    expect(() => commitPlan(source, rawReplacePlan(source, inner, "x", "stale-rev"))).toThrowError(
+      expect.objectContaining({ code: "stale-revision" }),
+    );
   });
 });
 
@@ -534,9 +563,7 @@ describe("planInlineTextReplace — VR-P0-7 narrow intra-block surgery", () => {
     const patches = planInlineTextReplace(source, innerRange, `Hi <span>world</span>`);
     expect(patches).not.toBeNull();
     // Narrow: the ONLY patch is the changed text node; the span is never touched.
-    expect(patches).toEqual([
-      { range: at(source, "Hello "), expectedText: "Hello ", text: "Hi " },
-    ]);
+    expect(patches).toEqual([{ range: at(source, "Hello "), expectedText: "Hello ", text: "Hi " }]);
     expect(commitInner(patches!)).toContain(
       `<p>Hi <span class="brand" data-origin="legacy">world</span></p>`,
     );
@@ -592,9 +619,7 @@ describe("planInlineTextReplace — VR-P0-7 narrow intra-block surgery", () => {
       impactBoundary: at(fixture, authored),
       patches: patches!,
     });
-    expect(next).toContain(
-      `<a data-origin="x" href='https://example.test/?q=a&amp;b'>new</a>`,
-    );
+    expect(next).toContain(`<a data-origin="x" href='https://example.test/?q=a&amp;b'>new</a>`);
   });
 
   it("keeps an authored span wrapper when visual output adds bold below it", () => {

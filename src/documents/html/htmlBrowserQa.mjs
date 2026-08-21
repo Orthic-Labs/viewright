@@ -272,6 +272,82 @@ try {
   // `srcdoc` changes before Chromium commits its opaque child document.
   await sleep(1_500);
   await openInlineEditor(cdp, "Interactive HTML preview");
+  const liveHeadingBefore = await evaluateJson(
+    cdp,
+    "live H1 authoring baseline",
+    `(() => {
+      const row = document.querySelector('[data-testid="html-rich-edit-row"]');
+      const chrome = row?.previousElementSibling;
+      const toolbar = row?.querySelector('[role="toolbar"][aria-label="HTML rich edit"]');
+      const h1 = document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror h1');
+      const editor = document.querySelector('[data-testid="html-safe-block-editor"]');
+      const source = document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '';
+      const rowRect = row?.getBoundingClientRect();
+      const chromeRect = chrome?.getBoundingClientRect();
+      const toolbarRect = toolbar?.getBoundingClientRect();
+      const editorRect = editor?.getBoundingClientRect();
+      return {
+        authoringRowBelowChrome: !!rowRect && !!chromeRect && chrome?.classList.contains('vr-document-toolbar') && rowRect.top >= chromeRect.bottom - 1,
+        toolbarContained: !!rowRect && !!toolbarRect && toolbarRect.top >= rowRect.top - 1 && toolbarRect.bottom <= rowRect.bottom + 1,
+        editorBelowAuthoringRow: !!rowRect && !!editorRect && editorRect.top >= rowRect.bottom - 1,
+        visibleToolbarButtons: toolbar?.querySelectorAll('button').length ?? 0,
+        h1: !!h1,
+        fontSize: h1 ? getComputedStyle(h1).fontSize : '',
+        canonicalHasHeading: source.includes('H3 Visual Entry'),
+        canonicalRevision: Array.from(source).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 0),
+      };
+    })()`,
+  );
+  if (
+    !liveHeadingBefore.authoringRowBelowChrome ||
+    !liveHeadingBefore.toolbarContained ||
+    !liveHeadingBefore.editorBelowAuthoringRow ||
+    liveHeadingBefore.visibleToolbarButtons < 5 ||
+    !liveHeadingBefore.h1 ||
+    !liveHeadingBefore.canonicalHasHeading
+  ) {
+    throw new Error(`HTML authoring-row/H1 baseline failed: ${JSON.stringify(liveHeadingBefore)}`);
+  }
+  await evaluate(
+    cdp,
+    "open live block-type menu",
+    `document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Block type"]')?.click()`,
+  );
+  await waitFor(
+    cdp,
+    "live H2 menu action",
+    `[...document.querySelectorAll('[role="menuitem"]')].some((item) => item.textContent?.trim() === '<h2>')`,
+  );
+  await evaluate(
+    cdp,
+    "rename live H1 to H2",
+    `([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === '<h2>'))?.click()`,
+  );
+  const liveHeadingAfter = await evaluateJson(
+    cdp,
+    "live H2 before Done",
+    `(() => {
+      const h2 = document.querySelector('[data-testid="html-safe-block-editor"] .ProseMirror h2');
+      const source = document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '';
+      return {
+        h2: !!h2,
+        fontSize: h2 ? getComputedStyle(h2).fontSize : '',
+        heading2Active: document.querySelector('[role="toolbar"][aria-label="HTML rich edit"] button[aria-label="Block type"]')?.textContent?.includes('<h2>') ?? false,
+        canonicalRevision: Array.from(source).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 0),
+      };
+    })()`,
+  );
+  if (
+    !liveHeadingAfter.h2 ||
+    !liveHeadingAfter.heading2Active ||
+    liveHeadingAfter.canonicalRevision !== liveHeadingBefore.canonicalRevision ||
+    liveHeadingAfter.fontSize === liveHeadingBefore.fontSize
+  ) {
+    throw new Error(
+      `HTML live H1→H2 acceptance failed: ${JSON.stringify({ liveHeadingBefore, liveHeadingAfter })}`,
+    );
+  }
+  evidence.interactiveBlock.liveHeading = { before: liveHeadingBefore, after: liveHeadingAfter };
   const interactiveEditorStyle = await evaluateJson(
     cdp,
     "Interactive editor inherited surface",
@@ -352,6 +428,7 @@ try {
     `(document.querySelector('iframe[title="Interactive HTML preview"]')?.getAttribute('srcdoc') ?? '').includes('Committed Interactive body')`,
   );
   evidence.interactiveBlock = {
+    liveHeading: { before: liveHeadingBefore, after: liveHeadingAfter },
     cancelPreservedSource: true,
     doneApplied: true,
     doneSurvivedRebuild: true,

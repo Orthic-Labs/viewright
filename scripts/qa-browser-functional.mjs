@@ -836,6 +836,64 @@ try {
     ) {
       throw new Error(`Markdown structural table styling failed: ${JSON.stringify(tableGeometry)}`);
     }
+    const tableFramePoint = await evaluateJson(
+      cdp,
+      "whole-table frame target",
+      `(() => {
+        const frame = document.querySelector('#vr-main-content [data-vr-markdown-table="true"]');
+        frame?.scrollIntoView({ block: 'center' });
+        const rect = frame?.getBoundingClientRect();
+        return rect ? { x: rect.left + 4, y: rect.top + 4 } : null;
+      })()`,
+    );
+    if (!tableFramePoint) throw new Error("Markdown whole-table frame target missing");
+    await mouseClick(cdp, tableFramePoint.x, tableFramePoint.y);
+    await waitFor(
+      cdp,
+      "whole-table action available",
+      `!!document.querySelector('button[aria-label="Edit whole table"]')`,
+    );
+    await evaluate(
+      cdp,
+      "open contained whole-table editor",
+      `document.querySelector('button[aria-label="Edit whole table"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "contained whole-table editor",
+      `!!document.querySelector('[data-testid="markdown-table-block-editor"] [data-testid="markdown-table-editor"]')`,
+    );
+    const wholeTableEditor = await evaluateJson(
+      cdp,
+      "whole-table editor geometry",
+      `(() => {
+        const overlay = document.querySelector('[data-testid="markdown-table-block-editor"]');
+        const overlayRect = overlay?.getBoundingClientRect();
+        const editorRect = document.querySelector('#vr-main-content')?.getBoundingClientRect();
+        return {
+          visible: !!overlayRect && overlayRect.width > 0 && overlayRect.height > 0,
+          containedInEditor: !!overlayRect && !!editorRect && overlayRect.left >= editorRect.left - 1 && overlayRect.right <= editorRect.right + 1,
+          opaqueSurface: overlay ? getComputedStyle(overlay).backgroundColor !== 'rgba(0, 0, 0, 0)' : false,
+        };
+      })()`,
+    );
+    if (
+      !wholeTableEditor.visible ||
+      !wholeTableEditor.containedInEditor ||
+      !wholeTableEditor.opaqueSurface
+    ) {
+      throw new Error(`Markdown whole-table editor failed: ${JSON.stringify(wholeTableEditor)}`);
+    }
+    await evaluate(
+      cdp,
+      "cancel whole-table editor",
+      `document.querySelector('[data-testid="md-table-cancel"]')?.click()`,
+    );
+    await waitFor(
+      cdp,
+      "whole-table editor closed",
+      `!document.querySelector('[data-testid="markdown-table-block-editor"]')`,
+    );
     const overflowOwner = await evaluateJson(
       cdp,
       "real markdown workspace overflow",

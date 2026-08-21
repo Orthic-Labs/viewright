@@ -77,6 +77,7 @@ export function HtmlDocumentSource({
           {subLoaded ? (
             <TextEditor
               key={activePath}
+              documentPath={activePath}
               mono
               language="html"
               text={activeBuffer}

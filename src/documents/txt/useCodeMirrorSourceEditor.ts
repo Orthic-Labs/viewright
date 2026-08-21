@@ -39,6 +39,7 @@ interface UseCodeMirrorSourceEditorArgs {
   allowNextTabFocusRef: MutableRefObject<boolean>;
   autoFocus: boolean;
   dispatchSearchHighlights: (matches: TextMatch[], activeIndex: number) => void;
+  documentPath?: string;
   externalHistory: boolean;
   formatFromEditor: () => void;
   hostRef: MutableRefObject<HTMLDivElement | null>;
@@ -118,12 +119,15 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       const text = event.clipboardData?.getData("text/plain") ?? "";
       if (!html) return false;
       event.preventDefault();
-      const [{ smartPaste }, { DEFAULT_MARKDOWN_ASSET_SETTINGS }, { NativeMarkdownAssetClient, validateMarkdownAsset }] =
-        await Promise.all([
-          import("../markdown/assets/smartPaste"),
-          import("../markdown/assets/markdownAssetSettings"),
-          import("../markdown/assets/markdownAsset"),
-        ]);
+      const [
+        { smartPaste },
+        { DEFAULT_MARKDOWN_ASSET_SETTINGS },
+        { NativeMarkdownAssetClient, validateMarkdownAsset },
+      ] = await Promise.all([
+        import("../markdown/assets/smartPaste"),
+        import("../markdown/assets/markdownAssetSettings"),
+        import("../markdown/assets/markdownAsset"),
+      ]);
       const selection = view.state.selection.main;
       const snapshot = core.snapshot();
       const client = new NativeMarkdownAssetClient();
@@ -318,13 +322,15 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
     args.viewRef.current = view;
     const releaseCensus = acquireResource({
       kind: "codemirror-view",
-      documentPath: args.markdownCore?.state.documentId,
+      documentPath: args.markdownCore?.state.documentId ?? args.documentPath,
       format: args.language === "markdown" ? "md" : args.language === "html" ? "html" : "txt",
     });
     // MarkdownSurfaceId.CodeMirrorSource === 1 << 1 === 2. Avoid static import of markdown core enum to keep TXT isolated.
     const MARKDOWN_SURFACE_ID_CODEMIRROR = 2;
     const unsubscribeCore = args.markdownCore?.subscribe(
-      MARKDOWN_SURFACE_ID_CODEMIRROR as unknown as Parameters<NonNullable<typeof args.markdownCore>["subscribe"]>[0],
+      MARKDOWN_SURFACE_ID_CODEMIRROR as unknown as Parameters<
+        NonNullable<typeof args.markdownCore>["subscribe"]
+      >[0],
       (summary: import("../markdown/core/MarkdownDocumentTypes").MarkdownCommitSummary) => {
         const next = args.markdownCore?.snapshot().logicalSource;
         if (next !== undefined && view.state.doc.toString() !== next) {
@@ -460,7 +466,9 @@ export function useCodeMirrorSourceEditor(args: UseCodeMirrorSourceEditorArgs) {
       if (args.language === "markdown" && args.markdownCore) {
         const mdCompletion = await loadMarkdownCoreCompletionExtension(args.markdownCore);
         if (cancelled || args.viewRef.current !== view) return;
-        combinedCompletion = mdCompletion.length ? [combinedCompletion, ...mdCompletion] : combinedCompletion;
+        combinedCompletion = mdCompletion.length
+          ? [combinedCompletion, ...mdCompletion]
+          : combinedCompletion;
       }
       view.dispatch({
         effects: [

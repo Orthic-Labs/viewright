@@ -353,6 +353,8 @@ describe("MarkdownEditor Phase 1B proof", () => {
       initialLogicalSource: source,
     });
     let view: EditorView | null = null;
+    const tableContexts: (MarkdownTableContext | null)[] = [];
+    const onTableEditRequest = vi.fn();
     const { container } = render(
       <MarkdownEditor
         text={source}
@@ -362,6 +364,8 @@ describe("MarkdownEditor Phase 1B proof", () => {
         onEditorReady={(next) => {
           view = next;
         }}
+        onTableContextChange={(context) => tableContexts.push(context)}
+        onTableEditRequest={onTableEditRequest}
       />,
     );
 
@@ -404,6 +408,62 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(view.state.selection).toBeInstanceOf(NodeSelection);
     const selection = view.state.selection as NodeSelection;
     expect(selection.node.type.spec.tableRole).toBe("table");
+    expect(tableContexts.at(-1)).toMatchObject({ rows: 2, columns: 2 });
+    fireEvent.doubleClick(tableFrame);
+    expect(onTableEditRequest).toHaveBeenCalledWith({ from: 7, to: source.length - 1 });
+  });
+
+  it("visually occludes the selected rendered table with its contained grid editor", async () => {
+    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/table-overlay.md",
+      initialLogicalSource: source,
+    });
+    render(
+      <MarkdownEditor
+        text={source}
+        core={core}
+        onChange={vi.fn()}
+        tableEditRange={{ from: 7, to: source.length - 1 }}
+      />,
+    );
+    expect(await screen.findByTestId("markdown-table-block-editor")).toBeInTheDocument();
+    const overlay = screen.getByTestId("markdown-table-block-editor");
+    expect(overlay).toHaveClass("absolute", "z-10");
+    expect(overlay.style.left).toBe("16px");
+    expect(overlay.style.width).toBe("240px");
+    expect(overlay.style.minHeight).toBe("192px");
+  });
+
+  it("publishes selection-derived heading and mark state", async () => {
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/toolbar-state.md",
+      initialLogicalSource: "## **Bold**\n",
+    });
+    const states: Array<{
+      headingLevel: 1 | 2 | 3 | null;
+      bold: boolean;
+      italic: boolean;
+      strike: boolean;
+      code: boolean;
+    }> = [];
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={core.snapshot().logicalSource}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+        onToolbarStateChange={(next) => states.push(next)}
+      />,
+    );
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    if (!view) throw new Error("editor view missing");
+    const boldStart = textEnd(view, "Bold") - 4;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, boldStart)));
+    expect(states.at(-1)).toMatchObject({ headingLevel: 2, bold: true });
   });
 
   it("renders [toc] as a protected table of contents", async () => {

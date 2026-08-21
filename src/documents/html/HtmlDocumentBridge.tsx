@@ -1,4 +1,4 @@
-import { useEffect, type MutableRefObject, type RefObject } from "react";
+import { useEffect, useRef, type MutableRefObject, type RefObject } from "react";
 import {
   INTERACTIVE_HTML_SCROLL,
   isInteractiveFindOpen,
@@ -24,6 +24,7 @@ import { toast } from "../../state/toastBus";
 import type { HtmlInspectTarget, HtmlSafeBlockTarget } from "./sourceMap";
 import type { SearchResult } from "../types";
 import { HTML_SURFACE_MESSAGE, publishHtmlSurface } from "./htmlBridgeScript";
+import { trackHtmlObserver } from "./htmlResourceLifecycle";
 
 /**
  * The interactive-preview postMessage bridge + the three native-context-menu Tauri event listeners
@@ -47,6 +48,7 @@ export function useHtmlDocumentBridge({
   setPreviewZoomHud,
   previewZoomTimer,
   onEnterVisual,
+  visualEditActive,
   onLinkHover,
 }: {
   iframeRef: RefObject<HTMLIFrameElement | null>;
@@ -61,9 +63,12 @@ export function useHtmlDocumentBridge({
   scrollYRef: MutableRefObject<number>;
   setPreviewZoomHud: (value: string | null) => void;
   previewZoomTimer: MutableRefObject<number | null>;
-  onEnterVisual?: (target: HtmlSafeBlockTarget) => void;
+  onEnterVisual?: (target: HtmlSafeBlockTarget, intent?: "open" | "geometry") => void;
+  visualEditActive: boolean;
   onLinkHover?: (href: string | null) => void;
 }) {
+  const interactiveEditTargetRef = useRef<HtmlSafeBlockTarget | null>(null);
+
   // Bridge: trust only messages from THIS iframe (event.source) carrying THIS session id. Handles
   // link clicks (open/navigate) and scroll reports (to restore scroll across a live rebuild).
   useEffect(() => {
@@ -137,14 +142,18 @@ export function useHtmlDocumentBridge({
       }
       if (isInteractiveEditVisual(event.data, sessionId)) {
         const rect = iframeRef.current?.getBoundingClientRect();
-        onEnterVisual?.({
-          ...event.data,
-          geometry: {
-            ...event.data.geometry,
-            left: (rect?.left ?? 0) + event.data.geometry.left,
-            top: (rect?.top ?? 0) + event.data.geometry.top,
+        interactiveEditTargetRef.current = event.data;
+        onEnterVisual?.(
+          {
+            ...event.data,
+            geometry: {
+              ...event.data.geometry,
+              left: (rect?.left ?? 0) + event.data.geometry.left,
+              top: (rect?.top ?? 0) + event.data.geometry.top,
+            },
           },
-        });
+          "open",
+        );
         return;
       }
       // The frame replied to postInteractivePrint with its own serialized document — print THAT in-flow
@@ -195,6 +204,53 @@ export function useHtmlDocumentBridge({
     setPreviewZoomHud,
     previewZoomTimer,
   ]);
+
+  // Opening document chrome changes iframe position & height. Interactive content cannot observe
+  // that parent-only layout shift, so reproject its last local block rect whenever frame geometry
+  // changes. This keeps fixed editor aligned below rich toolbar without mutating draft/source state.
+  useEffect(() => {
+    if (!visualEditActive) {
+      interactiveEditTargetRef.current = null;
+      return;
+    }
+    const iframe = iframeRef.current;
+    if (!iframe) return;
+    let frame = 0;
+    const publishGeometry = () => {
+      const target = interactiveEditTargetRef.current;
+      if (!target) return;
+      const rect = iframe.getBoundingClientRect();
+      onEnterVisual?.(
+        {
+          ...target,
+          geometry: {
+            ...target.geometry,
+            left: rect.left + target.geometry.left,
+            top: rect.top + target.geometry.top,
+          },
+        },
+        "geometry",
+      );
+    };
+    const scheduleGeometry = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(publishGeometry);
+    };
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scheduleGeometry);
+    if (observer) {
+      trackHtmlObserver(1);
+      observer.observe(iframe);
+    }
+    window.addEventListener("resize", scheduleGeometry);
+    scheduleGeometry();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("resize", scheduleGeometry);
+      observer?.disconnect();
+      if (observer) trackHtmlObserver(-1);
+    };
+  }, [iframeRef, onEnterVisual, visualEditActive]);
 
   // The grafted native "View source" item (context_menu.rs) emits this Tauri event — reveal the element
   // the bridge recorded on the right-click that opened the menu.

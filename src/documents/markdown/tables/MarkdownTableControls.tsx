@@ -1,5 +1,6 @@
 import type { EditorView } from "prosemirror-view";
 import type { Command } from "prosemirror-state";
+import { NodeSelection, TextSelection } from "prosemirror-state";
 import { Dropdown, Group, Item, Sep, TBtn } from "../../toolbarPrimitives";
 import {
   getMarkdownTableSourceRange,
@@ -18,6 +19,7 @@ export interface MarkdownTableToolbarGroupProps {
   readonly context: MarkdownTableContext;
   readonly getEditorView: () => EditorView | null;
   readonly onRevealSource?: (range: { from: number; to: number }) => void;
+  readonly onEditWholeTable?: (range: { from: number; to: number }) => void;
 }
 
 /**
@@ -30,10 +32,23 @@ export function MarkdownTableToolbarGroup({
   context,
   getEditorView,
   onRevealSource,
+  onEditWholeTable,
 }: MarkdownTableToolbarGroupProps) {
   const run = (command: Command) => {
     const view = getEditorView();
     if (!view) return;
+    if (
+      view.state.selection instanceof NodeSelection &&
+      view.state.selection.node?.type.spec.tableRole === "table"
+    ) {
+      // Structural table commands operate from a cell selection. A frame click intentionally
+      // leaves a NodeSelection so the primary Edit whole table action is obvious; promote it to
+      // the first cell only when a row/column/alignment command is chosen.
+      const firstCell = view.state.selection.from + 2;
+      view.dispatch(
+        view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(firstCell))),
+      );
+    }
     if (!command(view.state, view.dispatch)) return;
     view.focus();
   };
@@ -45,9 +60,16 @@ export function MarkdownTableToolbarGroup({
   return (
     <>
       <Group>
-        <span className="mr-1 select-none whitespace-nowrap font-sans text-[10px] uppercase tracking-[0.14em] text-muted-2">
-          Table {context.rows}×{context.columns}
-        </span>
+        <TBtn
+          label={`Table ${context.rows}×${context.columns}`}
+          ariaLabel="Edit whole table"
+          title={sourceRange ? "Edit whole table" : "Whole-table editing needs a source range"}
+          width={92}
+          disabled={!sourceRange || !onEditWholeTable}
+          onRun={() => {
+            if (sourceRange) onEditWholeTable?.(sourceRange);
+          }}
+        />
       </Group>
       <Dropdown label="Row" title="Row" minWidth={64}>
         {(close) => (
@@ -74,9 +96,7 @@ export function MarkdownTableToolbarGroup({
             </Item>
             <Item
               disabled={!context.canDeleteRow}
-              title={
-                context.canDeleteRow ? undefined : "Cannot delete row: table has minimum rows"
-              }
+              title={context.canDeleteRow ? undefined : "Cannot delete row: table has minimum rows"}
               onRun={() => {
                 run(markdownTableDeleteRow);
                 close();
@@ -92,7 +112,9 @@ export function MarkdownTableToolbarGroup({
           <>
             <Item
               disabled={!context.canAddColumn}
-              title={context.canAddColumn ? undefined : "Cannot add column: maximum columns reached"}
+              title={
+                context.canAddColumn ? undefined : "Cannot add column: maximum columns reached"
+              }
               onRun={() => {
                 run(markdownTableAddColumnBefore);
                 close();
@@ -102,7 +124,9 @@ export function MarkdownTableToolbarGroup({
             </Item>
             <Item
               disabled={!context.canAddColumn}
-              title={context.canAddColumn ? undefined : "Cannot add column: maximum columns reached"}
+              title={
+                context.canAddColumn ? undefined : "Cannot add column: maximum columns reached"
+              }
               onRun={() => {
                 run(markdownTableAddColumnAfter);
                 close();
@@ -144,26 +168,30 @@ export function MarkdownTableToolbarGroup({
           </>
         )}
       </Dropdown>
-      <TBtn
-        label="Source"
-        ariaLabel="Source"
-        title={sourceRange ? "Open table source" : "No source range available for this table"}
-        width={56}
-        disabled={!sourceRange}
-        onRun={() => {
-          if (sourceRange) onRevealSource?.(sourceRange);
-        }}
-      />
       <Dropdown label="More" title="More" minWidth={64}>
         {(close) => (
-          <Item
-            onRun={() => {
-              run(markdownTableDelete);
-              close();
-            }}
-          >
-            Delete table
-          </Item>
+          <>
+            <Item
+              disabled={!sourceRange || !onRevealSource}
+              title={
+                sourceRange ? "Jump to this table in Markdown source" : "No source range available"
+              }
+              onRun={() => {
+                if (sourceRange) onRevealSource?.(sourceRange);
+                close();
+              }}
+            >
+              Open exact table source
+            </Item>
+            <Item
+              onRun={() => {
+                run(markdownTableDelete);
+                close();
+              }}
+            >
+              Delete table
+            </Item>
+          </>
         )}
       </Dropdown>
       <Sep />

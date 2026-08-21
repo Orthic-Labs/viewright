@@ -61,7 +61,7 @@ const Loading = () => (
 export const MarkdownTextFallback = ({ text }: { text: string }) => (
   <div data-vr-markdown-first-paint="" className="h-full overflow-auto bg-ink px-8 py-6">
     <pre
-      className="mx-auto min-h-full max-w-[72ch] whitespace-pre-wrap rounded-lg px-8 py-7 font-serif text-[length:var(--doc-size)] leading-[var(--doc-leading)]"
+      className="vr-markdown-document-geometry min-h-full whitespace-pre-wrap rounded-lg px-8 py-7 font-serif text-[length:var(--doc-size)] leading-[var(--doc-leading)]"
       style={{ background: "var(--reader-surface)", color: "var(--doc-fg)" }}
     >
       {text}
@@ -289,6 +289,7 @@ function DocumentRouterImpl({
         <ViewerShell doc={doc}>
           <TextEditor
             key={doc.path}
+            documentPath={doc.path}
             language="plain"
             text={text}
             onChange={onChange}

@@ -406,16 +406,16 @@ export function App() {
   }, [activePath]);
   // Format per open path, so a SHELLED heavyweight document's mount-policy cost doesn't decay to
   // ordinary weight merely because its census resources were released on eviction — see
-  // `candidateWeight` in tabMountPolicy.ts. `DocFormat` values outside resourceCensus's narrower
-  // `DocumentFormat` (mdx, web, unknown) are intentionally omitted: none of them are intrinsically
-  // heavy, so the policy's census-only fallback already gives the right answer for them.
+  // `candidateWeight` in tabMountPolicy.ts.
   const formatByPath = useMemo(() => {
     const map = new Map<string, DocumentFormat>();
     for (const doc of openDocs) {
       if (
         doc.format === "txt" ||
         doc.format === "md" ||
+        doc.format === "mdx" ||
         doc.format === "html" ||
+        doc.format === "web" ||
         doc.format === "docx" ||
         doc.format === "pdf" ||
         doc.format === "image"

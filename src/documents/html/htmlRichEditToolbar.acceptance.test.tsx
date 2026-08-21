@@ -101,6 +101,41 @@ describe("HTML rich-edit acceptance lock", () => {
     expect(screen.queryByRole("group", { name: "Inline HTML editor" })).toBeNull();
   });
 
+  it("updates the live H1 DOM and authoring row before Done without writing canonical source", async () => {
+    const onChange = vi.fn();
+    renderWithRegistry({ view: "interactive", text: "<h1>Original text</h1>", onChange });
+    await openSession({ tagName: "h1" });
+
+    const toolbar = screen.getByRole("toolbar", { name: "HTML rich edit" });
+    expect(toolbar.closest(".vr-chrome")).toBeNull();
+    expect(screen.getByTestId("html-rich-edit-row")).toContainElement(toolbar);
+
+    const proseMirror = document.querySelector<HTMLElement>(".ProseMirror");
+    expect(proseMirror?.querySelector("h1")).toBeInTheDocument();
+    const textNode = proseMirror?.querySelector("h1")?.firstChild;
+    expect(textNode).toBeTruthy();
+    if (textNode) {
+      const selection = document.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(textNode);
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }
+    document.dispatchEvent(new Event("selectionchange", { bubbles: true }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Block type" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "<h2>" }));
+
+    await waitFor(() => expect(proseMirror?.querySelector("h2")).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Block type" })).toHaveTextContent("<h2>");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.getSelection()?.toString()).toBe("Original text");
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+    expect(onChange.mock.calls[0]?.[0]).toBe("<h2>Original text</h2>");
+  });
+
   it("commits a top-toolbar bold toggle as one atomic source transaction", async () => {
     const onChange = vi.fn();
     renderWithRegistry({ view: "interactive", text: "<p>Original text</p>", onChange });
@@ -129,8 +164,7 @@ describe("HTML rich-edit acceptance lock", () => {
 
   it("preserves authored inline wrapper bytes when top-toolbar Bold targets nested text", async () => {
     const onChange = vi.fn();
-    const authored =
-      `<p data-block='root'>Hello&nbsp;<span class='brand' data-origin="legacy">world</span> tail</p>`;
+    const authored = `<p data-block='root'>Hello&nbsp;<span class='brand' data-origin="legacy">world</span> tail</p>`;
     renderWithRegistry({ view: "interactive", text: authored, onChange });
     await openSession({ text: "world" });
 
@@ -151,19 +185,22 @@ describe("HTML rich-edit acceptance lock", () => {
     const bold = screen.getByRole("button", { name: "Bold" });
     await waitFor(() => expect(bold).toBeEnabled());
     fireEvent.click(bold);
-    await waitFor(() => expect(proseMirror?.querySelector("span strong")).toHaveTextContent("world"));
+    await waitFor(() =>
+      expect(proseMirror?.querySelector("span strong")).toHaveTextContent("world"),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
     const next = onChange.mock.calls[0]?.[0] ?? "";
     expect(next).toContain(`<p data-block='root'>Hello&nbsp;`);
-    expect(next).toContain(`<span class='brand' data-origin="legacy"><strong>world</strong></span>`);
+    expect(next).toContain(
+      `<span class='brand' data-origin="legacy"><strong>world</strong></span>`,
+    );
   });
 
   it("keeps authored link bytes when real ProseMirror Bold targets its text", async () => {
     const onChange = vi.fn();
-    const authored =
-      `<p>See <a data-origin="x" href='https://example.test/?x=1&amp;y=2'>hello world</a> now</p>`;
+    const authored = `<p>See <a data-origin="x" href='https://example.test/?x=1&amp;y=2'>hello world</a> now</p>`;
     renderWithRegistry({ view: "interactive", text: authored, onChange });
     await openSession({ text: "world" });
 

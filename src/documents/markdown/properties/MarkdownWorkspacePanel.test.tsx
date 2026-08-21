@@ -304,10 +304,12 @@ describe("MarkdownWorkspacePanel", () => {
         getEditorView: () => view,
       });
       const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
-      for (const name of ["Row", "Column", "Align", "Source", "More"]) {
+      for (const name of ["Edit whole table", "Row", "Column", "Align", "More"]) {
         expect(within(toolbar).getByRole("button", { name })).toBeInTheDocument();
       }
-      expect(screen.getByText(/Table 2×2/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Edit whole table" })).toHaveTextContent(
+        "Table 2×2",
+      );
       view.destroy();
     });
 
@@ -391,7 +393,8 @@ describe("MarkdownWorkspacePanel", () => {
         getEditorView: () => view,
         onJumpToRange,
       });
-      const source = screen.getByRole("button", { name: "Source" });
+      fireEvent.mouseDown(screen.getByRole("button", { name: "More" }));
+      const source = screen.getByRole("menuitem", { name: "Open exact table source" });
       expect(source).toBeEnabled();
       fireEvent.mouseDown(source);
       expect(onJumpToRange).toHaveBeenCalledWith({ from: 7, to: 43 });

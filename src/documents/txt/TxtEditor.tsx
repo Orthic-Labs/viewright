@@ -60,6 +60,7 @@ interface Props extends TextEditorProps {
 }
 
 export function TextEditor({
+  documentPath,
   text,
   onChange,
   onSave,
@@ -196,6 +197,7 @@ export function TextEditor({
     allowNextTabFocusRef,
     autoFocus,
     dispatchSearchHighlights,
+    documentPath,
     externalHistory: externalHistory || Boolean(coreHistory),
     formatFromEditor,
     hostRef,

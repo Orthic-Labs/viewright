@@ -120,6 +120,7 @@ export function useHtmlSession({
             [pagePath]: {
               original: d.content,
               edited: d.content,
+              revision: 0,
               encoding: d.encoding ?? "UTF-8",
               fingerprint: d.fingerprint,
             },
@@ -142,7 +143,13 @@ export function useHtmlSession({
         (p) => {
           const buf = p[entryPath]?.[pagePath];
           if (!buf || buf.edited === edited) return p;
-          return { ...p, [entryPath]: { ...p[entryPath], [pagePath]: { ...buf, edited } } };
+          return {
+            ...p,
+            [entryPath]: {
+              ...p[entryPath],
+              [pagePath]: { ...buf, edited, revision: (buf.revision ?? 0) + 1 },
+            },
+          };
         },
         { immediate: false },
       );
@@ -175,7 +182,10 @@ export function useHtmlSession({
           if (!buf) return p;
           return {
             ...p,
-            [entryPath]: { ...p[entryPath], [pagePath]: { ...buf, edited: buf.original } },
+            [entryPath]: {
+              ...p[entryPath],
+              [pagePath]: { ...buf, edited: buf.original, revision: (buf.revision ?? 0) + 1 },
+            },
           };
         });
       }
@@ -321,7 +331,11 @@ export function useHtmlSession({
         if (!session) return p;
         const next: typeof session = {};
         for (const k of Object.keys(session))
-          next[k] = { ...session[k], edited: session[k].original };
+          next[k] = {
+            ...session[k],
+            edited: session[k].original,
+            revision: (session[k].revision ?? 0) + 1,
+          };
         return { ...p, [entryPath]: next };
       });
       bumpHtmlApply(entryPath);
@@ -404,6 +418,7 @@ export function useHtmlSession({
           [c.pagePath]: {
             original: d.content,
             edited: d.content,
+            revision: (p[c.entryPath]?.[c.pagePath]?.revision ?? 0) + 1,
             encoding: d.encoding ?? "UTF-8",
             fingerprint: d.fingerprint,
           },
@@ -440,6 +455,7 @@ export function useHtmlSession({
                     [path]: {
                       original: d.content,
                       edited: d.content,
+                      revision: (p[entryPath]?.[path]?.revision ?? 0) + 1,
                       encoding: d.encoding ?? "UTF-8",
                       fingerprint: d.fingerprint,
                     },

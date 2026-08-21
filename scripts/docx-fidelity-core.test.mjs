@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { buildDocxPackage, escapeXmlText } from "./lib/docx-package-builder.mjs";
 import {
   extractTextRuns,
+  extractModelText,
   fidelityScore,
   groundTruthText,
   roundTripText,
@@ -66,6 +67,48 @@ describe("extractTextRuns", () => {
   });
 });
 
+describe("extractModelText", () => {
+  it("recurses through nested tables and keeps visible tracked content", () => {
+    const run = (text) => ({ type: "run", content: [{ type: "text", text }] });
+    const body = {
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            run("before "),
+            { type: "insertion", content: [run("inserted ")] },
+            { type: "deletion", content: [run("deleted ")] },
+            { type: "moveFrom", content: [run("moved away ")] },
+            { type: "moveTo", content: [run("moved here")] },
+          ],
+        },
+        {
+          type: "table",
+          rows: [
+            {
+              cells: [
+                {
+                  content: [
+                    { type: "paragraph", content: [run("outer")] },
+                    {
+                      type: "table",
+                      rows: [
+                        { cells: [{ content: [{ type: "paragraph", content: [run("inner")] }] }] },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(extractModelText(body)).toBe("before inserted moved here\nouter\ninner");
+  });
+});
+
 describe("roundTripText (parse + serialize layer)", () => {
   it("survives a plain planted paragraph through parse -> editor model -> serialize -> re-parse", async () => {
     const planted = "Round-trip survival marker 2f9e7b for the fidelity gate's own primitive.";
@@ -77,6 +120,21 @@ describe("roundTripText (parse + serialize layer)", () => {
     expect(error).toBeUndefined();
     expect(parsedText).toContain(planted);
     expect(roundTrippedText).toContain(planted);
+    expect(fidelityScore(truth, parsedText)).toBeGreaterThanOrEqual(0.99);
+    expect(fidelityScore(truth, roundTrippedText)).toBeGreaterThanOrEqual(0.99);
+  });
+
+  it.each([
+    "08-tables-nested",
+    "13-tracked-changes-insert",
+  ])("preserves %s content with model extraction", async (fixtureName) => {
+    const fixture = (await buildFixtureFiles()).find(({ name }) => name === fixtureName);
+    expect(fixture).toBeDefined();
+
+    const truth = await groundTruthText(fixture.buffer);
+    const { parsedText, roundTrippedText, error } = await roundTripText(fixture.buffer);
+
+    expect(error).toBeUndefined();
     expect(fidelityScore(truth, parsedText)).toBeGreaterThanOrEqual(0.99);
     expect(fidelityScore(truth, roundTrippedText)).toBeGreaterThanOrEqual(0.99);
   });

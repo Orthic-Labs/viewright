@@ -18,7 +18,7 @@ import type { EditorView as ProseMirrorEditorView } from "prosemirror-view";
 import type { SearchProvider, ViewMode } from "../types";
 import type { SourceEditorViewState } from "../txt/TxtEditor";
 import { scrollPosIntoView } from "../txt/cmScroll";
-import { MarkdownEditor } from "./MarkdownEditor";
+import { MarkdownEditor, type MarkdownToolbarState } from "./MarkdownEditor";
 import type { MarkdownSourceRange } from "./MarkdownProtectedBlock";
 import type { MarkdownTableContext } from "./tables/markdownTableCommands";
 import {
@@ -102,6 +102,7 @@ interface Props {
 }
 
 export function MarkdownSourceDrawer({
+  documentPath,
   text,
   onChange,
   onSave,
@@ -129,6 +130,7 @@ export function MarkdownSourceDrawer({
   showFullscreenToggle = true,
   className = `relative flex min-h-0 min-w-0 flex-col bg-panel ${sourceFullscreen ? "-ml-px flex-1" : "shrink-0 border-l border-line"}`,
 }: {
+  documentPath?: string;
   text: string;
   onChange: (text: string) => void;
   onSave: () => void;
@@ -164,6 +166,7 @@ export function MarkdownSourceDrawer({
       <div className="min-h-0 flex-1">
         <Suspense fallback={<div className="h-full w-full bg-panel" />}>
           <TextEditor
+            documentPath={documentPath}
             mono
             markdownToolbar
             text={text}
@@ -380,6 +383,14 @@ export function MarkdownSplitPane({
   );
   const [caretOffset, setCaretOffset] = useState(0);
   const [tableContext, setTableContext] = useState<MarkdownTableContext | null>(null);
+  const [tableEditRange, setTableEditRange] = useState<MarkdownSourceRange | null>(null);
+  const [toolbarState, setToolbarState] = useState<MarkdownToolbarState>({
+    headingLevel: null,
+    bold: false,
+    italic: false,
+    strike: false,
+    code: false,
+  });
   const [imageDialogRequest, setImageDialogRequest] = useState(0);
   const hybridEditorRef = useRef<ProseMirrorEditorView | null>(null);
   const selectionRangeRef = useRef({ anchor: 0, head: 0 });
@@ -539,6 +550,8 @@ export function MarkdownSplitPane({
             selection={selectionRangeRef.current}
             getEditorView={() => hybridEditorRef.current}
             tableContext={tableContext}
+            toolbarState={toolbarState}
+            onEditWholeTable={setTableEditRange}
             onInsertImage={() => setImageDialogRequest((request) => request + 1)}
             chromeHidden={drawer}
             captureSelection={captureHybridSelection}
@@ -564,6 +577,20 @@ export function MarkdownSplitPane({
                 hybridEditorRef.current = view;
               }}
               onTableContextChange={setTableContext}
+              onToolbarStateChange={(next) =>
+                setToolbarState((current) =>
+                  current.headingLevel === next.headingLevel &&
+                  current.bold === next.bold &&
+                  current.italic === next.italic &&
+                  current.strike === next.strike &&
+                  current.code === next.code
+                    ? current
+                    : next,
+                )
+              }
+              onTableEditRequest={setTableEditRange}
+              tableEditRange={tableEditRange}
+              onTableEditClose={() => setTableEditRange(null)}
               registerSearchProvider={registerHybridProvider}
               core={resolvedCore}
               mappedHeadings={mappedHeadings}
@@ -593,6 +620,7 @@ export function MarkdownSplitPane({
 
       {drawer && (
         <MarkdownSourceDrawer
+          documentPath={documentPath}
           text={renderedText}
           onChange={handleSourceChange}
           externalHistory={Boolean(resolvedCore)}

@@ -4,6 +4,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoadedDocument } from "../types";
 import { LivePreviewPane } from "./LivePreviewPane";
+import {
+  getResourceCensus,
+  heavyResourcesForDocument,
+  resetResourceCensusForTests,
+} from "../../app/resourceCensus";
 
 const bridge = vi.hoisted(() => ({
   openDevtools: vi.fn(async () => {}),
@@ -16,6 +21,7 @@ vi.mock("../../state/tauriBridge", () => bridge);
 
 afterEach(() => {
   cleanup();
+  resetResourceCensusForTests();
   vi.clearAllMocks();
 });
 
@@ -28,6 +34,29 @@ const urlDoc: LoadedDocument = {
 };
 
 describe("LivePreviewPane URL mode", () => {
+  it("registers and releases its owned iframe runtime", () => {
+    const { unmount } = render(<LivePreviewPane doc={urlDoc} />);
+
+    expect(getResourceCensus().byKind["web-iframe"]).toBe(1);
+    expect(getResourceCensus().byFormat.web?.heavy).toBe(1);
+    expect(heavyResourcesForDocument(urlDoc.path)).toBe(1);
+    unmount();
+    expect(getResourceCensus().live).toBe(0);
+  });
+
+  it("does not register a runtime when the app-origin URL is blocked", () => {
+    const blockedDoc: LoadedDocument = {
+      ...urlDoc,
+      path: "web:http://localhost/",
+      web: { kind: "url", url: "http://localhost/" },
+    };
+    render(<LivePreviewPane doc={blockedDoc} />);
+
+    expect(screen.getByText("ViewRight cannot frame itself")).toBeInTheDocument();
+    expect(getResourceCensus().byKind["web-iframe"]).toBeUndefined();
+    expect(getResourceCensus().live).toBe(0);
+  });
+
   it("renders URL previews with the intended sandbox and chrome", () => {
     render(<LivePreviewPane doc={urlDoc} />);
 
