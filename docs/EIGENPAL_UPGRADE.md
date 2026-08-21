@@ -1,6 +1,6 @@
 # EigenPal vendoring — currency tracking & upgrade procedure
 
-ViewRight's DOCX editor is `@eigenpal/docx-editor-*`, **vendored** at a pinned `1.0.2` version under
+ViewRight's DOCX editor is `@eigenpal/docx-editor-*`, **vendored** at a pinned `1.9.0` version under
 `vendor/docx-editor/packages/{core,react,i18n,agents}` and wired in via `pnpm.overrides`
 (`file:./vendor/...`) in [`package.json`](../package.json). The React adapter carries a small
 ViewRight bridge patch (`DocxHostToolbarContext`, `renderToolbar`, `onEditorViewReady`,
@@ -44,11 +44,11 @@ node scripts/check-eigenpal-currency.mjs --check   # exit 1 if behind (gating)
 ```
 
 The registry successor is now `@docx-editor.dev/core` + `@docx-editor.dev/react`, currently
-`2.5.0` (checked 2026-08-20). Core and React are Apache-2.0; `@docx-editor.dev/pro` and
+`2.7.0` (checked 2026-08-21). Core and React are Apache-2.0; `@docx-editor.dev/pro` and
 `@docx-editor.dev/editor-api` are separately commercial/evaluation products. The script reports successor
 versions for migration planning, but `--check` gates only the legacy vendored line.
 
-We retain the matched vendored `1.0.2` set for now. A successor migration is allowed only after
+We retain the matched vendored `1.9.0` set for now. A successor migration is allowed only after
 the public facade preserves ViewRight's host seams, raw ProseMirror coupling is removed, and
 fidelity, bundle, offline-build, and native acceptance evidence is green. Do not migrate merely
 because a newer namespace exists.
@@ -71,10 +71,11 @@ pnpm test           # guard tests below must stay green
 #    - open a real Word doc in the app: confirm round-trip, tables/images/headers, and find
 ```
 
-The re-vendor script pulls each package via `npm pack`, verifies the tarball contains a prebuilt
-`dist/` (aborts if a release ever goes source-only), and refuses to replace the React adapter unless
-the replacement already contains the required ViewRight bridge surface. If that guard fails, port the
-bridge patch onto the new adapter first, then rerun the script or update the overlay process.
+The re-vendor script pulls every package into staging via `npm pack`, verifies prebuilt `dist/` plus
+required ViewRight React bridge surface, then replaces the matched set transactionally. Validation
+failure leaves current vendor untouched; replacement failure rolls back every package. If bridge
+validation fails, port the bridge patch onto new adapter first, then rerun script or update overlay
+process.
 
 ## Guard tests (the safety net that makes upgrades cheap)
 

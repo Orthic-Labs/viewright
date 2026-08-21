@@ -2778,14 +2778,13 @@ URL/path references, not embeds); Alt+F,A letter mnemonics for menu items.
 - `vendor/docx-editor/` is now intentionally tracked as the reproducible DOCX editor vendor copy.
 - Older upstream repo junk was removed from the vendor tree: no nested `.git`, no `.github`, no nested `node_modules`.
 - Website files live under `site/`.
-- **EigenPal vendor strategy decided + mechanized (2026-05-24).** Keep vendoring (offline/reproducible
-  dev builds); the `file:` override blinds Dependabot/Renovate, so currency is tracked by
-  `scripts/check-eigenpal-currency.mjs` + a weekly `.github/workflows/eigenpal-currency.yml` that
-  fails when the vendor falls behind npm `latest`. Adoption is human-gated
+- **EigenPal vendor strategy decided + mechanized (2026-05-24; refreshed 2026-08-21).** Keep vendoring
+  (offline/reproducible dev builds); the `file:` override blinds Dependabot/Renovate, so currency is
+  tracked on demand by `scripts/check-eigenpal-currency.mjs`. Adoption is human-gated
   via `scripts/re-vendor-eigenpal.mjs <version> --apply` (matched set, prebuilt tarballs — no rebuild).
   Guard tests in `src/documents/docx/vendor-upgrade-guard.test.ts` fail loud if a bump drops our
   public props or un-dedupes ProseMirror. Full procedure + rationale: `docs/EIGENPAL_UPGRADE.md`.
-  Currently up to date (vendored 1.0.2 = npm `latest`).
+  Currently up to date (matched vendored 1.9.0 set = legacy npm `latest`; successor namespace 2.7.0).
 
 ## Find / Replace Task State
 

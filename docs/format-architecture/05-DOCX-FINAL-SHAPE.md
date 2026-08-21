@@ -3,7 +3,7 @@
 **Status:** final architecture recommendation  
 **Date:** 2026-08-20
 **Primary owner:** `src/documents/docx/`  
-**Engine:** vendored EigenPal DOCX editor/core, currently pinned as a matched `1.0.2` package set  
+**Engine:** vendored EigenPal DOCX editor/core, currently pinned as a matched `1.9.0` package set
 **Performance authority:** `01-PERFORMANCE-AND-RESOURCE-CONTRACT.md`
 
 ---
@@ -164,10 +164,10 @@ There is no architectural need to do this now.
 ## Official upstream checkpoint (2026-08-20)
 
 The official public successor namespace is `@docx-editor.dev/core` +
-`@docx-editor.dev/react`, currently `2.5.0`. Core and React are Apache-2.0; `@docx-editor.dev/pro`
+`@docx-editor.dev/react`, currently `2.7.0`. Core and React are Apache-2.0; `@docx-editor.dev/pro`
 and `@docx-editor.dev/editor-api` are separately commercial/evaluation products. The public facade is a credible
 future migration seam, but the active 2.x API/package/license line is not a drop-in replacement
-for our vendored `1.0.2` bridge.
+for our vendored `1.9.0` bridge.
 
 Keep the matched vendored set now. Reconsider migration only when a version is pinned and the
 public facade preserves ViewRight's host seams without raw ProseMirror runtime coupling, then

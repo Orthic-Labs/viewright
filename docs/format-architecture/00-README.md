@@ -1,11 +1,14 @@
 # ViewRight Format Architecture Pack
 
 **Date:** 2026-08-21
-**Basis:** `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` at audited `main` `eb11e3a596408965a8f86681980f78e4e0c5fd2f`, plus its detailed rich-edit acceptance companion.
+**Baseline:** `eb11e3a596408965a8f86681980f78e4e0c5fd2f`
+**Implementation closure:** `86ff097b92192b33d346df66473532ad3dbe6746`
+**Latest verified implementation:** `bc484ed3e393e7e9483a2c0cfdc1bb4bc0ea60e8`
+**Native evidence ledger:** [`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`](13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md)
 **Purpose:** architecture handoff and adversarial review pack for Fable.  
 **Priority:** correctness/data safety is a hard floor; **within that floor, resident resource usage is the primary optimization objective**, followed by input latency, cold-start/first-open cost, and warm-switch smoothness.
 
-> `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` is current status authority. Documents `01`–`08` retain architecture/design rationale, but their historical status claims do not override `10`.
+> `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` is master status and execution authority. `09-RICH-EDITING-PRODUCT-ACCEPTANCE-YARDSTICK.md` is the detailed Markdown/HTML acceptance specification. Documents `01`–`08` retain architecture/design rationale only; their historical status claims do not override `10`.
 
 ---
 
@@ -44,11 +47,17 @@
 13. `97-REVISION-NOTES.md`
    Changes incorporated after adversarial review.
 
-14. `98-EVIDENCE-MAP.md`
+14. `13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`
+   Installed/native receipts, open platform gates, and exact evidence scope.
+
+15. `98-EVIDENCE-MAP.md`
    Repo/current-source evidence map and external primary references.
 
-15. `99-FABLE-REVIEW-BRIEF.md`
+16. `99-FABLE-REVIEW-BRIEF.md`
    Adversarial review questions and failure modes.
+
+Items `01`–`08` in this reading order are architecture/design rationale only. Their embedded
+status prose is historical and cannot supersede `10`; use `13` for installed/native evidence.
 
 ---
 
@@ -105,7 +114,11 @@ These are architectural invariants, not implementation trivia.
 
 ---
 
-# Highest-value changes identified by this review
+# Historical baseline findings and rationale
+
+The following list records the review’s baseline priorities. It is historical rationale, not a
+current status table; use `10` for current disposition and [`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`](13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md)
+for installed/native proof.
 
 ## P0 — resource/correctness foundation
 
@@ -144,9 +157,11 @@ These are architectural invariants, not implementation trivia.
 
 12. **PDF content/object editing:** do not assume PDF.js can do this. Introduce PDFium only for a demonstrated required capability gap, preferably behind a lazy edit-only/native boundary.
 
-## Current implementation status — audited `main` `eb11e3a596408965a8f86681980f78e4e0c5fd2f`
+## Current implementation status — latest verified `main` `bc484ed3`
 
-This is the reconciliation matrix from `10`; update detailed status there first.
+Baseline was `eb11e3a596408965a8f86681980f78e4e0c5fd2f`; implementation closure was
+`86ff097b92192b33d346df66473532ad3dbe6746`. This summary mirrors `10`; update detailed status
+there first. Native receipts belong in [`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`](13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md).
 
 | Area | Status | Main gap |
 |---|---|---|
@@ -163,13 +178,17 @@ This is the reconciliation matrix from `10`; update detailed status there first.
 | HTML toolbar hierarchy | **PASS** | Separate authoring row & aligned overlay verified. |
 | HTML Properties / revision ownership | **PASS** | Exact attribute operations & monotonic revision guards implemented. |
 | DOCX engine boundary | **PASS** | Preserve specialist vendored engine. |
-| DOCX fidelity | **PASS / NATIVE GATE** | Recursive evidence extraction verifies all 24 fixtures at 1.000. |
+| DOCX fidelity | **PASS / NATIVE GATE** | Recursive evidence extraction verifies all 24 fixtures at 1.000; external-reader evidence is LibreOffice only. |
 | TXT architecture/isolation | **PASS** | Large-file range work stays measurement-gated. |
 | Image architecture | **PASS** | Sibling paging preserves stored edits/history. |
-| PDF viewer/resource architecture | **PASS / NATIVE GATE** | Windows stays on safe buffer default pending corpus. |
+| PDF viewer/resource architecture | **PASS / NATIVE GATE** | macOS custom-range evidence exists; Windows/WebView2 was NOT RUN and stays on safe buffer. Outline has no fixture; print route only was observed. |
 | MDX/Web resource accounting | **PASS** | Iframes are counted, released, and intrinsically heavy. |
 
-Passing source tests do not close native gates. `10` owns all ticket-level status changes.
+Current native record is intentionally bounded: macOS rich-edit/native checks are recorded, but PDF
+outline acceptance has no fixture and PDF print only has route observation, not completed macOS print
+dialog proof. Windows/WebView2 was NOT RUN. DOCX external-reader checks used LibreOffice, not Word.
+Passing source tests do not close native gates. `10` owns all ticket-level status changes; detailed
+receipts belong in [`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`](13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md).
 
 
 # Global stop rule

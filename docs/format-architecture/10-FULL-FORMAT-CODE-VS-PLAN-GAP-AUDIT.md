@@ -1,10 +1,13 @@
 # ViewRight — Full Format Code-vs-Plan Gap Audit
 
-**Status:** authoritative cross-format reconciliation; implementation pass complete, native gates retained
+**Status:** master status and execution authority; implementation pass complete, native gates retained
 **Date:** 2026-08-21
 **Repository:** `bogusyogi/viewright`
 **Baseline remote `main`:** `eb11e3a596408965a8f86681980f78e4e0c5fd2f`
+**Implementation closure:** `86ff097b92192b33d346df66473532ad3dbe6746`
+**Latest verified implementation:** `bc484ed3e393e7e9483a2c0cfdc1bb4bc0ea60e8`
 **Companion product-acceptance document:** `09-RICH-EDITING-PRODUCT-ACCEPTANCE-YARDSTICK.md`
+**Native evidence ledger:** [`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`](13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md)
 
 ---
 
@@ -49,10 +52,14 @@ All P0/P1 code gaps identified below are implemented in this checkout. Focused a
 production browser QA, typecheck, build, resource guards, & DOCX corpus verification cover changed
 surfaces. Installed/native gates remain explicit; deferred measurement/capability work remains deferred.
 
+The audit baseline is `eb11e3a596408965a8f86681980f78e4e0c5fd2f`; the implementation closure is
+`86ff097b92192b33d346df66473532ad3dbe6746`; latest verified implementation is `bc484ed3`.
+Detailed installed/native receipts will live in [`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`](13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md).
+
 Recorded implementation evidence:
 
 ```text
-frontend tests: 224 files / 1749 tests pass
+frontend tests: 225 files / 1756 tests pass
 typecheck: pass
 production build: pass
 Biome lint: pass with existing warnings
@@ -62,6 +69,16 @@ functional browser QA: pass (Markdown/TXT/HTML/Image routes + Markdown whole-tab
 HTML browser QA: pass (toolbar/overlay geometry, live heading, source isolation, Cancel/Done,
                       structure, links, images)
 production dependency audit: no known vulnerabilities
+```
+
+Native evidence is bounded and must not be widened by inference:
+
+```text
+macOS Tauri: rich-edit/native scenarios recorded; PDF outline has no fixture;
+             PDF print route observed, but macOS print-dialog completion is NOT claimed
+Windows/WebView2: NOT RUN
+PDF Windows default: safe buffer retained pending WebView2 corpus
+DOCX external reader: LibreOffice only; Word was NOT RUN
 ```
 
 An implementing agent should **not re-audit the entire repository before starting every ticket**. It should:
@@ -100,11 +117,7 @@ A known-failure ledger is evidence of a product gap, not evidence that the gap i
 | **PASS** | Code matches the plan and meaningful automated evidence exists. |
 | **PASS / NATIVE GATE** | Architecture and automated evidence are good; installed cross-platform verification remains. |
 | **PARTIAL** | Important parts exist, but the documented final shape or acceptance is incomplete. |
-| **FAIL** | Current code demonstrably violates the documented or observed product requirement. |
-| **RISK — VERIFY** | Code inspection exposes a plausible defect not covered by current tests; add a targeted test before changing architecture. |
-| **STALE DOC** | Current documentation materially misdescribes current code or overstates completion. |
-| **DEFERRED** | Intentionally requirement- or measurement-gated. Do not implement automatically. |
-| **NO PLAN** | Code exists but the architecture pack has no dedicated final-shape contract for it. |
+| **DEFERRED / MEASURE** | Intentionally requirement- or measurement-gated. Do not implement automatically. |
 
 ---
 
@@ -128,17 +141,17 @@ A known-failure ledger is evidence of a product gap, not evidence that the gap i
 | HTML revision ownership | **PASS** | Page buffers use monotonic revisions with stale-operation guards. |
 | DOCX engine boundary | **PASS** | Keep the specialist vendored engine for now. |
 | DOCX fidelity | **PASS / NATIVE GATE** | Recursive evidence extraction now reflects preserved nested/insertion model text; 24 fixtures score 1.000. |
-| DOCX native/render acceptance | **PARTIAL** | Headless parse/serialize gate does not prove page paint or external-app fidelity. |
-| DOCX dirty hibernation | **DEFERRED** | Measurement-gated; do not build speculatively. |
+| DOCX native/render acceptance | **PASS / NATIVE GATE** | macOS render/save plus LibreOffice reopen pass; Word and Windows were NOT RUN. |
+| DOCX dirty hibernation | **DEFERRED / MEASURE** | Measurement-gated; do not build speculatively. |
 | TXT architecture/isolation | **PASS** | Plain TXT no longer statically reaches Markdown/HTML engines. |
-| TXT large-file hot path | **DEFERRED** | Full-string materialization remains; benchmark before range-store work. |
+| TXT large-file hot path | **DEFERRED / MEASURE** | Full-string materialization remains; benchmark before range-store work. |
 | TXT resource attribution | **PASS** | TXT, HTML, Markdown, and MDX source editors carry exact owning paths. |
 | Image architecture/evictability | **PASS** | External recipe/undo state and lazy tools are correct. |
 | Image sibling paging restore | **PASS** | Decode swap retains stored edit/history; A→B→A regression passes. |
-| Image resource measurements | **DEFERRED** | Fabric/decoded-image lifetime tuning requires evidence. |
-| PDF viewer/resource architecture | **PASS / PARTIAL** | Viewer, virtualization, canvas census, and transport harness exist. |
+| Image resource measurements | **DEFERRED / MEASURE** | Fabric/decoded-image lifetime tuning requires evidence. |
+| PDF viewer/resource architecture | **PASS / NATIVE GATE** | Viewer, virtualization, canvas census, transport harness, and macOS native paths pass; explicit outline/print/Windows gates remain. |
 | PDF transport decision | **PASS / NATIVE GATE** | macOS uses measured custom range; Windows keeps safe buffer default pending WebView2 corpus. |
-| PDF editing | **DEFERRED** | Annotation/form spike and capability matrix remain future work. |
+| PDF editing | **DEFERRED / MEASURE** | Annotation/form spike and capability matrix remain future work. |
 | MDX architecture documentation | **PASS** | `11-MDX-FINAL-SHAPE.md` owns canonical/security/lifetime shape. |
 | MDX/Web resource accounting | **PASS** | Both iframe runtimes are counted, released, intrinsically heavy, and stress-tested. |
 | MDX toolbar surface | **PASS** | Empty toolbar row is removed; real find UI remains. |
@@ -224,48 +237,49 @@ browser iframe model for Web
 
 # 5. Shared architecture gaps
 
-## SHARED-1 — architecture status documentation is stale
+## SHARED-1 — historical architecture-status drift (closed)
 
 **Status:** PASS
 **Severity:** High process risk
 
-**Resolution:** `00-README.md` now leads with `10`, routes rich editing through `09`, includes MDX/Web final-shape documents, & marks `01`–`08` status prose as historical. PDF transport text is reconciled.
+**Resolution:** `00-README.md` leads with `10`, routes rich editing through `09`, includes MDX/Web
+final-shape documents, marks `01`–`08` status prose as historical, and links the native evidence
+ledger. PDF transport text is reconciled.
 
-`docs/format-architecture/00-README.md` still presents implementation status against remote `24665234`.
-
-Current audited `main` is:
+Historical baseline audited `main` was:
 
 ```text
 eb11e3a596408965a8f86681980f78e4e0c5fd2f
 ```
 
-The README also still describes PDF loading as unresolved/full-fetch, while current code defaults normal product loads to `custom-range`.
+Current status and platform defaults are recorded in the matrix above and in the native evidence
+ledger; do not use the older `24665234` or full-fetch wording as current status.
 
-### Required correction
+### Historical action (closed)
 
-Update the architecture reading order to include:
+The architecture reading order now includes:
 
 ```text
 09-RICH-EDITING-PRODUCT-ACCEPTANCE-YARDSTICK.md
 10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md
 ```
 
-Replace the old implementation-status table with the current matrix from this document.
+The old implementation-status table has been replaced by the current matrix in this document.
 
 Do not rewrite historical architecture rationale.
 
 ---
 
-## SHARED-2 — MDX and Web violate the resource-census declaration rule
+## SHARED-2 — historical MDX/Web resource-census omission (closed)
 
 **Status:** PASS
 **Severity:** High resource correctness
 
 **Resolution:** `mdx`/`web` formats, `mdx-iframe`/`web-iframe` heavy resources, exact ownership, intrinsic-heavy costing, release behavior, blocked-origin zero-resource behavior, & mixed 10-tab plateau coverage are implemented.
 
-`src/app/resourceCensus.ts` says every heavyweight runtime should deliberately declare itself.
+At the baseline, `src/app/resourceCensus.ts` required every heavyweight runtime to declare itself.
 
-Current `ResourceKind` includes:
+Baseline `ResourceKind` included:
 
 ```text
 html-iframe
@@ -283,7 +297,7 @@ mdx-iframe
 web-iframe
 ```
 
-Current `DocumentFormat` includes:
+Baseline `DocumentFormat` included:
 
 ```text
 txt
@@ -302,9 +316,10 @@ mdx
 web
 ```
 
-Current `App.tsx` explicitly omits MDX and Web from `formatByPath`, with the comment that neither is intrinsically heavy.
+Baseline `App.tsx` omitted MDX and Web from `formatByPath`, with the comment that neither was
+intrinsically heavy.
 
-That comment is wrong:
+That baseline comment was wrong:
 
 ```text
 MdxPreviewFrame
@@ -316,7 +331,7 @@ LivePreviewPane
 
 Both are heavyweight resident surfaces.
 
-### Consequences
+### Historical consequences
 
 A shelled MDX/Web document can lose its intrinsic-heavy cost after unmount.
 
@@ -324,7 +339,7 @@ The global census undercounts live iframe resources.
 
 Stress measurements can report a false plateau.
 
-### Required fix
+### Disposition (closed)
 
 Add explicit format/resource ownership:
 
@@ -360,7 +375,7 @@ shelled intrinsic cost survives release
 
 Do not merge MDX/Web rendering engines.
 
-Suggested commit:
+Historical suggested commit:
 
 ```text
 fix(resources): account for MDX and web iframe runtimes
@@ -368,24 +383,24 @@ fix(resources): account for MDX and web iframe runtimes
 
 ---
 
-## SHARED-3 — CodeMirror resource ownership is incomplete for non-Markdown surfaces
+## SHARED-3 — historical CodeMirror ownership omission (closed)
 
 **Status:** PASS
 **Severity:** Low–medium observability
 
 **Resolution:** `documentPath` now reaches every CodeMirror source surface; focused tests prove exact TXT/HTML attribution & release.
 
-`useCodeMirrorSourceEditor.ts` registers:
+Baseline `useCodeMirrorSourceEditor.ts` registered:
 
 ```ts
 documentPath: args.markdownCore?.state.documentId
 ```
 
-For plain TXT and HTML source, `markdownCore` is absent, so the CodeMirror resource has no owning document path.
+At baseline, plain TXT and HTML source had no owning document path because `markdownCore` was absent.
 
 The census documentation says missing `documentPath` is for app-level singletons. A TXT/HTML editor is not an app-level singleton.
 
-### Impact
+### Historical impact
 
 Per-format totals work.
 
@@ -393,7 +408,7 @@ Per-document resource ownership and leak diagnostics are incomplete.
 
 Mount policy is not currently endangered because CodeMirror is light, but the observability contract is not fully met.
 
-### Required fix
+### Disposition (closed)
 
 Thread the owning document/page path into `useCodeMirrorSourceEditor`.
 
@@ -449,21 +464,21 @@ StrictMode core lifecycle fix
 
 ---
 
-## MD-1 — cold first-paint width jump
+## MD-1 — historical cold first-paint width jump (closed)
 
 **Status:** PASS
 **Severity:** P0 product UX
 
 **Resolution:** cold fallback & resolved Markdown geometry now share one width contract; focused fallback tests pass.
 
-Current fallback:
+Baseline fallback:
 
 ```text
 DocumentRouter.MarkdownTextFallback
 max-w-[72ch]
 ```
 
-Resolved editor:
+Baseline resolved editor:
 
 ```css
 .vr-pm-markdown-doc
@@ -471,11 +486,11 @@ width: 100%
 max-width: 96rem
 ```
 
-This directly causes the reported narrow-then-wide jump.
+This baseline mismatch directly caused the reported narrow-then-wide jump.
 
-### Required fix
+### Disposition (closed)
 
-Use one shared Markdown document-geometry contract for fallback and resolved editor.
+Fallback and resolved editor now use one shared Markdown document-geometry contract.
 
 Keep lazy first paint.
 
@@ -493,14 +508,14 @@ See companion document §4.
 
 ---
 
-## MD-2 — ordinary supported table cannot enter the existing whole-table editor
+## MD-2 — historical ordinary-table editor-entry gap (closed)
 
 **Status:** PASS
 **Severity:** P0 product UX
 
 **Resolution:** cell/frame context exposes `Edit whole table`; contained opaque grid editing uses exact table source range. Cancel writes zero times; Done writes once.
 
-Current code has both:
+Baseline code had both:
 
 ```text
 semantic PM table nodes with direct cell editing
@@ -511,7 +526,7 @@ But `MarkdownTableEditor` is routed only through protected-block editing.
 
 Ordinary supported GFM tables are PM table nodes, not protected blocks.
 
-Current ordinary table toolbar provides:
+Baseline ordinary table toolbar provided:
 
 ```text
 Table 5×2   # inert label
@@ -530,7 +545,7 @@ More → Edit whole table
 
 and the user expects the same contained block-edit pattern already used for code blocks.
 
-### Required fix
+### Disposition (closed)
 
 Create a route from an ordinary selected table’s exact source range into the existing `MarkdownTableEditor`.
 
@@ -549,7 +564,7 @@ See companion document §5.
 
 ---
 
-## MD-3 — direct table-cell editing is implemented but not product-closed
+## MD-3 — historical direct table-cell acceptance gap (native gate retained)
 
 **Status:** PASS / NATIVE GATE
 **Severity:** High acceptance
@@ -585,16 +600,18 @@ If direct cell typing fails in the installed app, treat it as a P0 bug against c
 
 ---
 
-## MD-4 — formatting and heading active state is not surfaced
+## MD-4 — historical formatting/heading active-state gap (closed)
 
 **Status:** PASS
 **Severity:** Medium UX
 
-Heading & inline-mark controls now expose current active state.
+Heading & inline-mark controls now expose current active state; the following describes the
+baseline gap.
 
 The Markdown final-shape document requires active formatting state.
 
-Current `MarkdownWorkspacePanel` passes disabled reasons to H1/H2/H3/B/I/S/code controls but does not pass `active` state for the current PM selection.
+Baseline `MarkdownWorkspacePanel` passed disabled reasons to H1/H2/H3/B/I/S/code controls but did
+not pass `active` state for the current PM selection.
 
 ### Result
 
@@ -607,7 +624,7 @@ selection is italic
 selection is code
 ```
 
-### Required fix
+### Disposition (closed)
 
 Publish a minimal selection-derived Markdown toolbar state from `MarkdownEditor`.
 
@@ -617,13 +634,13 @@ The current H1/H2/H3 control shape is acceptable if that is the chosen product d
 
 ---
 
-## MD-5 — table source action hierarchy is wrong
+## MD-5 — historical table-source action hierarchy gap (closed)
 
 **Status:** PASS
 
 `Edit whole table` is primary; Source moved under secondary More actions.
 
-`Source` is currently a primary contextual table button.
+At baseline, `Source` was a primary contextual table button.
 
 The application already has a global source toggle.
 
@@ -641,7 +658,7 @@ Do not use source mode as the whole-table editor.
 
 ## MD-6 — protected-editor shell convergence remains intentionally opportunistic
 
-**Status:** DEFERRED
+**Status:** DEFERRED / MEASURE
 
 Protected code/math/Mermaid/table/raw editors retain format-local UI.
 
@@ -653,7 +670,7 @@ Do not refactor all protected editors merely for symmetry.
 
 ## MD-7 — localized syntax fidelity gaps remain requirement-gated
 
-**Status:** DEFERRED
+**Status:** DEFERRED / MEASURE
 
 Examples:
 
@@ -693,14 +710,14 @@ painted-preview evidence
 
 ---
 
-## HTML-1 — block-type changes do not update live session state
+## HTML-1 — historical live block-type state gap (closed)
 
 **Status:** PASS
 **Severity:** P0 product correctness/UX
 
 **Resolution:** one ProseMirror transaction updates node markup while retaining selection; live typography & toolbar update before Done while canonical HTML stays untouched.
 
-Current flow:
+Baseline flow:
 
 ```text
 toolbar H1 → H2
@@ -717,7 +734,7 @@ Canonical source staying unchanged until Done is correct.
 
 The local editor staying visually stale is not.
 
-### Required fix
+### Disposition (closed)
 
 Before Done:
 
@@ -737,14 +754,14 @@ See companion document §6.
 
 ---
 
-## HTML-2 — authoring toolbar is inside browser/address chrome
+## HTML-2 — historical authoring-toolbar hierarchy gap (closed)
 
 **Status:** PASS
 **Severity:** P0 product hierarchy
 
 **Resolution:** rich controls render in a dedicated authoring row below preview chrome. Interactive overlay geometry reprojects after parent iframe layout shifts.
 
-Current composition:
+Baseline composition:
 
 ```tsx
 <PreviewChrome richEdit={<HtmlRichEditToolbar />} />
@@ -766,7 +783,7 @@ separate Markdown-style authoring row while editing
 page
 ```
 
-### Required fix
+### Disposition (closed)
 
 Remove authoring controls from `PreviewChrome`.
 
@@ -778,7 +795,7 @@ See companion document §7.
 
 ---
 
-## HTML-3 — Properties is only a one-attribute editor
+## HTML-3 — historical Properties-surface gap (closed)
 
 **Status:** PASS
 **Severity:** Medium product completeness
@@ -796,7 +813,7 @@ remove attributes
 advanced source
 ```
 
-Current implementation provides:
+Baseline implementation provided:
 
 ```text
 Name
@@ -807,7 +824,7 @@ Cancel
 
 It neither enumerates current attributes nor manages multiple existing attributes.
 
-### Required fix
+### Disposition (closed)
 
 Build an HTML-local Properties panel that:
 
@@ -827,14 +844,14 @@ Do not normalize untouched attributes.
 
 ---
 
-## HTML-4 — Edit source is a duplicate generic drawer action, not target-aware
+## HTML-4 — historical target-aware source-action gap (closed)
 
 **Status:** PASS
 **Severity:** Medium UX
 
 Edit Source now reveals the exact selected source-backed target.
 
-Current `editRichSource`:
+Baseline `editRichSource`:
 
 ```text
 discard active draft
@@ -845,7 +862,7 @@ It does not select/reveal the active safe target’s exact range.
 
 That makes `More → Edit source` largely duplicate the global Source toggle.
 
-### Required decision
+### Disposition (closed)
 
 Either:
 
@@ -863,7 +880,7 @@ Do not keep two indistinguishable source actions.
 
 ---
 
-## HTML-5 — page-buffer monotonic revision token is not implemented
+## HTML-5 — historical page-buffer revision-token gap (closed)
 
 **Status:** PASS
 **Severity:** Medium correctness architecture
@@ -879,7 +896,7 @@ HtmlPageBuffer {
 }
 ```
 
-Current `HtmlPageBuffer` contains:
+Baseline `HtmlPageBuffer` contained:
 
 ```text
 original
@@ -890,20 +907,19 @@ fingerprint
 
 and mutation planning uses `sourceChecksum(current)` as expected revision identity.
 
-Exact expected slices and containment checks reduce practical risk, but the documented monotonic page-buffer revision owner does not exist.
+Exact expected slices and containment checks reduced practical risk, but the documented monotonic
+page-buffer revision owner did not exist at baseline.
 
-### Required resolution
+### Disposition (closed)
 
-Choose one and document it explicitly:
-
-1. implement a monotonic revision token owned by `HtmlPageBuffer`; or
-2. formally amend the architecture to accept checksum + expected slices as the final hard identity.
+The selected resolution is a monotonic revision token owned by `HtmlPageBuffer`; stale operations
+are rejected before commit.
 
 Do not leave code and final architecture disagreeing indefinitely.
 
 ---
 
-## HTML-6 — final installed product acceptance remains open
+## HTML-6 — installed product acceptance (native gate retained)
 
 **Status:** PASS / NATIVE GATE
 
@@ -940,22 +956,24 @@ ViewRight toolbar/find/print/open/save/lifecycle
 EigenPal OOXML/layout/editor semantics
 ```
 
-Keep vendored `1.0.2` for now.
+Keep the verified matched vendored `1.9.0` package set for now. ViewRight host toolbar/find/outline
+bridge patches are preserved in source, declarations, and built distribution files.
 
 Do not migrate merely because upstream is newer.
 
-Current upstream checkpoint in the doc (`@docx-editor.dev` 2.5.0) remains a future seam evaluation, not an automatic ticket.
+Current upstream successor checkpoint (`@docx-editor.dev` 2.7.0) remains a future seam evaluation,
+not an automatic namespace migration ticket.
 
 ---
 
-## DOCX-2 — nested table text loss is a real known product gap
+## DOCX-2 — historical nested-table extraction finding (closed)
 
 **Status:** PASS / NATIVE GATE
 **Severity:** High fidelity
 
 **Resolution:** vendored parser/model already preserved nested table text. Fidelity evidence extraction was shallow; recursive extraction now includes nested tables. Fixture `08-tables-nested` scores 1.000.
 
-Current known-failure ledger:
+Historical baseline known-failure ledger (superseded by the `1077420b` evidence extractor):
 
 ```text
 08-tables-nested
@@ -963,17 +981,15 @@ scoreParsed: 0.756
 scoreRoundTrip: 0.756
 ```
 
-The note says inner nested-table text is dropped by the vendored parser.
+The baseline note said inner nested-table text was dropped by the vendored parser. That finding was
+an evidence-extraction defect, not a current parser failure: recursive extraction now preserves
+the nested model text and the 24-fixture corpus scores 1.000. Keep the original ledger only as
+historical context; it must not be read as current status.
 
-The automated gate remains green because this failure is pinned.
+### Disposition
 
-That does not make nested-table support complete.
-
-### Required action
-
-Upstream/vendor-core investigation.
-
-Do not patch OOXML semantics in ViewRight UI code.
+No upstream/vendor-core patch is required for this finding. Do not patch OOXML semantics in
+ViewRight UI code unless a new failing fixture appears.
 
 Acceptance:
 
@@ -986,14 +1002,14 @@ renders visibly
 
 ---
 
-## DOCX-3 — tracked insertion text loss is a real known product gap
+## DOCX-3 — historical tracked-insertion extraction finding (closed)
 
 **Status:** PASS / NATIVE GATE
 **Severity:** High fidelity
 
 **Resolution:** fidelity evidence extraction now includes insertions, hyperlinks, and move-to content while excluding deletions/move-from. Fixture `13-tracked-changes-insert` scores 1.000.
 
-Current ledger:
+Historical baseline ledger (superseded by the `1077420b` evidence extractor):
 
 ```text
 13-tracked-changes-insert
@@ -1001,23 +1017,22 @@ scoreParsed: 0.586
 scoreRoundTrip: 0.586
 ```
 
-Text inside `<w:ins>` is dropped.
+The baseline note said text inside `<w:ins>` was dropped. Recursive extraction now includes
+insertions, hyperlinks, and move-to content while excluding deletions/move-from; the 24-fixture
+corpus scores 1.000. Keep the baseline asymmetry as historical context only.
 
-Tracked deletion fixture passes, so behavior is asymmetrical.
+### Disposition
 
-### Required action
-
-Upstream/vendor-core investigation or explicit unsupported-feature policy.
-
-Do not silently claim tracked-changes support while inserted text is lost.
+No unsupported-feature claim is warranted from the superseded ledger. Reopen only for a new
+failing fixture or installed fidelity result.
 
 ---
 
 ## DOCX-4 — optional real dogfood file retains character drift
 
-**Status:** PARTIAL / KNOWN FAILURE
+**Status:** PARTIAL
 
-Current ledger:
+Current optional-fixture ledger:
 
 ```text
 00-real-wechat-docx-copy
@@ -1056,6 +1071,10 @@ print matches
 caret/selection works
 ```
 
+Current native evidence is limited: the external-reader check used LibreOffice; Word was not run.
+Installed page-paint, pagination, and external-reader acceptance remain open and are recorded in
+[`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`](13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md).
+
 ### Required native corpus
 
 Run representative files through installed ViewRight and external readers:
@@ -1063,8 +1082,8 @@ Run representative files through installed ViewRight and external readers:
 ```text
 no-op open/save
 edit/save/reopen
-Word
-LibreOffice
+LibreOffice (performed)
+Word (not run; do not imply coverage)
 nested lists
 tables
 page/section breaks
@@ -1084,7 +1103,7 @@ Record actual expected/actual results.
 
 ## DOCX-6 — dirty DOCX hibernation remains measurement-gated
 
-**Status:** DEFERRED
+**Status:** DEFERRED / MEASURE
 
 Dirty authoritative state still lives in EigenPal.
 
@@ -1096,7 +1115,7 @@ Do not build checkpoint hibernation until native 5–10 dirty-DOCX measurements 
 
 ## DOCX-7 — 2.x migration remains gated
 
-**Status:** DEFERRED
+**Status:** DEFERRED / MEASURE
 
 Before migration:
 
@@ -1115,7 +1134,7 @@ A newer version number is not sufficient.
 
 # 9. TXT — code versus plan
 
-## TXT-1 — plain editor and module isolation
+## TXT-1 — plain editor and module isolation (closed baseline finding)
 
 **Status:** PASS
 
@@ -1161,7 +1180,7 @@ Only add range-based app edit updates if CPU/GC/input latency is materially poor
 
 ---
 
-## TXT-3 — CodeMirror census entry lacks document ownership
+## TXT-3 — historical CodeMirror ownership gap (closed)
 
 **Status:** PASS
 
@@ -1189,7 +1208,7 @@ Do not change encoding policy without a failing case.
 
 # 10. Image — code versus plan
 
-## IMAGE-1 — non-destructive resource-first architecture
+## IMAGE-1 — non-destructive resource-first architecture (accepted baseline)
 
 **Status:** PASS
 
@@ -1211,7 +1230,7 @@ Keep it.
 
 ---
 
-## IMAGE-2 — same-folder paging may overwrite a previously stored sibling edit
+## IMAGE-2 — historical sibling-paging snapshot risk (closed)
 
 **Status:** PASS
 **Severity:** Potentially high data loss
@@ -1300,7 +1319,7 @@ no persistent export canvas
 
 # 11. PDF — code versus plan
 
-## PDF-1 — viewer/virtualization/resource instrumentation
+## PDF-1 — viewer/virtualization/resource instrumentation (accepted baseline)
 
 **Status:** PASS
 
@@ -1323,14 +1342,14 @@ Keep it.
 
 ---
 
-## PDF-2 — documentation incorrectly describes the current loader
+## PDF-2 — historical stale-loader finding (closed in master docs)
 
 **Status:** PASS
 **Severity:** High process risk
 
 **Resolution:** PDF architecture & pack status now describe `buffer`, `url-native`, and `custom-range` paths plus platform defaults.
 
-`08-PDF-FINAL-SHAPE-AND-EDITING-PATH.md` still says current loading is:
+The baseline `08-PDF-FINAL-SHAPE-AND-EDITING-PATH.md` said current loading was:
 
 ```text
 fetch full file
@@ -1338,29 +1357,36 @@ fetch full file
 → getDocument({data})
 ```
 
-Current code now routes through:
+Current code routes through:
 
 ```text
 preparePdfLoading()
 buffer / url-native / custom-range
 ```
 
-Normal non-benchmark loads return:
+Normal non-benchmark loads return per platform:
 
 ```text
-custom-range
+macOS/non-Windows → custom-range
+Windows/WebView2  → buffer
 ```
 
-Update the PDF document and architecture README.
+The old full-fetch wording is historical rationale only; `10` and the native evidence ledger are
+current status authority. Do not infer outline or print-dialog acceptance from transport evidence.
+
+The architecture README and master status are now reconciled; `08` retains the historical rationale
+and must not be used as current status authority.
 
 ---
 
-## PDF-3 — custom-range was made the universal product default before the documented Windows gate
+## PDF-3 — Windows transport remains explicitly native-gated
 
 **Status:** PASS / NATIVE GATE
 **Severity:** High
 
-**Resolution:** normal macOS/non-Windows loads retain measured `custom-range`; Windows/WebView2 defaults to prior safe `buffer` mode until its native corpus is recorded. Benchmark overrides remain available.
+**Resolution:** normal macOS/non-Windows loads retain measured `custom-range`; Windows/WebView2
+defaults to prior safe `buffer` mode until its native corpus is recorded. Benchmark overrides remain
+available. Windows/WebView2 was NOT RUN.
 
 The architecture gate says:
 
@@ -1370,32 +1396,13 @@ verify WebView2
 ship measured winner
 ```
 
-Current code comment says:
-
-```text
-Mac WKWebView corpus selected custom range
-Windows confirmation may still override
-```
-
-but `getPdfBenchLoadMode()` returns `custom-range` for all normal product loads, including Windows.
+The superseded baseline discrepancy claimed a universal `custom-range` default. That is historical;
+the latest verified implementation selects the safe Windows buffer default.
 
 ### Required action
 
-One of:
-
-```text
-A. run and record the Windows/WebView2 corpus, then keep or revise the default
-```
-
-or, until that exists:
-
-```text
-B. choose default per platform:
-   macOS → custom-range
-   Windows → prior safe mode
-```
-
-Do not claim the cross-platform transport decision is closed from Mac evidence alone.
+Record the Windows/WebView2 corpus before selecting another Windows default. Do not claim the
+cross-platform transport decision is closed from Mac evidence alone.
 
 ---
 
@@ -1419,7 +1426,7 @@ Do not change it without representative large-page data.
 
 ## PDF-5 — PDF editing remains intentionally unimplemented
 
-**Status:** DEFERRED
+**Status:** DEFERRED / MEASURE
 
 Current page annotation editor state remains disabled.
 
@@ -1439,14 +1446,14 @@ Do not describe PDF.js annotations as arbitrary existing page-content editing.
 
 # 12. MDX — code versus plan
 
-## MDX-1 — no dedicated final-shape architecture document
+## MDX-1 — historical missing final-shape document (closed)
 
 **Status:** PASS
 **Severity:** Medium governance
 
 **Resolution:** `11-MDX-FINAL-SHAPE.md` defines canonical source, sandbox, imports, preview lifecycle, resource ownership, & acceptance.
 
-MDX is implemented but has no dedicated:
+At the baseline, MDX was implemented but had no dedicated:
 
 ```text
 09/10-style final shape
@@ -1472,13 +1479,14 @@ postMessage find/links/print/errors
 preview remains mounted across source toggle
 ```
 
-Create a concise MDX final-shape document before expanding capabilities.
+The dedicated MDX final-shape document now closes this governance gap. Do not expand capabilities
+without its acceptance matrix.
 
 Do not merge MDX into Markdown’s PM editor.
 
 ---
 
-## MDX-2 — iframe resource is not in the census
+## MDX-2 — historical iframe-census omission (closed)
 
 **Status:** PASS
 
@@ -1486,13 +1494,13 @@ Covered & closed by SHARED-2.
 
 ---
 
-## MDX-3 — empty toolbar row
+## MDX-3 — historical empty-toolbar row (closed)
 
 **Status:** PASS
 
 Empty toolbar semantics & spacing are removed; genuine find UI remains conditional.
 
-`MdxSplitPane` renders:
+At the baseline, `MdxSplitPane` rendered:
 
 ```text
 role="toolbar"
@@ -1504,21 +1512,19 @@ with no actual controls.
 
 This consumes chrome space while exposing an empty toolbar semantics.
 
-### Required fix
+### Disposition (closed)
 
-Either:
+The selected disposition is:
 
 ```text
 remove the empty toolbar row
 ```
 
-or populate only genuine MDX preview controls already justified by product need.
-
 Do not add controls merely to justify the row.
 
 ---
 
-## MDX-4 — installed sandbox/import/print acceptance
+## MDX-4 — installed sandbox/import/print acceptance (native gate retained)
 
 **Status:** PASS / NATIVE GATE
 
@@ -1541,13 +1547,13 @@ resource release
 
 # 13. Web/live preview — code versus plan
 
-## WEB-1 — no dedicated final-shape document
+## WEB-1 — historical missing final-shape document (closed)
 
 **Status:** PASS
 
 `12-WEB-LIVE-PREVIEW-FINAL-SHAPE.md` defines session ownership, security boundary, lifecycle, resource policy, reload, & acceptance.
 
-Current behavior:
+Baseline behavior:
 
 ```text
 session-only URL tab
@@ -1559,25 +1565,26 @@ cross-origin sandbox with scripts/same-origin/forms/popups
 self-origin block
 ```
 
-Create a concise final-shape/security/resource contract.
+The dedicated Web final-shape/security/resource contract now closes this governance gap.
 
 Do not conflate Web URL preview with local HTML document editing.
 
 ---
 
-## WEB-2 — live iframe is not in resource census or intrinsic-heavy costing
+## WEB-2 — historical live-iframe census omission (closed)
 
 **Status:** PASS
 
 Covered & closed by SHARED-2.
 
-A live website iframe can hold far more memory/CPU than ordinary TXT/Markdown.
+A live website iframe can hold far more memory/CPU than ordinary TXT/Markdown; the baseline census
+omission understated that cost.
 
-It must not be treated as ordinary-cost merely because no census resource exists.
+Current census and intrinsic-heavy costing prevent it from being treated as ordinary-cost.
 
 ---
 
-## WEB-3 — active/inactive runtime behavior needs explicit acceptance
+## WEB-3 — active/inactive runtime behavior (native gate retained)
 
 **Status:** PASS / NATIVE GATE
 
@@ -1799,8 +1806,8 @@ installed acceptance recorded
 nested table text no longer disappears or is explicitly unsupported
 tracked inserted text no longer disappears or is explicitly unsupported
 headless fidelity gate green without hiding new failures
-installed page-paint corpus passes
-Word/LibreOffice no-op/edit/repeated-save corpus recorded
+installed page-paint corpus recorded
+LibreOffice no-op/edit/repeated-save corpus recorded; Word remains unrun
 hibernation remains deferred unless measured necessary
 ```
 
@@ -1826,7 +1833,7 @@ Fabric/decoded tuning only follows evidence
 
 ```text
 documentation matches actual transport
-Windows/WebView2 transport evidence exists
+Windows/WebView2 transport evidence recorded before changing the safe buffer default
 platform default is evidence-backed
 viewer resource/virtualization contracts remain green
 editing remains clearly staged, not falsely claimed
@@ -1838,7 +1845,7 @@ editing remains clearly staged, not falsely claimed
 dedicated final-shape document exists
 iframe is counted/released
 empty toolbar row is resolved
-sandbox/import/find/print/grant acceptance recorded
+sandbox/import/find/print/grant automated coverage recorded; installed acceptance remains gated
 ```
 
 ## Web

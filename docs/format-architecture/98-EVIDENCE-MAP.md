@@ -111,7 +111,7 @@ Key current paths:
   - pinned vendor tree.
 
 - `vendor/docx-editor/VERSION`
-  - matched EigenPal 1.0.2 set.
+  - matched EigenPal 1.9.0 set.
 
 - `vendor/docx-editor/LICENSE`
   - Apache-2.0.

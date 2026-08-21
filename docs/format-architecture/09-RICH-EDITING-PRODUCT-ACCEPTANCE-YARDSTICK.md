@@ -1,8 +1,12 @@
 # ViewRight Rich Editing — Product Acceptance Yardstick
 
-**Status:** corrective product-acceptance authority; code/browser acceptance complete, native gate retained
+**Status:** detailed Markdown/HTML acceptance authority; implementation/browser acceptance complete, native gate retained
 **Date:** 2026-08-21
-**Built against:** `bogusyogi/viewright` `main` at `eb11e3a596408965a8f86681980f78e4e0c5fd2f`
+**Baseline:** `bogusyogi/viewright` `main` at `eb11e3a596408965a8f86681980f78e4e0c5fd2f`
+**Implementation closure:** `86ff097b92192b33d346df66473532ad3dbe6746`
+**Latest verified implementation:** `bc484ed3e393e7e9483a2c0cfdc1bb4bc0ea60e8`
+**Master status:** `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md`
+**Native evidence ledger:** [`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`](13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md)
 **Applies to:** Markdown first paint, Markdown table editing, HTML live block editing, HTML authoring-toolbar placement
 **Related architecture authorities:**
 
@@ -18,6 +22,11 @@ docs/format-architecture/01-PERFORMANCE-AND-RESOURCE-CONTRACT.md
 # 0. Purpose
 
 This document is a **product acceptance addendum**, not another editor architecture redesign.
+
+`10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` owns cross-format status and execution ordering. This
+document owns detailed Markdown/HTML acceptance requirements only. Failure descriptions and
+screenshots below are historical baseline evidence; completion evidence at the top is current.
+Documents `01`–`08` provide rationale and do not override either authority.
 
 The source/correctness architecture is largely in the right shape. The remaining problem is that several items were declared structurally complete while the installed user interaction still failed the original product request.
 
@@ -46,6 +55,11 @@ D. HTML rich controls occupy a separate authoring row below preview chrome
 ```
 
 Production browser QA verifies HTML row/overlay geometry, live heading state, unchanged canonical source before Done, Cancel/Done, structural operations, links, & images. General browser QA verifies contained Markdown table editor entry & Cancel. Focused tests cover exact source ranges, active states, stale guards, and draft write counts. Installed native interaction remains part of `10`'s cross-format native gate.
+
+Native evidence is bounded: macOS rich-edit scenarios are recorded, but this document does not claim
+PDF outline acceptance, completed macOS PDF print-dialog acceptance, or Windows/WebView2 coverage.
+PDF has no outline fixture and print has route observation only. See
+[`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`](13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md) for the detailed ledger.
 
 ---
 
@@ -156,11 +170,11 @@ The fixes below must not:
 
 ---
 
-# 2. What the current screenshots demonstrate
+# 2. Historical baseline screenshots and acceptance rationale
 
 ## Screenshot A — ordinary Markdown table selected
 
-The installed app currently shows:
+The baseline installed app showed:
 
 ```text
 TABLE 5×2
@@ -171,11 +185,11 @@ Source
 More ▾
 ```
 
-The rendered table remains in normal document view.
+The rendered table remained in normal document view.
 
-The primary `Source` action opens source mode, even though the application already has a global source-mode control.
+The primary `Source` action opened source mode, even though the application already had a global source-mode control.
 
-What is missing is the user-facing action that the architecture document itself describes:
+What was missing was the user-facing action that the architecture document itself described:
 
 ```text
 Edit whole table
@@ -236,7 +250,7 @@ Direct cell editing and whole-table editing are not alternatives. Both are requi
 
 # 4. Blocker A — Markdown first-paint geometry parity
 
-## 4.1 Confirmed current cause
+## 4.1 Historical baseline cause (closed)
 
 Current first-paint fallback:
 
@@ -350,7 +364,7 @@ fix(markdown): preserve first-paint document geometry
 
 # 5. Blocker B — Markdown whole-table editor entry and UX
 
-## 5.1 Current accepted components
+## 5.1 Current accepted components (preserved from baseline)
 
 Reuse:
 
@@ -548,7 +562,7 @@ test(markdown): lock table editing product contracts
 
 # 6. Blocker C — HTML block-type changes must update live state immediately
 
-## 6.1 Confirmed current failure mechanism
+## 6.1 Historical baseline failure mechanism (closed)
 
 Current toolbar and editor tag derive from the `BlockDraftSnapshot` prop:
 
@@ -702,7 +716,7 @@ fix(html): reflect block type changes in the live edit session
 
 # 7. Blocker D — HTML authoring toolbar must not live in the URL/address row
 
-## 7.1 Confirmed current composition
+## 7.1 Historical baseline composition (acceptance retained)
 
 Current code passes:
 
@@ -918,6 +932,10 @@ refactor(html): separate authoring toolbar from preview chrome
 
 ## VR-UX-5 — installed acceptance and documentation truth
 
+The following was the baseline execution instruction. Rich-edit implementation/browser evidence is
+now recorded above; remaining cross-format/native receipts belong in `10` and
+`13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`.
+
 Run the complete native/browser scenario and update:
 
 ```text
@@ -1048,7 +1066,8 @@ HTML authoring controls sit in a distinct Markdown-style authoring row.
 
 HTML address/browser chrome contains no editing toolbar.
 
-Native macOS Tauri acceptance has been performed and recorded.
+macOS Tauri rich-edit acceptance is recorded; PDF outline/print-dialog and Windows/WebView2
+acceptance are not claimed here.
 
 Architecture documents no longer claim completion ahead of product evidence.
 ```
