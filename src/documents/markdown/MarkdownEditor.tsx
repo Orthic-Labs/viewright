@@ -1074,6 +1074,7 @@ export function MarkdownEditor({
     left: number;
     width: number;
     height: number;
+    maxHeight: number;
   } | null>(null);
   const [editorMountVersion, setEditorMountVersion] = useState(0);
   // editorMountVersion intentionally retriggers geometry after EditorView's
@@ -1127,22 +1128,18 @@ export function MarkdownEditor({
     // any author-provided inline values for cleanup.
     table.style.visibility = "hidden";
     table.style.pointerEvents = "none";
-    let measureFrame = 0;
     const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
+    let measureFrame = 0;
     const measure = () => {
       const tableRect = table.getBoundingClientRect();
       const renderedTable = table.querySelector<HTMLElement>(".vr-pm-table");
       const renderedRect = renderedTable?.getBoundingClientRect();
       const rootRect = root.getBoundingClientRect();
-      const rootWidth = Math.max(
-        rootRect.width,
-        root.clientWidth,
-        host.clientWidth,
-        scrollHost?.getBoundingClientRect().width ?? 0,
-        scrollHost?.clientWidth ?? 0,
-      );
+      const scrollRect = scrollHost?.getBoundingClientRect();
+      const viewportRect = scrollRect ?? rootRect;
+      const viewportWidth = Math.max(viewportRect.width, scrollHost?.clientWidth ?? 0);
       const inset = 16;
-      const maxWidth = Math.max(240, rootWidth - inset * 2);
+      const maxWidth = Math.max(240, viewportWidth - inset * 2);
       // The scroll frame's client rect is only its clipped viewport. Include
       // its child table's overflow footprint so the editing surface covers
       // every rendered cell before containment clamps it to the document root.
@@ -1155,14 +1152,22 @@ export function MarkdownEditor({
           Math.min(tableRect.top, renderedRect.top)
         : tableRect.height;
       const width = Math.min(Math.max(renderedWidth, table.scrollWidth, maxWidth), maxWidth);
-      const rootLeft =
-        rootRect.width > 0 ? rootRect.left : (scrollHost?.getBoundingClientRect().left ?? 0);
-      const left = Math.max(inset, Math.min(tableRect.left - rootLeft, rootWidth - width - inset));
+      const left = Math.max(
+        viewportRect.left + inset,
+        Math.min(tableRect.left, viewportRect.right - width - inset),
+      );
+      const availableHeight = Math.max(
+        192,
+        (scrollHost?.clientHeight || scrollRect?.height || window.innerHeight) - inset * 2,
+      );
       setTableEditorGeometry({
-        top: tableRect.top - rootRect.top,
+        // Fixed viewport coordinates keep every editing control below the sticky
+        // toolbar even when the source table starts above the scroll viewport.
+        top: viewportRect.top + inset,
         left,
         width,
-        height: Math.max(renderedHeight, table.scrollHeight, 192),
+        height: Math.min(Math.max(renderedHeight, table.scrollHeight, 192), availableHeight),
+        maxHeight: availableHeight,
       });
     };
     measure();
@@ -1200,13 +1205,14 @@ export function MarkdownEditor({
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
       {tableEditRange && tableEditorGeometry && core && (
         <div
-          className="vr-markdown-table-block-editor absolute z-10 max-w-[calc(100%-2rem)] overflow-auto rounded-xl p-4 shadow-xl"
+          className="vr-markdown-table-block-editor fixed z-10 max-w-[calc(100%-2rem)] overflow-auto rounded-xl p-4 shadow-xl"
           data-testid="markdown-table-block-editor"
           style={{
             top: tableEditorGeometry.top,
             left: tableEditorGeometry.left,
             width: tableEditorGeometry.width,
             minHeight: tableEditorGeometry.height,
+            maxHeight: tableEditorGeometry.maxHeight,
           }}
         >
           <MarkdownTableEditor

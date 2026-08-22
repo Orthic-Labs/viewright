@@ -842,7 +842,9 @@ try {
       "whole-table frame target",
       `(() => {
         const frame = document.querySelector('#vr-main-content [data-vr-markdown-table="true"]');
-        frame?.scrollIntoView({ block: 'center' });
+        const owner = frame?.closest('[data-document-scroll]');
+        frame?.scrollIntoView({ block: 'start' });
+        if (owner) owner.scrollTop += 48;
         const rect = frame?.getBoundingClientRect();
         return rect ? { x: rect.left + 4, y: rect.top + 4 } : null;
       })()`,
@@ -877,9 +879,16 @@ try {
         const overlay = document.querySelector('[data-testid="markdown-table-block-editor"]');
         const overlayRect = overlay?.getBoundingClientRect();
         const editorRect = document.querySelector('#vr-main-content')?.getBoundingClientRect();
+        const scrollOwner = overlay?.closest('[data-document-scroll]');
+        const scrollRect = scrollOwner?.getBoundingClientRect();
+        const firstInputRect = overlay?.querySelector('input')?.getBoundingClientRect();
+        const controlsRect = overlay?.querySelector('[data-testid="markdown-table-editor-controls"]')?.getBoundingClientRect();
         return {
           visible: !!overlayRect && overlayRect.width > 0 && overlayRect.height > 0,
           containedInEditor: !!overlayRect && !!editorRect && overlayRect.left >= editorRect.left - 1 && overlayRect.right <= editorRect.right + 1,
+          fullyInsideScrollViewport: !!overlayRect && !!scrollRect && overlayRect.top >= scrollRect.top + 8 && overlayRect.bottom <= scrollRect.bottom - 8,
+          firstInputVisible: !!firstInputRect && !!scrollRect && firstInputRect.top >= scrollRect.top + 8,
+          controlsVisible: !!controlsRect && !!scrollRect && controlsRect.bottom <= scrollRect.bottom - 8,
           opaqueSurface: overlay ? getComputedStyle(overlay).backgroundColor !== 'rgba(0, 0, 0, 0)' : false,
         };
       })()`,
@@ -887,15 +896,13 @@ try {
     if (
       !wholeTableEditor.visible ||
       !wholeTableEditor.containedInEditor ||
+      !wholeTableEditor.fullyInsideScrollViewport ||
+      !wholeTableEditor.firstInputVisible ||
+      !wholeTableEditor.controlsVisible ||
       !wholeTableEditor.opaqueSurface
     ) {
       throw new Error(`Markdown whole-table editor failed: ${JSON.stringify(wholeTableEditor)}`);
     }
-    await evaluate(
-      cdp,
-      "center whole-table editor for visual evidence",
-      `document.querySelector('[data-testid="markdown-table-block-editor"]')?.scrollIntoView({ block: 'center', inline: 'nearest' })`,
-    );
     await screenshot(cdp, OUT_DIR, "viewright-functional-md-table-editor.png");
     await evaluate(
       cdp,

@@ -469,7 +469,7 @@ describe("MarkdownEditor Phase 1B proof", () => {
       expect(editorRoot).toHaveClass("vr-markdown-table-edit-open");
       expect(renderedTable).toBeInTheDocument();
     });
-    expect(overlay).toHaveClass("absolute", "z-10");
+    expect(overlay).toHaveClass("fixed", "z-10");
     expect(overlay.style.left).toBe("16px");
     expect(overlay.style.width).toBe("240px");
     expect(overlay.style.minHeight).toBe("192px");
@@ -510,6 +510,60 @@ describe("MarkdownEditor Phase 1B proof", () => {
     const overlay = await screen.findByTestId("markdown-table-block-editor");
     await waitFor(() => expect(overlay.style.width).toBe("688px"));
     expect(screen.getByTestId("markdown-table-editor-controls")).toBeInTheDocument();
+    rectSpy.mockRestore();
+  });
+
+  it("keeps a partially scrolled table editor inside the document viewport", async () => {
+    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/table-overlay-scroll.md",
+      initialLogicalSource: source,
+    });
+    const originalRect = HTMLElement.prototype.getBoundingClientRect;
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function () {
+        if (this.matches("[data-document-scroll]")) {
+          return { left: 0, top: 100, width: 720, height: 400, right: 720, bottom: 500 } as DOMRect;
+        }
+        if (this.classList.contains("relative")) {
+          return {
+            left: 0,
+            top: -140,
+            width: 720,
+            height: 640,
+            right: 720,
+            bottom: 500,
+          } as DOMRect;
+        }
+        if (this.matches("[data-vr-markdown-table='true']")) {
+          return { left: 32, top: 64, width: 640, height: 160, right: 672, bottom: 224 } as DOMRect;
+        }
+        if (this.classList.contains("vr-pm-table")) {
+          return { left: 32, top: 64, width: 640, height: 160, right: 672, bottom: 224 } as DOMRect;
+        }
+        return originalRect.call(this);
+      });
+    const setInitialScroll = (node: HTMLDivElement | null) => {
+      if (node) node.scrollTop = 240;
+    };
+    render(
+      <div ref={setInitialScroll} data-document-scroll>
+        <MarkdownEditor
+          text={source}
+          core={core}
+          onChange={vi.fn()}
+          tableEditRange={{ from: 7, to: source.length - 1 }}
+        />
+      </div>,
+    );
+
+    const overlay = await screen.findByTestId("markdown-table-block-editor");
+    const scroller = overlay.closest("[data-document-scroll]") as HTMLDivElement;
+    expect(scroller.scrollTop).toBe(240);
+    expect(overlay.style.top).toBe("116px");
+    expect(overlay.style.left).toBe("16px");
+    expect(overlay.style.maxHeight).toBe("368px");
     rectSpy.mockRestore();
   });
 
