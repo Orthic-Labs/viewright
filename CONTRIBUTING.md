@@ -5,14 +5,13 @@ ViewRight is a local-first Tauri 2 desktop app: React, TypeScript, Vite, and Rus
 ## Prerequisites
 
 - Node.js 20+
-- Corepack with pnpm 11.9.0
+- pnpm 11.18.0 (workspace-managed)
 - Rust stable with `rustfmt` and `clippy`
 - Platform dependencies required by Tauri for your operating system
 
 Install dependencies with:
 
 ```powershell
-corepack enable
 pnpm install --frozen-lockfile
 ```
 

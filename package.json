@@ -49,7 +49,7 @@
     "mac:dmg:signed": "pnpm run build:mac",
     "mac:dmg:notarized": "pnpm run build:mac",
     "rightkit:package:mac": "bash scripts/build-mac-notarized.sh --notarize",
-    "legal:notices:rust": "cargo about generate --manifest-path src-tauri/Cargo.toml --config about.toml -o legal/THIRD_PARTY_RUST_LICENSES.html legal/rust-licenses.hbs",
+    "legal:notices:rust": "cargo about generate --manifest-path src-tauri/Cargo.toml -c ../about.toml --locked -o ../legal/THIRD_PARTY_RUST_LICENSES.html ../legal/rust-licenses.hbs",
     "legal:notices:npm": "node ./scripts/generate-npm-license-appendix.mjs",
     "legal:acceptance:sync": "node ./scripts/sync-legal-acceptance-contract.mjs",
     "legal:notices": "pnpm run legal:notices:rust && pnpm run legal:notices:npm && pnpm run legal:acceptance:sync",
