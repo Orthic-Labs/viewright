@@ -1,10 +1,10 @@
 # ViewRight Third-Party Notices
 
 **Notice version 1.0 · Effective July 16, 2026**
-**Product:** ViewRight 0.1.96 for Windows and macOS
+**Product:** ViewRight 0.1.97 for Windows and macOS
 **Publisher:** Damned Ventures LLC
 
-Build provenance: ViewRight 0.1.96; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
+Build provenance: ViewRight 0.1.97; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
 inputs: `pnpm-lock.yaml` sha256=`8c49a1c89d12d72072ee555d5e981af79bebc438df816043a30f822e46cbcae4`; `src-tauri/Cargo.lock` sha256=`6758dd4c03b764af959763ee4e4a8dd5e542f925374b2c2e3ea46d318a4b4359`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
@@ -13,7 +13,7 @@ ViewRight includes or vendors third-party software, fonts, and packages. Those c
 ## Machine-generated dependency appendices
 
 - `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`9d626e84897f2cf4e32ce10373adc8048086ede4a996a2abdcc3d2c75ae5a3ef`.
-- `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`66e1a6cf9accf1ba7b70a090acbb8210867ef0718dbb26b1f0f132efc4c59092`.
+- `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`1f9588c96e3b6d4655dbbfe010d585ebc87ab4b11029d53231c9a60ce7c6f8fe`.
 
 Internal `@rightkit/*` packages are Damned Ventures LLC / RightKit proprietary and open-tooling components tracked separately and are intentionally excluded from the third-party appendices.
 
