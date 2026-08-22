@@ -904,6 +904,24 @@ try {
       throw new Error(`Markdown whole-table editor failed: ${JSON.stringify(wholeTableEditor)}`);
     }
     await screenshot(cdp, OUT_DIR, "viewright-functional-md-table-editor.png");
+    const tableEditorScroll = await evaluate(
+      cdp,
+      "whole-table editor scroll attachment",
+      `(() => {
+        const overlay = document.querySelector('[data-testid="markdown-table-block-editor"]');
+        const owner = overlay?.closest('[data-document-scroll]');
+        const before = overlay?.getBoundingClientRect().top;
+        if (!overlay || !owner || typeof before !== 'number') return null;
+        owner.scrollTop += 96;
+        const after = overlay.getBoundingClientRect().top;
+        return { before, after, movedWithDocument: after <= before - 80 };
+      })()`,
+    );
+    if (!tableEditorScroll?.movedWithDocument) {
+      throw new Error(
+        `Markdown whole-table editor stayed pinned: ${JSON.stringify(tableEditorScroll)}`,
+      );
+    }
     await evaluate(
       cdp,
       "cancel whole-table editor",

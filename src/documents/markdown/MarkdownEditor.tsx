@@ -152,6 +152,33 @@ function isBlankDoc(doc: ProseMirrorNode) {
   );
 }
 
+function tableSourceRangeAtDom(view: EditorView, target: HTMLElement): MarkdownSourceRange | null {
+  const frame = target.closest<HTMLElement>("[data-vr-markdown-table='true']");
+  if (!frame) return null;
+  let range: MarkdownSourceRange | null = null;
+  view.state.doc.descendants((node, pos) => {
+    if (node.type.spec.tableRole !== "table") return true;
+    const dom = view.nodeDOM(pos);
+    const currentFrame =
+      dom instanceof HTMLElement
+        ? (dom.closest<HTMLElement>("[data-vr-markdown-table='true']") ?? dom)
+        : null;
+    if (currentFrame !== frame) return true;
+    try {
+      const from = Number(node.attrs.sourceFrom ?? -1);
+      const to = Number(node.attrs.sourceTo ?? -1);
+      range =
+        Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= from
+          ? { from, to }
+          : null;
+    } catch {
+      range = null;
+    }
+    return false;
+  });
+  return range;
+}
+
 function captureLogicalBookmark(
   core: MarkdownDocumentCore,
   view: EditorView,
@@ -821,7 +848,8 @@ export function MarkdownEditor({
           // A table cell is still part of the table editing surface. Only controls that own
           // their own gesture (inputs, buttons, etc.) should keep the editor from opening.
           if (target.closest("input,textarea,button,select,a")) return false;
-          const range = getMarkdownTableSourceRange(nextView.state);
+          const range =
+            tableSourceRangeAtDom(nextView, target) ?? getMarkdownTableSourceRange(nextView.state);
           if (!range) return false;
           onTableEditRequestRef.current?.(range);
           return true;
@@ -1100,22 +1128,25 @@ export function MarkdownEditor({
     // A table edit request can be replaced while React is replaying layout
     // effects. Clear any prior target before applying occlusion to current one.
     restoreOccludedTables();
-    let tableDom: HTMLElement | null = null;
-    view.state.doc.descendants((node, pos) => {
-      if (
-        node.type.spec.tableRole === "table" &&
-        Number(node.attrs.sourceFrom) === tableEditRange.from &&
-        Number(node.attrs.sourceTo) === tableEditRange.to
-      ) {
-        const dom = view.nodeDOM(pos);
-        if (dom instanceof HTMLElement)
-          tableDom = dom.closest<HTMLElement>("[data-vr-markdown-table='true']") ?? dom;
-        return false;
-      }
-      return true;
-    });
+    const findCurrentTable = () => {
+      let currentTable: HTMLElement | null = null;
+      view.state.doc.descendants((node, pos) => {
+        if (
+          node.type.spec.tableRole === "table" &&
+          Number(node.attrs.sourceFrom) === tableEditRange.from &&
+          Number(node.attrs.sourceTo) === tableEditRange.to
+        ) {
+          const dom = view.nodeDOM(pos);
+          if (dom instanceof HTMLElement)
+            currentTable = dom.closest<HTMLElement>("[data-vr-markdown-table='true']") ?? dom;
+          return false;
+        }
+        return true;
+      });
+      return currentTable as HTMLElement | null;
+    };
     const root = host.parentElement;
-    const table = tableDom as HTMLElement | null;
+    const table = findCurrentTable();
     if (!table || !root) {
       setTableEditorGeometry(null);
       return;
@@ -1129,17 +1160,45 @@ export function MarkdownEditor({
     table.style.visibility = "hidden";
     table.style.pointerEvents = "none";
     const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
+    if (scrollHost) {
+      const tableRect = table.getBoundingClientRect();
+      const scrollRect = scrollHost.getBoundingClientRect();
+      const inset = 16;
+      const safeTop = scrollRect.top + inset;
+      const safeBottom = scrollRect.bottom - inset;
+      const estimatedEditorHeight = Math.max(tableRect.height, table.scrollHeight, 192) + 72;
+      if (tableRect.top < safeTop || tableRect.top + estimatedEditorHeight > safeBottom) {
+        const desiredScrollTop = scrollHost.scrollTop + tableRect.top - safeTop;
+        const maxScrollTop = Math.max(0, scrollHost.scrollHeight - scrollHost.clientHeight);
+        scrollHost.scrollTop =
+          maxScrollTop > 0
+            ? Math.max(0, Math.min(desiredScrollTop, maxScrollTop))
+            : Math.max(0, desiredScrollTop);
+      }
+    }
     let measureFrame = 0;
     const measure = () => {
-      const tableRect = table.getBoundingClientRect();
-      const renderedTable = table.querySelector<HTMLElement>(".vr-pm-table");
+      // ProseMirror can replace a selected table frame. Reacquire it so geometry
+      // never falls back to a detached node's zero-sized viewport rectangle.
+      const currentTable = findCurrentTable() ?? table;
+      currentTable.classList.add("vr-markdown-table-occluded");
+      currentTable.setAttribute("aria-hidden", "true");
+      currentTable.style.visibility = "hidden";
+      currentTable.style.pointerEvents = "none";
+      const tableRect = currentTable.getBoundingClientRect();
+      const renderedTable = currentTable.querySelector<HTMLElement>(".vr-pm-table");
       const renderedRect = renderedTable?.getBoundingClientRect();
       const rootRect = root.getBoundingClientRect();
       const scrollRect = scrollHost?.getBoundingClientRect();
-      const viewportRect = scrollRect ?? rootRect;
-      const viewportWidth = Math.max(viewportRect.width, scrollHost?.clientWidth ?? 0);
+      const rootWidth = Math.max(
+        rootRect.width,
+        root.clientWidth,
+        host.clientWidth,
+        scrollRect?.width ?? 0,
+        scrollHost?.clientWidth ?? 0,
+      );
       const inset = 16;
-      const maxWidth = Math.max(240, viewportWidth - inset * 2);
+      const maxWidth = Math.max(240, rootWidth - inset * 2);
       // The scroll frame's client rect is only its clipped viewport. Include
       // its child table's overflow footprint so the editing surface covers
       // every rendered cell before containment clamps it to the document root.
@@ -1151,22 +1210,22 @@ export function MarkdownEditor({
         ? Math.max(tableRect.bottom, renderedRect.bottom) -
           Math.min(tableRect.top, renderedRect.top)
         : tableRect.height;
-      const width = Math.min(Math.max(renderedWidth, table.scrollWidth, maxWidth), maxWidth);
+      const width = Math.min(Math.max(renderedWidth, currentTable.scrollWidth, maxWidth), maxWidth);
       const left = Math.max(
-        viewportRect.left + inset,
-        Math.min(tableRect.left, viewportRect.right - width - inset),
+        inset,
+        Math.min(tableRect.left - rootRect.left, rootWidth - width - inset),
       );
       const availableHeight = Math.max(
         192,
         (scrollHost?.clientHeight || scrollRect?.height || window.innerHeight) - inset * 2,
       );
       setTableEditorGeometry({
-        // Fixed viewport coordinates keep every editing control below the sticky
-        // toolbar even when the source table starts above the scroll viewport.
-        top: viewportRect.top + inset,
+        // Root-relative coordinates keep editor attached to its Markdown block;
+        // it scrolls with document after one-time reveal above.
+        top: tableRect.top - rootRect.top,
         left,
         width,
-        height: Math.min(Math.max(renderedHeight, table.scrollHeight, 192), availableHeight),
+        height: Math.min(Math.max(renderedHeight, currentTable.scrollHeight, 192), availableHeight),
         maxHeight: availableHeight,
       });
     };
@@ -1205,7 +1264,7 @@ export function MarkdownEditor({
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
       {tableEditRange && tableEditorGeometry && core && (
         <div
-          className="vr-markdown-table-block-editor fixed z-10 max-w-[calc(100%-2rem)] overflow-auto rounded-xl p-4 shadow-xl"
+          className="vr-markdown-table-block-editor absolute z-10 max-w-[calc(100%-2rem)] overflow-auto rounded-xl p-4 shadow-xl"
           data-testid="markdown-table-block-editor"
           style={{
             top: tableEditorGeometry.top,

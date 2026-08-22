@@ -420,28 +420,16 @@ describe("MarkdownEditor Phase 1B proof", () => {
       initialLogicalSource: source,
     });
     const onTableEditRequest = vi.fn();
-    let view: EditorView | null = null;
     render(
       <MarkdownEditor
         text={source}
         core={core}
         onChange={vi.fn()}
-        onEditorReady={(next) => {
-          view = next;
-        }}
         onTableEditRequest={onTableEditRequest}
       />,
     );
 
     await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
-    if (!view) throw new Error("editor view missing");
-    view.dispatch(
-      view.state.tr.setSelection(
-        TextSelection.near(view.state.doc.resolve(tableTextStart(view))),
-        1,
-      ),
-    );
-
     fireEvent.doubleClick(screen.getByText("Alpha"));
 
     expect(onTableEditRequest).toHaveBeenCalledWith({ from: 7, to: source.length - 1 });
@@ -469,7 +457,7 @@ describe("MarkdownEditor Phase 1B proof", () => {
       expect(editorRoot).toHaveClass("vr-markdown-table-edit-open");
       expect(renderedTable).toBeInTheDocument();
     });
-    expect(overlay).toHaveClass("fixed", "z-10");
+    expect(overlay).toHaveClass("absolute", "z-10");
     expect(overlay.style.left).toBe("16px");
     expect(overlay.style.width).toBe("240px");
     expect(overlay.style.minHeight).toBe("192px");
@@ -560,8 +548,8 @@ describe("MarkdownEditor Phase 1B proof", () => {
 
     const overlay = await screen.findByTestId("markdown-table-block-editor");
     const scroller = overlay.closest("[data-document-scroll]") as HTMLDivElement;
-    expect(scroller.scrollTop).toBe(240);
-    expect(overlay.style.top).toBe("116px");
+    expect(scroller.scrollTop).toBe(188);
+    expect(overlay.style.top).toBe("204px");
     expect(overlay.style.left).toBe("16px");
     expect(overlay.style.maxHeight).toBe("368px");
     rectSpy.mockRestore();
