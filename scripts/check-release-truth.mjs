@@ -47,7 +47,7 @@ if (packageJson.pnpm !== undefined) {
 }
 requireIncludes("pnpm-workspace.yaml", "onlyBuiltDependencies:");
 requireIncludes("pnpm-workspace.yaml", "overrides:");
-requireIncludes("pnpm-workspace.yaml", "undici: 7.28.0");
+requireIncludes("pnpm-workspace.yaml", "undici: 7.29.0");
 
 requireIncludes("vite.config.ts", "__APP_VERSION__");
 requireIncludes("src/vite-env.d.ts", "declare const __APP_VERSION__: string");
@@ -157,8 +157,8 @@ if (packageJson.scripts?.["build:linux:local:unsigned"] !== "tauri build --bundl
 if (packageJson.scripts?.["release:truth"] !== "node scripts/check-release-truth.mjs") {
   failures.push('package.json script "release:truth" must run scripts/check-release-truth.mjs');
 }
-if (packageJson.devDependencies?.["@rightkit/release"] !== "0.2.61") {
-  failures.push("package.json must pin @rightkit/release 0.2.61");
+if (packageJson.devDependencies?.["@rightkit/release"] !== "0.2.67") {
+  failures.push("package.json must pin @rightkit/release 0.2.67");
 }
 if (releaseConfig.targets.mac.package?.args?.[1] !== "rightkit:package:mac") {
   failures.push("RightKit macOS target must use the internal macOS package hook");
