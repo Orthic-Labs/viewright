@@ -818,7 +818,9 @@ export function MarkdownEditor({
         dblclick: (nextView, event) => {
           const target = event.target as HTMLElement | null;
           if (!target?.closest("[data-vr-markdown-table='true']")) return false;
-          if (target.closest("td,th,input,textarea,button")) return false;
+          // A table cell is still part of the table editing surface. Only controls that own
+          // their own gesture (inputs, buttons, etc.) should keep the editor from opening.
+          if (target.closest("input,textarea,button,select,a")) return false;
           const range = getMarkdownTableSourceRange(nextView.state);
           if (!range) return false;
           onTableEditRequestRef.current?.(range);
@@ -1198,7 +1200,7 @@ export function MarkdownEditor({
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
       {tableEditRange && tableEditorGeometry && core && (
         <div
-          className="vr-markdown-table-block-editor absolute z-10 max-w-[calc(100%-2rem)] overflow-auto rounded-xl border border-line bg-panel p-4 shadow-xl"
+          className="vr-markdown-table-block-editor absolute z-10 max-w-[calc(100%-2rem)] overflow-auto rounded-xl p-4 shadow-xl"
           data-testid="markdown-table-block-editor"
           style={{
             top: tableEditorGeometry.top,

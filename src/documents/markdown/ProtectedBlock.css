@@ -73,11 +73,15 @@
 
 #root .vr-protected-editor-shell {
   min-width: 0;
-  border: 1px solid color-mix(in srgb, var(--copper) 35%, var(--reader-line));
+  border: 1px solid color-mix(in srgb, var(--copper) 28%, var(--reader-line));
   border-radius: 0.75rem;
-  background: var(--panel);
-  color: var(--paper);
+  background: var(--reader-surface);
+  color: var(--doc-fg);
   padding: 0.875rem;
+}
+
+#root .vr-protected-editor-shell:focus-within {
+  border-color: color-mix(in srgb, var(--copper) 54%, var(--reader-line));
 }
 
 #root .vr-protected-editor-title {
@@ -103,8 +107,8 @@
   width: 100%;
   border: 1px solid var(--reader-line);
   border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--reader-surface) 76%, var(--panel));
-  color: var(--paper);
+  background: color-mix(in srgb, var(--reader-surface) 94%, var(--panel));
+  color: var(--doc-fg);
   padding: 0.55rem 0.65rem;
 }
 
@@ -112,7 +116,8 @@
 #root .vr-protected-editor-shell textarea {
   border: 1px solid var(--reader-line);
   border-radius: 0.5rem;
-  color: var(--paper);
+  background: color-mix(in srgb, var(--reader-surface) 94%, var(--panel));
+  color: var(--doc-fg);
 }
 
 #root .vr-protected-editor-textarea {

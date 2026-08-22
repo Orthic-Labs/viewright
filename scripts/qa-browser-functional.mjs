@@ -14,6 +14,7 @@ import {
   getFreePort,
   key,
   mouseClick,
+  mouseDoubleClick,
   mouseMove,
   screenshot,
   stopProcessTreeByProfile,
@@ -853,11 +854,17 @@ try {
       "whole-table action available",
       `!!document.querySelector('button[aria-label="Edit whole table"]')`,
     );
-    await evaluate(
+    const tableCellPoint = await evaluateJson(
       cdp,
-      "open contained whole-table editor",
-      `document.querySelector('button[aria-label="Edit whole table"]')?.click()`,
+      "whole-table cell double-click target",
+      `(() => {
+        const cell = document.querySelector('#vr-main-content [data-vr-markdown-table="true"] tbody tr:last-child td:first-child');
+        const rect = cell?.getBoundingClientRect();
+        return rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
+      })()`,
     );
+    if (!tableCellPoint) throw new Error("Markdown table cell double-click target missing");
+    await mouseDoubleClick(cdp, tableCellPoint.x, tableCellPoint.y);
     await waitFor(
       cdp,
       "contained whole-table editor",
@@ -884,6 +891,12 @@ try {
     ) {
       throw new Error(`Markdown whole-table editor failed: ${JSON.stringify(wholeTableEditor)}`);
     }
+    await evaluate(
+      cdp,
+      "center whole-table editor for visual evidence",
+      `document.querySelector('[data-testid="markdown-table-block-editor"]')?.scrollIntoView({ block: 'center', inline: 'nearest' })`,
+    );
+    await screenshot(cdp, OUT_DIR, "viewright-functional-md-table-editor.png");
     await evaluate(
       cdp,
       "cancel whole-table editor",

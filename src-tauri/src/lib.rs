@@ -103,11 +103,15 @@ pub fn run() {
     }
 
     match startup_cache::ensure_http_cache_dir("app.viewright") {
-        Ok(true) => {
+        Ok(startup_cache::CacheDirOutcome::Created) => {
+            eprintln!("ViewRight: created application cache directory");
+            logs::record("startup_cache_created", rightkit_logs::Level::Info);
+        }
+        Ok(startup_cache::CacheDirOutcome::Repaired) => {
             eprintln!("ViewRight: repaired application cache directory");
             logs::record("startup_cache_repaired", rightkit_logs::Level::Warn);
         }
-        Ok(false) => {}
+        Ok(startup_cache::CacheDirOutcome::Existing) => {}
         Err(error) => {
             let message = format!("could not prepare application cache directory ({error})");
             eprintln!("ViewRight: {message}");

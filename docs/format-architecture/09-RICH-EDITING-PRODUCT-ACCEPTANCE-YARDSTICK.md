@@ -431,11 +431,11 @@ Add:
 click actionable Table 5×2 control
 → whole-table block editor
 
-double-click table frame/wrapper outside a cell
+double-click rendered table frame or cell
 → whole-table block editor
 ```
 
-Do not make double-clicking text inside a cell steal normal word selection.
+The single-click path retains direct cell editing. Double-click is the explicit whole-table editing gesture.
 
 ## 5.4 Whole-table editor presentation
 

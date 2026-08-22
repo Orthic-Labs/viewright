@@ -31,7 +31,6 @@ export function getFreePort() {
   return port;
 }
 
-
 export function findBrowser() {
   if (process.platform === "win32") {
     const candidates = [
@@ -209,6 +208,24 @@ export async function mouseClick(cdp, x, y) {
     y,
     button: "left",
     clickCount: 1,
+  });
+}
+
+export async function mouseDoubleClick(cdp, x, y) {
+  await mouseClick(cdp, x, y);
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x,
+    y,
+    button: "left",
+    clickCount: 2,
+  });
+  await cdp.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x,
+    y,
+    button: "left",
+    clickCount: 2,
   });
 }
 

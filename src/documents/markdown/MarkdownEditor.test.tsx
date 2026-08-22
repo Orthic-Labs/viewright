@@ -413,6 +413,40 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(onTableEditRequest).toHaveBeenCalledWith({ from: 7, to: source.length - 1 });
   });
 
+  it("opens the whole-table editor when double-clicking cell content", async () => {
+    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
+    const core = MarkdownDocumentCore.create({
+      documentId: "/notes/table-cell-double-click.md",
+      initialLogicalSource: source,
+    });
+    const onTableEditRequest = vi.fn();
+    let view: EditorView | null = null;
+    render(
+      <MarkdownEditor
+        text={source}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+        onTableEditRequest={onTableEditRequest}
+      />,
+    );
+
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    if (!view) throw new Error("editor view missing");
+    view.dispatch(
+      view.state.tr.setSelection(
+        TextSelection.near(view.state.doc.resolve(tableTextStart(view))),
+        1,
+      ),
+    );
+
+    fireEvent.doubleClick(screen.getByText("Alpha"));
+
+    expect(onTableEditRequest).toHaveBeenCalledWith({ from: 7, to: source.length - 1 });
+  });
+
   it("visually occludes the selected rendered table with its contained grid editor", async () => {
     const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
     const core = MarkdownDocumentCore.create({

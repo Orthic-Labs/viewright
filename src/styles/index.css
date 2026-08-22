@@ -580,7 +580,10 @@ body {
 .vr-markdown-table-block-editor {
   min-height: 12rem;
   box-sizing: border-box;
-  color: var(--doc-fg);
+  border: 1px solid color-mix(in srgb, var(--copper) 28%, var(--reader-line));
+  border-radius: 0.75rem;
+  background: var(--reader-surface);
+  color: var(--reader-text);
 }
 
 .vr-markdown-table-editor-controls {
@@ -611,9 +614,28 @@ body {
   min-width: 7rem;
   border: 1px solid var(--reader-line);
   border-radius: 0.3rem;
-  background: var(--reader-surface);
-  color: var(--doc-fg);
+  background: color-mix(in srgb, var(--reader-surface) 94%, var(--panel));
+  color: var(--reader-text);
   padding: 0.35rem 0.45rem;
+}
+
+.vr-markdown-table-block-editor input:focus {
+  border-color: var(--copper);
+  outline: 2px solid color-mix(in srgb, var(--copper) 24%, transparent);
+  outline-offset: 1px;
+}
+
+.vr-markdown-table-block-editor button {
+  border: 1px solid var(--reader-line);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--reader-text);
+  padding: 0.35rem 0.55rem;
+}
+
+.vr-markdown-table-block-editor button:hover {
+  border-color: var(--copper);
+  color: var(--copper-hi);
 }
 
 .vr-pm-markdown-doc h1,

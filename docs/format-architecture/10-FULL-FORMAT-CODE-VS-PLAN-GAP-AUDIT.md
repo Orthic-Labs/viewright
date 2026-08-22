@@ -513,7 +513,7 @@ See companion document §4.
 **Status:** PASS
 **Severity:** P0 product UX
 
-**Resolution:** cell/frame context exposes `Edit whole table`; contained opaque grid editing uses exact table source range. Cancel writes zero times; Done writes once.
+**Resolution:** cell/frame context exposes `Edit whole table`; double-clicking a rendered table cell or frame opens the same contained opaque grid editor using the exact table source range. Cancel writes zero times; Done writes once. Browser QA uses physical double-click input rather than invoking the toolbar action programmatically.
 
 Baseline code had both:
 
