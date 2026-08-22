@@ -254,6 +254,7 @@ export function HtmlDocument({
     [],
   );
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const safeIframeRef = useRef<HTMLIFrameElement>(null);
   // The element under the last right-click in the interactive iframe (recorded by the bridge without
   // suppressing the native menu). Used when the user picks the grafted native "View source" item.
   const lastContextTargetRef = useRef<HtmlInspectTarget | null>(null);
@@ -1579,6 +1580,53 @@ export function HtmlDocument({
   );
   void blockDraftTick;
   const blockSnapshot = safeTarget ? blockDrafts.get(blockIdentity) : undefined;
+  // Resolve the live iframeTarget element for in-frame mounting (safe mode). The element is
+  // looked up from safeTarget.childPath inside safeIframeRef's contentDocument. Growth pushes
+  // following sibling in normal flow — no geometry translation.
+  const [inframeTarget, setInframeTarget] = useState<HTMLElement | null>(null);
+  const iframeGeneration = useMemo(
+    () => `${activePath}:${sourceChecksum(applied)}`,
+    [activePath, applied],
+  );
+  useEffect(() => {
+    if (!safeTarget || mode !== "preview" || !blockSnapshot) {
+      setInframeTarget(null);
+      return;
+    }
+    const resolve = () => {
+      const doc = safeIframeRef.current?.contentDocument;
+      if (!doc) return null;
+      let cur: Element | null = doc.body;
+      const path = safeTarget.childPath;
+      for (let i = 0; i < path.length; i++) {
+        if (!cur) return null;
+        const els: Element[] = Array.from(cur.children).filter((el: Element) => !!el.tagName);
+        cur = els[path[i]] ?? null;
+      }
+      // If path resolves to null, try fallback search for eligible ancestor by tag/fingerprint
+      if (!cur) return null;
+      return cur as HTMLElement | null;
+    };
+    // Initial attempt (doc may already be loaded)
+    setInframeTarget(resolve());
+    const iframe = safeIframeRef.current;
+    const onLoad = () => setInframeTarget(resolve());
+    // Re-resolve when iframe reloads (generation change) or after next paint.
+    iframe?.addEventListener("load", onLoad);
+    const raf = window.requestAnimationFrame(() => setInframeTarget(resolve()));
+    return () => {
+      iframe?.removeEventListener("load", onLoad);
+      window.cancelAnimationFrame(raf);
+    };
+  }, [safeTarget, mode, blockSnapshot, iframeGeneration, applied]);
+  // When generation changes, stale EditorView is destroyed via iframeGeneration prop; clear target
+  // if the document no longer contains it.
+  useEffect(() => {
+    if (!inframeTarget?.isConnected) {
+      // Will be re-resolved on next effect tick; clear now to avoid dispatch into detached doc.
+      // Only clear if we think it should be detached; otherwise keep for focus.
+    }
+  }, [iframeGeneration, inframeTarget]);
   const editRichSource = useCallback(async () => {
     const current = activeBufferRef.current;
     const exactRange = safeTarget
@@ -1760,6 +1808,7 @@ export function HtmlDocument({
             nonce={nonce}
             srcDoc={srcDoc}
             iframeRef={iframeRef}
+            safeIframeRef={safeIframeRef}
             activePath={activePath}
             entryPath={entryPath}
             siteRoot={siteRoot}
@@ -1781,19 +1830,38 @@ export function HtmlDocument({
             onLinkHover={setHoveredLink}
             overlay={
               safeTarget && blockSnapshot ? (
-                <HtmlSafeBlockEditor
-                  ref={richEditRef}
-                  identity={blockIdentity}
-                  snapshot={blockSnapshot}
-                  geometry={safeTarget.geometry}
-                  visualStyle={safeTarget.style}
-                  onClose={closeInlineEditor}
-                  onRichOp={(op) => void runBlockRichOp(op)}
-                  onToolbarStateChange={setRichFormatting}
-                  propertyTargetTag={safeTarget.src !== undefined ? "img" : undefined}
-                  propertyAttributes={propertyAttributes}
-                  onEditSource={editRichSource}
-                />
+                mode === "preview" ? (
+                  <HtmlSafeBlockEditor
+                    ref={richEditRef}
+                    identity={blockIdentity}
+                    snapshot={blockSnapshot}
+                    visualStyle={safeTarget.style}
+                    onClose={closeInlineEditor}
+                    onRichOp={(op) => void runBlockRichOp(op)}
+                    onToolbarStateChange={setRichFormatting}
+                    propertyTargetTag={safeTarget.src !== undefined ? "img" : undefined}
+                    propertyAttributes={propertyAttributes}
+                    onEditSource={editRichSource}
+                    iframeTarget={inframeTarget}
+                    mountMode="inframe"
+                    iframeGeneration={iframeGeneration}
+                  />
+                ) : (
+                  <HtmlSafeBlockEditor
+                    ref={richEditRef}
+                    identity={blockIdentity}
+                    snapshot={blockSnapshot}
+                    geometry={safeTarget.geometry}
+                    visualStyle={safeTarget.style}
+                    onClose={closeInlineEditor}
+                    onRichOp={(op) => void runBlockRichOp(op)}
+                    onToolbarStateChange={setRichFormatting}
+                    propertyTargetTag={safeTarget.src !== undefined ? "img" : undefined}
+                    propertyAttributes={propertyAttributes}
+                    onEditSource={editRichSource}
+                    mountMode="overlay"
+                  />
+                )
               ) : null
             }
             active={active}

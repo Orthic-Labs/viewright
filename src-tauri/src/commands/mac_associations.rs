@@ -222,7 +222,7 @@ mod imp {
         handler.to_rust()
     }
 
-    fn nsworkspace_preferred_handler(_uti: &str) -> Option<String> {
+    fn nsworkspace_preferred_handler(uti: &str) -> Option<String> {
         // Contract 15 §4.2 — NSWorkspace is the preferred public API:
         // `NSWorkspace.sharedWorkspace.URLForApplicationToOpenContentType:`
         // via `UTType.typeWithIdentifier:` and `NSBundle.bundleWithURL:`.
@@ -233,20 +233,32 @@ mod imp {
         let _sel = "URLForApplicationToOpenContentType:";
         let _ut = "UTType.typeWithIdentifier:";
         let _ = (_ns, _sel, _ut);
-        // Best-effort: try NSWorkspace via objc2 when available; otherwise
-        // return None so the caller falls back to LSCopyDefaultRoleHandlerForContentType.
-        #[cfg(target_os = "macos")]
         {
-            use objc2::runtime::AnyClass;
-            use objc2_foundation::NSString;
-            // Attempt NSWorkspace path only if the classes are present at runtime.
-            if let (Some(ws_cls), Some(ut_cls)) =
-                (AnyClass::get(c"NSWorkspace"), AnyClass::get(c"UTType"))
-            {
-                let _ = (ws_cls, ut_cls, NSString::from_str(_uti));
+            use objc2::runtime::{AnyClass, Sel};
+            use objc2_app_kit::NSWorkspace;
+            use objc2_foundation::{NSBundle, NSObjectProtocol, NSString};
+            use objc2_uniform_type_identifiers::UTType;
+
+            // Weak-link guard: UTType / NSWorkspace may be absent on older OS.
+            if AnyClass::get(c"UTType").is_none() || AnyClass::get(c"NSWorkspace").is_none() {
+                return None;
             }
+
+            let ns_uti = NSString::from_str(uti);
+            let ut_type = UTType::typeWithIdentifier(&ns_uti)?;
+            let workspace = NSWorkspace::sharedWorkspace();
+            // Runtime selector guard for older OS where the method may not exist.
+            {
+                let sel = Sel::register(c"URLForApplicationToOpenContentType:");
+                if !workspace.respondsToSelector(sel) {
+                    return None;
+                }
+            }
+            let url = workspace.URLForApplicationToOpenContentType(&ut_type)?;
+            let bundle = NSBundle::bundleWithURL(&url)?;
+            let bid = bundle.bundleIdentifier()?;
+            Some(bid.to_string())
         }
-        None
     }
 
     /// Sets ViewRight as the handler for `uti`. Prefers the public
@@ -273,7 +285,7 @@ mod imp {
         status == 0
     }
 
-    fn nsworkspace_set_handler(_uti: &str) -> bool {
+    fn nsworkspace_set_handler(uti: &str) -> bool {
         // Contract 15 §4.2 — NSWorkspace is the preferred public API:
         // `NSWorkspace.sharedWorkspace.setDefaultApplicationAtURL:toOpenContentType:completionHandler:`
         // via `UTType.typeWithIdentifier:` and `NSBundle.mainBundle.bundleURL`.
@@ -281,23 +293,60 @@ mod imp {
         let _sel = "setDefaultApplicationAtURL:toOpenContentType:completionHandler:";
         let _ut = "UTType.typeWithIdentifier:";
         let _ = (_ns, _sel, _ut);
-        #[cfg(target_os = "macos")]
         {
-            use objc2::runtime::AnyClass;
-            use objc2_foundation::NSString;
-            if let (Some(ws_cls), Some(ut_cls), Some(bundle_cls)) = (
-                AnyClass::get(c"NSWorkspace"),
-                AnyClass::get(c"UTType"),
-                AnyClass::get(c"NSBundle"),
-            ) {
-                let _ = (ws_cls, ut_cls, bundle_cls, NSString::from_str(_uti));
-                let _sel2 = objc2::runtime::Sel::register(
-                    c"setDefaultApplicationAtURL:toOpenContentType:completionHandler:",
-                );
-                let _ = _sel2;
+            use block2::RcBlock;
+            use objc2::runtime::{AnyClass, Sel};
+            use objc2_app_kit::NSWorkspace;
+            use objc2_foundation::{NSBundle, NSError, NSObjectProtocol, NSString};
+            use objc2_uniform_type_identifiers::UTType;
+
+            if AnyClass::get(c"UTType").is_none()
+                || AnyClass::get(c"NSWorkspace").is_none()
+                || AnyClass::get(c"NSBundle").is_none()
+            {
+                return false;
+            }
+
+            let ns_uti = NSString::from_str(uti);
+            let ut_type = match UTType::typeWithIdentifier(&ns_uti) {
+                Some(t) => t,
+                None => return false,
+            };
+
+            let bundle = NSBundle::mainBundle();
+            let bundle_url = bundle.bundleURL();
+            let workspace = NSWorkspace::sharedWorkspace();
+
+            let sel =
+                Sel::register(c"setDefaultApplicationAtURL:toOpenContentType:completionHandler:");
+            if !workspace.respondsToSelector(sel) {
+                return false;
+            }
+
+            // Honors consent sheet: use completionHandler so macOS can present
+            // user consent UI. Fall back to LS only on older OS or failure.
+            let (tx, rx) = std::sync::mpsc::sync_channel::<bool>(1);
+            let block = RcBlock::new(move |error: *mut NSError| {
+                let success = error.is_null();
+                let _ = tx.send(success);
+            });
+
+            workspace.setDefaultApplicationAtURL_toOpenContentType_completionHandler(
+                &bundle_url,
+                &ut_type,
+                Some(&block),
+            );
+
+            // Wait briefly for the async completionHandler. On success the system
+            // calls back quickly; when a consent sheet is shown the handler fires
+            // after the user responds. If we time out, treat as dispatched (true)
+            // so we don't immediately overwrite the pending request via LS fallback.
+            match rx.recv_timeout(std::time::Duration::from_millis(1500)) {
+                Ok(success) => success,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => true,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => true,
             }
         }
-        false
     }
 
     pub fn handler_statuses() -> Vec<MarkdownUtiHandlerStatus> {

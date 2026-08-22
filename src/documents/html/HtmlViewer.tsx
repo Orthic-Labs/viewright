@@ -59,6 +59,7 @@ export function HtmlViewer({
   onLinkHover,
   safeBlockActive = false,
   active = true,
+  externalIframeRef,
 }: {
   content: string;
   docPath?: string;
@@ -85,8 +86,11 @@ export function HtmlViewer({
   safeBlockActive?: boolean;
   /** Inactive keep-alive panes retain rendered DOM but cancel pending asset/srcDoc work. */
   active?: boolean;
+  /** When provided, the parent owns the iframe ref so it can resolve the live target element for in-frame mounting. */
+  externalIframeRef?: import("react").RefObject<HTMLIFrameElement | null>;
 }) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const internalIframeRef = useRef<HTMLIFrameElement>(null);
+  const iframeRef = externalIframeRef ?? internalIframeRef;
   const docRef = useRef<Document | null>(null);
   const winRef = useRef<Window | null>(null);
   const selectedElementRef = useRef<Element | null>(null);

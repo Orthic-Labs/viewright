@@ -51,11 +51,16 @@ export interface BlockDraft {
 
 /**
  * Kind of protected block. Direct inline editors only apply to
- * `inline-math`, `inline-code`, `math`, `code`, `footnote-ref`,
+ * `inline-math`, `inline-code`, `math`, `code-raw-fallback`, `footnote-ref`,
  * `footnote-def`.
+ *
+ * Ordinary fenced code projects to the native `code_fence` PM node
+ * (contract 14 CE-3). Only unsupported/malformed fences use the
+ * protected `code-raw-fallback` kind — the generic `"code"` route
+ * has been removed so ordinary fences cannot be recaptured.
  */
 export type BlockKind =
-  | "code"
+  | "code-raw-fallback"
   | "mermaid"
   | "math"
   | "inline-math"

@@ -8,7 +8,7 @@ import { afterEach } from "vitest";
 afterEach(() => cleanup());
 
 describe("MarkdownMiniSourceEditor", () => {
-  const draft = createBlockDraft("n", "code", { from: 0, to: 0 }, "");
+  const draft = createBlockDraft("n", "code-raw-fallback", { from: 0, to: 0 }, "");
 
   it("renders a textarea bound to the draft", () => {
     const { container } = render(<MarkdownMiniSourceEditor draft={draft} autoFocus={false} />);

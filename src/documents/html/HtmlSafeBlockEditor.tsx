@@ -108,12 +108,6 @@ function visualAttrsForTag(tag: string, current: Record<string, unknown>) {
 
 export function innerFromDoc(tag: string, doc: ReturnType<typeof parseHtmlToPm>): string {
   const serialized = serializePmToHtmlFragment(doc);
-  // A single top-level block is the parse wrapper produced by `wrapped()` on open — either the
-  // block itself (<p>…</p>) or a synthetic owner (<ul><li>…</li></ul>, <table>…<td>…</td>…</table>).
-  // Multiple top-level blocks — Enter split, pasted block content — mean the serialized fragment
-  // IS the block inner; stripping to the first matching tag would silently drop every block after
-  // it. Within a single wrapper, strip only its outer tags and keep EVERY sibling (a pasted
-  // second list item or cell must not disappear either).
   let topLevelBlocks = 0;
   doc.forEach(() => {
     topLevelBlocks++;
@@ -124,16 +118,13 @@ export function innerFromDoc(tag: string, doc: ReturnType<typeof parseHtmlToPm>)
   const wrapper = container.firstElementChild;
   if (!wrapper) return sanitizeHtmlForVisual(serialized);
   const wrapperTag = wrapper.tagName.toLowerCase();
-  if (wrapperTag === tag) return wrapper.innerHTML; // the block itself: strip its start/end tags
+  if (wrapperTag === tag) return wrapper.innerHTML;
   if ((wrapperTag === "ul" || wrapperTag === "ol") && tag === "li") {
-    // Synthetic list wrapper: the committed inner is the anchor item's content when the editor
-    // holds one item; a second item (paste) must be kept, so emit the whole list's inner.
     const items = Array.from(wrapper.children).filter((child) => child.tagName === "LI");
     if (items.length === 1) return (items[0] as HTMLElement).innerHTML;
     return wrapper.innerHTML;
   }
   if (wrapperTag === "table" && (tag === "td" || tag === "th")) {
-    // Synthetic table wrapper: same rule — one cell commits its content; more cells are content.
     const row = wrapper.querySelector("tr");
     const cells = row
       ? Array.from(row.children).filter((child) => child.tagName === "TD" || child.tagName === "TH")
@@ -218,12 +209,14 @@ export function HtmlSafeBlockEditor({
   onEditSource,
   iframeTarget,
   mountMode,
+  iframeGeneration,
 }: {
   /** Parent-facing session controls (the rich-edit session seam). */
   ref?: Ref<HtmlSafeBlockEditorHandle>;
   identity: BlockDraftIdentity;
   snapshot: BlockDraftSnapshot;
-  geometry: { left: number; top: number; width: number; height: number };
+  /** Geometry is only used for the overlay fallback (interactive mode). In-frame mount uses normal flow. */
+  geometry?: { left: number; top: number; width: number; height: number };
   visualStyle?: HtmlInlineStyle;
   onClose: () => void;
   /** Structural/attribute actions on the selected block or its inline anchor. */
@@ -239,10 +232,11 @@ export function HtmlSafeBlockEditor({
   /** CE-5 in-flow mount: when provided, the transient editor mounts inside the
    *  safe iframe's actual target element (contract 14 §6.3) instead of the
    *  parent-window fixed overlay. When absent, the existing fixed-overlay path
-   *  remains for browser QA and Interactive-mode fallback. CE-6 removes the
-   *  overlay entirely once the in-flow spike passes. */
+   *  remains for browser QA and Interactive-mode fallback. */
   iframeTarget?: HTMLElement | null;
   mountMode?: "overlay" | "inframe";
+  /** Monotonic iframe document generation. Changes destroy the old EditorView so a stale controller never dispatches into a replacement document. */
+  iframeGeneration?: string | number;
 }) {
   const drafts = useBlockDrafts();
   const host = useRef<HTMLDivElement>(null);
@@ -251,26 +245,30 @@ export function HtmlSafeBlockEditor({
   const [error, setError] = useState<string | null>(null);
   const toolbarStateChangeRef = useRef(onToolbarStateChange);
   toolbarStateChangeRef.current = onToolbarStateChange;
-  const [liveGeometry, setLiveGeometry] = useState(geometry);
-  // A structural rename requested from the toolbar is carried on the draft as targetTag; the
-  // editor re-mounts under the new wrapper so the ProseMirror parse matches the committed tag.
+  // Geometry is only relevant for the overlay fallback. In-frame mode uses normal document flow.
+  const [liveGeometry, setLiveGeometry] = useState(geometry ?? { left: 0, top: 0, width: 0, height: 0 });
   const tag = (snapshot.targetTag ?? snapshot.blockKind).replace(/^html:/, "") || "p";
   const propertiesTag = propertyTargetTag ?? tag;
   const targetTagRef = useRef<string | undefined>(snapshot.targetTag);
   targetTagRef.current = snapshot.targetTag;
 
-  // Keep overlay positioned by reported geometry; reposition on resize via ResizeObserver
-  // while open. Geometry comes from the Safe iframe's ResizeObserver + scroll/resize.
+  const inframeMount = mountMode === "inframe" && iframeTarget ? iframeTarget : null;
+  const isInframe = !!inframeMount;
+
+  // Keep overlay positioned by reported geometry — only for the overlay fallback (interactive mode).
+  // In-frame mode does not use parent geometry, viewport clamping, or occlusion.
   useEffect(() => {
-    setLiveGeometry(geometry);
-  }, [geometry]);
+    if (isInframe) return;
+    if (geometry) setLiveGeometry(geometry);
+  }, [geometry, isInframe]);
 
   // Observe the overlay itself for size changes that could push it off-screen; re-clamp.
+  // Disabled for in-frame: growth is normal flow and pushes following sibling.
   useEffect(() => {
+    if (isInframe) return;
     const el = wrapperRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      // Trigger re-render to re-clamp within viewport; geometry prop already covers iframe shifts.
       setLiveGeometry((prev) => ({ ...prev }));
     });
     trackHtmlObserver(1);
@@ -279,35 +277,44 @@ export function HtmlSafeBlockEditor({
       observer.disconnect();
       trackHtmlObserver(-1);
     };
-  }, []);
-
-  const inframeMount = mountMode === "inframe" && iframeTarget ? iframeTarget : null;
-  const isInframe = !!inframeMount;
+  }, [isInframe]);
 
   // Inject minimal editor CSS into the iframe document when in-frame so
   // ProseMirror's contentEditable area is visible without relying on parent CSS.
   useEffect(() => {
     if (!isInframe || !inframeMount) return;
     const doc = inframeMount.ownerDocument;
-    if (!doc || doc.getElementById("viewright-html-inframe-style")) return;
+    if (!doc) return;
+    // Re-ensure style exists; if generation changes we may have a new document without the style.
+    if (doc.getElementById("viewright-html-inframe-style")) return;
     const style = doc.createElement("style");
     style.id = "viewright-html-inframe-style";
     style.textContent = `.ProseMirror{outline:none;white-space:pre-wrap;word-wrap:break-word;min-height:1em}.ProseMirror p{margin:0}`;
     doc.head?.appendChild(style);
     return () => {
-      style.remove();
+      // Do not remove on unmount if document is already replaced; style lives with its document.
+      if (style.parentNode) style.remove();
     };
-  }, [isInframe, inframeMount]);
+  }, [isInframe, inframeMount, iframeGeneration]);
+
+  // Generation invalidation: iframe document changes must destroy old EditorView.
+  // The view is keyed by inframeMount element identity + iframeGeneration.
+  // When generation changes, the effect below tears down the view before mounting a new one.
 
   // EditorView is mount-owned. Draft text & target tag update through transactions/effects below;
   // recreating this view for each draft tick would lose selection & history.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only EditorView lifecycle
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only EditorView lifecycle (generation invalidates explicitly)
   useEffect(() => {
     // CE-5 — when an iframe target is provided, mount directly into its
-    // actual document flow slot (contract 14 §6.3 Option A/B). Otherwise fall
-    // back to the parent-window fixed overlay (CE-6 removes it).
+    // actual document flow slot (contract 14 §6.3 Option A: mount onto the targetElement
+    // preserving outer tag/id/class/data/aria, width/margins, typography, background/border).
+    // Otherwise fall back to the parent-window overlay (interactive mode fallback).
     const mount = inframeMount ?? host.current;
     if (!mount) return;
+    // Preserve original innerHTML for cancel restoration when in-frame.
+    const originalInner = isInframe ? inframeMount?.innerHTML ?? null : null;
+    // For in-frame, the mount element is the authored element itself — keep its tag/id/class/data/aria.
+    // ProseMirror will take over its inner content while outer tag and styles remain for flow.
     const initial = parseHtmlToPm(
       wrapped(tag, snapshot.currentText),
       Number(snapshot.originalRevision) || 0,
@@ -343,9 +350,6 @@ export function HtmlSafeBlockEditor({
         if (transaction.docChanged)
           drafts.update({
             identity,
-            // targetTag is updated before the rename transaction is dispatched. Reading it here
-            // keeps currentText as block inner HTML (rather than accidentally storing the new
-            // outer <h2> wrapper) while preserving the live PM selection.
             currentText: innerFromDoc(
               (targetTagRef.current ?? snapshot.blockKind).replace(/^html:/, "") || "p",
               next.doc,
@@ -362,8 +366,23 @@ export function HtmlSafeBlockEditor({
       view.destroy();
       viewRef.current = null;
       trackHtmlProseMirror(-1);
+      // On cancel/discard, restore original DOM if the document is still the same generation.
+      // On Done the source commits and the iframe rebuilds from canonical, so restoration is moot.
+      if (isInframe && inframeMount && originalInner !== null && inframeMount.isConnected) {
+        try {
+          // Only restore if editor still owns the mount (not already replaced by rebuild).
+          // The destroy already cleared ProseMirror's DOM; put back original for zero-write cancel.
+          if (inframeMount.innerHTML !== originalInner) {
+            // Check if mount still has ProseMirror artifacts; simplest restore via innerHTML.
+            // This preserves outer tag/id/class/data/aria already on the mount element.
+            inframeMount.innerHTML = originalInner;
+          }
+        } catch {
+          // Doc may be unmounted; ignore.
+        }
+      }
     };
-  }, [drafts, identity, snapshot.originalRevision, inframeMount]);
+  }, [drafts, identity, snapshot.originalRevision, inframeMount, iframeGeneration, isInframe, tag]);
 
   // A block rename is a draft-only operation until Done. Update the existing PM node in place so
   // its rendered tag/heading level changes immediately without remounting the editor or losing the
@@ -426,9 +445,6 @@ export function HtmlSafeBlockEditor({
     view.focus();
   };
 
-  // A small inline prompt for URL-oriented rich ops. Properties gets its own two-field HTML UI:
-  // forcing arbitrary attributes through `name=value` made normal editing look like a developer
-  // escape hatch and made quoted/empty values needlessly error prone.
   const [prompt, setPrompt] = useState<{
     kind: "link" | "addLink" | "image";
     initial: string;
@@ -542,12 +558,108 @@ export function HtmlSafeBlockEditor({
             <button type="button" aria-label="Cancel prompt" className="vr-press rounded border border-line px-2 py-1 text-muted hover:text-paper" onMouseDown={(event) => event.preventDefault()} onClick={() => setPrompt(null)}>Cancel</button>
           </div>
         )}
+        {propertiesOpen && (
+          <div
+            className="absolute left-0 top-full z-20 mt-1 w-72 rounded border border-copper bg-panel-2 p-2 text-xs shadow-xl"
+            role="group"
+            aria-label="HTML properties"
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            style={{ position: "fixed", left: "50%", top: "8px", transform: "translateX(-50%)" }}
+          >
+            <div className="mb-2 text-muted">
+              <span className="text-paper">Properties</span>
+              <span className="ml-2 font-mono">&lt;{propertiesTag}&gt;</span>
+            </div>
+            <div className="mb-2 space-y-1" data-testid="html-authored-attributes">
+              <div className="text-[10px] uppercase tracking-wide text-muted">Authored attributes</div>
+              {propertyAttributes?.length ? (
+                propertyAttributes.map((attribute) => (
+                  <div key={attribute.name} className="grid grid-cols-[76px_minmax(0,1fr)_42px] items-center gap-1">
+                    <span className="truncate font-mono text-muted" title={attribute.name}>{attribute.name}</span>
+                    <input
+                      aria-label={`Attribute value: ${attribute.name}`}
+                      defaultValue={attribute.value}
+                      className="min-w-0 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          onRichOp?.({ kind: "setAttribute", name: attribute.name, value: event.currentTarget.value });
+                          setPropertiesOpen(false);
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove attribute: ${attribute.name}`}
+                      className="vr-press rounded border border-line px-1 py-1 text-muted hover:text-paper"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        onRichOp?.({ kind: "removeAttribute", name: attribute.name });
+                        setPropertiesOpen(false);
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <div className="text-muted">No authored attributes</div>
+              )}
+            </div>
+            <div className="mb-1 text-[10px] uppercase tracking-wide text-muted">Add attribute</div>
+            <div className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-1.5">
+              <label htmlFor="html-property-name-inframe" className="text-muted">Name</label>
+              <input
+                ref={attributeNameRef}
+                id="html-property-name-inframe"
+                aria-label="Attribute name"
+                value={attributeName}
+                onChange={(event) => setAttributeName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setPropertiesOpen(false);
+                  }
+                }}
+                placeholder="data-label"
+                className="min-w-0 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
+              />
+              <label htmlFor="html-property-value-inframe" className="text-muted">Value</label>
+              <input
+                id="html-property-value-inframe"
+                aria-label="Attribute value"
+                value={attributeValue}
+                onChange={(event) => setAttributeValue(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    submitProperties();
+                  } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setPropertiesOpen(false);
+                  }
+                }}
+                placeholder="value"
+                className="min-w-0 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
+              />
+            </div>
+            <div className="mt-2 flex justify-end gap-1">
+              <button type="button" aria-label="Edit target source" className="vr-press mr-auto rounded border border-line px-2 py-1 text-muted hover:text-paper" onMouseDown={(event) => event.preventDefault()} onClick={() => { setPropertiesOpen(false); void onEditSource?.(); }}>Edit target source</button>
+              <button type="button" aria-label="Cancel properties" className="vr-press rounded border border-line px-2 py-1 text-muted hover:text-paper" onMouseDown={(event) => event.preventDefault()} onClick={() => setPropertiesOpen(false)}>Cancel</button>
+              <button type="button" aria-label="Apply properties" className="vr-press rounded border border-line px-2 py-1 text-muted hover:text-paper" onMouseDown={(event) => event.preventDefault()} onClick={submitProperties}>Apply</button>
+            </div>
+          </div>
+        )}
       </>
     );
   }
 
   // Click elsewhere must NOT silently commit: no document-level click handler commits.
   // Only Done commits; Cancel/Escape discard; focus loss is ignored.
+  // Overlay fallback only for interactive mode where same-origin not available.
   return (
     <section
       ref={wrapperRef as unknown as RefObject<HTMLDivElement>}
@@ -556,8 +668,6 @@ export function HtmlSafeBlockEditor({
       role="group"
       aria-label="Inline HTML editor"
       style={{
-        // Opaque so the edited block fully occludes the original rendered text underneath (Interactive
-        // mode has no parent->iframe hide message; occluding the overlay is the smallest correct fix).
         backgroundColor: resolveOpaqueEditorBackground(visualStyle?.backgroundColor),
         left: Math.max(
           8,

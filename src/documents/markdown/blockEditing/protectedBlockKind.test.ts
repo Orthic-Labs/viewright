@@ -10,34 +10,34 @@ describe("protectedBlockKind registry", () => {
   beforeEach(() => clearProtectedBlocks());
 
   it("returns null for an unregistered kind", () => {
-    expect(getProtectedBlockRegistration("code")).toBeNull();
+    expect(getProtectedBlockRegistration("code-raw-fallback")).toBeNull();
   });
 
   it("registers and retrieves a kind", () => {
     registerProtectedBlock({
-      kind: "code",
+      kind: "code-raw-fallback",
       displayName: "Code",
       isDirect: true,
       sourceSyntax: { kind: "fence", language: "ts" },
     });
-    const reg = getProtectedBlockRegistration("code");
+    const reg = getProtectedBlockRegistration("code-raw-fallback");
     expect(reg?.displayName).toBe("Code");
   });
 
   it("replaces an existing registration on re-register", () => {
     registerProtectedBlock({
-      kind: "code",
+      kind: "code-raw-fallback",
       displayName: "Code",
       isDirect: true,
       sourceSyntax: { kind: "fence", language: "ts" },
     });
     registerProtectedBlock({
-      kind: "code",
+      kind: "code-raw-fallback",
       displayName: "Source",
       isDirect: true,
       sourceSyntax: { kind: "fence", language: "ts" },
     });
-    expect(getProtectedBlockRegistration("code")?.displayName).toBe("Source");
+    expect(getProtectedBlockRegistration("code-raw-fallback")?.displayName).toBe("Source");
   });
 
   it("listProtectedBlocks returns sorted entries", () => {
@@ -48,7 +48,7 @@ describe("protectedBlockKind registry", () => {
       sourceSyntax: { kind: "fence" },
     });
     registerProtectedBlock({
-      kind: "code",
+      kind: "code-raw-fallback",
       displayName: "Code",
       isDirect: true,
       sourceSyntax: { kind: "fence" },
@@ -59,7 +59,7 @@ describe("protectedBlockKind registry", () => {
 
   it("clearProtectedBlocks drops every registration", () => {
     registerProtectedBlock({
-      kind: "code",
+      kind: "code-raw-fallback",
       displayName: "Code",
       isDirect: true,
       sourceSyntax: { kind: "fence" },

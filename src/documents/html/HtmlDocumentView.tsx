@@ -49,6 +49,7 @@ export function HtmlDocumentView({
   nonce,
   srcDoc,
   iframeRef,
+  safeIframeRef,
   activePath,
   entryPath,
   siteRoot,
@@ -76,6 +77,7 @@ export function HtmlDocumentView({
   nonce: number;
   srcDoc: string;
   iframeRef: RefObject<HTMLIFrameElement | null>;
+  safeIframeRef?: RefObject<HTMLIFrameElement | null>;
   activePath: string;
   entryPath: string;
   /** Granted site root for this tab; forwarded to Safe mode so it resolves subresources the same
@@ -124,6 +126,7 @@ export function HtmlDocumentView({
         onLinkHover={onLinkHover}
         safeBlockActive={Boolean(overlay)}
         active={active}
+        externalIframeRef={safeIframeRef}
       />
     );
 

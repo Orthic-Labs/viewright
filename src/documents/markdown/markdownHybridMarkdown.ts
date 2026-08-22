@@ -327,7 +327,9 @@ export function pmCodeFenceToMarkdown(node: ProseMirrorNode): string {
       parsed.meta.trim() === nodeMeta &&
       parsed.fenceChar === String(node.attrs.fenceChar ?? "`") &&
       parsed.fenceLength === Number(node.attrs.fenceLength ?? 3) &&
-      parsed.fenceIndent === String(node.attrs.fenceIndent ?? "")
+      parsed.fenceIndent === String(node.attrs.fenceIndent ?? "") &&
+      parsed.openingSuffix === String(node.attrs.openingSuffix ?? "\n") &&
+      parsed.trailingNewline === Boolean(node.attrs.trailingNewline ?? true)
     ) {
       return rawSource;
     }
@@ -342,6 +344,7 @@ export function pmCodeFenceToMarkdown(node: ProseMirrorNode): string {
     fenceLength: Number.isFinite(fenceLength) && fenceLength >= 3 ? fenceLength : 3,
     fenceIndent: String(node.attrs.fenceIndent ?? ""),
     openingSuffix: String(node.attrs.openingSuffix ?? "\n"),
+    trailingNewline: Boolean(node.attrs.trailingNewline ?? true),
     content,
   });
 }

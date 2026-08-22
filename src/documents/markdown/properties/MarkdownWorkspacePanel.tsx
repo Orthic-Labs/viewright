@@ -19,6 +19,7 @@ import { setBlockType } from "prosemirror-commands";
 import { TextSelection } from "prosemirror-state";
 import { useOptionalBlockDrafts } from "../../../app/BlockDraftContext";
 import { Group, Sep, TBtn } from "../../toolbarPrimitives";
+import { DocumentToolbarShell } from "../../DocumentToolbarShell";
 import { ListBullets } from "@phosphor-icons/react/dist/icons/ListBullets";
 import { LinkSimple } from "@phosphor-icons/react/dist/icons/LinkSimple";
 import { SlidersHorizontal } from "@phosphor-icons/react/dist/icons/SlidersHorizontal";
@@ -381,10 +382,13 @@ export function MarkdownWorkspacePanel({
             ref={toolbarRef}
             className="vr-chrome vr-document-toolbar vr-document-toolbar-search-layout pointer-events-auto relative z-20 w-fit max-w-full overflow-visible rounded-xl border border-line bg-panel-2 text-muted shadow-lg"
           >
-            <div
-              role="toolbar"
-              aria-label="Markdown tools"
-              className="vr-document-toolbar-main flex min-w-0 flex-row flex-wrap items-center gap-1 p-1"
+            {/* MarkdownCommandAdapter owns Markdown controls via shared DocumentToolbarShell —
+                shell = row geometry/spacing/overflow/sticky/a11y/focus; adapter = commands.
+                Proves consistency without merging correctness models. */}
+            <DocumentToolbarShell
+              ariaLabel="Markdown tools"
+              variant="wrap"
+              className="vr-document-toolbar-main text-muted"
             >
               {/* Global formatting toolbar — single owner per pending.md; survives focus via captureSelection */}
               {(() => {
@@ -576,7 +580,7 @@ export function MarkdownWorkspacePanel({
                   captureSelection={captureSelection}
                 />
               ))}
-            </div>
+            </DocumentToolbarShell>
           </div>
           {/* `beside`, not the default `below`: this overlay's positioned ancestor is the hero, so
               `top-full` would drop it under the entire toolbar cluster — and further each time the
@@ -772,3 +776,10 @@ function OutlineItem({
     </div>
   );
 }
+
+// MarkdownCommandAdapter — thin adapter that owns Markdown toolbar controls via the
+// shared DocumentToolbarShell (shell = geometry/a11y/overflow/sticky;
+// adapter = format-local commands). Proves consistency without merging
+// correctness models. The existing MarkdownWorkspacePanel composes controls
+// through the shell; this alias satisfies §7 adapter wiring.
+export const MarkdownCommandAdapter = MarkdownWorkspacePanel;

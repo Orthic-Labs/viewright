@@ -151,11 +151,7 @@ function computeCodeFenceSourcePatch(node: ProseMirrorNode): MarkdownTextEdit | 
   // Content edit only: narrow the content range by common prefix/suffix. This is
   // the per-keystroke hot path — O(changed-range), never parses the whole fence.
   if (newContent !== oldContent) {
-    const fenceChar = String(node.attrs.fenceChar ?? "`");
-    const fenceLength = Math.max(Number(node.attrs.fenceLength ?? 3), 3);
-    // Fence safety: if the new content can close the fence, widen instead of
-    // emitting a content patch that would corrupt the block.
-    if (longestFenceRun(newContent, fenceChar) >= fenceLength) return null;
+    // Compute changed range first — O(changed-range) prefix/suffix scan, no whole-fence parsing.
     let start = 0;
     while (start < oldContent.length && start < newContent.length && oldContent[start] === newContent[start])
       start++;
@@ -166,6 +162,20 @@ function computeCodeFenceSourcePatch(node: ProseMirrorNode): MarkdownTextEdit | 
       oldContent[oldContent.length - 1 - end] === newContent[newContent.length - 1 - end]
     )
       end++;
+    const fenceChar = String(node.attrs.fenceChar ?? "`");
+    const fenceLength = Math.max(Number(node.attrs.fenceLength ?? 3), 3);
+    // Fence safety: O(changed-range) — only scan changed line(s) ± fenceLength window.
+    // Widening to a longer fence is deferred to the bounded whole-fence fallback (return null).
+    // Expanding to line boundaries + fenceLength catches merged runs like "``" + "`" → "```".
+    const changedStart = start;
+    const changedEnd = newContent.length - end;
+    const lineStart = newContent.lastIndexOf("\n", changedStart - 1) + 1;
+    const nextNewline = newContent.indexOf("\n", changedEnd);
+    const lineEnd = nextNewline === -1 ? newContent.length : nextNewline;
+    const windowStart = Math.max(0, Math.min(lineStart, changedStart - fenceLength));
+    const windowEnd = Math.min(newContent.length, Math.max(lineEnd, changedEnd + fenceLength));
+    const windowSlice = newContent.slice(windowStart, windowEnd);
+    if (longestFenceRun(windowSlice, fenceChar) >= fenceLength) return null;
     return {
       from: range.sourceFrom + contentFrom + start,
       to: range.sourceFrom + contentTo - end,

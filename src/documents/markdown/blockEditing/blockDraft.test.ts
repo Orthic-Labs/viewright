@@ -13,7 +13,7 @@ import {
   DRAFT_INACTIVITY_TIMEOUT_MS,
 } from "./blockDraft";
 
-const DRAFT_INIT = createBlockDraft("node-1", "code", { from: 0, to: 5 }, "const");
+const DRAFT_INIT = createBlockDraft("node-1", "code-raw-fallback", { from: 0, to: 5 }, "const");
 
 describe("BlockDraft — lifecycle", () => {
   it("starts in 'inert' state", () => {
@@ -114,7 +114,7 @@ describe("BlockDraft — serialization and policy", () => {
 
   it("blockEditorKind maps inline-math to direct", () => {
     expect(blockEditorKind("inline-math")).toBe("direct");
-    expect(blockEditorKind("code")).toBe("direct");
+    expect(blockEditorKind("code-raw-fallback")).toBe("direct");
     expect(blockEditorKind("table")).toBe("indirect");
   });
 });

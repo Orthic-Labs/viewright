@@ -19,13 +19,13 @@ describe("ProtectedBlockHost", () => {
     expect(container.querySelector('[data-testid="markdown-table-editor"]')).toBeTruthy();
   });
 
-  it("renders the code editor for kind=code", () => {
+  it("renders the code editor for kind=code-raw-fallback", () => {
     const core = MarkdownDocumentCore.create({
       documentId: "t",
       initialLogicalSource: "```ts\nx\n```\n",
     });
     const { container } = render(
-      <ProtectedBlockHost core={core} kind="code" range={{ from: 0, to: 12 }} />,
+      <ProtectedBlockHost core={core} kind="code-raw-fallback" range={{ from: 0, to: 12 }} />,
     );
     expect(container.querySelector('[data-testid="markdown-code-editor"]')).toBeTruthy();
   });

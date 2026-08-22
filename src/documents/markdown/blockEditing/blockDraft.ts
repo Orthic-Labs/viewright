@@ -134,7 +134,7 @@ export function shouldCommitDraft(draft: BlockDraft): boolean {
  */
 export function blockEditorKind(kind: BlockKind): BlockEditorKind {
   switch (kind) {
-    case "code":
+    case "code-raw-fallback":
     case "mermaid":
     case "math":
     case "inline-math":

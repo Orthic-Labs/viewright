@@ -141,6 +141,7 @@ export function serializeCodeFence(model: {
   fenceLength: number;
   fenceIndent: string;
   openingSuffix: string;
+  trailingNewline?: boolean;
   content: string;
 }): string {
   const run = longestFenceRun(model.content, model.fenceChar);
@@ -150,7 +151,11 @@ export function serializeCodeFence(model: {
   // The closing fence is always on its own line. content's own trailing newline
   // (an empty trailing line) is content, and the added "\n" separates it from
   // the closing fence — so a blank trailing line round-trips as a blank line.
-  return model.fenceIndent + closing + info + model.openingSuffix + model.content + "\n" + closing;
+  // trailingNewline preserves authored source: when false, the closing fence
+  // follows content without an extra line break (edge case for fidelity).
+  const trailingNewline = model.trailingNewline ?? true;
+  const newlineBeforeClose = trailingNewline ? "\n" : "";
+  return model.fenceIndent + closing + info + model.openingSuffix + model.content + newlineBeforeClose + closing;
 }
 
 /** The info string as authored (used to compute the exact info-string source range). */

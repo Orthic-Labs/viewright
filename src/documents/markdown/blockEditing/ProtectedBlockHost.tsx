@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 import { MarkdownTableEditor } from "./table/MarkdownTableEditor";
-import { MarkdownCodeBlockEditor } from "./code/MarkdownCodeBlockEditor";
+import { MarkdownRawFenceEditor } from "./code/MarkdownRawFenceEditor";
 import { MarkdownMathBlockEditor } from "./math/MarkdownMathBlockEditor";
 import { MarkdownMermaidEditor } from "./mermaid/MarkdownMermaidEditor";
 import { MarkdownRawBlockEditor } from "./raw/MarkdownRawBlockEditor";
@@ -45,8 +45,8 @@ export function ProtectedBlockHost({
     case "table":
       editor = <MarkdownTableEditor core={core} range={range} onClose={onClose} />;
       break;
-    case "code":
-      editor = <MarkdownCodeBlockEditor core={core} range={range} onClose={onClose} />;
+    case "code-raw-fallback":
+      editor = <MarkdownRawFenceEditor core={core} range={range} onClose={onClose} />;
       break;
     case "math":
       editor = <MarkdownMathBlockEditor core={core} range={range} onClose={onClose} />;

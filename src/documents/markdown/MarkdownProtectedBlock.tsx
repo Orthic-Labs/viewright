@@ -350,7 +350,9 @@ export class RenderedRawBlockView implements NodeView {
 
 function protectedKindForSource(source: string): BlockKind | null {
   if (/^```mermaid(?:\s|$)/i.test(source)) return "mermaid";
-  if (/^```/.test(source)) return "code";
+  // Ordinary code → native code_fence (contract 14 CE-3). Only unsupported
+  // fences (malformed/unterminated/indented) reach the protected raw fallback.
+  if (/^```/.test(source)) return "code-raw-fallback";
   if (/^\$\$[\s\S]*\$\$\s*$/.test(source)) return "math";
   if (isProbablyMarkdownTable(source)) return "table";
   return null;

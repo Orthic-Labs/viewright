@@ -1,146 +1,16 @@
 /**
- * Code-block editor shell.
+ * @deprecated Use `MarkdownRawFenceEditor` — ordinary code now projects to the
+ * native `code_fence` PM node; only unsupported fences use the protected
+ * `code-raw-fallback` route (contract 14 CE-3 / §5.6). This file is a
+ * re-export for backward compat and will be removed.
  *
- * Composes {@link parseMarkdownCodeBlock} and
- * {@link stringifyMarkdownCodeBlock} to render an editable fenced
- * block with language + metadata + content fields. Commits through
- * `core.applyCommand`.
+ * Ordinary code → native code_fence, only unsupported → raw fallback.
  */
-
-import { useMemo, useState, type ReactNode } from "react";
-import {
-  parseMarkdownCodeBlock,
-  stringifyMarkdownCodeBlock,
-  setCodeBlockLanguage,
-  setCodeBlockContent,
-  type MarkdownCodeBlockModel,
-} from "../../editors/codeBlockModel";
-import type { MarkdownDocumentCore } from "../../core/MarkdownDocumentCore";
-import { useMarkdownBlockDraft } from "../useMarkdownBlockDraft";
-import { MarkdownBlockDraftStatus } from "../MarkdownBlockDraftStatus";
-
-export interface MarkdownCodeBlockEditorProps {
-  readonly core: MarkdownDocumentCore;
-  readonly range: { from: number; to: number };
-  readonly onClose?: () => void;
-}
-
-const SUGGESTED_LANGUAGES: readonly string[] = [
-  "ts",
-  "tsx",
-  "js",
-  "jsx",
-  "json",
-  "yaml",
-  "rust",
-  "python",
-  "go",
-  "sh",
-  "bash",
-  "css",
-  "html",
-  "sql",
-];
-
-/**
- * Render the code-block editor. Re-parses on every commit so the
- * editor always reflects the document's current state.
- */
-export function MarkdownCodeBlockEditor({
-  core,
-  range,
-  onClose,
-}: MarkdownCodeBlockEditorProps): ReactNode {
-  const initial = useMemo(() => {
-    const snap = core.snapshot();
-    return parseMarkdownCodeBlock(snap.logicalSource, range.from, range.to);
-  }, [core, range.from, range.to]);
-
-  const [model, setModel] = useState<MarkdownCodeBlockModel | null>(initial);
-  const draft = useMarkdownBlockDraft(core, "code", range);
-  const discard = async () => {
-    const result = await draft.discard();
-    if (result.outcome === "discarded" || result.outcome === "missing") onClose?.();
-  };
-  const done = async () => {
-    const result = await draft.done();
-    if (result.outcome === "done") onClose?.();
-  };
-
-  if (!model) {
-    return <div data-testid="markdown-code-editor-invalid">Not a valid code block.</div>;
-  }
-
-  const commit = (next: MarkdownCodeBlockModel): void => {
-    const serialized = stringifyMarkdownCodeBlock(next);
-    draft.update(serialized);
-    setModel(next);
-  };
-
-  const onLanguageChange = (lang: string): void => {
-    commit(setCodeBlockLanguage(model, lang));
-  };
-
-  const onContentChange = (content: string): void => {
-    commit(setCodeBlockContent(model, content));
-  };
-
-  return (
-    <div data-testid="markdown-code-editor">
-      <h3 className="vr-protected-editor-title">Edit code block</h3>
-      <MarkdownBlockDraftStatus snapshot={draft.snapshot} />
-      <label className="vr-protected-editor-field">
-        Language
-        <input
-          type="text"
-          value={model.language}
-          list="md-code-languages"
-          onChange={(e) => onLanguageChange(e.target.value)}
-          data-testid="md-code-language"
-          className="vr-protected-editor-input"
-        />
-        <datalist id="md-code-languages">
-          {SUGGESTED_LANGUAGES.map((lang) => (
-            <option key={lang} value={lang} />
-          ))}
-        </datalist>
-      </label>
-      <textarea
-        value={model.content}
-        onChange={(e) => onContentChange(e.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            void discard();
-          }
-          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-            event.preventDefault();
-            void done();
-          }
-        }}
-        spellCheck={false}
-        data-testid="md-code-content"
-        aria-label="Code block source"
-        className="vr-protected-editor-textarea"
-      />
-      <div className="vr-protected-editor-actions">
-        <button
-          type="button"
-          onClick={() => void discard()}
-          data-testid="md-code-cancel"
-          className="vr-protected-editor-button"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={() => void done()}
-          data-testid="md-code-done"
-          className="vr-protected-editor-button vr-protected-editor-button--primary"
-        >
-          Done
-        </button>
-      </div>
-    </div>
-  );
-}
+export {
+  MarkdownRawFenceEditor,
+  MarkdownRawFenceEditor as MarkdownCodeBlockEditor,
+} from "./MarkdownRawFenceEditor";
+export type {
+  MarkdownRawFenceEditorProps,
+  MarkdownRawFenceEditorProps as MarkdownCodeBlockEditorProps,
+} from "./MarkdownRawFenceEditor";

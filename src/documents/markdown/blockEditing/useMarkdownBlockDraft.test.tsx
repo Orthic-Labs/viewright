@@ -19,11 +19,11 @@ describe("useMarkdownBlockDraft", () => {
     const wrapper = ({ children }: PropsWithChildren) => (
       <BlockDraftProvider registry={registry}>{children}</BlockDraftProvider>
     );
-    const firstDraft = renderHook(() => useMarkdownBlockDraft(core, "code", { from: 0, to: first.length }), {
+    const firstDraft = renderHook(() => useMarkdownBlockDraft(core, "code-raw-fallback", { from: 0, to: first.length }), {
       wrapper,
     });
     const secondDraft = renderHook(
-      () => useMarkdownBlockDraft(core, "code", { from: first.length + 1, to: source.length }),
+      () => useMarkdownBlockDraft(core, "code-raw-fallback", { from: first.length + 1, to: source.length }),
       { wrapper },
     );
 

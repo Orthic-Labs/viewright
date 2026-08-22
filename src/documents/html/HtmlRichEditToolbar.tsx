@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { Dropdown, Group, Item, Sep, TBtn } from "../toolbarPrimitives";
+import { DocumentToolbarShell } from "../DocumentToolbarShell";
 import type { BlockDraftSnapshot } from "../../app/blockDrafts";
 import type { RichBlockOp, StructuralAction, StructuralSurface } from "./htmlOperationPlanner";
 import type { HtmlEditorToolbarState, HtmlSafeBlockEditorHandle } from "./HtmlSafeBlockEditor";
@@ -68,17 +69,11 @@ export function HtmlRichEditToolbar({
   };
 
   return (
-    <div
-      role="toolbar"
-      aria-label="HTML rich edit"
-      className="flex min-w-0 shrink items-center gap-1 overflow-x-auto text-xs"
-      onKeyDown={(event) => {
-        // Dropdown's capture listener owns Escape while its menu is open. Otherwise the active
-        // HTML session owns Escape even when focus is in this top toolbar.
-        if (event.defaultPrevented || event.key !== "Escape") return;
-        event.preventDefault();
-        runHandle((handle) => void handle.cancel());
-      }}
+    <DocumentToolbarShell
+      ariaLabel="HTML rich edit"
+      variant="scroll"
+      className="text-xs"
+      onEscape={() => runHandle((handle) => void handle.cancel())}
     >
       <span className="shrink-0 rounded border border-line bg-panel-2 px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
         HTML
@@ -299,6 +294,12 @@ export function HtmlRichEditToolbar({
           onRun={() => runHandle((handle) => void handle.done())}
         />
       </Group>
-    </div>
+    </DocumentToolbarShell>
   );
 }
+
+// HtmlCommandAdapter — thin adapter that owns HTML toolbar controls via the
+// shared DocumentToolbarShell (shell = geometry/a11y/overflow/sticky;
+// adapter = format-local commands). Proves consistency without merging
+// correctness models. Re-exported for §7 adapter wiring.
+export const HtmlCommandAdapter = HtmlRichEditToolbar;
