@@ -6,6 +6,7 @@ import {
 } from "../../state/diagnostics";
 import { APP_VERSION } from "../../state/updateLicense";
 import { useSettings } from "../settings";
+import { MacFileAssociationsBlock } from "./MacFileAssociationsBlock";
 
 export function DiagnosticsSection() {
   const { settings } = useSettings();
@@ -37,17 +38,21 @@ export function DiagnosticsSection() {
 
   if (settings.diagnostics === false) {
     return (
-      <div className="space-y-3 text-sm text-muted">
-        <p>
-          Diagnostics logging is currently off (Privacy → diagnostics). Turn it on to capture loads,
-          document timings, and errors here.
-        </p>
+      <div className="space-y-4">
+        <MacFileAssociationsBlock />
+        <div className="space-y-3 text-sm text-muted">
+          <p>
+            Diagnostics logging is currently off (Privacy → diagnostics). Turn it on to capture
+            loads, document timings, and errors here.
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-4 text-sm text-muted">
+      <MacFileAssociationsBlock />
       <p>
         A local log of loads, document timings, and errors — stays on your machine. Use it to report
         a problem: it never sends on its own; “Email to support” copies the log and opens a

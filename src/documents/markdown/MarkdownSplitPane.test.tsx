@@ -555,7 +555,7 @@ describe("MarkdownSplitPane", () => {
     );
   });
 
-  it("opens a local editor when a protected preview block is double-clicked", async () => {
+  it("keeps ordinary fenced code on the native surface when double-clicked", async () => {
     const onChangeView = vi.fn();
     render(
       <SettingsProvider>
@@ -580,7 +580,9 @@ describe("MarkdownSplitPane", () => {
 
     fireEvent.doubleClick(await screen.findByText("protected block"));
 
-    expect(await screen.findByTestId("markdown-code-editor")).toBeInTheDocument();
+    // Contract 14 CE-3: ordinary fenced code is a native editable PM node —
+    // no protected code editor opens and the view does not change.
+    expect(screen.queryByTestId("markdown-code-editor")).not.toBeInTheDocument();
     expect(onChangeView).not.toHaveBeenCalled();
   });
 });

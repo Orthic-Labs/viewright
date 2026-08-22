@@ -565,77 +565,15 @@ body {
   margin-top: 0;
 }
 
-.vr-pm-table-scroll.vr-markdown-table-occluded {
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-
-/* Keep occlusion attached to stable ProseMirror root as WebKit may replace a table frame while
-   its block editor is open (for example after draft synchronization). */
-.vr-pm-markdown-doc.vr-markdown-table-edit-open [data-vr-markdown-table="true"] {
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-
-.vr-markdown-table-block-editor {
-  min-height: 12rem;
-  box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--copper) 28%, var(--reader-line));
-  border-radius: 0.75rem;
-  background: var(--reader-surface);
-  color: var(--reader-text);
-}
+/* Contract 14: supported tables edit natively in place. The old duplicate grid
+   overlay and its occlusion rules are intentionally gone — markdownReadingMeasure
+   .test.ts pins their absence. The protected-table fallback keeps its own controls. */
 
 .vr-markdown-table-editor-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.75rem;
-}
-
-.vr-markdown-table-block-editor table {
-  width: max-content;
-  min-width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.vr-markdown-table-block-editor th,
-.vr-markdown-table-block-editor td {
-  min-width: 8rem;
-  border-right: 1px solid var(--reader-line);
-  border-bottom: 1px solid var(--reader-line);
-  padding: 0.45rem;
-  vertical-align: top;
-}
-
-.vr-markdown-table-block-editor input {
-  width: 100%;
-  min-width: 7rem;
-  border: 1px solid var(--reader-line);
-  border-radius: 0.3rem;
-  background: color-mix(in srgb, var(--reader-surface) 94%, var(--panel));
-  color: var(--reader-text);
-  padding: 0.35rem 0.45rem;
-}
-
-.vr-markdown-table-block-editor input:focus {
-  border-color: var(--copper);
-  outline: 2px solid color-mix(in srgb, var(--copper) 24%, transparent);
-  outline-offset: 1px;
-}
-
-.vr-markdown-table-block-editor button {
-  border: 1px solid var(--reader-line);
-  border-radius: 0.3rem;
-  background: transparent;
-  color: var(--reader-text);
-  padding: 0.35rem 0.55rem;
-}
-
-.vr-markdown-table-block-editor button:hover {
-  border-color: var(--copper);
-  color: var(--copper-hi);
 }
 
 .vr-pm-markdown-doc h1,

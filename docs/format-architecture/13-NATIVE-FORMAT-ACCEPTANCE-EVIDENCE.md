@@ -6,7 +6,8 @@
 **Architecture closure:** `86ff097b92192b33d346df66473532ad3dbe6746`
 **Latest verified implementation:** `bc484ed3e393e7e9483a2c0cfdc1bb4bc0ea60e8`
 **Status authority:** `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md`
-**Rich-editing specification:** `09-RICH-EDITING-PRODUCT-ACCEPTANCE-YARDSTICK.md`
+**Rich-editing specification:** `09-RICH-EDITING-PRODUCT-ACCEPTANCE-YARDSTICK.md` (interaction clauses superseded by `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md`)
+**Open native gates added 2026-08-22:** `14` CE-9 installed-native continuity acceptance (ordinary Markdown code/table in-place editing, HTML in-flow editor) and `15-MACOS-MARKDOWN-FILE-ASSOCIATION-CONTRACT.md` native test matrix A–E (Typora coexistence). Neither is claimed here yet.
 
 ---
 

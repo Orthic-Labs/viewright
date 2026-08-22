@@ -68,9 +68,14 @@ export function clearProtectedBlocks(): void {
 // Register common protected kinds used by ProtectedBlockHost routing.
 // This ensures Mermaid and other kinds are discoverable via the shared
 // block-kind registry without requiring adapters to pre-register.
+// Ordinary representable fenced code projects to the native `code_fence` node
+// (contract 14 CE-3), so the protected "code" kind is now the EXPLICIT raw
+// fallback for unrepresentable fenced blocks only (indented code, malformed or
+// unterminated fences). It must never recapture ordinary fences — projection
+// intercepts those before rendering.
 registerProtectedBlock({
   kind: "code",
-  displayName: "Code block",
+  displayName: "Code (raw fallback)",
   isDirect: true,
   sourceSyntax: { kind: "fence", language: "code" },
 });

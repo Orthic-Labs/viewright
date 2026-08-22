@@ -7,6 +7,8 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
+import { MarkdownSurfaceId } from "./core/MarkdownDocumentTypes";
+import { setMarkdownTransactionIntent } from "./projection/markdownTransactionIntent";
 import {
   getMarkdownTableSourceRange,
   markdownTableAddRowAfter,
@@ -354,7 +356,6 @@ describe("MarkdownEditor Phase 1B proof", () => {
     });
     let view: EditorView | null = null;
     const tableContexts: (MarkdownTableContext | null)[] = [];
-    const onTableEditRequest = vi.fn();
     const { container } = render(
       <MarkdownEditor
         text={source}
@@ -365,7 +366,6 @@ describe("MarkdownEditor Phase 1B proof", () => {
           view = next;
         }}
         onTableContextChange={(context) => tableContexts.push(context)}
-        onTableEditRequest={onTableEditRequest}
       />,
     );
 
@@ -409,150 +409,72 @@ describe("MarkdownEditor Phase 1B proof", () => {
     const selection = view.state.selection as NodeSelection;
     expect(selection.node.type.spec.tableRole).toBe("table");
     expect(tableContexts.at(-1)).toMatchObject({ rows: 2, columns: 2 });
+    // Contract 14: double-click must no longer open a duplicate whole-table editor.
     fireEvent.doubleClick(tableFrame);
-    expect(onTableEditRequest).toHaveBeenCalledWith({ from: 7, to: source.length - 1 });
+    expect(document.querySelector('[data-testid="markdown-table-block-editor"]')).toBeNull();
   });
 
-  it("opens the whole-table editor when double-clicking cell content", async () => {
+  it("keeps a supported table as the only editing surface when double-clicking cell content", async () => {
+    // Contract 14 CE-1/CE-2: one block, one visible editing surface. Double-click
+    // on a supported table falls through to native cell selection — no duplicate
+    // grid editor mounts and the rendered table is never occluded.
     const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
     const core = MarkdownDocumentCore.create({
       documentId: "/notes/table-cell-double-click.md",
       initialLogicalSource: source,
     });
-    const onTableEditRequest = vi.fn();
-    render(
-      <MarkdownEditor
-        text={source}
-        core={core}
-        onChange={vi.fn()}
-        onTableEditRequest={onTableEditRequest}
-      />,
-    );
+    render(<MarkdownEditor text={source} core={core} onChange={vi.fn()} />);
 
     await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
     fireEvent.doubleClick(screen.getByText("Alpha"));
 
-    expect(onTableEditRequest).toHaveBeenCalledWith({ from: 7, to: source.length - 1 });
+    expect(document.querySelector('[data-testid="markdown-table-block-editor"]')).toBeNull();
+    const renderedTable = document.querySelector<HTMLElement>("[data-vr-markdown-table='true']");
+    expect(renderedTable).not.toBeNull();
+    expect(renderedTable).not.toHaveAttribute("aria-hidden");
+    expect(renderedTable).not.toHaveClass("vr-markdown-table-occluded");
+    const editorRoot = screen.getByRole("textbox", { name: "Markdown Hybrid editor" });
+    expect(editorRoot).not.toHaveClass("vr-markdown-table-edit-open");
   });
 
-  it("visually occludes the selected rendered table with its contained grid editor", async () => {
+  it("classifies stamped structural transactions through the intent contract", async () => {
     const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
     const core = MarkdownDocumentCore.create({
-      documentId: "/notes/table-overlay.md",
+      documentId: "/notes/table-history-stamped.md",
       initialLogicalSource: source,
     });
-    render(
-      <MarkdownEditor
-        text={source}
-        core={core}
-        onChange={vi.fn()}
-        tableEditRange={{ from: 7, to: source.length - 1 }}
-      />,
-    );
-    expect(await screen.findByTestId("markdown-table-block-editor")).toBeInTheDocument();
-    const overlay = screen.getByTestId("markdown-table-block-editor");
-    await waitFor(() => {
-      const editorRoot = screen.getByRole("textbox", { name: "Markdown Hybrid editor" });
-      const renderedTable = document.querySelector<HTMLElement>("[data-vr-markdown-table='true']");
-      expect(editorRoot).toHaveClass("vr-markdown-table-edit-open");
-      expect(renderedTable).toBeInTheDocument();
+    const labels: string[] = [];
+    core.subscribe(MarkdownSurfaceId.ProseMirror, (summary) => {
+      labels.length = 0;
+      for (const command of summary.historyGroup.commands) labels.push(command.label);
     });
-    expect(overlay).toHaveClass("absolute", "z-10");
-    expect(overlay.style.left).toBe("16px");
-    expect(overlay.style.width).toBe("240px");
-    expect(overlay.style.minHeight).toBe("192px");
-    expect(screen.getByTestId("markdown-table-editor-controls")).toHaveClass(
-      "vr-markdown-table-editor-controls",
-    );
-  });
+    const onReady = vi.fn();
+    render(<MarkdownEditor text={source} core={core} onChange={vi.fn()} onEditorReady={onReady} />);
 
-  it("uses available document width & keeps grid controls in a separate row", async () => {
-    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
-    const core = MarkdownDocumentCore.create({
-      documentId: "/notes/table-overlay-width.md",
-      initialLogicalSource: source,
+    await screen.findByRole("textbox", { name: "Markdown Hybrid editor" });
+    await waitFor(() => expect(onReady).toHaveBeenCalled());
+    const view = onReady.mock.calls[0][0] as EditorView;
+    expect(view).toBeTruthy();
+
+    // Same dispatch path as MarkdownTableToolbarGroup: place the caret in a
+    // cell (as its NodeSelection promotion does), then run the stamped command.
+    let cellPos = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (cellPos < 0 && node.type.spec.tableRole === "cell") {
+        cellPos = pos + 1;
+        return false;
+      }
+      return true;
     });
-    const originalRect = HTMLElement.prototype.getBoundingClientRect;
-    const rectSpy = vi
-      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockImplementation(function () {
-        if (this.classList.contains("relative")) {
-          return { left: 0, top: 0, width: 720, height: 480, right: 720, bottom: 480 } as DOMRect;
-        }
-        if (this.matches("[data-vr-markdown-table='true']")) {
-          return { left: 32, top: 0, width: 640, height: 160, right: 672, bottom: 160 } as DOMRect;
-        }
-        if (this.classList.contains("vr-pm-table")) {
-          return { left: 32, top: 0, width: 640, height: 160, right: 672, bottom: 160 } as DOMRect;
-        }
-        return originalRect.call(this);
-      });
-    render(
-      <MarkdownEditor
-        text={source}
-        core={core}
-        onChange={vi.fn()}
-        tableEditRange={{ from: 7, to: source.length - 1 }}
-      />,
-    );
-    const overlay = await screen.findByTestId("markdown-table-block-editor");
-    await waitFor(() => expect(overlay.style.width).toBe("688px"));
-    expect(screen.getByTestId("markdown-table-editor-controls")).toBeInTheDocument();
-    rectSpy.mockRestore();
-  });
+    if (cellPos < 0) throw new Error("table cell missing from fixture");
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, cellPos)));
 
-  it("keeps a partially scrolled table editor inside the document viewport", async () => {
-    const source = "Intro\n\n| Name | Value |\n| --- | --- |\n| Alpha | 42 |\n";
-    const core = MarkdownDocumentCore.create({
-      documentId: "/notes/table-overlay-scroll.md",
-      initialLogicalSource: source,
-    });
-    const originalRect = HTMLElement.prototype.getBoundingClientRect;
-    const rectSpy = vi
-      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockImplementation(function () {
-        if (this.matches("[data-document-scroll]")) {
-          return { left: 0, top: 100, width: 720, height: 400, right: 720, bottom: 500 } as DOMRect;
-        }
-        if (this.classList.contains("relative")) {
-          return {
-            left: 0,
-            top: -140,
-            width: 720,
-            height: 640,
-            right: 720,
-            bottom: 500,
-          } as DOMRect;
-        }
-        if (this.matches("[data-vr-markdown-table='true']")) {
-          return { left: 32, top: 64, width: 640, height: 160, right: 672, bottom: 224 } as DOMRect;
-        }
-        if (this.classList.contains("vr-pm-table")) {
-          return { left: 32, top: 64, width: 640, height: 160, right: 672, bottom: 224 } as DOMRect;
-        }
-        return originalRect.call(this);
-      });
-    const setInitialScroll = (node: HTMLDivElement | null) => {
-      if (node) node.scrollTop = 240;
-    };
-    render(
-      <div ref={setInitialScroll} data-document-scroll>
-        <MarkdownEditor
-          text={source}
-          core={core}
-          onChange={vi.fn()}
-          tableEditRange={{ from: 7, to: source.length - 1 }}
-        />
-      </div>,
+    const dispatched = markdownTableAddRowAfter(view.state, (tr) =>
+      view.dispatch(setMarkdownTransactionIntent(tr, "table-structural")),
     );
-
-    const overlay = await screen.findByTestId("markdown-table-block-editor");
-    const scroller = overlay.closest("[data-document-scroll]") as HTMLDivElement;
-    expect(scroller.scrollTop).toBe(188);
-    expect(overlay.style.top).toBe("204px");
-    expect(overlay.style.left).toBe("16px");
-    expect(overlay.style.maxHeight).toBe("368px");
-    rectSpy.mockRestore();
+    expect(dispatched).toBe(true);
+    await waitFor(() => expect(labels).toEqual(["Table"]));
+    expect(core.snapshot().logicalSource).toContain("|  |");
   });
 
   it("publishes selection-derived heading and mark state", async () => {
@@ -600,7 +522,7 @@ describe("MarkdownEditor Phase 1B proof", () => {
     expect(screen.queryByText("[toc]")).not.toBeInTheDocument();
   });
 
-  it("opens a protected block editor on double-click", async () => {
+  it("keeps ordinary fenced code on the native surface when double-clicked", async () => {
     const onSourceJump = vi.fn();
     const source = "Intro\n\n```text\nprotected block\n```\n";
     const core = MarkdownDocumentCore.create({
@@ -615,11 +537,16 @@ describe("MarkdownEditor Phase 1B proof", () => {
 
     fireEvent.doubleClick(await screen.findByText("protected block"));
 
-    expect(await screen.findByTestId("markdown-code-editor")).toBeInTheDocument();
+    // Contract 14 CE-3: ordinary fenced code is one native editable PM node.
+    // No separate protected code form opens and no Source-mode jump fires.
+    expect(document.querySelector('[data-testid="markdown-code-editor"]')).toBeNull();
+    expect(screen.queryByTestId("markdown-code-editor")).not.toBeInTheDocument();
     expect(onSourceJump).not.toHaveBeenCalled();
+    const textbox = screen.getByRole("textbox", { name: "Markdown Hybrid editor" });
+    expect(textbox).toBeInTheDocument();
   });
 
-  it("offers a keyboard-reachable Source action for protected blocks", async () => {
+  it("does not offer a protected Source action for ordinary fenced code", async () => {
     const source = "Intro\n\n```text\nprotected block\n```\n";
     const onSourceJump = vi.fn();
     const core = MarkdownDocumentCore.create({
@@ -632,11 +559,9 @@ describe("MarkdownEditor Phase 1B proof", () => {
       </BlockDraftProvider>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Source" }));
-    expect(onSourceJump).toHaveBeenCalledWith({
-      from: source.indexOf("```text"),
-      to: source.length - 1,
-    });
+    // Ordinary code is a native node now — the protected Source action is gone.
+    await screen.findByText("protected block");
+    expect(screen.queryByRole("button", { name: "Source" })).not.toBeInTheDocument();
   });
 
   it("keeps raw HTML visible as source-owned text", async () => {
@@ -746,6 +671,69 @@ describe("MarkdownEditor Phase 1B proof", () => {
       screen.getByText("pnpm test -- src/tests/studio-hyperframes.test.mjs"),
     ).toBeInTheDocument();
     expect(screen.queryByText("```powershell")).not.toBeInTheDocument();
+  });
+
+  it("keeps ordinary fenced code natively editable in place (CE-3)", async () => {
+    let view: EditorView | null = null;
+    const onChange = vi.fn();
+    render(
+      <MarkdownEditor
+        text={"Intro\n\n```ts\nconst x = 1;\n```\n"}
+        onChange={onChange}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("const x = 1;")).toBeInTheDocument();
+    expect(view).not.toBeNull();
+    expect(view?.state.doc.child(1).type.name).toBe("code_fence");
+    // The fence content is plain text in the ProseMirror doc — clickable/editable directly.
+    const textbox = screen.getByRole("textbox", { name: "Markdown Hybrid editor" });
+    expect(textbox).toBeInTheDocument();
+    expect(document.querySelector(".vr-pm-code-fence")).not.toBeNull();
+    expect(document.querySelector("[data-testid='markdown-code-editor']")).toBeNull();
+  });
+
+  it("commits native code-fence typing through the core (CE-3)", async () => {
+    let view: EditorView | null = null;
+    const core = MarkdownDocumentCore.create({
+      documentId: "/tmp/code-fence-native.md",
+      initialLogicalSource: "Intro\n\n```ts\nconst x = 1;\n```\n",
+    });
+    render(
+      <MarkdownEditor
+        text={"Intro\n\n```ts\nconst x = 1;\n```\n"}
+        core={core}
+        onChange={vi.fn()}
+        onEditorReady={(next) => {
+          view = next;
+        }}
+      />,
+    );
+
+    await waitFor(() => expect(view).not.toBeNull());
+    const viewNow = view!;
+    const fence = viewNow.state.doc.child(1);
+    const text = fence.textContent;
+    // The code_fence is a block node; its text content starts at (block pos + 1).
+    let fencePos = -1;
+    viewNow.state.doc.descendants((node, pos) => {
+      if (node.type.name === "code_fence") {
+        fencePos = pos;
+        return false;
+      }
+      return true;
+    });
+    expect(fencePos).toBeGreaterThan(0);
+    const contentStart = fencePos + 1;
+    viewNow.dispatch(
+      viewNow.state.tr.insertText("!", contentStart + text.length),
+    );
+    await waitFor(() => expect(core.snapshot().logicalSource).toContain("const x = 1;!"));
+    expect(core.snapshot().logicalSource).toContain("```ts\n");
+    void text;
   });
 
   it("keeps strikethrough inline-formatting prose editable", async () => {

@@ -383,7 +383,6 @@ export function MarkdownSplitPane({
   );
   const [caretOffset, setCaretOffset] = useState(0);
   const [tableContext, setTableContext] = useState<MarkdownTableContext | null>(null);
-  const [tableEditRange, setTableEditRange] = useState<MarkdownSourceRange | null>(null);
   const [toolbarState, setToolbarState] = useState<MarkdownToolbarState>({
     headingLevel: null,
     bold: false,
@@ -551,7 +550,6 @@ export function MarkdownSplitPane({
             getEditorView={() => hybridEditorRef.current}
             tableContext={tableContext}
             toolbarState={toolbarState}
-            onEditWholeTable={setTableEditRange}
             onInsertImage={() => setImageDialogRequest((request) => request + 1)}
             chromeHidden={drawer}
             captureSelection={captureHybridSelection}
@@ -588,9 +586,6 @@ export function MarkdownSplitPane({
                     : next,
                 )
               }
-              onTableEditRequest={setTableEditRange}
-              tableEditRange={tableEditRange}
-              onTableEditClose={() => setTableEditRange(null)}
               registerSearchProvider={registerHybridProvider}
               core={resolvedCore}
               mappedHeadings={mappedHeadings}

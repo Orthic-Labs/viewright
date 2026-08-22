@@ -59,7 +59,6 @@ export function MarkdownWorkspacePanel({
   getEditorView,
   tableContext,
   toolbarState,
-  onEditWholeTable,
   scrollContainerRef,
   onScroll,
   findBar,
@@ -87,7 +86,6 @@ export function MarkdownWorkspacePanel({
    *  own ProseMirror transactions — see MarkdownEditor's onTableContextChange. */
   tableContext?: MarkdownTableContext | null;
   toolbarState?: MarkdownToolbarState;
-  onEditWholeTable?: (range: { from: number; to: number }) => void;
   scrollContainerRef?: RefObject<HTMLDivElement | null>;
   onScroll?: UIEventHandler<HTMLDivElement>;
   findBar?: ReactNode;
@@ -555,7 +553,6 @@ export function MarkdownWorkspacePanel({
                   context={tableContext}
                   getEditorView={() => getEditorView?.() ?? null}
                   onRevealSource={onJumpToRange}
-                  onEditWholeTable={onEditWholeTable}
                 />
               )}
               <ToolButton

@@ -9,6 +9,7 @@ import type { OutlineHeading } from "./Outline";
 import { markdownHybridSchema } from "./markdownHybridSchema";
 import { parseGfmTable } from "./tables/markdownTableParser";
 import { serializeGfmTable } from "./tables/markdownTableSerializer";
+import { parseCodeFenceSource, serializeCodeFence } from "./codeFenceModel";
 import { incParseCount } from "../perfEventCounters";
 
 type Mdastish = Root | RootContent;
@@ -206,6 +207,11 @@ function mdastBlockToPm(source: string, node: RootContent, prefix: string): Pros
     if (pmTable) return pmTable;
     return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
   }
+  if (node.type === "code") {
+    const codeFence = mdastCodeToPm(prefix, rawSource, node);
+    if (codeFence) return codeFence;
+    return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
+  }
   return rawBlock(prefix, rawSource, node.type, node.position?.start.line);
 }
 
@@ -256,6 +262,87 @@ function rawBlock(prefix: string, rawSource: string, mdastType: string, sourceLi
     rawSource,
     mdastType,
     sourceLine,
+  });
+}
+
+/**
+ * Project an mdast `code` node to the native `code_fence` node when the raw
+ * source is a representable fenced block (backtick/tilde fence with a
+ * recoverable info string). Returns `null` for indented code and malformed
+ * fences so the caller keeps the raw/protected fallback path.
+ */
+function mdastCodeToPm(
+  prefix: string,
+  rawSource: string,
+  node: RootContent,
+): ProseMirrorNode | null {
+  const parsed = parseCodeFenceSource(rawSource);
+  if (!parsed) return null;
+  const code = node as unknown as { lang?: string | null; meta?: string | null; value?: string };
+  const language = code.lang ?? parsed.language ?? "";
+  // Mermaid (and its mmd alias) renders as a diagram, not editable source. It must keep
+  // the raw/protected path so `RenderedProtectedMarkdownBlock` → `protectedKindForSource`
+  // classifies it as a mermaid block. Same for any construct whose rendering is semantic.
+  if (language === "mermaid" || language === "mmd") return null;
+  const content = code.value ?? parsed.content;
+  return markdownHybridSchema.nodes.code_fence.create(
+    {
+      prefix,
+      rawSource,
+      rawText: content,
+      language,
+      meta: code.meta ?? parsed.meta ?? "",
+      fenceChar: parsed.fenceChar,
+      fenceLength: parsed.fenceLength,
+      fenceIndent: parsed.fenceIndent,
+      openingSuffix: parsed.openingSuffix,
+      trailingNewline: parsed.trailingNewline,
+      infoFrom: parsed.infoFrom,
+      infoTo: parsed.infoTo,
+      contentFrom: parsed.contentFrom,
+      contentTo: parsed.contentTo,
+    },
+    content ? [markdownHybridSchema.text(content)] : null,
+  );
+}
+
+/** Serialize a `code_fence` PM node back to fenced Markdown. */
+export function pmCodeFenceToMarkdown(node: ProseMirrorNode): string {
+  const content = node.textContent;
+  const rawSource = String(node.attrs.rawSource ?? "");
+  // Untouched blocks keep their authored bytes exactly — including info-string
+  // spacing the normalized regeneration would not reproduce. The guard requires
+  // every serialized dimension to still match the parsed raw, so a stale attr
+  // (e.g. a language changed by a compact-control transaction that the fast
+  // path did not consume) can never emit outdated source.
+  if (rawSource && content === String(node.attrs.rawText ?? "")) {
+    const parsed = parseCodeFenceSource(rawSource);
+    // Meta may carry authored trailing whitespace that only the raw bytes keep;
+    // compare trimmed so spacing variance never forces a rewrite of an untouched block.
+    const nodeMeta = String(node.attrs.meta ?? "").trim();
+    if (
+      parsed &&
+      parsed.content === content &&
+      parsed.language === String(node.attrs.language ?? "") &&
+      parsed.meta.trim() === nodeMeta &&
+      parsed.fenceChar === String(node.attrs.fenceChar ?? "`") &&
+      parsed.fenceLength === Number(node.attrs.fenceLength ?? 3) &&
+      parsed.fenceIndent === String(node.attrs.fenceIndent ?? "")
+    ) {
+      return rawSource;
+    }
+  }
+  const meta = String(node.attrs.meta ?? "");
+  const fenceChar = String(node.attrs.fenceChar ?? "`");
+  const fenceLength = Number(node.attrs.fenceLength ?? 3);
+  return serializeCodeFence({
+    language: String(node.attrs.language ?? ""),
+    meta,
+    fenceChar: fenceChar[0] ?? "`",
+    fenceLength: Number.isFinite(fenceLength) && fenceLength >= 3 ? fenceLength : 3,
+    fenceIndent: String(node.attrs.fenceIndent ?? ""),
+    openingSuffix: String(node.attrs.openingSuffix ?? "\n"),
+    content,
   });
 }
 
@@ -370,6 +457,7 @@ export function pmDocToMarkdown(doc: ProseMirrorNode) {
 
 export function pmBlockToMarkdown(node: ProseMirrorNode, preserveRaw = true) {
   if (node.type.name === "raw_block") return node.attrs.rawSource ?? "";
+  if (node.type.name === "code_fence") return pmCodeFenceToMarkdown(node);
   if (node.type.name === "table") return pmTableToMarkdown(node);
   if (preserveRaw && canPreservePmRaw(node)) {
     return node.attrs.rawSource;

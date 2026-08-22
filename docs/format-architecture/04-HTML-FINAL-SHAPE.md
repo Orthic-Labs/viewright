@@ -1,13 +1,15 @@
 # ViewRight HTML Rich Editing — Final Shape
 
-**Status:** final implementation authority  
+**Status:** final implementation authority — SUPERSEDED (editor placement) by `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md`
+**Superseded by 14:** fixed parent-window overlay editor positioned from iframe geometry (ResizeObserver/coordinate-translation placement). The transient editor must mount in the target's actual iframe flow position.
+**Still authoritative:** HTML source canonicality, transactional Done/Cancel, mutation engine/planners, resource rules, top-toolbar shell convergence.
 **Status note:** implementation status in this rationale is historical; `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` supersedes it.
-**Date:** 2026-08-19  
-**Primary owner:** `src/documents/html/`  
-**Shared contract:** `02-RICH-EDITING-SHARED-CONTRACT.md`  
+**Date:** 2026-08-19
+**Primary owner:** `src/documents/html/`
+**Shared contract:** `02-RICH-EDITING-SHARED-CONTRACT.md`
 **Canonical rule:** **Original HTML source stays authoritative. Rich editing proposes bounded source mutations; rendered/runtime DOM and ProseMirror never become canonical.**
 
-**Performance authority:** `01-PERFORMANCE-AND-RESOURCE-CONTRACT.md`  
+**Performance authority:** `01-PERFORMANCE-AND-RESOURCE-CONTRACT.md`
 **Resource rule:** normal HTML has no PM editor; double-click mounts one transient source-backed editor, and Done/Cancel destroys it.
 
 ---
@@ -47,9 +49,9 @@ toolbar disappears
 
 Do **not** build a persistent Gutenberg-style selection/page-builder mode unless a later requirement proves it necessary.
 
-No drag/drop.  
-No layers panel.  
-No persistent selection toolbar.  
+No drag/drop.
+No layers panel.
+No persistent selection toolbar.
 No component-tree canonical model.
 
 ## Current status — Phase A closed

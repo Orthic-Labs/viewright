@@ -151,6 +151,8 @@ export type MarkdownHistoryLabel =
   | "Outdent"
   | "Format"
   | "BlockEdit"
+  | "Table"
+  | "Edit"
   | "Unknown";
 
 /**

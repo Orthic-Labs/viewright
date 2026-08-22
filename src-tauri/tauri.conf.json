@@ -60,9 +60,15 @@
     ],
     "fileAssociations": [
       {
-        "ext": ["md", "mdx", "markdown"],
+        "ext": ["md", "markdown"],
         "contentTypes": ["net.daringfireball.markdown", "io.typora.markdown"],
         "name": "ViewRight Markdown Document",
+        "role": "Editor"
+      },
+      {
+        "ext": ["mdx"],
+        "contentTypes": ["app.viewright.mdx"],
+        "name": "ViewRight MDX Document",
         "role": "Editor"
       },
       {

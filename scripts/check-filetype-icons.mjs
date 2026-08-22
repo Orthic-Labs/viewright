@@ -15,6 +15,7 @@ const failures = [];
 
 const iconByAssociation = new Map([
   ["ViewRight Markdown Document", "markdown"],
+  ["ViewRight MDX Document", "markdown"],
   ["ViewRight Text and Code Document", "text"],
   ["ViewRight PDF Document", "pdf"],
   ["ViewRight Word Document", "docx"],

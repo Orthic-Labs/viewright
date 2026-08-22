@@ -1,6 +1,7 @@
 # ViewRight — Full Format Code-vs-Plan Gap Audit
 
-**Status:** master status and execution authority; implementation pass complete, native gates retained
+**Status:** master status and execution authority; implementation pass complete, native gates retained — Markdown/HTML editing-interaction statuses superseded by `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md`
+**Superseded statuses (per 14 §0):** ordinary Markdown whole-table overlay → UX FAIL / SUPERSEDED; ordinary code protected-form editor → UX FAIL / SUPERSEDED; HTML fixed parent-window overlay placement → UX FAIL / SUPERSEDED. `14` is the detailed corrective authority for those surfaces; `15-MACOS-MARKDOWN-FILE-ASSOCIATION-CONTRACT.md` owns macOS Markdown file associations.
 **Date:** 2026-08-21
 **Repository:** `bogusyogi/viewright`
 **Baseline remote `main`:** `eb11e3a596408965a8f86681980f78e4e0c5fd2f`

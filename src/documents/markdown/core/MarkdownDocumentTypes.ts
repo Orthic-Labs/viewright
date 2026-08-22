@@ -59,6 +59,8 @@ export interface MarkdownCommand {
     | "Outdent"
     | "Format"
     | "BlockEdit"
+    | "Table"
+    | "Edit"
     | "Unknown";
   /**
    * Coalescing key. Two adjacent commands with the same non-empty

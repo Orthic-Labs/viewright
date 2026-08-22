@@ -216,6 +216,8 @@ export function HtmlSafeBlockEditor({
   propertyTargetTag,
   propertyAttributes,
   onEditSource,
+  iframeTarget,
+  mountMode,
 }: {
   /** Parent-facing session controls (the rich-edit session seam). */
   ref?: Ref<HtmlSafeBlockEditorHandle>;
@@ -234,6 +236,13 @@ export function HtmlSafeBlockEditor({
   propertyAttributes?: readonly HtmlPropertyAttribute[];
   /** Advanced escape hatch: reveal this exact target in Source. */
   onEditSource?: () => void | Promise<void>;
+  /** CE-5 in-flow mount: when provided, the transient editor mounts inside the
+   *  safe iframe's actual target element (contract 14 §6.3) instead of the
+   *  parent-window fixed overlay. When absent, the existing fixed-overlay path
+   *  remains for browser QA and Interactive-mode fallback. CE-6 removes the
+   *  overlay entirely once the in-flow spike passes. */
+  iframeTarget?: HTMLElement | null;
+  mountMode?: "overlay" | "inframe";
 }) {
   const drafts = useBlockDrafts();
   const host = useRef<HTMLDivElement>(null);
@@ -272,11 +281,32 @@ export function HtmlSafeBlockEditor({
     };
   }, []);
 
+  const inframeMount = mountMode === "inframe" && iframeTarget ? iframeTarget : null;
+  const isInframe = !!inframeMount;
+
+  // Inject minimal editor CSS into the iframe document when in-frame so
+  // ProseMirror's contentEditable area is visible without relying on parent CSS.
+  useEffect(() => {
+    if (!isInframe || !inframeMount) return;
+    const doc = inframeMount.ownerDocument;
+    if (!doc || doc.getElementById("viewright-html-inframe-style")) return;
+    const style = doc.createElement("style");
+    style.id = "viewright-html-inframe-style";
+    style.textContent = `.ProseMirror{outline:none;white-space:pre-wrap;word-wrap:break-word;min-height:1em}.ProseMirror p{margin:0}`;
+    doc.head?.appendChild(style);
+    return () => {
+      style.remove();
+    };
+  }, [isInframe, inframeMount]);
+
   // EditorView is mount-owned. Draft text & target tag update through transactions/effects below;
   // recreating this view for each draft tick would lose selection & history.
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only EditorView lifecycle
   useEffect(() => {
-    const mount = host.current;
+    // CE-5 — when an iframe target is provided, mount directly into its
+    // actual document flow slot (contract 14 §6.3 Option A/B). Otherwise fall
+    // back to the parent-window fixed overlay (CE-6 removes it).
+    const mount = inframeMount ?? host.current;
     if (!mount) return;
     const initial = parseHtmlToPm(
       wrapped(tag, snapshot.currentText),
@@ -333,7 +363,7 @@ export function HtmlSafeBlockEditor({
       viewRef.current = null;
       trackHtmlProseMirror(-1);
     };
-  }, [drafts, identity, snapshot.originalRevision]);
+  }, [drafts, identity, snapshot.originalRevision, inframeMount]);
 
   // A block rename is a draft-only operation until Done. Update the existing PM node in place so
   // its rendered tag/heading level changes immediately without remounting the editor or losing the
@@ -469,6 +499,52 @@ export function HtmlSafeBlockEditor({
 
   const originalTag = snapshot.blockKind.replace(/^html:/, "").toLowerCase();
   const editorStyle = editorTypographyForTag(tag, originalTag, visualStyle);
+
+  // CE-5 in-frame path: editor lives inside the safe iframe's target element
+  // at its document position (spatial continuity, SC-2). Parent only shows
+  // prompts/properties chrome; no fixed overlay, no geometry translation.
+  if (isInframe) {
+    return (
+      <>
+        <div
+          ref={host}
+          style={{ display: "none" }}
+          aria-hidden="true"
+          data-testid="html-safe-block-editor-inframe-placeholder"
+        />
+        {error && (
+          <p role="alert" className="fixed left-1/2 top-2 -translate-x-1/2 rounded bg-panel px-2 py-1 text-xs text-red-300 shadow-xl">
+            {error}
+          </p>
+        )}
+        {prompt && (
+          <div className="fixed left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-1 rounded border border-copper bg-panel-2 p-1 text-xs shadow-xl">
+            <span className="px-1 text-muted">{prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : "Image URL"}</span>
+            <input
+              ref={promptInputRef}
+              aria-label={prompt.kind === "link" || prompt.kind === "addLink" ? "Link URL" : "Image URL"}
+              value={promptValue}
+              onChange={(event) => setPromptValue(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  submitPrompt();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setPrompt(null);
+                }
+              }}
+              onMouseDown={(event) => event.stopPropagation()}
+              className="w-52 rounded border border-line bg-ink px-2 py-1 text-paper outline-none focus:border-copper"
+            />
+            <button type="button" aria-label="Apply prompt" className="vr-press rounded border border-line px-2 py-1 text-muted hover:text-paper" onMouseDown={(event) => event.preventDefault()} onClick={submitPrompt}>Apply</button>
+            <button type="button" aria-label="Cancel prompt" className="vr-press rounded border border-line px-2 py-1 text-muted hover:text-paper" onMouseDown={(event) => event.preventDefault()} onClick={() => setPrompt(null)}>Cancel</button>
+          </div>
+        )}
+      </>
+    );
+  }
 
   // Click elsewhere must NOT silently commit: no document-level click handler commits.
   // Only Done commits; Cancel/Escape discard; focus loss is ignored.

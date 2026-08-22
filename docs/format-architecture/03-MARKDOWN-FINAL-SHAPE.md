@@ -1,13 +1,15 @@
 # ViewRight Markdown Rich Editing — Final Shape
 
-**Status:** final implementation authority  
+**Status:** final implementation authority — SUPERSEDED (interaction clauses) by `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md`
+**Superseded by 14:** ordinary code fences using a protected form editor; ordinary tables using a duplicate whole-table grid editor or overlay; any editor that hides a block and occludes it.
+**Still authoritative:** `MarkdownDocumentCore` canonical ownership, projection/bounded source patches, protected editors where PM cannot safely represent a construct, toolbar interaction language, resource rules.
 **Status note:** implementation status in this rationale is historical; `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` supersedes it.
-**Date:** 2026-08-19  
-**Primary owner:** `src/documents/markdown/`  
-**Shared contract:** `02-RICH-EDITING-SHARED-CONTRACT.md`  
+**Date:** 2026-08-19
+**Primary owner:** `src/documents/markdown/`
+**Shared contract:** `02-RICH-EDITING-SHARED-CONTRACT.md`
 **Canonical rule:** **`MarkdownDocumentCore` owns canonical Markdown source. ProseMirror is a rich projection that proposes bounded changes back to that core.**
 
-**Performance authority:** `01-PERFORMANCE-AND-RESOURCE-CONTRACT.md`  
+**Performance authority:** `01-PERFORMANCE-AND-RESOURCE-CONTRACT.md`
 **Resource rule:** one PM rich surface per live Markdown pane; source CodeMirror and protected editors remain lazy/bounded; no whole-document hot-path work where incremental edits exist.
 
 ---

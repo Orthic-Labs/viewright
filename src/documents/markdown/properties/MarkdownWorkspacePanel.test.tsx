@@ -293,7 +293,7 @@ describe("MarkdownWorkspacePanel", () => {
       expect(within(toolbar).queryByRole("button", { name: "Column" })).not.toBeInTheDocument();
       expect(within(toolbar).queryByRole("button", { name: "Align" })).not.toBeInTheDocument();
       expect(within(toolbar).queryByRole("button", { name: "Source" })).not.toBeInTheDocument();
-      expect(within(toolbar).queryByRole("button", { name: "More" })).not.toBeInTheDocument();
+      expect(within(toolbar).queryByRole("button", { name: "Table" })).not.toBeInTheDocument();
       expect(screen.queryByText(/^Table \d+×\d+$/)).not.toBeInTheDocument();
     });
 
@@ -304,12 +304,10 @@ describe("MarkdownWorkspacePanel", () => {
         getEditorView: () => view,
       });
       const toolbar = screen.getByRole("toolbar", { name: "Markdown tools" });
-      for (const name of ["Edit whole table", "Row", "Column", "Align", "More"]) {
+      for (const name of ["Table", "Row", "Column", "Align"]) {
         expect(within(toolbar).getByRole("button", { name })).toBeInTheDocument();
       }
-      expect(screen.getByRole("button", { name: "Edit whole table" })).toHaveTextContent(
-        "Table 2×2",
-      );
+      expect(screen.getByRole("button", { name: "Table" })).toHaveTextContent("Table 2×2");
       view.destroy();
     });
 
@@ -369,7 +367,7 @@ describe("MarkdownWorkspacePanel", () => {
         tableContext: getMarkdownTableContext(view.state),
         getEditorView: () => view,
       });
-      fireEvent.mouseDown(screen.getByRole("button", { name: "More" }));
+      fireEvent.mouseDown(screen.getByRole("button", { name: "Table" }));
       fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Delete table" }));
       expect(view.state.doc.firstChild?.type.name).not.toBe("table");
       view.destroy();
@@ -393,7 +391,7 @@ describe("MarkdownWorkspacePanel", () => {
         getEditorView: () => view,
         onJumpToRange,
       });
-      fireEvent.mouseDown(screen.getByRole("button", { name: "More" }));
+      fireEvent.mouseDown(screen.getByRole("button", { name: "Table" }));
       const source = screen.getByRole("menuitem", { name: "Open exact table source" });
       expect(source).toBeEnabled();
       fireEvent.mouseDown(source);

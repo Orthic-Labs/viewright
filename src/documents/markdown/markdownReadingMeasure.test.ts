@@ -21,13 +21,12 @@ describe("markdown hybrid editor geometry", () => {
     expect(css).not.toMatch(/max-width:\s*(?:72|96)ch/);
   });
 
-  it("keeps the table editor on the reader surface with token-based contrast", () => {
-    expect(css).toMatch(
-      /\.vr-markdown-table-block-editor\s*\{[^}]*background:\s*var\(--reader-surface\)[^}]*color:\s*var\(--reader-text\)/,
-    );
-    expect(css).toMatch(
-      /\.vr-markdown-table-block-editor input\s*\{[^}]*color:\s*var\(--reader-text\)/,
-    );
+  it("keeps the supported table on the reader surface with no duplicate overlay editor", () => {
+    // Contract 14: the ordinary table's only editing surface is the native PM
+    // cells; the overlay editor and its occlusion rules must stay removed.
+    expect(css).not.toMatch(/\.vr-markdown-table-block-editor/);
+    expect(css).not.toMatch(/vr-markdown-table-occluded/);
+    expect(css).not.toMatch(/vr-markdown-table-edit-open/);
   });
 
   it("keeps protected block editors continuous with the reader surface", () => {

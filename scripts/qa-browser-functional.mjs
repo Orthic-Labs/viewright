@@ -853,12 +853,13 @@ try {
     await mouseClick(cdp, tableFramePoint.x, tableFramePoint.y);
     await waitFor(
       cdp,
-      "whole-table action available",
-      `!!document.querySelector('button[aria-label="Edit whole table"]')`,
+      "native table context toolbar",
+      `!!document.querySelector('#vr-main-content button[aria-label="Row"], #vr-main-content button[title="Row"]') ||
+       [...document.querySelectorAll('#vr-main-content button')].some((b) => /^Table \\d+×\\d+$/.test(b.textContent?.trim() ?? ''))`,
     );
     const tableCellPoint = await evaluateJson(
       cdp,
-      "whole-table cell double-click target",
+      "native table cell double-click target",
       `(() => {
         const cell = document.querySelector('#vr-main-content [data-vr-markdown-table="true"] tbody tr:last-child td:first-child');
         const rect = cell?.getBoundingClientRect();
@@ -867,71 +868,32 @@ try {
     );
     if (!tableCellPoint) throw new Error("Markdown table cell double-click target missing");
     await mouseDoubleClick(cdp, tableCellPoint.x, tableCellPoint.y);
-    await waitFor(
+    // Contract 14 continuity: double-click must NOT open a duplicate grid editor.
+    // The rendered table stays visible, un-occluded, and remains the only surface.
+    const continuity = await evaluateJson(
       cdp,
-      "contained whole-table editor",
-      `!!document.querySelector('[data-testid="markdown-table-block-editor"] [data-testid="markdown-table-editor"]')`,
-    );
-    const wholeTableEditor = await evaluateJson(
-      cdp,
-      "whole-table editor geometry",
+      "native-only table continuity",
       `(() => {
         const overlay = document.querySelector('[data-testid="markdown-table-block-editor"]');
-        const overlayRect = overlay?.getBoundingClientRect();
-        const editorRect = document.querySelector('#vr-main-content')?.getBoundingClientRect();
-        const scrollOwner = overlay?.closest('[data-document-scroll]');
-        const scrollRect = scrollOwner?.getBoundingClientRect();
-        const firstInputRect = overlay?.querySelector('input')?.getBoundingClientRect();
-        const controlsRect = overlay?.querySelector('[data-testid="markdown-table-editor-controls"]')?.getBoundingClientRect();
+        const frame = document.querySelector('#vr-main-content [data-vr-markdown-table="true"]');
+        const pmRoot = document.querySelector('#vr-main-content .ProseMirror');
         return {
-          visible: !!overlayRect && overlayRect.width > 0 && overlayRect.height > 0,
-          containedInEditor: !!overlayRect && !!editorRect && overlayRect.left >= editorRect.left - 1 && overlayRect.right <= editorRect.right + 1,
-          fullyInsideScrollViewport: !!overlayRect && !!scrollRect && overlayRect.top >= scrollRect.top + 8 && overlayRect.bottom <= scrollRect.bottom - 8,
-          firstInputVisible: !!firstInputRect && !!scrollRect && firstInputRect.top >= scrollRect.top + 8,
-          controlsVisible: !!controlsRect && !!scrollRect && controlsRect.bottom <= scrollRect.bottom - 8,
-          opaqueSurface: overlay ? getComputedStyle(overlay).backgroundColor !== 'rgba(0, 0, 0, 0)' : false,
+          noDuplicateEditor: !overlay,
+          tableVisible: !!frame && frame.getAttribute('aria-hidden') !== 'true' && !frame.className.includes('vr-markdown-table-occluded'),
+          pmRootClean: !!pmRoot && !pmRoot.className.includes('vr-markdown-table-edit-open'),
+          frameRect: frame ? { width: frame.getBoundingClientRect().width, height: frame.getBoundingClientRect().height } : null,
         };
       })()`,
     );
     if (
-      !wholeTableEditor.visible ||
-      !wholeTableEditor.containedInEditor ||
-      !wholeTableEditor.fullyInsideScrollViewport ||
-      !wholeTableEditor.firstInputVisible ||
-      !wholeTableEditor.controlsVisible ||
-      !wholeTableEditor.opaqueSurface
+      !continuity.noDuplicateEditor ||
+      !continuity.tableVisible ||
+      !continuity.pmRootClean ||
+      !(continuity.frameRect?.width > 0)
     ) {
-      throw new Error(`Markdown whole-table editor failed: ${JSON.stringify(wholeTableEditor)}`);
+      throw new Error(`Markdown native table continuity failed: ${JSON.stringify(continuity)}`);
     }
-    await screenshot(cdp, OUT_DIR, "viewright-functional-md-table-editor.png");
-    const tableEditorScroll = await evaluate(
-      cdp,
-      "whole-table editor scroll attachment",
-      `(() => {
-        const overlay = document.querySelector('[data-testid="markdown-table-block-editor"]');
-        const owner = overlay?.closest('[data-document-scroll]');
-        const before = overlay?.getBoundingClientRect().top;
-        if (!overlay || !owner || typeof before !== 'number') return null;
-        owner.scrollTop += 96;
-        const after = overlay.getBoundingClientRect().top;
-        return { before, after, movedWithDocument: after <= before - 80 };
-      })()`,
-    );
-    if (!tableEditorScroll?.movedWithDocument) {
-      throw new Error(
-        `Markdown whole-table editor stayed pinned: ${JSON.stringify(tableEditorScroll)}`,
-      );
-    }
-    await evaluate(
-      cdp,
-      "cancel whole-table editor",
-      `document.querySelector('[data-testid="md-table-cancel"]')?.click()`,
-    );
-    await waitFor(
-      cdp,
-      "whole-table editor closed",
-      `!document.querySelector('[data-testid="markdown-table-block-editor"]')`,
-    );
+    await screenshot(cdp, OUT_DIR, "viewright-functional-md-table-native.png");
     const overflowOwner = await evaluateJson(
       cdp,
       "real markdown workspace overflow",

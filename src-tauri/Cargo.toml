@@ -75,10 +75,13 @@ windows-native-keyring-store = "1.1.0"
 # macOS: reposition the native traffic-light buttons (close/min/zoom) when the sidebar collapses, so
 # they sit to the right of the thin rail's divider line. Versions MUST equal wry's (cargo tree -i
 # objc2-app-kit) so the AppKit (NSWindow/NSButton) types unify, same as the windows section above.
+# Contract 15 file associations also use NSWorkspace (public NSWorkspace API) for
+# `setDefaultApplicationAtURL:toOpenContentType:completionHandler:` /
+# `URLForApplicationToOpenContentType:` — keep NSWorkspace available.
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1.0.2", features = ["keychain"] }
 objc2 = "=0.6.4"
-objc2-app-kit = { version = "=0.3.2", features = ["NSApplication", "NSRunningApplication", "NSWindow", "NSButton", "NSView", "NSControl", "NSResponder"] }
+objc2-app-kit = { version = "=0.3.2", features = ["NSApplication", "NSRunningApplication", "NSWindow", "NSButton", "NSView", "NSControl", "NSResponder", "NSWorkspace"] }
 objc2-foundation = { version = "=0.3.2", features = ["NSGeometry"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

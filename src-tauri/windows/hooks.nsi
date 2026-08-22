@@ -132,6 +132,7 @@ FunctionEnd
   ; class name. Override each class once so Explorer shows a format marker
   ; instead of reusing the application icon for every ViewRight document.
   WriteRegStr SHELL_CONTEXT "Software\Classes\ViewRight Markdown Document\DefaultIcon" "" "$INSTDIR\viewright-markdown.ico,0"
+  WriteRegStr SHELL_CONTEXT "Software\Classes\ViewRight MDX Document\DefaultIcon" "" "$INSTDIR\viewright-markdown.ico,0"
   WriteRegStr SHELL_CONTEXT "Software\Classes\ViewRight Text and Code Document\DefaultIcon" "" "$INSTDIR\viewright-text.ico,0"
   WriteRegStr SHELL_CONTEXT "Software\Classes\ViewRight PDF Document\DefaultIcon" "" "$INSTDIR\viewright-pdf.ico,0"
   WriteRegStr SHELL_CONTEXT "Software\Classes\ViewRight Word Document\DefaultIcon" "" "$INSTDIR\viewright-docx.ico,0"

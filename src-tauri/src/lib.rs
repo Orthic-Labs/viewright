@@ -318,6 +318,8 @@ pub fn run() {
             commands::edit_image_external,
             commands::reveal_in_file_explorer,
             commands::list_system_fonts,
+            commands::markdown_association_status,
+            commands::set_markdown_default_handler,
             commands::list_recent,
             commands::clear_recent,
             commands::is_pinned_path,

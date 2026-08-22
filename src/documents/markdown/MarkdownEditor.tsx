@@ -23,6 +23,7 @@ import {
 import { logEvent, logPerf } from "../../state/diagnostics";
 import { scheduleAfterPaint } from "../../app/deferredMount";
 import "./markdownLiveEditor.css";
+import "./markdownCodeFence.css";
 import {
   markdownToPmDoc,
   normalizeSoftWraps,
@@ -42,6 +43,10 @@ import type { MarkdownDocumentCore } from "./core/MarkdownDocumentCore";
 import { MarkdownSurfaceId } from "./core/MarkdownDocumentTypes";
 import { commitPmTransactionToCore } from "./projection/pmProjectionSync";
 import {
+  classifyMarkdownTransaction,
+  commitOptionsForIntent,
+} from "./projection/markdownTransactionIntent";
+import {
   blockStart,
   logicalSourceToPmPosition,
   pmSelectionToLogicalRange,
@@ -49,11 +54,7 @@ import {
 } from "./projection/pmSelectionBridge";
 import { projectMarkdownToPm } from "./projection/MarkdownProjection";
 import { markdownHybridSchema } from "./markdownHybridSchema";
-import {
-  getMarkdownTableContext,
-  getMarkdownTableSourceRange,
-  markdownTablePlugins,
-} from "./tables/markdownTableCommands";
+import { getMarkdownTableContext, markdownTablePlugins } from "./tables/markdownTableCommands";
 import type { MarkdownTableContext } from "./tables/markdownTableCommands";
 import {
   decodeBase64Bytes,
@@ -63,6 +64,8 @@ import {
 import { DEFAULT_MARKDOWN_ASSET_SETTINGS } from "./assets/markdownAssetSettings";
 import { smartPaste } from "./assets/smartPaste";
 import { MarkdownImageNodeView } from "./inlineEditing/MarkdownImageNodeView";
+import { CodeFenceNodeView } from "./codeFence/CodeFenceNodeView";
+import { codeFenceHighlightPlugin } from "./codeFence/codeFenceHighlight";
 import {
   insertLocalMarkdownImage,
   insertImageUrl as _insertImageUrl,
@@ -73,7 +76,6 @@ import {
   type MarkdownLogicalBookmark,
 } from "./assets/markdownImage";
 import { MarkdownImageDialog } from "./commands/MarkdownImageDialog";
-import { MarkdownTableEditor } from "./blockEditing/table/MarkdownTableEditor";
 import { registerMarkdownDropTarget, type NativeDropPayload } from "../../app/dropCoordination";
 import { useOptionalBlockDrafts } from "../../app/BlockDraftContext";
 import {
@@ -105,9 +107,6 @@ interface Props {
    *  owning toolbar outside this component's own render tree can show contextual table controls. */
   onTableContextChange?: (context: MarkdownTableContext | null) => void;
   onToolbarStateChange?: (state: MarkdownToolbarState) => void;
-  onTableEditRequest?: (range: MarkdownSourceRange) => void;
-  tableEditRange?: MarkdownSourceRange | null;
-  onTableEditClose?: () => void;
   requestImageDialog?: number;
   core?: MarkdownDocumentCore | null;
   /** Source-map headings already collected by the owning split pane. Supplying them keeps the scan
@@ -150,33 +149,6 @@ function isBlankDoc(doc: ProseMirrorNode) {
   return (
     doc.childCount === 1 && doc.firstChild?.type.name === "paragraph" && doc.textContent === ""
   );
-}
-
-function tableSourceRangeAtDom(view: EditorView, target: HTMLElement): MarkdownSourceRange | null {
-  const frame = target.closest<HTMLElement>("[data-vr-markdown-table='true']");
-  if (!frame) return null;
-  let range: MarkdownSourceRange | null = null;
-  view.state.doc.descendants((node, pos) => {
-    if (node.type.spec.tableRole !== "table") return true;
-    const dom = view.nodeDOM(pos);
-    const currentFrame =
-      dom instanceof HTMLElement
-        ? (dom.closest<HTMLElement>("[data-vr-markdown-table='true']") ?? dom)
-        : null;
-    if (currentFrame !== frame) return true;
-    try {
-      const from = Number(node.attrs.sourceFrom ?? -1);
-      const to = Number(node.attrs.sourceTo ?? -1);
-      range =
-        Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= from
-          ? { from, to }
-          : null;
-    } catch {
-      range = null;
-    }
-    return false;
-  });
-  return range;
 }
 
 function captureLogicalBookmark(
@@ -227,9 +199,6 @@ export function MarkdownEditor({
   onSelectionRangeChange,
   onTableContextChange,
   onToolbarStateChange,
-  onTableEditRequest,
-  tableEditRange,
-  onTableEditClose,
   requestImageDialog,
   core,
   mappedHeadings,
@@ -259,8 +228,6 @@ export function MarkdownEditor({
   const onSelectionRangeChangeRef = useRef(onSelectionRangeChange);
   const onTableContextChangeRef = useRef(onTableContextChange);
   const onToolbarStateChangeRef = useRef(onToolbarStateChange);
-  const onTableEditCloseRef = useRef(onTableEditClose);
-  const onTableEditRequestRef = useRef(onTableEditRequest);
   // Last table context reported upward. Used to dedupe equivalent contexts so ordinary
   // transactions (typing, caret moves inside an unchanged table) do not emit fresh objects
   // that would rerender the whole Markdown tree. `undefined` marks "nothing emitted yet".
@@ -289,8 +256,6 @@ export function MarkdownEditor({
     onSelectionRangeChangeRef.current = onSelectionRangeChange;
     onTableContextChangeRef.current = onTableContextChange;
     onToolbarStateChangeRef.current = onToolbarStateChange;
-    onTableEditCloseRef.current = onTableEditClose;
-    onTableEditRequestRef.current = onTableEditRequest;
     onEditorReadyRef.current = onEditorReady;
     onSaveAsSuccessRef.current = onSaveAsSuccess;
     renderContextRef.current = {
@@ -305,8 +270,6 @@ export function MarkdownEditor({
     onSelectionRangeChange,
     onTableContextChange,
     onToolbarStateChange,
-    onTableEditClose,
-    onTableEditRequest,
     onChange,
     onEditorReady,
     onSaveAsSuccess,
@@ -795,6 +758,7 @@ export function MarkdownEditor({
               ]),
           keymap(baseKeymap),
           ...markdownTablePlugins(),
+          codeFenceHighlightPlugin(),
         ],
       }),
     [core],
@@ -820,6 +784,10 @@ export function MarkdownEditor({
     const view = new EditorView(host, {
       state: viewState,
       nodeViews: {
+        code_fence: (node, view, getPos) =>
+          new CodeFenceNodeView(node, view, getPos as () => number | undefined, {
+            stampIntent: true,
+          }),
         raw_block: (node, view, getPos) =>
           new RenderedRawBlockView(
             node,
@@ -842,18 +810,9 @@ export function MarkdownEditor({
       },
       handleDOMEvents: {
         mousedown: (nextView, event) => selectBlockFromLeftEdge(nextView.dom, event as MouseEvent),
-        dblclick: (nextView, event) => {
-          const target = event.target as HTMLElement | null;
-          if (!target?.closest("[data-vr-markdown-table='true']")) return false;
-          // A table cell is still part of the table editing surface. Only controls that own
-          // their own gesture (inputs, buttons, etc.) should keep the editor from opening.
-          if (target.closest("input,textarea,button,select,a")) return false;
-          const range =
-            tableSourceRangeAtDom(nextView, target) ?? getMarkdownTableSourceRange(nextView.state);
-          if (!range) return false;
-          onTableEditRequestRef.current?.(range);
-          return true;
-        },
+        // Contract 14 (spatial continuity): a supported table has exactly one editing
+        // surface — the native ProseMirror cells at their document position. Double-click
+        // falls through to PM's own word/cell selection; no duplicate grid editor opens.
         compositionstart: () => {
           composingRef.current = true;
           compositionBaseDocRef.current = viewRef.current?.state.doc ?? null;
@@ -955,11 +914,15 @@ export function MarkdownEditor({
               const findReplace = transaction.getMeta(FIND_REPLACE_META) as
                 | { label: "Replace" }
                 | undefined;
+              // CE-2A: the transaction's user intent drives core history grouping —
+              // one user action lands as one history entry; typing/delete coalesce.
+              const intent = classifyMarkdownTransaction(transaction);
+              const options = commitOptionsForIntent(intent);
               commitHybridProjection(before, nextState.doc, {
                 origin: "hybrid",
-                label: findReplace?.label ?? "Typing",
-                coalesceKey: findReplace ? undefined : "hybrid:typing",
-                isolateHistory: !!findReplace,
+                label: findReplace?.label ?? options.label,
+                coalesceKey: findReplace ? undefined : options.coalesceKey,
+                isolateHistory: findReplace ? true : options.isolateHistory,
                 expectedRevision: projectionRevisionRef.current,
                 fallbackSource: () => pmDocToMarkdown(nextState.doc),
               });
@@ -972,7 +935,6 @@ export function MarkdownEditor({
       },
     });
     viewRef.current = view;
-    setEditorMountVersion((version) => version + 1);
     const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
     if (scrollHost && priorState) {
       restoreWork = createMarkdownWork();
@@ -1097,190 +1059,9 @@ export function MarkdownEditor({
     refreshFind();
   }, [core, createState, refreshFind, text]);
 
-  const [tableEditorGeometry, setTableEditorGeometry] = useState<{
-    top: number;
-    left: number;
-    width: number;
-    height: number;
-    maxHeight: number;
-  } | null>(null);
-  const [editorMountVersion, setEditorMountVersion] = useState(0);
-  // editorMountVersion intentionally retriggers geometry after EditorView's
-  // layout mount (including React StrictMode effect replay).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: mount version is an explicit layout retry trigger
-  useLayoutEffect(() => {
-    const view = viewRef.current;
-    const host = hostRef.current;
-    const restoreOccludedTables = () => {
-      view?.dom.classList.remove("vr-markdown-table-edit-open");
-      host?.querySelectorAll<HTMLElement>(".vr-markdown-table-occluded").forEach((staleTable) => {
-        staleTable.classList.remove("vr-markdown-table-occluded");
-        staleTable.removeAttribute("aria-hidden");
-        staleTable.style.removeProperty("visibility");
-        staleTable.style.removeProperty("pointer-events");
-      });
-    };
-    if (!view || !host || !tableEditRange) {
-      restoreOccludedTables();
-      setTableEditorGeometry(null);
-      return;
-    }
-    // A table edit request can be replaced while React is replaying layout
-    // effects. Clear any prior target before applying occlusion to current one.
-    restoreOccludedTables();
-    const findCurrentTable = () => {
-      let currentTable: HTMLElement | null = null;
-      view.state.doc.descendants((node, pos) => {
-        if (
-          node.type.spec.tableRole === "table" &&
-          Number(node.attrs.sourceFrom) === tableEditRange.from &&
-          Number(node.attrs.sourceTo) === tableEditRange.to
-        ) {
-          const dom = view.nodeDOM(pos);
-          if (dom instanceof HTMLElement)
-            currentTable = dom.closest<HTMLElement>("[data-vr-markdown-table='true']") ?? dom;
-          return false;
-        }
-        return true;
-      });
-      return currentTable as HTMLElement | null;
-    };
-    const root = host.parentElement;
-    const table = findCurrentTable();
-    if (!table || !root) {
-      setTableEditorGeometry(null);
-      return;
-    }
-    table.classList.add("vr-markdown-table-occluded");
-    view.dom.classList.add("vr-markdown-table-edit-open");
-    table.setAttribute("aria-hidden", "true");
-    // Keep the source table out of hit testing even when native WebKit has not
-    // applied the stylesheet class yet during its first layout pass. Preserve
-    // any author-provided inline values for cleanup.
-    table.style.visibility = "hidden";
-    table.style.pointerEvents = "none";
-    const scrollHost = host.closest<HTMLElement>("[data-document-scroll]");
-    if (scrollHost) {
-      const tableRect = table.getBoundingClientRect();
-      const scrollRect = scrollHost.getBoundingClientRect();
-      const inset = 16;
-      const safeTop = scrollRect.top + inset;
-      const safeBottom = scrollRect.bottom - inset;
-      const estimatedEditorHeight = Math.max(tableRect.height, table.scrollHeight, 192) + 72;
-      if (tableRect.top < safeTop || tableRect.top + estimatedEditorHeight > safeBottom) {
-        const desiredScrollTop = scrollHost.scrollTop + tableRect.top - safeTop;
-        const maxScrollTop = Math.max(0, scrollHost.scrollHeight - scrollHost.clientHeight);
-        scrollHost.scrollTop =
-          maxScrollTop > 0
-            ? Math.max(0, Math.min(desiredScrollTop, maxScrollTop))
-            : Math.max(0, desiredScrollTop);
-      }
-    }
-    let measureFrame = 0;
-    const measure = () => {
-      // ProseMirror can replace a selected table frame. Reacquire it so geometry
-      // never falls back to a detached node's zero-sized viewport rectangle.
-      const currentTable = findCurrentTable() ?? table;
-      currentTable.classList.add("vr-markdown-table-occluded");
-      currentTable.setAttribute("aria-hidden", "true");
-      currentTable.style.visibility = "hidden";
-      currentTable.style.pointerEvents = "none";
-      const tableRect = currentTable.getBoundingClientRect();
-      const renderedTable = currentTable.querySelector<HTMLElement>(".vr-pm-table");
-      const renderedRect = renderedTable?.getBoundingClientRect();
-      const rootRect = root.getBoundingClientRect();
-      const scrollRect = scrollHost?.getBoundingClientRect();
-      const rootWidth = Math.max(
-        rootRect.width,
-        root.clientWidth,
-        host.clientWidth,
-        scrollRect?.width ?? 0,
-        scrollHost?.clientWidth ?? 0,
-      );
-      const inset = 16;
-      const maxWidth = Math.max(240, rootWidth - inset * 2);
-      // The scroll frame's client rect is only its clipped viewport. Include
-      // its child table's overflow footprint so the editing surface covers
-      // every rendered cell before containment clamps it to the document root.
-      const renderedWidth = renderedRect
-        ? Math.max(tableRect.right, renderedRect.right) -
-          Math.min(tableRect.left, renderedRect.left)
-        : tableRect.width;
-      const renderedHeight = renderedRect
-        ? Math.max(tableRect.bottom, renderedRect.bottom) -
-          Math.min(tableRect.top, renderedRect.top)
-        : tableRect.height;
-      const width = Math.min(Math.max(renderedWidth, currentTable.scrollWidth, maxWidth), maxWidth);
-      const left = Math.max(
-        inset,
-        Math.min(tableRect.left - rootRect.left, rootWidth - width - inset),
-      );
-      const availableHeight = Math.max(
-        192,
-        (scrollHost?.clientHeight || scrollRect?.height || window.innerHeight) - inset * 2,
-      );
-      setTableEditorGeometry({
-        // Root-relative coordinates keep editor attached to its Markdown block;
-        // it scrolls with document after one-time reveal above.
-        top: tableRect.top - rootRect.top,
-        left,
-        width,
-        height: Math.min(Math.max(renderedHeight, currentTable.scrollHeight, 192), availableHeight),
-        maxHeight: availableHeight,
-      });
-    };
-    measure();
-    const ro =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(() => {
-            measure();
-            if (typeof requestAnimationFrame === "function") {
-              cancelAnimationFrame(measureFrame);
-              measureFrame = requestAnimationFrame(measure);
-            }
-          });
-    ro?.observe(table);
-    ro?.observe(root);
-    scrollHost?.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure);
-    if (typeof requestAnimationFrame === "function") {
-      measureFrame = requestAnimationFrame(measure);
-    }
-    return () => {
-      cancelAnimationFrame(measureFrame);
-      ro?.disconnect();
-      scrollHost?.removeEventListener("scroll", measure);
-      window.removeEventListener("resize", measure);
-      // Keep occlusion in place while this edit request remains open. The
-      // next layout pass restores it through `restoreOccludedTables`; this
-      // avoids exposing the source table during StrictMode/WebKit effect
-      // replay while the grid overlay is still mounted.
-    };
-  }, [editorMountVersion, tableEditRange]);
-
   return (
     <div className="relative h-full min-h-0 min-w-0 bg-ink">
       <div ref={hostRef} className="min-h-full px-8 py-6" onMouseDown={focusFromShell} />
-      {tableEditRange && tableEditorGeometry && core && (
-        <div
-          className="vr-markdown-table-block-editor absolute z-10 max-w-[calc(100%-2rem)] overflow-auto rounded-xl p-4 shadow-xl"
-          data-testid="markdown-table-block-editor"
-          style={{
-            top: tableEditorGeometry.top,
-            left: tableEditorGeometry.left,
-            width: tableEditorGeometry.width,
-            minHeight: tableEditorGeometry.height,
-            maxHeight: tableEditorGeometry.maxHeight,
-          }}
-        >
-          <MarkdownTableEditor
-            core={core}
-            range={tableEditRange}
-            onClose={() => onTableEditCloseRef.current?.()}
-          />
-        </div>
-      )}
       {imageDialogOpen && core && (
         <MarkdownImageDialog
           core={core}
@@ -1437,6 +1218,7 @@ function createStateFromMergedDoc(
       }),
       keymap(baseKeymap),
       ...markdownTablePlugins(),
+      codeFenceHighlightPlugin(),
     ],
   });
 }

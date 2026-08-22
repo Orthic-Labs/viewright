@@ -19,6 +19,30 @@
        filesystem ownership requires elevation. This is the purpose string for that path. -->
   <key>NSSystemAdministrationUsageDescription</key>
   <string>ViewRight requests administrator approval only when required to replace its installed app during an update you start.</string>
+  <!-- ViewRight owns this MDX type declaration (contract 15): no stable third-party MDX UTI
+       exists, so ViewRight exports its own rather than conflating .mdx with Markdown. ViewRight
+       does NOT export or redefine io.typora.markdown — that identifier stays a support-only
+       declaration inside CFBundleDocumentTypes. -->
+  <key>UTExportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>app.viewright.mdx</string>
+      <key>UTTypeDescription</key>
+      <string>MDX document</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>public.utf8-plain-text</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>mdx</string>
+        </array>
+      </dict>
+    </dict>
+  </array>
   <!-- Tauri merges this list into the generated bundle metadata. Keep these
        groups aligned with bundle.fileAssociations in tauri.conf.json. -->
   <key>CFBundleDocumentTypes</key>
@@ -31,13 +55,30 @@
       <key>CFBundleTypeExtensions</key>
       <array>
         <string>md</string>
-        <string>mdx</string>
         <string>markdown</string>
       </array>
       <key>CFBundleTypeIconFile</key>
       <string>viewright-markdown.icns</string>
       <key>CFBundleTypeName</key>
       <string>ViewRight Markdown Document</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Default</string>
+    </dict>
+    <!-- MDX is a distinct association (contract 15): it must never ride the Markdown
+         UTI records, because md must stay eligible for both Apple's canonical
+         net.daringfireball.markdown and io.typora.markdown while mdx resolves to a
+         ViewRight-owned exported type. -->
+    <dict>
+      <key>CFBundleTypeExtensions</key>
+      <array>
+        <string>mdx</string>
+      </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>viewright-markdown.icns</string>
+      <key>CFBundleTypeName</key>
+      <string>ViewRight MDX Document</string>
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>LSHandlerRank</key>
@@ -53,6 +94,20 @@
       <string>viewright-markdown.icns</string>
       <key>CFBundleTypeName</key>
       <string>ViewRight Markdown Document</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Default</string>
+    </dict>
+    <dict>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>app.viewright.mdx</string>
+      </array>
+      <key>CFBundleTypeIconFile</key>
+      <string>viewright-markdown.icns</string>
+      <key>CFBundleTypeName</key>
+      <string>ViewRight MDX Document</string>
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>LSHandlerRank</key>

@@ -36,10 +36,10 @@ describe("MarkdownTableToolbarGroup", () => {
         getEditorView={() => view}
       />,
     );
-    expect(container).toHaveTextContent("Table 2×2");
-    for (const name of ["Edit whole table", "Row", "Column", "Align", "More"]) {
+    for (const name of ["Table", "Row", "Column", "Align"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+    expect(screen.getByRole("button", { name: "Table" })).toHaveTextContent("Table 2×2");
     view.destroy();
   });
 
@@ -173,34 +173,34 @@ describe("MarkdownTableToolbarGroup", () => {
         getEditorView={() => view}
       />,
     );
-    fireEvent.mouseDown(screen.getByRole("button", { name: "More" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Table" }));
     fireEvent.mouseDown(screen.getByRole("menuitem", { name: "Delete table" }));
     expect(view.state.doc.firstChild?.type.name).not.toBe("table");
     view.destroy();
   });
 
-  it("exposes actionable whole-table editing from the primary table control", () => {
+  it("stamps structural commands with a table-structural intent (one action, one history entry)", () => {
+    // Contract 14 CE-2A: toolbar structural commands must carry the explicit
+    // intent meta so the core records them as isolated single entries.
     const view = makeView(2, 2);
-    const table = view.state.doc.firstChild;
-    if (!table) throw new Error("missing table");
-    view.updateState(
-      EditorState.create({
-        schema: markdownHybridSchema,
-        doc: markdownHybridSchema.nodes.doc.create(null, [
-          table.type.create({ ...table.attrs, sourceFrom: 7, sourceTo: 43 }, table.content),
-        ]),
-      }),
-    );
-    const onEditWholeTable = vi.fn();
     render(
       <MarkdownTableToolbarGroup
         context={getMarkdownTableContext(view.state)!}
         getEditorView={() => view}
-        onEditWholeTable={onEditWholeTable}
       />,
     );
-    fireEvent.mouseDown(screen.getByRole("button", { name: "Edit whole table" }));
-    expect(onEditWholeTable).toHaveBeenCalledWith({ from: 7, to: 43 });
+    const seen: unknown[] = [];
+    // Wrap the view dispatch the way the toolbar does — via the command's own
+    // dispatch callback — and capture what actually gets dispatched.
+    const originalDispatch = view.dispatch.bind(view);
+    view.dispatch = ((tr: Parameters<typeof originalDispatch>[0]) => {
+      seen.push(tr.getMeta("viewright:markdown-intent"));
+      return originalDispatch(tr);
+    }) as typeof view.dispatch;
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Row" }));
+    const insertBelow = screen.getByRole("menuitem", { name: "Insert below" });
+    fireEvent.mouseDown(insertBelow);
+    expect(seen).toContain("table-structural");
     view.destroy();
   });
 
@@ -224,7 +224,7 @@ describe("MarkdownTableToolbarGroup", () => {
         onRevealSource={onRevealSource}
       />,
     );
-    fireEvent.mouseDown(screen.getByRole("button", { name: "More" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Table" }));
     const source = screen.getByRole("menuitem", { name: "Open exact table source" });
     expect(source).toBeEnabled();
     fireEvent.mouseDown(source);
@@ -240,7 +240,7 @@ describe("MarkdownTableToolbarGroup", () => {
         getEditorView={() => view}
       />,
     );
-    fireEvent.mouseDown(screen.getByRole("button", { name: "More" }));
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Table" }));
     expect(screen.getByRole("menuitem", { name: "Open exact table source" })).toBeDisabled();
     view.destroy();
   });

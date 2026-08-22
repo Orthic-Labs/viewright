@@ -1,6 +1,8 @@
 # ViewRight Rich Editing — Product Acceptance Yardstick
 
-**Status:** detailed Markdown/HTML acceptance authority; implementation/browser acceptance complete, native gate retained
+**Status:** detailed Markdown/HTML acceptance authority; implementation/browser acceptance complete, native gate retained — SUPERSEDED (ordinary table/code instructions) by `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md`
+**Superseded by 14:** instructions modeling ordinary whole-table editing after the separate code-block form, and any acceptance that expects a duplicate contained grid editor for ordinary supported tables. Ordinary supported tables edit natively in place; the whole-table grid remains only as the explicit unsupported-table fallback. Blocker B's 2026-08-21 completion evidence is historical.
+**Still authoritative:** historical baseline evidence for the problems it identified, native evidence scope, and hard exclusions.
 **Date:** 2026-08-21
 **Baseline:** `bogusyogi/viewright` `main` at `eb11e3a596408965a8f86681980f78e4e0c5fd2f`
 **Implementation closure:** `86ff097b92192b33d346df66473532ad3dbe6746`

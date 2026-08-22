@@ -1,7 +1,8 @@
 import type { EditorView } from "prosemirror-view";
 import type { Command } from "prosemirror-state";
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { Dropdown, Group, Item, Sep, TBtn } from "../../toolbarPrimitives";
+import { Dropdown, Item, Sep } from "../../toolbarPrimitives";
+import { setMarkdownTransactionIntent } from "../projection/markdownTransactionIntent";
 import {
   getMarkdownTableSourceRange,
   markdownTableAddColumnAfter,
@@ -19,20 +20,19 @@ export interface MarkdownTableToolbarGroupProps {
   readonly context: MarkdownTableContext;
   readonly getEditorView: () => EditorView | null;
   readonly onRevealSource?: (range: { from: number; to: number }) => void;
-  readonly onEditWholeTable?: (range: { from: number; to: number }) => void;
 }
 
 /**
  * Contextual table commands rendered as a fragment INSIDE the single top Markdown toolbar
  * (owned by MarkdownWorkspacePanel), not a second toolbar. Reads/runs everything through
  * `getEditorView()` and the existing markdownTableCommands authority — no separate command
- * or selection model.
+ * or selection model. Contract 14: the supported table's only editing surface is the native
+ * PM cells; there is deliberately no "Edit whole table" duplicate-form entry any more.
  */
 export function MarkdownTableToolbarGroup({
   context,
   getEditorView,
   onRevealSource,
-  onEditWholeTable,
 }: MarkdownTableToolbarGroupProps) {
   const run = (command: Command) => {
     const view = getEditorView();
@@ -42,14 +42,21 @@ export function MarkdownTableToolbarGroup({
       view.state.selection.node?.type.spec.tableRole === "table"
     ) {
       // Structural table commands operate from a cell selection. A frame click intentionally
-      // leaves a NodeSelection so the primary Edit whole table action is obvious; promote it to
-      // the first cell only when a row/column/alignment command is chosen.
+      // leaves a whole-table NodeSelection; promote it to the first cell only when a
+      // row/column/alignment command is chosen.
       const firstCell = view.state.selection.from + 2;
       view.dispatch(
         view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(firstCell))),
       );
     }
-    if (!command(view.state, view.dispatch)) return;
+    // One toolbar action = one core history entry (contract 14 CE-2A): structural table
+    // transactions carry an explicit intent instead of defaulting to "Typing".
+    if (
+      !command(view.state, (tr) =>
+        view.dispatch(setMarkdownTransactionIntent(tr, "table-structural")),
+      )
+    )
+      return;
     view.focus();
   };
   const sourceRange = (() => {
@@ -59,18 +66,32 @@ export function MarkdownTableToolbarGroup({
 
   return (
     <>
-      <Group>
-        <TBtn
-          label={`Table ${context.rows}×${context.columns}`}
-          ariaLabel="Edit whole table"
-          title={sourceRange ? "Edit whole table" : "Whole-table editing needs a source range"}
-          width={92}
-          disabled={!sourceRange || !onEditWholeTable}
-          onRun={() => {
-            if (sourceRange) onEditWholeTable?.(sourceRange);
-          }}
-        />
-      </Group>
+      <Dropdown label={`Table ${context.rows}×${context.columns}`} title="Table" minWidth={96}>
+        {(close) => (
+          <>
+            <Item
+              disabled={!sourceRange || !onRevealSource}
+              title={
+                sourceRange ? "Jump to this table in Markdown source" : "No source range available"
+              }
+              onRun={() => {
+                if (sourceRange) onRevealSource?.(sourceRange);
+                close();
+              }}
+            >
+              Open exact table source
+            </Item>
+            <Item
+              onRun={() => {
+                run(markdownTableDelete);
+                close();
+              }}
+            >
+              Delete table
+            </Item>
+          </>
+        )}
+      </Dropdown>
       <Dropdown label="Row" title="Row" minWidth={64}>
         {(close) => (
           <>
@@ -165,32 +186,6 @@ export function MarkdownTableToolbarGroup({
                 {alignment === "left" ? "Left" : alignment === "center" ? "Center" : "Right"}
               </Item>
             ))}
-          </>
-        )}
-      </Dropdown>
-      <Dropdown label="More" title="More" minWidth={64}>
-        {(close) => (
-          <>
-            <Item
-              disabled={!sourceRange || !onRevealSource}
-              title={
-                sourceRange ? "Jump to this table in Markdown source" : "No source range available"
-              }
-              onRun={() => {
-                if (sourceRange) onRevealSource?.(sourceRange);
-                close();
-              }}
-            >
-              Open exact table source
-            </Item>
-            <Item
-              onRun={() => {
-                run(markdownTableDelete);
-                close();
-              }}
-            >
-              Delete table
-            </Item>
           </>
         )}
       </Dropdown>

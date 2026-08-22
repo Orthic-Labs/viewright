@@ -8,7 +8,7 @@
 **Purpose:** architecture handoff and adversarial review pack for Fable.  
 **Priority:** correctness/data safety is a hard floor; **within that floor, resident resource usage is the primary optimization objective**, followed by input latency, cold-start/first-open cost, and warm-switch smoothness.
 
-> `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` is master status and execution authority. `09-RICH-EDITING-PRODUCT-ACCEPTANCE-YARDSTICK.md` is the detailed Markdown/HTML acceptance specification. Documents `01`–`08` retain architecture/design rationale only; their historical status claims do not override `10`.
+> `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md` is master status and execution authority. `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md` supersedes `10` and `09` for Markdown/HTML **editing placement and interaction** only (one visible editing surface per block, at its document position). Documents `01`–`08` retain architecture/design rationale only; their historical status claims do not override `10` or `14`.
 
 ---
 
@@ -17,44 +17,55 @@
 1. `10-FULL-FORMAT-CODE-VS-PLAN-GAP-AUDIT.md`
    Cross-format status, priorities, execution order, and definition of done.
 
-2. `09-RICH-EDITING-PRODUCT-ACCEPTANCE-YARDSTICK.md`
-   Detailed Markdown/HTML interaction acceptance for gaps referenced by `10`.
+2. `14-CONTINUOUS-RICH-EDITING-AMENDMENT.md`
+   Superseding authority for Markdown/HTML editing interaction: spatial continuity,
+   native ordinary code/table editing, protected fallbacks, HTML in-flow transient
+   editing, and the serialized CE migration plan.
 
-3. `01-PERFORMANCE-AND-RESOURCE-CONTRACT.md`
+3. `09-RICH-EDITING-PRODUCT-ACCEPTANCE-YARDSTICK.md`
+   Detailed Markdown/HTML interaction acceptance for gaps referenced by `10`.
+   Historical where `14` supersedes its table/code-form instructions.
+
+4. `01-PERFORMANCE-AND-RESOURCE-CONTRACT.md`
    Cross-format non-negotiables. Every other document is subordinate to this contract.
 
-4. `02-RICH-EDITING-SHARED-CONTRACT.md`
+5. `02-RICH-EDITING-SHARED-CONTRACT.md`
    What HTML/Markdown share and, more importantly, what they do not.
 
-5. `03-MARKDOWN-FINAL-SHAPE.md`
+6. `03-MARKDOWN-FINAL-SHAPE.md`
 
-6. `04-HTML-FINAL-SHAPE.md`
+7. `04-HTML-FINAL-SHAPE.md`
 
-7. `05-DOCX-FINAL-SHAPE.md`
+8. `05-DOCX-FINAL-SHAPE.md`
 
-8. `06-TXT-FINAL-SHAPE.md`
+9. `06-TXT-FINAL-SHAPE.md`
 
-9. `07-IMAGE-FINAL-SHAPE.md`
+10. `07-IMAGE-FINAL-SHAPE.md`
 
-10. `08-PDF-FINAL-SHAPE-AND-EDITING-PATH.md`
+11. `08-PDF-FINAL-SHAPE-AND-EDITING-PATH.md`
 
-11. `11-MDX-FINAL-SHAPE.md`
+12. `11-MDX-FINAL-SHAPE.md`
    MDX canonical source, opaque sandbox, iframe resource ownership, & acceptance gates.
 
-12. `12-WEB-LIVE-PREVIEW-FINAL-SHAPE.md`
+13. `12-WEB-LIVE-PREVIEW-FINAL-SHAPE.md`
    Session-only URL preview security, iframe lifetime, reload semantics, & inactive-runtime gate.
 
-13. `97-REVISION-NOTES.md`
+14. `97-REVISION-NOTES.md`
    Changes incorporated after adversarial review.
 
-14. `13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`
+15. `13-NATIVE-FORMAT-ACCEPTANCE-EVIDENCE.md`
    Installed/native receipts, open platform gates, and exact evidence scope.
 
-15. `98-EVIDENCE-MAP.md`
+16. `98-EVIDENCE-MAP.md`
    Repo/current-source evidence map and external primary references.
 
-16. `99-FABLE-REVIEW-BRIEF.md`
+17. `99-FABLE-REVIEW-BRIEF.md`
    Adversarial review questions and failure modes.
+
+18. `15-MACOS-MARKDOWN-FILE-ASSOCIATION-CONTRACT.md`
+   macOS LaunchServices Markdown/MDX file-association contract: UTI support vs
+   ownership, the explicit default-handler action, verification, and the
+   Typora-coexistence native test matrix.
 
 Items `01`–`08` in this reading order are architecture/design rationale only. Their embedded
 status prose is historical and cannot supersede `10`; use `13` for installed/native evidence.

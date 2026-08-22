@@ -394,6 +394,37 @@ export async function listSystemFonts(): Promise<string[]> {
   return invoke<string[]>("list_system_fonts");
 }
 
+// ── Contract 15: macOS Markdown file associations ────────────────────────────
+// Typed mirrors of commands::mac_associations. The set command runs ONLY from
+// the explicit Settings action — never on startup, never on update.
+
+export interface MarkdownUtiHandlerStatus {
+  uti: string;
+  preferredHandler: string | null;
+  viewrightIsPreferred: boolean;
+}
+
+export interface MarkdownAssociationStatus {
+  mdResolvedUti: string | null;
+  handlers: MarkdownUtiHandlerStatus[];
+  viewRightSupports: string[];
+  typoraSupport: string[] | null;
+  typoraExports: string[] | null;
+}
+
+export interface SetMarkdownDefaultHandlerResult {
+  handlers: MarkdownUtiHandlerStatus[];
+  allSet: boolean;
+}
+
+export async function markdownAssociationStatus(): Promise<MarkdownAssociationStatus> {
+  return invoke<MarkdownAssociationStatus>("markdown_association_status");
+}
+
+export async function setMarkdownDefaultHandler(): Promise<SetMarkdownDefaultHandlerResult> {
+  return invoke<SetMarkdownDefaultHandlerResult>("set_markdown_default_handler");
+}
+
 export async function saveSession(tabs: Array<[string, boolean]>): Promise<void> {
   if (!inTauri()) return;
   await invoke("save_session", { tabs });
